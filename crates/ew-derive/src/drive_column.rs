@@ -902,11 +902,11 @@ fn text_into(align: &Align, angle: Angle2) -> (i64, i64) {
     }
 }
 
-/// The box of the text, `chars` characters long, that slot `i` of `symbol` prints on `rep` (rule 11): an em of its
-/// style high and 0.6 em a character long, at its point (the representation's override of it, else the slot's), on the
-/// side of the point its alignment and the turn put it; a slot an override turns lies as the page prints it
-/// ([`text_into`]), and the tag of a valve standing in its terminal's cell under that cell
-/// ([`crate::seated_tag_at`]). The fit of a column and the place of a sensor's mark measure a symbol's texts by it
+/// The box of the text, `chars` characters long, that slot `i` of `symbol` prints on `rep` (rule 11), and whether it
+/// reads upward (else level): an em of its style high and 0.6 em a character long, at its point (the representation's
+/// override of it, else the slot's), on the side of the point its alignment and the turn put it; a slot an override
+/// turns lies as the page prints it ([`text_into`]), and the tag of a valve standing in its terminal's cell under that
+/// cell ([`crate::seated_tag_at`]). The fit of a column and the place of a sensor's mark measure a symbol's texts by it
 /// alone.
 pub(crate) fn slot_box(
     q: &Q,
@@ -914,13 +914,16 @@ pub(crate) fn slot_box(
     symbol: &SymbolDef,
     i: u16,
     chars: usize,
-) -> Option<Rect> {
+) -> Option<(Rect, bool)> {
     let slot = symbol.text_slots.get(usize::from(i))?;
     let em = style_em(q, &slot_style(slot));
     if slot.kind == SlotKind::Tag
         && let Some(at) = crate::seated_tag_at(q, rep.id)
     {
-        return Some(text_box(at, into_of(&Align::BottomCentre), em, chars, false));
+        return Some((
+            text_box(at, into_of(&Align::BottomCentre), em, chars, false),
+            false,
+        ));
     }
     let over = rep.text_slots.iter().find(|o| o.slot == i);
     let frame = crate::text_frame(rep, symbol);
@@ -933,7 +936,7 @@ pub(crate) fn slot_box(
             ((into.x.0, into.y.0), reads_upward(slot.rot))
         }
     };
-    Some(text_box(anchor, into, em, chars, upward))
+    Some((text_box(anchor, into, em, chars, upward), upward))
 }
 
 /// The text style of slot `slot`: its own, else its kind's default.
@@ -1141,7 +1144,7 @@ pub fn rep_fit_items(
         if content.is_empty() || !slot_shown(rep, symbol, i) {
             continue;
         }
-        if let Some(b) = slot_box(q, rep, symbol, i, content.chars().count()) {
+        if let Some((b, _)) = slot_box(q, rep, symbol, i, content.chars().count()) {
             out.push(FitItem {
                 owner,
                 shape: FitShape::Text(b),

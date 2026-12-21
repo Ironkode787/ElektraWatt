@@ -119,3 +119,4 @@ change here.
 - behaviour-change: A text that has no clear place now takes a place across wires rather than one on another text, however many the wires and however far down its list of places, also centred above its symbol across a wire that comes in from above; a neighbouring text moves aside where that gives it a clear place.
 - text-change: `ew export table --help` names every table there is, the tube, medium, air consumption and actuator tables, the PLC grid and the bus among them.
 - text-change: The tube list and the Tube table head the roles of a tube's two ends "Role at From" and "Role at To" ("Rol van", "Rol naar"), in List columns…, the Columns menu and the exported files; both read "Role".
+- behaviour-change: A cylinder's sensor marks stand one grid step beside its outline, or beyond its texts that run along that side; the level tag beside a standing cylinder no longer pushes them onto the cylinder one valve cell away.

@@ -478,11 +478,12 @@ fn unit(d: &Dir4) -> (i64, i64) {
 ///   half a mark inside the outline's far end; with ports less than a mark and a grid step apart (or none), the two
 ///   half a mark inside the outline's ends, the retracted at port A's.
 /// - **Away from it**: the foot one grid step beyond the outline and beyond the actuator's shown tag and function
-///   text where its box lies across the marks' span along the side (each box as [`crate::drive_column`]'s fit takes
-///   it: an em high, 0.6 em per character wide, on the side of its anchor its alignment and the turn put it), rounded
-///   outward to the page's grid; an intermediate mark one row further out (the mark's height and a grid step), placed at
-///   `n / (k + 1)` of the way from the retracted to the extended place, `k` the highest intermediate the actuator
-///   holds (at least `n`).
+///   text where it runs along the side and its box lies across the marks' span there (each box as
+///   [`crate::drive_column`]'s fit takes it: an em high, 0.6 em per character wide, on the side of its anchor its
+///   alignment and the turn put it), rounded outward to the page's grid. A text that runs away from the side (the level
+///   tag beside a standing cylinder) lifts no mark: its length would push the marks to the neighbour. An intermediate
+///   mark one row further out (the mark's height and a grid step), placed at `n / (k + 1)` of the way from the
+///   retracted to the extended place, `k` the highest intermediate the actuator holds (at least `n`).
 /// - **The orientation**: the square away from the actuator (`R0` above it, `R90` right, `R180` below, `R270`
 ///   left), its texts towards port A's end for the retracted mark and towards the other end for the others, mirrored
 ///   where they would point the other way.
@@ -554,7 +555,8 @@ pub fn sensor_mark_place(
         [] => (a0 + half, a1 - half),
     };
     // Away from the actuator: beyond the outline and its shown tag and function text on that side, a text counted
-    // where its box lies across the marks' span along the side (a tag beside the outline does not lift them).
+    // where it runs along the side and its box lies across the marks' span there (a tag beside the outline, and one
+    // that runs away from the side, does not lift them).
     let marks = (
         retracted.min(extended).saturating_sub(half),
         retracted.max(extended).saturating_add(half),
@@ -574,9 +576,14 @@ pub fn sensor_mark_place(
             continue;
         }
         // The box as the fit of Drive a cylinder takes it.
-        let Some(b) = crate::drive_column::slot_box(q, rep, symbol, i, content.chars().count()) else {
+        let Some((b, upward)) = crate::drive_column::slot_box(q, rep, symbol, i, content.chars().count())
+        else {
             continue;
         };
+        // The marks above or below: a level text runs along their side; beside: one that reads upward.
+        if upward == vertical {
+            continue;
+        }
         let (lo, hi) = (b.min(), b.max());
         if crate::drive_column::spans_overlap((along(lo), along(hi)), marks) {
             reach = reach.max(away(lo)).max(away(hi));

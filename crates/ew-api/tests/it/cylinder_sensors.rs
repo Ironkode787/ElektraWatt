@@ -1718,14 +1718,14 @@ pub(crate) fn page_runs(q: &Q, page: Id<ew_schema::Page>) -> Vec<(Uuid, String, 
         .collect()
 }
 
-/// Rule 3: on two neighbouring cylinders ([`own_cylinders`]), a quarter turn of the first puts the derived mark of its
-/// extended sensor on the second's body; N-FL-6 leaves it
-/// there and EW-CORE-077 names it, telling the person to drag the mark (a mark has no connection points, yet the rule
+/// Rule 3: with a second cylinder closer than a mark's height and two grid steps ([`own_cylinders`]), a quarter turn of
+/// the first puts the derived mark of its extended sensor on the second's body; N-FL-6 leaves it there, on its side,
+/// and EW-CORE-077 names it, telling the person to drag the mark (a mark has no connection points, yet the rule
 /// counts it); dragged to a free place, the mark stays there and the finding goes.
 #[test]
 fn a_mark_on_a_symbol_is_named_and_dragged_clear_stays() {
     let mut s = sample();
-    let [m1, m2] = own_cylinders(&mut s, CELL);
+    let [m1, m2] = own_cylinders(&mut s, 10_583_333);
     add(&mut s, &[m1], json!(["retracted", "extended"]));
     let q = s.query();
     let extended = (mounted(&q, m1).into_iter())
@@ -1763,11 +1763,11 @@ fn a_mark_on_a_symbol_is_named_and_dragged_clear_stays() {
     run(
         &mut s,
         "rep.move",
-        json!({"reps": [on.id.to_string()], "delta": [-7_937_500, 0]}),
+        json!({"reps": [on.id.to_string()], "delta": [0, -15_875_000]}),
     );
     let q = s.query();
     let moved = mark(&q, extended).pos;
-    assert_eq!((moved.x.0 - on.pos.x.0, moved.y.0 - on.pos.y.0), (-7_937_500, 0));
+    assert_eq!((moved.x.0 - on.pos.x.0, moved.y.0 - on.pos.y.0), (0, -15_875_000));
     drop(q);
     let found = on_symbols(&s);
     assert!(
@@ -1905,4 +1905,109 @@ fn plug_all_leaves_a_half_wired_sensor_alone_and_names_it() {
     for d in others {
         assert!(ew_derive::sensor_input(&s.query(), d).is_some());
     }
+}
+
+/// Rule 3 for neighbours one valve cell apart ([`own_cylinders`] on [`CELL`]), both turned by each quarter, mirrored
+/// or not, with a function text each: every sensor's mark stands beside its own cylinder, nearer to it than to the
+/// other, and meets neither the other cylinder nor its marks. The level tag beside a standing cylinder runs away from
+/// the side and lifts no mark.
+#[test]
+fn marks_stand_at_their_own_cylinder_with_a_neighbour_one_cell_away() {
+    for rotate in 0..4u8 {
+        for mirror in [false, true] {
+            let case = format!("turned {rotate} mirrored {mirror}");
+            let mut s = sample();
+            let cylinders = own_cylinders(&mut s, CELL);
+            for (m, text) in cylinders.iter().zip(["Clamp the workpiece", "Eject the workpiece"]) {
+                run(
+                    &mut s,
+                    "fields.set",
+                    json!({"kind": "device", "targets": [m.to_string()], "path": "function_text",
+                        "value": {"en": text}}),
+                );
+            }
+            add(&mut s, &cylinders, json!(["retracted", "extended"]));
+            let q = s.query();
+            let reps: Vec<String> = cylinders.iter().map(|m| main_rep(&q, *m).id.to_string()).collect();
+            drop(q);
+            run(
+                &mut s,
+                "rep.transform",
+                json!({"reps": reps, "rotate": rotate, "mirror": mirror}),
+            );
+            let q = s.query();
+            for (i, m) in cylinders.iter().enumerate() {
+                let sensors = mounted(&q, *m);
+                assert_beside(&q, *m, &sensors);
+                let other = cylinders[1 - i];
+                let own = outline(&q, &main_rep(&q, *m));
+                let neighbour = outline(&q, &main_rep(&q, other));
+                for (at, sensor) in &sensors {
+                    let square = outline(&q, &mark(&q, *sensor));
+                    assert!(
+                        gap(square, own) < gap(square, neighbour) && !meet(square, neighbour),
+                        "{case}, cylinder {i}, {at:?}: {square:?} at {own:?}, not at {neighbour:?}"
+                    );
+                    for (_, theirs) in mounted(&q, other) {
+                        let theirs = outline(&q, &mark(&q, theirs));
+                        assert!(!meet(square, theirs), "{case}, cylinder {i}, {at:?}: on a mark");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Rule 3, the texts that lift: beside a standing cylinder the level tag lifts no mark, a long one no more than a short
+/// one, so the mark's foot stands one grid step beyond the outline (two at most, rounded outward to the grid); the same
+/// tag turned a quarter runs along the side and lifts the marks past it.
+#[test]
+fn a_text_lifts_the_marks_only_where_it_runs_along_their_side() {
+    let mut s = sample();
+    let [m, _] = own_cylinders(&mut s, 2 * CELL);
+    let rep = main_rep(&s.query(), m).id;
+    run(
+        &mut s,
+        "rep.transform",
+        json!({"reps": [rep.to_string()], "rotate": 1}),
+    );
+    add(&mut s, &[m], json!(["retracted"]));
+    let q = s.query();
+    let sensor = mounted(&q, m)[0].1;
+    let symbol = q.symbols().get(mark(&q, sensor).symbol).expect("the mark").item.clone();
+    let grid = ew_derive::page_grid(&q, mark(&q, sensor).page);
+    let step = i64::try_from(grid.num() / grid.den()).expect("a step");
+    drop(q);
+    // How far the foot stands right of the outline, on the side away from the ports.
+    let foot = |s: &Session| {
+        let q = s.query();
+        let place = ew_derive::sensor_mark_place(&q, m, &SensorPosition::Retracted, &symbol).expect("a place");
+        place.pos.x.0 - outline(&q, &main_rep(&q, m)).1.x.0
+    };
+    let level = foot(&s);
+    assert!((step..=2 * step + 1).contains(&level), "{level}, a step is {step}");
+    let slot = {
+        let q = s.query();
+        let drawn = q.symbols().get(main_rep(&q, m).symbol).expect("its symbol").item.clone();
+        (drawn.text_slots.iter())
+            .position(|t| t.kind == ew_schema::SlotKind::Tag)
+            .expect("a tag slot")
+    };
+    // Its point four steps right of the outline, so that it stands on that side whichever way it runs.
+    let q = s.query();
+    let (own, at) = (outline(&q, &main_rep(&q, m)), main_rep(&q, m).pos);
+    let pos = [own.1.x.0 + 4 * step - at.x.0, (own.0.y.0 + own.1.y.0) / 2 - at.y.0];
+    drop(q);
+    run(
+        &mut s,
+        "rep.text_set",
+        json!({"rep": rep.to_string(), "slot": slot, "pos": pos}),
+    );
+    assert_eq!(foot(&s), level, "a level text runs away from the side");
+    run(
+        &mut s,
+        "rep.text_set",
+        json!({"rep": rep.to_string(), "slot": slot, "pos": pos, "angle": 90_000}),
+    );
+    assert!(foot(&s) > 4 * step, "a text along the side lifts the mark: {}", foot(&s));
 }
