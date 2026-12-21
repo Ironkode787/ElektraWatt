@@ -20,7 +20,10 @@ therefore stable under unrelated edits (as FR-CON-013 is for potentials).
 
 **Physical tubes** (FR-FLU-031). A shop cuts tubes between ports and fittings:
 - one `Fluid` connection is one tube;
-- a tube continued through a fluid interruption-point pair is one tube with the target-side connection's ID;
+- a tube continued through a fluid interruption-point pair is one tube with the target-side connection's ID. A pair is
+  two points that are each other's only partner, with one line at each; at any other interruption point a tube ends. So
+  a source with several targets (a supply taken to two pages) joins no lines: the line at the source and the line at
+  each target are a tube each, each with its row in every list and a length of its own;
 - a drawn fluid junction is a tee (`Junction.fitting`), so each branch is its own tube;
 - **a fitting drawn on a port is screwed into it, no tube** (`port_mounted`): a line whose one end is a fitting that
   mounts in its port, a function whose category is `FluidFitting` with one fluid port (a silencer, a plug, an open
@@ -36,8 +39,8 @@ therefore stable under unrelated edits (as FR-CON-013 is for potentials).
 interruption points (an interruption point whose CP is a fluid port) that a line reaches, and the `short` internal
 links of the FnDefs of the functions a line reaches. A net's ID stays its minimum member CP ID (not its definition
 point's): stable under unrelated edits, and one rule with the electrical nets. `fluid_tubes()` gives one tube per
-fluid line, merged across a pair whose two points have exactly one line each; the tube ID is the line at a
-target-side point, else the lowest. The tube list orders tubes naturally by tag, then by their from end. The fluid
+fluid line, merged across a pair whose two points are each other's one partner and have exactly one line each; the
+tube ID is the line at a target-side point, else the lowest. The tube list orders tubes naturally by tag, then by their from end. The fluid
 interruption point is the definition `ew.fn.ip-fluid` (one pneumatic CP) with the forms `ew.iso.ip` (outgoing, the
 line at the tail) and `ew.iso.ip-target` (incoming, the line at the tip), each with its `@qet10` twin, placed with
 `ip.place` and continued with `ip.continue`, which gives the partner the other form.

@@ -182,6 +182,15 @@ impl IpPairing {
         self.partners.get(&ip).map_or(&[], Vec::as_slice)
     }
 
+    /// The other point of a one-to-one pair: the one partner of `ip` whose one partner is `ip`; `None` where `ip` has
+    /// no partner or several, or its partner has others beside it (a source with several targets).
+    pub fn pair_of(&self, ip: Id<Function>) -> Option<Id<Function>> {
+        match self.partners(ip) {
+            [p] if self.partners(*p) == [ip] => Some(*p),
+            _ => None,
+        }
+    }
+
     /// The interruption point whose CP is `cp`.
     pub fn at(&self, cp: CpRef) -> Option<Id<Function>> {
         self.at.get(&cp).copied()

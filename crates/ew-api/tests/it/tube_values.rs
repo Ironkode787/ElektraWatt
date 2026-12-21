@@ -1,0 +1,223 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What a person set for a tube stays with the tube whatever is done to its lines (doc 11 §2.4 rule 9, N-FL-7): its
+//! typed length, its tube, a number of his own and the fittings at its ends, over a pair of interruption points, a
+//! line deleted, two tubes joined, a tee drawn into it and taken out again; what cannot stay is said. Cylinders and
+//! interruption points on two pages of a new project.
+
+use ew_api::Session;
+use ew_derive::TubeLength;
+use ew_ids::{Id, Uuid};
+use ew_schema::Kind;
+use serde_json::{Value, json};
+
+use crate::common::library_part;
+use crate::valve_count::{fluid_page, notices, project, run};
+
+/// 7.9375 mm: three steps of the fluid page's connection grid.
+const STEP: i64 = 7_937_500;
+
+/// One metre.
+const M: i64 = 1_000_000_000;
+
+/// A project with the fluid pages 201 and 202, its tubes numbered per page, and the starter's tube parts and fitting.
+struct Kit {
+    s: Session,
+    pages: [Uuid; 2],
+}
+
+/// A tube as the lists print it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+struct Row {
+    tag: String,
+    ends: [String; 2],
+    /// The typed length.
+    typed: Option<i64>,
+    /// The outer diameter of the tube set on it.
+    od: Option<i64>,
+    /// The ends that have a fitting.
+    fitted: Vec<String>,
+    lines: usize,
+}
+
+impl Kit {
+    fn new(seed: u64) -> Kit {
+        let mut s = project(seed);
+        run(&mut s, "page.create", json!({"kind": "fluid", "number": 202})).expect("page 202");
+        run(
+            &mut s,
+            "project.settings.set",
+            json!({"member": "fluid", "value": {"line_tags": "page_counter"}}),
+        )
+        .expect("numbered per page");
+        for part in ["EW-GEN-TUB-6", "EW-GEN-TUB-8", "EW-GEN-FIT-6"] {
+            let copies = s.module_part_copies(library_part(&s, part));
+            run(&mut s, "library.embed", json!({"copies": copies})).expect(part);
+        }
+        let pages = [fluid_page(&s), s.page_tables("202").expect("page 202").page];
+        Kit { s, pages }
+    }
+
+    fn copies(&self, key: &str) -> (Uuid, Vec<Value>) {
+        let symbol = self.s.starter_symbol_copy(key).expect("the symbol");
+        let copies = self.s.starter_embed(key).map_or_else(Vec::new, |c| c.copies);
+        (symbol, copies)
+    }
+
+    /// A cylinder of its own on page `page`, in column `x` and row `y`: its function.
+    fn cylinder(&mut self, page: usize, x: i64, y: i64) -> Uuid {
+        let (symbol, copies) = self.copies("ew.iso.cylinder-double-acting@qet10");
+        let r = run(
+            &mut self.s,
+            "device.place",
+            json!({"page": self.pages[page].to_string(), "symbol": symbol.to_string(), "pos": [x * STEP, y * STEP],
+                "target": {"new_device": {"letter": "M"}}, "copies": copies}),
+        )
+        .expect("the cylinder");
+        created(&r, Kind::Function)
+    }
+
+    /// The interruption point `name` on page `page`: the source, or a target.
+    fn point(&mut self, page: usize, name: &str, source: bool, x: i64, y: i64) -> Uuid {
+        let (key, direction) = if source {
+            ("ew.iso.ip@qet10", "source")
+        } else {
+            ("ew.iso.ip-target@qet10", "target")
+        };
+        let (symbol, copies) = self.copies(key);
+        let r = run(
+            &mut self.s,
+            "ip.place",
+            json!({"page": self.pages[page].to_string(), "symbol": symbol.to_string(), "pos": [x * STEP, y * STEP],
+                "name": name, "direction": direction, "copies": copies}),
+        )
+        .expect("the interruption point");
+        created(&r, Kind::Function)
+    }
+
+    /// A tube on page `page` between two connection points: its line and what the step said.
+    fn tube(&mut self, page: usize, a: (Uuid, u16), b: (Uuid, u16)) -> (Uuid, Vec<String>) {
+        let r = run(
+            &mut self.s,
+            "connection.draw",
+            json!({"a": {"cp": {"function": a.0.to_string(), "idx": a.1}},
+                "b": {"cp": {"function": b.0.to_string(), "idx": b.1}},
+                "page": self.pages[page].to_string(), "kind": {"fluid": {}}}),
+        )
+        .expect("the tube");
+        (created(&r, Kind::Connection), notices(&r))
+    }
+
+    /// `path` of the lines set as their cells and rows set it.
+    fn set(&mut self, line: Uuid, path: &str, value: Value) -> Vec<String> {
+        let r = run(
+            &mut self.s,
+            "fields.set",
+            json!({"kind": "connection", "targets": [line.to_string()], "path": path, "value": value}),
+        )
+        .expect(path);
+        notices(&r)
+    }
+
+    /// The tubes in the lists' order.
+    fn rows(&self) -> Vec<Row> {
+        let q = self.s.query();
+        q.get::<ew_derive::TubeRows>(())
+            .iter()
+            .map(|r| Row {
+                tag: r.tag.clone(),
+                ends: [r.from.text.clone(), r.to.text.clone()],
+                typed: match r.length {
+                    TubeLength::Typed(n) => Some(n.0),
+                    _ => None,
+                },
+                od: r.props.od.as_ref().map(|o| o.value.0),
+                fitted: [&r.from, &r.to]
+                    .into_iter()
+                    .filter(|e| e.fitting.is_some())
+                    .map(|e| e.text.clone())
+                    .collect(),
+                lines: r.constituents.len(),
+            })
+            .collect()
+    }
+
+    /// The one tube with an end `end`.
+    fn row(&self, end: &str) -> Row {
+        let rows = self.rows();
+        let mut at = rows.iter().filter(|r| r.ends.iter().any(|e| e == end));
+        let one = at.next().unwrap_or_else(|| panic!("a tube at {end}: {rows:?}")).clone();
+        assert!(at.next().is_none(), "one tube at {end}: {rows:?}");
+        one
+    }
+
+    fn label(&self, f: Uuid, idx: u16) -> String {
+        ew_derive::cp_label(&self.s.query(), ew_derive::CpRef::new(Id::from_uuid(f), idx))
+    }
+
+    /// Two cylinders, one a page, and the tube between them through the pair IP: the line on 201 (at the source), the
+    /// line on 202 (at the target, which the lists name the tube by) and the two cylinders' ports.
+    fn through_a_pair(&mut self) -> ([Uuid; 2], [Uuid; 2]) {
+        let (m1, m2) = (self.cylinder(0, 10, 10), self.cylinder(1, 10, 10));
+        let (source, target) = (self.point(0, "IP", true, 20, 20), self.point(1, "IP", false, 20, 20));
+        let far = self.tube(0, (m1, 0), (source, 0)).0;
+        let near = self.tube(1, (target, 0), (m2, 0)).0;
+        ([far, near], [m1, m2])
+    }
+}
+
+fn created(r: &ew_api::Receipt, kind: Kind) -> Uuid {
+    r.created
+        .iter()
+        .find(|k| k.0 == kind)
+        .map(|k| k.1.as_uuid())
+        .unwrap_or_else(|| panic!("a {kind:?} made"))
+}
+
+/// A source with two targets (a supply taken to two pages) joins no lines: the line at the source and the line at each
+/// target are a tube each, in every list, each with a length of its own. The second target gone, the first is one tube
+/// again with what was set on it.
+#[test]
+fn a_source_with_two_targets_is_a_tube_at_each_point() {
+    let mut k = Kit::new(2604);
+    let (lines, [m1, m2]) = k.through_a_pair();
+    k.set(lines[1], "tube_length", json!(5 * M));
+    let second = k.point(1, "IP", false, 40, 20);
+    let m3 = k.cylinder(1, 40, 10);
+    let third = k.tube(1, (second, 0), (m3, 0)).0;
+    let ends: Vec<String> = [m1, m2, m3].map(|f| k.label(f, 0)).to_vec();
+    assert_eq!(k.rows().len(), 3, "{:?}", k.rows());
+    for (line, end, metres) in [(lines[0], &ends[0], 1), (lines[1], &ends[1], 2), (third, &ends[2], 3)] {
+        k.set(line, "tube_length", json!(metres * M));
+        let row = k.row(end);
+        assert_eq!((row.lines, row.typed), (1, Some(metres * M)), "{row:?}");
+    }
+    let kinds = |s: &Session, kind: &str| {
+        ew_api::output::row_export(
+            &s.query(),
+            &ew_api::output::RowExport::Kind(kind.to_owned()),
+            None,
+        )
+        .expect("the list")
+        .csv
+    };
+    let list = kinds(&k.s, "tube_list");
+    for end in &ends {
+        assert!(list.contains(end.as_str()), "{end}: {list}");
+    }
+    let rep = {
+        let q = k.s.query();
+        let reps = q.idx().reps_of_function(Id::from_uuid(second)).next();
+        reps.expect("the target's symbol").to_string()
+    };
+    run(
+        &mut k.s,
+        "edit.delete",
+        json!({"targets": [{"kind": "representation", "id": rep}]}),
+    )
+    .expect("the second target deleted");
+    let row = k.row(&ends[0]);
+    assert_eq!((row.lines, row.typed), (2, Some(3 * M)), "{row:?}");
+    assert_eq!(k.row(&ends[1]), row);
+}

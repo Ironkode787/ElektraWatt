@@ -129,3 +129,4 @@ change here.
 - behaviour-change: A long tag beside a flow control of a column (+FLD-201R1) reaches down beside its symbol, no longer up into the strip above it, where a neighbour's tag prints.
 - behaviour-change: New check EW-FL-024 "Mount that goes round": a project file that names a sensor as its own actuator, or mounts a cylinder on its own sensor, opens and says so, with the quick fix Remove the mount.
 - behaviour-change: The texts of a retracted sensor stand a little higher beside its mark where the long tag of its cylinder (+FLD-201M3) would touch their last line, so that a driven cylinder in the field gives no EW-CORE-075 once its sensors are wired or plugged.
+- behaviour-change: A supply taken to several pages by one interruption point with several targets is a tube at each point in the tube list, the cut list and every other list, each with a length of its own; it was one row, and the other tubes were in no list.

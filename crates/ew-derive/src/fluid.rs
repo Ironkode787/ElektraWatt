@@ -978,9 +978,10 @@ pub struct FluidTube {
 }
 
 /// `fluid_tubes()` (doc 11 §5.1): the physical tubes of the project, in ID order. A fluid interruption point joins
-/// the connection at it with the connection at its one partner when each has exactly one fluid connection; any other
-/// interruption point is a tube end. A line that is a fitting mounted in its port ([`port_mounted`]) is no tube. Policy
-/// Memo.
+/// the connection at it with the connection at its one partner when it is that partner's only one too
+/// ([`crate::IpPairing::pair_of`]) and each has exactly one fluid connection; any other interruption point, a source
+/// with several targets and each of those targets included, is a tube end. A line that is a fitting mounted in its
+/// port ([`port_mounted`]) is no tube. Policy Memo.
 #[derive(Debug)]
 pub struct FluidTubes;
 
@@ -1020,9 +1021,8 @@ impl Query for FluidTubes {
         }
         for f in pairing.ips.keys() {
             let Some((key, line)) = single(*f) else { continue };
-            let partners = pairing.partners(*f);
-            let [p] = partners else { continue };
-            let Some((pkey, pline)) = single(*p) else { continue };
+            let Some(p) = pairing.pair_of(*f) else { continue };
+            let Some((pkey, pline)) = single(p) else { continue };
             let (a, b) = (dsu.node(line), dsu.node(pline));
             dsu.union(a, b);
             joined.insert(key);
