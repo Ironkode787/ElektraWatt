@@ -663,6 +663,58 @@ fn at<'v>(v: Option<&'v Value>, path: &[&str]) -> Option<&'v Value> {
     path.iter().try_fold(v?, |v, name| v.get(*name))
 }
 
+fn kept(slot: u16, x: i64) -> Value {
+    json!({"slot": slot, "rect": [[x, 0], [x + 100, 50]]})
+}
+
+/// The places the program keeps for a symbol's texts merge text by text and never ask (doc 05 §11.2, doc 06a §5.5
+/// rule 11), also where the base has no list: each side's own come together, and a text both sides keep at two places
+/// is left out.
+#[test]
+fn kept_text_places_merge_text_by_text_and_never_ask() {
+    let sides = |o: Value, a: Value, b: Value| {
+        let r = |v: Value| match v {
+            Value::Null => rec("representation", json!({})),
+            v => rec("representation", json!({"kept_texts": v})),
+        };
+        merge_record(Some(&r(o)), Some(&r(a)), Some(&r(b)))
+    };
+    // Two neighbours' tags pushed by two people's wires, the base without a list.
+    let m = sides(Value::Null, json!([kept(3, 10)]), json!([kept(1, 20)]));
+    assert_eq!(m.conflict, None);
+    assert_eq!(m.merged.unwrap()["kept_texts"], json!([kept(1, 20), kept(3, 10)]));
+    // One text at two places: neither, and no question; the other texts stay.
+    let m = sides(
+        json!([kept(1, 0), kept(2, 0)]),
+        json!([kept(1, 10), kept(2, 0)]),
+        json!([kept(1, 20), kept(2, 0)]),
+    );
+    assert_eq!(m.conflict, None);
+    assert_eq!(m.merged.unwrap()["kept_texts"], json!([kept(2, 0)]));
+    // Nothing left: the member goes.
+    let m = sides(Value::Null, json!([kept(1, 10)]), json!([kept(1, 20)]));
+    assert_eq!((m.conflict, m.merged), (None, Some(rec("representation", json!({})))));
+}
+
+/// One side drags a text, the other keeps its place: the drag stands, and nobody is asked. A symbol one side deletes
+/// and the other only kept texts of is deleted.
+#[test]
+fn a_kept_place_never_stands_against_a_person_s_edit() {
+    let o = rec("representation", json!({"pos": [0, 0]}));
+    let drag = json!([{"slot": 1, "pos": [5, 5]}]);
+    let a = rec("representation", json!({"pos": [0, 0], "text_slots": drag}));
+    let b = rec("representation", json!({"pos": [0, 0], "kept_texts": [kept(1, 20)]}));
+    let m = merge_record(Some(&o), Some(&a), Some(&b));
+    assert_eq!(m.conflict, None);
+    assert_eq!(m.merged.unwrap()["text_slots"], drag);
+    assert_eq!(merged(Some(&o), None, Some(&b)), (None, None));
+    assert_eq!(merged(Some(&o), Some(&b), None), (None, None));
+    // Moved as well: that is asked, and the question names the move alone.
+    let moved = rec("representation", json!({"pos": [9, 0], "kept_texts": [kept(1, 20)]}));
+    let m = merge_record(Some(&o), Some(&moved), None);
+    assert_eq!(m.conflict.unwrap()["ours"], json!({"pos": [9, 0]}));
+}
+
 /// What a leaf of the generated kinds is merged as.
 enum Leaf {
     Atomic(&'static [&'static str]),

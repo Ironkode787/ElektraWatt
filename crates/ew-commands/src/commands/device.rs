@@ -482,6 +482,7 @@ impl Command for PlaceSymbol {
             box_: None,
             source_ref: None,
             locked: false,
+            kept_texts: Default::default(),
             extra: Extra::new(),
         };
         if rep_cps_checked(tx, &record).is_err() {
@@ -2222,6 +2223,7 @@ impl Command for PlaceBlackBox {
             box_: self.box_.clone(),
             source_ref: None,
             locked: false,
+            kept_texts: Default::default(),
             extra: Extra::new(),
         };
         if rep_cps_checked(tx, &record).is_err() {

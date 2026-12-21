@@ -885,6 +885,7 @@ fn moving_a_slotted_manifold_box_moves_seated_valves_and_supply() {
             anchor: None,
             arrangement: None,
             locked: false,
+            kept_texts: Default::default(),
             source_ref: None,
             extra: Extra::new(),
         };

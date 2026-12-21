@@ -571,6 +571,7 @@ impl Mx<'_, '_> {
             box_: None,
             source_ref: Some(ids.source_ref(&rkey)),
             locked: false,
+            kept_texts: Default::default(),
             extra: BTreeMap::new(),
         }));
         self.out.used_defs.insert(e.path.to_owned());

@@ -424,6 +424,28 @@
       ],
       "type": "object"
     },
+    "KeptText": {
+      "additionalProperties": true,
+      "description": "The place the program keeps for one text of a symbol (doc 06a §5.5 rule 1): the box it stood in.",
+      "properties": {
+        "rect": {
+          "$ref": "#/$defs/Rect",
+          "description": "The box, relative to the representation's position, along the page's axes (not turned with the symbol)."
+        },
+        "slot": {
+          "description": "The slot index.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "slot",
+        "rect"
+      ],
+      "type": "object"
+    },
     "LinePrim": {
       "additionalProperties": true,
       "description": "A straight line.",
@@ -1203,6 +1225,13 @@
     "id": {
       "$ref": "#/$defs/Uuid",
       "description": "The record ID."
+    },
+    "kept_texts": {
+      "description": "The places the program keeps for texts of the symbol that an edit elsewhere would have moved (doc 06a §5.5),\nkeyed by slot; the program's alone, where a slot override ([`Representation::text_slots`]) is a person's or an\nimport's, which wins over a kept place of its slot. Written only when it holds a text; an optional member\nappended after the released ones, additive within format 0.1 (ADR-0011 amendment 6): an older build keeps it and\nplaces the texts itself.",
+      "items": {
+        "$ref": "#/$defs/KeptText"
+      },
+      "type": "array"
     },
     "locked": {
       "description": "Keep in place (doc 06a §2.4): Arrange and route leaves the symbol where it stands and arranges the others\naround it; moving it by hand is unaffected. Written only when set; an optional member appended after the\nreleased ones, additive within format 0.1 (ADR-0011 amendment 6).",

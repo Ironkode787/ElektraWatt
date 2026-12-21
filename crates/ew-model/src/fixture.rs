@@ -307,6 +307,7 @@ pub fn rep(rep_id: Id<Representation>, page: Id<Page>, functions: Vec<Id<Functio
         box_: None,
         source_ref: None,
         locked: false,
+        kept_texts: Default::default(),
         extra: Extra::new(),
     }
 }

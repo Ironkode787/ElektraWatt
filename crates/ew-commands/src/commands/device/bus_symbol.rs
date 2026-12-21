@@ -353,6 +353,7 @@ fn place(
             box_: None,
             source_ref: None,
             locked: false,
+            kept_texts: Default::default(),
             extra: Extra::new(),
         };
         let Ok(sockets) = rep_cps_checked(tx, &record) else {

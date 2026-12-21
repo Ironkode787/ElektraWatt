@@ -259,6 +259,7 @@ fn new_ip(tx: &mut TxBuilder<'_>, ip: NewIp) -> Result<Id<Function>, CmdError> {
         box_: None,
         source_ref: None,
         locked: false,
+        kept_texts: Default::default(),
         extra: Extra::new(),
     })?;
     Ok(function)

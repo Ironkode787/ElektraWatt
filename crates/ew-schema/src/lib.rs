@@ -171,7 +171,7 @@ pub use listed::listed_under;
 pub use medium::{FluidSettings, LengthEstimate, LineKindTube, LineTagScheme, Medium, MediumDef};
 pub use page::{
     AddedRow, BoxCp, BoxSlots, BoxSpec, ContinuationPolicy, EmbedSpec, EmptyPolicy, Folio, GroupBreak,
-    GroupSpec, ManualSelection, Page, PageType, PinMapEntry, ReportBlock, ReportColumn, ReportKind,
+    GroupSpec, KeptText, ManualSelection, Page, PageType, PinMapEntry, ReportBlock, ReportColumn, ReportKind,
     ReportSource, Representation, Scale, SlotOverride, SortKey, SqlQuery,
 };
 pub use page_item::{

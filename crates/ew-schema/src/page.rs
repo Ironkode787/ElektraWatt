@@ -219,6 +219,13 @@ pub struct Representation {
     /// released ones, additive within format 0.1 (ADR-0011 amendment 6).
     #[serde(default, skip_serializing_if = "is_false")]
     pub locked: bool,
+    /// The places the program keeps for texts of the symbol that an edit elsewhere would have moved (doc 06a §5.5),
+    /// keyed by slot; the program's alone, where a slot override ([`Representation::text_slots`]) is a person's or an
+    /// import's, which wins over a kept place of its slot. Written only when it holds a text; an optional member
+    /// appended after the released ones, additive within format 0.1 (ADR-0011 amendment 6): an older build keeps it and
+    /// places the texts itself.
+    #[serde(default, skip_serializing_if = "KeyedList::is_empty")]
+    pub kept_texts: KeyedList<KeptText>,
     /// Unknown members and plugin keys.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
@@ -270,6 +277,18 @@ pub struct SlotOverride {
     /// Shown or hidden against the symbol's default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible: Option<bool>,
+    /// Unknown members.
+    #[serde(flatten, deserialize_with = "de_extra")]
+    pub extra: Extra,
+}
+
+/// The place the program keeps for one text of a symbol (doc 06a §5.5 rule 1): the box it stood in.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct KeptText {
+    /// The slot index.
+    pub slot: u16,
+    /// The box, relative to the representation's position, along the page's axes (not turned with the symbol).
+    pub rect: Bounds,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
@@ -707,6 +726,7 @@ pub struct EmbedSpec {
 
 keyed!(PinMapEntry, symbol_cp: u16);
 keyed!(SlotOverride, slot: u16);
+keyed!(KeptText, slot: u16);
 
 open_enum!(
     PageType,

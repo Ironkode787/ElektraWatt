@@ -270,7 +270,7 @@ fn every_merge_strategy_names_a_member_of_its_kind_once() {
             row.kind,
             row.path
         );
-        if let MergeStrategy::Keyed { key, .. } = row.strategy {
+        if let MergeStrategy::Keyed { key, .. } | MergeStrategy::Kept { key } = row.strategy {
             let element = format!("{}[].{key}", row.path);
             assert!(
                 schema_has_path(&schema, &element),

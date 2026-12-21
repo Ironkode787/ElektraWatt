@@ -226,7 +226,7 @@ flowchart TD
 | `object` | Structs and string-keyed maps: `overrides`, `tag`, aspects, `settings`, `extra`, `MlText` languages | Recursive, member by member; an absent member counts as its default |
 | `atomic` | Leaves: scalars, enums, `Pt2`, `Pose3`, ordered sequences (`route`, `Junction.sequence`); `MlText` switching between neutral and multilingual | a = o → b; b = o → a; a = b → a; else conflict |
 | `keyed(<member>)` | `cp_overrides` (idx), `tech_data` (key), `parties` (role) | Merged as a map by key, written sorted |
-| `kept(<member>)` | `Representation.kept_texts` (slot): places the program keeps ([06a](06a-texts-window.md) §5.5; specified, not built) | As `keyed`, but never a conflict: an element that a and b changed differently is left out, and the program places that text anew |
+| `kept(<member>)` | `Representation.kept_texts` (slot): places the program keeps ([06a](06a-texts-window.md) §5.5) | As `keyed`, also where o has no list, but never a conflict: an element that a and b changed differently is left out, and the program places that text anew; a record one side deleted and the other only kept places on is deleted |
 | `set` | `aliases` | (o ∩ a ∩ b) ∪ (a ∖ o) ∪ (b ∖ o), sorted |
 | `max` | `Project.master.edited` (FR-PRJ-029) | max(a, b) |
 

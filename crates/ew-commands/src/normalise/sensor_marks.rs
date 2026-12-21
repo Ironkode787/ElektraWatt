@@ -218,6 +218,7 @@ impl Normaliser for SensorMarks {
                         box_: None,
                         source_ref: None,
                         locked: false,
+                        kept_texts: Default::default(),
                         extra: Extra::new(),
                     })?;
                 }

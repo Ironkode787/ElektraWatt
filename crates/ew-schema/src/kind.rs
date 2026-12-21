@@ -424,6 +424,12 @@ pub enum MergeStrategy {
         /// The order of the merged list.
         order: MergeOrder,
     },
+    /// A list of places the program keeps, merged as a map by the member `key` in its order, also where the base has no
+    /// list; it never asks: an element both sides changed differently is left out, and the program works it out anew.
+    Kept {
+        /// The key member (`slot`).
+        key: &'static str,
+    },
     /// A set: the elements of the base both sides keep, and the additions of either side.
     Set {
         /// The order of the merged list.
@@ -457,7 +463,7 @@ pub struct MergeRule {
 
 /// The merge strategies: every other member merges atomically, and a record of
 /// an unknown kind as a whole. A row applies where the member exists at the base and both sides changed it; an
-/// `Object` row also where the base omits the member, which counts as the empty object.
+/// `Object` and a `Kept` row also where the base omits the member, which counts as the empty object or list.
 pub const MERGE_STRATEGIES: &[MergeRule] = &[
     MergeRule {
         kind: Kind::Connection,
@@ -505,6 +511,11 @@ pub const MERGE_STRATEGIES: &[MergeRule] = &[
             key: "role",
             order: MergeOrder::OursFirst,
         },
+    },
+    MergeRule {
+        kind: Kind::Representation,
+        path: "kept_texts",
+        strategy: MergeStrategy::Kept { key: "slot" },
     },
     MergeRule {
         kind: Kind::StructureNode,

@@ -608,6 +608,7 @@ fn a_symbol_of_twelve_text_slots_lists_them_all_in_an_arrangement() {
             box_: None,
             source_ref: None,
             locked: false,
+            kept_texts: Default::default(),
             extra: Default::default(),
         };
         (0..12)

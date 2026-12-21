@@ -570,6 +570,7 @@ fn draw_in_box(
         box_: None,
         source_ref: None,
         locked: false,
+        kept_texts: Default::default(),
         extra: Extra::new(),
     };
     if crate::geometry::rep_cps_checked(tx, &record).is_err() {

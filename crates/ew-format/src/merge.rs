@@ -11,7 +11,8 @@
 //! - **One member** merges as one value (`atomic`: the side that changed it wins, both changed it differently is a
 //!   conflict that keeps ours) unless `ew-schema`'s [`MERGE_STRATEGIES`] names its path and the member exists at the
 //!   base: `object` (member by member, each atomic unless listed), `keyed` (a map by the key member, each element
-//!   atomic), `set` and `max`; a strategy settles a member that both sides changed, the side that changed it alone
+//!   atomic), `kept` (as `keyed`, without a conflict: an element the sides changed differently is left out), `set` and
+//!   `max`; a strategy settles a member that both sides changed, the side that changed it alone
 //!   winning as for an atomic one. A member above a listed path merges as an `object`. A record of a kind this reader
 //!   does not implement merges as a whole.
 //! - **Conflict records**: one per target, `{"$k":"conflict","id":<target id>,"kind":<target $k>,"base":…,
@@ -142,14 +143,15 @@ fn one_sided(base: Option<&Value>, kept: &Value, deleted: Who) -> RecordMerge {
             conflict: None,
         };
     };
-    if kept == o {
-        return RecordMerge::default();
-    }
-    // Delete/modify: the modified side stays, and the conflict holds the members it changed.
+    // Delete/modify: the modified side stays, and the conflict holds the members it changed. Places the program alone
+    // kept are no change to ask about: the record is deleted.
     let names: BTreeSet<&String> = members(Some(o))
         .chain(members(Some(kept)))
-        .filter(|name| o.get(name.as_str()) != kept.get(name.as_str()))
+        .filter(|name| o.get(name.as_str()) != kept.get(name.as_str()) && !never_asked(kept, name))
         .collect();
+    if names.is_empty() {
+        return RecordMerge::default();
+    }
     let pick = |v: &Value| {
         let mut out = Map::new();
         for name in &names {
@@ -196,7 +198,7 @@ pub(crate) fn no_base(ours: Option<&Value>, theirs: Option<&Value>) -> RecordMer
     };
     let names: BTreeSet<&String> = members(Some(kept))
         .chain(members(other))
-        .filter(|name| *name != "$k" && *name != "id")
+        .filter(|name| *name != "$k" && *name != "id" && !never_asked(kept, name))
         .filter(|name| kept.get(name.as_str()) != other.and_then(|o| o.get(name.as_str())))
         .collect();
     let pick = |v: &Value| {
@@ -208,6 +210,12 @@ pub(crate) fn no_base(ours: Option<&Value>, theirs: Option<&Value>) -> RecordMer
         }
         Value::Object(out)
     };
+    if names.is_empty() && other.is_some() {
+        return RecordMerge {
+            merged: Some(kept.clone()),
+            conflict: None,
+        };
+    }
     let gone = Value::from("deleted");
     let (a, b) = match (ours, other) {
         (Some(_), Some(b)) => (pick(kept), pick(b)),
@@ -363,12 +371,15 @@ fn merge_value(
     if a == o {
         return b.cloned();
     }
-    // Both sides changed it: a strategy applies where the member exists at the base; an object absent there
-    // counts as its default, the empty object (doc 05 §11.2), so two sides that each add another member merge.
-    let strategy = strategy_at(kind, path).filter(|s| o.is_some() || *s == MergeStrategy::Object);
+    // Both sides changed it: a strategy applies where the member exists at the base; an object or a list of kept
+    // places absent there counts as its default, the empty one (doc 05 §11.2), so two sides that each add another
+    // member merge.
+    let strategy = strategy_at(kind, path)
+        .filter(|s| o.is_some() || matches!(s, MergeStrategy::Object | MergeStrategy::Kept { .. }));
     let merged = match strategy {
         Some(MergeStrategy::Object) => merge_object(kind, path, o, a, b, out),
         Some(MergeStrategy::Keyed { key, order }) => merge_keyed(path, key, order, o, a, b, out),
+        Some(MergeStrategy::Kept { key }) => Some(merge_kept(key, o, a, b)),
         Some(MergeStrategy::Set { order }) => merge_set(order, o, a, b),
         Some(MergeStrategy::Max) => merge_max(a, b),
         None => None,
@@ -547,6 +558,43 @@ fn merge_keyed(
         });
     }
     Some(merged)
+}
+
+/// `kept(key)`: as [`merge_keyed`] in the canonical order, but it never asks: an element both sides changed differently
+/// is left out, and a side's list that does not read as one leaves the member out. An empty result is absent.
+fn merge_kept(key: &str, o: Option<&Value>, a: Option<&Value>, b: Option<&Value>) -> Option<Value> {
+    let read = |v| keyed_elements(list_or_absent(v)?, key);
+    let (ol, al, bl) = (read(o)?, read(a)?, read(b)?);
+    let (om, am, bm) = (by_key(&ol), by_key(&al), by_key(&bl));
+    let mut keys: Vec<(&String, &Value)> = al.iter().chain(&bl).map(|(text, k, _)| (text, *k)).collect();
+    keys.sort_by(|x, y| key_order(x.1, y.1));
+    keys.dedup_by(|x, y| x.0 == y.0);
+    let kept: Vec<Value> = keys
+        .into_iter()
+        .filter_map(|(text, _)| {
+            let (eo, ea, eb) = (om.get(text), am.get(text), bm.get(text));
+            let one = if ea == eb || eb == eo {
+                ea
+            } else if ea == eo {
+                eb
+            } else {
+                None
+            };
+            one.map(|e| (*e).clone())
+        })
+        .collect();
+    (!kept.is_empty()).then_some(Value::Array(kept))
+}
+
+/// Whether the member `name` of the record `value` is one the merge never asks about ([`MergeStrategy::Kept`]).
+fn never_asked(value: &Value, name: &str) -> bool {
+    let kind = value.get("$k").and_then(Value::as_str).and_then(Kind::from_name);
+    kind.is_some_and(|k| {
+        matches!(
+            strategy_at(k, &[name.to_owned()]),
+            Some(MergeStrategy::Kept { .. })
+        )
+    })
 }
 
 /// `set`: (o ∩ a ∩ b) ∪ (a ∖ o) ∪ (b ∖ o), in ours' order then theirs' additions, or sorted by the elements' compact

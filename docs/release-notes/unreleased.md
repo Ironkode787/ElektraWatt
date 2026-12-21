@@ -159,3 +159,4 @@ change here.
 - behaviour-change: A medium's default tube, which EW-FL-007 advises to set, is chosen in the window: Default tube in the medium's topic of its supply's Properties and in the Medium table, a tube part of the project or of a library; the topic no longer lists the medium's values that nothing in the window sets.
 - api-add: `fields.set` takes `name`, `p_nom`, `discipline`, `code`, `quality`, `colour` and `tube_part` (its default tube) of a `medium`.
 - behaviour-change: Air consumption, the reason an actuator has no figures and the Sensor part of the Actuator table print the number of the variant a device takes, as the other lists do.
+- format-variant: representation kept_texts: the places the program keeps for a symbol's texts that an edit elsewhere would have moved (`slot`, `rect`), optional and never asked about in a merge; an older project opens and prints unchanged.
