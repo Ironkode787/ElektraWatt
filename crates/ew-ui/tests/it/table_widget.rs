@@ -238,6 +238,8 @@ fn fill_down_from_the_keyboard_is_one_step() {
     key(&mut h, Modifiers::NONE, Key::Enter);
     assert_eq!(steps(h.state().shell()), n + 1, "one step");
     assert!(shown(&h, "Function text Spare, row 3 of 8"));
+    // Enter went down a row; the range is marked from the row typed.
+    key(&mut h, Modifiers::NONE, Key::ArrowUp);
     for _ in 0..4 {
         key(&mut h, Modifiers::SHIFT, Key::ArrowDown);
     }

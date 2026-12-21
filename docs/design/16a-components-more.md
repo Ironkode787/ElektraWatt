@@ -129,8 +129,8 @@ width), at one position with or without focus; the grid's scroll handle is `colo
 `color.text.secondary` on hover or drag; the cell editor sits on the cell's text baseline. **Density** changes the row height only; header, column widths
 and padding stay. **Keyboard and accessibility:** arrows, Tab and Shift+Tab, Home, End,
 Ctrl+Home, Ctrl+End move the cursor; Shift+Up and Shift+Down extend the marks; Enter opens the row; Ctrl+Enter applies
-the table card; a printable character starts editing; in the editor Enter commits, Ctrl+Enter commits every marked
-row, Escape reverts. The editor takes every character typed after the first, also in
+the table card; a printable character starts editing; in the editor Enter commits and goes down to the same column of
+the next row (a refused text keeps the cell), Ctrl+Enter commits every marked row, Escape reverts. The editor takes every character typed after the first, also in
 the frame it opens in; while more than one row is marked a tooltip under the editor (§6.18) says "Ctrl+Enter sets all 12
 marked rows."; Shift+click marks the range from the cursor row, Ctrl+click toggles a row and Ctrl+A marks every row of the
 filtered table; `table.set` without `rows` sets the marked rows (else the cursor row) and names a column by its key or

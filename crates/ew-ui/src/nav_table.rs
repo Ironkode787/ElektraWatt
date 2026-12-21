@@ -14,7 +14,8 @@
 //! to the first and last row, Shift+Up and Shift+Down extend the marked range, Enter opens the row, Ctrl+Enter applies
 //! the table card, and a printable character starts editing the cursor cell with it (`table.input`). F2, Delete,
 //! Ctrl+D, Ctrl+Shift+D, Space and the clipboard's events are the window's (the registry and `App::route_keys`). In the
-//! cell editor Enter commits the cursor row (`table.commit`), Ctrl+Enter every marked row (`all`), Escape reverts
+//! cell editor Enter commits the cursor row and goes down (`table.commit {down}`), Ctrl+Enter every marked row
+//! (`all`), Escape reverts
 //! (`ui.dismiss`, the Escape chain), and leaving it commits.
 //!
 //! **Accessibility.** The table is the focusable node with the role `Table` named `<navigator> table`; a header cell is
@@ -1040,8 +1041,13 @@ impl Delegate<'_> {
             if escape {
                 self.events.push(Event::Action("ui.dismiss", Value::Null));
             } else {
-                self.events
-                    .push(Event::Action("table.commit", json!({ "kind": word })));
+                // Enter goes on to the row below (a click elsewhere or Tab only commits).
+                let params = if enter {
+                    json!({ "kind": word, "down": true })
+                } else {
+                    json!({ "kind": word })
+                };
+                self.events.push(Event::Action("table.commit", params));
             }
         }
     }

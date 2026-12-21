@@ -1264,8 +1264,9 @@ impl Whole {
 }
 
 impl Whole {
-    /// `table.commit {all?}` (Enter, Ctrl+Enter while editing): the buffer for the cursor row, or (`all`) for every
-    /// marked row; with the pattern dialog open, the pattern fill.
+    /// `table.commit {all?, down?}` (Enter, Ctrl+Enter while editing): the buffer for the cursor row, or (`all`) for
+    /// every marked row; with the pattern dialog open, the pattern fill. With `down` (Enter) the cursor then stands in
+    /// the same column of the next row shown, the one that followed before the commit; a refused text keeps the cell.
     pub(crate) fn act_table_commit(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.table_kind(p));
         let Some(mode) = self.generic(kind).and_then(|n| n.table_mode.clone()) else {
@@ -1289,12 +1290,23 @@ impl Whole {
         };
         let row = u32::try_from(row).unwrap_or(u32::MAX);
         let all = flag(p, "all");
+        // The row below as the rows stand now: a commit may sort the edited row elsewhere.
+        let below = view
+            .rows
+            .iter()
+            .position(|r| *r == row)
+            .and_then(|at| view.rows.get(at + 1))
+            .map(|r| view.table.nodes[*r as usize].key.clone())
+            .filter(|_| flag(p, "down") && !all);
         // The cell's own text committed unchanged: nothing to write, except on a defining cell (G-PP triage row 8).
         if !all
             && view.table.nodes[row as usize].cells.get(col) == Some(&edit.buffer)
             && !self.defines(&view, row, col)
         {
             self.close_edit(kind);
+            if let Some(key) = below {
+                self.set_cursor(kind, &key);
+            }
             return Outcome::Done;
         }
         // A parse error stays in the field.
@@ -1311,7 +1323,13 @@ impl Whole {
         }
         let rows = if all { view.acted.clone() } else { vec![row] };
         let cells = self.column_cells(&view, &rows, col, &edit.buffer);
-        self.run_gesture(Frame::gesture(GestureKind::Edit, kind, cells), None)
+        let out = self.run_gesture(Frame::gesture(GestureKind::Edit, kind, cells), None);
+        if out == Outcome::Done
+            && let Some(key) = below
+        {
+            self.set_cursor(kind, &key);
+        }
+        out
     }
 
     /// `table.set {kind, column, value, rows?, all?}`: sets a column's cells to a typed text: the listed rows, else the

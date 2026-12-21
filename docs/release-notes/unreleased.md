@@ -103,3 +103,4 @@ change here.
 - behaviour-change: Check project stands at the right end of the command row on every tab, not on Draw alone; on Check, Export PDF stands beside it. The PLC and Fluid workspace buttons and Workshop settings read "PLC", "Fluid" and "Settings" in the bar (their tooltips keep the full name).
 - behaviour-change: A mounted sensor that reaches no input has an **Electrical symbol** row in Properties with the link Draw on an electrical page…, above the Input row's Plug into an input…; drawing it was offered in menus alone.
 - behaviour-change: The Air consumption's last row is **All supplies**, the machine's total, also where there is one supply (window, list page and export); the empty table says it waits for an air supply on a fluid page.
+- behaviour-change: In the tables (Tube table, PLC grid and the others), Enter in a cell commits it and goes to the same column of the next row, as in a valve terminal's positions; it stayed on the row.

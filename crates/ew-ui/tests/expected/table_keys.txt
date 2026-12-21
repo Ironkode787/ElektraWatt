@@ -40,7 +40,7 @@ editor: Escape
 type Z
   table.input {"kind":"strips","text":"Z"}
 editor: Enter
-  table.commit {"kind":"strips"}
+  table.commit {"down":true,"kind":"strips"}
 Shift+Down
   navigator.row {"extend":true,"kind":"strips","step":1}
 type W

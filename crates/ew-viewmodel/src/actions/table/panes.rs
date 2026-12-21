@@ -809,7 +809,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ))),
     )),
     with_params(
-        "kind?:text, all?:bool",
+        "kind?:text, all?:bool, down?:bool",
         hidden(in_navigator(act(
             "table.commit",
             Command,

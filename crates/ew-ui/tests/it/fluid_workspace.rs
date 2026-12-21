@@ -140,6 +140,22 @@ fn the_fluid_workspace_lists_valves_lines_and_tubes_and_edits_a_length() {
         h.query_all_by_label_contains("Source typed").count() >= 1,
         "the length's source is typed"
     );
+    // Enter went down: the next value typed is the second tube's and leaves the first tube's alone.
+    h.event(egui::Event::Text("3100".to_owned()));
+    settle(&mut h);
+    h.key_press(egui::Key::Enter);
+    settle(&mut h);
+    let lengths: Vec<String> = {
+        let nav = h.state().shell().nav(NavKind::Tubes).expect("the tube table");
+        let table = nav.table().expect("its rows");
+        let at = table.columns.iter().position(|c| c.key == "length").expect("Length");
+        nav.visible()
+            .iter()
+            .take(2)
+            .map(|r| table.nodes[r.node as usize].cells[at].clone())
+            .collect()
+    };
+    assert_eq!(lengths, ["2.5 m", "3.1 m"]);
     h.state_mut().shell_mut().shutdown();
 }
 
