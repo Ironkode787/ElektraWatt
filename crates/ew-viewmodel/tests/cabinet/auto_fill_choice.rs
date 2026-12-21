@@ -147,3 +147,23 @@ fn a_script_names_the_devices_or_takes_the_guess() {
     assert!(!in_cabinet(&s, "-201M1"));
     s.shutdown();
 }
+
+/// With every device of the cabinet placed there is nothing to tick: the dialog says so, its Fill cannot be pressed, and
+/// a script is refused in the same words (it was told to tick the devices that go on the rail).
+#[test]
+fn with_nothing_to_offer_the_fill_says_so_and_cannot_be_pressed() {
+    let tmp = Tmp::new("fill-nothing");
+    let mut s = tmp.sample_in(Mode::Gui, true, "902");
+    done(&mut s, "layout.auto_fill_rail", json!({}));
+    let dialog = s.dialog().cloned().expect("the dialog");
+    let spec = ew_viewmodel::dialogs::spec(&dialog, &s);
+    let why = spec.primary.disabled.clone().expect("Fill cannot be pressed");
+    assert!(why.ends_with(" is placed already."), "{why}");
+    assert_eq!(spec.body, [why.clone()]);
+    done(&mut s, "ui.dismiss", json!({}));
+    let Outcome::Failed { message } = s.dispatch("layout.auto_fill_rail", &json!({"order": "dt"})) else {
+        panic!("nothing to place is refused")
+    };
+    assert_eq!(message, why);
+    s.shutdown();
+}

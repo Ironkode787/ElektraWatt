@@ -612,14 +612,14 @@ rule-ew-lay-010 = { $form ->
                *[after] na
             } { $other }
            *[placement] { $other }
-        } op { $rail }.
+        } op { $rail }; verschuif { $device } langs { $rail } of zet hem op een andere rail, en kies daarna Routeren.
         [bracket_outside] De eindsteun { $side ->
             [before] vóór
            *[after] na
         } { $device } steekt { DECIMAL($by) } mm voorbij { $edge ->
             [start] het begin
            *[end] het einde
-        } van { $rail }.
+        } van { $rail }; verschuif { $device } langs { $rail } of zet hem op een andere rail, en kies daarna Routeren.
         [path] het pad van de { $carrier ->
             [rail] rail bij { $at } is geen twee punten op één horizontale of verticale lijn
             [duct] kabelgoot bij { $at } is geen lijn van horizontale en verticale stukken

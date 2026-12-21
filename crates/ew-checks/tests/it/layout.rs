@@ -819,15 +819,15 @@ fn a_bracket_overlapping_a_strip_in_its_run_and_a_placement() {
     assert_eq!(
         messages(&m, "EW-LAY-010"),
         [
-            "The end bracket before +J-E-2416-X1031 overlaps +J-E-2416-K9 on rail 2.",
-            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1031 on rail 2.",
+            "The end bracket before +J-E-2416-X1031 overlaps +J-E-2416-K9 on rail 2; move +J-E-2416-X1031 along rail 2 or to another rail, then Route.",
+            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1031 on rail 2; move +J-E-2416-X1032 along rail 2 or to another rail, then Route.",
         ]
     );
     assert_eq!(
         dutch(&m, "EW-LAY-010"),
         [
-            "De eindsteun vóór +J-E-2416-X1031 overlapt +J-E-2416-K9 op rail 2.",
-            "De eindsteun vóór +J-E-2416-X1032 overlapt +J-E-2416-X1031 op rail 2.",
+            "De eindsteun vóór +J-E-2416-X1031 overlapt +J-E-2416-K9 op rail 2; verschuif +J-E-2416-X1031 langs rail 2 of zet hem op een andere rail, en kies daarna Routeren.",
+            "De eindsteun vóór +J-E-2416-X1032 overlapt +J-E-2416-X1031 op rail 2; verschuif +J-E-2416-X1032 langs rail 2 of zet hem op een andere rail, en kies daarna Routeren.",
         ]
     );
     // Each targets its strip and its placement; the bracket's side and start tell the two apart.
@@ -865,14 +865,14 @@ fn a_bracket_overlapping_another_bracket_and_brackets_past_the_rail_ends() {
     assert_eq!(
         messages(&m, "EW-LAY-010"),
         [
-            "The end bracket after +J-E-2416-X1031 overlaps the end bracket before +J-E-2416-X1032 on rail 2.",
-            "The end bracket after +J-E-2416-X1032 overlaps +J-E-2416-K9 on rail 2.",
-            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-K9 on rail 2.",
+            "The end bracket after +J-E-2416-X1031 overlaps the end bracket before +J-E-2416-X1032 on rail 2; move +J-E-2416-X1031 along rail 2 or to another rail, then Route.",
+            "The end bracket after +J-E-2416-X1032 overlaps +J-E-2416-K9 on rail 2; move +J-E-2416-X1032 along rail 2 or to another rail, then Route.",
+            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-K9 on rail 2; move +J-E-2416-X1032 along rail 2 or to another rail, then Route.",
         ]
     );
     assert_eq!(
         dutch(&m, "EW-LAY-010")[0],
-        "De eindsteun na +J-E-2416-X1031 overlapt de eindsteun vóór +J-E-2416-X1032 op rail 2."
+        "De eindsteun na +J-E-2416-X1031 overlapt de eindsteun vóór +J-E-2416-X1032 op rail 2; verschuif +J-E-2416-X1031 langs rail 2 of zet hem op een andere rail, en kies daarna Routeren."
     );
 
     // -X1031 at s = 4 mm and -X1032 ending at R2's end (570 mm, no overflow of its own): the bracket before -X1031
@@ -881,15 +881,15 @@ fn a_bracket_overlapping_another_bracket_and_brackets_past_the_rail_ends() {
     assert_eq!(
         messages(&m, "EW-LAY-010"),
         [
-            "The end bracket after +J-E-2416-X1032 passes the end of rail 2 by 10 mm.",
-            "The end bracket before +J-E-2416-X1031 passes the start of rail 2 by 6 mm.",
+            "The end bracket after +J-E-2416-X1032 passes the end of rail 2 by 10 mm; move +J-E-2416-X1032 along rail 2 or to another rail, then Route.",
+            "The end bracket before +J-E-2416-X1031 passes the start of rail 2 by 6 mm; move +J-E-2416-X1031 along rail 2 or to another rail, then Route.",
         ]
     );
     assert_eq!(
         dutch(&m, "EW-LAY-010"),
         [
-            "De eindsteun na +J-E-2416-X1032 steekt 10 mm voorbij het einde van rail 2.",
-            "De eindsteun vóór +J-E-2416-X1031 steekt 6 mm voorbij het begin van rail 2.",
+            "De eindsteun na +J-E-2416-X1032 steekt 10 mm voorbij het einde van rail 2; verschuif +J-E-2416-X1032 langs rail 2 of zet hem op een andere rail, en kies daarna Routeren.",
+            "De eindsteun vóór +J-E-2416-X1031 steekt 6 mm voorbij het begin van rail 2; verschuif +J-E-2416-X1031 langs rail 2 of zet hem op een andere rail, en kies daarna Routeren.",
         ]
     );
 }
@@ -921,7 +921,7 @@ fn a_wider_bracket_of_the_following_strip_that_does_not_fit_is_said() {
     };
     assert_eq!(
         messages(&wider(87.2), "EW-LAY-010"),
-        ["The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1031 on rail 2."]
+        ["The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1031 on rail 2; move +J-E-2416-X1032 along rail 2 or to another rail, then Route."]
     );
     assert_eq!(messages(&wider(97.2), "EW-LAY-010"), Vec::<String>::new());
 }
@@ -974,11 +974,11 @@ fn the_run_start_bracket_of_no_width_reads_before_off_the_rail_start() {
         [
             (
                 "bracket_outside:after:-13800000".to_owned(),
-                "The end bracket after +J-E-2416-X1040 passes the start of rail 2 by 13.8 mm.".to_owned()
+                "The end bracket after +J-E-2416-X1040 passes the start of rail 2 by 13.8 mm; move +J-E-2416-X1040 along rail 2 or to another rail, then Route.".to_owned()
             ),
             (
                 "bracket_outside:before:-20000000".to_owned(),
-                "The end bracket before +J-E-2416-X1040 passes the start of rail 2 by 20 mm.".to_owned()
+                "The end bracket before +J-E-2416-X1040 passes the start of rail 2 by 20 mm; move +J-E-2416-X1040 along rail 2 or to another rail, then Route.".to_owned()
             ),
             (
                 "off_rail".to_owned(),
@@ -1009,11 +1009,11 @@ fn brackets_of_no_width_never_share_a_fingerprint_and_overlap_nothing() {
         [
             (
                 "bracket_outside:after:600000000".to_owned(),
-                "The end bracket after +J-E-2416-X1040 passes the end of rail 2 by 30 mm.".to_owned()
+                "The end bracket after +J-E-2416-X1040 passes the end of rail 2 by 30 mm; move +J-E-2416-X1040 along rail 2 or to another rail, then Route.".to_owned()
             ),
             (
                 "bracket_outside:before:600000000".to_owned(),
-                "The end bracket before +J-E-2416-X1040 passes the end of rail 2 by 30 mm.".to_owned()
+                "The end bracket before +J-E-2416-X1040 passes the end of rail 2 by 30 mm; move +J-E-2416-X1040 along rail 2 or to another rail, then Route.".to_owned()
             ),
             (
                 "off_rail".to_owned(),
@@ -1060,10 +1060,10 @@ fn a_rail_of_stacked_strips_gives_one_finding_per_bracket_and_its_bom_line() {
     let m = fx.build();
     let mut expected: Vec<String> = (0..N - 1)
         .map(|i| {
+            let (this, other) = (2000 + i, 2001 + i);
             format!(
-                "The end bracket before +J-E-2416-X{} overlaps the end bracket before +J-E-2416-X{} on rail 2.",
-                2000 + i,
-                2001 + i
+                "The end bracket before +J-E-2416-X{this} overlaps the end bracket before +J-E-2416-X{other} on \
+                 rail 2; move +J-E-2416-X{this} along rail 2 or to another rail, then Route."
             )
         })
         .collect();

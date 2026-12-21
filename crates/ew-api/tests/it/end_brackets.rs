@@ -351,8 +351,8 @@ fn the_run_gives_no_bracket_finding_and_two_moves_give_theirs() {
     assert_eq!(
         bracket_findings(&s),
         pair(
-            "The end bracket before +CAB-X1031 overlaps +CAB-X1021 on rail 3.",
-            "De eindsteun vóór +CAB-X1031 overlapt +CAB-X1021 op rail 3."
+            "The end bracket before +CAB-X1031 overlaps +CAB-X1021 on rail 3; move +CAB-X1031 along rail 3 or to another rail, then Route.",
+            "De eindsteun vóór +CAB-X1031 overlapt +CAB-X1021 op rail 3; verschuif +CAB-X1031 langs rail 3 of zet hem op een andere rail, en kies daarna Routeren."
         )
     );
 
@@ -365,8 +365,8 @@ fn the_run_gives_no_bracket_finding_and_two_moves_give_theirs() {
     assert_eq!(
         bracket_findings(&s),
         pair(
-            "The end bracket after +CAB-X1031 passes the end of rail 3 by 10 mm.",
-            "De eindsteun na +CAB-X1031 steekt 10 mm voorbij het einde van rail 3."
+            "The end bracket after +CAB-X1031 passes the end of rail 3 by 10 mm; move +CAB-X1031 along rail 3 or to another rail, then Route.",
+            "De eindsteun na +CAB-X1031 steekt 10 mm voorbij het einde van rail 3; verschuif +CAB-X1031 langs rail 3 of zet hem op een andere rail, en kies daarna Routeren."
         )
     );
 }
@@ -468,8 +468,8 @@ fn a_growing_strip_pushes_the_items_after_it() {
     assert_eq!(
         bracket_findings(&s),
         pair(
-            "The end bracket after +CAB-X1031 passes the end of rail 3 by 0.8 mm.",
-            "De eindsteun na +CAB-X1031 steekt 0.8 mm voorbij het einde van rail 3."
+            "The end bracket after +CAB-X1031 passes the end of rail 3 by 0.8 mm; move +CAB-X1031 along rail 3 or to another rail, then Route.",
+            "De eindsteun na +CAB-X1031 steekt 0.8 mm voorbij het einde van rail 3; verschuif +CAB-X1031 langs rail 3 of zet hem op een andere rail, en kies daarna Routeren."
         )
     );
 
@@ -480,8 +480,8 @@ fn a_growing_strip_pushes_the_items_after_it() {
     assert_eq!(
         bracket_findings(&s),
         pair(
-            "The end bracket before +CAB-X1031 overlaps +CAB-X1021 on rail 3.",
-            "De eindsteun vóór +CAB-X1031 overlapt +CAB-X1021 op rail 3."
+            "The end bracket before +CAB-X1031 overlaps +CAB-X1021 on rail 3; move +CAB-X1031 along rail 3 or to another rail, then Route.",
+            "De eindsteun vóór +CAB-X1031 overlapt +CAB-X1021 op rail 3; verschuif +CAB-X1031 langs rail 3 of zet hem op een andere rail, en kies daarna Routeren."
         )
     );
 }
@@ -593,8 +593,8 @@ fn a_strip_turned_half_way_pushes_the_items_before_it() {
     assert_eq!(
         bracket_findings(&s),
         pair(
-            "The end bracket before +CAB-X1011 passes the start of rail 3 by 6 mm.",
-            "De eindsteun vóór +CAB-X1011 steekt 6 mm voorbij het begin van rail 3."
+            "The end bracket before +CAB-X1011 passes the start of rail 3 by 6 mm; move +CAB-X1011 along rail 3 or to another rail, then Route.",
+            "De eindsteun vóór +CAB-X1011 steekt 6 mm voorbij het begin van rail 3; verschuif +CAB-X1011 langs rail 3 of zet hem op een andere rail, en kies daarna Routeren."
         )
     );
 
@@ -605,8 +605,8 @@ fn a_strip_turned_half_way_pushes_the_items_before_it() {
     assert_eq!(
         bracket_findings(&s),
         pair(
-            "The end bracket before +CAB-X1021 overlaps +CAB-X1011 on rail 3.",
-            "De eindsteun vóór +CAB-X1021 overlapt +CAB-X1011 op rail 3."
+            "The end bracket before +CAB-X1021 overlaps +CAB-X1011 on rail 3; move +CAB-X1021 along rail 3 or to another rail, then Route.",
+            "De eindsteun vóór +CAB-X1021 overlapt +CAB-X1011 op rail 3; verschuif +CAB-X1021 langs rail 3 of zet hem op een andere rail, en kies daarna Routeren."
         )
     );
 }

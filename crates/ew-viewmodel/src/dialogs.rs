@@ -612,9 +612,12 @@ fn form_spec(form: &crate::shell::FormDialog, model: &Whole) -> DialogSpec {
         );
     }
     let mut primary = DialogButton {
-        // Create enclosure's Create is disabled while its location or part is empty.
+        // Create enclosure's Create is disabled while its location or part is empty, Auto-fill rail's Fill while it
+        // offers no device.
         disabled: match form.action {
             "layout.enclosure_new" => model.lens::<cabinet::State>().enclosure_create_reason(),
+            // Nothing is offered: the Fill that nothing could be ticked for.
+            "layout.auto_fill_rail" => model.lens::<cabinet::State>().fill_cause(),
             _ => None,
         },
         ..DialogButton::new(form.ok_key, DialogAnswer::Submit)
@@ -649,11 +652,11 @@ fn form_spec(form: &crate::shell::FormDialog, model: &Whole) -> DialogSpec {
             },
             // The Auto-fill rail dialog says which devices it fills with, and why there are none.
             match form.action {
-                "layout.auto_fill_rail" => {
-                    std::iter::once(model.lens::<cabinet::State>().fill_devices_text())
-                        .chain(model.lens::<cabinet::State>().fill_cause())
-                        .collect()
-                }
+                // With nothing to offer, the reason alone: the line on the ticks speaks of a table that is not there.
+                "layout.auto_fill_rail" => vec![
+                    (model.lens::<cabinet::State>().fill_cause())
+                        .unwrap_or_else(|| model.lens::<cabinet::State>().fill_devices_text()),
+                ],
                 "layout.enclosure_new" => model.lens::<cabinet::State>().enclosure_form_notes(),
                 "layout.surface_page" => {
                     std::iter::once(strings::text(key!("surface-chooser-text")).to_owned())

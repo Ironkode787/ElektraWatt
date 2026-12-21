@@ -1104,7 +1104,9 @@ impl Area<State> {
             Some(_) => return failed(key!("error-bad-param"), &["devices"]),
         };
         if devices.is_empty() {
-            let message = strings::text(key!("reason-fill-none")).to_owned();
+            // With nothing offered there is nothing to tick: say what waits (nothing), else ask for a tick.
+            let message =
+                (self.fill_cause()).unwrap_or_else(|| strings::text(key!("reason-fill-none")).to_owned());
             return self.form_failed(ACTION, message);
         }
         let rail = match given("rail") {

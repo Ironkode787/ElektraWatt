@@ -612,14 +612,14 @@ rule-ew-lay-010 = { $form ->
                *[after] after
             } { $other }
            *[placement] { $other }
-        } on { $rail }.
+        } on { $rail }; move { $device } along { $rail } or to another rail, then Route.
         [bracket_outside] The end bracket { $side ->
             [before] before
            *[after] after
         } { $device } passes the { $edge ->
             [start] start
            *[end] end
-        } of { $rail } by { DECIMAL($by) } mm.
+        } of { $rail } by { DECIMAL($by) } mm; move { $device } along { $rail } or to another rail, then Route.
         [path] the path of the { $carrier ->
             [rail] rail at { $at } is not two points on one horizontal or vertical line
             [duct] duct at { $at } is not a line of horizontal and vertical segments
