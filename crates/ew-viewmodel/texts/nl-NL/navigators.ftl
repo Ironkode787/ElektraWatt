@@ -71,6 +71,7 @@ empty-nav-fluid = Nog geen slangen
 empty-nav-tubes = Nog geen slangen
 empty-nav-media = Nog geen media
 empty-nav-air = Nog geen cilinders, grijpers of aandrijvingen
+empty-nav-air-text = Wacht op een persluchtaansluiting op een fluïdumpagina en de cilinders die zij voedt.
 empty-nav-actuators = Nog geen cilinders, grijpers of aandrijvingen
 empty-nav-potentials = Nog geen potentialen
 empty-nav-ips = Nog geen onderbrekingspunten

@@ -75,6 +75,7 @@ empty-nav-fluid = No tubes yet
 empty-nav-tubes = No tubes yet
 empty-nav-media = No media yet
 empty-nav-air = No cylinders, grippers or drives yet
+empty-nav-air-text = It waits for an air supply drawn on a fluid page and the cylinders it feeds.
 empty-nav-actuators = No cylinders, grippers or drives yet
 empty-nav-potentials = No potentials yet
 empty-nav-ips = No interruption points yet

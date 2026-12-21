@@ -136,7 +136,10 @@ fn the_samples_cylinders_read_force_and_air_once_a_medium_reaches_them_and_their
     let sheet = s.property_sheet(&[m1.as_uuid()]);
     assert_eq!(
         sheet_text(&sheet, "device/derived.air.why").as_deref(),
-        Some("No medium reaches -201M1's ports: give the air supply its medium (its Properties, Medium)")
+        Some(
+            "No medium reaches -201M1's ports: give its air supply the medium (the supply's Properties, Medium); \
+             without one, draw an air supply on a fluid page"
+        )
     );
     let table = s.navigator_table(NavKind::Actuators);
     let before = row(&table, "-201M1");
@@ -249,6 +252,13 @@ fn the_air_consumption_lists_a_supply_its_cylinders_and_its_leakage_in_the_repor
         .position(|n| n.badges.iter().any(|b| b == "leakage"))
         .expect("the leakage row");
     assert!(at("-201M2") < leakage);
+    // The machine's total is the last row, with one supply too: its own total stands in its head, out of sight below a
+    // long supply.
+    assert_eq!(rows.last().map(|n| n.label.as_str()), Some("All supplies"));
+    assert_eq!(
+        cell(&table, rows[rows.len() - 1], "air_min"),
+        cell(&table, rows[supply], "air_min")
+    );
     // The supply's row stands for its medium, so a click highlights its zones as the Medium table's row does.
     let medium: Vec<Uuid> = s
         .query()

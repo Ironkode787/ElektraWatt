@@ -155,8 +155,8 @@ fn cylinder_text(a: &ActuatorAir) -> Option<Text> {
 /// The air consumption (doc 11 §8.2, FR-FLU-044): per supply (a pneumatic medium, in natural order of its name) its
 /// header (a heading row: the medium, its pressure, its total and where it is defined), its actuators in natural tag
 /// order (each counted one's figures, each other's why in Note), its leakage row and its units' rows (part, nominal
-/// flow, the air passed and its share); with two supplies or more All supplies; then the heading No medium with the
-/// actuators no pressure reaches; then the four notes, which print across the table at its end.
+/// flow, the air passed and its share); then the heading No medium with the actuators no pressure reaches; then, with
+/// any supply, All supplies, the sum of their totals; then the four notes, which print across the table at its end.
 #[derive(Clone, Copy, Debug)]
 pub struct AirConsumption;
 
@@ -201,24 +201,6 @@ impl ReportKindDef for AirConsumption {
         for s in &air.supplies {
             supply_rows(q, &mut set, &air, s);
         }
-        if air.supplies.len() > 1 {
-            let total: i64 = air.supplies.iter().map(|s| s.total).sum();
-            let mut cells = vec![Cell::Empty; set.columns.len()];
-            put(
-                &set.columns,
-                &mut cells,
-                "consumer",
-                ml_cell(in_languages(&text!("air-all-supplies"))),
-            );
-            let all = if air.supplies.iter().all(|s| s.counted == 0) {
-                dash()
-            } else {
-                air_total(total, air.supplies.iter().any(|s| s.approx))
-            };
-            put(&set.columns, &mut cells, "air_min", all);
-            set.rows
-                .push(Row::data(RowId(vec![RowKey::Name(ALL.to_owned())]), cells));
-        }
         if !air.no_medium.is_empty() {
             let mut cells = vec![Cell::Empty; set.columns.len()];
             put(
@@ -239,6 +221,26 @@ impl ReportKindDef for AirConsumption {
                     set.rows.push(actuator_row(q, &set.columns, a));
                 }
             }
+        }
+        // The machine's total, the table's last row: with one supply too, whose own total stands in its head, above
+        // the fold of a long supply.
+        if !air.supplies.is_empty() {
+            let total: i64 = air.supplies.iter().map(|s| s.total).sum();
+            let mut cells = vec![Cell::Empty; set.columns.len()];
+            put(
+                &set.columns,
+                &mut cells,
+                "consumer",
+                ml_cell(in_languages(&text!("air-all-supplies"))),
+            );
+            let all = if air.supplies.iter().all(|s| s.counted == 0) {
+                dash()
+            } else {
+                air_total(total, air.supplies.iter().any(|s| s.approx))
+            };
+            put(&set.columns, &mut cells, "air_min", all);
+            set.rows
+                .push(Row::data(RowId(vec![RowKey::Name(ALL.to_owned())]), cells));
         }
         for (i, note) in notes().iter().enumerate() {
             let mut cells = vec![Cell::Empty; set.columns.len()];

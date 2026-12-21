@@ -160,8 +160,8 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   counted: no piston diameter and stroke · Edit part…"), its **leakage row** ("Leakage 10 %", its allowance in
   Air/min; Enter or a double click opens Fluid settings…, a click selects it as any row) and its **unit rows** (tag,
   part, Nominal flow, the flow it passes in Air/min, its share in Note, the warning colour and triangle above
-  100 %); after the last supply, when there are two or more, **All supplies** ("Alle voedingen") with the sum of their
-  totals; then **No medium**. While a supply counts no actuator, its total, its leakage and the flow of a unit that
+  100 %); then **No medium**; then, last, with any supply, **All supplies** ("Alle voedingen") with the sum of their
+  totals, also where there is one: its own total stands at the head of a group that may be scrolled away. While a supply counts no actuator, its total, its leakage and the flow of a unit that
   passes nothing read "—", as its Consumption in the Medium table does. A header click does not sort (the tooltip:
   "In the order of the report"); the filter keeps a supply's row, its leakage row and its unit rows with any of its rows that match (the units pass the
   supply's whole flow, so they stay beside the one actuator a filter finds), No medium's heading with its matching

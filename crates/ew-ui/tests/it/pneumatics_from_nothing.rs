@@ -745,6 +745,19 @@ fn the_fluid_panels_table_lists_the_tubes_and_says_tube() {
     d.shell_mut().shutdown();
 }
 
+/// The empty Air consumption says what it waits for: an air supply on a fluid page.
+#[test]
+fn the_empty_air_consumption_says_it_waits_for_an_air_supply() {
+    let tmp = Tmp::new();
+    let mut d = fluid_page(&tmp);
+    assert_eq!(d.shell_mut().dispatch("fluid.air", &json!({})), Outcome::Done);
+    d.input(&Input::Hover { at: (1000, 600) });
+    d.settle();
+    let waits = "It waits for an air supply drawn on a fluid page and the cylinders it feeds.";
+    assert!(d.texts().iter().any(|t| t == waits), "{:?}", d.texts());
+    d.shell_mut().shutdown();
+}
+
 /// Places the starter symbol the symbol browser finds for `filter` at each of `points`, then Escape.
 fn place_from_browser(d: &mut Driver, filter: &str, points: &[(i64, i64)]) {
     d.input(&click(d.find("Symbol").unwrap()));

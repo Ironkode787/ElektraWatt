@@ -190,8 +190,8 @@ The air each supply gives, in the bottom dock of the [Fluid workspace](../../how
 **Fluid ▸ Lists ▸ Air consumption** and from the arrow of **Actuators** on the Fluid tab: per supply its row (the
 medium, its pressure, its total and the port it comes from), its cylinders with their part, pressure, cycles per
 minute and air, the **Leakage** row (the allowance of Fluid settings…; `Enter` opens it) and its service units with
-the air each passes and its share of the unit's nominal flow, in the warning colour above 100 %. **All supplies** sums
-two supplies or more; **No medium** lists the cylinders no medium reaches. A cylinder its part gives no sizes for is
+the air each passes and its share of the unit's nominal flow, in the warning colour above 100 %. **No medium** lists
+the cylinders no medium reaches; the last row, **All supplies**, is the total of the supplies. A cylinder its part gives no sizes for is
 listed, not counted: **Edit part…** in its Note opens Parts at the size it lacks. The rows keep the order of the
 report; nothing is typed here. Under the grid stands the first of the notes, all of them in its tooltip.
 **Output ▸ Report block…** prints it as the report **Air consumption**.
