@@ -314,7 +314,7 @@ impl NavigatorPane {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.spacing_mut().item_spacing.x = t.space_2;
                             if let Some(nav) = table_nav {
-                                crate::nav_table::chooser(ui, shell, nav, events);
+                                crate::nav_table::chooser(ui, nav, events);
                             }
                             // The tube table's Propose fittings… between the filter and Columns (doc 11 §7): a Subtle
                             // button with its icon and words, greyed with its reason.

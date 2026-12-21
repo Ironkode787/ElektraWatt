@@ -163,7 +163,7 @@ fn with_nothing_to_offer_the_fill_says_so_and_cannot_be_pressed() {
     let spec = ew_viewmodel::dialogs::spec(&dialog, &s);
     let why = spec.primary.disabled.clone().expect("Fill cannot be pressed");
     assert!(why.ends_with(" is placed already."), "{why}");
-    assert_eq!(spec.body, [why.clone()]);
+    assert_eq!(spec.body, std::slice::from_ref(&why));
     done(&mut s, "ui.dismiss", json!({}));
     let Outcome::Failed { message } = s.dispatch("layout.auto_fill_rail", &json!({"order": "dt"})) else {
         panic!("nothing to place is refused")
