@@ -383,25 +383,26 @@ pub struct CylinderData {
 impl CylinderData {
     /// The piston diameter and the stroke, in millimetres, that a cylinder's type reads (doc 07 §5.14.3), the one rule
     /// Parts and the EDZ import read a type by: split at its hyphens, the first group holds a letter (the series), and
-    /// the first later group that is a whole number above zero and the group right after it, a whole number above zero
-    /// too, are the piston diameter and the stroke, leading zeros read (`CY-32-100-PPV-A` reads 32 and 100,
-    /// `CY-S-10-25-P` 10 and 25). A type with no such pair reads nothing, never a wrong pair: `ABC32-100Z` (the piston
-    /// inside the series), `XY-S032-0100` (one whole number).
+    /// of the later groups exactly two are whole numbers, side by side and above zero: the piston diameter and the
+    /// stroke, leading zeros read (`CY-32-100-PPV-A` reads 32 and 100, `CY-S-10-25-P` 10 and 25). Any other type reads
+    /// nothing, never a wrong pair: `ABC32-100Z` (the piston inside the series), `XY-S032-0100` (one whole number),
+    /// `XY-40-16-160-A` (three, and no telling which is which).
     #[must_use]
     pub fn sizes_of_type(text: &str) -> Option<(u32, u32)> {
-        let whole = |g: &str| {
-            (!g.is_empty() && g.bytes().all(|b| b.is_ascii_digit()))
-                .then(|| g.parse::<u32>().ok())
-                .flatten()
-                .filter(|n| *n > 0)
-        };
         let mut groups = text.trim().split('-');
         if !groups.next()?.chars().any(char::is_alphabetic) {
             return None;
         }
-        let piston = groups.by_ref().find_map(whole)?;
-        let stroke = whole(groups.next()?)?;
-        Some((piston, stroke))
+        let numbers: Vec<(usize, &str)> = groups
+            .enumerate()
+            .filter(|(_, g)| !g.is_empty() && g.bytes().all(|b| b.is_ascii_digit()))
+            .collect();
+        let [(at, piston), (next, stroke)] = numbers[..] else {
+            return None;
+        };
+        let whole = |g: &str| g.parse::<u32>().ok().filter(|n| *n > 0);
+        (next == at + 1).then_some(())?;
+        Some((whole(piston)?, whole(stroke)?))
     }
 }
 

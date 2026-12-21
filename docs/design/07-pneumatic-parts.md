@@ -232,10 +232,11 @@ clamp of the plug they take (screw, 0.5 to 1.5 mm², one wire), so that they sta
 1. **Where.** The Identity field **Type** (Type), which is what a maker's data sheet calls it beside the part number;
    where Type is empty, the part number is read in its place (a maker whose number is the type).
 2. **What reads.** One rule, built in, with no table and no setting: split at its hyphens, the type's first group
-   holds a letter (the series), and the first two later groups, one right after the other, that are whole numbers
-   above zero are the piston diameter and the stroke in millimetres, leading zeros read (0100 is 100). CY-32-100-PPV-A
-   reads 32 and 100; CY-S-10-25-P reads 10 and 25 (S is passed); a type with no such pair reads nothing: ABC32-100Z
-   (the piston inside the series) and XY-S032-0100 (one whole number) give no reading, never a wrong one.
+   holds a letter (the series), and of the later groups exactly two are whole numbers, one right after the other and
+   above zero: the piston diameter and the stroke in millimetres, leading zeros read (0100 is 100). CY-32-100-PPV-A
+   reads 32 and 100; CY-S-10-25-P reads 10 and 25 (S is passed). Any other type reads nothing: ABC32-100Z (the piston
+   inside the series) and XY-S032-0100 (one whole number) give no reading, and so does XY-40-16-160-A, whose three
+   numbers do not say which is which. A field is filled only where the code leaves no doubt, never wrongly.
 3. **Only a cylinder.** The reading is made on a part of the kind Cylinder alone (rule 3), never on a gripper or a
    rotary drive, whose second number is a jaw stroke or an angle, nor on another kind.
 4. **When.** When the Type (or the part number read in its place) is changed, at each change the sheet is given, and

@@ -25,6 +25,9 @@ fn a_type_with_no_such_pair_reads_nothing() {
         "CY-32",
         "",
         "AB40-250",
+        // A third number: which two are the piston and the stroke cannot be told.
+        "XY-40-16-160-A",
+        "XY-32-100-A-2",
     ] {
         assert_eq!(CylinderData::sizes_of_type(code), None, "{code}");
     }
