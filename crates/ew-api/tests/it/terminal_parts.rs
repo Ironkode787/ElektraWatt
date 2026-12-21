@@ -289,58 +289,109 @@ fn proposed(s: &Session) -> (Vec<(Uuid, bool)>, Vec<String>) {
     (ends, proposal.listed.into_iter().map(|(port, _)| port).collect())
 }
 
+/// VT-32 of 12 positions in two parts, 1 to 8 on 201 and 9 to 12 on 202, a valve on each position, tubes numbered per
+/// page, and a cylinder on 201 with a tube to each of its ports from position 8's valve.
+struct Cut {
+    s: Session,
+    terminal: Uuid,
+    pages: [Uuid; 2],
+    valve8: Id<ew_schema::Function>,
+    device8: Id<ew_schema::Device>,
+    cylinder: Uuid,
+    lines: Vec<String>,
+}
+
+impl Cut {
+    fn new(seed: u64) -> Cut {
+        let mut s = project(seed);
+        run(
+            &mut s,
+            "project.settings.set",
+            json!({"member": "fluid", "value": {"line_tags": "page_counter"}}),
+        )
+        .expect("tags");
+        let t = place_vt32(&mut s, 12);
+        let p201 = fluid_page(&s);
+        draw_parts(&mut s, t, &[(1, Some(p201)), (9, None)]).expect("two parts");
+        let p202 = page_of(&s, "202");
+        let v = valve(&s);
+        let rows: Vec<(u32, Value)> = (1..=12).map(|p| (p, v.clone())).collect();
+        set_positions(&mut s, t, &rows).expect("filled");
+        let (valve8, device8) = valve_at(&s, t, 8);
+        assert_eq!(drawn_on(&s, valve8), ["201"]);
+        let cylinder = place_cylinder(&mut s, p201);
+        let mut lines = Vec::new();
+        for (port, end) in [("2", 0u16), ("4", 1u16)] {
+            let idx = cp(&s, valve8, port);
+            lines.push(draw_tube(&mut s, p201, (valve8.as_uuid(), idx), (cylinder, end)));
+        }
+        Cut {
+            s,
+            terminal: t,
+            pages: [p201, p202],
+            valve8,
+            device8,
+            cylinder,
+            lines,
+        }
+    }
+
+    /// Position 8's valve moved to 202 (`first` 8) or back to 201 (`first` 9), by where the second part begins.
+    fn cut_at(&mut self, first: u32) -> ew_api::Receipt {
+        let [p201, p202] = self.pages;
+        let parts = [(1, Some(p201)), (first, Some(p202))];
+        draw_parts(&mut self.s, self.terminal, &parts).expect("the cut moved by one")
+    }
+}
+
+/// A cylinder of its own on `page`: its function.
+fn place_cylinder(s: &mut Session, page: Uuid) -> Uuid {
+    let key = "ew.iso.cylinder-double-acting@qet10";
+    let copies = s.starter_embed(key).map_or_else(Vec::new, |c| c.copies);
+    let symbol = s.starter_symbol_copy(key).expect("the cylinder");
+    let r = run(
+        s,
+        "device.place",
+        json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [24 * STEP, 30 * STEP],
+            "target": {"new_device": {"letter": "M"}}, "copies": copies}),
+    )
+    .expect("the cylinder");
+    r.created
+        .iter()
+        .find(|k| k.0 == ew_schema::Kind::Function)
+        .map(|k| k.1.as_uuid())
+        .expect("its function")
+}
+
+/// A tube on `page` between two connection points: its line.
+fn draw_tube(s: &mut Session, page: Uuid, a: (Uuid, u16), b: (Uuid, u16)) -> String {
+    let r = run(
+        s,
+        "connection.draw",
+        json!({"a": {"cp": {"function": a.0.to_string(), "idx": a.1}},
+            "b": {"cp": {"function": b.0.to_string(), "idx": b.1}}, "page": page.to_string(),
+            "kind": {"fluid": {}}}),
+    )
+    .expect("a tube");
+    r.outcome.primary.expect("the line").1.to_string()
+}
+
 /// Rule 9 and the fault of a cut: position 8's valve moved to 202 by a cut moved by one stands in its cell there, its
 /// two tubes to the cylinder on 201 kept through pairs of interruption points; each tube is still one, its typed
 /// length summed unchanged and each fitting counted once, the new line numbered on 202 and the line said; moved back,
 /// each pair goes and the line ends at the valve's port again.
 #[test]
 fn a_cut_moved_by_one_keeps_the_valves_tubes_through_pairs() {
-    let mut s = project(2303);
-    run(
-        &mut s,
-        "project.settings.set",
-        json!({"member": "fluid", "value": {"line_tags": "page_counter"}}),
-    )
-    .expect("tags");
-    let t = place_vt32(&mut s, 12);
-    let p201 = fluid_page(&s);
-    draw_parts(&mut s, t, &[(1, Some(p201)), (9, None)]).expect("two parts");
-    let p202 = page_of(&s, "202");
-    let v = valve(&s);
-    let rows: Vec<(u32, Value)> = (1..=12).map(|p| (p, v.clone())).collect();
-    set_positions(&mut s, t, &rows).expect("filled");
-    let (valve8, device8) = valve_at(&s, t, 8);
-    assert_eq!(drawn_on(&s, valve8), ["201"]);
-    // A cylinder on 201 with two tubes from position 8's valve, typed lengths and a fitting at each end of one.
-    let key = "ew.iso.cylinder-double-acting@qet10";
-    let copies = s.starter_embed(key).map_or_else(Vec::new, |c| c.copies);
-    let symbol = s.starter_symbol_copy(key).expect("the cylinder");
-    let r = run(
-        &mut s,
-        "device.place",
-        json!({"page": p201.to_string(), "symbol": symbol.to_string(), "pos": [24 * STEP, 30 * STEP],
-            "target": {"new_device": {"letter": "M"}}, "copies": copies}),
-    )
-    .expect("the cylinder");
-    let cylinder = r
-        .created
-        .iter()
-        .find(|k| k.0 == ew_schema::Kind::Function)
-        .map(|k| k.1)
-        .expect("its function");
-    let mut lines = Vec::new();
-    for (port, end) in [("2", 0u16), ("4", 1u16)] {
-        let idx = cp(&s, valve8, port);
-        let r = run(
-            &mut s,
-            "connection.draw",
-            json!({"a": {"cp": {"function": valve8.to_string(), "idx": idx}},
-                "b": {"cp": {"function": cylinder.to_string(), "idx": end}}, "page": p201.to_string(),
-                "kind": {"fluid": {}}}),
-        )
-        .expect("a tube");
-        lines.push(r.outcome.primary.expect("the line").1.to_string());
-    }
+    // A typed length and a fitting at each end of one of the two tubes.
+    let Cut {
+        mut s,
+        terminal: t,
+        pages: [p201, p202],
+        valve8,
+        device8,
+        lines,
+        ..
+    } = Cut::new(2303);
     run(
         &mut s,
         "fluid.length.set",
@@ -405,6 +456,145 @@ fn a_cut_moved_by_one_keeps_the_valves_tubes_through_pairs() {
         "{:?}",
         notices(&r)
     );
+}
+
+/// Rule 9: what a person set for a tube through a pair, on the line the lists name it by, is there when the tube is
+/// drawn whole again: its length, its tube, the fitting at the valve and a number of his own.
+#[test]
+fn a_tube_drawn_whole_again_keeps_what_was_set_on_it_while_it_ran_through_a_pair() {
+    let mut c = Cut::new(2316);
+    c.cut_at(8);
+    let parts: Vec<Value> = ["EW-GEN-TUB-8", "EW-GEN-FIT-6"]
+        .into_iter()
+        .map(|p| {
+            let id = library_part(&c.s, p);
+            let copies = c.s.module_part_copies(id);
+            run(&mut c.s, "library.embed", json!({"copies": copies})).expect(p);
+            json!({"copy": id.to_string()})
+        })
+        .collect();
+    let port = ew_schema::Endpoint::Cp(c.valve8, cp(&c.s, c.valve8, "2"));
+    let near = {
+        let q = c.s.query();
+        q.connections()
+            .iter()
+            .find(|(_, l)| l.a == port || l.b == port)
+            .map(|(id, l)| (id.to_string(), l.a == port))
+            .expect("the line at the valve")
+    };
+    let fitting = if near.1 { "fitting_a" } else { "fitting_b" };
+    for (path, value) in [
+        ("tube_length", json!(7_000_000_000i64)),
+        ("tube_part", parts[0].clone()),
+        (fitting, parts[1].clone()),
+        ("number", json!({"frozen": "GRIP-1"})),
+    ] {
+        run(
+            &mut c.s,
+            "fields.set",
+            json!({"kind": "connection", "targets": [near.0], "path": path, "value": value}),
+        )
+        .expect(path);
+    }
+    let valve8 = c.valve8;
+    let named = |s: &Session| {
+        let q = s.query();
+        let rows = q.get::<ew_derive::TubeRows>(());
+        let r = rows.iter().find(|r| r.tag == "GRIP-1").expect("the tube by its number");
+        let port = ew_derive::cp_label(&q, ew_derive::CpRef::new(valve8, cp(s, valve8, "2")));
+        let end = [&r.from, &r.to].into_iter().find(|e| e.text == port).expect("at the valve");
+        (
+            r.constituents.len(),
+            r.length,
+            r.props.od.as_ref().map(|o| o.value.0),
+            end.fitting.is_some(),
+        )
+    };
+    let set = |lines| (lines, TubeLength::Typed(ew_units::Nm(7_000_000_000)), Some(8_000_000), true);
+    assert_eq!(named(&c.s), set(2));
+    c.cut_at(9);
+    assert_eq!(drawn_on(&c.s, c.valve8), ["201"]);
+    assert_eq!(named(&c.s), set(1), "drawn whole again");
+}
+
+/// Rule 9: a pair whose source has another target is not taken away with the tube of the valve that goes back: the
+/// other target keeps its source, the valve's own target goes along with it, and the step says so. Moved on to a third
+/// page, the valve keeps the pair likewise.
+#[test]
+fn a_pair_that_feeds_another_place_stays_when_the_valve_goes_back() {
+    let mut c = Cut::new(2317);
+    c.cut_at(8);
+    let points = |s: &Session| -> Vec<(Uuid, String, bool, String)> {
+        let q = s.query();
+        q.functions()
+            .iter()
+            .filter_map(|(id, f)| match &f.kind {
+                ew_schema::FunctionKind::Ip(i) => Some((
+                    id.as_uuid(),
+                    i.name.to_string(),
+                    i.direction == ew_schema::IpDirection::Source,
+                    drawn_on(s, id).concat(),
+                )),
+                _ => None,
+            })
+            .collect()
+    };
+    // The pair of the first tube, fed on to a second cylinder on 202.
+    let name = points(&c.s)[0].1.clone();
+    let symbol = c.s.starter_symbol_copy("ew.iso.ip-target@qet10").expect("the target");
+    let r = run(
+        &mut c.s,
+        "ip.place",
+        json!({"page": c.pages[1].to_string(), "symbol": symbol.to_string(), "pos": [50 * STEP, 20 * STEP],
+            "name": name, "direction": "target"}),
+    )
+    .expect("the second target");
+    let second = r
+        .created
+        .iter()
+        .find(|k| k.0 == ew_schema::Kind::Function)
+        .map(|k| k.1.as_uuid())
+        .expect("its function");
+    let other = place_cylinder(&mut c.s, c.pages[1]);
+    draw_tube(&mut c.s, c.pages[1], (second, 0), (other, 0));
+    let r = c.cut_at(9);
+    assert_eq!(drawn_on(&c.s, c.valve8), ["201"]);
+    let now = points(&c.s);
+    assert!(
+        now.iter().any(|p| p.0 == second) && now.iter().any(|p| p.1 == name && p.2 && p.3 == "201"),
+        "the source and its second target stay: {now:?}"
+    );
+    let said = notices(&r);
+    let port = {
+        let q = c.s.query();
+        ew_derive::cp_label(&q, ew_derive::CpRef::new(c.valve8, cp(&c.s, c.valve8, "2")))
+    };
+    assert!(
+        said.contains(&format!(
+            "the tube at {port} keeps the pair {name}: its source has another target too"
+        )),
+        "{said:?}"
+    );
+    let feeds = |a: Uuid, b: Uuid| {
+        let q = c.s.query();
+        let at = |f: Uuid| ew_model::EndpointKey::Cp(Id::from_uuid(f), 0);
+        let nets = q.get::<ew_derive::FluidNets>(());
+        nets.net_of(at(a)).map(|n| n.id) == nets.net_of(at(b)).map(|n| n.id)
+    };
+    assert!(feeds(c.cylinder, other), "both cylinders at the one line still");
+    c.cut_at(8);
+    let p201 = c.pages[0];
+    draw_parts(&mut c.s, c.terminal, &[(1, Some(p201)), (8, None)]).expect("the second part on a third page");
+    assert_eq!(drawn_on(&c.s, c.valve8), ["203"]);
+    let valve = c.valve8.as_uuid();
+    let q = c.s.query();
+    let nets = q.get::<ew_derive::FluidNets>(());
+    let net = |f: Uuid, i: u16| {
+        let at = ew_model::EndpointKey::Cp(Id::from_uuid(f), i);
+        nets.net_of(at).map(|n| n.id)
+    };
+    assert_eq!(net(valve, cp(&c.s, c.valve8, "2")), net(c.cylinder, 0));
+    assert_eq!(net(valve, cp(&c.s, c.valve8, "4")), net(c.cylinder, 1));
 }
 
 /// Rule 11: a count raised past the last part's room flows on onto the new page given, the parts before keeping

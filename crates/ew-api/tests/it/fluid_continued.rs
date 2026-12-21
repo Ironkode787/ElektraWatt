@@ -153,11 +153,12 @@ fn a_fluid_line_continued_across_pages_is_one_tube() {
         "fluid.length.set",
         json!({"lines": [line], "length": 1_500_000_000}),
     );
-    assert_eq!(
-        tube_list(&s)[0]["Source"],
-        "missing",
-        "the other line has no length yet"
-    );
+    let length = |s: &Session| {
+        let row = &tube_list(s)[0];
+        (row["Length"].clone(), row["Source"].clone())
+    };
+    let typed = |m: &str| (m.to_owned(), "typed".to_owned());
+    assert_eq!(length(&s), typed("1.5 m"), "typed on one line, the whole tube's");
     s.undo(&Origin::Gui).expect("undo");
     s.redo(&Origin::Gui).expect("redo");
     let source_line: Vec<String> = {
@@ -173,11 +174,7 @@ fn a_fluid_line_continued_across_pages_is_one_tube() {
         "fluid.length.set",
         json!({"lines": source_line, "length": 500_000_000}),
     );
-    let rows = tube_list(&s);
-    assert_eq!(
-        (rows[0]["Length"].as_str(), rows[0]["Source"].as_str()),
-        ("2 m", "typed")
-    );
+    assert_eq!(length(&s), typed("0.5 m"), "typed on the other line, in its place");
     s.undo(&Origin::Gui).expect("undo");
-    assert_eq!(tube_list(&s)[0]["Source"], "missing");
+    assert_eq!(length(&s), typed("1.5 m"));
 }

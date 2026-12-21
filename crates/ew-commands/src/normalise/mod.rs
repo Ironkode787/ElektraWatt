@@ -21,6 +21,7 @@
 //! | 8 | `junction_cleanup` | A junction left with two connections dissolves into one; with one, it is removed together with that connection; with none, it is removed (CI-04) |
 //! | 8a | `own_values` | A transaction that changed the wiring puts every wire's own values (doc 13 §2.3) back with its wire, from the states before and after: a wire with the same two clamps keeps its values; a wire cut or joined keeps what divides and each end with its clamp, but no typed length; each value stands once, where the wire reads it |
 //! | 12 | `wire_numbering` | A transaction that changed the wiring or brought a wire to another page stores each wire's number on its carrier (doc 08 §5.3): a wire keeps its number through edits, a cut keeps it on the From part, a join keeps a number of one's own else the lower, a wire that arrives keeps its counter where free, and a new wire takes one above the highest counter of its page |
+//! | 12a⁰ | `tube_values` | N-FL-7: a tube's own values (its typed length, its tube, its line kind, a number of one's own, the fittings at its ends) follow the tube over its lines, from the tubes before and after: a value changed on one line is the tube's, a line that goes leaves them to the lines that stay, a joined tube has the sum of typed lengths only, a cut one none; what goes is said (doc 11 §4.2) |
 //! | 12a | `tube_tags` | N-FL-5: under the line-tag scheme `page_counter`, a fluid line of the transaction without a counter, or with one another fluid line of its page holds, gets the lowest free counter of its page; without a scheme a new fluid line has none (doc 11 §4.2) |
 //! | 13 | `solenoid_binding` | N2: a valve added to or moved within a module whose part has a solenoid-position map, or a new channel of such a module, binds the declared coil to the channel the map assigns when both are free (doc 10 §3.3, FR-PLC-051) |
 //! | 14 | `module_pin_binding` | N3: a new unbound channel of a module whose part has a channel → pin map binds the module pin (doc 10 §3.3) |
@@ -71,6 +72,7 @@ mod stale_hole_choices;
 mod steps_on_open;
 mod terminal_levels;
 mod tube_tags;
+mod tube_values;
 pub(crate) mod valve_functions;
 mod wire_numbering;
 
@@ -102,6 +104,7 @@ pub use stale_hole_choices::StaleHoleChoices;
 pub use steps_on_open::steps_on_open;
 pub use terminal_levels::{LEVEL_NOTICE, TerminalLevels, next_number, number_levels};
 pub use tube_tags::TubeTags;
+pub use tube_values::TubeValues;
 pub use valve_functions::ValveFunctions;
 pub use wire_numbering::{WireNumbering, number_on_open};
 
@@ -141,6 +144,7 @@ pub fn registry() -> Vec<Box<dyn Normaliser>> {
         Box::new(JunctionCleanup),
         Box::new(OwnValues),
         Box::new(WireNumbering),
+        Box::new(TubeValues),
         Box::new(TubeTags),
         Box::new(SolenoidBinding),
         Box::new(ModulePinBinding),

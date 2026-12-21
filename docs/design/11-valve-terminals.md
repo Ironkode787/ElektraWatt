@@ -371,8 +371,13 @@ valve is seated in the part that holds its position.
      het paar IP-3 en staat in de lijsten als 202.4.";
    - whose line runs through such a pair to an end on the page the valve goes to is drawn whole there again: the
      pair and the line at the valve's side go, and the far line ends at the valve's port with its own number, its
-     route dropped for Route to draw. "Tube 202.4 to -201M8:A is drawn whole on 201 again: the pair IP-3 goes." /
-     "Slang 202.4 naar -201M8:A is weer heel getekend op 201: het paar IP-3 vervalt."
+     route dropped for Route to draw; what was set on the tube, its length, its tube, a number of one's own and the
+     valve end's fitting, stays with it ([11](11-concepts-rules.md) §2.4 rule 9). "Tube 202.4 to -201M8:A is drawn
+     whole on 201 again: the pair IP-3 goes." / "Slang 202.4 naar -201M8:A is weer heel getekend op 201: het paar IP-3 vervalt.";
+   - whose pair has another target, a supply taken to a second place, keeps the pair, which would leave that place
+     without a source: the target point at the valve's port goes along with the valve. "The tube at -201K1-Q8:2 keeps
+     the pair IP-3: its source has another target too." / "De slang aan -201K1-Q8:2 houdt het paar IP-3: de bron heeft
+     nog een doel." A target point at the port goes along likewise where the valve goes on to a third page.
 
    The cylinder stays where it is drawn, and so do its sensors and their marks. An actuator's column drawn from a
    cell (Drive a cylinder, [§7](11-algorithms-outputs.md#7-ui-and-ux-touchpoints)) stands above the cell on the page

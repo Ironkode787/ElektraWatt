@@ -15,7 +15,7 @@ use ew_model::EndpointKey;
 use ew_rds::Aspect;
 use ew_schema::{
     Channel, Connection, ConnectionKind, Device, DeviceKind, DeviceState, FluidPortRole, Function, Junction,
-    LengthSource, LineKind, LineTagScheme, Medium, MediumDef, NumberSpec, Page, Part, StructureNode,
+    LineKind, LineTagScheme, Medium, MediumDef, NumberSpec, Page, Part, StructureNode,
 };
 use ew_units::Nm;
 
@@ -84,7 +84,7 @@ pub struct TubeEnd {
 /// A tube's length (doc 11 §2.4 rule 5, §5.4), first match wins.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TubeLength {
-    /// The sum of its lines' typed lengths, each of its lines having one.
+    /// The length typed for it ([`crate::set_on_tube`]).
     Typed(Nm),
     /// The length of the project's estimate `row` (`fluid.estimates[row]`) for the locations of its two ends; derived,
     /// never stored, printed after "≈".
@@ -384,21 +384,7 @@ impl Query for TubeRows {
             if feeds(&to.role) && !feeds(&from.role) {
                 std::mem::swap(&mut from, &mut to);
             }
-            let mut typed = Some(Nm(0));
-            for c in &tube.constituents {
-                let manual = connections.get(*c).and_then(|c| match &c.kind {
-                    ConnectionKind::Fluid(l) => match l.length {
-                        LengthSource::Manual(n) => Some(n),
-                        _ => None,
-                    },
-                    _ => None,
-                });
-                typed = match (typed, manual) {
-                    (Some(sum), Some(n)) => sum.0.checked_add(n.0).map(Nm),
-                    _ => None,
-                };
-            }
-            let length = match typed {
+            let length = match crate::set_on_tube(q, tube.id).length {
                 Some(n) => TubeLength::Typed(n),
                 None => estimate_of(q, [from.location_node, to.location_node]).map_or(
                     TubeLength::Missing,

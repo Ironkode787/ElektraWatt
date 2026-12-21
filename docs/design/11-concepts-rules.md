@@ -222,7 +222,7 @@ made for tubes marks it; and fittings are proposed from the ports' threads, as a
    (`fluid.estimates`, §5.4); else **missing**. An end's location is its device's location, the one the tube list
    prints (a device's own, else its page's); a tee's is its page's. The estimate is derived and never stored on the
    line: a changed estimate, or a device moved to another location, changes it at once, a length typed wins wherever
-   one is typed, and clearing a typed length brings the estimate back. An estimate serves the tube lengths only: a
+   one is typed (on any of its lines: rule 9), and clearing a typed length brings the estimate back. An estimate serves the tube lengths only: a
    cable's length is not estimated ([08](08-connections-terminals-cables.md) §7.6).
 6. **Cut allowance and order increment.** `fluid.cut_allowance` is what the fitter cuts more at each end of a tube,
    the depth a push-in fitting takes the tube in: a tube's **cut length** is its length (typed or estimate) and twice
@@ -260,6 +260,27 @@ schroefdraad voor deze poorten; geef ze er een in Artikelen."). With no open end
 tube end has its fitting, or its port takes the tube itself." ("Elk slanguiteinde heeft zijn koppeling, of zijn poort
 neemt de slang zelf."), or, with ends not proposed, "No tube end gets a fitting." ("Geen slanguiteinde krijgt een
 koppeling."). On a read-only project the action is greyed with the window's read-only reason.
+
+9. **What is set on a tube is the tube's**, not the line's it was typed on: its length, its tube part and sizes, its
+   line kind, a number of one's own, and the fitting at each end. A tube through a pair of interruption points has two
+   lines or more and is one row in every list; a value typed on either line, in the Tube table or in Properties, is the
+   whole tube's and replaces what the tube had, and Properties shows it on both. Whatever a command does to the lines,
+   the values stay with the tube (N-FL-7, §4.2):
+   - a line that goes leaves them to the lines that stay. The typed length stays where the tube still runs between its
+     two ends (the tube drawn whole again). Where a line is deleted with its end, the length typed on it goes with it,
+     so that a half cut and pasted elsewhere brings its length back once;
+   - tubes that become one (two points that become a pair, a line drawn on from an interruption point, a tee whose
+     branch goes) have the sum of the typed lengths where each part had one. Where a part had none the tube has no
+     typed length: a tube cut to a part of its way is too short. Of two tube parts the one of the line the lists name
+     it by stays;
+   - a tube cut in two by a tee or a device in it keeps its tube on both parts and its fittings each at its own end, and
+     has no typed length: nobody measured the parts;
+   - a tube whose pair is none any more, because its source got a second target, is a tube at each point (§5.1); each
+     line keeps what stands on it, and the pair back, the tube has its values back.
+
+   What a tube cannot keep is said when it goes: "the typed length of tube 201.5, 4 m, holds no longer and is taken
+   off: type its length again" ("de getypte lengte van slang 201.5, 4 m, klopt niet meer en vervalt: typ de lengte
+   opnieuw"), and likewise the tube part and the number of one's own that another takes the place of.
 
 **What is refused**, each in words under its field, with the typed text kept:
 
@@ -635,6 +656,7 @@ deterministic, with ties broken by ID.
 | N-FL-4 | First tube from a valve working port to a `Consumer` port of another device | Adds `DeviceLink{Drives}` unless one exists |
 | N-FL-5 | Tube connection created | Assigns the tube counter when a line-tag scheme is active |
 | N-FL-6 | `senses` link created; an actuator's main representation moved, turned, mirrored, exchanged or put on another page | Puts its sensors' marks at their derived place, or moves them by the actuator's distance (§3.4 rules 3 and 4) |
+| N-FL-7 | A fluid line made, removed or given other ends or values; an interruption point made, removed or changed | Puts what is set on a tube back with the tube, on its lines (§2.4 rule 9) |
 
 N-FL-3 is N2 of [10](10-plc-and-bus.md) §3.3, registry row 13
 in `ew-commands`: it binds a coil only when the channel the map assigns is unbound and no channel binds the coil. A
@@ -655,6 +677,13 @@ more such devices give T23 and no link. The walk is the tracked target's (§3.3 
 a passive in-line component (a throttle, a check valve, a quick-exhaust valve: no valve, a switching model) does not
 end it, which goes on along the component's model paths to its ports that are no exhaust, in both directions, so a
 cylinder behind a throttle is linked when either of its two lines is drawn last.
+
+**N-FL-7** is `tube_values`, before `tube_tags`: it compares the tubes (§5.1) before and after the transaction, as
+`own_values` compares the wires ([13](13-manufacturing-outputs.md) §2.3). A tube is made of the tubes before whose
+lines it holds and of those that ended where it ends now with the line there gone. Its typed length stands on the line
+the lists name it by and the others hold a length of 0 mm; its tube stands on all its lines; a line that takes over an
+end takes that end's fitting. A value changed on one line of a tube that is otherwise the same is the tube's. A tube new
+in the transaction (a paste, a drive drawn) keeps what the command set.
 
 **N-FL-6** is `sensor_marks`, before online numbering (registry row 3a), so that a sensor is numbered on its mark's
 page: for a `senses` link new in the transaction whose sensor's mark is

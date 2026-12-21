@@ -19,8 +19,9 @@ use ew_ids::Id;
 use ew_model::EndpointKey;
 use ew_schema::{
     Connection, ConnectionKind, ContactKind, Device, DeviceKind, DeviceState, Discipline, FluidPortRole,
-    FnDef, Function, FunctionKind, InternalKind, IpDirection, LengthSource, StationRole,
+    FnDef, Function, FunctionKind, InternalKind, IpDirection, LengthSource, StationRole, TubeSpec,
 };
+use ew_units::Nm;
 
 use crate::nets::{CpRef, Dsu, NetId, ends};
 use crate::query::{Policy, Query};
@@ -1065,4 +1066,72 @@ impl Query for FluidTubes {
         out.sort_by_key(|t| t.id);
         Arc::new(out)
     }
+}
+
+/// The physical tube fluid line `line` is part of ([`FluidTubes`]); `None` for a line that is part of none.
+pub fn tube_of(q: &Q, line: Id<Connection>) -> Option<FluidTube> {
+    let c = q.connections().get(line)?;
+    if !matches!(c.kind, ConnectionKind::Fluid(_)) || port_mounted(q, c).is_some() {
+        return None;
+    }
+    let (a, b) = ends(c)?;
+    let at_ip = |e: EndpointKey| matches!(e, EndpointKey::Cp(f, _) if fluid_ip_cp(q, f).is_some());
+    if at_ip(a) || at_ip(b) {
+        let tubes = q.get::<FluidTubes>(());
+        return tubes.iter().find(|t| t.constituents.contains(&line)).cloned();
+    }
+    Some(FluidTube {
+        id: line,
+        constituents: vec![line],
+        ends: [a, b],
+    })
+}
+
+/// What a person set on a tube (doc 11 §2.4 rule 9): the values the tube list, Properties, the checks and every sum read.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct SetOnTube {
+    /// The length typed for the whole tube.
+    pub length: Option<Nm>,
+    /// Its tube values ([`own_tube_spec`]).
+    pub tube: TubeSpec,
+}
+
+/// What is set on the tube fluid line `line` is part of, whichever of its lines holds it; on the line alone where it is
+/// part of no tube (a fitting in its port).
+pub fn set_on_tube(q: &Q, line: Id<Connection>) -> SetOnTube {
+    let (own, lines) = tube_of(q, line).map_or((line, vec![line]), |t| (t.id, t.constituents));
+    SetOnTube {
+        length: typed_sum(q, &lines).filter(|n| n.0 > 0),
+        tube: own_tube_spec(q, own, &lines),
+    }
+}
+
+/// The typed length of the fluid lines `lines` of one tube (doc 11 §2.4 rule 5): the sum of their typed lengths where
+/// each of them has one, else `None`. A line whose tube is counted on another of its lines has a typed length of 0 mm,
+/// so a sum of 0 says that these lines hold no length of their own.
+pub fn typed_sum(q: &Q, lines: &[Id<Connection>]) -> Option<Nm> {
+    lines
+        .iter()
+        .try_fold(Nm(0), |sum, l| match &q.connections().get(*l)?.kind {
+            ConnectionKind::Fluid(line) => match line.length {
+                LengthSource::Manual(n) => sum.0.checked_add(n.0).map(Nm),
+                _ => None,
+            },
+            _ => None,
+        })
+}
+
+/// The tube set on the fluid lines `lines` of one tube, whose own line ([`FluidTube::id`]) is `own`: what the own line
+/// sets, else what the first other line that sets one does; empty where none does. One line's values are taken whole:
+/// a size of one line is never put with the part of another.
+pub fn own_tube_spec(q: &Q, own: Id<Connection>, lines: &[Id<Connection>]) -> TubeSpec {
+    std::iter::once(&own)
+        .chain(lines.iter().filter(|l| **l != own))
+        .filter_map(|l| match &q.connections().get(*l)?.kind {
+            ConnectionKind::Fluid(line) => Some(&line.tube),
+            _ => None,
+        })
+        .find(|t| !t.is_empty())
+        .cloned()
+        .unwrap_or_default()
 }

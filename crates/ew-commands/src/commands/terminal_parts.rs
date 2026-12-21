@@ -287,11 +287,12 @@ impl Command for DrawParts {
             {
                 continue;
             }
-            tube_notices.extend(rejoin(tx, &r, to)?);
+            let (whole, along) = rejoin(tx, &r, to)?;
+            tube_notices.extend(whole);
             let at = point_in(tx, t, rep, cell, to).unwrap_or(r.pos);
             let delta = crate::geometry::sub(at, r.pos).unwrap_or(Pt2::ORIGIN);
             let moved = MoveReps {
-                reps: vec![rep],
+                reps: std::iter::once(rep).chain(along).collect(),
                 delta,
                 page: Some(to),
                 steps: None,
@@ -431,24 +432,21 @@ fn end_words(q: &ew_derive::Q, tx: &TxBuilder<'_>, end: &Endpoint) -> ew_l10n::T
     }
 }
 
-/// The fitting of a fluid line at its end `end`.
-fn fitting_at(c: &Connection, end: &Endpoint) -> Option<ew_schema::PartRef> {
-    let ConnectionKind::Fluid(line) = &c.kind else {
-        return None;
-    };
-    if c.a == *end {
-        line.fitting_a.clone()
-    } else {
-        line.fitting_b.clone()
-    }
-}
-
 /// Rule 9's second case: each tube of the valve symbol `rep` that runs through a pair of interruption points to an end
 /// on page `to`, where the valve goes, is drawn whole there again: the pair and the line at the valve's side go, and
-/// the far line ends at the valve's port with its own number and the valve end's fitting, its route dropped for Route
-/// to draw. A line per tube.
-fn rejoin(tx: &mut TxBuilder<'_>, rep: &Representation, to: Id<Page>) -> Result<Vec<Text>, CmdError> {
-    let mut out = Vec::new();
+/// the far line ends at the valve's port with its own number, its route dropped for Route to draw; the tube's values
+/// and the valve end's fitting go over to it by N-FL-7 (`tube_values`). A line per tube.
+///
+/// A pair that joins more than these two lines (its source has another target) stays, which a line says, as does one
+/// whose source stands on another page than `to`: its target point goes along with the valve where it stands at the
+/// valve's port, as a cut puts it (the second value: the symbols that go along); one that stands apart is left to
+/// `rep.move`, which keeps its line through a pair of its own.
+fn rejoin(
+    tx: &mut TxBuilder<'_>,
+    rep: &Representation,
+    to: Id<Page>,
+) -> Result<(Vec<Text>, Vec<Id<Representation>>), CmdError> {
+    let (mut out, mut along) = (Vec::new(), Vec::new());
     for cp in crate::geometry::rep_cps(tx, rep) {
         let end = Endpoint::Cp(cp.function, cp.idx);
         for cid in tx.connections_at(EndpointKey::Cp(cp.function, cp.idx)) {
@@ -459,7 +457,7 @@ fn rejoin(tx: &mut TxBuilder<'_>, rep: &Representation, to: Id<Page>) -> Result<
                 continue;
             }
             let other = if near.a == end { &near.b } else { &near.a };
-            let Endpoint::Cp(target, _) = other else {
+            let Endpoint::Cp(target, target_idx) = other else {
                 continue;
             };
             let Some(FunctionKind::Ip(spec)) = tx.get::<Function>(*target).map(|f| f.kind.clone()) else {
@@ -468,42 +466,47 @@ fn rejoin(tx: &mut TxBuilder<'_>, rep: &Representation, to: Id<Page>) -> Result<
             if spec.direction != IpDirection::Target {
                 continue;
             }
-            let on_to = |f: Id<Function>| {
-                tx.reps_of_function(f)
-                    .into_iter()
-                    .any(|r| tx.get::<Representation>(r).is_some_and(|r| r.page == to))
-            };
-            let source = tx
-                .iter::<Function>()
-                .iter()
-                .find(|f| {
-                    matches!(&f.kind, FunctionKind::Ip(s) if s.name == spec.name && s.direction == IpDirection::Source)
-                        && on_to(f.id)
-                })
-                .map(|f| f.id);
-            let Some(source) = source else {
-                continue;
-            };
-            let far = tx
-                .connections_of_function(source)
-                .into_iter()
-                .filter_map(|c| tx.get::<Connection>(c))
-                .find(|c| c.page == Some(to) && matches!(c.kind, ConnectionKind::Fluid(_)));
-            let Some(far) = far else {
+            let model = tx.planning_model()?.clone();
+            let q = ew_derive::Q::new(&model);
+            let pairing = q.get::<ew_derive::IpPairingQ>(());
+            let whole = pairing.pair_of(*target).and_then(|source| {
+                let at_point = [*target, source].map(|f| tx.connections_of_function(f));
+                let ([_], [far]) = (at_point[0].as_slice(), at_point[1].as_slice()) else {
+                    return None;
+                };
+                let far = tx.get::<Connection>(*far).filter(|c| c.page == Some(to))?;
+                Some((source, far))
+            });
+            let Some((source, far)) = whole else {
+                let at_port = crate::geometry::cp_position(tx, *target, *target_idx, rep.page)
+                    == crate::geometry::cp_position(tx, cp.function, cp.idx, rep.page);
+                if at_port && tx.connections_of_function(*target).len() == 1 {
+                    along.extend(
+                        tx.reps_of_function(*target)
+                            .into_iter()
+                            .filter(|r| tx.get::<Representation>(*r).is_some_and(|r| r.page == rep.page)),
+                    );
+                    let on_to = pairing
+                        .partners(*target)
+                        .iter()
+                        .any(|s| pairing.ips.get(s).is_some_and(|s| s.page == Some(to)));
+                    if on_to {
+                        out.push(text!(
+                            "notice-parts-tube-pair-stays",
+                            end_words(&q, tx, &end),
+                            spec.name.to_string()
+                        ));
+                    }
+                }
                 continue;
             };
             let at_a = matches!(&far.a, Endpoint::Cp(f, _) if *f == source);
             let far_end = if at_a { far.b.clone() } else { far.a.clone() };
-            let (listed, far_words, port) = {
-                let model = tx.planning_model()?.clone();
-                let q = ew_derive::Q::new(&model);
-                (
-                    ew_derive::line_tag(&q, &near),
-                    end_words(&q, tx, &far_end),
-                    end_words(&q, tx, &end),
-                )
-            };
-            let fitting = fitting_at(&near, &end);
+            let (listed, far_words, port) = (
+                ew_derive::line_tag(&q, &near),
+                end_words(&q, tx, &far_end),
+                end_words(&q, tx, &end),
+            );
             tx.update::<Connection>(far.id, |w| {
                 if at_a {
                     w.a = end.clone();
@@ -511,13 +514,6 @@ fn rejoin(tx: &mut TxBuilder<'_>, rep: &Representation, to: Id<Page>) -> Result<
                     w.b = end.clone();
                 }
                 w.route.clear();
-                if let ConnectionKind::Fluid(line) = &mut w.kind {
-                    if at_a {
-                        line.fitting_a = fitting.clone();
-                    } else {
-                        line.fitting_b = fitting.clone();
-                    }
-                }
             })?;
             let mut gone = vec![(Kind::Connection, cid.cast())];
             for f in [*target, source] {
@@ -549,13 +545,15 @@ fn rejoin(tx: &mut TxBuilder<'_>, rep: &Representation, to: Id<Page>) -> Result<
             });
         }
     }
-    Ok(out)
+    Ok((out, along))
 }
 
 /// Rule 9's first case, said once the tubes are numbered: each tube this step kept as a pair of interruption points
 /// (a target point it made, on a fluid line), by the number of the line that stays, its far end, the pair and the
 /// number of the line on the valve's new page, which the lists name it by (N-FL-5 numbers it here as at the commit).
 fn kept_tubes(tx: &mut TxBuilder<'_>) -> Result<Vec<Text>, CmdError> {
+    // A number of one's own first, which goes on with its tube (N-FL-7).
+    crate::normalise::Normaliser::run(&crate::normalise::TubeValues, tx)?;
     crate::normalise::Normaliser::run(&crate::normalise::TubeTags, tx)?;
     let mut made: Vec<(Id<Function>, ew_schema::IpSpec)> = tx
         .changed_of(Kind::Function)

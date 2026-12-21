@@ -9,7 +9,7 @@
 use ew_api::Session;
 use ew_derive::TubeLength;
 use ew_ids::{Id, Uuid};
-use ew_schema::Kind;
+use ew_schema::{Function, Kind};
 use serde_json::{Value, json};
 
 use crate::common::library_part;
@@ -120,6 +120,20 @@ impl Kit {
         notices(&r)
     }
 
+    fn part(&self, number: &str) -> Value {
+        json!({"copy": library_part(&self.s, number).to_string()})
+    }
+
+    fn delete(&mut self, line: Uuid) -> Vec<String> {
+        let r = run(
+            &mut self.s,
+            "connection.delete",
+            json!({"connections": [line.to_string()]}),
+        )
+        .expect("deleted");
+        notices(&r)
+    }
+
     /// The tubes in the lists' order.
     fn rows(&self) -> Vec<Row> {
         let q = self.s.query();
@@ -220,4 +234,188 @@ fn a_source_with_two_targets_is_a_tube_at_each_point() {
     let row = k.row(&ends[0]);
     assert_eq!((row.lines, row.typed), (2, Some(3 * M)), "{row:?}");
     assert_eq!(k.row(&ends[1]), row);
+}
+
+/// A line deleted of a tube over two pages: the line that stays keeps the tube, the number of one's own and the fitting
+/// at its own end, whichever of the two held them. The typed length goes with the line that holds it, which the step
+/// says; cut and pasted, the half brings it back, counted once.
+#[test]
+fn half_a_tube_deleted_leaves_what_was_set_to_the_other_half() {
+    for gone in [0, 1] {
+        let mut k = Kit::new(2601);
+        let (lines, ends) = k.through_a_pair();
+        let listed = lines[1];
+        k.set(listed, "tube_length", json!(7 * M));
+        let (tube, fitting) = (k.part("EW-GEN-TUB-8"), k.part("EW-GEN-FIT-6"));
+        k.set(listed, "tube_part", tube);
+        k.set(listed, "number", json!({"frozen": "A1"}));
+        k.set(lines[0], "fitting_a", fitting.clone());
+        k.set(listed, "fitting_b", fitting);
+        let label = k.label(ends[1 - gone], 0);
+        assert_eq!(k.row(&label).lines, 2);
+        let said = k.delete(lines[gone]);
+        let row = k.row(&label);
+        let typed = (gone == 0).then_some(7 * M);
+        assert_eq!(
+            (row.typed, row.od, row.lines, row.fitted),
+            (typed, Some(8_000_000), 1, vec![label]),
+            "line {gone} deleted"
+        );
+        assert_eq!(row.tag, "A1", "line {gone} deleted");
+        assert_eq!(
+            said.iter()
+                .any(|n| n.contains("the typed length of tube A1, 7 m, holds no longer")),
+            typed.is_none(),
+            "{said:?}"
+        );
+    }
+}
+
+/// The half of a tube on 202 (its interruption point and its cylinder) cut and pasted back: the tube is one again with
+/// the length, the tube and the number of one's own it had, the length not added to itself.
+#[test]
+fn half_a_tube_cut_and_pasted_is_the_tube_it_was() {
+    let mut k = Kit::new(2606);
+    let (lines, [m1, m2]) = k.through_a_pair();
+    k.set(lines[1], "tube_length", json!(7 * M));
+    let tube = k.part("EW-GEN-TUB-8");
+    k.set(lines[1], "tube_part", tube);
+    k.set(lines[1], "number", json!({"frozen": "A1"}));
+    let label = k.label(m1, 0);
+    let was = k.row(&label);
+    let reps: Vec<Uuid> = {
+        let q = k.s.query();
+        let on_202 = q.reps().iter().filter(|(_, r)| r.page.as_uuid() == k.pages[1]);
+        on_202.map(|(id, _)| id.as_uuid()).collect()
+    };
+    let fragment = ew_api::window::parse_fragment(&k.s.copy_fragment(&reps).expect("copied").text)
+        .expect("the copy reads")
+        .params;
+    let targets: Vec<Value> = reps
+        .iter()
+        .map(|r| json!({"kind": "representation", "id": r.to_string()}))
+        .collect();
+    run(&mut k.s, "edit.delete", json!({ "targets": targets })).expect("cut");
+    assert_eq!(k.row(&label).lines, 1);
+    let at = fragment["anchor"].clone();
+    run(
+        &mut k.s,
+        "edit.paste",
+        json!({"page": k.pages[1].to_string(), "at": at, "fragment": fragment}),
+    )
+    .expect("pasted");
+    let row = k.row(&label);
+    assert_eq!(row, was, "{:?}", k.label(m2, 0));
+}
+
+/// Two tubes that become one through a pair have the sum of their lengths where both were typed; where one was not,
+/// the tube has no typed length, for a tube cut to a part of its way would be too short, and the step says so. Of two
+/// tube parts the one of the line the lists name it by stays, and the step names the other.
+#[test]
+fn tubes_joined_by_a_pair_add_their_typed_lengths_or_say_that_one_goes() {
+    for (second, joined) in [(Some(3), Some(5 * M)), (None, None)] {
+        let mut k = Kit::new(2602);
+        let (m1, m2) = (k.cylinder(0, 10, 10), k.cylinder(1, 10, 10));
+        let (source, target) = (k.point(0, "IP", true, 20, 20), k.point(1, "P", false, 20, 20));
+        let far = k.tube(0, (m1, 0), (source, 0)).0;
+        let near = k.tube(1, (target, 0), (m2, 0)).0;
+        k.set(far, "tube_length", json!(2 * M));
+        if let Some(n) = second {
+            k.set(near, "tube_length", json!(n * M));
+        }
+        let (six, eight) = (k.part("EW-GEN-TUB-6"), k.part("EW-GEN-TUB-8"));
+        k.set(far, "tube_part", six);
+        k.set(near, "tube_part", eight);
+        let r = run(
+            &mut k.s,
+            "fields.set",
+            json!({"kind": "function", "targets": [target.to_string()], "path": "kind.ip.name", "value": "IP"}),
+        )
+        .expect("the target takes the source's name");
+        let row = k.row(&k.label(m1, 0));
+        assert_eq!((row.lines, row.typed, row.od), (2, joined, Some(8_000_000)));
+        let said = notices(&r);
+        let named = |part: &str| said.iter().any(|n| n.contains(part));
+        assert_eq!(named("the typed length of tube 201.1, 2 m,"), joined.is_none(), "{said:?}");
+        assert!(named("on one of its lines goes"), "{said:?}");
+    }
+}
+
+/// A tee drawn into a tube makes two of it: neither has the length typed for the whole, which the step says, both have
+/// its tube, and each fitting stays at its own end, none at the tee. The branch taken away, the two are one again
+/// with the fittings of its two ends.
+#[test]
+fn a_tee_drawn_into_a_tube_leaves_each_end_its_fitting_and_no_part_the_whole_length() {
+    let mut k = Kit::new(2603);
+    let (m1, m2, m3) = (
+        k.cylinder(0, 10, 10),
+        k.cylinder(0, 30, 10),
+        k.cylinder(0, 50, 10),
+    );
+    let at = |k: &Kit, f: Uuid| {
+        ew_derive::cp_point(
+            &k.s.query(),
+            Id::<Function>::from_uuid(f),
+            0,
+            Id::from_uuid(k.pages[0]),
+        )
+        .expect("drawn")
+    };
+    let (a, b) = (at(&k, m1), at(&k, m2));
+    let y = a.y.0 + 6 * STEP;
+    let r = run(
+        &mut k.s,
+        "connection.draw",
+        json!({"a": {"cp": {"function": m1.to_string(), "idx": 0}}, "b": {"cp": {"function": m2.to_string(), "idx": 0}},
+            "page": k.pages[0].to_string(), "kind": {"fluid": {}},
+            "route": [[a.x.0, a.y.0], [a.x.0, y], [b.x.0, y], [b.x.0, b.y.0]]}),
+    )
+    .expect("the tube");
+    let line = created(&r, Kind::Connection);
+    k.set(line, "tube_length", json!(4 * M));
+    let (tube, fitting) = (k.part("EW-GEN-TUB-6"), k.part("EW-GEN-FIT-6"));
+    k.set(line, "tube_part", tube);
+    k.set(line, "fitting_a", fitting.clone());
+    k.set(line, "fitting_b", fitting);
+    let r = run(
+        &mut k.s,
+        "connection.draw",
+        json!({"a": {"on_connection": {"connection": line.to_string(), "at": [a.x.0 + 5 * STEP, y]}},
+            "b": {"cp": {"function": m3.to_string(), "idx": 0}}, "page": k.pages[0].to_string(),
+            "kind": {"fluid": {}}}),
+    )
+    .expect("the branch");
+    let said = notices(&r);
+    assert!(
+        said.iter().any(|n| n.contains("the typed length of tube 201.1, 4 m,")),
+        "{said:?}"
+    );
+    let (la, lb) = (k.label(m1, 0), k.label(m2, 0));
+    for l in [&la, &lb] {
+        let row = k.row(l);
+        assert_eq!(
+            (row.typed, row.od, &row.fitted),
+            (None, Some(6_000_000), &vec![l.clone()]),
+            "{row:?}"
+        );
+    }
+    let branch = {
+        let q = k.s.query();
+        let at = ew_model_end(m3);
+        q.connections()
+            .iter()
+            .find(|(_, c)| c.a == at || c.b == at)
+            .map(|(id, _)| id.as_uuid())
+            .expect("the branch")
+    };
+    k.delete(branch);
+    let row = k.row(&la);
+    let mut fitted = row.fitted.clone();
+    fitted.sort();
+    assert_eq!((row.lines, row.typed, row.od), (1, None, Some(6_000_000)));
+    assert_eq!(fitted, [la, lb], "each end its own fitting");
+}
+
+fn ew_model_end(f: Uuid) -> ew_schema::Endpoint {
+    ew_schema::Endpoint::Cp(Id::from_uuid(f), 0)
 }

@@ -151,8 +151,9 @@ source, so that the tube list, the cut list, the parts list, the checks and the 
 
 ```text
 length_of(tube):                                  # in tube_rows(); Typed | Estimate | Missing
-  if every line of the tube has Manual(n): Typed(sum of n)
-  ends = [location(e) for e in tube.ends]         # its device's location (own, else its page's); a tee's page's
+  if every line of the tube has Manual(n) and the sum of n > 0: Typed(sum of n)   # 0: counted on another line
+  ends = [location(e) for e in tube.ends]         # its device's location (own, else its page's); a tee's page's;
+                                                  # an interruption point's: none, so such a tube wants a typed one
   if an end has none: Missing
   rows = fluid.estimates whose two locations still exist and each contain one end,
          in either order                          # a location contains itself and every location under it
@@ -164,6 +165,8 @@ cut_length(tube) = length + 2 × fluid.cut_allowance   # none when Missing; roun
 
 So +CAB and +CAB (500 mm) is the length within the cabinet, +CAB and +FLD (3000 mm) from the cabinet to the machine,
 and the row +CAB and +CAB also serves a tube from +CAB to a door at +CAB+DOOR (one step) unless a row names the door.
+What is set on a tube, its typed length and its tube, is read in one place, `set_on_tube(line)`, whichever of its lines
+holds it: `tube_rows()`, `tube_props_of(line)` and the rows of Properties take it there (§2.4 rule 9).
 A line a cross-page move makes on the new page (doc 06 §3.4's pair) takes `Manual(0)` where the line it continues was
 typed, and the fitting of the end that moved, so a typed tube keeps its length and its fittings once.
 
