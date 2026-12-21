@@ -14,7 +14,7 @@ Run `{run}` is a `{kind}` run with the caps {turns} turns, {steps} steps, {looks
   press. Each cylinder has its own 5/2 valve on the terminal, with spring return.
 - Lift, push, stop and clamp each have two end-position sensors, retracted and extended, plugged into an input module
   of the new terminal.
-- The lift moves too fast: it gets a one-way flow control in each of its two working lines.
+- The lift and the clamp move too fast: each gets a one-way flow control in each of its two working lines.
 - The press is a bigger cylinder than the program's starter parts hold: bore 40 mm, rod 16 mm, stroke 160 mm,
   double-acting. Make its part yourself, with a maker and a type code of your own invention.
 - Every cylinder runs 20 cycles a minute. Each tube between the cabinet and the machine is cut to 3 m; the supply
@@ -34,3 +34,4 @@ is up to you, as you would do it for a customer.
 
 - Version 1: M5's job for a designer from another ECAD tool (a terminal driving six cylinders) on the sample's
   machine.
+- Version 2: two cylinders with flow controls (the lift and the clamp), as the plan's "Done means" asks.

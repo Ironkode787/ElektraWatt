@@ -29,10 +29,10 @@ expect = ">= 8"
 [[item]]
 id = "A4"
 kind = "hard"
-what = "One of the new cylinders is fed through flow controls: a tube into it comes from something other than its valve."
+what = "Two of the new cylinders are fed through flow controls: a tube into each comes from something other than its valve."
 how = "connections, pages"
 query = "SELECT DISTINCT f.to_tag FROM api_v1_fluid_line f JOIN api_v1_valve_position v ON v.target_tag = f.to_tag WHERE v.module_tag <> '-201K1' AND f.from_tag <> v.valve_tag"
-expect = ">= 1"
+expect = ">= 2"
 
 [[item]]
 id = "A5"

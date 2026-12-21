@@ -17,9 +17,9 @@
 {"action":"fluid.drive_next","params":{}}
 {"action":"fluid.drive_set","params":{"function":"Stop"}}
 {"action":"fluid.drive_next","params":{}}
-{"action":"fluid.drive_set","params":{"function":"Clamp"}}
+{"action":"fluid.drive_set","params":{"speed":"flow_controls","function":"Clamp"}}
 {"action":"fluid.drive_next","params":{}}
-{"action":"fluid.drive_set","params":{"sensors":"none","function":"Eject"}}
+{"action":"fluid.drive_set","params":{"speed":"none","sensors":"none","function":"Eject"}}
 {"action":"fluid.drive_next","params":{}}
 {"action":"fluid.drive_part_new","params":{"list":"actuator"}}
 {"action":"parts.new","params":{"start":"cylinder"}}
@@ -33,11 +33,11 @@
 {"action":"parts.save","params":{}}
 {"action":"fluid.drive_set","params":{"function":"Press"}}
 {"action":"preview.apply","params":{}}
-{"action":"select.set","params":{"refs":["tag:-202M1","tag:-202M2","tag:-202M3","tag:-202M4","tag:-202M5","tag:-202M6","tag:-202R1","tag:-202R2","tag:-202B1","tag:-202B2","tag:-202B3","tag:-202B4","tag:-202B5","tag:-202B6","tag:-202B7","tag:-202B8"]}}
+{"action":"select.set","params":{"refs":["tag:-202M1","tag:-202M2","tag:-202M3","tag:-202M4","tag:-202M5","tag:-202M6","tag:-202R1","tag:-202R2","tag:-202R3","tag:-202R4","tag:-202B1","tag:-202B2","tag:-202B3","tag:-202B4","tag:-202B5","tag:-202B6","tag:-202B7","tag:-202B8"]}}
 {"action":"props.set","params":{"row":"device/derived.structure.location","value":"+FLD"}}
 {"action":"navigator.show","params":{"kind":"tubes"}}
 {"action":"navigator.table","params":{"kind":"tubes","on":true}}
-{"action":"table.set","params":{"kind":"tubes","column":"length","value":"3000","rows":["202.1","202.2","202.3","202.4","202.5","202.6","202.7","202.8","202.9","202.10","202.11","202.12","202.13","202.14"]}}
+{"action":"table.set","params":{"kind":"tubes","column":"length","value":"3000","rows":["202.1","202.2","202.3","202.4","202.5","202.6","202.7","202.8","202.9","202.10","202.11","202.12","202.13","202.14","202.15","202.16"]}}
 {"action":"page.goto","params":{"folio":"902"}}
 {"action":"tool.rail_draw","params":{}}
 {"action":"cursor.set","params":{"x_mm":101.276,"y_mm":148.875}}
@@ -115,8 +115,8 @@
 {"action":"preview.apply","params":{}}
 {"action":"tab.close","params":{}}
 {"action":"navigator.show","params":{"kind":"tubes"}}
-{"action":"table.set","params":{"kind":"tubes","column":"part","value":"EW-GEN-TUB-6","rows":["202.2","202.4","202.15"]}}
-{"action":"table.set","params":{"kind":"tubes","column":"length","value":"400","rows":["202.15"]}}
+{"action":"table.set","params":{"kind":"tubes","column":"part","value":"EW-GEN-TUB-6","rows":["202.17"]}}
+{"action":"table.set","params":{"kind":"tubes","column":"length","value":"400","rows":["202.17"]}}
 {"action":"page.goto","params":{"folio":"902"}}
 {"action":"layout.place_next","params":{}}
 {"action":"canvas.pointer","params":{"x_mm":172.0,"y_mm":148.875}}

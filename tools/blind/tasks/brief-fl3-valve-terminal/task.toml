@@ -3,7 +3,7 @@
 # by replaying `solution.uiscript` and deciding `acceptance.toml` on its exports.
 kind = "brief"
 grade = 3
-version = 1
+version = 2
 turn_budget = 120
 senses = ["text", "visual"]
 requires = [
