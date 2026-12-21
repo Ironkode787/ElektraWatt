@@ -8,8 +8,8 @@ use std::collections::BTreeSet;
 
 use ew_derive::Q;
 use ew_derive::drive_column::{
-    AreaSide, ColumnChoice, ColumnFit, ColumnMisfit, ColumnSymbol, ColumnTexts, Extends, FitOwner,
-    FrameMisfit, Misfit, Piece, Speed, TubeEnd,
+    AreaSide, ColumnChoice, ColumnFit, ColumnMisfit, ColumnSymbol, ColumnTexts, ColumnTube, Extends,
+    FitOwner, FrameMisfit, Misfit, Piece, Speed, TubeEnd,
 };
 use ew_ids::{Id, v5};
 use ew_l10n::{Text, TextArg};
@@ -702,12 +702,31 @@ impl Command for DriveValve {
             .run(tx)?;
             tubes.extend(out.primary.map(|k| k.1.cast()));
         }
-        // Rule 10: a push-in port whose size the default tube does not fit takes a tube part of its size.
+        // Rule 10: a push-in port whose size the default tube does not fit takes a tube part of its size, and the other
+        // stretch of its line takes it too: behind a flow control the tube to the actuator runs between threaded ports.
         let model = planned(tx)?;
         let q = Q::new(&model);
-        let sized: Vec<(Id<Connection>, Id<Part>)> = tubes
+        let asked: Vec<Option<Id<Part>>> = tubes.iter().map(|t| push_in_tube(&q, *t)).collect();
+        let via = |t: &ColumnTube| {
+            [t.a, t.b].into_iter().find_map(|e| match e {
+                TubeEnd::Piece(Piece::Speed(i), _) => Some(i),
+                _ => None,
+            })
+        };
+        let sized: Vec<(Id<Connection>, Id<Part>)> = column
+            .tubes
             .iter()
-            .filter_map(|t| Some((*t, push_in_tube(&q, *t)?)))
+            .zip(&tubes)
+            .zip(&asked)
+            .filter_map(|((t, id), part)| {
+                let line = || {
+                    let through = via(t)?;
+                    (column.tubes.iter().zip(&asked))
+                        .find_map(|(other, p)| (via(other) == Some(through)).then_some(*p).flatten())
+                };
+                let own = ew_derive::drive_column::push_in_need(&q, *id);
+                Some((*id, part.or_else(|| own.is_none().then(line).flatten())?))
+            })
             .collect();
         drop(q);
         for (t, part) in sized {

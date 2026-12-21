@@ -149,6 +149,7 @@ fn a_column_of_ones_own_parts_drives_a_spare_valve_in_one_step() {
     let own = own_parts(&mut s);
     let q3 = device(&s, SPARE);
     let (open, disagree) = (findings(&s, "EW-FL-001"), findings(&s, "EW-FL-011"));
+    let untyped = findings(&s, "EW-FL-007");
     let before = tubes(&s.query());
     let was = (**s.query().devices().get(q3).expect(SPARE)).clone();
     let cmd = DriveValve {
@@ -178,6 +179,11 @@ fn a_column_of_ones_own_parts_drives_a_spare_valve_in_one_step() {
     );
     assert!(sensors.iter().all(|(_, d)| made_of(&q, own.sensor).contains(d)));
     assert_eq!(tubes(&q) - before, 4);
+    // Each of the four has a tube specification: the stretch behind a flow control, between threaded ports, takes the
+    // part of its line, which the valve's push-in port asks.
+    drop(q);
+    assert_eq!(findings(&s, "EW-FL-007"), untyped);
+    let q = s.query();
     let valve = q.devices().get(q3).expect(SPARE).clone();
     assert_eq!(valve.state, DeviceState::Used);
     assert!(valve.function_text.is_empty(), "{:?}", valve.function_text);

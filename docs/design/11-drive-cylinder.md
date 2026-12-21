@@ -93,8 +93,9 @@ the QET 10 px grid draw the same column.
     that it takes its medium's or the project's default tube. Where an end of the line is a push-in port
     (`push_in_od`) whose size the default tube's outer diameter does not fit, the line takes the first tube part of
     that outer diameter in the Tube list's order (In this project, then Libraries), embedded as the Tube part row
-    embeds it; with none, Default, and EW-FL-006 names the end. Fittings are not made: **Propose fittings…** proposes
-    them from the ports' threads, as for any tube.
+    embeds it; with none, Default, and EW-FL-006 names the end. A line through a flow control is one tube: the stretch
+    whose ends ask no size (behind the flow control, between threaded ports) takes the part of the stretch that does.
+    Fittings are not made: **Propose fittings…** proposes them from the ports' threads, as for any tube.
 11. **The fit.** The column's items are each symbol's graphics, each tag, function text and port name taken as a box
     at its slot or where its override puts it (rule 9: the place and the angle the page prints it at; the tag of a
     valve standing in its terminal's cell under that cell, where §3.2 prints it; an em high, 0.6 em per character,
