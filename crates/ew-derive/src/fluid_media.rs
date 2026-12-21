@@ -27,7 +27,7 @@ use ew_units::{Dec3, Nm};
 
 use crate::nets::NetId;
 use crate::query::{Policy, Query};
-use crate::{FluidNets, FunctionCps, Q};
+use crate::{FluidNets, FunctionCps, Q, set_on_tube, tube_of};
 
 /// A medium as propagation carries it (doc 11 §2.5).
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -406,12 +406,15 @@ impl Query for TubePropsOf {
     const POLICY: Policy = Policy::Memo;
 
     fn run(q: &Q, key: &Id<Connection>) -> Arc<TubeProps> {
-        let Some(c) = q.connections().get(*key) else {
+        // A line of a tube over several lines has the tube's values: its own line's kind, and what is set on the tube.
+        let own = tube_of(q, *key).map_or(*key, |t| t.id);
+        let Some(c) = q.connections().get(own) else {
             return Arc::new(TubeProps::default());
         };
         let ConnectionKind::Fluid(line) = &c.kind else {
             return Arc::new(TubeProps::default());
         };
+        let set_here = set_on_tube(q, own).tube;
         let mut out = TubeProps::default();
         let net = EndpointKey::of(&c.a).and_then(|a| node_net(q, a));
         let medium = match net.map(|n| q.get::<MediumZones>(()).effective(n)) {
@@ -487,8 +490,7 @@ impl Query for TubePropsOf {
             );
         }
         // Level 3: the override's part, else the part the lower levels give.
-        let part = line
-            .tube
+        let part = set_here
             .part
             .as_ref()
             .map(|p| p.copy)
@@ -512,7 +514,7 @@ impl Query for TubePropsOf {
             };
             set(&spec, TubeSource::Part(p), &mut out);
         }
-        set(&line.tube, TubeSource::Override, &mut out);
+        set(&set_here, TubeSource::Override, &mut out);
         // Match (material, od, id) against workshop-stock PartKind::Tube when no tube part was explicitly named.
         if out.part.is_none() {
             if let (Some(mat), Some(od), Some(id)) = (&out.material, &out.od, &out.id) {

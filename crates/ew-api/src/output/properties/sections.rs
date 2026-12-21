@@ -998,15 +998,14 @@ impl Session {
                     .cloned()
                     .unwrap_or_else(|| Value::String("working".into()));
                 j[crate::output::fields::LINE_KIND] = word;
-                // The tube table's cells: the line's tube part override and its manual length.
-                let fluid = j["kind"]["fluid"].clone();
-                j[crate::output::fields::TUBE_PART] =
-                    fluid.pointer("/tube/part").cloned().unwrap_or(Value::Null);
-                j[crate::output::fields::TUBE_LENGTH] = fluid
-                    .get("length")
-                    .and_then(|l| l.get("manual"))
-                    .cloned()
-                    .unwrap_or(Value::Null);
+                // The tube table's cells: the tube part set on the line's tube and the tube's typed length.
+                let set = j["id"]
+                    .as_str()
+                    .and_then(|id| id.parse::<Uuid>().ok())
+                    .map(|id| ew_derive::set_on_tube(q, ew_ids::Id::from_uuid(id)))
+                    .unwrap_or_default();
+                j[crate::output::fields::TUBE_PART] = serde_json::json!(set.tube.part);
+                j[crate::output::fields::TUBE_LENGTH] = serde_json::json!(set.length);
             }
         }
         let catalogue = field_catalogue(name).unwrap_or_else(|| Vec::new().into());

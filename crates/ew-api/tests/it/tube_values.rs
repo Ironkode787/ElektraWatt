@@ -236,6 +236,53 @@ fn a_source_with_two_targets_is_a_tube_at_each_point() {
     assert_eq!(k.row(&ends[1]), row);
 }
 
+/// A tube through a pair is one tube wherever a value of it is typed: a length or a tube typed on either of its lines is
+/// the whole tube's, not added to what the other line held, and emptied on one it is gone; Properties reads it on
+/// both lines.
+#[test]
+fn a_value_typed_on_either_line_of_a_tube_is_the_tubes() {
+    let mut k = Kit::new(2605);
+    let (lines, [m1, _]) = k.through_a_pair();
+    let end = k.label(m1, 0);
+    let shown = |s: &Session, line: Uuid, key: &str| {
+        let sheet = s.property_sheet(&[line]);
+        let row = sheet
+            .sections
+            .iter()
+            .flat_map(|x| &x.rows)
+            .find(|r| r.key == format!("connection/{key}"))
+            .unwrap_or_else(|| panic!("the row {key}"));
+        match &row.value {
+            ew_api::output::RowValue::One { json, .. } => Some(json.clone()),
+            _ => None,
+        }
+    };
+    for (n, line) in [(7, lines[1]), (4, lines[0]), (4, lines[1]), (9, lines[0])] {
+        k.set(line, "tube_length", json!(n * M));
+        assert_eq!(k.row(&end).typed, Some(n * M));
+        for l in lines {
+            assert_eq!(shown(&k.s, l, "tube_length"), Some(json!(n * M)), "{n} m");
+        }
+    }
+    k.set(lines[1], "tube_length", Value::Null);
+    assert_eq!(k.row(&end).typed, None);
+    k.set(lines[1], "tube_length", json!(7 * M));
+    assert_eq!(k.row(&end).typed, Some(7 * M), "nothing left of the length before");
+    for (part, od, line) in [
+        ("EW-GEN-TUB-8", 8_000_000, lines[0]),
+        ("EW-GEN-TUB-6", 6_000_000, lines[1]),
+    ] {
+        let value = k.part(part);
+        k.set(line, "tube_part", value.clone());
+        assert_eq!(k.row(&end).od, Some(od));
+        for l in lines {
+            assert_eq!(shown(&k.s, l, "tube_part"), Some(value.clone()), "{part}");
+        }
+    }
+    k.set(lines[0], "tube_part", Value::Null);
+    assert_eq!(k.row(&end).od, None, "the project has no default tube");
+}
+
 /// A line deleted of a tube over two pages: the line that stays keeps the tube, the number of one's own and the fitting
 /// at its own end, whichever of the two held them. The typed length goes with the line that holds it, which the step
 /// says; cut and pasted, the half brings it back, counted once.
