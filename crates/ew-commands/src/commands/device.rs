@@ -7,13 +7,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use ew_derive::{Q, StructureOf};
 use ew_ids::Id;
 use ew_mltext::{Ident, MlText};
+use ew_rds::Aspect;
 use ew_schema::{
     AnchorPolicy, AnyId, BoxSpec, Connection, ConnectionKind, ContactKind, Device, DeviceAspects, DeviceKind,
     Endpoint, Extra, FnDef, FnRole, FrozenTag, Function, FunctionKind, Junction, Kind, LibCopy, NumberSpec,
-    Page, PageItem, PageItemKind, PageType, Part, PartRef, PartUse, RepType, Representation, SlotOverride,
-    Strip, StructureAssignment, StructureBox, SymbolDef, TagSpec,
+    Page, PageItem, PageItemKind, PageType, Part, PartRef, PartUse, RepType, Representation, Slot,
+    SlotOverride, Strip, StructureAssignment, StructureBox, StructureNode, SymbolDef, TagSpec,
 };
 use ew_units::{Angle2, Dec3, Grid, Nm, Orient2, Pt2, arith};
 use schemars::JsonSchema;
@@ -307,6 +309,10 @@ pub struct ConnectHint {
 /// has one main function); a template FnDef that is neither embedded nor in `copies` (embed it
 /// first); a strip that is not a strip; a designation or sequence number the strip uses already.
 ///
+/// A new device whose main function is an actuator's takes the location a new actuator takes
+/// (`ew_derive::field_location`, doc 11 §3.4 rule 14), stored where it differs from the page's; one placed inside a
+/// structure box that assigns a location stands in the box's.
+///
 /// Online numbering (normaliser #4) gives a new device its counter; a symbol dropped onto a wire splits it
 /// (normaliser #7). Outcome: the representation. Alias `symbol.place`.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -381,6 +387,24 @@ impl Command for PlaceSymbol {
                 return tx.reject(text!("refusal-device-place-no-cp", hint.cp.to_string()));
             }
         }
+        // Where a new actuator stands, read before it stands anywhere itself.
+        let main_def = match &self.target {
+            PlaceTarget::NewDevice { fndef, .. } => {
+                let def = place_fndef(tx, &symbol, *fndef)?;
+                tx.get::<LibCopy<FnDef>>(def)
+            }
+            PlaceTarget::FromPart {
+                part, device: None, ..
+            } => super::drive::main_def(tx, *part)?.1,
+            _ => None,
+        };
+        let stands = match main_def.is_some_and(|d| ew_derive::is_actuator_def(&d.item)) {
+            true => {
+                let model = tx.planning_model()?.clone();
+                ew_derive::field_location(&Q::new(&model), self.page, None)
+            }
+            false => None,
+        };
         let mut notices = Vec::new();
         let function = match &self.target {
             PlaceTarget::NewDevice { letter, fndef, kind } => {
@@ -464,6 +488,15 @@ impl Command for PlaceSymbol {
             return tx.reject(text!("refusal-device-place-out-of-range"));
         }
         tx.insert(record)?;
+        if let (Some(location), Some(device)) = (stands, tx.require::<Function>(function)?.device) {
+            let model = tx.planning_model()?.clone();
+            let given = Q::new(&model).get::<StructureOf>(device);
+            let boxed = (given.slots.get(&Aspect::Location))
+                .is_some_and(|s| s.source == ew_derive::SlotSource::StructureBox);
+            if !boxed {
+                stand_in(tx, device, Some(location))?;
+            }
+        }
         for (i, hint) in self.connect.iter().enumerate() {
             if let Some(gone) = missing_target(tx, &hint.to) {
                 notices.push(text!("notice-hint-dropped", (i + 1).to_string(), gone));
@@ -505,6 +538,25 @@ impl Command for PlaceSymbol {
             ..Outcome::primary((Kind::Representation, rep.cast()))
         })
     }
+}
+
+/// Has `device` stand in `location` (`None`: in none), stored as its own slot only where its page, its structure box or
+/// the device it inherits from gives another.
+pub(super) fn stand_in(
+    tx: &mut TxBuilder<'_>,
+    device: Id<Device>,
+    location: Option<Id<StructureNode>>,
+) -> Result<(), CmdError> {
+    if tx.require::<Device>(device)?.structure.location.is_some() {
+        tx.update::<Device>(device, |d| d.structure.location = None)?;
+    }
+    let model = tx.planning_model()?.clone();
+    let given = Q::new(&model).get::<StructureOf>(device).node(Aspect::Location);
+    if given != location {
+        let slot = location.map_or(Slot::None, Slot::Node);
+        tx.update::<Device>(device, |d| d.structure.location = Some(slot))?;
+    }
+    Ok(())
 }
 
 /// The wire of the autoconnect hint `i` (of `device.place`, or of `rep.move`'s `connect`): `{a, b: to, page}` with the

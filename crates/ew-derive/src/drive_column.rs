@@ -955,7 +955,8 @@ fn slot_style(slot: &TextSlot) -> String {
 /// - the actuator's tag above its outline and its function text above the tag, level, from the outline's left edge,
 ///   moved left as far as the span's right edge asks;
 /// - a flow control's or a throttle's tag beside its body, on the side away from the column's middle, level and at
-///   the body's middle where it is no longer than the room to the span's edge, else turned a quarter, reading upward.
+///   the body's middle where it is no longer than the room to the span's edge, else turned a quarter, reading upward,
+///   its end at most half a step above the body: a longer one (its location before it) reaches further down.
 pub fn piece_text_places(
     q: &Q,
     frame: &ValveFrame,
@@ -1029,7 +1030,8 @@ pub fn piece_text_places(
                 (rect(x0, middle - em / 2, x1, middle + em / 2), false, side)
             } else {
                 let (x0, x1) = across(em);
-                (rect(x0, middle - len / 2, x1, middle + len / 2), true, -1)
+                let top = (middle - len / 2).max(b0.y.0 - step / 2);
+                (rect(x0, top, x1, top + len), true, -1)
             }
         };
         let angles: [i32; 2] = if upward { [90_000, 270_000] } else { [0, 180_000] };

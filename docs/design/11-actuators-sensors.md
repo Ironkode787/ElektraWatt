@@ -223,7 +223,7 @@ electrical page and wired through terminals to an input) or **plugged** (into an
       nothing but the actuators drawn already tells the machine's location from the cabinet's.
     - *Placing an actuator by hand* (`device.place` of a new device whose main function is an actuator's) gives it
       that location in the same step, stored where it differs from the page's: its tag shows it (+FLD-201M3), and
-      Properties changes it. Drive a cylinder takes its card's Location ([11-drive-cylinder](11-drive-cylinder.md)
+      Properties changes it. Placed inside a structure box that assigns a location, it stands in the box's. Drive a cylinder takes its card's Location ([11-drive-cylinder](11-drive-cylinder.md)
       rule 20); the Sensors step gives the sensors nothing of their own (above). An import keeps the file's
       locations, and a paste, a copy or a macro its source's. Another field device placed by hand (a motor, a
       proximity sensor, a flow control) takes the page's location as any device does, since it may stand in a cabinet

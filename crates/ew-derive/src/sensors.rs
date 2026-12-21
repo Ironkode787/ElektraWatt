@@ -20,18 +20,19 @@ use std::sync::Arc;
 
 use ew_ids::Id;
 use ew_mltext::MlText;
+use ew_rds::Aspect;
 use ew_schema::{
     Channel, ChannelKind, ChannelState, Device, DeviceLink, DeviceLinkKind, Dir4, Discipline, Endpoint,
     FluidPortRole, FnDef, Function, LibRef, Page, Part, PortMode, RepType, Representation, SensorPosition,
-    SlotKind, SymbolDef,
+    SlotKind, StructureNode, SymbolDef,
 };
 use ew_units::{Grid, Nm, Orient2, Pt2};
 
 use crate::query::{Policy, Query};
 use crate::{
     ChannelAddr, ChannelAddresses, ChannelTargets, ChannelsByTarget, DrawnPageOrder, FunctionCps,
-    MainFunction, MainRep, ModuleOrder, PageRef, Q, RepAnchorCell, oriented_dir, page_grid, rep_cp_end,
-    rep_point, short_tag, slot_shown, station_of, stations,
+    MainFunction, MainRep, ModuleOrder, PageRef, PageStructure, Q, RepAnchorCell, StructureOf, oriented_dir,
+    page_grid, rep_cp_end, rep_point, short_tag, slot_shown, station_of, stations,
 };
 
 /// Whether a function on `def` makes its device an actuator: the FnDef's first category is `CylinderFluid`.
@@ -176,6 +177,58 @@ pub fn is_actuator(q: &Q, device: Id<Device>) -> bool {
         .functions_of_device(device)
         .any(|f| def_of(q, f).is_some_and(|d| is_actuator_def(&d.item)))
         || q.get::<SensorMounts>(()).by_actuator.contains_key(&device)
+}
+
+/// `field_location(page, valve)` (doc 11 §3.4 rule 14): the location a new actuator on `page` takes, driven by `valve`
+/// where one drives it; first match wins:
+///
+/// 1. the location most of the actuators drawn on the page stand in;
+/// 2. the location most of the project's actuators stand in;
+/// 3. where the valve's location (without a valve, the page's) has a layout space: of the locations without one, the
+///    one most of the project's devices stand in;
+/// 4. the valve's location (without a valve, the page's); `None` without one.
+///
+/// Of two with as many the first in the project's structure order. A location no device stands in (one that only an
+/// external reference names) is never taken before the last step.
+pub fn field_location(q: &Q, page: Id<Page>, valve: Option<Id<Device>>) -> Option<Id<StructureNode>> {
+    let stands = |d: Id<Device>| q.get::<StructureOf>(d).node(Aspect::Location);
+    let order: BTreeMap<Id<StructureNode>, usize> = (crate::structure_order(q).into_iter().enumerate())
+        .map(|(i, (node, _))| (node, i))
+        .collect();
+    let most = |nodes: &mut dyn Iterator<Item = Id<StructureNode>>| {
+        let mut count: BTreeMap<Id<StructureNode>, usize> = BTreeMap::new();
+        for n in nodes {
+            *count.entry(n).or_default() += 1;
+        }
+        count
+            .into_iter()
+            .min_by_key(|(n, c)| (std::cmp::Reverse(*c), order.get(n).copied()))
+            .map(|(n, _)| n)
+    };
+    let actuators: Vec<Id<Device>> = q.devices().ids().filter(|d| is_actuator(q, *d)).collect();
+    let drawn = |d: Id<Device>| {
+        q.idx()
+            .functions_of_device(d)
+            .any(|f| (q.idx().reps_of_function(f)).any(|r| q.reps().get(r).is_some_and(|r| r.page == page)))
+    };
+    if let Some(n) = most(&mut actuators.iter().copied().filter(|d| drawn(*d)).filter_map(stands))
+        .or_else(|| most(&mut actuators.iter().copied().filter_map(stands)))
+    {
+        return Some(n);
+    }
+    let from = match valve {
+        Some(v) => stands(v),
+        None => q.get::<PageStructure>(page).node(Aspect::Location),
+    };
+    let laid = crate::layout::laid_locations(q);
+    let field = from.filter(|n| laid.contains(n)).and_then(|_| {
+        most(
+            &mut (q.devices().ids())
+                .filter_map(stands)
+                .filter(|n| !laid.contains(n)),
+        )
+    });
+    field.or(from)
 }
 
 /// The way a sensor reaches its input (doc 11 §3.4 rule 8).

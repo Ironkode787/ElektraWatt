@@ -1028,6 +1028,12 @@ impl Session {
                     c.covers = c.covers.iter().copied().filter(|x| devices.contains(x)).collect();
                 }
             }
+            // A sensor copied without its actuator loses its mount: it takes the place it stands in along (doc 11 §3.4
+            // rule 14).
+            if ew_derive::mount_of(&q, *d).is_some_and(|m| !devices.contains(&m.actuator)) {
+                let stood = q.get::<ew_derive::StructureOf>(*d);
+                dev.structure = ew_derive::structure_without_mount(&q, *d, &stood);
+            }
             let key = (rank(Kind::Device), key_of(pos_of_device(*d)), d.as_uuid());
             lines.push((key, Record::Device(dev)));
         }

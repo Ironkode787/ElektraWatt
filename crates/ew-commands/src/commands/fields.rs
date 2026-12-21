@@ -417,7 +417,7 @@ impl Command for SetFields {
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
         crate::commands::assign::embed_closure(Self::NAME, tx, &self.copies)?;
-        self.apply(tx)?;
+        self.apply(tx, std::slice::from_ref(self))?;
         swap_sources(tx, std::slice::from_ref(self))?;
         refuse_bad_stars(tx, std::slice::from_ref(self))?;
         if self.kind == KindName::Page {
@@ -482,12 +482,15 @@ fn drop_left_surface_views(tx: &mut TxBuilder<'_>, targets: &[AnyId]) -> Result<
 }
 
 impl SetFields {
-    /// The edit of [`SetFields`] on `tx`, with `fields.set`'s pointers (`fields.set_many` prefixes them).
-    fn apply(&self, tx: &mut TxBuilder<'_>) -> Result<(), CmdError> {
+    /// The edit of [`SetFields`] on `tx`, with `fields.set`'s pointers (`fields.set_many` prefixes them); `step` the
+    /// edits of the one step it is of.
+    fn apply(&self, tx: &mut TxBuilder<'_>, step: &[SetFields]) -> Result<(), CmdError> {
         self.check_params(tx)?;
         let (path, value) = (self.path.as_str(), &self.value);
         for t in &self.targets {
-            self.set_target(tx, *t, path, value)?;
+            if !self.follows_actuator(tx, *t, step)? {
+                self.set_target(tx, *t, path, value)?;
+            }
         }
         if self.kind == KindName::Device && (path == "assembly" || path.starts_with("assembly.")) {
             for t in &self.targets {
@@ -501,6 +504,39 @@ impl SetFields {
             crate::commands::plc_exchange::refuse_owned_edits(tx)?;
         }
         Ok(())
+    }
+
+    /// Whether the target is a mounted sensor that a structure edit leaves out, because the step sets the same field on
+    /// its actuator, which carries it (doc 11 §3.4 rule 14); refused in words where the step does not, since the sensor
+    /// stands where its actuator stands and holds no structure of its own.
+    fn follows_actuator(&self, tx: &TxBuilder<'_>, t: AnyId, step: &[SetFields]) -> Result<bool, CmdError> {
+        let of_device = |e: &SetFields| e.kind == KindName::Device && e.path == self.path;
+        let Some(aspect) = (self.path.strip_prefix("structure")).filter(|_| of_device(self)) else {
+            return Ok(false);
+        };
+        let Some(actuator) = crate::commands::sensor::mounted_on(tx, t.cast()) else {
+            return Ok(false);
+        };
+        if step
+            .iter()
+            .any(|e| of_device(e) && e.targets.contains(&actuator.cast()))
+        {
+            return Ok(true);
+        }
+        let aspect = match aspect.trim_start_matches('.') {
+            "functional_assignment" => text!("refusal-words-aspect-functional-assignment"),
+            "function" => text!("refusal-words-aspect-function"),
+            "installation_site" => text!("refusal-words-aspect-site"),
+            "location" => text!("refusal-words-aspect-location"),
+            "type" => text!("refusal-words-aspect-type"),
+            _ => text!("refusal-words-aspect-any"),
+        };
+        tx.reject(text!(
+            "refusal-sensor-structure",
+            crate::words::device(tx, t.cast()),
+            crate::words::device(tx, actuator),
+            aspect
+        ))
     }
 
     /// The parameters before any edit: at least one target and each once, a path the kind can set (a revision's
@@ -1267,7 +1303,7 @@ impl Command for SetManyFields {
         }
         crate::commands::assign::embed_closure(Self::NAME, tx, &self.copies)?;
         for (i, e) in self.edits.iter().enumerate() {
-            e.apply(tx).map_err(|err| match err {
+            e.apply(tx, &self.edits).map_err(|err| match err {
                 CmdError::InvalidParams { path, text, .. } => {
                     CmdError::invalid_params(Self::NAME, format!("/edits/{i}{path}"), *text)
                 }

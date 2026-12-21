@@ -1354,6 +1354,7 @@ package-about-label-misfits = { $count ->
     }
 package-contents-builds = This package builds { $p0 }.
 package-contents-elsewhere-in = the devices of { $p0 } ({ $p1 })
+package-contents-on-machine = on the machine ({ $p0 })
 package-contents-builds-elsewhere = This package builds { $cabinets }. Not fitted in { $count ->
         [one] it
        *[many] them
@@ -1539,6 +1540,7 @@ narrowed-item-kind = a page item's kind is not changed in place; delete the item
 narrowed-marker-wires = a marker's wires are changed by deleting the marker and placing another
 narrowed-panel-view = a panel page's view is changed in the page's own Properties, under Surface view
 narrowed-own-page = stays on its page; delete it and place it on the other page
+narrowed-mounted-sensor = a mounted sensor stands where its actuator stands; set it on the actuator
 narrowed-released = released in { $p0 }; edits go to the open revision
 human-only-step = its own confirmed step
 clearance-none = none

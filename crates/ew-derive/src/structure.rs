@@ -151,6 +151,14 @@ impl ResolvedStructure {
         self.slots.get(&aspect).map(|s| s.node)
     }
 
+    /// The slot of an aspect as a device takes it from this one, its [`structure_parent`].
+    fn inherited(&self, aspect: Aspect) -> Option<ResolvedSlot> {
+        self.slots.get(&aspect).map(|s| ResolvedSlot {
+            source: SlotSource::Parent,
+            ..s.clone()
+        })
+    }
+
     /// The designation of the aspects for which `keep` holds.
     pub fn designation(&self, mut keep: impl FnMut(Aspect) -> bool) -> Designation {
         let mut d = Designation::new();
@@ -405,21 +413,92 @@ pub fn would_print_location(q: &Q, device: Id<Device>, location: Id<StructureNod
     })
 }
 
-/// The device a device inherits its structure from: the strip of a terminal, the parent of a child-tag
-/// device.
-pub(crate) fn structure_parent(dev: &Device) -> Option<Id<Device>> {
+/// The device a device inherits its structure from, the one a slot of source [`SlotSource::Parent`] comes from: the
+/// actuator of a mounted sensor ([`crate::mount_of`]), whose structure is the sensor's whatever the sensor stores; else,
+/// for an aspect without a slot of its own, the strip of a terminal, the parent of a child-tag device or of a device
+/// drawn on no page.
+pub fn structure_parent(q: &Q, device: Id<Device>) -> Option<Id<Device>> {
+    crate::mount_of(q, device)
+        .map(|m| m.actuator)
+        .or_else(|| unmounted_parent(q, device))
+}
+
+/// [`structure_parent`] without a mount.
+fn unmounted_parent(q: &Q, device: Id<Device>) -> Option<Id<Device>> {
+    let dev = q.devices().get(device)?;
     if let Some(t) = &dev.aspects.terminal {
         return Some(t.strip);
     }
     if dev.tag.scheme == TagScheme::Child {
         return dev.parent;
     }
-    None
+    let drawn = (*q.get::<MainRep>(device)).is_some_and(|r| q.reps().get(r).is_some());
+    if drawn { None } else { dev.parent }
+}
+
+/// The slots a sensor stores to stand without its mount where it stood on its actuator, `stood` (doc 11 §3.4 rule 14):
+/// one per aspect in which the sensor would stand elsewhere by its page (its strip, its parent), none for the others.
+/// What a sensor that loses its mount and stays, or is copied without its actuator, takes along.
+pub fn structure_without_mount(q: &Q, sensor: Id<Device>, stood: &ResolvedStructure) -> StructureAssignment {
+    let mut out = StructureAssignment::default();
+    let given = unmounted_structure(q, sensor, &out);
+    for aspect in DEVICE_ASPECTS {
+        if let Some(slot) = out.slot_mut(aspect)
+            && stood.node(aspect) != given.node(aspect)
+        {
+            *slot = Some(stood.node(aspect).map_or(Slot::None, Slot::Node));
+        }
+    }
+    out
+}
+
+/// The structure of a device that no mount gives one (steps 1 to 4 of [`StructureOf`]), with `own` for its own slots.
+fn unmounted_structure(q: &Q, device: Id<Device>, own: &StructureAssignment) -> ResolvedStructure {
+    let mut out = ResolvedStructure::default();
+    let parent = unmounted_parent(q, device);
+    let parent_structure = parent.and_then(|p| q.try_get::<StructureOf>(p).ok());
+    let main_rep = if parent.is_some() {
+        None
+    } else {
+        *q.get::<MainRep>(device)
+    };
+    let page = main_rep.and_then(|r| q.reps().get(r).map(|r| r.page));
+    // Step 3's structure box (FR-PRJ-020): only around a main representation that is drawn on a page.
+    let around = match (main_rep, page) {
+        (Some(r), Some(_)) => crate::items::box_of_rep(q, r),
+        _ => None,
+    };
+    let page_structure = page.map(|p| q.get::<PageStructure>(p));
+    for aspect in DEVICE_ASPECTS {
+        let resolved = match slot(own, aspect) {
+            Some(Slot::Node(n)) => resolved_slot(q, *n, SlotSource::Explicit),
+            Some(Slot::None) => None,
+            // Absent or a newer form: inherit.
+            Some(Slot::Unknown(_)) | None => {
+                let boxed = around.as_ref().and_then(|b| crate::items::box_slot(q, b, aspect));
+                if let Some(from_box) = boxed {
+                    from_box
+                } else if let Some(ps) = &page_structure {
+                    ps.slots.get(&aspect).map(|s| ResolvedSlot {
+                        source: SlotSource::MainRepPage,
+                        ..s.clone()
+                    })
+                } else {
+                    parent_structure.as_ref().and_then(|s| s.inherited(aspect))
+                }
+            }
+        };
+        if let Some(s) = resolved {
+            out.slots.insert(aspect, s);
+        }
+    }
+    out
 }
 
 /// `structure_of(device)`: the resolved structure of a device (doc 03 §8.2 step 5, FR-PRJ-019).
 ///
-/// Per aspect of [`DEVICE_ASPECTS`]:
+/// A cylinder sensor mounted on an actuator takes the actuator's resolved structure, every aspect, whatever slots it
+/// stores itself (doc 11 §3.4 rule 14). For every other device, per aspect of [`DEVICE_ASPECTS`]:
 /// 1. the device's own slot: a node, or `none` (explicitly no node);
 /// 2. absent (inherit) on a terminal or a child-tag device: the strip's or the parent's resolved slot, so
 ///    `-X1031:1` and `-201U3-Q1` are designations inside their parent's structure;
@@ -428,9 +507,10 @@ pub(crate) fn structure_parent(dev: &Device) -> Option<Id<Device>> {
 ///    FR-PRJ-020), else the slot of the page of its main representation;
 /// 4. an unplaced device with a parent device: the parent's resolved slot; else no node.
 ///
-/// **Cycles.** Steps 2 and 4 follow the device inheritance graph (terminal → strip, device → parent),
-/// which EW-INV-015 keeps acyclic. On a snapshot that breaks it, the edge that closes the cycle reads
-/// through [`Q::try_get`] and inherits nothing: no model content makes this query panic.
+/// **Cycles.** The mount and steps 2 and 4 follow the device inheritance graph (sensor → actuator, terminal → strip,
+/// device → parent), which EW-INV-015 keeps acyclic (a round through a mount on the edit path alone, ADR-0009 amendment
+/// 11). On a snapshot that breaks it, the edge that closes the cycle reads through [`Q::try_get`] and inherits
+/// nothing: no model content makes this query panic.
 #[derive(Debug)]
 pub struct StructureOf;
 
@@ -441,52 +521,17 @@ impl Query for StructureOf {
     const POLICY: Policy = Policy::Cold;
 
     fn run(q: &Q, key: &Self::Key) -> Arc<ResolvedStructure> {
-        let mut out = ResolvedStructure::default();
         let Some(dev) = q.devices().get(*key) else {
-            return Arc::new(out);
+            return Arc::default();
         };
-        let inherit_parent = structure_parent(dev);
-        let main_rep = if inherit_parent.is_some() {
-            None
-        } else {
-            *q.get::<MainRep>(*key)
+        let Some(mount) = crate::mount_of(q, *key) else {
+            return Arc::new(unmounted_structure(q, *key, &dev.structure));
         };
-        let page = main_rep.and_then(|r| q.reps().get(r).map(|r| r.page));
-        // Step 3's structure box (FR-PRJ-020): only around a main representation that is drawn on a page.
-        let around = match (main_rep, page) {
-            (Some(r), Some(_)) => crate::items::box_of_rep(q, r),
-            _ => None,
-        };
-        let parent = inherit_parent.or(if page.is_none() { dev.parent } else { None });
-        let page_structure = page.map(|p| q.get::<PageStructure>(p));
-        let parent_structure = parent.and_then(|p| q.try_get::<StructureOf>(p).ok());
-        for aspect in DEVICE_ASPECTS {
-            let resolved = match slot(&dev.structure, aspect) {
-                Some(Slot::Node(n)) => resolved_slot(q, *n, SlotSource::Explicit),
-                Some(Slot::None) => None,
-                // Absent or a newer form: inherit.
-                Some(Slot::Unknown(_)) | None => {
-                    let boxed = around.as_ref().and_then(|b| crate::items::box_slot(q, b, aspect));
-                    if let Some(from_box) = boxed {
-                        from_box
-                    } else if let Some(ps) = &page_structure {
-                        ps.slots.get(&aspect).map(|s| ResolvedSlot {
-                            source: SlotSource::MainRepPage,
-                            ..s.clone()
-                        })
-                    } else if let Some(ps) = &parent_structure {
-                        ps.slots.get(&aspect).map(|s| ResolvedSlot {
-                            source: SlotSource::Parent,
-                            ..s.clone()
-                        })
-                    } else {
-                        None
-                    }
-                }
-            };
-            if let Some(s) = resolved {
-                out.slots.insert(aspect, s);
-            }
+        let mut out = ResolvedStructure::default();
+        if let Ok(s) = q.try_get::<StructureOf>(mount.actuator) {
+            out.slots = (DEVICE_ASPECTS.into_iter())
+                .filter_map(|a| Some((a, s.inherited(a)?)))
+                .collect();
         }
         Arc::new(out)
     }

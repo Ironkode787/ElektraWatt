@@ -418,6 +418,7 @@
       - [EW-TERM-004](reference/rules/ew-term-004.md)
       - [EW-TERM-005](reference/rules/ew-term-005.md)
       - [EW-TERM-006](reference/rules/ew-term-006.md)
+      - [EW-TERM-007](reference/rules/ew-term-007.md)
   - [CLI reference](reference/cli/index.md)
     - [`ew apply`](reference/cli/apply.md)
     - [`ew check`](reference/cli/check.md)

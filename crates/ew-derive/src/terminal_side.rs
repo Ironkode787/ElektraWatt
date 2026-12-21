@@ -9,15 +9,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_ids::Id;
 use ew_schema::{Device, Side};
 
-use crate::layout::location_of;
-use crate::wires::{EndKind, WireEnd};
-use crate::{FunctionCps, Q, WireRecordSet};
+use crate::layout::{EndPlace, device_place, location_of};
+use crate::wires::{EndKind, PhysicalWire, WireEnd};
+use crate::{CpRef, FunctionCps, Q, WireRecordSet};
 
-/// The side of `terminal` that a wire from it wants (doc 08 §6.3), read from the wire's far end `far` (the physical
-/// wire's other end): the strip's internal side when the far end's device has the strip's
-/// location (both none counts); its field side when both have a location and they differ, when the far end is an
-/// external point (a supply that comes in from outside the drawing), or when `core` (a cable's core goes to the field);
-/// `None` when it cannot be told (one of the two without a location, a point without a partner).
+/// The side of `terminal` that a wire from it wants (doc 08 §6.3), read from where the wire's far end `far` (the physical
+/// wire's other end) lies for the strip's cabinet ([`device_place`]): the strip's internal side when the far end's
+/// device stands in it (none on both counts as the same location); its field side when it stands outside, on the machine
+/// or in another location, when the far end is an external point (a supply that comes in from outside the drawing), or
+/// when `core` (a cable's core goes to the field); `None` when it cannot be told (one of the two without a location, a
+/// point without a partner).
 pub fn wanted_side(q: &Q, terminal: Id<Device>, far: &WireEnd, core: bool) -> Option<Side> {
     let strip = q.devices().get(terminal)?.aspects.terminal.as_ref()?.strip;
     let field = q.devices().get(strip)?.aspects.strip.as_ref()?.field_side.clone();
@@ -31,12 +32,22 @@ pub fn wanted_side(q: &Q, terminal: Id<Device>, far: &WireEnd, core: bool) -> Op
     if far.kind != EndKind::Device {
         return None;
     }
-    let device = q.functions().get(far.cp.function)?.device?;
-    match (location_of(q, strip), location_of(q, device)) {
-        (a, b) if a == b => Some(internal),
-        (Some(_), Some(_)) => Some(field),
-        _ => None,
+    let device = q.functions().get(far.cp.function)?.device;
+    match device_place(q, device, location_of(q, strip)) {
+        EndPlace::Inside => Some(internal),
+        EndPlace::Outside(_) | EndPlace::OnMachine(_) => Some(field),
+        EndPlace::Unknown => None,
     }
+}
+
+/// The side of `terminal` that the physical wire `wire`, which ends at its clamp `here`, asks for (doc 08 §6.3): what
+/// [`wanted_side`] reads from its other end, reached without a point, or outside the project where a supply comes in; a
+/// point to another page tells nothing. The turn of a terminal to its first wire and EW-TERM-007 both ask it.
+pub fn asked_side(q: &Q, terminal: Id<Device>, here: CpRef, wire: &PhysicalWire) -> Option<Side> {
+    let far = wire.ends.iter().find(|e| e.cp != here)?;
+    (far.kind == EndKind::External || wire.ips.is_empty())
+        .then(|| wanted_side(q, terminal, far, wire.core.is_some()))
+        .flatten()
 }
 
 /// What a strip's two sides are by its wires (doc 08 §6.1, doc 13 §3.1): the one reading of them, which the papers'

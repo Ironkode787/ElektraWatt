@@ -70,7 +70,7 @@ mod plc_exchange;
 mod renumber;
 mod revision;
 mod section_order;
-mod sensor;
+pub(crate) mod sensor;
 mod settings;
 mod structure;
 pub(crate) mod structure_box;

@@ -6,7 +6,7 @@
 //! sources of `ew-derive` (`tube_rows`, `valve_terminal_rows`, `medium_rows`, `actuator_rows`). The tube cut list is the cut list's Tubes group (`cut_list`).
 
 use ew_derive::{
-    ActuatorRow, ActuatorRows, MediumRows, PageRef, Q, SensorCell, TubeEnd, TubeRow, TubeRows,
+    ActuatorRow, ActuatorRows, MediumRows, PageRef, Q, SensorCell, TubeEnd, TubePlace, TubeRow, TubeRows,
     ValveTerminalRows, VtSlot, langs, line_kind_text, medium_text, part_number, port_role_text, short_tag,
     tube_spec_text,
 };
@@ -15,7 +15,7 @@ use ew_mltext::{LangTag, MlText};
 use ew_model::EndpointKey;
 use ew_schema::{DeviceState, LibCopy, Medium, Part, ReportBlock, ReportKind, SensorPosition, Unit};
 
-use super::conn::{ml_cell, put};
+use super::conn::{ml_cell, put, words_cell};
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowSet};
 use crate::words::in_languages;
@@ -154,13 +154,16 @@ fn tube_row(q: &Q, columns: &[ColumnDef], r: &TubeRow) -> Row {
     );
     put(columns, &mut cells, "fitting_a", fitting_cell(q, &r.from));
     put(columns, &mut cells, "fitting_b", fitting_cell(q, &r.to));
-    if r.location_change() {
-        put(
-            columns,
-            &mut cells,
-            "location",
-            Cell::ident(&format!("{} → {}", r.from.location, r.to.location)),
-        );
+    if let Some([from, to]) = r.location_change() {
+        let words = |p: TubePlace| match p {
+            TubePlace::In(location) => location.into(),
+            TubePlace::OnMachine => ew_l10n::TextArg::from(ew_derive::text!("place-on-machine")),
+        };
+        let cell = match (&from, &to) {
+            (TubePlace::In(a), TubePlace::In(b)) => Cell::ident(&format!("{a} → {b}")),
+            _ => words_cell(&ew_derive::text::tube_ends(words(from), words(to))),
+        };
+        put(columns, &mut cells, "location", cell);
     }
     if let Some(page) = r.page {
         put(columns, &mut cells, "page", Cell::Folio(PageRef::Drawn(page)));

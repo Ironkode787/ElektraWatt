@@ -18,7 +18,7 @@ use ew_zip::{Entry, ZipLimits};
 /// The package's date in these tests.
 const DATE: PdfDate = PdfDate::ymd(2026, 11, 27);
 
-fn ask() -> PackageAsk {
+pub(crate) fn ask() -> PackageAsk {
     PackageAsk {
         date: Some(DATE),
         ..PackageAsk::default()
@@ -26,7 +26,7 @@ fn ask() -> PackageAsk {
 }
 
 /// The package of `s` as asked, its entries read back.
-fn package(s: &Session, ask: &PackageAsk) -> (Vec<u8>, Vec<Entry>) {
+pub(crate) fn package(s: &Session, ask: &PackageAsk) -> (Vec<u8>, Vec<Entry>) {
     let bytes = s
         .package_job(ask)
         .expect("a package")
@@ -37,7 +37,7 @@ fn package(s: &Session, ask: &PackageAsk) -> (Vec<u8>, Vec<Entry>) {
     (bytes, entries)
 }
 
-fn entry(entries: &[Entry], kind_path: impl Fn(&str) -> bool) -> &Entry {
+pub(crate) fn entry(entries: &[Entry], kind_path: impl Fn(&str) -> bool) -> &Entry {
     entries.iter().find(|e| kind_path(&e.name)).expect("the entry")
 }
 

@@ -15,6 +15,7 @@
 
 //! | 3 | `channel_instantiation` | N1: a module whose part uses changed has its `plc_module.part_use` follow the use it named (cleared, with a notice, where that use left); a new module, or a device that gained the `plc_module` aspect or changed its parts, gets the channels of its part data with v5 IDs and the part's channel kind (doc 10 §3.3; surplus channels stay until `plc.set_module_part` removes them after its preview) |
 //! | 3a | `sensor_marks` | N-FL-6: a new `senses` link draws its sensor's mark at its actuator's main representation, or moves it there from another page; the marks of an actuator whose main representation the transaction changed follow it by the same distance, or to their derived place when it turned, was exchanged or changed page (doc 11 §3.4 rules 3 and 4) |
+//! | 3b | `lost_mounts` | A sensor that loses its mount and stays keeps the place it stood in: the structure it took from its actuator becomes its own slots, where it differs from its page's (doc 11 §3.4 rule 14) |
 //! | 4 | `online_numbering` | Gives a placed numbered device without a counter the next free counter of its page scope, and a device whose page-based tag collides (after a move of its main representation) the next free one (FR-NUM-007, FR-NUM-029) |
 //! | 7 | `connection_split` | A new representation whose two CPs lie on one segment of a connection's route splits that connection (FR-CON-008, doc 06 §5.3) |
 //! | 8 | `junction_cleanup` | A junction left with two connections dissolves into one; with one, it is removed together with that connection; with none, it is removed (CI-04) |
@@ -53,6 +54,7 @@ mod connection_split;
 mod drives_link;
 pub(crate) mod ip_form;
 mod junction_cleanup;
+mod lost_mounts;
 pub(crate) mod module_pin_binding;
 mod online_numbering;
 mod own_values;
@@ -83,6 +85,7 @@ pub use connection_split::{ConnectionSplit, split_connection};
 pub use drives_link::DrivesLink;
 pub use ip_form::IpForm;
 pub use junction_cleanup::JunctionCleanup;
+pub use lost_mounts::LostMounts;
 pub use module_pin_binding::ModulePinBinding;
 pub use online_numbering::OnlineNumbering;
 pub use own_values::OwnValues;
@@ -132,6 +135,7 @@ pub fn registry() -> Vec<Box<dyn Normaliser>> {
         Box::new(PlcAspects),
         Box::new(ChannelInstantiation),
         Box::new(SensorMarks),
+        Box::new(LostMounts),
         Box::new(OnlineNumbering),
         Box::new(ConnectionSplit),
         Box::new(JunctionCleanup),

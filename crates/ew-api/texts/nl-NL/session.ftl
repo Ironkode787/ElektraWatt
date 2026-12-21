@@ -1320,6 +1320,7 @@ package-about-label-misfits = { $count ->
     }
 package-contents-builds = Dit pakket bouwt { $p0 }.
 package-contents-elsewhere-in = de apparaten van { $p0 } ({ $p1 })
+package-contents-on-machine = op de machine ({ $p0 })
 package-contents-builds-elsewhere = Dit pakket bouwt { $cabinets }. Niet { $count ->
         [one] erin
        *[many] daarin
@@ -1505,6 +1506,7 @@ narrowed-item-kind = de soort van een pagina-element wijzigt niet ter plekke; ve
 narrowed-marker-wires = de draden van een markering wijzigen door de markering te verwijderen en een andere te plaatsen
 narrowed-panel-view = het aanzicht van een paneelpagina wijzigt in de eigen Eigenschappen van de pagina, onder Plaataanzicht
 narrowed-own-page = blijft op zijn pagina; verwijder het en plaats het op de andere pagina
+narrowed-mounted-sensor = een gemonteerde sensor staat waar zijn actuator staat; stel dit in op de actuator
 narrowed-released = vrijgegeven in { $p0 }; wijzigingen gaan naar de open revisie
 human-only-step = zijn eigen bevestigde stap
 clearance-none = geen

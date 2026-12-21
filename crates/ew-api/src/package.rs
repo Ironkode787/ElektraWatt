@@ -1335,19 +1335,23 @@ fn builds_line(q: &Q) -> Option<Text> {
         ew_derive::text!("part-fields-between"),
         ew_derive::text!("part-fields-and"),
     ));
-    let mut elsewhere: BTreeMap<ew_mltext::NaturalKey, (String, Vec<(ew_mltext::NaturalKey, String)>)> =
-        BTreeMap::new();
+    // By the location in natural order; the devices on the machine, whose location does not name their place, last.
+    type Tags = Vec<(ew_mltext::NaturalKey, String)>;
+    let mut elsewhere: BTreeMap<(bool, ew_mltext::NaturalKey), (Option<String>, Tags)> = BTreeMap::new();
     for (id, d) in q.devices().iter() {
         if d.parts.is_empty() {
             continue;
         }
-        let Some(location) = ew_derive::layout::fitted_elsewhere(q, id) else {
-            continue;
+        use ew_derive::layout::Elsewhere;
+        let place = match ew_derive::layout::fitted_elsewhere(q, id) {
+            Some(Elsewhere::In(location)) => Some(ew_derive::layout::location_text(q, location)),
+            Some(Elsewhere::OnMachine) => None,
+            None => continue,
         };
-        let place = ew_derive::layout::location_text(q, location);
         let tag = ew_derive::short_tag(q, id);
+        let key = ew_mltext::natural_key(place.as_deref().unwrap_or_default());
         elsewhere
-            .entry(ew_mltext::natural_key(&place))
+            .entry((place.is_none(), key))
             .or_insert_with(|| (place, Vec::new()))
             .1
             .push((ew_mltext::natural_key(&tag), tag));
@@ -1360,7 +1364,11 @@ fn builds_line(q: &Q) -> Option<Text> {
         .map(|(place, mut tags)| {
             tags.sort();
             let tags: Vec<String> = tags.into_iter().map(|(_, t)| t).collect();
-            text!("package-contents-elsewhere-in", place, tags.join(", ")).into()
+            let tags = tags.join(", ");
+            match place {
+                Some(place) => text!("package-contents-elsewhere-in", place, tags).into(),
+                None => text!("package-contents-on-machine", tags).into(),
+            }
         })
         .collect();
     let between = || Text::bare(ew_l10n::TextArg::Plain("; ".to_owned()));

@@ -250,7 +250,8 @@ pub const UNPLACED_DEVICE: RuleMeta = RuleMeta {
 
 /// EW-LAY-001: a mountable device of a location that has a layout space, without a place there, and a part use to place
 /// that no placement realises (`unplaced(space)` of every layout space: the device that waits by its name, a part use
-/// with its part). Target the device, discriminator `unplaced` (a part use: with its copy and number), no page (the
+/// with its part). A device whose part names no mount kind, or that has none, may as well stand outside the cabinet: its
+/// sentence says what to do then. Target the device, discriminator `unplaced` (a part use: with its copy and number), no page (the
 /// device is drawn on no layout page).
 ///
 /// "Counts at error only where a layout space exists" (doc 05 §14.1, LC-7) is a filter in this run, not a scheme
@@ -289,7 +290,16 @@ impl Rule for UnplacedDevice {
                         Some(n) => (format!("unplaced:{}:{n}", u.part.copy.as_uuid()), "part"),
                         None => (format!("unplaced:{}", u.part.copy.as_uuid()), "part"),
                     },
-                    None => ("unplaced".to_owned(), "device"),
+                    // Nothing says that it goes on a rail or a plate: no part, or one without a mount kind.
+                    None => {
+                        let mounts = match &waiting.part {
+                            Some(u) => (q.parts().get(u.part.copy)).is_some_and(|c| {
+                                c.item.mech.as_ref().is_some_and(|m| m.mount_kind.is_some())
+                            }),
+                            None => dev.is_some_and(|d| d.aspects.strip.is_some()),
+                        };
+                        ("unplaced".to_owned(), if mounts { "device" } else { "loose" })
+                    }
                 };
                 let mut f = Finding::new(
                     &UNPLACED_DEVICE,

@@ -20,6 +20,7 @@ use ew_schema::{
 use ew_units::Nm;
 
 use crate::fluid_media::{Effective, MediumZones, TubeProps, TubePropsOf, node_net};
+use crate::layout::EndPlace;
 use crate::nets::{CpRef, NetId};
 use crate::query::{Policy, Query};
 use crate::{
@@ -70,6 +71,9 @@ pub struct TubeEnd {
     /// The end's location node, which an estimate matches (doc 11 §2.4 rule 5): its device's (own, else its page's); a
     /// tee's page's.
     pub location_node: Option<Id<StructureNode>>,
+    /// Whether its device stands on the machine, outside every cabinet whatever its location ([`EndPlace::OnMachine`]),
+    /// in a project with a cabinet.
+    pub on_machine: bool,
     /// The fitting part at this end.
     pub fitting: Option<Id<Part>>,
     /// Whether the port's data names a push-in size: the port takes the tube itself and needs no fitting (doc 11
@@ -159,10 +163,34 @@ impl TubeEnd {
     }
 }
 
+/// Where an end of a tube that changes location stands ([`TubeRow::location_change`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum TubePlace {
+    /// In a location, printed (`+FLD`; empty for a device without one).
+    In(String),
+    /// On the machine, under the location of the cabinet the tube comes from or under none.
+    OnMachine,
+}
+
 impl TubeRow {
-    /// Whether the tube crosses a location boundary (doc 11 §3.3).
-    pub fn location_change(&self) -> bool {
-        self.from.device.is_some() && self.to.device.is_some() && self.from.location != self.to.location
+    /// Where the tube's from and to ends stand when it crosses a location boundary (doc 11 §3.3, §8.2): between two
+    /// locations, or from a cabinet to a device that stands on the machine under the cabinet's own location or under
+    /// none, whose location does not say that it stands elsewhere.
+    pub fn location_change(&self) -> Option<[TubePlace; 2]> {
+        let (a, b) = (&self.from, &self.to);
+        if a.device.is_none() || b.device.is_none() {
+            return None;
+        }
+        let place = |end: &TubeEnd, other: &TubeEnd| {
+            let unnamed = end.location.is_empty() || end.location == other.location;
+            if end.on_machine && !other.on_machine && unnamed {
+                TubePlace::OnMachine
+            } else {
+                TubePlace::In(end.location.clone())
+            }
+        };
+        let places = [place(a, b), place(b, a)];
+        (places[0] != places[1]).then_some(places)
     }
 
     /// The tube as the lists and messages name it, en-GB and nl-NL: its line tag, else its two ends
@@ -218,6 +246,12 @@ pub(crate) fn tube_end(q: &Q, at: EndpointKey, fitting: Option<Id<Part>>) -> Tub
                 role: cp.and_then(|c| c.port_role.clone()),
                 location: device.map(|d| location_text(q, d)).unwrap_or_default(),
                 location_node: device.and_then(|d| q.get::<StructureOf>(d).node(Aspect::Location)),
+                on_machine: (crate::layout::laid_locations(q).into_iter().next()).is_some_and(|loc| {
+                    matches!(
+                        crate::layout::device_place(q, device, Some(loc)),
+                        EndPlace::OnMachine(_)
+                    )
+                }),
                 fitting,
                 push_in: cp.is_some_and(|c| {
                     crate::port_data(q, f, &c.designation).is_some_and(|d| d.push_in_od.is_some())
@@ -235,6 +269,7 @@ pub(crate) fn tube_end(q: &Q, at: EndpointKey, fitting: Option<Id<Part>>) -> Tub
                 .table::<Junction>()
                 .get(j)
                 .and_then(|j| q.get::<PageStructure>(j.page).node(Aspect::Location)),
+            on_machine: false,
             fitting,
             push_in: false,
         },
@@ -374,7 +409,7 @@ impl Query for TubeRows {
             let site = [0, 1].into_iter().any(|i| {
                 crate::layout::is_site_end(
                     [false, false],
-                    |j, loc| crate::layout::device_place(q, devs[j], loc),
+                    |j, loc| crate::layout::device_place(q, devs[j], Some(loc)),
                     i,
                     &spaces,
                 )

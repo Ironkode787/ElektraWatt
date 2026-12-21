@@ -558,6 +558,7 @@ rule-ew-fl-021 = { $form ->
 
 rule-ew-lay-001 = { $form ->
         [part] { $device } with its part { $part } is not placed in the layout of { $location }; place it in the cabinet layout
+        [loose] { $device } is not placed in the layout of { $location }: place it there or, where it stands outside the cabinet, give it the location it stands in
        *[device] { $device } is not placed in the layout of { $location }; place it on a rail or on the mounting plate
     }
     .title = Unplaced device
@@ -1338,6 +1339,16 @@ rule-ew-term-006 = { $terminal } lies on wire { $wire } without joining it; conn
     .title = Terminal on a wire it does not join
     .hint = Connect the terminal into the wire, or move it off the wire.
 
+rule-ew-term-007 = { $count ->
+        [one] { $terminals } is turned the wrong way: its { $wires ->
+            [one] wire to { $far } lies
+           *[many] wires to { $far } lie
+        } on the cabinet's side
+       *[many] { $terminals } are turned the wrong way: their wires to { $far } lie on the cabinet's side
+    }
+    .title = Terminal turned the wrong way
+    .hint = Swap the sides of the terminals, or set the strip's field side to the side their wires lie on.
+
 ## collisions after a merge
 
 rule-ew-core-013 = { $collision } after a merge; { $keeper ->
@@ -1482,6 +1493,8 @@ fix-place-gland-bottom = Place on the bottom
 fix-choose-gland = Choose gland…
 fix-take-gland = Take { $p0 }
 fix-remove-hole = Remove the hole
+fix-swap-sides = Swap sides
+fix-field-side = Set the field side of { $p1 } to side { $p0 }
 fix-drop-lost-choices = Drop the choices that find no hole
 fix-draw-valves = Draw its valves in the valve terminal
 fix-continue-drawing = Continue the drawing
@@ -1515,6 +1528,7 @@ word-a-surface = a surface
 word-hole-of = { $p0 } ({ $p1 })
 word-terminal = terminal
 word-strip = strip
+word-external-end = external point { $p0 }
 word-another-strip = another strip
 word-valve = valve
 word-the-valve = the valve

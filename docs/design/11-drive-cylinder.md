@@ -80,8 +80,9 @@ the QET 10 px grid draw the same column.
    - the actuator's tag above its outline and its function text above the tag, level, from the outline's left edge,
      moved left as far as the span's right edge asks;
    - a flow control's or a throttle's tag beside its body, on the side away from the column's middle, level at the
-     body's middle where it is no longer than the room to the span's edge, else turned a quarter, reading upward. With
-     the shipped parts on the QET grid the room is 1¾ steps: a tag turns there, and stands level on a 4 mm grid only
+     body's middle where it is no longer than the room to the span's edge, else turned a quarter, reading upward, its
+     end at most half a step above the body: a longer tag (+FLD-201R1) reaches further down, so that the strip above
+     the body, where the text placer moves a neighbour's tag, stays as free as beside a short one. With the shipped parts on the QET grid the room is 1¾ steps: a tag turns there, and stands level on a 4 mm grid only
      when it is short. Two level tags sharing the gap between two columns at different heights was the first choice;
      it holds only while both neighbours have flow controls in the same rows (a neighbour without them has its
      cylinder at the flow controls' height), so each column keeps to its span instead.

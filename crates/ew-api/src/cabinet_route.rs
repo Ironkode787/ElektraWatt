@@ -448,17 +448,23 @@ fn page_points(
 
 /// Why a wire of a cabinet is made on site (doc 12 §8.1): its first end outside the cabinet
 /// ([`ew_derive::layout::end_place`]), and where that end is ("its end -104B1:13 is in +FLD"; "… is outside the
-/// cabinet" for an external point).
+/// cabinet" for an external point; "… is on the machine" for a device that stands there under the cabinet's own location
+/// or under none).
 fn site_end(q: &Q, space: Id<LayoutSpace>, r: &ew_derive::WireRecord) -> Option<Text> {
     use ew_derive::layout::{EndPlace, end_place, location_text};
     let cabinet = q.table::<LayoutSpace>().get(space)?.location;
     r.wire.ends.iter().find_map(|e| match end_place(q, e, cabinet) {
-        EndPlace::Outside(Some(n)) => Some(ew_derive::text!(
+        EndPlace::OnMachine(n) if n.is_none() || n == Some(cabinet) => {
+            Some(ew_derive::text!("way-site-end-machine", cp_label(q, e.cp)))
+        }
+        EndPlace::Outside(Some(n)) | EndPlace::OnMachine(Some(n)) => Some(ew_derive::text!(
             "way-site-end-in",
             cp_label(q, e.cp),
             location_text(q, n)
         )),
-        EndPlace::Outside(None) => Some(ew_derive::text!("way-site-end", cp_label(q, e.cp))),
+        EndPlace::Outside(None) | EndPlace::OnMachine(None) => {
+            Some(ew_derive::text!("way-site-end", cp_label(q, e.cp)))
+        }
         EndPlace::Inside | EndPlace::Unknown => None,
     })
 }

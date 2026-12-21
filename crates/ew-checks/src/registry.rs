@@ -161,6 +161,7 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::term::BridgeGroupInvalid,
     &shipped::term::RailBondingOnNonPe,
     &shipped::term::TerminalOnUnjoinedWire,
+    &shipped::term::TurnedTheWrongWay,
 ];
 
 /// Every shipped rule implementation, in rule-ID order: [`IMPLEMENTED`] and one rule per code of

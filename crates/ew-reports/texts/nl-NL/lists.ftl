@@ -471,6 +471,7 @@ report-group-project = Project
 cell-label-for = { $p0 } op { $p1 }
 cell-label-for-place = { $p0 } · { $p1 }
 cell-label-for-elsewhere = { $p0 } · in { $p1 }, niet in de kast gemonteerd
+cell-label-for-machine = { $p0 } · op de machine, niet in de kast gemonteerd
 cell-label-for-level = { $p0 } · Etage { $p1 }
 cell-label-named = { $p0 } · { $p1 }
 cell-joined-on-site = { $p0 } · { $p1 } komt erbij ter plaatse

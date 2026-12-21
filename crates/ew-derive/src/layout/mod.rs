@@ -98,16 +98,16 @@ pub use legend::{
     legend_layout_page, location_text, metres_of_nm, page_surface, surface_pages,
 };
 pub use mounting::{
-    DevicePlace, DuctAssembly, Mounted, OnSurface, OnSurfaceGland, OnWhat, PlateInEnclosure, RailAssembly,
-    RailStart, device_places, duct_assembly, fitted_elsewhere, label_place, on_parents, on_what,
-    plate_in_enclosure, rail_assembly, surface_glands, surface_items,
+    DevicePlace, DuctAssembly, Elsewhere, Mounted, OnSurface, OnSurfaceGland, OnWhat, PlateInEnclosure,
+    RailAssembly, RailStart, device_places, duct_assembly, fitted_elsewhere, label_place, on_parents,
+    on_what, plate_in_enclosure, rail_assembly, surface_glands, surface_items,
 };
 pub(crate) use mounting::{from_rail_start, rail_measured_back};
 pub use pins::{PinSpot, PinSpots, PinSpotsV, drawn_face, in_door, pin_face, placement_of_function, reach};
 pub use pose::{PoseError, PoseOn, Quarter, check_pose, clip_offset, plate_frame, rehome_pose};
 pub use queries::{
     CarrierGeom, CarrierGeometry, Exempt, LabelMode, LayoutExemptDevices, LayoutLabel, MountAs, Mountability,
-    Mountable, Occupied, PlacementGeom, PlacementGeometry, RailExtent, RailOccupancy, StripItem,
+    Mountable, Occupied, OnMachine, PlacementGeom, PlacementGeometry, RailExtent, RailOccupancy, StripItem,
     StripItemKind, StripLayout, UNKNOWN_SIDE, Unplaced, UnplacedUse, added_use_name, device_placement,
     fill_candidates, is_earth_connection, is_earth_point, placement_words, places_strip, primary_part,
     primary_use, rail_extent, realisation, realised_index, realised_use, realises_nothing, shared_added,

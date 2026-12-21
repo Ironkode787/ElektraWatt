@@ -678,6 +678,62 @@ fn inv015_cycle_rejected_on_load() {
     rejected_by(Model::from_records(p, records, lib), crate::INHERITANCE_ACYCLIC);
 }
 
+/// A `senses` link that mounts -101F1 on -102F2.
+fn mount_101f1_on_102f2() -> Record {
+    serde_json::from_value(json!({
+        "$k": "device_link", "id": crate::fixture::uid(nid::<Device>(0x15_000)),
+        "from": crate::fixture::uid(DEV_101F1), "to": crate::fixture::uid(DEV_102F2), "kind": "senses",
+        "at": "retracted",
+    }))
+    .unwrap()
+}
+
+/// The mini project with -101F1 mounted on -102F2, whose parent is `parent`, loaded.
+fn mounted_model(parent: Option<Id<Device>>) -> Model {
+    let (project, mut records, lib) = mini_project_parts();
+    for r in &mut records {
+        if let Record::Device(d) = r
+            && d.id == DEV_102F2
+        {
+            d.parent = parent;
+        }
+    }
+    records.push(mount_101f1_on_102f2());
+    Model::from_records(project, records, lib).expect("a loaded file's mounts are not judged by EW-INV-015")
+}
+
+/// A file with a round through a mount (-101F1 mounted on -102F2, a child of -101F1) opens, and edits that do not close
+/// it commit, one of a device of the round among them.
+#[test]
+fn inv015_loaded_round_through_a_mount_ok() {
+    let m = mounted_model(Some(DEV_101F1));
+    let other = upd(&m, DEV_102G1, |d: &mut Device| d.parent = Some(DEV_102F2));
+    assert!(edit(&m, &[other]).is_ok(), "an edit of another device");
+    let same = upd(&m, DEV_102F2, |d: &mut Device| {
+        d.structure.location = Some(ew_schema::Slot::Node(LOC))
+    });
+    assert!(
+        edit(&m, &[same]).is_ok(),
+        "an edit of the actuator that keeps its parent"
+    );
+}
+
+/// A parent that closes a round through a mount is rejected, and so is the mount that closes one.
+#[test]
+fn inv015_round_through_a_mount_rejected() {
+    let m = mounted_model(None);
+    let op = upd(&m, DEV_102F2, |d: &mut Device| d.parent = Some(DEV_101F1));
+    rejected_by(edit(&m, &[op]), crate::INHERITANCE_ACYCLIC);
+
+    let m = mini_project();
+    let child = upd(&m, DEV_102F2, |d: &mut Device| d.parent = Some(DEV_101F1));
+    let m = edit(&m, &[child]).expect("without the mount");
+    let Record::DeviceLink(link) = mount_101f1_on_102f2() else {
+        panic!("a device link")
+    };
+    rejected_by(edit(&m, &[ins(link)]), crate::INHERITANCE_ACYCLIC);
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // EW-INV-010
 

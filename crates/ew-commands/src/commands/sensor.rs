@@ -87,9 +87,14 @@ pub(crate) fn check_mountable(tx: &TxBuilder<'_>, part: Id<Part>) -> Result<(), 
 
 /// Whether `device` is mounted on an actuator (the `from` of a `senses` link).
 pub(crate) fn is_mounted(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
-    tx.iter::<DeviceLink>()
-        .into_iter()
-        .any(|l| l.kind == DeviceLinkKind::Senses && l.from == device)
+    mounted_on(tx, device).is_some()
+}
+
+/// The actuator `device` is mounted on: the first of its `senses` links, as [`ew_derive::mount_of`] reads it.
+pub(crate) fn mounted_on(tx: &TxBuilder<'_>, device: Id<Device>) -> Option<Id<Device>> {
+    (tx.iter::<DeviceLink>().into_iter())
+        .find(|l| l.kind == DeviceLinkKind::Senses && l.from == device && tx.exists::<Device>(l.to))
+        .map(|l| l.to)
 }
 
 /// The Actuator table's Sensor part cell (`fields.set` `sensor_part` on an actuator, doc 11 §3.4): the sensors mounted
@@ -157,7 +162,7 @@ pub(crate) fn check_actuator(tx: &TxBuilder<'_>, q: &Q, actuator: Id<Device>) ->
 }
 
 /// The mount of `device.link {kind: senses}` (doc 11 §3.4 rule 11): `from` a sensor whose main function is a mark,
-/// `to` an actuator drawn on a fluid page.
+/// `to` an actuator drawn on a fluid page that does not take its structure from the sensor (ADR-0009 amendment 11).
 pub(crate) fn check_mount(
     tx: &mut TxBuilder<'_>,
     sensor: Id<Device>,
@@ -171,13 +176,33 @@ pub(crate) fn check_mount(
             words::device(tx, sensor)
         ));
     }
-    check_actuator(tx, &q, actuator)
+    check_actuator(tx, &q, actuator)?;
+    // The edges EW-INV-015 keeps free of rounds: the mount, the strip and the parent.
+    let mut seen = std::collections::BTreeSet::new();
+    let mut open = vec![actuator];
+    while let Some(d) = open.pop().filter(|_| !seen.contains(&sensor)) {
+        if seen.insert(d) {
+            let dev = tx.require::<Device>(d)?;
+            open.extend(mounted_on(tx, d));
+            open.extend(dev.aspects.terminal.as_ref().map(|t| t.strip));
+            open.extend(dev.parent);
+        }
+    }
+    if seen.contains(&sensor) {
+        return tx.reject(text!(
+            "refusal-sensor-mount-round",
+            words::device(tx, sensor),
+            words::device(tx, actuator)
+        ));
+    }
+    Ok(())
 }
 
 /// `sensor.add` (`AddSensors`, doc 11 §3.4 rule 11): for each actuator in the order given and each position of `at`
 /// it does not hold (retracted, the intermediates by number, extended), a sensor made from `part` as `device.place`
 /// makes one from a part (its letter where the part is listed, B for the cylinder sensor; no counter: online numbering
-/// gives them in that order), with the actuator's structure and the `senses` link; normaliser N-FL-6 draws the marks.
+/// gives them in that order), with no structure of its own (it stands where its actuator stands, rule 14) and the
+/// `senses` link; normaliser N-FL-6 draws the marks.
 ///
 /// - `copies`: library documents embedded first, as `device.place` embeds them (the part, its FnDefs and the mark's
 ///   symbol).
@@ -262,7 +287,6 @@ impl Command for AddSensors {
                 .filter(|l| l.kind == DeviceLinkKind::Senses && l.to == *a)
                 .filter_map(|l| Some((l.at.clone()?, l.from)))
                 .collect();
-            let structure = tx.require::<Device>(*a)?.structure.clone();
             for p in &at {
                 if let Some((_, sensor)) = held.iter().find(|(h, _)| h == p) {
                     let (actuator, sensor, p) = (*a, *sensor, p.clone());
@@ -281,8 +305,7 @@ impl Command for AddSensors {
                     .get::<Function>(f)
                     .and_then(|f| f.device)
                     .ok_or_else(|| CmdError::internal("the sensor's function has no device"))?;
-                let structure = structure.clone();
-                tx.update::<Device>(device, |d| d.structure = structure)?;
+
                 let link = DeviceLink {
                     id: tx.mint(),
                     v: 1,

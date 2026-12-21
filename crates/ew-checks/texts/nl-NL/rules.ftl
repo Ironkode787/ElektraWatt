@@ -558,6 +558,7 @@ rule-ew-fl-021 = { $form ->
 
 rule-ew-lay-001 = { $form ->
         [part] { $device } met zijn artikel { $part } is niet geplaatst in de layout van { $location }; plaats het in de paneellayout
+        [loose] { $device } is niet geplaatst in de layout van { $location }: plaats het daar of geef het, als het buiten de kast staat, de locatie waar het staat
        *[device] { $device } is niet geplaatst in de layout van { $location }; plaats het op een rail of op de montageplaat
     }
     .title = Niet geplaatst apparaat
@@ -1319,6 +1320,16 @@ rule-ew-term-006 = { $terminal } ligt op draad { $wire } zonder die te verbinden
     .title = Klem op een draad die zij niet verbindt
     .hint = Neem de klem op in de draad, of haal haar van de draad af.
 
+rule-ew-term-007 = { $count ->
+        [one] { $terminals } is verkeerd om gedraaid: { $wires ->
+            [one] de draad naar { $far } ligt
+           *[many] de draden naar { $far } liggen
+        } aan de kastzijde
+       *[many] { $terminals } zijn verkeerd om gedraaid: hun draden naar { $far } liggen aan de kastzijde
+    }
+    .title = Klem verkeerd om gedraaid
+    .hint = Wissel de zijden van de klemmen om, of zet de veldzijde van de klemmenstrook op de zijde waar hun draden liggen.
+
 ## botsingen na samenvoegen
 
 rule-ew-core-013 = { $collision } na samenvoegen; { $keeper ->
@@ -1462,6 +1473,8 @@ fix-place-gland-bottom = Op de onderkant plaatsen
 fix-choose-gland = Wartel kiezen…
 fix-take-gland = { $p0 } nemen
 fix-remove-hole = Het gat verwijderen
+fix-swap-sides = Zijden wisselen
+fix-field-side = De veldzijde van { $p1 } op zijde { $p0 } zetten
 fix-drop-lost-choices = De keuzes zonder gat laten vallen
 fix-draw-valves = De ventielen in het ventieleiland tekenen
 fix-continue-drawing = De tekening voortzetten
@@ -1495,6 +1508,7 @@ word-a-surface = een vlak
 word-hole-of = { $p0 } ({ $p1 })
 word-terminal = klem
 word-strip = klemmenstrook
+word-external-end = extern punt { $p0 }
 word-another-strip = een andere klemmenstrook
 word-valve = ventiel
 word-the-valve = het ventiel

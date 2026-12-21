@@ -141,7 +141,7 @@ pub fn gland_section(q: &Q, part: &PartRef) -> Option<GlandSection> {
 }
 
 /// `cable_glands(space)` (memo): every cable with an end in the space's location and an end outside it (an external
-/// point or another location, [`super::end_place`]), in natural order of its tag, with its gland in this cabinet (doc 12 §3.9): a
+/// point, another location or the machine, [`super::end_place`]), in natural order of its tag, with its gland in this cabinet (doc 12 §3.9): a
 /// cable between two cabinets has one in each, and `placed` is the hole made for it on a surface of this space. A cable
 /// that runs inside the cabinet only, and a field wire in no cable, get none.
 #[derive(Debug)]
@@ -231,7 +231,7 @@ fn cable_glands(q: &Q, space: Id<LayoutSpace>) -> Vec<CableGland> {
 pub struct CableEnds {
     /// An end lies inside the location.
     pub inside: bool,
-    /// An end lies outside it: an external point or another location.
+    /// An end lies outside it: an external point, another location or the machine.
     pub outside: bool,
     /// An end is unfinished: open, or on a device without a location.
     pub unfinished: bool,
@@ -258,7 +258,7 @@ pub fn cable_ends(q: &Q, location: Id<ew_schema::StructureNode>) -> BTreeMap<Id<
         for e in &r.wire.ends {
             match super::end_place(q, e, location) {
                 super::EndPlace::Inside => entry.inside = true,
-                super::EndPlace::Outside(_) => entry.outside = true,
+                super::EndPlace::Outside(_) | super::EndPlace::OnMachine(_) => entry.outside = true,
                 super::EndPlace::Unknown => entry.unfinished = true,
             }
         }

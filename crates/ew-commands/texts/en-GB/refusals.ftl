@@ -296,7 +296,7 @@ refusal-inv-011 = a structure node's parent has the same aspect
 refusal-inv-012 = a report page is generated, never stored
 refusal-inv-013 = an interruption point has exactly one symbol
 refusal-inv-014 = a page-oriented report block has a first folio
-refusal-inv-015 = a device never inherits from itself (a terminal from its strip, a device from its parent)
+refusal-inv-015 = a device never inherits from itself (a terminal from its strip, a device from its parent, a sensor from the actuator it is mounted on)
 refusal-inv-016 = at most one revision is open
 refusal-inv-017 = revision labels are unique
 refusal-inv-018 = a revision's checker is not its author
@@ -327,6 +327,15 @@ refusal-device-link-no-position = a senses link names the position the sensor is
 refusal-device-link-intermediate = intermediate positions count from 1
 refusal-sensor-position-held = { $p0 } holds { $p1 } at { $p2 } already
 refusal-sensor-mounted = { $p0 } is mounted on { $p1 } already
+refusal-sensor-mount-round = { $p0 } cannot be mounted on { $p1 }: { $p1 } takes its structure from { $p0 }
+# fields.set of an aspect on a mounted sensor alone.
+refusal-sensor-structure = { $p0 } is mounted on { $p1 } and takes its { $p2 } from it: change it on { $p1 }
+refusal-words-aspect-functional-assignment = functional assignment
+refusal-words-aspect-function = function
+refusal-words-aspect-site = installation site
+refusal-words-aspect-location = location
+refusal-words-aspect-type = type
+refusal-words-aspect-any = structure
 # sensor.add, sensor.connect and device.link of a senses link.
 refusal-sensor-not-actuator = { $p0 } is no actuator: a sensor is mounted on a cylinder, a gripper or a drive
 refusal-duty-not-actuator = { $p0 } is no actuator: cycles, load and speed belong to a cylinder, a gripper or a drive

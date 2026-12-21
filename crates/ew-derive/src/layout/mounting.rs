@@ -407,7 +407,7 @@ pub fn on_parents(q: &Q, space: Id<ew_schema::LayoutSpace>) -> Vec<(Id<Device>, 
     let mut out: Vec<(NaturalKey, Id<Device>, Option<PartRef>, OnWhat)> = q
         .devices()
         .iter()
-        .filter(|(id, _)| super::queries::location_of(q, *id) == Some(location))
+        .filter(|(id, _)| super::device_place(q, Some(*id), Some(location)) == super::EndPlace::Inside)
         .filter_map(|(id, d)| {
             let on = on_what(q, id)?;
             Some((
@@ -620,15 +620,29 @@ pub fn label_place(q: &Q, device: Id<Device>) -> Option<DevicePlace> {
         .or_else(|| device_places(q, device).into_iter().next())
 }
 
-/// `fitted_elsewhere(device)`: the location of a device that no cabinet of the project's layout holds (a field device of
-/// +FLD), which the cabinet's fitter does not fit; `None` for a device of a cabinet, one without a location and every
-/// device of a project without a layout.
-pub fn fitted_elsewhere(q: &Q, device: Id<Device>) -> Option<Id<ew_schema::StructureNode>> {
-    q.table::<ew_schema::LayoutSpace>().iter().next()?;
-    let location = super::queries::location_of(q, device)?;
-    super::queries::space_of_location(q, location)
-        .is_none()
-        .then_some(location)
+/// Where a device stands that no cabinet of the layout holds ([`fitted_elsewhere`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Elsewhere {
+    /// In a location no layout space lays out (a field device of +FLD).
+    In(Id<ew_schema::StructureNode>),
+    /// On the machine, under a cabinet's own location or under none: its location does not say where it stands.
+    OnMachine,
+}
+
+/// `fitted_elsewhere(device)`: where a device stands that no cabinet of the project's layout holds
+/// ([`super::device_place`]), which the cabinet's fitter does not fit; `None` for a device of a cabinet, one without a
+/// location that does not stand on the machine and every device of a project without a layout.
+pub fn fitted_elsewhere(q: &Q, device: Id<Device>) -> Option<Elsewhere> {
+    let laid = super::laid_locations(q);
+    match super::device_place(q, Some(device), Some(*laid.first()?)) {
+        super::EndPlace::Outside(Some(node)) | super::EndPlace::OnMachine(Some(node))
+            if !laid.contains(&node) =>
+        {
+            Some(Elsewhere::In(node))
+        }
+        super::EndPlace::OnMachine(_) => Some(Elsewhere::OnMachine),
+        super::EndPlace::Outside(_) | super::EndPlace::Inside | super::EndPlace::Unknown => None,
+    }
 }
 
 /// The place of the placement `p`; `None` for a placement on a duct, on a carrier of a newer kind or without geometry.

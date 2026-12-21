@@ -293,7 +293,7 @@ refusal-inv-011 = de ouder van een structuurknooppunt heeft hetzelfde aspect
 refusal-inv-012 = een rapportpagina wordt gegenereerd, nooit opgeslagen
 refusal-inv-013 = een onderbrekingspunt heeft precies één symbool
 refusal-inv-014 = een paginagericht rapportblok heeft een eerste folio
-refusal-inv-015 = een apparaat erft nooit van zichzelf (een klem van zijn klemmenstrook, een apparaat van zijn ouder)
+refusal-inv-015 = een apparaat erft nooit van zichzelf (een klem van zijn klemmenstrook, een apparaat van zijn ouder, een sensor van de actuator waarop hij is gemonteerd)
 refusal-inv-016 = ten hoogste één revisie is open
 refusal-inv-017 = revisielabels zijn uniek
 refusal-inv-018 = de controleur van een revisie is niet de auteur ervan
@@ -324,6 +324,15 @@ refusal-device-link-no-position = een sensorkoppeling noemt de stand waarop de s
 refusal-device-link-intermediate = tussenstanden tellen vanaf 1
 refusal-sensor-position-held = { $p0 } heeft { $p1 } al op { $p2 }
 refusal-sensor-mounted = { $p0 } is al op { $p1 } gemonteerd
+refusal-sensor-mount-round = { $p0 } kan niet op { $p1 } worden gemonteerd: { $p1 } neemt zijn structuur over van { $p0 }
+# fields.set of an aspect on a mounted sensor alone.
+refusal-sensor-structure = { $p0 } is op { $p1 } gemonteerd en neemt zijn { $p2 } daarvan over: wijzig dat op { $p1 }
+refusal-words-aspect-functional-assignment = functietoewijzing
+refusal-words-aspect-function = functie
+refusal-words-aspect-site = installatieplaats
+refusal-words-aspect-location = locatie
+refusal-words-aspect-type = type
+refusal-words-aspect-any = structuur
 # sensor.add, sensor.connect and device.link of a senses link.
 refusal-sensor-not-actuator = { $p0 } is geen actuator: een sensor wordt op een cilinder, een grijper of een aandrijving gemonteerd
 refusal-duty-not-actuator = { $p0 } is geen actuator: cycli, last en snelheid horen bij een cilinder, een grijper of een aandrijving

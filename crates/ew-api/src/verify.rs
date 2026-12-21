@@ -193,6 +193,7 @@ pub fn sweep(memo: &Q, cold: Option<&Q>) -> Sweep {
     check::<ew_derive::ValveTerminalRows>(memo, cold, [()], o);
     check::<ew_derive::MediumRows>(memo, cold, [()], o);
     check::<ew_derive::SensorMounts>(memo, cold, [()], o);
+    check::<ew_derive::layout::OnMachine>(memo, cold, [()], o);
     check::<ew_derive::ActuatorRows>(memo, cold, [()], o);
     check::<ew_derive::AirRows>(memo, cold, [()], o);
     check::<PotentialAttrsOf>(memo, cold, keys.potentials.iter().copied(), o);

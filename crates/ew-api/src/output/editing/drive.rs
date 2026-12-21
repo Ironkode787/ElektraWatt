@@ -12,9 +12,10 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use ew_derive::Q;
 use ew_derive::drive_column::{self, Misfit};
+use ew_derive::{PageStructure, Q, StructureOf};
 use ew_ids::{Id, Uuid};
+use ew_rds::Aspect;
 use ew_schema::{
     Connection, ConnectionKind, Device, DeviceState, FnDef, Kind, LibDocument, LibRef, Page, Part,
     Representation,
@@ -121,6 +122,9 @@ pub struct DriveMade {
     /// The tubes it draws, grouped by their own tube part (its copy and number; `None` for the tube the project's
     /// default gives), with how many.
     pub tubes: Vec<(Option<(Uuid, String)>, usize)>,
+    /// Where its actuator and the pieces that stand with it stand, where that is not the page's location: their tags in
+    /// the order made and the location; `None` for the page's own.
+    pub stands: Option<(Vec<String>, String)>,
     /// The valve it drives from, where Apply changes it: its tag, whether it becomes used, and the function text it
     /// carries, which goes (empty for none).
     pub valve: Option<(String, bool, String)>,
@@ -424,6 +428,15 @@ impl Session {
         Some((terminal.as_uuid(), module.as_uuid(), position))
     }
 
+    /// The location the actuator of the column of `cmd` stands in while none is chosen (rule 20): the one a new actuator
+    /// takes, `ew_derive::field_location` on the column's page and valve; an empty position's valve, not there yet,
+    /// stands where its terminal stands. `None` in a project whose page and valve have no location either.
+    pub fn drive_location(&self, cmd: &DriveValve) -> Option<Uuid> {
+        let q = self.query();
+        let valve = named_valve(&q, cmd).or(cmd.module).or(cmd.terminal);
+        ew_derive::field_location(&q, column_page(&q, cmd)?, valve).map(|l| l.as_uuid())
+    }
+
     /// Why valve `valve` drives no new column (`valve.drive`'s `drive_blocker`): it drives an
     /// actuator already, or a tube leaves a working port; `None` where it can.
     pub fn drive_blocker(&self, valve: Uuid) -> Option<crate::Text> {
@@ -600,6 +613,19 @@ impl Session {
                 _ => {}
             }
         }
+        let place = |d: Id<Device>| after.get::<StructureOf>(d).node(Aspect::Location);
+        out.stands = (made.outcome().primary.map(|k| k.1.cast::<Device>())).and_then(|actuator| {
+            let (_, page) = drive_column::column_rep(&after, actuator)?;
+            let location = place(actuator)
+                .filter(|l| after.get::<PageStructure>(page).node(Aspect::Location) != Some(*l))?;
+            let tags = (made.created().iter())
+                .filter(|k| k.0 == Kind::Device)
+                .map(|k| k.1.cast::<Device>())
+                .filter(|d| place(*d) == Some(location) && ew_derive::mount_of(&after, *d).is_none())
+                .map(|d| ew_derive::short_tag(&after, d))
+                .collect();
+            Some((tags, ew_derive::layout::location_text(&after, location)))
+        });
         let lang = ew_derive::print_language(&now);
         out.valve = named_valve(&now, cmd).and_then(|v| {
             let (was, is) = (now.devices().get(v)?, after.devices().get(v)?);

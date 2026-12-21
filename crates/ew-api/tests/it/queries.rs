@@ -365,6 +365,7 @@ fn explain_names_the_dependencies_of_a_device_tag() {
   policy     Memo · device_tag · verified at rev 0 (miss) · changed at rev 0
   depends on
     device -101F1 · tag specification: letter F, counter 1 (rev 0)
+    sensor_mounts (rev 0)
     index functions by device at device -101F1 (rev 0)
     function of -101F1 (rev 0)
     index reps by function at function of -101F1 (rev 0)

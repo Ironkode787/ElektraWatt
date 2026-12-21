@@ -2364,8 +2364,8 @@ enum PageLocationSource {
     Section(Id<Section>),
 }
 
-/// Walks `ew_derive`-style inheritance (`terminal.strip`, `TagScheme::Child` `dev.parent`, or unplaced `dev.parent`)
-/// to find the ancestor/self `carrier_dev` owning `Aspect::Location` resolution and its `ResolvedSlot`.
+/// Walks the devices `start` takes its structure from ([`ew_derive::structure_parent`]) to the one that owns its
+/// `Aspect::Location` (itself or an ancestor), with its `ResolvedSlot`.
 fn structure_carrier(q: &Q, start: Id<Device>) -> Option<(Id<Device>, ew_derive::ResolvedSlot)> {
     let mut cur = start;
     let mut seen = BTreeSet::new();
@@ -2379,9 +2379,7 @@ fn structure_carrier(q: &Q, start: Id<Device>) -> Option<(Id<Device>, ew_derive:
         if slot.source != SlotSource::Parent {
             return Some((cur, slot));
         }
-        let dev = q.devices().get(cur)?;
-        let next = dev.aspects.terminal.as_ref().map(|t| t.strip).or(dev.parent)?;
-        cur = next;
+        cur = ew_derive::structure_parent(q, cur)?;
     }
     None
 }

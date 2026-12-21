@@ -42,7 +42,18 @@ fn device(s: &Session, tag: &str) -> Id<Device> {
 
 /// A part of a library of one's own (`number`, the starter's `starter` under another number), embedded in the project
 /// as Parts leaves a part one makes there.
-fn own_part(s: &mut Session, starter: &str, number: &str, n: u128) -> Id<Part> {
+pub(crate) fn own_part(s: &mut Session, starter: &str, number: &str, n: u128) -> Id<Part> {
+    own_part_with(s, starter, number, n, |_| {})
+}
+
+/// [`own_part`] with `edit` made to its document.
+pub(crate) fn own_part_with(
+    s: &mut Session,
+    starter: &str,
+    number: &str,
+    n: u128,
+    edit: impl FnOnce(&mut Value),
+) -> Id<Part> {
     let copy = s
         .library_parts()
         .into_iter()
@@ -63,6 +74,7 @@ fn own_part(s: &mut Session, starter: &str, number: &str, n: u128) -> Id<Part> {
     part["library_id"] = json!(library.to_string());
     part["item_id"] = json!(item.to_string());
     part["part_number"] = json!(number);
+    edit(&mut part);
     let parsed = LibDocument::from_value(part.clone()).expect("a part document");
     part["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
     copies.push(part);
@@ -86,7 +98,7 @@ fn own_parts(s: &mut Session) -> Own {
 }
 
 /// The card's `valve.drive` for `valve` with `actuator` and nothing else.
-fn drive(valve: Id<Device>, actuator: Option<Id<Part>>) -> DriveValve {
+pub(crate) fn drive(valve: Id<Device>, actuator: Option<Id<Part>>) -> DriveValve {
     DriveValve {
         valve: Some(valve),
         terminal: None,
@@ -99,6 +111,7 @@ fn drive(valve: Id<Device>, actuator: Option<Id<Part>>) -> DriveValve {
         speed_part: None,
         sensors: Vec::new(),
         sensor_part: None,
+        location: None,
         function: None,
         cycles: None,
         load: None,
@@ -411,14 +424,14 @@ fn the_marks_of_a_columns_sensors_clear_the_texts_on_their_side_alone() {
         "the texts above the outline lift the marks over them"
     );
     drop(q);
-    // The tag and the function text moved beside the outline, six steps left of it and a step above its top: higher
+    // The tag and the function text moved beside the outline, nine steps left of it and a step above its top: higher
     // than the outline, but not over the marks. The point of the text frame that lands there, whatever the turn.
     let x0 = [lo, hi, Pt2::new(lo.x, hi.y), Pt2::new(hi.x, lo.y)]
         .into_iter()
         .map(|p| ew_derive::rep_point(&rep, grid, p).expect("on the page").x.0)
         .min()
         .expect("a left edge");
-    let target = Pt2::new(Nm(x0 - 6 * step), Nm(top - step));
+    let target = Pt2::new(Nm(x0 - 9 * step), Nm(top - step));
     let frame = ew_derive::text_frame(&rep, &symbol);
     let (tx, ty) = (target.x.0 - rep.pos.x.0, target.y.0 - rep.pos.y.0);
     let left = [
@@ -581,7 +594,7 @@ fn a_columns_texts_print_inside_the_boxes_its_fit_measures() {
             })
         };
         // The texts the column places: the tag and the actuator's function text (a port's name stays at its slot).
-        let tag = ew_derive::short_tag(&q, d);
+        let tag = (*q.get::<ew_derive::DisplayedTag>((d, page))).clone();
         let placed = [tag.as_str(), "Clamp 1"];
         let ours = |(owner, words, _): &&(Uuid, String, _)| {
             *owner == id.as_uuid() && placed.contains(&words.as_str())

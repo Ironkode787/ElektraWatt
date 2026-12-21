@@ -16,7 +16,8 @@ use ew_l10n::{Text, TextArg};
 use ew_mltext::MlText;
 use ew_schema::{
     Connection, ConnectionKind, Device, DeviceLink, DeviceLinkKind, DeviceState, Dir4, Extra, FluidPortRole,
-    FnDef, Function, Kind, LibCopy, Page, Part, PartRef, Representation, SensorPosition, SymbolDef, TubeSpec,
+    FnDef, Function, Kind, LibCopy, Page, Part, PartRef, Representation, SensorPosition, Slot,
+    StructureAssignment, StructureNode, SymbolDef, TubeSpec,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -66,7 +67,9 @@ pub enum SpeedParam {
 /// (`speed` with `speed_part`); a single-acting actuator's other working port plugged (as `fluid.port.close`); the tubes
 /// (as `connection.draw` draws a fluid line, with a tube part where a push-in port asks one, rule 10); the sensors at
 /// `sensors` made from `sensor_part` (as `sensor.add`); the actuator's function text and duty (`function`, `cycles`,
-/// `load`, as `fields.set` writes them). `copies` are the library documents to embed first. The column must fit where it
+/// `load`, as `fields.set` writes them). The actuator and its flow controls stand in `location` (absent: the location a
+/// new actuator takes, `ew_derive::field_location`), exhaust throttles in the valve's, each stored where it differs from
+/// the page's (rule 20). `copies` are the library documents to embed first. The column must fit where it
 /// stands (rule 11): inside the drawing area, crossing nothing of the page, measured by `ColumnFit` after the
 /// normalisers, its texts as the page prints them.
 ///
@@ -118,6 +121,10 @@ pub struct DriveValve {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
     pub sensor_part: Option<Id<Part>>,
+    /// The location the actuator and its flow controls stand in; absent: the one a new actuator takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<UuidS>")]
+    pub location: Option<Id<StructureNode>>,
     /// The actuator's function text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub function: Option<String>,
@@ -152,7 +159,7 @@ struct Chosen {
 type MainDef = (u16, Option<std::sync::Arc<LibCopy<FnDef>>>);
 
 /// The main template entry of a part copy and its FnDef copy, where the project holds it.
-fn main_def(tx: &TxBuilder<'_>, part: Id<Part>) -> Result<MainDef, CmdError> {
+pub(super) fn main_def(tx: &TxBuilder<'_>, part: Id<Part>) -> Result<MainDef, CmdError> {
     let copy = tx.require::<LibCopy<Part>>(part)?;
     let Some((i, entry)) = copy
         .item
@@ -569,6 +576,20 @@ impl Command for DriveValve {
                 ports: &s.ports,
             }),
         };
+        // Rule 20: where the pieces stand.
+        crate::commands::structure_box::check_structure_assignment(
+            tx,
+            Self::NAME,
+            "",
+            &StructureAssignment {
+                location: self.location.map(Slot::Node),
+                ..StructureAssignment::default()
+            },
+        )?;
+        let field = (self.location).or_else(|| ew_derive::field_location(&q, page, Some(valve)));
+        let at_valve = q
+            .get::<ew_derive::StructureOf>(valve)
+            .node(ew_rds::Aspect::Location);
         let texts = ColumnTexts::of(&q, page);
         let column = match ew_derive::drive_column::drive_column(&frame, &choice, &texts) {
             Ok(c) => c,
@@ -629,6 +650,10 @@ impl Command for DriveValve {
                 .functions
                 .first()
                 .ok_or_else(|| CmdError::internal("a placed symbol draws no function"))?;
+            let device = (tx.require::<Function>(function)?.device)
+                .ok_or_else(|| CmdError::internal("a placed piece has no device"))?;
+            let on_valve = p.piece != Piece::Actuator && self.speed == SpeedParam::ExhaustThrottles;
+            super::device::stand_in(tx, device, if on_valve { at_valve } else { field })?;
             made.push((p.piece, function, rep));
         }
         let function_of = |piece: Piece| made.iter().find(|m| m.0 == piece).map(|m| m.1);

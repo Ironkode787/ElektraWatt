@@ -780,7 +780,8 @@ fn location_of_space(q: &Q, space: Id<LayoutSpace>) -> Option<Id<ew_schema::Stru
 }
 
 /// Where an end of a wire lies for the cabinet of a location (doc 13 §2.1, doc 12-3d §8.2): the one answer that the wire
-/// record's site ends, Route's plan and card, EW-MFG-001, EW-LAY-011 and the glands read.
+/// record's site ends, Route's plan and card, EW-MFG-001, EW-LAY-011, the glands, the unplaced list, what is not fitted
+/// in the cabinet and a terminal's right side read.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum EndPlace {
     /// On a device of the cabinet's location.
@@ -788,17 +789,33 @@ pub enum EndPlace {
     /// Outside the cabinet, made on site: an external point (`None`), or a device of another location (`Some`), also
     /// one whose location has a layout space of its own.
     Outside(Option<Id<ew_schema::StructureNode>>),
+    /// Outside every cabinet, made on site: a device that stands on the machine (doc 12 §2.7: an actuator, a sensor
+    /// mounted on one), whatever its location, which is given.
+    OnMachine(Option<Id<ew_schema::StructureNode>>),
     /// Not known yet: an open end (an interruption point without a partner), or an end on a device without a location.
     /// Its wire is unfinished ([`CabinetWire::Unfinished`]): no way, and not made on site.
     Unknown,
 }
 
-/// Where a device lies for the cabinet of `loc` ([`EndPlace`]); `Unknown` for no device or one without a location.
-pub fn device_place(q: &Q, device: Option<Id<Device>>, loc: Id<ew_schema::StructureNode>) -> EndPlace {
-    match device.and_then(|d| super::queries::location_of(q, d)) {
-        Some(node) if node == loc => EndPlace::Inside,
-        Some(node) => EndPlace::Outside(Some(node)),
-        None => EndPlace::Unknown,
+/// Where a device stands for the cabinet of `loc` ([`EndPlace`]): on the machine whatever its location, else where its
+/// location says. `Unknown` for no device, and where only one of the two has a location; `loc` is `None` for the cabinet
+/// of a strip without a location, which holds the devices without one.
+pub fn device_place(
+    q: &Q,
+    device: Option<Id<Device>>,
+    loc: Option<Id<ew_schema::StructureNode>>,
+) -> EndPlace {
+    let Some(device) = device else {
+        return EndPlace::Unknown;
+    };
+    let node = super::queries::location_of(q, device);
+    if q.get::<super::queries::OnMachine>(()).contains(&device) {
+        return EndPlace::OnMachine(node);
+    }
+    match (node, loc) {
+        (a, b) if a == b => EndPlace::Inside,
+        (Some(_), Some(_)) => EndPlace::Outside(node),
+        _ => EndPlace::Unknown,
     }
 }
 
@@ -807,7 +824,11 @@ pub fn end_place(q: &Q, end: &WireEnd, loc: Id<ew_schema::StructureNode>) -> End
     match end.kind {
         EndKind::External => EndPlace::Outside(None),
         EndKind::Open => EndPlace::Unknown,
-        EndKind::Device => device_place(q, q.functions().get(end.cp.function).and_then(|f| f.device), loc),
+        EndKind::Device => device_place(
+            q,
+            q.functions().get(end.cp.function).and_then(|f| f.device),
+            Some(loc),
+        ),
     }
 }
 
@@ -817,9 +838,9 @@ pub fn laid_locations(q: &Q) -> BTreeSet<Id<ew_schema::StructureNode>> {
 }
 
 /// Whether end `i` of a two-ended wire or tube (`external`: whether each end is outside the project; `places`: where
-/// each end lies for a cabinet's location) is a site end (doc 13 §2.1, §9.3): an external end, or an end outside a
-/// cabinet whose other end lies inside it ([`EndPlace`]), so that both ends of a connection between two cabinets are
-/// site ends. One rule for a wire and a tube.
+/// each end lies for a cabinet's location) is a site end (doc 13 §2.1, §9.3): an external end, an end on the machine
+/// wherever the other lies, in a project with a cabinet, or an end outside a cabinet whose other end lies inside it
+/// ([`EndPlace`]), so that both ends of a connection between two cabinets are site ends. One rule for a wire and a tube.
 pub fn is_site_end(
     external: [bool; 2],
     places: impl Fn(usize, Id<ew_schema::StructureNode>) -> EndPlace,
@@ -827,8 +848,10 @@ pub fn is_site_end(
     spaces: &BTreeSet<Id<ew_schema::StructureNode>>,
 ) -> bool {
     external[i]
-        || spaces.iter().any(|&loc| {
-            places(1 - i, loc) == EndPlace::Inside && matches!(places(i, loc), EndPlace::Outside(_))
+        || spaces.iter().any(|&loc| match places(i, loc) {
+            EndPlace::OnMachine(_) => true,
+            EndPlace::Outside(_) => places(1 - i, loc) == EndPlace::Inside,
+            EndPlace::Inside | EndPlace::Unknown => false,
         })
 }
 

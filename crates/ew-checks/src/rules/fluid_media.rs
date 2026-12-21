@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
     CpRef, FluidNets, FunctionCps, Galleries, MediumKey, MediumOrigin, MediumZones, NetId, PotentialAttrsOf,
-    PotentialPartition, Q, TubeLength, TubeRow, TubeRows, cp_label, is_fluid, is_fluid_terminal, node_net,
-    parent_chain, solenoid_coil, valve_functions, valve_solenoids,
+    PotentialPartition, Q, TubeLength, TubePlace, TubeRow, TubeRows, cp_label, is_fluid, is_fluid_terminal,
+    node_net, parent_chain, solenoid_coil, valve_functions, valve_solenoids,
 };
 use ew_ids::Id;
 use ew_mltext::natural_key;
@@ -942,7 +942,8 @@ meta!(
     Project
 );
 
-/// EW-FL-014 (FR-FLU-032): a tube whose two ends lie in different locations, with no transition device between them
+/// EW-FL-014 (FR-FLU-032): a tube whose two ends lie in different locations, or one in a cabinet and one on the machine
+/// under the same location ([`ew_derive::TubeRow::location_change`]), with no transition device between them
 /// (a bulkhead device, in the wall between the two, ends the tube: a tube with an end at one crosses through it); target
 /// the tube. Off by default (`pre-delivery` and `migration` switch it off).
 #[derive(Clone, Copy, Debug)]
@@ -959,10 +960,14 @@ impl Rule for LocationCrossing {
         }
         q.get::<TubeRows>(())
             .iter()
-            .filter(|r| r.location_change() && !in_a_wall(q, r.from.at) && !in_a_wall(q, r.to.at))
-            .map(|r| {
+            .filter(|r| !in_a_wall(q, r.from.at) && !in_a_wall(q, r.to.at))
+            .filter_map(|r| Some((r, r.location_change()?)))
+            .map(|(r, places)| {
                 let (text, text_nl) = tube_text(r);
-                let (from, to) = (r.from.location.clone(), r.to.location.clone());
+                let [from, to] = places.map(|p| match p {
+                    TubePlace::In(location) => TextArg::from(location),
+                    TubePlace::OnMachine => ew_derive::text!("place-the-machine").into(),
+                });
                 Finding::new(
                     &LOCATION_CROSSING,
                     [Target::new(Kind::Connection, r.id)],

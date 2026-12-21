@@ -25,7 +25,7 @@ use super::{
 use crate::Session;
 use crate::commands::AttachChildren;
 use crate::commands::{KindName, SetFields};
-use crate::output::fields::{Category, EditRoute, FieldType};
+use crate::output::fields::{Category, EditRoute, FieldReadOnly, FieldType};
 use crate::part_editor::tech_text;
 
 /// The gland of the cable `d` where it leaves a cabinet (the first cabinet by space order); `None` for a device that
@@ -493,6 +493,7 @@ impl Session {
         // stands in the face's Key rows, so the function is what keeps the Structure topic on show where no node is.
         aspects.insert(Aspect::Function);
         aspects.insert(Aspect::Location);
+        let mounted = devices.iter().all(|d| ew_derive::mount_of(q, *d).is_some());
         for aspect in aspects {
             let member = member_of_aspect(aspect);
             let mut per = Vec::new();
@@ -521,9 +522,7 @@ impl Session {
                     }
                     SlotSource::Parent => {
                         inherited = true;
-                        let dev = q.devices().get(*d);
-                        let from = dev
-                            .and_then(|x| x.aspects.terminal.as_ref().map(|t| t.strip).or(x.parent))
+                        let from = ew_derive::structure_parent(q, *d)
                             .map(|p| device_tag_text(q, p))
                             .unwrap_or_default();
                         Provenance::Inherited {
@@ -545,20 +544,32 @@ impl Session {
                 per.push((Some(Value::String(text)), provenance));
             }
             let (value, provenance) = merge(cx, &FieldType::Text, per);
-            // The row stands for its stored member: it is typed into as that member is.
-            let mut actions = vec![RowAction::Edit];
-            if inherited {
+            // The row stands for its stored member: it is typed into as that member is. A sensor mounted on an
+            // actuator has none (doc 11 §3.4 rule 14).
+            let own = !mounted;
+            let mut actions = Vec::new();
+            if own {
+                actions.push(RowAction::Edit);
+            }
+            if own && inherited {
                 actions.push(RowAction::Override);
             }
-            if explicit {
+            if own && explicit {
                 actions.push(RowAction::Reset);
             }
             let path = format!("structure.{member}");
+            let route = if own {
+                editable(&path)
+            } else {
+                EditRoute::ReadOnly(FieldReadOnly::Narrowed {
+                    why: text!("narrowed-mounted-sensor"),
+                })
+            };
             out.push(derived(DerivedRow {
                 kind: "device",
                 name: &format!("structure.{member}"),
                 label: aspect_label(aspect, true).into(),
-                partner: Some((&path, editable(&path), false)),
+                partner: Some((&path, route, false)),
                 category: Category::Structure,
                 ty: FieldType::Slot,
                 value,

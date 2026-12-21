@@ -205,7 +205,7 @@ pub use fluid_fittings::{
 };
 pub use fluid_media::{Effective, MediumKey, MediumOrigin, MediumZones, TubePropsOf, TubeSource, node_net};
 pub use fluid_rows::{
-    MediumRows, TubeEnd, TubeLength, TubeRow, TubeRows, ValveTerminalRows, VtSlot, cut_allowance,
+    MediumRows, TubeEnd, TubeLength, TubePlace, TubeRow, TubeRows, ValveTerminalRows, VtSlot, cut_allowance,
     is_blanking_plate, langs, line_kind_text, line_tag, location_text, medium_text, part_number,
     port_role_text, tube_spec_text, valve_function,
 };
@@ -264,9 +264,9 @@ pub use settings::{
 pub use sensors::{
     ActuatorRow, ActuatorRows, DrivenBy, FreeInput, MarkPlace, Mount, Mounts, SensorCell, SensorInput,
     SensorMounts, SensorWay, auto_function_text, channel_address_text, driving_station, driving_valves,
-    electrical_function, electrical_place, free_inputs, input_rep, input_words, is_actuator, is_actuator_def,
-    mark_function, mount_of, mountable, part_mountable, position_rank, rep_place_text, sensor_input,
-    sensor_mark_place, sensors_of,
+    electrical_function, electrical_place, field_location, free_inputs, input_rep, input_words, is_actuator,
+    is_actuator_def, mark_function, mount_of, mountable, part_mountable, position_rank, rep_place_text,
+    sensor_input, sensor_mark_place, sensors_of,
 };
 pub use signal_way::{WayStation, signal_ways, ways_of};
 pub use stitch::{EdgeKind, IpInfo, Level, PairMode, ShortSource, StitchGraph, StitchGraphQ};
@@ -275,14 +275,14 @@ pub use strip_bridges::{BridgeGroup, StripBridges, bridge_designations, bridge_g
 pub use structure::{
     DevicesByStructure, NodePath, PAGE_ASPECTS, PageDisplayStructure, PageStructure, ResolvedSlot,
     ResolvedStructure, SlotSource, StructureOf, StructurePath, list_display_structure, page_assignment,
-    structure_order, would_print_location,
+    structure_order, structure_parent, structure_without_mount, would_print_location,
 };
 pub use tag::{
     DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource,
     cable_core_page, format_issue, level_short_tag, main_rep_with, numbering_format, part_levels, rep_level,
     rule_product, short_tag, tag_against,
 };
-pub use terminal_side::{StripSides, strip_sides, wanted_side};
+pub use terminal_side::{StripSides, asked_side, strip_sides, wanted_side};
 // How a value of the domain is printed.
 pub use labels::{
     GENERIC_PROFILE, LabelColumn, LabelRecord, LabelRows, LabelSet, LabelTarget, label_profile,

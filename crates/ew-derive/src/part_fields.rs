@@ -261,13 +261,20 @@ impl Has {
     }
 }
 
+/// Whether no layout places a device or a part of pneumatic kind `kind`: it sits on the machine or in its lines. The one
+/// declaration of these kinds (doc 07 §5.14 rule 8, doc 12 §2.7 rule 6).
+pub(crate) fn no_layout_places(kind: PneuKind) -> bool {
+    use PneuKind as K;
+    matches!(kind, K::Cylinder | K::Gripper | K::Sensor | K::Flow | K::Fitting)
+}
+
 /// Whether a part of pneumatic kind `kind` leaves the fields of `group` out (doc 07 §5.14 rule 8): In the cabinet for
-/// the kinds no layout places (they sit on the machine or in its lines); On the schematic for a fitting and a tube,
-/// which are never drawn; Connection points where no pin is a clamp (§5.14.2).
+/// the kinds no layout places ([`no_layout_places`]); On the schematic for a fitting and a tube, which are never drawn;
+/// Connection points where no pin is a clamp (§5.14.2).
 fn leaves_out(kind: PneuKind, group: Group, p: &Part, pieces: &Pieces) -> bool {
     use PneuKind as K;
     match group {
-        Group::Cabinet => matches!(kind, K::Cylinder | K::Gripper | K::Sensor | K::Flow | K::Fitting),
+        Group::Cabinet => no_layout_places(kind),
         Group::Schematic => matches!(kind, K::Fitting | K::Tube),
         Group::Connections => !pieces.has_clamp(p),
         _ => false,

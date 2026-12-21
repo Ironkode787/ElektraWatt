@@ -231,9 +231,14 @@ fn sensors_of_ones_own_stand_beside_their_cylinder_and_follow_it() {
             tags[0], tags[1]
         )]
     );
-    let structure = q.devices().get(m1).expect("-201M1").structure.clone();
+    // They stand where their cylinder stands and store no structure of their own (rule 14).
+    let slots = |d: Id<Device>| q.get::<ew_derive::StructureOf>(d).designation(|_| true);
     for (_, d) in &sensors {
-        assert_eq!(q.devices().get(*d).expect("the sensor").structure, structure);
+        assert_eq!(slots(*d), slots(m1));
+        assert_eq!(
+            q.devices().get(*d).expect("the sensor").structure,
+            ew_schema::StructureAssignment::default()
+        );
     }
     assert_beside(&q, m1, &sensors);
     // A plain move: the marks go by the same distance.

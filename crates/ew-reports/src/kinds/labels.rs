@@ -172,8 +172,8 @@ fn label_for(
 
 /// What a device label is for (doc 13 §5.3): the device and where its label goes, the place of its primary part
 /// (`label_place`: "-101Q1 · Rail 1 · Mounting plate, page 902 · 48.2–102.2 mm from its left end"); a device that no
-/// cabinet holds says that it is fitted elsewhere ("-103M1 · in +FLD, not fitted in the cabinet"); a device without a
-/// place, its tag.
+/// cabinet holds says that it is fitted elsewhere ("-103M1 · in +FLD, not fitted in the cabinet", "-203M1 · on the
+/// machine, …"); a device without a place, its tag.
 fn device_label_for(q: &Q, device: Id<ew_schema::Device>) -> Cell {
     let tag = short_tag(q, device);
     if let Some(place) = ew_derive::layout::label_place(q, device) {
@@ -186,12 +186,14 @@ fn device_label_for(q: &Q, device: Id<ew_schema::Device>) -> Cell {
             ),
         );
     }
-    match ew_derive::layout::fitted_elsewhere(q, device) {
-        Some(location) => words_cell(&text!(
+    use ew_derive::layout::{Elsewhere, fitted_elsewhere};
+    match fitted_elsewhere(q, device) {
+        Some(Elsewhere::In(location)) => words_cell(&text!(
             "cell-label-for-elsewhere",
             tag,
             ew_derive::layout::location_text(q, location)
         )),
+        Some(Elsewhere::OnMachine) => words_cell(&text!("cell-label-for-machine", tag)),
         None => Cell::Ident(tag),
     }
 }

@@ -104,7 +104,10 @@ fn the_form_ticks_the_cabinets_devices_and_leaves_the_field_unticked() {
         "a breaker without a location whose part goes on the rail"
     );
     assert!(!tick("-104B1"), "a position switch is field equipment");
-    assert!(!tick("-201M1"), "so is a cylinder");
+    assert!(
+        !table.rows.iter().any(|r| r.key == "-201M1"),
+        "a cylinder stands on the machine: no rail takes it"
+    );
 
     assert_eq!(s.submit_form(), Outcome::Done);
     // -103F1 is placed in the cabinet's space, so it took the cabinet's location (the fill places no other).

@@ -253,6 +253,9 @@ pub enum Exempt {
     NoFunctions,
     /// Case 6: every part use mounts on its parent or not at all (the valves, the DP plug -3X1).
     WithParent,
+    /// Case 6: a device of a kind no layout places, with a part or without (a cylinder, a sensor on one, a flow control:
+    /// -201M1, -201B1), which sits on the machine or in its lines ([`crate::part_fields`]'s declaration of the kinds).
+    OnTheMachine,
     /// Case 8: an earth connection ([`is_earth_connection`]: no part use and every function an earth point, FnDef
     /// category `EarthingBar/<kind>/Point`): -XPE.
     PePoint,
@@ -309,7 +312,8 @@ impl Mountability {
 /// 5. a part use whose part has a mount kind other than `none` and `on_parent`: mountable, the first such use is the
 ///    primary part, and every other part use that goes in a cut-out (a door coupling handle) and every added part that
 ///    mounts by itself (an auxiliary block on the rail) is to be placed as well;
-/// 6. part uses that are all `on_parent` or `none`: exempt;
+/// 6. part uses that are all `on_parent` or `none`: exempt, and so is a device of a kind no layout places (a cylinder, a
+///    gripper or a drive, a sensor on a cylinder or in a line, a flow or check valve), with a part or without;
 /// 7. part uses without a mount kind: mountable, unknown footprint;
 /// 8. an earth connection (no part use and every function an earth point, [`is_earth_connection`]): exempt;
 /// 9. otherwise (no part): mountable, unknown footprint.
@@ -369,6 +373,52 @@ impl Query for LayoutExemptDevices {
     }
 }
 
+/// Whether a mount kind of the device's parts mounts it in a cabinet in its own right (D8 case 5).
+fn a_part_mounts(q: &Q, device: &Device) -> bool {
+    (device.parts.iter()).any(|u| mount_kind_of(q, &u.part).as_ref().is_some_and(mounts))
+}
+
+/// `on_machine()` (doc 12 §2.7, *On the machine*): the devices that stand on the machine, outside every cabinet whatever
+/// their location: the actuators ([`crate::is_actuator`]) and the sensors mounted on them. A person's own word goes
+/// before it: an actuator with a placement in a layout, or whose part mounts in a cabinet, stands where its location
+/// says, and its sensors with it. Read by [`super::device_place`] alone (and swept by `ew verify-derived`), from which
+/// everything that asks where a device stands follows. Policy Memo.
+#[derive(Debug)]
+pub struct OnMachine;
+
+impl Query for OnMachine {
+    type Key = ();
+    type Value = BTreeSet<Id<Device>>;
+    const FAMILY: &'static str = "on_machine";
+    const POLICY: Policy = Policy::Memo;
+
+    fn run(q: &Q, _: &()) -> Arc<BTreeSet<Id<Device>>> {
+        let mut out = BTreeSet::new();
+        for (id, device) in q.devices().iter() {
+            if crate::is_actuator(q, id)
+                && q.idx().placements_of_device(id).next().is_none()
+                && !a_part_mounts(q, device)
+            {
+                out.insert(id);
+                out.extend(crate::sensors_of(q, id).into_iter().map(|m| m.sensor));
+            }
+        }
+        Arc::new(out)
+    }
+}
+
+/// Whether no layout places the device by its kind (D8 case 6): the pneumatic kind of its main function is one of those
+/// that sit on the machine or in its lines.
+fn is_kind_no_layout_places(q: &Q, dev: Id<Device>) -> bool {
+    (*q.get::<crate::MainFunction>(dev))
+        .and_then(|f| q.fndefs().get(q.functions().get(f)?.def))
+        .and_then(|d| {
+            let (first, second, _) = &d.item.category;
+            crate::part_fields::PneuKind::of_function(first.as_str(), second.as_str())
+        })
+        .is_some_and(crate::part_fields::no_layout_places)
+}
+
 /// Steps 2 to 9 of [`Mountable`]: what the device is mountable as, wherever it is located.
 fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability {
     // 2
@@ -424,6 +474,9 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
         if kinds.iter().all(Option::is_some) {
             return Mountability::Exempt(Exempt::WithParent);
         }
+        if is_kind_no_layout_places(q, dev) {
+            return Mountability::Exempt(Exempt::OnTheMachine);
+        }
         // 7
         let first = primary_index(q, device).unwrap_or(0);
         let primary = device.parts[first].clone();
@@ -432,6 +485,10 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
             primary: Some(primary.clone()),
             uses: vec![primary],
         };
+    }
+    // 6, without a part
+    if is_kind_no_layout_places(q, dev) {
+        return Mountability::Exempt(Exempt::OnTheMachine);
     }
     // 8
     if is_earth_connection(q, device) {
@@ -467,8 +524,9 @@ pub struct UnplacedUse {
 /// (FR-LAY-001, FR-LAY-013; doc 12 §2.6, §2.7 rule 5). A strip and a device without parts are one entry without a part
 /// use.
 ///
-/// A device belongs to the space when its own location node is the space's location and the space is that location's
-/// layout space ([`space_of_location`]); a device of another location is never listed. The device waits while it has
+/// A device belongs to the space when it lies inside the cabinet of the space's location ([`super::device_place`]) and
+/// the space is that location's layout space ([`space_of_location`]); a device of another location and one on the machine
+/// are never listed. The device waits while it has
 /// no place ([`device_placement`]: a placement wherever it sits, one in another location's space being EW-LAY-004's), in
 /// the row of its primary use; each further use to place waits while no placement realises it ([`realisation`]: a main
 /// switch's door handle, one of two identical auxiliary blocks), and so does a primary added part beside the device's
@@ -498,7 +556,7 @@ impl Query for Unplaced {
             .into_iter()
             .flatten()
             .copied()
-            .filter(|d| location_of(q, *d) == Some(space.location))
+            .filter(|d| super::device_place(q, Some(*d), Some(space.location)) == super::EndPlace::Inside)
             .map(|d| {
                 let tag = q.get::<DeviceTag>(d);
                 let full = tag.as_ref().as_ref().map_or("", |t| t.full.as_str());
@@ -550,13 +608,14 @@ impl Query for Unplaced {
     }
 }
 
-/// The mountable devices that have no location and no place ([`device_placement`]), in natural order of their full tag
-/// (then ID): the devices no layout space lists, which Auto-fill rail offers to give its cabinet's location.
+/// The mountable devices that have no location and no place ([`device_placement`]) and do not stand on the machine, in
+/// natural order of their full tag (then ID): the devices no layout space lists, which Auto-fill rail offers to give its
+/// cabinet's location.
 pub fn unlocated(q: &Q) -> Vec<Id<Device>> {
     let mut out: Vec<(NaturalKey, Id<Device>)> = q
         .devices()
         .iter()
-        .filter(|(d, _)| location_of(q, *d).is_none())
+        .filter(|(d, _)| super::device_place(q, Some(*d), None) == super::EndPlace::Inside)
         .filter(|(d, device)| mountability_of_kind(q, *d, device).is_mountable())
         .filter(|(_, device)| device_placement(q, device).is_none())
         .map(|(d, _)| d)

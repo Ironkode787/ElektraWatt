@@ -81,7 +81,7 @@ pub const NO_STORED_REPORT_PAGE: &str = "EW-INV-012";
 pub const IP_ONE_REPRESENTATION: &str = "EW-INV-013";
 /// EW-INV-014: a page-oriented report block that is no legend list has a first folio.
 pub const REPORT_BLOCK_FOLIO: &str = "EW-INV-014";
-/// EW-INV-015: the device inheritance graph (terminal → strip, device → parent) is acyclic.
+/// EW-INV-015: the device inheritance graph (terminal → strip, device → parent, mounted sensor → actuator) is acyclic.
 pub const INHERITANCE_ACYCLIC: &str = "EW-INV-015";
 /// EW-INV-016: at most one revision is open.
 pub const ONE_OPEN_REVISION: &str = "EW-INV-016";
@@ -207,7 +207,8 @@ pub static RULES: &[Rule] = &[
         id: INHERITANCE_ACYCLIC,
         class: RuleClass::Structural,
         statement: "The device inheritance graph is acyclic: its edges are terminal to strip (the terminal aspect's \
-                    strip) and device to parent, the edges along which designations and structure are inherited",
+                    strip) and device to parent, the edges along which designations and structure are inherited, and \
+                    sensor to the actuator it is mounted on, along which structure is inherited (judged on edits only)",
     },
     Rule {
         id: ONE_OPEN_REVISION,
@@ -420,6 +421,7 @@ fn rules(m: &Model, scope: &Scope, out: &mut Violations) -> Result<(), ModelErro
     ip_one_representation(m, scope, out)?;
     report_block_folio(m, scope, out)?;
     inheritance_acyclic(m, scope, out)?;
+    mounts_acyclic(m, scope, out)?;
     one_open_revision(m, scope, out)?;
     revision_label_unique(m, scope, out)?;
     revision_four_eyes(m, scope, out)?;
@@ -1169,6 +1171,67 @@ fn inheritance_acyclic(m: &Model, scope: &Scope, out: &mut Violations) -> Result
             }
             on_path.insert(to);
             path.push((to, 0));
+        }
+    }
+    Ok(())
+}
+
+/// EW-INV-015's edge from a mounted sensor to its actuator (a `senses` link; ADR-0009 amendment 11), on the edit path
+/// only: a round through a mount is refused where the batch closes it, by a `senses` link it adds or points elsewhere,
+/// or a parent or strip it changes. A round a loaded file holds already stays, since an older build did not refuse it;
+/// the derivation cuts it.
+fn mounts_acyclic(m: &Model, scope: &Scope, out: &mut Violations) -> Result<(), ModelError> {
+    if !scope.edit {
+        return Ok(());
+    }
+    let mount =
+        |l: &ew_schema::DeviceLink| (l.kind == ew_schema::DeviceLinkKind::Senses).then_some((l.from, l.to));
+    let above = |d: &Device| [d.aspects.terminal.as_ref().map(|t| t.strip), d.parent];
+    // The edges the batch adds.
+    let mut added: Vec<(Id<Device>, Id<Device>)> = Vec::new();
+    for key in scope.of_kind(Kind::DeviceLink) {
+        let before = (scope.before.get(key).and_then(Option::as_ref))
+            .and_then(|r| r.get::<ew_schema::DeviceLink>().and_then(|l| mount(l)));
+        let now = m.device_links.get(&typed(key)).and_then(|l| mount(l));
+        added.extend(now.filter(|_| now != before));
+    }
+    for key in scope.of_kind(Kind::Device) {
+        let before = (scope.before.get(key).and_then(Option::as_ref))
+            .and_then(|r| r.get::<Device>().map(|d| above(d)))
+            .unwrap_or_default();
+        if let Some(d) = m.devices.get(&typed(key)) {
+            added.extend(
+                (above(d)
+                    .into_iter()
+                    .flatten()
+                    .filter(|to| !before.contains(&Some(*to))))
+                .map(|to| (d.id, to)),
+            );
+        }
+    }
+    if added.is_empty() {
+        return Ok(());
+    }
+    let mut actuators: BTreeMap<Id<Device>, Vec<Id<Device>>> = BTreeMap::new();
+    for (sensor, actuator) in m.device_links.iter().filter_map(|(_, l)| mount(l)) {
+        actuators.entry(sensor).or_default().push(actuator);
+    }
+    for (from, to) in added {
+        let mut seen: BTreeSet<Id<Device>> = BTreeSet::new();
+        let mut open = vec![to];
+        while let Some(d) = open.pop() {
+            if !seen.insert(d) {
+                continue;
+            }
+            open.extend(inheritance_successors(m, d).into_iter().flatten());
+            open.extend(actuators.get(&d).into_iter().flatten().copied());
+        }
+        if seen.contains(&from) {
+            out.report(violation(
+                INHERITANCE_ACYCLIC,
+                format!("device {from} takes its structure from device {to}, which takes it from {from} through a mount"),
+                vec![key_of(Kind::Device, from), key_of(Kind::Device, to)],
+            ))?;
         }
     }
     Ok(())

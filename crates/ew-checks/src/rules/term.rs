@@ -6,8 +6,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
-    DeriveNote, DeviceTag, FunctionCps, NoteFact, PhysicalWiresOf, PotentialPartition, Q, RailTerminalOf,
-    StripBridges, WireNumbers, cp_point, drawn_path, on_segment,
+    CpRef, DeriveNote, DeviceTag, EndKind, FunctionCps, NoteFact, PhysicalWiresOf, PotentialPartition, Q,
+    RailTerminalOf, StripBridges, WireNumbers, asked_side, cp_label, cp_point, cp_tag_from, drawn_path,
+    on_segment, short_tag,
 };
 use ew_ids::Id;
 use ew_mltext::CaseSensitivity;
@@ -19,9 +20,9 @@ use ew_schema::{
 use ew_units::Pt2;
 
 use crate::engine::touched_ids;
-use crate::finding::{Finding, Fingerprint, Severity, Target};
+use crate::finding::{Finding, Fingerprint, QuickFix, Severity, Target};
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
-use crate::rules::{Named, listed};
+use crate::rules::{Named, and_listed, device_tag, listed};
 use ew_l10n::TextArg;
 
 /// The project's case setting for identifier uniqueness (FR-NUM-016, FR-NUM-017): sensitive unless the
@@ -938,6 +939,159 @@ impl Rule for TerminalOnUnjoinedWire {
             })
             .collect()
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-TERM-007
+
+/// EW-TERM-007 "Terminal turned the wrong way" (doc 08 §6.3): conflict, o r, warning, strip.
+pub const TURNED_THE_WRONG_WAY: RuleMeta = RuleMeta {
+    id: "EW-TERM-007",
+    message: key!("rule-ew-term-007"),
+    code: "001007",
+    kind: RuleKind::Conflict,
+    modes: Modes::letters("o r"),
+    severity: Severity::Warning,
+    release_severity: None,
+    scope: ScopeKind::Strip,
+    supersedes: &[],
+    release: Release::Mvp,
+};
+
+/// EW-TERM-007: the terminals of a strip a wire of which asks for the field side (`ew_derive::asked_side`: its far end
+/// stands outside the cabinet or on the machine, or it is a cable's core) and lies on the other side, while none of
+/// their wires lies on the side it asks for. A wire that asks for nothing is not counted; a terminal with one wire right
+/// and one wrong is not named, since turning it would exchange the fault. One finding per strip, its targets the
+/// terminals in strip order. The fix swaps their sides (`terminal.swap_sides`), offered where that command turns each of
+/// them; where they are all the strip's terminals with a wire that asks for the field side, it sets the strip's Field
+/// side to the side those wires lie on instead, which changes no clamp.
+#[derive(Clone, Copy, Debug)]
+pub struct TurnedTheWrongWay;
+
+impl Rule for TurnedTheWrongWay {
+    fn meta(&self) -> &'static RuleMeta {
+        &TURNED_THE_WRONG_WAY
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Strip(strip) = *scope else {
+            return Vec::new();
+        };
+        let Some(field) =
+            (q.devices().get(strip)).and_then(|s| Some(s.aspects.strip.as_ref()?.field_side.clone()))
+        else {
+            return Vec::new();
+        };
+        let mut terminals: Vec<(u32, Id<Device>)> = (q.idx().terminals_of_strip(strip))
+            .filter_map(|t| Some((q.devices().get(t)?.aspects.terminal.as_ref()?.seq, t)))
+            .collect();
+        terminals.sort_unstable();
+        let partition = q.get::<PotentialPartition>(());
+        let (mut wrong, mut far): (Vec<Id<Device>>, Vec<Named>) = (Vec::new(), Vec::new());
+        let (mut to_the_field, mut wires) = (0, 0);
+        for (_, t) in terminals {
+            // The terminal's wires that ask for a side: the far end of each that lies wrong, and whether one lies right.
+            let (mut asks_field, mut right, mut ends) = (false, false, Vec::new());
+            for f in q.idx().functions_of_device(t) {
+                for cp in q.get::<FunctionCps>(f).iter() {
+                    let here = CpRef::new(f, cp.idx);
+                    let (Some(side), Some(potential)) = (&cp.side, partition.potential_at(here.key())) else {
+                        continue;
+                    };
+                    for w in &q.get::<PhysicalWiresOf>(potential.id).wires {
+                        if !w.ends.iter().any(|e| e.cp == here) {
+                            continue;
+                        }
+                        let Some(asked) = asked_side(q, t, here, w) else {
+                            continue;
+                        };
+                        asks_field |= asked == field;
+                        right |= asked == *side;
+                        if asked == field && asked != *side {
+                            ends.extend(w.ends.iter().find(|e| e.cp != here).map(|e| (here, *e)));
+                        }
+                    }
+                }
+            }
+            to_the_field += usize::from(asks_field);
+            if right || ends.is_empty() {
+                continue;
+            }
+            wrong.push(t);
+            wires += ends.len();
+            for (here, end) in ends {
+                let name: Named = match end.kind {
+                    EndKind::External => text!("word-external-end", cp_label(q, end.cp)).into(),
+                    _ => cp_tag_from(q, end.cp, Some(here)).into(),
+                };
+                if !far.contains(&name) {
+                    far.push(name);
+                }
+            }
+        }
+        let Some(first) = wrong.first() else {
+            return Vec::new();
+        };
+        // "-X1041:3, :4 and :5": the strip once.
+        let strip_tag = short_tag(q, strip);
+        let named = and_listed(wrong.iter().map(|t| {
+            let tag = device_tag(q, *t);
+            match tag.to_string().strip_prefix(&strip_tag) {
+                Some(own) if t != first && !strip_tag.is_empty() => Named::from(own),
+                _ => tag,
+            }
+        }));
+        let many = |n: usize| if n == 1 { "one" } else { "many" };
+        let fix = if wrong.len() == to_the_field {
+            let (side, number) = match field {
+                Side::Side1 => (Side::Side2, "2"),
+                _ => (Side::Side1, "1"),
+            };
+            Some(QuickFix {
+                label: text!("fix-field-side", number, strip_tag),
+                command: "fields.set".to_owned(),
+                params: serde_json::json!({
+                    "kind": "device", "targets": [strip.to_string()], "path": "strip.field_side", "value": side,
+                }),
+            })
+        } else {
+            (wrong.iter().all(|t| turns(q, *t))).then(|| QuickFix {
+                label: text!("fix-swap-sides"),
+                command: "terminal.swap_sides".to_owned(),
+                params: serde_json::json!({
+                    "terminals": wrong.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                }),
+            })
+        };
+        let targets = wrong.iter().map(|t| Target::new(Kind::Device, *t));
+        let found = Finding::new(&TURNED_THE_WRONG_WAY, targets, "", named.clone())
+            .arg("terminals", named)
+            .arg("count", many(wrong.len()))
+            .arg("wires", many(wires))
+            .arg("far", and_listed(far));
+        vec![match fix {
+            Some(fix) => found.with_fix(fix),
+            None => found,
+        }]
+    }
+}
+
+/// Whether `terminal.swap_sides` turns the terminal: a clamp for each clamp of its other side, and no symbol that draws
+/// another terminal with it (a strip segment).
+fn turns(q: &Q, terminal: Id<Device>) -> bool {
+    q.idx().functions_of_device(terminal).all(|f| {
+        let mut by_level: BTreeMap<Option<u8>, i32> = BTreeMap::new();
+        for cp in q.get::<FunctionCps>(f).iter() {
+            match cp.side {
+                Some(Side::Side1) => *by_level.entry(cp.level).or_default() += 1,
+                Some(_) => *by_level.entry(cp.level).or_default() -= 1,
+                None => {}
+            }
+        }
+        !by_level.is_empty()
+            && by_level.values().all(|n| *n == 0)
+            && (q.idx().reps_of_function(f)).all(|r| q.reps().get(r).is_none_or(|r| r.functions.len() == 1))
+    })
 }
 
 /// The printed number of the physical wire connection `id` belongs to (`102.3`), or `None` (a cable core, a wire on

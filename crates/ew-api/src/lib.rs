@@ -1298,7 +1298,7 @@ impl Session {
     }
 
     /// The terminals the wires `connections` just made turn (doc 08 §6.3): a terminal that had no connection before
-    /// them, drawn by a symbol of its own, whose wire lands on the side it does not want (`ew_derive::wanted_side`, read
+    /// them, drawn by a symbol of its own, whose wire lands on the side it does not want (`ew_derive::asked_side`, read
     /// from the wire's far end: a device it reaches without a point, or an external point where a supply comes in),
     /// with the unwired terminals of its strip drawn in its row (the same height on its page). In ID order, each once.
     pub fn terminals_to_turn(&self, connections: &[ew_ids::Uuid]) -> Vec<ew_ids::Uuid> {
@@ -1322,8 +1322,7 @@ impl Session {
             let Some(c) = q.connections().get(ew_ids::Id::from_uuid(*id)) else {
                 continue;
             };
-            let core = matches!(c.kind, ConnectionKind::Core(_));
-            if !core && !matches!(c.kind, ConnectionKind::Wire) {
+            if !matches!(c.kind, ConnectionKind::Core(_) | ConnectionKind::Wire) {
                 continue;
             }
             for end in [&c.a, &c.b] {
@@ -1347,10 +1346,9 @@ impl Session {
                 if wired(t) != 1 || reps.is_empty() || reps.iter().any(|r| r.functions.len() != 1) {
                     continue;
                 }
-                // The wire's far end: what the side is read from. Through interruption points only an external one
-                // (a supply that comes in from outside the drawing) tells it; a point to another page does not.
+                // The side the wire asks for, read from its far end.
                 let here = ew_derive::CpRef::new(*f, *i);
-                let Some(far) = partition
+                let Some(wanted) = partition
                     .potential_at(here.key())
                     .and_then(|p| {
                         q.get::<ew_derive::PhysicalWiresOf>(p.id)
@@ -1359,14 +1357,8 @@ impl Session {
                             .find(|w| w.constituents.contains(&c.id))
                             .cloned()
                     })
-                    .and_then(|w| {
-                        let far = w.ends.into_iter().find(|e| e.cp != here)?;
-                        (far.kind == ew_derive::EndKind::External || w.ips.is_empty()).then_some(far)
-                    })
+                    .and_then(|w| ew_derive::asked_side(&q, t, here, &w))
                 else {
-                    continue;
-                };
-                let Some(wanted) = ew_derive::wanted_side(&q, t, &far, core) else {
                     continue;
                 };
                 let side = q
