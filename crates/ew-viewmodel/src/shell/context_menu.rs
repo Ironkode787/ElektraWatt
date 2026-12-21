@@ -34,7 +34,7 @@ use crate::shell::fluid;
 use crate::shell::plc;
 use crate::shell::properties;
 use crate::shell::schematic;
-use crate::shell::sensor_menu::{SensorEntry, sensor_entries};
+use crate::shell::sensor_menu::{SensorEntry, plug_all, sensor_entries};
 use crate::shell::whole::Whole;
 use crate::strings;
 use crate::strings::Key;
@@ -1550,6 +1550,7 @@ impl Whole {
                     strings::format(key!("sensor-entry-plug-station"), &[&tag, &free.to_string()]),
                 ));
             }
+            out.extend(plug_all(first).and_then(|e| self.sensor_item(e)));
             let drawable: Vec<String> = waiting
                 .iter()
                 .filter(|f| f.electrical.is_some() && f.drawn.is_none())

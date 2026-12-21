@@ -1668,6 +1668,7 @@ sensor-position-unread = een stand luidt ingetrokken, uitgeschoven of tussenstan
 sensor-part-unresolved = de definities van het artikel staan in geen bibliotheek: { $p0 }
 sensor-none-waiting = geen van deze sensoren wacht op een ingang: elke is ingestoken of bedraad
 sensor-inputs-short = { $p0 } heeft { $p1 } vrije ingangen voor { $p2 } sensoren: kies minder sensoren of een ander station
+sensor-terminal-inputs-short = { $p0 } heeft te weinig vrije ingangen (vrij: { $p1 }, in te steken sensoren: { $p2 }, zonder ingang: { $p3 }). Geef { $p0 } een ingangsmodule erbij, of steek ze een voor een in.
 # An actuator's air and force (doc 11 §5.7): its Duty group's rows, its cells in the tables and why one reads —.
 field-device-derived-air = Lucht en kracht
 field-device-derived-air-why = Lucht en kracht

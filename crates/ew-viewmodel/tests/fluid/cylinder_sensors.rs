@@ -199,6 +199,7 @@ fn sensors_are_plugged_drawn_one_after_another_and_plugged_in_instead() {
         [
             "fluid.draw_sensor",
             "fluid.plug_sensor",
+            "fluid.plug_terminal_sensors",
             "select.set",
             "fluid.delete_sensor"
         ]
@@ -280,6 +281,22 @@ fn the_actuator_table_offers_its_sensors_and_delete_takes_the_marks() {
     );
     assert_eq!(plug.params["sensors"], json!(ids));
     assert!(ids_of.contains(&"fluid.draw_sensor"), "{ids_of:?}");
+    // Plug all sensors of the valve terminal that drives the cylinder: previewed, then applied in one step.
+    let all = menu
+        .iter()
+        .find(|i| i.id == "fluid.plug_terminal_sensors")
+        .expect("Plug all sensors of the valve terminal");
+    done(&mut s, all.id, all.params.clone());
+    assert_eq!(state(&s)["card"]["origin"], "bulk");
+    done(&mut s, "preview.apply", json!({}));
+    select(&mut s, "-201M1");
+    assert!(
+        sensors(&s).iter().all(|(words, _)| words.contains("(plugged into ")),
+        "{:?}",
+        sensors(&s)
+    );
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "navigator.show", json!({ "kind": "actuators" }));
 
     // Delete of the cylinder's symbol takes its sensors' marks, and the sensors with them.
     done(&mut s, "page.goto", json!({ "folio": "201" }));

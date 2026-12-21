@@ -463,6 +463,18 @@ impl Area<State> {
         self.form_done(action, out)
     }
 
+    /// `fluid.plug_terminal_sensors {terminal}` (Plug all sensors of the valve terminal…, doc 11 §3.4 rule 7): every
+    /// sensor of the cylinders the terminal drives that reaches no input into its free inputs, in the order of the valve
+    /// positions, a Bulk card previewing it; refused in words when the inputs do not suffice.
+    pub(crate) fn act_fluid_plug_terminal_sensors(&mut self, p: &Map<String, Value>) -> Outcome {
+        let terminal = or_return!(self.record_param(p, "terminal"));
+        let session = &or_return!(crate::shell::gated(&self.project)).session;
+        match session.plug_terminal(terminal) {
+            Ok((cmd, _)) => self.preview_bulk(&cmd),
+            Err(reason) => Outcome::Refused { reason },
+        }
+    }
+
     /// `fluid.unplug_sensor {sensors}` (Unplug): each sensor out of the input it is plugged into, one step; the toast
     /// says which from where ("Unplugged -201B2 from I4.1 of -201K1"). Refused in words for a sensor not plugged.
     pub(crate) fn act_fluid_unplug_sensor(&mut self, p: &Map<String, Value>) -> Outcome {

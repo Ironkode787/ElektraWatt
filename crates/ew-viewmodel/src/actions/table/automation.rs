@@ -713,6 +713,22 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         )),
     ),
+    // A valve terminal's waiting sensors into its inputs, all in one step.
+    with_params(
+        "terminal:ref",
+        hidden(with_icon(
+            "plug",
+            act(
+                "fluid.plug_terminal_sensors",
+                Command,
+                Menu::Fluid,
+                &[],
+                writable,
+                None,
+                |s, p| s.lens_mut::<fluid::State>().act_fluid_plug_terminal_sensors(p),
+            ),
+        )),
+    ),
     with_params(
         "sensors:list(ref)",
         hidden(with_icon(

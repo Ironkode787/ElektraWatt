@@ -1703,6 +1703,7 @@ sensor-position-unread = a position reads retracted, extended or intermediate n
 sensor-part-unresolved = the part's definitions are in no library: { $p0 }
 sensor-none-waiting = none of these sensors waits for an input: each is plugged in or wired
 sensor-inputs-short = { $p0 } has { $p1 } free inputs for { $p2 } sensors: choose fewer sensors or another station
+sensor-terminal-inputs-short = { $p0 } has too few free inputs (free: { $p1 }, sensors waiting: { $p2 }, left without one: { $p3 }). Add an input module to { $p0 }, or plug them one at a time.
 # An actuator's air and force (doc 11 §5.7): its Duty group's rows, its cells in the tables and why one reads —.
 field-device-derived-air = Air and force
 field-device-derived-air-why = Air and force

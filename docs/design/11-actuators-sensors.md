@@ -122,11 +122,15 @@ electrical page and wired through terminals to an input) or **plugged** (into an
    that names a wire's end treats a core apart already, and a lead beside the cables would need each of them told again.
 7. **Plugged.** **Plug into an input…** lists the free inputs ([10](10-plc-behaviour.md) §3.3, in its order, the
    first chosen; a script that names no input takes the first) and plugs the sensor into the one chosen:
-   `sensor.connect` sets that channel's manual `target` to the sensor's main function. Nothing is drawn, so the lead
-   to the station's socket has no core on a page and is no cable of the project: a moulded lead comes with the sensor,
-   and a connecting cable is an accessory of the sensor's part (Goes with it, per piece: [07](07-concepts.md) §2.5),
-   which the parts list counts for each sensor and the actuator list names ("plugged into -201K1 with SC-M8-5",
-   [11](11-algorithms-outputs.md) §8.2).
+   `sensor.connect` sets that channel's manual `target` to the sensor's main function. Nothing is drawn, so the lead to
+   the station's socket has no core on a page and is no cable of the project: a moulded lead comes with the sensor, and
+   a connecting cable is an accessory of the sensor's part (Goes with it, per piece: [07](07-concepts.md) §2.5), which
+   the parts list counts for each sensor and the actuator list names ("plugged into -201K1 with SC-M8-5",
+   [11](11-algorithms-outputs.md) §8.2). **Plug all sensors of the valve terminal…**, offered beside it where a terminal
+   drives the cylinder, plugs every sensor of the terminal's cylinders that is neither plugged nor wired into the
+   terminal's free inputs, in the order of the valve positions and on each cylinder retracted, intermediate, extended; a
+   Bulk card previews it (a sensor drawn and not wired loses its drawing with it), and it is refused whole when the free
+   inputs are fewer than the sensors that wait.
 8. **The sensor's input** is the channel whose target, manual or traced, is a function of the sensor: *plugged* when
    manual, *wired* when traced. A mounted sensor with neither is *not connected* (EW-FL-017).
 9. **Changing way.** Plugged to wired: **Wire instead…** unplugs (one step: "Unplugged -201B2 from I4.1 of -201K1 ·

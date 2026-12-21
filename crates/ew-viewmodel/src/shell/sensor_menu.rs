@@ -25,9 +25,21 @@ pub(crate) struct SensorEntry {
     pub(crate) greyed: Option<String>,
 }
 
+/// Plug all sensors of the valve terminal… where one drives the cylinder of `facts`.
+pub(crate) fn plug_all(facts: &SensorFacts) -> Option<SensorEntry> {
+    let (terminal, _) = facts.terminal.as_ref()?;
+    Some(SensorEntry {
+        action: "fluid.plug_terminal_sensors",
+        params: json!({ "terminal": terminal.to_string() }),
+        label: key!("sensor-entry-plug-all"),
+        greyed: None,
+    })
+}
+
 /// The input entries of the mounted sensor `facts` by its way (doc 11 §3.4, Properties): not connected, Draw on an
 /// electrical page… (greyed with why for a part without an electrical symbol; Go to its symbol where it is drawn
-/// unwired) and Plug into an input…; plugged, Go to input, Plug into another input…, Wire instead… and Unplug; wired,
+/// unwired), Plug into an input… and, where a valve terminal drives the cylinder, Plug all sensors of the valve
+/// terminal…; plugged, Go to input, Plug into another input…, Wire instead… and Unplug; wired,
 /// Go to its symbol and Plug in instead…. The mark's menu, the electrical symbol's, the Properties rows' "⋯" and the
 /// Actuator table offer these.
 pub(crate) fn sensor_entries(facts: &SensorFacts) -> Vec<SensorEntry> {
@@ -59,6 +71,7 @@ pub(crate) fn sensor_entries(facts: &SensorFacts) -> Vec<SensorEntry> {
                 None => out.extend(draw(key!("sensor-entry-draw"))),
             }
             out.push(entry("fluid.plug_sensor", &ids, key!("sensor-entry-plug")));
+            out.extend(plug_all(facts));
         }
         SensorConnection::Plugged { place, .. } => {
             if let Some(place) = place {

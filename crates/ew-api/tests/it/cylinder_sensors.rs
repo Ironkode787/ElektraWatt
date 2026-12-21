@@ -1771,3 +1771,54 @@ fn a_mark_on_a_symbol_is_named_and_dragged_clear_stays() {
         "{found:?}"
     );
 }
+
+/// Plug all sensors of the valve terminal: every waiting sensor of the cylinders -201K1 drives, into its inputs in one
+/// step, the first valve's cylinder first, retracted before extended; one already plugged is left where it is, and
+/// without inputs enough the step is refused whole, saying how many would be left.
+#[test]
+fn a_valve_terminals_waiting_sensors_plug_in_one_step() {
+    let mut s = common::sample();
+    let targets: Vec<Value> = ["-201B1", "-201B2", "-201B3", "-201B4"]
+        .iter()
+        .map(|t| json!({"kind": "device", "id": device(&s, t).to_string()}))
+        .collect();
+    run(&mut s, "edit.delete", json!({"targets": targets}));
+    let cylinders = [device(&s, "-201M2"), device(&s, "-201M1")];
+    add(&mut s, &cylinders, json!(["retracted", "extended"]));
+    let terminal = device(&s, "-201K1").as_uuid();
+    let sensor_of = |s: &Session, cylinder: &str, at: usize| {
+        let sensors = s.actuator_sensors(device(s, cylinder).as_uuid()).expect("an actuator");
+        sensors[at].clone()
+    };
+    let one = sensor_of(&s, "-201M1", 0);
+    let input = s.sensor_inputs(one.sensor)[0].channel.to_string();
+    run(&mut s, "sensor.connect", json!({"sensors": [{"sensor": one.sensor.to_string(), "input": input}]}));
+
+    let (cmd, pairs) = s.plug_terminal(terminal).expect("they fit");
+    let waiting: Vec<String> = [("-201M1", 1), ("-201M2", 0), ("-201M2", 1)]
+        .iter()
+        .map(|(c, at)| sensor_of(&s, c, *at).tag)
+        .collect();
+    let plugged: Vec<&String> = pairs.iter().map(|(tag, _)| tag).collect();
+    assert_eq!(plugged, waiting.iter().collect::<Vec<_>>(), "in the order of the valve positions");
+    let preview = s.preview(&cmd).expect("previews");
+    s.commit(preview).expect("applies");
+    for c in ["-201M1", "-201M2"] {
+        for at in [0, 1] {
+            assert_ne!(sensor_of(&s, c, at).connection, ew_api::output::SensorConnection::None, "{c}");
+        }
+    }
+    let none = s.plug_terminal(terminal).expect_err("none waits").english();
+    assert!(none.contains("none of these sensors waits"), "{none}");
+
+    // Without the input module the terminal's own inputs take none of them.
+    let mut s = sample();
+    let cylinders = [device(&s, "-201M1")];
+    add(&mut s, &cylinders, json!(["retracted", "extended"]));
+    let why = s.plug_terminal(device(&s, "-201K1").as_uuid()).expect_err("too few").english();
+    assert_eq!(
+        why,
+        "-201K1 has too few free inputs (free: 0, sensors waiting: 2, left without one: 2). Add an input module to \
+         -201K1, or plug them one at a time."
+    );
+}

@@ -67,6 +67,9 @@ pub struct SensorFacts {
     pub electrical: Option<Uuid>,
     /// Where the electrical function is drawn ("105-C4"); `None` while it is not.
     pub drawn: Option<String>,
+    /// The station whose valve drives the actuator, with its tag: a valve terminal whose cylinders' sensors plug in
+    /// together.
+    pub terminal: Option<(Uuid, String)>,
 }
 
 /// One free input a sensor may be plugged into.
@@ -121,6 +124,8 @@ fn facts(q: &Q, sensor: Id<Device>) -> Option<SensorFacts> {
         input: crate::Text::bare(crate::TextArg::Ml(words)),
         electrical: electrical.map(|f| f.as_uuid()),
         drawn,
+        terminal: ew_derive::driving_station(q, mount.actuator)
+            .map(|s| (s.as_uuid(), ew_derive::short_tag(q, s))),
     })
 }
 
@@ -216,10 +221,63 @@ impl Session {
                     input: Some(f.channel),
                 })
                 .collect(),
-            undraw: false,
+            // A sensor drawn on a page and not wired loses its drawing in the same step, as the single plug does.
+            undraw: waiting
+                .iter()
+                .any(|s| ew_derive::electrical_place(&q, *s).is_some()),
         };
         let cmd = AnyCommand::of(&cmd).map_err(|_| text!("sensor-none-waiting"))?;
         Ok((cmd, pairs))
+    }
+
+    /// The `sensor.connect` that plugs every sensor that reaches no input, of the cylinders the valves of `station`
+    /// drive, into the station's free inputs, in the order of the valve positions and on each cylinder of the sensor
+    /// positions ([`Session::plug_into_station`]). Refused in words when none waits, or the free inputs are fewer than
+    /// the sensors that wait.
+    ///
+    /// # Errors
+    ///
+    /// The refusal in words.
+    pub fn plug_terminal(&self, station: Uuid) -> Result<(AnyCommand, Vec<(String, String)>), crate::Text> {
+        let q = self.query();
+        let id = Id::<Device>::from_uuid(station);
+        let mut cylinders: Vec<Id<Device>> = Vec::new();
+        for valve in q
+            .get::<ew_derive::ValveTerminalRows>(())
+            .iter()
+            .filter_map(|r| r.device)
+        {
+            if ew_derive::station_of(&q, valve) == Some(id)
+                && let Some(cylinder) = ew_derive::tracked_target(&q, valve)
+                && !cylinders.contains(&cylinder)
+            {
+                cylinders.push(cylinder);
+            }
+        }
+        let waiting: Vec<Uuid> = (cylinders.iter())
+            .flat_map(|c| {
+                ew_derive::sensors_of(&q, *c)
+                    .iter()
+                    .map(|m| m.sensor)
+                    .collect::<Vec<_>>()
+            })
+            .filter(|s| ew_derive::sensor_input(&q, *s).is_none())
+            .map(|s| s.as_uuid())
+            .collect();
+        let free = (ew_derive::free_inputs(&q, Some(id)).iter())
+            .filter(|f| f.station == id)
+            .count();
+        if free < waiting.len() {
+            return Err(text!(
+                "sensor-terminal-inputs-short",
+                ew_derive::short_tag(&q, id),
+                free.to_string(),
+                waiting.len().to_string(),
+                (waiting.len() - free).to_string()
+            ));
+        }
+        drop(q);
+        self.plug_into_station(&waiting, station)
     }
 
     /// The parts a cylinder sensor is made of (doc 11 §3.4 rule 2): the project's mountable parts, then the libraries'
