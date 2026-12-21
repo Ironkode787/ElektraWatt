@@ -678,7 +678,7 @@ fn turned_body(def: &SymbolDef, variant: Orient2) -> Option<(Rect, bool)> {
 
 /// The horizontal and vertical parts of `align`, each −1 (left, top), 0 (centre, middle) or 1 (right, bottom), a
 /// baseline alignment's vertical part read as bottom; `None` for an alignment of a newer format.
-fn align_parts(align: &Align) -> Option<(i128, i128)> {
+pub(crate) fn align_parts(align: &Align) -> Option<(i128, i128)> {
     Some(match align {
         Align::TopLeft => (-1, -1),
         Align::TopCentre => (0, -1),

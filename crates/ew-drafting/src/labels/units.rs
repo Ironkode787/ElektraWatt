@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use crate::consts::{LABEL_CLEAR, LINE_GAP};
 use crate::geom::{self};
-use crate::model::{LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Side, Tick};
+use crate::model::{LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Side, TextAlign, Tick};
 
 use super::places::mark_name_beyond;
 use super::{Ground, Unit};
@@ -22,7 +22,9 @@ use super::{Ground, Unit};
 ///
 /// The texts of a cylinder sensor's mark ([`LabelKind::SensorMark`]) are one block whatever their gaps: the place of
 /// each rank in its list is its members' places of that rank joined, so that no text of the block moves alone.
-pub(super) fn units(ground: &Ground<'_>) -> Vec<Unit> {
+///
+/// With `kept`, a text the program keeps (§5.5) is a unit alone, in its box; else it joins its block as a free one.
+pub(super) fn units(ground: &Ground<'_>, kept: bool) -> Vec<Unit> {
     let page = ground.page;
     let mut order: Vec<usize> = (0..page.labels.len()).collect();
     order.sort_by_key(|&i| page.labels[i].id);
@@ -50,6 +52,7 @@ pub(super) fn units(ground: &Ground<'_>) -> Vec<Unit> {
             given,
             along,
             stagger: false,
+            kept: None,
         }
     };
     // The block candidates by part and side: their first places on the page.
@@ -58,8 +61,16 @@ pub(super) fn units(ground: &Ground<'_>) -> Vec<Unit> {
     let mut sides: BTreeMap<(PartId, i8), Vec<Side>> = BTreeMap::new();
     let mut sensor_marks: BTreeMap<PartId, Vec<usize>> = BTreeMap::new();
     let mut out: Vec<Unit> = Vec::new();
+    let boxes = if kept { kept_boxes(ground) } else { BTreeMap::new() };
     for &i in &order {
         let l = &page.labels[i];
+        if let Some(r) = boxes.get(&i) {
+            out.push(Unit {
+                kept: Some(*r),
+                ..alone(i)
+            });
+            continue;
+        }
         if let (LabelKind::SensorMark, Owner::Part(p)) = (l.kind, l.owner) {
             sensor_marks.entry(p).or_default().push(i);
             continue;
@@ -127,6 +138,7 @@ pub(super) fn units(ground: &Ground<'_>) -> Vec<Unit> {
                 given: vec![union],
                 along: false,
                 stagger: false,
+                kept: None,
             });
         }
         out.extend(rest.into_iter().map(alone));
@@ -162,7 +174,104 @@ pub(super) fn units(ground: &Ground<'_>) -> Vec<Unit> {
             given,
             along: false,
             stagger: false,
+            kept: None,
         });
+    }
+    out
+}
+
+/// The boxes of the kept texts on the page (§5.5), by index into the page's labels: each one's stored box on its part,
+/// fitted with its block to the words it prints now ([`refit`]).
+pub(super) fn kept_boxes(ground: &Ground<'_>) -> BTreeMap<usize, Rect> {
+    let page = ground.page;
+    let mut of: BTreeMap<PartId, Vec<(usize, Rect)>> = BTreeMap::new();
+    for (i, l) in page.labels.iter().enumerate() {
+        if let (Some(kept), Owner::Part(p)) = (l.kept, l.owner)
+            && let Some(part) = ground.parts.get(&p)
+        {
+            of.entry(p).or_default().push((i, kept.moved(part.at)));
+        }
+    }
+    let mut out = BTreeMap::new();
+    for (p, mut lines) in of {
+        lines.sort_by_key(|(i, _)| page.labels[*i].id);
+        let body = ground.parts[&p].bounds();
+        let boxes: Vec<(LabelKind, Rect)> = lines.iter().map(|(i, r)| (page.labels[*i].kind, *r)).collect();
+        for block in blocks(&boxes) {
+            let fitted = refit(
+                body,
+                &(block.iter())
+                    .map(|&k| {
+                        let l = &page.labels[lines[k].0];
+                        (lines[k].1, l.size, l.align)
+                    })
+                    .collect::<Vec<_>>(),
+            );
+            out.extend(block.iter().zip(fitted).map(|(&k, r)| (lines[k].0, r)));
+        }
+    }
+    out
+}
+
+/// The blocks of one part's texts as they stand (§5.5): the lines that stand one under the other, at most a quarter
+/// step apart, top to bottom; a pin's number alone; a sensor mark's texts always one.
+pub(super) fn blocks(lines: &[(LabelKind, Rect)]) -> Vec<Vec<usize>> {
+    let mut order: Vec<usize> = (0..lines.len()).collect();
+    order.sort_by_key(|&i| (lines[i].1.y0, lines[i].1.x0, i));
+    let mut out: Vec<Vec<usize>> = Vec::new();
+    for i in order {
+        let (kind, r) = lines[i];
+        let home = out.iter_mut().find(|block| {
+            let (above, a) = block.last().map_or((kind, r), |&k| lines[k]);
+            if kind == LabelKind::SensorMark || above == LabelKind::SensorMark {
+                return kind == above;
+            }
+            kind.blocks()
+                && above.blocks()
+                && geom::stacked(a, r)
+                && a.x0 < r.x1
+                && r.x0 < a.x1
+                && r.y0 <= a.y1 + LINE_GAP
+        });
+        match home {
+            Some(block) => block.push(i),
+            None => out.push(vec![i]),
+        }
+    }
+    out
+}
+
+/// The lines of a block beside `body`, top to bottom, each with the box it stands in, its size now and its alignment,
+/// fitted to their sizes now (§5.5 rule 3): the block keeps the edge that faces the body (left of its middle its right
+/// edge, right of it its left edge, else each line its alignment) and its top, over the body its bottom; the gaps
+/// between its lines stay.
+pub(super) fn refit(body: Rect, lines: &[(Rect, (Tick, Tick), TextAlign)]) -> Vec<Rect> {
+    let Some(was) = lines.iter().map(|l| l.0).reduce(Rect::union) else {
+        return Vec::new();
+    };
+    let taller: Tick = lines.iter().map(|(r, size, _)| size.1 - r.h()).sum();
+    let mut dy = if was.y1 <= body.y0 { -taller } else { 0 };
+    let mut out: Vec<Rect> = Vec::new();
+    for &(r, (w, h), align) in lines {
+        let x = match align {
+            TextAlign::Left => r.x0,
+            TextAlign::Middle => r.x0 + (r.w() - w) / 2,
+            TextAlign::Right => r.x1 - w,
+        };
+        out.push(Rect::sized(Pt::new(x, r.y0 + dy), (w, h)));
+        dy += h - r.h();
+    }
+    let now = out.iter().copied().reduce(Rect::union).unwrap_or(was);
+    let middle = body.centre().x;
+    let dx = if was.x1 <= middle {
+        was.x1 - now.x1
+    } else if was.x0 >= middle {
+        was.x0 - now.x0
+    } else {
+        0
+    };
+    for r in &mut out {
+        *r = r.moved(Pt::new(dx, 0));
     }
     out
 }

@@ -185,6 +185,8 @@ pub fn arrange(page: &DraftPage, scope: Scope<'_>, fixed: &[ew_ids::Uuid]) -> Ar
         .map(|(w, _)| *w)
         .collect();
     plan.before = first.plan.before.clone();
+    // (Judged as the edit that takes the sum of the runs leaves it: a part a run set back was not moved.)
+    now.stood = (page.stood.clone()).map(|s| s.anew(moves.iter().map(|(id, _)| *id)));
     plan.after = measure(&now);
     Arranged {
         beyond,
@@ -609,7 +611,7 @@ fn jobs(page: &DraftPage, scope: Scope<'_>, fixed: &[ew_ids::Uuid]) -> Jobs {
 }
 
 /// The page with every part of `moves` moved, with its texts the program may not place, and the routes of the wires
-/// with an end on a moved part lifted; and those wires.
+/// with an end on a moved part lifted; and those wires. The texts of a moved part are placed anew (§5.5 rule 7).
 fn moved(page: &DraftPage, moves: &[(PartId, Pt)]) -> (DraftPage, Vec<WireId>) {
     let mut moved = page.clone();
     let by: BTreeMap<PartId, Pt> = moves.iter().copied().collect();
@@ -625,6 +627,12 @@ fn moved(page: &DraftPage, moves: &[(PartId, Pt)]) -> (DraftPage, Vec<WireId>) {
             }
         }
     }
+    for l in &mut moved.labels {
+        if matches!(l.owner, crate::Owner::Part(p) if by.contains_key(&p)) {
+            l.kept = None;
+        }
+    }
+    moved.stood = moved.stood.map(|s| s.anew(by.keys().copied()));
     let mut touched: Vec<WireId> = Vec::new();
     for w in &mut moved.wires {
         if w.ends

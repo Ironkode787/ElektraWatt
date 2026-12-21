@@ -22,6 +22,8 @@
 //!   (its tag, and its other texts as its data); a cylinder sensor's mark's texts, one block beside the mark's square,
 //!   else above it on the page (doc 11 §3.4 rule 3); the strip tags; the wire numbers (along the wire; an unrouted wire's
 //!   beside its dashed line); a cable mark's tag and type line.
+//! - **Kept places:** a label the program keeps a place for (`Representation.kept_texts`, doc 06a §5.5) has its box, on
+//!   the layout's ticks relative to its symbol's origin; an override that moves or turns the text wins over it.
 //! - **Fixed texts:** a slot text that an override moves or turns, the pin texts of a drawn box, the texts beside a
 //!   plug's pins, free texts, the texts of wire markers, a cable mark's core names and a moved cable tag, the captions
 //!   of structure boxes.
@@ -44,8 +46,8 @@ use ew_dl::{EntityRef, Item, Link, Path};
 use ew_drafting::consts::{CABLE_TEXT_GAP, CABLE_TICK, MARKER_GAP, MARKER_REACH, TICKS_PER_STEP};
 use ew_drafting::{
     Anchor, DraftPage, End, FixedText, Follow, Junction, JunctionId, Label, LabelId, LabelKind, Mark, MarkAt,
-    MarkId, Owner, Part, PartId, Piece, Pin, PinId, Places, Role, Settled, Side, Tick, Wire, WireClass,
-    WireId,
+    MarkId, Owner, Part, PartId, Piece, Pin, PinId, Places, Role, Settled, Side, TextAlign, Tick, Wire,
+    WireClass, WireId,
 };
 use ew_ids::Id;
 use ew_schema::{Align, ConnectionKind, Dir4, Endpoint, MARKER_STYLE, SlotKind};
@@ -162,6 +164,8 @@ pub(crate) struct Slot {
     rep: ew_ids::Uuid,
     slot: u16,
     moved: bool,
+    /// The box the program keeps the text in (doc 06a §5.5), on the layout's ticks relative to its symbol's origin.
+    kept: Option<ew_drafting::Rect>,
     /// The alignment a position stored for the slot prints with (`symbol::slot_align`), where it may differ from the
     /// printed one (a level text of a symbol turned a quarter, placed anew round its body); `None`: the printed one.
     stored: Option<Align>,
@@ -460,6 +464,7 @@ impl Builder<'_> {
                     turned,
                     angle: text.angle,
                     moved: s.moved,
+                    kept: s.kept.is_some(),
                     pin: s.pin,
                     rect,
                     frame: s.frame,
@@ -802,6 +807,15 @@ impl Builder<'_> {
             owner,
             kind,
             size: reference.size(),
+            align: match (
+                text.angle.normalized() == Angle2::ZERO,
+                symbol::align_parts(&text.align),
+            ) {
+                (true, Some((-1, _))) => TextAlign::Left,
+                (true, Some((1, _))) => TextAlign::Right,
+                _ => TextAlign::Middle,
+            },
+            kept: slot.as_ref().and_then(|s| s.kept),
             places: if along {
                 Places::AlongWire
             } else if first {
@@ -907,6 +921,9 @@ impl Builder<'_> {
                     rep: rep.id.as_uuid(),
                     slot: value.slot,
                     moved: moved || turned,
+                    kept: (rep.kept_texts.iter())
+                        .find(|k| k.slot == value.slot)
+                        .and_then(|k| ctx.ticks.kept(k.rect.into(), rep.pos)),
                     stored: (!moved && !turned)
                         .then(|| symbol::slot_align(def, slot, slot.rot, frame.orient)),
                     own: slot.align.clone(),
@@ -1324,6 +1341,7 @@ impl Builder<'_> {
             rep: entity.0,
             slot: 0,
             moved: m.tag_at.is_some(),
+            kept: None,
             stored: None,
             own: Align::MiddleRight,
             frame: ew_derive::TextFrame {

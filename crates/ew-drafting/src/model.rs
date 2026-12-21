@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_ids::Uuid;
 
 use crate::consts::{LAYOUT_REACH, TICKS_PER_STEP};
+use crate::labels::Stood;
 
 /// A coordinate in ticks.
 pub type Tick = i32;
@@ -372,6 +373,10 @@ pub struct DraftPage {
     /// by ID: they stand at its edge here, not where their records have them, so no plan moves, routes or works out a
     /// place from them. Such a part is also `locked`.
     pub beyond: BTreeSet<Uuid>,
+    /// The page before the edit this one is a plan of, where the edit will hold the texts that stood on it (§5.5): the
+    /// text placer then places them as the edit will. `None` for a page as its records have it, and for the plans of a
+    /// session that holds no texts.
+    pub stood: Option<Stood>,
 }
 
 impl DraftPage {
@@ -665,6 +670,22 @@ pub struct Label {
     pub size: (Tick, Tick),
     /// Where it may stand.
     pub places: Places,
+    /// How its lines are set in its box: what stays when its words change over or under its part (§5.5).
+    pub align: TextAlign,
+    /// The box the program keeps it in, relative to its part's `at` (§5.5): `None` for a free text.
+    pub kept: Option<Rect>,
+}
+
+/// How the lines of a text are set in its box.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum TextAlign {
+    /// From its left edge.
+    #[default]
+    Left,
+    /// About its middle.
+    Middle,
+    /// To its right edge.
+    Right,
 }
 
 /// A text the program may not place.

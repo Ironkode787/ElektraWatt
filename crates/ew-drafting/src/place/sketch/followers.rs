@@ -851,7 +851,11 @@ impl<'a> Sketch<'a> {
             .labels
             .iter()
             .filter(|l| matches!(l.owner, Owner::Part(p) if ids.contains(&p)))
-            .cloned()
+            // (Free, as the placer leaves the texts of the parts it moves.)
+            .map(|l| crate::Label {
+                kept: None,
+                ..l.clone()
+            })
             .collect();
         for (h, f) in wires {
             let (a, b) = (self.pt(*f), self.pt(*h));

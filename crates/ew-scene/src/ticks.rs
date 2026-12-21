@@ -116,6 +116,28 @@ impl Ticks {
         }
     }
 
+    /// The box the program keeps a text in (`KeptText::rect`, doc 06a §5.5), stored relative to its symbol's position
+    /// `pos`, as the layout reads it: relative to the symbol's origin, rounded outward as every text's box. `None`
+    /// beyond the layout's reach.
+    pub fn kept(self, rect: Rect, pos: Pt2) -> Option<ew_drafting::Rect> {
+        let on = |p: Pt2| Some(Pt2::new(p.x.checked_add(pos.x)?, p.y.checked_add(pos.y)?));
+        let (origin, _, far) = self.convert(pos);
+        let (r, beyond) = self.outward_reach(Rect::from_points(on(rect.min())?, on(rect.max())?));
+        (!far && !beyond).then(|| r.moved(Pt::new(-origin.x, -origin.y)))
+    }
+
+    /// The box [`Ticks::kept`] reads as `r`, to store for a symbol at `pos`.
+    pub fn keep(self, r: ew_drafting::Rect, pos: Pt2) -> Option<Rect> {
+        let r = r.moved(self.point(pos).0);
+        let at = |x: Tick, y: Tick| {
+            Some(Pt2::new(
+                Nm(self.nm(x)).checked_sub(pos.x)?,
+                Nm(self.nm(y)).checked_sub(pos.y)?,
+            ))
+        };
+        Some(Rect::from_points(at(r.x0, r.y0)?, at(r.x1, r.y1)?))
+    }
+
     /// A tick as page nm (`Grid::nm_of_tick`; 0 where it overflows).
     pub fn nm(self, t: Tick) -> i64 {
         self.0.nm_of_tick(i64::from(t), PER).map_or(0, |n| n.0)

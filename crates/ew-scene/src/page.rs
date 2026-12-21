@@ -799,6 +799,8 @@ pub struct SlotTextBox {
     pub angle: Angle2,
     /// Whether the representation's override moves or turns it.
     pub moved: bool,
+    /// Whether the program keeps a place for it (`Representation.kept_texts`, doc 06a §5.5).
+    pub kept: bool,
     /// Whether it is a pin's label (the slot of a connection point's designation).
     pub pin: bool,
     /// Its box on the page.

@@ -10,13 +10,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::consts::{LABEL_CLASH, LABEL_CLEAR, LABEL_RANK, TEXT_CROSSED, TEXT_STEP, TICKS_PER_STEP};
+use ew_ids::Uuid;
+
 use crate::geom::{self, Buckets, Seg};
 use crate::model::{
     DraftPage, End, LabelId, LabelKind, Owner, Part, PartId, PinId, Places, Pt, Rect, Side, Tick, WireId,
 };
 
+mod hold;
 mod places;
 mod units;
+
+pub use hold::{Held, Stood, hold};
 
 use places::{bx, candidates};
 use units::{stacked_marks, stagger, units};
@@ -28,7 +33,7 @@ pub struct Settled {
     pub id: LabelId,
     /// Its box on the page.
     pub rect: Rect,
-    /// Its place down its list: 0 at its first place.
+    /// Its place down its list: 0 at its first place; a kept text's (§5.5) is 0 at its symbol's own place, else 1.
     pub rank: u32,
     /// It reads turned a quarter, from the bottom (a wire number along a vertical stretch): its box is its size
     /// turned.
@@ -48,6 +53,27 @@ struct Unit {
     along: bool,
     /// The two-rows rule gives it "one line lower" as its second place.
     stagger: bool,
+    /// The box it is kept in (§5.5), on the page: its one place.
+    kept: Option<Rect>,
+}
+
+/// What a text at a place is not clear of ([`Ground::things`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Thing {
+    /// The drawing area's edge.
+    Edge,
+    /// What no text may stand on (the frame's bands, the title block).
+    KeepOut,
+    /// The body of another part.
+    Body(PartId),
+    /// A wire, by its segment ([`Ground::segs`]).
+    Wire(usize),
+    /// A fixed text, by its number ([`Ground::fixed`]).
+    Fixed(usize),
+    /// The outline of its own part, one without pins.
+    Outline,
+    /// Another part of its part's kind, nearer than its own: it reads as that one's.
+    ReadsAs(PartId),
 }
 
 /// The things a label keeps clear of, filed in buckets.
@@ -63,7 +89,8 @@ struct Ground<'a> {
     /// Wire segments, each with whether an endpoint meets a pin (pin-leaving wire segment).
     segs: Vec<(WireId, Seg, bool)>,
     seg_grid: Buckets,
-    fixed: Vec<Rect>,
+    /// The fixed texts, each with the record that prints it.
+    fixed: Vec<(Rect, Uuid)>,
     fixed_grid: Buckets,
 }
 
@@ -102,10 +129,10 @@ impl<'a> Ground<'a> {
                 segs.push((w.id, s, incident_pin));
             }
         }
-        let mut fixed: Vec<Rect> = page.fixed_texts.iter().map(|t| t.rect).collect();
+        let mut fixed: Vec<(Rect, Uuid)> = page.fixed_texts.iter().map(|t| (t.rect, t.owner)).collect();
         fixed.sort();
         let mut fixed_grid = Buckets::over(page.area);
-        for (i, r) in fixed.iter().enumerate() {
+        for (i, (r, _)) in fixed.iter().enumerate() {
             fixed_grid.insert(i, *r);
         }
         Ground {
@@ -148,51 +175,84 @@ impl<'a> Ground<'a> {
 
     /// Whether a label of `owner` at `r` is clear of every body but its own part's (with `bodies`), every wire and every
     /// fixed text; at its author's place (`at_first`) a fixed text only must not lie on it.
-    fn clear(&self, owner: Owner, r: Rect, (bodies, at_first): (bool, bool)) -> bool {
-        let g = r.grown(LABEL_CLEAR);
-        let own = self.own_part(owner);
-        self.inside(r)
-            && !(bodies
-                && self
-                    .body_grid
-                    .near(g)
-                    .into_iter()
-                    .any(|i| Some(self.bodies[i].0) != own && self.bodies[i].1.overlaps(g)))
-            && !self
-                .seg_grid
-                .near(g)
-                .into_iter()
-                .any(|i| geom::crosses(self.segs[i].1, g))
-            && !self.fixed_grid.near(g).into_iter().any(|i| {
-                if at_first {
-                    geom::texts_meet(self.fixed[i], r)
-                } else {
-                    self.fixed[i].overlaps(g)
-                }
-            })
-            && !self.across_own(owner, r)
-            && self.reads_as_own(owner, r)
+    fn clear(&self, owner: Owner, r: Rect, mode: (bool, bool)) -> bool {
+        self.things(owner, r, mode).next().is_none()
     }
 
-    /// Whether a label of a part at `r` stands nearer its part than any other part of its kind (a part with a body of
-    /// the same size: the terminals of a strip, the contacts of a row), as §1.3 asks of every label.
-    fn reads_as_own(&self, owner: Owner, r: Rect) -> bool {
-        let Owner::Part(p) = owner else { return true };
+    /// Everything a label of `owner` at `r` is not clear of, as [`Self::clear`] asks it: the same question, answered
+    /// with what is in the way (§5.5 asks what an edit set there).
+    fn things(
+        &self,
+        owner: Owner,
+        r: Rect,
+        (bodies, at_first): (bool, bool),
+    ) -> impl Iterator<Item = Thing> + '_ {
+        let g = r.grown(LABEL_CLEAR);
+        let own = self.own_part(owner);
+        let edge = (!self.page.area.holds(r)).then_some(Thing::Edge);
+        let keep_out = (self.page.keep_out.iter().any(|k| k.overlaps(r))).then_some(Thing::KeepOut);
+        let near_bodies = if bodies {
+            self.body_grid.near(g)
+        } else {
+            Vec::new()
+        };
+        edge.into_iter()
+            .chain(keep_out)
+            .chain(
+                near_bodies
+                    .into_iter()
+                    .filter(move |&i| Some(self.bodies[i].0) != own && self.bodies[i].1.overlaps(g))
+                    .map(|i| Thing::Body(self.bodies[i].0)),
+            )
+            .chain(
+                std::iter::once_with(move || self.seg_grid.near(g))
+                    .flatten()
+                    .filter(move |&i| geom::crosses(self.segs[i].1, g))
+                    .map(Thing::Wire),
+            )
+            .chain(
+                std::iter::once_with(move || self.fixed_grid.near(g))
+                    .flatten()
+                    .filter(move |&i| {
+                        if at_first {
+                            geom::texts_meet(self.fixed[i].0, r)
+                        } else {
+                            self.fixed[i].0.overlaps(g)
+                        }
+                    })
+                    .map(Thing::Fixed),
+            )
+            .chain(
+                std::iter::once_with(move || self.across_own(owner, r))
+                    .filter(|x| *x)
+                    .map(|_| Thing::Outline),
+            )
+            .chain(std::iter::once_with(move || self.reads_as(owner, r)).flatten())
+    }
+
+    /// The other parts of its part's kind (a part with a body of the same size: the terminals of a strip, the contacts
+    /// of a row) a label of a part at `r` stands nearer to than to its own: it reads as theirs, and §1.3 asks of every
+    /// label that it reads as its own.
+    fn reads_as(&self, owner: Owner, r: Rect) -> Vec<Thing> {
+        let Owner::Part(p) = owner else { return Vec::new() };
         let Some(own) = self.parts.get(&p).map(|x| x.bounds()) else {
-            return true;
+            return Vec::new();
         };
         let d = geom::gap(r, own);
-        !self.body_grid.near(r.grown(d)).into_iter().any(|i| {
-            self.bodies[i].0 != p
-                && self.bodies[i].1.size() == own.size()
-                && geom::gap(r, self.bodies[i].1) < d
-        })
+        (self.body_grid.near(r.grown(d)).into_iter())
+            .filter(|&i| {
+                self.bodies[i].0 != p
+                    && self.bodies[i].1.size() == own.size()
+                    && geom::gap(r, self.bodies[i].1) < d
+            })
+            .map(|i| Thing::ReadsAs(self.bodies[i].0))
+            .collect()
     }
 
     /// The fixed texts `r` lies on.
     fn fixed_met(&self, r: Rect) -> i64 {
         (self.fixed_grid.near(r).into_iter())
-            .filter(|&i| geom::texts_meet(self.fixed[i], r))
+            .filter(|&i| geom::texts_meet(self.fixed[i].0, r))
             .count() as i64
     }
 
@@ -313,9 +373,22 @@ impl Shape {
 /// texts on texts, or at the same number their cost, on the page is kept, and while the label still lies on another, the
 /// next one is tried. Every list is read in a fixed order, so the result does not depend on the order of the page's
 /// lists.
+///
+/// A text the program keeps ([`Label::kept`](crate::Label), §5.5) stands in its box, fitted to its present words, and
+/// is placed before every other. A free text of a part in a row with it takes the place it has, where that is clear.
+/// The texts of a plan's page ([`DraftPage::stood`]) stand where the edit that takes the plan will hold them
+/// ([`hold`]).
 pub fn settle_labels(page: &DraftPage) -> Vec<Settled> {
+    match &page.stood {
+        Some(stood) => hold(page, stood).settled,
+        None => settle(page),
+    }
+}
+
+/// [`settle_labels`] of the page as its labels stand.
+fn settle(page: &DraftPage) -> Vec<Settled> {
     let ground = Ground::of(page);
-    let mut units = units(&ground);
+    let mut units = units(&ground, true);
     stacked_marks(&ground, &mut units);
     stagger(&mut units);
     // The order of §5.3.
@@ -356,6 +429,13 @@ pub fn settle_labels(page: &DraftPage) -> Vec<Settled> {
         }
     }
     let mut tried = vec![false; rows.len()];
+    for (u, unit) in units.iter().enumerate() {
+        if let Some(r) = unit.kept {
+            let own = candidates(&ground, unit, (&[], None)).first().map(|x| x.0);
+            placed[u] = Some((r, u32::from(own != Some(r)), false));
+            grid.insert(u, r);
+        }
+    }
     for &u in &order {
         // A unit its row's decision placed.
         if placed[u].is_some() {
@@ -370,8 +450,24 @@ pub fn settle_labels(page: &DraftPage) -> Vec<Settled> {
                 continue;
             }
         }
-        let list = list_of(&ground, &units, &placed, &numbers, u);
+        let mut list = list_of(&ground, &units, &placed, &numbers, u);
         if list.is_empty() {
+            continue;
+        }
+        // The place of the row's kept texts, before its own.
+        let row = row_places(&ground, &units, u).into_iter().find(|r| {
+            let at_first = list[0].0 == *r && authors(&units[u], 0);
+            ground.clear(units[u].owner, *r, (bodies(&units[u], at_first), at_first))
+                && labels_clear(&units, &placed, &grid, u, (*r, at_first))
+        });
+        if let Some(r) = row {
+            let k = list.iter().position(|x| x.0 == r).unwrap_or_else(|| {
+                list.push((r, false));
+                list.len() - 1
+            });
+            placed[u] = Some((r, k as u32, false));
+            grid.insert(u, r);
+            lists[u] = list;
             continue;
         }
         let clear = list.iter().enumerate().position(|(k, (r, _))| {
@@ -485,13 +581,27 @@ fn list_of(
             })
         })
         .flatten();
-    let mut list = candidates(ground, &units[u], (numbers, name));
-    if let (Some(first), Owner::Part(_)) = (units[u].given.first(), units[u].owner)
-        && !matches!(units[u].kind, LabelKind::PinNumber(_))
-        && let Some(bottom) = (0..units.len())
-            .filter(|&v| v != u && units[v].owner == units[u].owner)
-            .filter_map(|v| placed[v].map(|(r, _, _)| r))
-            .filter(|r| geom::texts_meet(*r, *first) && !geom::stacked(*r, *first))
+    let beside: Vec<Rect> = (0..units.len())
+        .filter(|&v| v != u && units[v].owner == units[u].owner)
+        .filter_map(|v| placed[v].map(|(r, _, _)| r))
+        .collect();
+    places_of(ground, &units[u], (numbers, name), &beside)
+}
+
+/// The places of `unit` in order ([`list_of`]): its [`candidates`] by the wire `numbers` placed and the `name` of its
+/// mark, and the place under a text of its own part (`beside`) that its author's place lies on, second.
+fn places_of(
+    ground: &Ground<'_>,
+    unit: &Unit,
+    by: (&[(Rect, bool, Seg)], Option<Rect>),
+    beside: &[Rect],
+) -> Vec<(Rect, bool)> {
+    let mut list = candidates(ground, unit, by);
+    if let (Some(first), Owner::Part(_)) = (unit.given.first(), unit.owner)
+        && !matches!(unit.kind, LabelKind::PinNumber(_))
+        && let Some(bottom) = beside
+            .iter()
+            .filter(|r| geom::texts_meet(**r, *first) && !geom::stacked(**r, *first))
             .map(|r| r.y1)
             .max()
     {
@@ -513,8 +623,7 @@ fn like_rows(ground: &Ground<'_>, units: &[Unit]) -> Vec<Vec<usize>> {
     let mut rows: BTreeMap<Key, Vec<(Tick, usize)>> = BTreeMap::new();
     for (u, unit) in units.iter().enumerate() {
         let Owner::Part(p) = unit.owner else { continue };
-        if unit.along || unit.stagger || matches!(unit.kind, LabelKind::PinNumber(_) | LabelKind::SensorMark)
-        {
+        if unit.kept.is_some() || !in_rows(unit) {
             continue;
         }
         let Some(part) = ground.parts.get(&p) else {
@@ -533,6 +642,52 @@ fn like_rows(ground: &Ground<'_>, units: &[Unit]) -> Vec<Vec<usize>> {
             row.into_iter().map(|(_, u)| u).collect()
         })
         .collect()
+}
+
+/// Whether a unit takes part in the row rule.
+fn in_rows(unit: &Unit) -> bool {
+    !(unit.along || unit.stagger || matches!(unit.kind, LabelKind::PinNumber(_) | LabelKind::SensorMark))
+}
+
+/// The places the kept texts of `u`'s row give it (§5.5 rule 2), the nearest part's first: where the kept text of its
+/// first label's kind and number stands to a part of its part's shape on the same line, taken over to its own part and
+/// fitted to its words.
+fn row_places(ground: &Ground<'_>, units: &[Unit], u: usize) -> Vec<Rect> {
+    let unit = &units[u];
+    let part = |o: Owner| match o {
+        Owner::Part(p) => ground.parts.get(&p).copied(),
+        _ => None,
+    };
+    let Some(mine) = part(unit.owner).filter(|_| in_rows(unit)) else {
+        return Vec::new();
+    };
+    let shape = |p: &Part| -> Vec<(Pt, Option<Side>)> { p.pins.iter().map(|x| (x.at, x.side)).collect() };
+    let (lead, offset) = unit.members[0];
+    let lead = &ground.page.labels[lead];
+    let mut row: Vec<(u32, Rect)> = (units.iter())
+        .filter_map(|v| {
+            let (kept, other) = (v.kept?, part(v.owner)?);
+            let label = &ground.page.labels[v.members[0].0];
+            if label.kind != lead.kind
+                || label.id.n != lead.id.n
+                || other.id == mine.id
+                || other.at.y != mine.at.y
+                || other.body != mine.body
+                || shape(other) != shape(mine)
+            {
+                return None;
+            }
+            let d = mine.at.minus(other.at);
+            let there = units::refit(mine.bounds(), &[(kept.moved(d), lead.size, lead.align)])[0];
+            Some((
+                d.x.unsigned_abs(),
+                Rect::sized(there.top_left().minus(offset), unit.size),
+            ))
+        })
+        .collect();
+    row.sort();
+    row.dedup();
+    row.into_iter().map(|(_, r)| r).collect()
 }
 
 /// What the choice writes as it places units: each unit's place (its box, its place down its list, turned), the
@@ -620,17 +775,23 @@ fn reserved_except(
 
 /// Each label of a part at the first place of its list, by label ID: where it stands when nothing is in its way. The
 /// placer reads a part's footprint from these, so a text that stepped aside on the page as drawn does not change where
-/// the part is set.
+/// the part is set. A kept text's is its own as well: where it would stand if it were free.
 pub(crate) fn first_places(page: &DraftPage) -> Vec<(LabelId, Rect)> {
     let ground = Ground::of(page);
-    let mut out: Vec<(LabelId, Rect)> = Vec::new();
-    let mut units = units(&ground);
+    let mut units = units(&ground, false);
     stacked_marks(&ground, &mut units);
+    own_places(&ground, &units)
+}
+
+/// Each label of a part at the first place of its unit's list, by label ID.
+fn own_places(ground: &Ground<'_>, units: &[Unit]) -> Vec<(LabelId, Rect)> {
+    let page = ground.page;
+    let mut out: Vec<(LabelId, Rect)> = Vec::new();
     for unit in units {
         if !matches!(unit.owner, Owner::Part(_)) {
             continue;
         }
-        let Some((r, _)) = candidates(&ground, &unit, (&[], None)).first().copied() else {
+        let Some((r, _)) = candidates(ground, unit, (&[], None)).first().copied() else {
             continue;
         };
         for &(i, offset) in &unit.members {

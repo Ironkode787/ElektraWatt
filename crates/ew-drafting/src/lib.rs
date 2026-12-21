@@ -37,7 +37,7 @@ pub(crate) mod search;
 pub(crate) mod tracks;
 
 pub use guides::{Guide, GuideKind, Guided, guides};
-pub use labels::{Settled, settle_labels};
+pub use labels::{Held, Settled, Stood, hold, settle_labels};
 pub use measure::{Counts, Findings, Passed, Quality, TextRef, measure};
 pub use model::*;
 pub use place::{Arranged, InTheWay, StripHeld, arrange, far_move};
