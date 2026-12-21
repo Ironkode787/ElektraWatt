@@ -349,9 +349,10 @@ cabinet's page has the cabinet's. For one kind of device the program knows bette
 and a sensor mounted on it stands where it stands. The exception is a person's own word: an actuator that has a
 placement in a layout, or whose part mounts in a cabinet (rule 5), stands where its location says, as any device. A
 motor, a proximity sensor, a flow control or a valve terminal may stand in a cabinet as well as beside it, so for them
-the location decides. `on_machine` is read in one place, where an end lies for a cabinet
-([12-3d](12-3d-routing-thermal.md) §8.2), from which the site ends of wires and tubes, Route, the cable glands, a
-terminal's right side and what is not fitted in the cabinet all follow.
+the location decides, and a field box is best laid out under a location of its own below the machine's: laid out under
++FLD itself, it is asked a place for every motor of +FLD (EW-LAY-001, whose words say what to do). `on_machine` is read
+in one place, where an end lies for a cabinet ([12-3d](12-3d-routing-thermal.md) §8.2), from which the site ends of
+wires and tubes, Route, the cable glands, a terminal's right side and what is not fitted in the cabinet all follow.
 
 ### 2.8 The surfaces of a cabinet
 
