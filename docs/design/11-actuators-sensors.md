@@ -134,8 +134,8 @@ electrical page and wired through terminals to an input) or **plugged** (into an
 11. **Commands**, each one undo step:
     - `sensor.add {actuators, at, part, copies?}`: for each actuator in the order given and each position of `at` it
       does not hold, a sensor made from the part as `device.place` makes one (`from_part`; the counters by online
-      numbering in that order, retracted, intermediates, extended), with the actuator's structure and the `senses`
-      link; N-FL-6 draws the marks. A held position is
+      numbering in that order, retracted, intermediates, extended), with no structure of its own (it stands where its
+      actuator stands, rule 14) and the `senses` link; N-FL-6 draws the marks. A held position is
       skipped with the notice "-201M1 has -201B1 at retracted already" / "-201M1 heeft -201B1 al op ingetrokken".
     - `sensor.connect {sensors: [{sensor, input?}], undraw?}`: plugs each sensor into its input, replacing an
       earlier plug of the sensor, or unplugs it without `input`; `undraw` deletes the sensors' electrical
@@ -160,9 +160,14 @@ electrical page and wired through terminals to an input) or **plugged** (into an
 | Not enough inputs | -201K1 has 6 free inputs for 8 sensors: choose fewer sensors or another station | -201K1 heeft 6 vrije ingangen voor 8 sensoren: kies minder sensoren of een ander station |
 | Drawn sensor without `undraw` | -201B1 is drawn on page 105: choose Plug in instead… to remove its drawing | -201B1 staat op pagina 105: kies In plaats daarvan insteken… om de tekening te verwijderen |
 | Unplug, not plugged | -201B1 is not plugged into an input | -201B1 is niet in een ingang gestoken |
+| A mounted sensor's structure (`fields.set` of an aspect on the sensor alone; rule 14) | -201B1 is mounted on -201M1 and takes its location from it: set the location on -201M1 (another aspect by its name: "its function … the function") | -201B1 is op -201M1 gemonteerd en neemt zijn locatie daarvan over: stel de locatie in op -201M1 ("zijn functie … de functie") |
+| A mount that goes round (`sensor.add`, `device.link`; ADR-0009 amendment 11) | -201B1 cannot be mounted on -201M1: -201M1 takes its structure from -201B1 | -201B1 kan niet op -201M1 worden gemonteerd: -201M1 neemt zijn structuur over van -201B1 |
 
 13. **When something changes.**
-    - *Actuator deleted:* its links go; its sensors' marks go with its symbol (rule 5). *Copied:* rule 5. *Part
+    - *Actuator's location or function changed:* its mounted sensors stand in it at once (rule 14); its flow controls
+      and throttles, devices of their own with no link to it, keep theirs.
+    - *Actuator deleted:* its links go; its sensors' marks go with its symbol (rule 5), and a wired sensor that stays
+      keeps the structure it stood in (rule 14). *Copied:* rule 5. *Part
       replaced:* the mounts stay; an exchanged symbol moves the marks (rule 4); a new part that makes it no actuator
       keeps its sensors, so it stays an actuator. *Moved to another page:* the marks go with it (rule 4) and the
       sensors' tags follow the page (-202B1).
@@ -170,6 +175,43 @@ electrical page and wired through terminals to an input) or **plugged** (into an
     - *Station or module deleted:* its channels go and its plugged sensors are not connected; EW-FL-017 names them.
     - *No valve yet, or one sensor:* nothing special. The Driven by row reads "—" and the input list starts with
       every station by tag; a gripper may hold one sensor.
+14. **Where an actuator and its sensors stand.** An actuator stands **on the machine**, outside every cabinet, and a
+    sensor mounted on it can stand nowhere but where the actuator stands ([12](12-placement-pages.md) §2.7, *On the
+    machine*). Its location names its part of the machine, which its tag and the lists print; whether it stands in a
+    cabinet is never read from it. So a cylinder drawn on the cabinet's page, one an older project or an import holds
+    in the cabinet's location, and one beside a field box that is laid out under the machine's own location are all on
+    the machine: no layout asks a place for them, their tubes and wires are made on site
+    ([13](13-manufacturing-outputs.md) §2.1), and a terminal turns its field side to them
+    ([08-terminals](08-terminals.md) §6.3). What the location does decide is what is printed and which estimate a tube
+    without a typed length takes ([11](11-concepts-rules.md) §2.4 rule 5). No check rule names a cylinder left in the
+    cabinet's location: the tube list shows it where it counts, "+CAB → on the machine" beside the tube's length
+    ([11](11-algorithms-outputs.md) §8.2).
+    - *A mounted sensor* takes every aspect of its structure from its actuator, before any slot of its own
+      ([03](03-devices-tags.md) §8.2 step 5; ADR-0009 amendment 11): its location and its function are the
+      actuator's. It holds none of its own: `sensor.add` and `device.link` write none, a slot an older version stored
+      is not read while the mount holds, and `fields.set` of an aspect on the sensor alone is refused in words (rule
+      12); in a selection that holds its actuator too the sensor is left out, the actuator's change carrying it. Its
+      tag prints the location where it differs from the page's, as any device's (+FLD-201B1 on page 104).
+    - *A sensor that loses its mount* and stays (a wired one whose actuator is deleted, rule 5) keeps the place it
+      stood in: the step that removes the link writes the structure the sensor took from its actuator onto it as its
+      own slots, stored as the page's normaliser stores a device's (where it differs from the page's).
+    - *The location a new actuator takes*, `ew_derive::field_location(page, valve)`, first match wins: (1) the location
+      most of the actuators drawn on the page stand in; (2) the location most of the project's actuators stand in; (3)
+      where the valve's location (without a valve, the page's) has a layout space: of the locations without one, the
+      one most of the project's devices stand in; (4) the valve's location (without a valve, the page's). Of two with
+      as many, the first in the project's structure order (the order of the Location list in Properties). A location
+      that only an external reference names is another installation's and is never taken. What the project shows comes
+      before what its layout says, because a cabinet is mostly laid out after its schematics are drawn: until then
+      nothing but the actuators drawn already tells the machine's location from the cabinet's.
+    - *Placing an actuator by hand* (`device.place` of a new device whose main function is an actuator's) gives it
+      that location in the same step, stored where it differs from the page's: its tag shows it (+FLD-201M3), and
+      Properties changes it. Drive a cylinder takes its card's Location ([11-drive-cylinder](11-drive-cylinder.md)
+      rule 20); the Sensors step gives the sensors nothing of their own (above). An import keeps the file's
+      locations, and a paste, a copy or a macro its source's. Another field device placed by hand (a motor, a
+      proximity sensor, a flow control) takes the page's location as any device does, since it may stand in a cabinet
+      as well; EW-LAY-001 says what to do with one that does not ([12](12-placement-pages.md) §4).
+    - *Afterwards:* a changed location of an actuator carries to its mounted sensors at once; its flow controls and
+      throttles keep theirs (no link ties them to it).
 
 **What a person sees.** The sample's -201M1 on page 201, beside the valve terminal -201K1 with an input module:
 1. He selects -201M1. Properties show the group **Sensors**, open: *Retracted* "— add…", *Extended* "— add…".
@@ -205,7 +247,8 @@ input actions, Select sensor and Delete sensor. A sensor's Key rows gain **Mount
 link) and **Input** ("I0.3 (105-C4), wired", "I4.1 (plugged into -201K1)" as the Sensors rows read it,
 or "not connected" with the link Plug into an input…, Draw… in its "⋯"), whose "⋯" holds by its state Go to input,
 Plug into another input…, Wire instead…, Unplug, or Go to its symbol, Plug in instead…. The sensor's menu on its
-mark, its electrical symbol and its rows offers the same.
+mark, its electrical symbol and its rows offers the same. A mounted sensor's structure rows read its actuator's with
+"from -201M1" ("van -201M1") where an inherited row names its source, without Edit or Override (rule 14).
 
 **The Actuator table** ("Actuator table" / "Actuatorentabel", `NavKind::Actuators`, word `actuators`) is a tab of the
 bottom dock after the Medium table, in the Fluid workspace and on the Fluid tab beside Tube table; its rows are
@@ -231,6 +274,8 @@ cylinder, a gripper or a drive first"), and the command search.
 
 **Stored and derived.** Stored: the `senses` link with `at` (optional, no default needed), the plugged input's
 `Channel.target` (a member that exists), the sensor's device, part, functions and representations as any device's.
-Derived: the mark's place, the sensor's input and way, its function text, the cross-references, the cells' texts,
-the table and the list. EW-FL-017 is in §6 of the outputs ([11](11-algorithms-outputs.md) §6) and the actuator list
-in its §8.2.
+Derived: the mark's place, the sensor's input and way, its structure (its actuator's, rule 14), the field location,
+its function text, the cross-references, the cells' texts, the table and the list. A location placing gives an
+actuator is an ordinary structure slot; an older project opens as it was, its mounted sensors standing where their
+actuators stand and its actuators on the machine. EW-FL-017 is in §6 of the outputs ([11](11-algorithms-outputs.md) §6)
+and the actuator list in its §8.2.

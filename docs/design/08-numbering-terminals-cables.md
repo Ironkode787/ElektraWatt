@@ -346,6 +346,7 @@ p = prevent and r = release.
 | EW-TERM-003 | Spare terminal wired on its field side | FR-TRM-009 | o | warning |
 | EW-TERM-004 | Bridge group across strips, on two shafts, or reaching over another group on one shaft (§6.5) | FR-TRM-007 | p o | error |
 | EW-TERM-005 | `rail_bonded` set on a terminal without any PE CP | FR-TRM-017 | o | error |
+| EW-TERM-007 | Terminal turned the wrong way: a wire to the field on its internal side and no wire on the side it asks for ([08-terminals](08-terminals.md) §6.3) | — | o r | warning |
 | EW-CORE-031 | Core colour not an IEC 60757 or profile code; a prevent rule, so only a lenient import stores a foreign code such as "BR", with the quick fix "use BN" | FR-CHK-032 | p o r | error |
 | EW-CORE-032 | Core differs from the cable part's core definition | FR-CHK-032 | o r | warning |
 | EW-CORE-033 | Cable without length (blocks release) | FR-CHK-033 | o r | warning (release: error) |

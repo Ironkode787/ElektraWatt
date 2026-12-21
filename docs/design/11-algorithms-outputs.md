@@ -596,16 +596,20 @@ after the pieces of a part (else of a material, size and colour) stands its **or
 Description as its pieces', For "Order length" ("Bestellengte"), Pieces their count, Total m their total, and the
 cut list's column **Order m** ("Bestel m", empty in every other row) that total rounded up to the part's order
 increment (the total itself where it names none); "≈" where one of its pieces is an estimate, and "Order length · 2
-pieces without a length" where pieces have none, which it does not count. A tube cut on site stays out, as before,
-and the parts list counts it. The tube labels give one row per tube end with the line tag, else the far end, on the
-stock's first marker that marks tubes, none where the stock holds none ([13](13-markers-labels.md) §5.3). The parts
-list counts a tube part's metres as the sum of its tubes' cut lengths, not rounded, after "≈" where one is an
-estimate; a tube without a length counts none, as before. The medium overview counts as consumers the **valves** whose
-port 1 lies in a net carrying the medium (not the supply plates that feed it) and the **actuators** whose consumer port
-(a cylinder's A or B) does, so a medium set on a working line counts the cylinder it feeds. The fluid BOM
-lines are part lines of a device: a closure's part on the device of the closed port, a tube's part on the device of
-its from end in metres, else of its to end (a tube from a tee), a fitting on the device of its end, and a tee on the
-owner of the lowest tube at it that has one; a tube between two tees has no owner.
+pieces without a length" where pieces have none, which it does not count. A tube cut on site stays out, counted in the
+list's head ([13](13-workshop-lists.md) §9.3), and the parts list counts it. The tube list's **Location change** names
+the two locations a tube joins ("+CAB → +FLD"); where a tube from a cabinet ends on a device that stands on the machine
+under the cabinet's own location it says "+CAB → on the machine" ("+CAB → op de machine"), so that the fitter finds
+every tube he cuts on site by that column, and EW-FL-014 judges such a tube as one that changes location. The tube
+labels give one row per tube end with the line tag, else the far end, on the stock's first marker that marks tubes,
+none where the stock holds none ([13](13-markers-labels.md) §5.3). The parts list counts a tube part's metres as the
+sum of its tubes' cut lengths, not rounded, after "≈" where one is an estimate; a tube without a length counts none, as
+before. The medium overview counts as consumers the **valves** whose port 1 lies in a net carrying the medium (not the
+supply plates that feed it) and the **actuators** whose consumer port (a cylinder's A or B) does, so a medium set on a
+working line counts the cylinder it feeds. The fluid BOM lines are part lines of a device: a closure's part on the
+device of the closed port, a tube's part on the device of its from end in metres, else of its to end (a tube from a
+tee), a fitting on the device of its end, and a tee on the owner of the lowest tube at it that has one; a tube between
+two tees has no owner.
 
 The actuator list is `actuator_rows()` of `ew-derive`, the report kind `actuator_list` ("Actuator list" /
 "Actuatorenlijst"), a report block like the tube list's, and the Actuator table's rows. An input cell prints the

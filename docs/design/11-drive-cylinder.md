@@ -113,17 +113,18 @@ the QET 10 px grid draw the same column.
 **The command.**
 
 12. `valve.drive {valve | terminal + module? + position, fill?, actuator, extends?, speed?, speed_part?, sensors?,
-    sensor_part?, function?, cycles?, load?, copies?}`, one undo step: the valve by itself, or a terminal's position
-    as `valve.set_positions` names one; `fill` the valve part for an empty position; `actuator` its part; `extends`
-    `"14"` (default) or `"12"`; `speed` `"none"` (default), `"flow_controls"` or `"exhaust_throttles"` with its part;
-    `sensors` a list of `"retracted"` and `"extended"` with their part; `function` a text; `cycles` and `load` the
-    duty (§5.7 rule 1); `copies` the library documents to embed first. In one transaction it makes, in this order:
+    sensor_part?, location?, function?, cycles?, load?, copies?}`, one undo step: the valve by itself, or a terminal's
+    position as `valve.set_positions` names one; `fill` the valve part for an empty position; `actuator` its part;
+    `extends` `"14"` (default) or `"12"`; `speed` `"none"` (default), `"flow_controls"` or `"exhaust_throttles"` with
+    its part; `sensors` a list of `"retracted"` and `"extended"` with their part; `location` the location the actuator
+    and its flow controls take (absent: rule 20's); `function` a text; `cycles` and `load` the duty (§5.7 rule 1);
+    `copies` the library documents to embed first. In one transaction it makes, in this order:
     - with `fill`, the valve on the position, in its cell, as `valve.set_occupancy` puts it there;
     - on a valve in state spare, the state used (as **Set used**); its manual function text goes on any valve that
       drives, since a used valve carries none ([10](10-plc-behaviour.md) §3.4: the sample's used -201K1-Q3 says
       "Spare");
     - the actuator, a device made from its part as `device.place` makes one (its tag by online numbering on the page,
-      the page's structure), its main function's symbol placed by rules 1 to 5;
+      the page's structure but for its location, rule 20), its main function's symbol placed by rules 1 to 5;
     - the speed control's devices and symbols (rules 6 and 7), the blanking plug of rule 8;
     - the plug or silencer on each valve port a line of the column leaves from taken off (`fluid.port.close` without
       a closure), since a spare valve's working ports are plugged;
@@ -136,11 +137,13 @@ the QET 10 px grid draw the same column.
     with one label chip ([16a](16a-design-language.md) §7.3), the actuator's tag and function text ("-203M1 · Clamp 1"). The card's Details
     say what it makes: "Adds -203M1 (EW-GEN-CYL-1), -203R1 and -203R2 (EW-GEN-FCV-1), -203B1 (retracted) and -203B2
     (extended) (EW-GEN-CYS-1) and 4 tubes (Default · 6/4 mm PU)", each tube with the words the Tube tool gives it;
-    then what the valve loses: "-203K1-Q3 becomes used; its function text Spare goes" ("The function text Spare of
-    -203K1-Q3 goes" for a valve already used), read from the preview's records (`Session::drive_made`). The toast and
-    the sensors' notice, which say it again in the past tense, are left out of the Details. After Apply the toast: "Added -203M1, driven by -203K1-Q1, with 2 flow controls, 2 sensors and 4 tubes." /
-    "-203M1 toegevoegd, aangestuurd door -203K1-Q1, met 2 eenrichtingssmoorventielen, 2 sensoren en 4 slangen.",
-    with Undo; the sensors' own notice follows it as `sensor.add`'s ("Connect each to an input: …").
+    then where they stand, where that is not the page's location: "-203M1, -203R1 and -203R2 stand in +FLD." /
+    "-203M1, -203R1 en -203R2 staan in +FLD."; then what the valve loses: "-203K1-Q3 becomes used; its function text
+    Spare goes" ("The function text Spare of -203K1-Q3 goes" for a valve already used), read from the preview's records
+    (`Session::drive_made`). The toast and the sensors' notice, which say it again in the past tense, are left out of
+    the Details. After Apply the toast: "Added -203M1, driven by -203K1-Q1, with 2 flow controls, 2 sensors and 4
+    tubes." / "-203M1 toegevoegd, aangestuurd door -203K1-Q1, met 2 eenrichtingssmoorventielen, 2 sensoren en 4
+    slangen.", with Undo; the sensors' own notice follows it as `sensor.add`'s ("Connect each to an input: …").
 14. **Where it starts.** **Drive a cylinder…** ("Cilinder aansturen…"), the action `fluid.drive` that opens the card:
     - in a terminal cell's menu, under the heading "Position 3: -201K1-Q3", after Replace at position 3…; on an empty
       position it reads **Fill and drive a cylinder…** ("Vullen en een cilinder aansturen…"); a blanking plate
@@ -175,6 +178,8 @@ the QET 10 px grid draw the same column.
       where no library and no project holds an actuator, the card's refusal says to make one with New part…;
     - **Extends with** (Uitschuiven met): 14 | 12, a segmented control; hidden on one working port;
     - **Function** (Functie): the actuator's function text;
+    - **Location** (Locatie): where the actuator and its flow controls stand (rule 20), the project's locations in
+      structure order, each by its name; hidden in a project without a location;
     - **Speed** (Snelheid): three pictures, **None**, **Flow controls**, **Exhaust throttles** ("Geen",
       "Smoorventielen", "Uitlaatsmoring"), the third greyed on a terminal with its reason; beside the chosen one its
       part, the one-way flow controls (`FlowControl`, `OneWay`) or the throttles (`FlowControl`, `Throttle`) in the
@@ -188,7 +193,8 @@ the QET 10 px grid draw the same column.
     the card, from the page and from the Preview tab; a field typed in sends its text first. Ctrl+Enter is the card's
     wherever the focus is while it is open, so that the page's Ctrl+Enter (place without connecting) waits until it
     closes. Each change redraws the ghost.
-    The card opens with Extends with 14, Speed None, Sensors None, Function empty and each list's first entry chosen;
+    The card opens with Extends with 14, Speed None, Sensors None, Function empty, Location as rule 20 says and each
+    other list's first entry chosen;
     a list without an entry leaves Apply greyed with its reason, and the ghost draws the column's frame alone (the
     rectangle of the column of the first cylinder the Actuator list offers, dashed; none where it offers none) with
     the chip "Choose the actuator". The ghost is the command's own sketch of the column, measured by its own fit (rule
@@ -243,6 +249,15 @@ the QET 10 px grid draw the same column.
 | A blanking plate | Position 4 of -201K1 holds a blanking plate: fill it with a valve first | Positie 4 van -201K1 heeft een blindplaat: vul hem eerst met een ventiel |
 | An empty position without a valve | Choose the valve for position 5 of -201K1 | Kies het ventiel voor positie 5 van -201K1 |
 
+20. **Where the pieces stand.** The actuator and its flow controls take the card's **Location**, exhaust throttles,
+    which sit on the valve, the valve's location, and the sensors stand where the actuator stands (§3.4 rule 14). A
+    location is stored on a device only where it differs from the page's; the other aspects are the page's. The field
+    opens on the location a new actuator takes (`ew_derive::field_location`, §3.4 rule 14): the one the actuators drawn
+    already stand in, so that after the first column there is mostly nothing to choose. A choice stays through Next
+    position and through the columns of several selected valves. A location a script names that the project does not
+    hold is refused in the words of `fields.set`. No layout asks a place for any piece of the column, in whatever
+    location it stands ([12](12-placement-pages.md) §2.7 rule 6).
+
 **What a person sees.** The plan's case: a terminal -203K1 (EW-GEN-VTM-2 at eight positions, each filled with
 EW-GEN-VLV-3) on page 203, the default tube 6/4 mm PU, nothing above it yet.
 1. He right-clicks cell 1. Under "Position 1: -203K1-Q1" he chooses **Drive a cylinder…**. The dock opens on the
@@ -271,12 +286,14 @@ parts stand first, under In this project.
 
 **What is stored.** Nothing new: each item is a record a person makes by hand (devices, their functions and
 representations with their orientation, fluid lines with a `tube.part` where rule 10 chose one, the plug's closure,
-`DeviceLink` `drives` and `senses`, the actuator's `function_text` and `duty`, a valve's occupancy state). An older
-project opens as it is. The card's last choices live in the window, not in the project. **Derived:** the column's
-items and its fit (rules 1 to 11), the next free position (rule 16).
+`DeviceLink` `drives` and `senses`, the actuator's `function_text` and `duty`, a valve's occupancy state, a structure
+slot where rule 20 gives a piece another location than the page's). An older project opens as it is. The card's last
+choices live in the window, not in the project. **Derived:** the column's items and its fit (rules 1 to 11), the next
+free position (rule 16).
 
 **Checks and lists.** No rule is added. A column leaves no open working port (EW-FL-001) and no `drives` link that
 disagrees with its tubes (EW-FL-011); EW-FL-006 names an end whose push-in size no tube part fits (rule 10); EW-FL-017
-names the sensors until each is plugged or wired; EW-FL-018 and EW-FL-020 judge the duty typed. The actuator list,
+names the sensors until each is plugged or wired; EW-FL-018 and EW-FL-020 judge the duty typed. EW-LAY-001 asks no
+place of any piece (rule 20). The actuator list,
 the parts list, the tube list and, once the sensors are connected, the I/O list ("Clamp 1 retracted") take the column
 as they take a hand-drawn one.

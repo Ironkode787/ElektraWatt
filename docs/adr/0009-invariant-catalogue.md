@@ -200,6 +200,16 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
    `device.link` refuses such a link first, in words. The same edit-only judgement holds for every load-tolerant
    link's missing target (EW-INV-001): a target a record named before the edit is a load finding, a target the edit
    adds must exist, so no writer (paste, macro, import, script) commits a new dangling ID.
+11. **A fourth inheritance edge: a mounted sensor from its actuator** (2026-12-19, design of the field devices for
+   0.5.0; [actuators and sensors](../design/11-actuators-sensors.md) §3.4 rule 14, [domain
+   model](../design/03-devices-tags.md) §8.2 step 5). A cylinder sensor mounted on an actuator (a `senses` link) takes
+   every aspect of its structure from the actuator, before its own slots, since it can stand nowhere else. Amendment
+   4's graph gains this edge for the structure alone: a sensor's tag keeps its own letter and counter. EW-INV-015
+   judges the three older edges as before, on load too. A round that runs through a mount is judged on the edit path
+   alone, as amendment 10 judges EW-INV-025, because a build before this one did not refuse it: a loaded file that
+   holds one opens, the derivation cutting the round as it cuts every one, and an edit that adds or changes a `senses`
+   link, a parent or a strip is refused where it would close one. `sensor.add` and `device.link` refuse such a mount
+   first, in words. No format change: the link and its `at` exist.
 
 ## Consequences
 

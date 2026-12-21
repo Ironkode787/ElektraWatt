@@ -267,13 +267,29 @@ wire by its number; the tube by its name as its markers name it, the line tag, e
 -201X2:1": one rule for a piece that is one thing on the drawing), Pieces (1), the piece length in millimetres and the
 total in metres. No cell names more than one piece, so a name never shrinks or is cut off on the page or in the Excel
 file, however many pieces share a part and a length. A piece without a length prints
-"length missing"; a field wire or a tube with an end in another location (`is_site_end`) is cut on site and left out
-(from `cut_list` and `tube_cut_list` alike). A wire's length along a way that no longer holds ([12-3d](12-3d-routing-thermal.md) §8.5)
-prints after "≈", piece and total alike. The cut increment is the project's
-(`workshop.cut_increment`, [07](07-symbols-parts-macros.md) §2.5; Project properties ▸ Workshop ▸ Cut to), 5 mm
-unless set; a piece is rounded once, here. A cable's core is cut with
-its cable and is no wire row; a duct's cover is one piece of the duct's length per duct. Rails and ducts come from
-the layout: a project without one lists none.
+"length missing"; a field wire or a tube with a site end (`is_site_end`, [13](13-manufacturing-outputs.md) §2.1) is
+cut on site and left out (from `cut_list` and `tube_cut_list` alike). A wire's length along a way that no longer holds
+([12-3d](12-3d-routing-thermal.md) §8.5) prints after "≈", piece and total alike. The cut increment is the project's
+(`workshop.cut_increment`, [07](07-symbols-parts-macros.md) §2.5; Project properties ▸ Workshop ▸ Cut to), 5 mm unless
+set; a piece is rounded once, here. A cable's core is cut with its cable and is no wire row; a duct's cover is one
+piece of the duct's length per duct. Rails and ducts come from the layout: a project without one lists none.
+
+**The list is the shop's, and says so.** A tube to a cylinder is cut where it is laid, because its length follows the
+machine: the length the tube list prints says what to bring, not what to cut. So the cut list holds what the bench cuts,
+and where the project has wires or tubes made on site its head counts them and says where they are: "Made on site, so
+not in this list: 6 wires and 4 tubes with an end outside the cabinet. The wire list and the tube list hold each of
+them, and the parts list counts the metres of every tube." / "Ter plaatse gemaakt en daarom niet in deze lijst: 6 draden
+en 4 slangen met een eind buiten de kast. De draadlijst en de slangenlijst bevatten ze allemaal, en de stuklijst telt de
+meters van elke slang." (each part only where the project has such wires or tubes). The order row of a tube part counts
+this list's pieces alone. In a project without a layout space no cabinet is known: every tube is listed, and only a wire
+to an external point is made on site.
+
+| A tube from the valve in +CAB to a cylinder on the machine | |
+|---|---|
+| Tube list | its row, with both ends, type, colour, length and its source; Location change says where it goes |
+| Tube labels | a label at each end |
+| Parts list, order list | its metres with every other tube's |
+| Cut list | not a row; counted in the head |
 
 **The tube rows are the cut list's.** The tube cut list of [11](11-fluid-power.md) §8.2 is the Tubes group: one row
 source, one list. A stored report block of kind `tube_cut_list` (a project made before) prints the cut list's Tubes

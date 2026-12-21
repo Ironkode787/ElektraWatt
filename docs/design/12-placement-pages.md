@@ -285,6 +285,7 @@ and lengths are [12-3d](12-3d-routing-thermal.md) §8 and §9's.
 | Query | Returns | Policy |
 |---|---|---|
 | `mountable(dev)` | each part use to place and its primary part, or why the device is exempt (§2.7) | cold |
+| `on_machine(dev)` | whether the device stands on the machine, outside every cabinet whatever its location (§2.7) | memo, one set for the project |
 | `unplaced(space)` | each device of the space's location that is not placed (§2.3) in the row of its primary part, and each further part use to place that no placement realises: `(device, part, whether the device itself waits)`, in natural order of the device's full tag, then the part use's order; a device of another location is never listed | memo |
 | `placement_geometry(p)` | the footprint and the outline in the surface frame, the turn, the part the placement stands for (§2.3), whether the footprint is unknown | memo |
 | `rail_occupancy(carrier)` | intervals `(s0, s1, placement, device, locked, unknown)` along a rail, sorted, a strip one interval, overlaps kept for EW-LAY-006 | memo |
@@ -328,13 +329,29 @@ EW-LAY-001 and the unplaced list need one definition of "a device that must appe
    and a main switch with two identical auxiliary blocks on the rail three times, once per block. A further part use
    of the device's own (of another copy: a second use of one copy has a number, §2.3) on a rail or on screws is placed
    with its device, as projects made before hold it (an accessory listed as a part use of its own).
-6. Part uses that are all `on_parent` or `none` are exempt (-201K1-Q1, mounted on its valve terminal).
+6. Part uses that are all `on_parent` or `none` are exempt (-201K1-Q1, mounted on its valve terminal), and so is a
+   device of a kind that no layout places, whether it has a part or not: a cylinder, a gripper or a drive, a sensor on
+   a cylinder or in a line, a flow or check valve (-201M1, -201B1), which sit on the machine or in its lines. Those
+   are the kinds whose sheet in Parts has no In the cabinet ([07](07-pneumatic-parts.md) §5.14 rule 8), read by the
+   device's main function from the one declaration of the kinds. A part of such a kind that holds a mount kind for a
+   cabinet has it placed by rule 5.
 7. Part uses without a mount kind are mountable with an unknown footprint.
 8. A device without parts whose functions are all of the PE point's FnDef category is exempt as an integral PE
    point.
 9. Any other device without parts is mountable with an unknown footprint.
 
 Assembly children are not exempt by being children: "with its parent" holds only through `on_parent`.
+
+**On the machine.** A location is a name: it does not say whether a device stands inside the cabinet that is laid out
+under it. A field box laid out under +FLD shares its location with the cylinders beside it, and a cylinder drawn on the
+cabinet's page has the cabinet's. For one kind of device the program knows better than the name: an **actuator**
+([11](11-actuators-sensors.md) §3.4: a cylinder, a gripper or a drive) stands on the machine, outside every cabinet,
+and a sensor mounted on it stands where it stands. The exception is a person's own word: an actuator that has a
+placement in a layout, or whose part mounts in a cabinet (rule 5), stands where its location says, as any device. A
+motor, a proximity sensor, a flow control or a valve terminal may stand in a cabinet as well as beside it, so for them
+the location decides. `on_machine` is read in one place, where an end lies for a cabinet
+([12-3d](12-3d-routing-thermal.md) §8.2), from which the site ends of wires and tubes, Route, the cable glands, a
+terminal's right side and what is not fitted in the cabinet all follow.
 
 ### 2.8 The surfaces of a cabinet
 
@@ -743,7 +760,7 @@ show their revision stamp.
 
 | Rule | Finding | Severity | Mode | Release | Implementation | Quick fix |
 |---|---|---|---|---|---|---|
-| EW-LAY-001 | A part use to place (§2.7) without a placement in the layout space of its location (FR-LAY-017, FR-CHK-039); a device with two such part uses is reported for each one not placed | warning; error at release, but a further part use (a door coupling handle) a warning at release too, so a project made before a door could hold it releases as it did | online, release | MVP | `unplaced(space)` | open unplaced list; place on active rail |
+| EW-LAY-001 | A part use to place (§2.7) without a placement in the layout space of its location (FR-LAY-017, FR-CHK-039); a device with two such part uses is reported for each one not placed. A device without a part, or whose part names no mount kind, may stand outside the cabinet, and its finding says so: "-103M2 is not placed in the layout of +CAB: place it there or, where it stands outside the cabinet, give it the location it stands in" / "-103M2 is niet geplaatst in de layout van +CAB: plaats het daar of geef het, als het buiten de kast staat, de locatie waar het staat" | warning; error at release, but a further part use (a door coupling handle) a warning at release too, so a project made before a door could hold it releases as it did | online, release | MVP | `unplaced(space)` | open unplaced list; place on active rail |
 | EW-LAY-002 | Placement without device | structural (cascade) | prevent | MVP | invariant; on lenient import an unmatched QET rectangle becomes a layout graphic, never a placement | — |
 | EW-LAY-003 | Placement's part use is not on the device (FR-LAY-059) | error | online | MVP | (`Placement.part`, `Placement.added`) ∉ `device.parts` | realise primary part |
 | EW-LAY-004 | Device location ≠ layout space location | warning | online | MVP | structure query | remove / move placement |

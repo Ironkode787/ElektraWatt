@@ -148,9 +148,11 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
   on a move and by the Wire tool: **the wire lands on the end it faces or is drawn to, and a terminal that has no
   connection yet turns so that this end is the right side.**
   - *The right side* is read from the wire's other end. A device **of the cabinet** (its effective location is the
-    strip's; none on both counts as the same) asks for the internal side. **The field** (a device of another location
-    where both have one, a cable's core, an external point, where the supply comes in from outside the drawing) asks
-    for the field side. Anything else (one of the two has no location, a point to another page) asks for nothing.
+    strip's; none on both counts as the same) asks for the internal side. **The field** (a device that stands on the
+    machine, whatever its location: an actuator, a sensor mounted on one, [12](12-placement-pages.md) §2.7; a device of
+    another location where both have one; a cable's core; an external point, where the supply comes in from outside the
+    drawing) asks for the field side. Anything else (one of the two has no location, a point to another page) asks for
+    nothing.
   - *The turn.* A terminal drawn alone, with no connection of any kind, whose facing end is the other side turns
     in the same undo step (`terminal.swap_sides`), and with it the terminals of its strip that stand in its row on the
     page and have no connection either, so that a row faces one way. Its symbol draws each clamp at its partner's pin
@@ -162,6 +164,17 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     said. The pick is never run again behind the person's back: a wire that becomes a cable's core later stays on its
     clamp.
   - *Which clamp of the side.* The first free clamp of that side in clamp order: on a twin terminal b before c.
+  - *Afterwards.* A wire already landed is never turned behind the person's back, so a terminal can come to stand the
+    wrong way round: a motor placed on the cabinet's page is wired and then given its location in the field, or a strip
+    was imported or drawn before this rule. **EW-TERM-007 "Terminal turned the wrong way"** ("Klem verkeerd om
+    gedraaid") says so, one finding per strip with its terminals in strip order. A terminal is turned the wrong way
+    when a wire of it asks for the field side and lies on the internal side, and none of its wires lies on the side it
+    asks for; a wire that asks for nothing is not counted. "-X1041:3, :4 and :5 are turned the wrong way: their wires
+    to +FLD-103M2 lie on the cabinet's side" / "-X1041:3, :4 en :5 zijn verkeerd om gedraaid: hun draden naar
+    +FLD-103M2 liggen aan de kastzijde". Its fix is **Swap sides** on those terminals; where they are all the strip's
+    terminals with a wire to the field, it is instead the strip's **Field side** set to the side those wires lie on,
+    which changes no clamp. A terminal with one wire right and one wrong is not named: turning it would exchange the
+    fault.
   - *What is said.* While a part is on the pointer, the end of a wired terminal its stub lands on carries a chip with
     the clamp and its side by the strip's setting ("b · field side", "a · cabinet side"), and so does the clamp of a
     wired terminal under the Wire tool's pointer, where the wire starts or ends; a terminal with no wire yet on any of
@@ -183,7 +196,8 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     a side has its other end made on site, the cabinet's wiring where it has wires and none so, the strip's setting
     where it has none; and whether the two sides are told apart. The hint and the wire list's legend
     ([13](13-manufacturing-outputs.md) §3.1) read it, so the window and the papers cannot say two things of one strip.
-    The turn's wanted side (`ew_derive::wanted_side`) reads the far end's location, a core and an external point.
+    The turn's wanted side (`ew_derive::wanted_side`) reads where the far end lies for the strip's cabinet
+    ([12-3d](12-3d-routing-thermal.md) §8.2), a core and an external point; the turn and EW-TERM-007 both ask it.
 
 ### 6.4 PE terminals
 

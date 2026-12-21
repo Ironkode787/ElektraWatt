@@ -390,7 +390,9 @@ derived:
    is a fixed text a person or an import chose, and EW-NUM-001 lists every frozen tag that differs from the scheme's.
 
 5. **Structure:** each aspect slot of `Device.structure` resolves to an explicit node, else the structure box around
-   the main representation, else the main representation's page. A slot left `Inherit` on a `Child`-scheme device
+   the main representation, else the main representation's page. A cylinder sensor mounted on an actuator takes every
+   aspect from its actuator's resolved structure before its own slots, which it does not have
+   ([11](11-actuators-sensors.md) §3.4 rule 14). A slot left `Inherit` on a `Child`-scheme device
    takes its parent's resolved slot (`=P01+J-E-2416-201U3-Q1`), and an unplaced device with a parent takes the
    parent's. A page's own slots inherit from nothing: `Inherit`, `None` or an unknown slot leaves that aspect of the
    page empty. A page made by New page takes the location of the page it is made after (the Pages row New page was
@@ -401,8 +403,8 @@ derived:
    without a location). Structure boxes (FR-PRJ-020, §5, §6) apply after the explicit slot: the slot of the
    box around the main representation (`SlotSource::StructureBox`) is taken for a device that is neither a terminal nor a
    child-tag device. The combined inheritance graph (terminal → strip,
-   `Child`-scheme device → parent, unplaced device → parent) is acyclic, a structural invariant of `ew-model`
-   (ADR-0009 amendment 4).
+   `Child`-scheme device → parent, unplaced device → parent, mounted sensor → its actuator for the structure alone) is
+   acyclic, a structural invariant of `ew-model` (ADR-0009 amendments 4 and 11).
 6. **Full tag** = rendered structure + "-" + product designation. **Displayed tag on page p** omits each aspect
    whose node equals page p's node (FR-NUM-002). Reports, labels and exports use the full tag unless the report
    form configures the displayed form.

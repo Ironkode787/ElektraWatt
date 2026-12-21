@@ -197,10 +197,10 @@ the door from its hinge edge to the device (across plus up, the door's points an
 `to_enclosure`, §2.8), and up half what the device reaches behind the door (`behind_door`, §2.6) to its pin. A pin in a
 door stands at its device's centre. Two devices in one door are joined directly on the door, device to device.
 
-**A wire that leaves the cabinet.** A wire with an end outside the cabinet (an external point, or a device of another
-location: a field wire, [13](13-manufacturing-outputs.md) §2.1) is made on site and gets no way. Inside the cabinet
-the shop wires to a terminal's inner side, and what leaves from its field side is a cable's. A cable's core gets no
-way: it is cut with its cable and has its cable's length, as today (its Length says `cable`,
+**A wire that leaves the cabinet.** A wire with an end outside the cabinet (an external point, a device of another
+location or one on the machine: a field wire, [13](13-manufacturing-outputs.md) §2.1) is made on site and gets no way.
+Inside the cabinet the shop wires to a terminal's inner side, and what leaves from its field side is a cable's. A
+cable's core gets no way: it is cut with its cable and has its cable's length, as today (its Length says `cable`,
 [13](13-manufacturing-outputs.md) §3.3), also a core that ends on a terminal inside the cabinet after its cable came in
 through its gland (§3.9).
 
@@ -212,11 +212,14 @@ physical wire's ID, its carrier connection, never by a layout carrier (§15 item
 
 **Where an end lies** for a cabinet is one rule (`end_place` of `ew-derive`), and the wire record's site ends
 ([13](13-manufacturing-outputs.md) §2.1), the wire list, the cut list, the package's count, Route's plan and card,
-EW-MFG-001, EW-LAY-011 and the cable glands ([12-placement-pages](12-placement-pages.md) §3.9) all read it:
+EW-MFG-001, EW-LAY-011, the cable glands ([12-placement-pages](12-placement-pages.md) §3.9) and a terminal's right side
+([08-terminals](08-terminals.md) §6.3) all read it:
 
-- **inside:** on a device of the cabinet's location;
-- **outside**, made on site: an external point, or a device of another location, also one whose location has a layout
-  space of its own, so a wire between two cabinets is made on site for both;
+- **inside:** on a device of the cabinet's location that does not stand on the machine;
+- **outside**, made on site: an external point; a device that stands on the machine
+  ([12-placement-pages](12-placement-pages.md) §2.7), whatever its location, also without one; or a device of another
+  location, also one whose location has a layout space of its own, so a wire between two cabinets is made on site for
+  both;
 - **not known yet:** an open end (an interruption point without a partner), or a device without a location. Such a
   wire of the cabinet is unfinished: it gets no way, Route's card names it under Without a way with its reason (the
   table below), it is not made on site, and the lists count it as a wire without a length (Length from "missing"; "1

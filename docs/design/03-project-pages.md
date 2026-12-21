@@ -163,7 +163,8 @@ EN 81346 and EPLAN's identifier blocks:
    `SlotSource::Section` for its section's); `page_assignment(page)` is the same nodes as slots, what a page carries when
    it leaves its section.
 3. **Device.** Its own slot, else its strip or parent, else the structure box around its main representation, else rule 2
-   for the page of its main symbol, else the parent for an unplaced device (`structure_of`, §8.2 step 5).
+   for the page of its main symbol, else the parent for an unplaced device (`structure_of`, §8.2 step 5). A cylinder
+   sensor mounted on an actuator takes its actuator's, whatever it stores ([11](11-actuators-sensors.md) §3.4 rule 14).
 4. **Generated page** (divider, list page, contents). Per aspect: the node its section gives, else the node every drawn
    page of the section stands in; outside a section, the node every drawn page of the project stands in. One helper,
    `shared_structure(pages)`, gives it at both levels. A legend list's page takes the structure of the layout page it
