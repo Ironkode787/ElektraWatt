@@ -501,7 +501,7 @@ fn arming_place_names_the_tool_the_target_and_its_keys() {
     assert_eq!(h.tool, "tool.place");
     assert_eq!(h.target.as_deref(), Some("-X1031:30"));
     assert!(
-        h.prompt.ends_with("R rotates \u{b7} V variant \u{b7} Esc done"),
+        h.prompt.ends_with("R rotates \u{b7} V rotates or mirrors \u{b7} Esc done"),
         "{}",
         h.prompt
     );

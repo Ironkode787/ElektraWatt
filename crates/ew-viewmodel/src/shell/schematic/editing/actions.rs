@@ -1282,35 +1282,26 @@ impl Area<State> {
         }
     }
 
-    /// The live-region text of the place tool after a change: `Place <key>: <target>, variant <letter>, at
-    /// <cell>`.
+    /// The live-region text of the place tool after a change: `Place <key>: <label>, at <cell>`, the label as the
+    /// ghost has it (its turn and its target).
     pub(in crate::shell) fn announce_place(&mut self) {
-        let Some(Ghost::Place {
-            symbol,
-            variant,
-            at_nm,
-            ..
-        }) = self.tools.tool.ghost()
-        else {
+        let Some(Ghost::Place { symbol, at_nm, .. }) = self.tools.tool.ghost() else {
             return;
         };
         let Some(c) = self.canvas() else { return };
-        let v = variant.to_string();
-        // The label without its variant part (`Variant A · `): the announcement names the variant itself.
-        let prefix = strings::format(key!("place-variant"), &[&v, ""]);
         let label = self
             .tools
             .overlay
             .labels()
             .next()
-            .map(|l| l.strip_prefix(prefix.as_str()).unwrap_or(l).to_owned())
+            .map(str::to_owned)
             .unwrap_or_default();
         let cell = at_nm
             .map(|p| c.page().snapper.page_to_sheet(p))
             .and_then(|s| c.page().cell_text(s));
         self.tools.announcement = Some(match cell {
-            Some(cell) => strings::format(key!("announce-place"), &[&symbol, &label, &v, &cell]),
-            None => strings::format(key!("announce-place-no-cell"), &[&symbol, &label, &v]),
+            Some(cell) => strings::format(key!("announce-place"), &[&symbol, &label, &cell]),
+            None => strings::format(key!("announce-place-no-cell"), &[&symbol, &label]),
         });
     }
 }

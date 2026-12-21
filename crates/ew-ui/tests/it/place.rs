@@ -60,7 +60,7 @@ fn a_terminal_joins_x1031_from_the_keyboard_with_the_predicted_tag_after_the_dwe
             .shell()
             .tool_overlay()
             .labels()
-            .any(|l| l == "Variant A · terminal 30 on -X1031"),
+            .any(|l| l == "terminal 30 on -X1031"),
         "the ghost's label names {tag}"
     );
     assert!(

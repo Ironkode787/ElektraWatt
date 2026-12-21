@@ -95,6 +95,13 @@ pub fn variant_letter(o: u8) -> char {
     orient2(o).letter()
 }
 
+/// What orientation `o` does to a symbol, in the words of a turn: whether it mirrors it, and the clockwise turn after
+/// that in degrees.
+pub fn orient_turn(o: u8) -> (bool, u16) {
+    let r = orient2(o);
+    (r.is_mirrored(), u16::from(r.quarter_turns()) * 90)
+}
+
 /// A slotted box ([`slot_box`]): its insertion point, its outline relative to it, and its cell width (nm).
 pub type SlotBox = ((i64, i64), Vec<(i64, i64)>, i64);
 

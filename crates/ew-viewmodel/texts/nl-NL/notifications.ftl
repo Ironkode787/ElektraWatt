@@ -5,8 +5,8 @@
 # the en-GB file of the same name, with the same arguments; a message missing here falls back to en-GB. Product and
 # file names, rule IDs, command names, key caps, identifiers and units are not translated.
 
-announce-place = { $p0 } plaatsen: { $p1 }, variant { $p2 }, op { $p3 }
-announce-place-no-cell = { $p0 } plaatsen: { $p1 }, variant { $p2 }
+announce-place = { $p0 } plaatsen: { $p1 }, op { $p2 }
+announce-place-no-cell = { $p0 } plaatsen: { $p1 }
 banner-host-commit = { $p0 } mislukt: { $p1 }
 announce-wire-routing = Draad: routeren vanaf { $p0 }. Klik op een aansluitpunt; { $p1 } verwijdert de laatste knik; { $p2 } annuleert
 toast-wire-numbers-on = Draadnummers worden nu afgedrukt op elke pagina van het project, in de PDF en bij afdrukken.

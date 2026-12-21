@@ -1473,7 +1473,7 @@ pub fn hud(model: &Whole) -> HudModel {
     let prompt = match model.lens::<schematic::State>().tool_ghost() {
         None if name == "select" && tool.state() == "idle" => select_prompt(model, &mut stack, &mut buttons),
         None => hint(),
-        // Doc 16a §5.5: "Place -X1031:21 · R rotates · V variant · Esc done": the predicted tag or terminal (the symbol
+        // Doc 16a §5.5: "Place -X1031:21 · R rotates · V rotates or mirrors · Esc done": the predicted tag or terminal (the symbol
         // until the pointer gives it one), then the keys; the ghost's line in `ui.describe` keeps the rest.
         // While autoconnect proposes wires, the count and the way to place without them come before the keys,
         // so the strip says it before the first placement does.

@@ -38,7 +38,7 @@ use std::sync::Arc;
 
 use ew_api::AnyCommand;
 use ew_api::commands::{Command as _, PlaceSymbol};
-use ew_api::geometry::{orient_dir, orient_point, orient_then, variant_letter};
+use ew_api::geometry::{orient_dir, orient_point, orient_then, orient_turn, variant_letter};
 use ew_api::output::{PageTables, SymbolShape};
 use ew_dl::EntityRef;
 use serde_json::{Value, json};
@@ -665,7 +665,7 @@ impl PlaceTool {
             target.push(' ');
             target.push_str(tag);
         }
-        self.with_variant(&target)
+        self.with_turn(&target)
     }
 
     /// Whether the target is a terminal on a strip.
@@ -680,12 +680,17 @@ impl PlaceTool {
         Some(self.transient(cx))
     }
 
-    /// `target` after the variant letter, which stands apart from the sentence ("Variant A · …").
-    fn with_variant(&self, target: &str) -> String {
-        strings::format(
-            key!("place-variant"),
-            &[&variant_letter(self.orient).to_string(), target],
-        )
+    /// `target` after the turn R and M gave the ghost, which stands apart from the sentence ("Turned 90° · …"); an
+    /// upright ghost's target alone. "Variant" is the part's variant only (V).
+    fn with_turn(&self, target: &str) -> String {
+        let (mirrored, degrees) = orient_turn(self.orient);
+        let turned = (degrees != 0).then(|| degrees.to_string());
+        match (mirrored, turned) {
+            (false, None) => target.to_owned(),
+            (false, Some(d)) => strings::format(key!("place-turned"), &[&d, target]),
+            (true, None) => strings::format(key!("place-mirrored"), &[target]),
+            (true, Some(d)) => strings::format(key!("place-mirrored-turned"), &[&d, target]),
+        }
     }
 
     /// The whole label of a terminal for a strip without a tag yet once the preview predicts the terminal's tag `tag`:
@@ -704,7 +709,7 @@ impl PlaceTool {
             return None;
         }
         let strip = tag.rsplit_once(':').map_or(tag, |(s, _)| s);
-        Some(self.with_variant(&strings::format(
+        Some(self.with_turn(&strings::format(
             key!("place-target-terminal"),
             &[
                 &strings::format(key!("place-target-strip-new"), &[strip]),

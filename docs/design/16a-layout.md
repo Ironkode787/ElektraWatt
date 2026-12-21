@@ -257,7 +257,7 @@ The rails are egui side panels outside the dock, views of the view model's rail 
   `icon.sm` and its name (`color.accent` fill, `color.text.on_accent`, SemiBold), three quick tools as 28-px icon
   pills (Wire, Symbol, Text), a 1 × 16 px divider and the **prompt** in `type.small` at 80 % opacity: the selection
   and its keys with Select ("1 selected · Del deletes · R rotates"), the tool's target and keys otherwise
-  ("Place -X1031:21 · R rotates · V variant · Esc done"; a terminal of a strip without a tag yet in words, "terminal 1
+  ("Place -X1031:21 · R rotates · V rotates or mirrors · Esc done"; a terminal of a strip without a tag yet in words, "terminal 1
   on the new strip (no tag yet)", until the preview predicts its tag). It never takes focus and it stays
   where it is, so its buttons can be reached; a fit leaves the sheet's margin under it. Its buttons
   show the hover and the press as a light overlay of `color.text.on_inverse` (14 %, 26 %) on the dark pill, where
@@ -280,7 +280,7 @@ The rails are egui side panels outside the dock, views of the view model's rail 
   of FR-UI-048 (a toast with one action, once, off with View ▸ Show tips), shown to everyone, not only to a person
   who comes from EPLAN or QET; a zoom by a button or a key shows none.
 
-The HUD is one status node holding the zoom control, **centred on the page-view pane** (not on the canvas sheet), on the inverse surface (light in dark mode, as specified). The Place prompt reads "`<target>` · R rotates · V variant · Esc done"; a repeated click on a pick stack reads "`<n>` objects overlap here · click again to select the next" (`hud-stack`). Where what hangs on the pointer is wider than the page's drawing area (a PLC card, a valve terminal drawn as its positions), the prompt ends after "·" with the plan of the pages it goes on ("part EW-GEN-VTM-2: positions 1–8 here, 9–32 on 3 new pages after 201."), and the pointer's label keeps its short words. The tool strip's fields are on the tool options card (§5.2).
+The HUD is one status node holding the zoom control, **centred on the page-view pane** (not on the canvas sheet), on the inverse surface (light in dark mode, as specified). The Place prompt reads "`<target>` · R rotates · V rotates or mirrors · Esc done"; a repeated click on a pick stack reads "`<n>` objects overlap here · click again to select the next" (`hud-stack`). Where what hangs on the pointer is wider than the page's drawing area (a PLC card, a valve terminal drawn as its positions), the prompt ends after "·" with the plan of the pages it goes on ("part EW-GEN-VTM-2: positions 1–8 here, 9–32 on 3 new pages after 201."), and the pointer's label keeps its short words. The tool strip's fields are on the tool options card (§5.2).
 
 **The double-click rule:** the window turns a double click's second press into `tool.finish` only for a tool that finishes on a double click (`Tool::finishes_on_double_click`): Wire, Select (a free text opens for editing; the title block or the column numbers or row letters open Edit frame), the polyline and polygon graphics and Structure box. Every other tool sees two plain presses, so two quick clicks with Place place twice (for the stacked twin). A right-click on the canvas opens a context menu: over an object the selection's Arrange commands in the command bar's order, then Delete; over nothing Paste when it is enabled; no menu when there is nothing to offer. The Black box tool marks its first corner, and after an Escape its hint says that a second Escape leaves the tool.
 

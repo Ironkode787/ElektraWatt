@@ -128,10 +128,10 @@ Mirrors the floating symbol, or the selection, about its vertical axis. Draw ▸
 
 Mirrors the floating symbol, or the selection, about its horizontal axis. Draw ▸ Arrange ▸ Mirror top to bottom.
 
-## Next variant
+## Next turn or mirroring
 
-Switches the floating symbol to its next variant, such as another contact arrangement of the same function. Draw ▸
-Arrange ▸ Next variant.
+Turns or mirrors the floating symbol, or the selected one, to the next of its eight ways to stand: the four quarter
+turns, then the same mirrored. Draw ▸ Arrange ▸ Next turn or mirroring.
 
 ## Next representation type
 

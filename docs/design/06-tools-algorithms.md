@@ -47,7 +47,7 @@ once per (revision, folio) with the page content. The host, the commit paths and
 stateDiagram-v2
   [*] --> Picking
   Picking --> Floating : symbol or part chosen
-  Floating --> Floating : move, R rotate, X mirror, V variant, Shift+V representation type
+  Floating --> Floating : move, R rotate, X mirror, V next turn or mirroring, Shift+V representation type
   Floating --> Floating : Tab next autoconnect proposal, Alt suppress autoconnect
   Floating --> Previewing : pointer idle 80 ms
   Previewing --> Floating : pointer moves

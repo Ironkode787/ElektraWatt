@@ -372,7 +372,7 @@ fn one_hud_with_the_prompt_of_the_selection() {
     assert!(value.starts_with("Place"), "{value}");
     assert!(value.contains("-X1031"), "{value}");
     assert!(
-        value.ends_with("R rotates \u{b7} V variant \u{b7} Esc done"),
+        value.ends_with("R rotates \u{b7} V rotates or mirrors \u{b7} Esc done"),
         "{value}"
     );
     assert_eq!(

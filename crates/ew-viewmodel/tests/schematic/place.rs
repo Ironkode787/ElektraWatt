@@ -179,10 +179,10 @@ fn placing_a_contact_cycles_the_variants_and_commits_the_chosen_orientation() {
     assert_eq!(g["target"], "new");
     assert_eq!(g["at_nm"], json!([p.0, p.1]));
     assert_eq!(g["hints"], 0);
-    // The overlay: the outline, a marker per CP, the label with the variant and the target.
+    // The overlay: the outline, a marker per CP, the label with the turn (none upright) and the target.
     let overlay = s.tool_overlay().clone();
     assert!(matches!(overlay.items[0], OverlayItem::Paths { transform: (0, q), .. } if q == p));
-    assert!(overlay.labels().any(|l| l == "Variant A · new K"), "{overlay:?}");
+    assert!(overlay.labels().any(|l| l == "new K"), "{overlay:?}");
     // V cycles A to H and back to A.
     let mut letters = String::new();
     for _ in 0..8 {
@@ -203,11 +203,24 @@ fn placing_a_contact_cycles_the_variants_and_commits_the_chosen_orientation() {
     ] {
         done(&mut s, action, json!({}));
         assert_eq!(ghost(&s)["variant"], letter, "{action}");
+        // The label names the turn as a turn; "variant" is the part's variant only.
+        let words = match letter {
+            "B" => "Turned 90° · ",
+            "D" => "Turned 270° · ",
+            "E" => "Mirrored · ",
+            "G" => "Mirrored, turned 180° · ",
+            _ => "",
+        };
+        assert!(
+            s.tool_overlay().labels().any(|l| l == format!("{words}new K")),
+            "{action}: {:?}",
+            s.tool_overlay()
+        );
     }
     // The live region says what floats.
     let said = s.tool_announcement().unwrap_or_default().to_owned();
     assert!(
-        said.starts_with("Place ew.iec.contact-no@qet10: new K, variant A"),
+        said.starts_with("Place ew.iec.contact-no@qet10: new K, at "),
         "{said}"
     );
     // Variant C, commit: the representation has orientation C (R180).
@@ -611,7 +624,7 @@ fn the_place_label_names_a_strip_without_a_tag_in_words() {
     assert!(
         before
             .iter()
-            .any(|l| l == "Variant A \u{b7} terminal 1 on the new strip (no tag yet)"),
+            .any(|l| l == "terminal 1 on the new strip (no tag yet)"),
         "{before:?}"
     );
     assert!(!before.iter().any(|l| l.contains('?')), "{before:?}");
@@ -624,7 +637,7 @@ fn the_place_label_names_a_strip_without_a_tag_in_words() {
     assert!(
         after
             .iter()
-            .any(|l| *l == format!("Variant A \u{b7} terminal 1 on {strip} (new)")),
+            .any(|l| *l == format!("terminal 1 on {strip} (new)")),
         "{after:?}"
     );
     done(&mut s, "view.language", json!({"value": "nl"}));
@@ -633,7 +646,7 @@ fn the_place_label_names_a_strip_without_a_tag_in_words() {
     let nl = labels(&s);
     assert!(
         nl.iter()
-            .any(|l| *l == format!("Variant A \u{b7} klem 1 op {strip} (nieuw)")),
+            .any(|l| *l == format!("klem 1 op {strip} (nieuw)")),
         "{nl:?}"
     );
     done(&mut s, "view.language", json!({"value": "en"}));
@@ -666,7 +679,7 @@ fn a_terminal_joins_strip_x1031_with_its_tag_predicted_and_the_designation_advan
     assert!(
         s.tool_overlay()
             .labels()
-            .any(|l| l == "Variant A · terminal 30 on -X1031"),
+            .any(|l| l == "terminal 30 on -X1031"),
         "{:?}",
         s.tool_overlay()
     );
@@ -676,11 +689,11 @@ fn a_terminal_joins_strip_x1031_with_its_tag_predicted_and_the_designation_advan
     assert!(ghost(&s)["tag"].is_string(), "{g}");
     // The whole label after the preview, the terminal's tag not added to it.
     let labels: Vec<String> = s.tool_overlay().labels().map(|l| l.to_string()).collect();
-    assert_eq!(labels, ["Variant A · terminal 30 on -X1031"]);
+    assert_eq!(labels, ["terminal 30 on -X1031"]);
     // View ▸ Language relabels it at once, before the pointer moves.
     done(&mut s, "view.language", json!({"value": "nl"}));
     let labels: Vec<String> = s.tool_overlay().labels().map(|l| l.to_string()).collect();
-    assert_eq!(labels, ["Variant A · klem 30 op -X1031"]);
+    assert_eq!(labels, ["klem 30 op -X1031"]);
     done(&mut s, "view.language", json!({"value": "en"}));
     let before = tables(&s).reps.len();
     // Enter at the grid cursor on the same point.

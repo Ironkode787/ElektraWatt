@@ -5,8 +5,8 @@
 # key; `{ $p0 }`, `{ $p1 }`, ... are the arguments, always strings. The source language and the fallback of every
 # other.
 
-announce-place = Place { $p0 }: { $p1 }, variant { $p2 }, at { $p3 }
-announce-place-no-cell = Place { $p0 }: { $p1 }, variant { $p2 }
+announce-place = Place { $p0 }: { $p1 }, at { $p2 }
+announce-place-no-cell = Place { $p0 }: { $p1 }
 banner-host-commit = { $p0 } failed: { $p1 }
 announce-wire-routing = Wire: routing from { $p0 }. Click a connection point; { $p1 } removes the last bend; { $p2 } cancels
 # Show wire numbers on the pages and Number wires by potential: what the switch now is, for the whole project.

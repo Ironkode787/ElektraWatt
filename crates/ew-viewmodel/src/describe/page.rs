@@ -120,11 +120,6 @@ fn ordinal(n: u32) -> String {
     format!("{n}{suffix}")
 }
 
-/// The variant letter of an orientation `0..=7`.
-fn variant_letter(orient: u8) -> char {
-    char::from(b'A' + orient.min(7))
-}
-
 /// The tag a representation names: its device's short tag, read off the labels of its connection points (a CP's
 /// label is `tag:designation`, a terminal's `tag/clamp` or, without clamps, its tag alone, an interruption point's
 /// its name); `None` without one. A terminal's tag is the strip's and its own designation (`-X1011:2`), so that two
@@ -350,7 +345,7 @@ pub fn page_describe(page: &CanvasPage) -> String {
             "  rep {who} cell {} symbol {} variant {} {}",
             cell_word(page, r.pos),
             page_quoted(&r.symbol_key),
-            page_quoted(&variant_letter(r.orient).to_string()),
+            page_quoted(&ew_api::geometry::variant_letter(r.orient).to_string()),
             page_at(page, r.pos)
         );
         // The PLC addresses the canvas prints beside the representation's bound pins, on

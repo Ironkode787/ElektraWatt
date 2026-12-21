@@ -66,7 +66,7 @@ fn a_rebound_key_shows_in_the_hints_and_the_hud() {
     );
     let prompt = hud(&s);
     assert!(
-        prompt.ends_with(" \u{b7} R rotates \u{b7} V variant \u{b7} J Join device\u{2026} \u{b7} Esc done"),
+        prompt.ends_with(" \u{b7} R rotates \u{b7} V rotates or mirrors \u{b7} J Join device\u{2026} \u{b7} Esc done"),
         "{prompt}"
     );
 

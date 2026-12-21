@@ -961,7 +961,7 @@ fn the_place_ghost_shows_one_label_that_stands_still_beside_it() {
         assert_eq!(all.len(), 1, "one chip, the ghost's label: {all:?}");
         assert_eq!(all[0].kind, ew_ui::canvas_chips::ChipKind::Label);
         // A terminal's label names its strip and designation, which is its tag.
-        assert_eq!(all[0].text, "Variant A · terminal 30 on -X1031");
+        assert_eq!(all[0].text, "terminal 30 on -X1031");
         all[0].rect
     };
     let (chips, stats) = h.state().preview_chips();
