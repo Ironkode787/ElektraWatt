@@ -220,17 +220,18 @@ of the place where a text *stood*, so a person never has to know which of the th
 8. **It is part of the edit.** The kept places are operations of the edit's own transaction: a preview shows them, one
    Undo gives back the page as it printed, Redo and the journal repeat them, and nothing of their own appears in the
    history. A list of changes (a preview's, the history's) does not name a symbol for a kept place alone. A gesture of
-   several commands is compared command by command. The **window** does this, with its headless twin; an `ew` command,
-   a script of commands and an import do not, because a page made by a program is laid out from its records whatever
-   the order of its lines. They obey the kept places they find, and the window's next edit starts from the page as it
+   several commands is compared command by command. The **window** does this, with its headless twin; `ew` does not,
+   nor do the scripts and imports it runs, because a page made by a program is laid out from its records whatever the
+   order of its lines. `ew` obeys the kept places it finds, and the window's next edit starts from the page as it
    prints then.
 9. **It is said where it is not seen.** When a text of a symbol the edit did not touch steps aside (rule 5), the edit's
    outcome says so: "Moved the texts of -201B5 to a free place: something now stands where they stood." For the edit's
    own symbols and wires nothing is said.
 10. **One reader.** `settle_labels` reads the kept place and puts the text there; the canvas, the PDF, `measure` with
     its checks, `ew layout` and the router read its answer and never the stored list. A kept text at its symbol's own
-    place counts as standing there (its rank is 0). A plan starts from the page with every text held where it stands,
-    so that it is judged by the page that will be drawn; the texts of the symbols it moves are free in it.
+    place counts as standing there (its rank is 0). A plan is judged by the page that will be drawn: in the window its
+    texts are held as rules 2 to 6 hold them for the edit that stores it, by the same function, so a wire planned
+    through a tag that can step aside counts nothing against the plan; in `ew` they are placed as `ew` places them.
 11. **Files.** The list is optional: a project without it opens and prints as before, and a symbol gets one only when a
     window edit would move its text. An older program ignores it and places the text itself. In a merge
     ([05](05-versions-git-ewz.md) §11.2) it goes slot by slot and never asks the person: where the two sides keep one
