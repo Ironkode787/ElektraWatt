@@ -270,6 +270,12 @@ read-site = { $what ->
         [wires] Een draad
        *[tubes] Een slang
     } met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg.
+list-cut-left-out = { $what ->
+        [both] Draden en slangen met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de draadlijst en de slangenlijst noemen ze.
+        [wires] Draden met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de draadlijst noemt ze.
+       *[tubes] Slangen met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de slangenlijst noemt ze.
+    }
+list-consumables-left-out = Draden met een eind buiten de kast worden ter plaatse gelegd: hun lengtes, en wat hun einden buiten de kast vragen, tellen hier niet mee. De draadlijst noemt ze.
 list-cut-allowance = Een stuk slang is haar lengte met een kniptoeslag van { $p0 } mm aan elk eind.
 read-order = Werk in deze volgorde: boren (boortekeningen, gatentabel), monteren (montagelijsten), knippen (afkortlijst), bedraden (draadlijst), merken (labelbestanden).
 cell-structure = Structuur

@@ -270,7 +270,13 @@ read-site = { $what ->
         [wires] A wire
        *[tubes] A tube
     } with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
-# The head of the cut list: what a tube's piece holds beside its length.
+# The head of the cut list: what it leaves out, and what a tube's piece holds beside its length.
+list-cut-left-out = { $what ->
+        [both] Wires and tubes with an end outside the cabinet are cut on site and are not in this list: the wire list and the tube list name them.
+        [wires] Wires with an end outside the cabinet are cut on site and are not in this list: the wire list names them.
+       *[tubes] Tubes with an end outside the cabinet are cut on site and are not in this list: the tube list names them.
+    }
+list-consumables-left-out = Wires with an end outside the cabinet are laid on site: their lengths, and what their ends outside the cabinet take, are not counted here. The wire list names them.
 list-cut-allowance = A tube's piece is its length and a cut allowance of { $p0 } mm at each end.
 read-order = Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 cell-structure = Structure

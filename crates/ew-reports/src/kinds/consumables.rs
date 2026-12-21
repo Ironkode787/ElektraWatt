@@ -9,7 +9,9 @@ use ew_l10n::{List, Text, TextArg};
 use ew_schema::{OrderUnit, PartRef, ReportBlock, ReportKind};
 
 use super::conn::{measured_cell, put, wire_type_cell, words_cell};
+use super::cut_list::head_rows;
 use super::parts::{part_number_cell, qty_cell, unit_cell};
+use super::wire_list::cut_on_site;
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::selecting;
@@ -232,6 +234,13 @@ impl ReportKindDef for Consumables {
             .collect();
         groups.push((text!("cell-group-markers"), markers));
         let mut set = RowSet::new(columns);
+        // Wires laid on site count neither their lengths nor their ends outside the cabinet.
+        if matches!(cut_on_site(q), Some("wires" | "both")) {
+            set.rows.extend(head_rows(
+                set.columns.len(),
+                &[text!("list-consumables-left-out")],
+            ));
+        }
         for (g, (words, rows)) in groups.into_iter().enumerate() {
             if rows.is_empty() {
                 continue;

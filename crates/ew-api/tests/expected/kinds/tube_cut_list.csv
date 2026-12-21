@@ -1,4 +1,5 @@
 row,Part number,Description,For,Pieces,Length mm,Total m,Order m
+heading,Tubes with an end outside the cabinet are cut on site and are not in this list: the tube list names them.,,,,,,
 heading,A tube's piece is its length and a cut allowance of 15 mm at each end.,,,,,,
 data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.10,1,130,0.13,
 data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.11,1,130,0.13,

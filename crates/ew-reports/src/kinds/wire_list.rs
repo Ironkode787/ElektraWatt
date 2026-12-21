@@ -497,16 +497,27 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
     if let Some(note) = multi_level_deck_note(q) {
         out.push(note);
     }
-    let site_wire = any(&|r| r.wire.core.is_none() && r.flags.field);
-    let site_tube = q.get::<ew_derive::TubeRows>(()).iter().any(|t| t.site);
-    match (site_wire, site_tube) {
-        (true, true) => out.push(selecting(key!("read-site")).with("what", "both")),
-        (true, false) => out.push(selecting(key!("read-site")).with("what", "wires")),
-        (false, true) => out.push(selecting(key!("read-site")).with("what", "tubes")),
-        (false, false) => {}
+    if let Some(what) = cut_on_site(q) {
+        out.push(selecting(key!("read-site")).with("what", what));
     }
     out.push(text!("read-order"));
     out
+}
+
+/// What of the project is cut on site, an end of it outside the cabinet: the word the sentences that say so choose by
+/// (`wires`, `tubes`, `both`), `None` for nothing.
+pub(super) fn cut_on_site(q: &Q) -> Option<&'static str> {
+    let wire = q
+        .get::<ew_derive::WireRecordSet>(())
+        .iter()
+        .any(|r| r.wire.core.is_none() && r.flags.field);
+    let tube = q.get::<ew_derive::TubeRows>(()).iter().any(|t| t.site);
+    match (wire, tube) {
+        (true, true) => Some("both"),
+        (true, false) => Some("wires"),
+        (false, true) => Some("tubes"),
+        (false, false) => None,
+    }
 }
 
 /// Which side of a strip's terminals is which (doc 13 §3.1), for each strip with terminals of the cabinet the package

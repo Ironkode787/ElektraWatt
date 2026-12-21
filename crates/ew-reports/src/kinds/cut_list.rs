@@ -12,6 +12,7 @@ use ew_units::Dec3;
 
 use super::conn::{measured_cell, ml_cell, put, wire_type_cell, words_cell};
 use super::parts::part_number_cell;
+use super::wire_list::cut_on_site;
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::{in_languages, selecting};
@@ -59,7 +60,11 @@ impl ReportKindDef for CutList {
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let mut set = RowSet::new(self.columns());
         let groups = ew_derive::cut_rows(q);
-        let head: Vec<Text> = allowance_note(q, &groups).into_iter().collect();
+        let mut head = Vec::new();
+        if let Some(what) = cut_on_site(q) {
+            head.push(selecting(key!("list-cut-left-out")).with("what", what));
+        }
+        head.extend(allowance_note(q, &groups));
         set.rows.extend(head_rows(set.columns.len(), &head));
         for (group, rows) in groups {
             if rows.is_empty() {
@@ -117,7 +122,11 @@ impl ReportKindDef for TubeCutList {
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let mut set = RowSet::new(self.columns());
         let groups = ew_derive::cut_rows(q);
-        let head: Vec<Text> = allowance_note(q, &groups).into_iter().collect();
+        let mut head = Vec::new();
+        if q.get::<ew_derive::TubeRows>(()).iter().any(|t| t.site) {
+            head.push(selecting(key!("list-cut-left-out")).with("what", "tubes"));
+        }
+        head.extend(allowance_note(q, &groups));
         set.rows.extend(head_rows(set.columns.len(), &head));
         for (group, rows) in groups {
             if group == CutGroup::Tubes {

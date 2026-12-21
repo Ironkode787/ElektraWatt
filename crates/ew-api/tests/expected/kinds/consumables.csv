@@ -1,4 +1,5 @@
 row,Part number,Description,For,Quantity,Unit,Manufacturer,Order number,Counted from
+heading,"Wires with an end outside the cabinet are laid on site: their lengths, and what their ends outside the cabinet take, are not counted here. The wire list names them.",,,,,,,
 heading,Wire,,,,,,,
 data,EW-GEN-WIRE-0.75-BK,"Single-core wire 0.75 mm², fine-stranded, black",2 wires,2.6,m,Generic,,"2 wires, lengths summed"
 data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",12 wires,7.11,m,Generic,,"12 wires, lengths summed"
