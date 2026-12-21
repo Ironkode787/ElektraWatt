@@ -940,6 +940,8 @@ drive-details-stand = { $p0 ->
         [one] { $p1 } staat in { $p2 }
        *[other] { $p1 } staan in { $p2 }
     }
+# Waar de onderdelen staan, dan wat het ventiel verliest.
+drive-details-and-then = { $p0 }. { $p1 }
 drive-details-used = { $p0 } komt in gebruik
 drive-details-used-text = { $p0 } komt in gebruik; zijn functietekst { $p1 } vervalt
 drive-details-text = De functietekst { $p1 } van { $p0 } vervalt

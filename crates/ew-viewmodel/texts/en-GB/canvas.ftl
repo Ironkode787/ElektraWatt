@@ -993,6 +993,8 @@ drive-details-stand = { $p0 ->
         [one] { $p1 } stands in { $p2 }
        *[other] { $p1 } stand in { $p2 }
     }
+# Where the pieces stand, then what the valve loses.
+drive-details-and-then = { $p0 }. { $p1 }
 drive-details-used = { $p0 } becomes used
 drive-details-used-text = { $p0 } becomes used; its function text { $p1 } goes
 drive-details-text = The function text { $p1 } of { $p0 } goes

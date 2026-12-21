@@ -365,7 +365,7 @@ rows), Jobs (§6.19 and §6.25), History (§6.24) and Preview (§6.23).
 **A card with fields** (the Drive card, [11](11-drive-cylinder.md) §7.1): under the header row and the lead, its fields
 stand in two columns of rows, each 480 px wide at most with `space.6` between them: a label in `type.small`
 `color.text.secondary`, `size.dialog.label` wide, then its control, `size.control` high. The left column holds the
-Actuator list, Extends with (a segmented control, §6.20), Function, and Cycles per minute beside Load on one row; the
+Actuator list, Extends with (a segmented control, §6.20), Function, Location, and Cycles per minute beside Load on one row; the
 right column Speed, three picture tiles 112 × 56 px with the word under each (the chosen one with a 2-px
 `color.accent` border, a greyed one at 40 % with its reason as tooltip), its part list under them, then Sensors (a
 segmented control) and Sensor part. Details follow under both columns. At 1920 × 1080 the card shows whole in the

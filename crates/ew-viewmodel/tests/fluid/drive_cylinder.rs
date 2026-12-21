@@ -122,7 +122,7 @@ fn the_location_chosen_on_the_card_is_the_columns() {
     failed(&mut s, "fluid.drive_set", json!({ "location": "+NONE" }));
     assert_eq!(shown(&card(&s)).as_deref(), Some("+FLD"));
     // The Details say where the pieces stand while that is not the page's own location, +CAB.
-    let stands = |s: &ShellModel| s.preview_pane().notices().iter().any(|n| n.words().ends_with(" stand in +FLD"));
+    let stands = |s: &ShellModel| s.preview_pane().notices().iter().any(|n| n.words().contains(" stand in +FLD"));
     done(&mut s, "fluid.drive_set", json!({ "speed": "flow_controls" }));
     assert!(stands(&s));
     done(&mut s, "fluid.drive_set", json!({ "location": "+CAB" }));
@@ -417,10 +417,11 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
     );
     // Where the pieces stand (rule 20), the page's own location being another; a sensor stands where its cylinder does.
     assert!(
-        en[1].ends_with(" stand in +FLD") && en[1].contains(" and -") && !en[1].contains("-201B"),
+        en[1].ends_with(&format!(" stand in +FLD. The function text Spare of {SPARE} goes"))
+            && en[1].contains(" and -")
+            && !en[1].contains("-201B"),
         "{en:?}"
     );
-    assert_eq!(en[2], format!("The function text Spare of {SPARE} goes"));
     assert!(!en.iter().any(|l| l.starts_with("Added")), "{en:?}");
     done(&mut s, "view.language", json!({ "value": "nl" }));
     let nl = details(&s);
@@ -428,8 +429,10 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
         nl[0].starts_with("Voegt -") && nl[0].contains(" (ingetrokken) en -") && nl[0].ends_with(") toe"),
         "{nl:?}"
     );
-    assert!(nl[1].ends_with(" staan in +FLD"), "{nl:?}");
-    assert_eq!(nl[2], format!("De functietekst Spare van {SPARE} vervalt"));
+    assert!(
+        nl[1].ends_with(&format!(" staan in +FLD. De functietekst Spare van {SPARE} vervalt")),
+        "{nl:?}"
+    );
     done(&mut s, "view.language", json!({ "value": "en" }));
     done(&mut s, "preview.cancel", json!({}));
 
@@ -444,7 +447,9 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
     let q4 = select(&mut s, SPARE_2);
     done(&mut s, "fluid.drive", json!({ "valve": q4 }));
     assert!(
-        details(&s).contains(&format!("{SPARE_2} becomes used; its function text Spare goes")),
+        details(&s)
+            .iter()
+            .any(|d| d.ends_with(&format!(". {SPARE_2} becomes used; its function text Spare goes"))),
         "{:?}",
         details(&s)
     );

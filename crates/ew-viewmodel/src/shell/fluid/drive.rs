@@ -936,7 +936,8 @@ impl Area<State> {
             adds.push(strings::counted(crate::count_key!("drive-details-tubes"), *n, vec![words]).into());
         }
         let mut details = vec![strings::keyed(key!("drive-details-adds"), vec![list(adds)])];
-        details.extend(made.stands.as_ref().map(|(tags, location)| {
+        // Where the pieces stand and what the valve loses, on one line: the card shows whole at 1920 × 1080.
+        let stands = made.stands.as_ref().map(|(tags, location)| {
             let n = tags.len();
             let tags = list(tags.iter().map(Into::into).collect());
             strings::counted(
@@ -944,18 +945,24 @@ impl Area<State> {
                 n,
                 vec![tags, location.into()],
             )
-        }));
-        details.extend(
-            made.valve
-                .as_ref()
-                .map(|(tag, used, text)| match (used, text.is_empty()) {
-                    (true, true) => strings::keyed(key!("drive-details-used"), vec![tag.into()]),
-                    (true, false) => {
-                        strings::keyed(key!("drive-details-used-text"), vec![tag.into(), text.into()])
-                    }
-                    (false, _) => strings::keyed(key!("drive-details-text"), vec![tag.into(), text.into()]),
-                }),
-        );
+        });
+        let loses = made
+            .valve
+            .as_ref()
+            .map(|(tag, used, text)| match (used, text.is_empty()) {
+                (true, true) => strings::keyed(key!("drive-details-used"), vec![tag.into()]),
+                (true, false) => {
+                    strings::keyed(key!("drive-details-used-text"), vec![tag.into(), text.into()])
+                }
+                (false, _) => strings::keyed(key!("drive-details-text"), vec![tag.into(), text.into()]),
+            });
+        details.extend(match (stands, loses) {
+            (Some(a), Some(b)) => Some(strings::keyed(
+                key!("drive-details-and-then"),
+                vec![a.into(), b.into()],
+            )),
+            (a, b) => a.or(b),
+        });
         details
     }
 }
