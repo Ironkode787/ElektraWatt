@@ -803,7 +803,7 @@ fn the_io_list_round_trips_by_id_and_by_point() {
 fn every_table_navigator_exports_and_the_others_are_refused() {
     let t = Tmp::new("ew-tables");
     let p = t.sample("sample.ew");
-    for kind in ew_api::output::TABLE_NAVIGATORS {
+    for kind in ew_api::output::NavKind::ALL.into_iter().filter(|k| k.has_table()) {
         let word = kind.word();
         let run = args([&"export", &"table", &word, &p, &"--format", &"xlsx"]);
         let file = format!("{word}.xlsx");
@@ -817,14 +817,12 @@ fn every_table_navigator_exports_and_the_others_are_refused() {
         assert_eq!(table, Some(format!("nav:{word}")), "{word}");
     }
     let usage = "\n\nUsage: ew export table [OPTIONS] <navigator> [project-dir]\n\nFor more information, try '--help'.\n";
-    let o = t.ew(&args([&"export", &"table", &"macros", &p]));
+    let o = t.ew(&args([&"export", &"table", &"messages", &p]));
     assert_eq!(o.status.code(), Some(2));
-    assert_eq!(
-        stderr(&o),
-        format!(
-            "error: unknown navigator `macros` (the table navigators are: pages, devices, connections, strips, \
-             cables, plc, potentials, ips, structure, parts, blocks, unplaced){usage}"
-        )
+    let said = stderr(&o);
+    assert!(
+        said.starts_with("error: unknown navigator `messages` (the table navigators are: pages, ") && said.ends_with(usage),
+        "{said}"
     );
     let o = t.ew(&args([
         &"export", &"table", &"devices", &p, &"--strip", &"-X1021",

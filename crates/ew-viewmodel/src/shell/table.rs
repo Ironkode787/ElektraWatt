@@ -955,7 +955,7 @@ impl Frame {
         let kind = or_return!(self.open_kind(p));
         // The Messages pane's rows are read-only findings with their own
         // header, detail block and quick-fix card, so it has no table mode.
-        if kind == NavKind::Messages {
+        if !kind.has_table() {
             return failed(key!("error-nav-no-table"), &[kind.word()]);
         }
         let now = self.generic(kind).is_some_and(|n| n.table_mode.is_some());

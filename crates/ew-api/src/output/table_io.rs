@@ -6,7 +6,7 @@
 //! ([`Session::table_import`]), its changed cells compiled by table mode's own rule ([`super::table_edit::compile`]) into
 //! one `fields.set_many` ([`Session::apply_table_import`]).
 //!
-//! **Tables and keys**: `nav:<word>` for the twelve table navigators ([`TABLE_NAVIGATORS`]),
+//! **Tables and keys**: `nav:<word>` for every navigator that has a table ([`NavKind::has_table`]),
 //! `nav:strips/<strip uuid>` for one strip's rows; the report tables of `ew export` (`block:<uuid>`, `kind:<name>`,
 //! `kind:parts_summary/<mode>`); `sql` is never imported. A navigator table is every table row in node order with every
 //! column; its rows' IDs are the node keys.
@@ -47,23 +47,6 @@ use super::table_edit::{
 };
 use crate::{AnyCommand, CmdError, Receipt, Session, Submit};
 
-/// The navigators whose tables a round trip exports, in [`NavKind::ALL`]'s order: not the
-/// macros, libraries or messages.
-pub const TABLE_NAVIGATORS: [NavKind; 12] = [
-    NavKind::Pages,
-    NavKind::Devices,
-    NavKind::Connections,
-    NavKind::Strips,
-    NavKind::Cables,
-    NavKind::Plc,
-    NavKind::Potentials,
-    NavKind::Ips,
-    NavKind::Structure,
-    NavKind::Parts,
-    NavKind::Blocks,
-    NavKind::Unplaced,
-];
-
 /// The editable columns of `io_list`: (column key, route kind, route path), the PLC navigator's routes, the target
 /// being the row's channel.
 pub const IO_LIST_ROUTES: [(&str, &str, &str); 6] = [
@@ -101,7 +84,11 @@ impl fmt::Display for TableError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             TableError::UnknownNavigator(word) => {
-                let words: Vec<&str> = TABLE_NAVIGATORS.iter().map(|k| k.word()).collect();
+                let words: Vec<&str> = NavKind::ALL
+                    .iter()
+                    .filter(|k| k.has_table())
+                    .map(|k| k.word())
+                    .collect();
                 write!(
                     f,
                     "unknown navigator `{word}` (the table navigators are: {})",
@@ -412,7 +399,7 @@ fn parse_key(key: &str) -> Result<TableKey, TableError> {
                 .map_err(|_| TableError::UnknownTable(key.to_owned()));
         }
         return NavKind::from_word(rest)
-            .filter(|k| TABLE_NAVIGATORS.contains(k))
+            .filter(|k| k.has_table())
             .map(TableKey::Nav)
             .ok_or_else(|| TableError::UnknownNavigator(rest.to_owned()));
     }
@@ -453,7 +440,7 @@ impl Session {
     /// [`TableError::AmbiguousStrip`] for a strip tag that names no strip or two.
     pub fn navigator_table_key(&self, word: &str, strip: Option<&str>) -> Result<String, TableError> {
         let kind = NavKind::from_word(word)
-            .filter(|k| TABLE_NAVIGATORS.contains(k))
+            .filter(|k| k.has_table())
             .ok_or_else(|| TableError::UnknownNavigator(word.to_owned()))?;
         let Some(tag) = strip else {
             return Ok(format!("nav:{}", kind.word()));

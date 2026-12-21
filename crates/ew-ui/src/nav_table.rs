@@ -543,15 +543,10 @@ pub(crate) fn chooser(
             let Some(meta) = ew_viewmodel::actions::find(action) else {
                 continue;
             };
-            // Drawn from the action's label and predicate, disabled with its reason as the tooltip (doc 16a §6.1).
-            let reason = meta.enabled_now(shell).err().map(|r| strings::render(&r));
-            let response = crate::components::button(
-                ui,
-                crate::components::Kind::Secondary,
-                meta.label(),
-                reason.as_deref(),
-                0.0,
-            );
+            // Always pressable: the click gives this table the focus, which its action reads, and a refusal is then
+            // said in words; the predicate judged by the focus of the moment would grey them for another table's sake.
+            let response =
+                crate::components::button(ui, crate::components::Kind::Secondary, meta.label(), None, 0.0);
             if response.clicked() {
                 events.push(Event::Action(
                     "ui.focus",

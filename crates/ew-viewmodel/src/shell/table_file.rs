@@ -18,8 +18,8 @@ use std::path::PathBuf;
 
 use ew_api::commands::{Command as _, SetManyFields};
 use ew_api::output::{
-    CsvOptions, ImportTableOptions, NavKind, NavRole, Preset, TABLE_NAVIGATORS, Table, TableImportError,
-    TableRow, with_base_digest,
+    CsvOptions, ImportTableOptions, NavKind, NavRole, Preset, Table, TableImportError, TableRow,
+    with_base_digest,
 };
 use ew_api::{AnyCommand, Submit};
 use serde_json::{Map, Value};
@@ -85,8 +85,7 @@ impl Frame {
     /// The navigator Export table… and Import table… read, for their predicate and their actions alike:
     /// the focused one when it is in table mode (the Messages pane, focused, too: its action refuses as
     /// `navigator.table` does), else the one navigator shown in table mode (in front in its pane, not behind another
-    /// tab); with several shown and none of them focused, the reason says to click one. A table without a file form is
-    /// refused.
+    /// tab); with several shown and none of them focused, the reason says to click one.
     pub(crate) fn table_file_nav(&self) -> Result<NavKind, Key<'static>> {
         let in_table = |k: NavKind| self.generic(k).is_some_and(|n| n.table_mode().is_some());
         let in_front = |k: NavKind| {
@@ -96,7 +95,7 @@ impl Frame {
             };
             self.layout().shown_in_place_of(pane) == Some(pane)
         };
-        let kind = match self.focused_navigator() {
+        Ok(match self.focused_navigator() {
             Some(k) if k == NavKind::Messages || in_table(k) => k,
             _ => {
                 let pages = self.pages_table.is_some().then_some(NavKind::Pages);
@@ -111,11 +110,7 @@ impl Frame {
                     _ => return Err(key!("reason-table-which")),
                 }
             }
-        };
-        if kind != NavKind::Messages && !TABLE_NAVIGATORS.contains(&kind.source()) {
-            return Err(key!("reason-table-no-file"));
-        }
-        Ok(kind)
+        })
     }
 
     /// The navigator whose table the two actions read ([`Frame::table_file_nav`]); the Messages pane refuses as
@@ -148,7 +143,9 @@ impl Frame {
         };
         let key = match strip {
             Some(id) => format!("nav:strips/{id}"),
-            None => format!("nav:{}", kind.source().word()),
+            // The navigator's own table, whose rows these are (the fluid navigator's tube rows are not the tube
+            // table's).
+            None => format!("nav:{}", kind.word()),
         };
         let row_keys = rows
             .iter()
@@ -282,6 +279,13 @@ impl Frame {
     /// view's key) and opens the import's card in the Preview tab; nothing is committed until its Apply.
     pub(crate) fn act_import_table(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.file_table_kind());
+        // A table without one editable column has nothing a file could change.
+        if ew_api::output::navigator_columns(kind)
+            .iter()
+            .all(|c| c.route.is_none())
+        {
+            return Outcome::refused(key!("reason-table-nothing-to-import"));
+        }
         let path = match string_param(p, "path") {
             Err(e) => return e,
             Ok(Some(path)) => PathBuf::from(path),

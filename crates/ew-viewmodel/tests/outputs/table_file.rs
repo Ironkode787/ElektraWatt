@@ -899,9 +899,9 @@ fn focus_brings_a_navigator_behind_another_tab_forward() {
     shell.shutdown();
 }
 
-/// The Macros navigator in table mode, focused, refuses Export table with its reason, whole.
+/// A table without one editable column (Macros) is written to a file and refuses an import in words, before any dialog.
 #[test]
-fn a_table_without_a_file_form_refuses_its_export() {
+fn a_table_without_an_editable_column_exports_and_refuses_an_import() {
     let tmp = Tmp::new("tfm");
     let mut shell = tmp.sample_in(Mode::Headless, true, "102");
     done(&mut shell, "navigator.show", json!({"kind": "macros"}));
@@ -916,12 +916,13 @@ fn a_table_without_a_file_form_refuses_its_export() {
         json!({"area": "navigator", "kind": "macros"}),
     );
     let out = tmp.0.join("m.xlsx");
-    let reason = refused(&mut shell, "navigator.export_table", json!({"path": text(&out)}));
+    done(&mut shell, "navigator.export_table", json!({"path": text(&out)}));
+    assert!(out.exists());
+    let reason = refused(&mut shell, "navigator.import_table", json!({}));
     assert_eq!(
         ew_viewmodel::strings::text(ew_viewmodel::strings::Key::run_time(reason)),
-        "This table cannot be written to a file; copy its cells instead"
+        "No column of this table can be changed by a file; Export table… writes it out"
     );
-    assert!(!out.exists(), "no file");
     shell.shutdown();
 }
 
@@ -1075,4 +1076,41 @@ fn an_export_proposes_its_own_name() {
     let prompt = shell.take_prompt().expect("the save dialog");
     assert_eq!(prompt.file_name.as_deref(), Some("SAMPLE-E drawings.pdf"));
     shell.shutdown();
+}
+
+/// Every navigator that has a table writes the rows it shows, the fluid tables, the bus and the PLC grid among them
+/// (Export table… was dead there).
+#[test]
+fn every_table_on_show_writes_its_rows() {
+    let tmp = Tmp::new("table-every");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    let limits = ew_api::catalog::table_limits();
+    for kind in NavKind::ALL.into_iter().filter(|k| k.has_table()) {
+        let word = kind.word();
+        done(&mut s, "navigator.show", json!({"kind": word}));
+        done(&mut s, "navigator.table", json!({"kind": word, "on": true}));
+        done(&mut s, "ui.focus", json!({"area": "navigator", "kind": word}));
+        let path = tmp.dir().join(format!("{word}.csv"));
+        done(
+            &mut s,
+            "navigator.export_table",
+            json!({"path": text(&path), "preset": "excel-en"}),
+        );
+        let bytes = std::fs::read(&path).unwrap();
+        let sheet = ew_api::output::sheet::read_sheet(&bytes, ew_api::catalog::SourceFormat::Csv, None, &limits).unwrap();
+        let shown = {
+            let n = s.nav(kind).unwrap_or_else(|| panic!("{word}"));
+            let t = n.table().unwrap_or_else(|| panic!("{word}"));
+            n.visible().iter().filter(|r| t.nodes[r.node as usize].table_row).count()
+        };
+        assert_eq!(sheet.rows.len(), shown, "{word}");
+        // The sample holds rows for these.
+        if matches!(
+            kind,
+            NavKind::PlcGrid | NavKind::Bus | NavKind::Fluid | NavKind::Tubes | NavKind::Media | NavKind::Air | NavKind::Actuators
+        ) {
+            assert!(shown > 0, "{word}");
+        }
+    }
+    s.shutdown();
 }

@@ -101,6 +101,32 @@ fn a_round_trip_applies_in_one_undo_step() {
     );
 }
 
+/// The fluid navigator's table (its rows the tube rows of its tree) comes back: a length changed in the file is the
+/// tube's length, as the tube table reads it.
+#[test]
+fn the_fluid_navigators_table_round_trips() {
+    let mut session = crate::common::sample();
+    let key = session.navigator_table_key("fluid", None).unwrap();
+    let table = session.table_export(&key).unwrap();
+    let tag = column(&table, "tag")[0].clone();
+    let mut file = table.clone();
+    let length = file.columns.iter().position(|c| c.key == "length").unwrap();
+    file.rows[0].cells[length] = TableCell::Text("1234".to_owned());
+    let csv = table_csv(&file, &CsvOptions::preset(Preset::ExcelEn));
+    let options = ImportTableOptions {
+        table: Some(key),
+        ..ImportTableOptions::default()
+    };
+    let import = session.table_import(csv.as_bytes(), &options).unwrap();
+    session
+        .apply_table_import(&import, Submit::from(Origin::Gui))
+        .unwrap()
+        .expect("a receipt");
+    let tubes = session.table_export("nav:tubes").unwrap();
+    let at = column(&tubes, "tag").iter().position(|t| *t == tag).unwrap();
+    assert_eq!(column(&tubes, "length")[at], "1.234 m");
+}
+
 /// The refusals of a round trip as whole texts; a file over the reader's limit is refused unread.
 #[test]
 fn the_round_trip_refuses_in_words() {
@@ -124,10 +150,10 @@ fn the_round_trip_refuses_in_words() {
         refusal(csv.as_bytes(), Some("sql")),
         "an `ew sql` result is never imported: import a table that `ew export table` or `ew export report` wrote"
     );
-    assert_eq!(
-        refusal(csv.as_bytes(), Some("nav:macros")),
-        "unknown navigator `macros` (the table navigators are: pages, devices, connections, strips, cables, plc, \
-         potentials, ips, structure, parts, blocks, unplaced)"
+    let unknown = refusal(csv.as_bytes(), Some("nav:messages"));
+    assert!(
+        unknown.starts_with("unknown navigator `messages` (the table navigators are: pages, "),
+        "{unknown}"
     );
     let golden = table_csv(&table, &CsvOptions::preset(Preset::Ew));
     assert_eq!(

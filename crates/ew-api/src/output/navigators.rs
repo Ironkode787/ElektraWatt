@@ -193,6 +193,12 @@ impl NavKind {
         }
     }
 
+    /// Whether the kind has a table, which Export table…, Import table…, `ew export table` and `ew import table` take:
+    /// every kind but the message panel, whose rows are findings (`ew check` writes those).
+    pub fn has_table(self) -> bool {
+        self != NavKind::Messages
+    }
+
     /// The kind of a word.
     pub fn from_word(w: &str) -> Option<NavKind> {
         NavKind::ALL.into_iter().find(|k| k.word() == w)

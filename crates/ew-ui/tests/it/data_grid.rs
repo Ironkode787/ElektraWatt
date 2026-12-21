@@ -1036,10 +1036,10 @@ fn the_scroll_handle_is_a_quiet_boundary_not_the_text_colour() {
     }
 }
 
-/// The Columns menu draws Export table… and Import table… from their predicates: enabled while the strips
-/// table is the one shown, disabled once a second table shows and neither is focused (the predicate's refusal).
+/// Export table… and Import table… of a table's Columns menu can be pressed also while a second table shows and neither
+/// is focused: the click gives this table the focus. The commands of the menu bar, which name no table, still refuse.
 #[test]
-fn export_and_import_table_follow_their_predicates() {
+fn export_and_import_table_of_a_columns_menu_are_of_its_table() {
     let tmp = Tmp::new();
     let mut h = strips(&tmp);
     h.get_by_label("Columns").click();
@@ -1067,7 +1067,7 @@ fn export_and_import_table_follow_their_predicates() {
         .click();
     settle(&mut h);
     for name in ["Export table…", "Import table…"] {
-        assert!(h.get_by_label(name).accesskit_node().is_disabled(), "{name}");
+        assert!(!h.get_by_label(name).accesskit_node().is_disabled(), "{name}");
     }
     h.state_mut().shell_mut().shutdown();
 }

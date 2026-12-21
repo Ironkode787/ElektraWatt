@@ -1881,9 +1881,7 @@ impl TableCli {
     /// How the table is written: the navigator and the strip are refused first, in the round trip's words.
     pub(super) fn row_format(&self) -> Result<RowFormat, clap::Error> {
         let path = &["export", "table"];
-        if ew_api::output::NavKind::from_word(&self.navigator)
-            .is_none_or(|k| !ew_api::output::TABLE_NAVIGATORS.contains(&k))
-        {
+        if ew_api::output::NavKind::from_word(&self.navigator).is_none_or(|k| !k.has_table()) {
             return Err(usage_error(
                 path,
                 ew_api::output::TableError::UnknownNavigator(self.navigator.clone()),

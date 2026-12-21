@@ -26,6 +26,8 @@ table <navigator>` writes a navigator's table unfiltered (`--strip` for one stri
 CSV defaults to the `ew` preset, which has no `id` column, so a round-trip CSV takes `excel-nl`, `excel-en` or
 `rfc4180`; every preset is UTF-8. The window's Export table… writes the shown rows and columns of a
 navigator in table mode as a job, the `id` column and the `_ew` sheets always kept, so the file re-imports.
+Every navigator with a table takes part, in the window and in `ew export table` (all of them but the message panel);
+Import table… on a table without one editable column refuses in words.
 
 ### 8.2 Re-import
 
