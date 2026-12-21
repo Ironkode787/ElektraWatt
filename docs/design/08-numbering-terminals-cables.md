@@ -240,10 +240,51 @@ does not name deleted (as `edit.delete`), and the length typed set (`cable.lengt
 the cable as it was. A typed tag of another existing cable puts the wires in that cable. New cable… and Connect cores… stay in the menu. A wire's
 Properties name its cable and core in its Kind row (`-1W1 BN`).
 
+**A device's lead in the Cable form.** Where every selected wire ends on one device that is no terminal, at a pin named
+by a conductor's colour (a sensor's BN, BK and BU), the wires are that device's lead (§7.3), and the form opens on it:
+- each wire takes the core of its pin's colour, by the core's colour, not its name (EW-GEN-CBL-29's brown L+ goes to
+  BN); a written type of as many cores as there are such wires has the pins' colours as its cores, so `3x0.25` is BN BK
+  BU here, not BN BK GY;
+- **Pre-assembled** ("Voorgemonteerd"), a tick of the form under Length, is ticked; on any other selection it stands as
+  the cable has it, or off;
+- the type, the length and the tick are proposed from the first of these there is: the cable that belongs (§7.3) to
+  another device of the same part, the last by tag; the cable among the accessories of the device's part (Goes with it),
+  ticked. So the first sensor's lead is typed and every further one is Apply.
+
+Apply stores the tick in the same step (`cable.apply {pre_assembled?}`), and the cable's row Pre-assembled in Properties
+changes it afterwards.
+
 ### 7.3 Pre-assembled cables
 
-The NEBU-G78W5-K-2-N-LE5 part declares a 7/8" socket on end B with a pin per core (BK 1, BU 2, GNYE 3, WH 4, BN 5,
-▲U-18), an open end A and a fixed length (2 m, ▲) (FR-CBL-013).
+**What one is.** A cable is **pre-assembled** when its maker made its ends: a lead moulded on a sensor, a connecting
+cable with a plug, a patch cable. One reading, `ew_derive::pre_assembled(cable)`: its row Pre-assembled is ticked
+(`Cable.pre_assembled`), or its length is its part's (`FromPart`, "from part" typed as its length). Nothing else is
+asked (not its part, its colours or its ends), and everything the lists and the checks do otherwise with such a cable
+follows from it:
+
+1. **It is not cut.** The cut list leaves it out ([13](13-workshop-lists.md) §9.3). It has a length as any cable, typed
+   or its part's, and EW-CORE-033 asks for it.
+2. **The device it belongs to** (`ew_derive::lead_device`) is the one device, no terminal, at which all its connected
+   cores end; of two such, the one outside the cabinet the other stands in ([12-3d](12-3d-routing-thermal.md) §8.2);
+   else it belongs to none. The end there is the maker's: nothing is put on it and it takes no marker (treatment
+   `External`, printed `—`, [13](13-manufacturing-outputs.md) §4.1). Its other end is landed as any core's.
+3. **Without a part it comes with the device it belongs to**, as a moulded lead does: EW-CORE-041 asks no part of it,
+   and where a list prints a cable's part it says "comes with -201B1" ("hoort bij -201B1"). **With a part** it is
+   ordered as one: the parts list counts it, and the cable among the accessories of its device's part is not counted
+   beside it ([07](07-concepts.md) §2.5). One without a part that belongs to no device is asked for its part, as any
+   cable is.
+4. **No gland is asked for it** unless a person chooses one ([12](12-placement-pages.md) §3.9).
+5. **Its colours are its maker's:** EW-POT-005 does not judge its cores. A sensor's blue is its 0 V (IEC 60947-5-2,
+   verify), and no other core of the lead could take it.
+
+A project made before holds no tick unless a person set one, so its cables read as they did; one whose length is
+"from part" is no longer asked for a gland. An example: -201B1's lead, `3x0.25`, 2 m, ticked. The Cables panel and the
+cable overview list -104W2 from -X1041 to +FLD-201B1, "comes with -201B1", 2 m; the wire list has its cores BN, BK and
+BU with a ferrule at -X1041 and `—` at -201B1; the cut list, the parts list and the glands do not name it; the release
+check has nothing to say of it.
+
+**With a pin map.** The NEBU-G78W5-K-2-N-LE5 part declares a 7/8" socket on end B with a pin per core (BK 1, BU 2, GNYE
+3, WH 4, BN 5, ▲U-18), an open end A and a fixed length (2 m, ▲) (FR-CBL-013).
 
 - EW-CORE-035 reports a core whose end-B CP designation differs from the part's pin.
 - The research note says common 7/8" practice is 1 BK, 2 BU, 3 GNYE, 4 BN, 5 WH (D-17, unverified). If vendor data
@@ -297,6 +338,13 @@ unverified (IEC 60364-5-52 informative), so the table ships with `verified = fal
 - **External end.** A cable end may be an external reference (FR-CBL-015): the supply cable -101W1 runs
   from `+J-E-206` to 1X1. Wires to an external connection point that are not cores of a cable produce EW-CORE-034,
   one finding per external reference (EF-07).
+- **Field wires in no cable.** So do single wires that leave a cabinet to a device of the project (a site end,
+  [13](13-manufacturing-outputs.md) §2.1): without a cable the fitter on site has loose wires with no tag, no type and
+  no length. One finding per pair of devices, a terminal by its strip: "the wires from -X1041 to +FLD-201B1 are in no
+  cable: 104.9, 104.10 and 104.13; make them the cores of one" / "de draden van -X1041 naar +FLD-201B1 zitten in geen
+  kabel: 104.9, 104.10 en 104.13; maak er de aders van een kabel van". Its fix **Make a cable of them…** ("Maak er een
+  kabel van…") opens the Cable form on them (§7.2). A pair joined by one protective conductor alone is not named: an
+  earth conductor runs on its own.
 
 The cable diagram (FR-REP-012) and the cable overview (FR-REP-013) on folio 906 are one report kind,
 `cable_overview_diagrams` of `crates/ew-reports/src/kinds/cable_overview.rs`, whose head names its rows and columns:
@@ -325,7 +373,7 @@ p = prevent and r = release.
 | EW-POT-002 | PELV potential without exactly one 0 V–PE bond; SELV potential with any | FR-CHK-028 | o r | error |
 | EW-POT-003 | FE-role CP on a PE potential without an FePe bond | FR-CHK-030 | o r | warning |
 | EW-POT-004 | GNYE on a non-PE potential (bond wires exempt) | FR-CHK-031 | o r | error |
-| EW-POT-005 | Exact code BU on a non-N conductor in a project with an N potential | FR-CHK-031 | o r | warning |
+| EW-POT-005 | Exact code BU on a non-N conductor in a project with an N potential; a pre-assembled cable's core is its maker's and not judged (§7.3) | FR-CHK-031 | o r | warning |
 | EW-POT-006 | PE cross-section below the sizing table for its associated line conductors | FR-CHK-020 | o r | error |
 | EW-POT-007 | PE continuity to the main PE point through wires, bridges, rails, carriers (1.0) | FR-CHK-029 | f r | error |
 | EW-POT-008 | More than one PE potential in one location (PE island), or a rail-bonded terminal without a location in a project with two or more own locations (with at most one, the terminal belongs to the implicit main location, §3.7) | FR-CHK-055 | o r | warning |
@@ -350,7 +398,7 @@ p = prevent and r = release.
 | EW-CORE-031 | Core colour not an IEC 60757 or profile code; a prevent rule, so only a lenient import stores a foreign code such as "BR", with the quick fix "use BN" | FR-CHK-032 | p o r | error |
 | EW-CORE-032 | Core differs from the cable part's core definition | FR-CHK-032 | o r | warning |
 | EW-CORE-033 | Cable without length (blocks release) | FR-CHK-033 | o r | warning (release: error) |
-| EW-CORE-034 | External connection without a cable | FR-CHK-033 | o r | warning |
+| EW-CORE-034 | External connection without a cable: the wires of an external point, and the single wires from a cabinet to a device outside it, per pair of devices (§7.7) | FR-CHK-033 | o r | warning |
 | EW-CORE-035 | Pre-assembled core on a pin other than the part's pin map | FR-CHK-056 | o r | warning |
 | EW-CORE-036 | Core assigned to two wires, or more assignments than cores (invariant CI-05) | FR-CBL-003, FR-CBL-011 | p o | error |
 | EW-CORE-037 | Shield connected at neither end | FR-CBL-007 | o | warning |

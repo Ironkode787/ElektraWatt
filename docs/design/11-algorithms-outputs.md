@@ -615,8 +615,11 @@ The actuator list is `actuator_rows()` of `ew-derive`, the report kind `actuator
 "Actuatorenlijst"), a report block like the tube list's, and the Actuator table's rows. An input cell prints the
 address alone ("I0.3"); a sensor without one prints "not connected". How the signal gets there is a column of its
 own per end, **Retracted connected through** and **Extended connected through** ("In aangesloten via", "Uit
-aangesloten via"): "plugged into -201K1" ("ingestoken in -201K1") for a plugged sensor, the terminals its electrical
-symbol's wires land on, strip by strip in drawn order, for a wired one ("through -X1041:3,4,5", "via -X1041:3,4,5"),
+aangesloten via"): "plugged into -201K1" ("ingestoken in -201K1") for a plugged sensor, with its connecting cable
+where the sensor's part names one ("plugged into -201K1 with SC-M8-5", "ingestoken in -201K1 met SC-M8-5"), the
+terminals its electrical symbol's wires land on, strip by strip in drawn order, for a wired one ("through
+-X1041:3,4,5", "via -X1041:3,4,5"), its lead before them once it is a cable ("by -104W2 through -X1041:3,4,5", "met
+-104W2 via -X1041:3,4,5"),
 "wired directly" ("rechtstreeks bedraad") where they land on none; offered (`ColumnDef::offered`), so the window's
 Columns and List columns… add them and the CSV always carries them. The sensor's Properties rows keep the place in
 their words ("I0.3 (105-C4)"). A position without a sensor is empty. **Its page prints the columns it printed before

@@ -113,10 +113,20 @@ electrical page and wired through terminals to an input) or **plugged** (into an
    the pointer (`place.pick {function}`); for several sensors the next is on the pointer after each click and the
    HUD counts ("sensor 2 of 12"). The person wires it with the Wire tool; its input is the channel whose **traced**
    target ([10](10-plc-behaviour.md) §3.5) is a function of the sensor. Nothing is stored beyond the drawing and its
-   wires.
+   wires. Those wires are the sensor's **lead**, moulded on it or a connecting cable with a plug, and a lead is a
+   **cable of the project**: it has a tag, its cores and a length, which the Cables panel, the wire list, the cable
+   overview and its labels print. He makes it as any cable, with the Cable form on the wires: the form knows a lead by
+   the sensor's pins, ticks **Pre-assembled** and proposes type and length from the last lead of the same sensor part
+   ([08-numbering-terminals-cables](08-numbering-terminals-cables.md) §7.2, §7.3). EW-CORE-034 names the wires until
+   they are in a cable. The lead is no property of the sensor's part, because its cores land on terminals: every list
+   that names a wire's end treats a core apart already, and a lead beside the cables would need each of them told again.
 7. **Plugged.** **Plug into an input…** lists the free inputs ([10](10-plc-behaviour.md) §3.3, in its order, the
    first chosen; a script that names no input takes the first) and plugs the sensor into the one chosen:
-   `sensor.connect` sets that channel's manual `target` to the sensor's main function. Nothing is drawn.
+   `sensor.connect` sets that channel's manual `target` to the sensor's main function. Nothing is drawn, so the lead
+   to the station's socket has no core on a page and is no cable of the project: a moulded lead comes with the sensor,
+   and a connecting cable is an accessory of the sensor's part (Goes with it, per piece: [07](07-concepts.md) §2.5),
+   which the parts list counts for each sensor and the actuator list names ("plugged into -201K1 with SC-M8-5",
+   [11](11-algorithms-outputs.md) §8.2).
 8. **The sensor's input** is the channel whose target, manual or traced, is a function of the sensor: *plugged* when
    manual, *wired* when traced. A mounted sensor with neither is *not connected* (EW-FL-017).
 9. **Changing way.** Plugged to wired: **Wire instead…** unplugs (one step: "Unplugged -201B2 from I4.1 of -201K1 ·

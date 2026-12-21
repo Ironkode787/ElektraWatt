@@ -518,7 +518,9 @@ For each end the engine reads: the wire's cross-section; its conductor class, `s
 §2.5), else fine-stranded (the assumption of §4.2); the clamp of the end's CP: its kind, how many conductors it takes,
 whether it takes a twin ferrule and its cross-section range (`CpData`); the other wires that land on the same CP; the
 workshop settings; and an end set by hand. An external end (`ext. L1`) is made outside the project: its treatment is
-`External`, printed `—`. A site end (§3.2) gets its treatment like any other; the shop does not make it.
+`External`, printed `—`. So is the end of a pre-assembled cable at the device it belongs to
+([08](08-numbering-terminals-cables.md) §7.3): the maker made it, and nothing is ordered for it. A site end (§3.2) gets
+its treatment like any other; the shop does not make it.
 
 ### 4.2 The rule table
 

@@ -508,7 +508,8 @@ it: an end plate after the last terminal of a strip, the end brackets of a run o
 entry of `accessories` names the accessory part, how many (`qty`, in the accessory's order unit) and per what:
 
 - `unit`: per piece of the part a device uses, or per metre of a part sold by the metre, so a duct's cover is as long
-  as the duct;
+  as the duct; a cable among them (a sensor's connecting cable) is not counted for a device to which a pre-assembled
+  cable of the project belongs ([08](08-numbering-terminals-cables.md) §7.3), since that cable is the connecting cable;
 - `strip`: once per terminal strip whose terminals use the part, standing after the last of those terminals; a
   strip whose terminals of two parts name the same accessory takes it once, after the last terminal that names it;
 - `rail_group`: the end brackets of a run of strips on one rail: one before the run and one after each strip, so k

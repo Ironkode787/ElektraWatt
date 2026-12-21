@@ -21,10 +21,12 @@ reads here.
 | Potential | the potential's name | `L1` / `L1` |
 
 A **core** carries no marker unless the shop sets `mark_cores`: its colour or number and its cable's marker identify it
-at each end, as EN 60204-1 13.2.1 allows. A **jumper** on one device carries none unless the shop sets `mark_jumpers`.
-A marker set by hand ([13](13-manufacturing-outputs.md) §2.3, a text or "none") wins for its end: typed in the From marker or To marker cell of the
-Connections table or the wire's Properties, `—` for none, an empty text for the marking's own. The wire list's marker columns print what each end
-carries; the label engine (§5.3) makes a label of it.
+at each end, as EN 60204-1 13.2.1 allows. The end of a pre-assembled cable at the device it belongs to
+([08](08-numbering-terminals-cables.md) §7.3) carries none in any setting. A **jumper** on one device carries none
+unless the shop sets `mark_jumpers`. A marker set by hand ([13](13-manufacturing-outputs.md) §2.3, a text or "none")
+wins for its end: typed in the From marker or To marker cell of the Connections table or the wire's Properties, `—` for
+none, an empty text for the marking's own. The wire list's marker columns print what each end carries; the label engine
+(§5.3) makes a label of it.
 
 **The wire annotation is not a marker.** A schematic page prints beside a wire its number, cross-section and colours
 where the project's annotation mode asks ([08](08-connections-terminals-cables.md) §4.5): it is drawing notation. A
