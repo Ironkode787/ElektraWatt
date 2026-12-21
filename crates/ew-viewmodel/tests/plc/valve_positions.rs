@@ -7,7 +7,7 @@
 //! fields, the Part and State cells, and a multipin terminal's view. Each terminal is one a person makes here, of the
 //! starter part made in 4 to 24 positions.
 
-use crate::common::{Tmp, click_at, done, failed, grid_point, make_project};
+use crate::common::{Tmp, click_at, done, failed, grid_point, make_project, refused};
 use ew_viewmodel::area::{RackFact, StationCursor, StationKind};
 use ew_viewmodel::ew_api::commands::ValveStateParam;
 use ew_viewmodel::ew_api::output::Uuid;
@@ -458,6 +458,17 @@ fn placing_a_terminal_asks_its_count() {
     })
     .expect("the terminal stores its count");
     assert_eq!(holds(&s, terminal).len(), 8);
+    // The field went with the tool: the refusal says where a placed terminal's count is changed.
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "select.set", json!({"ids": [terminal.to_string()]}));
+    let words = failed(&mut s, "fluid.positions", json!({"text": "12"}));
+    assert!(
+        words.ends_with(" is placed: change its positions at the head of its station view (Positions… on its menu)."),
+        "{words}"
+    );
+    done(&mut s, "select.set", json!({"ids": []}));
+    let reason = refused(&mut s, "fluid.positions", json!({"text": "12"}));
+    assert_eq!(reason, "reason-no-positions-field");
 }
 
 /// Doc 11 §3.2 rule 2 and doc 16a P3: a count the Positions field refuses is said once, under the field: neither the

@@ -745,7 +745,11 @@ impl Area<State> {
             .and_then(|a| a.downcast_mut::<crate::tools::BlackBoxTool>())
             .filter(|t| t.positions_card().is_some());
         let Some(tool) = tool else {
-            return Outcome::refused(key!("reason-no-positions-field"));
+            // The field goes with the tool: say where the count of a placed one is changed (doc 11 §3.2 rule 3).
+            return match self.selected_ranged_terminal() {
+                Some(tag) => failed(key!("error-positions-placed"), &[&tag]),
+                None => Outcome::refused(key!("reason-no-positions-field")),
+            };
         };
         if tool.set_positions(&text) {
             return Outcome::Done;
@@ -757,6 +761,15 @@ impl Area<State> {
             .unwrap_or_default();
         self.said_at(crate::shell::said::Said::ToolField);
         Outcome::Failed { message: why }
+    }
+
+    /// The tag of the one selected device that is a valve terminal of a part made in a range of positions.
+    fn selected_ranged_terminal(&self) -> Option<String> {
+        let [id] = self.selected_devices()[..] else {
+            return None;
+        };
+        let view = self.project_session()?.rack_view(id)?;
+        view.count?.range.map(|_| view.tag)
     }
 }
 

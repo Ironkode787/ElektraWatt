@@ -419,7 +419,8 @@ reason-bind-module-undrawn = The channel's module stands on no schematic page ye
 reason-bind-off-card = The connection point is not on the channel's module: a channel binds a pin of its module or the coil of a valve on it
 reason-no-cards-without-cpu = No PLC module waits for a station: a module is added to a station in its rack, with Rack on the PLC tab
 reason-rack-closed = No station's rack is open: open one with Rack on the PLC tab
-reason-no-positions-field = No valve terminal made in a range hangs on the pointer
+reason-no-positions-field = Type the count while the valve terminal hangs on the pointer; a placed one's positions are changed at the head of its station view (Positions… on its menu)
+error-positions-placed = { $p0 } is placed: change its positions at the head of its station view (Positions… on its menu).
 reason-rack-no-part = No module part is offered: import parts with PLC module data or install a parts library
 reason-line-no-port = The tube ends at no connection point: a medium is defined at a port
 
