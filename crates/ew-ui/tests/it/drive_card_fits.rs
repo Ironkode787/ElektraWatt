@@ -40,7 +40,7 @@ fn the_drive_card_keeps_long_parts_inside_its_lists() {
             // The flow control's number long enough that the Details' line naming it wraps at 1920 × 1080.
             let (cylinder, flow) = (
                 format!("CY-LONG-{run}{big}"),
-                format!("FC-LONG-ORDER-CODE-FOR-THE-LEFT-HAND-CLAMPING-STATION-{run}{big}"),
+                format!("FC-LONG-ORDER-CODE-FOR-THE-LEFT-HAND-CLAMPING-STATION-AT-THE-INFEED-{run}{big}"),
             );
             for (start, number) in [("cylinder", cylinder.as_str()), ("flow", flow.as_str())] {
                 dispatch(&mut h, "parts.new", json!({ "start": start }));
