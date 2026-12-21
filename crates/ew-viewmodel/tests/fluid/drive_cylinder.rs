@@ -103,6 +103,34 @@ fn next_position_places_the_column_and_counts_the_function_on() {
     );
 }
 
+/// Rule 20: the card's Location is that of the cylinders drawn on the page, listed among the project's locations; the
+/// column stands in it. Another one chosen there is the column's and stays through Next position; words that name no
+/// location are refused and change nothing.
+#[test]
+fn the_location_chosen_on_the_card_is_the_columns() {
+    let tmp = Tmp::new("drive-location");
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
+    let q3 = select(&mut s, SPARE);
+    done(&mut s, "fluid.drive", json!({ "valve": q3 }));
+    let shown = |c: &DriveCard| {
+        let now = c.cmd.location.map(|l| l.as_uuid());
+        (c.locations.iter().find(|(id, _)| Some(*id) == now)).map(|(_, code)| code.clone())
+    };
+    let c = card(&s);
+    assert_eq!(shown(&c).as_deref(), Some("+FLD"));
+    assert!(c.locations.iter().any(|(_, code)| code == "+CAB"), "{:?}", c.locations);
+    failed(&mut s, "fluid.drive_set", json!({ "location": "+NONE" }));
+    assert_eq!(shown(&card(&s)).as_deref(), Some("+FLD"));
+    // The Details say where the pieces stand while that is not the page's own location, +CAB.
+    let stands = |s: &ShellModel| s.preview_pane().notices().iter().any(|n| n.words().ends_with(" stand in +FLD"));
+    done(&mut s, "fluid.drive_set", json!({ "speed": "flow_controls" }));
+    assert!(stands(&s));
+    done(&mut s, "fluid.drive_set", json!({ "location": "+CAB" }));
+    assert!(!stands(&s));
+    done(&mut s, "fluid.drive_next", json!({}));
+    assert_eq!(shown(&card(&s)).as_deref(), Some("+CAB"), "kept for the next column");
+}
+
 /// Rule 14: on the terminal's box each valve's cell offers Drive a cylinder…, greyed in words where the valve drives
 /// already, as the valve's own menu is, and the body's menu of every position offers none; the command refuses it alike.
 #[test]
@@ -387,7 +415,12 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
             && adds.contains(" tubes ("),
         "{en:?}"
     );
-    assert_eq!(en[1], format!("The function text Spare of {SPARE} goes"));
+    // Where the pieces stand (rule 20), the page's own location being another; a sensor stands where its cylinder does.
+    assert!(
+        en[1].ends_with(" stand in +FLD") && en[1].contains(" and -") && !en[1].contains("-201B"),
+        "{en:?}"
+    );
+    assert_eq!(en[2], format!("The function text Spare of {SPARE} goes"));
     assert!(!en.iter().any(|l| l.starts_with("Added")), "{en:?}");
     done(&mut s, "view.language", json!({ "value": "nl" }));
     let nl = details(&s);
@@ -395,7 +428,8 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
         nl[0].starts_with("Voegt -") && nl[0].contains(" (ingetrokken) en -") && nl[0].ends_with(") toe"),
         "{nl:?}"
     );
-    assert_eq!(nl[1], format!("De functietekst Spare van {SPARE} vervalt"));
+    assert!(nl[1].ends_with(" staan in +FLD"), "{nl:?}");
+    assert_eq!(nl[2], format!("De functietekst Spare van {SPARE} vervalt"));
     done(&mut s, "view.language", json!({ "value": "en" }));
     done(&mut s, "preview.cancel", json!({}));
 

@@ -570,7 +570,8 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
         "position?:uint, module?:ref, fill?:ref, actuator?:ref, extends?:text, \
          speed?:enum(none|flow_controls|exhaust_throttles), speed_part?:ref, \
-         sensors?:enum(none|retracted|extended|both), sensor_part?:ref, function?:text, cycles?:text, load?:text",
+         sensors?:enum(none|retracted|extended|both), sensor_part?:ref, location?:text, function?:text, \
+         cycles?:text, load?:text",
         keeps_banner(hidden(act(
             "fluid.drive_set",
             Command,

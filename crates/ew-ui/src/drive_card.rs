@@ -3,10 +3,10 @@
 
 //! The Drive card's fields in the Preview tab (doc 11 §7.1 rule 15; doc 16a-layout, "A card with fields"): the Position
 //! list and the lead, the Valve list of an empty position, then two columns of rows, each at most 480 px wide with
-//! `space.6` between them (one under the other where the pane is narrower): Actuator, Extends with, Function, Cycles
-//! per minute and Load at the left; Speed's three picture tiles, its part, Sensors and Sensor part at the right. Each
-//! choice sends `fluid.drive_set`, which previews the column again and redraws its ghost; a text field sends what was
-//! typed when it loses the focus. Its keys are [`keys`]: Ctrl+Enter is Next position, Enter Apply.
+//! `space.6` between them (one under the other where the pane is narrower): Actuator, Extends with, Function, Location,
+//! Cycles per minute and Load at the left; Speed's three picture tiles, its part, Sensors and Sensor part at the right.
+//! Each choice sends `fluid.drive_set`, which previews the column again and redraws its ghost; a text field sends what
+//! was typed when it loses the focus. Its keys are [`keys`]: Ctrl+Enter is Next position, Enter Apply.
 //!
 //! Not here: the header's buttons are [`header_buttons`], drawn by `preview.rs` in its header row; the ghost is
 //! `tool_view.rs`'s and `canvas_chips.rs`'s.
@@ -129,6 +129,7 @@ pub(crate) fn block(ui: &mut Ui, d: &DriveCard, events: &mut Vec<Event>) {
         key!("drive-actuator"),
         key!("drive-extends"),
         key!("drive-function"),
+        key!("drive-location"),
         key!("drive-cycles"),
         key!("drive-speed"),
         key!("drive-flow-control"),
@@ -316,7 +317,7 @@ fn new_part(ui: &mut Ui, field: &str, events: &mut Vec<Event>) {
     }
 }
 
-/// The left column: Actuator, Extends with, Function, Cycles per minute and Load.
+/// The left column: Actuator, Extends with, Function, Location (in a project with one), Cycles per minute and Load.
 fn left(ui: &mut Ui, rows: &Rows<'_>, d: &DriveCard, events: &mut Vec<Event>) {
     let t = rows.t;
     rows.row(ui, strings::text(key!("drive-actuator")), |ui, name| {
@@ -364,6 +365,21 @@ fn left(ui: &mut Ui, rows: &Rows<'_>, d: &DriveCard, events: &mut Vec<Event>) {
             events,
         );
     });
+    if !d.locations.is_empty() {
+        rows.row(ui, strings::text(key!("drive-location")), |ui, name| {
+            let now = d.cmd.location.map(|l| l.as_uuid());
+            let shown = (d.locations.iter())
+                .find(|(id, _)| Some(*id) == now)
+                .map_or("", |(_, code)| code.as_str());
+            list(ui, "drive-location", name, shown, |ui| {
+                for (id, code) in &d.locations {
+                    if components::choice_row(ui, Some(*id) == now, code).clicked() && Some(*id) != now {
+                        events.push(set("location", json!(code)));
+                    }
+                }
+            });
+        });
+    }
     let duty = |v: &Option<Value>| match v {
         Some(Value::String(s)) => s.clone(),
         Some(other) => other.to_string(),

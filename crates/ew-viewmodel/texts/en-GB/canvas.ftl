@@ -961,6 +961,7 @@ drive-heading-grippers = Grippers
 drive-heading-swivel = Swivel units
 drive-extends = Extends with
 drive-function = Function
+drive-location = Location
 drive-cycles = Cycles per minute
 drive-load = Load
 drive-load-unit = N
@@ -987,6 +988,10 @@ drive-details-with = { $p0 } ({ $p1 })
 drive-details-tubes = { $p0 ->
         [one] 1 tube ({ $p1 })
        *[other] { $p0 } tubes ({ $p1 })
+    }
+drive-details-stand = { $p0 ->
+        [one] { $p1 } stands in { $p2 }
+       *[other] { $p1 } stand in { $p2 }
     }
 drive-details-used = { $p0 } becomes used
 drive-details-used-text = { $p0 } becomes used; its function text { $p1 } goes

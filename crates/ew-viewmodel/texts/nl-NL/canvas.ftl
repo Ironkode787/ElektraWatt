@@ -909,6 +909,7 @@ drive-heading-grippers = Grijpers
 drive-heading-swivel = Zwenkaandrijvingen
 drive-extends = Uitschuiven met
 drive-function = Functie
+drive-location = Locatie
 drive-cycles = Cycli per minuut
 drive-load = Last
 drive-load-unit = N
@@ -934,6 +935,10 @@ drive-details-with = { $p0 } ({ $p1 })
 drive-details-tubes = { $p0 ->
         [one] 1 slang ({ $p1 })
        *[other] { $p0 } slangen ({ $p1 })
+    }
+drive-details-stand = { $p0 ->
+        [one] { $p1 } staat in { $p2 }
+       *[other] { $p1 } staan in { $p2 }
     }
 drive-details-used = { $p0 } komt in gebruik
 drive-details-used-text = { $p0 } komt in gebruik; zijn functietekst { $p1 } vervalt

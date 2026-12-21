@@ -121,6 +121,9 @@ pub struct DriveCard {
     pub offers: Vec<DriveOffer>,
     /// The sensor parts (copy ID, words), the one used last first.
     pub sensor_parts: Vec<(Uuid, String)>,
+    /// The project's locations (node, `+FLD`) in structure order, where the actuator and its flow controls may stand
+    /// (rule 20); empty in a project without one, whose card shows no Location.
+    pub locations: Vec<(Uuid, String)>,
     /// Several selected (rule 17): the columns in their order; one entry or none for a single column.
     pub queue: Vec<DriveAt>,
     /// Where this column stands in [`Self::queue`].
@@ -290,6 +293,7 @@ impl Area<State> {
             valves: Vec::new(),
             offers: Vec::new(),
             sensor_parts: Vec::new(),
+            locations: Vec::new(),
             queue,
             step: 0,
             throttles: None,
@@ -447,9 +451,10 @@ impl Area<State> {
     }
 
     /// `fluid.drive_set {position?, module?, fill?, actuator?, extends?, speed?, speed_part?, sensors?, sensor_part?,
-    /// function?, cycles?, load?}` (a field of the Drive card, rule 15): the choices given, the card previewed again
-    /// with them and its ghost redrawn. `position` (on `module`) is another position of the Position list; a part by
-    /// its copy ID; `sensors` one of [`SENSOR_CHOICES`]; an empty text none.
+    /// location?, function?, cycles?, load?}` (a field of the Drive card, rule 15): the choices given, the card previewed
+    /// again with them and its ghost redrawn. `position` (on `module`) is another position of the Position list; a part
+    /// by its copy ID; `sensors` one of [`SENSOR_CHOICES`]; `location` as the Location list names it (`+FLD`); an empty
+    /// text none.
     pub(crate) fn act_fluid_drive_set(&mut self, p: &Map<String, Value>) -> Outcome {
         let Some(mut drive) = self.drive_card() else {
             return Outcome::refused(key!("reason-no-card"));
@@ -515,6 +520,12 @@ impl Area<State> {
                     return failed(key!("error-bad-param"), &["sensors"]);
                 };
                 fields.insert(name.to_owned(), at);
+            } else if name == "location" {
+                let Some((id, _)) = (drive.locations.iter()).find(|(_, code)| value.as_str() == Some(code))
+                else {
+                    return failed(key!("error-bad-param"), &["location"]);
+                };
+                fields.insert(name.to_owned(), json!(id.to_string()));
             } else if ["extends", "speed"].contains(&name) {
                 fields.insert(name.to_owned(), value.clone());
             }
@@ -714,6 +725,12 @@ impl Area<State> {
                 Some(Id::from_uuid(id))
             }
         };
+        // Rule 20: the location chosen, else the one a new actuator takes; kept through the columns that follow.
+        drive.locations = session.layout_locations();
+        let held = |l: &Uuid| drive.locations.iter().any(|(id, _)| id == l);
+        drive.cmd.location = (drive.cmd.location.map(|l| l.as_uuid()).filter(held))
+            .or_else(|| session.drive_location(&drive.cmd))
+            .map(Id::from_uuid);
         if retarget {
             drive.throttles = session.drive_throttles_blocker(&drive.cmd);
             drive.next = drive_next(&drive, at);
@@ -875,8 +892,9 @@ impl Area<State> {
     }
 
     /// The Details of the column `made` (rule 13): "Adds -203M1 (EW-GEN-CYL-1), -203R1 and -203R2 (EW-GEN-FCV-1),
-    /// -203B1 (retracted) and -203B2 (extended) (EW-GEN-CYS-1) and 4 tubes (Default · 6/4 mm PU)", then what becomes of
-    /// its valve ("-203K1-Q3 becomes used; its function text Spare goes"), each worded where the pane draws it.
+    /// -203B1 (retracted) and -203B2 (extended) (EW-GEN-CYS-1) and 4 tubes (Default · 6/4 mm PU)", then where they
+    /// stand ("-203M1, -203R1 and -203R2 stand in +FLD"), then what becomes of its valve ("-203K1-Q3 becomes used; its
+    /// function text Spare goes"), each worded where the pane draws it.
     fn drive_details(&self, made: &DriveMade) -> Vec<ew_api::Text> {
         let list = |items: Vec<ew_api::TextArg>| {
             ew_api::TextArg::List(ew_l10n::List::new(
@@ -918,6 +936,15 @@ impl Area<State> {
             adds.push(strings::counted(crate::count_key!("drive-details-tubes"), *n, vec![words]).into());
         }
         let mut details = vec![strings::keyed(key!("drive-details-adds"), vec![list(adds)])];
+        details.extend(made.stands.as_ref().map(|(tags, location)| {
+            let n = tags.len();
+            let tags = list(tags.iter().map(Into::into).collect());
+            strings::counted(
+                crate::count_key!("drive-details-stand"),
+                n,
+                vec![tags, location.into()],
+            )
+        }));
         details.extend(
             made.valve
                 .as_ref()
