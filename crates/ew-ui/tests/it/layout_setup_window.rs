@@ -444,8 +444,10 @@ fn create_is_disabled_without_a_part() {
     assert_eq!(h.state().shell().revision(), rev);
 }
 
+/// On the sample every device of the cabinet is placed: the dialog says so, without the line on the ticks, and its Fill
+/// cannot be pressed.
 #[test]
-fn the_auto_fill_dialog_says_which_devices_it_fills_with() {
+fn the_auto_fill_dialog_with_nothing_to_offer_says_so() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "902");
     dispatch(&mut h, "layout.auto_fill_rail", json!({}));
@@ -455,17 +457,12 @@ fn the_auto_fill_dialog_says_which_devices_it_fills_with() {
         "the title"
     );
     assert!(
-        h.query_all_by_label(ew_viewmodel::strings::text(ew_viewmodel::key!(
-            "auto-fill-devices-all"
-        )))
-        .next()
-        .is_some(),
-        "the devices' line"
+        h.query_all_by_label("Every device of +CAB is placed already.")
+            .next()
+            .is_some(),
+        "the reason"
     );
-    assert!(
-        h.query_all_by_label("Fill").next().is_some(),
-        "the primary button"
-    );
+    assert!(h.get_by_label("Fill").accesskit_node().is_disabled());
     assert!(h.query_all_by_label("Order").next().is_some());
 }
 
