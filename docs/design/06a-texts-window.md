@@ -214,9 +214,9 @@ of the place where a text *stood*, so a person never has to know which of the th
 7. **The person's hand.** A drag moves the text taken and no other: its block's other lines stay. A text set down on
    another makes that one step aside (rule 5). *Put the text back* takes the place, the angle and the kept place from
    every text of the selected symbols and leaves a hidden text hidden; it is offered where one of them is stored. All
-   of a page selected and put back is that page placed anew: the way back from whatever the order of past edits made
-   of it. Arrange and route places the texts of the symbols it moves anew; Route holds every text its wires do not
-   cover.
+   of a page selected and put back is that page placed anew, the texts the person dragged included: the way back from
+   whatever the order of past edits made of it. Arrange and route places the texts of the symbols it moves anew; Route
+   holds every text its wires do not cover.
 8. **It is part of the edit.** The kept places are operations of the edit's own transaction: a preview shows them, one
    Undo gives back the page as it printed, Redo and the journal repeat them, and nothing of their own appears in the
    history. A list of changes (a preview's, the history's) does not name a symbol for a kept place alone. A gesture of
