@@ -93,6 +93,7 @@ mod engine;
 mod error;
 pub mod geometry;
 mod history;
+mod kept;
 mod limits;
 mod meta;
 pub mod normalise;
@@ -118,6 +119,7 @@ pub use error::{
     schema_error_text, serde_error_text,
 };
 pub use history::{History, HistoryEntry, HistoryLimits};
+pub use kept::{HeldTexts, HoldTexts};
 pub use limits::{
     LimitViolation, MAX_PARAM_BYTES, MAX_PARAM_DEPTH, MAX_PARAM_ITEMS, MAX_PARAM_STRING, check_limits,
 };

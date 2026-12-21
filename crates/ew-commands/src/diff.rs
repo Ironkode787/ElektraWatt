@@ -76,7 +76,8 @@ impl ModelDiff {
 
     /// The summary of a batch of ops: per key, the first op's `before` against the last op's `after` (a
     /// batch may put a key more than once). O(ops), independent of the
-    /// model's size.
+    /// model's size. A symbol of which only the places the program keeps for its texts change is no change of it to a
+    /// reader (doc 06a §5.5 rule 8), and they are named in no other's fields.
     pub fn of_ops(ops: &[Op]) -> Result<ModelDiff, CmdError> {
         let mut ends: BTreeMap<AnyKey, (Option<&AnyRow>, Option<&AnyRow>)> = BTreeMap::new();
         for op in ops {
@@ -104,6 +105,9 @@ impl ModelDiff {
                     }
                     let mut fields = Vec::new();
                     field_paths("", &row_json(a)?, &row_json(b)?, &mut fields);
+                    if key.0 == ew_schema::Kind::Representation {
+                        fields.retain(|f| f != "kept_texts");
+                    }
                     if fields.is_empty() {
                         continue;
                     }

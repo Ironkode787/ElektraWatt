@@ -257,6 +257,8 @@ pub struct TxBuilder<'a> {
     notices: Vec<Said>,
     /// The assets this transaction brings ([`TxBuilder::put_asset`]), by hash.
     assets: BTreeMap<Sha256, Asset>,
+    /// The representations whose texts are placed anew ([`TxBuilder::place_texts_anew`]).
+    texts_anew: BTreeSet<Id<Representation>>,
 }
 
 impl std::fmt::Debug for TxBuilder<'_> {
@@ -283,7 +285,20 @@ impl<'a> TxBuilder<'a> {
             stale: BTreeSet::new(),
             notices: Vec::new(),
             assets: BTreeMap::new(),
+            texts_anew: BTreeSet::new(),
         }
+    }
+
+    /// Has the texts of `rep` placed anew (doc 06a §5.5 rule 4): the program holds none of them where it stood, and the
+    /// normaliser `kept_texts` empties their kept places. Only a command knows its own move from a hand's, which takes
+    /// the texts along: both change nothing but the position.
+    pub(crate) fn place_texts_anew(&mut self, rep: Id<Representation>) {
+        self.texts_anew.insert(rep);
+    }
+
+    /// The representations whose texts are placed anew.
+    pub(crate) fn texts_anew(&self) -> &BTreeSet<Id<Representation>> {
+        &self.texts_anew
     }
 
     /// Records a notice for the command's outcome (`Outcome::notices`) whose words name nothing the transaction makes

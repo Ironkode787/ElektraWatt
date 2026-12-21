@@ -72,6 +72,7 @@ pub struct MarkerPlace {
 ///   connection points or anchor would leave the drawing area of a page with a frame grid, and one whose body would
 ///   stand on another symbol's by a grid step or more each way where it did not before. Every routed wire with an end
 ///   on a moved symbol must get its route in the same plan.
+///   The texts of a symbol that moves are placed anew (doc 06a §5.5 rule 7).
 /// - A junction's place must be on the page's grid; every routed wire of a moved junction must get its route in the
 ///   same plan.
 /// - Each route is checked as `connection.route` checks it, after the junctions have moved (both ends on their
@@ -134,6 +135,9 @@ impl ApplyLayout {
                 ));
             }
             let next = crate::commands::device::stepped(tx, &rep, m.steps)?;
+            if next.pos != rep.pos {
+                tx.place_texts_anew(m.rep);
+            }
             moved.push(((*rep).clone(), next));
         }
         if moved.is_empty() {

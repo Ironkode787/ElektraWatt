@@ -36,6 +36,7 @@
 //! | 18 (doc 06) | `ip_form` | An interruption point drawn with one of EW's arrow forms whose direction changed takes the twin form of its new direction, unturned; a project without the twin refuses the change |
 //! | 18a | `bound_texts` | A text of a symbol (`of`, doc 06 §3.8) that the transaction did not change takes the displacement and the page of its representation when the transaction moved it |
 //! | 18b | `bond_wires` | A bond whose wire ran between its two ends before the transaction and no longer does after it (a split, an end moved or reconnected, a join) loses its wire, with a notice that says to choose its conductor again; a re-routed wire keeps it |
+//! | 18c | `kept_texts` | A symbol the transaction draws another way (turned, mirrored, its variant, symbol or outline changed, its symbol's drawing or its page's grid changed), or that is new on a page that was there before, loses the places the program kept for its texts, which are placed anew; a symbol on a page the transaction makes keeps them (doc 06a §5.5 rule 4) |
 //! | 18 | `revision_ensure_open` | `revision.ensure_open`: a content edit in a project with a released revision and no open one adds the open revision with the next label and the ID `v5(latest released, "next")` (doc 15 §5.3) |
 //!
 //! A pass runs every normaliser in order; a normaliser whose input another one creates later in the same
@@ -55,6 +56,7 @@ mod connection_split;
 mod drives_link;
 pub(crate) mod ip_form;
 mod junction_cleanup;
+mod kept_texts;
 mod lost_mounts;
 pub(crate) mod module_pin_binding;
 mod online_numbering;
@@ -87,6 +89,7 @@ pub use connection_split::{ConnectionSplit, split_connection};
 pub use drives_link::DrivesLink;
 pub use ip_form::IpForm;
 pub use junction_cleanup::JunctionCleanup;
+pub use kept_texts::KeptTexts;
 pub use lost_mounts::LostMounts;
 pub use module_pin_binding::ModulePinBinding;
 pub use online_numbering::OnlineNumbering;
@@ -159,6 +162,7 @@ pub fn registry() -> Vec<Box<dyn Normaliser>> {
         Box::new(IpForm),
         Box::new(BoundTexts),
         Box::new(BondWires),
+        Box::new(KeptTexts),
         Box::new(RevisionEnsureOpen),
     ]
 }

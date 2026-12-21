@@ -1892,7 +1892,8 @@ mod bus_symbol;
 pub use bus_symbol::{BusSymbolAt, PlaceBusSymbol, PlaceBusSymbols, PortsTarget};
 
 /// `rep.text_set` (`SetRepText`, doc 06 §2.5): moves, turns or hides one text of a representation's symbol on its page:
-/// sets the members given of the representation's override of slot `slot` and keeps the others. `pos` is a point of
+/// sets the members given of the representation's override of slot `slot` and keeps the others; the place the program kept
+/// for the text (doc 06a §5.5) goes. `pos` is a point of
 /// the representation's text frame (the symbol's coordinates, `ew_derive::text_frame`), `angle` the text's angle in the
 /// symbol's coordinates (a turned symbol prints it as it is, made readable), `visible` shows or hides it. An override
 /// left with no member is removed. Rejected: a slot the symbol does not have (`/slot`); a missing representation is
@@ -1949,6 +1950,7 @@ impl Command for SetRepText {
             o.pos = pos.or(o.pos);
             o.angle = angle.or(o.angle);
             o.visible = visible.or(o.visible);
+            r.kept_texts.remove(&slot);
             if o.pos.is_none() && o.angle.is_none() && o.visible.is_none() && o.extra.is_empty() {
                 r.text_slots.remove(&slot);
             } else {
@@ -1960,8 +1962,9 @@ impl Command for SetRepText {
 }
 
 /// `rep.texts_reset` (`ResetRepTexts`, doc 06 §2.5): puts every text of the representations' symbols back where the
-/// symbol places it: removes the position and the angle of each slot override (a hidden text stays hidden); an override
-/// left with no member is removed. A representation without such an override is left untouched. Rejected: an empty
+/// symbol places it: removes the position and the angle of each slot override (a hidden text stays hidden) and the places
+/// the program kept for its texts (doc 06a §5.5 rule 7); an override left with no member is removed. A representation
+/// without such an override or place is left untouched. Rejected: an empty
 /// `reps` list; a missing representation is not found. Interactive. Outcome: none.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1993,9 +1996,11 @@ impl Command for ResetRepTexts {
                 .text_slots
                 .iter()
                 .any(|o| o.pos.is_some() || o.angle.is_some())
+                && rep.kept_texts.is_empty()
             {
                 continue;
             }
+            tx.place_texts_anew(*id);
             tx.update::<Representation>(*id, |r| {
                 let kept: Vec<SlotOverride> = r
                     .text_slots

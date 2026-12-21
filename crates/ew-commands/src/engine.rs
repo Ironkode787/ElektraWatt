@@ -10,6 +10,8 @@
 //! normalise the normaliser registry, passes until quiet: at most three productive passes and a
 //!           confirming one
 //! validate  Model::apply_with: structural invariants, the delete-time rule EW-INV-021, the PreventHook
+//! texts     the HoldTexts hook, where the session has one: the places the edit makes the program keep for the texts
+//!           of the pages it changed join the transaction (doc 06a §5.5)
 //! commit    swap in the candidate Model, Rev + 1, push to History
 //! notify    append a Change {rev, touched keys, touched pages} to the change feed
 //! ```
@@ -34,6 +36,7 @@ use crate::command::{DynCommand, Outcome};
 use crate::diff::ModelDiff;
 use crate::error::CmdError;
 use crate::history::{History, HistoryEntry, HistoryLimits};
+use crate::kept::HoldTexts;
 use crate::meta::{CommandMeta, Cost, Exposure, Origin};
 use crate::normalise::{Normaliser, normalise};
 use crate::registry::{AnyCommand, CommandRegistry};
@@ -206,6 +209,8 @@ pub struct EngineOptions {
     pub prevent: Option<Box<dyn PreventHook>>,
     /// The command registry; the built-in one when `None`.
     pub registry: Option<CommandRegistry>,
+    /// The hook that holds a page's texts where they stood (doc 06a §5.5); `None` in a session that holds none.
+    pub texts: Option<Box<dyn HoldTexts>>,
 }
 
 impl Default for EngineOptions {
@@ -216,6 +221,7 @@ impl Default for EngineOptions {
             ids: None,
             prevent: None,
             registry: None,
+            texts: None,
         }
     }
 }
@@ -254,6 +260,7 @@ pub struct Engine {
     registry: CommandRegistry,
     ids: Box<dyn IdSource + Send>,
     prevent: Box<dyn PreventHook>,
+    texts: Option<Box<dyn HoldTexts>>,
     normalisers: Vec<Box<dyn Normaliser>>,
     changes: Vec<Change>,
     origin: Origin,
@@ -288,6 +295,7 @@ impl Engine {
             // session's source (`ew_api::Session::ids`).
             ids: options.ids.unwrap_or_else(|| Box::new(ew_ids::SystemSource)),
             prevent: options.prevent.unwrap_or_else(|| Box::new(NoPrevent)),
+            texts: options.texts,
             normalisers: crate::normalise::registry(),
             changes: Vec::new(),
             origin: options.origin,
@@ -458,7 +466,8 @@ impl Engine {
                 outcome.notices.push(notice);
             }
         }
-        let (ops, read_set, created, assets) = tx.finish();
+        let anew = tx.texts_anew().clone();
+        let (mut ops, read_set, created, assets) = tx.finish();
         let mut candidate = if ops.is_empty() {
             base.clone()
         } else {
@@ -472,6 +481,19 @@ impl Engine {
             )
             .map_err(|e| crate::error::worded(e, &TxBuilder::new(base, &mut *self.ids)))?
         };
+        // The pages' texts stay where they stood: what that keeps is part of the edit. An external change is taken as
+        // it is.
+        let texts = (self.texts.as_ref()).filter(|_| !internal && !ops.is_empty());
+        if let Some(texts) = texts {
+            let held = texts.hold(base, &candidate, &ops, &anew);
+            if crate::kept::store(&candidate, &mut ops, held.kept) {
+                // (Judged above; a kept place breaks no rule.)
+                candidate = base.apply_unchecked(&ops, base.rev().next()).map_err(|e| {
+                    CmdError::internal(format!("the kept text places cannot be written ({e})"))
+                })?;
+            }
+            outcome.notices.extend(held.notice);
+        }
         for asset in &assets {
             candidate.put_asset(asset.clone());
         }
@@ -616,8 +638,8 @@ impl Engine {
 
     /// Commits a preview after the rebase check (ADR-0008): on an unchanged snapshot the candidate is
     /// swapped in; if the snapshot moved on but none of the preview's reads changed, the prepared ops are
-    /// applied to the current snapshot; otherwise (or if that apply fails) the command is re-run
-    /// deterministically on the current snapshot.
+    /// applied to the current snapshot (not in an engine that holds texts, [`EngineOptions::texts`]);
+    /// otherwise (or if that apply fails) the command is re-run deterministically on the current snapshot.
     ///
     /// The first two paths require the preview to come from this engine and model generation (F4). A
     /// preview from another engine or session, or from before the model was replaced, always takes the
@@ -675,7 +697,8 @@ impl Engine {
             };
             return Ok(self.finalize(prepared, command, meta, submit));
         }
-        if ours && read_set.unchanged_since(&self.model, base_rev) {
+        // (What keeps the texts where they stood was judged on the pages as they were: it is judged again.)
+        if ours && self.texts.is_none() && read_set.unchanged_since(&self.model, base_rev) {
             let applied = if ops.is_empty() {
                 Ok(self.model.clone())
             } else {
