@@ -175,6 +175,7 @@ pub mod verify;
 
 use std::collections::BTreeSet;
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ew_derive::{PageOrder, Q, ReportPagesProvider, short_tag};
@@ -442,6 +443,9 @@ pub struct SessionOptions {
     /// The job's identity New project asks for ([`NewJob`]), written into a new project ([`Session::new_project`]);
     /// its empty members keep what the basic project holds.
     pub job: NewJob,
+    /// Whether an edit keeps the texts of its pages where they stood (docs/design/06a-texts-window.md §5.5 rule 8):
+    /// the window and its headless twin do, a program that writes a page does not.
+    pub hold_texts: bool,
 }
 
 /// How a session's derived values are evaluated (ADR-0002 decisions 2–3, amendment 4).
@@ -467,6 +471,7 @@ impl Default for SessionOptions {
             prevent: None,
             wire_numbers: None,
             memo: MemoMode::default(),
+            hold_texts: false,
             libraries: None,
             today: None,
             stock: Vec::new(),
@@ -909,7 +914,9 @@ pub struct Session {
     /// The report engine installed on every `Q` the session builds.
     reports: Arc<dyn ReportPagesProvider>,
     /// The memo store of [`Session::query`] (`None`: [`MemoMode::Off`]).
-    memo: Option<MemoStore>,
+    memo: Option<Rc<MemoStore>>,
+    /// Whether an edit keeps the texts of its pages where they stood ([`SessionOptions::hold_texts`]).
+    holds_texts: bool,
     persistence: Option<Persistence>,
     /// The origin's name for the journal.
     origin: String,
@@ -968,11 +975,12 @@ impl Session {
                 if mode == MemoMode::Oracle {
                     store.set_oracle(Oracle::Every);
                 }
-                Some(store)
+                Some(Rc::new(store))
             }
         };
         let ids = SessionIds::of(options.ids);
-        let session = Session {
+        let mut session = Session {
+            holds_texts: options.hold_texts,
             ids: ids.clone(),
             today: None,
             library_tiers: options.libraries,
@@ -998,7 +1006,18 @@ impl Session {
                 },
             ),
         };
+        session.hold_texts();
         (session, numbered)
+    }
+
+    /// Gives the engine the hook that holds the pages' texts, where the session holds them: anew for a new memo store.
+    fn hold_texts(&mut self) {
+        if self.holds_texts {
+            (self.engine).hold_texts(Box::new(output::WindowTexts {
+                memo: self.memo.clone(),
+                reports: Arc::clone(&self.reports),
+            }));
+        }
     }
 
     /// The session's one source of new IDs, for a new ID made beside a command (a symbol's items, My parts).
@@ -1192,14 +1211,14 @@ impl Session {
 
     /// The session's memo store (statistics, memory, oracle mode); `None` with [`MemoMode::Off`].
     pub fn memo(&self) -> Option<&MemoStore> {
-        self.memo.as_ref()
+        self.memo.as_deref()
     }
 
     /// The oracle's mismatches since the last call ([`MemoMode::Oracle`]): memoised values that differ from
     /// a cold run, which is a memo-engine bug.
     pub fn take_oracle_mismatches(&self) -> Vec<Mismatch> {
         self.memo
-            .as_ref()
+            .as_deref()
             .map(MemoStore::take_mismatches)
             .unwrap_or_default()
     }

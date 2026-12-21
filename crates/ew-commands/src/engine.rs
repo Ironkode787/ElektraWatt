@@ -209,8 +209,6 @@ pub struct EngineOptions {
     pub prevent: Option<Box<dyn PreventHook>>,
     /// The command registry; the built-in one when `None`.
     pub registry: Option<CommandRegistry>,
-    /// The hook that holds a page's texts where they stood (doc 06a §5.5); `None` in a session that holds none.
-    pub texts: Option<Box<dyn HoldTexts>>,
 }
 
 impl Default for EngineOptions {
@@ -221,7 +219,6 @@ impl Default for EngineOptions {
             ids: None,
             prevent: None,
             registry: None,
-            texts: None,
         }
     }
 }
@@ -295,7 +292,7 @@ impl Engine {
             // session's source (`ew_api::Session::ids`).
             ids: options.ids.unwrap_or_else(|| Box::new(ew_ids::SystemSource)),
             prevent: options.prevent.unwrap_or_else(|| Box::new(NoPrevent)),
-            texts: options.texts,
+            texts: None,
             normalisers: crate::normalise::registry(),
             changes: Vec::new(),
             origin: options.origin,
@@ -324,6 +321,12 @@ impl Engine {
     /// The undo stack.
     pub fn history(&self) -> &History {
         &self.history
+    }
+
+    /// From here on the engine holds the texts of a page where they stood, as `texts` says (doc 06a §5.5); without a
+    /// hook it holds none.
+    pub fn hold_texts(&mut self, texts: Box<dyn HoldTexts>) {
+        self.texts = Some(texts);
     }
 
     /// Replaces the model by one reopened from disk (a read-only session's reload): the history starts
@@ -638,7 +641,7 @@ impl Engine {
 
     /// Commits a preview after the rebase check (ADR-0008): on an unchanged snapshot the candidate is
     /// swapped in; if the snapshot moved on but none of the preview's reads changed, the prepared ops are
-    /// applied to the current snapshot (not in an engine that holds texts, [`EngineOptions::texts`]);
+    /// applied to the current snapshot (not in an engine that holds texts, [`Engine::hold_texts`]);
     /// otherwise (or if that apply fails) the command is re-run deterministically on the current snapshot.
     ///
     /// The first two paths require the preview to come from this engine and model generation (F4). A

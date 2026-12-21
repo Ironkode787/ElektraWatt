@@ -12,13 +12,12 @@ use crate::common;
 
 use common::*;
 use ew_commands::commands::{PlaceBlackBox, PlaceTarget, ReshapeBox};
-use ew_commands::{AnyCommand, CommandRegistry, Engine, EngineOptions, HeldTexts, HoldTexts, Origin};
+use ew_commands::{AnyCommand, CommandRegistry, Engine, HeldTexts, HoldTexts, Origin};
 use ew_derive::{Q, XrefTextOf};
 use ew_ids::Id;
 use ew_model::fixture::*;
 use ew_model::{Model, Op};
 use ew_schema::{Bounds, BoxSpec, KeptText, LibCopy, LibDocument, Record, Representation, SymbolDef};
-use ew_testids::SeededSource;
 use ew_units::{Nm, Pt2};
 use serde_json::{Value, json};
 
@@ -222,14 +221,9 @@ impl HoldTexts for KeepAll {
 }
 
 fn holding(model: Model) -> Engine {
-    Engine::new(
-        model,
-        EngineOptions {
-            ids: Some(Box::new(SeededSource::new(SEED))),
-            texts: Some(Box::new(KeepAll)),
-            ..EngineOptions::default()
-        },
-    )
+    let mut e = engine(model);
+    e.hold_texts(Box::new(KeepAll));
+    e
 }
 
 /// Rule 8: the kept places are in the edit's own transaction. The preview's candidate is what the commit leaves, the

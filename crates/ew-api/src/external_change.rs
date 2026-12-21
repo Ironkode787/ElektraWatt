@@ -276,9 +276,12 @@ impl Session {
         });
         self.engine.reload(stepped.0);
         if let Some(memo) = &mut self.memo {
-            *memo = crate::MemoStore::new(self.engine.model())
-                .with_report_pages(std::sync::Arc::clone(&self.reports));
+            *memo = std::rc::Rc::new(
+                crate::MemoStore::new(self.engine.model())
+                    .with_report_pages(std::sync::Arc::clone(&self.reports)),
+            );
         }
+        self.hold_texts();
         Ok(report)
     }
 

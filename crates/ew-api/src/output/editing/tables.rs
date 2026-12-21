@@ -578,18 +578,24 @@ impl Session {
     /// star, bevel: chain). Reads tracked records and memoised families only; the shell fetches it once per
     /// (revision, folio) with the page content.
     pub fn page_tables(&self, folio: &str) -> Option<PageTables> {
-        let q = self.query();
-        let (page_ref, page_id) = drawn_page(&q, folio)?;
+        PageTables::of(&self.query(), folio)
+    }
+}
+
+impl PageTables {
+    /// [`Session::page_tables`] of the snapshot of `q`.
+    pub(crate) fn of(q: &Q, folio: &str) -> Option<PageTables> {
+        let (page_ref, page_id) = drawn_page(q, folio)?;
         let page = q.pages().get(page_id)?.clone();
         let grid = (
             i64::try_from(page.grid.num()).unwrap_or(i64::MAX),
             i64::try_from(page.grid.den()).unwrap_or(1),
         );
-        let page_grid = crate::output::view::page_grid(&q, page_ref);
+        let page_grid = crate::output::view::page_grid(q, page_ref);
         let drawn = ew_scene::page::drawn_cps(page_grid, &q.get::<PageRepsOf>(page_id));
-        let styles = crate::output::layers::text_style_table(&q);
+        let styles = crate::output::layers::text_style_table(q);
         // The tags where the scene's tag rule placed them, from the labels layer the page draws.
-        let labels = crate::output::layers::page_layer(&q, page_ref, ew_dl::Layer::Labels);
+        let labels = crate::output::layers::page_layer(q, page_ref, ew_dl::Layer::Labels);
         let mut shapes: BTreeMap<Id<SymbolDef>, Option<SymbolShape>> = BTreeMap::new();
         // Each symbol's body as the scene lowers it under each orientation the page draws it in.
         let mut bodies: BTreeMap<(Id<SymbolDef>, u8), Option<Rect>> = BTreeMap::new();
@@ -605,14 +611,14 @@ impl Session {
                 continue;
             };
             // A bus symbol is drawn from its device's part (doc 10 §2.7): its shape and body are its own, not its copy's.
-            let bus = ew_derive::drawn(&q, &rep)
+            let bus = ew_derive::drawn(q, &rep)
                 .map(|(s, _)| s.into_owned())
                 .filter(ew_derive::is_bus_symbol);
             let o = orient_index(rep.orient);
             let pos = pt(rep.pos);
             let (shape, body) = match &bus {
                 Some(s) => (
-                    Some(shape_of(&q, rep.symbol.as_uuid(), s)),
+                    Some(shape_of(q, rep.symbol.as_uuid(), s)),
                     super::shape::body_of(&ew_scene::symbol::lower(s, rep.orient)),
                 ),
                 None => (
@@ -621,7 +627,7 @@ impl Session {
                         .or_insert_with(|| {
                             q.symbols()
                                 .get(rep.symbol)
-                                .map(|s| shape_of(&q, rep.symbol.as_uuid(), &s.item))
+                                .map(|s| shape_of(q, rep.symbol.as_uuid(), &s.item))
                         })
                         .clone(),
                     *bodies.entry((rep.symbol, o)).or_insert_with(|| {
@@ -655,10 +661,10 @@ impl Session {
                     valve_terminal: first
                         .as_ref()
                         .and_then(|f| f.device)
-                        .is_some_and(|d| ew_derive::is_fluid_terminal(&q, d)),
+                        .is_some_and(|d| ew_derive::is_fluid_terminal(q, d)),
                     cells: Vec::new(),
                     supply_end: None,
-                    room: crate::output::view::box_text_room(&q, &rep),
+                    room: crate::output::view::box_text_room(q, &rep),
                     own_pins: first.as_ref().is_some_and(|f| {
                         matches!(f.kind, FunctionKind::BlackBox)
                             && f.device
@@ -674,10 +680,10 @@ impl Session {
             });
             let black_box = black_box.map(|mut b| {
                 if let (Some((frame, held)), Some(terminal)) = (
-                    ew_derive::box_part_frame(&q, &rep),
+                    ew_derive::box_part_frame(q, &rep),
                     first.as_ref().and_then(|f| f.device),
                 ) {
-                    (b.cells, b.supply_end) = table_cells(&q, terminal, &frame, held);
+                    (b.cells, b.supply_end) = table_cells(q, terminal, &frame, held);
                 }
                 b
             });
@@ -685,7 +691,7 @@ impl Session {
                 .then(|| match &bus {
                     Some(s) => ew_scene::page::tag_anchor(&rep, s, false, &styles),
                     None => q.symbols().get(rep.symbol).and_then(|s| {
-                        let terminal = ew_derive::terminal_symbol(&q, &s.item);
+                        let terminal = ew_derive::terminal_symbol(q, &s.item);
                         ew_scene::page::tag_anchor(&rep, &s.item, terminal, &styles)
                     }),
                 })
@@ -727,14 +733,14 @@ impl Session {
         let partition = q.get::<PotentialPartition>(());
         let bound = q.get::<ew_derive::ChannelsByCp>(());
         let mut cps = Vec::new();
-        for (function, idx) in cp_candidates(&q, page_id) {
-            let Some(at) = cp_point(&q, function, idx, page_id) else {
+        for (function, idx) in cp_candidates(q, page_id) {
+            let Some(at) = cp_point(q, function, idx, page_id) else {
                 continue;
             };
             let Some((_, dir, rep)) = drawn.get(&(function.as_uuid(), idx)) else {
                 continue;
             };
-            let (dir, rep) = (Some(table_dir(&q, dir, *rep)), *rep);
+            let (dir, rep) = (Some(table_dir(q, dir, *rep)), *rep);
             // Ordered below, by the connections' own order.
             let connections: Vec<Uuid> = q
                 .idx()
@@ -743,7 +749,7 @@ impl Session {
                 .map(|c| c.as_uuid())
                 .collect();
             let id: Id<()> = v5::cp_id(function, u32::from(idx));
-            let side = terminal_side(&q, function, idx);
+            let side = terminal_side(q, function, idx);
             let potential = partition.potential_at(CpRef::new(function, idx).key()).map(|p| {
                 let name = &q.get::<PotentialNameOf>(p.id).name;
                 TablePotential {
@@ -756,7 +762,7 @@ impl Session {
                 function: function.as_uuid(),
                 idx,
                 rep,
-                label: cp_label(&q, CpRef { function, idx }),
+                label: cp_label(q, CpRef { function, idx }),
                 at: pt(at),
                 dir,
                 connections,
@@ -808,10 +814,10 @@ impl Session {
                 .then_with(|| a.label.cmp(&b.label))
                 .then_with(|| (a.at.1, a.at.0, a.id).cmp(&(b.at.1, b.at.0, b.id)))
         });
-        let rect = page_rect(&q, page_ref);
+        let rect = page_rect(q, page_ref);
         let mut junction_ids: Vec<_> = q.idx().junctions_by_page(page_id).collect();
         // A junction and a route as read: a point within 1 nm of a grid position on the grid's own number (06a §2.1).
-        let page_grid = ew_derive::page_grid(&q, page_id);
+        let page_grid = ew_derive::page_grid(q, page_id);
         let read_junction = |j: Id<Junction>| {
             q.junctions()
                 .get(j)
@@ -862,7 +868,7 @@ impl Session {
                 match e {
                     Endpoint::Cp(f, idx) => drawn.get(&(f.as_uuid(), *idx)).map(|(pos, dir, rep)| RouteEnd {
                         pos: *pos,
-                        dir: Some(match table_dir(&q, dir, *rep) {
+                        dir: Some(match table_dir(q, dir, *rep) {
                             Dir::Up => Dir4::Up,
                             Dir::Down => Dir4::Down,
                             Dir::Left => Dir4::Left,
@@ -882,7 +888,7 @@ impl Session {
                     // a vertex off the sheet is clamped at all.
                     let (lo, hi) = (rect.min(), rect.max());
                     let off = |p: &Pt2| p.x < lo.x || p.x > hi.x || p.y < lo.y || p.y > hi.y;
-                    let off_sheet = ew_derive::drawn_path(&q, &c, page_id)
+                    let off_sheet = ew_derive::drawn_path(q, &c, page_id)
                         .filter(|path| path.iter().any(off))
                         .map(|path| off_sheet_segments(&drawn, &path, !c.route.is_empty()))
                         .unwrap_or_default();
@@ -923,8 +929,8 @@ impl Session {
             cps,
             connections,
             junctions,
-            items: item_rows(&q, page_id),
-            structure_boxes: box_rows(&q, page_id),
+            items: item_rows(q, page_id),
+            structure_boxes: box_rows(q, page_id),
         })
     }
 }

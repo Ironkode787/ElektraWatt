@@ -97,6 +97,8 @@ pub use sensors::{SensorConnection, SensorFacts, SensorInputChoice};
 mod revisions;
 // A page's geometry for the router and the layout measures of `ew layout`.
 mod route_measures;
+// The texts an edit in the window leaves where they stood.
+mod held_texts;
 // The scale a panel page is fitted at.
 mod scale_fit;
 // The strip editor's gestures.
@@ -204,6 +206,7 @@ pub use ew_reports::xlsx::{WorkbookMeta, base_text, xlsx};
 pub use ew_scene::forms::SheetMap;
 pub use ew_scene::page::SlotTextBox;
 pub use ew_scene::panel::LabelShow;
+pub(crate) use held_texts::WindowTexts;
 pub use natures::Natures;
 pub use navigators::{
     AIR_LACK, Drawable, EARTH_CONNECTION, FIX_ALL, HighlightTarget, LibraryCopyDetail, MacroDetail,

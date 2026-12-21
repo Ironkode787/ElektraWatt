@@ -15,7 +15,7 @@ use ew_schema::{Bounds, Extra, KeptText, Kind, Representation};
 
 /// Says which text places an edit makes the program keep: it draws the pages the edit changed as they printed before
 /// and as they would print after it (the hook of `ew-api`), which this crate cannot.
-pub trait HoldTexts: Send + Sync {
+pub trait HoldTexts {
     /// The kept places `ops` changes from `base` to `candidate`, the model they make, normalised and valid. The texts of
     /// `anew` are placed anew (doc 06a §5.5 rule 4).
     fn hold(

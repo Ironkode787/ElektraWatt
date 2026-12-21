@@ -1,0 +1,308 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! An edit in the window leaves the texts of the symbols it does not touch where they stand (docs/design/
+//! 06a-texts-window.md §5.5): a session that holds texts (`SessionOptions::hold_texts`) over the sample project, whole
+//! edits with their normalisers, read as the canvas and the checks read the page.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::common;
+
+use ew_api::drafting::{LabelId, Rect, settle_labels};
+use ew_api::routing::RouteScope;
+use ew_api::{AnyCommand, Origin, Receipt, Session, SessionOptions};
+use ew_ids::{Id, Uuid};
+use serde_json::{Value, json};
+
+/// The sample, its texts held as the window holds them where `hold_texts`.
+fn sample(hold_texts: bool) -> Session {
+    Session::new(
+        common::sample().world().model,
+        SessionOptions {
+            hold_texts,
+            ..SessionOptions::default()
+        },
+    )
+}
+
+fn cmd(name: &str, params: Value) -> AnyCommand {
+    AnyCommand {
+        name: name.into(),
+        params,
+    }
+}
+
+/// The folios of the drawn pages that hold a symbol.
+fn folios(s: &Session) -> Vec<String> {
+    (s.schematic_folios().into_iter())
+        .filter(|f| s.page_draft(f).is_some_and(|d| !d.parts.is_empty()))
+        .collect()
+}
+
+/// Every symbol's text of page `folio` where it stands: its box and whether it is its symbol's own place.
+fn texts(s: &Session, folio: &str) -> BTreeMap<LabelId, (Rect, bool)> {
+    let draft = s.page_draft(folio).expect("a drawn page");
+    (settle_labels(&draft).into_iter())
+        // (Past the slots: a strip's designation, which follows its strip.)
+        .filter(|t| draft.parts.iter().any(|p| p.id.0 == t.id.owner) && u16::try_from(t.id.n).is_ok())
+        .map(|t| (t.id, (t.rect, t.rank == 0)))
+        .collect()
+}
+
+/// How many kept places the project holds.
+fn kept(s: &Session) -> usize {
+    s.query().reps().iter().map(|(_, r)| r.kept_texts.len()).sum()
+}
+
+/// The symbols on `folio` that draw the device of `rep` or stand at the other end of one of its wires, `rep` too: the
+/// edit of `rep` is theirs as well.
+fn around(s: &Session, folio: &str, rep: Uuid) -> BTreeSet<Uuid> {
+    let q = s.query();
+    let tables = s.page_tables(folio).expect("a drawn page");
+    let device = |r: Uuid| tables.reps.iter().find(|x| x.id == r).and_then(|x| x.device);
+    let mut own: BTreeSet<Uuid> = (tables.reps.iter())
+        .filter(|r| r.id == rep || (r.device.is_some() && r.device == device(rep)))
+        .map(|r| r.id)
+        .collect();
+    let functions = |r: Uuid| q.reps().get(Id::from_uuid(r)).map(|r| r.functions.clone()).unwrap_or_default();
+    let mine: BTreeSet<_> = own.iter().flat_map(|r| functions(*r)).collect();
+    let mut reached = mine.clone();
+    for (_, c) in q.connections().iter() {
+        if let (ew_schema::Endpoint::Cp(a, _), ew_schema::Endpoint::Cp(b, _)) = (&c.a, &c.b)
+            && (mine.contains(a) || mine.contains(b))
+        {
+            reached.extend([*a, *b]);
+        }
+    }
+    own.extend((tables.reps.iter()).map(|r| r.id).filter(|r| functions(*r).iter().any(|f| reached.contains(f))));
+    own
+}
+
+/// The texts of the symbols beside `own` that `after` prints elsewhere than `before`, but for those that went back to
+/// their symbol's own place (rule 6).
+fn moved(
+    before: &BTreeMap<LabelId, (Rect, bool)>,
+    after: &BTreeMap<LabelId, (Rect, bool)>,
+    own: &BTreeSet<Uuid>,
+) -> Vec<LabelId> {
+    (before.iter())
+        .filter(|(id, _)| !own.contains(&id.owner))
+        .filter(|(id, (was, _))| after.get(id).is_some_and(|(now, home)| now != was && !home))
+        .map(|(id, _)| *id)
+        .collect()
+}
+
+/// Where each symbol of page `folio` stands.
+fn places(s: &Session, folio: &str) -> BTreeMap<Uuid, (i32, i32)> {
+    let draft = s.page_draft(folio).expect("a drawn page");
+    draft.parts.iter().map(|p| (p.id.0, (p.at.x, p.at.y))).collect()
+}
+
+/// The symbols of page `folio` that no longer stand where they stood `at`.
+fn went(at: &BTreeMap<Uuid, (i32, i32)>, s: &Session, folio: &str) -> Vec<Uuid> {
+    let now = places(s, folio);
+    at.iter().filter(|(id, p)| now.get(id) != Some(p)).map(|(id, _)| *id).collect()
+}
+
+fn stepped_aside(r: &Receipt) -> bool {
+    r.outcome.notices.iter().any(|n| n.key().starts_with("texts-stepped-aside"))
+}
+
+/// Rule 2 over the sample: every fifth symbol of each page moved a step or two, or deleted. No text of a symbol the
+/// edit did not touch moves, unless the person is told; an edit after it moves none either; one Undo gives back the
+/// page as it printed, with nothing kept.
+#[test]
+fn an_edit_moves_no_text_of_a_symbol_it_does_not_touch() {
+    let mut s = sample(true);
+    let mut nth = 0;
+    for folio in folios(&s) {
+        let (before, at) = (texts(&s, &folio), places(&s, &folio));
+        let page = s.page_tables(&folio).expect("a drawn page");
+        // The lower left corner of the drawing area, where no page of the sample draws a thing.
+        let [[left, _], [_, low]] = s.page_area_nm(&folio).expect("a drawn page");
+        for rep in page.reps.iter().map(|r| r.id) {
+            nth += 1;
+            if nth % 5 != 0 {
+                continue;
+            }
+            let around = around(&s, &folio, rep);
+            for (name, params) in edits(rep) {
+                let Ok(r) = s.execute(&cmd(name, params.clone())) else {
+                    continue;
+                };
+                let after = texts(&s, &folio);
+                // (A cylinder takes its sensors' marks along.)
+                let mut own = around.clone();
+                own.extend(went(&at, &s, &folio));
+                if !stepped_aside(&r) {
+                    assert_eq!(moved(&before, &after, &own), [], "folio {folio}: {name} {params}");
+                }
+                let corner = json!({"page": page.page.to_string(),
+                    "kind": {"free_text": {"text": "x", "at": [left + 1_000_000, low - 1_000_000]}}});
+                s.execute(&cmd("item.place", corner)).expect("a free text");
+                let later = texts(&s, &folio);
+                assert_eq!(moved(&after, &later, &BTreeSet::new()), [], "folio {folio}: after {name}");
+                s.undo(&Origin::Gui).expect("undo the text");
+                s.undo(&Origin::Gui).expect("undo the edit");
+                assert_eq!(texts(&s, &folio), before, "folio {folio}: undone");
+                assert_eq!(kept(&s), 0);
+            }
+        }
+    }
+}
+
+/// Rule 8: a session that holds no texts (`ew`, a script) keeps none, and there the same edits put texts elsewhere.
+#[test]
+fn a_program_that_writes_a_page_keeps_no_text() {
+    let mut s = sample(false);
+    let mut elsewhere = 0;
+    let folio = "101";
+    let before = texts(&s, folio);
+    for rep in s.page_tables(folio).expect("a drawn page").reps.iter().map(|r| r.id) {
+        let own = around(&s, folio, rep);
+        for (name, params) in edits(rep) {
+            if s.execute(&cmd(name, params)).is_ok() {
+                elsewhere += moved(&before, &texts(&s, folio), &own).len();
+                assert_eq!(kept(&s), 0);
+                s.undo(&Origin::Gui).expect("undo");
+            }
+        }
+    }
+    assert!(elsewhere > 0);
+}
+
+/// Moves of the symbol `rep` by a step or two, and its deletion.
+fn edits(rep: Uuid) -> [(&'static str, Value); 3] {
+    let rep = rep.to_string();
+    [
+        ("rep.move", json!({"reps": [rep], "steps": [0, -2]})),
+        ("rep.move", json!({"reps": [rep], "steps": [1, 0]})),
+        ("edit.delete", json!({"targets": [{"kind": "representation", "id": rep}]})),
+    ]
+}
+
+/// The interruption point `name` on page `folio`.
+fn point(s: &Session, folio: &str, name: &str) -> Uuid {
+    let tables = s.page_tables(folio).expect("a drawn page");
+    (tables.reps.iter())
+        .find(|r| r.ip.as_ref().is_some_and(|ip| ip.name == name))
+        .expect("the interruption point")
+        .id
+}
+
+/// Rules 5 and 9: a text something is set on steps aside with its block, and the person is told of a symbol the edit did
+/// not touch, by the name the checks give it; of the edit's own symbols nothing is said. What the program keeps for it is
+/// no line of the edit's changes, and the preview shows the page the commit leaves.
+#[test]
+fn a_text_that_steps_aside_is_said() {
+    let mut s = sample(true);
+    let (moving, beside) = (point(&s, "101", "24V"), point(&s, "101", "0V"));
+    let up = cmd("rep.move", json!({"reps": [moving.to_string()], "steps": [0, -2]}));
+    let preview = s.preview(&up).expect("a preview");
+    let named: Vec<Uuid> = (preview.diff().changes.iter()).map(|c| c.key.1.as_uuid()).collect();
+    assert!(named.contains(&moving) && !named.contains(&beside));
+    let shown = preview.candidate().clone();
+    let r = s.commit(preview).expect("the move");
+    let said: Vec<String> = r.outcome.notices.iter().map(ew_api::Text::english).collect();
+    assert_eq!(
+        said,
+        ["Moved the texts of interruption point 0V to a free place: something now stands where they stood."]
+    );
+    let of = |m: &ew_model::Model| {
+        ew_derive::Q::new(m).reps().get(Id::from_uuid(beside)).map(|r| r.kept_texts.clone())
+    };
+    assert!(of(&shown).is_some_and(|k| !k.is_empty()));
+    assert_eq!(of(&shown), of(&s.world().model));
+    // The other way round the point moved is the edit's own.
+    s.undo(&Origin::Gui).expect("undo");
+    let down = cmd("rep.move", json!({"reps": [beside.to_string()], "steps": [0, 2]}));
+    let r = s.execute(&down).expect("the move");
+    assert_eq!(r.outcome.notices.iter().map(ew_api::Text::english).collect::<Vec<_>>(), [""; 0]);
+}
+
+/// Rules 2 and 3 past the page the edit is on: an interruption point of page 102 gets the name 0V back, so page 101
+/// prints one cell more at its own, up to the texts of the point that stands left of it now. Those stay, and the longer
+/// text keeps its edge at its symbol.
+#[test]
+fn a_page_that_prints_another_cross_reference_is_changed_too() {
+    let mut s = sample(true);
+    let (moving, beside) = (point(&s, "101", "24V"), point(&s, "101", "0V"));
+    let elsewhere = Id::from_uuid(point(&s, "102", "0V"));
+    let function = s.query().reps().get(elsewhere).expect("the point").functions[0];
+    let name = |n: &str| {
+        let target = function.as_uuid().to_string();
+        cmd(
+            "fields.set",
+            json!({"kind": "function", "targets": [target], "path": "kind.ip.name", "value": n}),
+        )
+    };
+    s.execute(&name("9V")).expect("another name");
+    let left = json!({"reps": [moving.to_string()], "steps": [-4, -4]});
+    s.execute(&cmd("rep.move", left)).expect("the move");
+    let before = texts(&s, "101");
+    s.execute(&name("0V")).expect("its name back");
+    let after = texts(&s, "101");
+    let changed: Vec<_> = before.iter().filter(|(id, t)| after.get(id) != Some(t)).collect();
+    let [(id, (was, _))] = changed[..] else {
+        panic!("one text changes: {changed:?}")
+    };
+    let now = after[id].0;
+    assert_eq!(id.owner, beside);
+    assert!(now.x0 < was.x0, "a cell more");
+    assert_eq!((now.x1, now.y0, now.y1), (was.x1, was.y0, was.y1));
+}
+
+/// Rule 10: a plan is judged by the page that is drawn once it is stored, its texts held as that edit holds them.
+#[test]
+fn a_plan_is_judged_with_the_texts_as_its_edit_holds_them() {
+    let mut s = sample(true);
+    let mut plans = 0;
+    for folio in ["101", "103", "104"] {
+        for (i, rep) in s.page_tables(folio).expect("a drawn page").reps.iter().map(|r| r.id).enumerate() {
+            let params = json!({"reps": [rep.to_string()], "steps": [1, -2]});
+            if i % 4 != 0 || s.execute(&cmd("rep.move", params)).is_err() {
+                continue;
+            }
+            for arrange in [true, false] {
+                let plan = if arrange {
+                    s.arrange_plan(folio, &RouteScope::Page, &[])
+                } else {
+                    s.route_plan(folio, &RouteScope::Page)
+                }
+                .expect("a drawn page");
+                let Some(params) = plan.params else { continue };
+                s.execute(&params).expect("layout.apply");
+                let drawn = ew_api::drafting::measure(&s.page_draft(folio).expect("a drawn page"));
+                // (A mark whose twin the move takes to another cell can print another cross-reference.)
+                for l in &drawn.labels {
+                    let planned = plan.plan.after.labels.iter().find(|p| p.id == l.id);
+                    assert_eq!(planned.map(|p| p.rect), Some(l.rect), "folio {folio}, arrange {arrange}");
+                }
+                plans += 1;
+                s.undo(&Origin::Gui).expect("undo the plan");
+            }
+            s.undo(&Origin::Gui).expect("undo the move");
+        }
+    }
+    assert!(plans > 0);
+}
+
+/// Rule 7: Put the text back on every symbol of a page is that page placed anew, whatever the edits before it kept.
+#[test]
+fn putting_every_text_back_places_the_page_anew() {
+    let [held, loose] = [true, false].map(|hold| {
+        let mut s = sample(hold);
+        let up = json!({"reps": [point(&s, "101", "24V").to_string()], "steps": [-4, -4]});
+        s.execute(&cmd("rep.move", up)).expect("the move");
+        s
+    });
+    let mut s = held;
+    assert!(kept(&s) > 0);
+    assert!(texts(&s, "101") != texts(&loose, "101"), "the edit moved a text where none is held");
+    let reps: Vec<String> =
+        (s.page_tables("101").expect("a drawn page").reps.iter()).map(|r| r.id.to_string()).collect();
+    s.execute(&cmd("rep.texts_reset", json!({ "reps": reps }))).expect("the texts back");
+    assert_eq!(kept(&s), 0);
+    assert!(texts(&s, "101") == texts(&loose, "101"));
+}

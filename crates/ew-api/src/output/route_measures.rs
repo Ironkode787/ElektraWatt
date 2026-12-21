@@ -10,6 +10,7 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::sync::Arc;
 
 use ew_derive::{CellOf, CpRef, DisplayedTag, PageOrder, PageRef, PotentialFlow, PotentialPartition, Q};
 use ew_dl::Layer;
@@ -557,6 +558,27 @@ fn draft(q: &Q, page: PageRef) -> DraftPage {
         .unwrap_or_default()
 }
 
+/// The drawn page `page` as the layout sees it; `None` for one that is no schematic page.
+pub(super) fn drawn_draft(q: &Q, page: Id<ew_schema::Page>) -> Option<Arc<DraftPage>> {
+    page_layer(q, PageRef::Drawn(page), Layer::Labels).draft.clone()
+}
+
+/// The symbol `rep` of the drawn page `page` in a sentence, named as the layout rules name it.
+pub(super) fn symbol_words(
+    q: &Q,
+    page: Id<ew_schema::Page>,
+    rep: Id<ew_schema::Representation>,
+) -> Option<crate::TextArg> {
+    let tables = PageTables::of(q, &super::folio_of(q, page)?)?;
+    let mut words = String::new();
+    let reader = reader(q, PageRef::Drawn(page), &tables);
+    Some(match reader.symbol_name(rep.as_uuid(), &mut words) {
+        rules::SymbolName::Device(tag) => tag.into(),
+        rules::SymbolName::Ip(name) => text!("texts-of-ip", name).into(),
+        rules::SymbolName::SensorMark(tag) => text!("texts-of-sensor-mark", tag).into(),
+    })
+}
+
 /// What a page's findings are named by: the page's records, its grid and the labels layer's texts.
 struct Reader<'a> {
     q: &'a Q,
@@ -1020,14 +1042,18 @@ fn layout_findings(r: &Reader<'_>, m: &Quality, out: &mut Vec<crate::checks::Fin
 /// The measure of the page of `tables` and what names its findings.
 fn measured<'a>(q: &'a Q, page_ref: PageRef, tables: &'a PageTables) -> (Reader<'a>, Quality) {
     let quality = ew_drafting::measure(&draft(q, page_ref));
-    let reader = Reader {
+    (reader(q, page_ref, tables), quality)
+}
+
+/// What names the findings of the page of `tables`.
+fn reader<'a>(q: &'a Q, page_ref: PageRef, tables: &'a PageTables) -> Reader<'a> {
+    Reader {
         q,
         page_ref,
         tables,
         grid: crate::routing::Ticks::new(tables.grid).grid(),
         runs: std::cell::OnceCell::new(),
-    };
-    (reader, quality)
+    }
 }
 
 impl Session {

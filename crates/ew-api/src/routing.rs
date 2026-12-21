@@ -14,7 +14,7 @@
 
 use ew_drafting::consts::TICKS_PER_STEP;
 use ew_drafting::{
-    DraftPage, InTheWay, JunctionId, PartId, PinId, Plan, Pt, Side, StripHeld, WireEnd, WireId,
+    DraftPage, InTheWay, JunctionId, PartId, PinId, Plan, Pt, Side, Stood, StripHeld, WireEnd, WireId,
 };
 use ew_ids::{Id, Uuid};
 /// The conversion of a page between nm and the layout's ticks, which the window's tools use too.
@@ -238,6 +238,8 @@ pub fn move_routes(
             };
         }
     }
+    // The window's move holds the page's texts (doc 06a §5.5 rule 10): it is judged with them so.
+    after.stood = Some(Stood::on(before));
     let affected: Vec<WireId> = followed.iter().map(|(id, _)| WireId(*id)).collect();
     let plan = ew_drafting::resolve_move(before, &after, &affected);
     routes_nm(tables, &plan, ends)
@@ -299,10 +301,18 @@ pub fn layout_apply_params(
 }
 
 impl Session {
+    /// The page labelled `folio` as a plan of it is judged: with its texts held where they stand, where the session
+    /// holds them for the edit that stores the plan (doc 06a §5.5 rule 10).
+    fn plan_draft(&self, folio: &str) -> Option<DraftPage> {
+        let mut draft = self.page_draft(folio)?;
+        draft.stood = self.holds_texts.then(|| Stood::on(&draft));
+        Some(draft)
+    }
+
     /// The plan of Route on `scope` of the page labelled `folio` (docs/design/06a-drafting.md §3, §7.2), with the
     /// `layout.apply` that stores it; `None` for an unknown folio or a page that is not drawn.
     pub fn route_plan(&self, folio: &str, scope: &RouteScope) -> Option<RoutePlan> {
-        let draft = self.page_draft(folio)?;
+        let draft = self.plan_draft(folio)?;
         let tables = self.page_tables(folio)?;
         let jobs = match scope {
             RouteScope::Page => ew_drafting::jobs(&draft, ew_drafting::Scope::Page),
@@ -335,7 +345,7 @@ impl Session {
     /// `layout.apply` that stores it; `None` for an unknown folio or a page that is not drawn. A symbol whose position
     /// is not exactly a point of the page's grid stays where it stands (a move by grid steps counts from it).
     pub fn arrange_plan(&self, folio: &str, scope: &RouteScope, fixed: &[Uuid]) -> Option<RoutePlan> {
-        let draft = self.page_draft(folio)?;
+        let draft = self.plan_draft(folio)?;
         let tables = self.page_tables(folio)?;
         let grid = Ticks::new(tables.grid).grid();
         let mut kept: Vec<Uuid> = fixed.to_vec();
