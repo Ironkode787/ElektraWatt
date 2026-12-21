@@ -264,7 +264,7 @@ impl ReportKindDef for ValveTerminalConfig {
                     (VtSlot::Valve, Some(DeviceState::NotFitted)) => {
                         in_languages(&text!("cell-valve-not-fitted"))
                     }
-                    (VtSlot::Valve, _) => in_languages(&text!("cell-valve-used")),
+                    (VtSlot::Valve, _) => in_languages(&text!("cell-valve")),
                     (VtSlot::Blank, _) => in_languages(&text!("cell-blanking-plate")),
                     (VtSlot::Empty, _) => in_languages(&text!("cell-empty")),
                     (VtSlot::Module, _) => MlText::default(),

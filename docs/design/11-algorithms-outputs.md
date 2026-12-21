@@ -419,7 +419,8 @@ device at a line's end), each device with its lines (`→ <the other end's port>
 with the line count of its zones. The tube table is the `tube_list` rows. It opens on the columns a person works in, in
 this order: Tag, From, To, Medium, Tube part, OD×ID, Length, Source, Fitting A, Fitting B and Location change, all on
 screen at 1920 × 1080 with the Project panel open; the ends' roles, Line, Material, Colour and Page stay under
-Columns. Its Tube part and Length cells are the new
+Columns. The fluid navigator's own table, the same rows in the left column, opens on what a tube is cut and fitted
+by, Tag, From, To, Tube part, OD×ID, Colour and Length, and the column widens to show them. Its Tube part and Length cells are the new
 `fields.set` paths `tube_part` and `tube_length` of a fluid line (refused on another connection; the length typed in
 millimetres), which Properties shows on fluid lines too. Its Fitting A and Fitting B cells are the `fields.set` paths
 `fitting_a` and `fitting_b`, written on the line whose end the row's end is (a part reference, `null` for none); a
@@ -573,7 +574,7 @@ alike (ADR-0018, FR-EXP-002).
 | Tube list (FR-FLU-012, 1.0) | tag, from DT:port (role), to DT:port (role), medium, line kind, od×id, material, colour, tube part, length + source (typed, estimate, missing), fittings A/B, location change, page/cell |
 | Tube cut list (FR-FLU-013, 1.0) | the Tubes group of the cut list ([13](13-workshop-lists.md) §9.3): one row per tube, by its name, the tubes of one tube part (else material, od×id and colour) and piece length together: the cut length (length and the allowance at both ends) rounded up to the cut increment, total, an estimate after "≈"; after each part's pieces its order row: pieces, total, order length |
 | Tube labels (FR-FLU-013, 1.0) | per tube end: text by marking scheme (tag, or destination "-203Q1:A" / "-201U3-Q1:2"), marker part (the stock's first marker that marks tubes) |
-| Valve-terminal configuration (FR-FLU-015, 1.0) | position, module DT, module part, order code, valve DT, valve part, solenoids, channel and address, function text / process tag, occupancy and state, drawn at |
+| Valve-terminal configuration (FR-FLU-015, 1.0) | position, module DT, module part, order code, valve DT, valve part, solenoids, channel and address, function text / process tag, occupancy and state (what is on the position, with a state other than the default: "valve", "valve, spare"; never that a valve is used, which a function text "Spare" would contradict), drawn at |
 | Medium overview (FR-FLU-016, 1.0) | medium, sources (DT:port), p_nom, quality, consumers (devices whose port 1 lies in the zone, and the actuators it reaches), default tube, consumption (the supply's total in Nl/min, [§5.7](11-air-force.md#57-air-consumption-and-force) rule 9) |
 | Fluid BOM lines (FR-FLU-014, 1.0) | Tubes as consumables in m per tube part, each tube its cut length, after "≈" where one is an estimate; fittings per end; plugs and silencers from closures and devices; blanking plates; configured assemblies in assembly mode (FR-REP-005); field devices supplied by others excluded |
 | Actuator list (FR-FLU-036, 1.0) | one row per actuator ([11](11-actuators-sensors.md) §3.4): tag, function text, part, valve (the valves whose tracked target it is), outputs by solenoid ("14 Q0.0 / 12 Q0.1"), retracted sensor and its input, extended sensor and its input, intermediate sensors with inputs ("-201B5 I4.4"), the tubes at its ports with their size ("A 201.3 6×4"), cycles per minute, load, speed, pressure, force advancing and retracting, load share, air per cycle and per minute, flow needed, valve flow ([§5.7](11-air-force.md#57-air-consumption-and-force)), page/cell |

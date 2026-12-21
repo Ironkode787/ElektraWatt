@@ -237,6 +237,8 @@ pub struct Chooser {
 /// - Tubes: the columns a person works in (doc 11 §7): the ends, the medium, the tube part and its size, the length with
 ///   its source, the fittings and the location change, all on screen at 1920 × 1080 (the ends' roles, Line, Material,
 ///   Colour and Page in the chooser).
+/// - Fluid, the same rows beside the page: what a tube is cut and fitted by, its ends, tube part, size, colour and
+///   length; the dock widens the column to show them.
 /// - Air consumption: what a person reads of each consumer (doc 11 §5.7): its part, pressure, cycles, air and the
 ///   nominal flow with the note (Function, Cylinder, Cylinder Nl and Tubes Nl in the chooser).
 /// - Actuators: the valve and the sensors with their inputs, then the cycles and the load typed and the figures a person
@@ -258,7 +260,8 @@ pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
             "from_end",
             "to_end",
         ]),
-        NavKind::Fluid | NavKind::Tubes => Some(&[
+        NavKind::Fluid => Some(&["from", "to", "part", "size", "colour", "length"]),
+        NavKind::Tubes => Some(&[
             "from",
             "to",
             "medium",

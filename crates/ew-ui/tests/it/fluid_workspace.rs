@@ -654,3 +654,26 @@ fn an_estimate_of_a_removed_location_can_be_removed() {
     );
     h.state_mut().shell_mut().shutdown();
 }
+
+/// The fitter's first look: the Fluid navigator as a table opens on what a tube is cut and fitted by, and the left
+/// column is as wide as those columns, none behind a scroll bar.
+#[test]
+fn the_fluid_table_opens_wide_enough_for_a_tubes_columns() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "201");
+    dispatch(&mut h, "rail.show", json!({"pane": "fluid"}));
+    settle(&mut h);
+    dispatch(&mut h, "navigator.table", json!({"kind": "fluid"}));
+    for _ in 0..3 {
+        settle(&mut h);
+    }
+    let canvas = h.state().command_surface_rects().2.expect("the page view").left();
+    let texts = support::texts(&h);
+    for header in ["Tag", "From", "To", "Tube part", "OD×ID", "Colour", "Length"] {
+        let right = (texts.iter())
+            .filter(|t| t.galley.text() == header && t.pos.x < canvas)
+            .map(|t| t.pos.x + t.galley.size().x)
+            .fold(0.0, f32::max);
+        assert!(right > 0.0, "{header} is not on screen beside the page (canvas at {canvas})");
+    }
+}

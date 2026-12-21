@@ -394,7 +394,7 @@ cell-bond = Bond
 ## A port's plug, a valve terminal's slot
 
 cell-end-plug = { $p0 } · plug { $p1 }
-cell-valve-used = valve, used
+cell-valve = valve
 cell-valve-spare = valve, spare
 cell-valve-reserved = valve, reserved
 cell-valve-not-fitted = valve, not fitted

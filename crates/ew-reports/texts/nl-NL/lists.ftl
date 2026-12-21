@@ -392,7 +392,7 @@ cell-bond = Potentiaalverbinding
 ## A port's plug, a valve terminal's slot
 
 cell-end-plug = { $p0 } · stekker { $p1 }
-cell-valve-used = ventiel, in gebruik
+cell-valve = ventiel
 cell-valve-spare = ventiel, reserve
 cell-valve-reserved = ventiel, gereserveerd
 cell-valve-not-fitted = ventiel, niet geplaatst
