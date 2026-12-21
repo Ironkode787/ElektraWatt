@@ -116,3 +116,4 @@ change here.
 - text-change: EW-LAY-010 for an end bracket that passes its rail or overlaps says what to do (move the strip along the rail or to another one, then Route); Auto-fill rail with nothing to offer says so, its Fill greyed, where it asked for a tick nobody could give.
 - text-change: The ghost of a symbol on the pointer says its turn as a turn ("Turned 90°", "Mirrored") where it said "Variant B"; V is "Next turn or mirroring", and the HUD says it rotates or mirrors. "Variant" is the variant of a part.
 - behaviour-change: A cylinder's piston and stroke are read from its type, in Parts and the EDZ import, only when the type holds exactly two numbers, side by side; a third number (a rod or a cushioning length) reads nothing where it gave a wrong stroke.
+- behaviour-change: A text without a clear place goes across a wire rather than onto another text, also across a wire that ends at a pin.

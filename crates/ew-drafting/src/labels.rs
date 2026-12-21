@@ -209,8 +209,9 @@ impl<'a> Ground<'a> {
             .filter(|&i| geom::texts_meet(self.fixed[i], r))
             .count() as i64;
         // A wire nearer than LABEL_CLEAR runs across the text as a reader sees it (§1.3): one along its edge too.
-        // Crossing a segment incident to a pin carries an extra penalty so sliding clear always beats crossing a
-        // pin wire (§5.3).
+        // A segment incident to a pin costs half again, so that another wire is crossed before it; a wire across never
+        // costs as much as a text on a text (doc 06a-measure-model §1.2: C5 is worse than C4). Sliding clear beats any
+        // wire by the bound of the rank penalty (`unit_cost`).
         let g = r.grown(LABEL_CLEAR);
         let mut across: BTreeMap<WireId, (i64, bool)> = BTreeMap::new();
         for i in self.seg_grid.near(g) {
@@ -220,12 +221,13 @@ impl<'a> Ground<'a> {
                 entry.1 |= self.segs[i].2;
             }
         }
-        clashes * LABEL_CLASH * step
+        let clash = LABEL_CLASH * step;
+        clashes * clash
             + across
                 .values()
                 .map(|&(t, pin_wire)| {
-                    let pin_extra = if pin_wire { TEXT_CROSSED * step } else { 0 };
-                    TEXT_CROSSED * step + pin_extra + TEXT_STEP * t
+                    let pin_extra = if pin_wire { TEXT_CROSSED * step / 2 } else { 0 };
+                    (TEXT_CROSSED * step + pin_extra + TEXT_STEP * t).min(clash - 1)
                 })
                 .sum::<i64>()
     }

@@ -476,6 +476,51 @@ fn wire_label_slides_on_short_segment_and_tries_secondary_stretch() {
     );
 }
 
+/// With no clear place left, a text goes across a pin's wire rather than onto another text (06a-measure-model §1.2: two
+/// texts on each other cannot be read), though that place stands further down its list.
+#[test]
+fn a_tag_without_a_clear_place_crosses_a_pins_wire_rather_than_a_text() {
+    let mut b = Page::new(40, 30);
+    b.device("K1", p(10, 10));
+    let first = find(&settle_labels(&b.page), tag_of("K1"));
+    // The second place, the upper right: where the tag goes when the first is taken.
+    let second = {
+        let mut probe = Page::new(40, 30);
+        probe.device("K1", p(10, 10));
+        probe.page.fixed_texts.push(FixedText {
+            owner: id("blk"),
+            rect: first.rect,
+        });
+        find(&settle_labels(&probe.page), tag_of("K1"))
+    };
+    assert_eq!(second.rank, 1, "{second:?}");
+    // A pin's wire runs through it, from the pin of a part below.
+    let x = second.rect.centre().x;
+    b.device("K2", Pt::new(x, s(14)));
+    let (a, c) = (b.pin("K2", "1"), b.junction("j", Pt::new(x, s(4))));
+    b.wire("w", a, c, &[Pt::new(x, s(14)), Pt::new(x, s(4))]);
+    // Texts on every other place: all around but the second.
+    let around = |x0: i32, y0: i32, x1: i32, y1: i32| Rect::new(Pt::new(x0, y0), Pt::new(x1, y1));
+    let far = s(30);
+    let r = second.rect.grown(LABEL_CLEAR + 1);
+    b.page.fixed_texts.extend(
+        [
+            around(0, 0, far, r.y0),
+            around(0, r.y1, far, far),
+            around(0, r.y0, r.x0, r.y1),
+            around(r.x1, r.y0, far, r.y1),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, rect)| FixedText {
+            owner: id(&format!("blk{i}")),
+            rect,
+        }),
+    );
+    let placed = find(&settle_labels(&b.page), tag_of("K1"));
+    assert_eq!(placed.rank, 1, "across the wire, on no text: {placed:?}");
+}
+
 /// A wire label whose preferred place crosses a pin-incident wire moves to a clear higher-rank slid place
 /// rather than sitting across the pin wire.
 #[test]

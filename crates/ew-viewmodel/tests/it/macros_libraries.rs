@@ -1127,13 +1127,14 @@ fn save_as_macro_takes_kind_insertion_point_and_marked_pages() {
     assert_eq!(field("kind").as_deref(), Some("window"));
     assert!(field("x_mm").is_some() && field("y_mm").is_some());
     done(&mut shell, "ui.dismiss", json!({}));
-    // Default anchor, then an insertion point at the sheet's corner (the dialog's texts).
+    // Default anchor, then an insertion point near the sheet's corner (the dialog's texts), the records staying on the
+    // thumbnail's page: off it a text takes another place, and the two extents are not of the same texts.
     save_ids(&mut shell, "PSU anchored", ids.clone(), "default anchor");
     done(&mut shell, "select.set", json!({ "ids": ids }));
     done(
         &mut shell,
         "macros.save",
-        json!({"name": "PSU corner", "library": "Mine", "x_mm": "1", "y_mm": "1", "confirm": true}),
+        json!({"name": "PSU corner", "library": "Mine", "x_mm": "25.4", "y_mm": "25.4", "confirm": true}),
     );
     let mut extent = |name: &str| {
         detail_of(&mut shell, name);
@@ -1149,10 +1150,11 @@ fn save_as_macro_takes_kind_insertion_point_and_marked_pages() {
         corner[0] > 0 && corner[1] > 0,
         "the records lie right of and below the corner: {corner:?}"
     );
-    assert_eq!(
-        corner[2] - corner[0],
-        anchored[2] - anchored[0],
-        "the same records"
+    // To a nanometre: the sheet's frame map rounds.
+    let width = |e: [i64; 4]| e[2] - e[0];
+    assert!(
+        (width(corner) - width(anchored)).abs() <= 1,
+        "the same records: {corner:?} {anchored:?}"
     );
     // A bad coordinate is refused in words.
     done(&mut shell, "page.goto", json!({"folio": "101"}));

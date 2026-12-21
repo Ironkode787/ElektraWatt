@@ -110,11 +110,11 @@ with no inward `grown(-1)` shrink. Flush contact and 1–2 tick overlaps are the
 text collisions.
 
 **Crossing a wire vs sliding clear.** When a label has no fully clear place (`unit_cost`) or moves during repair,
-crossing any wire—and in particular crossing a wire segment leaving a pin (such as `-102K2:A1`)—costs strictly more
-than stepping down the label's candidate list to a slid clear position. The rank penalty `k * LABEL_RANK` is bounded
-strictly below `TEXT_CROSSED` (and crossing a wire segment incident to a pin carries an additional pin-wire crossing
-penalty above the full candidate list's rank span), so a label never stays across a pin's wire when a clear slid
-candidate exists further down its list.
+crossing any wire costs strictly more than stepping down the label's candidate list to a slid clear position: the rank
+penalty `k * LABEL_RANK` is bounded strictly below `TEXT_CROSSED`, so a label never stays across a wire when a clear
+slid candidate exists further down its list. A wire segment leaving a pin (such as `-102K2:A1`) costs half again, so
+that another wire is crossed before it; one wire across a text never costs as much as a text on a text
+(06a-measure-model §1.2, C4 and C5).
 
 **The row rule.** Like parts that stand level (one shape: the same body and pins, their origins on one
 line) take one place for each of their texts: when the first of them comes in the order, the place the same number
