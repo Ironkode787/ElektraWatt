@@ -1,6 +1,6 @@
 # ADR-0008: Transactions, undo/redo and preview-as-fork
 
-**Status:** Accepted · amended 2026-10-18, 2026-10-21 (the first command that edits project settings), 2026-10-22 (the transaction-read rule), 2026-10-23 (a transaction carries assets), 2026-10-24 (amendment 3's `HumanOnly` rule covers undo and redo, and amendment 5's purge as a `HumanOnly` marker line, notes), 2026-10-25 (amendment 3's note as built), 2026-11-22 (amendment 6, the supply's members) · **Date:** 2026-10-17 · **Deciders:** core team (chief architect, after the architecture judge panel)
+**Status:** Accepted · amended 2026-10-18, 2026-10-21 (the first command that edits project settings), 2026-10-22 (the transaction-read rule), 2026-10-23 (a transaction carries assets), 2026-10-24 (amendment 3's `HumanOnly` rule covers undo and redo, and amendment 5's purge as a `HumanOnly` marker line, notes), 2026-10-25 (amendment 3's note as built), 2026-11-22 (amendment 6, the supply's members), 2026-12-21 (amendment 7, a front end holds the page still) · **Date:** 2026-10-17 · **Deciders:** core team (chief architect, after the architecture judge panel)
 
 ## Context
 
@@ -66,7 +66,7 @@
 ## Amendments
 
 Amendments 1 and 2 were accepted on 2026-10-18, amendment 3 on 2026-10-21, amendment 4 on 2026-10-22, amendment 5 on
-2026-10-23, amendment 6 on 2026-11-22. The decision
+2026-10-23, amendment 6 on 2026-11-22, amendment 7 on 2026-12-21. The decision
 text above is unchanged;
 these entries refine it.
 
@@ -196,6 +196,21 @@ these entries refine it.
    current above 0), `Cost::Bulk`, previewed, one undo step, exposure `Edit`; only the project record changes. A schematic
    project without a supply (a new one's) takes one of one phase with N and PE, 230 V, 50 Hz, its earthing unset, with
    the first member set; a basic or macro project, which has none (FR-PRJ-026), is refused.
+7. **A front end may hold the page still** (2026-12-21; [ADR-0034](0034-schematic-drafting.md) amendment 5,
+   [06a](../design/06a-texts-window.md) §5.5). Between the normalisers and the validation the engine calls a step that
+   the session plugs in, as it plugs in the prevent hook: the step reads the base and the candidate snapshot as
+   committed ones, so amendment 4 holds, and answers the places of texts to keep, which the engine writes into the same
+   transaction, and at most a notice.
+   - **Who has it.** The window and its headless twin. The `ew` command, scripts and importers do not, so a command log
+     gives the same model whoever runs it with `ew`, and a page made by a program does not depend on the order of its
+     lines. An external change and a transaction without ops skip it. The same commands in the window and in `ew` can
+     thus differ in these places and in nothing else.
+   - **What still holds.** Preview and commit run the same step, so a preview is exact. Undo, redo and the journal carry
+     ops and never run it. A prepared transaction whose step read a page is run again, not rebased, when the model
+     changed under it: the page it compared is no key of its read set.
+   - *Alternative: a second transaction after the commit, folded into the first.* The preview would not show it, and
+     every place that commits would have to remember it. *Alternative: a normaliser.* A normaliser reads rows, runs in
+     every program and runs until nothing changes; this step reads the page as it prints, once.
 
 ## Consequences
 

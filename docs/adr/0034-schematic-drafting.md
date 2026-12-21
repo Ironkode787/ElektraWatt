@@ -214,6 +214,28 @@ The decision text above is unchanged; these entries refine it.
 4. **`ew-drafting` depends on `ew-ids` only** (2026-11-20, the dead build edges dropped). Decision 14 gave the crate
    `ew-units` and `ew-ids`; it uses nothing of `ew-units`, so its manifest names `ew-ids` alone, and `ew-units` stays
    allowed should the crate need it.
+5. **A text stands where it stood** (2026-12-21). Decision 9 left every text to the placer at every drawing, and the
+   record rejected a stored place because "a deterministic placer mostly gives" a still page. It does not: a text off its
+   first place is chosen again against whatever the order puts before it, and on a full page many texts are off theirs,
+   so a symbol set down at one end moved tags at the other, and a tag dragged by hand made the lines under it jump.
+   A person reads a page by where things stand. So a symbol's text has one place, the one it stands at, and changes it
+   only when its symbol is drawn another way, when an edit sets something on it (it steps aside to a clear place), when
+   what stood at its symbol's own place for it leaves, or by a person's hand; a newcomer gives way (06a §5.5):
+   - **What is stored.** `Representation.kept_texts`, a third optional and additive member, holds the box of a text that
+     an edit in the window would otherwise have moved, and of no other text. A page nobody edits stays as it is, in the
+     file and in print. The objections to storing are met: the program's places are a list of their own beside the
+     person's, no command takes them, and one step after the normalisers writes them for every tool
+     ([ADR-0008](0008-transactions-undo-preview.md) amendment 7).
+   - **What stays.** One function places texts from candidates and reads the kept places first; a wire's number and the
+     other texts without a slot of a symbol stay derived; a page made by a script or an import is laid out from its
+     records.
+   - **What it costs.** A text can still move by itself in two cases, both in view of the hand that caused them; which
+     texts are stored depends on the order of the edits, and *Put the text back* on the whole page undoes that; two
+     drawings with the same records but for the kept places can differ in their texts.
+   - *Alternative: store every text's place.* The person sees the same, and every record of an old page is written by its
+     first edit. *Alternative: a covered text stays until the person moves it.* The pages with the most wires would
+     need the most cleaning up. *Alternative: place the older symbols' texts first.* It stores nothing and mostly
+     holds, but promises nothing, and every page made before changes once.
 
 ## Related
 
