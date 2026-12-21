@@ -1,4 +1,5 @@
 row,Part number,Description,For,Pieces,Length mm,Total m,Order m
+heading,A tube's piece is its length and a cut allowance of 15 mm at each end.,,,,,,
 heading,Rails,,,,,,
 data,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,Rail 1,1,470,0.47,
 data,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,Rail 2,1,470,0.47,

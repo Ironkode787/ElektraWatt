@@ -248,7 +248,7 @@ fn prompt_button(
     i: usize,
     events: &mut Vec<Event>,
 ) {
-    let enabled = action_button(shell, b.action).is_none_or(|a| a.enabled);
+    let enabled = b.enabled && action_button(shell, b.action).is_none_or(|a| a.enabled);
     let response = button_response(
         ui,
         Id::unique(("hud-prompt-button", i)),

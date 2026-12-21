@@ -197,6 +197,23 @@ fn the_cut_increment_rounds_each_piece_once() {
     );
 }
 
+/// The cut list says at its head what a tube's piece holds beside the length the tube list prints: the sample cuts with
+/// 15 mm at each end.
+#[test]
+fn the_cut_list_says_at_its_head_what_a_tubes_piece_holds() {
+    let mut s = common::sample();
+    for kind in ["cut_list", "tube_cut_list"] {
+        let cut = lines(&s, kind);
+        assert!(cut[1].contains("a cut allowance of 15 mm at each end"), "{cut:#?}");
+    }
+    // Without an allowance a piece is the tube's length, and nothing says more.
+    let mut fluid = serde_json::to_value(&s.query().project().settings.fluid).unwrap();
+    fluid.as_object_mut().unwrap().remove("cut_allowance");
+    run(&mut s, "project.settings.set", json!({"member": "fluid", "value": fluid}));
+    let cut = lines(&s, "cut_list");
+    assert!(!cut.iter().any(|l| l.contains("cut allowance")), "{cut:#?}");
+}
+
 /// A `tube_cut_list` block lists the cut list's Tubes group with the cut list's columns; Report block… offers the three
 /// workshop lists and not the tube cut list.
 #[test]
@@ -212,7 +229,9 @@ fn the_tube_cut_list_is_the_cut_lists_tubes_group() {
     assert!(!tubes.is_empty(), "the sample has tubes");
     let old = lines(&s, "tube_cut_list");
     assert_eq!(old[0], cut[0], "the cut list's columns");
-    assert_eq!(old[1..], tubes[..]);
+    // Past its head.
+    let rows: Vec<&String> = old[1..].iter().skip_while(|l| l.starts_with("heading,")).collect();
+    assert_eq!(rows, tubes.iter().collect::<Vec<_>>());
     let offered = page_report_kinds();
     assert!(!offered.contains(&"tube_cut_list"), "{offered:?}");
     for kind in ["assembly_list", "cut_list", "consumables"] {
@@ -290,7 +309,11 @@ fn an_old_tube_cut_list_block_reads_its_stored_keys_as_the_new_columns() {
     let (s, block, left_out) = sample_with_old_tube_cut_list();
     let printed = s.page_list_table("960").expect("folio 960 prints a list");
     assert_eq!(printed.columns, ["Description", "Tube", "Pieces", "Total m"]);
-    let rows: Vec<Vec<String>> = printed.rows.iter().map(|r| r.cells.clone()).collect();
+    // Past its head, a line across the table.
+    let rows: Vec<Vec<String>> = (printed.rows.iter())
+        .map(|r| r.cells.clone())
+        .skip_while(|c| c.len() == 1)
+        .collect();
     let (order, rows) = rows.split_last().expect("rows");
     assert_eq!(
         order[..3],

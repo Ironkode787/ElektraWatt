@@ -612,8 +612,8 @@ hud-layout-ways-stale = { $p0 ->
        *[other] De lopen van { $p0 } draden kloppen niet meer: Routeren geeft nieuwe
     }
 hud-list-page = Pagina { $p0 } van { $p1 } van deze lijst
-hud-list-next = Volgende pagina { $p0 }
-hud-list-previous = Vorige pagina { $p0 }
+hud-list-next = Volgende pagina
+hud-list-previous = Vorige pagina
 hud-layout-locate-first = Volgende stap: geef de apparaten van de kast de locatie { $p0 }, sleep ze dan uit Ongeplaatste apparaten op de plaat
 hud-layout-give-location = Locatie { $p0 } geven…
 locate-title = De apparaten van de kast hun locatie geven

@@ -142,13 +142,8 @@ fn a_parts_list_that_runs_on_says_where() {
             h.buttons.into_iter().map(|b| b.label).collect::<Vec<_>>(),
         )
     };
-    assert_eq!(
-        hud(&mut d),
-        (
-            "Page 1 of 3 of this list".to_owned(),
-            vec!["Next page 901.1".to_owned()]
-        )
-    );
+    let both = vec!["Previous page".to_owned(), "Next page".to_owned()];
+    assert_eq!(hud(&mut d), ("Page 1 of 3 of this list".to_owned(), both.clone()));
     let labels: Vec<String> = d.labels().into_iter().map(|(l, _)| l).collect();
     assert!(
         labels
@@ -161,13 +156,19 @@ fn a_parts_list_that_runs_on_says_where() {
     assert_eq!(hud(&mut d).0, "Page 2 of 3 of this list");
     crate::own_parts::press(&mut d, "The list continues on page 901.2 ›");
     d.input(&ew_ui::visual::Input::Wait { ms: 50 });
+    assert_eq!(hud(&mut d), ("Page 3 of 3 of this list".to_owned(), both));
+    // Two clicks at one place on Next page go two pages on: the button keeps its place when Previous page comes on.
     assert_eq!(
-        hud(&mut d),
-        (
-            "Page 3 of 3 of this list".to_owned(),
-            vec!["Previous page 901.1".to_owned()]
-        )
+        d.shell_mut().dispatch("page.goto", &json!({"folio": "901"})),
+        Outcome::Done
     );
+    d.settle();
+    let next = d.labels().into_iter().rfind(|(l, _)| l == "Next page").expect("the button").1;
+    for _ in 0..2 {
+        d.input(&crate::relays_paste_and_ip_wires::click(next));
+        d.settle();
+    }
+    assert_eq!(hud(&mut d).0, "Page 3 of 3 of this list");
     assert!(
         d.shell_mut().list_foot().is_none(),
         "the last page runs on nowhere"

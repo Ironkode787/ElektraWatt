@@ -105,3 +105,5 @@ change here.
 - behaviour-change: The Air consumption's last row is **All supplies**, the machine's total, also where there is one supply (window, list page and export); the empty table says it waits for an air supply on a fluid page.
 - behaviour-change: In the tables (Tube table, PLC grid and the others), Enter in a cell commits it and goes to the same column of the next row, as in a valve terminal's positions; it stayed on the row.
 - behaviour-change: Drive a cylinder with flow controls gives the tube behind each flow control the tube part its line takes at the valve's push-in port; it had none, and EW-FL-007 named it in a project without a default tube.
+- behaviour-change: The cut list and the tube cut list say at their head that a tube's piece is its length and the project's cut allowance at each end (page, CSV, XLSX and window); a sort or a grouping of a report block leaves a list's head and notes where they are.
+- behaviour-change: On a list of several pages, the tool bar's Previous page and Next page stand on every page, greyed where there is nowhere to go, and name no folio; a second click on Next page went back to the page before.

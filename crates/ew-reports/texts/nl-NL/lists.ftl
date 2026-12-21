@@ -270,6 +270,7 @@ read-site = { $what ->
         [wires] Een draad
        *[tubes] Een slang
     } met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg.
+list-cut-allowance = Een stuk slang is haar lengte met een kniptoeslag van { $p0 } mm aan elk eind.
 read-order = Werk in deze volgorde: boren (boortekeningen, gatentabel), monteren (montagelijsten), knippen (afkortlijst), bedraden (draadlijst), merken (labelbestanden).
 cell-structure = Structuur
 cell-device = Apparaat

@@ -10,11 +10,11 @@ use ew_l10n::{Text, TextArg};
 use ew_schema::{ReportBlock, ReportKind};
 use ew_units::Dec3;
 
-use super::conn::{measured_cell, put, wire_type_cell, words_cell};
+use super::conn::{measured_cell, ml_cell, put, wire_type_cell, words_cell};
 use super::parts::part_number_cell;
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
-use crate::words::selecting;
+use crate::words::{in_languages, selecting};
 
 /// The columns of the cut list: Part number, Description, For, Pieces, Length mm, Total m, Order m (a tube part's order
 /// row's alone).
@@ -58,7 +58,10 @@ impl ReportKindDef for CutList {
 
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let mut set = RowSet::new(self.columns());
-        for (group, rows) in ew_derive::cut_rows(q) {
+        let groups = ew_derive::cut_rows(q);
+        let head: Vec<Text> = allowance_note(q, &groups).into_iter().collect();
+        set.rows.extend(head_rows(set.columns.len(), &head));
+        for (group, rows) in groups {
             if rows.is_empty() {
                 continue;
             }
@@ -113,7 +116,10 @@ impl ReportKindDef for TubeCutList {
     /// no source besides: a block's choice of rows made then names that tube alone.
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let mut set = RowSet::new(self.columns());
-        for (group, rows) in ew_derive::cut_rows(q) {
+        let groups = ew_derive::cut_rows(q);
+        let head: Vec<Text> = allowance_note(q, &groups).into_iter().collect();
+        set.rows.extend(head_rows(set.columns.len(), &head));
+        for (group, rows) in groups {
             if group == CutGroup::Tubes {
                 for r in &rows {
                     let mut row = cut_row(q, &set.columns, group, r);
@@ -128,6 +134,35 @@ impl ReportKindDef for TubeCutList {
     fn offered(&self) -> bool {
         false
     }
+}
+
+/// The sentences at the head of a list, each a line across the table: what a reader needs to read it. Rows, so that
+/// they go where the list goes, to its pages, its CSV and its XLSX.
+pub(super) fn head_rows(columns: usize, notes: &[Text]) -> impl Iterator<Item = Row> + '_ {
+    (0u32..).zip(notes).map(move |(i, note)| {
+        let mut cells = vec![Cell::Empty; columns];
+        if let Some(first) = cells.first_mut() {
+            *first = ml_cell(in_languages(note));
+        }
+        Row {
+            id: RowId(vec![RowKey::Name("head".to_owned()), RowKey::Index(i)]),
+            kind: RowKind::GroupFooter,
+            cells,
+            links: Vec::new(),
+            sources: Vec::new(),
+        }
+    })
+}
+
+/// What a tube's piece length holds beside its length, where a tube of the list has one and the project cuts with an
+/// allowance: the tube list prints the length, this list the piece.
+fn allowance_note(q: &Q, groups: &[(CutGroup, Vec<CutRow>)]) -> Option<Text> {
+    let allowance = ew_derive::cut_allowance(q);
+    let cut = groups
+        .iter()
+        .any(|(g, rows)| *g == CutGroup::Tubes && rows.iter().any(|r| r.length.is_some()));
+    (cut && allowance.0 > 0)
+        .then(|| text!("list-cut-allowance", ew_derive::mm_exact(i128::from(allowance.0))))
 }
 
 /// A group's heading word.

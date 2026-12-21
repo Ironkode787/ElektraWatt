@@ -1408,6 +1408,8 @@ pub struct HudButton {
     pub action: &'static str,
     /// Its parameters.
     pub params: serde_json::Value,
+    /// Whether it can be pressed now; a way with nowhere to go stands greyed, so that its neighbour keeps its place.
+    pub enabled: bool,
 }
 
 /// The number of objects in the pick stack under the focused canvas's pointer, 0 without a pointer.
@@ -1841,6 +1843,7 @@ fn select_prompt(model: &Whole, stack: &mut usize, buttons: &mut Vec<HudButton>)
             label,
             action,
             params,
+            enabled: true,
         };
         let unplaced = || {
             button(
@@ -2051,19 +2054,19 @@ fn select_prompt(model: &Whole, stack: &mut usize, buttons: &mut Vec<HudButton>)
             },
         }
     } else if let Some(list) = model.list_pages(model.page_index()) {
-        // A list of more than one page says which page this is, with its way to the pages beside it.
+        // A list of more than one page says which page this is, with its ways to the pages beside it. Both stand on
+        // every page and name no folio: a second click on Next page lands on Next page, not on the way back.
         let ways = [
             (list.previous, key!("hud-list-previous")),
             (list.next, key!("hud-list-next")),
         ];
         for (folio, label) in ways {
-            if let Some(folio) = folio {
-                buttons.push(HudButton {
-                    label: strings::format(label, &[&folio]),
-                    action: "page.goto",
-                    params: serde_json::json!({ "folio": folio }),
-                });
-            }
+            buttons.push(HudButton {
+                label: strings::text(label).to_owned(),
+                action: "page.goto",
+                enabled: folio.is_some(),
+                params: serde_json::json!({ "folio": folio }),
+            });
         }
         strings::format(
             key!("hud-list-page"),

@@ -210,6 +210,7 @@ impl Area<State> {
             .map(|t| strings::render(&t))
             .collect();
         let button = |label: &str, action: &'static str, params: Value| crate::command_bar::HudButton {
+            enabled: true,
             label: label.to_owned(),
             action,
             params,

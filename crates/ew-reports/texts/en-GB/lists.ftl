@@ -270,6 +270,8 @@ read-site = { $what ->
         [wires] A wire
        *[tubes] A tube
     } with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
+# The head of the cut list: what a tube's piece holds beside its length.
+list-cut-allowance = A tube's piece is its length and a cut allowance of { $p0 } mm at each end.
 read-order = Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 cell-structure = Structure
 cell-device = Device

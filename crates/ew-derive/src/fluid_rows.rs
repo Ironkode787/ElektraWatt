@@ -292,6 +292,17 @@ fn feeds(role: &Option<FluidPortRole>) -> bool {
     matches!(role, Some(FluidPortRole::Working2 | FluidPortRole::Working4))
 }
 
+/// The cut allowance at each end of a tube (`fluid.cut_allowance`); none set, or a negative one, which Fluid settings…
+/// refuses, counts as none.
+pub fn cut_allowance(q: &Q) -> Nm {
+    q.project()
+        .settings
+        .fluid
+        .cut_allowance
+        .filter(|n| n.0 > 0)
+        .unwrap_or(Nm(0))
+}
+
 /// `tube_rows()` (doc 11 §8.2): one row per physical tube ([`crate::FluidTubes`]). Policy Memo.
 #[derive(Debug)]
 pub struct TubeRows;
@@ -305,14 +316,7 @@ impl Query for TubeRows {
     fn run(q: &Q, _: &()) -> Arc<Vec<TubeRow>> {
         let connections = q.connections();
         let spaces = crate::layout::laid_locations(q);
-        // A negative allowance, which Fluid settings… refuses, counts as none.
-        let allowance = q
-            .project()
-            .settings
-            .fluid
-            .cut_allowance
-            .filter(|n| n.0 > 0)
-            .unwrap_or(Nm(0));
+        let allowance = cut_allowance(q);
         let mut out = Vec::new();
         for tube in q.get::<FluidTubes>(()).iter() {
             let Some(own) = connections.get(tube.id) else {

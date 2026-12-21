@@ -429,6 +429,9 @@ whatever row the page starts with, so that its tab and the contents read it.
   and 3. The page before has no room to take them: it closed because it was full, and the row kept free under a list's
   table (§3.8) is where the window marks that the list runs on, not a data row. `ew_reports::paginate::slice`
   (`LAST_PAGE_ROWS`).
+- **The ways between a list's pages.** On a list of several pages the HUD says "Page n of m of this list" with
+  Previous page and Next page, both on every page (greyed where there is nowhere to go) and naming no folio, so that a
+  button keeps its place under the pointer: a second click on Next page goes on.
 - **A legend's pages follow its layout page** (0.3.5, §2.2's `layout_page`: the first layout page of its plate). The
   layout page is printed N (or N.j); the
   legend's pages are N.k, N.(k + 1) … in the layout page's section, k the least from 1 (from j + 1) at which no drawn

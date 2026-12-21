@@ -663,8 +663,8 @@ hud-layout-ways-stale = { $p0 ->
        *[other] The ways of { $p0 } wires no longer hold: Route gives them new ones
     }
 hud-list-page = Page { $p0 } of { $p1 } of this list
-hud-list-next = Next page { $p0 }
-hud-list-previous = Previous page { $p0 }
+hud-list-next = Next page
+hud-list-previous = Previous page
 hud-layout-locate-first = Next: give the cabinet's devices the location { $p0 }, then drag them from Unplaced devices onto the plate
 hud-layout-give-location = Give location { $p0 }…
 locate-title = Give the cabinet's devices their location

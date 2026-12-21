@@ -291,6 +291,11 @@ to an external point is made on site.
 | Parts list, order list | its metres with every other tube's |
 | Cut list | not a row; counted in the head |
 
+**A list's head.** What a reader needs to read the list stands at its head, one sentence a row across the table
+(`GroupFooter` rows before the first data row), so that it goes where the list goes: its pages, its CSV and XLSX, and
+the window. Neither a sort nor a grouping of a report block moves it. Where the list has a tube of a known length and
+the project a cut allowance, the head names the allowance, as the tube list prints the length and this list the piece.
+
 **The tube rows are the cut list's.** The tube cut list of [11](11-fluid-power.md) §8.2 is the Tubes group: one row
 source, one list. A stored report block of kind `tube_cut_list` (a project made before) prints the cut list's Tubes
 group under its own title, and Report block… no longer offers that kind.

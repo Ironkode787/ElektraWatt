@@ -5,7 +5,8 @@
 //! FR-I18N-010).
 //!
 //! [`arrange`] runs, in order: manual exclusion, sort within heading segments, grouping with
-//! optional header and footer rows. Sorting compares [`cell_key`]s, a total order over typed cells that
+//! optional header and footer rows. The lines across the table before the first row and after the last (a list's head,
+//! its notes) are the whole list's: neither a sort nor a grouping moves them. Sorting compares [`cell_key`]s, a total order over typed cells that
 //! never reads the page order (pagination runs inside it), with the [`RowId`] as the last tie-break, so the
 //! result does not depend on the order the kind produced the rows in. Group titles use the
 //! source-language machine text of [`cell_text`]; display formatting is the consumer's.
@@ -79,8 +80,15 @@ pub fn arrange(q: &Q, set: RowSet, how: &Arrangement<'_>) -> RowSet {
         status,
     } = set;
 
+    // The list's own head and notes are set aside and put back.
+    let mut rows = rows;
+    let note = |r: &Row| r.kind == RowKind::GroupFooter;
+    let tail = rows.split_off(rows.iter().rposition(|r| !note(r)).map_or(0, |i| i + 1));
+    let body = rows.split_off(rows.iter().take_while(|r| note(r)).count());
+    let head = rows;
+
     // Step 1: manual exclusion, per segment.
-    let mut segments = split_segments(rows);
+    let mut segments = split_segments(body);
     for seg in &mut segments {
         seg.rows.retain(|r| keep_row(r, how));
         if seg.heading.is_some() && !seg.rows.iter().any(|r| r.kind == RowKind::Data) {
@@ -108,10 +116,21 @@ pub fn arrange(q: &Q, set: RowSet, how: &Arrangement<'_>) -> RowSet {
 
     // Step 4: grouping.
     let group_col = how.group.and_then(|g| column_of(&columns, g.key.as_str()));
-    let (rows, groups) = match group_col {
+    let (body, mut groups) = match group_col {
         Some(col) => group_rows(q, segments, col, how),
         None => (flatten(segments), Vec::new()),
     };
+    // Pagination walks the groups: the head is the first one's, the notes the last one's.
+    for g in &mut groups {
+        g.rows = g.rows.start + len_u32(head.len())..g.rows.end + len_u32(head.len());
+    }
+    if let Some(first) = groups.first_mut() {
+        first.rows.start = 0;
+    }
+    if let Some(last) = groups.last_mut() {
+        last.rows.end += len_u32(tail.len());
+    }
+    let rows = head.into_iter().chain(body).chain(tail).collect();
     RowSet {
         columns,
         rows,

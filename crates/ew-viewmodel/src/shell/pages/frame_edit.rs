@@ -434,6 +434,7 @@ impl Area<State> {
                 label: strings::text(label).to_owned(),
                 action,
                 params,
+                enabled: true,
             }
         };
         vec![
