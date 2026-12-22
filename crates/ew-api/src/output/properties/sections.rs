@@ -218,20 +218,21 @@ impl SectionCx<'_, '_> {
             return;
         }
         // A duty is an actuator's, its set pressure a regulator's (doc 11 §5.7 rule 1): another device has no row of a
-        // member it does not take, a value it holds kept unread.
+        // member it does not take, a value it holds kept unread. Devices that have no member in common (a regulator and
+        // a cylinder) have no Duty.
         if self.kind == "device" && (rpath == "duty" || rpath.starts_with("duty.")) {
-            let own = |j: &Value| {
-                (j.get("id").and_then(Value::as_str))
-                    .and_then(|s| s.parse::<Uuid>().ok())
-                    .is_some_and(|d| {
-                        let takes = |m: &str| takes_duty(self.cx.q, Id::from_uuid(d), m);
-                        match rpath.strip_prefix("duty.") {
-                            Some(member) => takes(member),
-                            None => DUTY.iter().any(|(m, _)| takes(m)),
-                        }
-                    })
+            let all_take = |m: &str| {
+                self.jsons.iter().all(|j| {
+                    (j.get("id").and_then(Value::as_str))
+                        .and_then(|s| s.parse::<Uuid>().ok())
+                        .is_some_and(|d| takes_duty(self.cx.q, Id::from_uuid(d), m))
+                })
             };
-            if !self.jsons.iter().all(own) {
+            let shown = match rpath.strip_prefix("duty.") {
+                Some(member) => all_take(member),
+                None => DUTY.iter().any(|(m, _)| all_take(m)),
+            };
+            if !shown {
                 return;
             }
         }

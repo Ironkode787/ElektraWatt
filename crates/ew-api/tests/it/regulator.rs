@@ -265,6 +265,23 @@ fn a_set_pressure_without_effect_is_named() {
     );
 }
 
+/// A regulator and a cylinder selected together have no duty in common: their sheet has no row Duty that nothing can
+/// be typed into. Each kind alone keeps its rows.
+#[test]
+fn a_regulator_and_a_cylinder_together_have_no_duty_row() {
+    let (s, regulator) = regulated_sample();
+    let [one, two] = ["-201M1", "-201M2"].map(|t| device(&s, t));
+    let duty = |devices: &[Uuid]| -> Vec<String> {
+        let sheet = s.property_sheet(devices);
+        let rows = sheet.sections.iter().flat_map(|x| &x.rows);
+        let of = |k: &str| k == "device/duty" || k.starts_with("device/duty.");
+        rows.filter(|r| of(&r.key)).map(|r| r.key.clone()).collect()
+    };
+    assert_eq!(duty(&[regulator, one]), Vec::<String>::new());
+    assert!(duty(&[regulator]).contains(&"device/duty.set_pressure".to_owned()));
+    assert!(duty(&[one, two]).contains(&"device/duty.cycles".to_owned()));
+}
+
 /// An air supply without a medium is named once, and no longer once it has one.
 #[test]
 fn an_air_supply_without_a_medium_is_named() {
