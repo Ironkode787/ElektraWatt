@@ -256,21 +256,44 @@ fn a_list_of_the_cabinets_share_says_what_it_leaves_out() {
             .count()
     };
     let of_the_cabinet = tubes(&s);
-    // With the field's location merged into the cabinet's nothing is outside it: every tube is listed and nothing says
-    // otherwise.
-    let location = |code: &str| {
-        let q = s.query();
-        let node = q
-            .table::<ew_schema::StructureNode>()
-            .iter()
-            .find(|(_, n)| n.code.as_str() == code);
-        node.unwrap_or_else(|| panic!("the sample's {code}"))
-            .0
-            .as_uuid()
-            .to_string()
+    let merge_field_into_cabinet = |s: &mut Session| {
+        let location = |code: &str| {
+            let q = s.query();
+            let node = q
+                .table::<ew_schema::StructureNode>()
+                .iter()
+                .find(|(_, n)| n.code.as_str() == code);
+            node.unwrap_or_else(|| panic!("the sample's {code}"))
+                .0
+                .as_uuid()
+                .to_string()
+        };
+        let merge = json!({ "from": location("FLD"), "into": location("CAB") });
+        run(s, "structure.merge_nodes", merge);
     };
-    let merge = json!({ "from": location("FLD"), "into": location("CAB") });
-    run(&mut s, "structure.merge_nodes", merge);
+    // With the field's location merged into the cabinet's the cylinders still stand on the machine (doc 12 §2.7): their
+    // tubes are cut on site and the list says so.
+    merge_field_into_cabinet(&mut s);
+    assert_eq!(tubes(&s), of_the_cabinet);
+    assert!(lines(&s, "tube_cut_list")[1].contains("outside the cabinet"));
+    // With the cylinders placed in the cabinet's layout as well (the places of two devices of its door) nothing is
+    // outside it: every tube is listed and nothing says otherwise.
+    let (project, mut records, lib) = common::sample_records();
+    for (cylinder, placed) in [("-201M1", "-102E1"), ("-201M2", "-102S1")] {
+        let (cylinder, placed) = (device(&s, cylinder), device(&s, placed));
+        let mut taken = 0;
+        for r in &mut records {
+            if let ew_schema::Record::Placement(p) = r
+                && p.device.to_string() == placed
+            {
+                p.device = cylinder.parse().expect("an ID");
+                taken += 1;
+            }
+        }
+        assert!(taken > 0, "a place for a cylinder");
+    }
+    let mut s = common::session_of(project, records, lib);
+    merge_field_into_cabinet(&mut s);
     for (kind, _) in said {
         let out = lines(&s, kind);
         assert!(
