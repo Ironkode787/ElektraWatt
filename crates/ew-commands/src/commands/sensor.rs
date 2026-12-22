@@ -317,7 +317,6 @@ impl Command for AddSensors {
                     .get::<Function>(f)
                     .and_then(|f| f.device)
                     .ok_or_else(|| CmdError::internal("the sensor's function has no device"))?;
-
                 let link = DeviceLink {
                     id: tx.mint(),
                     v: 1,
