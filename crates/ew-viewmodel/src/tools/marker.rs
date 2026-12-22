@@ -604,6 +604,7 @@ mod tests {
                     stored_route: true,
                     off_sheet: Vec::new(),
                     line_kind: None,
+                    screwed_in: None,
                 })
                 .collect(),
             junctions: Vec::new(),

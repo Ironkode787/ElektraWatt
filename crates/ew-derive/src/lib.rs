@@ -217,7 +217,8 @@ pub use fluid_media::{
 };
 pub use fluid_printed::{
     ClosedPort, PortSize, all_closed_ports, closed_ports, cylinder_sizes, fluid_value, gallery_joined,
-    is_plug_def, is_plug_part, module_lines, mounted_fittings, plug_size, port_size, text_with_value,
+    is_plug_def, is_plug_part, module_lines, mounted_fitting, mounted_fittings, plug_size, port_size,
+    text_with_value,
 };
 pub use fluid_rows::{
     MediumRows, TubeEnd, TubeLength, TubePlace, TubeRow, TubeRows, ValveTerminalRows, VtSlot, counter_tag,
@@ -282,7 +283,7 @@ pub use sensors::{
     ActuatorRow, ActuatorRows, DrivenBy, FreeInput, MarkPlace, Mount, Mounts, SensorCell, SensorInput,
     SensorMounts, SensorWay, auto_function_text, channel_address_text, connecting_cables, driving_station,
     driving_valves, electrical_function, electrical_place, field_location, free_inputs, held_by, input_rep,
-    input_words, is_actuator, is_actuator_def, mark_function, mount_of, mountable, part_mountable,
+    input_words, is_actuator, is_actuator_def, leaves_at, mark_function, mount_of, mountable, part_mountable,
     position_rank, rep_place_text, round_free, sensor_input, sensor_mark_place, sensors_of, socket_text,
 };
 pub use signal_way::{WayStation, signal_ways, ways_of};

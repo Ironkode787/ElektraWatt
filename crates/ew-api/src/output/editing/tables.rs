@@ -476,6 +476,9 @@ pub struct TableConnection {
     /// A fluid line's line kind (`working`, `pilot`, `exhaust`, `drain`, `flexible`, `unknown` for a kind of a newer
     /// format); `None` for any other connection.
     pub line_kind: Option<String>,
+    /// What the line to a fitting screwed into a port is called, and where the fitting stands (doc 11 §8.4 rule 23);
+    /// `None` for a tube and for any other connection.
+    pub screwed_in: Option<(crate::Text, crate::Text)>,
 }
 
 impl TableConnection {
@@ -923,6 +926,7 @@ impl PageTables {
                     ConnectionKind::Fluid(f) => Some(line_kind_word(&f.line_kind)),
                     _ => None,
                 },
+                screwed_in: crate::output::properties::mounted_words(q, &c),
             });
         }
         // By place: the first vertex, then the last (y, then x), then ID; a CP lists its connections in this order.

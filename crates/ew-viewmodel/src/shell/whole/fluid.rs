@@ -28,9 +28,9 @@ impl Whole {
     pub fn tube_card(&self) -> Option<fluid::TubeCard> {
         self.lens::<fluid::State>().tube_card()
     }
-    /// fluid's `air_notes`.
-    pub fn air_notes(&self) -> Vec<String> {
-        self.lens::<fluid::State>().air_notes()
+    /// fluid's `table_notes`.
+    pub fn table_notes(&self, kind: ew_api::output::NavKind) -> Vec<String> {
+        self.lens::<fluid::State>().table_notes(kind)
     }
     /// fluid's `fitting_cell_offers`.
     pub fn fitting_cell_offers(&self) -> Vec<(String, String)> {

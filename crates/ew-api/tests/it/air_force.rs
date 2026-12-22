@@ -267,7 +267,7 @@ fn the_air_consumption_lists_a_supply_its_cylinders_and_its_leakage_in_the_repor
         .map(|(id, _)| id.as_uuid())
         .collect();
     assert_eq!(rows[supply].records, medium);
-    assert!(!s.air_notes().is_empty());
+    assert!(!s.table_notes(ew_api::output::NavKind::Air).is_empty());
 }
 
 /// Doc 11 §5.7 "The window": while a supply counts no actuator (no cycles are typed), its total, its leakage and its

@@ -22,7 +22,7 @@ leakage allowance, passes 129 % of its flow and is reported.
 ## How to fix
 
 Choose a unit with a larger nominal flow (**Replace part…**), or lower the cycles per minute typed for the cylinders it
-feeds. The **Air consumption** tab lists what each unit passes.
+feeds. The **Air consumption and force** tab lists what each unit passes.
 
 ## Waiving
 

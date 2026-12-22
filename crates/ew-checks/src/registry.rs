@@ -91,6 +91,8 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::fluid::MountGoesRound,
     &shipped::fluid_media::RegulatorUnset,
     &shipped::fluid_media::RegulatorIdle,
+    &shipped::fluid::PlugWithoutPart,
+    &shipped::fluid::NoMagnet,
     &shipped::iolink::PortClassRule,
     &shipped::iolink::Limits,
     &shipped::layout::UnplacedDevice,

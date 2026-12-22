@@ -61,7 +61,7 @@ pub(crate) use device_rows::{
     gland_part, no_gland_why, strip_accessory_rows, tech_data_with, variant_parts, variant_use,
 };
 pub use fluid_rows::DeviceMedia;
-pub(crate) use fluid_rows::{medium_points, source_port};
+pub(crate) use fluid_rows::{medium_points, mounted_words, source_port};
 use header::marked_cable;
 pub(super) use header::record_title;
 pub(crate) use order::{order_key, order_records};
@@ -108,7 +108,8 @@ pub struct SheetHeader {
     pub what: Option<SheetWhat>,
     /// Of things on one face (doc 12-3d §12.6): the title as the program words it ("Cable gland of -101W1", "4 devices,
     /// 3 cable glands") and the line under it ("hole H1 · on Bottom of -UC1 · page 905"), a window renders them in its
-    /// language; `None` for every other selection.
+    /// language; of the line to a fitting screwed into a port "Screwed in" and which fitting in which port (doc 11 §8.4
+    /// rule 23); `None` for every other selection.
     pub thing: Option<(crate::Text, crate::Text)>,
     /// The main part number of the one selected device, if a part is assigned.
     pub part_summary: Option<String>,
@@ -1543,8 +1544,9 @@ impl Session {
         if mark_at.is_some() {
             header.location = mark_at;
         }
-        header.thing = things
-            .and_then(|(surface, records)| crate::output::layout_edit::things_header(&q, surface, &records));
+        if let Some((surface, records)) = things {
+            header.thing = crate::output::layout_edit::things_header(&q, surface, &records);
+        }
         PropertySheet {
             rev,
             header,

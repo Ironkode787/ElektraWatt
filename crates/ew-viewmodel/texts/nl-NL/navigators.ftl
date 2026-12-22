@@ -243,11 +243,11 @@ nav-title-bus = Bus
 nav-title-fluid = Fluïdum
 nav-title-tubes = Slangentabel
 nav-title-media = Mediumtabel
-nav-title-air = Luchtverbruik
-# A header of the Air consumption tab, which keeps the report's order (doc 11 §5.7).
+nav-title-air = Luchtverbruik en kracht
+# A header of the Air consumption and force tab, which keeps the report's order (doc 11 §5.7).
 table-air-order = In de volgorde van het rapport
-# The line under the Air consumption tab's grid: the first of the report's notes, every note in its tooltip.
-air-notes = Opmerkingen ({ $p0 }): { $p1 }
+# The line under the Air consumption and force tab's and the Tube table's grid: the first of the report's notes, every note in its tooltip.
+table-notes = Opmerkingen ({ $p0 }): { $p1 }
 nav-title-actuators = Actuatorentabel
 nav-title-potentials = Potentialen
 nav-title-ips = Onderbrekings­punten

@@ -239,8 +239,8 @@ pub struct Chooser {
 ///   Colour and Page in the chooser).
 /// - Fluid, the same rows beside the page: what a tube is cut and fitted by, its ends, tube part, size, colour and
 ///   length; the dock widens the column to show them.
-/// - Air consumption: what a person reads of each consumer (doc 11 §5.7): its part, pressure, cycles, air and the
-///   nominal flow with the note (Function, Cylinder, Cylinder Nl and Tubes Nl in the chooser).
+/// - Air consumption and force: what a person reads of each consumer (doc 11 §5.7): its part, pressure, forces, cycles,
+///   air and the nominal flow with the note (Function, Cylinder, Cylinder Nl and Tubes Nl in the chooser).
 /// - Media: all but the Kind (doc 11 §7), which most projects have one of.
 /// - Actuators: the valve and the sensors with their inputs, then the cycles and the load typed and the figures a person
 ///   decides on: the advancing force (where Edit part… stands), the load share and the air per minute (Outputs,
@@ -277,6 +277,8 @@ pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
         NavKind::Air => Some(&[
             "part",
             "pressure",
+            "force_adv",
+            "force_retr",
             "cycles",
             "air_cycle",
             "air_min",

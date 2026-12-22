@@ -124,7 +124,7 @@ id = "A16"
 kind = "soft"
 what = "The hand-back gives the air in litres a minute and the force of each cylinder at 4 bar as the project shows them, says that both are enough, and names what the figures leave out."
 how = "handback"
-infeasible = "decided by the reviewer from the hand-back: no api_v1 view holds the tester's answer. The reference solution's figures at 4 bar are 44 Nl/min with 10 % leakage (the Air consumption page), 322 N for the pusher and 785 N for the clamp, both advancing (their properties; no page prints a force)"
+infeasible = "decided by the reviewer from the hand-back: no api_v1 view holds the tester's answer. The reference solution's figures at 4 bar are 44 Nl/min with 10 % leakage (the page Air consumption and force), 322 N for the pusher and 785 N for the clamp, both advancing (the same page, and their properties)"
 
 # The cable comes with the sensor: it is ticked Pre-assembled and has no part of its own. The starter part of the sensor
 # does not say that its cable is moulded on, so the Cable form leaves the tick off and the tester sets it, there or as

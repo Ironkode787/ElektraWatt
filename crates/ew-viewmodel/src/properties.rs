@@ -567,6 +567,7 @@ pub fn ports_in_words(sheet: &mut PropertySheet) {
         if let RowValue::One { json, text } = &mut row.value
             && row.key.starts_with("device/derived.port[")
             && json.get("medium").is_some_and(Value::is_null)
+            && row.words.is_empty()
         {
             *text = strings::text(key!("props-port-no-medium")).to_owned();
         }
@@ -1719,9 +1720,11 @@ fn json_words(json: &Value) -> String {
 pub fn header_in_words(sheet: &mut PropertySheet) {
     // Things on one face by the words a person has for them, with their face and page under the title (doc 12-3d
     // §12.6).
+    let english = sheet.header.title.clone();
     if let Some((title, line)) = &sheet.header.thing {
         sheet.header.title = strings::render(title);
         sheet.header.subtitle = Some(strings::render(line));
+        id_row_in_words(sheet, &english);
         return;
     }
     // A selection of several records is titled by its first section's count and kind in the UI
@@ -1765,7 +1768,6 @@ pub fn header_in_words(sheet: &mut PropertySheet) {
             } => Some(s.clone()),
             _ => None,
         });
-    let english = sheet.header.title.clone();
     if sheet.header.title == *kind {
         sheet.header.title = strings::kind_heading(kind);
     } else if let Some(variant) = item_kind.filter(|v| sheet.header.title == v.replace('_', " ")) {
@@ -1787,7 +1789,11 @@ pub fn header_in_words(sheet: &mut PropertySheet) {
         let words = strings::field_choice_text("connection", "line_kind", word);
         sheet.header.title = strings::format(key!("props-fluid-line"), &[&words]);
     }
-    // The ID row names the record as its title does: where the title is worded, so is the row.
+    id_row_in_words(sheet, &english);
+}
+
+/// The ID row names the record as its title does: where the title, `english` before, is worded, so is the row.
+fn id_row_in_words(sheet: &mut PropertySheet, english: &str) {
     if sheet.header.title != english {
         for row in sheet.sections.iter_mut().flat_map(|s| &mut s.rows) {
             if let RowValue::One { text, .. } = &mut row.value
@@ -1945,6 +1951,10 @@ pub enum RowMenuItem {
     TakeOutOfBridge,
     /// Renumber wires… on a wire's Wire number row (doc 08 §5.4): `wires.renumber`, its card on the selected wires.
     RenumberWires,
+    /// Choose plug… on the row of a port closed with a plug (doc 11 §8.4 rule 10): `part.choose` for that port.
+    ChoosePlug,
+    /// Open the port on a closed port's row: `fluid.port.close` without a closure.
+    OpenPort,
     /// The link beside the row's value (the workshop stock's Open in Parts, a duct's Select them), named by its first
     /// action: what F and a click on the link run (`props.follow`).
     Link {
@@ -1996,6 +2006,8 @@ pub fn menu_label(item: RowMenuItem) -> &'static str {
         RowMenuItem::BridgeTerminals => strings::text(key!("action-strip-bridge")),
         RowMenuItem::TakeOutOfBridge => strings::text(key!("action-strip-unbridge")),
         RowMenuItem::RenumberWires => strings::text(key!("action-wires-renumber")),
+        RowMenuItem::ChoosePlug => strings::text(key!("props-action-choose-plug")),
+        RowMenuItem::OpenPort => strings::text(key!("props-action-open-port")),
         RowMenuItem::Link { action } => crate::actions::find(action).map_or(action, |a| a.label()),
         RowMenuItem::Sensor { label, .. } => strings::text(label),
     }

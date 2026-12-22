@@ -166,6 +166,26 @@ impl Area<State> {
         }
     }
 
+    /// The closed port `port` (`<function>:<index>`) as `part.choose`'s target; `None` for a port that is not closed.
+    pub(super) fn port_plug_target(&self, port: &str) -> Option<Target> {
+        let (function, idx) = port.split_once(':')?;
+        let (function, idx) = (function.parse::<Uuid>().ok()?, idx.parse::<u16>().ok()?);
+        let closed = self.project_session()?.closed_port(function, idx)?;
+        let tag = closed
+            .device
+            .map(|d| self.tag_of(d.as_uuid()))
+            .unwrap_or_default();
+        Some(Target {
+            text: strings::format(key!("part-choose-target-port"), &[&closed.port, &tag]),
+            target: PartTarget::Port { function, idx },
+            tag: None,
+            function: None,
+            kinds: Vec::new(),
+            replacing: None,
+            accessory: None,
+        })
+    }
+
     /// The property grid's devices as `part.choose`'s target.
     pub(super) fn grid_part_target(&self, use_: Option<usize>, add: bool) -> Result<Option<Target>, Outcome> {
         let Some(sheet) = self.property_grid.sheet() else {
@@ -345,8 +365,9 @@ impl Area<State> {
                         // A part the device has as its own already cannot be its own a second time.
                         .or_else(|| project.session.own_twice_text(&c.target, &o.pick));
                     o.stands &= cable_why.is_none();
-                    let why =
-                        cable_why.or_else(|| Some(project.session.offer_misfit_text(o.misfit.as_ref()?)));
+                    let why = cable_why
+                        .or_else(|| project.session.plug_misfit_text(&c.target, &o.pick))
+                        .or_else(|| Some(project.session.offer_misfit_text(o.misfit.as_ref()?)));
                     (c.is_in_use(&o), why, o)
                 })
                 .collect();

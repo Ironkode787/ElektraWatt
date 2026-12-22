@@ -351,10 +351,6 @@ action = "select.set"
 class = "setup"
 
 [[step]]
-action = "props.set"
-class = "setup"
-
-[[step]]
 action = "fluid.plug_ports"
 class = "setup"
 

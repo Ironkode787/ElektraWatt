@@ -43,6 +43,14 @@ fn sensor_of_row(row: &PropRow) -> Option<Uuid> {
     id?.parse().ok()
 }
 
+/// The closed port a row names (`fluid_port_rows`): its `function` and `idx`, and whether a `plug` closes it.
+pub(super) fn closed_port(row: &PropRow) -> Option<&Value> {
+    match &row.value {
+        RowValue::One { json, .. } => json.get("closed"),
+        _ => None,
+    }
+}
+
 impl Area<State> {
     /// The entries of the actions menu of the row `key`: the row's actions and the link beside its value, then Make variable
     /// when the row can be a macro variable (a row of one record with an action, not a derived value), then on a
@@ -127,6 +135,13 @@ impl Area<State> {
             && let Some(unused) = json.get("unused").and_then(Value::as_bool)
         {
             out.push(RowMenuItem::CpUnused { on: !unused });
+        }
+        // A closed port: Choose plug… where a plug closes it, and Open the port (doc 11 §8.4 rule 10).
+        if let (true, Some(closed)) = (writable, closed_port(row)) {
+            if closed["plug"] == Value::Bool(true) {
+                out.push(RowMenuItem::ChoosePlug);
+            }
+            out.push(RowMenuItem::OpenPort);
         }
         // A device's Function text: Function text over its path, which prints it on the page, while one of its
         // symbols is selected (the symbol's right-click menu has it too); a terminal's is its Printed label.

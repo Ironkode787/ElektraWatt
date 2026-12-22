@@ -1063,13 +1063,17 @@ impl CanvasModel {
     }
 
     /// The hover text of the fluid line under the pointer (NFR-A11Y-03): its line kind in words,
-    /// as the property grid's header names it ("Pilot line"); `None` over anything else, an electrical wire included.
+    /// as the property grid's header names it ("Pilot line"; "Screwed in: -201X2 in port 3 of -201K1"); `None` over anything else, an electrical wire included.
     pub fn hovered_line_tip(&self) -> Option<String> {
         let (entity, _) = self.hover?;
         let c = self.page.tables.connections.iter().find(|c| c.id == entity.0)?;
         // A wire without a route says what its thin dashed line means and what to do.
         if !c.stored_route {
             return Some(crate::strings::text(crate::key!("tip-wire-unrouted")).to_owned());
+        }
+        if let Some((title, place)) = &c.screwed_in {
+            let render = crate::strings::render;
+            return Some(format!("{}: {}", render(title), render(place)));
         }
         let kind = c.line_kind.as_deref()?;
         let words = crate::strings::field_choice_text("connection", "line_kind", kind);

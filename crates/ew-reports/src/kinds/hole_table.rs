@@ -15,7 +15,8 @@ use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowKind, RowS
 /// where its numbers are measured from ("Door, page 904, seen from outside, measured from the bottom-left corner"),
 /// then its holes in their numbers' order (`ew_derive::layout::SurfaceFeatures`): the number, X and Y from the datum
 /// to the 0.1 mm (a whole millimetre without its ".0"), how it is made, its kind and size, and its owners. A surface
-/// without holes is not listed; the surfaces of several cabinets are named with their cabinet. The Surface column leads the CSV and the XLSX; the page prints the others.
+/// without holes is not listed; the surfaces of several cabinets are named with their cabinet. The Surface column leads
+/// the CSV and the XLSX; the page prints the others.
 #[derive(Clone, Copy, Debug)]
 pub struct HoleTable;
 

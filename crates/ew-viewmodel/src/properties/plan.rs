@@ -1466,6 +1466,8 @@ pub fn fact_line(sheet: &PropertySheet, face: &Face) -> Vec<FactPart> {
                     },
                     _ => plain(t),
                 }),
+            // A fitting screwed into a port: which one in which port, no tube's two ends.
+            Fact::Ends if let Some((_, place)) = &sheet.header.thing => Some(plain(strings::render(place))),
             Fact::Ends => match (row_text("connection/a"), row_text("connection/b")) {
                 (Some(a), Some(b)) => Some(plain(format!("{a} \u{2192} {b}"))),
                 _ => None,

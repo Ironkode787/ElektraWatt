@@ -9,8 +9,8 @@ use ew_ids::Id;
 use ew_mltext::{MlText, natural_key};
 use ew_model::EndpointKey;
 use ew_schema::{
-    Channel, ChannelKind, ClosureKind, ConnectionKind, Device, FnDef, Function, LibRef, Part, PartRef,
-    Representation, SlotKind, SymbolDef,
+    Channel, ChannelKind, ClosureKind, Connection, ConnectionKind, Device, FnDef, Function, LibRef, Part,
+    PartRef, Representation, SlotKind, SymbolDef,
 };
 use ew_units::Nm;
 
@@ -156,15 +156,19 @@ pub fn all_closed_ports(q: &Q) -> Vec<ClosedPort> {
 /// order of their tags.
 pub fn mounted_fittings(q: &Q) -> Vec<(Id<Device>, CpRef)> {
     let mut out: Vec<(Id<Device>, CpRef)> = (q.connections().iter())
-        .filter_map(|(_, c)| {
-            let fitting = port_mounted(q, c)?;
-            let (a, b) = ends(c)?;
-            let port = CpRef::of(if a == fitting { b } else { a })?;
-            Some((q.functions().get(CpRef::of(fitting)?.function)?.device?, port))
-        })
+        .filter_map(|(_, c)| mounted_fitting(q, c))
         .collect();
     out.sort_by_cached_key(|(d, p)| (natural_key(&short_tag(q, *d)), *p));
     out
+}
+
+/// The fitting whose line to the port it is screwed into `c` is, with that port ([`crate::fluid::port_mounted`]);
+/// `None` for a tube and for every other line.
+pub fn mounted_fitting(q: &Q, c: &Connection) -> Option<(Id<Device>, CpRef)> {
+    let fitting = port_mounted(q, c)?;
+    let (a, b) = ends(c)?;
+    let port = CpRef::of(if a == fitting { b } else { a })?;
+    Some((q.functions().get(CpRef::of(fitting)?.function)?.device?, port))
 }
 
 /// What a port takes (doc 11 §8.4 rule 7): the thread or the tube its data names.

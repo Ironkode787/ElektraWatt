@@ -508,6 +508,30 @@ impl Area<State> {
                 }),
             ));
         }
+        // A closed port's plug: whether it fits; nothing else follows.
+        if let PartTarget::Port { .. } = &c.target {
+            let stands = match (c.already_has(i), c.misfit(i)) {
+                (Some(said), _) => (false, strings::sentence(&said)),
+                (None, Some(why)) => (false, strings::sentence(&why)),
+                (None, None) => (
+                    true,
+                    strings::format(key!("part-replace-stands-port"), &[&c.target_text]),
+                ),
+            };
+            return Some((
+                None,
+                Some(ReplaceWords {
+                    lead: None,
+                    stands,
+                    values: Vec::new(),
+                    drawing: None,
+                    added: Vec::new(),
+                    sections: Vec::new(),
+                    add_instead: None,
+                    follows: false,
+                }),
+            ));
+        }
         let tag = c.tag.clone().unwrap_or_default();
         // Adding (Add part…): what the device keeps and what the part brings, said in the place of whether it stands.
         let added = c
@@ -815,8 +839,9 @@ impl Area<State> {
         out
     }
 
-    /// `part.choose {target?, use?, add?, strip?, cable?, bridge?}`: opens the part dialog for its target; `strip` (its
-    /// ID), for the strip's terminals without a part; `bridge` (a terminal's ID), for the part of its bridge group.
+    /// `part.choose {target?, use?, add?, strip?, cable?, bridge?, port?}`: opens the part dialog for its target; `strip`
+    /// (its ID), for the strip's terminals without a part; `bridge` (a terminal's ID), for the part of its bridge group;
+    /// `port` (`<function>:<index>`), for the plug of a closed port.
     pub(crate) fn act_part_choose(&mut self, p: &Map<String, Value>) -> Outcome {
         // A cable by its ID (Choose a cable type… on its finding): its cable parts, those that fit first.
         if let Some(cable) = or_return!(string_param(p, "cable")) {
@@ -866,6 +891,13 @@ impl Area<State> {
                 replacing: None,
                 accessory: None,
             });
+        }
+        // A closed port (Choose plug… on its row of Properties): the plugs, those that fit first.
+        if let Some(port) = or_return!(string_param(p, "port")) {
+            return match self.port_plug_target(port) {
+                Some(t) => self.open_part_chooser(t),
+                None => failed(key!("error-bad-param"), &["port"]),
+            };
         }
         if let Some(strip) = or_return!(string_param(p, "strip")) {
             return match self.strip_terminals_target(strip) {
@@ -1128,8 +1160,12 @@ impl Area<State> {
             PartTarget::Devices { mode, .. } => mode.replaced().filter(|from| {
                 (self.project.as_ref()).is_some_and(|p| p.session.placeholder_users(*from).is_none())
             }),
+            PartTarget::Port { function, idx } => (self.project.as_ref())
+                .and_then(|p| p.session.closed_port(*function, *idx)?.part)
+                .map(|part| part.copy.as_uuid()),
             _ => None,
         };
+        let plugs = matches!(t.target, PartTarget::Port { .. });
         let chooser = PartChooser {
             target: t.target,
             target_text: t.text,
@@ -1139,6 +1175,7 @@ impl Area<State> {
                 devices,
                 kinds: t.kinds,
                 accessory: t.accessory,
+                plugs,
                 // The parts that can stand there; the others on request (doc 07 §5.11).
                 fits_only: true,
                 ..PartOfferQuery::default()
@@ -1506,10 +1543,23 @@ impl Area<State> {
         self.name_step(before, strip.map(|_| key!("action-part-replace")));
         if matches!(out, Outcome::Done) {
             self.dialog = None;
+            // A closed port and the plug it has now, which the project holds from here on.
+            let plugged: Vec<String> = (self.project_session().into_iter())
+                .flat_map(|s| s.closed_words(&ew_api::plugs::closes_of(&cmd)))
+                .map(|t| strings::render(&t))
+                .collect();
             // What the choice did, and beside the part, with Undo (doc 07 §5.11: wires that take another size, a card
             // that joins a station).
             let mut sentences = self.notice_sentences();
-            sentences.splice(0..0, chosen.into_iter().chain(taken).chain(stays).chain(follows));
+            sentences.splice(
+                0..0,
+                chosen
+                    .into_iter()
+                    .chain(plugged)
+                    .chain(taken)
+                    .chain(stays)
+                    .chain(follows),
+            );
             if !sentences.is_empty() {
                 let mut offers = Vec::new();
                 // Place contact arms a contact of the part just added, never one of the device's own part.

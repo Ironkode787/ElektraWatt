@@ -121,7 +121,8 @@ station on PROFIBUS DP", "Valve terminal · multipin, wired"):
    A valve dragged onto another cell moves there; onto a held cell the two swap. A valve's **Valve position** in
    Properties moves it too. A valve whose working ports 2 and 4 lead nowhere is plugged with **Plug ports** on the
    Fluid tab (the selected valves), with the check's fix **Plug the open ports**, or one port at a time from its menu;
-   **Set spare** on a valve's menu plugs its open ports with it.
+   **Set spare** on a valve's menu plugs its open ports with it, and the page prints "Spare" at the valve. See
+   [Closed ports](#closed-ports).
 4. A valve for a valve terminal dropped onto a cell takes that position on either kind of terminal, and the toast
    says which. A stand-alone valve, a coil or a cylinder dropped into the box is not taken as a position: it stays a
    device of its own, and the toast says so.
@@ -160,6 +161,36 @@ click on it goes there.
 A terminal that grows past its page, by a wider valve for example, is named in Messages (EW-FL-021): **Continue the
 drawing** draws the positions that do not fit on the next page.
 
+## What the page prints by itself
+
+Under the function text of a fluid symbol the page prints the value the project knows: at an air supply its medium and
+pressure ("Compressed air, 6 bar"), at a pressure regulator or a service unit the pressure it is set to ("set 4 bar"),
+at a cylinder its bore, rod and stroke ("32/12 × 100 mm"). So none of these is typed as a text. The value follows its
+source: change the pressure in the medium, the setting in the regulator's Properties, the sizes in the cylinder's part.
+**Technical data** in the device list prints the same. Editing a function text opens your own words alone; **Hide text**
+on the field takes both away for that symbol.
+
+A valve set spare prints "Spare" where it has no text of its own. A valve terminal names its modules without valves
+under its part number, each with its addresses ("-201K1-K1: I0.0 … I0.7"), and a sensor plugged into one prints its
+socket, unless the module has a card on an electrical page, whose place it then prints.
+
+## Closed ports
+
+A port closed with a plug is drawn closed, with the bars of the plug at its end, and one closed with a silencer with a
+small silencer.
+
+1. Close a valve's ports with **Plug ports** on the Fluid tab, with **Plug port 2** on the valve's menu or with **Set
+   spare**. The program chooses the plug that fits the port's thread or its push-in size, and the message names it.
+2. Where no plug fits, the port is closed without a part and the message says why. Make the plug in **Parts** (What it is
+   **Plug**, its port with a thread or a push-in size), then choose **Propose fittings…** on the Fluid tab: it gives a
+   plug to every closed port without one. Messages names such a device (EW-FL-027).
+3. To take another plug, select the valve and choose **Choose plug…** from the "⋯" of the port's row in Properties. The
+   parts that fit stand first; one that does not says why.
+4. To open a port, choose **Open port 2** on the valve's menu, or **Open the port** from the "⋯" of its row. A tube drawn
+   to a closed port opens it in the same step, and a message says so.
+
+The parts list counts each plug on its device, and the tube list ends with every closed port and its plug.
+
 ## Drive a cylinder
 
 **Drive a cylinder…** draws a whole movement above a valve in one step: the actuator, its speed control, its sensors
@@ -188,7 +219,9 @@ and the tubes.
    its drawing away and plugs it.
 
 The cylinder's Properties list its sensors with their inputs, and the **Actuator table** does so for the whole machine.
-A sensor that reaches no input is named in Messages (EW-FL-017).
+A sensor that reaches no input is named in Messages (EW-FL-017); one wired to a terminal that leads out of the project
+reads "to" and that terminal in the list. A cylinder drawn without a magnet gets a message when a sensor is put on it
+(EW-FL-028): a magnetic sensor does not switch there.
 
 ## Tubes and the tube list
 
@@ -204,9 +237,13 @@ A sensor that reaches no input is named in Messages (EW-FL-017).
    **Fitting B** list the fittings that fit the port's thread and the tube, then **None**; an end at a port that takes
    the tube itself reads "push-in port": it needs none.
 4. **Propose fittings…** in the table's tool line puts a fitting on every open end of the marked tubes, or of every
-   tube when none is marked. Its preview says how many ends get which fitting; change a group's fitting there, and
-   **Apply** sets them all in one step.
-5. To print the tube list, choose **Output ▸ Report block…** and the report **Tube list**.
+   tube when none is marked, and then also a plug in every closed port without one. Its preview says how many ends get
+   which fitting; change a group's fitting there, and **Apply** sets them all in one step.
+5. A fitting screwed into a port, such as a silencer in the exhaust port of a valve terminal, is no tube: its line reads
+   **Screwed in** in Properties. Type a tube part or a length on it to make it one.
+6. To print the tube list, choose **Output ▸ Report block…** and the report **Tube list**. It says the pressure in every
+   tube and ends with what is no tube: the closed ports with their plugs and the fittings screwed into a port. The Tube
+   table shows the same notes under its rows.
 
 ## Air and force
 
@@ -221,11 +258,11 @@ medium that reaches its ports, so give the air supply its medium first (see [The
    with its **Speed**. **Air/min** follows; a load above 70 % of the force stands in the warning colour, and a valve
    whose nominal flow is below what the speed needs has an information icon in the column **Valve flow** (under
    **Columns**).
-3. Choose **Fluid ▸ Lists ▸ Air consumption** (or the arrow of **Actuators** on the Fluid tab): per supply its
-   cylinders, the leakage allowance and each service unit with the air it passes, in the warning colour above its
+3. Choose **Fluid ▸ Lists ▸ Air consumption and force** (or the arrow of **Actuators** on the Fluid tab): per supply its
+   cylinders with their force, the leakage allowance and each service unit with the air it passes, in the warning colour above its
    nominal flow. The checks EW-FL-018 to EW-FL-020 say the same in Messages.
 4. **Fluid ▸ Fluid settings…** sets the **Leakage allowance** (10 % while empty) and **Warn above load share** (70 %).
-5. To print it, choose **Output ▸ Report block…** and the report **Air consumption**.
+5. To print it, choose **Output ▸ Report block…** and the report **Air consumption and force**.
 
 The panels are described in the [panel reference](../reference/window/panels.md): Fluid, Tube table, Medium table, Air
-consumption and Actuator table.
+consumption and force, and Actuator table.

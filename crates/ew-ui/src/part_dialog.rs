@@ -186,7 +186,7 @@ pub(crate) fn chooser(
                 // The parts that can stand there are listed; the line under the list counts them and shows the others,
                 // each with why, on request (doc 07 §5.11).
                 let cannot = c.offers.len() - c.standing;
-                if c.query.function.is_some() && cannot > 0 {
+                if cannot > 0 {
                     ui.add_space(t.space_2);
                     ui.horizontal(|ui| {
                         let (said, fits) = if c.query.fits_only {

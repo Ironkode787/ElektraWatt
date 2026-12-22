@@ -57,6 +57,13 @@ pub enum PartTarget {
         /// The accessory part copy replaced.
         from: Uuid,
     },
+    /// The plug of a closed port (Choose plug… on its row of Properties, doc 11 §8.4 rule 10).
+    Port {
+        /// The port's function.
+        function: Uuid,
+        /// Its index in the function.
+        idx: u16,
+    },
 }
 
 /// One choice of the dialog.
@@ -71,6 +78,16 @@ pub enum PartPick {
         /// The item ID.
         item: Uuid,
     },
+}
+
+impl PartPick {
+    /// The ID its part copy has, or will have, in the project.
+    pub fn copy(&self) -> Uuid {
+        match self {
+            PartPick::Held(copy) => *copy,
+            PartPick::Library { library, item } => v5::lib_copy_id::<()>(*library, *item).as_uuid(),
+        }
+    }
 }
 
 /// How an offer fits the target's function.
@@ -189,6 +206,8 @@ pub struct PartOfferQuery {
     /// then the accessory parts that say no kind ([`PartOffer::unsaid`]); a part that says another kind, or is of
     /// another part kind, is not offered. `None` for every other target.
     pub accessory: Option<String>,
+    /// Only the plugs ([`PartTarget::Port`]).
+    pub plugs: bool,
 }
 
 /// One row of the dialog's list.
@@ -742,6 +761,10 @@ impl Session {
                 true
             });
         }
+        if q.plugs {
+            let plugs: BTreeSet<Uuid> = self.plug_offers().into_iter().map(|o| o.part).collect();
+            rows.retain(|(_, o)| plugs.contains(&o.pick.copy()));
+        }
         if q.view == OfferView::Recent {
             for (k, o) in &mut rows {
                 k.recent_pos = recent_pos(o.item).unwrap_or(usize::MAX);
@@ -879,7 +902,7 @@ impl Session {
     }
 
     /// The one command of a choice: for devices `part.assign` in the target's mode (a held copy without
-    /// `copies`, a catalogue part with its closure); for a bridge or an accessory part the strip cell's `fields.set`
+    /// `copies`, a catalogue part with its closure); for a closed port `fluid.port.close`; for a bridge or an accessory part the strip cell's `fields.set`
     /// (or `fields.set_many`) with the closure of a catalogue part in `copies`.
     ///
     /// # Errors
@@ -895,6 +918,12 @@ impl Session {
             return Err(ApiError::NotHeld(*copy));
         }
         match (target, pick) {
+            (PartTarget::Port { function, idx }, _) => {
+                let plug = (self.plug_offers().into_iter())
+                    .find(|o| o.part == pick.copy())
+                    .ok_or(ApiError::NotAPart(pick.copy()))?;
+                AnyCommand::of(&plug.closes(*function, *idx)).map_err(ApiError::Cmd)
+            }
             (PartTarget::Devices { devices, mode }, PartPick::Held(copy)) => {
                 let (mode, from, added) = mode.params();
                 // A part that takes another's place may draw its devices anew, with symbols the project may lack.
@@ -991,7 +1020,7 @@ impl Session {
                             })
                             .collect()
                     }
-                    PartTarget::Devices { .. } => unreachable!("matched above"),
+                    PartTarget::Devices { .. } | PartTarget::Port { .. } => unreachable!("matched above"),
                 };
                 let mut cmd = self.strip_edits_with(&edits, extra).map_err(ApiError::Strip)?;
                 if !docs.is_empty() {
@@ -1087,6 +1116,21 @@ impl Session {
         let part = self.offer_part(pick)?;
         let q = self.query();
         (devices.iter()).find_map(|d| ew_derive::kind_misfit(&q, Id::from_uuid(*d), &part))
+    }
+
+    /// Why the plug `pick` does not fit the port `target` names: it closes a port of another size, or its data name none.
+    /// The person may choose it all the same: he holds the plug, and a part's data may be wrong. `None` for one that fits,
+    /// for a port whose size its part does not say, and for every other target.
+    pub fn plug_misfit_text(&self, target: &PartTarget, pick: &PartPick) -> Option<crate::Text> {
+        let PartTarget::Port { function, idx } = target else {
+            return None;
+        };
+        let port = self.size_of_port(*function, *idx)?;
+        match ew_derive::plug_size(&self.offer_part(pick)?.sections) {
+            Some(plug) if plug == port => None,
+            Some(plug) => Some(text!("part-misfit-plug", plug.words(), port.words())),
+            None => Some(text!("part-misfit-plug-no-size")),
+        }
     }
 
     /// The sentence that says why an offer does not fit `device` ([`OfferMisfit::misfit`], doc 07 §4.3): "It has no pin 4;

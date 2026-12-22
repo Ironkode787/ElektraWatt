@@ -83,15 +83,21 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
     6 bar → 4 bar" / "dicht met blindstop EW-GEN-STP-2 · erachter Perslucht, 6 bar → 4 bar"; without a part "closed
     with a plug, no part" / "dicht met een blindstop, geen artikel". Its "⋯" holds **Choose plug…** ("Blindstop
     kiezen…", the parts that fit first, any plug by its number) and **Open the port** ("Poort openen"); the valve's
-    menu has Open port 2 where it has Plug port 2 for an open one. Today a plug, once set, leaves only by Undo.
+    menu has Open port 2 where it has Plug port 2 for an open one. A plug that does not fit stays in the list, last, and
+    says why; an open port is closed from the menu, not from its row. "Behind it" is left out where no medium reaches
+    the port. A port with a silencer reads "closed with silencer …" and offers Open the port alone.
 11. **A tube drawn to a closed port opens it** in the same step, whichever command draws it, and says so: "The plug in
     port 2 of -201K1-Q3 goes: a tube starts there now." / "De blindstop in poort 2 van -201K1-Q3 vervalt: daar begint
-    nu een slang." Port and tube are never both stored.
-12. **The parts list** counts each plug on the device of its port, as it does now for a closure with a part. A closed
-    port without a part is named by the finding that names a blanking plate without one: "-201K1-Q3: the plugs in
-    ports 2 and 4 have no part and are on no parts list; Propose fittings… gives them one" / "-201K1-Q3: de
-    blindstoppen in poorten 2 en 4 hebben geen artikel en staan op geen artikellijst; Koppelingen voorstellen… geeft
-    ze er een". One finding per device.
+    nu een slang." Port and tube are never both stored: a normaliser does it (N-FL-8, `port_opening`), so a paste, a
+    script and a line drawn to a silencer do the same. What draws a line by itself, a symbol placed with a port facing
+    another, never joins a closed port. **Drive a cylinder** leaves a port that is closed already as it is, its plug too.
+12. **The parts list** counts each plug on the device of its port, as it does now for a closure with a part. What
+    closes something and has no part is named. A blanking plate is a device: EW-CORE-041 names it as every device
+    without a part, "-201U1-V4 has no part, so the parts list cannot order it". The plugs of a device are no device, so
+    041's "choose one in its Properties" would be wrong; EW-FL-027 names them, a warning, one finding per device:
+    "-201K1-Q3: the plugs in ports 2 and 4 have no part and are on no parts list; Propose fittings… gives them one" /
+    "-201K1-Q3: de blindstoppen in poorten 2 en 4 hebben geen artikel en staan op geen stuklijst; Koppelingen
+    voorstellen… geeft ze er een".
 13. **Starter content.** EW-GEN-STP-1, "Blanking plug G1/8", gains its port's thread, G1/8, which its description
     names already; EW-GEN-STP-2, "Blanking plug for a 6 mm push-in port" / "Blindstop voor een steekaansluiting van
     6 mm", serves the starter valve terminals. A plug of one's own is made in Parts as any fitting: What it is Plug,
@@ -117,7 +123,8 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
     printed nothing.
 17. **The cable overview lists a plugged sensor's cable**, after the cables with a tag: Cable empty, Cable type the
     connecting cable the sensor's part names, else "plugged in, its part names no cable" / "ingestoken, zijn artikel
-    noemt geen kabel", From the sensor, To the socket, Length empty. It gets no core rows and no cable tag.
+    noemt geen kabel", From the sensor, To the socket, Length empty. It gets no core rows and no cable tag. The Cables
+    list of the window, whose rows are cables to open and edit, does not have it.
 
 #### The cylinder
 
@@ -129,9 +136,10 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
     Pressure bar, on the page, in the tab, the CSV and the XLSX, from the same rows as the actuator list's; "—" for a
     single-acting cylinder's return and for a cylinder without sizes. The report is named **Air consumption and force**
     ("Luchtverbruik en kracht") in the list of reports, on the button and on its tab; a block with a title of its own
-    keeps it. The page then prints eleven columns; the room comes from Nominal flow and Note. The actuator list keeps
+    keeps it. The page then prints eleven columns; the room comes from Nominal flow, headed "Nominal l/min" /
+    "Nominaal l/min", and Note. The actuator list keeps
     its columns: its twelve fill the sheet.
-20. **A magnetic sensor on a cylinder drawn without a magnet** is named by a finding, information, on in every scheme:
+20. **A magnetic sensor on a cylinder drawn without a magnet** is named by EW-FL-028, information, on in every scheme:
     "-201B1 is mounted on -201M1, which is drawn without a magnetic piston: a magnetic sensor does not switch there."
     / "-201B1 zit op -201M1, die zonder magnetische zuiger is getekend: een magnetische sensor schakelt daar niet."
     Hint: "Check the cylinder's data sheet. If its piston is magnetic, choose Magnetic double-acting cylinder for its
@@ -154,7 +162,7 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
       …", the fittings of `port_mounted`.
 
     So the one list a fitter works from accounts for every port with a tube, a plug or a silencer. The Tube table of
-    the window shows the notes under its rows, as the Air consumption tab does.
+    the window shows the notes under its rows, as the Air consumption and force tab does.
 23. **The line to a screwed-in fitting is not called a tube.** Its Properties are headed "Screwed in" / "Ingeschroefd"
     with "-201X2 in port 3 of -201K1" / "-201X2 in poort 3 van -201K1" under it, and the empty Tube number row reads
     "none: the fitting stands in the port. A tube part or a length makes it a tube." / "geen: de koppeling zit in de
@@ -231,6 +239,7 @@ an input module drawn nowhere.
 #### What it does not do
 
 It chooses *what* is printed and in which field, not where a crowded page puts the text ([06a](06a-texts-window.md)
-§5). It gives no blanking plate a part and does not judge a sensor wired to a strip. It prints no length of a plugged
-sensor's cable: no part names one. A designer's own "Set to 4 bar" stays beside the program's "set 4 bar" until he
+§5). It gives no blanking plate a part by itself: no part says that it is one, so the part list of a blanking plate
+leaves out what has a function of its own, a rail, a fitting or a cylinder, and offers the rest. It prints no length of a
+plugged sensor's cable: no part names one. A designer's own "Set to 4 bar" stays beside the program's "set 4 bar" until he
 takes it off.

@@ -202,6 +202,13 @@ impl Area<State> {
                         _ => text.clone(),
                     }
                 }
+                // Words that stand for no value (a screwed-in fitting's Tube number) are nothing to edit.
+                (
+                    RowValue::One {
+                        json: Value::Null, ..
+                    },
+                    None,
+                ) if !row.words.is_empty() => String::new(),
                 // Every other editor opens on the words the row shows, which its typed reader reads back (a scale's `1:10`, a
                 // length's `12.5 m`, an end's tag): no editor reads JSON, so none opens on it.
                 (RowValue::One { text, .. }, None) => text.clone(),

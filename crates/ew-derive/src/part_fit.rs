@@ -60,11 +60,17 @@ pub fn part_fit(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -> 
 /// Why `part` cannot be the own part of `device`, a thing its records make one kind (doc 12 §3.1): the device a cabinet
 /// names takes an enclosure, the device a plate surface names a mounting plate, a cable a cable; a part is of that kind
 /// by its kind or by the section the kind has (a parts import that names no kind gives `device`, as Enclosure… takes
-/// it). The one sentence of the part dialog's greyed row and of `part.assign`'s refusal ("A part of another kind: -UC1
+/// it). A valve terminal's blanking plate, which has no function, takes a part that can be one: see
+/// [`may_be_blanking_plate`]. The one sentence of the part dialog's greyed row and of `part.assign`'s refusal ("A part of another kind: -UC1
 /// takes an enclosure only"); `None` where it can, for a placeholder (its kind is not known yet), and for any other
 /// device, whose function says what fits it.
 pub fn kind_misfit(q: &Q, device: Id<Device>, part: &Part) -> Option<ew_l10n::Text> {
     let s = &part.sections;
+    if crate::is_blanking_plate(q, device) {
+        let tag = crate::short_tag(q, device);
+        return (!may_be_blanking_plate(part) && !part.is_placeholder())
+            .then(|| text!("part-kind-only-blanking-plate", tag));
+    }
     let (own, by_section) = if q.table::<Enclosure>().iter().any(|(_, e)| e.device == device) {
         (PartKind::Enclosure, s.enclosure.is_some())
     } else if (q.table::<MountingSurface>().iter())
@@ -85,6 +91,20 @@ pub fn kind_misfit(q: &Q, device: Id<Device>, part: &Part) -> Option<ew_l10n::Te
         PartKind::MountingPlate => text!("part-kind-only-mounting-plate", tag),
         _ => text!("part-kind-only-cable", tag),
     })
+}
+
+/// Whether `part` can be a valve terminal's blanking plate: a device, an accessory or a kind this version does not know,
+/// that names neither a main function, a bus interface or a fitting of its own, nor another accessory it is. No part
+/// says that it is a blanking plate; what says to be something else is none.
+fn may_be_blanking_plate(part: &Part) -> bool {
+    let s = &part.sections;
+    matches!(
+        part.kind,
+        PartKind::Device | PartKind::Accessory | PartKind::Configured | PartKind::Unknown(_)
+    ) && part.function_template.iter().all(|t| !t.main)
+        && part.accessory_kind.is_none()
+        && s.bus.is_none()
+        && s.fluid.as_ref().is_none_or(|f| f.fitting.is_none())
 }
 
 /// Whether the CPs of function `f` stand in no part's CP pattern: a bus port's, which the part's bus section describes

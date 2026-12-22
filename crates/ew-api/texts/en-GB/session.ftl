@@ -646,6 +646,8 @@ error-cable-section-colour = Core { $p0 }: “{ $p1 }” is no colour code; type
 part-misfit-cores = { $p0 } cores, too few for its { $p1 } wires
 part-misfit-pe = no protective conductor for its PE wire
 part-misfit-own-twice = { $p0 } has it as its own part already; a device has a part as its own only once
+part-misfit-plug = It is a plug for { $p0 }; this is { $p1 }.
+part-misfit-plug-no-size = Its data name no thread or push-in size.
 
 # The navigators' group rows (output::navigators): the bus navigator's nets and ports, the PLC navigator's modules without a station and racks, the sections, the fluid groups.
 nav-bus-logical = Logical nets
@@ -1790,6 +1792,15 @@ table-reason-air-no-part = it has no part
 table-reason-air-not-sized = its part does not give its sizes
 table-reason-air-no-cycles = no cycles per minute are typed
 props-port = Port { $p0 }
+props-port-plug = closed with plug { $p0 }
+props-port-plug-no-part = closed with a plug, no part
+props-port-silencer = closed with silencer { $p0 }
+props-port-silencer-no-part = closed with a silencer, no part
+props-port-behind = behind it { $p0 }
+# The line to a fitting screwed into a port, which is no tube: the head of its Properties, the line under it, its Tube number.
+line-screwed-in = Screwed in
+line-screwed-in-where = { $p0 } in port { $p1 } of { $p2 }
+line-screwed-in-no-number = none: the fitting stands in the port. A tube part or a length makes it a tube.
 props-signal = Signal { $p0 }
 props-address-profinet = Device name and IP
 props-address-profibus = Station address

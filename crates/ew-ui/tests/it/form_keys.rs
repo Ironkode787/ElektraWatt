@@ -15,7 +15,7 @@ use ew_ui::app::App;
 use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::{Dialog, Focus};
 use serde_json::json;
-use support::{Tmp, dispatch, on_sample, settle};
+use support::{Tmp, dispatch, on_sample, on_two_spares, settle};
 
 /// Types `text` as keyboard input into whatever has the focus.
 fn type_keys(h: &mut Harness<'_, App>, text: &str) {
@@ -37,7 +37,7 @@ fn form(h: &Harness<'_, App>) -> Option<(&'static str, Option<String>)> {
 #[test]
 fn ctrl_enter_submits_a_form_from_any_focus_before_the_keys_under_it() {
     let tmp = Tmp::new();
-    let mut h = on_sample(&tmp, "201");
+    let mut h = on_two_spares(&tmp);
     // The find pane with a replacement typed and the search run: its Ctrl+Enter would build the replace card.
     h.key_press_modifiers(Modifiers::COMMAND, Key::H);
     settle(&mut h);

@@ -302,7 +302,8 @@ Draws the multipin plug of the selected valve terminal on an electrical page, wi
 
 ### Plug the open ports
 
-Plugs the open working ports of the selected valves in one step, so that no port is left open.
+Plugs the open working ports of the selected valves in one step, so that no port is left open, each with the plug that
+fits it. See [Closed ports](../../how-to/fluid-workspace.md#closed-ports).
 
 ### New medium…
 
@@ -320,18 +321,21 @@ Shows the tubes of the project with their medium, size, length and fittings. See
 ### Propose fittings…
 
 Puts a fitting on every open tube end of the marked tubes in the tube table, or of every tube: the fitting that fits
-the port's thread and the tube, after a preview where each group's fitting can be changed. See
+the port's thread and the tube, after a preview where each group's fitting can be changed. With no tube marked it also
+gives every closed port without a plug's part the plug that fits. See
 [Tubes and the tube list](../../how-to/fluid-workspace.md#tubes-and-the-tube-list).
 
 ### Actuator table
 
 Shows the cylinders, grippers and drives of the project with their valve, outputs, sensors, duty, force and air. See
-[Actuator table](panels.md#actuator-table). The button reads Actuators; its arrow also offers Air consumption.
+[Actuator table](panels.md#actuator-table). The button reads Actuators; its arrow also offers Air consumption and
+force.
 
-### Air consumption
+### Air consumption and force
 
-Shows the air each supply gives: its cylinders, its leakage and its service units. It is in the arrow of the
-Actuators button and in the Fluid menu, under Lists. See [Air consumption](panels.md#air-consumption).
+Shows the air each supply gives: its cylinders with their force, its leakage and its service units. It is in the arrow
+of the Actuators button and in the Fluid menu, under Lists. See
+[Air consumption and force](panels.md#air-consumption-and-force).
 
 ### Fluid settings…
 

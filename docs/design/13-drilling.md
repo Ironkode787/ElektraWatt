@@ -87,6 +87,7 @@ from, the surface's corner or the project's ([12](12-placement-pages.md) §2.8):
 from outside, measured from the bottom-left corner"; "Bottom 600 × 250 mm, page 905, seen from below; the door's edge
 at the top, measured from the bottom-left corner". The list prints in the project's language on the set's frame, follows
 the project, and exports from its page's menu as CSV and XLSX; the CSV and XLSX lead with a Surface column. A surface
-without holes is not listed.
+without holes is not listed. Where the holes stand in more than one cabinet, each heading and the Surface column name
+theirs: "-UC2 door".
 
 The cut lists of §9.3 are [the workshop lists](13-workshop-lists.md) §9.3.

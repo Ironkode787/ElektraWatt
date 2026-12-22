@@ -322,7 +322,12 @@ impl Session {
                 mark: picked.iter().all(|p| p.kind == Kind::PageItem),
                 ..sheet_what(q, d)
             }),
-            thing: None,
+            thing: match picked {
+                [one] if one.kind == Kind::Connection => (one.reach.get(&Kind::Connection))
+                    .and_then(|s| q.connections().get(Id::from_uuid(*s.iter().next()?)))
+                    .and_then(|c| super::fluid_rows::mounted_words(q, c)),
+                _ => None,
+            },
             part_summary,
             structure_summary,
             unprinted,

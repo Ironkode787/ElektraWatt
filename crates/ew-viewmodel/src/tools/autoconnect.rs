@@ -691,6 +691,7 @@ mod tests {
             stored_route,
             off_sheet,
             line_kind: None,
+            screwed_in: None,
         }
     }
 

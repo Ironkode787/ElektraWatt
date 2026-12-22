@@ -253,11 +253,11 @@ nav-title-bus = Bus
 nav-title-fluid = Fluid
 nav-title-tubes = Tube table
 nav-title-media = Medium table
-nav-title-air = Air consumption
-# A header of the Air consumption tab, which keeps the report's order (doc 11 §5.7).
+nav-title-air = Air consumption and force
+# A header of the Air consumption and force tab, which keeps the report's order (doc 11 §5.7).
 table-air-order = In the order of the report
-# The line under the Air consumption tab's grid: the first of the report's notes, every note in its tooltip.
-air-notes = Notes ({ $p0 }): { $p1 }
+# The line under the Air consumption and force tab's and the Tube table's grid: the first of the report's notes, every note in its tooltip.
+table-notes = Notes ({ $p0 }): { $p1 }
 nav-title-actuators = Actuator table
 nav-title-potentials = Potentials
 nav-title-ips = Interruption points

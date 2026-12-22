@@ -291,7 +291,7 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-013 | Occupancy: duplicate or out-of-range position, `Empty` position (lenient report of FI-02, FI-07) | FR-FLU-027 | p o | error (empty: warning) | MVP |
 | EW-FL-014 | Tube crossing a location boundary without a transition device (bulkhead); off by default | FR-FLU-032 | o | info | 1.0 |
 | EW-FL-016 | Tube without a typed length: missing (no length typed, no estimate), or an estimate | FR-FLU-046 | o r | missing: warning, error at a release; estimate: info, error at a release | 0.5.0 |
-| EW-FL-017 | Mounted sensor whose signal reaches no input: no channel's target, manual or traced, is a function of it | FR-FLU-046 | o r | warning | 1.0 |
+| EW-FL-017 | Mounted sensor whose signal reaches no input: no channel's target, manual or traced, is a function of it | FR-FLU-046 | o r | warning; info where it is wired to a terminal that leaves the project | 1.0 |
 | EW-FL-018 | Actuator whose load is above the project's warning share of its advancing force ([§5.7](11-air-force.md#57-air-consumption-and-force) rule 5) | FR-FLU-045, FR-FLU-046 | o r | warning | 0.5.0 |
 | EW-FL-019 | Air-preparation unit that passes more air than its nominal flow, leakage allowance included (§5.7 rule 10) | FR-FLU-044, FR-FLU-046 | o r | warning | 0.5.0 |
 | EW-FL-020 | Driving valve whose nominal flow is below the flow its actuator's speed needs (§5.7 rule 12) | FR-FLU-045, FR-FLU-046 | o | info | 0.5.0 |
@@ -301,6 +301,8 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-024 | Mount that closes a round: a device mounted as a sensor on itself, or on one that takes its structure from it (ADR-0009 amendment 11) | FR-FLU-046 | o r | error | 1.0 |
 | EW-FL-025 | Pressure regulator or service unit that a pressure reaches, without a set pressure of its own or its part's and without a medium defined at its outlet | FR-FLU-020 | o r | warning | 0.5.0 |
 | EW-FL-026 | Pressure regulator or service unit whose set pressure changes nothing: a lower pressure reaches it, or another medium with another pressure is defined at its outlet | FR-FLU-020 | o r | warning | 0.5.0 |
+| EW-FL-027 | Device with a port closed with a plug that has no part ([§8.4](11-printed.md#84-what-a-pneumatics-page-and-its-lists-print) rule 12) | FR-FLU-028 | o r | warning | 0.5.0 |
+| EW-FL-028 | Sensor mounted on a cylinder drawn as the plain double-acting one, without a magnetic piston (§8.4 rule 20) | FR-FLU-046 | o r | info | 0.5.0 |
 
 The core rule FR-CHK-022 ([02a](02a-requirements-core.md)) covers hand-drawn or imported overviews that disagree
 with the children (MF-14). Generated overviews cannot disagree. EW-PLC-012, the address-map rule, is in
@@ -353,7 +355,12 @@ link ([11](11-actuators-sensors.md) §3.4), on in every shipped scheme. Its mess
 actuator: "-201B1 (retracted on -201M1) reaches no input: plug it into an input, or draw it on an electrical page and
 wire it" / "-201B1 (ingetrokken op -201M1) bereikt geen ingang: steek hem in een ingang, of teken hem op een
 elektrische pagina en sluit hem met draden aan" (the terminology's wire is draad). Its quick fix (a QuickFix card) is "Plug into I4.0 of -201K1", the first free input
-in the order of [10](10-plc-behaviour.md) §3.3, one `sensor.connect`; with no free input it offers none.
+in the order of [10](10-plc-behaviour.md) §3.3, one `sensor.connect`; with no free input it offers none. A sensor whose
+signal wires end at terminals and at nothing else of this project is wired out of it: information, without a fix,
+"-201B5 (retracted on -201M3) is wired to -X101:3,4,5 and from there to no input in this project: right where another
+control reads it, else wire those terminals to an input" / "… is bedraad naar -X101:3,4,5 en van daar naar geen ingang
+in dit project: goed als een andere besturing hem leest, sluit anders die klemmen op een ingang aan". Its input reads
+"wired to -X101:3,4,5, from there to no input in this project" in Properties and "to -X101:3,4,5" in the actuator list.
 
 **EW-FL-024** ("Mount that goes round" / "Montage in een kring", code `120024`, conflict, scope device), on in every
 shipped scheme: a `senses` link that closes a round, which only a file changed outside the program or by an older
@@ -427,7 +434,7 @@ andere weghalen") without a scheme, where they have none then.
 | Fluid tab, group Place | New pneumatic part: Parts at What is it?'s Pneumatics cards; a new part's toast offers Use it now ([07](07-pneumatic-parts.md) §5.14 rules 10 and 12) | FR-FLU-043 |
 | Actuator table | A bottom-dock table of the Fluid workspace after the Medium table: `actuator_rows`, Function and Sensor part typed with Fill down, row commands for many actuators (§3.4) | FR-FLU-036 |
 | Duty | An actuator's Properties group Duty after Sensors; the Actuator table's columns Cycles/min, Load, Speed (typed, Fill down) and the derived force, share, air and flow columns before Page ([§5.7](11-air-force.md#57-air-consumption-and-force)) | FR-FLU-044, FR-FLU-045 |
-| Air consumption tab | A bottom-dock table of the Fluid workspace between the Medium table and the Actuator table, an entry of Fluid ▸ Lists after Actuator table and of the arrow of the Fluid tab's Actuators button: the `air_consumption` rows per supply, read-only, in the report's order (§5.7); the Medium table's last column Consumption | FR-FLU-044 |
+| Air consumption and force tab | A bottom-dock table of the Fluid workspace between the Medium table and the Actuator table, an entry of Fluid ▸ Lists after Actuator table and of the arrow of the Fluid tab's Actuators button: the `air_consumption` rows per supply, read-only, in the report's order (§5.7); the Medium table's last column Consumption | FR-FLU-044 |
 
 **The Fluid workspace** is the built-in workspace Fluid (View ▸ Workspaces ▸ Fluid power): the
 fluid navigator (rail entry Fluid) in the left column, the tube table and the medium table as tabs of the bottom dock.
@@ -640,8 +647,9 @@ after the pieces of a part (else of a material, size and colour) stands its **or
 Description as its pieces', For "Order length" ("Bestellengte"), Pieces their count, Total m their total, and the
 cut list's column **Order m** ("Bestel m", empty in every other row) that total rounded up to the part's order
 increment (the total itself where it names none); "≈" where one of its pieces is an estimate, and "Order length · 2
-pieces without a length" where pieces have none, which it does not count. A tube cut on site stays out, counted in the
-list's head ([13](13-workshop-lists.md) §9.3), and the parts list counts it. The tube list's **Location change** names
+pieces without a length" where pieces have none, which it does not count. A tube cut on site has no piece in the
+list, whose head says so ([13](13-workshop-lists.md) §9.3); the order row counts it and names how many it counts
+("Order length · 4 pieces cut on site, counted here"), so that the order length is what the parts list orders. The tube list's **Location change** names
 the two locations, apart from each other, that a tube joins ("+CAB → +FLD"); where a tube from a cabinet ends on a device that stands on the machine
 under the cabinet's own location it says "+CAB → on the machine" ("+CAB → op de machine"), so that the fitter finds
 every tube he cuts on site by that column, and EW-FL-014 judges such a tube as one that changes location. The tube

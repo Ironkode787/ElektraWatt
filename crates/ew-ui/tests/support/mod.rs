@@ -446,6 +446,22 @@ pub fn on_sample(tmp: &Tmp, folio: &str) -> Harness<'static, App> {
     on_sample_sized(tmp, "s.ew", Some(folio), MAIN)
 }
 
+/// [`on_sample`] on page 201 with the function text "Spare" typed on the terminal's two spare valves: two texts of the
+/// page to find and to replace.
+pub fn on_two_spares(tmp: &Tmp) -> Harness<'static, App> {
+    let mut h = on_sample(tmp, "201");
+    for tag in ["tag:-201K1-Q3", "tag:-201K1-Q4"] {
+        let set = serde_json::json!({"kind": "device", "targets": [{"ref": tag}], "path": "function_text", "value": "Spare"});
+        dispatch(
+            &mut h,
+            "command.run",
+            serde_json::json!({"cmd": "fields.set", "params": set}),
+        );
+    }
+    settle(&mut h);
+    h
+}
+
 /// Runs frames until the image of the wizard's preview has arrived: on [`CLOCK`] it is rendered in the frame that
 /// asks for it.
 #[track_caller]

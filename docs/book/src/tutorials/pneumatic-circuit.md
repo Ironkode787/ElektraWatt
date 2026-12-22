@@ -111,7 +111,7 @@ on the fluid page: it belongs to the valve and stands on an electrical page, whe
     **6/4 mm PU · EW-GEN-TUB-6** and confirm.
     The toast says "The default tube is 6/4 mm PU now: every tube without one of its own takes it."
 25. Choose **Tube table** on the Fluid tab (**Fluid ▸ Lists ▸ Tube table**).
-    The tube list opens under the page, one row per tube with its two ends, its medium (Compressed air), its tube
+    The tube list opens under the page, one row per tube with its two ends, its medium (Compressed air, 6 bar), its tube
     part EW-GEN-TUB-6 and its size, 6×4. The length stays empty until you type it.
 26. Choose **File ▸ Save** (`Ctrl+S`).
     The title bar no longer marks the project as changed.

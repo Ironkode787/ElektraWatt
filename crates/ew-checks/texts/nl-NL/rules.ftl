@@ -558,7 +558,10 @@ rule-ew-fl-016 = { $form ->
     .title = Slang zonder lengte
     .hint = Typ de lengte in de slangentabel of in de eigenschappen van de slang. Een schatting uit Instellingen fluïdtechniek… dient tijdens het tekenen; een vrijgave vraagt om de getypte lengte.
 
-rule-ew-fl-017 = { $sensor } ({ $position } op { $actuator }) bereikt geen ingang: steek hem in een ingang, of teken hem op een elektrische pagina en sluit hem met draden aan
+rule-ew-fl-017 = { $form ->
+        [leaves] { $sensor } ({ $position } op { $actuator }) is bedraad naar { $terminals } en van daar naar geen ingang in dit project: goed als een andere besturing hem leest, sluit anders die klemmen op een ingang aan
+       *[open] { $sensor } ({ $position } op { $actuator }) bereikt geen ingang: steek hem in een ingang, of teken hem op een elektrische pagina en sluit hem met draden aan
+    }
     .title = Sensor zonder ingang
     .hint = Steek de sensor in een vrije ingang (de link op zijn rij Ingang), of teken zijn elektrische symbool op een elektrische pagina en sluit het met draden op een ingang aan.
 
@@ -571,7 +574,7 @@ rule-ew-fl-019 = { $unit } laat { $approx ->
        *[no] { DECIMAL($passes) }
     } Nl/min door, lektoeslag { DECIMAL($leakage) } % inbegrepen, boven zijn nominaal debiet van { DECIMAL($qn) } l/min: kies een eenheid met een groter nominaal debiet, of verlaag de cycli
     .title = Eenheid te klein voor haar lucht
-    .hint = Het getal is de gemiddelde vraag bij de cycli die in de actuatorentabel zijn getypt; het tabblad Luchtverbruik somt op wat zij doorlaat.
+    .hint = Het getal is de gemiddelde vraag bij de cycli die in de actuatorentabel zijn getypt; het tabblad Luchtverbruik en kracht somt op wat zij doorlaat.
 
 rule-ew-fl-020 = { $actuator } heeft { $need } Nl/min nodig om met { DECIMAL($speed) } mm/s te bewegen bij { DECIMAL($pressure) } bar; zijn ventiel { $valve } geeft { DECIMAL($qn) } l/min: een ventiel met een groter debiet, of een lagere snelheid
     .title = Ventieldebiet onder de behoefte van de snelheid
@@ -613,6 +616,17 @@ rule-ew-fl-026 = { $form ->
     }
     .title = Ingestelde druk zonder effect
     .hint = Een drukregelaar verlaagt een druk en verhoogt hem nooit: typ een ingestelde druk onder de druk die aankomt, of geef zijn voeding een hogere. Een medium dat erachter is gegeven, telt daar in plaats van de ingestelde druk: wijzig de druk van dat medium, of kies Geen bij Medium van de slang erachter.
+
+rule-ew-fl-027 = { $form ->
+        [one] { $device }: de blindstop in poort { $ports } heeft geen artikel en staat op geen stuklijst; Koppelingen voorstellen… geeft hem er een
+       *[more] { $device }: de blindstoppen in poorten { $ports } hebben geen artikel en staan op geen stuklijst; Koppelingen voorstellen… geeft ze er een
+    }
+    .title = Blindstop zonder artikel
+    .hint = Koppelingen voorstellen… op het tabblad Fluïdum geeft elke dichte poort de blindstop die op zijn schroefdraad of steekmaat past. Past er geen, maak de blindstop dan eerst in Artikelen, of kies een andere op de rij van de poort in Eigenschappen (Blindstop kiezen…).
+
+rule-ew-fl-028 = { $sensor } zit op { $actuator }, die zonder magnetische zuiger is getekend: een magnetische sensor schakelt daar niet.
+    .title = Cilinder zonder magneet getekend
+    .hint = Kijk in het gegevensblad van de cilinder. Is zijn zuiger magnetisch, kies dan in Artikelen voor zijn artikel Magnetische dubbelwerkende cilinder.
 
 rule-ew-lay-001 = { $form ->
         [part] { $device } met zijn artikel { $part } is niet geplaatst in de layout van { $location }; plaats het in de paneellayout

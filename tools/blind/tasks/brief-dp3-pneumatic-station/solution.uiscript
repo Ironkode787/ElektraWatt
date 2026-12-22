@@ -82,8 +82,7 @@
 {"action":"props.choose","params":{"step":1}}
 {"action":"props.choose","params":{}}
 {"action":"select.set","params":{"refs":["tag:-201K1-Q3"]}}
-{"action":"props.set","params":{"row":"device/function_text","value":"Spare"}}
-{"action":"fluid.plug_ports","params":{}}
+{"action":"fluid.plug_ports","params":{"spare":true}}
 {"action":"plc.rack_editor","params":{"station":"tag:-201K1"}}
 {"action":"plc.rack_add","params":{"part":"EW-GEN-VTI-1"}}
 {"action":"plc.rack_select","params":{"module":"tag:-201K1","position":4,"to":false}}

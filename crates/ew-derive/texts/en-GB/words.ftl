@@ -50,6 +50,9 @@ words-parts-position = position { $p0 }
 sensor-input-wired = { $p0 } ({ $p1 })
 sensor-input-plugged = { $p0 } (plugged into { $p1 })
 sensor-input-none = not connected
+# A sensor wired to terminals that lead to nothing in this project, in its Properties and in the actuator list.
+sensor-input-leaves = wired to { $p0 }, from there to no input in this project
+sensor-input-to = to { $p0 }
 # A valve set spare without a function text of its own (doc 11 §8.4 rule 14).
 valve-spare = Spare
 # The value of a pressure regulator: the pressure it is set to, as the page and the device list print it.
@@ -507,6 +510,7 @@ part-kind-other-plural = Other parts
 part-kind-only-enclosure = A part of another kind: { $p0 } takes an enclosure only
 part-kind-only-mounting-plate = A part of another kind: { $p0 } takes a mounting plate only
 part-kind-only-cable = A part of another kind: { $p0 } takes a cable only
+part-kind-only-blanking-plate = A part of another kind: { $p0 } is a blanking plate
 # The things on a face counted by their kind (doc 12-3d §12.6): "4 devices, 3 cable glands".
 thing-devices = { $count ->
         [one] 1 device

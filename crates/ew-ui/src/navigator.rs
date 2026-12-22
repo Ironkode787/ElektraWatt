@@ -405,10 +405,8 @@ impl NavigatorPane {
         }
         // The table card of this navigator's gesture.
         table_card(ui, shell, self.kind, events);
-        // Under the Air consumption's grid, the first of its notes, all of them in its tooltip (doc 11 §5.7).
-        if self.kind == NavKind::Air {
-            air_notes(ui, shell);
-        }
+        // Under the Air consumption's and the Tube table's grid, the first of its notes, all of them in its tooltip.
+        table_notes(ui, shell, self.kind);
         let visible = self.visible_rows(shell);
         let cursor = shell.nav_cursor(self.kind);
         if self.kind == NavKind::Messages {
@@ -1580,18 +1578,18 @@ fn gland_note(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
         });
 }
 
-/// The Air consumption's notes under its grid (doc 11 §5.7): the information icon and the first note in `type.small`
-/// `color.text.secondary`, cut at the pane, every note in its tooltip.
-fn air_notes(ui: &mut Ui, shell: &ShellModel) {
-    let notes = shell.air_notes();
+/// The notes of the table `kind` under its grid (doc 11 §5.7, §8.4 rule 22): the information icon and the first note in
+/// `type.small` `color.text.secondary`, cut at the pane, every note in its tooltip.
+fn table_notes(ui: &mut Ui, shell: &ShellModel, kind: NavKind) {
+    let notes = shell.table_notes(kind);
     let Some(first) = notes.first() else {
         return;
     };
     let t = crate::components::tokens(ui);
-    let line = strings::format(key!("air-notes"), &[&notes.len().to_string(), first]);
+    let line = strings::format(key!("table-notes"), &[&notes.len().to_string(), first]);
     let frame =
         egui::Frame::new().inner_margin(egui::Margin::symmetric(crate::theme::margin_px(t.space_4), 0));
-    egui::Panel::bottom(ui.scope_id().with("air-notes"))
+    egui::Panel::bottom(ui.scope_id().with("table-notes"))
         .resizable(false)
         .exact_size(t.size_row)
         .frame(frame)
@@ -1616,7 +1614,7 @@ fn air_notes(ui: &mut Ui, shell: &ShellModel) {
                 crate::theme::font(&t.type_small),
                 t.text_secondary,
             );
-            ui.interact(rect, ui.scope_id().with("air-notes-tip"), Sense::hover())
+            ui.interact(rect, ui.scope_id().with("table-notes-tip"), Sense::hover())
                 .tip(notes.join("\n").as_str());
         });
 }

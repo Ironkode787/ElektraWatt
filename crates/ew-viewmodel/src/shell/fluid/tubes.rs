@@ -68,11 +68,11 @@ impl Area<State> {
         )
     }
 
-    /// The Air consumption tab's notes in the window's language (doc 11 §5.7): the first under its grid, every one in
-    /// its tooltip; none without a project.
-    pub fn air_notes(&self) -> Vec<String> {
+    /// The notes of the table `kind` in the window's language (doc 11 §5.7, §8.4 rule 22): the first under its grid,
+    /// every one in its tooltip; none without a project.
+    pub fn table_notes(&self, kind: NavKind) -> Vec<String> {
         self.project_session()
-            .map(|s| s.air_notes().iter().map(strings::render).collect())
+            .map(|s| s.table_notes(kind).iter().map(strings::render).collect())
             .unwrap_or_default()
     }
 

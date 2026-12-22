@@ -110,7 +110,7 @@
 {"action":"props.choose","params":{"index":0}}
 {"action":"tool.place_part"}
 {"action":"place.pick","params":{"part":"EW-GEN-CYL-1"}}
-{"action":"cursor.set","params":{"x_mm":69.2,"y_mm":89.7}}
+{"action":"cursor.set","params":{"x_mm":69.2,"y_mm":73.0}}
 {"action":"canvas.activate"}
 {"action":"tool.select"}
 {"action":"tool.wire"}

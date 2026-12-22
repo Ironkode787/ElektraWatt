@@ -23,8 +23,8 @@ use crate::strings::Key;
 use crate::tools::PreviewState;
 use ew_api::commands::SetStart;
 use ew_api::commands::{
-    AttachChildren, CentreThings, Command as _, DefineMedium, EditMedium, JoinDevice, KindName, MediumParam,
-    MovePlacement, SetFields, SetManyFields, SetProjectSettings,
+    AttachChildren, CentreThings, ClosePort, Command as _, DefineMedium, EditMedium, JoinDevice, KindName,
+    MediumParam, MovePlacement, SetFields, SetManyFields, SetProjectSettings,
 };
 use ew_api::output::Id;
 use ew_api::output::table_edit::compose_row;
@@ -1299,6 +1299,24 @@ impl Area<State> {
                     params.insert("idx".to_owned(), point["idx"].clone());
                     params.insert("on".to_owned(), Value::Bool(on));
                     self.act_cp_unused(&params)
+                }
+                RowMenuItem::ChoosePlug | RowMenuItem::OpenPort => {
+                    let found = self.props_find(&row);
+                    let Some(closed) = found.as_ref().and_then(|(_, r)| super::rows::closed_port(r)) else {
+                        return failed(key!("error-no-row"), &[&row]);
+                    };
+                    if item == RowMenuItem::ChoosePlug {
+                        let port = format!(
+                            "{}:{}",
+                            closed["function"].as_str().unwrap_or_default(),
+                            closed["idx"]
+                        );
+                        let params = Map::from_iter([("port".to_owned(), Value::String(port))]);
+                        run_handler!(self, "part.choose", &params)
+                    } else {
+                        let open = json!({ "function": closed["function"], "idx": closed["idx"] });
+                        self.dispatch("command.run", &json!({ "cmd": ClosePort::NAME, "params": open }))
+                    }
                 }
                 RowMenuItem::FunctionOverPath => self.dispatch("text.function_over_path", &Value::Null),
                 RowMenuItem::BridgeTerminals => self.dispatch("strip.bridge", &Value::Null),

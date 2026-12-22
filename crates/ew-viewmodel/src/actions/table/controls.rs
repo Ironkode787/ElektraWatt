@@ -957,7 +957,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // The part selection dialog and Parts.
     with_params(
-        "target?:enum(parts|bridge_part|accessory_part), use?:uint, add?:bool, strip?:text, cable?:text, bridge?:text",
+        "target?:enum(parts|bridge_part|accessory_part), use?:uint, add?:bool, strip?:text, cable?:text, bridge?:text, port?:text",
         with_icon(
             "package",
             enabled_when_named(

@@ -556,7 +556,10 @@ rule-ew-fl-016 = { $form ->
     .title = Tube without a length
     .hint = Type the length in the Tube table or in the tube's Properties. An estimate from Fluid settings… serves while drawing; a release asks for the typed length.
 
-rule-ew-fl-017 = { $sensor } ({ $position } on { $actuator }) reaches no input: plug it into an input, or draw it on an electrical page and wire it
+rule-ew-fl-017 = { $form ->
+        [leaves] { $sensor } ({ $position } on { $actuator }) is wired to { $terminals } and from there to no input in this project: right where another control reads it, else wire those terminals to an input
+       *[open] { $sensor } ({ $position } on { $actuator }) reaches no input: plug it into an input, or draw it on an electrical page and wire it
+    }
     .title = Sensor without an input
     .hint = Plug the sensor into a free input (the link on its Input row), or draw its electrical symbol on an electrical page and wire it to an input.
 
@@ -569,7 +572,7 @@ rule-ew-fl-019 = { $unit } passes { $approx ->
        *[no] { DECIMAL($passes) }
     } Nl/min, leakage { DECIMAL($leakage) } % included, above its nominal flow of { DECIMAL($qn) } l/min: choose a unit with a larger nominal flow, or lower the cycles
     .title = Unit too small for its air
-    .hint = The figure is the average demand at the cycles typed in the Actuator table; the Air consumption tab lists what it passes.
+    .hint = The figure is the average demand at the cycles typed in the Actuator table; the Air consumption and force tab lists what it passes.
 
 rule-ew-fl-020 = { $actuator } needs { $need } Nl/min to move at { DECIMAL($speed) } mm/s at { DECIMAL($pressure) } bar; its valve { $valve } gives { DECIMAL($qn) } l/min: a valve with a larger flow, or a lower speed
     .title = Valve flow below the speed's need
@@ -613,6 +616,17 @@ rule-ew-fl-026 = { $form ->
     .hint = A regulator lowers a pressure and never raises it: type a Set pressure below the pressure that reaches it, or give its supply a higher one. A medium given behind it counts there in place of the Set pressure: change that medium's pressure, or choose None as the Medium of the tube behind it.
 
 ## EW-LAYOUT: panel layout (at the project scope until space and surface scope kinds exist)
+
+rule-ew-fl-027 = { $form ->
+        [one] { $device }: the plug in port { $ports } has no part and is on no parts list; Propose fittings… gives it one
+       *[more] { $device }: the plugs in ports { $ports } have no part and are on no parts list; Propose fittings… gives them one
+    }
+    .title = Plug without part
+    .hint = Propose fittings… on the Fluid tab gives each closed port the plug that fits its thread or push-in size. Without one that fits, make the plug in Parts first, or choose any plug on the port's row in Properties (Choose plug…).
+
+rule-ew-fl-028 = { $sensor } is mounted on { $actuator }, which is drawn without a magnetic piston: a magnetic sensor does not switch there.
+    .title = Cylinder drawn without a magnet
+    .hint = Check the cylinder's data sheet. If its piston is magnetic, choose Magnetic double-acting cylinder for its part in Parts.
 
 rule-ew-lay-001 = { $form ->
         [part] { $device } with its part { $part } is not placed in the layout of { $location }; place it in the cabinet layout

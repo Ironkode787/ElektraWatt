@@ -15,7 +15,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable};
 use ew_ui::app::App;
 use ew_viewmodel::shell::Focus;
 use serde_json::json;
-use support::{Tmp, dispatch, on_sample, settle};
+use support::{Tmp, dispatch, on_sample, on_two_spares, settle};
 
 fn results(h: &Harness<'_, App>) -> usize {
     h.state()
@@ -28,7 +28,7 @@ fn results(h: &Harness<'_, App>) -> usize {
 #[test]
 fn find_and_replace_from_the_keyboard() {
     let tmp = Tmp::new();
-    let mut h = on_sample(&tmp, "201");
+    let mut h = on_two_spares(&tmp);
     // Ctrl+H: find and replace below the page view, the focus in the pane and its text field.
     h.key_press_modifiers(Modifiers::COMMAND, Key::H);
     settle(&mut h);
@@ -146,7 +146,7 @@ fn find_and_replace_from_the_keyboard() {
 #[test]
 fn ctrl_enter_in_a_focused_field_builds_then_applies() {
     let tmp = Tmp::new();
-    let mut h = on_sample(&tmp, "201");
+    let mut h = on_two_spares(&tmp);
     h.key_press_modifiers(Modifiers::COMMAND, Key::H);
     settle(&mut h);
     dispatch(&mut h, "find.fields", json!({"fields": ["function_text"]}));
@@ -261,7 +261,7 @@ fn options<'t>(h: &'t Harness<'_, App>) -> Vec<egui_kittest::Node<'t>> {
 #[test]
 fn results_are_named_in_plain_text_and_only_the_rows_on_show_are_built() {
     let tmp = Tmp::new();
-    let mut h = on_sample(&tmp, "201");
+    let mut h = on_two_spares(&tmp);
     h.key_press_modifiers(Modifiers::COMMAND, Key::F);
     settle(&mut h);
     dispatch(&mut h, "find.fields", json!({"fields": ["function_text"]}));
@@ -431,7 +431,7 @@ fn long_and_two_line_results_keep_the_cursor_inside_the_list() {
 #[test]
 fn a_palette_run_that_fails_is_cleared_by_the_actions_next_success() {
     let tmp = Tmp::new();
-    let mut h = on_sample(&tmp, "201");
+    let mut h = on_two_spares(&tmp);
     dispatch(&mut h, "find.open_replace", json!({}));
     dispatch(&mut h, "find.fields", json!({"fields": ["function_text"]}));
     dispatch(&mut h, "find.option", json!({"option": "regex", "on": true}));

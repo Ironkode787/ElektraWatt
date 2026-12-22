@@ -108,7 +108,7 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
     each passing the part by when missing ("Without piston diameter, air consumption and force pass this cylinder
     by." / "Zonder zuigerdiameter slaan luchtverbruik en kracht deze cilinder over."). Every "—" that a part's missing
     datum causes offers **Edit part…**, which opens Parts on that part at the field ([07](07-place.md) §5.7): one
-    click from the table, the Duty group and the Air consumption tab.
+    click from the table, the Duty group and the Air consumption and force tab.
 14. **The project's two values**, `ProjectSettings.fluid.leakage` and `.load_warning`, are percentages: the leakage
     allowance, 10 when absent, and the warning share, 70 when absent.
 15. **Rounding** is done once, where a value is printed: Nl per cycle to three decimals, Nl/min to one, a force to
@@ -213,7 +213,7 @@ supply -202X1 (EW-GEN-AIR-1), then -202A1, a service unit he made in Parts with 
 stroke 200, double-acting. His two pushers -202M2 and -202M3 are a part of his, 50/20 × 50 mm, his stop cylinder
 -202M4 another, 32/12 × 50 mm; every valve stands in +CAB and every actuator in +FLD, so each tube is 8/6 mm (the
 medium's), 3 m a side by the estimate of +CAB and +FLD. He types 20 cycles and a speed of 500 mm/s on the lift, and 30
-cycles on the pushers and on -202M4. The second supply reads ≈ 401.5 Nl/min: the Air consumption tab lists ≈ 184,
+cycles on the pushers and on -202M4. The second supply reads ≈ 401.5 Nl/min: the Air consumption and force tab lists ≈ 184,
 ≈ 67.7, ≈ 67.7 and ≈ 45.7 Nl/min (9.202, 2.255, 2.255 and 1.522 Nl a cycle, 1.005 Nl of each in the tubes) and
 Leakage 10 % 36.5, whose printed rows add up to 401.6 (rule 15). -202X1 passes it at 27 % of 1 500 l/min, -202A1 at
 134 % of 300 l/min in the warning colour, and EW-FL-019 names -202A1. EW-FL-020 says that -202M1 needs 647 Nl/min at 500 mm/s and its valve -202K1-Q1, an EW-GEN-VLV-3, gives
@@ -229,12 +229,12 @@ and stroke in EW-GEN-ROT-1 · Edit part…".
 | `ProjectSettings.fluid.load_warning: Dec3` (%) | absent: 70 | 70 % |
 
 A program that does not know `duty` keeps it in `extra`; a device keeps a value that its kind does not use and nothing
-reads it. Derived, in `air_rows()` of `ew-derive` (one query for the Actuator table and list, the Air consumption tab
-and report, the Medium table, the Duty group and the three rules): each port's pressures, each actuator's forces, share,
+reads it. Derived, in `air_rows()` of `ew-derive` (one query for the Actuator table and list, the Air consumption and
+force tab and report, the Medium table, the Duty group and the three rules): each port's pressures, each actuator's forces, share,
 air per cycle and per minute with the "≈" mark, flow needed and valve flow, and each supply's consumers, demand, total
 and units with the flow each passes. It reckons in whole small units (µm², nl, mN), so every figure is the same on every
 machine until it is rounded, once, where it is printed. The table of the
-rules is in [11](11-algorithms-outputs.md) §6; the list is the Air consumption report and the actuator list's columns (§8.2).
+rules is in [11](11-algorithms-outputs.md) §6; the list is the Air consumption and force report and the actuator list's columns (§8.2).
 
 **The checks.** **EW-FL-018**, **-019** and **-020** read `air_rows()`, each
 of kind conflict, scope device, one finding per device (EW-FL-020 one per valve below the need), on in every shipped
@@ -249,7 +249,7 @@ print them, after "≈" where marked; Show opens the device's Duty group (a unit
   passes ≈ 401.5 Nl/min, leakage 10 % included, above its nominal flow of 300 l/min: choose a unit with a larger
   nominal flow, or lower the cycles" ("-202A1 laat ≈ 401,5 Nl/min door, lektoeslag 10 % inbegrepen, boven zijn
   nominaal debiet van 300 l/min: kies een eenheid met een groter nominaal debiet, of verlaag de cycli"). Hint: "The
-  figure is the average demand at the cycles typed in the Actuator table; the Air consumption tab lists what it
+  figure is the average demand at the cycles typed in the Actuator table; the Air consumption and force tab lists what it
   passes."
 - **EW-FL-020** "Valve flow below the speed's need" ("Ventieldebiet onder de behoefte van de snelheid", `120020`),
   information, on the actuator: "-202M1 needs 647 Nl/min to move at 500 mm/s at 6 bar; its valve -202K1-Q1 gives

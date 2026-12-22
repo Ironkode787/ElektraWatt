@@ -111,6 +111,11 @@ impl Session {
         out
     }
 
+    /// Port `idx` of function `function`, if it is closed.
+    pub fn closed_port(&self, function: Uuid, idx: u16) -> Option<ew_derive::ClosedPort> {
+        (ew_derive::closed_ports(&self.query(), Id::from_uuid(function)).into_iter()).find(|c| c.idx == idx)
+    }
+
     /// The size of port `idx` of function `function`.
     pub(crate) fn size_of_port(&self, function: Uuid, idx: u16) -> Option<PortSize> {
         let q = self.query();

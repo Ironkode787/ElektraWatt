@@ -974,7 +974,7 @@ fn a_medium_set_on_two_tubes_at_once_holds_on_both() {
     assert_eq!(text, "Compressed air, 6 bar");
     assert!(!chip.contains("varies"), "{chip}");
     for l in &lines[1..] {
-        assert_eq!(tube_cell(&mut d, *l, "medium"), "Compressed air");
+        assert_eq!(tube_cell(&mut d, *l, "medium"), "Compressed air, 6 bar");
     }
     let badge = fluid_nodes(&mut d)
         .into_iter()

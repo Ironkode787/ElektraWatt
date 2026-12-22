@@ -627,6 +627,8 @@ error-cable-section-colour = Ader { $p0 }: “{ $p1 }” is geen kleurcode; typ 
 part-misfit-cores = { $p0 } aders, te weinig voor zijn { $p1 } draden
 part-misfit-pe = geen beschermingsleiding voor zijn PE-draad
 part-misfit-own-twice = { $p0 } heeft het al als eigen artikel; een apparaat heeft een artikel maar één keer als eigen artikel
+part-misfit-plug = Het is een blindstop voor { $p0 }; dit is { $p1 }.
+part-misfit-plug-no-size = Zijn gegevens noemen geen schroefdraad of steekmaat.
 
 # The navigators' group rows (output::navigators): the bus navigator's nets and ports, the PLC navigator's modules without a station and racks, the sections, the fluid groups.
 nav-bus-logical = Logische netten
@@ -1755,6 +1757,15 @@ table-reason-air-no-part = hij heeft geen artikel
 table-reason-air-not-sized = zijn artikel geeft zijn maten niet
 table-reason-air-no-cycles = er zijn geen cycli per minuut getypt
 props-port = Aansluiting { $p0 }
+props-port-plug = dicht met blindstop { $p0 }
+props-port-plug-no-part = dicht met een blindstop, geen artikel
+props-port-silencer = dicht met geluiddemper { $p0 }
+props-port-silencer-no-part = dicht met een geluiddemper, geen artikel
+props-port-behind = erachter { $p0 }
+# The line to a fitting screwed into a port, which is no tube: the head of its Properties, the line under it, its Tube number.
+line-screwed-in = Ingeschroefd
+line-screwed-in-where = { $p0 } in poort { $p1 } van { $p2 }
+line-screwed-in-no-number = geen: de koppeling zit in de poort. Met een slangartikel of een lengte wordt het een slang.
 props-signal = Signaal { $p0 }
 props-address-profinet = Apparaatnaam en IP
 props-address-profibus = Stationsadres

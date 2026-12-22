@@ -66,7 +66,8 @@ pub const DEVICE_WITHOUT_PART: RuleMeta = RuleMeta {
 /// is not placed is EW-LAY-001's. The exemption of a device "supplied by others" (`supply_scope =
 /// by_others`, FR-DEV-037) waits for the attribute: until it exists the rule fires for
 /// such devices too. Left out: a strip (its terminals carry the parts), a PLC configuration device and a device without
-/// functions that is no cable (nothing is drawn or wired, so nothing is ordered), and an earth connection, a device
+/// functions that is neither a cable nor a valve terminal's blanking plate (nothing is drawn or wired, so nothing is
+/// ordered), and an earth connection, a device
 /// drawn only with earth or ground symbols and given no part. A cable without a cable part is
 /// reported: its type is what is ordered; a pre-assembled one that belongs to a device comes with it and is not. One wired
 /// as a device's own lead (`ew_derive::wired_as_lead_of`) names both ways out, a part or the tick Pre-assembled, and its
@@ -110,7 +111,7 @@ impl Rule for DeviceWithoutPart {
 }
 
 /// Whether EW-CORE-041 reports `device`: a device without a part use that is no strip and is a cable (its cable type,
-/// which the window offers to choose on the finding) or has functions, and is no earth connection (an
+/// which the window offers to choose on the finding), a valve terminal's blanking plate, or has functions, and is no earth connection (an
 /// earth or ground symbol stands for a connection to earth, nothing to buy: `ew_derive::layout::is_earth_connection`) and
 /// no lead that comes with its device (`ew_derive::comes_with`, doc 08 §7.3).
 /// The parts list leaves it out; the window says how many there are when it shows the list.
@@ -118,7 +119,9 @@ pub fn lacks_part(q: &Q, device: Id<Device>) -> bool {
     q.devices().get(device).is_some_and(|d| {
         d.parts.is_empty()
             && d.aspects.strip.is_none()
-            && (d.aspects.cable.is_some() || q.idx().functions_of_device(device).next().is_some())
+            && (d.aspects.cable.is_some()
+                || ew_derive::is_blanking_plate(q, device)
+                || q.idx().functions_of_device(device).next().is_some())
             && !ew_derive::layout::is_earth_connection(q, d)
             && ew_derive::comes_with(q, device).is_none()
     })

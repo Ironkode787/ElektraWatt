@@ -632,6 +632,8 @@ pub const SENSOR_WITHOUT_INPUT: RuleMeta = RuleMeta {
 /// input: no channel's target, manual or traced, is a function of it. One finding per sensor, target the sensor, naming
 /// its position and its actuator. Its quick fix plugs it into the first free input in the order offered (doc 10 §3.3:
 /// the station of the valves that drive its actuator first), one `sensor.connect`; with no free input it offers none.
+/// A sensor wired to terminals that lead to nothing in this project ([`ew_derive::leaves_at`]) is an information that
+/// names them, without a fix: another's control reads it, and plugging it in would give it a second way.
 #[derive(Clone, Copy, Debug)]
 pub struct SensorWithoutInput;
 
@@ -664,6 +666,15 @@ impl Rule for SensorWithoutInput {
         .arg("sensor", device_tag(q, d))
         .arg("actuator", device_tag(q, actuator))
         .arg("position", ew_derive::text::sensor_position(&at));
+        let leaves = ew_derive::leaves_at(q, d);
+        if !leaves.is_empty() {
+            return vec![
+                f.arg("form", "leaves")
+                    .arg("terminals", leaves.join(", "))
+                    .with_severity(Severity::Info),
+            ];
+        }
+        f = f.arg("form", "open");
         let first = ew_derive::driving_station(q, actuator);
         if let Some(free) = ew_derive::free_inputs(q, first).first() {
             f = f.with_fix(QuickFix {
@@ -736,6 +747,114 @@ impl Rule for MountGoesRound {
                 })
             })
             .collect()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-FL-027
+
+/// EW-FL-027 "Plug without part" (doc 11 §8.4 rule 12): completeness, o r, warning, device.
+pub const PLUG_WITHOUT_PART: RuleMeta = RuleMeta {
+    id: "EW-FL-027",
+    message: key!("rule-ew-fl-027"),
+    code: "120027",
+    kind: RuleKind::Completeness,
+    modes: Modes::letters("or"),
+    severity: Severity::Warning,
+    release_severity: None,
+    scope: ScopeKind::Device,
+    supersedes: &[],
+    release: Release::V1_0,
+};
+
+/// EW-FL-027 (doc 11 §8.4 rule 12): a device with ports closed by a plug that has no part, so that no parts list has the
+/// plug: EW-CORE-041's case for what closes a port. One finding per device, target the device, naming its ports; the
+/// parts come from Propose fittings…, which knows the libraries, so it has no quick fix.
+#[derive(Clone, Copy, Debug)]
+pub struct PlugWithoutPart;
+
+impl Rule for PlugWithoutPart {
+    fn meta(&self) -> &'static RuleMeta {
+        &PLUG_WITHOUT_PART
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Device(d) = *scope else {
+            return Vec::new();
+        };
+        if (q.devices().get(d)).is_none_or(|x| x.state == DeviceState::NotFitted) {
+            return Vec::new();
+        }
+        let mut ports: Vec<String> = (q.idx().functions_of_device(d))
+            .flat_map(|f| ew_derive::closed_ports(q, f))
+            .filter(|c| c.part.is_none() && c.kind != ew_schema::ClosureKind::Silencer)
+            .map(|c| c.port)
+            .collect();
+        if ports.is_empty() {
+            return Vec::new();
+        }
+        ports.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+        let name = full_tag(q, d, ew_derive::text::record_name(Kind::Device));
+        vec![
+            Finding::new(&PLUG_WITHOUT_PART, [Target::new(Kind::Device, d)], "", name)
+                .arg("form", if ports.len() == 1 { "one" } else { "more" })
+                .arg("device", device_tag(q, d))
+                .arg("ports", and_listed(ports)),
+        ]
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-FL-028
+
+/// EW-FL-028 "Cylinder drawn without a magnet" (doc 11 §8.4 rule 20): conflict, o r, info, device.
+pub const NO_MAGNET: RuleMeta = RuleMeta {
+    id: "EW-FL-028",
+    message: key!("rule-ew-fl-028"),
+    code: "120028",
+    kind: RuleKind::Conflict,
+    modes: Modes::letters("or"),
+    severity: Severity::Info,
+    release_severity: None,
+    scope: ScopeKind::Device,
+    supersedes: &[],
+    release: Release::V1_0,
+};
+
+/// EW-FL-028 (doc 11 §8.4 rule 20): a cylinder sensor mounted on a cylinder whose function is the plain double-acting one
+/// (category `CylinderFluid`, `DoubleActing`, `Cylinder`), the one kind that has a magnetic twin, so that its choice
+/// says that the piston has no magnet. Of every other actuator the program does not know it. One finding per sensor,
+/// target the sensor.
+#[derive(Clone, Copy, Debug)]
+pub struct NoMagnet;
+
+impl Rule for NoMagnet {
+    fn meta(&self) -> &'static RuleMeta {
+        &NO_MAGNET
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Device(d) = *scope else {
+            return Vec::new();
+        };
+        let Some(mount) = ew_derive::mount_of(q, d) else {
+            return Vec::new();
+        };
+        let plain = (*q.get::<ew_derive::MainFunction>(mount.actuator))
+            .and_then(|f| q.fndefs().get(q.functions().get(f)?.def))
+            .is_some_and(|def| {
+                let (kind, acting, piston) = &def.item.category;
+                [kind, acting, piston].map(|c| c.as_str()) == ["CylinderFluid", "DoubleActing", "Cylinder"]
+            });
+        if !plain {
+            return Vec::new();
+        }
+        let name = full_tag(q, d, ew_derive::text::record_name(Kind::Device));
+        vec![
+            Finding::new(&NO_MAGNET, [Target::new(Kind::Device, d)], "", name)
+                .arg("sensor", device_tag(q, d))
+                .arg("actuator", device_tag(q, mount.actuator)),
+        ]
     }
 }
 

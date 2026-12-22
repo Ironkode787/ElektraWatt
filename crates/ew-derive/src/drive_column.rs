@@ -920,10 +920,9 @@ fn text_into(align: &Align, angle: Angle2) -> (i64, i64) {
     }
 }
 
-/// The box of the text `text` that slot `i` of `symbol` prints on `rep` (rule 11), and whether it
-/// reads upward (else level): an em of its style high (more for a text of several lines, [`text_measure`]) and 0.6 em a
-/// character long, at its point (the representation's
-/// override of it, else the slot's), on the side of the point its alignment and the turn put it; a slot an override
+/// The box of the text `text` that slot `i` of `symbol` prints on `rep` (rule 11), and whether it reads upward (else
+/// level): an em of its style high (more for a text of several lines, [`text_measure`]) and 0.6 em a character long, at
+/// its point (the representation's override of it, else the slot's), on the side of the point its alignment and the turn put it; a slot an override
 /// turns lies as the page prints it ([`text_into`]), and the tag of a valve standing in its terminal's cell under that
 /// cell ([`crate::seated_tag_at`]). The fit of a column and the place of a sensor's mark measure a symbol's texts by it
 /// alone.

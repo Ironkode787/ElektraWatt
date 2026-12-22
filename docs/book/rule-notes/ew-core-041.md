@@ -1,12 +1,12 @@
 ## What it checks
 
-A device without a part, a cable among them. Left out: a strip (its terminals carry the parts), a pre-assembled cable
-that belongs to a device (a sensor's lead comes with the sensor), a PLC configuration device, a device without functions, and an earth connection: a device
-drawn only with earth or ground symbols (protective earth, functional earth) and given no part, which stands for a
-connection to earth, not for something to buy. Its row in the Devices list says "earth connection". One finding per
-device; its
-fingerprint holds only the device, so a waiver survives a renumber. A device supplied by others is still reported,
-because the attribute that would exempt it is not built yet.
+A device without a part, a cable and a valve terminal's blanking plate among them. Left out: a strip (its terminals carry
+the parts), a pre-assembled cable that belongs to a device (a sensor's lead comes with the sensor), a PLC configuration
+device, any other device without functions, and an earth connection: a device drawn only with earth or ground symbols
+(protective earth, functional earth) and given no part, which stands for a connection to earth, not for something to buy.
+Its row in the Devices list says "earth connection". One finding per device; its fingerprint holds only the device, so a
+waiver survives a renumber. A device supplied by others is still reported, because the attribute that would exempt it is
+not built yet. The plugs of closed ports without a part are EW-FL-027's.
 
 ## Why
 

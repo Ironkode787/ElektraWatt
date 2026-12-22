@@ -660,8 +660,14 @@ impl Command for DriveValve {
         let device_of = |tx: &TxBuilder<'_>, f: Id<Function>| tx.get::<Function>(f).and_then(|f| f.device);
         let act = device_of(tx, act_fn).ok_or_else(|| CmdError::internal("the actuator has no device"))?;
 
-        // Rule 8: the other working port of a single-acting actuator is plugged.
-        if let Some(idx) = column.plug {
+        // Rule 8: the other working port of a single-acting actuator is plugged; one that is closed already keeps what
+        // closes it.
+        let open = |idx: u16| {
+            (tx.get::<Function>(f))
+                .and_then(|x| x.cp_overrides.get(&idx)?.closure.clone())
+                .is_none()
+        };
+        if let Some(idx) = column.plug.filter(|idx| open(*idx)) {
             ClosePort {
                 function: f,
                 idx,

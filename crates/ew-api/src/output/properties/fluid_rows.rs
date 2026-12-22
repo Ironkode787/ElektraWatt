@@ -173,6 +173,24 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
     vec![number_row(q, cx, targets), medium, tube]
 }
 
+/// What a line to a fitting screwed into a port is called (doc 11 §8.4 rule 23): "Screwed in", and "-201X2 in port 3 of
+/// -201K1"; `None` for a tube and for every other line.
+pub(crate) fn mounted_words(q: &Q, c: &Connection) -> Option<(crate::Text, crate::Text)> {
+    let (fitting, port) = ew_derive::mounted_fitting(q, c)?;
+    let on = q.functions().get(port.function)?.device;
+    let cps = q.get::<ew_derive::FunctionCps>(port.function);
+    let name = (cps.iter().find(|p| p.idx == port.idx)).map_or_else(String::new, |p| p.designation.clone());
+    Some((
+        text!("line-screwed-in"),
+        text!(
+            "line-screwed-in-where",
+            ew_derive::short_tag(q, fitting),
+            name,
+            on.map_or_else(String::new, |d| ew_derive::short_tag(q, d))
+        ),
+    ))
+}
+
 /// A tube's number, in the wire's number row (doc 08 §5.6), the same on each of its lines ([`ew_derive::tube_tag`]);
 /// a number typed there is the tube's own, with the chip `frozen` and the note that says how to give it back.
 fn number_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Built {
@@ -211,6 +229,18 @@ fn number_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Built {
         actions,
     });
     built.row.note = (own > 0 && own == targets.len()).then(|| text!("note-tube-number-own"));
+    // A fitting screwed into a port has no tube to number: the row says so, and what makes it one.
+    let lines = q.connections();
+    let mounted =
+        |t: &Uuid| (lines.get(Id::from_uuid(*t))).is_some_and(|c| ew_derive::mounted_fitting(q, c).is_some());
+    if built.row.value == RowValue::Absent && targets.iter().all(mounted) {
+        let words = text!("line-screwed-in-no-number");
+        built.row.value = RowValue::One {
+            json: Value::Null,
+            text: words.english(),
+        };
+        built.row.words = vec![words];
+    }
     built
 }
 
@@ -670,10 +700,11 @@ impl Session {
     }
 }
 
-/// The fluid ports of a device that is no source, one read-only row each (`port[n]`, in port order): the
-/// medium the port carries in words and where it is defined, linked to the Medium row of the source whose definition
-/// gives that medium; the value names the port's designation and the medium (`null` for none, which the window writes
-/// as what to do).
+/// The fluid ports of a device that is no source, one read-only row each (`port[n]`, in port order): what closes the
+/// port, if anything (doc 11 §8.4 rule 10), then the medium the port carries in words and where it is defined, linked
+/// to the Medium row of the source whose definition gives that medium; the value names the port's designation, the
+/// medium (`null` for none, which the window writes as what to do) and, of a closed port, the function and the index
+/// with whether a plug closes it.
 pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
     if source_port(q, device).is_some() {
         return Vec::new();
@@ -691,12 +722,22 @@ pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         })
         .collect();
     ports.sort_by(|a, b| ew_mltext::natural_cmp(&a.2, &b.2).then_with(|| (a.0, a.1).cmp(&(b.0, b.1))));
+    let closed: Vec<ew_derive::ClosedPort> = (q.idx().functions_of_device(device))
+        .flat_map(|f| ew_derive::closed_ports(q, f))
+        .collect();
     ports
         .into_iter()
         .enumerate()
         .map(|(n, (f, idx, designation))| {
             let carried = Carried::at(q, Some(EndpointKey::Cp(f, idx)), text!("via-port-no-medium"));
-            let words = carried.medium.words(q);
+            let closed = closed.iter().find(|c| (c.function, c.idx) == (f, idx));
+            let medium_words = carried.medium.words(q);
+            let words: Vec<crate::Text> = match closed {
+                Some(c) => std::iter::once(closed_words(q, c))
+                    .chain(medium_words.clone().map(|m| text!("props-port-behind", m)))
+                    .collect(),
+                None => medium_words.clone().into_iter().collect(),
+            };
             // The project medium what it carries comes from.
             let medium = match &carried.medium {
                 ew_derive::Effective::One(k) => Some(k.root()),
@@ -712,12 +753,21 @@ pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
                 })
                 .and_then(|d| EndpointKey::of(&d.at).and_then(ew_derive::CpRef::of))
                 .and_then(|cp| functions.get(cp.function)?.device);
+            let mut json = serde_json::json!({
+                "designation": designation,
+                "medium": medium_words.as_ref().map(crate::Text::english),
+            });
+            if let Some(c) = closed {
+                json["closed"] = serde_json::json!({
+                    "function": f,
+                    "idx": idx,
+                    "plug": c.kind != ew_schema::ClosureKind::Silencer,
+                });
+            }
             let value = RowValue::One {
-                json: serde_json::json!({
-                    "designation": designation,
-                    "medium": words.as_ref().map(crate::Text::english),
-                }),
-                text: words.as_ref().map(crate::Text::english).unwrap_or_default(),
+                json,
+                text: (words.iter().map(crate::Text::english).collect::<Vec<_>>())
+                    .join(super::PropRow::BETWEEN_WORDS),
             };
             let mut b = derived(DerivedRow {
                 kind: "device",
@@ -730,7 +780,7 @@ pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
                 provenance: Provenance::Derived { via: carried.via },
                 actions: Vec::new(),
             });
-            b.row.words = words.into_iter().collect();
+            b.row.words = words;
             b.row.source = source.map(|d| SourceLink::Record {
                 id: d.as_uuid(),
                 row: "device/derived.medium".to_owned(),
@@ -738,6 +788,19 @@ pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
             b
         })
         .collect()
+}
+
+/// What closes the port `c`: "closed with plug EW-GEN-STP-2", "closed with a plug, no part", or the same of a silencer.
+fn closed_words(q: &Q, c: &ew_derive::ClosedPort) -> crate::Text {
+    let number = (c.part.as_ref())
+        .and_then(|p| q.parts().get(p.copy))
+        .map(|p| p.item.part_number.as_str().to_owned());
+    match (&c.kind, number) {
+        (ew_schema::ClosureKind::Silencer, Some(number)) => text!("props-port-silencer", number),
+        (ew_schema::ClosureKind::Silencer, None) => text!("props-port-silencer-no-part"),
+        (_, Some(number)) => text!("props-port-plug", number),
+        (_, None) => text!("props-port-plug-no-part"),
+    }
 }
 
 /// An actuator's derived rows of its Duty group (doc 11 §5.7 "The window"), after its typed Cycles per minute, Load and

@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Find and replace headless (acceptance checks FR3 to FR6 through the built binary): "Spare" on 201
-//! (the sample's two spare valves) replaced by "Reserve" through the card, the regular expression `(Reserve)` → `$1 (unused)`, and the freeze
-//! of three tags on 102, as an `ew.uiscript/1` script; byte-identical transcripts on two runs; the `--record` log
+//! (typed on the sample's two spare valves) replaced by "Reserve" through the card, the regular expression `(Reserve)` →
+//! `$1 (unused)`, and the freeze of three tags on 102, as an `ew.uiscript/1` script; byte-identical transcripts on two runs; the `--record` log
 //! (three `fields.set_many` lines) replayed onto a fresh copy giving the records the script saved (`ew apply` replays
 //! the same way, `bin/ew/tests/it/cli.rs`). No UUID in the `find` member or the find lines. A module of
 //! `tests/it/headless.rs`, whose `bin_exe` it uses.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
 
 use ew_viewmodel::ew_api::{CmdLog, Session};
@@ -39,6 +39,24 @@ fn run(tmp: &Tmp, name: &str, text: &str, record: &Path) -> Output {
         .stdin(Stdio::null())
         .output()
         .unwrap()
+}
+
+/// A copy `name` of the sample with the function text "Spare" typed on the terminal's two spare valves and saved.
+fn spares(tmp: &Tmp, name: &str) -> PathBuf {
+    let dir = tmp.sample(name);
+    let text = |tag: &str| {
+        json!({"cmd": "fields.set", "params": {"kind": "device", "targets": [{"ref": tag}],
+            "path": "function_text", "value": "Spare"}})
+    };
+    let typed = script(&[
+        ("file.open", json!({ "dir": dir.to_string_lossy() })),
+        ("command.run", text("tag:-201K1-Q3")),
+        ("command.run", text("tag:-201K1-Q4")),
+        ("file.save", json!({})),
+    ]);
+    let script = format!("{name}.jsonl");
+    all_done(&run(tmp, &script, &typed, &tmp.path(&format!("{name}.ewcmd"))));
+    dir
 }
 
 #[track_caller]
@@ -76,7 +94,7 @@ fn steps(dir: &Path) -> Vec<(&'static str, Value)> {
     vec![
         ("file.open", json!({ "dir": dir.to_string_lossy() })),
         ("page.goto", json!({"folio": "201"})),
-        // FR3: "Spare" on 201, the 2 spare valves the sample's script makes, replaced by "Reserve" through the card.
+        // FR3: "Spare" on 201, typed on the 2 spare valves ([`spares`]), replaced by "Reserve" through the card.
         ("find.open_replace", json!({})),
         ("find.text", json!({"text": "Spare"})),
         ("find.replacement", json!({"text": "Reserve"})),
@@ -122,7 +140,7 @@ fn find_and_replace_headless_twice_and_replayed() {
 
 pub(crate) fn fr3_to_fr6_find_and_replace_headless_twice_and_replayed_case(twice: bool) {
     let tmp = Tmp::new();
-    let a = tmp.sample("a.ew");
+    let a = spares(&tmp, "a.ew");
     let record = tmp.path("find.ewcmd");
     let out = run(&tmp, "find.jsonl", &script(&steps(&a)), &record);
     let t = all_done(&out);
@@ -176,7 +194,7 @@ pub(crate) fn fr3_to_fr6_find_and_replace_headless_twice_and_replayed_case(twice
     }
     if twice {
         // Twice: the same bytes.
-        let b = tmp.sample("b.ew");
+        let b = spares(&tmp, "b.ew");
         let record_b = tmp.path("find_b.ewcmd");
         let out_b = run(&tmp, "find_b.jsonl", &script(&steps(&b)), &record_b);
         assert_eq!(
@@ -188,7 +206,7 @@ pub(crate) fn fr3_to_fr6_find_and_replace_headless_twice_and_replayed_case(twice
     let log = CmdLog::parse(&std::fs::read_to_string(&record).unwrap()).unwrap();
     let names: Vec<&str> = log.commands().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["fields.set_many"; 3]);
-    let fresh = tmp.sample("fresh.ew");
+    let fresh = spares(&tmp, "fresh.ew");
     let (mut replayed, _) = Session::open_read_only(&fresh, "test").unwrap();
     replayed.run_script(&log, "find.ewcmd").unwrap();
     let (saved, _) = Session::open_read_only(&a, "test").unwrap();

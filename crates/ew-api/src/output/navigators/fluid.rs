@@ -14,8 +14,8 @@ use ew_mltext::{NaturalKey, natural_key};
 use ew_schema::Device;
 
 use super::{
-    Builder, NavRole, base_facets, cell_text, cell_words, connection_drawable, device_drawables, folios,
-    group, plain, row_entity, row_segment, sorted,
+    Builder, NavKind, NavRole, base_facets, cell_text, cell_words, connection_drawable, device_drawables,
+    folios, group, plain, row_entity, row_segment, sorted,
 };
 use crate::{Session, Text};
 use ew_derive::short_tag;
@@ -430,7 +430,7 @@ pub const AIR_WHY: [(&str, &str); 5] = [
 ];
 
 /// The Air consumption tab (doc 11 §5.7 "The window"): the air consumption's rows (`air_consumption`) in its order, its
-/// notes left out (the tab shows them under its grid, [`Session::air_notes`]). A supply's row is its medium's (badge
+/// notes left out (the tab shows them under its grid, [`Session::table_notes`]). A supply's row is its medium's (badge
 /// `supply`; a click highlights its zone), an actuator's its device's (as in the Actuator table, a not-counted one's
 /// Note a link to Edit part…), a leakage row has the badge `leakage` (a click opens Fluid settings…), a unit's row its
 /// device's (badge `unit`, and `over` above its nominal flow), the row of their air that another supply counts has the
@@ -551,10 +551,15 @@ pub(super) fn air_table(q: &Q, b: &mut Builder) {
 }
 
 impl Session {
-    /// The Air consumption tab's notes (doc 11 §8.2), in the reader's words: the tab shows the first under its grid,
-    /// all of them in its tooltip.
-    pub fn air_notes(&self) -> Vec<Text> {
-        ew_reports::air::notes().to_vec()
+    /// The notes under the table `kind`, in the reader's words, which its report prints under its rows: the Air
+    /// consumption's (doc 11 §8.2) and the Tube table's ([`ew_reports`]' `tube_notes`, doc 11 §8.4 rule 22); none for any
+    /// other.
+    pub fn table_notes(&self, kind: NavKind) -> Vec<Text> {
+        match kind {
+            NavKind::Air => ew_reports::air::notes().to_vec(),
+            NavKind::Tubes => ew_reports::kinds::tube_notes(&self.query()),
+            _ => Vec::new(),
+        }
     }
 
     /// How many actuators have a load above the project's warning share (doc 11 §5.7 rule 5): Fluid settings…' toast

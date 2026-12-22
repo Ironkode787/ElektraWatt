@@ -175,8 +175,9 @@ Fitting A, Fitting B and Location change; **Columns** adds the ends' port roles,
 Type a tube part into **Tube part** and a length in
 millimetres into **Length**; an empty cell goes back to the computed value. A length from Fluid settings…' Estimated
 lengths reads "≈ 3 m" in grey. **Fitting A** and **Fitting B** list the fittings that fit their end, then None.
-**Propose fittings…** in the tool line puts a fitting on every open end of the marked tubes (of all, with none marked),
-after a preview.
+**Propose fittings…** in the tool line puts a fitting on every open end of the marked tubes (of all, with none marked,
+and then a plug in every closed port without one), after a preview. Under the grid stands the first of the notes, all of
+them in its tooltip: the closed ports with their plugs, and the fittings screwed into a port, which are no tubes.
 
 ### Medium table
 
@@ -187,19 +188,19 @@ medium's name, its pressure and its default tube (a tube part, chosen from the c
 and its **Kind** in the column that **Columns** offers. With a row selected, **Highlight** (`Ctrl+Shift+H`) marks the
 medium's zones on the page in a colour and a hatch pattern; **Check ▸ Clear highlights** removes them.
 
-### Air consumption
+### Air consumption and force
 
 The air each supply gives, in the bottom dock of the [Fluid workspace](../../how-to/fluid-workspace.md), from
-**Fluid ▸ Lists ▸ Air consumption** and from the arrow of **Actuators** on the Fluid tab: per supply its row (the
-medium, its pressure, its total and the port it comes from), its cylinders with their part, pressure, cycles per
-minute and air, the **Leakage** row (the allowance of Fluid settings…; `Enter` opens it) and its service units with
+**Fluid ▸ Lists ▸ Air consumption and force** and from the arrow of **Actuators** on the Fluid tab: per supply its row
+(the medium, its pressure, its total and the port it comes from), its cylinders with their part, pressure, force
+advancing and retracting, cycles per minute and air, the **Leakage** row (the allowance of Fluid settings…; `Enter` opens it) and its service units with
 the air each passes and its share of the unit's nominal flow, in the warning colour above 100 %. Behind a regulator
 that has a medium of its own at its outlet the cylinders stand under that medium: the supply in front of it says so in
 a row, such as **Counted in Clamping air**, with the air it passes on. **No medium** lists the cylinders no medium
 reaches; the last row, **All supplies**, is the total of the supplies. A cylinder its part gives no sizes for is
 listed, not counted: **Edit part…** in its Note opens Parts at the size it lacks. The rows keep the order of the
 report; nothing is typed here. Under the grid stands the first of the notes, all of them in its tooltip.
-**Output ▸ Report block…** prints it as the report **Air consumption**.
+**Output ▸ Report block…** prints it as the report **Air consumption and force**.
 
 ### Actuator table
 

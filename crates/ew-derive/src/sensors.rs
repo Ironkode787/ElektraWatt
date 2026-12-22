@@ -756,7 +756,7 @@ pub struct SensorCell {
     /// Its input.
     pub input: Option<SensorInput>,
     /// The input as the list's input cell prints it, in every language (doc 11 §8.2): its address alone ("I0.3"),
-    /// "not connected" without one.
+    /// the terminals it leaves this project at ([`leaves_at`]: "to -X101:3,4,5"), "not connected" without either.
     pub input_text: MlText,
     /// How the signal reaches that input, in every language ([`through_words`]); empty without an input.
     pub through: MlText,
@@ -825,10 +825,56 @@ pub fn socket_text(q: &Q, channel: Id<Channel>) -> String {
     }
 }
 
+/// The terminals at which the signal of a sensor without an input leaves this project ("-X101:3,4,5"; doc 11 §3.4 rule
+/// 8), as [`wired_terminals`] names them: a pin of its electrical symbol whose potential no definition and no role
+/// names (a supply is no signal) passes a strip's terminal, and nothing but terminals and the sensor stands on it.
+/// Empty where every pin ends before a strip, or on a device of this project.
+pub fn leaves_at(q: &Q, sensor: Id<Device>) -> Vec<String> {
+    let Some(f) = electrical_function(q, sensor) else {
+        return Vec::new();
+    };
+    let partition = q.get::<crate::PotentialPartition>(());
+    let functions = q.functions();
+    let leaves = |idx: u16| {
+        let Some(p) = partition.potential_at(crate::CpRef::new(f, idx).key()) else {
+            return false;
+        };
+        if !p.defs.is_empty() || q.get::<crate::PotentialAttrsOf>(p.id).ptype.is_some() {
+            return false;
+        }
+        let mut on_strip = false;
+        let ends = (p.cps.iter())
+            .filter(|cp| cp.function != f)
+            .filter_map(|cp| functions.get(cp.function))
+            .all(|other| {
+                let device = other.device.and_then(|d| q.devices().get(d));
+                on_strip |= device.is_some_and(|d| d.aspects.terminal.is_some());
+                device.is_none()
+                    || (q.fndefs().get(other.def))
+                        .is_some_and(|d| d.item.contact_kind == ew_schema::ContactKind::Terminal)
+            });
+        ends && on_strip
+    };
+    if q.idx()
+        .connected_cps_of_function(f)
+        .into_iter()
+        .any(|(idx, _)| leaves(idx))
+    {
+        wired_terminals(q, sensor)
+    } else {
+        Vec::new()
+    }
+}
+
 /// The input of a sensor in words (doc 11 §8.2), in every language.
 pub fn input_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> MlText {
     let Some(input) = input else {
-        return crate::text::in_languages(&text!("sensor-input-none"));
+        let at = leaves_at(q, sensor);
+        return crate::text::in_languages(&if at.is_empty() {
+            text!("sensor-input-none")
+        } else {
+            text!("sensor-input-leaves", at.join(", "))
+        });
     };
     let address = channel_address_text(q, input.channel).unwrap_or_else(|| "?".to_owned());
     let t = match input.way {
@@ -1025,7 +1071,14 @@ impl Query for ActuatorRows {
                                     channel_address_text(q, i.channel).unwrap_or_else(|| "?".to_owned());
                                 crate::langs(&address, &address)
                             }
-                            None => crate::text::in_languages(&text!("sensor-input-none")),
+                            None => {
+                                let at = leaves_at(q, m.sensor);
+                                crate::text::in_languages(&if at.is_empty() {
+                                    text!("sensor-input-none")
+                                } else {
+                                    text!("sensor-input-to", at.join(", "))
+                                })
+                            }
                         },
                         through: through_words(q, m.sensor, input.as_ref()),
                         input,

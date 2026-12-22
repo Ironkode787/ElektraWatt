@@ -773,10 +773,13 @@ fn start_width(t: &Tokens, kind: NavKind, key: &str) -> f32 {
     let plc_short = kind.source() == NavKind::Plc && matches!(key, "address" | "channel" | "slot" | "rack");
     // The Unplaced devices table's short texts fit their content, so that Part gives way first.
     let unplaced_short = kind == NavKind::Unplaced && matches!(key, "device" | "size" | "mount");
+    // The Tube table's short columns, so that its opening set shows whole beside the Project panel (doc 11 §7).
+    let tube_short = kind == NavKind::Tubes && matches!(key, "size" | "length" | "length_source");
     if key == "pos"
         || (kind == NavKind::Pages && key == "folio")
         || plc_short
         || unplaced_short
+        || tube_short
         || kind == NavKind::Actuators
     {
         t.size_table_column_min

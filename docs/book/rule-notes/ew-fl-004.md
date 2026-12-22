@@ -14,8 +14,8 @@ No standard: a project-hygiene rule.
 
 ## Example
 
-In a copy of the sample project, set the state of the valve -201K1-Q4 to Spare: its position of the valve terminal
--201K1 is reported.
+In the sample project the valves -201K1-Q3 and -201K1-Q4 are set spare: their positions of the valve terminal -201K1 are
+reported.
 
 ## How to fix
 
