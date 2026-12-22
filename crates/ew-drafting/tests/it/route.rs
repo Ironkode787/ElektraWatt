@@ -287,6 +287,37 @@ fn the_wire_tool_shares_the_run_of_a_wire_of_the_same_pin() {
     assert_eq!(q.faults, 0, "{:?} {:?}", found.route, q.findings);
 }
 
+/// A shared run ends where a wire that does not end at the pin comes to lie on it: M2's wire to M1 runs down one line
+/// with the supply's wire to M1 from `y` 11 on, so the next wire of M2 parts from it before that. (T stands in the
+/// shorter way.)
+#[test]
+fn a_shared_run_ends_where_a_wire_of_another_pin_joins_it() {
+    let mut b = Page::new(40, 30);
+    for (name, y) in [("M1", 20), ("M2", 6), ("M3", 12)] {
+        b.part(name, p(20, y), (p(0, 0), p(6, 3)), &[("M", p(0, 1), Side::Left)]);
+    }
+    b.part("T", p(18, 9), (p(0, 0), p(1, 1)), &[("1", p(0, 0), Side::Up)]);
+    b.part("G1", p(2, 10), (p(0, 0), p(4, 3)), &[("M", p(4, 1), Side::Right)]);
+    b.run(
+        "supply",
+        b.pin("G1", "M"),
+        b.pin("M1", "M"),
+        &[p(17, 11), p(17, 21)],
+    );
+    b.run(
+        "first",
+        b.pin("M1", "M"),
+        b.pin("M2", "M"),
+        &[p(17, 21), p(17, 7)],
+    );
+    assert_eq!(measure(&b.page).faults, 0);
+    let ends = [b.pin_id("M2", "M"), b.pin_id("M3", "M")].map(WireEnd::Pin);
+    let found = route_wire(&b.page, ends[0], ends[1], &[]).expect("a route");
+    b.wire("next", b.pin("M2", "M"), b.pin("M3", "M"), &found.route);
+    let q = measure(&b.page);
+    assert_eq!(q.faults, 0, "{:?} {:?}", found.route, q.findings);
+}
+
 #[test]
 fn the_full_sheet_ends_with_no_fault() {
     let page = crate::kit::full_sheet();

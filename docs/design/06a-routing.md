@@ -138,7 +138,9 @@ on the run out of a pin both end at (two wires of one junction that leave it the
 too. The order of trunks is the supply rank, then the first tapped pin's place (left first), then more taps first,
 then the ID. The shared run is part of the search (§3.6): a wire of a pin starts, or ends, on
 each node of the run of a wire already laid from that pin, with that run's price, so it can only share a common
-beginning. The note of an order that runs against the places names the net's first wire, not its potential.
+beginning; for it the run ends just before a wire that does not end at the pin joins the line, since the two would
+lie on one line from there. The note of an order that runs against the places names the net's first wire, not its
+potential.
 
 ### 3.5 Tracks
 

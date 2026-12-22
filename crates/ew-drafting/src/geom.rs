@@ -196,6 +196,29 @@ pub fn overlap(s: Seg, t: Seg) -> Option<Seg> {
     (key(lo) < key(hi)).then_some((lo, hi))
 }
 
+/// `run` from its first point up to the last tick before it first lies along `other`; all of it where it never does.
+pub fn until_along(run: &[Pt], other: &[Pt]) -> Vec<Pt> {
+    let mut out: Vec<Pt> = run.first().copied().into_iter().collect();
+    for (a, b) in segments(run) {
+        let far = |p: Pt| (p.x - a.x).abs() + (p.y - a.y).abs();
+        let joined = segments(other)
+            .into_iter()
+            .filter_map(|t| overlap((a, b), t))
+            .map(|(p, q)| if far(p) <= far(q) { p } else { q })
+            .min_by_key(|p| far(*p));
+        out.push(joined.unwrap_or(b));
+        if joined.is_some() {
+            out = clean(&out);
+            if let [.., before, last] = out.as_mut_slice() {
+                last.x += (before.x - last.x).signum();
+                last.y += (before.y - last.y).signum();
+            }
+            break;
+        }
+    }
+    clean(&out)
+}
+
 /// The point two segments meet at, when they share exactly one (rounded to the tick for slanted segments); `None`
 /// when they are apart or share a stretch.
 pub fn meet(s: Seg, t: Seg) -> Option<Pt> {

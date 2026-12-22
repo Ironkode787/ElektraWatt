@@ -333,7 +333,9 @@ impl Router {
         }
     }
 
-    /// The end `e` of wire `w` as the search reads it, with the runs of the other routed wires of its pin.
+    /// The end `e` of wire `w` as the search reads it, with the runs of the other routed wires of its pin, each up to
+    /// just before a wire that does not end at the pin joins it: `w` may share a line only with the wires of its pin
+    /// (F3), and parting where the other one joins would read as a joint.
     fn tip(&self, w: WireId, e: End) -> Option<Tip> {
         match e {
             End::Pin(p) => {
@@ -352,6 +354,11 @@ impl Router {
                         r.reverse();
                     }
                     if r.first() == Some(&pin.at) {
+                        for y in &self.page.wires {
+                            if y.id != w && !y.ends.contains(&e) {
+                                r = geom::until_along(&r, &y.route);
+                            }
+                        }
                         shared.push(r);
                     }
                 }
