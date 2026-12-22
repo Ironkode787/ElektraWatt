@@ -8,6 +8,8 @@
 // A reader of ew-model's raw API (ADR-0001 amendment 2): the workspace clippy.toml guard does not apply here.
 #![allow(clippy::disallowed_methods)]
 
+use std::collections::BTreeSet;
+
 use crate::common;
 
 use common::*;
@@ -325,7 +327,7 @@ fn a_junction_goes_with_the_moved_symbols_when_they_are_more() {
 
 /// A net of several junctions is settled junction by junction: a line that runs on past the moved symbols stays whole
 /// (a pair for each moved symbol), a junction most of whose wires go goes with them (the wire on to the next junction
-/// is the pair), and a net that goes whole is not cut.
+/// is the pair), and a net that goes whole is not cut. The pair takes the name of the net's potential, wherever it is cut.
 #[test]
 fn a_net_with_two_junctions_is_cut_where_it_parts() {
     let (j1, j2) = (pt(5 * G, 4 * G), pt(5 * G, 8 * G));
@@ -336,8 +338,9 @@ fn a_net_with_two_junctions_is_cut_where_it_parts() {
         (0x4a4, at_junction(J2), cp(FNS[2], 0), vec![j2, at(2)]),
         (0x4a5, at_junction(J2), cp(FNS[3], 0), vec![j2, at(3)]),
     ];
+    let mut names: BTreeSet<String> = BTreeSet::new();
     // Moves `which`: the page of each junction, the sources' places, the wires that are on page 101 as they were.
-    let moved = |which: &[usize]| {
+    let mut moved = |which: &[usize]| {
         let mut e = engine(model(
             &wires,
             &[
@@ -346,6 +349,9 @@ fn a_net_with_two_junctions_is_cut_where_it_parts() {
             ],
         ));
         e.execute(&move_to_101(which)).expect("the move");
+        if which.len() < 4 {
+            names.insert(ips(&e)[0].0.clone());
+        }
         let mut sources: Vec<Pt2> = (ips(&e).into_iter())
             .filter(|(_, d, page, _)| *d == IpDirection::Source && *page == PAGE_102)
             .map(|(_, _, _, at)| at)
@@ -370,6 +376,8 @@ fn a_net_with_two_junctions_is_cut_where_it_parts() {
         moved(&[0, 1, 2, 3]),
         ([PAGE_101; 2], vec![], vec![0x4a1, 0x4a2, 0x4a3, 0x4a4, 0x4a5])
     );
+    assert_eq!(names.len(), 1, "one potential: {names:?}");
+    assert!(!names.contains("IP"), "{names:?}");
 }
 
 /// The interruption point's symbol and FnDef copies `keep` brings are embedded only when the move cuts a wire: a move

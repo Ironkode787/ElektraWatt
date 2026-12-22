@@ -161,6 +161,12 @@ fn points_on(s: &mut ShellModel, folio: &str) -> usize {
     page.tables.reps.iter().filter(|r| r.ip.is_some()).count()
 }
 
+/// The junctions the page `folio` draws.
+fn junctions_on(s: &mut ShellModel, folio: &str) -> usize {
+    done(s, "page.goto", json!({"folio": folio}));
+    s.canvas().expect("the page").page().tables.junctions.len()
+}
+
 /// A wired card's Move to page takes the move of the selected symbols: on the sample's PLC page its wires run to lines
 /// of several junctions, which stay whole; the preview lists a pair for each wire, and Apply puts the same card there.
 #[test]
@@ -170,8 +176,16 @@ fn a_card_whose_wire_runs_through_two_junctions_moves_with_a_pair_for_it() {
     done(&mut s, "plc.rack_editor", json!({"station": "tag:-104A1"}));
     done(&mut s, "plc.rack_select", json!({"slot": 1}));
     let before = slot_one(&s);
+    let lines = junctions_on(&mut s, "104");
+    assert!(lines > 1, "lines of several junctions");
+    done(&mut s, "plc.rack_editor", json!({"station": "tag:-104A1"}));
     done(&mut s, "plc.module_move", json!({"folio": "103"}));
-    assert!(!pairs(&s).is_empty(), "its wires are kept as pairs");
+    let kept = pairs(&s);
+    assert!(!kept.is_empty(), "its wires are kept as pairs");
+    assert!(
+        kept.iter().all(|p| !p.contains("points IP")),
+        "each named after its potential: {kept:?}"
+    );
     assert_eq!(slot_one(&s), before, "nothing moves before Apply");
     done(&mut s, "preview.apply", json!({}));
     done(&mut s, "plc.rack_editor", json!({"station": "tag:-104A1"}));
@@ -179,6 +193,7 @@ fn a_card_whose_wire_runs_through_two_junctions_moves_with_a_pair_for_it() {
     let after = slot_one(&s);
     assert_eq!((&after.0, &after.2), (&before.0, &before.2), "the same card");
     assert_eq!(after.1.as_deref(), Some("103"));
+    assert_eq!(junctions_on(&mut s, "104"), lines, "the lines stay whole");
     s.shutdown();
 }
 

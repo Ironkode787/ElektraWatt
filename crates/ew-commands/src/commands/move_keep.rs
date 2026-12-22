@@ -202,6 +202,7 @@ fn pair_name(tx: &TxBuilder<'_>, c: &Connection, taken: &BTreeSet<String>) -> Id
         .into_iter()
         .find_map(|e| match e {
             Endpoint::Cp(f, i) => ew_derive::potential_id_at(&q, EndpointKey::Cp(*f, *i)),
+            Endpoint::Junction(j) => ew_derive::potential_id_at(&q, EndpointKey::Junction(*j)),
             _ => None,
         })
         .map(|p| q.get::<ew_derive::PotentialNameOf>(p).name.text.clone())
