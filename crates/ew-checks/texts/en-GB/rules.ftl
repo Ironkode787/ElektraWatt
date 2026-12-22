@@ -574,11 +574,11 @@ rule-ew-fl-025 = { $device } has no set pressure, so what is behind it is counte
     .hint = Select the regulator or the service unit and type its Set pressure in Properties. A regulator that passes the full pressure on takes that pressure as its set pressure.
 
 rule-ew-fl-026 = { $form ->
-        [medium] The set pressure of { $device }, { DECIMAL($set) } bar, has no effect: behind it stands the medium { $medium }. Give that medium the pressure, or choose None in the Medium of the tube behind { $device }
+        [medium] { $device } is set to { DECIMAL($set) } bar, but behind it stands the medium { $medium }, which counts there: change the pressure of that medium, or choose None as the Medium of the tube behind { $device }
        *[inlet] { $device } is set to { DECIMAL($set) } bar, but only { DECIMAL($pressure) } bar reaches it, so { DECIMAL($pressure) } bar is behind it: type a lower Set pressure, or give its supply a higher pressure
     }
     .title = Set pressure without effect
-    .hint = A regulator lowers a pressure and never raises it, and a medium given behind it replaces what it makes. Type a Set pressure below the pressure that reaches it, or change the pressure of the medium behind it or in front of it.
+    .hint = A regulator lowers a pressure and never raises it: type a Set pressure below the pressure that reaches it, or give its supply a higher one. A medium given behind it counts there in place of the Set pressure: change that medium's pressure, or choose None as the Medium of the tube behind it.
 
 ## EW-LAYOUT: panel layout (at the project scope until space and surface scope kinds exist)
 

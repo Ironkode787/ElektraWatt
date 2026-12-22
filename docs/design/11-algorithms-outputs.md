@@ -387,8 +387,9 @@ with no quick fix: the medium and the pressure are the person's choice, one row 
   Properties". A regulator that no pressure reaches is not named: its supply is.
 - **EW-FL-026** "Set pressure without effect" ("Ingestelde druk zonder effect", `120026`): "-201Q1 is set to 8 bar, but
   only 6 bar reaches it, so 6 bar is behind it: type a lower Set pressure, or give its supply a higher pressure"; or
-  "The set pressure of -201Q1, 2.5 bar, has no effect: behind it stands the medium Clamping air, 3 bar". Set at exactly
-  the pressure that reaches it, a regulator passes that on and is not named.
+  "-201Q1 is set to 2.5 bar, but behind it stands the medium Clamping air, 3 bar, which counts there: change the
+  pressure of that medium, or choose None as the Medium of the tube behind -201Q1". Set at exactly the pressure that
+  reaches it, a regulator passes that on and is not named.
 
 **EW-FL-021** "Valve terminal not drawn whole" ("Ventieleiland niet heel getekend", `120021`, completeness, scope
 device) runs on every terminal drawn as its positions, on in every shipped scheme, a warning while drawing and an

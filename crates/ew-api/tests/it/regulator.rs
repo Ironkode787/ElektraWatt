@@ -260,7 +260,7 @@ fn a_set_pressure_without_effect_is_named() {
     let found = findings(&s, "EW-FL-026");
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(
-        found[0].contains("2.5 bar, has no effect") && found[0].contains("Clamping air, 3 bar"),
+        found[0].contains("is set to 2.5 bar, but behind it stands the medium Clamping air, 3 bar"),
         "{found:?}"
     );
 }
