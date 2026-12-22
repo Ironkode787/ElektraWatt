@@ -554,6 +554,13 @@ rule-ew-fl-021 = { $form ->
     .title = Valve terminal not drawn whole
     .hint = A valve terminal's parts each stand on a fluid page of their own; Start a part here on a position in its view sets where a part begins.
 
+rule-ew-fl-024 = { $form ->
+        [itself] { $sensor } is mounted on itself, so the mount counts for nothing: remove it
+       *[round] { $sensor } is mounted on { $actuator }, which takes its place from { $sensor }, so the mount counts for nothing: remove it
+    }
+    .title = Mount that goes round
+    .hint = The program makes no such mount: the file was changed outside it, or by an older version. The quick fix removes it. Add sensors… on the cylinder mounts a sensor.
+
 ## EW-LAYOUT: panel layout (at the project scope until space and surface scope kinds exist)
 
 rule-ew-lay-001 = { $form ->
@@ -1480,6 +1487,7 @@ fix-mark-cp-unused = Mark not used
 fix-reset-end = Reset to the rule
 fix-add-end-plate = Add the end plate { $p0 } after { $p1 }
 fix-plug-sensor = Plug into { $p0 } of { $p1 }
+fix-remove-mount = Remove the mount
 fix-join-mark = Join the pin and the mark
 fix-plc-take-out = Take it out of the rack
 fix-plc-part-use-clear = Take the PLC data from the first part that has them

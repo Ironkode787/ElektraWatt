@@ -210,6 +210,9 @@ electrical page and wired through terminals to an input) or **plugged** (into an
       is not read while the mount holds, and `fields.set` of an aspect on the sensor alone is refused in words (rule
       12); in a selection that holds its actuator too the sensor is left out, the actuator's change carrying it. Its
       tag prints the location where it differs from the page's, as any device's (+FLD-201B1 on page 104).
+    - *A mount that goes round* (a sensor on itself, a cylinder on its own sensor), which only a file changed outside
+      the program or by an older version holds, counts for nothing: the file opens, and EW-FL-024 names the mount and
+      removes it.
     - *A sensor that loses its mount* and stays (a wired one whose actuator is deleted, rule 5) keeps the place it
       stood in: the step that removes the link writes the structure the sensor took from its actuator onto it as its
       own slots, stored as the page's normaliser stores a device's (where it differs from the page's).

@@ -556,6 +556,13 @@ rule-ew-fl-021 = { $form ->
     .title = Ventieleiland niet heel getekend
     .hint = De delen van een ventieleiland staan elk op een eigen fluïdumpagina; Hier een deel beginnen op een positie in zijn weergave legt vast waar een deel begint.
 
+rule-ew-fl-024 = { $form ->
+        [itself] { $sensor } is op zichzelf gemonteerd, dus de montage telt niet mee: verwijder die
+       *[round] { $sensor } is gemonteerd op { $actuator }, dat zijn plaats van { $sensor } overneemt, dus de montage telt niet mee: verwijder die
+    }
+    .title = Montage in een kring
+    .hint = Het programma maakt zo'n montage niet: het bestand is erbuiten gewijzigd, of door een oudere versie. De snelle oplossing verwijdert haar. Sensoren toevoegen… op de cilinder monteert een sensor.
+
 rule-ew-lay-001 = { $form ->
         [part] { $device } met zijn artikel { $part } is niet geplaatst in de layout van { $location }; plaats het in de paneellayout
         [loose] { $device } is niet geplaatst in de layout van { $location }: plaats het daar of geef het, als het buiten de kast staat, de locatie waar het staat
@@ -1460,6 +1467,7 @@ fix-mark-cp-unused = Markeren als niet gebruikt
 fix-reset-end = Terugzetten op de regel
 fix-add-end-plate = Eindplaat { $p0 } toevoegen na { $p1 }
 fix-plug-sensor = In { $p0 } van { $p1 } steken
+fix-remove-mount = Montage verwijderen
 fix-join-mark = Pen en markering verbinden
 fix-plc-take-out = Uit het rek halen
 fix-plc-part-use-clear = De PLC-gegevens nemen van het eerste artikel dat ze heeft

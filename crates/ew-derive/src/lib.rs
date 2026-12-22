@@ -264,9 +264,9 @@ pub use settings::{
 pub use sensors::{
     ActuatorRow, ActuatorRows, DrivenBy, FreeInput, MarkPlace, Mount, Mounts, SensorCell, SensorInput,
     SensorMounts, SensorWay, auto_function_text, channel_address_text, driving_station, driving_valves,
-    electrical_function, electrical_place, field_location, free_inputs, input_rep, input_words, is_actuator,
-    is_actuator_def, mark_function, mount_of, mountable, part_mountable, position_rank, rep_place_text,
-    sensor_input, sensor_mark_place, sensors_of,
+    electrical_function, electrical_place, field_location, free_inputs, held_by, input_rep, input_words,
+    is_actuator, is_actuator_def, mark_function, mount_of, mountable, part_mountable, position_rank,
+    rep_place_text, round_free, sensor_input, sensor_mark_place, sensors_of,
 };
 pub use signal_way::{WayStation, signal_ways, ways_of};
 pub use stitch::{EdgeKind, IpInfo, Level, PairMode, ShortSource, StitchGraph, StitchGraphQ};

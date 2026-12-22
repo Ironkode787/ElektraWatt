@@ -127,3 +127,4 @@ change here.
 - behaviour-change: New check EW-TERM-007 "Terminal turned the wrong way": a terminal whose wire to the field lies on the cabinet's side, one finding per strip, with the quick fix Swap sides or the strip's Field side.
 - text-change: EW-LAY-001 says of a device without a part, or whose part names no mounting, that it is placed in the layout or, where it stands outside the cabinet, is given the location it stands in.
 - behaviour-change: A long tag beside a flow control of a column (+FLD-201R1) reaches down beside its symbol, no longer up into the strip above it, where a neighbour's tag prints.
+- behaviour-change: New check EW-FL-024 "Mount that goes round": a project file that names a sensor as its own actuator, or mounts a cylinder on its own sensor, opens and says so, with the quick fix Remove the mount.

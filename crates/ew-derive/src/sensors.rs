@@ -15,7 +15,7 @@
 //!   when traced ([`sensor_input`]).
 //! - The **mark's place** beside the actuator's main representation is [`sensor_mark_place`] (rule 3).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ew_ids::Id;
@@ -106,10 +106,49 @@ pub struct Mounts {
     pub by_sensor: BTreeMap<Id<Device>, Mount>,
     /// By actuator, its mounts in position order ([`position_rank`], then link ID).
     pub by_actuator: BTreeMap<Id<Device>, Vec<Mount>>,
+    /// The mounts that close a round ([`round_free`]), in link ID order: they count for nothing, and EW-FL-024 names
+    /// them.
+    pub rounds: Vec<Mount>,
 }
 
-/// `sensor_mounts()`: every `senses` link between two devices of the project, by sensor and by actuator. Memo: a
-/// cut-off point over the device-link table.
+/// The devices `device` hangs under by its own record, as EW-INV-015 judges it: the strip of a terminal, the parent.
+pub fn held_by(device: &Device) -> [Option<Id<Device>>; 2] {
+    [device.aspects.terminal.as_ref().map(|t| t.strip), device.parent]
+}
+
+/// The `senses` links `links`, given in link ID order, without those that close a round, and those that do: a link whose
+/// actuator takes its structure from its sensor, over the links before it, a strip or a parent (`above`), or is the
+/// sensor itself. An edit cannot make one (EW-INV-015), a file can hold one (ADR-0009 amendment 11). It is cut here,
+/// before any query follows a mount: a round that a query met would leave every value above it unkept, so that each
+/// reader computed them again and a check of the project did not end.
+pub fn round_free<L: AsRef<DeviceLink>>(
+    links: impl IntoIterator<Item = L>,
+    above: impl Fn(Id<Device>) -> [Option<Id<Device>>; 2],
+) -> (Vec<L>, Vec<L>) {
+    let mut actuator_of: BTreeMap<Id<Device>, Id<Device>> = BTreeMap::new();
+    let (mut kept, mut rounds) = (Vec::new(), Vec::new());
+    for l in links {
+        let (from, to) = (l.as_ref().from, l.as_ref().to);
+        let mut seen = BTreeSet::new();
+        let mut open = vec![to];
+        while let Some(d) = open.pop() {
+            if seen.insert(d) {
+                open.extend(actuator_of.get(&d));
+                open.extend(above(d).into_iter().flatten());
+            }
+        }
+        if seen.contains(&from) {
+            rounds.push(l);
+        } else {
+            actuator_of.entry(from).or_insert(to);
+            kept.push(l);
+        }
+    }
+    (kept, rounds)
+}
+
+/// `sensor_mounts()`: every `senses` link between two devices of the project, by sensor and by actuator, those that
+/// close a round apart. Memo: a cut-off point over the device-link table.
 #[derive(Debug)]
 pub struct SensorMounts;
 
@@ -121,17 +160,22 @@ impl Query for SensorMounts {
 
     fn run(q: &Q, _: &()) -> Arc<Mounts> {
         let devices = q.devices();
-        let mut out = Mounts::default();
-        for (_, l) in q.table::<DeviceLink>().iter() {
-            if l.kind != DeviceLinkKind::Senses || !devices.contains(l.from) || !devices.contains(l.to) {
-                continue;
-            }
-            let m = Mount {
-                link: l.id,
-                sensor: l.from,
-                actuator: l.to,
-                at: l.at.clone(),
-            };
+        let links = (q.table::<DeviceLink>().iter()).map(|(_, l)| l).filter(|l| {
+            l.kind == DeviceLinkKind::Senses && devices.contains(l.from) && devices.contains(l.to)
+        });
+        let (kept, rounds) = round_free(links, |d| devices.get(d).map_or([None; 2], |d| held_by(d)));
+        let mount = |l: &DeviceLink| Mount {
+            link: l.id,
+            sensor: l.from,
+            actuator: l.to,
+            at: l.at.clone(),
+        };
+        let mut out = Mounts {
+            rounds: rounds.into_iter().map(|l| mount(l)).collect(),
+            ..Mounts::default()
+        };
+        for l in kept {
+            let m = mount(l);
             out.by_sensor.entry(l.from).or_insert_with(|| m.clone());
             out.by_actuator.entry(l.to).or_default().push(m);
         }
@@ -156,7 +200,7 @@ pub fn position_rank(at: Option<&SensorPosition>) -> (u8, u16) {
     }
 }
 
-/// The mount of a sensor; `None` for a device mounted nowhere.
+/// The mount of a sensor; `None` for a device mounted nowhere, or by a link that closes a round.
 pub fn mount_of(q: &Q, sensor: Id<Device>) -> Option<Mount> {
     q.get::<SensorMounts>(()).by_sensor.get(&sensor).cloned()
 }

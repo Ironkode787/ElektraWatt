@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The EW-FL pack, its MVP rules (doc 15 §4.5.3, doc 11 §6): EW-FL-001, -002, -004, -011 and -013; and EW-FL-017 and
-//! -021.
+//! The EW-FL pack, its MVP rules (doc 15 §4.5.3, doc 11 §6): EW-FL-001, -002, -004, -011 and -013; and EW-FL-017,
+//! -021 and -024.
 //!
 //! # Determinism
 //!
@@ -679,6 +679,63 @@ impl Rule for SensorWithoutInput {
             });
         }
         vec![f]
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-FL-024
+
+/// EW-FL-024 "Mount that goes round" (doc 11 §6): conflict, o r, error, device.
+pub const MOUNT_GOES_ROUND: RuleMeta = RuleMeta {
+    id: "EW-FL-024",
+    message: key!("rule-ew-fl-024"),
+    code: "120024",
+    kind: RuleKind::Conflict,
+    modes: Modes::letters("or"),
+    severity: Severity::Error,
+    release_severity: None,
+    scope: ScopeKind::Device,
+    supersedes: &[],
+    release: Release::V1_0,
+};
+
+/// EW-FL-024 (ADR-0009 amendment 11, doc 11 §3.4 rule 14): a `senses` link that closes a round, which a file edited by
+/// hand or written by an older build holds and no edit makes: the device is mounted on itself, or on one that takes its
+/// structure from it. The mount counts for nothing ([`ew_derive::round_free`]). One finding per link, target the
+/// mounted device; its quick fix removes the link.
+#[derive(Clone, Copy, Debug)]
+pub struct MountGoesRound;
+
+impl Rule for MountGoesRound {
+    fn meta(&self) -> &'static RuleMeta {
+        &MOUNT_GOES_ROUND
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Device(d) = *scope else {
+            return Vec::new();
+        };
+        (q.get::<ew_derive::SensorMounts>(()).rounds.iter())
+            .filter(|m| m.sensor == d)
+            .map(|m| {
+                Finding::new(
+                    &MOUNT_GOES_ROUND,
+                    [Target::new(Kind::Device, d)],
+                    m.link.to_string(),
+                    full_tag(q, d, ew_derive::text::record_name(Kind::Device)),
+                )
+                .arg("form", if m.actuator == d { "itself" } else { "round" })
+                .arg("sensor", device_tag(q, d))
+                .arg("actuator", device_tag(q, m.actuator))
+                .with_fix(QuickFix {
+                    label: text!("fix-remove-mount"),
+                    command: "edit.delete".to_owned(),
+                    params: serde_json::json!({
+                        "targets": [{"kind": "device_link", "id": m.link.to_string()}],
+                    }),
+                })
+            })
+            .collect()
     }
 }
 

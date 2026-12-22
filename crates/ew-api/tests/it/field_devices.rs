@@ -171,9 +171,12 @@ fn a_column_in_the_cabinets_location_stands_on_the_machine() {
         let elsewhere = fitted_elsewhere(&q, c.cylinder);
         let change: Vec<_> = tubes.into_iter().map(|(_, c)| c).collect();
         // EW-FL-014 names the tubes that the list does.
-        let crossings = (s.check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online).findings.iter())
-            .filter(|f| f.rule == "EW-FL-014" && f.message().to_string().contains("the machine"))
-            .count();
+        let crossings = (s
+            .check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online)
+            .findings
+            .iter())
+        .filter(|f| f.rule == "EW-FL-014" && f.message().to_string().contains("the machine"))
+        .count();
         assert_eq!(crossings, change.iter().flatten().count(), "{at}");
         if at == "+CAB" {
             assert_eq!(elsewhere, Some(Elsewhere::OnMachine));
@@ -703,4 +706,126 @@ fn a_mounted_sensor_s_structure_rows_are_read_only() {
     assert!(own.actions.contains(&RowAction::Edit), "{own:?}");
     assert!(taken.actions.is_empty(), "{taken:?}");
     assert_eq!(taken.value, own.value);
+}
+
+/// The sample saved with its `senses` links closed by hand, then opened: `close` gets -201M1, -201B1 and the link of
+/// its mount, and changes a line of the devices' files or adds one after it.
+fn opened_with(
+    tmp: &ew_testdir::Tmp,
+    close: impl Fn(&[Id<Device>; 2], &str, &str) -> Option<String>,
+) -> Session {
+    let dir = tmp.sample("round.ew");
+    let clean = common::sample();
+    let ids = [device(&clean, CYLINDER), device(&clean, WIRED)];
+    let link = ew_derive::mount_of(&clean.query(), ids[1])
+        .expect("a mount")
+        .link
+        .to_string();
+    let mut closed = 0;
+    for file in std::fs::read_dir(dir.join("devices")).expect("the devices") {
+        let file = file.expect("a file").path();
+        let text = std::fs::read_to_string(&file).expect("its text");
+        let mut out = String::new();
+        for line in text.lines() {
+            let new = close(&ids, &link, line);
+            closed += usize::from(new.is_some());
+            out.push_str(new.as_deref().unwrap_or(line));
+            out.push('\n');
+        }
+        std::fs::write(&file, out).expect("written");
+    }
+    assert_eq!(closed, 1, "one line closes the round");
+    let mut store = ew_api::StoreOptions::new("0.0.0-test");
+    store.state_dir = Some(tmp.0.join("state"));
+    let (s, _) = Session::open(
+        &dir,
+        store,
+        ew_api::SessionOptions::default(),
+        ew_api::Recovery::Keep,
+    )
+    .expect("a file with a round of mounts opens");
+    s
+}
+
+/// The check, a list and the printed pages of `s` end.
+fn whole_project_reads(s: &Session) {
+    s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    lines(s, "tube_list");
+    s.export_pdf(&ew_api::output::ExportOptions::default())
+        .expect("printed");
+}
+
+/// The check names the round once, and its fix takes it away.
+fn round_is_named_and_mended(mut s: Session, says: &str) {
+    let run = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    let named: Vec<_> = run.findings.iter().filter(|f| f.rule == "EW-FL-024").collect();
+    let [f] = named.as_slice() else {
+        panic!("one finding, not {}", named.len());
+    };
+    assert_eq!(f.message().to_string(), says);
+    let fix = f.fix.clone().expect("a fix");
+    run_cmd(&mut s, &fix.command, fix.params);
+    assert_eq!(findings(&s, "EW-FL-024"), Vec::new());
+}
+
+/// ADR-0009 amendment 11: a file whose sensor is mounted on itself opens, and everything that reads it ends.
+#[test]
+fn a_file_with_a_sensor_mounted_on_itself_opens_and_the_check_names_the_mount() {
+    let tmp = ew_testdir::Tmp::new("ew-api-mount-itself");
+    let s = opened_with(&tmp, |[cylinder, sensor], link, line| {
+        line.contains(&format!("\"id\":\"{link}\""))
+            .then(|| line.replace(&cylinder.to_string(), &sensor.to_string()))
+    });
+    whole_project_reads(&s);
+    let sensor = device(&s, WIRED);
+    assert_eq!(ew_derive::mount_of(&s.query(), sensor), None);
+    round_is_named_and_mended(
+        s,
+        "-201B1 is mounted on itself, so the mount counts for nothing: remove it",
+    );
+}
+
+/// The same for a round of two: the cylinder mounted on its own sensor. The mount that closes the round counts for
+/// nothing, the sensor's own stays.
+#[test]
+fn a_file_with_a_cylinder_mounted_on_its_sensor_opens_and_the_check_names_the_mount() {
+    let tmp = ew_testdir::Tmp::new("ew-api-mount-round");
+    let s = opened_with(&tmp, |[cylinder, sensor], _, line| {
+        line.contains(&format!("\"$k\":\"device\",\"id\":\"{cylinder}\""))
+            .then(|| {
+                let link = json!({"$k": "device_link", "id": "019b76da-ffff-7000-8000-000000000001",
+                "from": cylinder.to_string(), "to": sensor.to_string(), "kind": "senses", "at": "retracted"});
+                format!("{line}\n{link}")
+            })
+    });
+    whole_project_reads(&s);
+    let [cylinder, sensor] = [CYLINDER, WIRED].map(|t| device(&s, t));
+    let q = s.query();
+    assert_eq!(
+        ew_derive::mount_of(&q, sensor).map(|m| m.actuator),
+        Some(cylinder)
+    );
+    assert_eq!(ew_derive::mount_of(&q, cylinder), None);
+    assert_eq!(stands(&q, sensor), "+FLD");
+    drop(q);
+    round_is_named_and_mended(
+        s,
+        "-201M1 is mounted on -201B1, which takes its place from -201M1, so the mount counts for nothing: remove it",
+    );
+}
+
+/// The same for a round through a parent: the cylinder is a child of the sensor on it.
+#[test]
+fn a_file_with_a_cylinder_under_its_own_sensor_opens_and_the_check_names_the_mount() {
+    let tmp = ew_testdir::Tmp::new("ew-api-mount-parent");
+    let s = opened_with(&tmp, |[cylinder, sensor], _, line| {
+        let id = format!("\"$k\":\"device\",\"id\":\"{cylinder}\",");
+        line.contains(&id)
+            .then(|| line.replace(&id, &format!("{id}\"parent\":\"{sensor}\",")))
+    });
+    whole_project_reads(&s);
+    round_is_named_and_mended(
+        s,
+        "-201B1 is mounted on -201M1, which takes its place from -201B1, so the mount counts for nothing: remove it",
+    );
 }

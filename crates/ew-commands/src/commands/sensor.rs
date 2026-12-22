@@ -90,10 +90,15 @@ pub(crate) fn is_mounted(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
     mounted_on(tx, device).is_some()
 }
 
-/// The actuator `device` is mounted on: the first of its `senses` links, as [`ew_derive::mount_of`] reads it.
+/// The actuator `device` is mounted on: the first of its `senses` links that closes no round, as
+/// [`ew_derive::mount_of`] reads it.
 pub(crate) fn mounted_on(tx: &TxBuilder<'_>, device: Id<Device>) -> Option<Id<Device>> {
-    (tx.iter::<DeviceLink>().into_iter())
-        .find(|l| l.kind == DeviceLinkKind::Senses && l.from == device && tx.exists::<Device>(l.to))
+    let links = (tx.iter::<DeviceLink>().into_iter()).filter(|l| {
+        l.kind == DeviceLinkKind::Senses && tx.exists::<Device>(l.from) && tx.exists::<Device>(l.to)
+    });
+    let above = |d| tx.get::<Device>(d).map_or([None; 2], |d| ew_derive::held_by(&d));
+    (ew_derive::round_free(links, above).0.into_iter())
+        .find(|l| l.from == device)
         .map(|l| l.to)
 }
 
@@ -184,8 +189,7 @@ pub(crate) fn check_mount(
         if seen.insert(d) {
             let dev = tx.require::<Device>(d)?;
             open.extend(mounted_on(tx, d));
-            open.extend(dev.aspects.terminal.as_ref().map(|t| t.strip));
-            open.extend(dev.parent);
+            open.extend(ew_derive::held_by(&dev).into_iter().flatten());
         }
     }
     if seen.contains(&sensor) {

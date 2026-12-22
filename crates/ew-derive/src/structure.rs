@@ -508,9 +508,10 @@ fn unmounted_structure(q: &Q, device: Id<Device>, own: &StructureAssignment) -> 
 /// 4. an unplaced device with a parent device: the parent's resolved slot; else no node.
 ///
 /// **Cycles.** The mount and steps 2 and 4 follow the device inheritance graph (sensor → actuator, terminal → strip,
-/// device → parent), which EW-INV-015 keeps acyclic (a round through a mount on the edit path alone, ADR-0009 amendment
-/// 11). On a snapshot that breaks it, the edge that closes the cycle reads through [`Q::try_get`] and inherits
-/// nothing: no model content makes this query panic.
+/// device → parent), which EW-INV-015 keeps acyclic. A round through a mount is refused on the edit path alone, since a
+/// file may hold one (ADR-0009 amendment 11): [`crate::SensorMounts`] leaves out the mount that closes it, so that none
+/// reaches this query. On a snapshot that breaks the invariant otherwise, the edge that closes the cycle reads through
+/// [`Q::try_get`] and inherits nothing: no model content makes this query panic.
 #[derive(Debug)]
 pub struct StructureOf;
 

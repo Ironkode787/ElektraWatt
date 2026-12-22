@@ -284,6 +284,7 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-019 | Air-preparation unit that passes more air than its nominal flow, leakage allowance included (§5.7 rule 10) | FR-FLU-044, FR-FLU-046 | o r | warning | 0.5.0 |
 | EW-FL-020 | Driving valve whose nominal flow is below the flow its actuator's speed needs (§5.7 rule 12) | FR-FLU-045, FR-FLU-046 | o | info | 0.5.0 |
 | EW-FL-021 | Valve terminal drawn as its positions with a box that leaves its page's drawing area, or drawn in parts that do not begin at 1 and rise ([11](11-valve-terminals.md) §3.2, *A terminal over several pages*, rule 13) | FR-FLU-047 | o r | warning, error at a release | 0.5.0 |
+| EW-FL-024 | Mount that closes a round: a device mounted as a sensor on itself, or on one that takes its structure from it (ADR-0009 amendment 11) | FR-FLU-046 | o r | error | 1.0 |
 
 The core rule FR-CHK-022 ([02a](02a-requirements-core.md)) covers hand-drawn or imported overviews that disagree
 with the children (MF-14). Generated overviews cannot disagree. EW-PLC-012, the address-map rule, is in
@@ -337,6 +338,12 @@ actuator: "-201B1 (retracted on -201M1) reaches no input: plug it into an input,
 wire it" / "-201B1 (ingetrokken op -201M1) bereikt geen ingang: steek hem in een ingang, of teken hem op een
 elektrische pagina en sluit hem met draden aan" (the terminology's wire is draad). Its quick fix (a QuickFix card) is "Plug into I4.0 of -201K1", the first free input
 in the order of [10](10-plc-behaviour.md) §3.3, one `sensor.connect`; with no free input it offers none.
+
+**EW-FL-024** ("Mount that goes round" / "Montage in een kring", code `120024`, conflict, scope device), on in every
+shipped scheme: a `senses` link that closes a round, which only a file changed outside the program or by an older
+version holds (ADR-0009 amendment 11). "-201B1 is mounted on itself, so the mount counts for nothing: remove it"; on
+another device "-201M1 is mounted on -201B1, which takes its place from -201M1, so the mount counts for nothing: remove
+it". Its quick fix **Remove the mount** deletes the link.
 
 **EW-FL-018**, **-019** and **-020** read `air_rows()` ([§5.7](11-air-force.md#57-air-consumption-and-force)), each
 of kind conflict, scope device, one finding per device (EW-FL-020 one per valve below the need), on in every shipped

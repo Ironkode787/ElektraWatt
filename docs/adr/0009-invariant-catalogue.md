@@ -207,7 +207,9 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
    4's graph gains this edge for the structure alone: a sensor's tag keeps its own letter and counter. EW-INV-015
    judges the three older edges as before, on load too. A round that runs through a mount is judged on the edit path
    alone, as amendment 10 judges EW-INV-025, because a build before this one did not refuse it: a loaded file that
-   holds one opens, the derivation cutting the round as it cuts every one, and an edit that adds or changes a `senses`
+   holds one opens. There `sensor_mounts` leaves out the mount that closes the round (over the links before it in ID
+   order), so that no query meets it: a value read inside a round is never kept, and a whole project read through one
+   would not end. EW-FL-024 names the mount and removes it. An edit that adds or changes a `senses`
    link, a parent or a strip is refused where it would close one. `sensor.add` and `device.link` refuse such a mount
    first, in words. No format change: the link and its `at` exist.
 
