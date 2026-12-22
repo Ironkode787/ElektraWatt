@@ -146,7 +146,7 @@ fn tubes_at(q: &Q, device: Id<Device>) -> Vec<(bool, Option<[TubePlace; 2]>)> {
     q.get::<ew_derive::TubeRows>(())
         .iter()
         .filter(|t| [t.from.device, t.to.device].contains(&Some(device)))
-        .map(|t| (t.site, t.location_change()))
+        .map(|t| (t.site, t.location_change(q)))
         .collect()
 }
 
@@ -170,6 +170,11 @@ fn a_column_in_the_cabinets_location_stands_on_the_machine() {
         assert!(tubes.iter().all(|(site, _)| *site), "{at}: {tubes:?}");
         let elsewhere = fitted_elsewhere(&q, c.cylinder);
         let change: Vec<_> = tubes.into_iter().map(|(_, c)| c).collect();
+        // EW-FL-014 names the tubes that the list does.
+        let crossings = (s.check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online).findings.iter())
+            .filter(|f| f.rule == "EW-FL-014" && f.message().to_string().contains("the machine"))
+            .count();
+        assert_eq!(crossings, change.iter().flatten().count(), "{at}");
         if at == "+CAB" {
             assert_eq!(elsewhere, Some(Elsewhere::OnMachine));
             let cab = || TubePlace::In("+CAB".into());
@@ -188,6 +193,8 @@ fn a_column_in_the_cabinets_location_stands_on_the_machine() {
             );
         } else {
             assert!(matches!(elsewhere, Some(Elsewhere::In(_))), "{elsewhere:?}");
+            // No cabinet is laid out in +FLD: the flow controls and the cylinder there stand in one place.
+            assert_eq!(change, [None, None]);
         }
     }
 }

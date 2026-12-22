@@ -961,7 +961,7 @@ impl Rule for LocationCrossing {
         q.get::<TubeRows>(())
             .iter()
             .filter(|r| !in_a_wall(q, r.from.at) && !in_a_wall(q, r.to.at))
-            .filter_map(|r| Some((r, r.location_change()?)))
+            .filter_map(|r| Some((r, r.location_change(q)?)))
             .map(|(r, places)| {
                 let (text, text_nl) = tube_text(r);
                 let [from, to] = places.map(|p| match p {

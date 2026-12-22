@@ -174,16 +174,19 @@ pub enum TubePlace {
 
 impl TubeRow {
     /// Where the tube's from and to ends stand when it crosses a location boundary (doc 11 §3.3, §8.2): between two
-    /// locations, or from a cabinet to a device that stands on the machine under the cabinet's own location or under
-    /// none, whose location does not say that it stands elsewhere.
-    pub fn location_change(&self) -> Option<[TubePlace; 2]> {
+    /// locations, or from a laid-out cabinet to a device that stands on the machine under the cabinet's own location or
+    /// under none, whose location does not say that it stands elsewhere. Two ends in one location without a cabinet
+    /// stand in one place.
+    pub fn location_change(&self, q: &Q) -> Option<[TubePlace; 2]> {
         let (a, b) = (&self.from, &self.to);
         if a.device.is_none() || b.device.is_none() {
             return None;
         }
+        let laid = crate::layout::laid_locations(q);
         let place = |end: &TubeEnd, other: &TubeEnd| {
             let unnamed = end.location.is_empty() || end.location == other.location;
-            if end.on_machine && !other.on_machine && unnamed {
+            let from_cabinet = !other.on_machine && other.location_node.is_some_and(|n| laid.contains(&n));
+            if end.on_machine && from_cabinet && unnamed {
                 TubePlace::OnMachine
             } else {
                 TubePlace::In(end.location.clone())

@@ -154,7 +154,7 @@ fn tube_row(q: &Q, columns: &[ColumnDef], r: &TubeRow) -> Row {
     );
     put(columns, &mut cells, "fitting_a", fitting_cell(q, &r.from));
     put(columns, &mut cells, "fitting_b", fitting_cell(q, &r.to));
-    if let Some([from, to]) = r.location_change() {
+    if let Some([from, to]) = r.location_change(q) {
         let words = |p: TubePlace| match p {
             TubePlace::In(location) => location.into(),
             TubePlace::OnMachine => ew_l10n::TextArg::from(ew_derive::text!("place-on-machine")),
