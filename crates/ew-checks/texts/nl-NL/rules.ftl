@@ -459,10 +459,10 @@ rule-ew-fl-005 = het fluïdumnet bij { $at } voert { $media } rechtstreeks; houd
     .hint = Verwijder een van de mediumdefinities, of scheid de netten.
 
 rule-ew-fl-006 = { $form ->
-        [od] slang { $tube } is { $od } mm buitendiameter, maar poort { $port } neemt { $port_od } mm
+        [od] slang { $tube } is { DECIMAL($od) } mm buitendiameter, maar poort { $port } neemt { DECIMAL($port_od) } mm
         [thread] slang { $tube }: koppeling { $part } bij { $port } is voor { $fitting_thread }, de poort is { $port_thread }
-        [fitting_od] slang { $tube }: koppeling { $part } bij { $port } neemt een slang van { $fitting_od } mm, de slang is { $od } mm
-       *[rating] slang { $tube } is berekend op { $rating } bar, minder dan de { $pressure } bar in zijn net
+        [fitting_od] slang { $tube }: koppeling { $part } bij { $port } neemt een slang van { DECIMAL($fitting_od) } mm, de slang is { DECIMAL($od) } mm
+       *[rating] slang { $tube } is berekend op { DECIMAL($rating) } bar, minder dan de { DECIMAL($pressure) } bar in zijn net
     }
     .title = Slang past niet
     .hint = Kies een slang die bij de poort en bij de druk van het medium past, of wijzig de koppeling in de slangentabel.

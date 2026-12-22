@@ -457,10 +457,10 @@ rule-ew-fl-005 = the fluid net at { $at } carries { $media } directly; keep one 
     .hint = Remove one of the medium definitions, or separate the nets.
 
 rule-ew-fl-006 = { $form ->
-        [od] tube { $tube } is { $od } mm outside, but port { $port } takes { $port_od } mm
+        [od] tube { $tube } is { DECIMAL($od) } mm outside, but port { $port } takes { DECIMAL($port_od) } mm
         [thread] tube { $tube }: fitting { $part } at { $port } is for { $fitting_thread }, the port is { $port_thread }
-        [fitting_od] tube { $tube }: fitting { $part } at { $port } takes a tube of { $fitting_od } mm, the tube is { $od } mm
-       *[rating] tube { $tube } is rated { $rating } bar, below the { $pressure } bar its net carries
+        [fitting_od] tube { $tube }: fitting { $part } at { $port } takes a tube of { DECIMAL($fitting_od) } mm, the tube is { DECIMAL($od) } mm
+       *[rating] tube { $tube } is rated { DECIMAL($rating) } bar, below the { DECIMAL($pressure) } bar its net carries
     }
     .title = Tube does not fit
     .hint = Choose a tube that matches the port and the pressure of its medium, or change the fitting in the Tube table.

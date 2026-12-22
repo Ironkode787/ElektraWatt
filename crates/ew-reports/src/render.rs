@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::sync::Arc;
 
+pub use ew_derive::text::writes_comma;
 use ew_derive::{DeviceTag, DisplayedTag, DrawnPageOrder, PageOrder, PageRef, Policy, Q, Query, folio_label};
 use ew_ids::Id;
 use ew_mltext::{LangTag, MlText, NaturalKey, natural_key};
@@ -255,25 +256,6 @@ fn unit_symbol(u: &QtyUnit) -> &'static str {
             OrderUnit::Unknown(_) => "",
         },
     }
-}
-
-/// Whether a quantity prints with a decimal comma: the project's `settings.formatting.decimal_separator` when it sets
-/// one and the output is in the project's own language (none, or the language of its source language: the list pages
-/// print so, doc 09 §4.7); else the output language's; else the point.
-pub fn writes_comma(q: &Q, lang: Option<&LangTag>) -> bool {
-    let project = q.project();
-    let own = match (lang, project.languages.as_ref()) {
-        (None, _) => true,
-        (Some(l), Some(langs)) => l.language().eq_ignore_ascii_case(langs.source.language()),
-        (Some(_), None) => false,
-    };
-    let setting = project
-        .settings
-        .formatting
-        .decimal_separator
-        .as_ref()
-        .filter(|_| own);
-    ew_derive::text::decimal_comma(setting, lang)
 }
 
 /// A decimal without trailing fractional zeros or a trailing separator and without grouping:

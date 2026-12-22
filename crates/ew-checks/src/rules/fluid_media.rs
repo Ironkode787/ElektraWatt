@@ -27,7 +27,7 @@ use crate::finding::{Finding, QuickFix, Severity, Target};
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::term::full_tag;
 use crate::rules::{and_listed, device_tag};
-use ew_l10n::TextArg;
+use ew_l10n::{Text, TextArg};
 
 /// A tube as the messages name it: its line tag, else its two ends ("tee" at a junction), as the subject prints it and
 /// in the reader's language.
@@ -136,7 +136,15 @@ impl Rule for TwoMedia {
             let at = first
                 .map(|cp| cp_label(q, cp))
                 .unwrap_or_else(|| "a fluid net".to_owned());
-            let mut media: Vec<TextArg> = direct.iter().map(|k| TextArg::Ml(k.text(q))).collect();
+            // The pressure behind a regulator is the finding's, which writes its decimal mark.
+            let said = |k: &&MediumKey| match k {
+                MediumKey::Regulated(m, p) => {
+                    let name = TextArg::Ml(MediumKey::Defined(*m).text(q));
+                    TextArg::Text(ew_derive::text::medium_regulated(name, *p))
+                }
+                k => TextArg::Ml(k.text(q)),
+            };
+            let mut media: Vec<TextArg> = direct.iter().map(said).collect();
             media.sort_by_cached_key(|m| natural_key(&m.english()));
             out.push(
                 Finding::new(&TWO_MEDIA, targets, "media", at.clone())
@@ -1231,7 +1239,7 @@ impl Rule for RegulatorIdle {
                 "medium",
                 media
                     .get(m)
-                    .map_or_else(String::new, |m| ew_derive::medium_words(q, m)),
+                    .map_or_else(|| Text::bare(""), |m| ew_derive::medium_words(q, m)),
             ),
         }]
     }

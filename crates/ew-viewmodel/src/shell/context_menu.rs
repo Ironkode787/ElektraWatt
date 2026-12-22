@@ -238,7 +238,8 @@ impl Whole {
         };
         let carried = session.line_medium(line);
         for (medium, _) in session.media() {
-            let words = session.medium_text(medium).unwrap_or_default();
+            let words = session.medium_text(medium).map(|t| strings::render(&t));
+            let words = words.unwrap_or_default();
             let label = strings::format(key!("canvas-line-medium"), &[&words]);
             let params = json!({ "line": line.to_string(), "medium": medium.to_string() });
             out.extend(self.aimed("fluid.set_medium", params, label).map(|mut i| {
@@ -1719,7 +1720,8 @@ impl Whole {
         };
         if media.source {
             for (medium, _) in session.media() {
-                let words = session.medium_text(medium).unwrap_or_default();
+                let words = session.medium_text(medium).map(|t| strings::render(&t));
+                let words = words.unwrap_or_default();
                 let label = strings::format(key!("canvas-line-medium"), &[&words]);
                 let params = json!({ "row": "device/derived.medium", "value": medium.to_string() });
                 out.extend(self.aimed("props.set", params, label).map(|mut i| {

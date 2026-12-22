@@ -289,7 +289,7 @@ impl Area<State> {
                     .into_iter()
                     .map(|(id, name)| {
                         (
-                            p.session.medium_text(id).unwrap_or(name),
+                            p.session.medium_text(id).map_or(name, |t| strings::render(&t)),
                             Value::String(id.to_string()),
                         )
                     })

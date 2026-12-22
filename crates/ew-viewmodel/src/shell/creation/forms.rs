@@ -178,7 +178,7 @@ impl Whole {
                 .targets
                 .first()
                 .copied()?;
-            s.medium_text(medium)
+            s.medium_text(medium).map(|t| strings::render(&t))
         });
         self.notify(
             strings::format(key!("toast-medium-own"), &[&tag, &made.unwrap_or_default()]),

@@ -408,6 +408,47 @@ fn the_supply_s_own_medium_at_the_outlet_is_a_conflict() {
     assert_eq!(met.len(), 1, "{met:?}");
 }
 
+/// A pressure in a medium's words has the decimal mark of the language that is read, as the Pressure rows have: at a
+/// port, in the tube list and in the checks, "2.5 bar" in English and "2,5 bar" in Dutch.
+#[test]
+fn a_medium_s_words_write_its_pressure_in_the_language_read() {
+    let (mut s, regulator) = regulated_sample();
+    set_pressure(&mut s, regulator, &json!("2.5")).expect("typed");
+    let cylinder = device(&s, "-201M2");
+    let carried = |s: &Session, lang: &str| -> String {
+        let media = s.device_media(cylinder).expect("a fluid device").carried;
+        let first = media.into_iter().flatten().next().expect("a medium");
+        ew_api::catalogue().text_or_english(&first, lang)
+    };
+    assert_eq!(carried(&s, "en-GB"), "Compressed air, 6 bar → 2.5 bar");
+    assert_eq!(carried(&s, "nl-NL"), "Compressed air, 6 bar → 2,5 bar");
+    let listed = |s: &Session, lang: &str| -> String {
+        let q = s.query();
+        let port = ew_model::EndpointKey::Cp(Id::from_uuid(function(s, cylinder)), 0);
+        let net = ew_derive::node_net(&q, port);
+        let text = ew_derive::medium_text(&q, net);
+        text.text_in(Some(&lang.parse().unwrap())).to_owned()
+    };
+    assert_eq!(listed(&s, "en-GB"), "Compressed air → 2.5 bar");
+    assert_eq!(listed(&s, "nl-NL"), "Compressed air → 2,5 bar");
+
+    // A name that ends in its pressure says it once, whichever mark it was typed with.
+    let outlet = json!([{"function": function(&s, regulator).to_string(), "idx": 1}]);
+    let set = json!({"name": "Klemlucht 3,5 bar", "p_nom": "3.5"});
+    let made = run(&mut s, "fluid.medium.edit", json!({"set": set, "at": outlet}));
+    let clamping = made.created.iter().find(|k| k.0 == Kind::Medium).expect("the medium").1;
+    assert_eq!(carried(&s, "nl-NL"), "Klemlucht 3,5 bar");
+    let named = json!({"kind": "medium", "targets": [clamping.to_string()], "path": "name", "value": "Klemlucht"});
+    run(&mut s, "fields.set", named);
+    assert_eq!(carried(&s, "en-GB"), "Klemlucht, 3.5 bar");
+    assert_eq!(carried(&s, "nl-NL"), "Klemlucht, 3,5 bar");
+    let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    let idle = (check.findings.iter()).find(|f| f.rule == "EW-FL-026").expect("the finding");
+    let said = ew_checks::render(idle, "nl-NL");
+    // A finding writes every pressure with the mark the project sets, here the point, in every language.
+    assert!(said.contains("2.5 bar") && said.contains("Klemlucht, 3.5 bar"), "{said}");
+}
+
 /// The cells of a table's rows, as printed.
 fn cells(s: &Session, kind: NavKind) -> Vec<Vec<String>> {
     let table = s.navigator_table(kind);

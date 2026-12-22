@@ -246,6 +246,35 @@ fn a_pressure_typed_at_one_of_two_supplies_says_so_and_offers_a_medium_of_its_ow
     );
 }
 
+/// In Dutch a medium's choices and its row write its pressure as the Pressure row does, with a comma; so do the usual
+/// media of a project without one.
+#[test]
+fn a_mediums_pressure_reads_with_a_comma_in_dutch() {
+    let tmp = Tmp::new("medium-dutch");
+    let mut s = sample(&tmp);
+    done(&mut s, "view.language", json!({ "value": "nl" }));
+    let choices = |s: &mut ShellModel| -> Vec<String> {
+        done(s, "props.edit", json!({"row": "device/derived.medium"}));
+        let items = s.property_grid().choices().expect("the media").items.clone();
+        done(s, "props.cancel", json!({}));
+        items.into_iter().map(|(w, _)| w).collect()
+    };
+    done(&mut s, "props.set", json!({"row": "medium/p_nom", "value": "5,5"}));
+    assert_eq!(choices(&mut s)[0], "Compressed air, 5,5 bar");
+    let id = {
+        let sheet = s.property_grid().sheet().expect("a sheet");
+        let mut rows = sheet.sections.iter().flat_map(|x| &x.rows);
+        let medium = rows.find(|r| r.key == "device/derived.medium").expect("the row");
+        let words: Vec<String> = medium.words.iter().map(ew_viewmodel::strings::render).collect();
+        assert_eq!(words, ["Compressed air, 5,5 bar"]);
+        let of = sheet.sections.iter().find(|x| x.kind == "medium");
+        of.expect("its topic").targets[0].to_string()
+    };
+    done(&mut s, "command.run", json!({"cmd": "fluid.medium.edit", "params": {"medium": id}}));
+    let usual = choices(&mut s);
+    assert!(usual.contains(&"Vacuüm, -0,9 bar".to_owned()), "{usual:?}");
+}
+
 /// What EW-FL-007 advises ends it: with a default tube chosen for the medium, every tube that its air or its exhaust
 /// goes through is specified.
 #[test]

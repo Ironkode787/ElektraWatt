@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use ew_ids::Id;
-use ew_l10n::Text;
+use ew_l10n::{Text, TextArg};
 use ew_mltext::MlText;
 use ew_model::EndpointKey;
 use ew_schema::{
@@ -70,7 +70,8 @@ impl MediumKey {
     }
 
     /// The text it prints as: the medium's name; "compressed air 6 bar → 4 bar"; "vacuum (from compressed air 6
-    /// bar)"; "exhaust", in en-GB and nl-NL where the derivation adds words.
+    /// bar)"; "exhaust", in en-GB and nl-NL where the derivation adds words or a pressure, which has the decimal mark of
+    /// the list's quantities.
     pub fn text(&self, q: &Q) -> MlText {
         let name = q
             .table::<Medium>()
@@ -79,8 +80,8 @@ impl MediumKey {
             .unwrap_or_default();
         match self {
             MediumKey::Defined(_) => name,
-            MediumKey::Regulated(_, p) => crate::map_ml(&name, |s| format!("{s} → {p} bar")),
-            MediumKey::Vacuum(_) => crate::text::in_languages(&crate::text::medium_vacuum(&name)),
+            MediumKey::Regulated(_, p) => crate::text::medium_regulated_ml(q, &name, *p),
+            MediumKey::Vacuum(_) => crate::text::in_languages(&crate::text::medium_vacuum(TextArg::Ml(name))),
             MediumKey::Exhaust(_) => crate::text::in_languages(&crate::text::medium_exhaust()),
         }
     }
@@ -88,28 +89,31 @@ impl MediumKey {
     /// It in words with its pressure, for a reader: "Compressed air, 6 bar"; "Compressed air, 6 bar → 4 bar"; "vacuum
     /// (from Compressed air, 6 bar)"; "exhaust".
     pub fn words(&self, q: &Q) -> Text {
-        let root = || (q.table::<Medium>().get(self.root())).map_or_else(String::new, |m| medium_words(q, m));
+        let root = || {
+            let medium = q.table::<Medium>().get(self.root());
+            medium.map_or_else(|| Text::bare(""), |m| medium_words(q, m))
+        };
         match self {
-            MediumKey::Defined(_) => Text::bare(root()),
-            MediumKey::Regulated(_, p) => Text::bare(format!("{} → {p} bar", root())),
-            MediumKey::Vacuum(_) => crate::text::medium_vacuum(&MlText::neutral(&root())),
+            MediumKey::Defined(_) => root(),
+            MediumKey::Regulated(_, p) => crate::text::medium_regulated(root(), *p),
+            MediumKey::Vacuum(_) => crate::text::medium_vacuum(root()),
             MediumKey::Exhaust(_) => crate::text::medium_exhaust(),
         }
     }
 }
 
-/// A project medium in words: its name and its nominal pressure ("Compressed air, 6 bar"), once where the name ends in it
-/// ("Air 6 bar").
-pub fn medium_words(q: &Q, m: &Medium) -> String {
+/// A project medium in words: its name and its nominal pressure ("Compressed air, 6 bar"), the pressure with the decimal
+/// mark of the language read, and once where the name ends in it ("Air 6 bar", "Lucht 2,5 bar").
+pub fn medium_words(q: &Q, m: &Medium) -> Text {
     let name = crate::printed_text(q, &m.name);
     let pressure = format!("{} bar", m.p_nom);
-    let said = name
-        .strip_suffix(pressure.as_str())
-        .is_some_and(|n| n.ends_with([' ', ',']));
+    let said = [ew_l10n::render::decimal_with_comma(&pressure), pressure]
+        .iter()
+        .any(|p| (name.strip_suffix(p.as_str())).is_some_and(|n| n.ends_with([' ', ','])));
     if m.p_nom == Dec3::ZERO || said {
-        name.to_owned()
+        Text::bare(name)
     } else {
-        format!("{name}, {pressure}")
+        crate::text::medium_at(name, m.p_nom)
     }
 }
 

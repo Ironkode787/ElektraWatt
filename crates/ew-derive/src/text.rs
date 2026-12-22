@@ -402,6 +402,25 @@ pub fn decimal_comma(
     }
 }
 
+/// Whether a quantity prints with a decimal comma: the project's `settings.formatting.decimal_separator` when it sets
+/// one and the output is in the project's own language (none, or the language of its source language: the list pages
+/// print so, doc 09 §4.7); else the output language's; else the point.
+pub fn writes_comma(q: &crate::Q, lang: Option<&ew_mltext::LangTag>) -> bool {
+    let project = q.project();
+    let own = match (lang, project.languages.as_ref()) {
+        (None, _) => true,
+        (Some(l), Some(langs)) => l.language().eq_ignore_ascii_case(langs.source.language()),
+        (Some(_), None) => false,
+    };
+    let setting = project
+        .settings
+        .formatting
+        .decimal_separator
+        .as_ref()
+        .filter(|_| own);
+    decimal_comma(setting, lang)
+}
+
 /// A potential type in words, as the lists print it and the checks name it: its code (`L1`, `PE`, the same in every
 /// language), `signal`, `undefined` for an undefined type and `other` for a type of a newer format. The SQL view prints
 /// its English.
@@ -883,20 +902,24 @@ pub fn section_title(number: u16, title: &MlText) -> MlText {
     })
 }
 
+/// The languages the program has words for, then those of `title` beside them.
+fn languages_with(title: &MlText) -> Vec<ew_mltext::LangTag> {
+    let tags = crate::catalogue().tags();
+    let mut tags: Vec<ew_mltext::LangTag> = tags.iter().filter_map(|t| t.parse().ok()).collect();
+    for l in title.languages() {
+        if !tags.contains(l) {
+            tags.push(l.clone());
+        }
+    }
+    tags
+}
+
 /// The program's words `words` around a title of the project's: one entry for each language the program has words for
 /// and each language of `title`, the words in that language (else English), the title in its own (as a page prints
 /// it, [`crate::text_in`]). A neutral title gives the program's languages.
 fn around_title(title: &MlText, words: impl Fn(&str) -> Text) -> MlText {
     let catalogue = crate::catalogue();
-    let mut tags: Vec<ew_mltext::LangTag> = catalogue.tags().iter().filter_map(|t| t.parse().ok()).collect();
-    if title.as_neutral().is_none() {
-        for l in title.languages() {
-            if !tags.contains(l) {
-                tags.push(l.clone());
-            }
-        }
-    }
-    MlText::from_langs(tags.into_iter().map(|tag| {
+    MlText::from_langs(languages_with(title).into_iter().map(|tag| {
         let text = words(crate::text_in(title, Some(&tag)));
         let printed = catalogue.text_or_english(&text, tag.as_str());
         (tag, printed)
@@ -920,9 +943,35 @@ pub fn tube_end_junction() -> Text {
     text!("tube-end-junction")
 }
 
-/// The vacuum a vacuum generator makes from the medium `name` ("vacuum (from compressed air 6 bar)").
-pub fn medium_vacuum(name: &MlText) -> Text {
-    text!("medium-vacuum", TextArg::Ml(name.clone()))
+/// The medium `name` at the pressure `bar` ("Compressed air, 6 bar").
+pub fn medium_at(name: &str, bar: ew_units::Dec3) -> Text {
+    text!("medium-at", name, bar.to_string())
+}
+
+/// The medium `medium` behind a regulator that sets `bar` ("Compressed air, 6 bar → 2.5 bar").
+pub fn medium_regulated(medium: impl Into<TextArg>, bar: ew_units::Dec3) -> Text {
+    let medium: TextArg = medium.into();
+    text!("medium-regulated", medium, bar.to_string())
+}
+
+/// [`medium_regulated`] of the medium `name` as the lists print it: in every language of the program and of the name,
+/// the pressure as they print a quantity in that language ([`writes_comma`]).
+pub fn medium_regulated_ml(q: &crate::Q, name: &MlText, bar: ew_units::Dec3) -> MlText {
+    let tags = languages_with(name);
+    MlText::from_langs(tags.into_iter().map(|tag| {
+        let mut bar = bar.to_string();
+        if writes_comma(q, Some(&tag)) {
+            bar = ew_l10n::render::decimal_with_comma(&bar);
+        }
+        let text = format!("{} → {bar} bar", crate::text_in(name, Some(&tag)));
+        (tag, text)
+    }))
+}
+
+/// The vacuum a vacuum generator makes from the medium `medium` ("vacuum (from compressed air 6 bar)").
+pub fn medium_vacuum(medium: impl Into<TextArg>) -> Text {
+    let medium: TextArg = medium.into();
+    text!("medium-vacuum", medium)
 }
 
 /// The air a valve vents ("exhaust").

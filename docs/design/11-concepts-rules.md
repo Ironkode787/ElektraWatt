@@ -379,7 +379,8 @@ no replacement: its supply's line is joined to the line behind it, and EW-FL-005
 **One answer to what a port carries.** `effective_at` (`ew-derive`) gives the effective medium of a port or a line's
 end, and `Effective::words` says it with its pressure: "Compressed air, 6 bar", "Compressed air, 6 bar → 4 bar",
 "exhaust", "mixed". A device's port rows and Medium row, a tube's Medium row and both menus print it; the lists print the
-same key by its name, their pressures standing in columns of their own. The chip of a mix names the media that meet
+same key by its name, their pressures standing in columns of their own. The pressure in these words has the decimal
+mark of the language read ("Perslucht, 2,5 bar"), in a list that of its quantities, in a finding the one the project sets. The chip of a mix names the media that meet
 there. The Medium row's list and the menus mark a medium only where the port carries it as it is defined.
 
 **A medium definition goes with its port**, as a potential definition does: copy and paste, a macro and a copy of pages

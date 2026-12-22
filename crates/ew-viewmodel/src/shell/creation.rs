@@ -368,7 +368,7 @@ pub(super) fn medium_preset_choices() -> Vec<(String, Value)> {
         .filter_map(|(w, ..)| {
             let (name, p_nom, _) = medium_preset(w)?;
             Some((
-                strings::format(key!("medium-preset-choice"), &[&name, p_nom]),
+                strings::format(key!("medium-preset-choice"), &[&name, &strings::decimal(p_nom)]),
                 Value::String(format!("{PRESET_PREFIX}{w}")),
             ))
         })

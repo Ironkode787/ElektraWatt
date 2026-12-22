@@ -287,6 +287,17 @@ fn ew_fl_005_reports_two_media_and_a_defined_outlet_replaces_the_regulated_one()
         messages(&fx, "EW-FL-005"),
         ["the fluid net at -1AS1:1 carries air 4 bar and air 6 bar directly; keep one medium per net"]
     );
+    // The supply's own medium behind it too, set to 2.5 bar: the pressure has the decimal mark of the language read, and
+    // the project's where it sets one.
+    let mut fx = circuit();
+    fx.rec_mut(&us(REG))["duty"] = json!({"set_pressure": "2.5"});
+    medium_def(&mut fx, 0x5002, at(REG, 1), AIR);
+    let said = |fx: &Fx| -> Vec<String> {
+        let found = findings_of(&fx.build(), "EW-FL-005");
+        found.iter().map(|f| ew_checks::render(f, "nl-NL")).collect()
+    };
+    let two = said(&fx);
+    assert!(two.len() == 1 && two[0].contains("air 6 bar → 2,5 bar"), "{two:?}");
     let mut fx = circuit();
     medium_def(&mut fx, 0x5002, at(REG, 1), AIR_4);
     assert_eq!(messages(&fx, "EW-FL-005"), Vec::<String>::new());
@@ -334,6 +345,15 @@ fn ew_fl_006_reports_a_tube_rated_too_low_or_of_another_size() {
         messages(&circuit(AIR_4, 6_000_000), "EW-FL-006"),
         Vec::<String>::new()
     );
+    // A pressure and a size have the decimal mark of the language read.
+    let mut fx = circuit(AIR, 6_350_000);
+    fx.rec_mut(&us(AIR))["p_nom"] = json!("6.5");
+    let said: Vec<String> = findings_of(&fx.build(), "EW-FL-006")
+        .iter()
+        .map(|f| ew_checks::render(f, "nl-NL"))
+        .collect();
+    assert!(said.iter().any(|m| m.contains("6,5 bar")), "{said:?}");
+    assert!(said.iter().any(|m| m.contains("6,35 mm")), "{said:?}");
 }
 
 /// A valve with a 6 mm port 2 at `position` of the valve terminal whose part's fluid section is `module`, its port 2

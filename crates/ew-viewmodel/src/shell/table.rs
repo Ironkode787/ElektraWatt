@@ -833,7 +833,8 @@ impl Whole {
             .filter_map(|m| {
                 let supplies = session.medium_supplies(m.as_uuid());
                 (supplies.len() > 1).then(|| {
-                    let medium = session.medium_text(m.as_uuid()).unwrap_or_default();
+                    let medium = session.medium_text(m.as_uuid());
+                    let medium = medium.map_or_else(String::new, |t| strings::render(&t));
                     strings::format(
                         key!("toast-medium-shared"),
                         &[&strings::and_list(&supplies), &medium],

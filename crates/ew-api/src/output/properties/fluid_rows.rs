@@ -638,7 +638,7 @@ impl Session {
     }
 
     /// The medium `medium` in words ([`ew_derive::medium_words`]); `None` for an ID that names none.
-    pub fn medium_text(&self, medium: Uuid) -> Option<String> {
+    pub fn medium_text(&self, medium: Uuid) -> Option<crate::Text> {
         let q = self.query();
         let media = q.table::<ew_schema::Medium>();
         media
