@@ -91,9 +91,10 @@ fn text_field(ui: &mut Ui, events: &mut Vec<Event>, meta: &FieldMeta, value: &st
         if buffer != value {
             // The logo's file goes as Browse…'s does, by the action whose parameter says that it is a path.
             if meta.key == LOGO_FIELD {
-                events.push(Event::Action("wizard.logo", json!({ "path": buffer })));
+                events.push(Event::left("wizard.logo", json!({ "path": buffer })));
             } else {
-                set(events, meta.key, &buffer);
+                let params = json!({ "field": meta.key, "value": buffer });
+                events.push(Event::left("wizard.set", params));
             }
         }
         None
@@ -703,7 +704,7 @@ fn custom_colour_editor(ui: &mut Ui, wizard: &Wizard, events: &mut Vec<Event>) {
                 if enter || resp.lost_focus() {
                     ui.data_mut(|d| d.remove::<String>(cell_id));
                     if buf.trim() != row.code {
-                        events.push(Event::Action(
+                        events.push(Event::left(
                             "wizard.set_colour_row",
                             json!({ "row": idx, "colour": buf }),
                         ));

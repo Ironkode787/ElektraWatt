@@ -908,7 +908,9 @@ fn setter_line(event: &Event, form: Option<&str>) -> Option<String> {
             ("action", Value::from(*action)),
             ("params", params.clone()),
         ]),
-        Event::Action(..)
+        // `App::apply` takes a left field's event out before it is written.
+        Event::Left(_)
+        | Event::Action(..)
         | Event::GotoGo(_)
         | Event::PaletteRun
         | Event::PaletteClick(_)

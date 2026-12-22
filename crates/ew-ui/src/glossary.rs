@@ -248,7 +248,9 @@ fn row(
     if cursor {
         ui.painter()
             .rect_filled(rect, egui::CornerRadius::ZERO, t.state_hover.color32());
-        response.scroll_to_me(None);
+        if components::row_comes_into_view(ui.ctx(), egui::Id::unique("glossary-rows"), &r.term) {
+            response.scroll_to_me(None);
+        }
     }
     // The painted cells, for a screen reader: the row's description.
     let none = strings::text(key!("glossary-none"));

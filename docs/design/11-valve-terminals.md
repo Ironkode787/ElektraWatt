@@ -178,8 +178,8 @@ valve positions"); EW-GEN-VTM-1 and the multipin EW-GEN-VTP-1 are of one size.
    with such a head takes the count from its header's field (rule 3), written by Create.
 3. **Changed later.** The station view's header shows the count beside the part: a field for a part made in a range
    ("Positions [8] 4 to 24"), typed in place as the tag is, else the words "4 positions" ([10](10-window.md), the
-   station's view); unlike the tag, it takes the count when it is left by a click elsewhere or Tab too, as the placing
-   card's field, and a count it refuses stays in it, as typed and with the keys. A new count is
+   station's view). It takes the count when it is left, by Enter, Tab or a click elsewhere, as every field of the
+   window does ([16](16-panels.md) §6.3), and a count it refuses stays in it, as typed and with the keys. A new count is
    `valve_terminal.set_count {terminal, count, copies?}`, previewed in the Preview tab, one undo step; on a terminal
    of a part of one size it is refused: "-201K1 is made in one size: its part gives it 4 positions." / "-201K1 bestaat
    in één maat: zijn artikel geeft het 4 posities."

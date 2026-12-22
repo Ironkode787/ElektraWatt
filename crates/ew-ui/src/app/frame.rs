@@ -775,6 +775,7 @@ impl App {
         // (an undo, a key-driven commit, a gesture's release, which painted nothing new before): once at once, and once
         // shortly after, when the page's new tiles have had time to arrive.
         let marks_before = (self.shell.revision(), self.shell.tool_overlay().len());
+        events.sort_by_key(|e| !matches!(e, Event::Left(_)));
         for event in events {
             // `ui.dismiss` while the app menu is open closes the menu and nothing else, as
             // Escape does; so does any menu, a context menu among them.

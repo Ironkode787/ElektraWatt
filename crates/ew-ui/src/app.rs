@@ -89,6 +89,16 @@ pub(crate) enum Event {
     /// A click on the disabled command (an action and the parameters its control sends): the shell says why, as a
     /// toast.
     DisabledClick(&'static str, serde_json::Value),
+    /// What a field the person left sends of what was typed in it: it runs before every other event of its frame,
+    /// so that the button whose click left the field acts on what was typed.
+    Left(Box<Event>),
+}
+
+impl Event {
+    /// The action `id` a field sends as the person leaves it ([`Event::Left`]).
+    pub(crate) fn left(id: &'static str, params: Value) -> Event {
+        Event::Left(Box::new(Event::Action(id, params)))
+    }
 }
 
 /// Why the system did not open a written file or folder ([`Platform::open_file`]).

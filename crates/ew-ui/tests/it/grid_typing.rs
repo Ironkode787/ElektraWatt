@@ -135,7 +135,7 @@ fn the_plc_grids_function_text_is_typed_and_its_keys_stay_in_the_grid() {
 }
 
 /// The text of Properties row `key` on show.
-fn row_text(h: &Window, key: &str) -> String {
+pub(crate) fn row_text(h: &Window, key: &str) -> String {
     let sheet = h
         .state()
         .shell()
@@ -150,7 +150,7 @@ fn row_text(h: &Window, key: &str) -> String {
 }
 
 /// The key of the Properties row labelled `label`.
-fn row_key(h: &Window, label: &str) -> String {
+pub(crate) fn row_key(h: &Window, label: &str) -> String {
     h.state()
         .shell()
         .properties_rows()

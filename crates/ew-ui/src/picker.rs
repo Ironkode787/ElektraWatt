@@ -666,15 +666,13 @@ fn table(ui: &mut Ui, t: &Tokens, picker: &Picker, pane: Pane, events: &mut Vec<
                 });
                 if current && pane == Pane::Table {
                     components::focus_ring(ui, &response, t.radius_md);
+                }
+                // The filter's arrows move the current row too.
+                let list = egui::Id::unique("picker-rows");
+                if current
+                    && components::row_comes_into_view(ui.ctx(), list, (&texts.name, pane == Pane::Table))
+                {
                     response.scroll_to_me(None);
-                } else if current && pane != Pane::Table {
-                    // Keyboard moves from the filter keep the current row in view too.
-                    if ui
-                        .ctx()
-                        .input(|i| i.key_down(Key::ArrowDown) || i.key_down(Key::ArrowUp))
-                    {
-                        response.scroll_to_me(None);
-                    }
                 }
                 let mut tip = texts.name.clone();
                 for extra in [&texts.number, &texts.rating, &texts.library] {

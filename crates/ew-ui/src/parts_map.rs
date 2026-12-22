@@ -146,7 +146,7 @@ fn source_row(ui: &mut egui::Ui, map: &PartsMap, events: &mut Vec<Event>) {
         });
         r.labelled_by(label.id);
         if let Some(source) = left {
-            events.push(Event::Action("parts.map", json!({ "source": source })));
+            events.push(Event::left("parts.map", json!({ "source": source })));
         }
         if map.saved {
             crate::components::caption_badge(ui, strings::text(key!("parts-map-saved")));

@@ -73,7 +73,7 @@ pub(super) fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, eve
                     t.size_dialog_label - t.space_3,
                     false,
                 ) {
-                    events.push(Event::Action("part.pin", json!({ "pin": pin.idx, "name": name })));
+                    events.push(Event::left("part.pin", json!({ "pin": pin.idx, "name": name })));
                 }
                 ui.add_space(t.space_3);
                 let mut picked = None;

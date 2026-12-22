@@ -695,9 +695,12 @@ impl EditorView {
                 ),
                 "anchor" => action(events, "symbol.draw", json!({"tool": tool, "x": p[0], "y": p[1]})),
                 // A click marks where the text goes; it is typed there and Enter makes it.
+                // A click while a text is typed leaves its field, which makes it.
                 "text" => {
-                    self.text_at = Some(p);
-                    self.text.clear();
+                    if self.text_at.is_none() {
+                        self.text_at = Some(p);
+                        self.text.clear();
+                    }
                 }
                 "polyline" | "polygon" => {
                     if self.vertices.last() != Some(&p) {
@@ -746,17 +749,13 @@ impl EditorView {
                         if !field.has_focus() && !field.lost_focus() {
                             field.request_focus();
                         }
-                        if enter {
-                            if !self.text.trim().is_empty() {
-                                action(
-                                    events,
-                                    "symbol.draw",
-                                    json!({"tool": "text", "x": at[0], "y": at[1], "text": self.text}),
-                                );
-                            }
-                            done = true;
-                        } else if field.lost_focus() {
-                            done = true;
+                        done = enter || field.lost_focus();
+                        let cancelled = !enter && done && crate::components::cancelled(ui);
+                        if done && !cancelled && !self.text.trim().is_empty() {
+                            events.push(Event::left(
+                                "symbol.draw",
+                                json!({"tool": "text", "x": at[0], "y": at[1], "text": self.text}),
+                            ));
                         }
                     });
                 });

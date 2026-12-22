@@ -1432,8 +1432,8 @@ impl PropertiesPane {
         cell
     }
 
-    /// The actions menu: one "…" button over the value cell's right end (before the chevron of a list), drawn on the cursor row, on hover and on
-    /// focus; a click opens its menu (or closes it), and an open menu is drawn under it.
+    /// The actions menu: one "…" button over the value cell's right end (before the chevron of a list), drawn on the
+    /// cursor row, on hover and on focus; a click opens its menu (or closes it), and an open menu is drawn under it.
     fn actions_button(
         child: &Ui,
         shell: &ShellModel,
@@ -1832,28 +1832,27 @@ impl PropertiesPane {
                     Some(true) => json!({"step": -1}),
                     None => json!({}),
                 };
-                events.push(Event::Action("props.commit", params));
+                events.push(Event::left("props.commit", params));
             }
         }
     }
 
-    /// The multi-language popup: a "Neutral" row and one row per project language, source first; Enter in a
-    /// row sets that text.
+    /// The multi-language popup: a "Neutral" row and one row per project language, source first; leaving a
+    /// row with another text sets it, Escape cancels.
     fn mltext_popup(&mut self, ui: &mut Ui, sheet: &PropertySheet, row: &PropRow, events: &mut Vec<Event>) {
+        let current = match &row.value {
+            RowValue::One { json, .. } => json.clone(),
+            _ => serde_json::Value::Null,
+        };
+        let stored = |lang: Option<&String>| match lang {
+            Some(lang) => current.get(lang).and_then(|v| v.as_str()),
+            None => current.as_str(),
+        };
+        let stored = |lang: Option<&String>| stored(lang).unwrap_or_default().to_owned();
         if self.mltext.is_empty() {
-            let current = match &row.value {
-                RowValue::One { json, .. } => json.clone(),
-                _ => serde_json::Value::Null,
-            };
-            self.mltext
-                .push((None, current.as_str().unwrap_or_default().to_owned()));
+            self.mltext.push((None, stored(None)));
             for lang in &sheet.languages {
-                let text = current
-                    .get(lang)
-                    .and_then(|v| v.as_str())
-                    .unwrap_or_default()
-                    .to_owned();
-                self.mltext.push((Some(lang.clone()), text));
+                self.mltext.push((Some(lang.clone()), stored(Some(lang))));
             }
         }
         for (lang, text) in &mut self.mltext {
@@ -1864,12 +1863,16 @@ impl PropertiesPane {
                 ui.label(&name);
                 let response = ui.add(TextEdit::singleline(text).hint_text(name.clone()));
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &name));
-                if response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                let enter = ui.input(|i| i.key_pressed(Key::Enter));
+                if response.lost_focus()
+                    && (enter || *text != stored(lang.as_ref()))
+                    && !crate::components::cancelled(ui)
+                {
                     let mut params = json!({"row": row.key, "text": text});
                     if let Some(l) = lang {
                         params["lang"] = json!(l);
                     }
-                    events.push(Event::Action("props.mltext", params));
+                    events.push(Event::left("props.mltext", params));
                 }
             });
         }

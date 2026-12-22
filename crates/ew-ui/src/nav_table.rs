@@ -1041,7 +1041,7 @@ impl Delegate<'_> {
                 } else {
                     json!({ "kind": word })
                 };
-                self.events.push(Event::Action("table.commit", params));
+                self.events.push(Event::left("table.commit", params));
             }
         }
     }

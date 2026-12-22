@@ -30,7 +30,7 @@ fn holds(rest: &[egui::Pos2], edit: &[egui::Pos2]) -> bool {
 }
 
 /// A PLC channel of the sample with a function text: its row key, its channel, its module, its station and its text.
-fn channel(h: &Window) -> (String, String, String, String, String) {
+pub(crate) fn channel(h: &Window) -> (String, String, String, String, String) {
     let shell = h.state().shell();
     let t = shell
         .nav(NavKind::Plc)

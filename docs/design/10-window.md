@@ -145,7 +145,7 @@ turn, [11](11-drive-cylinder.md) §7.1), then the other entries greyed with "Cho
 ("Kies één positie"); each is a call of [10](10-plc-behaviour.md) §3.7, previewed. One position is filled as before,
 from the catalogue, its Blanking plate button and its cells, and its right click offers Paste. The table's keys are
 the data grid's (doc 16a §6.21): F2 or a click opens the Part cell of the cursor's row, Enter takes it and goes down,
-Tab takes it, Escape leaves it; typing does not open it, as typing does not open a channel's cell, since the letters
+Tab or a click elsewhere takes it, Escape cancels; typing does not open it, as typing does not open a channel's cell, since the letters
 stay the page's keys; the State cell of the cursor's row is its list, opened by a click. Ctrl+D fills down, Ctrl+V
 pastes, Delete empties the range (previewed). The cards above stay the rack's picture and the catalogue's drop
 targets, and scroll sideways when the positions are more than the pane holds.

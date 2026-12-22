@@ -460,6 +460,10 @@ impl FindPane {
             // rows reaches one of them.
             ui.spacing_mut().item_spacing.y = 0.0;
             let pitch = height;
+            let now = row
+                .and_then(|i| r.hits.get(i))
+                .map(|hit| (row, result_line(hit, false)));
+            let comes = crate::components::row_comes_into_view(ui.ctx(), list_id, now);
             let shown = egui::ScrollArea::vertical()
                 .id_salt("find-results-scroll")
                 .auto_shrink([false, false])
@@ -470,6 +474,7 @@ impl FindPane {
                     // The cursor's row off the built rows: scrolled to by the pitch (the closure starts at row
                     // `range.start`), and the next frame builds it where the scroll has brought it.
                     if let Some(i) = row
+                        && comes
                         && !range.contains(&i)
                     {
                         let top = ui.max_rect().top() + (i as f32 - range.start as f32) * pitch;
@@ -489,7 +494,7 @@ impl FindPane {
                                 .wrap_mode(egui::TextWrapMode::Truncate)
                                 .min_size(egui::vec2(ui.available_width(), height)),
                         );
-                        if selected {
+                        if selected && comes {
                             response.scroll_to_me(None);
                         }
                         let name = result_line(hit, false);

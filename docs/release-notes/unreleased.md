@@ -209,8 +209,8 @@ change here.
 - behaviour-change: Every text beside a symbol (a rating, a function text, a cross-reference) is dragged alone, as its tag is; the drag took the whole symbol. A click on a cross-reference still follows it.
 - behaviour-change: After Enclosure… or Surface… shows a layout page the keys go to that page, and a letter no row of a list starts with is answered with how to use it on the page.
 - behaviour-change: The page list stays where it is when a row in view is clicked and when a panel opens or closes, so a double click opens the page under the pointer.
-- behaviour-change: The Join list stays where it opened, so its rows can be clicked; the floating symbol says "new device" until a device is chosen.
-- behaviour-change: A value typed in the Drive card, a parts map, an own set or a macro's values is kept when the field is left by a click, as with Tab.
+- behaviour-change: The Join list stays where it opened, so its rows can be clicked; the floating symbol says "new device" until a device is chosen. The wheel scrolls it, and the results of Find, the glossary, the symbol picker and the lists of values in Properties.
+- behaviour-change: Leaving a field takes what was typed, by a click elsewhere as by Enter or Tab, and Escape cancels, in every field of the window: also in the Drive card, a parts map, an own set, a macro's values, the rack's cells and tags, a name changed with F2 in a list, a text in several languages and a text drawn in the symbol editor. The button clicked next acts on what was typed: Save, Apply and Next position ran without it.
 - behaviour-change: The tube list stays open when "Make this the project's default" is ticked or cleared, until a tube is picked.
 - behaviour-change: A row's right-click menu opens at the pointer; it opened at the row's left end.
 - behaviour-change: A list's chevron in Properties stays at the end of its row when the pointer reaches it, with "…" before it.

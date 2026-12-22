@@ -463,6 +463,27 @@ fn a_right_click_on_the_drawing_opens_its_menu() {
     d.shell_mut().shutdown();
 }
 
+/// A text typed on the drawing is made when a click elsewhere leaves its field, as by Enter; the click dropped it. Escape
+/// makes none.
+#[test]
+fn a_text_typed_on_the_drawing_is_made_when_its_field_is_left() {
+    let tmp = Tmp::new();
+    let (mut d, (cx, cy)) = two_squares(&tmp);
+    let count = |d: &mut Driver| graphics(d).as_array().map_or(0, Vec::len);
+    let before = count(&mut d);
+    for (keep, made) in [(false, before), (true, before + 1)] {
+        done(&mut d, "symbol.tool", json!({"tool": "text"}));
+        d.input(&click((cx - 60, cy + 120)));
+        d.settle();
+        d.input(&Input::Type { text: "START".into() });
+        d.settle();
+        d.input(&if keep { click((cx - 60, cy - 160)) } else { key("Escape") });
+        d.settle();
+        assert_eq!(count(&mut d), made, "left by a click: {keep}");
+    }
+    d.shell_mut().shutdown();
+}
+
 /// A row of Properties commits on Enter as one undo step, a name typed on the short sheet and not left is saved by a
 /// click on Save, and Back leaves the drawing.
 #[test]

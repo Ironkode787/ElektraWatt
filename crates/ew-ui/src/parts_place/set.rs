@@ -275,7 +275,7 @@ fn columns(ui: &mut Ui, map: &ew_viewmodel::shell::parts_map::PartsMap, events: 
         });
         r.labelled_by(label.id);
         if let Some(source) = left {
-            events.push(Event::Action("parts.map", json!({ "source": source })));
+            events.push(Event::left("parts.map", json!({ "source": source })));
         }
         if map.saved {
             components::caption_badge(ui, strings::text(key!("parts-map-saved")));

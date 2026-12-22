@@ -397,7 +397,7 @@ fn rename_field(ui: &mut Ui, t: &theme::Tokens, i: usize, name: &str, events: &m
     }
     ui.data_mut(|d| d.insert_temp(id, text.clone()));
     // Enter, Tab or a click elsewhere: the name typed is kept; Escape leaves it as it was.
-    let left = edit.lost_focus() && !ui.input(|i| i.key_pressed(egui::Key::Escape));
+    let left = edit.lost_focus() && !components::cancelled(ui);
     let save = components::button(
         ui,
         Kind::Primary,
@@ -408,7 +408,7 @@ fn rename_field(ui: &mut Ui, t: &theme::Tokens, i: usize, name: &str, events: &m
     .clicked();
     if left || save {
         ui.data_mut(|d| d.remove::<String>(id));
-        events.push(Event::Action(
+        events.push(Event::left(
             "templates.rename",
             json!({ "index": i + 1, "name": text }),
         ));

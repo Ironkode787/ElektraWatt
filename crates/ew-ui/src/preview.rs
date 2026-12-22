@@ -783,7 +783,7 @@ fn macro_values(ui: &mut Ui, m: &ew_viewmodel::properties::MacroInsert, events: 
             });
             edit.labelled_by(label.id);
             if let Some(value) = left {
-                events.push(Event::Action(
+                events.push(Event::left(
                     "macros.value",
                     serde_json::json!({ "name": f.name, "value": value }),
                 ));

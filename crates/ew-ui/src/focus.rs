@@ -161,9 +161,22 @@ pub(crate) fn landed_in(ctx: &Context, focus: Focus) -> bool {
         == Some(focus)
 }
 
+/// Whether Escape was pressed in this frame, also where the window's keys took it before the panes were drawn: egui
+/// drops a field's focus on it before the frame, so a field that lost the focus asks here whether it was cancelled.
+pub(crate) fn escape_pressed(ctx: &Context) -> bool {
+    ctx.data(|d| d.get_temp(escape_key())).unwrap_or(false)
+}
+
+/// The key of [`escape_pressed`] in the context's memory.
+fn escape_key() -> Id {
+    Id::unique("escape-pressed")
+}
+
 /// The frame's start: a key that moves the focus (Tab, F6) makes the rings show, a press of the pointer hides the ring
-/// of a pane, as a pointer's press says where the person is.
+/// of a pane, as a pointer's press says where the person is; and whether Escape was pressed ([`escape_pressed`]).
 pub(crate) fn track_input(ctx: &Context) {
+    let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    ctx.data_mut(|d| d.insert_temp(escape_key(), escape));
     let seen = ctx.input(|i| {
         i.events.iter().rev().find_map(|e| match e {
             egui::Event::Key {

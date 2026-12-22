@@ -211,8 +211,8 @@ impl App {
         true
     }
 
-    /// The keys a pane keeps before the shortcuts: Escape with a Properties editor or a station's tag field open
-    /// (Enter too for the tag), Escape as `ui.dismiss`, the history panel's row keys, and Apply's keys for an open
+    /// The keys a pane keeps before the shortcuts: Escape with a Properties editor or a field open in place
+    /// (Enter too for the latter), Escape as `ui.dismiss`, the history panel's row keys, and Apply's keys for an open
     /// parts import card. `true` when the routing ends here.
     fn pane_keys(&mut self, ctx: &egui::Context, palette_open: bool, events: &mut Vec<Event>) -> bool {
         // Escape with a Properties editor open is the editor's (`props.cancel`), whether or not its field
@@ -224,12 +224,12 @@ impl App {
         {
             return true;
         }
-        // So are Enter and Escape with a station view's tag field or channel cell open: they take or leave the text,
-        // and the view stays (Escape left the view for the page as well).
-        if self
-            .shell
-            .station_tab()
-            .is_some_and(|t| t.rename.is_some() || t.channel.is_some())
+        // So are Enter and Escape with a field of the station view or a name in a list open: they take or leave the
+        // text, and the view stays (Escape left the view for the page as well).
+        let in_station = |t: &ew_viewmodel::area::StationTab| {
+            t.rename.is_some() || t.channel.is_some() || t.fact.is_some() || t.part_cell.is_some()
+        };
+        if (self.shell.station_tab().is_some_and(in_station) || self.shell.nav_rename().is_some())
             && ctx.input(|i| i.key_pressed(Key::Escape) || i.key_pressed(Key::Enter))
         {
             return true;

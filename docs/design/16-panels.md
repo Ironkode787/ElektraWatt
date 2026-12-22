@@ -14,7 +14,7 @@ A chapter of [User experience and user interface](16-ux-ui.md), whose table says
 - **Sorting:** natural, by the specified order of `ew-mltext` (X2 before X10; FR-I18N-010); folios in page order.
 - **Badges** are text plus icon: unplaced, frozen, generated, Tbd, spare, finding count ("E 2").
 - **Keyboard:** arrows; Left and Right collapse and expand; Enter opens the main representation; Space toggles
-  selection; F2 edits an authored label; Delete runs the domain delete command, with a preview when it cascades;
+  selection; F2 edits an authored label (leaving the field takes it, Escape cancels, §6.3); Delete runs the domain delete command, with a preview when it cascades;
   typing jumps to the next row starting with the typed prefix (reset after 1 s).
 - **Accessible names:** `"<label>, <kind>, <badges>, level n, m of k"`, for example "-X1031, terminal strip, 12 spare, level 1, 2 of 3". In the Pages navigator (§5.2) the level, position and set size are AccessKit properties of the tree item, not words of its name.
 
@@ -344,7 +344,12 @@ Every state is distinguished by icon and text, not by colour (FR-UI-025).
 ### 6.3 Editing semantics
 
 - **Commit and cancel.** Enter or focus loss commits one `fields.set`; keystrokes in one field coalesce into one
-  undo step (FR-UI-009). Escape reverts the field.
+  undo step (FR-UI-009). Escape reverts the field. This is the rule of every field that sends its text when it is left,
+  in a list, a table, a card, the rack and the tool options too: Enter, Tab or a click elsewhere takes what was typed,
+  Escape cancels. Only the form fields of a screen that takes the whole window (the first run, the company-standard
+  wizard, Parts) keep what was typed at Escape, as their next Escape leaves the screen
+  ([16](16-onboarding-access.md) §10.2). What a field sends as it is left runs before everything else of that frame
+  (`Event::Left`), so the button whose click left it acts on what was typed.
 - **Validation.** A refused commit (prevent rule, structural invariant) leaves the model unchanged, keeps the typed
   text in an error state and shows the reason and rule ID under the field.
 - **Multi-selection.** The grid shows the fields common to the selection, `‹varies›` where values differ; an edit

@@ -1477,9 +1477,29 @@ pub(crate) fn lifted(t: &Tokens) -> egui::Frame {
         .corner_radius(theme::radius(t.radius_md))
 }
 
+/// Whether the active row of list `id` is to be scrolled into view: in the frame the list opens and in the one another
+/// `row` becomes the active one. In every other frame the list stands where the wheel or its bar put it.
+pub(crate) fn row_comes_into_view(
+    ctx: &egui::Context,
+    id: egui::Id,
+    row: impl std::hash::Hash + std::fmt::Debug,
+) -> bool {
+    let (row, now) = (id.with(row), ctx.cumulative_frame_nr());
+    ctx.data_mut(|d| {
+        // The row, the frame it became the active one in, the frame the list was last drawn in.
+        let seen = d.get_temp::<(egui::Id, u64, u64)>(id.with("active-row"));
+        let since = seen
+            .filter(|(was, _, drawn)| *was == row && drawn + 1 >= now)
+            .map_or(now, |(_, since, _)| since);
+        d.insert_temp(id.with("active-row"), (row, since, now));
+        since == now
+    })
+}
+
 /// The rows of a chooser list (doc 16a §6.22) inside its popover: a `ListBox` named `name` and `inner` wide, of `n`
 /// rows `row_height` tall, which scrolls past `max_height`. The active row and a hovered one have the hover overlay,
-/// as menus (doc 16a §6.13), never the accent; the active row scrolls into view. `label(i)` names row `i` for
+/// as menus (doc 16a §6.13), never the accent; the active row scrolls into view
+/// ([`row_comes_into_view`]). `label(i)` names row `i` for
 /// AccessKit and `paint` paints its content in its rect. Returns the row clicked.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn chooser_list(
@@ -1521,7 +1541,7 @@ pub(crate) fn chooser_list(
                             .rect_filled(r, theme::radius(t.radius_sm), t.state_hover.color32());
                     }
                     paint(ui, i, r);
-                    if selected {
+                    if selected && row_comes_into_view(ui.ctx(), id, (i, &name)) {
                         response.scroll_to_me(None);
                     }
                     if response.clicked() {
@@ -2234,6 +2254,76 @@ pub(crate) fn committed_text(
     commit
 }
 
+/// How the person left a field opened in place ([`field_in_place`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum LeftBy {
+    /// Enter.
+    Enter,
+    /// Tab.
+    Tab,
+    /// A click elsewhere.
+    Click,
+}
+
+/// What a field opened in place gives when it closes.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) enum InPlace {
+    /// What was typed, to be taken.
+    Take(String, LeftBy),
+    /// Nothing: left with Escape, or by a click with the value as it was.
+    Cancel,
+}
+
+/// A field opened in place on `value` (a name in a list, a cell of the rack): it takes the focus as it opens, keeps what
+/// is typed, and gives it when it is left, by Enter, Tab or a click elsewhere; Escape cancels. `field` draws the text
+/// field with the ID it is given, named `name`. While a refusal of `value` shows (`refused`), a click elsewhere with
+/// the text as it was refused leaves the field open: the click may be on what the refusal proposes.
+pub(crate) fn field_in_place(
+    ui: &mut Ui,
+    id: egui::Id,
+    name: &str,
+    value: &str,
+    refused: bool,
+    field: impl FnOnce(&mut Ui, &mut String, egui::Id) -> Response,
+) -> Option<InPlace> {
+    let (typed, started) = (id.with("typed"), id.with("started"));
+    let mut text = ui
+        .data(|d| d.get_temp::<String>(typed))
+        .unwrap_or_else(|| value.to_owned());
+    let response = field(ui, &mut text, id.with("edit"));
+    // Every focusable node has a name (ADR-0014 amendment 2).
+    ui.ctx()
+        .accesskit_node_builder(response.id, |n| n.set_label(name));
+    if !ui.data(|d| d.get_temp::<bool>(started)).unwrap_or(false) {
+        response.request_focus();
+        ui.data_mut(|d| d.insert_temp(started, true));
+    }
+    let key = |key| ui.input(|i| i.key_pressed(key));
+    // Open without the focus (a refusal, then a click elsewhere) it still takes Escape.
+    let left = if key(egui::Key::Escape) || (response.lost_focus() && cancelled(ui)) {
+        Some(InPlace::Cancel)
+    } else if !response.lost_focus() {
+        None
+    } else if key(egui::Key::Enter) {
+        Some(InPlace::Take(text.clone(), LeftBy::Enter))
+    } else if key(egui::Key::Tab) {
+        Some(InPlace::Take(text.clone(), LeftBy::Tab))
+    } else if text != value {
+        Some(InPlace::Take(text.clone(), LeftBy::Click))
+    } else {
+        (!refused).then_some(InPlace::Cancel)
+    };
+    ui.data_mut(|d| {
+        if left.is_some() {
+            d.remove::<String>(typed);
+            d.remove::<bool>(started);
+        } else {
+            d.insert_temp(typed, text);
+        }
+    });
+    left
+}
+
 /// A text field that keeps what is typed and gives it once, trimmed, when the field is left with another text than
 /// `value`: by Enter, Tab or a click anywhere. `edit` gives the field its width and its look. A click elsewhere has taken
 /// the focus before the field is drawn, so what was typed is read whether the field still has the focus or not. Left with
@@ -2251,11 +2341,22 @@ pub(crate) fn text_when_left(
     if response.changed() {
         ui.data_mut(|d| d.insert_temp(id, text.clone()));
     }
-    if response.has_focus() {
+    // The press of a click elsewhere leaves it: egui gives the keys up at the release, after a press on the page has
+    // placed what floats there.
+    let pressed_off = response.has_focus()
+        && ui.input(|i| {
+            i.pointer.any_pressed()
+                && i.pointer
+                    .interact_pos()
+                    .is_some_and(|p| !response.rect.contains(p))
+        });
+    if pressed_off {
+        response.surrender_focus();
+    } else if response.has_focus() {
         return (response, None);
     }
     ui.data_mut(|d| d.remove::<String>(id));
-    let left = response.lost_focus() && !ui.input(|i| i.key_pressed(egui::Key::Escape));
+    let left = pressed_off || (response.lost_focus() && !cancelled(ui));
     let text = text.trim();
     let sent = (left && text != value).then(|| text.to_owned());
     (response, sent)
@@ -2265,6 +2366,7 @@ pub(crate) fn text_when_left(
 /// (doc 16a §6.8: Escape cancels).
 pub(crate) fn cancelled(ui: &Ui) -> bool {
     ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+        || crate::focus::escape_pressed(ui.ctx())
 }
 
 /// A grid's cursor cell (doc 16a §6.21): a `focus_width` `color.table.cursor` ring inside `cell` while the grid has the

@@ -368,7 +368,7 @@ pub(crate) fn marker_fields(
         if crate::components::committed_text(ui, ("marker", member), label, Some(label), value, 120.0, true) {
             let mut params = serde_json::Map::new();
             params.insert(member.to_owned(), serde_json::json!(value.trim()));
-            events.push(crate::app::Event::Action(
+            events.push(crate::app::Event::left(
                 "marker.fields",
                 serde_json::Value::Object(params),
             ));
@@ -429,7 +429,7 @@ pub(crate) fn structure_box_fields(
         ) {
             let mut params = serde_json::Map::new();
             params.insert(member.to_owned(), serde_json::json!(value.trim()));
-            events.push(crate::app::Event::Action(
+            events.push(crate::app::Event::left(
                 "structure_box.fields",
                 serde_json::Value::Object(params),
             ));
@@ -563,7 +563,7 @@ pub(crate) fn ip_fields(
         if crate::components::cancelled(ui) {
             typed.clone_into(name);
         } else if name.trim() != typed {
-            events.push(crate::app::Event::Action(
+            events.push(crate::app::Event::left(
                 "ip.name",
                 serde_json::json!({ "text": name.trim() }),
             ));
@@ -726,13 +726,8 @@ pub(crate) fn positions_fields(
                     (true, None) => None,
                 };
                 if let Some(text) = commit {
-                    // The canvas, painted before the card, pushed the press first: the count goes before it.
-                    let press = events
-                        .iter()
-                        .position(|e| matches!(e, crate::app::Event::Action("canvas.press", _)));
-                    let at = press.unwrap_or(events.len());
                     let commit = serde_json::json!({ "text": text });
-                    events.insert(at, crate::app::Event::Action("fluid.positions", commit));
+                    events.push(crate::app::Event::left("fluid.positions", commit));
                 }
             } else if left && card.refused.is_some() && !ui.ctx().text_edit_focused() {
                 // Until it has them: the release of the click that left it gives them up again.
@@ -844,7 +839,7 @@ pub(crate) fn draw_fields(
                 true,
             ) && typed.trim() != value.as_str()
             {
-                events.push(crate::app::Event::Action(
+                events.push(crate::app::Event::left(
                     "layout.draw_options",
                     serde_json::json!({ name: typed.trim() }),
                 ));

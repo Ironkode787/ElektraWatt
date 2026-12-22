@@ -39,7 +39,7 @@ use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
 use crate::app::Event;
-use crate::components::{self, Kind, Tip};
+use crate::components::{self, InPlace, Kind, LeftBy, Tip, field_in_place};
 use crate::icons::{self, IconId};
 use crate::theme::shares::{CATALOGUE_MAX, CATALOGUE_MIN, CATALOGUE_MOST_SHARE, CATALOGUE_SHARE};
 use crate::theme::{self, Tokens, TypeToken};
@@ -750,9 +750,8 @@ fn positions_fact(ui: &mut Ui, t: &Tokens, tab: &StationTab, view: &RackView, ev
 }
 
 /// The value of header field `fact` (named `label` of `owner`): the field while it is open, else the value (`None` reads "none"),
-/// which a click opens (`plc.rack_fact {fact}`). Enter takes it (`text`), Escape or a click elsewhere leaves it; while a
-/// refusal stands under the rack a click elsewhere keeps it as typed. Positions is taken by a click elsewhere or Tab
-/// too, as the placing card's field (doc 11 §3.2 rule 2); a count refused stays in it as typed, with the keys.
+/// which a click opens (`plc.rack_fact {fact}`). Leaving it takes it (`text`), Escape cancels ([`field_in_place`]); a count
+/// refused stays in it as typed, with the keys.
 fn fact_value(
     ui: &mut Ui,
     t: &Tokens,
@@ -766,50 +765,34 @@ fn fact_value(
     match &tab.fact {
         Some((open, typed)) if *open == fact => {
             let id = egui::Id::unique(("station-fact", word));
-            let mut text = ui
-                .data(|d| d.get_temp::<String>(id))
-                .unwrap_or_else(|| typed.clone());
-            let started = ui
-                .data(|d| d.get_temp::<bool>(id.with("started")))
-                .unwrap_or(false);
-            let width = line(ui, &text, &t.type_small, t.text_primary, f32::INFINITY)
-                .size()
-                .x;
-            let response = ui.add(
-                egui::TextEdit::singleline(&mut text)
-                    .id(id.with("edit"))
-                    .font(theme::font(&t.type_small))
-                    // It grows with what is typed (an order code is long), never scrolling its start out of sight.
-                    .clip_text(false)
-                    .desired_width(width.max(t.size_table_column * 0.5) + t.space_5),
-            );
-            ui.ctx()
-                .accesskit_node_builder(response.id, |n| n.set_label(name.as_str()));
-            if !started {
-                response.request_focus();
-                ui.data_mut(|d| d.insert_temp(id.with("started"), true));
-            }
-            if !response.lost_focus() {
-                ui.data_mut(|d| d.insert_temp(id, text));
-                return;
-            }
-            let (enter, escape) =
-                ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
-            let take = enter || (fact == RackFact::Positions && !escape);
-            if tab.error.is_some() && !take && !escape {
-                ui.data_mut(|d| d.insert_temp(id, text));
-                return;
-            }
-            let params = if take {
-                json!({ "fact": word, "text": text })
-            } else {
-                json!({ "fact": word, "cancel": true })
-            };
-            events.push(Event::Action("plc.rack_fact", params));
-            ui.data_mut(|d| {
-                d.remove::<String>(id);
-                d.remove::<bool>(id.with("started"));
+            let left = field_in_place(ui, id, &name, typed, tab.error.is_some(), |ui, text, id| {
+                let width = line(ui, text, &t.type_small, t.text_primary, f32::INFINITY)
+                    .size()
+                    .x;
+                ui.add(
+                    egui::TextEdit::singleline(text)
+                        .id(id)
+                        .font(theme::font(&t.type_small))
+                        // It grows with what is typed (an order code is long), never scrolling its start out of sight.
+                        .clip_text(false)
+                        .desired_width(width.max(t.size_table_column * 0.5) + t.space_5),
+                )
             });
+            match left {
+                Some(InPlace::Take(text, _)) => {
+                    events.push(Event::left(
+                        "plc.rack_fact",
+                        json!({ "fact": word, "text": text }),
+                    ));
+                }
+                Some(InPlace::Cancel) => {
+                    events.push(Event::Action(
+                        "plc.rack_fact",
+                        json!({ "fact": word, "cancel": true }),
+                    ));
+                }
+                None => {}
+            }
         }
         _ => {
             let (shown, colour) = match value.filter(|v| !v.is_empty()) {
@@ -891,50 +874,28 @@ fn tag_field(
     events: &mut Vec<Event>,
 ) {
     let id = egui::Id::unique(("station-rename", device));
-    let mut typed = ui
-        .data(|d| d.get_temp::<String>(id))
-        .unwrap_or_else(|| text.to_owned());
-    let started = ui
-        .data(|d| d.get_temp::<bool>(id.with("started")))
-        .unwrap_or(false);
-    let width = line(ui, &typed, font, t.text_primary, f32::INFINITY).size().x;
-    let response = ui.add(
-        egui::TextEdit::singleline(&mut typed)
-            .id(id.with("edit"))
-            .font(theme::font(font))
-            .desired_width(width.max(t.size_table_column) + t.space_5),
-    );
-    ui.ctx()
-        .accesskit_node_builder(response.id, |n| n.set_label(name));
-    if !started {
-        response.request_focus();
-        ui.data_mut(|d| d.insert_temp(id.with("started"), true));
-    }
-    if !response.lost_focus() {
-        ui.data_mut(|d| d.insert_temp(id, typed));
-        return;
-    }
-    let (enter, escape) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
-    if tab.error.is_some() && !enter && !escape {
-        ui.data_mut(|d| d.insert_temp(id, typed));
-        return;
-    }
-    let params = if enter {
-        json!({ "device": device.to_string(), "text": typed })
-    } else {
-        json!({ "cancel": true })
-    };
-    events.push(Event::Action("plc.rack_rename", params));
-    ui.data_mut(|d| {
-        d.remove::<String>(id);
-        d.remove::<bool>(id.with("started"));
+    let left = field_in_place(ui, id, name, text, tab.error.is_some(), |ui, typed, id| {
+        let width = line(ui, typed, font, t.text_primary, f32::INFINITY).size().x;
+        ui.add(
+            egui::TextEdit::singleline(typed)
+                .id(id)
+                .font(theme::font(font))
+                .desired_width(width.max(t.size_table_column) + t.space_5),
+        )
     });
+    match left {
+        Some(InPlace::Take(text, _)) => {
+            let params = json!({ "device": device.to_string(), "text": text });
+            events.push(Event::left("plc.rack_rename", params));
+        }
+        Some(InPlace::Cancel) => events.push(Event::Action("plc.rack_rename", json!({ "cancel": true }))),
+        None => {}
+    }
 }
 
 /// The field a channel's cell (`column` `symbol` or `function_text`) is typed in, named `name`: opened on
 /// `text` with the focus; Enter takes it, Tab takes it and opens the next channel's cell (`plc.rack_channel {text,
-/// next}`), Escape or a click elsewhere leaves it. While a refusal stands under the rack, a click elsewhere keeps the
-/// field on the text as typed.
+/// next}`), a click elsewhere takes it, Escape cancels ([`field_in_place`]).
 fn channel_field(
     ui: &mut Ui,
     t: &Tokens,
@@ -944,59 +905,22 @@ fn channel_field(
     events: &mut Vec<Event>,
 ) {
     let id = egui::Id::unique(("station-channel", channel, column));
-    let mut typed = ui
-        .data(|d| d.get_temp::<String>(id))
-        .unwrap_or_else(|| text.to_owned());
-    let started = ui
-        .data(|d| d.get_temp::<bool>(id.with("started")))
-        .unwrap_or(false);
     // In a grid's editor look, which the cursor's ring is not (a field taken for one left open after Enter).
     // The text where the cell's stands at rest: `space.4` in from the whole cell (`whole`).
-    let cell = ui.max_rect();
-    let field = crate::components::paint_cell_editor(ui.painter(), t, cell, cell.left() + t.space_4);
-    ui.spacing_mut().interact_size.y = field.height();
-    let response = ui.put(
-        field,
-        egui::TextEdit::singleline(&mut typed)
-            .id(id.with("edit"))
-            .frame(egui::Frame::NONE)
-            .margin(egui::Margin::ZERO)
-            .font(theme::font(&t.type_small))
-            .text_color(t.text_primary.color32())
-            .align(egui::Align2::LEFT_CENTER)
-            .desired_width(f32::INFINITY),
-    );
-    ui.ctx()
-        .accesskit_node_builder(response.id, |n| n.set_label(name));
-    if !started {
-        response.request_focus();
-        ui.data_mut(|d| d.insert_temp(id.with("started"), true));
-    }
-    if !response.lost_focus() {
-        ui.data_mut(|d| d.insert_temp(id, typed));
-        return;
-    }
-    let (enter, tab_key, escape) = ui.input(|i| {
-        (
-            i.key_pressed(egui::Key::Enter),
-            i.key_pressed(egui::Key::Tab),
-            i.key_pressed(egui::Key::Escape),
-        )
+    let left = field_in_place(ui, id, name, text, tab.error.is_some(), |ui, typed, id| {
+        let cell = ui.max_rect();
+        cell_field(ui, t, cell, cell.left() + t.space_4, typed, id)
     });
-    if tab.error.is_some() && !enter && !tab_key && !escape {
-        ui.data_mut(|d| d.insert_temp(id, typed));
-        return;
+    match left {
+        Some(InPlace::Take(text, by)) => {
+            let next = by == LeftBy::Tab;
+            let params =
+                json!({ "channel": channel.to_string(), "column": column, "text": text, "next": next });
+            events.push(Event::left("plc.rack_channel", params));
+        }
+        Some(InPlace::Cancel) => events.push(Event::Action("plc.rack_channel", json!({ "cancel": true }))),
+        None => {}
     }
-    let params = if enter || tab_key {
-        json!({ "channel": channel.to_string(), "column": column, "text": typed, "next": tab_key })
-    } else {
-        json!({ "cancel": true })
-    };
-    events.push(Event::Action("plc.rack_channel", params));
-    ui.data_mut(|d| {
-        d.remove::<String>(id);
-        d.remove::<bool>(id.with("started"));
-    });
 }
 
 /// What a card or a row does with the pointer: a click puts the cursor there, a right click gives the module's menu,
@@ -1592,9 +1516,33 @@ fn table(
     }
 }
 
+/// A text field over `cell` in a grid's editor look, its text from `left` on.
+fn cell_field(
+    ui: &mut Ui,
+    t: &Tokens,
+    cell: Rect,
+    left: f32,
+    text: &mut String,
+    id: egui::Id,
+) -> egui::Response {
+    let field = crate::components::paint_cell_editor(ui.painter(), t, cell, left);
+    ui.spacing_mut().interact_size.y = field.height();
+    ui.put(
+        field,
+        egui::TextEdit::singleline(text)
+            .id(id)
+            .frame(egui::Frame::NONE)
+            .margin(egui::Margin::ZERO)
+            .font(theme::font(&t.type_small))
+            .text_color(t.text_primary.color32())
+            .align(egui::Align2::LEFT_CENTER)
+            .desired_width(f32::INFINITY),
+    )
+}
+
 /// The Part cell of a valve position in `cell`: its part (a plate's words), and on the cursor's position a click opens
-/// it (`plc.rack_cell`, as F2 does), which then is a field: Enter takes it and goes down, Tab takes it, Escape leaves
-/// it. A number it does not know stays in the field with the sentence under the rack.
+/// it (`plc.rack_cell`, as F2 does), which then is a field: Enter takes it and goes down, Tab or a click elsewhere takes
+/// it, Escape cancels ([`field_in_place`]). A number it does not know stays in the field with the sentence under the rack.
 fn part_cell(ui: &mut Ui, t: &Tokens, tab: &StationTab, p: &Place, cell: Rect, events: &mut Vec<Event>) {
     let on_cursor = tab.cursor == Some(p.cursor);
     if let (true, Some(typed)) = (on_cursor, &tab.part_cell) {
@@ -1604,56 +1552,22 @@ fn part_cell(ui: &mut Ui, t: &Tokens, tab: &StationTab, p: &Place, cell: Rect, e
         );
         in_cell(ui, cell, |ui| {
             let id = egui::Id::unique(("station-part-cell", p.number.as_str()));
-            let mut text = ui
-                .data(|d| d.get_temp::<String>(id))
-                .unwrap_or_else(|| typed.clone());
-            let started = ui
-                .data(|d| d.get_temp::<bool>(id.with("started")))
-                .unwrap_or(false);
-            let field = crate::components::paint_cell_editor(ui.painter(), t, cell, cell.left());
-            ui.spacing_mut().interact_size.y = field.height();
-            let response = ui.put(
-                field,
-                egui::TextEdit::singleline(&mut text)
-                    .id(id.with("edit"))
-                    .frame(egui::Frame::NONE)
-                    .margin(egui::Margin::ZERO)
-                    .font(theme::font(&t.type_small))
-                    .text_color(t.text_primary.color32())
-                    .align(egui::Align2::LEFT_CENTER)
-                    .desired_width(f32::INFINITY),
-            );
-            ui.ctx()
-                .accesskit_node_builder(response.id, |n| n.set_label(name.as_str()));
-            if !started {
-                response.request_focus();
-                ui.data_mut(|d| d.insert_temp(id.with("started"), true));
-            }
-            if !response.lost_focus() {
-                ui.data_mut(|d| d.insert_temp(id, text));
-                return;
-            }
-            let (enter, tab_key, escape) = ui.input(|i| {
-                (
-                    i.key_pressed(egui::Key::Enter),
-                    i.key_pressed(egui::Key::Tab),
-                    i.key_pressed(egui::Key::Escape),
-                )
+            let left = field_in_place(ui, id, &name, typed, tab.error.is_some(), |ui, text, id| {
+                cell_field(ui, t, cell, cell.left(), text, id)
             });
-            if tab.error.is_some() && !enter && !tab_key && !escape {
-                ui.data_mut(|d| d.insert_temp(id, text));
-                return;
+            match left {
+                Some(InPlace::Take(text, by)) => {
+                    let down = by == LeftBy::Enter;
+                    events.push(Event::left(
+                        "plc.rack_cell",
+                        json!({ "text": text, "down": down }),
+                    ));
+                }
+                Some(InPlace::Cancel) => {
+                    events.push(Event::Action("plc.rack_cell", json!({ "cancel": true })));
+                }
+                None => {}
             }
-            let params = if enter || tab_key {
-                json!({ "text": text, "down": enter })
-            } else {
-                json!({ "cancel": true })
-            };
-            events.push(Event::Action("plc.rack_cell", params));
-            ui.data_mut(|d| {
-                d.remove::<String>(id);
-                d.remove::<bool>(id.with("started"));
-            });
         });
         return;
     }

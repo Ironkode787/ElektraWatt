@@ -520,7 +520,7 @@ fn text_field(
             .min_size(Vec2::new(0.0, t.size_control))
     });
     if let Some(text) = left {
-        events.push(set(name, Value::String(text)));
+        events.push(Event::Left(Box::new(set(name, Value::String(text)))));
     }
     edit.labelled_by(label)
 }

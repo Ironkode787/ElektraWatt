@@ -1120,8 +1120,7 @@ fn short_sheet(ui: &mut Ui, shell: &ShellModel, editor: &SymbolEditor, events: &
     short_sheet_lines(ui, shell, editor, events);
 }
 
-/// Rows of the symbol's short sheet: a field is the symbol's own (`parts.field symbol.<key>`), not a selected thing's;
-/// it goes before the bar's action, as the sheet's rows do.
+/// Rows of the symbol's short sheet: a field is the symbol's own (`parts.field symbol.<key>`), not a selected thing's.
 fn own_rows(
     ui: &mut Ui,
     editor: &SymbolEditor,
@@ -1143,24 +1142,21 @@ fn own_rows(
         &mut own,
         |_, _| {},
     );
-    for e in own.into_iter().rev() {
-        if let Event::Action(cmd, params) = e {
-            if cmd == "symbol.what_filter" {
-                events.push(Event::Action(cmd, params));
-                continue;
-            }
+    for e in own {
+        let Event::Left(set) = e else {
+            events.push(e);
+            continue;
+        };
+        if let Event::Action(_, params) = *set {
             let key = params["key"].as_str().unwrap_or_default().to_owned();
             let value = match &params["value"] {
                 Value::String(s) => s.clone(),
                 other => other.to_string(),
             };
-            events.insert(
-                0,
-                Event::Action(
-                    "parts.field",
-                    json!({ "field": format!("symbol.{key}"), "value": value }),
-                ),
-            );
+            events.push(Event::left(
+                "parts.field",
+                json!({ "field": format!("symbol.{key}"), "value": value }),
+            ));
         }
     }
 }

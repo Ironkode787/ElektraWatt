@@ -449,10 +449,8 @@ pub(super) fn sheet_rows_with(
         let label_w = label_width(ui, &rows, width);
         for r in rows {
             ui.push_id(r.key, |ui| {
-                // A field that commits as it loses the focus to a click on the bar goes before the bar's action: Save
-                // and Test on a page take what was typed.
                 if let Some(value) = sheet_row(ui, r, label_w, owner, what.as_ref(), events) {
-                    events.insert(0, Event::Action(set, json!({ "key": r.key, "value": value })));
+                    events.push(Event::left(set, json!({ "key": r.key, "value": value })));
                 }
             });
         }

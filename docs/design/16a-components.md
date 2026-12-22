@@ -194,7 +194,7 @@ right end, always, and its node is a combo box; a value chosen in the part picke
 while the row's "…" actions button is not on show. A navigator table's cell is typed, never a list, so it shows
 neither. A row may offer a link after its value in `color.accent` (a duct's Wires row "Select them", the stock's "Open
 in Parts"); a device's Part row offers Part details, which opens the part's card under that row. **Editing is in
-place:** a click or Enter on an editable value turns it into its editor; Enter commits, Escape cancels; a read-only
+place:** a click or Enter on an editable value turns it into its editor; Enter, Tab or a click elsewhere commits, before anything that click does, Escape cancels; a read-only
 value shows no editor and its reason as tooltip (a cut one its whole text first, the reason under it), and a click on
 it moves the row cursor there, so what is typed next is refused with that reason. There are no "edit" buttons. The
 row's actions (Reset to computed, Freeze, Why this value?) are in its context menu and in a "…" icon button that

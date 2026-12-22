@@ -11,6 +11,10 @@ impl App {
     /// is written before it and its outcome after it (doc 16 §3.11); an action and Go to's Go are written by
     /// [`App::dispatch`], and the command search's run as the lines of what it ran.
     pub(crate) fn apply(&mut self, event: Event) {
+        let event = match event {
+            Event::Left(event) => *event,
+            event => event,
+        };
         if self.record.is_none() || matches!(event, Event::Action(..) | Event::GotoGo(_)) {
             return self.apply_event(event);
         }
@@ -64,6 +68,7 @@ impl App {
             }
             Event::DismissBanner => self.shell.dismiss_banner(),
             Event::DismissToast(serial) => self.shell.dismiss_toast(serial),
+            Event::Left(event) => self.apply_event(*event),
             Event::DisabledClick(action, params) => self.shell.explain_disabled(action, &params),
             Event::JunctionRow(row) => self.shell.set_junction_row(row),
             // The bundled copy when there is one, else the repository's.

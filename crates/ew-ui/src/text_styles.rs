@@ -320,8 +320,8 @@ fn height_field(
     }
     if edit.lost_focus() {
         ui.data_mut(|d| d.remove::<String>(id));
-        if text.trim() != row.height {
-            events.push(Event::Action(
+        if !crate::components::cancelled(ui) && text.trim() != row.height {
+            events.push(Event::left(
                 "text_styles.set",
                 json!({ "style": row.key, "height": text.trim() }),
             ));

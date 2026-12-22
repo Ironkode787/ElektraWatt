@@ -42,7 +42,7 @@ use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
 use crate::app::Event;
-use crate::components::Tip as _;
+use crate::components::{InPlace, Tip as _, field_in_place};
 
 mod structure;
 
@@ -582,11 +582,13 @@ impl NavigatorPane {
         let moved = self.scrolled_to.as_deref() != cursor;
         self.scrolled_to = cursor.map(str::to_owned);
         let pressed = moved.then(|| self.pressed.take()).flatten();
-        // The cursor is scrolled into view by the least way when it moved, never where the pointer moved it.
+        // The cursor is scrolled into view by the least way when it moved, with the row below it where the list has room
+        // for both, never where the pointer moved it (the row pressed last in view would go up under it).
         let scroll_to = cursor
             .filter(|c| shrunk || (moved && pressed.as_deref() != Some(*c)))
             .and_then(|c| visible.iter().position(|r| r.key == c));
         let row = row_height(ui.ctx());
+        let room_below = if list_rect.height() >= 3.0 * row { 2.0 } else { 1.0 };
         // A list with more rows than room ends on a whole row, so its last row is never cut mid-glyph.
         let room = list_rect.height().max(0.0);
         let list_height = if visible.len() as f32 * row > room {
@@ -621,7 +623,7 @@ impl NavigatorPane {
                     let first = ui.max_rect().top() - range.start as f32 * row;
                     let target = egui::Rect::from_min_size(
                         egui::pos2(ui.max_rect().left(), first + i as f32 * row),
-                        egui::vec2(1.0, row),
+                        egui::vec2(1.0, room_below * row),
                     );
                     ui.scroll_to_rect_animation(target, None, egui::style::ScrollAnimation::none());
                 }
@@ -944,10 +946,10 @@ pub(crate) fn empty_texts(kind: NavKind) -> (crate::icons::IconId, &'static str,
     (icon, strings::text(line), strings::text(text))
 }
 
-/// The inline editor of a row whose label is being renamed: a one-line text field at the
-/// row's indent, opened on the current label with the focus; Enter commits (`navigator.rename {text}`), Escape or a
-/// click elsewhere cancels (`navigator.rename {cancel}`). While a refusal shows under the field (`refused`), a
-/// click elsewhere (the proposal's button) leaves the field open; Escape still cancels.
+/// The inline editor of a row whose label is being renamed: a one-line text field at the row's indent, opened on the
+/// current label with the focus; leaving it commits (`navigator.rename {text}`), Escape cancels (`navigator.rename
+/// {cancel}`). While a refusal shows under the field (`refused`), a click elsewhere (the proposal's button) leaves the
+/// field open ([`crate::components::field_in_place`]).
 fn rename_ui(
     ui: &mut Ui,
     kind: NavKind,
@@ -958,50 +960,28 @@ fn rename_ui(
 ) {
     let t = crate::theme::current(ui.ctx());
     let id = egui::Id::unique(("navigator-rename", kind.word(), row.key.as_str()));
-    let mut text = ui
-        .data(|d| d.get_temp::<String>(id))
-        .unwrap_or_else(|| initial.to_owned());
-    let started = ui
-        .data(|d| d.get_temp::<bool>(id.with("started")))
-        .unwrap_or(false);
-    let response = ui
-        .horizontal(|ui| {
+    let name = strings::format(key!("navigator-rename-row"), &[&row.name]);
+    let left = field_in_place(ui, id, &name, initial, refused, |ui, text, id| {
+        ui.horizontal(|ui| {
             ui.add_space(t.space_4 + t.size_tree_indent * (row.level.saturating_sub(1)) as f32);
             ui.add(
-                egui::TextEdit::singleline(&mut text)
-                    .id(id.with("edit"))
+                egui::TextEdit::singleline(text)
+                    .id(id)
                     .desired_width(f32::INFINITY),
             )
         })
-        .inner;
-    // Named "Rename <row name>" (every focusable node has a name, ADR-0014 amendment 2).
-    let name = strings::format(key!("navigator-rename-row"), &[&row.name]);
-    ui.ctx()
-        .accesskit_node_builder(response.id, |n| n.set_label(name));
-    if !started {
-        response.request_focus();
-        ui.data_mut(|d| d.insert_temp(id.with("started"), true));
-    }
-    if response.lost_focus() {
-        let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-        let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
-        if refused && !enter && !escape {
-            // The field stays open, unfocused, on the text as typed.
-            ui.data_mut(|d| d.insert_temp(id, text));
-            return;
+        .inner
+    });
+    match left {
+        Some(InPlace::Take(text, _)) => {
+            let params = json!({"kind": kind.word(), "text": text});
+            events.push(Event::left("navigator.rename", params));
         }
-        let params = if enter {
-            json!({"kind": kind.word(), "text": text})
-        } else {
-            json!({"kind": kind.word(), "cancel": true})
-        };
-        events.push(Event::Action("navigator.rename", params));
-        ui.data_mut(|d| {
-            d.remove::<String>(id);
-            d.remove::<bool>(id.with("started"));
-        });
-    } else {
-        ui.data_mut(|d| d.insert_temp(id, text));
+        Some(InPlace::Cancel) => {
+            let params = json!({"kind": kind.word(), "cancel": true});
+            events.push(Event::Action("navigator.rename", params));
+        }
+        None => {}
     }
 }
 
