@@ -464,8 +464,8 @@ fn a_fitting_cell_reads_the_push_in_words_of_a_file_as_no_fitting() {
 }
 
 /// Rule 8 on the sample, whose ports its starter parts describe: the bulkhead fittings take the tube themselves (push-in
-/// 6 mm), the valve terminal's supply and exhausts and the silencers are threaded, so their ends are proposed and the
-/// preview has no Not proposed part.
+/// 6 mm), the valve terminal's supply and exhausts are threaded, so their ends are proposed, and Not proposed names the
+/// two silencers alone, which screw into a port themselves: the sample has no fitting at them.
 #[test]
 fn propose_fittings_on_the_sample_leaves_no_port_without_its_data() {
     let tmp = Tmp::new("tube-propose-sample");
@@ -474,5 +474,11 @@ fn propose_fittings_on_the_sample_leaves_no_port_without_its_data() {
     let Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) = s.dialog() else {
         panic!("the preview: {:?}", s.dialog());
     };
-    assert_eq!(card.not_proposed, Vec::<String>::new());
+    assert_eq!(
+        card.not_proposed,
+        [
+            "-201X2:1, -201X3:1: they screw into a port themselves; draw each on its port, or choose their fittings in \
+             the Tube table."
+        ]
+    );
 }

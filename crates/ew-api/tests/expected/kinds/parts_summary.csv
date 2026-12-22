@@ -41,7 +41,7 @@ data,39,5,m,Generic,EW-GEN-CBL-25,"Cable 4G2.5 mm², cores brown, black, grey an
 data,40,0.47,m,Generic,EW-GEN-COV-40,"Duct cover, 40 mm wide",-UC1,902,,,,"with EW-GEN-DUCT-1, per metre: 0.47 m"
 data,41,8,pc,Generic,EW-GEN-EB-1,End bracket for TS 35,"-X1011, -X1021, -X1031, -X1041",902,,,,"with EW-GEN-TRM-1, per rail group: 4 strips + 4 groups"
 data,42,4,pc,Generic,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,"-X1011, -X1021, -X1031, -X1041",101–104,,,,"with EW-GEN-TRM-1 and EW-GEN-TRM-2, per strip: 4 strips"
-data,43,6,pc,Generic,EW-GEN-FIT-6,Push-in fitting G1/8 for tube 6 mm,"-201M1, -201M2, -201X2, -201X3",201,,,,4 tags
+data,43,4,pc,Generic,EW-GEN-FIT-6,Push-in fitting G1/8 for tube 6 mm,"-201M1, -201M2",201,,,,2 tags
 data,44,4,pc,Generic,EW-GEN-FIT-G14-6,Push-in fitting G1/4 for tube 6 mm,"-201K1, -201X1",201,,,,2 tags
 data,45,1,pc,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",-104W1,905,,,,1 cable that leaves +CAB
 data,46,2,pc,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide","-101W1, -103W1",905,,,,2 cables that leave +CAB

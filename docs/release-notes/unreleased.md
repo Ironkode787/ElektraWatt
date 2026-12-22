@@ -134,3 +134,4 @@ change here.
 - behaviour-change: Redrawing a valve terminal's parts keeps a pair of interruption points whose source feeds another place too, and moves a valve with its tubes on to a third page.
 - behaviour-change: A length or a tube part typed on a tube that runs through a pair of interruption points is the whole tube's, on whichever of its lines it is typed, and Properties shows it on both.
 - behaviour-change: A new tube never takes a number another tube shows as its own (201.5 typed, or kept from an import), and the new check EW-FL-022 "Tube-number conflict" names two tubes with one number, with the quick fix Number the others anew.
+- behaviour-change: Propose fittings… no longer puts a push-in fitting on a silencer or a plug drawn on a tube: it lists them as screwing into a port themselves. The sample's two silencers have none.

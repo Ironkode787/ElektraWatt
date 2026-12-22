@@ -710,13 +710,14 @@ fn a_tube_takes_its_typed_length_else_the_nearest_estimate_of_its_ends_locations
 
 const CYL_PART: u128 = 0x818;
 const BARE_PART: u128 = 0x819;
+const SIL_PART: u128 = 0x81a;
 const C3: u128 = 0x903;
 const C4: u128 = 0x904;
 
 /// Doc 11 §2.4 rule 8: the open ends of the tubes are those at a device's port whose line has no fitting there and
 /// whose port names a thread and no push-in size; an end at a push-in port, at a tee or with a fitting is none; an end
-/// at a device without a part, at a port whose part names neither, and of a tube without an outer diameter is listed
-/// with why, not guessed. A fitting fits by its thread, without case, and its tube size; a straight one comes before an
+/// at a device without a part, at a port whose part names neither, of a tube without an outer diameter, and at a
+/// silencer on a tube, whose thread screws into a port itself, is listed with why, not guessed. A fitting fits by its thread, without case, and its tube size; a straight one comes before an
 /// elbow, the project's before My parts' before a library's, then by part number in natural order.
 #[test]
 fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed() {
@@ -751,6 +752,21 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
     let mut fitted = tube.clone();
     fitted["fitting_b"] = json!({"copy": uid(FITTING_PART)});
     line(&mut fx, 0xc04, tee(), at(C4, 0), fitted);
+    fx.lib_item(
+        "fndef",
+        SIL_DEF,
+        json!({"meta": {}, "category": ["FluidFitting", "Silencer", "Standard"], "contact_kind": "pole",
+            "cps": [port(0, "1", "generic")]}),
+    );
+    part(
+        &mut fx,
+        SIL_PART,
+        "SIL-OWN",
+        json!({"ports": [{"designation": "1", "thread": "G1/8"}]}),
+    );
+    dev(&mut fx, SILENCER, "X", 5, SIL_DEF);
+    fx.record(SILENCER)["parts"] = json!([{"part": {"copy": uid(SIL_PART)}, "qty": "1"}]);
+    line(&mut fx, 0xc05, at(V, 2), at(SILENCER, 0), tube.clone());
     let m = fx.build();
     let q = Q::new(&m);
     let label = |n: u128, idx: u16| cp_label(&q, CpRef::new(id(n + 0x100), idx));
@@ -767,6 +783,8 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
         (label(V, 3), NotProposed::NoPart),
         (label(C2, 0), NotProposed::NoThread),
         (label(C3, 0), NotProposed::NoTubeSize),
+        (label(V, 2), NotProposed::NoPart),
+        (label(SILENCER, 0), NotProposed::ScrewsIn),
     ];
     want.sort();
     assert_eq!(listed, want);

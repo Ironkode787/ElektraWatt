@@ -338,6 +338,10 @@ propose-fittings-no-size = { $p1 }: { $p0 ->
         [one] its tube has no size; give it a tube part in the Tube table.
        *[other] their tubes have no size; give them a tube part in the Tube table.
     }
+propose-fittings-screws-in = { $p1 }: { $p0 ->
+        [one] it screws into a port itself; draw it on that port, or choose its fitting in the Tube table.
+       *[other] they screw into a port themselves; draw each on its port, or choose their fittings in the Tube table.
+    }
 propose-fittings-no-fit = no fitting part fits: make one in Parts
 propose-fittings-thread = Thread
 propose-fittings-tube = Tube

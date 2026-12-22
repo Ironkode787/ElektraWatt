@@ -332,6 +332,10 @@ propose-fittings-no-size = { $p1 }: { $p0 ->
         [one] de slang heeft geen maat; geef die een slangartikel in de Slangentabel.
        *[other] hun slangen hebben geen maat; geef ze een slangartikel in de Slangentabel.
     }
+propose-fittings-screws-in = { $p1 }: { $p0 ->
+        [one] schroeft zelf in een poort; teken het op die poort, of kies zijn koppeling in de Slangentabel.
+       *[other] schroeven zelf in een poort; teken elk op zijn poort, of kies hun koppeling in de Slangentabel.
+    }
 propose-fittings-no-fit = geen koppelingsartikel past: maak er een in Artikelen
 propose-fittings-thread = Schroefdraad
 propose-fittings-tube = Slang

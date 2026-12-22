@@ -90,6 +90,9 @@ pub enum NotProposed {
     NoPart,
     /// The tube has no outer diameter.
     NoTubeSize,
+    /// The device is a fitting that screws into a port with its own thread ([`crate::mounts_in_port`]: a silencer, a
+    /// plug): a push-in fitting for its thread does not go on it.
+    ScrewsIn,
 }
 
 /// A tube end listed instead of proposed.
@@ -129,7 +132,13 @@ pub fn tube_ends(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenEnd>, Vec<ListedEn
             let has_part = |d: Id<Device>| q.devices().get(d).is_some_and(|d| !d.parts.is_empty());
             let module = q.devices().get(device).and_then(|d| d.parent);
             let data = port_data(q, f, &end.port);
+            let screws_in = q
+                .functions()
+                .get(f)
+                .and_then(|x| q.fndefs().get(x.def))
+                .is_some_and(|d| crate::mounts_in_port(&d.item));
             let why = match (&data, r.props.od.as_ref()) {
+                _ if screws_in => NotProposed::ScrewsIn,
                 (None, _) if !has_part(device) && !module.is_some_and(has_part) => NotProposed::NoPart,
                 (
                     Some(FluidPortData {
