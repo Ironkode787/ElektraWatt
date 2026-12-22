@@ -1,4 +1,4 @@
-row,Tag,From,Role,To,Role,Medium,Line,OD×ID,Material,Colour,Tube part,Length,Source,Fitting A,Fitting B,Location change,Page
+row,Tag,From,Role at From,To,Role at To,Medium,Line,OD×ID,Material,Colour,Tube part,Length,Source,Fitting A,Fitting B,Location change,Page
 data,201.1,-201K1-Q1:4,working,-201X4:1,port,Compressed air,working,6×4,PU,BU,EW-GEN-TUB-6,0.5 m,typed,push-in port,push-in port,,201
 data,201.2,-201X4:2,port,-201M1:A,consumer,Compressed air,working,6×4,PU,BU,EW-GEN-TUB-6,2.5 m,typed,push-in port,EW-GEN-FIT-6,+CAB → +FLD,201
 data,201.3,-201K1-Q1:2,working,-201X5:1,port,Compressed air,working,6×4,PU,BU,EW-GEN-TUB-6,0.5 m,typed,push-in port,push-in port,,201

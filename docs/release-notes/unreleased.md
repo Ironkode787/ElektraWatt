@@ -118,3 +118,4 @@ change here.
 - behaviour-change: A cylinder's piston and stroke are read from its type, in Parts and the EDZ import, only when the type holds exactly two numbers, side by side; a third number (a rod or a cushioning length) reads nothing where it gave a wrong stroke.
 - behaviour-change: A text that has no clear place now takes a place across wires rather than one on another text, however many the wires and however far down its list of places, also centred above its symbol across a wire that comes in from above; a neighbouring text moves aside where that gives it a clear place.
 - text-change: `ew export table --help` names every table there is, the tube, medium, air consumption and actuator tables, the PLC grid and the bus among them.
+- text-change: The tube list and the Tube table head the roles of a tube's two ends "Role at From" and "Role at To" ("Rol van", "Rol naar"), in List columns…, the Columns menu and the exported files; both read "Role".

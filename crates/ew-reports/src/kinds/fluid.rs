@@ -77,9 +77,9 @@ impl ReportKindDef for TubeList {
         vec![
             ColumnDef::new("tag", CellType::Ident, text!("column-tag")).weighted(8),
             ColumnDef::new("from", CellType::Ident, text!("column-from")).weighted(12),
-            ColumnDef::new("from_role", CellType::Text, text!("column-role")).weighted(8),
+            ColumnDef::new("from_role", CellType::Text, text!("column-from-role")).weighted(8),
             ColumnDef::new("to", CellType::Ident, text!("column-to")).weighted(12),
-            ColumnDef::new("to_role", CellType::Text, text!("column-role")).weighted(8),
+            ColumnDef::new("to_role", CellType::Text, text!("column-to-role")).weighted(8),
             ColumnDef::new("medium", CellType::Text, text!("column-medium")).weighted(12),
             ColumnDef::new("line_kind", CellType::Text, text!("column-line")).weighted(8),
             ColumnDef::new("size", CellType::Ident, text!("column-od-id")).weighted(7),

@@ -181,6 +181,20 @@ mod tests {
         }
     }
 
+    /// The tube list heads the roles of a tube's two ends apart, as every other pair of its columns: List columns…, the
+    /// table's columns menu and a file name a column by its heading alone.
+    #[test]
+    fn the_tube_list_heads_no_two_columns_alike() {
+        let columns = crate::Registry::builtin().by_name("tube_list").unwrap().columns();
+        for tag in crate::catalogue().tags() {
+            let lang: super::LangTag = tag.parse().unwrap();
+            let mut heads: Vec<&str> = columns.iter().map(|c| c.label.text_in(Some(&lang))).collect();
+            heads.sort_unstable();
+            heads.dedup();
+            assert_eq!(heads.len(), columns.len(), "{tag}: {heads:?}");
+        }
+    }
+
     /// The page of an empty Air consumption names the air supply, as its table in the window does: without one drawn,
     /// cylinders alone give it no rows.
     #[test]
