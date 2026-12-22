@@ -133,6 +133,14 @@
 {"action":"cursor.set","params":{"pin":"-X1011:2/b"}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
+{"action":"select.set","params":{"refs":["wire:-X1011:1/b -> -201B1:BN","wire:-201B1:BK -> -X1011:2/b","wire:-201B1:BU -> -X1011:3/b"]}}
+{"action":"cable.from_wires","params":{"type":"3x0.25","length":"2.5","pre_assembled":true}}
+{"action":"ui.dismiss","params":{}}
+{"action":"tool.select","params":{}}
+{"action":"canvas.press","params":{"x_mm":138.0,"y_mm":87.1}}
+{"action":"canvas.pointer","params":{"x_mm":139.0,"y_mm":90.6}}
+{"action":"canvas.release","params":{"x_mm":139.0,"y_mm":90.6}}
+{"action":"ui.dismiss","params":{}}
 {"action":"page.goto","params":{"folio":"201"}}
 {"action":"fluid.settings","params":{"tube":"EW-GEN-TUB-6"}}
 {"action":"navigator.show","params":{"kind":"tubes"}}

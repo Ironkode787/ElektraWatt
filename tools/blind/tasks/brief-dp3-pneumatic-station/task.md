@@ -18,8 +18,9 @@ Run `{run}` is a `{kind}` run with the caps {turns} turns, {steps} steps, {looks
 - The clamp is a cylinder the program does not have: bore 50 mm, rod 20 mm, stroke 80 mm, with ports G1/4 that its
   maker calls 1 (forward) and 2 (back). It holds 200 N. Make its part yourself, with a maker and a part number of your
   own invention.
-- Each cylinder has one sensor that says it is out. The pusher's is wired to three terminals of a strip in the cabinet;
-  from there on the customer wires it himself. The clamp's is plugged into an input of the valve terminal.
+- Each cylinder has one sensor that says it is out. The pusher's comes with its own lead of 2.5 m, brown, black and
+  blue, which ends on three terminals of a strip in the cabinet; from there on the customer wires it himself. The
+  clamp's is plugged into an input of the valve terminal.
 - The tubes are 6 mm polyurethane. Each tube from the cabinet to a cylinder is 2.5 m, each tube inside the cabinet
   0.4 m.
 - The terminal's electrical supply and its bus are another job: leave them out.
