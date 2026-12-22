@@ -136,19 +136,31 @@ fn symbol(shell: &mut ShellModel, tag: &str) -> Uuid {
 }
 
 /// The case that asked for it: a sensor set down on a full page and wired through three new terminals moves no text that
-/// stood there (rule 2), the tag of the contact beside it included, which the sensor covers: the one place left for it
-/// is the cable's tag's (rule 5). Then each text of the sensor is dragged up: it alone moves (rule 7).
+/// stood there, step by step (rule 2), its own four included once it stands. The tag of the contact beside it stays too,
+/// though the sensor covers it: the one place left for it is the cable's tag's (rule 5). Then each text of the sensor is
+/// dragged up: it alone moves (rule 7).
 #[test]
 fn a_sensor_wired_on_a_full_page_moves_no_text() {
     let tmp = Tmp::new("kept-texts-sensor");
     let mut shell = tmp.sample_in(Mode::Headless, true, "201");
     play(&mut shell, DRIVE);
-    let before = texts(&shell);
-    play(&mut shell, SENSOR);
-    let after = texts(&shell);
-    assert_eq!(moved(&before, &after), []);
+    let mut after = texts(&shell);
+    for step in script::parse(SENSOR).expect("the script parses") {
+        done(&mut shell, &step.action, step.params.clone());
+        let now = texts(&shell);
+        assert_eq!(moved(&after, &now), [], "{} {}", step.action, step.params);
+        after = now;
+    }
     let sensor = symbol(&mut shell, "-201B5");
     let page = shell.canvas().expect("a page").page().clone();
+    let pin = |label: &str| {
+        let cp = page.tables.cps.iter().find(|c| c.label.ends_with(label));
+        cp.expect("the pin").clone()
+    };
+    let tag = after[&(pin("-104B1:13").rep, 0)];
+    let (top, bottom) = (pin("-201B5:BN").at, pin("-201B5:BK").at);
+    let (x, y) = (top.0, (top.1 + bottom.1) / 2);
+    assert!(tag.min().x.0 < x && x < tag.max().x.0 && tag.min().y.0 < y && y < tag.max().y.0);
     let pins = |t: &(Uuid, u16)| (page.texts.iter()).any(|x| (x.rep, x.slot) == *t && x.pin);
     let own: Vec<_> = after
         .iter()

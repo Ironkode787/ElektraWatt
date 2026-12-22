@@ -188,7 +188,8 @@ of the place where a text *stood*, so a person never has to know which of the th
    the comparison repeats until none would move. The others stay free. A page is changed where one of its records
    changed, and where a tag or a cross-reference it prints did (a contact placed on another page gives the coil a
    line). Held and kept texts are placed before every other label, so **the newcomer gives way**: first the texts of
-   the symbols the edit left alone, then those of a symbol it moved, then those of a new one. A new symbol in a row
+   the symbols the edit left alone, then those of a symbol it moved, then those of a new one. The repair round of §5.3
+   makes no room by moving a kept text. A new symbol in a row
    takes the place its row's kept texts have (the row rule), where that is clear.
 3. **Words that change stay at their symbol.** A text whose words grow or shrink (a renumbered tag, a contact list, the
    other language) keeps the edge that faces its symbol: left of the body its right edge, right of it its left edge,
@@ -208,7 +209,8 @@ of the place where a text *stood*, so a person never has to know which of the th
    body, a set text or a caption on it, the area's edge past it, a symbol so near that the text reads as that one's),
    the text goes with its block to the first *clear* place of its list, its symbol's own place first, and is kept
    there. It never goes onto another text, a cable mark's and a strip's included, so no second text moves for it; only a
-   wire's number slides along its wire. With no clear place it stays, and the checks name it (EW-CORE-070, -075, -076).
+   wire's number slides along its wire. A place across a wire is not clear, and the count and cost of §5.3
+   choose none for a held text: with no clear place it stays, and the checks name it (EW-CORE-070, -075, -076).
    What covered a text before the edit is no cause: the page is as the person left it. Over a text that did not move a
    wire is the same one where it runs along its old line, so a wire split by a node covers nothing new, and one drawn
    over the text another way is set on it anew.

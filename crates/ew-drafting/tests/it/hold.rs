@@ -750,3 +750,45 @@ fn a_plan_through_a_tag_that_can_step_aside_is_judged_with_it_aside() {
     let arranged = arrange(&held_page, Scope::Page, &[]);
     assert!(arranged.plan.after.counts.across_texts == 0);
 }
+
+/// The one repair round of the placer (§5.3) moves a free text aside for one that found no clear place, and never a kept
+/// one: K1's tag stands where K2's has its only place.
+#[test]
+fn a_kept_text_makes_no_room_for_another() {
+    let mut b = Page::new(40, 30);
+    let k1 = b.part("K1", p(10, 10), (p(-1, 0), p(1, 4)), &[("1", p(0, 0), Side::Up)]);
+    let k2 = b.part("K2", p(15, 10), (p(-1, 0), p(1, 4)), &[("1", p(0, 0), Side::Up)]);
+    let y = s(1);
+    let one = text(&mut b, k1, 0, LabelKind::Tag, Pt::new(s(1) + LABEL_CLEAR, y), TAG);
+    let two = text(
+        &mut b,
+        k2,
+        1,
+        LabelKind::Tag,
+        Pt::new(-s(1) - LABEL_CLEAR - TAG.0, y),
+        TAG,
+    );
+    // Texts on every other place of K2's tag.
+    let (x0, x1, top) = (s(11), s(14), s(10) + y);
+    for (i, (from, to)) in [
+        (Pt::new(x0, 0), Pt::new(s(30), top - 1)),
+        (Pt::new(x0, top + TAG.1 + 1), Pt::new(x1, s(30))),
+        (Pt::new(x0, s(14) + 1), Pt::new(s(30), s(30))),
+        (Pt::new(s(16) + 1, 0), Pt::new(s(30), s(30))),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        b.page.fixed_texts.push(FixedText {
+            owner: id(&format!("f{i}")),
+            rect: Rect::new(from, to),
+        });
+    }
+    let own = Rect::sized(p(10, 10).plus(Pt::new(s(1) + LABEL_CLEAR, y)), TAG);
+    let free = settle_labels(&b.page);
+    assert_ne!(find(&free, one).rect, own);
+    assert!(!find(&free, one).rect.overlaps(find(&free, two).rect));
+    let label = b.page.labels.iter_mut().find(|l| l.id == one);
+    label.expect("a label").kept = Some(own.moved(Pt::default().minus(p(10, 10))));
+    assert_eq!(find(&settle_labels(&b.page), one).rect, own);
+}
