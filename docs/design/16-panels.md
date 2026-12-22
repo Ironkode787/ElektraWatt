@@ -570,10 +570,11 @@ toast and logs it; at most three toasts show, a toast of a visible key replaces 
 toast says where the step now stands, and the hint it overtook goes), except that a joining one, a sentence more of the
 same step, adds its sentences to the toast of its key the same action said (and its offers where it has room for them;
 Keep follows Undo to the step as it stands, a fitted paste folding its routes into it): the interruption points a paste
-continues stand in the paste's toast. What a paste, a duplicate, a macro or a copy of pages left unbound (work a person
-lost) is said last in the action, in a toast of its own in the warning tone, so it stands above what the action made
-and is read first: its first few things and how many more, with Show all opening the log, which holds them all, and
-Undo; each lasts 8 s on the window's
+continues stand in the paste's toast. Work a person lost (what a paste, a duplicate, a macro or a copy of pages left
+unbound; a typed length, a tube or a number of one's own that a tube could not keep,
+[11](11-concepts-rules.md) §2.4 rule 9) is said last in the action, whatever ran the command (a tool, a key, a menu, a
+card or a script), in a toast of its own in the warning tone, so it stands above what the action made and is read first:
+its first few things and how many more, with Show all opening the log, which holds them all, and Undo; each lasts 8 s on the window's
 clock, and the log holds the session's last 100 notifications, newest first, opened from the `Notifications <n>` field
 (§3.6) and View ▸ Notifications. Undo stays usable while the step it undoes is the next undo step of the same project
 session; closing the project removes the visible toasts and expires their Undo; Open stays usable while the exported

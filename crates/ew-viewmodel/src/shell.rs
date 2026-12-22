@@ -1398,7 +1398,7 @@ impl ShellModel {
         self.lens_mut::<schematic::State>().after_commit();
         // Draw sensor…'s next sensor on the pointer once the one before it is placed.
         self.lens_mut::<fluid::State>().next_sensor();
-        // What a paste, a macro or a copy of pages left unbound, last: its toast stands above what the action made.
+        // The work the action lost, last: its toast stands above what the action made.
         self.say_lost();
         // A finished text edit returns to Select, the selection kept.
         self.lens_mut::<schematic::State>().after_text_edit();
@@ -2043,13 +2043,10 @@ impl Whole {
             },
             _ => None,
         };
-        self.took_notices(
-            result
-                .as_ref()
-                .ok()
-                .and_then(|r| r.last())
-                .map_or(&[], |r| r.outcome.notices.as_slice()),
-        );
+        self.took_notices(&[]);
+        for r in result.iter().flatten() {
+            self.took_notices(&r.outcome.notices);
+        }
         let outcome = match result {
             Ok(receipts) => {
                 if let Some(primary) = receipts.last().and_then(|r| r.outcome.primary) {

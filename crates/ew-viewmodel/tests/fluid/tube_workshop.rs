@@ -9,6 +9,7 @@ use crate::common;
 
 use common::{Tmp, at, done, failed, tables, toast};
 use ew_viewmodel::navigators::NavKind;
+use ew_viewmodel::notifications::NoteTone;
 use ew_viewmodel::shell::fluid::dialogs::FluidDialog;
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
 use serde_json::json;
@@ -64,6 +65,109 @@ fn cells(s: &ShellModel, key: &str) -> Vec<String> {
         .expect("the tube table");
     let c = table.columns.iter().position(|c| c.key == key).expect(key);
     table.nodes.iter().map(|n| n.cells[c].clone()).collect()
+}
+
+/// Sets the typed length of tube line `line`, in metres.
+fn typed(s: &mut ShellModel, line: &str, metres: i64) {
+    done(
+        s,
+        "command.run",
+        json!({"cmd": "fields.set", "params": {"kind": "connection", "targets": [line],
+            "path": "tube_length", "value": metres * 1_000_000_000}}),
+    );
+}
+
+/// The lines of the page on show that `before` does not hold.
+fn drawn_since(s: &ShellModel, before: &[String]) -> Vec<String> {
+    let ids = tables(s).connections.iter().map(|c| c.id.to_string()).collect::<Vec<_>>();
+    ids.into_iter().filter(|c| !before.contains(c)).collect()
+}
+
+/// The last step took the typed length of a tube, `metres` long, off: said in a toast of its own in the warning tone, the
+/// newest, with Undo, and kept in the notifications log.
+fn says_the_length_off(s: &ShellModel, metres: i64, after: &str) {
+    let visible = s.notifications().visible();
+    let lost = visible.last().unwrap_or_else(|| panic!("a toast {after}"));
+    assert_eq!(lost.tone(), NoteTone::Warning, "{after}: {lost:?}");
+    let words = format!(", {metres} m, holds no longer and is taken off");
+    assert!(
+        lost.text.starts_with("The typed length of tube 201.") && lost.text.contains(&words),
+        "{after}: {}",
+        lost.text
+    );
+    assert!(lost.actions().contains(&"undo"), "{after}: {:?}", lost.actions());
+}
+
+/// Rule 9: whatever takes a typed length off says so where a person sees it: a tee drawn with the Tube tool, a half of a
+/// tube deleted with Del, and a second target placed with the interruption-point tool.
+#[test]
+fn a_typed_length_taken_off_is_said_in_the_window() {
+    let tmp = Tmp::new("tube-length-off");
+    let (mut s, ports) = two_controls(&tmp);
+    done(&mut s, "tool.fluid_line", json!({"tube": "EW-GEN-TUB-6"}));
+    click(&mut s, ports[1]);
+    click(&mut s, ports[2]);
+    let whole = drawn_since(&s, &[]);
+    let [line] = whole.as_slice() else {
+        panic!("one tube: {whole:?}")
+    };
+    typed(&mut s, line, 4);
+    let route = tables(&s).connections[0].polyline.clone();
+    // The branch leaves the tube in the middle of its longest run, at a grid point.
+    let run = route
+        .windows(2)
+        .max_by_key(|w| (w[0].0 - w[1].0).abs() + (w[0].1 - w[1].1).abs())
+        .expect("a run");
+    let middle = {
+        let sn = &s.canvas().unwrap().page().snapper;
+        let on_grid = |p: i64| sn.page_of_index(sn.grid_index_of(p));
+        (on_grid((run[0].0 + run[1].0) / 2), on_grid((run[0].1 + run[1].1) / 2))
+    };
+    done(&mut s, "tool.fluid_line", json!({}));
+    click(&mut s, middle);
+    click(&mut s, ports[3]);
+    assert_eq!(tables(&s).connections.len(), 3, "a tee");
+    says_the_length_off(&s, 4, "a tee drawn");
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "ui.dismiss", json!({}));
+
+    // A tube through a pair on the page: Del of one line, then a second target.
+    let before = drawn_since(&s, &[]);
+    done(&mut s, "tool.ip", json!({}));
+    done(&mut s, "ip.name", json!({"text": "P"}));
+    let mut points = Vec::new();
+    for (k, direction) in [((60, 20), "source"), ((60, 40), "target")] {
+        done(&mut s, "tool.ip_direction", json!({ "direction": direction }));
+        let sn = &s.canvas().unwrap().page().snapper;
+        points.push((sn.page_of_index(k.0), sn.page_of_index(k.1)));
+        click(&mut s, points[points.len() - 1]);
+    }
+    done(&mut s, "tool.fluid_line", json!({}));
+    for (a, b) in [(ports[0], points[0]), (points[1], ports[3])] {
+        click(&mut s, a);
+        click(&mut s, b);
+    }
+    done(&mut s, "tool.select", json!({}));
+    let halves = drawn_since(&s, &before);
+    assert_eq!(halves.len(), 2, "{halves:?}");
+    typed(&mut s, &halves[0], 7);
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "select.set", json!({"ids": [halves[0]]}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    says_the_length_off(&s, 7, "a half deleted");
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "ui.dismiss", json!({}));
+
+    done(&mut s, "tool.ip", json!({}));
+    done(&mut s, "ip.name", json!({"text": "P"}));
+    done(&mut s, "tool.ip_direction", json!({"direction": "target"}));
+    let sn = &s.canvas().unwrap().page().snapper;
+    let second = (sn.page_of_index(60), sn.page_of_index(60));
+    click(&mut s, second);
+    says_the_length_off(&s, 7, "a second target");
+    done(&mut s, "notifications.show", json!({"on": true}));
+    assert!(s.notifications().popup_open());
+    s.shutdown();
 }
 
 /// Rules 1 to 3: in a project that names no default tube the Tube tool's list opens by itself and its field reads No

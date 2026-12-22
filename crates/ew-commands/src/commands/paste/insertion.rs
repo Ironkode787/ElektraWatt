@@ -1348,12 +1348,18 @@ fn unbound_notice(tx: &TxBuilder<'_>, unbound: &[(Kind, Uuid, End)]) -> Text {
     text!("notice-paste-unbound-many", list)
 }
 
-/// Whether `notice` says what a paste, a macro or a copy of pages left unbound: work a person lost, which the window
-/// says first, in the warning tone, and never cuts away (doc 16 §4).
+/// Whether `notice` says that work a person did is lost, which the window says first, in the warning tone, and never
+/// cuts away, whatever the command (doc 16 §4): what a paste, a macro or a copy of pages left unbound, and a typed
+/// length, a tube or a number of one's own that a tube could not keep (doc 11 §2.4 rule 9).
 pub fn lost_work(notice: &Text) -> bool {
     matches!(
         notice.key(),
-        "notice-paste-unbound" | "notice-paste-unbound-unnamed" | "notice-paste-unbound-many"
+        "notice-paste-unbound"
+            | "notice-paste-unbound-unnamed"
+            | "notice-paste-unbound-many"
+            | "notice-tube-length-off"
+            | "notice-tube-size-off"
+            | "notice-tube-number-off"
     )
 }
 

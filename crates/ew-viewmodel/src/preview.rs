@@ -247,8 +247,8 @@ impl PreviewNotice {
         }
     }
 
-    /// Whether the pane shows it whole, wrapped, never cut to its row: what a paste, a macro or a copy of pages leaves
-    /// unbound ([`ew_api::lost_work`]), which a person reads before Apply.
+    /// Whether the pane shows it whole, wrapped, never cut to its row: the work the command loses
+    /// ([`ew_api::lost_work`]), which a person reads before Apply.
     pub fn whole(&self) -> bool {
         ew_api::lost_work(&self.words)
     }

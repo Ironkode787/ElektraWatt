@@ -1041,30 +1041,51 @@ impl Frame {
 const LOST_FEW: usize = 3;
 
 impl Whole {
-    /// Keeps the notices of the command just committed: what it left unbound ([`ew_api::lost_work`]) for its own toast
-    /// at the end of the action ([`Self::say_lost`]; a later commit of the action, a fitted paste's routes, keeps it),
-    /// the rest in the window's words for the toasts that say them.
+    /// Keeps the notices of the command just committed, whatever ran it: the work it lost ([`ew_api::lost_work`]) for
+    /// its own toast at the end of the action ([`Self::say_lost`]; a later commit of the action, a fitted paste's
+    /// routes, keeps it), the rest in the window's words for the toasts that say them.
     pub(super) fn took_notices(&mut self, notices: &[ew_api::Text]) {
         let (lost, said): (Vec<&ew_api::Text>, Vec<&ew_api::Text>) =
             notices.iter().partition(|n| ew_api::lost_work(n));
-        if let Some(lost) = lost.first() {
-            self.tools.commit_lost = Some((*lost).clone());
+        for lost in lost {
+            if !self.tools.commit_lost.contains(lost) {
+                self.tools.commit_lost.push(lost.clone());
+            }
         }
         self.tools.commit_notices = said.into_iter().map(rejected_words).collect();
     }
 
-    /// What the action's paste, duplicate, macro or copy of pages left unbound, as a toast of its own in the warning
-    /// tone, said last so that it stands above what the action made and is read first: the first few things and how
-    /// many more, with Show all opening the log, which holds them all; with Undo of the step.
+    /// The work the action lost (what a paste, duplicate, macro or copy of pages left unbound, what a tube could not
+    /// keep), as a toast of its own in the warning tone, said last so that it stands above what the action made and is
+    /// read first: the first few things and how many more, with Show all opening the log, which holds them all; with
+    /// Undo of the step.
     pub(super) fn say_lost(&mut self) {
-        let Some(lost) = self.tools.commit_lost.take() else {
+        let lost = std::mem::take(&mut self.tools.commit_lost);
+        if lost.is_empty() {
             return;
-        };
+        }
         let more = |n: usize| -> ew_api::TextArg {
             strings::keyed(key!("note-list-more"), vec![n.to_string().into()]).into()
         };
-        let whole = strings::sentence(&rejected_words(&lost));
-        let brief = strings::sentence(&rejected_words(&lost.with_lists_cut(LOST_FEW, &more)));
+        let sentences = |lost: &[ew_api::Text]| -> Vec<String> {
+            let words = lost.iter().map(|l| strings::sentence(&rejected_words(l)));
+            words.collect()
+        };
+        let whole = sentences(&lost).join(" ");
+        let few: Vec<ew_api::Text> = lost
+            .iter()
+            .take(LOST_FEW)
+            .map(|l| l.with_lists_cut(LOST_FEW, &more))
+            .collect();
+        let mut brief = sentences(&few);
+        if lost.len() > LOST_FEW {
+            let rest = (lost.len() - LOST_FEW).to_string();
+            brief.push(strings::sentence(&strings::format(
+                key!("note-list-more"),
+                &[&rest],
+            )));
+        }
+        let brief = brief.join(" ");
         let show_all = (brief != whole).then(|| {
             crate::notifications::Offer::steps(
                 "show_all",

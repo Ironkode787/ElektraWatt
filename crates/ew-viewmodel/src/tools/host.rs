@@ -218,9 +218,9 @@ pub(crate) struct ToolHost {
     /// The notices of the last command the shell committed (`Outcome::notices`, in the window's words): what a paste
     /// did besides (the wires it removed), which its toast says.
     pub commit_notices: Vec<String>,
-    /// What a committed paste, macro or copy of pages left unbound ([`ew_api::lost_work`]), until the end of the action
-    /// says it in a toast of its own (`Whole::say_lost`).
-    pub commit_lost: Option<ew_api::Text>,
+    /// The work the action's commits lost ([`ew_api::lost_work`]), until its end says it in a toast of its own
+    /// (`Whole::say_lost`).
+    pub commit_lost: Vec<ew_api::Text>,
     /// The last committed interruption point's name and direction, kept across tools.
     pub ip_memory: IpMemory,
     /// `tool.black_box` is choosing: a row that is no black box is refused. The picker's, before the tool exists.
