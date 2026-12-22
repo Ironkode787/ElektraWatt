@@ -355,6 +355,27 @@ fn and_tags(tags: impl IntoIterator<Item = String>) -> crate::TextArg {
     ))
 }
 
+/// `name` with the next free number, for a medium made after the one of that name ("Compressed air 2", after it 3): one
+/// number in every language of the name, with which no medium of the project has it in any of them.
+fn next_medium_name(q: &Q, name: &ew_mltext::MlText) -> ew_mltext::MlText {
+    fn texts(name: &ew_mltext::MlText) -> impl Iterator<Item = &str> {
+        let own = name.languages().filter_map(|l| name.get(l));
+        name.as_neutral().into_iter().chain(own)
+    }
+    fn split(name: &str) -> (&str, u32) {
+        let numbered = name.rsplit_once(' ');
+        let numbered = numbered.and_then(|(base, n)| Some((base, n.parse().ok()?)));
+        numbered.unwrap_or((name, 1))
+    }
+    let media = q.table::<ew_schema::Medium>();
+    let taken: BTreeSet<&str> = media.iter().flat_map(|(_, m)| texts(&m.name)).collect();
+    let after = texts(name).map(|t| split(t).1).max().unwrap_or(1);
+    (after.saturating_add(1)..)
+        .map(|n| ew_derive::map_ml(name, |t| format!("{} {n}", split(t).0)))
+        .find(|m| !texts(m).any(|t| taken.contains(t)))
+        .unwrap_or_else(|| name.clone())
+}
+
 /// The Pressure row of a medium that several supplies give says where else its pressure changes, and on the sheet of
 /// one of these supplies (`device`) it offers that supply a medium of its own (doc 11 §7). A tube, or a silencer at the
 /// end of one, only passes the medium on: its row names every supply.
@@ -583,8 +604,8 @@ impl Session {
     }
 
     /// The command that gives the supply `device` a medium of its own (`fluid.medium.edit {set, at}`): with the values
-    /// of the medium it gives now, and the pressure `p_nom` where one is given; `None` for a device that is no supply or
-    /// gives no medium.
+    /// of the medium it gives now, its name with the next free number ("Compressed air 2"), and the pressure `p_nom`
+    /// where one is given; `None` for a device that is no supply or gives no medium.
     pub fn own_medium(&self, device: Uuid, p_nom: Option<ew_units::Dec3>) -> Option<EditMedium> {
         let q = self.query();
         let (function, idx) = source_port(&q, Id::from_uuid(device))?;
@@ -594,7 +615,7 @@ impl Session {
         };
         let m = q.table::<ew_schema::Medium>().get(key.root())?.clone();
         let set = MediumParam {
-            name: m.name.clone(),
+            name: next_medium_name(&q, &m.name),
             code: m.code.clone(),
             discipline: m.discipline.clone(),
             p_nom: p_nom.unwrap_or(m.p_nom),

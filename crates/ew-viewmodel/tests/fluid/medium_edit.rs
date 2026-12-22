@@ -203,11 +203,18 @@ fn a_pressure_typed_at_one_of_two_supplies_says_so_and_offers_a_medium_of_its_ow
     );
     assert_eq!(
         row(&s, "device/derived.medium").as_deref(),
-        Some("Compressed air, 4 bar")
+        Some("Compressed air 2, 4 bar")
     );
     assert_eq!(said(&s), (None, None), "its own alone");
     assert_eq!(cells(&mut s, NavKind::Actuators, "pressure"), ["6", "6"]);
     assert_eq!(cells(&mut s, NavKind::Media, "p_nom"), ["6 bar", "4 bar"]);
+    // No two media read alike, and the new one's name is typed as any.
+    let names = cells(&mut s, NavKind::Media, "medium");
+    assert_eq!(names, ["Compressed air", "Compressed air 2"]);
+    done(&mut s, "props.set", json!({"row": "medium/name", "value": "Clamping air"}));
+    let names = cells(&mut s, NavKind::Media, "medium");
+    assert!(names.contains(&"Clamping air".to_owned()), "{names:?}");
+    done(&mut s, "edit.undo", json!({}));
     // One step: taken back, the two supplies share the medium as before anything was typed.
     done(&mut s, "edit.undo", json!({}));
     done(&mut s, "select.set", json!({"refs": ["tag:-201X8"]}));

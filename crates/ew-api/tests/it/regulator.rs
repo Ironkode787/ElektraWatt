@@ -282,6 +282,36 @@ fn a_regulator_and_a_cylinder_together_have_no_duty_row() {
     assert!(duty(&[one, two]).contains(&"device/duty.cycles".to_owned()));
 }
 
+/// A medium made for one supply alone from the one it gave (New medium) has its name with the next free number, the same
+/// in each language, and its other values.
+#[test]
+fn a_medium_of_its_own_has_the_old_name_with_the_next_free_number() {
+    let mut s = sample();
+    let supply = device(&s, "-201X1");
+    let at = json!([{"function": function(&s, supply).to_string(), "idx": 0}]);
+    let mut own = |name: Value| {
+        let set = json!({"name": name, "p_nom": "6", "colour": ["BU"]});
+        run(&mut s, "fluid.medium.edit", json!({"set": set, "at": at}));
+        let made = s.own_medium(supply, None).expect("a supply with a medium");
+        let made = made.set.expect("its values");
+        assert_eq!(made.p_nom.to_string(), "6");
+        assert!(made.colour.is_some());
+        serde_json::to_value(made.name).unwrap()
+    };
+    assert_eq!(
+        own(json!({"en-GB": "Machine air", "nl-NL": "Machinelucht"})),
+        json!({"en-GB": "Machine air 2", "nl-NL": "Machinelucht 2"})
+    );
+    // 2 is free in English alone.
+    own(json!("Machinelucht 2"));
+    assert_eq!(
+        own(json!({"en-GB": "Machine air", "nl-NL": "Machinelucht"})),
+        json!({"en-GB": "Machine air 3", "nl-NL": "Machinelucht 3"})
+    );
+    // A name that ends in a number counts on from it.
+    assert_eq!(own(json!("Machine air 3")), json!("Machine air 4"));
+}
+
 /// An air supply without a medium is named once, and no longer once it has one.
 #[test]
 fn an_air_supply_without_a_medium_is_named() {

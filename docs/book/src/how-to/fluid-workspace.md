@@ -64,7 +64,8 @@ The Fluid workspace shows the pneumatics beside the page:
    it in the medium's row in the Medium table, where its name is typed as well; **Columns** there offers its **Kind**.
    It is the medium's pressure, so it changes for every supply that gives that medium: the line under the pressure names
    the other supplies, and a message says whose circuits changed. **New medium** beside the pressure, or in that message,
-   gives this supply a medium of its own with the pressure you typed, and the others keep theirs. **None** in the
+   gives this supply a medium of its own with the pressure you typed, and the others keep theirs. It is named after the
+   other, as **Compressed air 2**; type a better name in its topic **Medium** or in the Medium table. **None** in the
    supply's Medium row takes the medium off. The tube its lines take when they have none of their own is its **Default
    tube**, in the topic **Medium** of the supply's Properties and in the Medium table.
 5. Behind a pressure regulator the pressure is the regulator's: select it and type its **Set pressure (bar)** in

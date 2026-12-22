@@ -603,7 +603,8 @@ Vacuum, Hydraulic) being a column offered under Columns, in the window and in th
 medium. Where several do, nothing changes in silence: the line under Pressure names the other supplies ("Also for
 -201X1: the pressure changes there too."), on a tube every supply, and the toast says whose circuits changed ("The
 circuits of -201X1 and -201X8 now have Compressed air, 4 bar."), from the Medium table too. On a supply's sheet the row
-and the toast offer **New medium** (`fluid.medium_own`): this supply gives a medium of its own, with the other's values
+and the toast offer **New medium** (`fluid.medium_own`): this supply gives a medium of its own, named after the other
+with the next free number ("Compressed air 2", "Perslucht 2"; no two media look alike in a list), with the other's values
 and the pressure just typed, which is taken back at the other supplies, one undo step; with nothing typed the medium is
 made first and its Pressure opens.
 
