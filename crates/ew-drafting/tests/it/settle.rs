@@ -347,6 +347,94 @@ fn a_cable_marks_type_stands_before_its_line_and_its_tag_after_it() {
     assert_eq!((t.rank, k.rank), (0, 0));
 }
 
+/// A short run between a sensor and its terminal, marked again: a pin's text and a caption stand over the bar on both
+/// sides, and under the bar's ends runs the wire. A tag whose mark prints no type stands beside the wire under the bar,
+/// right of it, else left; where a type stands there, the tag does not take its place.
+#[test]
+fn a_marks_tag_without_a_type_stands_under_the_bar_too() {
+    let run = |right: bool, typed: bool| {
+        let mut b = Page::new(60, 40);
+        let (a, c) = (b.junction("a", p(20, 5)), b.junction("c", p(20, 35)));
+        let w = b.wire("w", a, c, &[p(20, 5), p(20, 35)]);
+        let bar = Rect::new(Pt::new(s(20) - 8, s(20)), Pt::new(s(20) + 8, s(20)));
+        let m = b.mark("W1", bar, true, &[w]);
+        let over = |x0, x1| Rect::new(Pt::new(x0, s(20) - 20), Pt::new(x1, s(20) - 1));
+        let mut taken = vec![over(s(10), bar.x0 - 2), over(bar.x1 + 2, s(30))];
+        if !right {
+            taken.push(Rect::new(Pt::new(bar.x1 + 2, s(20) + 2), p(30, 22)));
+        }
+        for (i, rect) in taken.into_iter().enumerate() {
+            b.page.fixed_texts.push(FixedText {
+                owner: id(&format!("t{i}")),
+                rect,
+            });
+        }
+        let mut label = |n, kind| b.label(Owner::Mark(m), n, kind, TAG, Places::At(Vec::new()));
+        let tag = label(0, LabelKind::CableTag);
+        let kind = typed.then(|| label(1, LabelKind::CableType));
+        let settled = settle_labels(&b.page);
+        assert!(apart(&settled), "{settled:?}");
+        (
+            find(&settled, tag).rect,
+            kind.map(|k| find(&settled, k).rect),
+            bar,
+        )
+    };
+    let (tag, _, bar) = run(true, false);
+    assert!(tag.x0 > bar.x1 && tag.y0 > bar.y1, "{tag:?}");
+    let (tag, _, bar) = run(false, false);
+    assert!(tag.x1 < bar.x0 && tag.y0 > bar.y1, "{tag:?}");
+    let (tag, kind, bar) = run(true, true);
+    let kind = kind.expect("the type");
+    assert!(kind.x0 > bar.x1 && kind.y0 > bar.y1, "{kind:?}");
+    assert!(
+        tag.x0 < bar.x1 && tag.x1 > bar.x0,
+        "over or under the bar as before: {tag:?}"
+    );
+}
+
+/// The first mark of a sensor's lead: its tag and the symbol's tag stand left of the bar, the next sensor's tag under it
+/// on the right, and the last core's name over its end. The type stands over the bar past that name, a step further out
+/// for a longer one.
+#[test]
+fn a_marks_type_stands_past_the_last_cores_name() {
+    let past = |name: i32| {
+        let mut b = Page::new(60, 40);
+        let wires = [("w1", 20), ("w2", 24)].map(|(n, x)| {
+            let a = b.junction(&format!("{n}a"), p(x, 5));
+            let c = b.junction(&format!("{n}c"), p(x, 35));
+            b.wire(n, a, c, &[p(x, 5), p(x, 35)])
+        });
+        let bar = Rect::new(Pt::new(s(20) - 8, s(20)), Pt::new(s(24) + 8, s(20)));
+        let m = b.mark("W1", bar, true, &wires);
+        let core = Rect::new(Pt::new(bar.x1 + 1, s(20) - 12), Pt::new(bar.x1 + name, s(20) - 2));
+        let taken = [
+            core,
+            Rect::new(p(10, 18), Pt::new(bar.x0 - 2, s(22))),
+            Rect::new(Pt::new(bar.x1 + 30, s(20) + 2), p(40, 22)),
+            Rect::new(Pt::new(s(20) + 2, s(20) + 2), Pt::new(s(24) - 2, s(22))),
+        ];
+        for (i, rect) in taken.into_iter().enumerate() {
+            b.page.fixed_texts.push(FixedText {
+                owner: id(&format!("t{i}")),
+                rect,
+            });
+        }
+        let kind = b.label(
+            Owner::Mark(m),
+            1,
+            LabelKind::CableType,
+            (40, 10),
+            Places::At(Vec::new()),
+        );
+        let r = find(&settle_labels(&b.page), kind).rect;
+        assert!(r.y1 < bar.y0 && r.x0 >= core.x1 + LABEL_CLEAR, "{name}: {r:?}");
+        r.x0 - bar.x1
+    };
+    let (short, long) = (past(16), past(30));
+    assert_eq!(long - short, s(1));
+}
+
 /// A tag whose author's place leaves the drawing area is moved in to stand clear of the frame's line, as a text beside
 /// a line does, not flush against it.
 #[test]

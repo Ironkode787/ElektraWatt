@@ -412,8 +412,9 @@ fn mark_places(ground: &Ground<'_>, unit: &Unit, mark: MarkId) -> Vec<Rect> {
     .unwrap_or((0, 0));
     if m.horizontal {
         let (before, after) = (l.x0 - g - w, l.x1 + g);
+        let under = c.y + half(g);
         if tag {
-            vec![
+            let mut out = vec![
                 bx(after, c.y - half(h), size),
                 bx(after, c.y - half(g) - h, size),
                 bx(before, c.y - half(g) - h, size),
@@ -421,16 +422,24 @@ fn mark_places(ground: &Ground<'_>, unit: &Unit, mark: MarkId) -> Vec<Rect> {
                 bx(l.x1 - w, l.y1 + g, size),
                 bx(l.x0, l.y0 - g - h, size),
                 bx(l.x0, l.y1 + g, size),
-            ]
+            ];
+            // The type's places beside the bar, where the mark prints none.
+            if other == (0, 0) {
+                out.extend([bx(after, under, size), bx(before, under, size)]);
+            }
+            out
         } else {
             vec![
                 bx(before, c.y - half(h), size),
-                bx(after, c.y + half(g), size),
-                bx(before, c.y + half(g), size),
+                bx(after, under, size),
+                bx(before, under, size),
                 bx(l.x0, l.y1 + g, size),
                 bx(l.x0, l.y0 - g - h, size),
                 bx(l.x1 - w, l.y1 + g, size),
                 bx(l.x1 - w, l.y0 - g - h, size),
+                // Past the last core's name, which stands over the bar's end.
+                bx(after + TICKS_PER_STEP, c.y - half(g) - h, size),
+                bx(after + 2 * TICKS_PER_STEP, c.y - half(g) - h, size),
             ]
         }
     } else if tag {
