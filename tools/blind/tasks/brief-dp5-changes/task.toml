@@ -1,0 +1,26 @@
+# A persona brief of M5's deep round (plan section 7, step 4a, job 5): persona `eplan-maintainer`, picture-only, on a
+# copy of the sample. `check-brief brief-dp5-changes` proves it runnable by replaying `solution.uiscript` and deciding
+# `acceptance.toml` on its exports.
+kind = "brief"
+grade = 3
+version = 1
+turn_budget = 180
+senses = ["text", "visual"]
+requires = [
+    "part: EW-GEN-CYL-3",
+    "part: EW-GEN-CYS-1",
+    "part: EW-GEN-MCB-1",
+    "action: fluid.drive",
+    "action: fluid.plug_sensor",
+    "action: edit.move_to_page",
+    "action: parts.own",
+    "action: part.replace",
+    "action: pages.renumber",
+    "action: layout.route",
+    "action: lists.export",
+    "action: file.export_pdf",
+]
+areas = ["pneumatics", "sensors", "move to page", "own part", "replace part", "renumber", "check", "lists", "comparing two states", "save and export"]
+task_id = "DP5"
+rounds = ["M5"]
+start = "sample"

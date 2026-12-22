@@ -1,0 +1,176 @@
+# The acceptance list of the deep round's change job. `check-brief` decides each item on the reference solution, `stop`
+# on the tester's saved project and exports. The hard items are the four changes (A1 to A6), what must not have moved
+# (A7 to A11), the check and the deliveries (A12 to A15); the soft items are how the changes read on the pages and the
+# tester's account of the differences, which the reviewer judges from the pictures, the files and the hand-back.
+#
+# "Nothing else moved" is decided on a chosen set of the sample's facts: the tags, parts and cells of the devices of the
+# pages 101 and 103, the numbers and ends of wires of the pages 101 to 104, the numbers, ends and lengths of the
+# pneumatics page's first eight tubes (under the page's new number), and the inputs of the four old sensors.
+# No api_v1 view holds where a text stands, so A9 leaves the kept text places to the reviewer: the job edits the pages
+# 102, 104 and 201 alone, so the files of all other pages are the start project's, byte for byte. In the run's work
+# folder, `git diff --no-index --stat <the repository>/fixtures/sample/sample.ew/pages project/pages` names three files
+# for the reference solution; a fourth is a page the tester had no business on.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "The third valve of the valve terminal drives a cylinder of its own, the same part as the other two."
+how = "connections"
+query = "SELECT v.target_tag FROM api_v1_valve_position v JOIN api_v1_device d ON d.tag = v.target_tag WHERE v.position = 3 AND d.part_number = 'EW-GEN-CYL-3'"
+expect = "== 1"
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "Four cylinder sensors are plugged into the valve terminal: the ejector's two and the new cylinder's two."
+how = "connections"
+query = "SELECT DISTINCT c.target FROM api_v1_plc_channel c JOIN api_v1_function s ON s.device_tag = c.target AND s.fndef = 'ew.fn.cylinder-sensor' WHERE c.kind = 'DI' AND c.station IN (SELECT module_tag FROM api_v1_valve_position)"
+expect = "== 4"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "The new cylinder's two tubes run from the third valve to it and are 3 m long."
+how = "connections"
+query = "SELECT l.id FROM api_v1_fluid_line l JOIN api_v1_valve_position v ON v.position = 3 AND v.valve_tag IN (l.from_tag, l.to_tag) AND v.target_tag IN (l.from_tag, l.to_tag) WHERE l.length_nm = 3000000000"
+expect = "== 2"
+
+[[item]]
+id = "A4"
+kind = "hard"
+what = "The motor's lamp is on page 104 and still wired to the contactor's contact and to 0 V."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag FROM api_v1_wire) SELECT d.tag FROM api_v1_device d JOIN w q ON q.b = d.tag AND q.a = '-102Q1' AND q.ap = '14' JOIN w x ON x.b = d.tag AND x.a = '-X1021:7' WHERE d.letter = 'E' AND d.main_folio = '104'"
+expect = "== 1"
+
+[[item]]
+id = "A5"
+kind = "hard"
+what = "The breaker -102F1 stands where it stood and has a part of the tester's own."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE tag = '-102F1' AND main_folio = '102' AND has_part = 1 AND part_number NOT LIKE 'EW-GEN-%'"
+expect = "== 1"
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "The pneumatics page is 210, and the valve terminal and its cylinders are named after it."
+how = "pages"
+query = "SELECT d.tag FROM api_v1_device d WHERE d.main_folio = '210' AND (d.tag IN (SELECT module_tag FROM api_v1_valve_position) OR d.tag IN (SELECT target_tag FROM api_v1_valve_position)) AND d.tag LIKE '-210%'"
+expect = ">= 4"
+
+[[item]]
+id = "A7"
+kind = "hard"
+what = "The clamp and the ejector are as they were: on the first two valves, with their texts."
+how = "connections"
+query = "SELECT v.position FROM api_v1_valve_position v JOIN api_v1_device d ON d.tag = v.target_tag WHERE (v.position = 1 AND d.function_text = 'Clamp') OR (v.position = 2 AND d.function_text = 'Eject')"
+expect = "== 2"
+
+[[item]]
+id = "A8"
+kind = "hard"
+what = "The eight tubes of the clamp and the ejector keep their order, their ends and their lengths; only the page's number in front is new."
+how = "connections"
+query = "SELECT tag FROM api_v1_fluid_line WHERE (tag, from_tag, to_tag, length_nm) IN (VALUES ('210.1', '-210K1-Q1', '-210X4', 500000000), ('210.2', '-210X4', '-210M1', 2500000000), ('210.3', '-210K1-Q1', '-210X5', 500000000), ('210.4', '-210X5', '-210M1', 2500000000), ('210.5', '-210K1-Q2', '-210X6', 500000000), ('210.6', '-210X6', '-210M2', 3000000000), ('210.7', '-210K1-Q2', '-210X7', 500000000), ('210.8', '-210X7', '-210M2', 3000000000))"
+expect = "== 8"
+
+# The query decides tags, parts and cells; the reviewer decides the text places by the files of the pages (above).
+[[item]]
+id = "A9"
+kind = "hard"
+what = "On the pages 101 and 103, which no change touches, every device has its tag, its part and its place, and the texts stand where they stood."
+how = "pages, bom, handback"
+query = "SELECT tag FROM api_v1_device WHERE (tag, part_number, main_folio, main_cell) IN (VALUES ('-101Q1', 'EW-GEN-SW-3', '101', 'B4'), ('-101F1', 'EW-GEN-MCB-4', '101', 'E8'), ('-101G1', 'EW-GEN-PSU-1', '101', 'G8'), ('-101W2', 'EW-GEN-EST-6', '101', 'C6'), ('-103F1', 'EW-GEN-MCB-3', '103', 'C2'), ('-103W2', 'EW-GEN-EST-6', '103', 'G5'), ('-103M1', 'EW-GEN-MOT-1', '103', 'H3')) OR (tag, main_folio, main_cell) IN (VALUES ('-X1011', '101', 'B2'), ('-X1031', '103', 'F4'))"
+expect = "== 9"
+
+[[item]]
+id = "A10"
+kind = "hard"
+what = "The wires of the supply, the control circuit, the motor and the other lamps keep their numbers between the same two devices."
+how = "connections"
+query = "SELECT number FROM api_v1_wire WHERE (number, from_tag, to_tag) IN (VALUES ('101.1', '-X1011:L1', '-101Q1'), ('101.6', '-101Q1', '-101F1'), ('101.13', '-101F1', '-101G1'), ('101.16', '-101G1', '-102F1'), ('102.1', '-102F1', '-X1021:1'), ('102.2', '-X1021:1', '-102S2'), ('102.7', '-102Q1', '-102Q1'), ('103.1', '-103F1', '-102Q1'), ('103.2', '-102Q1', '-X1031:U'), ('103.8', '-X1031:SH', '-103W2'), ('104.2', '-104A1-A2', '-104E1'), ('104.6', '-104A1-A2', '-104E2'))"
+expect = "== 12"
+
+[[item]]
+id = "A11"
+kind = "hard"
+what = "The four old sensors report on the inputs they had."
+how = "connections"
+query = "SELECT address FROM api_v1_plc_channel WHERE (address, target) IN (VALUES ('I1.4', '-210B1'), ('I1.6', '-210B2'), ('I0.0', '-210B3'), ('I0.1', '-210B4'))"
+expect = "== 4"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A12"
+kind = "hard"
+what = "The check report has no error, and every warning left is explained in the tester's hand-back."
+how = "check, handback"
+
+[[item]]
+id = "A13"
+kind = "hard"
+what = "The tester exported lists before his changes and again after them."
+how = "outcomes"
+actions = ["lists.export or navigator.export_table or package.export", "fluid.drive or edit.move_to_page or part.replace or part.pick or pages.renumber", "lists.export or navigator.export_table or package.export"]
+
+[[item]]
+id = "A14"
+kind = "hard"
+what = "The tester exported the drawing set before his changes and again after them."
+how = "pdf, outcomes"
+actions = ["file.export_pdf", "fluid.drive or edit.move_to_page or part.replace or part.pick or pages.renumber", "file.export_pdf"]
+
+[[item]]
+id = "A15"
+kind = "hard"
+what = "Delivered: the tester saved the project with the page renumbered."
+how = "work, outcomes"
+actions = ["pages.renumber", "file.save"]
+
+[[item]]
+id = "A16"
+kind = "soft"
+what = "The new cylinder and its sensors stand in the field, where the clamp stands."
+how = "pages"
+query = "SELECT tag FROM api_v1_device WHERE structure_location = '+FLD' AND main_folio = '210' AND letter IN ('M', 'B')"
+expect = ">= 9"
+
+[[item]]
+id = "A17"
+kind = "soft"
+what = "The new cylinder says what it does, and it is no longer called a spare."
+how = "pages"
+query = "SELECT d.tag FROM api_v1_valve_position v JOIN api_v1_device d ON d.tag = v.target_tag WHERE v.position = 3 AND COALESCE(d.function_text, '') NOT IN ('', 'Spare')"
+expect = "== 1"
+
+[[item]]
+id = "A18"
+kind = "soft"
+what = "The moved lamp's wires keep the numbers that are printed on them in the cabinet."
+how = "connections"
+query = "SELECT number FROM api_v1_wire WHERE (from_tag = '-102Q1' AND from_cp = '14' AND number = '102.8') OR (to_tag = '-102Q1' AND to_cp = '14' AND number = '102.8') OR ('-X1021:7' IN (from_tag, to_tag) AND number = '102.9')"
+expect = "== 2"
+
+[[item]]
+id = "A19"
+kind = "soft"
+what = "The moved lamp stands free on its new page: no wire runs through a symbol, an arrow, a text or another wire."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule LIKE 'EW-CORE-06%' OR rule LIKE 'EW-CORE-07%'"
+expect = "== 0"
+
+[[item]]
+id = "A20"
+kind = "soft"
+what = "The new cylinder's tubes have a fitting at the cylinder, as the others have."
+how = "connections"
+query = "SELECT l.id FROM api_v1_fluid_line l JOIN api_v1_valve_position v ON v.position = 3 AND v.target_tag = l.to_tag WHERE l.fitting_b IS NOT NULL"
+expect = "== 2"
+
+[[item]]
+id = "A21"
+kind = "soft"
+what = "The hand-back names the differences between the two exports and gives each its cause: the new cylinder with its sensors, tubes and inputs; the breaker's part; the lamp's new tag, page and place in the parts list; the new number in the tags and tubes of the pneumatics page and in every list that names them. It says what it cannot explain, and which labels to renew."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back and the files exported before and after: no api_v1 view holds what the project was before"

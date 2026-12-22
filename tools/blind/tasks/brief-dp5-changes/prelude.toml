@@ -1,0 +1,10 @@
+# The class of every step of `prelude.uiscript`, in order: setup only. The start project is a copy of the sample
+# (`task.toml`: `start = "sample"`), which the prelude opens on page 101.
+
+[[step]]
+action = "file.open"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
