@@ -844,7 +844,8 @@ pub(super) fn sensor_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         out.push(b);
         let input = ew_derive::sensor_input(q, device);
         // A sensor that reaches no input offers its two ways in the order its menus do, each as a row's own link: Draw
-        // on an electrical page… (or Go to where it is drawn), then Plug into an input… on the Input row below.
+        // on an electrical page… (or Go to where it is drawn), then Plug into an input… (Plug in instead… where it is
+        // drawn) on the Input row below.
         if input.is_none() {
             out.push(sensor_draw_row(q, device));
         }
@@ -865,7 +866,10 @@ pub(super) fn sensor_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         };
         let link = match (&input, place) {
             (None, _) => Some(super::RowLink {
-                label: text!("sensor-link-plug"),
+                label: match ew_derive::electrical_place(q, device) {
+                    Some(_) => text!("sensor-link-plug-instead"),
+                    None => text!("sensor-link-plug"),
+                },
                 actions: vec![(
                     "fluid.plug_sensor",
                     serde_json::json!({ "sensors": [id.clone()] }),

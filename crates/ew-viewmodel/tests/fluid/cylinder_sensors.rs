@@ -361,6 +361,44 @@ fn plug_all_names_a_wired_sensor_it_leaves_out_and_says_the_pairs() {
     s.shutdown();
 }
 
+/// A sensor drawn but not wired to an input is plugged in **instead** of its drawing: its cylinder's row and its
+/// Input row's link say so in the words of the refusal that sends a person there, in each language.
+#[test]
+fn a_drawn_sensor_without_an_input_is_plugged_in_instead() {
+    let tmp = Tmp::new("sensors-half-wired");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    done(&mut s, "props.show", json!({ "on": true }));
+    select(&mut s, "-201B1");
+    done(
+        &mut s,
+        "select.set",
+        json!({ "refs": ["wire:-201B1:BK -> -X1041:4/b"] }),
+    );
+    done(&mut s, "edit.delete_selection", json!({}));
+    for (lang, plug) in [("en", "Plug in instead…"), ("nl", "In plaats daarvan insteken…")] {
+        assert!(ew_viewmodel::strings::set_locale(lang));
+        select(&mut s, "-201M1");
+        let menu: Vec<String> = (s.row_menu("device/derived.sensor[0]").into_iter())
+            .filter_map(|i| match i {
+                RowMenuItem::Sensor {
+                    action: "fluid.plug_sensor",
+                    label,
+                    ..
+                } => Some(ew_viewmodel::strings::text(label).to_owned()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(menu, [plug], "the menu of the cylinder's row");
+        select(&mut s, "-201B1");
+        let sheet = s.property_grid().sheet().expect("a sheet");
+        let (_, input) = find_row(sheet, "device/derived.sensor_input").expect("the Input row");
+        let link = (input.link.as_ref()).map(|l| ew_viewmodel::strings::render(&l.label));
+        assert_eq!(link.as_deref(), Some(plug), "the Input row's link");
+    }
+    assert!(ew_viewmodel::strings::set_locale("en"));
+    s.shutdown();
+}
+
 /// A cylinder selected by its tag turns as its symbol selected on the page does: its marks are not turned with it as a
 /// group but go to the places N-FL-6 derives (doc 11 §3.4 rules 4 and 5: only Delete, Cut, Copy and Duplicate take
 /// them along).

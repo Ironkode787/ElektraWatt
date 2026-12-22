@@ -526,7 +526,7 @@ rule-ew-fl-016 = { $form ->
 
 rule-ew-fl-017 = { $sensor } ({ $position } on { $actuator }) reaches no input: plug it into an input, or draw it on an electrical page and wire it
     .title = Sensor without an input
-    .hint = Plug the sensor into a free input (its Input row: Plug into an input…), or draw its electrical symbol on an electrical page and wire it to an input.
+    .hint = Plug the sensor into a free input (the link on its Input row), or draw its electrical symbol on an electrical page and wire it to an input.
 
 rule-ew-fl-018 = { $actuator } moves { DECIMAL($load) } N, { $share } % of its { $force } N advancing at { DECIMAL($pressure) } bar, above the project's { DECIMAL($warn) } %: choose a larger piston or a higher pressure
     .title = Load above the warning share

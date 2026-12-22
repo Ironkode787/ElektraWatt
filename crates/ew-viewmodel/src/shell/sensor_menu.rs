@@ -37,9 +37,9 @@ pub(crate) fn plug_all(facts: &SensorFacts) -> Option<SensorEntry> {
 }
 
 /// The input entries of the mounted sensor `facts` by its way (doc 11 §3.4, Properties): not connected, Draw on an
-/// electrical page… (greyed with why for a part without an electrical symbol; Go to its symbol where it is drawn
-/// unwired), Plug into an input… and, where a valve terminal drives the cylinder, Plug all sensors of the valve
-/// terminal…; plugged, Go to input, Plug into another input…, Wire instead… and Unplug; wired,
+/// electrical page… (greyed with why for a part without an electrical symbol) and Plug into an input…, where it is
+/// drawn unwired Go to its symbol and Plug in instead… (plugging takes the drawing away, as for a wired one), and,
+/// where a valve terminal drives the cylinder, Plug all sensors of the valve terminal…; plugged, Go to input, Plug into another input…, Wire instead… and Unplug; wired,
 /// Go to its symbol and Plug in instead…. The mark's menu, the electrical symbol's, the Properties rows' "⋯" and the
 /// Actuator table offer these.
 pub(crate) fn sensor_entries(facts: &SensorFacts) -> Vec<SensorEntry> {
@@ -67,10 +67,19 @@ pub(crate) fn sensor_entries(facts: &SensorFacts) -> Vec<SensorEntry> {
     match &facts.connection {
         SensorConnection::None => {
             match &facts.drawn {
-                Some(place) => out.push(go(place, key!("sensor-entry-go-symbol"))),
-                None => out.extend(draw(key!("sensor-entry-draw"))),
+                Some(place) => {
+                    out.push(go(place, key!("sensor-entry-go-symbol")));
+                    out.push(entry(
+                        "fluid.plug_sensor",
+                        &ids,
+                        key!("sensor-entry-plug-instead"),
+                    ));
+                }
+                None => {
+                    out.extend(draw(key!("sensor-entry-draw")));
+                    out.push(entry("fluid.plug_sensor", &ids, key!("sensor-entry-plug")));
+                }
             }
-            out.push(entry("fluid.plug_sensor", &ids, key!("sensor-entry-plug")));
             out.extend(plug_all(facts));
         }
         SensorConnection::Plugged { place, .. } => {

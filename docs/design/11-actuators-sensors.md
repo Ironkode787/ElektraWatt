@@ -136,9 +136,11 @@ electrical page and wired through terminals to an input) or **plugged** (into an
 8. **The sensor's input** is the channel whose target, manual or traced, is a function of the sensor: *plugged* when
    manual, *wired* when traced. A mounted sensor with neither is *not connected* (EW-FL-017).
 9. **Changing way.** Plugged to wired: **Wire instead…** unplugs (one step: "Unplugged -201B2 from I4.1 of -201K1 ·
-   Undo") and puts the electrical symbol on the pointer as Draw… does. Wired to plugged: **Plug in instead…** lists
-   the free inputs, then a Bulk card previews one step that plugs the sensor and deletes its electrical
-   representations with the wires that end only at them (`sensor.connect` with `undraw`).
+   Undo") and puts the electrical symbol on the pointer as Draw… does. Wired to plugged, and drawn without a wire to
+   an input: **Plug in instead…** lists the free inputs, then a Bulk card previews one step that plugs the sensor and
+   deletes its electrical representations with the wires that end only at them (`sensor.connect` with `undraw`). The
+   entry has that name in every menu and on the Input row wherever the sensor is drawn, the refusal's name for it
+   (below); **Plug into an input…** is an undrawn sensor's.
 10. **Texts and cross-references.** The mark prints the sensor's tag, its input's address (`PlcAddress`, by
     `channels_by_target`, both ways) and its cross-reference: wired, the main list to the electrical symbol
     ("∞ 105-C4"); plugged, the place of the drawn cell or box that holds the input ("∞ 104-F12"), none while the
@@ -262,8 +264,9 @@ with that position ticked: the topic's way to add, so no further link closes it)
 input actions, Select sensor and Delete sensor. A sensor's Key rows gain **Mounted on** ("-201M1 · retracted", a
 link), while it is not connected **Electrical symbol** ("not drawn" with the link Draw on an electrical page…, or
 where it is drawn with a link there; "its part has none" without a link), and **Input** ("I0.3 (105-C4), wired",
-"I4.1 (plugged into -201K1)" as the Sensors rows read it, or "not connected" with the link Plug into an input…): the
-two ways in the order of the sensor's menu, each on its own row, because a property row carries one link. Input's
+"I4.1 (plugged into -201K1)" as the Sensors rows read it, or "not connected" with the link Plug into an input…, Plug
+in instead… where it is drawn): the two ways in the order of the sensor's menu, each on its own row, because a
+property row carries one link. Input's
 "⋯" holds by its state Go to input,
 Plug into another input…, Wire instead…, Unplug, or Go to its symbol, Plug in instead…. The sensor's menu on its
 mark, its electrical symbol and its rows offers the same. A mounted sensor's structure rows read its actuator's with

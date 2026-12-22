@@ -528,7 +528,7 @@ rule-ew-fl-016 = { $form ->
 
 rule-ew-fl-017 = { $sensor } ({ $position } op { $actuator }) bereikt geen ingang: steek hem in een ingang, of teken hem op een elektrische pagina en sluit hem met draden aan
     .title = Sensor zonder ingang
-    .hint = Steek de sensor in een vrije ingang (zijn rij Ingang: In een ingang steken…), of teken zijn elektrische symbool op een elektrische pagina en sluit het met draden op een ingang aan.
+    .hint = Steek de sensor in een vrije ingang (de link op zijn rij Ingang), of teken zijn elektrische symbool op een elektrische pagina en sluit het met draden op een ingang aan.
 
 rule-ew-fl-018 = { $actuator } beweegt { DECIMAL($load) } N, { $share } % van zijn { $force } N bij uitschuiven bij { DECIMAL($pressure) } bar, boven de { DECIMAL($warn) } % van het project: kies een grotere zuiger of een hogere druk
     .title = Last boven het waarschuwingsaandeel

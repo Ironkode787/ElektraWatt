@@ -19,9 +19,10 @@ input or drawn on an electrical page and wired to one.
 
 ## How to fix
 
-Plug the sensor into a free input (its **Input** row in Properties: **Plug into an input…**), or draw its electrical
-symbol on an electrical page (**Draw on an electrical page…**) and wire it to an input. The quick fix plugs it into the
-first free input ("Plug into I4.0 of -201K1"); with no free input there is none.
+Plug the sensor into a free input (its **Input** row in Properties: **Plug into an input…**, or **Plug in instead…**
+where its electrical symbol is drawn), or draw its electrical symbol on an electrical page (**Draw on an electrical
+page…**) and wire it to an input. The quick fix plugs it into the first free input ("Plug into I4.0 of -201K1"); with
+no free input there is none.
 
 ## Waiving
 
