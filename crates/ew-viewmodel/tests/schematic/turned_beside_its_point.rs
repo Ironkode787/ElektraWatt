@@ -26,7 +26,10 @@ fn middle(s: &ShellModel) -> (i64, i64) {
         })
         .collect();
     let mid = |f: fn(&(i64, i64)) -> i64| {
-        let (lo, hi) = (points.iter().map(f).min().unwrap(), points.iter().map(f).max().unwrap());
+        let (lo, hi) = (
+            points.iter().map(f).min().unwrap(),
+            points.iter().map(f).max().unwrap(),
+        );
         lo.midpoint(hi)
     };
     (mid(|p| p.0), mid(|p| p.1))
@@ -47,7 +50,12 @@ fn a_symbol_drawn_beside_its_point_stays_where_it_floats_when_it_is_turned() {
     };
     done(&mut s, "canvas.pointer", at(p, json!({"alt": true})));
     let before = middle(&s);
-    for turn in ["tool.mirror_y", "tool.rotate_cw", "tool.mirror_x", "tool.rotate_cw"] {
+    for turn in [
+        "tool.mirror_y",
+        "tool.rotate_cw",
+        "tool.mirror_x",
+        "tool.rotate_cw",
+    ] {
         done(&mut s, turn, json!({}));
         let now = middle(&s);
         assert!(

@@ -57,7 +57,12 @@ fn a_circuit_moved_whole_takes_its_junctions_along() {
         let now = after.connections.iter().find(|n| n.id == c.id).expect("kept");
         assert_eq!(now.polyline.len(), c.polyline.len(), "no new bend");
         for (p, q) in c.polyline.iter().zip(&now.polyline) {
-            assert!(near(q.0, p.0) && near(q.1, p.1 + d), "{:?} -> {:?}", c.polyline, now.polyline);
+            assert!(
+                near(q.0, p.0) && near(q.1, p.1 + d),
+                "{:?} -> {:?}",
+                c.polyline,
+                now.polyline
+            );
         }
     }
     s.shutdown();

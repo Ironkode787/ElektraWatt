@@ -147,7 +147,10 @@ fn a_tube_is_picked_after_its_default_tick_is_cleared() {
     let card = d.shell_mut().tube_card().expect("the tube card");
     assert!(card.tube.starts_with("6/4 mm PU"), "{}", card.tube);
     assert_eq!(card.default, None, "not the project's default");
-    assert!(d.find("Make this the project's default").is_none(), "the pick closes the list");
+    assert!(
+        d.find("Make this the project's default").is_none(),
+        "the pick closes the list"
+    );
     d.shell_mut().shutdown();
 }
 
@@ -197,10 +200,13 @@ fn a_forms_field_keeps_the_keys_when_the_line_above_it_changes() {
         .expect("another kind");
     h.state_mut().shell_mut().set_form_field("kind", &other.0);
     settle(&mut h);
-    let note = |h: &Harness<'_, App>| {
-        (texts(h).iter()).any(|t| t.galley.text().contains("Part now proposes"))
-    };
-    assert!(note(&h), "the part was replaced, which its line says: {:?}", form(&h));
+    let note =
+        |h: &Harness<'_, App>| (texts(h).iter()).any(|t| t.galley.text().contains("Part now proposes"));
+    assert!(
+        note(&h),
+        "the part was replaced, which its line says: {:?}",
+        form(&h)
+    );
     fill(&mut h, "From number", "12");
     assert_eq!(holds(&h, "From number"), "12");
     assert!(note(&h), "a number is no other part: the line stays");
