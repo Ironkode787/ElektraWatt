@@ -277,13 +277,15 @@
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
 {"action":"select.set","params":{"refs":["wire:-X1011:3/b -> -102B1:BN","wire:-102B1:BK -> -X1011:4/b","wire:-102B1:BU -> -X1011:5/b"]}}
-{"action":"cable.from_wires","params":{"type":"EW-GEN-CBL-29"}}
-{"action":"select.set","params":{"refs":["tag:-102W1"]}}
-{"action":"props.set","params":{"row":"device/cable.length","value":"8"}}
+{"action":"cable.from_wires","params":{"type":"EW-GEN-CBL-29","length":"8","pre_assembled":false}}
 {"action":"select.set","params":{"refs":["wire:-X1011:6/b -> -102B2:BN","wire:-102B2:BK -> -X1011:7/b","wire:-102B2:BU -> -X1011:8/b"]}}
-{"action":"cable.from_wires","params":{"type":"EW-GEN-CBL-29"}}
-{"action":"select.set","params":{"refs":["tag:-102W2"]}}
-{"action":"props.set","params":{"row":"device/cable.length","value":"12"}}
+{"action":"cable.from_wires","params":{"type":"EW-GEN-CBL-29","length":"12","pre_assembled":false}}
+{"action":"ui.dismiss","params":{}}
+{"action":"tool.select","params":{}}
+{"action":"canvas.press","params":{"x_mm":138.0,"y_mm":123.6}}
+{"action":"canvas.pointer","params":{"x_mm":139.0,"y_mm":127.0}}
+{"action":"canvas.release","params":{"x_mm":139.0,"y_mm":127.0}}
+{"action":"ui.dismiss","params":{}}
 {"action":"page.goto","params":{"folio":"101"}}
 {"action":"tool.wire","params":{}}
 {"action":"cursor.set","params":{"pin":"-X1011:1/b"}}
