@@ -10,7 +10,7 @@
 //! never. Nothing here is stored: a footprint, a label, the unplaced list and an occupancy are derived from the
 //! placement records and the part data each time (doc 12 §2.3, "what is never stored").
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ew_ids::Id;
@@ -342,7 +342,7 @@ fn mountability(q: &Q, dev: Id<Device>) -> Mountability {
     let Some(location) = location_of(q, dev) else {
         return Mountability::NotConsidered;
     };
-    if space_of_location(q, location).is_none() {
+    if super::cabinet_of(q, location).is_none() {
         return Mountability::NotConsidered;
     }
     mountability_of_kind(q, dev, &device)
@@ -376,6 +376,31 @@ impl Query for LayoutExemptDevices {
 /// Whether a mount kind of the device's parts mounts it in a cabinet in its own right (D8 case 5).
 fn a_part_mounts(q: &Q, device: &Device) -> bool {
     (device.parts.iter()).any(|u| mount_kind_of(q, &u.part).as_ref().is_some_and(mounts))
+}
+
+/// `cabinets()` (doc 13 §2.1): every location a cabinet holds, with that cabinet's location, the nearest at or above it
+/// that a layout space lays out: a location contains every location under it (the door at +CAB+DOOR is in +CAB), one
+/// with a layout space of its own (a field box) apart. Read through [`super::cabinet_of`]. Policy Memo.
+#[derive(Debug)]
+pub struct Cabinets;
+
+impl Query for Cabinets {
+    type Key = ();
+    type Value = BTreeMap<Id<StructureNode>, Id<StructureNode>>;
+    const FAMILY: &'static str = "cabinets";
+    const POLICY: Policy = Policy::Memo;
+
+    fn run(q: &Q, _: &()) -> Arc<Self::Value> {
+        let laid = super::laid_locations(q);
+        let nodes = q.structure_nodes();
+        let holder = |node: Id<StructureNode>| {
+            // As many steps as there are nodes: a parent cycle no valid snapshot holds ends.
+            std::iter::successors(Some(node), |n| nodes.get(*n)?.parent)
+                .take(nodes.len())
+                .find(|n| laid.contains(n))
+        };
+        Arc::new(nodes.ids().filter_map(|n| Some((n, holder(n)?))).collect())
+    }
 }
 
 /// `on_machine()` (doc 12 §2.7, *On the machine*): the devices that stand on the machine, outside every cabinet whatever
@@ -519,7 +544,7 @@ pub struct UnplacedUse {
     pub device_waits: bool,
 }
 
-/// `unplaced(space)`: each device of the space's location that is not placed and each part use to place that no
+/// `unplaced(space)`: each device the space's cabinet holds ([`super::cabinet_of`]) that is not placed and each part use to place that no
 /// placement realises ([`UnplacedUse`]), in natural order of the device's full tag (then ID), then the part use's order
 /// (FR-LAY-001, FR-LAY-013; doc 12 §2.6, §2.7 rule 5). A strip and a device without parts are one entry without a part
 /// use.
@@ -551,10 +576,9 @@ impl Query for Unplaced {
             return Arc::new(Vec::new());
         }
         let by_node = q.get::<DevicesByStructure>(());
-        let mut devices: Vec<(NaturalKey, Id<Device>)> = by_node
-            .get(&space.location)
-            .into_iter()
-            .flatten()
+        let mut devices: Vec<(NaturalKey, Id<Device>)> = (by_node.iter())
+            .filter(|(node, _)| super::cabinet_of(q, **node) == Some(space.location))
+            .flat_map(|(_, devices)| devices)
             .copied()
             .filter(|d| super::device_place(q, Some(*d), Some(space.location)) == super::EndPlace::Inside)
             .map(|d| {

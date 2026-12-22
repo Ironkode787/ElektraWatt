@@ -451,10 +451,10 @@ fn page_points(
 /// cabinet" for an external point; "… is on the machine" for a device that stands there under the cabinet's own location
 /// or under none).
 fn site_end(q: &Q, space: Id<LayoutSpace>, r: &ew_derive::WireRecord) -> Option<Text> {
-    use ew_derive::layout::{EndPlace, end_place, location_text};
+    use ew_derive::layout::{EndPlace, apart, end_place, location_text};
     let cabinet = q.table::<LayoutSpace>().get(space)?.location;
     r.wire.ends.iter().find_map(|e| match end_place(q, e, cabinet) {
-        EndPlace::OnMachine(n) if n.is_none() || n == Some(cabinet) => {
+        EndPlace::OnMachine(n) if n.is_none_or(|n| !apart(q, n, cabinet)) => {
             Some(ew_derive::text!("way-site-end-machine", cp_label(q, e.cp)))
         }
         EndPlace::Outside(Some(n)) | EndPlace::OnMachine(Some(n)) => Some(ew_derive::text!(

@@ -106,12 +106,13 @@ pub(crate) use mounting::{from_rail_start, rail_measured_back};
 pub use pins::{PinSpot, PinSpots, PinSpotsV, drawn_face, in_door, pin_face, placement_of_function, reach};
 pub use pose::{PoseError, PoseOn, Quarter, check_pose, clip_offset, plate_frame, rehome_pose};
 pub use queries::{
-    CarrierGeom, CarrierGeometry, Exempt, LabelMode, LayoutExemptDevices, LayoutLabel, MountAs, Mountability,
-    Mountable, Occupied, OnMachine, PlacementGeom, PlacementGeometry, RailExtent, RailOccupancy, StripItem,
-    StripItemKind, StripLayout, UNKNOWN_SIDE, Unplaced, UnplacedUse, added_use_name, device_placement,
-    fill_candidates, is_earth_connection, is_earth_point, placement_words, places_strip, primary_part,
-    primary_use, rail_extent, realisation, realised_index, realised_use, realises_nothing, shared_added,
-    space_of_location, strip_size, unlocated, unlocated_drawn, use_key, use_name,
+    Cabinets, CarrierGeom, CarrierGeometry, Exempt, LabelMode, LayoutExemptDevices, LayoutLabel, MountAs,
+    Mountability, Mountable, Occupied, OnMachine, PlacementGeom, PlacementGeometry, RailExtent,
+    RailOccupancy, StripItem, StripItemKind, StripLayout, UNKNOWN_SIDE, Unplaced, UnplacedUse,
+    added_use_name, device_placement, fill_candidates, is_earth_connection, is_earth_point, placement_words,
+    places_strip, primary_part, primary_use, rail_extent, realisation, realised_index, realised_use,
+    realises_nothing, shared_added, space_of_location, strip_size, unlocated, unlocated_drawn, use_key,
+    use_name,
 };
 pub(crate) use queries::{location_of, shown_location, strip_terminals};
 pub use snap::{
@@ -133,10 +134,10 @@ pub use things::{
 };
 pub use ways::{
     CabinetWire, DOOR_LOOP, DuctGraph, DuctGraphV, DuctLine, EndPlace, Entry, FILL_LIMIT, Joint, LaidSpaces,
-    NoWay, Planned, PlannedWire, RESERVE, RoutePlan, RouteScope, RouteStatus, StaleWhy, Way, cabinet_page,
-    cabinet_wire, cabinet_wires, door_loop, end_place, entries, fill_limit, mark_ends, measure, plan_routes,
-    plate_of_space, reserve, route_status, routed_length, space_of_wire, stored_way, unlocated_end,
-    way_points, way_surface,
+    NoWay, Planned, PlannedWire, RESERVE, RoutePlan, RouteScope, RouteStatus, StaleWhy, Way, apart,
+    cabinet_of, cabinet_page, cabinet_wire, cabinet_wires, door_loop, end_place, entries, fill_limit,
+    mark_ends, measure, plan_routes, plate_of_space, reserve, route_status, routed_length, space_of_wire,
+    stored_way, unlocated_end, way_points, way_surface,
 };
 pub(crate) use ways::{SiteEnds, device_place, laid_locations, site_ends};
 

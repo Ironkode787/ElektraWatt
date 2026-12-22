@@ -1030,3 +1030,145 @@ fn without_a_drawn_cabinet_the_locations_say_what_is_made_on_site() {
         "no cabinet says whose end is whose"
     );
 }
+
+/// A location below `parent` with the code `code`, with a layout space of its own where `laid`.
+fn nested(s: &mut Session, parent: Option<&str>, code: &str, laid: bool) -> String {
+    let parent = parent.map(|p| (p.to_owned(), location(s, p).to_string()));
+    let made = run_cmd(
+        s,
+        "structure.create_node",
+        json!({"aspect": "location", "code": code, "parent": parent.as_ref().map(|p| p.1.clone())}),
+    );
+    if laid {
+        let at = common::made(&made).to_string();
+        run_cmd(s, "layout.space.create", json!({"location": at}));
+    }
+    format!("{}+{code}", parent.map_or_else(String::new, |p| p.0))
+}
+
+/// What the lists for the shop count of the single wires: the cut list's rows, the wires whose length the consumables
+/// and so the order list sum, and the ends they give a ferrule or a lug; and the sentence at the consumables' head.
+fn counted(s: &Session) -> ([usize; 3], Option<String>) {
+    let consumables = lines(s, "consumables");
+    let before = |l: &str, what: &str| -> Option<f64> {
+        l.split_once(what)?.0.rsplit([',', '"', ' ']).next()?.parse().ok()
+    };
+    let wires: f64 = (consumables.iter())
+        .filter_map(|l| before(l, " wires,").or_else(|| before(l, " wire,")))
+        .sum();
+    let ends: f64 = (consumables.iter())
+        .map(|l| {
+            let twins = before(l, " clamps that take two wires").or(before(l, " clamp that takes two wires"));
+            before(l, " wire end").unwrap_or_default() + 2.0 * twins.unwrap_or_default()
+        })
+        .sum();
+    let cut = lines(s, "cut_list")
+        .iter()
+        .filter(|l| l.contains("Single-core wire") && !l.contains("Order length"))
+        .count();
+    // The order list orders the metres the consumables sum.
+    let metres = |all: &[String]| -> Vec<Option<f64>> {
+        (all.iter())
+            .filter(|l| l.contains("Single-core wire"))
+            .map(|l| before(l, ",m,"))
+            .collect()
+    };
+    assert_eq!(metres(&lines(s, "order_list")).len(), metres(&consumables).len());
+    let head = consumables.iter().find(|l| l.contains("laid on site")).cloned();
+    ([cut, wires as usize, ends as usize], head)
+}
+
+/// Doc 13 §2.1, the one rule of two locations: a location contains every location under it, so the door of a cabinet is
+/// in the cabinet, unless the lower one has a layout space of its own. The cut list, the consumables with their head and
+/// the order list tell one story of the two wires of a lamp, wherever it and what it is wired to stand.
+#[test]
+fn the_shops_lists_tell_one_story_of_two_locations() {
+    let lamp = "-102E1";
+    for drawn in [true, false] {
+        let fresh = || if drawn { common::sample() } else { without_a_layout() };
+        // What the lamp is wired to, by the device whose location counts.
+        let far = |s: &Session| -> Vec<Id<Device>> {
+            let (q, lamp) = (s.query(), device(s, lamp));
+            let of = |e: &ew_derive::WireEnd| q.functions().get(e.cp.function).and_then(|f| f.device);
+            let mut out: Vec<Id<Device>> = (q.get::<ew_derive::WireRecordSet>(()).iter())
+                .map(|r| [of(&r.wire.ends[0]), of(&r.wire.ends[1])])
+                .filter(|d| d.contains(&Some(lamp)))
+                .flat_map(|d| d.into_iter().flatten())
+                .filter(|d| *d != lamp)
+                .map(|d| ew_derive::structure_parent(&q, d).unwrap_or(d))
+                .collect();
+            out.sort();
+            out.dedup();
+            out
+        };
+        // The door, and a compartment in the door: the lists of the sample, to the letter.
+        let mut s = fresh();
+        let before = ["cut_list", "consumables", "order_list"].map(|k| lines(&s, k));
+        let door = nested(&mut s, Some("+CAB"), "DOOR", false);
+        let lit = device(&s, lamp);
+        move_to(&mut s, &[lit], &door);
+        assert_eq!(["cut_list", "consumables", "order_list"].map(|k| lines(&s, k)), before, "{drawn}");
+        let deeper = nested(&mut s, Some(&door), "LID", false);
+        move_to(&mut s, &[lit], &deeper);
+        assert_eq!(["cut_list", "consumables", "order_list"].map(|k| lines(&s, k)), before, "{drawn}");
+
+        // A box below another location, neither with a layout: one place too.
+        let mut s = fresh();
+        let machine = nested(&mut s, None, "MA", false);
+        let boxed = nested(&mut s, Some(&machine), "JB1", false);
+        let (l, f) = (device(&s, lamp), far(&s));
+        move_to(&mut s, &f, &machine);
+        move_to(&mut s, &[l], &machine);
+        let (at_machine, head) = counted(&s);
+        move_to(&mut s, &[l], &boxed);
+        assert_eq!(counted(&s), (at_machine, head), "{drawn}");
+        // Another location: laid on site, and with a cabinet drawn both ends are outside it.
+        let field = nested(&mut s, None, "OTHER", false);
+        move_to(&mut s, &[l], &field);
+        let ([cut, wires, ends], head) = counted(&s);
+        let gone = if drawn { 4 } else { 0 };
+        assert_eq!(
+            [cut, wires, ends],
+            [at_machine[0] - 2, at_machine[1] - 2, at_machine[2] - gone],
+            "{drawn}"
+        );
+        assert_eq!(head.expect("a head").contains("what their ends outside the cabinet take"), drawn);
+
+        // A box in the cabinet's location that has a layout of its own is a cabinet beside it: laid on site, no end of
+        // either cabinet counted.
+        let mut s = common::sample();
+        let own = nested(&mut s, Some("+CAB"), "BOX", true);
+        let l = device(&s, lamp);
+        move_to(&mut s, &[l], &own);
+        let (sample, _) = counted(&common::sample());
+        assert_eq!(counted(&s).0, [sample[0] - 2, sample[1] - 2, sample[2] - 4]);
+    }
+}
+
+/// The door of a cabinet is in the cabinet for its layout as well (doc 13 §2.1): a lamp at +CAB+DOOR on the door is where
+/// it belongs, off it it waits among the cabinet's devices, and it is not fitted elsewhere.
+#[test]
+fn a_device_of_the_cabinets_door_belongs_to_its_layout() {
+    let mut s = common::sample();
+    let door = nested(&mut s, Some("+CAB"), "DOOR", false);
+    let lamp = device(&s, "-102E1");
+    move_to(&mut s, &[lamp], &door);
+    let elsewhere = |s: &Session| {
+        let mut all = findings(s, "EW-LAY-004");
+        all.retain(|(d, _)| d.contains(&lamp));
+        all
+    };
+    assert_eq!(elsewhere(&s), Vec::new());
+    assert_eq!(asked(&s, &[lamp]), Vec::<String>::new(), "it is placed");
+    let placement = (s.query().table::<ew_schema::Placement>().iter())
+        .find(|(_, p)| p.device == lamp)
+        .map(|(id, _)| id.to_string())
+        .expect("on the door");
+    run_cmd(
+        &mut s,
+        "edit.delete",
+        json!({"targets": [{"kind": "placement", "id": placement}]}),
+    );
+    assert_eq!(asked(&s, &[lamp]).len(), 1, "it waits for its place");
+    assert_eq!(fitted_elsewhere(&s.query(), lamp), None);
+}

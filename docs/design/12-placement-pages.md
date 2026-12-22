@@ -286,7 +286,7 @@ and lengths are [12-3d](12-3d-routing-thermal.md) §8 and §9's.
 |---|---|---|
 | `mountable(dev)` | each part use to place and its primary part, or why the device is exempt (§2.7) | cold |
 | `on_machine(dev)` | whether the device stands on the machine, outside every cabinet whatever its location (§2.7) | memo, one set for the project |
-| `unplaced(space)` | each device of the space's location that is not placed (§2.3) in the row of its primary part, and each further part use to place that no placement realises: `(device, part, whether the device itself waits)`, in natural order of the device's full tag, then the part use's order; a device of another location is never listed | memo |
+| `unplaced(space)` | each device the space's cabinet holds, at its location or at one below it without a layout space of its own ([13](13-manufacturing-outputs.md) §2.1), that is not placed (§2.3) in the row of its primary part, and each further part use to place that no placement realises: `(device, part, whether the device itself waits)`, in natural order of the device's full tag, then the part use's order; a device of another location is never listed | memo |
 | `placement_geometry(p)` | the footprint and the outline in the surface frame, the turn, the part the placement stands for (§2.3), whether the footprint is unknown | memo |
 | `rail_occupancy(carrier)` | intervals `(s0, s1, placement, device, locked, unknown)` along a rail, sorted, a strip one interval, overlaps kept for EW-LAY-006 | memo |
 | `strip_layout(strip)` | a strip's items in mounting order with their widths and places | memo |
@@ -316,7 +316,7 @@ without a ":" suffix. The memo families are in `verify-derived`'s sweep.
 EW-LAY-001 and the unplaced list need one definition of "a device that must appear in the layout of its location".
 `ew_derive::layout::Mountable`, first match wins:
 
-1. A device whose location has no layout space is not considered (the field devices of +FLD: -103M1, -104B1).
+1. A device whose location no cabinet holds (neither it nor a location above it has a layout space) is not considered (the field devices of +FLD: -103M1, -104B1).
 2. The device of an enclosure or of a surface is exempt: they are the layout (-UC1, -UC1-U1).
 3. A strip with terminals is mountable as one placement without a part (-X1011, -X1021, -X1031).
 4. A terminal of a strip, a cable and a device without functions are exempt (-X1011:1, -101W1).
@@ -775,7 +775,7 @@ show their revision stamp.
 | EW-LAY-001 | A part use to place (§2.7) without a placement in the layout space of its location (FR-LAY-017, FR-CHK-039); a device with two such part uses is reported for each one not placed. A device without a part, or whose part names no mount kind, may stand outside the cabinet, and its finding says so: "-103M2 is not placed in the layout of +CAB: place it there; where it stands outside the cabinet, give it the location it stands in, or give the cabinet a location of its own, best below +CAB" / "-103M2 is niet geplaatst in de layout van +CAB: plaats het daar; als het buiten de kast staat, geef het dan de locatie waar het staat of geef de kast een eigen locatie, liefst onder +CAB" | warning; error at release, but a further part use (a door coupling handle) a warning at release too, so a project made before a door could hold it releases as it did | online, release | MVP | `unplaced(space)` | open unplaced list; place on active rail |
 | EW-LAY-002 | Placement without device | structural (cascade) | prevent | MVP | invariant; on lenient import an unmatched QET rectangle becomes a layout graphic, never a placement | — |
 | EW-LAY-003 | Placement's part use is not on the device (FR-LAY-059) | error | online | MVP | (`Placement.part`, `Placement.added`) ∉ `device.parts` | realise primary part |
-| EW-LAY-004 | Device location ≠ layout space location | warning | online | MVP | structure query | remove / move placement |
+| EW-LAY-004 | Device location not in the cabinet: neither the layout space's location nor one below it that has no layout space of its own | warning | online | MVP | structure query | remove / move placement |
 | EW-LAY-005 | CP3D pattern does not cover the device's physical schematic CPs (after the macro mapping table) | error (blocks routing of affected wires) | online | 1.0 | designation multiset per function | open macro editor; add mapping entry |
 | EW-LAY-006 | Overlap or collision: 2D footprints per surface (MVP); the closed door, by number ([12-3d](12-3d-routing-thermal.md) §7, 1.0); solids with the 3D view | error | online, release | MVP / 1.0 | §7 | — |
 | EW-LAY-007 | A footprint or a duct inside a device's clearance zone, with the side and the amount ([12-3d](12-3d-routing-thermal.md) §7) | warning | online, release | 1.0 | zones from `placement_geometry` and `mech.clearance` | — |

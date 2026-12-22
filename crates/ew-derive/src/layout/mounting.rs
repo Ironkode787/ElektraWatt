@@ -623,7 +623,7 @@ pub fn label_place(q: &Q, device: Id<Device>) -> Option<DevicePlace> {
 /// Where a device stands that no cabinet of the layout holds ([`fitted_elsewhere`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Elsewhere {
-    /// In a location no layout space lays out (a field device of +FLD).
+    /// In a location no cabinet holds ([`super::cabinet_of`]): a field device of +FLD.
     In(Id<ew_schema::StructureNode>),
     /// On the machine, under a cabinet's own location or under none: its location does not say where it stands.
     OnMachine,
@@ -636,7 +636,7 @@ pub fn fitted_elsewhere(q: &Q, device: Id<Device>) -> Option<Elsewhere> {
     let laid = super::laid_locations(q);
     match super::device_place(q, Some(device), Some(*laid.first()?)) {
         super::EndPlace::Outside(Some(node)) | super::EndPlace::OnMachine(Some(node))
-            if !laid.contains(&node) =>
+            if super::cabinet_of(q, node).is_none() =>
         {
             Some(Elsewhere::In(node))
         }

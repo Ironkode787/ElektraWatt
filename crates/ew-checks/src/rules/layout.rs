@@ -466,7 +466,7 @@ impl Rule for LocationMismatch {
                 continue;
             };
             let own = location_of(q, pl.device);
-            if own == Some(space.location) {
+            if own.is_some_and(|own| !ew_derive::layout::apart(q, own, space.location)) {
                 continue;
             }
             let name = device_name(q, pl.device);

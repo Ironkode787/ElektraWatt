@@ -176,16 +176,23 @@ impl TubeRow {
     /// Where the tube's from and to ends stand when it crosses a location boundary (doc 11 §3.3, §8.2): between two
     /// locations, or from a laid-out cabinet to a device that stands on the machine under the cabinet's own location or
     /// under none, whose location does not say that it stands elsewhere. Two ends in one location without a cabinet
-    /// stand in one place.
+    /// stand in one place, and so do two in locations that are not apart ([`crate::layout::apart`]: a cabinet and its
+    /// door).
     pub fn location_change(&self, q: &Q) -> Option<[TubePlace; 2]> {
         let (a, b) = (&self.from, &self.to);
         if a.device.is_none() || b.device.is_none() {
             return None;
         }
-        let laid = crate::layout::laid_locations(q);
+        if let (Some(x), Some(y), false, false) =
+            (a.location_node, b.location_node, a.on_machine, b.on_machine)
+            && !crate::layout::apart(q, x, y)
+        {
+            return None;
+        }
         let place = |end: &TubeEnd, other: &TubeEnd| {
             let unnamed = end.location.is_empty() || end.location == other.location;
-            let from_cabinet = !other.on_machine && other.location_node.is_some_and(|n| laid.contains(&n));
+            let from_cabinet = !other.on_machine
+                && (other.location_node).is_some_and(|n| crate::layout::cabinet_of(q, n).is_some());
             if end.on_machine && from_cabinet && unnamed {
                 TubePlace::OnMachine
             } else {
@@ -305,7 +312,7 @@ pub(crate) fn tube_end(q: &Q, at: EndpointKey, fitting: Option<Id<Part>>) -> Tub
 }
 
 /// The steps from location `node` up to location `to` (0 where they are one), `None` where `to` does not contain it.
-fn steps_up(q: &Q, node: Id<StructureNode>, to: Id<StructureNode>) -> Option<u32> {
+pub(crate) fn steps_up(q: &Q, node: Id<StructureNode>, to: Id<StructureNode>) -> Option<u32> {
     let nodes = q.structure_nodes();
     let (mut at, mut steps) = (Some(node), 0u32);
     while let Some(n) = at {

@@ -264,14 +264,10 @@ pub fn field_location(q: &Q, page: Id<Page>, valve: Option<Id<Device>>) -> Optio
         Some(v) => stands(v),
         None => q.get::<PageStructure>(page).node(Aspect::Location),
     };
-    let laid = crate::layout::laid_locations(q);
-    let field = from.filter(|n| laid.contains(n)).and_then(|_| {
-        most(
-            &mut (q.devices().ids())
-                .filter_map(stands)
-                .filter(|n| !laid.contains(n)),
-        )
-    });
+    let laid = |n: &Id<StructureNode>| crate::layout::cabinet_of(q, *n).is_some();
+    let field = from
+        .filter(laid)
+        .and_then(|_| most(&mut (q.devices().ids()).filter_map(stands).filter(|n| !laid(n))));
     field.or(from)
 }
 

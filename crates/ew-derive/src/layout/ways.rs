@@ -784,7 +784,7 @@ fn location_of_space(q: &Q, space: Id<LayoutSpace>) -> Option<Id<ew_schema::Stru
 /// in the cabinet and a terminal's right side read.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum EndPlace {
-    /// On a device of the cabinet's location.
+    /// On a device in the cabinet: at its location or at one under it ([`apart`]).
     Inside,
     /// Outside the cabinet, made on site: an external point (`None`), or a device of another location (`Some`), also
     /// one whose location has a layout space of its own.
@@ -795,6 +795,25 @@ pub enum EndPlace {
     /// Not known yet: an open end (an interruption point without a partner), or an end on a device without a location.
     /// Its wire is unfinished ([`CabinetWire::Unfinished`]): no way, and not made on site.
     Unknown,
+}
+
+/// The location of the cabinet that holds the location `node` ([`super::queries::Cabinets`]); `None` for one no layout
+/// space lays out, itself or above it.
+pub fn cabinet_of(q: &Q, node: Id<ew_schema::StructureNode>) -> Option<Id<ew_schema::StructureNode>> {
+    q.get::<super::queries::Cabinets>(()).get(&node).copied()
+}
+
+/// Whether the site lies between two locations (doc 13 §2.1), the one rule of what is in one place: not between two
+/// that one cabinet holds, nor, where no cabinet holds either, between a location and one under it. Two cabinets are
+/// apart wherever they stand in the tree, and so are a cabinet and what no cabinet holds.
+pub fn apart(q: &Q, a: Id<ew_schema::StructureNode>, b: Id<ew_schema::StructureNode>) -> bool {
+    match (cabinet_of(q, a), cabinet_of(q, b)) {
+        (None, None) => {
+            use crate::fluid_rows::steps_up;
+            steps_up(q, a, b).is_none() && steps_up(q, b, a).is_none()
+        }
+        (a, b) => a != b,
+    }
 }
 
 /// Where a device stands for the cabinet of `loc` ([`EndPlace`]): on the machine whatever its location, else where its
@@ -813,7 +832,8 @@ pub fn device_place(
         return EndPlace::OnMachine(node);
     }
     match (node, loc) {
-        (a, b) if a == b => EndPlace::Inside,
+        (None, None) => EndPlace::Inside,
+        (Some(a), Some(b)) if !apart(q, a, b) => EndPlace::Inside,
         (Some(_), Some(_)) => EndPlace::Outside(node),
         _ => EndPlace::Unknown,
     }
@@ -849,30 +869,31 @@ pub(crate) struct SiteEnds {
 /// Which ends of a two-ended wire or tube are site ends, and whether it is made on site (doc 13 §2.1, §9.3); `external`:
 /// whether each end is outside the project; `devices`: the device each end is on. One rule for a wire and a tube.
 ///
-/// A site end is an external end, an end on the machine wherever the other lies, in a project with a cabinet, or an end
-/// outside a cabinet whose other end lies inside it ([`EndPlace`]), so that both ends of a connection between two
-/// cabinets are site ends. Which of two locations is the cabinet only a layout space says; that the wire leaves the
-/// one it starts in, the two locations say themselves. So it is made on site with a site end and with its ends in two
-/// locations, whether a cabinet is drawn or not; within one location only a drawn cabinet tells the machine apart.
+/// It is made on site with an external end, with an end on the machine in a project with a cabinet (within one location
+/// only a drawn cabinet tells the machine apart), and with its ends in two locations that lie [`apart`]. Its site ends
+/// are its external ends, its ends on the machine, and, of two locations apart, the ends a cabinet does not hold; between
+/// two cabinets, and where a cabinet is drawn but holds neither, both. In a project without a cabinet nothing says whose
+/// end is whose: no end but an external one is a site end.
 pub(crate) fn site_ends(
     q: &Q,
     external: [bool; 2],
     devices: [Option<Id<Device>>; 2],
     spaces: &BTreeSet<Id<ew_schema::StructureNode>>,
 ) -> SiteEnds {
-    let place = |i: usize, loc| device_place(q, devices[i], loc);
-    let ends = [0, 1].map(|i| {
-        external[i]
-            || spaces.iter().any(|&loc| match place(i, Some(loc)) {
-                EndPlace::OnMachine(_) => true,
-                EndPlace::Outside(_) => place(1 - i, Some(loc)) == EndPlace::Inside,
-                EndPlace::Inside | EndPlace::Unknown => false,
-            })
-    });
-    let [a, b] = devices.map(|d| d.and_then(|d| super::queries::location_of(q, d)));
+    let drawn = spaces.first().copied();
+    let machine =
+        devices.map(|d| drawn.is_some() && matches!(device_place(q, d, drawn), EndPlace::OnMachine(_)));
+    let at = devices.map(|d| d.and_then(|d| super::queries::location_of(q, d)));
+    let apart = match (at, machine) {
+        ([Some(a), Some(b)], [false, false]) => apart(q, a, b),
+        _ => false,
+    };
+    let held = at.map(|n| n.is_some_and(|n| cabinet_of(q, n).is_some()));
+    let ends =
+        [0, 1].map(|i| external[i] || machine[i] || (apart && drawn.is_some() && (!held[i] || held[1 - i])));
     SiteEnds {
         ends,
-        made: ends[0] || ends[1] || (a.is_some() && b.is_some() && a != b),
+        made: ends[0] || ends[1] || apart,
     }
 }
 

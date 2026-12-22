@@ -1,7 +1,7 @@
 ## What it checks
 
-A placed device whose own location differs from the location of the layout space it is placed in, a device without a
-location included. One finding per placement.
+A placed device whose own location is not the cabinet's it is placed in, nor one below it such as the cabinet's door, a
+device without a location included. One finding per placement.
 
 ## Why
 

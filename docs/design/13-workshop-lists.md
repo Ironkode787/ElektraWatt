@@ -42,7 +42,9 @@ Three groups, in this order:
 | Markers | marker part | the labels it prints; For names its label set, or each set with its labels where one part marks several ("Wire markers 82, Tube markers 14"); a set without a part is a row of its own |
 
 A field wire (an end outside the cabinet) is cut, laid and landed on site, its cabinet end too: it counts the ferrule
-and the markers of its cabinet end, which go with the cabinet, but not its metres. A cable's core is cut with its cable: its ends count, its metres are the cable's. The row prints the part's number and description, or the wire's size and colour as the
+of its cabinet end, which goes with the cabinet, but neither the ferrule of its end outside nor its metres. In a project
+without a drawn cabinet it counts the ferrules of both ends, and the head of the list says so. Markers are counted as the
+label files print them, for every marked end. A cable's core is cut with its cable: its ends count, its metres are the cable's. The row prints the part's number and description, or the wire's size and colour as the
 lists print them; the For cell says what it serves ("12 wires", "2.5 mm²", "Wire markers"). Nothing is rounded here:
 a wire's length is the wire list's, and the order list (§3.7) prints the same metres. A length along a way that no
 longer holds ([12-3d](12-3d-routing-thermal.md) §8.5) is summed as the wire list prints it, and the row's metres print

@@ -165,6 +165,10 @@ length_of(tube):                                  # in tube_rows(); Typed | Esti
 cut_length(tube) = length + 2 × fluid.cut_allowance   # none when Missing; rounded once, in the cut list
 ```
 
+What is contained is in one place for the shop too: a door at +CAB+DOOR is in the cabinet, unless the lower location has
+a layout space of its own, so its tubes and wires are cut in the shop and no location change is named for them (`apart`,
+[13](13-manufacturing-outputs.md) §2.1).
+
 So +CAB and +CAB (500 mm) is the length within the cabinet, +CAB and +FLD (3000 mm) from the cabinet to the machine,
 and the row +CAB and +CAB also serves a tube from +CAB to a door at +CAB+DOOR (one step) unless a row names the door.
 What is set on a tube, its typed length and its tube, is read in one place, `set_on_tube(line)`, whichever of its lines
@@ -636,7 +640,7 @@ cut list's column **Order m** ("Bestel m", empty in every other row) that total 
 increment (the total itself where it names none); "≈" where one of its pieces is an estimate, and "Order length · 2
 pieces without a length" where pieces have none, which it does not count. A tube cut on site stays out, counted in the
 list's head ([13](13-workshop-lists.md) §9.3), and the parts list counts it. The tube list's **Location change** names
-the two locations a tube joins ("+CAB → +FLD"); where a tube from a cabinet ends on a device that stands on the machine
+the two locations, apart from each other, that a tube joins ("+CAB → +FLD"); where a tube from a cabinet ends on a device that stands on the machine
 under the cabinet's own location it says "+CAB → on the machine" ("+CAB → op de machine"), so that the fitter finds
 every tube he cuts on site by that column, and EW-FL-014 judges such a tube as one that changes location. The tube
 labels give one row per tube end with the line tag, else the far end, on the stock's first marker that marks tubes,
