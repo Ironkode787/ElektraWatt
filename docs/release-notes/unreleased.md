@@ -184,3 +184,4 @@ change here.
 - behaviour-change: the line of a silencer, a plug or an open exhaust that stands in its port is no tube, so the page prints no tube number at it, which no list had; give the line a tube part, a size, a length or a number of your own and it is a tube, in every list.
 - behaviour-change: a project without a drawn cabinet leaves the wires and tubes that go to another location out of the cut lists, as one with a cabinet does; the consumables count what their ends take, not their lengths, and say so.
 - behaviour-change: EW-POT-001 no longer reports a phase of type L1, L2 or L3 that feeds a single-phase input, an L pin, through a breaker, a fuse or a contact: what may meet on one wire may meet through them.
+- text-change: the cut list says of each rail and duct on which surface it lies ("Rail 1 · Mounting plate, page 902"), so that the rails of two cabinets, or of the plate and the door, are told apart.

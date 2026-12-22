@@ -560,10 +560,6 @@ cell-group-tubes = Slangen
 cell-group-wire = Draad
 cell-group-ferrules = Adereindhulzen en kabelschoenen
 cell-group-markers = Merkers
-cell-carrier = { $kind ->
-        [rail] Rail
-       *[duct] Kabelgoot
-    } { $n }
 cell-list-comma = {", "}
 cell-list-and = {" en "}
 # What a row's quantity is counted from (doc 13 §3.7 "Counted from").

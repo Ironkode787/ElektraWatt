@@ -545,6 +545,7 @@ rail-start-left = left end
 rail-start-right = right end
 rail-start-bottom = lower end
 rail-start-top = upper end
+carrier-on-page = { $p0 } · { $p1 }, page { $p2 }
 place-on-rail = { $p0 } · { $p1 }, page { $p2 } · { $p3 }–{ $p4 } mm from its { $p5 }
 place-on-surface = { $p0 }, page { $p1 } · X { $p2 }, Y { $p3 } mm from its { $p4 } corner{ $p5 }
 place-hole = , in hole { $p0 }

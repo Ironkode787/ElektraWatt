@@ -28,7 +28,7 @@ use ew_units::Dec3;
 
 use crate::Q;
 use crate::fluid_rows::TubeRows;
-use crate::layout::{CarrierLabel, carrier_label, carrier_length, carriers_in_order};
+use crate::layout::{carrier_length, carriers_in_order};
 use crate::part_text::printed_number;
 use crate::tag::short_tag;
 use crate::wire_record::{WireLength, WireRecordSet};
@@ -96,8 +96,8 @@ pub enum CutWhat {
 /// What a row of the cut list is for: the one piece, by its name.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum CutFor {
-    /// A carrier, by its label ("Rail 1"); `None` for a carrier of a kind the legend does not number.
-    Carrier(Option<CarrierLabel>),
+    /// A rail or a duct, by its label and its surface ([`crate::text::carrier_on_page`]).
+    Carrier(Id<Carrier>),
     /// A cable.
     Cable(Id<Device>),
     /// A wire, by its number; empty for a wire without one.
@@ -189,7 +189,7 @@ fn carrier_rows(q: &Q) -> (Vec<CutRow>, Vec<CutRow>) {
         for c in carriers {
             let row = |what: CutWhat| CutRow {
                 what,
-                what_for: CutFor::Carrier(carrier_label(q, c)),
+                what_for: CutFor::Carrier(c),
                 length,
                 source: c.cast(),
                 stale: false,

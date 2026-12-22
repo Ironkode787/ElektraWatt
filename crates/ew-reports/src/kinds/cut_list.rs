@@ -4,7 +4,6 @@
 //! `cut_list`: everything the fitter cuts to length (doc 13 §9.3, FR-MFG-030), from `ew_derive::cut_rows`; and
 //! `tube_cut_list`, a block of a project made before the cut list, which prints the cut list's Tubes group.
 
-use ew_derive::layout::{CarrierLabel, CarrierLabelKind};
 use ew_derive::{CutFor, CutGroup, CutRow, CutWhat, OrderLength, Q, colour_text, short_tag};
 use ew_l10n::{Text, TextArg};
 use ew_schema::{ReportBlock, ReportKind};
@@ -190,19 +189,6 @@ fn group_id(group: CutGroup) -> RowId {
     RowId(vec![RowKey::Name("cut".to_owned()), RowKey::Index(group as u32)])
 }
 
-/// A carrier by its label in words ("Rail 1", in Dutch "Kabelgoot 1" for a duct).
-fn carrier_words(label: CarrierLabel) -> TextArg {
-    let kind = match label.kind {
-        CarrierLabelKind::Rail => "rail",
-        CarrierLabelKind::Duct => "duct",
-    };
-    TextArg::Text(
-        selecting(key!("cell-carrier"))
-            .with("kind", kind)
-            .with("n", TextArg::Number(i64::from(label.n))),
-    )
-}
-
 /// One row of the cut list: one piece.
 fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, r: &CutRow) -> Row {
     let mut cells = vec![Cell::Empty; columns.len()];
@@ -235,7 +221,7 @@ fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, r: &CutRow) -> Row {
         CutWhat::Unknown => set("part_number", Cell::Missing(MissingReason::Part)),
     }
     let what_for = match &r.what_for {
-        CutFor::Carrier(label) => label.map_or(Cell::Empty, |l| words_cell(&Text::bare(carrier_words(l)))),
+        CutFor::Carrier(c) => ew_derive::text::carrier_on_page(q, *c).map_or(Cell::Empty, |t| words_cell(&t)),
         CutFor::Cable(c) => Cell::ident(&short_tag(q, *c)),
         CutFor::Wire(number) => Cell::ident(number),
         CutFor::Tube(name) => words_cell(&Text::bare(name.clone())),

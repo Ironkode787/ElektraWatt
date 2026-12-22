@@ -539,6 +539,41 @@ fn every_cut_list_row_names_what_it_is_cut_for() {
     }
 }
 
+/// A rail's name counts on its own surface, and the cut list is the project's: a rail in the door beside the plate's is
+/// "Rail 1" there too, so each row says on which surface, in the assembly list's words.
+#[test]
+fn the_cut_list_tells_the_rails_of_two_surfaces_apart() {
+    let s = sample_changed(|records, _| {
+        let door = records
+            .iter()
+            .find_map(|r| match r {
+                ew_schema::Record::MountingSurface(s) if s.kind == ew_schema::SurfaceKind::Door => Some(s.id),
+                _ => None,
+            })
+            .expect("the door");
+        let mut rail = records
+            .iter()
+            .find_map(|r| match r {
+                ew_schema::Record::Carrier(c) if c.kind == ew_schema::CarrierKind::Rail => Some(c.clone()),
+                _ => None,
+            })
+            .expect("a rail");
+        rail.id = ew_ids::Id::from_uuid(ew_ids::Uuid::from_u128(0x7_0001));
+        rail.surface = door;
+        records.push(ew_schema::Record::Carrier(rail));
+    });
+    let rails: Vec<String> = lines(&s, "cut_list")
+        .into_iter()
+        .skip_while(|l| !l.starts_with("heading,Rails,"))
+        .skip(1)
+        .take_while(|l| l.starts_with("data,"))
+        .collect();
+    let named = |what: &str| rails.iter().filter(|l| l.contains(what)).count();
+    assert_eq!(rails.len(), 3, "{rails:#?}");
+    assert_eq!(named("Rail 1 · Door, page 90"), 1, "{rails:#?}");
+    assert_eq!(named("Rail 1 · Mounting plate, page 90"), 1, "{rails:#?}");
+}
+
 /// The sample's records changed by `change` (given the IDs of -X1011, -X1021 and -X1031), as a session.
 fn sample_changed(
     change: impl FnOnce(&mut Vec<ew_schema::Record>, [ew_ids::Id<ew_schema::Device>; 3]),

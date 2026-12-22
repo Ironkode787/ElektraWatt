@@ -569,10 +569,6 @@ cell-group-wire = Wire
 cell-group-ferrules = Ferrules and lugs
 cell-group-markers = Markers
 # A carrier by its label: $kind its kind (rail, duct), $n its number.
-cell-carrier = { $kind ->
-        [rail] Rail
-       *[duct] Duct
-    } { $n }
 cell-list-comma = {", "}
 cell-list-and = {" and "}
 # What a row's quantity is counted from (doc 13 §3.7 "Counted from").

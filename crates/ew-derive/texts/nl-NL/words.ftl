@@ -540,6 +540,7 @@ rail-start-left = linkeruiteinde
 rail-start-right = rechteruiteinde
 rail-start-bottom = onderste uiteinde
 rail-start-top = bovenste uiteinde
+carrier-on-page = { $p0 } · { $p1 }, pagina { $p2 }
 place-on-rail = { $p0 } · { $p1 }, pagina { $p2 } · { $p3 }–{ $p4 } mm vanaf het { $p5 }
 place-on-surface = { $p0 }, pagina { $p1 } · X { $p2 }, Y { $p3 } mm vanaf de hoek { $p4 }{ $p5 }
 place-hole = , in gat { $p0 }

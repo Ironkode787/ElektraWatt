@@ -1789,6 +1789,16 @@ pub fn surface_on_page(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurf
     (word, folio)
 }
 
+/// A rail or a duct as a list of the whole project names it: "Rail 1 · Mounting plate, page 902", since its label counts
+/// on its own surface ([`crate::layout::carrier_labels`]) and the next cabinet, or the door, has a Rail 1 too; `None`
+/// for a carrier without a label.
+pub fn carrier_on_page(q: &crate::Q, carrier: ew_ids::Id<ew_schema::Carrier>) -> Option<Text> {
+    let label = crate::layout::carrier_label(q, carrier)?;
+    let surface = q.table::<ew_schema::Carrier>().get(carrier)?.surface;
+    let (word, folio) = surface_on_page(q, surface);
+    Some(text!("carrier-on-page", carrier_label(label), word, folio))
+}
+
 /// A place of a device in the layout (doc 13 §6.1), as the rework list's Mount device and Remove device rows name it,
 /// in the assembly list's words: "Rail 2 · Mounting plate, page 902 · 25–70 mm from its left end", "Door, page 904 ·
 /// X 360, Y 560 mm from its bottom-left corner, in hole H5".

@@ -262,7 +262,8 @@ the pieces of one part and one length together so that the fitter cuts them in o
 | Tubes | tube part, else material, size and colour, and length; after each part's pieces its order row with the column Order m ([11](11-algorithms-outputs.md) §8.2) | the tube's cut length, its length and the cut allowance at both ends ([11](11-concepts-rules.md) §2.4 rule 6), rounded up; an estimated length after "≈" |
 
 A row prints the part number and description (or the wire's size and colour, the tube's material, size and colour),
-For, the one piece it is for by its name, printed whole (the carrier by its label, "Rail 1"; the cable by its tag; the
+For, the one piece it is for by its name, printed whole (the carrier by its label and its surface, "Rail 1 ·
+Mounting plate, page 902", as the assembly list heads it, since each surface counts its rails from 1; the cable by its tag; the
 wire by its number; the tube by its name as its markers name it, the line tag, else the two ends "-201K1:3 →
 -201X2:1": one rule for a piece that is one thing on the drawing), Pieces (1), the piece length in millimetres and the
 total in metres. No cell names more than one piece, so a name never shrinks or is cut off on the page or in the Excel
