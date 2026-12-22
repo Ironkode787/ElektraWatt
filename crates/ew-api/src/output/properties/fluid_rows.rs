@@ -53,8 +53,8 @@ pub(super) fn sensor_function_text(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], bu
 }
 
 pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<Built> {
-    use ew_derive::{FluidNets, TubePropsOf, TubeSource};
-    use ew_schema::{Medium, MediumDef};
+    use ew_derive::{TubePropsOf, TubeSource};
+    use ew_schema::Medium;
     let media = q.table::<Medium>();
     let name = |m: Id<Medium>| {
         media
@@ -62,35 +62,18 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
             .map(|m| ew_derive::printed_text(q, &m.name).to_owned())
             .unwrap_or_default()
     };
-    let nets = q.get::<FluidNets>(());
-    let net_of = |at: Option<EndpointKey>| at.and_then(|at| nets.net_of(at)).map(|n| n.id);
     let mut medium_per = Vec::new();
     let mut tube_per = Vec::new();
     for t in targets {
         let id: Id<Connection> = Id::from_uuid(*t);
         let props = q.get::<TubePropsOf>(id);
-        let net = q
-            .connections()
-            .get(id)
-            .and_then(|c| net_of(EndpointKey::of(&c.a)));
-        // The medium and where it is defined: a definition in the line's own net, else the valves carry it there.
-        let medium = props.medium.as_ref().map(ew_derive::MediumKey::root);
-        let def = q
-            .table::<MediumDef>()
-            .iter()
-            .map(|(_, d)| d)
-            .find(|d| net.is_some() && net_of(EndpointKey::of(&d.at)) == net)
-            .and_then(|d| EndpointKey::of(&d.at).and_then(ew_derive::CpRef::of))
-            .map(|cp| cp_label(q, cp));
-        let via = match (medium, def) {
-            (Some(_), Some(at)) => text!("via-medium-definition-at", at),
-            (Some(_), None) => text!("via-through-valves"),
-            (None, _) => text!("via-no-medium"),
+        // What the line carries and where it is defined: a definition in its own net, else the valves carry it there.
+        let end = q.connections().get(id).and_then(|c| EndpointKey::of(&c.a));
+        let carried = Carried::at(q, end, text!("via-no-medium"));
+        let provenance = Provenance::Derived {
+            via: carried.via.clone(),
         };
-        medium_per.push((
-            medium.map(|m| Value::String(m.as_uuid().to_string())),
-            Provenance::Derived { via },
-        ));
+        medium_per.push((carried, provenance));
         // The effective tube and the source of its size and material.
         let size = props.size_text();
         let text = [
@@ -131,7 +114,6 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
         };
         tube_per.push(((!text.is_empty()).then_some(Value::String(text)), provenance));
     }
-    let options: Vec<String> = media.iter().map(|(id, _)| id.as_uuid().to_string()).collect();
     // Tubes of one medium defined at different ports read as that medium with each place it is defined at, not as
     // "varies" (the re-test: two tubes set at once read "varies (2)").
     let mut vias: Vec<crate::Text> = Vec::new();
@@ -143,43 +125,14 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
         }
     }
     if vias.len() > 1
-        && medium_per.windows(2).all(|w| w[0].0 == w[1].0)
+        && medium_per.windows(2).all(|w| w[0].0.medium == w[1].0.medium)
         && let Some(via) = super::via_joined(vias)
     {
         for (_, p) in &mut medium_per {
             *p = Provenance::Derived { via: via.clone() };
         }
     }
-    let (medium_value, medium_provenance) = merge(cx, &FieldType::Text, medium_per);
-    // The medium's name stands for its ID.
-    let medium_value = match medium_value {
-        RowValue::One { json, .. } => {
-            let text = json
-                .as_str()
-                .and_then(|s| s.parse::<Uuid>().ok())
-                .map(|u| name(Id::from_uuid(u)))
-                .unwrap_or_default();
-            RowValue::One { json, text }
-        }
-        other => other,
-    };
-    let medium = derived(DerivedRow {
-        kind: "connection",
-        name: "medium",
-        label: text!("field-word-medium").into(),
-        partner: Some((
-            "derived.medium",
-            EditRoute::Command {
-                command: DefineMedium::NAME.to_owned(),
-            },
-            false,
-        )),
-        category: Category::Part,
-        ty: FieldType::Enum { options },
-        value: medium_value,
-        provenance: medium_provenance,
-        actions: vec![RowAction::Edit],
-    });
+    let medium = medium_row(q, cx, "connection", medium_per);
     let (tube_value, tube_provenance) = merge(cx, &FieldType::Text, tube_per);
     let tube = derived(DerivedRow {
         kind: "connection",
@@ -304,62 +257,74 @@ pub(crate) fn source_port(q: &Q, device: Id<Device>) -> Option<(Id<ew_schema::Fu
     (ports.next().is_none() && plain && !ip).then_some((f, idx))
 }
 
-/// The medium the fluid net at `at` carries (one medium, else none) and the connection point of the medium definition
-/// in that net (`None`: it is carried there through the valves, or there is none).
-fn medium_at(q: &Q, at: EndpointKey) -> (Option<Id<ew_schema::Medium>>, Option<ew_derive::CpRef>) {
-    use ew_derive::{Effective, MediumZones, node_net};
-    use ew_schema::MediumDef;
-    let net = node_net(q, at);
-    let medium = match net.map(|n| q.get::<MediumZones>(()).effective(n)) {
-        Some(Effective::One(k)) => Some(k.root()),
-        _ => None,
-    };
-    let def = q
-        .table::<MediumDef>()
-        .iter()
-        .map(|(_, d)| d)
-        .find(|d| net.is_some() && EndpointKey::of(&d.at).and_then(|k| node_net(q, k)) == net)
-        .and_then(|d| EndpointKey::of(&d.at).and_then(ew_derive::CpRef::of));
-    (medium, def)
+/// What a port or a line's end carries ([`ew_derive::effective_at`]) with where it comes from.
+struct Carried {
+    medium: ew_derive::Effective,
+    /// The connection point of the medium definition in its net; `None`: it is carried there through the valves, or
+    /// there is none.
+    def: Option<ew_derive::CpRef>,
+    /// The words of its chip: where the medium is defined, what a mix is made of, or `none` while nothing reaches it.
+    via: crate::Text,
 }
 
-/// A source device's **Medium** row ([`source_port`]): the medium its port's net carries and where it is defined, set
-/// as a tube's (`fluid.medium.define` at the port through [`Session::layout_edit`]); `None` for any other device.
-/// Without a medium its chip says to choose one.
-pub(super) fn source_medium_row(q: &Q, cx: &SheetCx<'_>, device: Id<Device>) -> Option<Built> {
-    use ew_schema::Medium;
-    let (f, idx) = source_port(q, device)?;
-    let (medium, def) = medium_at(q, EndpointKey::Cp(f, idx));
-    let via = match (medium, def) {
-        (Some(_), Some(at)) => text!("via-medium-definition-at", cp_label(q, at).to_string()),
-        (Some(_), None) => text!("via-through-valves"),
-        (None, _) => text!("via-no-medium-yet"),
-    };
-    let media = q.table::<Medium>();
-    let options: Vec<String> = media.iter().map(|(id, _)| id.as_uuid().to_string()).collect();
-    // A medium given to this source at its own port is its own (the row said "derived" for the
-    // medium just chosen); one that reaches it from elsewhere is derived.
-    let own = def.is_some_and(|at| at.function == f && at.idx == idx);
-    let provenance = if own {
-        Provenance::Authored
-    } else {
-        Provenance::Derived { via }
-    };
-    let per = vec![(medium.map(|m| Value::String(m.as_uuid().to_string())), provenance)];
+impl Carried {
+    fn at(q: &Q, at: Option<EndpointKey>, none: crate::Text) -> Carried {
+        use ew_derive::{Effective, MediumZones, node_net};
+        let net = at.and_then(|at| node_net(q, at));
+        let zones = q.get::<MediumZones>(());
+        let medium = net.map_or(Effective::None, |n| zones.effective(n));
+        let def = q
+            .table::<ew_schema::MediumDef>()
+            .iter()
+            .map(|(_, d)| d)
+            .find(|d| net.is_some() && EndpointKey::of(&d.at).and_then(|k| node_net(q, k)) == net)
+            .and_then(|d| EndpointKey::of(&d.at).and_then(ew_derive::CpRef::of));
+        let via = match (&medium, def) {
+            (Effective::None, _) => none,
+            (Effective::Mixed, _) => {
+                let keys: std::collections::BTreeSet<_> = net
+                    .into_iter()
+                    .flat_map(|n| zones.keys(n))
+                    .map(|(k, _)| k)
+                    .collect();
+                let live = keys.into_iter().filter(|k| !k.is_exhaust()).map(|k| k.words(q));
+                text!(
+                    "via-media-mixed",
+                    super::via_joined(live).unwrap_or_else(|| crate::Text::bare(""))
+                )
+            }
+            (Effective::One(_), Some(at)) => text!("via-medium-definition-at", cp_label(q, at)),
+            (Effective::One(_), None) => text!("via-through-valves"),
+        };
+        Carried { medium, def, via }
+    }
+}
+
+/// A **Medium** row's value over its targets: what each carries in words ([`ew_derive::Effective::words`]), its value
+/// the project medium where they carry one as it is defined, which its list then marks.
+fn medium_row(q: &Q, cx: &SheetCx<'_>, kind: &'static str, per: Vec<(Carried, Provenance)>) -> Built {
+    let options = q
+        .table::<ew_schema::Medium>()
+        .iter()
+        .map(|(id, _)| id.as_uuid().to_string())
+        .collect();
+    let words: Vec<Option<crate::Text>> = per.iter().map(|(c, _)| c.medium.words(q)).collect();
+    let one = (per.windows(2).all(|w| w[0].0.medium == w[1].0.medium))
+        .then(|| per.first().and_then(|(c, _)| c.medium.defined()))
+        .flatten();
+    let per = (words.iter().zip(per))
+        .map(|(w, (_, provenance))| (w.as_ref().map(|w| Value::String(w.english())), provenance))
+        .collect();
     let (value, provenance) = merge(cx, &FieldType::Text, per);
-    let value = match value {
-        // As the list offered it: its name and its pressure ("Compressed air, 6 bar").
-        RowValue::One { json, .. } => {
-            let text = medium
-                .and_then(|m| media.get(m))
-                .map(|m| medium_words(q, m))
-                .unwrap_or_default();
-            RowValue::One { json, text }
-        }
-        other => other,
+    let value = match (value, one) {
+        (RowValue::One { text, .. }, Some(m)) => RowValue::One {
+            json: Value::String(m.as_uuid().to_string()),
+            text,
+        },
+        (value, _) => value,
     };
-    Some(derived(DerivedRow {
-        kind: "device",
+    let mut b = derived(DerivedRow {
+        kind,
         name: "medium",
         label: text!("field-word-medium").into(),
         partner: Some((
@@ -374,7 +339,35 @@ pub(super) fn source_medium_row(q: &Q, cx: &SheetCx<'_>, device: Id<Device>) -> 
         value,
         provenance,
         actions: vec![RowAction::Edit],
-    }))
+    });
+    // The words themselves, which the window writes in its language ("exhaust", "mixed").
+    let mut phrases: Vec<crate::Text> = Vec::new();
+    for w in words.into_iter().flatten() {
+        if !phrases.contains(&w) {
+            phrases.push(w);
+        }
+    }
+    b.row.words = phrases;
+    b
+}
+
+/// A source device's **Medium** row ([`source_port`]): the medium its port's net carries and where it is defined, set
+/// as a tube's (`fluid.medium.define` at the port through [`Session::layout_edit`]); `None` for any other device.
+/// Without a medium its chip says to choose one.
+pub(super) fn source_medium_row(q: &Q, cx: &SheetCx<'_>, device: Id<Device>) -> Option<Built> {
+    let (f, idx) = source_port(q, device)?;
+    let carried = Carried::at(q, Some(EndpointKey::Cp(f, idx)), text!("via-no-medium-yet"));
+    // A medium given to this source at its own port is its own (the row said "derived" for the
+    // medium just chosen); one that reaches it from elsewhere is derived.
+    let own = carried.def.is_some_and(|at| at.function == f && at.idx == idx);
+    let provenance = if own {
+        Provenance::Authored
+    } else {
+        Provenance::Derived {
+            via: carried.via.clone(),
+        }
+    };
+    Some(medium_row(q, cx, "device", vec![(carried, provenance)]))
 }
 
 /// The media of a fluid device, for its menu.
@@ -382,9 +375,11 @@ pub(super) fn source_medium_row(q: &Q, cx: &SheetCx<'_>, device: Id<Device>) -> 
 pub struct DeviceMedia {
     /// Whether it is a source: its Medium row and menu set the medium.
     pub source: bool,
-    /// Each distinct medium its fluid ports carry, in port order, with its words (`Compressed air, 6 bar`); `None` for
-    /// a port that carries none.
-    pub carried: Vec<Option<(Uuid, String)>>,
+    /// The project medium a port of it carries as it is defined, the first in port order.
+    pub defined: Option<Uuid>,
+    /// Each distinct medium its fluid ports carry in words, in port order (`Compressed air, 6 bar`, `exhaust`); `None`
+    /// for a port that carries none.
+    pub carried: Vec<Option<crate::Text>>,
 }
 
 impl Session {
@@ -392,7 +387,6 @@ impl Session {
     pub fn device_media(&self, device: Uuid) -> Option<DeviceMedia> {
         let q = self.query();
         let id = Id::from_uuid(device);
-        let media = q.table::<ew_schema::Medium>();
         let mut ports: Vec<(String, EndpointKey)> = q
             .idx()
             .functions_of_device(id)
@@ -409,16 +403,18 @@ impl Session {
         }
         ports.sort_by(|a, b| ew_mltext::natural_cmp(&a.0, &b.0));
         let mut carried = Vec::new();
+        let mut defined = None;
         for (_, at) in ports {
-            let one = medium_at(&q, at)
-                .0
-                .and_then(|m| media.get(m).map(|x| (m.as_uuid(), medium_words(&q, x))));
+            let medium = ew_derive::effective_at(&q, at);
+            defined = defined.or(medium.defined().map(|m| m.as_uuid()));
+            let one = medium.words(&q);
             if !carried.contains(&one) {
                 carried.push(one);
             }
         }
         Some(DeviceMedia {
             source: source_port(&q, id).is_some(),
+            defined,
             carried,
         })
     }
@@ -445,21 +441,13 @@ impl Session {
         out
     }
 
-    /// The medium `medium` in words ([`medium_words`]); `None` for an ID that names none.
+    /// The medium `medium` in words ([`ew_derive::medium_words`]); `None` for an ID that names none.
     pub fn medium_text(&self, medium: Uuid) -> Option<String> {
         let q = self.query();
         let media = q.table::<ew_schema::Medium>();
-        media.get(Id::from_uuid(medium)).map(|m| medium_words(&q, m))
-    }
-}
-
-/// A medium in words: its name and its nominal pressure (`Compressed air, 6 bar`).
-pub(crate) fn medium_words(q: &Q, m: &ew_schema::Medium) -> String {
-    let name = ew_derive::printed_text(q, &m.name).to_owned();
-    if m.p_nom == ew_units::Dec3::ZERO {
-        name
-    } else {
-        format!("{name}, {} bar", m.p_nom)
+        media
+            .get(Id::from_uuid(medium))
+            .map(|m| ew_derive::medium_words(&q, m))
     }
 }
 
@@ -468,11 +456,10 @@ pub(crate) fn medium_words(q: &Q, m: &ew_schema::Medium) -> String {
 /// gives that medium; the value names the port's designation and the medium (`null` for none, which the window writes
 /// as what to do).
 pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
-    use ew_schema::{Medium, MediumDef};
     if source_port(q, device).is_some() {
         return Vec::new();
     }
-    let (media, defs, functions) = (q.table::<Medium>(), q.table::<MediumDef>(), q.functions());
+    let (defs, functions) = (q.table::<ew_schema::MediumDef>(), q.functions());
     let mut ports: Vec<(Id<Function>, u16, String)> = q
         .idx()
         .functions_of_device(device)
@@ -489,11 +476,12 @@ pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         .into_iter()
         .enumerate()
         .map(|(n, (f, idx, designation))| {
-            let (medium, def) = medium_at(q, EndpointKey::Cp(f, idx));
-            let via = match (medium, def) {
-                (Some(_), Some(at)) => text!("via-medium-definition-at", cp_label(q, at).to_string()),
-                (Some(_), None) => text!("via-through-valves"),
-                (None, _) => text!("via-port-no-medium"),
+            let carried = Carried::at(q, Some(EndpointKey::Cp(f, idx)), text!("via-port-no-medium"));
+            let words = carried.medium.words(q);
+            // The project medium what it carries comes from.
+            let medium = match &carried.medium {
+                ew_derive::Effective::One(k) => Some(k.root()),
+                _ => None,
             };
             // The source: the device whose port defines the medium (the first definition of it).
             let source = medium
@@ -508,12 +496,9 @@ pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
             let value = RowValue::One {
                 json: serde_json::json!({
                     "designation": designation,
-                    "medium": medium.map(|m| m.as_uuid().to_string()),
+                    "medium": words.as_ref().map(crate::Text::english),
                 }),
-                text: medium
-                    .and_then(|m| media.get(m))
-                    .map(|m| medium_words(q, m))
-                    .unwrap_or_default(),
+                text: words.as_ref().map(crate::Text::english).unwrap_or_default(),
             };
             let mut b = derived(DerivedRow {
                 kind: "device",
@@ -523,9 +508,10 @@ pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
                 category: Category::Part,
                 ty: FieldType::Text,
                 value,
-                provenance: Provenance::Derived { via },
+                provenance: Provenance::Derived { via: carried.via },
                 actions: Vec::new(),
             });
+            b.row.words = words.into_iter().collect();
             b.row.source = source.map(|d| SourceLink::Record {
                 id: d.as_uuid(),
                 row: "device/derived.medium".to_owned(),

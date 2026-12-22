@@ -237,8 +237,9 @@ impl Whole {
             return;
         };
         let carried = session.line_medium(line);
-        for (medium, name) in session.media() {
-            let label = strings::format(key!("canvas-line-medium"), &[&name]);
+        for (medium, _) in session.media() {
+            let words = session.medium_text(medium).unwrap_or_default();
+            let label = strings::format(key!("canvas-line-medium"), &[&words]);
             let params = json!({ "line": line.to_string(), "medium": medium.to_string() });
             out.extend(self.aimed("fluid.set_medium", params, label).map(|mut i| {
                 i.checked = carried == Some(medium);
@@ -1709,13 +1710,12 @@ impl Whole {
             return;
         };
         if media.source {
-            let current = media.carried.first().cloned().flatten().map(|(id, _)| id);
             for (medium, _) in session.media() {
                 let words = session.medium_text(medium).unwrap_or_default();
                 let label = strings::format(key!("canvas-line-medium"), &[&words]);
                 let params = json!({ "row": "device/derived.medium", "value": medium.to_string() });
                 out.extend(self.aimed("props.set", params, label).map(|mut i| {
-                    i.checked = current == Some(medium);
+                    i.checked = media.defined == Some(medium);
                     i
                 }));
             }
@@ -1728,8 +1728,9 @@ impl Whole {
         // that did nothing).
         for carried in &media.carried {
             match carried {
-                Some((_, words)) => {
-                    out.extend(self.heading(strings::format(key!("canvas-line-medium"), &[words])));
+                Some(words) => {
+                    let words = strings::render(words);
+                    out.extend(self.heading(strings::format(key!("canvas-line-medium"), &[&words])));
                 }
                 None => match session.fluid_sources().into_iter().next() {
                     Some((tag, place)) => out.extend(self.aimed(

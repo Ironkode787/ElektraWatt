@@ -1031,6 +1031,7 @@ via-sensor-input = de ingang waarvan de sensor het doel is
 via-valve-part = het artikel van het ventiel
 via-medium-definition-at = medium bepaald op { $p0 }
 via-through-valves = via de ventielen doorgegeven
+via-media-mixed = er komen meer media: { $p0 }
 via-no-medium = geen medium bepaald
 via-no-medium-yet = nog geen medium: kies er hier een
 via-port-no-medium = geen medium: kies er een in de rij Medium van de bron, de persluchtaansluiting

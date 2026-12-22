@@ -17,6 +17,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use ew_ids::Id;
+use ew_l10n::Text;
 use ew_mltext::MlText;
 use ew_model::EndpointKey;
 use ew_schema::{
@@ -83,6 +84,28 @@ impl MediumKey {
             MediumKey::Exhaust(_) => crate::text::in_languages(&crate::text::medium_exhaust()),
         }
     }
+
+    /// It in words with its pressure, for a reader: "Compressed air, 6 bar"; "Compressed air, 6 bar → 4 bar"; "vacuum
+    /// (from Compressed air, 6 bar)"; "exhaust".
+    pub fn words(&self, q: &Q) -> Text {
+        let root = || (q.table::<Medium>().get(self.root())).map_or_else(String::new, |m| medium_words(q, m));
+        match self {
+            MediumKey::Defined(_) => Text::bare(root()),
+            MediumKey::Regulated(_, p) => Text::bare(format!("{} → {p} bar", root())),
+            MediumKey::Vacuum(_) => crate::text::medium_vacuum(&MlText::neutral(&root())),
+            MediumKey::Exhaust(_) => crate::text::medium_exhaust(),
+        }
+    }
+}
+
+/// A project medium in words: its name and its nominal pressure ("Compressed air, 6 bar").
+pub fn medium_words(q: &Q, m: &Medium) -> String {
+    let name = crate::printed_text(q, &m.name);
+    if m.p_nom == Dec3::ZERO {
+        name.to_owned()
+    } else {
+        format!("{name}, {} bar", m.p_nom)
+    }
 }
 
 /// How a key reached a net.
@@ -103,6 +126,25 @@ pub enum Effective {
     One(MediumKey),
     /// Several keys reach it (behind a shuttle valve): allowed, shown as "mixed".
     Mixed,
+}
+
+impl Effective {
+    /// It in words with its pressure ([`MediumKey::words`]), "mixed" for several; `None` while no medium reaches it.
+    pub fn words(&self, q: &Q) -> Option<Text> {
+        match self {
+            Effective::None => None,
+            Effective::One(k) => Some(k.words(q)),
+            Effective::Mixed => Some(text!("medium-mixed")),
+        }
+    }
+
+    /// The project medium it is as defined: neither regulated, a vacuum nor exhaust.
+    pub fn defined(&self) -> Option<Id<Medium>> {
+        match self {
+            Effective::One(MediumKey::Defined(m)) => Some(*m),
+            _ => None,
+        }
+    }
 }
 
 /// The value of [`MediumZones`].
@@ -131,6 +173,17 @@ impl MediumZonesV {
             _ => Effective::Mixed,
         }
     }
+
+    /// The highest pressure a net can carry (bar): of its media and its regulated air, exhaust and vacuum aside.
+    pub fn highest_pressure(&self, q: &Q, net: NetId) -> Option<Dec3> {
+        self.keys(net).filter_map(|(k, _)| k.pressure(q)).max()
+    }
+}
+
+/// The effective medium at a CP or a junction: the one answer to what a port or a line's end carries, which
+/// Properties, the menus and the lists print and the checks read.
+pub fn effective_at(q: &Q, at: EndpointKey) -> Effective {
+    node_net(q, at).map_or(Effective::None, |n| q.get::<MediumZones>(()).effective(n))
 }
 
 /// The net of a CP: its fluid net's ID, else the CP alone.
@@ -234,7 +287,7 @@ pub fn unset_regulator(q: &Q, device: Id<Device>) -> Option<(CpRef, Dec3)> {
         if zones.keys(net).any(|(_, o)| *o == MediumOrigin::Direct) {
             return None;
         }
-        let highest = zones.keys(net).filter_map(|(k, _)| k.pressure(q)).max();
+        let highest = zones.highest_pressure(q, net);
         highest.filter(|p| p.0 > 0).map(|p| (CpRef::new(f, outlet), p))
     })
 }
@@ -295,8 +348,9 @@ impl Query for MediumZones {
             .collect();
         defs.sort_by_key(|d| d.0);
         let mut queue: BTreeSet<NetId> = BTreeSet::new();
-        // The nets a definition seeds: a regulator's or an ejector's outlet there carries the defined medium.
-        let mut defined: BTreeSet<NetId> = BTreeSet::new();
+        // The media defined in a net: at a regulator's or an ejector's outlet there they replace what is made of
+        // another medium; one of the very medium made there joins its inlet with its outlet, which EW-FL-005 reports.
+        let mut defined: BTreeMap<NetId, BTreeSet<Id<Medium>>> = BTreeMap::new();
         for (_, at, m) in defs {
             let Some(at) = EndpointKey::of(&at) else { continue };
             if !mediums.contains(m) || !exists(q, at) {
@@ -304,7 +358,7 @@ impl Query for MediumZones {
             }
             let Some(net) = node_net(q, at) else { continue };
             alone.entry(net).or_insert(at);
-            defined.insert(net);
+            defined.entry(net).or_default().insert(m);
             if media
                 .entry(net)
                 .or_default()
@@ -344,12 +398,13 @@ impl Query for MediumZones {
                     };
                     let at = EndpointKey::Cp(f, to);
                     let Some(net) = node_net(q, at) else { continue };
-                    if made_at == Some(to) && defined.contains(&net) {
-                        continue; // a defined medium at the outlet replaces the key made there
-                    }
+                    let replaced = (made_at == Some(to)).then(|| defined.get(&net)).flatten();
                     alone.entry(net).or_insert(at);
                     for k in &keys {
                         let root = k.root();
+                        if replaced.is_some_and(|media| !media.contains(&root)) {
+                            continue;
+                        }
                         let (key, origin) = match (transform, k.pressure(q)) {
                             // A regulator cannot raise the pressure: its outlet carries the lower of its set pressure
                             // and its inlet's (doc 11 §5.7 rule 2).

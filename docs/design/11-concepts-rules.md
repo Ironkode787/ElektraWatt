@@ -372,7 +372,14 @@ pressure is `Device.duty.set_pressure` (bar, above 0), typed in the regulator's 
 has one (§2.6). A regulator that neither sets passes on what reaches it, and EW-FL-025 says so. An **ejector** makes a
 vacuum at its port of role `Consumer`, by its category `Vacuum`, group `Ejector`
 (the shipped `ew.fn.ejector`: 1 supply, 2 vacuum, 3 exhaust). A medium a person defines in the net
-of either outlet replaces what would be made there.
+of either outlet replaces what would be made there. The medium that feeds the regulator, defined at its outlet too, is
+no replacement: its supply's line is joined to the line behind it, and EW-FL-005 reports the two pressures.
+
+**One answer to what a port carries.** `effective_at` (`ew-derive`) gives the effective medium of a port or a line's
+end, and `Effective::words` says it with its pressure: "Compressed air, 6 bar", "Compressed air, 6 bar → 4 bar",
+"exhaust", "mixed". A device's port rows and Medium row, a tube's Medium row and both menus print it; the lists print the
+same key by its name, their pressures standing in columns of their own. The chip of a mix names the media that meet
+there. The Medium row's list and the menus mark a medium only where the port carries it as it is defined.
 
 **A medium definition goes with its port**, as a potential definition does: copy and paste, a macro and a copy of pages
 carry it, and joining two devices, joining a terminal as a level, Update library and a changed part move it with the

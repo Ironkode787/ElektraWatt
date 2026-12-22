@@ -162,15 +162,6 @@ meta!(
     Project
 );
 
-/// The highest nominal pressure a net can carry: the media's `p_nom`, a regulated key's set pressure (exhaust and
-/// vacuum aside).
-fn highest_pressure(q: &Q, net: NetId) -> Option<Dec3> {
-    q.get::<MediumZones>(())
-        .keys(net)
-        .filter_map(|(k, _)| k.pressure(q))
-        .max()
-}
-
 /// EW-FL-006 (FR-FLU-020, FR-FLU-046): per tube, a pressure rating below the highest nominal pressure its net carries;
 /// at an end without a fitting an outer diameter other than the push-in size of the port ([`ew_derive::port_data`]);
 /// at an end with a fitting the fitting's port thread other than the port's (`thread`) or its tube size other than the
@@ -189,10 +180,13 @@ impl Rule for TubeMisfit {
             return Vec::new();
         }
         let mut out = Vec::new();
+        let zones = q.get::<MediumZones>(());
         for r in q.get::<TubeRows>(()).iter() {
             let (text, text_nl) = tube_text(r);
-            if let (Some(rating), Some(p)) = (&r.props.p_rating, r.net.and_then(|n| highest_pressure(q, n)))
-                && rating.value < p
+            if let (Some(rating), Some(p)) = (
+                &r.props.p_rating,
+                r.net.and_then(|n| zones.highest_pressure(q, n)),
+            ) && rating.value < p
             {
                 out.push(
                     Finding::new(

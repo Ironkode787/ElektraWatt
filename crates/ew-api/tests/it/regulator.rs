@@ -179,3 +179,72 @@ fn an_air_supply_without_a_medium_is_named() {
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].starts_with("-201X1 gives no medium"), "{found:?}");
 }
+
+/// The media its Properties print for each port of a device, by the port's designation.
+fn ports(s: &Session, device: Uuid) -> Vec<(String, String)> {
+    let sheet = s.property_sheet(&[device]);
+    let rows = sheet.sections.iter().flat_map(|x| &x.rows);
+    rows.filter(|r| r.key.starts_with("device/derived.port["))
+        .map(|r| match &r.value {
+            RowValue::One { json, text } => (json["designation"].as_str().unwrap().to_owned(), text.clone()),
+            other => panic!("{other:?}"),
+        })
+        .collect()
+}
+
+/// The fluid line at port `idx` of a device's fluid function.
+fn line_at(s: &Session, device: Uuid, idx: u16) -> Uuid {
+    let f = function(s, device);
+    let q = s.query();
+    let at = |e: &Endpoint| matches!(e, Endpoint::Cp(g, i) if g.as_uuid() == f && *i == idx);
+    let line = q.connections().iter().find(|(_, c)| at(&c.a) || at(&c.b));
+    line.expect("a line at the port").0.as_uuid()
+}
+
+/// One answer for what a port carries: a device's Properties, its menu, a tube's Properties and the lists say the same
+/// of the air behind a regulator, of what a valve vents and of a mix.
+#[test]
+fn properties_menus_and_lists_say_the_same_of_a_port() {
+    let (mut s, regulator) = regulated_sample();
+    set_pressure(&mut s, regulator, &json!("4")).expect("typed");
+    let behind = "Compressed air, 6 bar → 4 bar";
+    let own = |p: &str, m: &str| (p.to_owned(), m.to_owned());
+    assert_eq!(
+        ports(&s, regulator),
+        [own("1", "Compressed air, 6 bar"), own("2", behind), own("3", "exhaust")]
+    );
+    let cylinder = device(&s, "-201M2");
+    assert_eq!(ports(&s, cylinder), [own("A", behind), own("B", behind)]);
+    let menu = s.device_media(cylinder).expect("a fluid device").carried;
+    let menu: Vec<_> = menu.iter().flatten().map(ew_api::Text::english).collect();
+    assert_eq!(menu, [behind]);
+    let tube = line_at(&s, cylinder, 0);
+    assert_eq!(row(&s.property_sheet(&[tube]), "connection/derived.medium").as_deref(), Some(behind));
+    assert_eq!(s.line_medium(tube), None, "the tube carries no medium as it is defined");
+    // What the valve terminal vents.
+    let terminal = ports(&s, device(&s, "-201K1"));
+    assert!(terminal.contains(&own("3", "exhaust")), "{terminal:?}");
+
+    // A tube with a medium of its own behind the regulator is defined again; two media in one net are a mix.
+    let other = json!({"name": "Clamping air", "p_nom": "3"});
+    let at = |i: u16| json!([{"function": function(&s, cylinder).to_string(), "idx": i}]);
+    let at = at(0);
+    run(&mut s, "fluid.medium.edit", json!({"set": other, "at": at}));
+    let sheet = s.property_sheet(&[tube]);
+    assert_eq!(row(&sheet, "connection/derived.medium").as_deref(), Some("mixed"));
+    assert_eq!(ports(&s, cylinder)[0], own("A", "mixed"));
+}
+
+/// The supply's line joined to the regulator's outlet: 6 bar meets the 4 bar made there, which EW-FL-005 reports.
+#[test]
+fn the_supply_s_own_medium_at_the_outlet_is_a_conflict() {
+    let (mut s, regulator) = regulated_sample();
+    set_pressure(&mut s, regulator, &json!("4")).expect("typed");
+    assert_eq!(findings(&s, "EW-FL-005"), Vec::<String>::new());
+    let supply = device(&s, "-201X1");
+    let port = |f: Uuid, idx: u16| json!({"cp": {"function": f.to_string(), "idx": idx}});
+    let (a, b) = (port(function(&s, supply), 0), port(function(&s, regulator), 1));
+    run(&mut s, "connection.draw", json!({"a": a, "b": b, "kind": {"fluid": {}}}));
+    let met = findings(&s, "EW-FL-005");
+    assert_eq!(met.len(), 1, "{met:?}");
+}

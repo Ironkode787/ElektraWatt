@@ -1057,6 +1057,7 @@ via-sensor-input = the input whose target is the sensor
 via-valve-part = the valve's part
 via-medium-definition-at = medium defined at { $p0 }
 via-through-valves = carried through the valves
+via-media-mixed = several media reach it: { $p0 }
 via-no-medium = no medium defined
 via-no-medium-yet = no medium yet: choose one here
 via-port-no-medium = no medium: choose one in the Medium row of its source, the air supply

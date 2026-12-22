@@ -59,8 +59,10 @@ The Fluid workspace shows the pneumatics beside the page:
    **Medium:** and the medium. While the project has no medium yet, the list offers the usual ones, such as
    **Compressed air, 6 bar**: choosing one makes it and sets it in one step.
 3. Every tube the supply feeds through the valves carries it; a device's Properties show the medium each port carries,
-   and say where to set it when it carries none.
-4. Select a medium's row in the Medium table and press `Ctrl+Shift+H` to highlight its zones on the page, in a colour
+   "exhaust" at an exhaust port, and say where to set it when it carries none.
+4. Behind a pressure regulator the pressure is the regulator's: select it and type its **Set pressure (bar)** in
+   Properties. The tubes, the forces and the air consumption behind it then count with that pressure.
+5. Select a medium's row in the Medium table and press `Ctrl+Shift+H` to highlight its zones on the page, in a colour
    with a hatch pattern.
 
 ## The solenoid of a valve

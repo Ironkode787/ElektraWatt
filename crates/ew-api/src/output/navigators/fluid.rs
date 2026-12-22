@@ -20,16 +20,6 @@ use super::{
 use crate::{Session, Text};
 use ew_derive::short_tag;
 
-/// The medium a zone's key names.
-fn medium_of(key: &ew_derive::MediumKey) -> Id<ew_schema::Medium> {
-    use ew_derive::MediumKey;
-    match key {
-        MediumKey::Defined(m) | MediumKey::Regulated(m, _) | MediumKey::Vacuum(m) | MediumKey::Exhaust(m) => {
-            *m
-        }
-    }
-}
-
 /// The fluid lines of the nets that carry `medium` (its zones, doc 11 §5.3), sorted.
 pub(super) fn medium_lines(q: &Q, medium: Id<ew_schema::Medium>) -> Vec<Uuid> {
     let zones = q.get::<ew_derive::MediumZones>(());
@@ -41,7 +31,7 @@ pub(super) fn medium_lines(q: &Q, medium: Id<ew_schema::Medium>) -> Vec<Uuid> {
             zones
                 .media
                 .get(&n.id)
-                .is_some_and(|keys| keys.iter().any(|(k, _)| medium_of(k) == medium))
+                .is_some_and(|keys| keys.iter().any(|(k, _)| k.root() == medium))
         })
         .flat_map(|n| n.connections.iter().map(|c| c.as_uuid()))
         .collect();
@@ -65,23 +55,13 @@ impl Session {
         out.into_iter().map(|(_, id, name)| (id, name)).collect()
     }
 
-    /// The one medium the net of fluid line `line` carries (doc 11 §5.3); `None` for no medium or a mixed net.
+    /// The project medium fluid line `line` carries as it is defined (doc 11 §5.3); `None` for no medium, a mixed net
+    /// and what a valve, a regulator or an ejector makes of one.
     pub fn line_medium(&self, line: Uuid) -> Option<Uuid> {
         let q = self.query();
         let id: Id<ew_schema::Connection> = Id::from_uuid(line);
-        let nets = q.get::<ew_derive::FluidNets>(());
-        let net = nets.nets.iter().find(|n| n.connections.contains(&id))?;
-        let zones = q.get::<ew_derive::MediumZones>(());
-        let media: std::collections::BTreeSet<_> = zones
-            .media
-            .get(&net.id)?
-            .iter()
-            .map(|(k, _)| medium_of(k))
-            .collect();
-        match media.iter().collect::<Vec<_>>().as_slice() {
-            [m] => Some(m.as_uuid()),
-            _ => None,
-        }
+        let at = ew_model::EndpointKey::of(&q.connections().get(id)?.a)?;
+        ew_derive::effective_at(&q, at).defined().map(|m| m.as_uuid())
     }
 
     /// The connection point at an end of fluid line `line` (its end a, else its end b): the function and the CP index
