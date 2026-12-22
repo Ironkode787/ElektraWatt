@@ -343,7 +343,7 @@ fn every_piece_names_the_symbol_that_draws_it() {
     let s = sample_with_my_parts(&tmp);
     for kind in ew_api::part_pieces::piece_kinds_ref() {
         for lang in ["en", "nl"] {
-            let symbols = s.piece_symbols(&kind.key, lang);
+            let symbols = s.piece_symbols(kind.key, lang);
             let name = symbols.first().map(|(_, name)| name.as_str());
             assert!(
                 name.is_some_and(|n| !n.is_empty()),
