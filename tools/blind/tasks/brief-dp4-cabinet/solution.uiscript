@@ -59,17 +59,17 @@
 {"action":"layout.auto_fill_rail","params":{"order":"schematic","rail":"rail 1"}}
 {"action":"layout.surface_page","params":{"surface":"door"}}
 {"action":"tool.place_layout","params":{"device":"tag:-102E1"}}
-{"action":"canvas.pointer","params":{"x_mm":136.174,"y_mm":62.638}}
-{"action":"canvas.release","params":{"x_mm":136.174,"y_mm":62.638}}
+{"action":"canvas.pointer","params":{"x_mm":136.174,"y_mm":64.05}}
+{"action":"canvas.release","params":{"x_mm":136.174,"y_mm":64.05}}
 {"action":"tool.place_layout","params":{"device":"tag:-102E2"}}
-{"action":"canvas.pointer","params":{"x_mm":148.34,"y_mm":62.638}}
-{"action":"canvas.release","params":{"x_mm":148.34,"y_mm":62.638}}
+{"action":"canvas.pointer","params":{"x_mm":148.34,"y_mm":64.05}}
+{"action":"canvas.release","params":{"x_mm":148.34,"y_mm":64.05}}
 {"action":"tool.place_layout","params":{"device":"tag:-102S1"}}
-{"action":"canvas.pointer","params":{"x_mm":136.174,"y_mm":78.861}}
-{"action":"canvas.release","params":{"x_mm":136.174,"y_mm":78.861}}
+{"action":"canvas.pointer","params":{"x_mm":136.174,"y_mm":80.273}}
+{"action":"canvas.release","params":{"x_mm":136.174,"y_mm":80.273}}
 {"action":"tool.place_layout","params":{"device":"tag:-102S2"}}
-{"action":"canvas.pointer","params":{"x_mm":148.34,"y_mm":78.861}}
-{"action":"canvas.release","params":{"x_mm":148.34,"y_mm":78.861}}
+{"action":"canvas.pointer","params":{"x_mm":148.34,"y_mm":80.273}}
+{"action":"canvas.release","params":{"x_mm":148.34,"y_mm":80.273}}
 {"action":"ui.dismiss","params":{}}
 {"action":"page.goto","params":{"folio":"103"}}
 {"action":"select.set","params":{"refs":["tag:-103W1"]}}
