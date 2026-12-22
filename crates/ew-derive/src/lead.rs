@@ -12,7 +12,7 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_schema::{Device, LengthSource};
 
-use crate::layout::{EndPlace, device_place, laid_locations};
+use crate::layout::{EndPlace, cabinet_of, device_place};
 use crate::potentials::PotentialPartition;
 use crate::q::Q;
 use crate::query::{Policy, Query};
@@ -100,15 +100,14 @@ impl Query for LeadDevices {
                     .or_insert(ends);
             }
         }
-        let laid = laid_locations(q);
-        // Whether `a` stands outside the cabinet `b` stands in: on the machine, or in another location than the one
-        // laid out that holds `b`.
+        // Whether `a` stands outside the cabinet `b` stands in: on the machine, or in another location than those
+        // of the cabinet that holds `b`.
         let outside = |a: Id<Device>, b: Id<Device>| {
             let home = crate::layout::location_of(q, b);
             device_place(q, Some(b), home) == EndPlace::Inside
                 && match device_place(q, Some(a), home) {
                     EndPlace::OnMachine(_) => true,
-                    EndPlace::Outside(_) => home.is_some_and(|l| laid.contains(&l)),
+                    EndPlace::Outside(_) => home.is_some_and(|l| cabinet_of(q, l).is_some()),
                     EndPlace::Inside | EndPlace::Unknown => false,
                 }
         };

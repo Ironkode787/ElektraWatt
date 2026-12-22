@@ -224,6 +224,81 @@ fn a_lead_belongs_to_the_one_device_its_cores_end_at() {
     assert_eq!(ew_derive::lead_device(&s.query(), cable), Some(b1));
 }
 
+/// A lead between two locations with the site between them (doc 13 §2.1), a cabinet drawn or not: laid on site as any
+/// wire there, it is still not cut and its cores add no metre to the consumables or the order; the shop lands its end at
+/// the strip, not the maker's at the sensor.
+#[test]
+fn a_lead_to_another_location_is_not_cut() {
+    for drawn in [true, false] {
+        let base = if drawn {
+            common::sample()
+        } else {
+            crate::field_devices::without_a_layout()
+        };
+        let (mut s, [b1, _]) = sample_with(base, |_| {});
+        let cable = cable_of(&mut s, b1, 2_000_000_000);
+        let name = tag(&s, cable);
+        let lists = |s: &Session| {
+            let all = |kind: &str| lines(s, kind, "");
+            let mut cut = all("cut_list");
+            cut.retain(|l| !l.contains(&name));
+            // The rows of the wire itself: its metres, not the ferrules of its ends.
+            let mut metres = [all("consumables"), all("order_list")].concat();
+            metres.retain(|l| l.contains("Single-core wire"));
+            (cut, metres)
+        };
+        let reel = lists(&s);
+        assert_eq!(lines(&s, "cut_list", &name).len(), 1, "from the reel: cut");
+        set(&mut s, cable, "cable.pre_assembled", json!(true));
+        assert_eq!(lines(&s, "cut_list", &name), Vec::<String>::new(), "{drawn}");
+        assert_eq!(lists(&s), reel, "nothing else changes: {drawn}");
+        let q = s.query();
+        let records = q.get::<WireRecordSet>(());
+        let cores: Vec<_> = (records.iter())
+            .filter(|r| {
+                let core = r.wire.core.and_then(|c| q.conductors().get(c));
+                core.is_some_and(|c| c.cable == cable)
+            })
+            .collect();
+        assert_eq!(cores.len(), 3);
+        for r in cores {
+            assert!(r.flags.field, "laid on site: {drawn}");
+            assert_eq!(r.ends.iter().filter(|e| e.treated_by == TreatedBy::Maker).count(), 1);
+            assert_eq!(r.ends.iter().filter(|e| e.site).count(), usize::from(drawn));
+        }
+    }
+}
+
+/// Rule 2 of doc 08 §7.3 with the card in the cabinet's door: a location of its own, in the cabinet all the same (doc 13
+/// §2.1), so of a sensor in +FLD and the card the lead is the sensor's.
+#[test]
+fn of_a_sensor_and_a_card_in_the_door_the_lead_is_the_sensors() {
+    let (mut s, b1, cable) = lead_straight_to_a_card(common::sample());
+    // A sensor of no cylinder: only its location says that it stands outside.
+    let cylinder = device(&s, "-201M1");
+    run_cmd(
+        &mut s,
+        "edit.delete",
+        json!({"targets": [{"kind": "device", "id": cylinder.to_string()}]}),
+    );
+    crate::field_devices::move_to(&mut s, &[b1], "+FLD");
+    assert_eq!(ew_derive::lead_device(&s.query(), cable), Some(b1));
+    let card = {
+        let q = s.query();
+        let wire = (q.get::<WireRecordSet>(()).iter())
+            .find(|r| (r.wire.core.and_then(|c| q.conductors().get(c))).is_some_and(|c| c.cable == cable))
+            .map(|r| r.wire.ends)
+            .expect("a core");
+        (wire.iter())
+            .filter_map(|e| q.functions().get(e.cp.function)?.device)
+            .find(|d| *d != b1)
+            .expect("the card")
+    };
+    let door = crate::field_devices::nested(&mut s, Some("+CAB"), "DOOR", false);
+    crate::field_devices::move_to(&mut s, &[card], &door);
+    assert_eq!(ew_derive::lead_device(&s.query(), cable), Some(b1));
+}
+
 /// Rule 2 of doc 08 §7.3, of two devices: a lead wired straight to the inputs of a card, no terminal between them, belongs
 /// to the sensor, which stands on the machine, in a project without a layout too.
 #[test]
@@ -233,7 +308,7 @@ fn of_a_sensor_and_a_card_the_lead_is_the_sensors() {
     }
 }
 
-fn lead_straight_to_a_card(base: Session) {
+fn lead_straight_to_a_card(base: Session) -> (Session, Id<Device>, Id<Device>) {
     let (mut s, [b1, _]) = sample_with(base, |_| {});
     let q = s.query();
     let f = ew_derive::electrical_function(&q, b1).expect("an electrical function");
@@ -279,6 +354,7 @@ fn lead_straight_to_a_card(base: Session) {
     }
     let cable = lead_of(&mut s, b1);
     assert_eq!(ew_derive::lead_device(&s.query(), cable), Some(b1));
+    (s, b1, cable)
 }
 
 /// The surface of `kind` of the cabinet.

@@ -59,7 +59,7 @@ fn set(s: &mut Session, targets: &[Id<Device>], path: &str, value: Value) -> Res
 }
 
 /// `devices` given the location `code`.
-fn move_to(s: &mut Session, devices: &[Id<Device>], code: &str) {
+pub(crate) fn move_to(s: &mut Session, devices: &[Id<Device>], code: &str) {
     let node = location(s, code).to_string();
     set(s, devices, "structure.location", json!(node)).unwrap_or_else(|e| panic!("{code}: {e}"));
 }
@@ -1032,7 +1032,7 @@ fn without_a_drawn_cabinet_the_locations_say_what_is_made_on_site() {
 }
 
 /// A location below `parent` with the code `code`, with a layout space of its own where `laid`.
-fn nested(s: &mut Session, parent: Option<&str>, code: &str, laid: bool) -> String {
+pub(crate) fn nested(s: &mut Session, parent: Option<&str>, code: &str, laid: bool) -> String {
     let parent = parent.map(|p| (p.to_owned(), location(s, p).to_string()));
     let made = run_cmd(
         s,
