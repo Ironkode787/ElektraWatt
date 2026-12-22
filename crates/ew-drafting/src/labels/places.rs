@@ -25,7 +25,18 @@ fn in_way(r: Rect, q: Pt, side: Side) -> bool {
     }
 }
 
-/// A box of size `size` with its top-left corner at `(x, y)`.
+/// The place of a mark's name before its pin in line, where the wire comes to the pin from above or below and something
+/// stands beyond the arrow; none for a pin that leaves up or down. Its cross-reference, whose first places are there,
+/// gives way to it.
+pub(super) fn mark_name_before((q, side): (Pt, Option<Side>), (w, h): (Tick, Tick)) -> Option<Rect> {
+    let g = LABEL_CLEAR;
+    match side? {
+        Side::Left => Some(bx(q.x - g - w, q.y - half(h), (w, h))),
+        Side::Right => Some(bx(q.x + g, q.y - half(h), (w, h))),
+        Side::Up | Side::Down => None,
+    }
+}
+
 /// The place of a mark's name beyond its arrow, past its body `b`, in line with its pin at `q` that leaves along `side`:
 /// left of the body where the pin leaves right, and so on; none for a pin without a side.
 pub(super) fn mark_name_beyond(b: Rect, (q, side): (Pt, Option<Side>), (w, h): (Tick, Tick)) -> Option<Rect> {
@@ -38,6 +49,7 @@ pub(super) fn mark_name_beyond(b: Rect, (q, side): (Pt, Option<Side>), (w, h): (
     }
 }
 
+/// A box of size `size` with its top-left corner at `(x, y)`.
 pub(super) fn bx(x: Tick, y: Tick, size: (Tick, Tick)) -> Rect {
     Rect::sized(Pt::new(x, y), size)
 }
@@ -232,9 +244,10 @@ fn part_places(ground: &Ground<'_>, unit: &Unit, s: &Shape, name: Option<Rect>) 
                 .chain([
                     bx(c.x - half(w), b.y0 - g - h, unit.size),
                     bx(c.x - half(w), b.y1 + g, unit.size),
-                    // Above the arrow, one line higher: past a text that stands right over it.
-                    bx(c.x - half(w), b.y0 - 2 * (g + h), unit.size),
                 ])
+                .chain(first_pin.and_then(|pin| mark_name_before(pin, unit.size)))
+                // Above the arrow, one line higher: past a text that stands right over it.
+                .chain([bx(c.x - half(w), b.y0 - 2 * (g + h), unit.size)])
                 .collect()
         }
         // Beside the wire past the pin, under it then over it, and the same past the number of a pin the mark is set
@@ -245,6 +258,12 @@ fn part_places(ground: &Ground<'_>, unit: &Unit, s: &Shape, name: Option<Rect>) 
             let name = name.or_else(|| first_place(ground, unit.owner, LabelKind::MarkName));
             let by_name = |toward_left: bool| {
                 name.into_iter().flat_map(move |n| {
+                    // A name before the pin lies on the other side of the wire: the reference keeps to that side.
+                    let toward_left = match first_pin {
+                        Some((q, _)) if n.x1 <= q.x => true,
+                        Some((q, _)) if n.x0 >= q.x => false,
+                        _ => toward_left,
+                    };
                     let x = if toward_left { n.x1 - w } else { n.x0 };
                     [bx(x, n.y1 + g, unit.size), bx(x, n.y0 - g - h, unit.size)]
                 })

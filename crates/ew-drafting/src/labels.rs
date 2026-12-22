@@ -23,7 +23,7 @@ mod units;
 
 pub use hold::{Held, Stood, hold};
 
-use places::{bx, candidates};
+use places::{bx, candidates, mark_name_before};
 use units::{stacked_marks, stagger, units};
 
 /// Where the text placer set a label.
@@ -470,11 +470,23 @@ fn settle(page: &DraftPage) -> Vec<Settled> {
             lists[u] = list;
             continue;
         }
+        // The place of a mark's name before its pin, where the mark's own cross-reference gives way.
+        let before = match units[u].owner {
+            Owner::Part(p) if units[u].kind == LabelKind::MarkName => (ground.parts.get(&p))
+                .and_then(|p| Some((p, p.pins.first()?)))
+                .and_then(|(p, pin)| mark_name_before((p.at.plus(pin.at), pin.side), units[u].size)),
+            _ => None,
+        };
+        let same: Vec<usize> = (0..units.len())
+            .filter(|&v| units[v].owner == units[u].owner)
+            .collect();
         let clear = list.iter().enumerate().position(|(k, (r, _))| {
             let at_first = authors(&units[u], k);
             ground.clear(units[u].owner, *r, (bodies(&units[u], at_first), at_first))
                 && labels_clear(&units, &placed, &grid, u, (*r, at_first))
-                && (at_first || reserved(&units, &placed, &firsts, u, *r) == 0)
+                && (at_first
+                    || before == Some(*r) && reserved_except(&units, &placed, &firsts, &same, *r) == 0
+                    || reserved(&units, &placed, &firsts, u, *r) == 0)
         });
         // Without a clear place, the place of least cost of those in the drawing area (§5.3): a text never stands
         // outside it. For a symbol's text, the first place of another text of its symbol not yet placed costs nothing

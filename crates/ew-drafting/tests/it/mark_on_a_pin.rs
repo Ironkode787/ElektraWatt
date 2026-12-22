@@ -103,3 +103,52 @@ fn two_marks_one_step_apart_on_a_supplys_pins_keep_their_texts_apart() {
         }
     }
 }
+
+/// An outgoing mark whose wire comes from below, with a text of another symbol beyond the arrow, over it and under it:
+/// the name stands before the pin, in line with it, and the cross-reference, wider than the name, keeps to the name's
+/// side of the wire.
+#[test]
+fn a_marks_name_stands_before_its_pin_where_a_text_stands_beyond_the_arrow() {
+    let mut b = Page::new(80, 40);
+    b.device("K1", p(20, 24));
+    let mark = b.mark_out("0V", p(20, 10));
+    let body = b.page.parts.last().expect("the mark").bounds();
+    let pin = p(20, 10);
+    assert!(body.x0 >= pin.x, "the arrow stands right of its pin: {body:?}");
+    let (x0, x1) = (pin.x + 6, body.x1 + 80);
+    for (from, to) in [
+        (Pt::new(body.x1 + 2, body.y0 - 2), Pt::new(x1, body.y1 + 2)),
+        (Pt::new(x0, body.y0 - 80), Pt::new(x1, body.y0 - 2)),
+        (Pt::new(x0, body.y1 + 2), Pt::new(x1, body.y1 + 80)),
+    ] {
+        b.page.fixed_texts.push(FixedText {
+            owner: id("K1"),
+            rect: Rect::new(from, to),
+        });
+    }
+    let from = b.pin("K1", "1");
+    let (start, corner) = (b.at(from), p(20, 14));
+    let end = b.pin("0V", "1");
+    b.wire("w", from, end, &[start, corner, pin]);
+    let name = b.label(
+        Owner::Part(mark),
+        0,
+        LabelKind::MarkName,
+        (30, 21),
+        Places::At(Vec::new()),
+    );
+    let xref = b.label(
+        Owner::Part(mark),
+        1,
+        LabelKind::MarkXref,
+        (54, 20),
+        Places::At(Vec::new()),
+    );
+    let settled = settle_labels(&b.page);
+    let at = |l: LabelId| -> Rect { settled.iter().find(|s| s.id == l).expect("placed").rect };
+    let (name, xref) = (at(name), at(xref));
+    assert!(name.x1 <= pin.x && pin.x - name.x1 <= 6, "at the pin: {name:?}");
+    assert!(name.y0 < pin.y && pin.y < name.y1, "in line with it: {name:?}");
+    assert!(xref.x1 <= pin.x, "on the name's side of the wire: {xref:?}");
+    assert!(!xref.overlaps(name), "{xref:?} on {name:?}");
+}
