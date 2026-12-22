@@ -281,7 +281,12 @@ fn nothing_is_said_of_the_symbols_at_a_wires_ends() {
     }
     let lamp = s.starter_symbol_copy(key).expect("the lamp").to_string();
     let grid = s.page_grid("1").expect("the page's grid");
-    let at = |[x, y]: [i64; 2]| json!([(x * grid.num_nm + grid.den / 2) / grid.den, (y * grid.num_nm + grid.den / 2) / grid.den]);
+    let at = |[x, y]: [i64; 2]| {
+        json!([
+            (x * grid.num_nm + grid.den / 2) / grid.den,
+            (y * grid.num_nm + grid.den / 2) / grid.den
+        ])
+    };
     // A lamp stands at its upper pin; the lower one is three steps under it.
     let mut lamps = Vec::new();
     for pos in [[40, 20], [40, 40], [60, 20]] {
@@ -293,13 +298,27 @@ fn nothing_is_said_of_the_symbols_at_a_wires_ends() {
         );
         let q = s.query();
         let rep = q.reps().ids().find(|r| !known.contains(r)).expect("a lamp");
-        lamps.push((rep.as_uuid(), q.reps().get(rep).expect("the lamp").functions[0].to_string()));
+        lamps.push((
+            rep.as_uuid(),
+            q.reps().get(rep).expect("the lamp").functions[0].to_string(),
+        ));
     }
     for (over, said) in [(0, false), (2, true)] {
         let before = texts(&s, "1");
-        let (tag, (was, _)) = (before.iter()).find(|(id, _)| id.owner == lamps[over].0).expect("its tag");
+        let (tag, (was, _)) = (before.iter())
+            .find(|(id, _)| id.owner == lamps[over].0)
+            .expect("its tag");
         let x = i64::from(was.centre().x) / 16;
-        let route = [[40, 23], [40, 26], [x, 26], [x, 10], [30, 10], [30, 34], [40, 34], [40, 40]];
+        let route = [
+            [40, 23],
+            [40, 26],
+            [x, 26],
+            [x, 10],
+            [30, 10],
+            [30, 34],
+            [40, 34],
+            [40, 40],
+        ];
         let draw = json!({"page": page, "route": route.map(at),
             "a": {"cp": {"function": lamps[0].1, "idx": 1}}, "b": {"cp": {"function": lamps[1].1, "idx": 0}}});
         let r = s.execute(&cmd("connection.draw", draw)).expect("the wire");
@@ -352,9 +371,7 @@ fn another_text_size_moves_no_text_of_another_size() {
             let folios = folios(&s);
             let before: Vec<_> = folios.iter().map(|f| texts(&s, f)).collect();
             let value = json!({"member": "text_styles", "value": {"cp.small": {"size": size}}});
-            let preview = s
-                .preview(&cmd("project.settings.set", value))
-                .expect("a preview");
+            let preview = s.preview(&cmd("project.settings.set", value)).expect("a preview");
             s.commit(preview).expect("the size");
             let mut went = Vec::new();
             for (folio, before) in folios.iter().zip(before) {

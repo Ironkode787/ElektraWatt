@@ -24,7 +24,10 @@ const MM: i64 = 1_000_000;
 /// What a persona task's `file` (its prelude or its reference solution) does, the steps after the drawing (an export,
 /// the end) left out, with every directory it names inside `tmp`.
 fn steps(tmp: &Tmp, task: &str, file: &str) -> Vec<Step> {
-    let path = format!("{}/../../tools/blind/tasks/{task}/{file}", env!("CARGO_MANIFEST_DIR"));
+    let path = format!(
+        "{}/../../tools/blind/tasks/{task}/{file}",
+        env!("CARGO_MANIFEST_DIR")
+    );
     let text = std::fs::read_to_string(path).expect("the task's script");
     let mut steps = script::parse(&text).expect("the script parses");
     steps.retain(|s| !matches!(s.action.as_str(), "file.export_pdf" | "app.quit"));
@@ -44,9 +47,14 @@ fn unreadable(shell: &mut ShellModel, dir: &Path) -> Vec<String> {
     let pages = session.layout_report(None).expect("the layout");
     (pages.iter())
         .flat_map(|p| {
-            let through = p.through_texts.iter().map(|t| format!("{}: {} through {}", p.folio, t.connection, t.symbol));
+            let through = p
+                .through_texts
+                .iter()
+                .map(|t| format!("{}: {} through {}", p.folio, t.connection, t.symbol));
             let on = p.texts_on_texts.iter().chain(&p.texts_on_symbols);
-            through.chain(on.map(|t| format!("{}: {} on {}", p.folio, t.text, t.other))).collect::<Vec<_>>()
+            through
+                .chain(on.map(|t| format!("{}: {} on {}", p.folio, t.text, t.other)))
+                .collect::<Vec<_>>()
         })
         .collect()
 }
@@ -121,7 +129,9 @@ fn a_sensor_wired_on_a_full_page_moves_no_text() {
     let mut job = steps(&tmp, "brief-fl1-cylinder-sensors", "solution.uiscript");
     // (What follows is the panel page's.)
     let opens = |job: &[Step], folio: &str| {
-        let at = job.iter().position(|s| s.action == "page.goto" && s.params["folio"] == folio);
+        let at = job
+            .iter()
+            .position(|s| s.action == "page.goto" && s.params["folio"] == folio);
         at.expect("the step that opens the page")
     };
     job.truncate(opens(&job, "902"));
@@ -129,7 +139,12 @@ fn a_sensor_wired_on_a_full_page_moves_no_text() {
     for step in job.drain(..=drawn) {
         done(&mut shell, &step.action, step.params);
     }
-    let contact = tables(&shell).cps.iter().find(|c| c.label.ends_with("-104B1:13")).expect("the contact").rep;
+    let contact = tables(&shell)
+        .cps
+        .iter()
+        .find(|c| c.label.ends_with("-104B1:13"))
+        .expect("the contact")
+        .rep;
     let before = texts(&shell);
     let mut after = before.clone();
     for step in job {
@@ -142,7 +157,9 @@ fn a_sensor_wired_on_a_full_page_moves_no_text() {
         if moved(&after, &now).iter().any(|id| id.0 == contact) {
             assert_eq!(
                 said(&shell).as_deref(),
-                Some("Moved the texts of +FLD-104B1 to another place: something now stands where they stood.")
+                Some(
+                    "Moved the texts of +FLD-104B1 to another place: something now stands where they stood."
+                )
             );
         }
         after = now;
@@ -150,7 +167,10 @@ fn a_sensor_wired_on_a_full_page_moves_no_text() {
     assert!(moved(&before, &after).iter().any(|id| id.0 == contact));
     let unread = unreadable(&mut shell, &tmp.sample_copy());
     assert!(unread.len() <= 7, "{unread:#?}");
-    let on_page: Vec<_> = unread.iter().filter(|t| t.starts_with("104: ") && t.contains(" on ")).collect();
+    let on_page: Vec<_> = unread
+        .iter()
+        .filter(|t| t.starts_with("104: ") && t.contains(" on "))
+        .collect();
     // (The cable's tag -104W1, which is placed after every symbol's text, has a terminal under it.)
     assert!(on_page.iter().all(|t| t.contains("-104W1")), "{on_page:#?}");
     let sensor = symbol(&mut shell, "-201B5");

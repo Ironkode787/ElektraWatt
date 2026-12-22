@@ -440,7 +440,12 @@ fn a_text_a_symbol_covers_leaves_it_without_a_clear_place() {
     let before = b.page.clone();
     assert_eq!(find(&settle_labels(&before), name("K1", 0)).rect, was);
     let at = was.centre();
-    b.part("Q1", at, (Pt::new(-4, -4), Pt::new(4, 4)), &[("1", Pt::new(0, -4), Side::Up)]);
+    b.part(
+        "Q1",
+        at,
+        (Pt::new(-4, -4), Pt::new(4, 4)),
+        &[("1", Pt::new(0, -4), Side::Up)],
+    );
     let h = held(&before, &b.page);
     let now = find(&h.settled, name("K1", 0)).rect;
     assert!(now != was && !now.overlaps(Rect::sized(at, (1, 1))), "{now:?}");

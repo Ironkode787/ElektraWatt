@@ -163,6 +163,10 @@ fn the_sample_drawn_with_its_texts_held_reads_as_well() {
     let (s, _) = Session::open_read_only(&make(&tmp, true), "test").expect("the project opens");
     for p in s.layout_report(None).expect("the layout") {
         let unread = (&p.through_texts, &p.texts_on_texts, &p.texts_on_symbols);
-        assert!(unread.0.is_empty() && unread.1.is_empty() && unread.2.is_empty(), "{}: {unread:#?}", p.folio);
+        assert!(
+            unread.0.is_empty() && unread.1.is_empty() && unread.2.is_empty(),
+            "{}: {unread:#?}",
+            p.folio
+        );
     }
 }
