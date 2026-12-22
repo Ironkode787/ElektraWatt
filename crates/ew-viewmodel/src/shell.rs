@@ -107,6 +107,8 @@ mod sensor_menu;
 mod placed_shares;
 // A valve terminal's parts as the window changes them.
 mod terminal_parts;
+// The step of the history a commit makes: its name, and several commands as one step.
+mod steps;
 // The history panel and context restore.
 mod undo_panel;
 // The wiring tools' host duties.
@@ -690,7 +692,7 @@ pub struct RecordedCommand {
     pub cmd: String,
     /// Its parameters as written in the script.
     pub params: Value,
-    /// Whether it is folded into the step before it ([`Frame::fold_since`]): Undo and Redo take both.
+    /// Whether it is folded into the step before it ([`Whole::fold_since`]): Undo and Redo take both.
     pub folded: bool,
 }
 

@@ -9,7 +9,7 @@
 //!
 //! | State | Event (condition) | Next | Output |
 //! |---|---|---|---|
-//! | idle | press on a link | idle | `Follow` on release within 3 points |
+//! | idle | press on a link | idle | `Follow` on release within 3 points; a cross-reference beside a symbol drags as its other texts do (`text_under`) |
 //! | idle | press on a segment of a selected connection (not its first or last) | dragging (segment) | `None` |
 //! | dragging (segment) | move | dragging (segment) | `Transient`: the route with the segment moved perpendicular to itself in grid steps, its neighbours stretched, the readout |
 //! | dragging (segment) | `Dwell { ms ≥ 80 }` | dragging (segment) | `Preview(connection.route)` when moved |
