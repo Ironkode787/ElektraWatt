@@ -138,7 +138,7 @@ features of Ready for (§5.7):
 | Piston diameter, Piston rod diameter, Stroke (group Cylinder) | `fluid.cylinder.piston`, `.rod`, `.stroke` | Cylinder | air consumption and force, the actuator list |
 | Mode of operation / Werking (group Cylinder) | `fluid.cylinder.acting` | Cylinder, Gripper or drive | the same |
 | The group Tube | `fluid.tube` | Tube | Tube check, the tube and cut lists |
-| The galleries, a regulator's outlet and pressure, an ejector's vacuum port | `fluid.galleries[]`, `fluid.transform` | where held: they are a supply plate's, a regulator's and an ejector's, which the starter parts carry | [11](11-algorithms-outputs.md) §5 |
+| The galleries, a regulator's outlet and pressure, an ejector's vacuum port | `fluid.galleries[]`, `fluid.transform` | where held: they are a supply plate's, a regulator's and an ejector's; no starter part gives a pressure, which a regulator takes in its Properties ([11](11-concepts-rules.md) §2.5) | [11](11-algorithms-outputs.md) §5 |
 
 A tube shows no Pneumatics group, a fitting no Ports and no coil, a cylinder no coil.
 

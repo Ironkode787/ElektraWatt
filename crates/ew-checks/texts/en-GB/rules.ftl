@@ -558,12 +558,20 @@ rule-ew-fl-022 = tube number { $number } is on { $count } tubes: { $tubes }
     .title = Tube-number conflict
     .hint = Let one of the tubes keep the number; on each other one, type another Tube number in Properties, or empty it.
 
+rule-ew-fl-023 = { $device } gives no medium, so nothing behind it has a pressure: choose its Medium in its Properties
+    .title = Air supply without a medium
+    .hint = Select the supply and choose its Medium in Properties, or right-click it and use Medium. The forces, the air consumption and the tubes' pressure ratings are read from it.
+
 rule-ew-fl-024 = { $form ->
         [itself] { $sensor } is mounted on itself, so the mount counts for nothing: remove it
        *[round] { $sensor } is mounted on { $actuator }, which takes its place from { $sensor }, so the mount counts for nothing: remove it
     }
     .title = Mount that goes round
     .hint = The program makes no such mount: the file was changed outside it, or by an older version. The quick fix removes it. Add sensors… on the cylinder mounts a sensor.
+
+rule-ew-fl-025 = { $device } has no set pressure, so what is behind it is counted at { DECIMAL($pressure) } bar, the pressure in front of it: type its Set pressure in its Properties
+    .title = Regulator without a set pressure
+    .hint = Select the regulator or the service unit and type its Set pressure in Properties. A regulator that passes the full pressure on takes that pressure as its set pressure.
 
 ## EW-LAYOUT: panel layout (at the project scope until space and surface scope kinds exist)
 

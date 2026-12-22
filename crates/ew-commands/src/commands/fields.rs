@@ -116,6 +116,8 @@ pub const SETTABLE: &[(KindName, &[&str])] = &[
             "duty.cycles",
             "duty.load",
             "duty.speed",
+            // A pressure regulator's set pressure (doc 11 §2.5).
+            "duty.set_pressure",
             "state",
             "structure",
             "structure.functional_assignment",

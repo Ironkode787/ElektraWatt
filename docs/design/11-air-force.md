@@ -19,11 +19,14 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
 
 1. **The duty** of an actuator ([11](11-actuators-sensors.md) §3.4) is `Device.duty {cycles, load, speed}`, each
    optional: **Cycles per minute** (Cycli per minuut; double strokes, 0 or more), **Load** (Last; N, 0 or more, the
-   force the cylinder moves advancing) and **Speed** (Snelheid; mm/s, above 0, the piston speed wanted).
+   force the cylinder moves advancing) and **Speed** (Snelheid; mm/s, above 0, the piston speed wanted). The same
+   record holds a pressure regulator's **Set pressure** (Ingestelde druk; `set_pressure`, bar, above 0), which is no
+   duty of an actuator: each device shows and takes only the values of its own kind.
 2. **The working pressure of a port** comes from the keys of its net (§5.3): `Defined(m)` gives the medium's
    `p_nom`, `Regulated(m, p)` gives p; an exhaust or vacuum key, and a pressure of 0 or less, give none. A regulator's
    outlet key carries the lower of its set pressure and the pressure of the key at its inlet, so the pressure behind
-   regulators in series is the lowest set on the way, and a regulator set above its supply passes the supply's. Where
+   regulators in series is the lowest set on the way, and a regulator set above its supply passes the supply's; one
+   without a set pressure passes it too, and EW-FL-025 names it ([11](11-concepts-rules.md) §2.5). Where
    a net carries several pressures (behind a shuttle valve, a valve choosing between two regulators), the **air** is
    counted at the highest and the **force** at the lowest, and the pressure prints as both ("4–6 bar"): the air is
    never under-counted and the force never over-stated. Port A gives the advancing stroke's pressure p_A, port B the
@@ -72,10 +75,12 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
     **passes** the demand of the consumers that its outlet reaches along the paths of §5.3 (never into an exhaust),
     with the leakage allowance: a service unit at the machine's inlet passes the whole total, a regulator in front of
     one gripper that gripper's air. A unit that passes more than its nominal flow is a warning, EW-FL-019. A unit
+    whose regulator is set to a lower pressure passes the same free air. A unit
     without `qn` reads "—" with Edit part…; nothing reports it, since a plant's own supply has no figure to give.
 11. **Not counted**, each listed in its supply with why: not sized ("no piston diameter and stroke in
     EW-GEN-GRP-1"), no part, no cycles per minute; an actuator that no pressure reaches stands in the last group,
-    **No medium** ("Geen medium": "no medium reaches its ports"), which EW-FL-010 reports at its valve; where a medium
+    **No medium** ("Geen medium": "no medium reaches its ports"), which EW-FL-010 reports at a valve that nothing feeds
+    and EW-FL-023 at an air supply without a medium; where a medium
     reaches it that gives no pressure (rule 2: a vacuum, another discipline, 0 bar or less) its Note says so, "its
     medium is no compressed air above 0 bar" ("zijn medium is geen perslucht boven 0 bar").
 12. **The flow a speed needs**, for an actuator with a speed v: the larger of A·v·(p_A + p_atm)/p_atm advancing and,
@@ -100,7 +105,8 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
     whole N, a share to whole per cent, a flow need to whole Nl/min; a figure prints all its decimals, "747.0" beside
     "711.3", so a column prints one number of them. Sums and shares are taken of the values before rounding, so a
     total may differ from its printed rows in the last digit.
-16. **Commands**, each one undo step: `fields.set` of a device's `duty.cycles`, `duty.load` and `duty.speed` (a
+16. **Commands**, each one undo step: `fields.set` of a device's `duty.cycles`, `duty.load`, `duty.speed` and, of a
+    regulator, `duty.set_pressure` (a
     number, or `null` to clear), several devices in one step (Fill down, Ctrl+Enter, a paste); Fluid settings…
     writes `leakage` and `load_warning` with the member `fluid` of `project.settings.set`, its other values kept. A
     value is typed in its field's unit, which may follow the number ("400 N").
@@ -111,7 +117,9 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
 | Cycles per minute | below 0, no number | Cycles per minute is a number of 0 or more, such as 12. | Cycli per minuut is een getal van 0 of meer, zoals 12. |
 | Load | below 0, no force | A load is a force of 0 N or more, such as 400. | Een last is een kracht van 0 N of meer, zoals 400. |
 | Speed | 0 or less, no speed | A speed is larger than 0 mm/s, such as 500. | Een snelheid is groter dan 0 mm/s, zoals 500. |
-| `fields.set` of `duty.*` on another device | not an actuator | -104K1 is no actuator: cycles, load and speed belong to a cylinder, a gripper or a drive | -104K1 is geen actuator: cycli, last en snelheid horen bij een cilinder, een grijper of een aandrijving |
+| Set pressure | 0 or less, no pressure | A set pressure is larger than 0 bar, such as 4. | Een ingestelde druk is groter dan 0 bar, zoals 4. |
+| `fields.set` of `duty.set_pressure` on another device | no regulator | -201M2 is no pressure regulator: a set pressure belongs to a regulator or a service unit | -201M2 is geen drukregelaar: een ingestelde druk hoort bij een regelaar of een verzorgingseenheid |
+| `fields.set` of an actuator's `duty.*` on another device | not an actuator | -104K1 is no actuator: cycles, load and speed belong to a cylinder, a gripper or a drive | -104K1 is geen actuator: cycli, last en snelheid horen bij een cilinder, een grijper of een aandrijving |
 | Fluid settings, Leakage allowance | below 0, above 100 | The leakage allowance is a share from 0 to 100 %, such as 10. | De lektoeslag is een aandeel van 0 tot 100 %, zoals 10. |
 | Fluid settings, Warn above load share | 0 or less, above 100 | The warning share is above 0 and at most 100 %, such as 70. | Het waarschuwingsaandeel is groter dan 0 en ten hoogste 100 %, zoals 70. |
 
@@ -172,7 +180,7 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
 - **Where a first-timer finds it:** the Duty group open on every actuator, the Actuators button's arrow on the Fluid
   tab and Fluid ▸ Lists, the Actuator table's columns, the command search ("air", "lucht").
 
-**What a person sees and does.** *The sample's machine.* The sample defines no medium, so no pressure reaches its
+**What a person sees and does.** *The sample's machine, before it had its medium.* No pressure reaches its
 cylinders and their air and force read "—" with "No medium reaches -201M1's ports". He chooses Fluid ▸ New medium…,
 Compressed air, 6 bar, and sets it as the Medium of the air supply -201X1 in its Properties.
 
@@ -205,11 +213,11 @@ and stroke in EW-GEN-ROT-1 · Edit part…".
 
 | Member | Default | A project made before reads |
 |---|---|---|
-| `Device.duty: {cycles?: Dec3, load?: Dec3, speed?: Dec3}` (per minute, N, mm/s) | absent: nothing typed | no duty: forces and air per cycle are shown, air per minute "—" |
+| `Device.duty: {cycles?: Dec3, load?: Dec3, speed?: Dec3, set_pressure?: Dec3}` (per minute, N, mm/s, bar) | absent: nothing typed | no duty: forces and air per cycle are shown, air per minute "—"; a regulator passes its inlet's pressure on |
 | `ProjectSettings.fluid.leakage: Dec3` (%) | absent: 10 | 10 % |
 | `ProjectSettings.fluid.load_warning: Dec3` (%) | absent: 70 | 70 % |
 
-A program that does not know `duty` keeps it in `extra`; a device that is no actuator keeps a duty it holds and nothing
+A program that does not know `duty` keeps it in `extra`; a device keeps a value that its kind does not use and nothing
 reads it. Derived, in `air_rows()` of `ew-derive` (one query for the Actuator table and list, the Air consumption tab
 and report, the Medium table, the Duty group and the three rules): each port's pressures, each actuator's forces, share,
 air per cycle and per minute with the "≈" mark, flow needed and valve flow, and each supply's consumers, demand, total

@@ -10,6 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_commands::Command as _;
+use ew_commands::commands::{DUTY, takes_duty};
 use ew_derive::Q;
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
@@ -216,14 +217,21 @@ impl SectionCx<'_, '_> {
             }
             return;
         }
-        // A duty is an actuator's (doc 11 §5.7 rule 1): another device has no Duty rows, a duty it holds kept unread.
-        if depth == 0 && self.kind == "device" && rpath == "duty" {
-            let actuator = |j: &Value| {
+        // A duty is an actuator's, its set pressure a regulator's (doc 11 §5.7 rule 1): another device has no row of a
+        // member it does not take, a value it holds kept unread.
+        if self.kind == "device" && (rpath == "duty" || rpath.starts_with("duty.")) {
+            let own = |j: &Value| {
                 (j.get("id").and_then(Value::as_str))
                     .and_then(|s| s.parse::<Uuid>().ok())
-                    .is_some_and(|d| ew_derive::is_actuator(self.cx.q, Id::from_uuid(d)))
+                    .is_some_and(|d| {
+                        let takes = |m: &str| takes_duty(self.cx.q, Id::from_uuid(d), m);
+                        match rpath.strip_prefix("duty.") {
+                            Some(member) => takes(member),
+                            None => DUTY.iter().any(|(m, _)| takes(m)),
+                        }
+                    })
             };
-            if !self.jsons.iter().all(actuator) {
+            if !self.jsons.iter().all(own) {
                 return;
             }
         }

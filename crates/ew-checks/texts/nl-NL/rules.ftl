@@ -560,12 +560,20 @@ rule-ew-fl-022 = slangnummer { $number } staat op { $count } slangen: { $tubes }
     .title = Slangnummerconflict
     .hint = Laat één van de slangen het nummer houden; typ bij elke andere een ander Slangnummer in Eigenschappen, of maak het leeg.
 
+rule-ew-fl-023 = { $device } geeft geen medium, dus niets erachter heeft een druk: kies zijn medium in zijn eigenschappen
+    .title = Persluchtvoeding zonder medium
+    .hint = Selecteer de voeding en kies haar medium in Eigenschappen, of klik er met rechts op en gebruik Medium. De krachten, het luchtverbruik en de drukklassen van de slangen worden ervan afgelezen.
+
 rule-ew-fl-024 = { $form ->
         [itself] { $sensor } is op zichzelf gemonteerd, dus de montage telt niet mee: verwijder die
        *[round] { $sensor } is gemonteerd op { $actuator }, dat zijn plaats van { $sensor } overneemt, dus de montage telt niet mee: verwijder die
     }
     .title = Montage in een kring
     .hint = Het programma maakt zo'n montage niet: het bestand is erbuiten gewijzigd, of door een oudere versie. De snelle oplossing verwijdert haar. Sensoren toevoegen… op de cilinder monteert een sensor.
+
+rule-ew-fl-025 = { $device } heeft geen ingestelde druk, dus wat erachter zit telt met { DECIMAL($pressure) } bar, de druk ervoor: typ zijn ingestelde druk in zijn eigenschappen
+    .title = Drukregelaar zonder ingestelde druk
+    .hint = Selecteer de drukregelaar of de verzorgingseenheid en typ de ingestelde druk in Eigenschappen. Een regelaar die de volle druk doorlaat krijgt die druk als ingestelde druk.
 
 rule-ew-lay-001 = { $form ->
         [part] { $device } met zijn artikel { $part } is niet geplaatst in de layout van { $location }; plaats het in de paneellayout

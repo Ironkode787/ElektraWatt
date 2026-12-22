@@ -295,6 +295,8 @@ pub static DEVICE: Face = Face {
         Line::key(At::Row("device/derived.plc")),
         Line::key(At::Row("device/derived.medium")),
         Line::key(At::Row("device/derived.port")),
+        // A pressure regulator's set pressure, beside the ports whose pressure it sets (doc 11 §2.5).
+        Line::key(At::Only("device/duty.set_pressure")),
         Line::key(At::Row("device/derived.solenoid")),
         Line::key(At::Row("device/derived.position")),
         Line::key(At::Row("device/derived.valve_positions")),

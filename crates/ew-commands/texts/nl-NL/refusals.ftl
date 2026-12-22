@@ -336,9 +336,11 @@ refusal-words-aspect-any = structuur
 # sensor.add, sensor.connect and device.link of a senses link.
 refusal-sensor-not-actuator = { $p0 } is geen actuator: een sensor wordt op een cilinder, een grijper of een aandrijving gemonteerd
 refusal-duty-not-actuator = { $p0 } is geen actuator: cycli, last en snelheid horen bij een cilinder, een grijper of een aandrijving
+refusal-duty-not-regulator = { $p0 } is geen drukregelaar: een ingestelde druk hoort bij een regelaar of een verzorgingseenheid
 refusal-duty-cycles = Cycli per minuut is een getal van 0 of meer, zoals 12.
 refusal-duty-load = Een last is een kracht van 0 N of meer, zoals 400.
 refusal-duty-speed = Een snelheid is groter dan 0 mm/s, zoals 500.
+refusal-duty-set-pressure = Een ingestelde druk is groter dan 0 bar, zoals 4.
 refusal-sensor-not-mountable = { $p0 } heeft geen cilindersensormarkering: kies een artikel waarvan Getekend als met de markering begint, of voeg die toe in Artikelen
 refusal-sensor-actuator-undrawn = { $p0 } staat op geen fluïdumpagina: teken hem eerst en voeg dan zijn sensoren toe
 refusal-sensor-nothing-to-add = { $p0 } heeft op elke gevraagde stand al een sensor

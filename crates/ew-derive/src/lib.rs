@@ -204,7 +204,10 @@ pub use fluid::{
 pub use fluid_fittings::{
     FittingFrom, ListedEnd, NotProposed, OpenEnd, fits, fitting_order, port_data, tube_end_line, tube_ends,
 };
-pub use fluid_media::{Effective, MediumKey, MediumOrigin, MediumZones, TubePropsOf, TubeSource, node_net};
+pub use fluid_media::{
+    Effective, MediumKey, MediumOrigin, MediumTransform, MediumZones, TubePropsOf, TubeSource, is_regulator,
+    node_net, transform_of, unset_regulator,
+};
 pub use fluid_rows::{
     MediumRows, TubeEnd, TubeLength, TubePlace, TubeRow, TubeRows, ValveTerminalRows, VtSlot, counter_tag,
     cut_allowance, is_blanking_plate, langs, line_kind_text, location_text, medium_text, part_number,

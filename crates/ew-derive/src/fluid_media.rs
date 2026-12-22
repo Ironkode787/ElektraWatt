@@ -6,10 +6,10 @@
 //! **Propagation** seeds every medium definition (`medium_def`) at its CP's fluid net and follows, to a fixpoint,
 //! every path of every switching position of every section of a function's valve model (a `flow` path from its
 //! `from` CP to its `to` CP only, an `open` path both ways). A key reaching a port with an exhaust role (3, 5, 82,
-//! 84) becomes `Exhaust(root)`; a key reaching the outlet of a regulator part becomes `Regulated(root, p)`, p the lower
-//! of its set pressure and the key's own (a regulator cannot raise the pressure), the
-//! vacuum port of an ejector part `Vacuum(root)`, both direct; a medium defined in the regulator's outlet net replaces
-//! the regulated key (doc 11 §2.5). The union over all positions describes what a port
+//! 84) becomes `Exhaust(root)`; a key reaching the outlet of a regulator becomes `Regulated(root, p)`, p the lower
+//! of its set pressure and the key's own (a regulator cannot raise the pressure), the vacuum port of an ejector
+//! `Vacuum(root)`, both direct ([`transform_of`]); a medium defined in the outlet's net replaces the key made there
+//! (doc 11 §2.5). The union over all positions describes what a port
 //! *can* carry, which is what tube sizing and the pressure checks need; it never depends on a simulated state. A
 //! net that no line or gallery joins is the CP alone. A definition whose CP or medium is gone seeds nothing.
 
@@ -20,14 +20,14 @@ use ew_ids::Id;
 use ew_mltext::MlText;
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, ConnectionKind, Endpoint, FluidPortRole, FluidTransform, Function, LibCopy, LineKind, Medium,
-    MediumDef, Part, TempRange, TubeMaterial, TubeSpec, ValvePath,
+    Connection, ConnectionKind, Device, Endpoint, FluidPortRole, FluidTransform, Function, LibCopy, LineKind,
+    Medium, MediumDef, Part, TempRange, TubeMaterial, TubeSpec, ValvePath,
 };
 use ew_units::{Dec3, Nm};
 
 use crate::nets::NetId;
 use crate::query::{Policy, Query};
-use crate::{FluidNets, FunctionCps, Q, set_on_tube, tube_of};
+use crate::{CpRef, FluidNets, FunctionCps, Q, set_on_tube, tube_of};
 
 /// A medium as propagation carries it (doc 11 §2.5).
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -148,20 +148,94 @@ fn members_of(q: &Q, net: NetId, alone: &BTreeMap<NetId, EndpointKey>) -> Vec<En
     }
 }
 
-/// The transform of the part of a function's device (the first part use whose copy has one).
-fn transform_of(q: &Q, f: Id<Function>) -> Option<FluidTransform> {
-    let device = q.functions().get(f)?.device?;
-    let dev = q.devices().get(device)?;
+/// What a function makes of the medium that crosses it (doc 11 §2.5).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum MediumTransform {
+    /// A pressure regulator.
+    Regulator {
+        /// The CP of its outlet.
+        outlet: u16,
+        /// Its set pressure (bar): the device's, else its part's; `None` while neither gives one, when the outlet
+        /// carries what its inlet does.
+        set: Option<Dec3>,
+    },
+    /// An ejector.
+    Ejector {
+        /// The CP of its vacuum port.
+        vacuum: u16,
+    },
+}
+
+/// What a function makes of the medium that crosses it: a pressure regulator or a service unit sets the pressure at its
+/// outlet, the port of role 2, and an ejector makes a vacuum at its consumer port, each known by the function's
+/// category; the first part of its device that names such a port decides before it (doc 11 §2.6).
+pub fn transform_of(q: &Q, f: Id<Function>) -> Option<MediumTransform> {
+    let function = q.functions().get(f)?;
+    let dev = q.devices().get(function.device?)?;
     let parts = q.parts();
-    dev.parts.iter().find_map(|u| {
-        parts
-            .get(u.part.copy)?
-            .item
-            .sections
-            .fluid
-            .as_ref()?
-            .transform
-            .clone()
+    let cps = q.get::<FunctionCps>(f);
+    let named = |port: &str| cps.iter().find(|c| c.designation == port).map(|c| c.idx);
+    let of_role = |role: FluidPortRole| {
+        let mut of = cps.iter().filter(|c| c.port_role.as_ref() == Some(&role));
+        of.next().map(|c| c.idx)
+    };
+    let typed = dev.duty.as_ref().and_then(|d| d.set_pressure);
+    let of_part = (dev.parts.iter()).find_map(|u| {
+        let fluid = parts.get(u.part.copy)?.item.sections.fluid.as_ref()?;
+        match fluid.transform.as_ref()? {
+            FluidTransform::Regulator { outlet, p_set } => Some(MediumTransform::Regulator {
+                outlet: named(outlet.as_str())?,
+                set: Some(*p_set),
+            }),
+            FluidTransform::Ejector { vacuum } => Some(MediumTransform::Ejector {
+                vacuum: named(vacuum.as_str())?,
+            }),
+            FluidTransform::Unknown(_) => None,
+        }
+    });
+    let of_function = || {
+        let (class, group, _) = &q.fndefs().get(function.def)?.item.category;
+        match (class.as_str(), group.as_str()) {
+            ("AirPreparation", "Regulator" | "ServiceUnit") => Some(MediumTransform::Regulator {
+                outlet: of_role(FluidPortRole::Working2)?,
+                set: None,
+            }),
+            ("Vacuum", "Ejector") => Some(MediumTransform::Ejector {
+                vacuum: of_role(FluidPortRole::Consumer)?,
+            }),
+            _ => None,
+        }
+    };
+    Some(match of_part.or_else(of_function)? {
+        MediumTransform::Regulator { outlet, set } => MediumTransform::Regulator {
+            outlet,
+            set: typed.or(set).filter(|p| p.0 > 0),
+        },
+        ejector @ MediumTransform::Ejector { .. } => ejector,
+    })
+}
+
+/// Whether a device regulates a pressure: a function of it is a regulator's ([`transform_of`]).
+pub fn is_regulator(q: &Q, device: Id<Device>) -> bool {
+    q.idx()
+        .functions_of_device(device)
+        .any(|f| matches!(transform_of(q, f), Some(MediumTransform::Regulator { .. })))
+}
+
+/// A regulator that nobody has set, whose inlet a pressure reaches: the outlet and the pressure counted there, the
+/// inlet's; `None` for one that is set, one whose outlet has a medium of its own and one without a pressure.
+pub fn unset_regulator(q: &Q, device: Id<Device>) -> Option<(CpRef, Dec3)> {
+    let zones = q.get::<MediumZones>(());
+    q.idx().functions_of_device(device).find_map(|f| {
+        let Some(MediumTransform::Regulator { outlet, set: None }) = transform_of(q, f) else {
+            return None;
+        };
+        let net = node_net(q, EndpointKey::Cp(f, outlet))?;
+        if zones.keys(net).any(|(_, o)| *o == MediumOrigin::Direct) {
+            return None;
+        }
+        let highest = zones.keys(net).filter_map(|(k, _)| k.pressure(q)).max();
+        highest.filter(|p| p.0 > 0).map(|p| (CpRef::new(f, outlet), p))
     })
 }
 
@@ -221,7 +295,7 @@ impl Query for MediumZones {
             .collect();
         defs.sort_by_key(|d| d.0);
         let mut queue: BTreeSet<NetId> = BTreeSet::new();
-        // The nets a definition seeds: a regulator's outlet there carries the defined medium, not a regulated key.
+        // The nets a definition seeds: a regulator's or an ejector's outlet there carries the defined medium.
         let mut defined: BTreeSet<NetId> = BTreeSet::new();
         for (_, at, m) in defs {
             let Some(at) = EndpointKey::of(&at) else { continue };
@@ -259,31 +333,36 @@ impl Query for MediumZones {
                 }
                 let cps = q.get::<FunctionCps>(f);
                 let transform = transform_of(q, f);
+                let made_at = match transform {
+                    Some(MediumTransform::Regulator { outlet, .. }) => Some(outlet),
+                    Some(MediumTransform::Ejector { vacuum }) => Some(vacuum),
+                    None => None,
+                };
                 for to in targets {
                     let Some(cp) = cps.iter().find(|c| c.idx == to) else {
                         continue;
                     };
                     let at = EndpointKey::Cp(f, to);
                     let Some(net) = node_net(q, at) else { continue };
-                    if defined.contains(&net)
-                        && matches!(&transform, Some(FluidTransform::Regulator { outlet, .. })
-                            if outlet.as_str() == cp.designation)
-                    {
-                        continue; // a defined medium at the outlet replaces the regulated key
+                    if made_at == Some(to) && defined.contains(&net) {
+                        continue; // a defined medium at the outlet replaces the key made there
                     }
                     alone.entry(net).or_insert(at);
                     for k in &keys {
                         let root = k.root();
-                        let (key, origin) = match &transform {
+                        let (key, origin) = match (transform, k.pressure(q)) {
                             // A regulator cannot raise the pressure: its outlet carries the lower of its set pressure
                             // and its inlet's (doc 11 §5.7 rule 2).
-                            Some(FluidTransform::Regulator { outlet, p_set })
-                                if outlet.as_str() == cp.designation =>
-                            {
-                                let inlet = k.pressure(q).map_or(*p_set, |p| p.min(*p_set));
-                                (MediumKey::Regulated(root, inlet), MediumOrigin::Direct)
+                            (
+                                Some(MediumTransform::Regulator {
+                                    outlet,
+                                    set: Some(set),
+                                }),
+                                Some(inlet),
+                            ) if outlet == to => {
+                                (MediumKey::Regulated(root, inlet.min(set)), MediumOrigin::Direct)
                             }
-                            Some(FluidTransform::Ejector { vacuum }) if vacuum.as_str() == cp.designation => {
+                            (Some(MediumTransform::Ejector { vacuum }), Some(_)) if vacuum == to => {
                                 (MediumKey::Vacuum(root), MediumOrigin::Direct)
                             }
                             _ if matches!(

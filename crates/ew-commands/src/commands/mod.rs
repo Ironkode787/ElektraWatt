@@ -87,7 +87,7 @@ pub use added_part::{HeldBy, Hold, holding};
 pub use connection::next_in_series;
 pub use device::allowed_rep_types;
 pub use drive::{drive_blocker, throttles_blocker};
-pub use duty::{DUTY, duty_refusal, duty_value};
+pub use duty::{DUTY, duty_refusal, duty_value, takes_duty};
 pub use edit::BULK_ABOVE;
 pub use exchange::derive_pin_map;
 pub use fields::{ASPECTS, SET_MANY_MAX_EDITS, SETTABLE};

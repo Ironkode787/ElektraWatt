@@ -339,9 +339,11 @@ refusal-words-aspect-any = structure
 # sensor.add, sensor.connect and device.link of a senses link.
 refusal-sensor-not-actuator = { $p0 } is no actuator: a sensor is mounted on a cylinder, a gripper or a drive
 refusal-duty-not-actuator = { $p0 } is no actuator: cycles, load and speed belong to a cylinder, a gripper or a drive
+refusal-duty-not-regulator = { $p0 } is no pressure regulator: a set pressure belongs to a regulator or a service unit
 refusal-duty-cycles = Cycles per minute is a number of 0 or more, such as 12.
 refusal-duty-load = A load is a force of 0 N or more, such as 400.
 refusal-duty-speed = A speed is larger than 0 mm/s, such as 500.
+refusal-duty-set-pressure = A set pressure is larger than 0 bar, such as 4.
 refusal-sensor-not-mountable = { $p0 } has no cylinder sensor mark: choose a part whose Drawn as starts with the mark, or add it in Parts
 refusal-sensor-actuator-undrawn = { $p0 } is drawn on no fluid page: draw it first, then add its sensors
 refusal-sensor-nothing-to-add = { $p0 } holds a sensor at every position asked for

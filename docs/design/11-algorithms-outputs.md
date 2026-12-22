@@ -116,8 +116,8 @@ Two different **direct** keys in one net is EW-FL-005.
 
 `medium_zones()` works on nets, a CP that no line or gallery reaches being a net of its own,
 and records for each net the node through which a key first reached it (`ew query medium_zones` prints it). A
-definition whose port or medium is gone seeds nothing. Transforms come from the part of the function's device
-(§2.6). Not measured: the cost estimate above.
+definition whose port or medium is gone seeds nothing. Transforms come from what the function is, the set pressure from
+its device, else its part ([11](11-concepts-rules.md) §2.5): `transform_of`. Not measured: the cost estimate above.
 
 **Cost.** The XL class has at most 10,000 PLC channels ([02c](02c-nonfunctional-requirements.md) §2.1). Assuming every
 channel drives a valve coil gives an upper bound of 10,000 valves and about 60k fluid CPs, roughly a tenth of XL's
@@ -291,7 +291,9 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-020 | Driving valve whose nominal flow is below the flow its actuator's speed needs (§5.7 rule 12) | FR-FLU-045, FR-FLU-046 | o | info | 0.5.0 |
 | EW-FL-021 | Valve terminal drawn as its positions with a box that leaves its page's drawing area, or drawn in parts that do not begin at 1 and rise ([11](11-valve-terminals.md) §3.2, *A terminal over several pages*, rule 13) | FR-FLU-047 | o r | warning, error at a release | 0.5.0 |
 | EW-FL-022 | One tube number on two tubes or more | FR-FLU-011 | o r | error | 0.5.0 |
+| EW-FL-023 | Drawn air supply (category group `Source`) whose port's net carries no medium | FR-FLU-020 | o r | warning | 0.5.0 |
 | EW-FL-024 | Mount that closes a round: a device mounted as a sensor on itself, or on one that takes its structure from it (ADR-0009 amendment 11) | FR-FLU-046 | o r | error | 1.0 |
+| EW-FL-025 | Pressure regulator or service unit that a pressure reaches, without a set pressure of its own or its part's and without a medium defined at its outlet | FR-FLU-020 | o r | warning | 0.5.0 |
 
 The core rule FR-CHK-022 ([02a](02a-requirements-core.md)) covers hand-drawn or imported overviews that disagree
 with the children (MF-14). Generated overviews cannot disagree. EW-PLC-012, the address-map rule, is in
@@ -372,6 +374,15 @@ print them, after "≈" where marked; Show opens the device's Duty group (a unit
   400 l/min: a valve with a larger flow, or a lower speed" ("-202M1 heeft 647 Nl/min nodig om met 500 mm/s te
   bewegen bij 6 bar; zijn ventiel -202K1-Q1 geeft 400 l/min: een ventiel met een groter debiet, of een lagere
   snelheid"). No speed is predicted: the two figures stand side by side.
+
+**EW-FL-023** and **-025** name what leaves the media without a pressure, each per device, on in every shipped scheme,
+with no quick fix: the medium and the pressure are the person's choice, one row of the device's Properties.
+- **EW-FL-023** "Air supply without a medium" ("Persluchtvoeding zonder medium", `120023`): "-201X1 gives no medium, so
+  nothing behind it has a pressure: choose its Medium in its Properties". EW-FL-010 cannot say it: the valves behind
+  the supply do have a supply line. A plug, a silencer, a drain or a reservoir also has one plain port and is no source.
+- **EW-FL-025** "Regulator without a set pressure" ("Drukregelaar zonder ingestelde druk", `120025`): "-201Q1 has no
+  set pressure, so what is behind it is counted at 6 bar, the pressure in front of it: type its Set pressure in its
+  Properties". A regulator that no pressure reaches is not named: its supply is.
 
 **EW-FL-021** "Valve terminal not drawn whole" ("Ventieleiland niet heel getekend", `120021`, completeness, scope
 device) runs on every terminal drawn as its positions, on in every shipped scheme, a warning while drawing and an

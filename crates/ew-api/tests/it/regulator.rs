@@ -1,0 +1,181 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A pressure regulator sets the pressure of what is behind it (doc 11 §2.5): the sample's machine fed through a
+//! regulator of a part a person made himself, which says nothing about a pressure, reads the set pressure typed in the
+//! regulator's Properties in its lists, its figures and its checks.
+
+use ew_api::output::{NavKind, PropertySheet, RowValue};
+use ew_api::Session;
+use ew_ids::{Id, Uuid};
+use ew_schema::{Endpoint, Kind, LibDocument, Part};
+use serde_json::{Value, json};
+
+use crate::common::{library_part, sample};
+use crate::valve_count::run as try_run;
+
+fn run(s: &mut Session, name: &str, params: Value) -> ew_api::Receipt {
+    try_run(s, name, params).unwrap_or_else(|e| panic!("{name}: {e}"))
+}
+
+fn device(s: &Session, tag: &str) -> Uuid {
+    s.resolve_reference(&format!("tag:{tag}")).expect(tag)
+}
+
+/// The fluid function of a device.
+fn function(s: &Session, device: Uuid) -> Uuid {
+    let q = s.query();
+    let fluid = |f: &Id<_>| (q.get::<ew_derive::FunctionCps>(*f).iter()).any(|c| ew_derive::is_fluid(&c.discipline));
+    let mut of = q.idx().functions_of_device(Id::from_uuid(device));
+    of.find(fluid).expect("a fluid function").as_uuid()
+}
+
+/// A regulator part of a person's own, made from the starter's function and symbol: its number and nothing on pressure.
+fn own_regulator(s: &Session) -> (Uuid, Value) {
+    let starter = library_part(s, "EW-GEN-REG-1");
+    let held = (s.library_parts().into_iter()).find(|c| c.id.as_uuid() == starter);
+    let mut doc = serde_json::to_value(LibDocument::Part(held.expect("the starter part"))).unwrap();
+    let (library, item) = (Uuid::from_u128(0x0e01), Uuid::from_u128(0x0e02));
+    let id: Id<Part> = ew_ids::v5::lib_copy_id(library, item);
+    doc["id"] = json!(id.to_string());
+    doc["library_id"] = json!(library.to_string());
+    doc["item_id"] = json!(item.to_string());
+    doc["part_number"] = json!("OWN-REG");
+    assert_eq!(doc.pointer("/sections/fluid/transform"), None);
+    let parsed = LibDocument::from_value(doc.clone()).expect("a part");
+    let hash = ew_format::library_copy_hash(&parsed).unwrap();
+    doc["sha256"] = json!(ew_schema::Sha256(hash).to_string());
+    (id.as_uuid(), doc)
+}
+
+/// The sample with a regulator of a person's own between its air supply -201X1 and what that fed.
+fn regulated_sample() -> (Session, Uuid) {
+    let mut s = sample();
+    let page = s.page_tables("201").expect("the fluid page").page;
+    let key = "ew.iso.regulator@qet10";
+    let symbol = s.starter_symbol_copy(key).expect("the symbol");
+    let mut copies = s.starter_embed(key).map_or_else(Vec::new, |e| e.copies);
+    let (part, doc) = own_regulator(&s);
+    copies.push(doc);
+    let at = s.slot_box(page, (300_000_000, 200_000_000), 1).expect("a point").0;
+    let placed = run(
+        &mut s,
+        "device.place",
+        json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [at.0, at.1],
+            "target": {"from_part": {"letter": "Q", "part": part.to_string(), "template": 0}}, "copies": copies}),
+    );
+    let regulator = (placed.created.iter()).find(|k| k.0 == Kind::Device);
+    let regulator = regulator.expect("the regulator").1.as_uuid();
+    let supply = function(&s, device(&s, "-201X1"));
+    let (line, far) = {
+        let q = s.query();
+        let at_supply = |e: &Endpoint| matches!(e, Endpoint::Cp(f, _) if f.as_uuid() == supply);
+        let mut lines = q.connections().iter();
+        let (id, c) = (lines.find(|(_, c)| at_supply(&c.a) || at_supply(&c.b))).expect("the supply's line");
+        let far = if at_supply(&c.a) { &c.b } else { &c.a };
+        (id.to_string(), serde_json::to_value(far).unwrap())
+    };
+    run(&mut s, "connection.delete", json!({ "connections": [line] }));
+    let port = |f: Uuid, idx: u16| json!({"cp": {"function": f.to_string(), "idx": idx}});
+    let reg = function(&s, regulator);
+    for (a, b) in [(port(supply, 0), port(reg, 0)), (port(reg, 1), far)] {
+        run(&mut s, "connection.draw", json!({"a": a, "b": b, "kind": {"fluid": {}}}));
+    }
+    (s, regulator)
+}
+
+fn set_pressure(s: &mut Session, device: Uuid, value: &Value) -> Result<(), String> {
+    let params = json!({"kind": "device", "targets": [device.to_string()], "path": "duty.set_pressure", "value": value});
+    try_run(s, "fields.set", params).map(drop)
+}
+
+/// The text of a cell of the table `kind` in the row labelled `tag`.
+fn cell(s: &Session, kind: NavKind, tag: &str, column: &str) -> String {
+    let table = s.navigator_table(kind);
+    let row = (table.nodes.iter()).find(|n| n.table_row && n.label == tag).expect(tag);
+    let at = (table.columns.iter()).position(|c| c.key == column).expect(column);
+    row.cells[at].clone()
+}
+
+fn row(sheet: &PropertySheet, key: &str) -> Option<String> {
+    let mut rows = sheet.sections.iter().flat_map(|s| &s.rows);
+    rows.find(|r| r.key == key).map(|r| match &r.value {
+        RowValue::One { text, .. } => text.clone(),
+        _ => String::new(),
+    })
+}
+
+fn findings(s: &Session, rule: &str) -> Vec<String> {
+    let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    let of = check.findings.iter().filter(|f| f.rule == rule);
+    of.map(|f| ew_checks::render(f, "en-GB")).collect()
+}
+
+#[test]
+fn a_regulator_s_typed_set_pressure_is_the_pressure_behind_it() {
+    let (mut s, regulator) = regulated_sample();
+    let cylinder = device(&s, "-201M2");
+    let pressure = |s: &Session| cell(s, NavKind::Actuators, "-201M2", "pressure");
+    // Nobody has set it: the supply's pressure counts, and the check says so.
+    assert_eq!(pressure(&s), "6");
+    let unset = findings(&s, "EW-FL-025");
+    assert_eq!(unset.len(), 1, "{unset:?}");
+    assert!(unset[0].contains("has no set pressure") && unset[0].contains("6 bar"), "{unset:?}");
+
+    // Its Properties have the row, a cylinder's have not; and the regulator has no row of a cylinder's duty.
+    let sheet = s.property_sheet(&[regulator]);
+    assert_eq!(row(&sheet, "device/duty.set_pressure").as_deref(), Some(""));
+    assert_eq!(row(&sheet, "device/duty.cycles"), None);
+    let of_cylinder = s.property_sheet(&[cylinder]);
+    assert_eq!(row(&of_cylinder, "device/duty.set_pressure"), None);
+    assert!(row(&of_cylinder, "device/duty.cycles").is_some());
+
+    let typed = s.parse_field_input("device", "duty.set_pressure", "4 bar").expect("a pressure");
+    let full: i32 = cell(&s, NavKind::Actuators, "-201M2", "force_adv").parse().expect("newtons");
+    set_pressure(&mut s, regulator, &typed.value).expect("typed");
+    assert_eq!(pressure(&s), "4");
+    // Two thirds of the pressure, two thirds of the force (each printed whole).
+    let force: i32 = cell(&s, NavKind::Actuators, "-201M2", "force_adv").parse().expect("newtons");
+    assert!((force * 3 - full * 2).abs() <= 3, "{force} of {full}");
+    assert_eq!(findings(&s, "EW-FL-025"), Vec::<String>::new());
+    let sheet = s.property_sheet(&[regulator]);
+    assert_eq!(row(&sheet, "device/duty.set_pressure").as_deref(), Some("4"));
+
+    // A regulator cannot raise the pressure.
+    set_pressure(&mut s, regulator, &json!("8")).expect("typed");
+    assert_eq!(pressure(&s), "6");
+
+    // What it does not take is refused in words, and so is a set pressure of a cylinder.
+    let none = s.parse_field_input("device", "duty.set_pressure", "0");
+    assert!(
+        matches!(&none, Err(ew_api::output::InputError::Invalid(t)) if t.english() == "A set pressure is larger than 0 bar, such as 4."),
+        "{none:?}"
+    );
+    let refused = set_pressure(&mut s, cylinder, &json!("4")).expect_err("a cylinder");
+    assert!(refused.contains("-201M2 is no pressure regulator"), "{refused}");
+}
+
+/// A medium given to the regulator's outlet replaces what the regulator makes there: one medium behind it, not a mix of
+/// two.
+#[test]
+fn a_medium_defined_at_the_outlet_replaces_the_supply_s() {
+    let (mut s, regulator) = regulated_sample();
+    let outlet = json!([{"function": function(&s, regulator).to_string(), "idx": 1}]);
+    let set = json!({"name": "Clamping air", "p_nom": "3"});
+    run(&mut s, "fluid.medium.edit", json!({"set": set, "at": outlet}));
+    assert_eq!(cell(&s, NavKind::Actuators, "-201M2", "pressure"), "3");
+    assert_eq!(findings(&s, "EW-FL-025"), Vec::<String>::new());
+    assert_eq!(findings(&s, "EW-FL-005"), Vec::<String>::new());
+}
+
+/// An air supply without a medium is named once, and no longer once it has one.
+#[test]
+fn an_air_supply_without_a_medium_is_named() {
+    let mut s = sample();
+    assert_eq!(findings(&s, "EW-FL-023"), Vec::<String>::new());
+    let port = json!({"function": function(&s, device(&s, "-201X1")).to_string(), "idx": 0});
+    run(&mut s, "fluid.medium.define", port);
+    let found = findings(&s, "EW-FL-023");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].starts_with("-201X1 gives no medium"), "{found:?}");
+}

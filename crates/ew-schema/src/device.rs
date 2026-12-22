@@ -75,8 +75,9 @@ pub struct Device {
     /// diameter and the workshop stock.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gland: Option<PartRef>,
-    /// An actuator's duty (doc 11 §5.7 rule 1): its cycles per minute, load and speed, as typed; absent: nothing typed.
-    /// A device that is no actuator keeps a duty it holds, and nothing reads it.
+    /// What a person types of a fluid device's use (doc 11 §5.7 rule 1): an actuator's cycles per minute, load and
+    /// speed, a pressure regulator's set pressure; absent: nothing typed. A device keeps a value its kind does not use,
+    /// and nothing reads it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duty: Option<Duty>,
     /// Manual function text (the automatic text falls back to the path function text, FR-DEV-011).
@@ -289,7 +290,8 @@ impl DeviceAspects {
     }
 }
 
-/// The duty of an actuator (doc 11 §5.7 rule 1): what the person types of its use, each value optional.
+/// The duty of a fluid device (doc 11 §5.7 rule 1): what the person types of its use, each value optional. The cycles,
+/// the load and the speed are an actuator's, the set pressure a pressure regulator's.
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 pub struct Duty {
     /// The double strokes per minute, 0 or more.
@@ -304,6 +306,10 @@ pub struct Duty {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<Dec3S>")]
     pub speed: Option<Dec3>,
+    /// The pressure a regulator or a service unit is set to (bar), above 0; absent: its part's, if that gives one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<Dec3S>")]
+    pub set_pressure: Option<Dec3>,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

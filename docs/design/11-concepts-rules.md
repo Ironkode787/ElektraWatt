@@ -350,7 +350,7 @@ Media that propagation derives without a record:
 | `MediumKey` | Arises at | Displayed as |
 |---|---|---|
 | `Defined(MediumId)` | a `MediumDef` | the medium name: "compressed air 6 bar" |
-| `Regulated(root, p_set)` | the outlet of a regulator FnDef (§5.3) | "compressed air 6 bar → 4 bar"; a defined medium at the outlet replaces it |
+| `Regulated(root, p_set)` | the outlet of a pressure regulator or a service unit that has a set pressure (below) | "compressed air 6 bar → 4 bar"; a defined medium at the outlet replaces it |
 | `Vacuum(root)` | the vacuum port of an ejector | "vacuum (from compressed air 6 bar)" |
 | `Exhaust(key)` | an exhaust-role port reached through a valve path | "exhaust"; tube default from the root medium |
 
@@ -361,7 +361,18 @@ deletes a medium (a deletion takes its definitions with it); `fluid.medium.defin
 a fluid port (FI-04: one per port; a new one replaces the definition of the port's whole net, so that a net is never
 defined twice). The derived keys carry their root medium only:
 `Regulated(root, p_set)`, `Vacuum(root)`, `Exhaust(root)`; their texts are "… → 4 bar", "vacuum (from …)" and
-"exhaust" in en-GB and nl-NL. A medium defined in a regulator's outlet net replaces the regulated key there.
+"exhaust" in en-GB and nl-NL.
+
+**A regulator sets the pressure behind it.** A device whose function is of the category `AirPreparation`, group
+`Regulator` or `ServiceUnit`, regulates: at its outlet, the port of role `Working2`, the medium that reaches its inlet
+carries the regulator's **set pressure**, or the inlet's where that is lower. What it is follows from its function, so a
+regulator of a part a person made himself regulates as a starter's does, and so does one without a part. The set
+pressure is `Device.duty.set_pressure` (bar, above 0), typed in the regulator's Properties, **Set pressure (bar)**
+("Ingestelde druk (bar)"), beside the media of its ports; without one the part's `transform` gives it, where the part
+has one (§2.6). A regulator that neither sets passes on what reaches it, and EW-FL-025 says so. An **ejector** makes a
+vacuum at its port of role `Consumer`, by its category `Vacuum`, group `Ejector`
+(the shipped `ew.fn.ejector`: 1 supply, 2 vacuum, 3 exhaust). A medium a person defines in the net
+of either outlet replaces what would be made there.
 
 **A medium definition goes with its port**, as a potential definition does: copy and paste, a macro and a copy of pages
 carry it, and joining two devices, joining a terminal as a level, Update library and a changed part move it with the
@@ -378,9 +389,7 @@ typed by hand opens on pneumatic; its words say what each is for: "Pneumatic (ai
 ISO 1219-2 line number, FR-FLU-023, is Later and the letters are unverified), so the form has no Letter field; the
 action still takes `code`. Every field of New medium… and Fluid settings… (and of the symbol policy, the
 process-tag scheme, module safety and channel mode forms) says under it what it changes, with an example: the text
-`form-hint-<action>-<field>` of a form's field. The
-vacuum port is the one the ejector's part names (`transform`, §2.6); the shipped ejector `ew.fn.ejector` has ports 1
-(supply), 2 (vacuum) and 3 (exhaust).
+`form-hint-<action>-<field>` of a form's field.
 
 ### 2.6 Part data section `fluid`
 
@@ -398,7 +407,7 @@ This is the fluid entry of `PartCopy.sections` (FR-PRT-010). It is owned by this
 | `tube{od, id, material, colour, p_rating, t_range, min_bend_radius, order_increment?}` | tube parts; `order_increment` 1 m for tube sold by the metre (Parts: Order increment, "Bestelstap") | §5.4, EW-FL-006; the cut list's order length (§2.4 rule 6) |
 | `fitting{port_thread, tube_od, form?}` | push-in fittings; `form` `straight` (absent) or `elbow` (Parts: Form, Straight or Elbow; "Vorm", "Recht" of "Haaks") | EW-FL-006, BOM, fitting proposals (§2.4 rule 8) |
 | `cylinder{piston?, rod?, stroke?, acting?}` | EW-GEN-CYL-1: 32, 12, 100 mm, `double` | Air consumption and force, the actuator list (rules below) |
-| `transform` | regulator, ejector, silencer | §5.3 |
+| `transform` | regulator, ejector: the port and the set pressure a maker's part fixes, before the function's own (§2.5) | §5.3 |
 
 The section is typed whole but `overview` (the overview generator's): `ports
 [{designation, position?, thread?, push_in_od?, qn?}]`, `positions`, `position_range {min, max}`, `coil {voltage, env, power_w}`, `galleries

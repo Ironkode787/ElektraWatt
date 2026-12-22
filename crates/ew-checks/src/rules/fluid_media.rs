@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The EW-FL pack, its 1.0 rules (doc 11 §6, doc 15 §4.5.3): EW-FL-005 … -010, -012 and -014. They read the
+//! The EW-FL pack, its 1.0 rules (doc 11 §6, doc 15 §4.5.3): EW-FL-005 … -010, -012, -014, -023 and -025. They read the
 //! media propagation, the effective tube properties and the physical tubes of `ew-derive` (doc 11 §5).
 //!
 //! Texts name a tube by its line tag, else by its two ends (`-201U3-Q1:2 → -203Q1:A`), a port by `DT:port` and a
@@ -1090,4 +1090,103 @@ fn in_a_wall(q: &Q, end: EndpointKey) -> bool {
                     .is_some_and(|s| s.kind != SurfaceKind::Plate)
             })
         })
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-FL-023
+
+meta!(
+    SUPPLY_NO_MEDIUM,
+    "EW-FL-023",
+    "rule-ew-fl-023",
+    "120023",
+    Completeness,
+    "or",
+    Warning,
+    Device
+);
+
+/// EW-FL-023 (doc 11 §6): a drawn air supply (a function of the category `Source`) whose port carries no medium. What
+/// is behind it has no pressure, so no force, air or tube rating is judged there, and EW-FL-010 is silent: the valves'
+/// supply is drawn. One finding per supply, target the supply; no quick fix, since the medium is the person's choice.
+#[derive(Clone, Copy, Debug)]
+pub struct SupplyWithoutMedium;
+
+impl Rule for SupplyWithoutMedium {
+    fn meta(&self) -> &'static RuleMeta {
+        &SUPPLY_NO_MEDIUM
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Device(d) = *scope else {
+            return Vec::new();
+        };
+        if (q.devices().get(d)).is_none_or(|x| x.state == DeviceState::NotFitted) {
+            return Vec::new();
+        }
+        let (functions, fndefs) = (q.functions(), q.fndefs());
+        let zones = q.get::<MediumZones>(());
+        let dry = |f: Id<Function>| {
+            let source = (functions.get(f).and_then(|x| fndefs.get(x.def)))
+                .is_some_and(|def| def.item.category.1.as_str() == "Source");
+            source
+                && q.idx().reps_of_function(f).next().is_some()
+                && (q.get::<FunctionCps>(f).iter())
+                    .filter(|c| is_fluid(&c.discipline))
+                    .filter_map(|c| node_net(q, EndpointKey::Cp(f, c.idx)))
+                    .all(|net| zones.keys(net).next().is_none())
+        };
+        if !q.idx().functions_of_device(d).any(dry) {
+            return Vec::new();
+        }
+        let name = full_tag(q, d, ew_derive::text::record_name(ew_schema::Kind::Device));
+        vec![
+            Finding::new(&SUPPLY_NO_MEDIUM, [Target::new(Kind::Device, d)], "", name)
+                .arg("device", device_tag(q, d)),
+        ]
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-FL-025
+
+meta!(
+    REGULATOR_UNSET,
+    "EW-FL-025",
+    "rule-ew-fl-025",
+    "120025",
+    Completeness,
+    "or",
+    Warning,
+    Device
+);
+
+/// EW-FL-025 (doc 11 §6): a pressure regulator or a service unit that a pressure reaches and that has no set pressure,
+/// neither its own nor its part's, nor a medium defined at its outlet: what is behind it is counted at the pressure in
+/// front of it. One finding per device, target the device; no quick fix, since the pressure is the person's choice.
+#[derive(Clone, Copy, Debug)]
+pub struct RegulatorUnset;
+
+impl Rule for RegulatorUnset {
+    fn meta(&self) -> &'static RuleMeta {
+        &REGULATOR_UNSET
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Device(d) = *scope else {
+            return Vec::new();
+        };
+        if (q.devices().get(d)).is_none_or(|x| x.state == DeviceState::NotFitted) {
+            return Vec::new();
+        }
+        let Some((_, pressure)) = ew_derive::unset_regulator(q, d) else {
+            return Vec::new();
+        };
+        let name = full_tag(q, d, ew_derive::text::record_name(ew_schema::Kind::Device));
+        vec![
+            Finding::new(&REGULATOR_UNSET, [Target::new(Kind::Device, d)], "", name)
+                .arg("device", device_tag(q, d))
+                .arg("pressure", pressure.to_string()),
+        ]
+    }
 }
