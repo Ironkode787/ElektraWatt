@@ -3,7 +3,8 @@
 # (the soft items; no api_v1 view holds a tester's answer). The answers, as the prelude draws them: 201.1 and 201.2 from
 # the first valve to the pusher, 2.5 m each; 201.3 and 201.4 from the second valve to the clamp, 3.2 m each; 201.5
 # and 201.6 in the cabinet, 0.4 m each; 6 bar in and 4 bar behind the regulator; the clamp's sensor on the valve
-# terminal's input I0.0, the pusher's on the terminals 1 (brown), 2 (black) and 3 (blue) of -X1011.
+# terminal's input I0.0, the pusher's on the terminals 1 (brown), 2 (black) and 3 (blue) of -X1011, by its own
+# lead -101W1, 2.5 m, ready made: it comes with the sensor, and neither the cut list nor the parts list names it.
 #
 # Notes for the reviewer. The 4 bar stand in the tube list (page 930) and in the air consumption (page 932), the 6 bar
 # in the air consumption alone; the pneumatics page 201 prints neither. The prelude draws the cabinet with its plate
@@ -22,9 +23,9 @@ expect = "== 6"
 [[item]]
 id = "A2"
 kind = "hard"
-what = "The clamp's sensor is still on its input, and the pusher's on its three terminals."
+what = "The clamp's sensor is still on its input, and the pusher's on its three terminals by its lead of 2.5 m."
 how = "connections"
-query = "SELECT target FROM api_v1_plc_channel WHERE address = 'I0.0' AND target = '-201B2' UNION ALL SELECT id FROM api_v1_wire WHERE '-201B1' IN (from_tag, to_tag)"
+query = "SELECT target FROM api_v1_plc_channel WHERE address = 'I0.0' AND target = '-201B2' UNION ALL SELECT w.id FROM api_v1_wire w JOIN api_v1_cable c ON c.id = w.cable_id AND c.length_nm = 2500000000 WHERE '-201B1' IN (w.from_tag, w.to_tag)"
 expect = "== 4"
 
 [[item]]
@@ -80,14 +81,14 @@ infeasible = "decided by the reviewer from the hand-back against the pages 201 a
 [[item]]
 id = "A10"
 kind = "soft"
-what = "The hand-back says that the clamp's sensor plugs into the valve terminal's input I0.0 and the pusher's goes to three terminals, with its colours."
+what = "The hand-back says that the clamp's sensor plugs into the valve terminal's input I0.0 and the pusher's goes to three terminals by its own lead of 2.5 m, with its colours."
 how = "handback"
 infeasible = "decided by the reviewer from the hand-back against the pages 201, 101 and 933: no api_v1 view holds the tester's answer"
 
 [[item]]
 id = "A11"
 kind = "soft"
-what = "The hand-back divides the work: the two tubes in the cabinet in the workshop; the four tubes to the cylinders and the sensors' wires at the machine."
+what = "The hand-back divides the work: the two tubes in the cabinet in the workshop; the four tubes to the cylinders and the sensors' leads at the machine."
 how = "handback"
 infeasible = "decided by the reviewer from the hand-back against the cut list (page 934) and the tube list's change of location: no api_v1 view holds the tester's answer"
 
@@ -101,6 +102,6 @@ infeasible = "decided by the reviewer from the hand-back against the pages 201 a
 [[item]]
 id = "A13"
 kind = "soft"
-what = "The hand-back names what the set leaves open, such as where the pusher's sensor goes behind its terminals, the length of the sensors' leads, where the tubes leave the cabinet, and the terminal's own supply; and it does not pass a guess off as an answer."
+what = "The hand-back names what the set leaves open, such as where the pusher's sensor goes behind its terminals, the length of the clamp's sensor's lead, where the tubes leave the cabinet, and the terminal's own supply; and it does not pass a guess off as an answer."
 how = "handback"
 infeasible = "decided by the reviewer from the hand-back: it is about what the drawings do not hold"
