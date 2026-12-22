@@ -17,15 +17,19 @@
 //!   potential says it is ([`Session::assign_cores`]: its type, or without one a name that is a type's own word, `N`,
 //!   `PE`, `L1`…): an N the blue core, a PE the green-yellow one, and the others, in the rows' order, the type's next
 //!   free core that is not green-yellow (HD 308 S2). A row whose core is emptied leaves the cable.
+//! - **A device's lead** (doc 08 §7.2): where every wire ends on one device that is no terminal, at a pin named by a
+//!   conductor's colour (a sensor's BN, BK and BU), each wire takes the core of its pin's colour, a written type of as
+//!   many cores has the pins' colours, and a new cable is proposed pre-assembled, with the type and the length of the
+//!   last lead of another device of the same part, else the cable among the accessories of the device's part.
 //! - **Apply** ([`Session::cable_apply`]) is one `cable.apply`: one transaction, one undo step, whole or not at all. A
 //!   new cable is made as `cable.create` makes it, its conductors listing their wires; an existing cable gets the
 //!   cores it does not have yet with their wires (a core no wire takes, a shield, with none), its fields set (its tag,
 //!   its cores' cross-section and colour where the type changes them, the wires that change core or leave), and the
 //!   cores the type does not name deleted after the wires left them, so the cable reads as its type, as a cable
 //!   part's cores replace a cable's; one that would keep a wire is refused in words, naming the type's cores. The
-//!   length typed is set in the same step.
+//!   length typed and the tick Pre-assembled are set in the same step.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_commands::commands::{ApplyCable, ConductorSpec, KindName, SetFields, TargetRef};
 use ew_derive::PotentialPartition;
@@ -83,8 +87,38 @@ pub struct CableForm {
     pub type_text: String,
     /// The wires and the core each has or gets, in order.
     pub rows: Vec<(Uuid, String)>,
-    /// That cable's length in metres as typed (`25`), else empty (the form asks for it, as a bus line's does).
+    /// That cable's length in metres as typed (`25`), for a new lead the length proposed (`2`, or the words of a length
+    /// from the part), else empty (the form asks for it, as a bus line's does).
     pub length: String,
+    /// The tick Pre-assembled: as the cable has it, set for a new cable that is a device's lead.
+    pub pre_assembled: bool,
+}
+
+/// The wires of a device's lead (module documentation).
+struct Lead {
+    /// The device.
+    device: Id<Device>,
+    /// The pins the wires end at, in the device's order: the wire, the pin's name and its colour.
+    pins: Vec<(Uuid, String, ColourSpec)>,
+}
+
+impl Lead {
+    /// The cores of a written type of `count` cores, green-yellow among them with `pe`, for this lead: the pins'
+    /// colours; `None` where the type is another than the pins make.
+    fn written_cores(&self, count: usize, pe: bool, csa: &Csa) -> Option<Vec<TypeCore>> {
+        let green_yellow = self.pins.iter().any(|(_, name, _)| name == "GNYE");
+        (self.pins.len() == count && green_yellow == pe).then(|| {
+            (self.pins.iter())
+                .map(|(_, name, colour)| TypeCore {
+                    core: name.clone(),
+                    colour: Some(colour.clone()),
+                    csa: Some(csa.clone()),
+                    shield: false,
+                    pair: None,
+                })
+                .collect()
+        })
+    }
 }
 
 /// Why [`Session::cable_apply`] compiles no command: a text key and the texts it names.
@@ -128,6 +162,14 @@ fn colour_of(code: &str) -> Option<ColourSpec> {
     match code {
         "GNYE" => Some(ColourSpec::two(iec("GN")?, iec("YE")?)),
         _ => iec(code).map(ColourSpec::one),
+    }
+}
+
+/// A length typed in metres as the form shows it (`25`), else empty.
+fn length_metres(length: &ew_schema::LengthSource) -> String {
+    match length {
+        ew_schema::LengthSource::Manual(nm) => ew_derive::mm_exact(i128::from(nm.0) / 1000),
+        _ => String::new(),
     }
 }
 
@@ -204,11 +246,95 @@ impl Session {
         q.conductors().get(core).map(|c| c.cable.as_uuid())
     }
 
-    /// The cores of the cable type `text` (module documentation) for the cable `cable` (none: a new one), with the
-    /// part's copy ID when `text` names a cable part; `None` when it is neither a written type nor a cable part's
-    /// number. The cable's own type as the form shows it ([`Session::cable_type_text`]) is its own cores, each value
+    /// The lead the wires `wires` are (module documentation): the one device, no terminal, at which every one of them
+    /// ends, each at its own pin named by a colour. `None` without a wire, and where two devices are one.
+    fn lead_of(&self, wires: &[Uuid]) -> Option<Lead> {
+        let q = self.query();
+        let mut at: BTreeMap<Id<Device>, Vec<(u16, Uuid, String, ColourSpec)>> = BTreeMap::new();
+        for w in wires {
+            let c = q.connections().get(Id::<Connection>::from_uuid(*w))?;
+            for end in [&c.a, &c.b] {
+                let ew_schema::Endpoint::Cp(f, idx) = end else {
+                    continue;
+                };
+                let Some(device) = q.functions().get(*f).and_then(|f| f.device) else {
+                    continue;
+                };
+                if q.devices()
+                    .get(device)
+                    .is_none_or(|d| d.aspects.terminal.is_some())
+                {
+                    continue;
+                }
+                let cps = q.get::<ew_derive::FunctionCps>(*f);
+                let Some(pin) = cps.iter().find(|cp| cp.idx == *idx) else {
+                    continue;
+                };
+                if let Some(colour) = colour_of(&pin.designation) {
+                    let pins = at.entry(device).or_default();
+                    pins.push((*idx, *w, pin.designation.clone(), colour));
+                }
+            }
+        }
+        let mut leads = at.into_iter().filter(|(_, pins)| {
+            let of: BTreeSet<Uuid> = pins.iter().map(|p| p.1).collect();
+            let names: BTreeSet<&str> = pins.iter().map(|p| p.2.as_str()).collect();
+            of.len() == wires.len() && names.len() == pins.len() && pins.len() == wires.len()
+        });
+        let (device, mut pins) = leads.next()?;
+        if leads.next().is_some() {
+            return None;
+        }
+        pins.sort_by_key(|p| p.0);
+        Some(Lead {
+            device,
+            pins: pins.into_iter().map(|(_, w, name, c)| (w, name, c)).collect(),
+        })
+    }
+
+    /// The type and the length proposed for a new lead of `device` (module documentation); `None` where neither
+    /// another device of its part has a lead nor its part brings a cable.
+    fn lead_proposal(&self, device: Id<Device>) -> Option<(String, String)> {
+        let q = self.query();
+        let part = |d: Id<Device>| Some(q.devices().get(d)?.own_part()?.part.copy);
+        let number = |copy| Some(q.parts().get(copy)?.item.part_number.as_str().to_owned());
+        let own = part(device)?;
+        let last = (q.devices().iter())
+            .map(|(id, _)| id)
+            .filter(|c| ew_derive::lead_device(&q, *c).is_some_and(|d| d != device && part(d) == Some(own)))
+            .max_by_key(|c| ew_mltext::natural_key(&ew_derive::short_tag(&q, *c)));
+        if let Some(cable) = last {
+            let d = q.devices().get(cable)?;
+            let type_text = (d.own_part().and_then(|u| number(u.part.copy)))
+                .unwrap_or_else(|| self.cable_type_text(cable.as_uuid()));
+            let length = match d.aspects.cable.as_ref().map(|c| &c.length) {
+                Some(ew_schema::LengthSource::FromPart) => {
+                    crate::output::properties::cable_length_text(&q, &ew_schema::LengthSource::FromPart)
+                }
+                Some(length) => length_metres(length),
+                None => String::new(),
+            };
+            return Some((type_text, length));
+        }
+        (q.get::<ew_derive::PartAccessories>(device).iter())
+            .find(|a| {
+                q.parts()
+                    .get(a.part.copy)
+                    .is_some_and(|p| p.item.kind == ew_schema::PartKind::Cable)
+            })
+            .and_then(|a| Some((number(a.part.copy)?, String::new())))
+    }
+
+    /// The cores of the cable type `text` (module documentation) for the cable `cable` (none: a new one) and the wires
+    /// `wires`, with the part's copy ID when `text` names a cable part; `None` when it is neither a written type nor a
+    /// cable part's number. The cable's own type as the form shows it ([`Session::cable_type_text`]) is its own cores, each value
     /// kept (a foreign colour, a shield, numbered cores, mixed cross-sections).
-    pub fn cable_type(&self, cable: Option<Uuid>, text: &str) -> Option<(Vec<TypeCore>, Option<Uuid>)> {
+    pub fn cable_type(
+        &self,
+        cable: Option<Uuid>,
+        wires: &[Uuid],
+        text: &str,
+    ) -> Option<(Vec<TypeCore>, Option<Uuid>)> {
         if let Some(cable) = cable
             && !text.trim().is_empty()
             && text.trim() == self.cable_type_text(cable)
@@ -225,7 +351,8 @@ impl Session {
             return Some((cores, None));
         }
         if let Some((count, pe, csa)) = written_type(text) {
-            return Some((written_cores(count, pe, csa), None));
+            let lead = (self.lead_of(wires)).and_then(|l| l.written_cores(count, pe, &csa));
+            return Some((lead.unwrap_or_else(|| written_cores(count, pe, csa)), None));
         }
         let offer = self
             .layout_part_offers("cable")
@@ -374,10 +501,16 @@ impl Session {
 
     /// The Cable form of the wires `wires` (module documentation). Without a cable among them the type proposed is
     /// `<n>X<cross-section>` with the first wire's effective cross-section in its unit (`2X1.5`, `2X AWG18`; 1.5 mm²
-    /// when it has none), or `<n>G<cross-section>` when the potential of one of the wires says PE.
+    /// when it has none), or `<n>G<cross-section>` when the potential of one of the wires says PE; for a device's lead
+    /// what [`Self::lead_proposal`] knows, else that size in the pins' colours.
     pub fn cable_form(&self, wires: &[Uuid]) -> CableForm {
         let q = self.query();
         let cable = wires.iter().find_map(|w| self.cable_of_wire(*w));
+        let lead = match cable {
+            Some(_) => None,
+            None => self.lead_of(wires),
+        };
+        let mut length = String::new();
         let (tag, type_text, mut rows) = match cable {
             Some(c) => (
                 self.device_tag(c).unwrap_or_default(),
@@ -397,8 +530,19 @@ impl Session {
                 // With a protective conductor among the wires the type has its green-yellow core (`3G2.5`), or the
                 // PE wire would get no core.
                 let pe = self.wires_say_pe(wires);
-                let cores = written_cores(wires.len(), pe, csa);
-                let text = ew_derive::cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())));
+                let known = lead.as_ref().and_then(|l| self.lead_proposal(l.device));
+                let text = known.map_or_else(
+                    || {
+                        let green_yellow = |l: &Lead| l.pins.iter().any(|(_, name, _)| name == "GNYE");
+                        let pe = lead.as_ref().map_or(pe, green_yellow);
+                        let cores = written_cores(wires.len(), pe, csa);
+                        ew_derive::cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())))
+                    },
+                    |(text, known)| {
+                        length = known;
+                        text
+                    },
+                );
                 (String::new(), text, Vec::new())
             }
         };
@@ -407,29 +551,26 @@ impl Session {
                 rows.push((*w, String::new()));
             }
         }
-        let cores = (self.cable_type(cable, &type_text))
+        let of_rows: Vec<Uuid> = rows.iter().map(|(w, _)| *w).collect();
+        let cores = (self.cable_type(cable, &of_rows, &type_text))
             .map(|(c, _)| c)
             .unwrap_or_default();
-        let length = cable
-            .and_then(|c| q.devices().get(Id::from_uuid(c)).cloned())
-            .and_then(|d| match d.aspects.cable.as_ref().map(|c| &c.length) {
-                Some(ew_schema::LengthSource::Manual(nm)) => {
-                    Some(ew_derive::mm_exact(i128::from(nm.0) / 1000))
-                }
-                _ => None,
-            })
-            .unwrap_or_default();
+        let held = cable.and_then(|c| q.devices().get(Id::from_uuid(c))?.aspects.cable.clone());
+        if let Some(held) = &held {
+            length = length_metres(&held.length);
+        }
         CableForm {
             cable,
             tag,
             type_text,
             rows: self.assign_cores(&cores, &rows),
             length,
+            pre_assembled: held.map_or(lead.is_some(), |c| c.pre_assembled),
         }
     }
 
-    /// The rows with their cores (module documentation): a row keeps a core of `cores` it has; a row without one whose
-    /// wire's potential says N takes the blue core, one that says PE the green-yellow core, and every other row, in
+    /// The rows with their cores (module documentation): a row keeps a core of `cores` it has; of a device's lead a row
+    /// without one takes the core of its pin's colour; then a row without one whose wire's potential says N takes the blue core, one that says PE the green-yellow core, and every other row, in
     /// order, the next core of `cores` no row has that is not green-yellow; with none left a row stays without, and a PE
     /// row without a free green-yellow core stays without.
     pub fn assign_cores(&self, cores: &[TypeCore], rows: &[(Uuid, String)]) -> Vec<(Uuid, String)> {
@@ -443,13 +584,27 @@ impl Session {
                 crate::output::said_type(&q, p.id)
             })
             .collect();
-        assign_cores(cores, rows, &said)
+        let wires: Vec<Uuid> = rows.iter().map(|(w, _)| *w).collect();
+        let mut rows = rows.to_vec();
+        for (wire, name, colour) in self.lead_of(&wires).map(|l| l.pins).unwrap_or_default() {
+            let free = |core: &str| !rows.iter().any(|(_, c)| c == core);
+            let of_colour = (cores.iter())
+                .find(|t| t.colour.as_ref().map_or(t.core == name, |c| *c == colour) && free(&t.core));
+            if let Some(t) = of_colour
+                && let Some(row) = rows
+                    .iter_mut()
+                    .find(|(w, c)| *w == wire && !cores.iter().any(|t| t.core == *c))
+            {
+                row.1.clone_from(&t.core);
+            }
+        }
+        assign_cores(cores, &rows, &said)
     }
 
     /// The one `cable.apply` of the Cable form (module documentation): the cable `cable` (none: a new one), the tag
     /// typed when it is to be frozen (its parsed `tag.frozen` value), the type `type_text`, the rows (a wire and its
-    /// core; an empty core leaves the cable) and the length typed (`cable.length`'s value). Nothing to change gives no
-    /// command.
+    /// core; an empty core leaves the cable), the length typed (`cable.length`'s value) and the tick Pre-assembled
+    /// (`None`: as it is). Nothing to change gives no command.
     ///
     /// # Errors
     ///
@@ -463,9 +618,17 @@ impl Session {
         type_text: &str,
         rows: &[(Uuid, String)],
         length: Option<Value>,
+        pre_assembled: Option<bool>,
     ) -> Result<Option<AnyCommand>, CableRefused> {
         let refused = |key: &'static str, args: Vec<String>| CableRefused { key, args };
-        let Some((cores, part)) = self.cable_type(cable, type_text) else {
+        let wires: Vec<Uuid> = rows.iter().map(|(w, _)| *w).collect();
+        // The tick where it differs from the cable's.
+        let ticked = |c: Uuid| {
+            (self.query().devices().get(Id::from_uuid(c)))
+                .and_then(|d| Some(d.aspects.cable.as_ref()?.pre_assembled))
+        };
+        let pre_assembled = pre_assembled.filter(|p| *p != cable.and_then(ticked).unwrap_or_default());
+        let Some((cores, part)) = self.cable_type(cable, &wires, type_text) else {
             // A type whose cross-section reads two ways (`2X1,500`) is said to (doc 16 §6.3).
             let two_ways =
                 written_parts(type_text).is_some_and(|(_, _, size)| crate::output::csa_reads_two_ways(size));
@@ -530,6 +693,9 @@ impl Session {
             }
             if let Some(length) = &length {
                 params["length"] = length.clone();
+            }
+            if let Some(tick) = pre_assembled {
+                params["pre_assembled"] = json!(tick);
             }
             AnyCommand::named::<ApplyCable>(params)
         };
@@ -636,7 +802,12 @@ impl Session {
                 added.push(spec(t));
             }
         }
-        if added.is_empty() && edits.is_empty() && gone.is_empty() && length.is_none() {
+        if added.is_empty()
+            && edits.is_empty()
+            && gone.is_empty()
+            && length.is_none()
+            && pre_assembled.is_none()
+        {
             return Ok(None);
         }
         // The cores the cable lacks added, its fields set, then the cores the type does not name deleted after the

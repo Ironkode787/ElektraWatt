@@ -126,6 +126,7 @@ form-revision-revision = Revisie
 form-revision-reason = Reden
 form-revision-git = Committen en taggen in git
 form-cable-length-note = U kunt het nu leeg laten: Project controleren noemt de kabel dan zonder lengte, en de stuklijst zegt bij de kabel dat de lengte ontbreekt.
+form-hint-cable-from-wires-pre-assembled = De fabrikant heeft de uiteinden gemaakt, zoals van de kabel die aan een sensor zit: hij wordt niet geknipt en er wordt geen wartel voor gevraagd.
 form-locate-location = Locatie
 form-locate-devices = Apparaten op de schemapagina's zonder locatie (een apparaat dat alleen op de veldzijde van klemmen is aangesloten, staat in het veld: niet aangevinkt)
 form-locate-tick = In de kast

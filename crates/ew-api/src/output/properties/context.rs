@@ -147,16 +147,17 @@ impl DisplayCx for SheetCx<'_> {
     }
 
     fn cable_length(&self, source: &ew_schema::LengthSource) -> Option<String> {
-        let opts = ew_reports::render::RenderOptions {
-            lang: ew_derive::print_language(self.q),
-            ..ew_reports::render::RenderOptions::default()
-        };
-        Some(ew_reports::render::render(
-            self.q,
-            &ew_reports::length_source_cell(source),
-            &opts,
-        ))
+        Some(cable_length_text(self.q, source))
     }
+}
+
+/// A cable's length source as the project's lists print it (`2 m`, `from part`).
+pub(crate) fn cable_length_text(q: &Q, source: &ew_schema::LengthSource) -> String {
+    let opts = ew_reports::render::RenderOptions {
+        lang: ew_derive::print_language(q),
+        ..ew_reports::render::RenderOptions::default()
+    };
+    ew_reports::render::render(q, &ew_reports::length_source_cell(source), &opts)
 }
 
 /// The structure aspect a structure-assignment member names.

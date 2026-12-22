@@ -31,7 +31,7 @@ pub enum CableApplied {
 /// (`new`, as `cable.create`) or the `existing` cable's cores the type does not have yet added with their wires (as
 /// `conductor.add`), its fields set (its tag, its cores' cross-section and colour, the wires that change core or leave,
 /// as `fields.set_many`), the cores the type does not name deleted after their wires left them (as `edit.delete`), then
-/// its length set (`cable.length`, as `fields.set`). Each step is the named command's, with its refusals in words;
+/// its length and its tick Pre-assembled set (`cable.length`, `cable.pre_assembled`, as `fields.set`). Each step is the named command's, with its refusals in words;
 /// a refusal at any step leaves the project as it was. Outcome: the cable (none when the deleted targets took it),
 /// with every step's notices.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -51,6 +51,9 @@ pub struct ApplyCable {
     /// The cable's length as `fields.set` takes `cable.length`; absent: as it is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub length: Option<Value>,
+    /// Whether the cable is pre-assembled (doc 08 §7.3); absent: as it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pre_assembled: Option<bool>,
 }
 
 impl Command for ApplyCable {
@@ -103,13 +106,18 @@ impl Command for ApplyCable {
                 .run(tx)?,
             );
         }
-        if let Some(value) = &self.length {
+        let fields = [
+            ("cable.length", self.length.clone()),
+            ("cable.pre_assembled", self.pre_assembled.map(Value::Bool)),
+        ];
+        for (path, value) in fields {
+            let Some(value) = value else { continue };
             step(
                 SetFields {
                     kind: KindName::Device,
                     targets: vec![cable.cast()],
-                    path: "cable.length".to_owned(),
-                    value: value.clone(),
+                    path: path.to_owned(),
+                    value,
                     copies: Vec::new(),
                 }
                 .run(tx)?,

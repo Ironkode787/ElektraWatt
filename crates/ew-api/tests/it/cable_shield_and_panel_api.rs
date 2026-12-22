@@ -330,7 +330,7 @@ fn the_cable_form_reads_back_the_type_it_writes() {
         "3G AWG2/0",
         "4G 250 kcmil",
     ] {
-        let (cores, part) = s.cable_type(None, typed).expect(typed);
+        let (cores, part) = s.cable_type(None, &[], typed).expect(typed);
         assert_eq!((words(&cores), part), (typed.to_owned(), None));
     }
     // The cable as the form opens it: its type in AWG, read back as its own cores.
@@ -339,7 +339,7 @@ fn the_cable_form_reads_back_the_type_it_writes() {
     let form = s.cable_form(&wires);
     assert!(form.type_text.ends_with(" AWG20"), "{}", form.type_text);
     assert_eq!(form.type_text, s.cable_type_text(cable));
-    let (cores, _) = s.cable_type(Some(cable), &form.type_text).expect("its own type");
+    let (cores, _) = s.cable_type(Some(cable), &wires, &form.type_text).expect("its own type");
     assert_eq!(words(&cores), form.type_text);
     assert!(
         cores.iter().any(|c| c.colour.as_ref() == Some(&foreign)),
@@ -348,7 +348,14 @@ fn the_cable_form_reads_back_the_type_it_writes() {
     assert!(cores.iter().any(|c| c.shield && c.core == "SH"), "{cores:?}");
     assert_eq!(form.rows, s.cable_wires(cable), "every wire keeps its core");
     let command = s
-        .cable_apply(Some(cable), None, &form.type_text, &form.rows, None)
+        .cable_apply(
+            Some(cable),
+            None,
+            &form.type_text,
+            &form.rows,
+            None,
+            Some(form.pre_assembled),
+        )
         .expect("the form as it opens applies");
     assert!(command.is_none(), "nothing changes");
 }
@@ -380,15 +387,15 @@ fn a_new_type_in_the_cable_form_takes_the_cores_it_does_not_name_away() {
     let cable = cable.as_uuid();
     let rows = s.cable_wires(cable);
     let typed = format!("{}X AWG2/0", rows.len().max(2));
-    let (cores, _) = s.cable_type(Some(cable), &typed).expect("a written type");
+    let (cores, _) = s.cable_type(Some(cable), &[], &typed).expect("a written type");
     let refused = s
-        .cable_apply(Some(cable), None, &typed, &rows, None)
+        .cable_apply(Some(cable), None, &typed, &rows, None, None)
         .expect_err("a wire left on a core the type does not name");
     assert_eq!(refused.key, "error-cable-core-not-in-type");
     assert_eq!(refused.args[0], rows[0].1);
     // The rows as the form gives them for the new type.
     let rows = s.assign_cores(&cores, &rows);
-    let cmd = (s.cable_apply(Some(cable), None, &typed, &rows, None))
+    let cmd = (s.cable_apply(Some(cable), None, &typed, &rows, None, None))
         .expect("the new type applies")
         .expect("a step");
     s.execute(&cmd).expect("the step");
@@ -433,7 +440,7 @@ fn the_cable_forms_apply_is_one_step() {
     let before = cable_state(&s, cable);
     let typed = "5G0.75";
     let (cores, _) = s
-        .cable_type(Some(cable.as_uuid()), typed)
+        .cable_type(Some(cable.as_uuid()), &[], typed)
         .expect("a written type");
     let rows = s.assign_cores(&cores, &s.cable_wires(cable.as_uuid()));
     let cmd = (s.cable_apply(
@@ -442,6 +449,7 @@ fn the_cable_forms_apply_is_one_step() {
         typed,
         &rows,
         Some(json!({"manual": 12_000_000_000_i64})),
+        None,
     ))
     .expect("the form applies")
     .expect("a step");
@@ -578,7 +586,7 @@ fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
     lib.push(shielded_part);
     let s = common::session_of(project, records, lib);
 
-    let (cores, resolved_part) = s.cable_type(None, "SHIELD-2X2X0.5").expect("cable_type");
+    let (cores, resolved_part) = s.cable_type(None, &[], "SHIELD-2X2X0.5").expect("cable_type");
     assert_eq!(resolved_part, Some(part_uuid));
     assert_eq!(
         cores.iter().filter(|c| !c.shield).count(),
@@ -609,7 +617,7 @@ fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
         "{offered:?}"
     );
     let cmd = s
-        .cable_apply(None, None, "SHIELD-2X2X0.5", &[(wire, "1".into())], None)
+        .cable_apply(None, None, "SHIELD-2X2X0.5", &[(wire, "1".into())], None, None)
         .expect("cable_apply commands")
         .expect("a step");
     assert_eq!(cmd.name, "cable.apply");

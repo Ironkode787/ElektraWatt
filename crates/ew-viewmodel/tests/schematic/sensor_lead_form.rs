@@ -1,0 +1,115 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A sensor's lead in the Cable form (doc 08 §7.2): on the wires of a sensor's symbol it opens with the tick
+//! Pre-assembled and the pins' cores, and on the next sensor of the same part Apply alone makes the lead.
+
+use crate::common;
+
+use common::{Tmp, done, form, select_ids, tables};
+use ew_viewmodel::ew_api::Session;
+use ew_viewmodel::ew_api::output::Uuid;
+use ew_viewmodel::shell::{FormDialog, Mode, ShellModel};
+use serde_json::{Map, Value, json};
+
+/// The wires of the page shown that end at the electrical symbol of the sensor `tag`, in no cable, selected.
+fn select_lead(s: &mut ShellModel, tmp: &Tmp, tag: &str) -> Vec<String> {
+    done(s, "file.save", json!({}));
+    let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("the saved copy");
+    let wires: Vec<Uuid> = (tables(s).connections.iter())
+        .map(|c| c.id)
+        .filter(|w| {
+            (session.connection_words("104", *w)).is_some_and(|t| t.english().contains(&format!("{tag}:")))
+        })
+        .collect();
+    assert_eq!(wires.len(), 3, "{tag}");
+    if let Some(cable) = session.cable_of_wire(wires[0]) {
+        done(s, "cable.delete", json!({"cable": cable.to_string()}));
+    }
+    let wires: Vec<String> = wires.iter().map(Uuid::to_string).collect();
+    select_ids(s, &wires);
+    wires
+}
+
+fn value(f: &FormDialog, name: &str) -> String {
+    let field = f.fields.iter().find(|x| x.name == name);
+    field.unwrap_or_else(|| panic!("{name}")).value.clone()
+}
+
+/// Apply on the open form, as it stands.
+fn apply(s: &mut ShellModel) {
+    let f = form(s);
+    let mut p: Map<String, Value> = (f.fields.iter())
+        .map(|x| (x.name.to_string(), json!(x.value)))
+        .collect();
+    let cores: Vec<String> = (f.table.expect("the cores").rows.into_iter())
+        .map(|r| r.cells[0].clone())
+        .collect();
+    p.insert("cores".to_owned(), json!(cores));
+    done(s, f.action, Value::Object(p));
+}
+
+#[test]
+fn the_form_opens_on_a_sensors_lead_and_apply_alone_makes_the_next() {
+    let tmp = Tmp::new("sensor-lead-form");
+    let mut s = tmp.sample_in(Mode::Gui, true, "104");
+    // Both sensors' wires in no cable.
+    for tag in ["-201B2", "-201B1"] {
+        select_lead(&mut s, &tmp, tag);
+    }
+    done(&mut s, "cable.from_wires", json!({}));
+    let f = form(&s);
+    assert_eq!(value(&f, "pre_assembled"), "true");
+    // No part from the reel is proposed for a lead: the size, to be typed.
+    assert_eq!(value(&f, "part"), "");
+    s.set_form_field("type", "3x0.25");
+    s.set_form_field("length", "2");
+    let mut cores: Vec<String> = (form(&s).table.expect("the cores").rows.into_iter())
+        .map(|r| r.cells[0].clone())
+        .collect();
+    cores.sort();
+    assert_eq!(cores, ["BK", "BN", "BU"]);
+    apply(&mut s);
+    select_lead(&mut s, &tmp, "-201B2");
+    done(&mut s, "cable.from_wires", json!({}));
+    let f = form(&s);
+    assert_eq!(
+        ["type", "length", "pre_assembled"].map(|n| value(&f, n)),
+        ["3X0.25", "2", "true"]
+    );
+    apply(&mut s);
+    done(&mut s, "file.save", json!({}));
+    let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("the saved copy");
+    let q = session.query();
+    let leads: Vec<Value> = (q.devices().iter())
+        .filter_map(|(_, d)| d.aspects.cable.as_ref())
+        .filter(|c| c.pre_assembled)
+        .map(|c| serde_json::to_value(&c.length).expect("a length"))
+        .collect();
+    assert_eq!(leads, vec![json!({"manual": 2_000_000_000_i64}); 2]);
+}
+
+/// Untouched, a selection that is no device's lead has the tick off, and unticking a lead's makes a cable from the reel.
+#[test]
+fn the_tick_is_off_on_other_wires_and_can_be_taken_off() {
+    let tmp = Tmp::new("sensor-lead-tick");
+    let mut s = tmp.sample_in(Mode::Gui, true, "104");
+    let lead = select_lead(&mut s, &tmp, "-201B1");
+    done(&mut s, "cable.from_wires", json!({}));
+    s.set_form_field("type", "3x0.25");
+    s.set_form_field("pre_assembled", "false");
+    apply(&mut s);
+    select_ids(&mut s, &lead);
+    done(&mut s, "cable.from_wires", json!({}));
+    assert_eq!(value(&form(&s), "pre_assembled"), "false");
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    let other: Vec<String> = (tables(&s).connections.iter())
+        .filter(|c| c.kind == "wire")
+        .take(2)
+        .map(|c| c.id.to_string())
+        .collect();
+    select_ids(&mut s, &other);
+    done(&mut s, "cable.from_wires", json!({}));
+    assert_eq!(value(&form(&s), "pre_assembled"), "false");
+}

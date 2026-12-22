@@ -489,3 +489,147 @@ fn the_colours_of_a_leads_cores_are_not_judged() {
     set(&mut s, cable, "cable.pre_assembled", json!(true));
     assert_eq!(count(&s), before);
 }
+
+fn uuids(wires: &[Id<Connection>]) -> Vec<ew_ids::Uuid> {
+    wires.iter().map(|w| w.as_uuid()).collect()
+}
+
+/// The form of `wires` applied as it opened, with the type and the length `typed` where given: its cable.
+fn apply_form(s: &mut Session, wires: &[ew_ids::Uuid], typed: Option<(&str, i64)>) -> Id<Device> {
+    let form = s.cable_form(wires);
+    let (type_text, nm) = match typed {
+        Some((t, nm)) => (t.to_owned(), nm),
+        None => {
+            let metres: i64 = form.length.parse().expect("the length proposed");
+            (form.type_text.clone(), metres * 1_000_000_000)
+        }
+    };
+    let (cores, _) = s.cable_type(None, wires, &type_text).expect("a type");
+    let rows = s.assign_cores(&cores, &form.rows);
+    let cmd = s
+        .cable_apply(
+            None,
+            None,
+            &type_text,
+            &rows,
+            Some(json!({"manual": nm})),
+            Some(form.pre_assembled),
+        )
+        .expect("applies")
+        .expect("a command");
+    assert_eq!(cmd.name, "cable.apply");
+    s.execute(&cmd).expect("one step");
+    Id::from_uuid(s.cable_of_wire(wires[0]).expect("a cable"))
+}
+
+/// Doc 08 §7.2, a device's lead in the Cable form: the wires at a sensor's BN, BK and BU, in any order, take the cores
+/// of their pins' colours, a type of three cores has those colours, and the tick is set; one Apply stores cores, length
+/// and tick in one step. The next sensor of the same part gets the last one's type, length and tick, so its form as it
+/// opens makes a lead the checks have nothing to say of.
+#[test]
+fn the_cable_form_knows_a_sensors_lead_and_the_next_one_is_apply_alone() {
+    let (mut s, [b1, b2]) = sample();
+    let [bn, bk, bu]: [ew_ids::Uuid; 3] = uuids(&wires(&s, b1)).try_into().unwrap();
+    let mixed = [bu, bn, bk];
+    let form = s.cable_form(&mixed);
+    assert_eq!((form.cable, form.pre_assembled, form.length.as_str()), (None, true, ""));
+    assert!(form.type_text.starts_with("3X"), "{}", form.type_text);
+    let named = |s: &Session, t: &str| {
+        let (cores, _) = s.cable_type(None, &mixed, t).expect(t);
+        s.assign_cores(&cores, &mixed.map(|w| (w, String::new())))
+            .into_iter()
+            .map(|(_, c)| c)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(named(&s, "3x0.25"), ["BU", "BN", "BK"]);
+    // By the core's colour, not its name: the starter's IO-Link cable, its brown core named L+.
+    assert_eq!(named(&s, "EW-GEN-CBL-29"), ["L-", "L+", "CQ"]);
+    // A type of another number of cores is a cable's as anywhere, the pins' colours first.
+    assert_eq!(named(&s, "5G1.5"), ["BU", "BN", "BK"]);
+    let first = apply_form(&mut s, &mixed, Some(("3x0.25", 2_000_000_000)));
+    let q = s.query();
+    let held = q.devices().get(first).unwrap().aspects.cable.clone().unwrap();
+    assert!(held.pre_assembled);
+    assert_eq!(held.length, ew_schema::LengthSource::Manual(ew_units::Nm(2_000_000_000)));
+    drop(q);
+    assert_eq!(
+        s.cable_wires(first.as_uuid()),
+        [(bk, "BK"), (bn, "BN"), (bu, "BU")].map(|(w, c)| (w, c.to_owned()))
+    );
+    let next = uuids(&wires(&s, b2));
+    let form = s.cable_form(&next);
+    assert_eq!(
+        (form.type_text.as_str(), form.length.as_str(), form.pre_assembled),
+        ("3X0.25", "2", true)
+    );
+    let second = apply_form(&mut s, &next, None);
+    assert_eq!(ew_derive::lead_device(&s.query(), second), Some(b2));
+    let name = tag(&s, second);
+    let said: Vec<String> = ["EW-CORE-033", "EW-CORE-034", "EW-CORE-041", "EW-LAY-018", "EW-POT-005"]
+        .iter()
+        .flat_map(|r| findings(&s, r, ""))
+        .filter(|t| t.contains(&name) || t.contains("-201B2"))
+        .collect();
+    assert_eq!(said, Vec::<String>::new());
+    // Undone, the whole Apply goes; a lead whose length is its part's proposes those words.
+    s.undo(&ew_api::Origin::Gui).expect("undo");
+    assert_eq!(s.cable_of_wire(next[0]), None);
+    set(&mut s, first, "cable.length", json!("from_part"));
+    assert_eq!(s.cable_form(&next).length, "from part");
+}
+
+/// Doc 08 §7.2: with no lead of its part yet, a sensor whose part names a connecting cable (Goes with it) is proposed
+/// that cable, ticked. Wires that are no device's lead, and an existing cable, stand as before: the tick is off, or as
+/// the cable has it, and the form as it opens changes nothing.
+#[test]
+fn a_lead_is_proposed_the_connecting_cable_of_its_part_and_other_wires_nothing() {
+    let mut s = common::sample();
+    let (_, accessory) = connecting_cable(&mut s);
+    let (mut s, [b1, _]) = sample_with(s, accessory);
+    let own = uuids(&wires(&s, b1));
+    let form = s.cable_form(&own);
+    assert_eq!((form.type_text.as_str(), form.pre_assembled), ("OWN-CBL-M8", true));
+    assert_eq!(
+        form.rows.iter().map(|r| r.1.as_str()).collect::<Vec<_>>(),
+        ["BN", "BK", "BU"]
+    );
+    // Two of the lead's wires and one that does not end at the sensor are no lead.
+    let other = (s.query().connections().iter())
+        .find(|(id, c)| c.kind == ConnectionKind::Wire && !own.contains(&id.as_uuid()))
+        .map(|(id, _)| id.as_uuid())
+        .expect("another wire");
+    assert!(!s.cable_form(&[own[0], own[1], other]).pre_assembled);
+    // An existing cable from the reel.
+    let cable = cable_of(&mut s, b1, 2_000_000_000);
+    for tick in [false, true] {
+        set(&mut s, cable, "cable.pre_assembled", json!(tick));
+        let form = s.cable_form(&own);
+        assert_eq!((form.cable, form.pre_assembled), (Some(cable.as_uuid()), tick));
+        let unchanged = s
+            .cable_apply(
+                form.cable,
+                None,
+                &form.type_text,
+                &form.rows,
+                None,
+                Some(form.pre_assembled),
+            )
+            .expect("applies");
+        assert!(unchanged.is_none());
+        let other = s
+            .cable_apply(
+                form.cable,
+                None,
+                &form.type_text,
+                &form.rows,
+                None,
+                Some(!tick),
+            )
+            .expect("applies")
+            .expect("the tick alone");
+        assert_eq!(
+            other.params,
+            json!({"cable": {"existing": cable.to_string()}, "pre_assembled": !tick})
+        );
+    }
+}

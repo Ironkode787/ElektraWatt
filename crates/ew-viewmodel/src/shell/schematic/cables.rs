@@ -317,14 +317,15 @@ impl Area<State> {
             .map_or_else(|| wire.to_string(), |t| crate::shell::tools::rejected_words(&t))
     }
 
-    /// `cable.from_wires {tag?, type?, cores?}` (Draw ▸ Connect ▸ Cable…): the selected wires as the cores of
+    /// `cable.from_wires {tag?, type?, cores?, length?, pre_assembled?}` (Draw ▸ Connect ▸ Cable…): the selected wires as the cores of
     /// a cable, in one form. Without `type` the window opens the form: the cable's tag (the cable one of the wires
     /// already belongs to, else the tag a new cable would take), its type (that cable's, else `<n>X<cross-section>`
     /// of the first wire), and the wires with the core each gets, which the person can change. With `type` it applies:
     /// a typed tag of another existing cable puts the wires in that cable; a tag other than the proposal is frozen.
     /// `cores` is the form's table, a list of cores (`["BU", "BN"]`) or a text of cores (`BU BN`), in the wires' order;
     /// absent, each wire keeps its core
-    /// or takes the next free one. A new cable is one undo step; an existing cable that gains cores is two. No wire
+    /// or takes the next free one. `pre_assembled` is the tick under the length; absent, it is as the form proposes it for
+    /// a new cable, else as the cable has it. A new cable is one undo step; an existing cable that gains cores is two. No wire
     /// selected, a type, a core or a tag the form does not take: refused in words. With `cable` (its ID, a Cables row's
     /// Cable…) the page of its first wire shows first, the cable's wires there selected.
     pub(crate) fn act_cable_from_wires(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -365,6 +366,7 @@ impl Area<State> {
         } else {
             form.rows.clone()
         };
+        let row_wires: Vec<Uuid> = rows.iter().map(|(w, _)| *w).collect();
         // The cores given: the form's table by row, a list of core names or a text, in the wires' order.
         let given_cores: Option<Vec<String>> = match p.get("cores") {
             Some(Value::Array(table)) => Some(
@@ -401,7 +403,7 @@ impl Area<State> {
             None => {
                 let cores = project
                     .session
-                    .cable_type(cable, &type_text)
+                    .cable_type(cable, &row_wires, &type_text)
                     .map(|(c, _)| c)
                     .unwrap_or_default();
                 project.session.assign_cores(&cores, &rows)
@@ -432,7 +434,7 @@ impl Area<State> {
                     .parse_field_input("device", "cable.length", &text.replace(',', "."))
                     .ok()
                     .map(|parsed| parsed.value)
-                    .filter(|v| v.get("manual").is_some());
+                    .filter(|v| v.get("manual").is_some() || v == "from_part");
                 let Some(value) = parsed else {
                     let message = strings::format(key!("error-bus-cable-length"), &[&text]);
                     return self.form_failed(CABLE_FROM_WIRES, message);
@@ -440,11 +442,19 @@ impl Area<State> {
                 Some(value)
             }
         };
+        let pre_assembled = match p.get("pre_assembled") {
+            None => cable.is_none().then_some(form.pre_assembled),
+            Some(_) => Some(or_return!(crate::shell::bulk::bool_text_param(
+                p,
+                "pre_assembled",
+                false
+            ))),
+        };
         // Every selected wire becomes a core of a new cable, or nothing is made and the form says which wire cannot.
         if cable.is_none() {
             let cores = project
                 .session
-                .cable_type(None, &type_text)
+                .cable_type(None, &row_wires, &type_text)
                 .map(|(c, _)| c)
                 .unwrap_or_default();
             let words: Vec<(String, String)> = rows
@@ -456,17 +466,18 @@ impl Area<State> {
             }
         }
         // One `cable.apply`, the length with it: one undo step, whole or not at all.
-        let command = match project
-            .session
-            .cable_apply(cable, frozen, &type_text, &rows, length)
-        {
-            Ok(command) => command,
-            Err(refused) => {
-                let args: Vec<&str> = refused.args.iter().map(String::as_str).collect();
-                let message = strings::format(Key::run_time(refused.key), &args);
-                return self.form_failed(CABLE_FROM_WIRES, message);
-            }
-        };
+        let command =
+            match project
+                .session
+                .cable_apply(cable, frozen, &type_text, &rows, length, pre_assembled)
+            {
+                Ok(command) => command,
+                Err(refused) => {
+                    let args: Vec<&str> = refused.args.iter().map(String::as_str).collect();
+                    let message = strings::format(Key::run_time(refused.key), &args);
+                    return self.form_failed(CABLE_FROM_WIRES, message);
+                }
+            };
         if let Some(cmd) = &command {
             match self.commit_from_host(cmd) {
                 Outcome::Done => {}
@@ -541,9 +552,14 @@ impl Area<State> {
                 let mut type_text = form.type_text.clone();
                 if form.cable.is_none() {
                     let options = from_wires_options(&project.session, &wires, &form.type_text);
-                    // The best part that fits, else no part (never New cable type…, the list's last entry).
-                    let value = options
-                        .get(1)
+                    // The best part that fits, else no part (never New cable type…, the list's last entry). A device's
+                    // lead takes no part from the reel: the part proposed for it, else the size.
+                    let best = if form.pre_assembled {
+                        options.iter().find(|o| o.0 == form.type_text)
+                    } else {
+                        options.get(1)
+                    };
+                    let value = best
                         .map(|o| o.0.clone())
                         .filter(|v| v != NEW_CABLE_TYPE)
                         .unwrap_or_default();
@@ -562,6 +578,14 @@ impl Area<State> {
                 fields.push(text("tag", key!("form-tag"), proposed.unwrap_or_default()));
                 fields.push(text("type", key!("form-cable-type"), type_text));
                 fields.push(text("length", key!("form-bus-cable-length"), form.length.clone()));
+                fields.push(FormField {
+                    label: None,
+                    name: "pre_assembled".into(),
+                    label_key: key!("field-word-pre-assembled"),
+                    choices: &crate::shell::choices::BOOL,
+                    options: Vec::new(),
+                    value: form.pre_assembled.to_string(),
+                });
                 let mut dialog = FormDialog {
                     action: CABLE_FROM_WIRES,
                     title_key: key!("bar-cable"),

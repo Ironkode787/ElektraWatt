@@ -297,7 +297,7 @@ fn the_cable_form_asks_the_length_as_a_bus_lines_does() {
         panic!("the Cable form");
     };
     let names: Vec<&str> = form.fields.iter().map(|f| f.name.as_ref()).collect();
-    assert_eq!(names, ["part", "tag", "type", "length"]);
+    assert_eq!(names, ["part", "tag", "type", "length", "pre_assembled"]);
     let note = d.shell_mut().form_note(&form, "length").unwrap_or_default();
     assert!(note.contains("Check project"), "{note}");
     d.shell_mut().set_form_field("length", "7.5");

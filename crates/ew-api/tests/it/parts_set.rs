@@ -418,7 +418,7 @@ fn a_cross_section_that_reads_two_ways_is_said_to_where_nothing_asks() {
             Err(PartDraftError::Field(m)) => assert_eq!(m.text.key(), "refusal-input-ambiguous", "{size}"),
             other => panic!("{size} in the part editor: {other:?}"),
         }
-        let refused = (s.cable_apply(None, None, &format!("3X{size}"), &[], None)).expect_err(size);
+        let refused = (s.cable_apply(None, None, &format!("3X{size}"), &[], None, None)).expect_err(size);
         assert_eq!(refused.key, "refusal-input-ambiguous", "{size}");
         assert!(matches!(
             s.parse_field_input("connection", "overrides.csa", size),

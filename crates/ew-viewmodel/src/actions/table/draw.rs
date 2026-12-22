@@ -1950,7 +1950,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // selection, in a column of its own; with `cable`, a Cables row's Cable… on that cable's wires, which it
     // selects itself.
     with_params(
-        "tag?:text, type?:text, cores?:json, cable?:text",
+        "tag?:text, type?:text, cores?:json, length?:text, pre_assembled?:bool, cable?:text",
         in_canvas(placed(
             place(Group::Connect, 9, CommandSize::Small, Some(key!("bar-cable"))),
             "ew-cable",

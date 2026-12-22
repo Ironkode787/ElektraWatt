@@ -128,6 +128,7 @@ form-revision-revision = Revision
 form-revision-reason = Reason
 form-revision-git = Commit and tag in git
 form-cable-length-note = You can leave it empty for now: Check project then lists the cable as having no length, and the parts list says length missing for it.
+form-hint-cable-from-wires-pre-assembled = Its maker made its ends, as of the lead moulded on a sensor: it is not cut, and no gland is asked for it.
 form-locate-location = Location
 form-locate-devices = Devices on the wiring pages without a location (one wired only to terminals' field side stands in the field: unticked)
 form-locate-tick = In the cabinet

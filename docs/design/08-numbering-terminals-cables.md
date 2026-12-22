@@ -245,8 +245,8 @@ by a conductor's colour (a sensor's BN, BK and BU), the wires are that device's 
 - each wire takes the core of its pin's colour, by the core's colour, not its name (EW-GEN-CBL-29's brown L+ goes to
   BN); a written type of as many cores as there are such wires has the pins' colours as its cores, so `3x0.25` is BN BK
   BU here, not BN BK GY;
-- **Pre-assembled** ("Voorgemonteerd"), a tick of the form under Length, is ticked; on any other selection it stands as
-  the cable has it, or off;
+- **Pre-assembled** ("Voorgemonteerd"), a tick of the form under Length, is ticked for a new cable; on the wires of a cable
+  that exists it stands as that cable has it, and on any other selection off;
 - the type, the length and the tick are proposed from the first of these there is: the cable that belongs (§7.3) to
   another device of the same part, the last by tag; the cable among the accessories of the device's part (Goes with it),
   ticked. So the first sensor's lead is typed and every further one is Apply.

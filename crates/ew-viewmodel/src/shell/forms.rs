@@ -324,12 +324,10 @@ pub(in crate::shell) fn retype(
     let Some(session) = session else {
         return;
     };
-    let Some((cores, _)) = form
-        .fields
-        .iter()
-        .find(|f| f.name == "type")
-        .and_then(|f| session.cable_type(wires.iter().find_map(|w| session.cable_of_wire(*w)), &f.value))
-    else {
+    let Some((cores, _)) = form.fields.iter().find(|f| f.name == "type").and_then(|f| {
+        let cable = wires.iter().find_map(|w| session.cable_of_wire(*w));
+        session.cable_type(cable, wires, &f.value)
+    }) else {
         return;
     };
     let Some(table) = &mut form.table else {
