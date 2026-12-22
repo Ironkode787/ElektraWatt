@@ -1346,6 +1346,7 @@ mod tests {
                 ("device", "plc_module.slot"),
                 ("function", "bus_port.address"),
                 ("connection", "tube_part"),
+                ("medium", "tube_part"),
                 ("connection", "fitting_a"),
                 ("connection", "fitting_b"),
                 ("device", "sensor_part"),

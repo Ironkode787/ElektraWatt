@@ -1016,6 +1016,13 @@ impl Session {
                 j[crate::output::fields::TUBE_LENGTH] = serde_json::json!(set.length);
             }
         }
+        // A medium's default tube is the row `tube_part` (`default_tube.part`), as a line's tube part is.
+        if kind == Kind::Medium {
+            for j in &mut jsons {
+                j[crate::output::fields::TUBE_PART] =
+                    j.pointer("/default_tube/part").cloned().unwrap_or(Value::Null);
+            }
+        }
         let catalogue = field_catalogue(name).unwrap_or_else(|| Vec::new().into());
         let closed = if kind == Kind::Revision {
             jsons
@@ -1075,6 +1082,10 @@ impl Session {
                     || spec.path == "number"
                     || (["kind", "overrides"].contains(&spec.path.as_str()) && fluid_lines))
             {
+                continue;
+            }
+            // Of a medium the sheet shows what a person can set, and no member that only a command writes.
+            if kind == Kind::Medium && spec.path != "id" && !spec.route.is_editable() {
                 continue;
             }
             // The part of an actuator's sensors is a cell of the Actuator table only.

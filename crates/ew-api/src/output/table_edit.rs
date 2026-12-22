@@ -335,13 +335,14 @@ pub fn is_scalar(ty: &FieldType) -> bool {
 
 /// The PLC grid's and the bus navigator's cells whose field is not a scalar but has a typed editor in
 /// `Session::parse_field_input`: a channel's address and target, a module's slot, a bus port's address.
-const TYPED_PLC: [(&str, &str); 8] = [
+const TYPED_PLC: [(&str, &str); 9] = [
     ("channel", "address"),
     ("channel", "target"),
     ("device", "plc_module.slot"),
     ("function", "bus_port.address"),
-    // The tube table's tube part and fittings, a part by its number.
+    // The tube table's tube part and fittings and the Medium table's default tube, a part by its number.
     ("connection", "tube_part"),
+    ("medium", "tube_part"),
     ("connection", "fitting_a"),
     ("connection", "fitting_b"),
     // The Actuator table's sensor part, a part by its number.

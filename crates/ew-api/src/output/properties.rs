@@ -1496,6 +1496,18 @@ impl Session {
             };
             let device = devices.filter(|d| d.len() == 1).and_then(|d| d.first().copied());
             fluid_rows::say_shared_medium(&q, row, medium, device);
+            // A default tube given by its sizes and no part, by a command, reads as those sizes.
+            let sizes = q.table::<ew_schema::Medium>().get(Id::from_uuid(medium));
+            let sizes = sizes.map_or_else(String::new, |m| ew_derive::tube_spec_text(&q, &m.default_tube));
+            let mut rows = section.rows.iter_mut();
+            if let Some(tube) = rows.find(|r| r.key == "medium/tube_part" && r.value == RowValue::Absent)
+                && !sizes.is_empty()
+            {
+                tube.value = RowValue::One {
+                    json: Value::Null,
+                    text: sizes,
+                };
+            }
         }
         // A cable's mark picked alone says where it stands, as a symbol does: its folio and cell, in the On page topic
         // and the fact line, in place of its cable's main location (a cable has no symbol).

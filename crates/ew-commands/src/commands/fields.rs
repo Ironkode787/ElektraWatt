@@ -95,7 +95,8 @@ use ew_l10n::{Text, TextArg};
 /// refused at `/value`.
 ///
 /// A project medium's `name`, `p_nom` (bar, gauge), `discipline` (pneumatic, vacuum or hydraulic), `code`, `quality` and
-/// `colour`, checked as `fluid.medium.edit` checks them; its default tubes are that command's.
+/// `colour`, checked as `fluid.medium.edit` checks them; and `tube_part`, its default tube as a tube part the project holds
+/// (`{"copy"}`; `null` for none), in place of the default tube it had.
 pub const SETTABLE: &[(KindName, &[&str])] = &[
     (
         KindName::Device,
@@ -346,7 +347,16 @@ pub const SETTABLE: &[(KindName, &[&str])] = &[
     // A project medium, the Medium table's cells and the rows of the supply that gives it (doc 11 §7).
     (
         KindName::Medium,
-        &["name", "p_nom", "discipline", "code", "quality", "colour"],
+        &[
+            "name",
+            "p_nom",
+            "discipline",
+            "code",
+            "quality",
+            "colour",
+            // The default tube of its lines (`default_tube.part`), the Medium table's cell.
+            "tube_part",
+        ],
     ),
 ];
 
@@ -786,6 +796,15 @@ impl SetFields {
             KindName::PhysicalNet => {
                 set_one::<PhysicalNet>(tx, t, path, value)?;
                 check_physical_net(tx, t.cast())?;
+            }
+            KindName::Medium if path == "tube_part" => {
+                let part = tube_cell_part(tx, value)?;
+                let tube = ew_schema::TubeSpec {
+                    part,
+                    ..Default::default()
+                };
+                super::fluid::check_tube(tx, &tube)?;
+                tx.update::<Medium>(t.cast(), |m| m.default_tube = tube)?;
             }
             KindName::Medium => {
                 set_one::<Medium>(tx, t, path, value)?;
@@ -1746,34 +1765,37 @@ fn set_tube_cell(
     let ew_schema::ConnectionKind::Fluid(mut line) = c.kind.clone() else {
         return tx.reject(text!("refusal-fields-not-fluid-line", crate::words::wire(tx, id)));
     };
-    let bad = || CmdError::invalid_params(SetFields::NAME, "/value", text!("refusal-fields-tube-value"));
-    let part = |tx: &TxBuilder<'_>| -> Result<Option<ew_schema::PartRef>, CmdError> {
-        match value {
-            Value::Null => Ok(None),
-            v => {
-                let part: ew_schema::PartRef = serde_json::from_value(v.clone()).map_err(|_| bad())?;
-                tx.require::<ew_schema::LibCopy<ew_schema::Part>>(part.copy)?;
-                Ok(Some(part))
-            }
-        }
-    };
     if path == "tube_part" {
-        line.tube.part = part(tx)?;
+        line.tube.part = tube_cell_part(tx, value)?;
         super::fluid::check_tube(tx, &line.tube)?;
     } else if path == "fitting_a" {
-        line.fitting_a = part(tx)?;
+        line.fitting_a = tube_cell_part(tx, value)?;
     } else if path == "fitting_b" {
-        line.fitting_b = part(tx)?;
+        line.fitting_b = tube_cell_part(tx, value)?;
     } else {
         line.length = match value {
             Value::Null => ew_schema::LengthSource::Missing,
             v => match v.as_i64() {
                 Some(n) if n > 0 => ew_schema::LengthSource::Manual(ew_units::Nm(n)),
-                _ => return Err(bad()),
+                _ => return Err(bad_tube_value()),
             },
         };
     }
     tx.update::<Connection>(id, |c| c.kind = ew_schema::ConnectionKind::Fluid(line))
+}
+
+fn bad_tube_value() -> CmdError {
+    CmdError::invalid_params(SetFields::NAME, "/value", text!("refusal-fields-tube-value"))
+}
+
+/// The part a tube's or a medium's part cell takes: a reference to a copy the project holds, `None` for `null`.
+fn tube_cell_part(tx: &TxBuilder<'_>, value: &Value) -> Result<Option<ew_schema::PartRef>, CmdError> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let part: ew_schema::PartRef = serde_json::from_value(value.clone()).map_err(|_| bad_tube_value())?;
+    tx.require::<ew_schema::LibCopy<ew_schema::Part>>(part.copy)?;
+    Ok(Some(part))
 }
 
 fn set_one<T: Entity + Serialize + DeserializeOwned>(

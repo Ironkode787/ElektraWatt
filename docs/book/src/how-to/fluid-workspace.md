@@ -65,7 +65,8 @@ The Fluid workspace shows the pneumatics beside the page:
    It is the medium's pressure, so it changes for every supply that gives that medium: the line under the pressure names
    the other supplies, and a message says whose circuits changed. **New medium** beside the pressure, or in that message,
    gives this supply a medium of its own with the pressure you typed, and the others keep theirs. **None** in the
-   supply's Medium row takes the medium off.
+   supply's Medium row takes the medium off. The tube its lines take when they have none of their own is its **Default
+   tube**, in the topic **Medium** of the supply's Properties and in the Medium table.
 5. Behind a pressure regulator the pressure is the regulator's: select it and type its **Set pressure (bar)** in
    Properties. The tubes, the forces and the air consumption behind it then count with that pressure.
 6. Select a medium's row in the Medium table and press `Ctrl+Shift+H` to highlight its zones on the page, in a colour

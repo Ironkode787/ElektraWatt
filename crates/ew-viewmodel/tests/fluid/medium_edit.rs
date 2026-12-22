@@ -238,3 +238,42 @@ fn a_pressure_typed_at_one_of_two_supplies_says_so_and_offers_a_medium_of_its_ow
         "{toast}"
     );
 }
+
+/// EW-FL-007 tells a person to give the medium a default tube: the medium's topic of its supply and the Medium table
+/// take one, a tube part of the project or of a library, and every other row of the topic but the ID can be set too.
+#[test]
+fn a_mediums_default_tube_is_chosen_in_its_topic_and_in_the_table() {
+    let tmp = Tmp::new("medium-tube");
+    let mut s = sample(&tmp);
+    let read_only: Vec<String> = {
+        let sheet = s.property_grid().sheet().expect("a sheet");
+        let medium = sheet.sections.iter().find(|x| x.kind == "medium");
+        let rows = &medium.expect("the medium").rows;
+        rows.iter()
+            .filter(|r| !r.route.is_editable() && r.key != "medium/id")
+            .map(|r| r.key.clone())
+            .collect()
+    };
+    assert_eq!(read_only, Vec::<String>::new());
+    assert_eq!(row(&s, "medium/tube_part").as_deref(), Some(""));
+    done(&mut s, "props.edit", json!({"row": "medium/tube_part"}));
+    let choices = s.property_grid().choices().expect("the tubes").items.clone();
+    assert!(
+        !choices.is_empty() && choices.iter().all(|(w, _)| w.contains("TUB")),
+        "{choices:?}"
+    );
+    done(&mut s, "props.cancel", json!({}));
+
+    let tube = json!({"row": "medium/tube_part", "value": "EW-GEN-TUB-6"});
+    done(&mut s, "props.set", tube);
+    assert!(
+        row(&s, "medium/tube_part")
+            .expect("the row")
+            .contains("EW-GEN-TUB-6")
+    );
+    assert_eq!(cells(&mut s, NavKind::Media, "default_tube"), ["EW-GEN-TUB-6"]);
+    type_in_table(&mut s, "default_tube", "");
+    assert_eq!(row(&s, "medium/tube_part").as_deref(), Some(""));
+    type_in_table(&mut s, "default_tube", "EW-GEN-TUB-6");
+    assert_eq!(cells(&mut s, NavKind::Media, "default_tube"), ["EW-GEN-TUB-6"]);
+}

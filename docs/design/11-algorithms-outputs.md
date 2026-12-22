@@ -594,7 +594,9 @@ and where it is defined, set at its port.
 
 **A medium is changed where it is seen**, as a potential definition is. The sheet of a source and of a fluid line
 reaches the medium its net carries: **Pressure (bar)** stands under the Medium row, the medium's other fields in the
-closed topic "Medium Compressed air". The Medium table types its Medium, Pressure and Kind cells, Kind (Pneumatic,
+closed topic "Medium Compressed air": what a person can set, among it its **Default tube**, a tube part of the project
+or of a library (`fields.set` `tube_part`, `default_tube.part`); a member that only a command writes (its temperatures, a
+tube per line kind) is no row. The Medium table types its Medium, Pressure, Kind and Default tube cells, Kind (Pneumatic,
 Vacuum, Hydraulic) being a column offered under Columns, in the window and in the printed medium overview. Each is a
 `fields.set` of the `medium`, one undo step, its other values kept: the change holds for every supply that gives the
 medium. Where several do, nothing changes in silence: the line under Pressure names the other supplies ("Also for

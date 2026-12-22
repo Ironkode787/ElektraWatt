@@ -155,5 +155,6 @@ change here.
 - behaviour-change: A medium is changed in the window: its pressure in the Properties of the air supply and of every tube that carries it, its name, pressure and kind in the Medium table, whose Columns, and List columns… of the printed medium overview, offer Kind; None in a supply's or a tube's Medium takes the medium off.
 - behaviour-change: The pressure of a medium that several air supplies give says so: the line under it names the other supplies, a message says whose circuits changed, and New medium gives this supply a medium of its own with the pressure typed.
 - api-add: The window's action `fluid.medium_own {device}`.
-- api-add: `fields.set` takes `name`, `p_nom`, `discipline`, `code`, `quality` and `colour` of a `medium`.
+- behaviour-change: A medium's default tube, which EW-FL-007 advises to set, is chosen in the window: Default tube in the medium's topic of its supply's Properties and in the Medium table, a tube part of the project or of a library; the topic no longer lists the medium's values that nothing in the window sets.
+- api-add: `fields.set` takes `name`, `p_nom`, `discipline`, `code`, `quality`, `colour` and `tube_part` (its default tube) of a `medium`.
 - behaviour-change: Air consumption, the reason an actuator has no figures and the Sensor part of the Actuator table print the number of the variant a device takes, as the other lists do.

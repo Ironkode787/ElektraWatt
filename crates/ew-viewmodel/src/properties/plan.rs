@@ -372,6 +372,7 @@ pub static DEVICE: Face = Face {
         Line::topic("potential", At::Row("potential_def")),
         Line::topic("medium", At::Only("medium/name")),
         Line::topic("medium", At::Only("medium/discipline")),
+        Line::topic("medium", At::Only("medium/tube_part")),
         Line::topic("medium", At::Row("medium")),
     ],
 };
@@ -432,6 +433,7 @@ pub static CONNECTION: Face = Face {
         Line::summary("medium", At::Only("medium/p_nom")),
         Line::topic("medium", At::Only("medium/name")),
         Line::topic("medium", At::Only("medium/discipline")),
+        Line::topic("medium", At::Only("medium/tube_part")),
         Line::topic("medium", At::Row("medium")),
         Line::summary("way", At::Only("connection/derived.way")),
         Line::summary("signal", At::Category(Category::Signal)),
@@ -685,6 +687,7 @@ pub static MEDIUM: Face = Face {
         Line::key(At::Only("medium/name")),
         Line::key(At::Only("medium/p_nom")),
         Line::key(At::Only("medium/discipline")),
+        Line::key(At::Only("medium/tube_part")),
         Line::key(At::Only("medium/colour")),
         Line::key(At::Only("medium/quality")),
         Line::key(At::Only("medium/code")),

@@ -970,6 +970,16 @@ pub(super) fn walk_kind(
                 options: ["pneumatic", "vacuum", "hydraulic"].map(str::to_owned).to_vec(),
             };
         }
+        // Its default tube as a person chooses it, a tube part (`default_tube.part`).
+        out.push(spec(
+            name,
+            TUBE_PART,
+            FieldType::Optional(Box::new(FieldType::Link {
+                kind: "part".to_owned(),
+            })),
+            Category::Part,
+            exposure,
+        ));
     }
     if name == "device" {
         // The part of the sensors mounted on an actuator (`fields.set` `sensor_part`), the Actuator table's cell; not a
@@ -1030,7 +1040,7 @@ pub(super) fn walk_kind(
 /// The `fields.set` path of a fluid line's line kind.
 pub(crate) const LINE_KIND: &str = "line_kind";
 
-/// The `fields.set` path of a fluid line's tube part override.
+/// The `fields.set` path of a fluid line's tube part override, and of a medium's default tube.
 pub(crate) const TUBE_PART: &str = "tube_part";
 
 /// The `fields.set` path of the part of an actuator's sensors.
