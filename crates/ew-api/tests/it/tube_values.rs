@@ -394,7 +394,7 @@ fn taken_off(said: &[String], tube: &str) -> bool {
 }
 
 /// A tube of three lines, one a page, with a length, a tube and a number of one's own: whichever line goes, by itself or
-/// with its page, the length is taken off every part and said and each part keeps the tube.
+/// with its page, the length is taken off every part and said, each part keeps the tube, and the number stays on one.
 #[test]
 fn a_tube_over_three_pages_loses_nothing_unsaid() {
     for gone in [0, 1, 2, 3] {
@@ -403,7 +403,7 @@ fn a_tube_over_three_pages_loses_nothing_unsaid() {
         k.set(lines[2], "tube_length", json!(7 * M));
         let tube = k.part("EW-GEN-TUB-8");
         k.set(lines[2], "tube_part", tube);
-        k.set(lines[1], "number", json!({"frozen": "A1"}));
+        k.set(lines[2], "number", json!({"frozen": "A1"}));
         assert_eq!(k.rows().len(), 1);
         assert_eq!(
             (k.rows()[0].lines, k.rows()[0].typed),
@@ -424,6 +424,9 @@ fn a_tube_over_three_pages_loses_nothing_unsaid() {
         for r in &rows {
             assert_eq!((r.typed, r.od), (None, Some(8_000_000)), "{gone}: {rows:?}");
         }
+        let numbered = rows.iter().filter(|r| r.tag == "A1").count();
+        assert_eq!(numbered, 1, "{gone}: {rows:?}");
+        assert!(one_number(&k.s).is_empty());
         if gone == 0 || gone == 2 {
             k.row(&k.label(ends[usize::from(gone == 0)], 0));
         }
@@ -710,6 +713,51 @@ fn no_two_tubes_have_one_number() {
         now == ["201.2", "201.3"] || now == ["201.2", "202.1"],
         "one keeps it: {now:?}"
     );
+}
+
+/// A number typed on either line of a tube is the tube's: the lists and both pages show it, and emptied on either line it
+/// is gone from both. Where the tube parts, by a second target, one tube keeps it.
+#[test]
+fn a_number_typed_on_either_line_is_the_tubes_and_stays_on_one() {
+    for i in [0, 1] {
+        let mut k = Kit::new(2613);
+        let (lines, ends) = k.through_a_pair();
+        let label = k.label(ends[0], 0);
+        let shown = |k: &Kit| {
+            let q = k.s.query();
+            lines.map(|l| ew_derive::connection_number(&q, Id::from_uuid(l)))
+        };
+        let a1 = || Some("A1".to_owned());
+        k.set(lines[i], "number", json!({"frozen": "A1"}));
+        assert_eq!(k.row(&label).tag, "A1", "typed on line {i}");
+        assert_eq!(shown(&k), [a1(), a1()], "typed on line {i}");
+        k.set(lines[1 - i], "number", Value::Null);
+        assert_eq!(k.row(&label).tag, "202.1", "emptied on the other line");
+        assert!(!shown(&k).contains(&a1()));
+
+        k.set(lines[i], "number", json!({"frozen": "A1"}));
+        k.point(1, "IP", false, 40, 20);
+        let rows = k.rows();
+        assert_eq!(rows.iter().filter(|r| r.tag == "A1").count(), 1, "{rows:?}");
+        assert!(one_number(&k.s).is_empty(), "{:?}", one_number(&k.s));
+    }
+}
+
+/// A line with a number of its own drawn on over a pair, and the pair given a second target: one tube has the number.
+#[test]
+fn a_numbered_line_drawn_on_and_parted_leaves_one_number() {
+    let mut k = Kit::new(2614);
+    let (m1, m2) = (k.cylinder(0, 10, 10), k.cylinder(1, 10, 10));
+    let source = k.point(0, "IP", true, 20, 20);
+    let far = k.tube(0, (m1, 0), (source, 0)).0;
+    k.set(far, "number", json!({"frozen": "A1"}));
+    let target = k.point(1, "IP", false, 20, 20);
+    k.tube(1, (target, 0), (m2, 0));
+    assert_eq!(k.row(&k.label(m1, 0)).tag, "A1");
+    k.point(1, "IP", false, 40, 20);
+    let rows = k.rows();
+    assert_eq!(rows.iter().filter(|r| r.tag == "A1").count(), 1, "{rows:?}");
+    assert!(one_number(&k.s).is_empty(), "{:?}", one_number(&k.s));
 }
 
 /// The two lines of one tube with one number are one tube with its number.

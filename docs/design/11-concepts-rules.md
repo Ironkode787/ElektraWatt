@@ -277,8 +277,10 @@ koppeling."). On a read-only project the action is greyed with the window's read
      branch goes) have the sum of the typed lengths where each part had one. Where a part had none (a half that was
      left has none) the tube has no typed length: a tube cut to a part of its way is too short. Of two tube parts the one of the line the lists name
      it by stays;
-   - a tube made into several keeps its tube on every part and its fittings each at its own end, and no part has a typed
-     length: nobody measured the parts. A tee or a device in it does so; so does a second target of its source, which
+   - a number of one's own stands on every line of its tube, so that each page prints it;
+   - a tube made into several keeps its tube on every part and its fittings each at its own end. A number of one's own
+     stays on one part, that of the line the lists named the tube by, and no part has a typed length: nobody measured the
+     parts. A tee or a device in it does so; so does a second target of its source, which
      makes a tube at each point (§5.1), and the line in the middle of a tube over three pages deleted, by itself or with
      its page. The pair back, the tube is one again and its length is the sum of what was typed on its parts since;
    - a copy of a part of a tube that stands beside the original (pasted, or made with its page) is a second target, and
@@ -688,7 +690,7 @@ cylinder behind a throttle is linked when either of its two lines is drawn last.
 `own_values` compares the wires ([13](13-manufacturing-outputs.md) §2.3). A tube is made of the tubes before whose
 lines it holds and of those that ended where it ends now with the line there gone. Its typed length stands on the line
 the lists name it by and the others hold a length of 0 mm (every line of the half left of a tube holds 0 mm, so that the
-half pasted back is known); its tube stands on all its lines; a line that takes over an end takes that end's fitting.
+half pasted back is known); its tube and a number of one's own stand on all its lines; a line that takes over an end takes that end's fitting.
 A notice names each tube before that held a typed length no tube after was given. A value changed on one line of a tube that is otherwise the same is the tube's. A tube new
 in the transaction (a paste, a drive drawn) keeps what the command set.
 

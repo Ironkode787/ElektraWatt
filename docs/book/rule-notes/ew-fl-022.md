@@ -14,8 +14,9 @@ No standard: a project-hygiene rule.
 
 ## Example
 
-Tube 201.5 has its number as one of its own, and another tube is given 201.5 by a script or an import. A new tube never
-takes a number that another tube shows.
+Tube 201.5 has its number as one of its own, and 201.5 is typed on another tube, or comes in with an import. ElektraWatt
+gives no number twice by itself: a new tube never takes a number that another tube shows, and a tube that becomes two, by
+a tee or a second target of its interruption point, leaves its own number to one of them.
 
 ## How to fix
 

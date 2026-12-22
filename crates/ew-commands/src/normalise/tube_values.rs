@@ -9,15 +9,15 @@
 //! with its tube, from the tubes before the command and those after it:
 //!
 //! - a value changed on one line of a tube is the tube's: its other lines take it (the length stands on one line, the
-//!   others then hold 0 mm);
+//!   others then hold 0 mm; a number of one's own on each of them, for each page prints its line's);
 //! - a line that goes leaves the tube's values to the lines that stay; its length only where the tube still runs between
 //!   its two ends (a tube drawn whole again): a half left of it is not as long. A half pasted back brings the length,
 //!   which a copy of it carries, once;
 //! - tubes joined into one, or drawn on: the length is the sum where each had a typed one, else none; the tube set on
 //!   the line the lists name it by, else the other's;
 //! - a tube made into several, by a tee or a device in it, by its pair being none any more (a second target) or by the
-//!   line in its middle going: each part keeps its tube, none its typed length (nobody measured the parts), and a
-//!   fitting stays at its own end.
+//!   line in its middle going: each part keeps its tube, none its typed length (nobody measured the parts), a fitting
+//!   stays at its own end, and a number of one's own on one of them, that of the line the tube was listed by.
 //!
 //! What a tube before held and no tube holds after is said in a notice, whatever the command did. A tube new in the transaction keeps what the command set. A second run
 //! finds every value in place and changes nothing.
@@ -27,6 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_derive::{CpRef, FluidTube, FluidTubes, IpPairingQ, Q, TubeRows, own_tube_spec, typed_sum};
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
+use ew_mltext::Ident;
 use ew_model::{AnyRow, EndpointKey};
 use ew_schema::{
     Connection, ConnectionKind, FluidLine, FunctionKind, Kind, LengthSource, LineKind, NumberSpec, PartRef,
@@ -66,8 +67,16 @@ fn fitting_at(q: &Q, id: Line, at: EndpointKey) -> Option<Option<PartRef>> {
     Some([&line.fitting_a, &line.fitting_b][side].clone())
 }
 
-/// Whether the transaction changed what a tube is made of: a fluid line made, removed or given other ends or values,
-/// or an interruption point made, removed or changed.
+/// The number of one's own that line `c` holds; `None` for a counter or none.
+fn own_number(c: &Connection) -> Option<&Ident> {
+    match &c.number {
+        NumberSpec::Frozen(tag) => Some(tag),
+        _ => None,
+    }
+}
+
+/// Whether the transaction changed what a tube is made of: a fluid line made, removed or given other ends, values or
+/// a number of one's own, or an interruption point made, removed or changed.
 fn touched(tx: &TxBuilder<'_>) -> bool {
     let line = |r: Option<AnyRow>| match r {
         Some(AnyRow::Connection(c)) if matches!(c.kind, ConnectionKind::Fluid(_)) => Some(c),
@@ -83,7 +92,9 @@ fn touched(tx: &TxBuilder<'_>) -> bool {
     tx.changed_of(Kind::Connection)
         .iter()
         .any(|k| match (line(tx.base_row(k)), line(tx.row(k))) {
-            (Some(b), Some(a)) => (&b.a, &b.b, &b.kind) != (&a.a, &a.b, &a.kind),
+            (Some(b), Some(a)) => {
+                (&b.a, &b.b, &b.kind, own_number(&b)) != (&a.a, &a.b, &a.kind, own_number(&a))
+            }
             (None, None) => false,
             _ => true,
         })
@@ -122,7 +133,7 @@ impl<'q> Tubes<'q> {
             let same = of_line.get(&a.id).is_some_and(|i| before[*i] == *a)
                 && a.constituents.iter().all(|l| {
                     matches!((fluid(qb, *l), fluid(qa, *l)), (Some((c, x)), Some((d, y)))
-                        if (&c.a, &c.b, x) == (&d.a, &d.b, y))
+                        if (&c.a, &c.b, x, own_number(c)) == (&d.a, &d.b, y, own_number(d)))
                 });
             if same {
                 continue;
@@ -186,6 +197,29 @@ impl<'q> Tubes<'q> {
         lines.any(|l| fluid(self.qa, *l).is_none())
     }
 
+    /// The numbers of one's own that the lines of tube `t` before held, its own line's first.
+    fn own_numbers(&self, t: usize) -> Vec<Ident> {
+        let was = &self.before[t];
+        let own_first = std::iter::once(&was.id).chain(&was.constituents);
+        let mut out: Vec<Ident> = Vec::new();
+        for tag in own_first.filter_map(|l| own_number(fluid(self.qb, *l)?.0)) {
+            if !out.contains(tag) {
+                out.push(tag.clone());
+            }
+        }
+        out
+    }
+
+    /// Whether tube `a` now has the number of tube `t` before: of the tubes that one is in, the one that has its own
+    /// line, else the first.
+    fn has_its_number(&self, a: usize, t: usize) -> bool {
+        let Some(into) = self.into.get(&t) else {
+            return false;
+        };
+        let own = |n: &&usize| self.after[**n].constituents.contains(&self.before[t].id);
+        into.iter().find(own).or_else(|| into.first()) == Some(&a)
+    }
+
     /// The name of tube `t` before, as the lists named it.
     fn name(&self, t: usize) -> TextArg {
         name(self.qb, self.before[t].id)
@@ -210,10 +244,20 @@ struct Wanted {
 
 /// The value the command changed on a line of `a`, the tube's own line first: `read` of the lines whose value differs.
 fn changed<T: PartialEq>(t: &Tubes<'_>, a: &FluidTube, read: impl Fn(&FluidLine) -> T) -> Vec<T> {
+    changed_on(t, a, |_, line| read(line))
+}
+
+/// [`changed`], of the connection too.
+fn changed_on<T: PartialEq>(
+    t: &Tubes<'_>,
+    a: &FluidTube,
+    read: impl Fn(&Connection, &FluidLine) -> T,
+) -> Vec<T> {
+    let value = |q: &Q, l: Line| fluid(q, l).map(|(c, line)| read(c, line));
     std::iter::once(&a.id)
         .chain(a.constituents.iter().filter(|l| **l != a.id))
         .filter_map(|l| {
-            let (was, is) = (read(fluid(t.qb, *l)?.1), read(fluid(t.qa, *l)?.1));
+            let (was, is) = (value(t.qb, *l)?, value(t.qa, *l)?);
             (was != is).then_some(is)
         })
         .collect()
@@ -346,6 +390,37 @@ fn tube(t: &Tubes<'_>, a: &FluidTube, from: &[usize]) -> (Option<TubeSpec>, Vec<
     (held.next(), held.collect())
 }
 
+/// The number of one's own of tube `n` now, `a`, made of the tubes `from`, and the others its lines had, which go: the
+/// one typed or emptied on it, else the first of those its tubes before leave to it.
+fn number(t: &Tubes<'_>, n: usize, a: &FluidTube, from: &[usize]) -> (Option<Ident>, Vec<Ident>) {
+    let new = new_lines(t, a);
+    if let [one] = from
+        && new.is_empty()
+        && !t.several(*one)
+        && let Some(set) = changed_on(t, a, |c, _| own_number(c).cloned()).into_iter().next()
+    {
+        return (set, Vec::new());
+    }
+    let on = |lines: Vec<Line>| {
+        lines
+            .into_iter()
+            .filter_map(|l| own_number(fluid(t.qa, l)?.0).cloned())
+    };
+    let own_is_new: Vec<Line> = new.iter().copied().filter(|l| *l == a.id).collect();
+    let of_before = from
+        .iter()
+        .filter(|b| t.has_its_number(n, **b))
+        .flat_map(|b| t.own_numbers(*b));
+    let mut held: Vec<Ident> = Vec::new();
+    for tag in on(own_is_new).chain(of_before).chain(on(new)) {
+        if !held.contains(&tag) {
+            held.push(tag);
+        }
+    }
+    let mut held = held.into_iter();
+    (held.next(), held.collect())
+}
+
 /// The rows of the changed tubes' lines as they should stand, those that differ, and what the tubes could not keep.
 fn settle(qb: &Q, qa: &Q) -> (Vec<Connection>, Vec<Text>) {
     let t = Tubes::new(qb, qa);
@@ -391,34 +466,10 @@ fn settle(qb: &Q, qa: &Q) -> (Vec<Connection>, Vec<Text>) {
             }
         }
         want.tube = tube;
-        // A number of one's own on the line a tube was listed by goes on with the tube: with whether that line is gone.
-        let own_number = from
-            .iter()
-            .filter(|b| !t.several(**b))
-            .map(|b| t.before[*b].id)
-            .filter(|l| *l != a.id)
-            .filter_map(|l| match &fluid(qb, l)?.0.number {
-                NumberSpec::Frozen(tag) => Some((tag.clone(), fluid(qa, l).is_none())),
-                _ => None,
-            })
-            .collect::<Vec<_>>();
-        let mut number = None;
-        if let Some((own, _)) = fluid(qa, a.id) {
-            let mut kept = match &own.number {
-                NumberSpec::Frozen(tag) => Some(tag.clone()),
-                _ => None,
-            };
-            for (tag, gone) in own_number {
-                match &kept {
-                    None => {
-                        kept = Some(tag.clone());
-                        number = Some(NumberSpec::Frozen(tag));
-                    }
-                    Some(k) if gone && *k != tag => {
-                        notices.push(text!("notice-tube-number-off", k.to_string(), tag.to_string()))
-                    }
-                    Some(_) => {}
-                }
+        let (own, others) = number(&t, *n, a, from);
+        if let Some(own) = &own {
+            for tag in others {
+                notices.push(text!("notice-tube-number-off", own.to_string(), tag.to_string()));
             }
         }
         for l in &a.constituents {
@@ -458,12 +509,11 @@ fn settle(qb: &Q, qa: &Q) -> (Vec<Connection>, Vec<Text>) {
                     next.fitting_b = fitting;
                 }
             }
-            let number = number.clone().filter(|_| *l == a.id);
-            if next != *line || number.is_some() {
+            if next != *line || own_number(c) != own.as_ref() {
                 let mut row = c.clone();
                 row.kind = ConnectionKind::Fluid(Box::new(next));
-                if let Some(number) = number {
-                    row.number = number;
+                if own_number(c) != own.as_ref() {
+                    row.number = own.clone().map_or(NumberSpec::Unassigned, NumberSpec::Frozen);
                 }
                 rows.push(row);
             }

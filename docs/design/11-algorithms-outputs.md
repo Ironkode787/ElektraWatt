@@ -401,8 +401,9 @@ part begins." Its station view's To do lists the finding with the fix as its but
 tubes, on in every shipped scheme, one finding per number, its targets the lines that show it: "tube number 201.5 is on
 2 tubes: -201M1:A → -201M2:A and -201M3:A → -201M4:A" ("slangnummer 201.5 staat op 2 slangen: -201M1:A → -201M2:A en
 -201M3:A → -201M4:A"), the tubes by their ends since their number does not tell them apart. A tube shows the number of
-each of its lines, and its two lines may show the same. N-FL-5 never makes one; a number typed by a script, an import
-or a page renumbered under a number of one's own can. Its quick fix, offered under the scheme `page_counter`, is
+each of its lines, and its two lines may show the same. The program makes none by itself: N-FL-5 passes over a number
+a tube shows as its own, and N-FL-7 leaves a number of one's own to one tube where a tube parts. A number typed over
+another, by hand or by a script, an import, or a page renumbered so that its counters print a number of one's own can. Its quick fix, offered under the scheme `page_counter`, is
 **Number the others anew** ("De andere opnieuw nummeren"): the first tube that has the number as its own keeps it, else
 the first, and each other one takes the next free number of its page.
 
