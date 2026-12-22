@@ -8,15 +8,19 @@ use std::collections::BTreeMap;
 use crate::kit::{Page, SHORT, TAG, find, id, p, s};
 use ew_drafting::consts::LABEL_CLEAR;
 use ew_drafting::{
-    DraftPage, FixedText, Held, Jobs, LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Scope, Settled, Side, Stood,
-    TextAlign, Tick, arrange, hold, resolve_move, route, settle_labels,
+    DraftPage, FixedText, Held, Jobs, LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Scope, Settled,
+    Side, Stood, TextAlign, Tick, arrange, hold, resolve_move, route, settle_labels,
 };
 
 /// `page` with the kept places `held` changes.
 fn stored(page: &DraftPage, held: &Held) -> DraftPage {
     let mut out = page.clone();
     for (label, k) in &held.kept {
-        out.labels.iter_mut().find(|l| l.id == *label).expect("a label").kept = *k;
+        out.labels
+            .iter_mut()
+            .find(|l| l.id == *label)
+            .expect("a label")
+            .kept = *k;
     }
     out
 }
@@ -66,19 +70,31 @@ fn relay(b: &mut Page, n: &str, at: Pt) -> PartId {
 /// A wire straight down the page at `x` (ticks), from `y0` to `y1` steps, between two junctions of its own.
 fn down(b: &mut Page, n: &str, x: Tick, (y0, y1): (Tick, Tick)) {
     let (from, to) = (Pt::new(x, s(y0)), Pt::new(x, s(y1)));
-    let (a, c) = (b.junction(&format!("{n}a"), from), b.junction(&format!("{n}b"), to));
+    let (a, c) = (
+        b.junction(&format!("{n}a"), from),
+        b.junction(&format!("{n}b"), to),
+    );
     b.wire(n, a, c, &[from, to]);
 }
 
 fn fixed(owner: &str, rect: Rect) -> FixedText {
-    FixedText { owner: id(owner), rect }
+    FixedText {
+        owner: id(owner),
+        rect,
+    }
 }
 
 /// The tag of a cable whose mark is so small that the tag stands at `at`.
 fn cable_tag(b: &mut Page, at: Rect) -> LabelId {
     let end = Pt::new(at.x0 - 2, at.centre().y);
     let m = b.mark("W1", Rect::new(end, end), true, &[]);
-    b.label(Owner::Mark(m), 0, LabelKind::CableTag, TAG, Places::At(Vec::new()))
+    b.label(
+        Owner::Mark(m),
+        0,
+        LabelKind::CableTag,
+        TAG,
+        Places::At(Vec::new()),
+    )
 }
 
 /// The boxes of the texts of the parts `of`.
@@ -118,7 +134,11 @@ fn an_edit_elsewhere_moves_no_text() {
         ripples += usize::from(texts(&settle_labels(&after.page), &rest) != texts(&stood, &rest));
     };
     edit("a symbol joins", &|b| _ = relay(b, "K7", p(17, 7)), &[]);
-    edit("a symbol joins above the others", &|b| _ = relay(b, "A1", p(12, 0)), &[]);
+    edit(
+        "a symbol joins above the others",
+        &|b| _ = relay(b, "A1", p(12, 0)),
+        &[],
+    );
     for n in &names {
         let n = *n;
         edit(
@@ -133,7 +153,12 @@ fn an_edit_elsewhere_moves_no_text() {
         edit(
             "a tag gets longer words",
             &|b: &mut Page| {
-                let l = b.page.labels.iter_mut().find(|l| l.id == name(n, 0)).expect("the tag");
+                let l = b
+                    .page
+                    .labels
+                    .iter_mut()
+                    .find(|l| l.id == name(n, 0))
+                    .expect("the tag");
                 l.size = (40, 10);
             },
             &[n],
@@ -155,7 +180,9 @@ fn a_new_symbols_texts_give_way() {
     let mut b = Page::new(40, 30);
     let k = b.device("K1", p(20, 12));
     // K1's tag stands right of it: a caption is at its first place.
-    b.page.fixed_texts.push(fixed("caption", Rect::sized(Pt::new(s(17), s(12)), (20, 10))));
+    b.page
+        .fixed_texts
+        .push(fixed("caption", Rect::sized(Pt::new(s(17), s(12)), (20, 10))));
     let before = b.page.clone();
     let tag = find(&settle_labels(&before), name("K1", 0));
     assert!(tag.rect.x0 > s(20), "{tag:?}");
@@ -167,7 +194,13 @@ fn a_new_symbols_texts_give_way() {
     assert_ne!(alone.rect, tag.rect, "the placer alone moves it");
     let held = held(&before, &b.page);
     assert_eq!(find(&held.settled, name("K1", 0)).rect, tag.rect);
-    assert_eq!(held.kept, [(name("K1", 0), Some(tag.rect.moved(Pt::default().minus(p(20, 12)))))]);
+    assert_eq!(
+        held.kept,
+        [(
+            name("K1", 0),
+            Some(tag.rect.moved(Pt::default().minus(p(20, 12))))
+        )]
+    );
     assert_ne!(find(&held.settled, name("Q1", 0)).rect, tag.rect);
     assert!(held.stepped.is_empty() && k.0 == id("K1"));
 }
@@ -218,7 +251,11 @@ fn words_that_change_stay_at_their_symbol() {
             l.size = size;
         }
         let held = held(&before, &after);
-        let at = |n: u32| find(&held.settled, name("K1", n)).rect.moved(Pt::default().minus(p(20, 20)));
+        let at = |n: u32| {
+            find(&held.settled, name("K1", n))
+                .rect
+                .moved(Pt::default().minus(p(20, 20)))
+        };
         assert_eq!((at(0).x1, at(0).y0), (left.x1, left.y0));
         assert_eq!((at(1).x0, at(1).y0), (right.x0, right.y0));
         assert_eq!((at(2).x0 + at(2).x1, at(2).y1), (over.x0 + over.x1, over.y1));
@@ -258,7 +295,10 @@ fn block(shown: bool, room: bool) -> DraftPage {
 fn a_line_joins_its_block_and_leaves_it() {
     let y = |h: &Held, n: u32| find(&h.settled, name("K1", n)).rect.y0;
     let free = |mut page: DraftPage| {
-        page.labels.iter_mut().filter(|l| l.id.n == 1).for_each(|l| l.kept = None);
+        page.labels
+            .iter_mut()
+            .filter(|l| l.id.n == 1)
+            .for_each(|l| l.kept = None);
         page
     };
     // Room for it: nothing moves.
@@ -299,7 +339,12 @@ fn a_line_joins_its_block_and_leaves_it() {
     let h = held(&before, &after);
     assert_eq!((y(&h, 0), y(&h, 2)), (top, top + 12));
     let new = find(&h.settled, name("K1", 1)).rect;
-    assert!(!h.settled.iter().any(|o| o.id != name("K1", 1) && o.rect.overlaps(new)), "{new:?}");
+    assert!(
+        !h.settled
+            .iter()
+            .any(|o| o.id != name("K1", 1) && o.rect.overlaps(new)),
+        "{new:?}"
+    );
 }
 
 /// Rule 4: the texts of a symbol drawn another way are placed anew, its kept places gone; the others are held.
@@ -332,10 +377,20 @@ fn a_covered_text_steps_aside_with_its_block() {
     b.wire("w", a, c, &[from, to]);
     let h = held(&before, &b.page);
     assert_eq!(h.stepped.iter().map(|x| x.0).collect::<Vec<_>>(), [id("K1")]);
-    let (t, d) = (find(&h.settled, name("K1", 0)).rect, find(&h.settled, name("K1", 1)).rect);
+    let (t, d) = (
+        find(&h.settled, name("K1", 0)).rect,
+        find(&h.settled, name("K1", 1)).rect,
+    );
     assert!(t.x0 > s(20), "right of its symbol: {t:?}");
-    assert_eq!(d.top_left().minus(t.top_left()), data.top_left().minus(tag.top_left()), "as one block");
-    assert_eq!(h.kept.iter().map(|k| k.0).collect::<Vec<_>>(), [name("K1", 0), name("K1", 1)]);
+    assert_eq!(
+        d.top_left().minus(t.top_left()),
+        data.top_left().minus(tag.top_left()),
+        "as one block"
+    );
+    assert_eq!(
+        h.kept.iter().map(|k| k.0).collect::<Vec<_>>(),
+        [name("K1", 0), name("K1", 1)]
+    );
     assert_eq!(texts(&h.settled, &["K2"]), texts(&was, &["K2"]));
 }
 
@@ -383,7 +438,10 @@ fn what_covered_a_text_before_moves_nothing() {
     after.page.wires.clear();
     let mid = Pt::new(x, was.centre().y);
     let j = after.junction("node", mid);
-    let (a, c) = (after.junction("wa", Pt::new(x, s(2))), after.junction("wb", Pt::new(x, s(28))));
+    let (a, c) = (
+        after.junction("wa", Pt::new(x, s(2))),
+        after.junction("wb", Pt::new(x, s(28))),
+    );
     after.wire("w1", a, j, &[Pt::new(x, s(2)), mid]);
     after.wire("w2", j, c, &[mid, Pt::new(x, s(28))]);
     let h = held(&before, &after.page);
@@ -425,7 +483,12 @@ fn a_text_goes_back_when_its_own_place_is_free_again() {
     let covered = stored(&b.page, &held(&first, &b.page));
     // K2's texts were kept elsewhere by some edit before, their own place clear.
     let mut covered = covered;
-    for (n, l) in covered.labels.iter_mut().filter(|l| l.id.owner == id("K2")).enumerate() {
+    for (n, l) in covered
+        .labels
+        .iter_mut()
+        .filter(|l| l.id.owner == id("K2"))
+        .enumerate()
+    {
         l.kept = Some(Rect::sized(Pt::new(s(2), n as Tick * 12), TAG));
     }
     let stood = settle_labels(&covered);
@@ -455,7 +518,10 @@ fn a_drag_moves_one_text() {
         after
     };
     let h = held(&before, &drag(Rect::sized(p(10, 20), TAG)));
-    assert_eq!(find(&h.settled, name("K1", 1)).rect, find(&was, name("K1", 1)).rect);
+    assert_eq!(
+        find(&h.settled, name("K1", 1)).rect,
+        find(&was, name("K1", 1)).rect
+    );
     assert_eq!(texts(&h.settled, &["K2"]), texts(&was, &["K2"]));
     // On K2's tag.
     let on = find(&was, name("K2", 0)).rect;
@@ -477,7 +543,11 @@ fn a_drag_moves_one_text() {
     assert_eq!(find(&gone.settled, name("K1", 1)).rank, 0, "hidden: it goes back");
     after.fixed_texts.push(fixed("K1", Rect::sized(p(10, 20), TAG)));
     let h = held(&before, &after);
-    assert_eq!(find(&h.settled, name("K1", 1)).rect, was.rect, "dragged: it stays");
+    assert_eq!(
+        find(&h.settled, name("K1", 1)).rect,
+        was.rect,
+        "dragged: it stays"
+    );
 }
 
 /// Rule 2 and 4: a symbol moved on its page takes its texts along as they stand to it, and they give way to those the
@@ -488,11 +558,21 @@ fn a_moved_symbol_takes_its_texts_along() {
     relay(&mut b, "K1", p(20, 10));
     relay(&mut b, "K2", p(40, 13));
     let off = Rect::sized(Pt::new(s(2), s(1)), TAG);
-    b.page.labels.iter_mut().find(|l| l.id == name("K1", 0)).expect("the tag").kept = Some(off);
+    b.page
+        .labels
+        .iter_mut()
+        .find(|l| l.id == name("K1", 0))
+        .expect("the tag")
+        .kept = Some(off);
     let before = b.page.clone();
     let moved = |to: Pt| {
         let mut after = before.clone();
-        after.parts.iter_mut().find(|x| x.id.0 == id("K1")).expect("K1").at = to;
+        after
+            .parts
+            .iter_mut()
+            .find(|x| x.id.0 == id("K1"))
+            .expect("K1")
+            .at = to;
         after
     };
     let h = held(&before, &moved(p(20, 25)));
@@ -501,14 +581,30 @@ fn a_moved_symbol_takes_its_texts_along() {
     // K2's texts are kept far from it: where K1's tag would lie on them, it gives way.
     // (Another kind of part, or they would read as its.)
     let mut before = before.clone();
-    before.parts.iter_mut().find(|x| x.id.0 == id("K1")).expect("K1").body.y1 = s(5);
-    for (n, l) in before.labels.iter_mut().filter(|l| l.id.owner == id("K2")).enumerate() {
+    before
+        .parts
+        .iter_mut()
+        .find(|x| x.id.0 == id("K1"))
+        .expect("K1")
+        .body
+        .y1 = s(5);
+    for (n, l) in before
+        .labels
+        .iter_mut()
+        .filter(|l| l.id.owner == id("K2"))
+        .enumerate()
+    {
         l.kept = Some(Rect::sized(Pt::new(-s(10), n as Tick * 12), TAG));
     }
     let was = settle_labels(&before);
     let onto = find(&was, name("K2", 0)).rect.top_left().minus(off.top_left());
     let mut after = before.clone();
-    after.parts.iter_mut().find(|x| x.id.0 == id("K1")).expect("K1").at = onto;
+    after
+        .parts
+        .iter_mut()
+        .find(|x| x.id.0 == id("K1"))
+        .expect("K1")
+        .at = onto;
     let h = held(&before, &after);
     assert_eq!(texts(&h.settled, &["K2"]), texts(&was, &["K2"]));
     let t = find(&h.settled, name("K1", 0)).rect;
@@ -533,7 +629,10 @@ fn a_covered_text_goes_onto_no_other_text() {
     let before = b.page.clone();
     down(&mut b, "w", was.centre().x, (2, 28));
     let h = held(&before, &b.page);
-    let (k1, q1) = (find(&h.settled, name("K1", 0)).rect, find(&h.settled, name("Q1", 0)).rect);
+    let (k1, q1) = (
+        find(&h.settled, name("K1", 0)).rect,
+        find(&h.settled, name("Q1", 0)).rect,
+    );
     assert_eq!(q1, next);
     assert!(k1 != was && !k1.grown(LABEL_CLEAR).overlaps(q1), "{k1:?}");
 }
@@ -615,7 +714,12 @@ fn a_plan_through_a_tag_that_can_step_aside_is_judged_with_it_aside() {
     // Kept far from its symbol, in the one opening of a wall across the page.
     b.page.labels[0].kept = Some(Rect::sized(Pt::new(-s(7) - 14, s(7)), TAG));
     b.part("L", p(0, 16), (p(0, 0), p(12, 4)), &[("1", p(0, 1), Side::Left)]);
-    b.part("R", p(14, 16), (p(0, 0), p(26, 4)), &[("1", p(26, 1), Side::Right)]);
+    b.part(
+        "R",
+        p(14, 16),
+        (p(0, 0), p(26, 4)),
+        &[("1", p(26, 1), Side::Right)],
+    );
     let from = b.junction("a", p(13, 2));
     let to = b.junction("c", p(13, 24));
     let before = b.page.clone();
@@ -629,7 +733,11 @@ fn a_plan_through_a_tag_that_can_step_aside_is_judged_with_it_aside() {
     held_page.stood = Some(Stood::on(&before));
     let (as_ew, as_window) = (route(&b.page, &jobs), route(&held_page, &jobs));
     assert_eq!(as_window.routes.len(), 1, "{as_window:?}");
-    assert_eq!(as_window.after.counts.across_texts, 0, "{:?}", as_window.after.findings);
+    assert_eq!(
+        as_window.after.counts.across_texts, 0,
+        "{:?}",
+        as_window.after.findings
+    );
     assert!(as_ew.routes.is_empty() || as_ew.after.counts.across_texts == 1);
     // The page the plan's edit then leaves is the one it was judged by.
     let mut done = b.page.clone();

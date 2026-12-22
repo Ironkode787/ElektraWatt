@@ -693,7 +693,10 @@ fn kept_text_places_merge_text_by_text_and_never_ask() {
     assert_eq!(m.merged.unwrap()["kept_texts"], json!([kept(2, 0)]));
     // Nothing left: the member goes.
     let m = sides(Value::Null, json!([kept(1, 10)]), json!([kept(1, 20)]));
-    assert_eq!((m.conflict, m.merged), (None, Some(rec("representation", json!({})))));
+    assert_eq!(
+        (m.conflict, m.merged),
+        (None, Some(rec("representation", json!({}))))
+    );
 }
 
 /// One side drags a text, the other keeps its place: the drag stands, and nobody is asked. A symbol one side deletes
@@ -703,14 +706,20 @@ fn a_kept_place_never_stands_against_a_person_s_edit() {
     let o = rec("representation", json!({"pos": [0, 0]}));
     let drag = json!([{"slot": 1, "pos": [5, 5]}]);
     let a = rec("representation", json!({"pos": [0, 0], "text_slots": drag}));
-    let b = rec("representation", json!({"pos": [0, 0], "kept_texts": [kept(1, 20)]}));
+    let b = rec(
+        "representation",
+        json!({"pos": [0, 0], "kept_texts": [kept(1, 20)]}),
+    );
     let m = merge_record(Some(&o), Some(&a), Some(&b));
     assert_eq!(m.conflict, None);
     assert_eq!(m.merged.unwrap()["text_slots"], drag);
     assert_eq!(merged(Some(&o), None, Some(&b)), (None, None));
     assert_eq!(merged(Some(&o), Some(&b), None), (None, None));
     // Moved as well: that is asked, and the question names the move alone.
-    let moved = rec("representation", json!({"pos": [9, 0], "kept_texts": [kept(1, 20)]}));
+    let moved = rec(
+        "representation",
+        json!({"pos": [9, 0], "kept_texts": [kept(1, 20)]}),
+    );
     let m = merge_record(Some(&o), Some(&moved), None);
     assert_eq!(m.conflict.unwrap()["ours"], json!({"pos": [9, 0]}));
 }

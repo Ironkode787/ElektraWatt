@@ -68,7 +68,9 @@ fn run(e: &mut Engine, name: &str, params: Value) -> ew_commands::Receipt {
         name: name.into(),
         params,
     };
-    let cmd = CommandRegistry::builtin().resolve(&any).unwrap_or_else(|x| panic!("{name}: {x}"));
+    let cmd = CommandRegistry::builtin()
+        .resolve(&any)
+        .unwrap_or_else(|x| panic!("{name}: {x}"));
     let preview = e.preview(&*cmd).unwrap_or_else(|x| panic!("{name}: {x}"));
     e.commit(preview).unwrap_or_else(|x| panic!("{name}: {x}"))
 }
@@ -99,7 +101,10 @@ fn a_symbol_drawn_another_way_loses_its_kept_places() {
         ("rep.transform", json!({"reps": [f1], "mirror": true})),
         ("rep.transform", json!({"reps": [f1], "variant": 1})),
         ("rep.exchange_symbol", json!({"rep": f1, "symbol": sym2})),
-        ("rep.move", json!({"reps": [f1], "delta": step, "page": id_of(PAGE_102)})),
+        (
+            "rep.move",
+            json!({"reps": [f1], "delta": step, "page": id_of(PAGE_102)}),
+        ),
     ];
     for (name, params) in edits {
         let mut e = engine(model(true));
@@ -127,7 +132,12 @@ fn another_grid_or_drawing_places_the_texts_anew() {
 
     let changed = |f: &dyn Fn(&mut SymbolDef)| {
         let mut e = engine(model(true));
-        let mut copy: LibCopy<SymbolDef> = (**e.model().table::<LibCopy<SymbolDef>>().get(&symbol().id).expect("the copy")).clone();
+        let mut copy: LibCopy<SymbolDef> = (**e
+            .model()
+            .table::<LibCopy<SymbolDef>>()
+            .get(&symbol().id)
+            .expect("the copy"))
+        .clone();
         f(&mut copy.item);
         copy.sha256 = hash(&copy);
         let doc = serde_json::to_value(LibDocument::Symbol(copy)).expect("the document");
@@ -135,7 +145,10 @@ fn another_grid_or_drawing_places_the_texts_anew() {
         slots(&e, REP_101F1)
     };
     assert_eq!(changed(&|s| s.text_slots.clear()), [0_u16; 0]);
-    assert_eq!(changed(&|s| s.name = ew_mltext::MlText::neutral("Breaker, drawn as before")), [0, 1]);
+    assert_eq!(
+        changed(&|s| s.name = ew_mltext::MlText::neutral("Breaker, drawn as before")),
+        [0, 1]
+    );
 }
 
 /// Rules 2 and 7: a symbol moved on its page keeps its places; a text a hand moves, turns or hides loses its own alone;
@@ -144,7 +157,11 @@ fn another_grid_or_drawing_places_the_texts_anew() {
 fn a_hand_takes_one_place_and_the_reset_all() {
     let mut e = engine(model(true));
     let ip = id_of(REP_IP_101);
-    run(&mut e, "rep.move", json!({"reps": [ip], "delta": [0, 0], "steps": [0, 3]}));
+    run(
+        &mut e,
+        "rep.move",
+        json!({"reps": [ip], "delta": [0, 0], "steps": [0, 3]}),
+    );
     assert_eq!(slots(&e, REP_IP_101), [0, 1]);
     for params in [
         json!({"rep": ip, "slot": 0, "pos": [0, 5_000_000]}),
@@ -157,11 +174,18 @@ fn a_hand_takes_one_place_and_the_reset_all() {
         run(&mut e, "rep.texts_reset", json!({"reps": [ip]}));
         let rep = row(&e, REP_IP_101);
         assert!(rep.kept_texts.is_empty());
-        assert_eq!(rep.text_slots.iter().any(|o| o.visible == Some(false)), params["visible"] == json!(false));
+        assert_eq!(
+            rep.text_slots.iter().any(|o| o.visible == Some(false)),
+            params["visible"] == json!(false)
+        );
     }
     let f1 = id_of(REP_101F1);
     let r = run(&mut e, "rep.texts_reset", json!({"reps": [f1]}));
-    assert_eq!(slots(&e, REP_101F1), [0_u16; 0], "only kept places: still something to put back");
+    assert_eq!(
+        slots(&e, REP_101F1),
+        [0_u16; 0],
+        "only kept places: still something to put back"
+    );
     assert!(r.rev == e.model().rev() && slots(&e, REP_102G1) == [0, 1]);
 }
 
@@ -175,7 +199,10 @@ fn a_plans_move_places_the_texts_anew() {
         "layout.apply",
         json!({"page": id_of(PAGE_101), "parts": [{"rep": id_of(REP_101F1), "steps": [0, 4]}]}),
     );
-    assert_eq!((slots(&e, REP_101F1), slots(&e, REP_IP_101)), (vec![], vec![0, 1]));
+    assert_eq!(
+        (slots(&e, REP_101F1), slots(&e, REP_IP_101)),
+        (vec![], vec![0, 1])
+    );
 }
 
 /// A kept place is the program's: no cross-reference prints another cell for it, as it would for a place a person set.
@@ -188,7 +215,10 @@ fn a_kept_tag_changes_no_cross_references_cell() {
             .collect::<Vec<_>>()
     };
     let plain = cells(&model(false));
-    assert!(plain.iter().any(|(_, t)| !t.is_empty()), "the project prints cross-references");
+    assert!(
+        plain.iter().any(|(_, t)| !t.is_empty()),
+        "the project prints cross-references"
+    );
     assert_eq!(cells(&model(true)), plain);
 }
 
@@ -209,7 +239,10 @@ impl HoldTexts for KeepAll {
         anew: &BTreeSet<Id<Representation>>,
     ) -> HeldTexts {
         ASKED.with(|n| n.set(n.get() + 1));
-        assert!(!ops.is_empty(), "nothing is asked of an edit that changes nothing");
+        assert!(
+            !ops.is_empty(),
+            "nothing is asked of an edit that changes nothing"
+        );
         HeldTexts {
             kept: (candidate.table::<Representation>().iter())
                 .filter(|(id, r)| !anew.contains(id) && r.kept_texts.is_empty())
@@ -243,7 +276,9 @@ fn the_kept_places_are_part_of_the_edit() {
         name: "connection.delete".into(),
         params: json!({"connections": [id_of(CON_W11A), id_of(CON_W11B), id_of(CON_J5_IN)]}),
     };
-    let preview = e.preview(&*CommandRegistry::builtin().resolve(&wires).expect("the command")).expect("a preview");
+    let preview = e
+        .preview(&*CommandRegistry::builtin().resolve(&wires).expect("the command"))
+        .expect("a preview");
     let named: Vec<_> = preview.diff().changes.iter().map(|c| c.key.0).collect();
     assert!(!named.contains(&ew_schema::Kind::Representation), "{named:?}");
     assert_eq!(preview.outcome().notices.len(), 1);
@@ -258,11 +293,7 @@ fn the_kept_places_are_part_of_the_edit() {
     assert_eq!(lines(e.model()), after);
     // The symbol the command turns is placed anew, and a preview is judged on the project it is committed to.
     let stale = e.preview(&turn).expect("a preview");
-    run(
-        &mut e,
-        "page.create",
-        json!({"number": 150}),
-    );
+    run(&mut e, "page.create", json!({"number": 150}));
     let asked = ASKED.with(|n| n.get());
     e.commit(stale).expect("judged anew");
     assert_eq!(ASKED.with(|n| n.get()), asked + 1);
@@ -308,7 +339,11 @@ fn a_pasted_symbol_is_placed_anew_and_a_copied_page_looks_like_its_source() {
     assert_eq!(of_new("page.copy", copy), [0, 1]);
     let mut e = engine(model(true));
     unwire(&mut e);
-    run(&mut e, "rep.move_to_new_page", json!({"reps": [id_of(REP_IP_101)]}));
+    run(
+        &mut e,
+        "rep.move_to_new_page",
+        json!({"reps": [id_of(REP_IP_101)]}),
+    );
     assert_eq!(slots(&e, REP_IP_101), [0, 1]);
 }
 
@@ -317,7 +352,14 @@ fn a_pasted_symbol_is_placed_anew_and_a_copied_page_looks_like_its_source() {
 fn a_reshaped_box_has_its_texts_placed_anew() {
     let mut e = holding(model(false));
     let mm = |n: i64| Pt2::new(Nm(n * 7_937_500), Nm(0));
-    let outline = |w: i64| vec![mm(0), mm(w), mm(w) + Pt2::new(Nm(0), mm(2).x), Pt2::new(Nm(0), mm(2).x)];
+    let outline = |w: i64| {
+        vec![
+            mm(0),
+            mm(w),
+            mm(w) + Pt2::new(Nm(0), mm(2).x),
+            Pt2::new(Nm(0), mm(2).x),
+        ]
+    };
     let place = PlaceBlackBox {
         copies: Vec::new(),
         positions: None,

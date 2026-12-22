@@ -26,9 +26,7 @@ fn uuid(n: u128) -> String {
 
 /// A symbol of the test's own: a tag left of a body two steps wide, a rating under it.
 fn symbol(grid: Grid, step: i64) -> (Id<SymbolDef>, Arc<SymbolDef>) {
-    let slot = |kind: &str, y: i64| {
-        json!({"kind": kind, "pos": [-step * 3 / 2, y], "align": "top_right"})
-    };
+    let slot = |kind: &str, y: i64| json!({"kind": kind, "pos": [-step * 3 / 2, y], "align": "top_right"});
     let text = json!({
         "$k": "symbol", "id": uuid(0x500), "library_id": uuid(0x501), "item_id": uuid(0x502), "version": "0.1.0",
         "sha256": format!("sha256:{}", "0".repeat(64)), "meta": {"key": "test.coil", "licence": "CC0-1.0"},
@@ -90,7 +88,10 @@ fn a_kept_text_prints_at_the_tick_it_was_kept_at() {
         let off = Pt2::new(Nm(on(20, 20).x.0 + 777_777), Nm(on(20, 20).y.0 + 1_234_567));
         for pos in [on(20, 20), off] {
             let free = labels(&page(grid, pos, Vec::new()));
-            assert!(free.slot_texts.iter().all(|t| !t.kept), "nothing stored, nothing kept");
+            assert!(
+                free.slot_texts.iter().all(|t| !t.kept),
+                "nothing stored, nothing kept"
+            );
             let draft = free.draft.expect("the page as the layout reads it");
             // Both texts five ticks left and seven down of where they stand.
             let origin = draft.parts[0].at;
@@ -112,7 +113,11 @@ fn a_kept_text_prints_at_the_tick_it_was_kept_at() {
                 let there = Pt2::new(Nm(pos.x.0 + d.x.0), Nm(pos.y.0 + d.y.0));
                 let list = labels(&page(grid, there, kept.clone()));
                 let draft = list.draft.expect("the page");
-                let read: Vec<_> = draft.labels.iter().map(|l| (l.id, l.kept.expect("kept"))).collect();
+                let read: Vec<_> = draft
+                    .labels
+                    .iter()
+                    .map(|l| (l.id, l.kept.expect("kept")))
+                    .collect();
                 assert_eq!(read, boxes, "{grid:?} {there:?}");
                 let at = draft.parts[0].at;
                 for (text, (_, r)) in list.slot_texts.iter().zip(&boxes) {

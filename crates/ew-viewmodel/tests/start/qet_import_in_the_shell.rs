@@ -829,14 +829,22 @@ fn an_imported_project_holds_its_texts() {
     done(&mut shell, "file.import_qet", file);
     done(&mut shell, "file.import_qet_apply", json!({ "confirm": true }));
     done(&mut shell, "tool.place", json!({}));
-    done(&mut shell, "place.pick", json!({"part": "EW-GEN-PB-1", "letter": "S"}));
+    done(
+        &mut shell,
+        "place.pick",
+        json!({"part": "EW-GEN-PB-1", "letter": "S"}),
+    );
     done(&mut shell, "cursor.set", json!({"x_mm": 100.0, "y_mm": 100.0}));
     done(&mut shell, "canvas.activate", json!({}));
     let page = shell.canvas().expect("the page").page().clone();
     let tag = *page.texts.first().expect("the button's tag");
     let (at, page) = (tag.rect.min(), page.tables.page.to_string());
     let note = json!({"page": page, "kind": {"free_text": {"text": "NOTE", "at": [at.x.0, at.y.0]}}});
-    done(&mut shell, "command.run", json!({"cmd": "item.place", "params": note}));
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "item.place", "params": note}),
+    );
     let page = shell.canvas().expect("the page").page().clone();
     let now = page.texts.iter().find(|t| (t.rep, t.slot) == (tag.rep, tag.slot));
     assert!(now.is_some_and(|t| t.kept && t.rect != tag.rect), "{now:?}");

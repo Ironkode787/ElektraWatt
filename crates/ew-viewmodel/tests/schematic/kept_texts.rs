@@ -81,7 +81,10 @@ fn texts(shell: &ShellModel) -> Boxes {
 }
 
 fn moved(before: &Boxes, after: &Boxes) -> Vec<(Uuid, u16)> {
-    (before.iter()).filter(|(id, r)| after.get(id) != Some(r)).map(|(id, _)| *id).collect()
+    (before.iter())
+        .filter(|(id, r)| after.get(id) != Some(r))
+        .map(|(id, _)| *id)
+        .collect()
 }
 
 /// The interruption point `name` of the page shown.
@@ -108,7 +111,9 @@ fn middle(r: Rect) -> (i64, i64) {
 
 /// The toast about texts that stepped aside, where one shows.
 fn said(shell: &ShellModel) -> Option<String> {
-    (shell.notifications().visible().iter()).map(|n| n.text.clone()).find(|t| t.starts_with("Moved the texts of"))
+    (shell.notifications().visible().iter())
+        .map(|n| n.text.clone())
+        .find(|t| t.starts_with("Moved the texts of"))
 }
 
 /// Runs `script` in `shell`, every step done.
@@ -124,7 +129,10 @@ fn symbol(shell: &mut ShellModel, tag: &str) -> Uuid {
     let id = shell.selection().primary.expect("the symbol").0;
     done(shell, "select.set", json!({"ids": []}));
     let page = shell.canvas().expect("a page").page();
-    (page.tables.reps.iter()).find(|r| r.device == Some(id) || r.id == id).expect("on the page").id
+    (page.tables.reps.iter())
+        .find(|r| r.device == Some(id) || r.id == id)
+        .expect("on the page")
+        .id
 }
 
 /// The case that asked for it: a sensor set down on a full page and wired through three new terminals moves no text that
@@ -142,7 +150,10 @@ fn a_sensor_wired_on_a_full_page_moves_no_text() {
     let sensor = symbol(&mut shell, "-201B5");
     let page = shell.canvas().expect("a page").page().clone();
     let pins = |t: &(Uuid, u16)| (page.texts.iter()).any(|x| (x.rep, x.slot) == *t && x.pin);
-    let own: Vec<_> = after.iter().filter(|(id, _)| id.0 == sensor && !pins(id)).collect();
+    let own: Vec<_> = after
+        .iter()
+        .filter(|(id, _)| id.0 == sensor && !pins(id))
+        .collect();
     let mut dragged = 0;
     for (id, rect) in own {
         let rev = shell.revision();
@@ -171,11 +182,11 @@ fn a_text_that_steps_aside_is_said_and_can_be_put_back() {
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
     let (moving, beside) = (point(&shell, "24V"), point(&shell, "0V"));
     let kept = |shell: &ShellModel| {
-        (shell.canvas().expect("a page").page().texts.iter()).filter(|t| t.rep == beside && t.kept).count()
+        (shell.canvas().expect("a page").page().texts.iter())
+            .filter(|t| t.rep == beside && t.kept)
+            .count()
     };
-    let nudge = |rep: Uuid, steps: [i64; 2]| {
-        json!({"cmd": "rep.move", "params": {"reps": [rep.to_string()], "steps": steps}})
-    };
+    let nudge = |rep: Uuid, steps: [i64; 2]| json!({"cmd": "rep.move", "params": {"reps": [rep.to_string()], "steps": steps}});
     // The other way round the texts are the edit's own: nothing is said.
     done(&mut shell, "command.run", nudge(beside, [0, 2]));
     assert_eq!(said(&shell), None);
@@ -183,13 +194,23 @@ fn a_text_that_steps_aside_is_said_and_can_be_put_back() {
     done(&mut shell, "command.run", nudge(moving, [0, -2]));
     assert_eq!(
         said(&shell).as_deref(),
-        Some("Moved the texts of interruption point 0V to a free place: something now stands where they stood.")
+        Some(
+            "Moved the texts of interruption point 0V to a free place: something now stands where they stood."
+        )
     );
     assert!(kept(&shell) > 0);
     done(&mut shell, "select.set", json!({"ids": [beside.to_string()]}));
     let page = shell.canvas().expect("a page").page().clone();
-    let text = page.texts.iter().find(|t| t.rep == beside && t.kept).expect("a kept text");
-    done(&mut shell, "canvas.pointer", at(page.snapper.page_to_sheet(middle(text.rect)), json!({})));
+    let text = page
+        .texts
+        .iter()
+        .find(|t| t.rep == beside && t.kept)
+        .expect("a kept text");
+    done(
+        &mut shell,
+        "canvas.pointer",
+        at(page.snapper.page_to_sheet(middle(text.rect)), json!({})),
+    );
     let back = (canvas_menu(&shell, MenuSpot::Object, None).into_iter())
         .find(|i| i.id == "rep.reset_texts")
         .expect("Put the text back");

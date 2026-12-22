@@ -65,7 +65,12 @@ fn around(s: &Session, folio: &str, rep: Uuid) -> BTreeSet<Uuid> {
         .filter(|r| r.id == rep || (r.device.is_some() && r.device == device(rep)))
         .map(|r| r.id)
         .collect();
-    let functions = |r: Uuid| q.reps().get(Id::from_uuid(r)).map(|r| r.functions.clone()).unwrap_or_default();
+    let functions = |r: Uuid| {
+        q.reps()
+            .get(Id::from_uuid(r))
+            .map(|r| r.functions.clone())
+            .unwrap_or_default()
+    };
     let mine: BTreeSet<_> = own.iter().flat_map(|r| functions(*r)).collect();
     let mut reached = mine.clone();
     for (_, c) in q.connections().iter() {
@@ -75,7 +80,11 @@ fn around(s: &Session, folio: &str, rep: Uuid) -> BTreeSet<Uuid> {
             reached.extend([*a, *b]);
         }
     }
-    own.extend((tables.reps.iter()).map(|r| r.id).filter(|r| functions(*r).iter().any(|f| reached.contains(f))));
+    own.extend(
+        (tables.reps.iter())
+            .map(|r| r.id)
+            .filter(|r| functions(*r).iter().any(|f| reached.contains(f))),
+    );
     own
 }
 
@@ -102,11 +111,17 @@ fn places(s: &Session, folio: &str) -> BTreeMap<Uuid, (i32, i32)> {
 /// The symbols of page `folio` that no longer stand where they stood `at`.
 fn went(at: &BTreeMap<Uuid, (i32, i32)>, s: &Session, folio: &str) -> Vec<Uuid> {
     let now = places(s, folio);
-    at.iter().filter(|(id, p)| now.get(id) != Some(p)).map(|(id, _)| *id).collect()
+    at.iter()
+        .filter(|(id, p)| now.get(id) != Some(p))
+        .map(|(id, _)| *id)
+        .collect()
 }
 
 fn stepped_aside(r: &Receipt) -> bool {
-    r.outcome.notices.iter().any(|n| n.key().starts_with("texts-stepped-aside"))
+    r.outcome
+        .notices
+        .iter()
+        .any(|n| n.key().starts_with("texts-stepped-aside"))
 }
 
 /// Rule 2 over the sample: every fifth symbol of each page moved a step or two, or deleted. No text of a symbol the
@@ -142,7 +157,11 @@ fn an_edit_moves_no_text_of_a_symbol_it_does_not_touch() {
                     "kind": {"free_text": {"text": "x", "at": [left + 1_000_000, low - 1_000_000]}}});
                 s.execute(&cmd("item.place", corner)).expect("a free text");
                 let later = texts(&s, &folio);
-                assert_eq!(moved(&after, &later, &BTreeSet::new()), [], "folio {folio}: after {name}");
+                assert_eq!(
+                    moved(&after, &later, &BTreeSet::new()),
+                    [],
+                    "folio {folio}: after {name}"
+                );
                 s.undo(&Origin::Gui).expect("undo the text");
                 s.undo(&Origin::Gui).expect("undo the edit");
                 assert_eq!(texts(&s, &folio), before, "folio {folio}: undone");
@@ -159,7 +178,13 @@ fn a_program_that_writes_a_page_keeps_no_text() {
     let mut elsewhere = 0;
     let folio = "101";
     let before = texts(&s, folio);
-    for rep in s.page_tables(folio).expect("a drawn page").reps.iter().map(|r| r.id) {
+    for rep in s
+        .page_tables(folio)
+        .expect("a drawn page")
+        .reps
+        .iter()
+        .map(|r| r.id)
+    {
         let own = around(&s, folio, rep);
         for (name, params) in edits(rep) {
             if s.execute(&cmd(name, params)).is_ok() {
@@ -178,7 +203,10 @@ fn edits(rep: Uuid) -> [(&'static str, Value); 3] {
     [
         ("rep.move", json!({"reps": [rep], "steps": [0, -2]})),
         ("rep.move", json!({"reps": [rep], "steps": [1, 0]})),
-        ("edit.delete", json!({"targets": [{"kind": "representation", "id": rep}]})),
+        (
+            "edit.delete",
+            json!({"targets": [{"kind": "representation", "id": rep}]}),
+        ),
     ]
 }
 
@@ -198,9 +226,14 @@ fn point(s: &Session, folio: &str, name: &str) -> Uuid {
 fn a_text_that_steps_aside_is_said() {
     let mut s = sample(true);
     let (moving, beside) = (point(&s, "101", "24V"), point(&s, "101", "0V"));
-    let up = cmd("rep.move", json!({"reps": [moving.to_string()], "steps": [0, -2]}));
+    let up = cmd(
+        "rep.move",
+        json!({"reps": [moving.to_string()], "steps": [0, -2]}),
+    );
     let preview = s.preview(&up).expect("a preview");
-    let named: Vec<Uuid> = (preview.diff().changes.iter()).map(|c| c.key.1.as_uuid()).collect();
+    let named: Vec<Uuid> = (preview.diff().changes.iter())
+        .map(|c| c.key.1.as_uuid())
+        .collect();
     assert!(named.contains(&moving) && !named.contains(&beside));
     let shown = preview.candidate().clone();
     let r = s.commit(preview).expect("the move");
@@ -210,7 +243,10 @@ fn a_text_that_steps_aside_is_said() {
         ["Moved the texts of interruption point 0V to a free place: something now stands where they stood."]
     );
     let of = |m: &ew_model::Model| {
-        ew_derive::Q::new(m).reps().get(Id::from_uuid(beside)).map(|r| r.kept_texts.clone())
+        ew_derive::Q::new(m)
+            .reps()
+            .get(Id::from_uuid(beside))
+            .map(|r| r.kept_texts.clone())
     };
     assert!(of(&shown).is_some_and(|k| !k.is_empty()));
     assert_eq!(of(&shown), of(&s.world().model));
@@ -218,7 +254,14 @@ fn a_text_that_steps_aside_is_said() {
     s.undo(&Origin::Gui).expect("undo");
     let down = cmd("rep.move", json!({"reps": [beside.to_string()], "steps": [0, 2]}));
     let r = s.execute(&down).expect("the move");
-    assert_eq!(r.outcome.notices.iter().map(ew_api::Text::english).collect::<Vec<_>>(), [""; 0]);
+    assert_eq!(
+        r.outcome
+            .notices
+            .iter()
+            .map(ew_api::Text::english)
+            .collect::<Vec<_>>(),
+        [""; 0]
+    );
 }
 
 /// Rules 2 and 3 past the page the edit is on: an interruption point of page 102 gets the name 0V back, so page 101
@@ -259,7 +302,14 @@ fn a_plan_is_judged_with_the_texts_as_its_edit_holds_them() {
     let mut s = sample(true);
     let mut plans = 0;
     for folio in ["101", "103", "104"] {
-        for (i, rep) in s.page_tables(folio).expect("a drawn page").reps.iter().map(|r| r.id).enumerate() {
+        for (i, rep) in s
+            .page_tables(folio)
+            .expect("a drawn page")
+            .reps
+            .iter()
+            .map(|r| r.id)
+            .enumerate()
+        {
             let params = json!({"reps": [rep.to_string()], "steps": [1, -2]});
             if i % 4 != 0 || s.execute(&cmd("rep.move", params)).is_err() {
                 continue;
@@ -277,7 +327,11 @@ fn a_plan_is_judged_with_the_texts_as_its_edit_holds_them() {
                 // (A mark whose twin the move takes to another cell can print another cross-reference.)
                 for l in &drawn.labels {
                     let planned = plan.plan.after.labels.iter().find(|p| p.id == l.id);
-                    assert_eq!(planned.map(|p| p.rect), Some(l.rect), "folio {folio}, arrange {arrange}");
+                    assert_eq!(
+                        planned.map(|p| p.rect),
+                        Some(l.rect),
+                        "folio {folio}, arrange {arrange}"
+                    );
                 }
                 plans += 1;
                 s.undo(&Origin::Gui).expect("undo the plan");
@@ -299,10 +353,15 @@ fn putting_every_text_back_places_the_page_anew() {
     });
     let mut s = held;
     assert!(kept(&s) > 0);
-    assert!(texts(&s, "101") != texts(&loose, "101"), "the edit moved a text where none is held");
-    let reps: Vec<String> =
-        (s.page_tables("101").expect("a drawn page").reps.iter()).map(|r| r.id.to_string()).collect();
-    s.execute(&cmd("rep.texts_reset", json!({ "reps": reps }))).expect("the texts back");
+    assert!(
+        texts(&s, "101") != texts(&loose, "101"),
+        "the edit moved a text where none is held"
+    );
+    let reps: Vec<String> = (s.page_tables("101").expect("a drawn page").reps.iter())
+        .map(|r| r.id.to_string())
+        .collect();
+    s.execute(&cmd("rep.texts_reset", json!({ "reps": reps })))
+        .expect("the texts back");
     assert_eq!(kept(&s), 0);
     assert!(texts(&s, "101") == texts(&loose, "101"));
 }
