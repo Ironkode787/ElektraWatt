@@ -6,23 +6,33 @@
 # caps, identifiers and units are not translated.
 
 supply-in-remove = Voedingsmarkering verwijderen
-supply-in-change = Waar de voeding vandaan komt…
-supply-in-title = Voeding komt hier binnen
 supply-in-location = Komt van (locatie)
 supply-in-device = Apparaat daar
 supply-in-location-proposal = Voeding
-supply-place-title = Voeding van het net
 supply-place-ok = Plaatsen
 supply-place-system = Wat binnenkomt
-supply-place-names = Namen, één per geleider
-supply-place-no-names = Typ de namen, één per geleider, gescheiden door komma's (L1, N, PE).
-supply-potential-title = Wat hier binnenkomt
-supply-potential-name = Markering
-supply-potential-kind = Geleider
-supply-potential-voltage = Spanning
-supply-potential-skip = Niet nu
-supply-potential-hint = Enter neemt alle rijen over; Esc plaatst de markeringen zonder potentiaal.
-supply-potential-refused = { $p0 }: { $p1 }
+supply-form-title = Wat hier binnenkomt
+supply-names = Namen
+supply-names-hint = Scheid de namen met komma's: L1, N, PE.
+supply-no-names = Typ eerst de namen, gescheiden door komma's: L1, N, PE.
+supply-voltage-phases = Tussen de fasen, zoals 400 V AC.
+supply-voltage-hint = Zoals 230 V AC of 24 V DC.
+supply-conductors = Geleiders
+supply-column-at = Staat bij
+supply-column-name = Naam
+supply-column-conductor = Geleider
+supply-column-voltage = Spanning
+supply-foot-floating = Plaatsen zet de markeringen op de aanwijzer: klik waar ze binnenkomen. Esc brengt u daar terug naar dit formulier.
+supply-foot-at = Plaatsen zet bij elke klem een markering met haar potentiaal, in één stap ongedaan te maken.
+supply-foot-change = Toepassen wijzigt de markeringen die hier staan en hun potentialen, in één stap ongedaan te maken.
+supply-unnamed = Geef de geleider bij { $p0 } een naam, zoals L1 of 24V
+supply-row-refused = { $p0 }: { $p1 }
+supply-notice = Nog geen voeding bereikt { $p0 }: de draden ervan krijgen standaarddoorsneden.
+supply-notice-more = { $p0 ->
+        [one] Nog geen voeding bereikt { $p1 } en nog 1: de draden ervan krijgen standaarddoorsneden.
+       *[other] Nog geen voeding bereikt { $p1 } en nog { $p0 }: de draden ervan krijgen standaarddoorsneden.
+    }
+supply-notice-hide = Verbergen tot het programma sluit
 potential-offer-title = Potentiaal { $p0 }?
 potential-offer-title-new = Nieuwe potentiaal { $p0 }?
 potential-offer-role = { $p0 } heeft de rol { $p1 }

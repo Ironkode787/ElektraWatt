@@ -40,8 +40,8 @@ change its route
 ([Change a wire's route by hand](tools.md#change-a-wires-route-by-hand)), or choose **Route** to route it again
 ([Route](tools.md#route)). Its number, colour and cross-section are its rows in Properties, explained under
 [Connection](../properties.md#connection); click one to give the wire its own value. The Cross-section row says
-where its size comes from, and why no protective device sizes it when none does (no supply, or no protective device
-upstream).
+where its size comes from, and why no protective device sizes it when none does (no supply, with a link that draws
+one, or no protective device upstream).
 
 ## Cables and their marks
 
@@ -88,24 +88,30 @@ and **Continue on page…**. Its rows are explained under [Function](../properti
 
 A supply point is an interruption point where the supply comes in from another drawing set: L1, L2, L3, N and PE
 from a main distribution, say. It prints where the supply comes from instead of a partner on another page. Supply
-points that stand together, one under the other, print that place once.
+points that stand together, in a row or one under the other, print that place once.
 
-To make one: **Supply** on the Draw tab, beside Interruption, asks what comes in (single phase L, N, PE; three phase
-with or without N; 24 V DC; your own names) and where it comes from, and the marks follow the pointer as one group
-until you click. A mark brought near a pin lands on it and joins it when you click, as an interruption point does; the
-bar under the page names the pin first (`L connects to -Q1:1`). Hold Alt to place the marks without joining. Or draw
-the points with Interruption, select them, right-click and choose **Supply comes in here…**; its form proposes where the supply comes from and the device there. The same marks bring in signals from another
-cabinet: name each mark for its signal and leave a field empty where it is not known. A mark prints what is known:
-the place and the device (`+MCC2 / -A1`), an address alone when only the device field holds it (`Q4.1`), or nothing
-when the far end is not known yet. When the marks are placed, a small panel opens at them and asks what comes
-in: a row per mark, with the kind of conductor (L1, L2, L3, L, N, PE, L+, M, …) and the voltage with AC or DC
-(`230 V AC`), filled in from the mark's name where the name tells it (`L1-EXT` is a phase at the project supply's
-voltage, `N` the neutral, `PE` protective earth, `24V` a 24 V DC plus, `0V`, `0VDC` or `M` its minus). Enter defines every
-row's potential in one step; Escape places the marks without one. A mark on a potential that has its type already is
-not asked. **Potential…** on the marks' right-click menu opens the panel again to change it.
+To make them: select the terminals where the supply comes in, right-click and choose **Supply comes in here…**. The
+form **What comes in here** is filled in already: what comes in (three phases with or without N; single phase L, N, PE;
+24 V DC; your own names), its voltage, a row per terminal with the conductor's name, its kind (L1, L2, L3, L, N, PE,
+L+, M, …) and its voltage, and where the supply comes from. **Place** sets a mark at each terminal, joined by a wire,
+and gives each its potential, in one step to undo. A terminal with a wire on both sides has no room for a mark and is
+refused.
 
-To change one: the place and the device are its rows in Properties; a value typed there moves the point and its
-group. A right click offers **Group these supply points**, **Take out of its group** and **Remove the supply mark**.
+Or choose **Supply** on the Draw tab, beside Interruption, with nothing selected: the same form, and the marks follow the
+pointer as one group until you click. Point at a free side of a terminal and each mark goes to its own terminal, from
+that one on along the strip. A mark near another pin lands on it and joins it; the bar under the page names the pin
+first (`L connects to -Q1:1`). Hold Alt to place the marks without joining. Escape goes back to the form.
+
+The same marks bring in signals from another cabinet: choose **Own names**, name each mark for its signal, and leave a
+field empty where it is not known. A mark prints what is known: the place and the device (`+MCC2 / -A1`), an address
+alone when only the device field holds it (`Q4.1`), or nothing when the far end is not known yet.
+
+While a project has no supply, a line above the tools under the page names the breakers and fuses that none reaches;
+its button **Supply…** opens the form at the terminals that lead to them, and its cross hides the line until the program
+closes.
+
+To change them: select them and choose **Supply comes in here…** again, which shows what they say; the place and the
+device are also rows in Properties, where a typed value moves the point and its group. A right click offers **Group these supply points**, **Take out of its group** and **Remove the supply mark**.
 Its rows are explained under [Function](../properties.md#function).
 
 ## PLC cards and stations

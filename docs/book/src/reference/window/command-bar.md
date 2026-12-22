@@ -141,10 +141,9 @@ are set.
 
 ### Supply
 
-Places the supply that comes in from the mains in one go: its form asks what comes in (single phase L, N, PE; three
-phase with or without N; 24 V DC; your own names) and where it comes from, the marks follow the pointer as one group,
-and a click places them, one under the other; their Potential panel then asks what each carries. See
-[Supply comes in here](things.md).
+Places the supply that comes in, in one go: its form asks what comes in (three phases with or without N; single phase
+L, N, PE; 24 V DC; your own names), at what voltage and from where. With terminals selected each gets its mark; else
+the marks follow the pointer as one group and a click places them. See [Supply points](things.md#supply-points).
 
 ### Cable…
 

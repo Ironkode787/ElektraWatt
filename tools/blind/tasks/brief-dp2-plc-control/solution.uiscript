@@ -295,13 +295,9 @@
 {"action":"cursor.set","params":{"pin":"0V"}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
-{"action":"potential.show","params":{"at":"-X1011:1/a"}}
-{"action":"props.set","params":{"row":"potential_def/name","value":"24V"}}
-{"action":"props.set","params":{"row":"potential_def/ptype","value":"L+"}}
-{"action":"props.set","params":{"row":"potential_def/voltage","value":"24 V DC"}}
-{"action":"potential.show","params":{"at":"-X1011:2/a"}}
-{"action":"props.set","params":{"row":"potential_def/name","value":"0V"}}
-{"action":"props.set","params":{"row":"potential_def/ptype","value":"M"}}
+{"action":"page.goto","params":{"folio":"101"}}
+{"action":"select.set","params":{"refs":["tag:-X1011:1","tag:-X1011:2"]}}
+{"action":"ip.supply_in","params":{"system":"supply_dc","voltage":"24 V DC","conductors":[{"name":"24V"},{"name":"0V"}],"location":"","device":""}}
 {"action":"page.goto","params":{"folio":"903"}}
 {"action":"page.goto","params":{"folio":"906"}}
 {"action":"page.goto","params":{"folio":"908"}}

@@ -1,0 +1,415 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What the form What comes in here holds and how it fills itself (doc 08 §14.2 rules 3 to 6): a system brings its names,
+//! its voltage and per conductor the type and voltage its name tells; what a person typed stays. The schematic area opens
+//! the form and takes it (`schematic/supply_form.rs`); the forms' setters call [`follow_field`] and [`follow_cell`].
+
+use ew_api::output::conductor_of_name;
+
+use super::choices::{NONE, SUPPLY_SYSTEMS};
+use super::forms::{FormRow, SUPPLY_PLACE};
+use super::{FormDialog, FormField, FormTable};
+use crate::key;
+use crate::strings;
+
+/// The action of the form on terminals and points; the marks that float are [`SUPPLY_PLACE`]'s.
+pub(super) const SUPPLY_IN: &str = "ip.supply_in";
+
+/// The own names' choice.
+pub(super) const OWN: &str = "supply_own";
+
+/// The names a system brings, in the order they are drawn; none for own names.
+pub(super) fn system_names(system: &str) -> &'static [&'static str] {
+    match system {
+        "supply_3p" => &["L1", "L2", "L3", "N", "PE"],
+        "supply_3p_no_n" => &["L1", "L2", "L3", "PE"],
+        "supply_1p" => &["L", "N", "PE"],
+        "supply_dc" => &["24V", "0V"],
+        _ => &[],
+    }
+}
+
+/// The names typed under Own names, separated by commas.
+pub(super) fn typed_names(text: &str) -> Vec<String> {
+    text.split(',')
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Whether `voltage`, as typed, is a direct voltage.
+pub(super) fn is_dc(voltage: &str) -> bool {
+    voltage.trim().to_ascii_uppercase().ends_with("DC")
+}
+
+/// The voltage of a conductor of the kind `kind` that held `now`, where the form's Voltage is `voltage`: none for N, PE,
+/// PEN and FE; for a phase or a pole what it held, else the form's where that is of its current.
+pub(super) fn voltage_for_kind(kind: &str, now: &str, voltage: &str) -> String {
+    let dc = match kind {
+        "n" | "pe" | "pen" | "fe" => return String::new(),
+        "l" | "l1" | "l2" | "l3" => false,
+        "l_plus" | "l_minus" | "m" => true,
+        _ => return now.to_owned(),
+    };
+    let fits = |v: &str| !v.trim().is_empty() && is_dc(v) == dc;
+    [now, voltage]
+        .into_iter()
+        .find(|v| fits(v))
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// The conductor and the voltage a name tells ([`conductor_of_name`]), empty for a name that tells none.
+pub(super) fn from_name(name: &str, voltage: &str) -> (String, String) {
+    match conductor_of_name(name) {
+        Some((kind, own)) => (
+            kind.to_owned(),
+            own.unwrap_or_else(|| voltage_for_kind(kind, "", voltage)),
+        ),
+        None => (String::new(), String::new()),
+    }
+}
+
+/// One conductor as the form holds it.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub(super) struct Conductor {
+    pub(super) name: String,
+    /// The type's stored word; empty for none.
+    pub(super) kind: String,
+    /// As typed; empty for none.
+    pub(super) voltage: String,
+}
+
+impl Conductor {
+    pub(super) fn named(name: &str, voltage: &str) -> Conductor {
+        let (kind, voltage) = from_name(name, voltage);
+        Conductor {
+            name: name.to_owned(),
+            kind,
+            voltage,
+        }
+    }
+}
+
+/// Whether the rows of `table` stand at terminals or points: their first column is where, and their name a cell.
+pub(super) fn stands_at(table: &FormTable) -> bool {
+    table.columns.len() == 3
+}
+
+pub(super) fn conductor_of(table: &FormTable, row: &FormRow) -> Conductor {
+    let cell = |i: usize| row.cells.get(i).cloned().unwrap_or_default();
+    if stands_at(table) {
+        Conductor {
+            name: cell(0),
+            kind: cell(1),
+            voltage: cell(2),
+        }
+    } else {
+        Conductor {
+            name: row.key.clone(),
+            kind: cell(0),
+            voltage: cell(1),
+        }
+    }
+}
+
+pub(super) fn set_conductor(at: bool, row: &mut FormRow, c: Conductor) {
+    if at {
+        row.cells = vec![c.name, c.kind, c.voltage];
+    } else {
+        row.key = c.name;
+        row.cells = vec![c.kind, c.voltage];
+    }
+}
+
+/// A pole without a voltage takes the one a pole beside it states (0V beside 24V).
+pub(super) fn fill_dc(rows: &mut [Conductor]) {
+    let dc = rows.iter().map(|r| r.voltage.clone()).find(|v| is_dc(v));
+    if let Some(dc) = dc {
+        for r in rows.iter_mut().filter(|r| r.voltage.is_empty()) {
+            r.voltage = voltage_for_kind(&r.kind, "", &dc);
+        }
+    }
+}
+
+pub(super) fn field<'f>(form: &'f FormDialog, name: &str) -> &'f str {
+    form.fields
+        .iter()
+        .find(|f| f.name == name)
+        .map_or("", |f| f.value.as_str())
+}
+
+pub(super) fn set_field(form: &mut FormDialog, name: &str, value: String) {
+    if let Some(f) = form.fields.iter_mut().find(|f| f.name == name) {
+        f.value = value;
+    }
+}
+
+/// The voltage the form starts a system with (doc 08 §14.2 rule 4): the project supply's where it is of that system,
+/// the phase's of a three-phase supply for a single phase, else the usual one.
+pub(super) fn system_voltage(system: &str, project: Option<&(&'static str, String)>) -> String {
+    let usual = match system {
+        "supply_dc" => "24 V DC",
+        "supply_1p" => "230 V AC",
+        _ => "400 V AC",
+    };
+    let Some((own, voltage)) = project else {
+        return usual.to_owned();
+    };
+    let three = |s: &str| s.starts_with("supply_3p");
+    if *own == system || (three(own) && three(system)) || (system == OWN && *own != "supply_dc") {
+        return voltage.clone();
+    }
+    if system == "supply_1p" && three(own) {
+        for (phases, phase) in [("690", "400"), ("480", "277"), ("208", "120"), ("400", "230")] {
+            if voltage.starts_with(&format!("{phases} V")) {
+                return format!("{phase} V AC");
+            }
+        }
+        return voltage.clone();
+    }
+    usual.to_owned()
+}
+
+/// The system whose names `names` are, in any order; own names for any others.
+pub(super) fn system_of(names: &[String]) -> &'static str {
+    let mut mine: Vec<String> = names.iter().map(|n| n.to_uppercase()).collect();
+    mine.sort_unstable();
+    SUPPLY_SYSTEMS
+        .iter()
+        .copied()
+        .find(|s| {
+            let mut own = system_names(s).to_vec();
+            own.sort_unstable();
+            !own.is_empty() && own == mine
+        })
+        .unwrap_or(OWN)
+}
+
+/// Gives the rows `names` in order: on terminals and points each row is named, elsewhere there is a row per name. A row
+/// that has its name already keeps what it holds.
+pub(super) fn name_rows(form: &mut FormDialog, names: &[String]) {
+    let voltage = field(form, "voltage").to_owned();
+    let Some(table) = &mut form.table else {
+        return;
+    };
+    let at = stands_at(table);
+    let now: Vec<Conductor> = table.rows.iter().map(|r| conductor_of(table, r)).collect();
+    let mut rows: Vec<Conductor> = names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let held = if at {
+                now.get(i).filter(|c| c.name == *name)
+            } else {
+                now.iter().find(|c| c.name == *name)
+            };
+            held.cloned().unwrap_or_else(|| Conductor::named(name, &voltage))
+        })
+        .collect();
+    fill_dc(&mut rows);
+    if at {
+        rows.truncate(table.rows.len());
+        for (row, c) in table.rows.iter_mut().zip(rows) {
+            set_conductor(at, row, c);
+        }
+    } else {
+        table.rows = rows
+            .into_iter()
+            .map(|c| {
+                let mut row = FormRow {
+                    key: String::new(),
+                    cells: Vec::new(),
+                };
+                set_conductor(at, &mut row, c);
+                row
+            })
+            .collect();
+    }
+}
+
+/// The field of the own names comes with Own names, right after the system, holding the names on show, and goes with
+/// another system.
+pub(super) fn own_names_field(form: &mut FormDialog) {
+    let own = field(form, "system") == OWN;
+    match (own, form.fields.iter().position(|f| f.name == "names")) {
+        (true, None) => {
+            let names = conductors(form)
+                .into_iter()
+                .map(|c| c.name)
+                .filter(|n| !n.is_empty())
+                .collect::<Vec<_>>();
+            form.fields
+                .insert(1, text_field("names", key!("supply-names"), names.join(", ")));
+        }
+        (false, Some(i)) => {
+            form.fields.remove(i);
+        }
+        _ => {}
+    }
+}
+
+pub(super) fn text_field(name: &'static str, label_key: strings::Key<'static>, value: String) -> FormField {
+    FormField {
+        label: None,
+        name: name.into(),
+        label_key,
+        choices: &NONE,
+        options: Vec::new(),
+        value,
+    }
+}
+
+pub(super) fn conductors(form: &FormDialog) -> Vec<Conductor> {
+    form.table
+        .as_ref()
+        .map(|t| t.rows.iter().map(|r| conductor_of(t, r)).collect())
+        .unwrap_or_default()
+}
+
+/// Whether `form` is What comes in here.
+pub(super) fn is_supply_form(form: &FormDialog) -> bool {
+    [SUPPLY_PLACE, SUPPLY_IN].contains(&form.action)
+}
+
+/// The line at the form's foot: what Place and Escape do.
+pub(super) fn foot(form: &FormDialog) -> Option<&'static str> {
+    is_supply_form(form).then(|| {
+        strings::text(if form.action == SUPPLY_PLACE {
+            key!("supply-foot-floating")
+        } else if form.ok_key == key!("supply-place-ok") {
+            key!("supply-foot-at")
+        } else {
+            key!("supply-foot-change")
+        })
+    })
+}
+
+/// What the rest of the form takes from the field `name`, just set, that held `was`: another system brings its names and
+/// its voltage; the own names make the rows; the voltage goes to the rows that held the one before.
+pub(super) fn follow_field(
+    form: &mut FormDialog,
+    name: &str,
+    was: &str,
+    project: Option<&(&'static str, String)>,
+) {
+    match name {
+        "system" => {
+            let system = field(form, "system").to_owned();
+            own_names_field(form);
+            let before = field(form, "voltage").to_owned();
+            set_field(form, "voltage", system_voltage(&system, project));
+            if system == OWN {
+                follow_field(form, "voltage", &before, project);
+            } else {
+                let names: Vec<String> = system_names(&system).iter().map(|n| (*n).to_owned()).collect();
+                // The names stay where they were the same; what a row carries is the new system's.
+                if let Some(t) = &mut form.table {
+                    let at = stands_at(t);
+                    for row in &mut t.rows {
+                        set_conductor(at, row, Conductor::default());
+                    }
+                }
+                name_rows(form, &names);
+            }
+        }
+        "names" => {
+            let names = typed_names(field(form, "names"));
+            name_rows(form, &names);
+        }
+        "voltage" => {
+            let voltage = field(form, "voltage").to_owned();
+            if let Some(table) = &mut form.table {
+                let last = table.columns.len() - 1;
+                for row in &mut table.rows {
+                    if let Some(cell) = row.cells.get_mut(last)
+                        && !cell.is_empty()
+                        && *cell == was
+                    {
+                        cell.clone_from(&voltage);
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// What row `row` takes from its cell just set, `was` being the row before: another name brings its conductor and its
+/// voltage unless the person set them; another conductor its voltage.
+pub(super) fn follow_cell(form: &mut FormDialog, row: usize, was: &FormRow) {
+    let voltage = field(form, "voltage").to_owned();
+    let Some(table) = &mut form.table else {
+        return;
+    };
+    let at = stands_at(table);
+    let before = conductor_of(table, was);
+    let Some(mut now) = table.rows.get(row).map(|r| conductor_of(table, r)) else {
+        return;
+    };
+    if now.name != before.name {
+        let told = Conductor::named(&before.name, &voltage);
+        if (told.kind, told.voltage) == (before.kind.clone(), before.voltage.clone()) {
+            now = Conductor::named(&now.name, &voltage);
+        }
+    } else if now.kind != before.kind {
+        now.voltage = voltage_for_kind(&now.kind, &now.voltage, &voltage);
+    }
+    if let Some(r) = table.rows.get_mut(row) {
+        set_conductor(at, r, now);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Conductor, fill_dc, from_name, system_of, system_voltage, voltage_for_kind};
+
+    /// A row made N or PE drops the phase's voltage it had; one made a phase takes the form's where it had none, never a
+    /// direct one.
+    #[test]
+    fn a_conductor_takes_the_voltage_of_its_kind() {
+        let v = "230 V AC";
+        assert_eq!(voltage_for_kind("n", v, v), "");
+        assert_eq!(voltage_for_kind("pe", v, v), "");
+        assert_eq!(voltage_for_kind("l1", "", v), "230 V AC");
+        assert_eq!(voltage_for_kind("l1", "400 V AC", v), "400 V AC");
+        assert_eq!(voltage_for_kind("l_plus", "24 V DC", v), "24 V DC");
+        assert_eq!(voltage_for_kind("m", "", v), "");
+        assert_eq!(voltage_for_kind("l1", "24 V DC", v), "230 V AC");
+    }
+
+    #[test]
+    fn own_names_tell_their_conductors_and_0v_takes_the_plus_s_voltage() {
+        let mut rows: Vec<Conductor> = ["48V", "0V", "Feed"]
+            .map(|n| Conductor::named(n, "400 V AC"))
+            .to_vec();
+        fill_dc(&mut rows);
+        let told: Vec<(&str, &str)> = rows
+            .iter()
+            .map(|r| (r.kind.as_str(), r.voltage.as_str()))
+            .collect();
+        assert_eq!(told, [("l_plus", "48 V DC"), ("m", "48 V DC"), ("", "")]);
+        assert_eq!(
+            from_name("L2-EXT", "400 V AC"),
+            ("l2".to_owned(), "400 V AC".to_owned())
+        );
+    }
+
+    #[test]
+    fn the_names_tell_the_system_and_the_system_its_voltage() {
+        let names = |n: &[&str]| n.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+        assert_eq!(system_of(&names(&["PE", "L1", "L2", "L3", "N"])), "supply_3p");
+        assert_eq!(system_of(&names(&["L", "N", "PE"])), "supply_1p");
+        assert_eq!(system_of(&names(&["24V", "0V"])), "supply_dc");
+        assert_eq!(system_of(&names(&["L1", "N", "PE"])), "supply_own");
+        let project = ("supply_3p", "400 V AC".to_owned());
+        assert_eq!(system_voltage("supply_1p", Some(&project)), "230 V AC");
+        assert_eq!(system_voltage("supply_3p_no_n", Some(&project)), "400 V AC");
+        assert_eq!(system_voltage("supply_dc", Some(&project)), "24 V DC");
+        assert_eq!(system_voltage("supply_3p", None), "400 V AC");
+        let us = ("supply_3p", "480 V AC".to_owned());
+        assert_eq!(system_voltage("supply_1p", Some(&us)), "277 V AC");
+    }
+}

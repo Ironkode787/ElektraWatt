@@ -243,6 +243,8 @@ impl Session {
             let mut can_override = false;
             let mut can_reset = false;
             let mut links: Vec<Option<SourceLink>> = Vec::new();
+            // What no supply takes from the value, said once under it, with the way to a supply (doc 08 §14.5 rule 4).
+            let mut unfed: Option<crate::Text> = None;
             for c in &conns {
                 let wires = wires_of(q, *c);
                 let first = wires.first().and_then(|(_, e)| get(e));
@@ -295,6 +297,7 @@ impl Session {
                     if typed {
                         text!("via-colour-no-row")
                     } else {
+                        unfed.get_or_insert_with(|| text!("note-colour-untyped"));
                         text!("via-colour-untyped")
                     }
                 });
@@ -302,15 +305,13 @@ impl Session {
                     // A size set by hand behind a breaker no supply reaches is checked against no rating: said.
                     PropSource::Override(at) if at == c => {
                         can_reset = true;
-                        let unfed = match unrated {
-                            Some(ew_derive::Unrated::UnfedProtection(device)) => {
-                                Some(text!("via-no-supply-upstream", device_tag_text(q, device)))
-                            }
-                            _ => None,
-                        };
-                        let note = super::via_joined(std::iter::once(text!("via-override-cdp")).chain(unfed));
+                        if let Some(ew_derive::Unrated::UnfedProtection(device)) = unrated {
+                            unfed.get_or_insert_with(|| {
+                                text!("note-no-supply-device", device_tag_text(q, device))
+                            });
+                        }
                         Provenance::Overridden {
-                            note: note.unwrap_or_else(|| text!("via-override-cdp")),
+                            note: text!("via-override-cdp"),
                         }
                     }
                     PropSource::Override(at) => {
@@ -333,9 +334,15 @@ impl Session {
                         // device that nothing feeds, no supply, or no protective device upstream.
                         let why = unrated.filter(|_| other.level() < 3).map(|why| match why {
                             ew_derive::Unrated::UnfedProtection(device) => {
-                                text!("via-no-supply-upstream", device_tag_text(q, device))
+                                unfed.get_or_insert_with(|| {
+                                    text!("note-no-supply-device", device_tag_text(q, device))
+                                });
+                                text!("via-no-supply")
                             }
-                            ew_derive::Unrated::NoSupply => text!("via-no-supply"),
+                            ew_derive::Unrated::NoSupply => {
+                                unfed.get_or_insert_with(|| text!("note-no-supply"));
+                                text!("via-no-supply")
+                            }
                             ew_derive::Unrated::NoProtection => text!("via-no-protection"),
                         });
                         Provenance::Derived {
@@ -376,6 +383,13 @@ impl Session {
             });
             if let ([Some(link)], false) = (links.as_slice(), varies) {
                 built.row.source = Some(link.clone());
+            }
+            if let (Some(why), false) = (unfed, varies) {
+                built.row.note = Some(why);
+                let potential = conns
+                    .first()
+                    .and_then(|c| potential_of(q, q.connections().get(*c)?));
+                built.row.link = potential.map(|p| super::potential_rows::supply_link(q, p));
             }
             out.push(built);
         }

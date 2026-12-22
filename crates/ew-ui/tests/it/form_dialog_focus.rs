@@ -360,8 +360,7 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
     checked.insert(check_form(&mut h, "bus.cable", json!({})));
     goto(&mut h, "102");
     dispatch(&mut h, "select.set", json!({ "ids": [wire] }));
-    // Supply comes in here… with an interruption point of folio 103 selected (on 102's 24V, Enter then opens the
-    // supply's potentials panel, whose rows' controls are a fault of their own).
+    // Supply comes in here… with an interruption point of folio 103 selected.
     goto(&mut h, "103");
     let point = h
         .state()

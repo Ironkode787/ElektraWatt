@@ -275,6 +275,9 @@ pub struct SlotValue {
     /// [`link`](SlotValue::link). A value that sets both is reported as [`PageFinding::ConflictingLinks`]
     /// and prints with its item links only.
     pub item_links: Vec<ItemLink>,
+    /// Whether a cross-reference stands left of its point's name, in line with it, and not at its slot (a row of supply
+    /// marks says once where it comes from).
+    pub before_name: bool,
 }
 
 /// The link of one item of a slot text.

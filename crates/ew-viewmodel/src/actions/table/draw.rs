@@ -1404,9 +1404,9 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     )),
     // End.
-    // Supply beside Interruption, what comes in from the mains as supply marks placed in one go.
+    // Supply beside Interruption, what comes in, as supply marks placed in one go.
     keeps_banner(with_params(
-        "system?:enum(@SUPPLY_SYSTEMS), names?:text, location?:text, device?:text",
+        "system?:enum(@SUPPLY_SYSTEMS), names?:text, voltage?:text, conductors?:json, location?:text, device?:text",
         in_canvas(placed(
             place(Group::Connect, 7, CommandSize::Small, Some(key!("bar-supply"))),
             "ew-supply",
@@ -1511,9 +1511,9 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ))),
     )),
-    // Supply comes in here… on the selected interruption points (their right-click menu and Properties).
+    // Supply comes in here… on the selected terminals or interruption points (their right-click menu and Properties).
     keeps_banner(with_params(
-        "location?:text, device?:text, remove?:bool, group?:bool",
+        "system?:enum(@SUPPLY_SYSTEMS), names?:text, voltage?:text, conductors?:json, location?:text, device?:text, remove?:bool, group?:bool",
         in_canvas(with_icon(
             "ew-supply",
             act(
@@ -1521,7 +1521,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 Command,
                 Menu::Draw,
                 &[],
-                ips_selected,
+                supply_places_selected,
                 grp(Group::Connect),
                 |s, p| s.lens_mut::<schematic::State>().act_supply_in(p),
             ),
@@ -2016,31 +2016,31 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.lens_mut::<schematic::State>().act_bus_cable(p),
         ))),
     ),
-    // The supply marks' Potential panel (it opens when marks are placed; Potential… on their right-click menu).
+    // The terminals a missing supply would come in at, with the form (the notice's Supply…, the finding's fix and the
+    // links in Properties), and the notice's cross.
     keeps_banner(with_params(
-        "row?:int, kind?:text, voltage?:text",
-        hidden(in_canvas(with_icon(
-            "ew-potential",
+        "potential?:text",
+        hidden(with_icon(
+            "ew-supply",
             act(
-                "ip.supply_potential",
+                "supply.unfed",
                 Command,
                 Menu::Draw,
                 &[],
-                writable,
+                editable_page,
                 None,
-                |s, p| s.lens_mut::<schematic::State>().act_supply_potential(p),
+                |s, p| s.lens_mut::<schematic::State>().act_supply_unfed(p),
             ),
-        ))),
+        )),
     )),
-    // The panel's Apply, and its Enter, which takes every row (H9) before the canvas's Enter.
-    keeps_banner(in_supply_panel(act(
-        "ip.supply_apply",
-        Command,
+    keeps_banner(hidden(act(
+        "supply.hide_notice",
+        View,
         Menu::Draw,
-        &["Enter"],
-        writable,
+        &[],
+        project_open,
         None,
-        |s, _| s.lens_mut::<schematic::State>().apply_supply_panel(),
+        |s, _| s.lens_mut::<schematic::State>().act_hide_supply_notice(),
     ))),
     // Accept and Decline on the card of a potential reasoned for the selected wire.
     keeps_banner(with_params(

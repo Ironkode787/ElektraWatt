@@ -8,14 +8,18 @@ use std::collections::BTreeSet;
 
 use ew_api::output::{PotentialOffer, Uuid};
 
-use super::supply_potential::SupplyPanel;
-use crate::shell::whole::Area;
+use crate::shell::FormDialog;
 
 /// The fields of the shell that only the schematic area reads and writes (`Areas::schematic`).
 #[derive(Default)]
 pub(crate) struct State {
-    /// The supply marks' Potential panel while it is open (H9).
-    pub(in crate::shell::schematic) supply_panel: Option<SupplyPanel>,
+    /// The supply form whose marks float on the pointer: what the click takes, and where Escape goes back to.
+    pub(in crate::shell::schematic) floating_supply: Option<FormDialog>,
+    /// What the notice of a missing supply names, kept for the project and the revision it was read at.
+    #[allow(clippy::type_complexity)]
+    pub(in crate::shell::schematic) supply_notice: RefCell<Option<((Uuid, u64), Option<(String, usize)>)>>,
+    /// The projects whose notice was closed, until the program closes.
+    pub(in crate::shell::schematic) supply_notice_closed: BTreeSet<Uuid>,
     /// The reasoned potential of the one selected wire, kept for the revision and the wire it was read for.
     #[allow(clippy::type_complexity)]
     pub(in crate::shell::schematic) offer_cache: RefCell<Option<((u64, Uuid), Option<PotentialOffer>)>>,
@@ -26,11 +30,4 @@ pub(crate) struct State {
     pub(in crate::shell::schematic) form_wires: Option<Vec<Uuid>>,
     /// Whether a person set the tick Pre-assembled of the open Cable form: it no longer follows the type.
     pub(in crate::shell::schematic) tick_set: bool,
-}
-
-impl Area<State> {
-    /// Closes the supply marks' Potential panel; whether it was open.
-    pub(in crate::shell) fn close_supply_panel(&mut self) -> bool {
-        self.state_mut().supply_panel.take().is_some()
-    }
 }

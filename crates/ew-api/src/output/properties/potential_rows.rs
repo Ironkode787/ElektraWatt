@@ -13,7 +13,7 @@ use ew_derive::{
     Q, cp_label, fed_from,
 };
 use ew_ids::{Id, Uuid};
-use ew_schema::Function;
+use ew_schema::{Function, PotentialEnv};
 use serde_json::Value;
 
 use super::context::SheetCx;
@@ -68,6 +68,20 @@ fn source_of_name(q: &Q, source: &NameSource) -> Provenance {
     }
 }
 
+/// Supply comes in here… beside a value no supply reaches (doc 08 §14.5 rule 4): the form on the terminals of the devices
+/// no supply reaches, else on those of the potential `p` itself.
+pub(super) fn supply_link(q: &Q, p: PotentialId) -> super::RowLink {
+    let params = if q.get::<ew_derive::UnfedDevices>(()).is_empty() {
+        serde_json::json!({ "potential": id_of_potential(p).to_string() })
+    } else {
+        serde_json::json!({})
+    };
+    super::RowLink {
+        label: text!("note-action-supply-in"),
+        actions: vec![("supply.unfed", params)],
+    }
+}
+
 /// What feeds a potential, in words, and the record that says it.
 fn fed_words(q: &Q, p: PotentialId) -> (crate::Text, Option<SourceLink>) {
     let link = |id: Uuid, row: &str| {
@@ -94,10 +108,12 @@ fn fed_words(q: &Q, p: PotentialId) -> (crate::Text, Option<SourceLink>) {
         }
         Some(FedFrom::Output(cp)) => {
             let tag = tag_of(q, cp.function);
-            let flow = q.get::<PotentialFlow>(p);
-            let volts = flow.as_ref().as_ref().and_then(|e| {
-                let v = e.voltage.as_ref()?.value;
-                Some(voltage_text(v, e.env.as_ref().map(|a| &a.value)))
+            let volts = ew_derive::output_at(q, cp).map(|(v, ac_dc)| {
+                let env = PotentialEnv {
+                    ac_dc,
+                    ..PotentialEnv::default()
+                };
+                voltage_text(v, Some(&env))
             });
             let device = q.functions().get(cp.function).and_then(|f| f.device);
             (
@@ -279,6 +295,12 @@ fn fed_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId]) -> Built {
     });
     if let (RowValue::One { .. }, Some((_, source))) = (&built.row.value, fed.first()) {
         built.row.source.clone_from(source);
+    }
+    // Where nothing feeds it, the way to say what does.
+    if let ([p], [(words, _)]) = (potentials, fed.as_slice())
+        && words.key() == "fed-from-nothing"
+    {
+        built.row.link = Some(supply_link(q, *p));
     }
     built.row.words = fed.into_iter().map(|(words, _)| words).collect();
     if matches!(built.row.value, RowValue::One { .. }) {

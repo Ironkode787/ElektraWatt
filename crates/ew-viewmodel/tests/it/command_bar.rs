@@ -43,8 +43,6 @@ const KEY_ONLY: &[&str] = &[
     // Swap sides: the Terminal button's menu and the canvas menus of terminals (doc 08 §6.3).
     "terminal.swap_sides",
     "strip.unbridge",
-    // The Potential panel's Enter and Apply.
-    "ip.supply_apply",
     "command.run",
     "table.fill_down",
     "table.pattern_fill",

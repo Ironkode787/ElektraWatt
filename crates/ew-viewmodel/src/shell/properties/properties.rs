@@ -420,12 +420,7 @@ impl Area<State> {
         // selected again after it was made on another page. One resolver, so the count and the pane never disagree.
         // A potential lies on no page: it stays shown on each.
         if !self.tools.selection.is_empty()
-            && (made_here
-                || self.canvas_selected() > 0
-                || self
-                    .lens::<crate::shell::schematic::State>()
-                    .potential_picked()
-                    .is_some())
+            && (made_here || self.canvas_selected() > 0 || self.potential_picked().is_some())
         {
             return self.tools.selection.items.clone();
         }

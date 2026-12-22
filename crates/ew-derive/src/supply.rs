@@ -11,7 +11,7 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
 use ew_model::EndpointKey;
-use ew_schema::{ConnectionKind, Device, Function, FunctionKind, PotentialType, TechVal, Unit};
+use ew_schema::{AcDc, ConnectionKind, Device, Function, FunctionKind, PotentialType, TechVal, Unit};
 use ew_units::Dec3;
 
 use crate::flow::{FlowBfs, PotentialFlow};
@@ -38,6 +38,24 @@ pub(crate) fn output_voltage(q: &Q, device: Id<Device>) -> Option<Dec3> {
         TechVal::Quantity(v) if v.unit == Unit::V => Some(v.value),
         _ => None,
     }
+}
+
+/// The voltage in V at the source output `cp`, its device's output voltage, and whether it is AC or DC: DC at a pin of
+/// role L+, L− or M, AC at one of L, a phase or N. `None` where the device states no output voltage.
+pub fn output_at(q: &Q, cp: CpRef) -> Option<(Dec3, Option<AcDc>)> {
+    use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N};
+    let value = output_voltage(q, q.functions().get(cp.function)?.device?)?;
+    let cps = q.get::<FunctionCps>(cp.function);
+    let role = cps
+        .iter()
+        .find(|c| c.idx == cp.idx)
+        .and_then(|c| c.potential_role.as_ref());
+    let ac_dc = match role {
+        Some(LPlus | LMinus | M) => Some(AcDc::Dc),
+        Some(L | L1 | L2 | L3 | N) => Some(AcDc::Ac),
+        _ => None,
+    };
+    Some((value, ac_dc))
 }
 
 /// What feeds a potential (doc 08 §14.4 rule 7).
@@ -118,6 +136,8 @@ pub struct UnfedDevice {
     pub device: Id<Device>,
     /// The potentials at its wired input pins, each once, in pin order.
     pub inputs: Vec<PotentialId>,
+    /// Whether it protects what is behind it (a breaker, a fuse), a source or not.
+    pub protects: bool,
 }
 
 /// `unfed_devices()`: the protective devices and the devices with a source output that have a wire and that no supply
@@ -144,6 +164,7 @@ impl Query for UnfedDevices {
 struct Judged {
     functions: BTreeSet<Id<Function>>,
     source: bool,
+    protects: bool,
 }
 
 fn unfed_devices(q: &Q) -> Vec<UnfedDevice> {
@@ -159,6 +180,7 @@ fn unfed_devices(q: &Q) -> Vec<UnfedDevice> {
             let of = judged.entry(d).or_default();
             of.functions.insert(f);
             of.source |= source;
+            of.protects |= links.protection;
         }
     }
     let mut out: Vec<(Place, UnfedDevice)> = Vec::new();
@@ -193,7 +215,12 @@ fn unfed_devices(q: &Q) -> Vec<UnfedDevice> {
             }
         }
         if wired && takes_input && !fed {
-            out.push((place(q, device, &of.functions), UnfedDevice { device, inputs }));
+            let unfed = UnfedDevice {
+                device,
+                inputs,
+                protects: of.protects,
+            };
+            out.push((place(q, device, &of.functions), unfed));
         }
     }
     out.sort_by(|(a, _), (b, _)| {

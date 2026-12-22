@@ -43,8 +43,7 @@ impl App {
     }
 
     /// The keys of what lies over the window, in order: Escape for an open menu, the collapsed bar's popover, the
-    /// palette, a dialog or a popup, the start-up offer, the first run and the wizard (every key theirs), and the
-    /// Potential panel's ([`App::panel_keys`]); then nothing
+    /// palette, a dialog or a popup, the start-up offer, the first run and the wizard (every key theirs); then nothing
     /// more while a dialog or a popup is open or a text field outside the palette has the focus. `true` when the routing
     /// ends here.
     fn popup_keys(&mut self, ctx: &egui::Context, palette_open: bool, events: &mut Vec<Event>) -> bool {
@@ -118,11 +117,6 @@ impl App {
             }
             return true;
         }
-        // The supply marks' Potential panel's keys come before a focused field's: Enter typed in a voltage applies
-        // every row, as the panel's Apply does.
-        if !overlay && self.panel_keys(ctx, events) {
-            return true;
-        }
         // Save from inside a text field (`file.save`'s chord, Ctrl+S): the field's text is taken first, then Save runs
         // as its button does. A field of Parts' sheet has taken every key as it was typed; a Properties field takes its
         // text as Enter does.
@@ -192,25 +186,6 @@ impl App {
             })
     }
 
-    /// The chords of the supply marks' Potential panel (the keymap's `supply_panel` context) while it is open and no
-    /// menu is: matched before a text field of the panel takes the key. `true` when one matched.
-    fn panel_keys(&mut self, ctx: &egui::Context, events: &mut Vec<Event>) -> bool {
-        if self.shell.supply_panel().is_none() || egui::Popup::is_any_open(ctx) {
-            return false;
-        }
-        let hit = self
-            .bindings
-            .iter()
-            .filter(|b| b.context == Context::SupplyPanel && !b.physical)
-            .find(|b| ctx.input_mut(|i| crate::keys::take_chord(i, &b.shortcut)))
-            .map(|b| b.action);
-        let Some(action) = hit else {
-            return false;
-        };
-        events.push(Event::Action(action, Value::Null));
-        true
-    }
-
     /// The keys a pane keeps before the shortcuts: Escape with a Properties editor or a field open in place
     /// (Enter too for the latter), Escape as `ui.dismiss`, the history panel's row keys, and Apply's keys for an open
     /// parts import card. `true` when the routing ends here.
@@ -264,11 +239,11 @@ impl App {
     }
 
     /// The context of the focus among the keymap's contexts ([`ew_viewmodel::keymap::key_contexts`]): the first that is
-    /// not a panel's (the symbol editor's drawing is a canvas); the global one where the focus has none.
+    /// not the symbol editor's (its drawing is a canvas); the global one where the focus has none.
     fn key_context(&self) -> Context {
         ew_viewmodel::keymap::key_contexts(&self.shell)
             .into_iter()
-            .find(|c| !matches!(c, Context::SupplyPanel | Context::SymbolEditor))
+            .find(|c| *c != Context::SymbolEditor)
             .unwrap_or(Context::Global)
     }
 

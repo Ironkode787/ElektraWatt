@@ -287,7 +287,8 @@ pub use structure::{
     structure_order, structure_parent, structure_without_mount, would_print_location,
 };
 pub use supply::{
-    FedFrom, UnfedDevice, UnfedDevices, fed_from, is_return, source_output, supply_marks, supply_origin,
+    FedFrom, UnfedDevice, UnfedDevices, fed_from, is_return, output_at, source_output, supply_marks,
+    supply_origin,
 };
 pub use tag::{
     DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource,

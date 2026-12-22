@@ -119,19 +119,15 @@ fn supply_comes_in_here_marks_the_points_and_their_findings_go() {
     menu(&mut d, at[0], "Supply comes in here");
     assert_eq!(d.shell_mut().selection().items.len(), 2, "both points");
     assert!(d.shell_mut().dialog().is_some(), "its form");
-    let steps = d.shell_mut().recorded_commands().len();
     d.input(&click(d.find("Apply").expect("Apply")));
     d.settle();
-    let shell = d.shell_mut();
-    assert_eq!(shell.recorded_commands().len(), steps + 1, "one step");
-    assert_eq!(shell.recorded_commands().last().unwrap().cmd, "ip.supply_in");
     let t = tables(&mut d);
     assert!(t.reps.iter().filter_map(|r| r.ip.as_ref()).all(|ip| ip.external));
     let after = findings(&mut d);
     assert!(!has(&after, "EW-CORE-051"), "{after:?}");
     // The points' reference stands clear of their wires, which leave the tail and turn down under the arrow.
     assert!(!has(&after, "EW-CORE-070"), "{after:?}");
-    // Undo brings the findings back.
+    // One undo brings the findings back, the potentials of the form with it.
     d.input(&key("escape"));
     d.input(&key("ctrl+z"));
     d.settle();
@@ -139,18 +135,19 @@ fn supply_comes_in_here_marks_the_points_and_their_findings_go() {
     d.input(&key("ctrl+y"));
     d.settle();
     assert!(!has(&findings(&mut d), "EW-CORE-051"));
-    // Where it comes from can be changed: Where the supply comes from… on a marked point shows the place
-    // and device it comes from now, and Apply with another place moves it there.
+    // Where it comes from can be changed: the same form on a marked point shows the place and device it comes from
+    // now, and Apply with another place moves it there.
     let at = points(&mut d, &pixel);
     d.input(&key("escape"));
     d.settle();
-    menu(&mut d, at[0], "Where the supply comes from");
+    menu(&mut d, at[0], "Supply comes in here");
     let place = match d.shell_mut().dialog() {
-        Some(ew_viewmodel::shell::Dialog::Form(f)) => f.fields[0].value.clone(),
+        Some(ew_viewmodel::shell::Dialog::Form(f)) => {
+            let place = f.fields.iter().find(|f| f.name == "location");
+            place.expect("where it comes from").value.clone()
+        }
         other => panic!("the form: {other:?}"),
     };
-    let shown_before = d.shell_mut().supply_in_item().map(|i| i.label);
-    assert_eq!(shown_before.as_deref(), Some("Where the supply comes from…"));
     d.shell_mut().set_form_field("location", "MCC2");
     d.input(&click(d.find("Apply").expect("Apply")));
     d.settle();
@@ -158,9 +155,11 @@ fn supply_comes_in_here_marks_the_points_and_their_findings_go() {
         !place.is_empty() && place != "MCC2",
         "the place it came from: {place}"
     );
-    assert_eq!(
-        d.shell_mut().recorded_commands().last().unwrap().params["location"],
-        json!("MCC2")
+    assert!(
+        d.shell_mut()
+            .recorded_commands()
+            .iter()
+            .any(|c| c.cmd == "ip.supply_in" && c.params["location"] == json!("MCC2"))
     );
     // Remove the supply mark on one marked point, clicked alone, takes it off that point.
     d.input(&key("escape"));
@@ -215,8 +214,6 @@ fn supply_points_that_stand_together_print_their_place_once() {
         shell.dispatch("ip.supply_in", &json!({"location": "Supply", "device": "-X0"})),
         Outcome::Done
     );
-    // The marks' Potential panel (H9): Not now.
-    assert_eq!(shell.dispatch("ui.dismiss", &json!({})), Outcome::Done);
     d.input(&Input::Hover { at: (4, 4) });
     d.settle();
     let printed = |d: &mut Driver| {
@@ -286,234 +283,9 @@ fn supply_points_that_stand_together_print_their_place_once() {
     d.shell_mut().shutdown();
 }
 
-/// Supply marks placed in one go ask what comes in. Three points L1, N and PE drawn with the Interruption tool, N
-/// defined as the neutral first; Supply comes in here… on all three opens the Potential panel at them with a row per
-/// mark whose potential has no type yet (L1 and PE: N continues its potential and is not asked), pre-filled from the
-/// names. A voltage typed in the L1 row and Enter define both potentials in one undo step; Potential… on the marks'
-/// right-click menu shows what they carry now. Escape on a fresh mark places it without a potential.
-#[test]
-fn supply_marks_placed_in_one_go_ask_their_potential() {
-    use ew_viewmodel::shell::Outcome;
-    let tmp = Tmp::new();
-    let mut d = new_project(&tmp);
-    d.input(&click(d.find("Interruption").unwrap()));
-    d.settle();
-    for (name, y) in [("L1", 400), ("N", 460), ("PE", 520)] {
-        crate::wires_and_cables::fill(&mut d, "Interruption point name", name);
-        d.input(&Input::Hover { at: (900, y) });
-        d.settle();
-        d.input(&click((900, y)));
-        d.settle();
-    }
-    d.input(&key("escape"));
-    d.settle();
-    let reps: Vec<(i64, String)> = {
-        let mut r: Vec<_> = tables(&mut d)
-            .reps
-            .iter()
-            .filter(|r| r.ip.is_some())
-            .map(|r| (r.pos.1, r.id.to_string()))
-            .collect();
-        r.sort();
-        r
-    };
-    assert_eq!(reps.len(), 3, "three points");
-    let shell = d.shell_mut();
-    // N is the neutral already.
-    assert_eq!(
-        shell.dispatch("select.set", &json!({ "ids": [reps[1].1] })),
-        Outcome::Done
-    );
-    crate::support::say_potential(shell, &[("name", "N"), ("ptype", "N")]);
-    let ids: Vec<&String> = reps.iter().map(|(_, id)| id).collect();
-    assert_eq!(
-        shell.dispatch("select.set", &json!({ "ids": ids })),
-        Outcome::Done
-    );
-    assert_eq!(
-        shell.dispatch("ip.supply_in", &json!({"location": "Supply", "device": "-X0"})),
-        Outcome::Done
-    );
-    d.settle();
-    let rows = |d: &mut Driver| -> Vec<(String, String, String)> {
-        d.shell_mut()
-            .supply_panel()
-            .map(|p| {
-                p.rows
-                    .iter()
-                    .map(|r| (r.name.clone(), r.kind.clone(), r.voltage.clone()))
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
-    assert_eq!(
-        rows(&mut d),
-        vec![
-            ("L1".to_owned(), "l1".to_owned(), String::new()),
-            ("PE".to_owned(), "pe".to_owned(), String::new()),
-        ],
-        "the panel asks for the marks whose potential has no type, pre-filled from their names"
-    );
-    d.input(&Input::Hover { at: (4, 4) });
-    d.settle();
-    assert!(d.find("Not now").is_some(), "the panel is shown");
-    // A voltage the row does not take keeps the panel open with its refusal, which follows a language switch while it
-    // is on show (it was kept in English).
-    let shell = d.shell_mut();
-    let _ = shell.dispatch("ip.supply_potential", &json!({"row": 0, "voltage": "lots"}));
-    let _ = shell.dispatch("ip.supply_apply", &json!({}));
-    assert_eq!(
-        shell.dispatch("view.language", &json!({"value": "nl"})),
-        Outcome::Done
-    );
-    let dutch = shell.supply_panel().and_then(|p| p.error_words());
-    assert_eq!(
-        shell.dispatch("view.language", &json!({"value": "en"})),
-        Outcome::Done
-    );
-    assert_eq!(
-        dutch.as_deref(),
-        Some("L1: “lots” is geen spanning; typ die als 24 V DC, 230 V AC of 24.")
-    );
-    // A voltage typed in the L1 row, then Enter.
-    assert_eq!(
-        d.shell_mut()
-            .dispatch("ip.supply_potential", &json!({"row": 0, "voltage": "230 V AC"})),
-        Outcome::Done
-    );
-    let steps = d.shell_mut().recorded_commands().len();
-    d.input(&key("enter"));
-    d.settle();
-    assert!(d.shell_mut().supply_panel().is_none(), "Enter closes the panel");
-    let defined: Vec<_> = d.shell_mut().recorded_commands()[steps..]
-        .iter()
-        .map(|c| (c.cmd.clone(), c.params["name"].clone(), c.params["ptype"].clone()))
-        .collect();
-    assert_eq!(
-        defined,
-        vec![
-            ("potential.define".to_owned(), json!("L1"), json!("l1")),
-            ("potential.define".to_owned(), json!("PE"), json!("pe")),
-        ]
-    );
-    assert_eq!(
-        d.shell_mut().recorded_commands()[steps].params["env"],
-        json!({"ac_dc": "ac"})
-    );
-    // Potential… on the marks' right-click menu shows what they carry now.
-    let shell = d.shell_mut();
-    assert_eq!(
-        shell.dispatch("select.set", &json!({ "ids": [reps[0].1] })),
-        Outcome::Done
-    );
-    assert_eq!(
-        shell.supply_potential_item().map(|i| i.label).as_deref(),
-        Some("Potential…")
-    );
-    assert_eq!(shell.dispatch("ip.supply_potential", &json!({})), Outcome::Done);
-    assert_eq!(
-        rows(&mut d),
-        vec![("L1".to_owned(), "l1".to_owned(), "230 V AC".to_owned())]
-    );
-    // Escape closes it and changes nothing.
-    let steps = d.shell_mut().recorded_commands().len();
-    d.input(&key("escape"));
-    d.settle();
-    assert!(d.shell_mut().supply_panel().is_none());
-    assert_eq!(d.shell_mut().recorded_commands().len(), steps);
-    // One undo takes both definitions back: L1's row is its name's again.
-    assert_eq!(d.shell_mut().dispatch("edit.undo", &json!({})), Outcome::Done);
-    assert_eq!(
-        d.shell_mut().dispatch("ip.supply_potential", &json!({})),
-        Outcome::Done
-    );
-    assert_eq!(rows(&mut d)[0], ("L1".to_owned(), "l1".to_owned(), String::new()));
-    d.shell_mut().shutdown();
-}
-
-/// The Potential panel stands at marks of the page it opened on, as the project stood: an Undo closes it, so
-/// does a change of page; and an Enter after the marks were deleted defines nothing and says so in words, never "the
-/// device".
-#[test]
-fn the_potential_panel_closes_on_undo_and_on_a_page_change() {
-    use ew_viewmodel::shell::Outcome;
-    let tmp = Tmp::new();
-    let mut d = new_project(&tmp);
-    d.input(&click(d.find("Interruption").unwrap()));
-    d.settle();
-    for (name, y) in [("L1", 400), ("PE", 460)] {
-        crate::wires_and_cables::fill(&mut d, "Interruption point name", name);
-        d.input(&Input::Hover { at: (900, y) });
-        d.settle();
-        d.input(&click((900, y)));
-        d.settle();
-    }
-    d.input(&key("escape"));
-    d.settle();
-    let ids: Vec<String> = tables(&mut d)
-        .reps
-        .iter()
-        .filter(|r| r.ip.is_some())
-        .map(|r| r.id.to_string())
-        .collect();
-    let shell = d.shell_mut();
-    assert_eq!(
-        shell.dispatch("select.set", &json!({ "ids": ids })),
-        Outcome::Done
-    );
-    let supply = json!({"location": "Supply", "device": "-X0"});
-    assert_eq!(shell.dispatch("ip.supply_in", &supply), Outcome::Done);
-    assert!(shell.supply_panel().is_some(), "the panel asks");
-    // An Undo takes the marks back: the panel goes with them.
-    assert_eq!(shell.dispatch("edit.undo", &json!({})), Outcome::Done);
-    assert!(shell.supply_panel().is_none(), "Undo closes the panel");
-    assert_eq!(shell.dispatch("edit.redo", &json!({})), Outcome::Done);
-    assert_eq!(
-        shell.dispatch("select.set", &json!({ "ids": ids })),
-        Outcome::Done
-    );
-    assert_eq!(shell.dispatch("ip.supply_potential", &json!({})), Outcome::Done);
-    assert!(shell.supply_panel().is_some(), "Potential… opens it again");
-    // Another page shown: the panel goes.
-    let page = json!({"folio": "2", "type": "multi_line", "title": ""});
-    assert_eq!(shell.dispatch("page.new", &page), Outcome::Done);
-    d.settle();
-    assert!(
-        d.shell_mut().supply_panel().is_none(),
-        "a page change closes the panel"
-    );
-    // The marks deleted under the open panel: Enter defines nothing and names no device.
-    let shell = d.shell_mut();
-    let _ = shell.dispatch("page.goto", &json!({"folio": "1"}));
-    assert_eq!(
-        shell.dispatch("select.set", &json!({ "ids": ids })),
-        Outcome::Done
-    );
-    assert_eq!(shell.dispatch("ip.supply_potential", &json!({})), Outcome::Done);
-    let rev = shell.revision();
-    d.input(&key("delete"));
-    d.settle();
-    let shell = d.shell_mut();
-    if shell.revision() == rev {
-        let _ = shell.dispatch("preview.apply", &json!({}));
-    }
-    assert_ne!(shell.revision(), rev, "the marks are deleted");
-    assert!(
-        shell.supply_panel().is_some(),
-        "the panel stands over the deleted marks"
-    );
-    let out = shell.dispatch("ip.supply_apply", &json!({}));
-    assert_eq!(
-        out,
-        Outcome::refused(ew_viewmodel::key!("reason-supply-potential-gone"))
-    );
-    assert!(shell.supply_panel().is_none(), "and it closes");
-    d.shell_mut().shutdown();
-}
-
 /// Supply on the Draw tab asks what comes in, the marks
-/// float as one group, and the click places them as supply marks from the place typed, one under the other, in one
-/// undo step; their Potential panel opens with a row per mark.
+/// float as one group, and the click places them as supply marks from the place typed, one under the other, with their
+/// potentials in one undo step; nothing is asked after it.
 #[test]
 fn supply_on_the_draw_tab_places_the_marks_of_what_comes_in() {
     use ew_viewmodel::shell::Outcome;
@@ -555,18 +327,14 @@ fn supply_on_the_draw_tab_places_the_marks_of_what_comes_in() {
         marks.iter().all(|(_, _, e)| *e),
         "all marked as where the supply comes in"
     );
-    let rows: Vec<String> = d
-        .shell_mut()
-        .supply_panel()
-        .map(|p| p.rows.iter().map(|r| r.kind.clone()).collect())
-        .unwrap_or_default();
-    assert_eq!(
-        rows,
-        ["l1", "l2", "l3", "n", "pe"],
-        "the Potential panel, filled in from the names"
-    );
+    assert!(d.shell_mut().dialog().is_none(), "nothing is asked");
+    assert_eq!(d.shell_mut().tool().name(), "select");
+    let defined = |d: &mut Driver, cmd: &str| {
+        let all = d.shell_mut().recorded_commands();
+        all.iter().filter(|c| c.cmd == cmd).count()
+    };
+    assert_eq!(defined(&mut d, "potential.define"), 5, "each with its potential");
     // One undo takes the whole group back.
-    assert_eq!(d.shell_mut().dispatch("ui.dismiss", &json!({})), Outcome::Done);
     assert_eq!(d.shell_mut().dispatch("edit.undo", &json!({})), Outcome::Done);
     d.settle();
     assert!(
@@ -584,7 +352,7 @@ fn the_supply_forms_names_field_comes_with_own() {
     let mut d = new_project(&tmp);
     d.input(&click(d.find("Supply").expect("Supply on the Draw tab")));
     d.settle();
-    let names = "Names, one per conductor";
+    let names = "Names";
     assert!(!d.texts().iter().any(|t| t == names), "not for single phase");
     // The list's choice as the window sends it, then a frame drawn.
     let choose = |d: &mut Driver, system: &str| {
@@ -600,17 +368,17 @@ fn the_supply_forms_names_field_comes_with_own() {
     d.shell_mut().shutdown();
 }
 
-/// Marks of one group that stand in a row each print where they come
-/// from; before, the middle one printed nothing and seemed to come from nowhere. The Potential panel lists 0 V near
-/// the top, where a person finds it without scrolling.
+/// Marks of one group that stand in a row print where they come from once, left of the first mark's name (doc 08 §14.3
+/// rule 3). The form lists 0 V near the top, where a person finds it without scrolling, and names its cells by their
+/// column and row for a screen reader.
 #[test]
-fn supply_marks_in_a_row_each_print_where_they_come_from() {
+fn supply_marks_in_a_row_print_where_they_come_from_once() {
     use ew_viewmodel::shell::Outcome;
     let tmp = Tmp::new();
     let mut d = new_project(&tmp);
     d.input(&click(d.find("Interruption").unwrap()));
     d.settle();
-    for (name, x) in [("L1", 800), ("N", 1000), ("PE", 1200)] {
+    for (name, x) in [("L1", 800), ("N", 880), ("PE", 960)] {
         crate::wires_and_cables::fill(&mut d, "Interruption point name", name);
         d.input(&Input::Hover { at: (x, 400) });
         d.settle();
@@ -631,72 +399,31 @@ fn supply_marks_in_a_row_each_print_where_they_come_from() {
         shell.dispatch("select.set", &json!({ "ids": ips })),
         Outcome::Done
     );
-    assert_eq!(
-        shell.dispatch("ip.supply_in", &json!({"location": "Mains", "device": "-X0"})),
-        Outcome::Done
-    );
-    let kinds: Vec<String> = shell.supply_kinds().into_iter().map(|(w, _)| w).collect();
+    assert_eq!(shell.dispatch("ip.supply_in", &json!({})), Outcome::Done);
+    let Some(ew_viewmodel::shell::Dialog::Form(form)) = shell.dialog() else {
+        panic!("the form");
+    };
+    let kinds: Vec<String> = (form.table.as_ref().expect("the conductors").lists.iter().flatten())
+        .map(|(w, _)| w.clone())
+        .collect();
     let m = kinds.iter().position(|w| w == "m").expect("0 V in the list");
     assert!(m <= 9, "0 V near the top: {kinds:?}");
-    assert_eq!(shell.dispatch("ui.dismiss", &json!({})), Outcome::Done);
     d.input(&Input::Hover { at: (4, 4) });
     d.settle();
-    let printed = crate::own_parts::page_texts(&mut d)
-        .iter()
+    let labels: Vec<String> = d.labels().into_iter().map(|(l, _)| l).collect();
+    for cell in ["Name, L1", "Conductor, L1", "Voltage, L1"] {
+        assert!(labels.iter().any(|l| l == cell), "{cell} in {labels:?}");
+    }
+    d.shell_mut().set_form_field("location", "Mains");
+    d.input(&key("enter"));
+    d.settle();
+    d.input(&Input::Hover { at: (4, 4) });
+    d.settle();
+    let printed: Vec<String> = crate::own_parts::page_texts(&mut d)
+        .into_iter()
         .filter(|t| t.contains("-X0"))
-        .count();
-    assert_eq!(printed, 3, "each mark of the row prints where it comes from");
+        .collect();
+    assert_eq!(printed, ["+Mains / -X0"], "the row prints where it comes from once");
     d.shell_mut().shutdown();
 }
 
-/// A persona's way through the Potential panel: a voltage typed into its field and Enter. Enter is the panel's
-/// Apply (`ip.supply_apply`) even while the field has the keys, so the panel takes every row and closes; it only left
-/// the field when the panel's keys came after a focused field's.
-#[test]
-fn enter_typed_in_a_voltage_field_applies_the_panel() {
-    use ew_viewmodel::shell::Outcome;
-    let tmp = Tmp::new();
-    let mut d = new_project(&tmp);
-    d.input(&click(d.find("Interruption").unwrap()));
-    d.settle();
-    for (name, y) in [("L1", 400), ("PE", 460)] {
-        crate::wires_and_cables::fill(&mut d, "Interruption point name", name);
-        d.input(&Input::Hover { at: (900, y) });
-        d.settle();
-        d.input(&click((900, y)));
-        d.settle();
-    }
-    d.input(&key("escape"));
-    d.settle();
-    let ids: Vec<String> = tables(&mut d)
-        .reps
-        .iter()
-        .filter(|r| r.ip.is_some())
-        .map(|r| r.id.to_string())
-        .collect();
-    let shell = d.shell_mut();
-    assert_eq!(
-        shell.dispatch("select.set", &json!({ "ids": ids })),
-        Outcome::Done
-    );
-    assert_eq!(
-        shell.dispatch("ip.supply_in", &json!({"location": "Supply", "device": "-X0"})),
-        Outcome::Done
-    );
-    d.settle();
-    d.input(&Input::Hover { at: (4, 4) });
-    d.settle();
-    assert!(d.shell_mut().supply_panel().is_some(), "the panel asks");
-    let steps = d.shell_mut().recorded_commands().len();
-    crate::wires_and_cables::fill(&mut d, "Voltage, L1", "230 V AC");
-    assert!(
-        d.shell_mut().supply_panel().is_none(),
-        "Enter in the field applies the panel"
-    );
-    assert!(
-        d.shell_mut().recorded_commands()[steps..]
-            .iter()
-            .any(|c| c.cmd == "potential.define" && c.params["name"] == json!("L1")),
-        "L1 is defined"
-    );
-}

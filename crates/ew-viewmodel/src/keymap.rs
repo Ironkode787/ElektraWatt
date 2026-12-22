@@ -281,7 +281,6 @@ pub fn context_word(context: Context) -> &'static str {
         Context::Navigator => "navigator",
         Context::Properties => "properties",
         Context::Find => "find",
-        Context::SupplyPanel => "supply_panel",
         Context::SymbolEditor => "symbol_editor",
     }
 }
@@ -294,15 +293,14 @@ pub fn context_of_word(word: &str) -> Option<Context> {
         Context::Navigator,
         Context::Properties,
         Context::Find,
-        Context::SupplyPanel,
         Context::SymbolEditor,
     ]
     .into_iter()
     .find(|c| context_word(*c) == word)
 }
 
-/// The contexts whose bindings take a key press now, the first first on a tie of modifiers: the supply marks' panel
-/// while it is open, the symbol editor while it shows (with the canvas's keys it takes,
+/// The contexts whose bindings take a key press now, the first first on a tie of modifiers: the symbol
+/// editor while it shows (with the canvas's keys it takes,
 /// [`context_takes`]), else the focus's context, then the global one. A screen that covers the window (Parts, the
 /// start page, the first run, the wizard) gives no pane's context: the shell's focus stays on the page or the
 /// navigator it covers, whose keys (R, Delete, Tab) would act on what is not on show. Nor does a pane of the project
@@ -310,9 +308,6 @@ pub fn context_of_word(word: &str) -> Option<Context> {
 pub fn key_contexts(shell: &crate::shell::Whole) -> Vec<Context> {
     use crate::shell::{Focus, Screen};
     let mut out = Vec::new();
-    if shell.supply_panel().is_some() {
-        out.push(Context::SupplyPanel);
-    }
     if shell.symbol_editor().is_some() {
         // The drawing's keys are the drawing's: with the keyboard on its panels, its command bar or the status bar
         // (F6), a letter does not choose a tool.
@@ -656,7 +651,6 @@ fn context_phrase(context: Context) -> &'static str {
         Context::Navigator => key!("keymap-in-navigator"),
         Context::Properties => key!("keymap-in-properties"),
         Context::Find => key!("keymap-in-find"),
-        Context::SupplyPanel => key!("keymap-in-supply-panel"),
         Context::SymbolEditor => key!("keymap-in-symbol-editor"),
     })
 }
@@ -669,7 +663,6 @@ pub fn context_label(context: Context) -> &'static str {
         Context::Navigator => key!("keymap-context-navigator"),
         Context::Properties => key!("keymap-context-properties"),
         Context::Find => key!("keymap-context-find"),
-        Context::SupplyPanel => key!("keymap-context-supply-panel"),
         Context::SymbolEditor => key!("keymap-context-symbol-editor"),
     })
 }

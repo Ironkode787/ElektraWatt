@@ -276,7 +276,7 @@ impl PropertiesPane {
                 self.filter_open = false;
             }
             let links: Vec<ew_viewmodel::actions::ActionItem> =
-                [shell.supply_in_item(), shell.text_style_link()]
+                [shell.supply_in_link(), shell.text_style_link()]
                     .into_iter()
                     .flatten()
                     .collect();
@@ -621,7 +621,11 @@ impl PropertiesPane {
         let header = is_header(section, row);
         let value = row_value(section, row);
         let reason = read_only_reason(sheet, section, row);
-        let chip = if header {
+        // A row that says under its value why no supply sizes or colours it says it there, not in a tooltip as well.
+        let said = row.note.is_some()
+            && ew_viewmodel::properties::provenance_tone(&row.provenance)
+                == ew_viewmodel::properties::ProvenanceTone::Warning;
+        let chip = if header || said {
             String::new()
         } else {
             chip_text(&row.provenance)
@@ -1080,9 +1084,10 @@ impl PropertiesPane {
                 p.tone,
                 egui::pos2(area.right() - t.space_icon - reserve, area.center().y),
             );
-            child
-                .interact(chip_rect, p.group_id.with("chip"), Sense::hover())
-                .tip(p.chip);
+            let chip = child.interact(chip_rect, p.group_id.with("chip"), Sense::hover());
+            if !p.chip.is_empty() {
+                chip.tip(p.chip);
+            }
         }
         area
     }
@@ -1396,7 +1401,7 @@ impl PropertiesPane {
         // under it.
         let long = (cut || (prose.is_none() && value.chars().count() > MAX_SHOWN)).then(|| value.to_owned());
         let tip = if on_chip {
-            Some(p.chip.to_owned())
+            Some(p.chip.to_owned()).filter(|c| !c.is_empty())
         } else if link {
             // The canvas link's hint: "Click or F: go to -201U7", the key from the keymap.
             Some(ew_viewmodel::status::follow_hint(shell, value, "props.follow"))

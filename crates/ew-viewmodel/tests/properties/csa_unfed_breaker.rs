@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A wire behind a breaker that nothing feeds takes no size from the breaker's rating, since no circuit leads to it
-//! (doc 08 §4.2); its Cross-section row says so, naming the breaker, where it said only "profile"; and so does a wire
-//! no supply reaches or no protective device stands before.
+//! (doc 08 §4.2); its Cross-section row says so under the value, naming the breaker, with the way to the supply form
+//! (doc 08 §14.5 rule 4), where it said only "profile"; and so does a wire no supply reaches. A wire before any
+//! protective device says that.
 
 use crate::common;
 
@@ -25,6 +26,14 @@ fn csa_via(shell: &ew_viewmodel::shell::ShellModel) -> ew_viewmodel::ew_api::Tex
         Provenance::Derived { via } => via.clone(),
         other => panic!("{other:?}"),
     }
+}
+
+/// What the row `path` of the wire selected says under its value, with the action of its link.
+fn said(shell: &ew_viewmodel::shell::ShellModel, path: &str) -> Option<(String, &'static str)> {
+    let sheet = shell.property_grid().sheet().expect("a sheet");
+    let (_, row) = find_row(sheet, path)?;
+    let action = row.link.as_ref().and_then(|l| l.actions.first()).map(|a| a.0);
+    Some((row.note.as_ref()?.english().to_owned(), action.unwrap_or_default()))
 }
 
 /// The Cross-section rows' texts of every wire of the page shown, where they are derived.
@@ -75,11 +84,8 @@ fn a_wire_no_protective_device_sizes_says_why_at_its_size() {
     done(&mut shell, "edit.delete_selection", json!({}));
     let unfed = page_vias(&mut shell)
         .into_iter()
-        .find(|v| {
-            v.english()
-                .ends_with("no supply found upstream, so no protective device sizes it")
-        })
-        .expect("a wire behind the breaker that does not end on it");
+        .find(|v| v.english().ends_with("no supply"))
+        .expect("a wire behind the breaker");
     assert_eq!(
         ew_viewmodel::properties::chip_word(&Provenance::Derived { via: unfed }),
         "no supply"
@@ -141,13 +147,18 @@ fn a_built_in_colour_of_a_potential_without_a_type_says_it_has_none() {
         .iter()
         .find(|(w, _)| w == "no type")
         .unwrap_or_else(|| panic!("a colour said for want of a type: {colours:?}"));
-    assert!(
-        untyped
-            .1
-            .contains("its potential has no type, as no supply and no definition of it names one"),
-        "{}",
-        untyped.1
-    );
+    assert_eq!(untyped.1, "computed · no type");
+    // The reason stands under the colour, with the way to the supply form.
+    let wires: Vec<String> = tables(&shell).connections.iter().map(|c| c.id.to_string()).collect();
+    let told = wires.iter().any(|id| {
+        done(&mut shell, "select.set", json!({"ids": [id]}));
+        said(&shell, "connection/derived.colour")
+            == Some((
+                "The potential has no type, so this is the default colour.".to_owned(),
+                "supply.unfed",
+            ))
+    });
+    assert!(told);
     shell.shutdown();
 }
 
@@ -220,13 +231,11 @@ fn a_wire_behind_an_unfed_breaker_says_why_its_rating_is_not_used() {
     done(&mut shell, "edit.delete_selection", json!({}));
     done(&mut shell, "select.set", json!({"refs": [W29]}));
     let via = csa_via(&shell);
-    assert!(
-        via.english()
-            .ends_with("no supply found upstream of -102F1, so its rating is not used"),
-        "{via}",
-        via = via.english()
-    );
-    // The row's chip says it where it shows, the whole text on hover.
+    let told = Some((
+        "No supply reaches -102F1, so its rating does not size this wire.".to_owned(),
+        "supply.unfed",
+    ));
+    assert_eq!(said(&shell, "connection/derived.csa"), told);
     assert_eq!(
         ew_viewmodel::properties::chip_word(&Provenance::Derived { via }),
         "no supply"
@@ -239,18 +248,6 @@ fn a_wire_behind_an_unfed_breaker_says_why_its_rating_is_not_used() {
         json!({"cmd": "fields.set", "params": {"kind": "connection", "targets": [wire],
             "path": "overrides.csa", "value": "0.5"}}),
     );
-    let sheet = shell.property_grid().sheet().expect("a sheet");
-    let row = find_row(sheet, "connection/derived.csa")
-        .expect("the Cross-section row")
-        .1;
-    match &row.provenance {
-        Provenance::Overridden { note } => assert!(
-            note.english()
-                .ends_with("no supply found upstream of -102F1, so its rating is not used"),
-            "{note}",
-            note = note.english()
-        ),
-        other => panic!("{other:?}"),
-    }
+    assert_eq!(said(&shell, "connection/derived.csa"), told);
     shell.shutdown();
 }

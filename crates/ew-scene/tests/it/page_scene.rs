@@ -117,6 +117,7 @@ fn view() -> PageView {
                     text: "-X2".into(),
                     link: Some(Destination::Representation(Uuid::from_u128(0x11))),
                     item_links: Vec::new(),
+                    before_name: false,
                 }],
                 terminals: Vec::new(),
                 pins: Vec::new(),
@@ -131,12 +132,14 @@ fn view() -> PageView {
                         text: "-X1".into(),
                         link: None,
                         item_links: Vec::new(),
+                        before_name: false,
                     },
                     SlotValue {
                         slot: 1,
                         text: String::new(),
                         link: None,
                         item_links: Vec::new(),
+                        before_name: false,
                     },
                 ],
                 terminals: Vec::new(),
@@ -338,6 +341,7 @@ fn a_texts_box_in_ticks_does_not_depend_on_where_its_symbol_stands() {
         text: text.into(),
         link: None,
         item_links: Vec::new(),
+        before_name: false,
     };
     let draft_at = |k: i64| {
         let mut r = (*rep(0x11, 0xF1, t.id, 0, 20, "r0")).clone();
@@ -573,6 +577,7 @@ fn a_text_with_several_items_carries_one_link_per_item_over_its_own_span() {
             link(first..first + "3-B2".len(), 0x71),
             link(second..second + "106-G3".len(), 0x72),
         ],
+        before_name: false,
     }];
     let labels = page_display_list(&v, Layer::Labels, bundled(), builtin());
     // The text itself carries no link; each item has an invisible box with its own.
@@ -624,6 +629,7 @@ fn a_whole_text_link_and_item_links_are_exclusive() {
             range: 0..4,
             dest: dest(0x71),
         }],
+        before_name: false,
     }];
     let labels = page_display_list(&v, Layer::Labels, bundled(), builtin());
     let notes: Vec<&PageFinding> = labels

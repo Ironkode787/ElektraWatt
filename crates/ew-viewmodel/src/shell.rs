@@ -103,6 +103,8 @@ mod said;
 mod potentials;
 // The typed readers of the selection.
 mod selected;
+// What the form What comes in here holds and how it fills itself.
+mod supply_rows;
 // The entries a cylinder sensor's menus and rows offer.
 mod sensor_menu;
 // What a placing draws after its first box: a card's further shares, a valve terminal's further parts.
@@ -153,7 +155,6 @@ pub use revision_state::RevisionStep;
 pub use row_ops::NavRename;
 pub use schematic::bond::BOND_KINDS;
 pub use schematic::drawing::TextPopup;
-pub use schematic::supply_potential::{SupplyPanel, SupplyRow};
 pub use tools::SnapIndicator;
 
 /// Who drives the shell: the window or the headless runner. They share `dispatch`; the modes differ only where a
@@ -1622,9 +1623,6 @@ impl Whole {
 impl Whole {
     pub(crate) fn open_dialog(&mut self, dialog: Dialog) -> Outcome {
         self.palette = None;
-        // A modal dialog leaves the supply marks' Potential panel as Escape does (the marks stay without a
-        // potential), so one Escape later closes the dialog and no panel hides behind it.
-        self.lens_mut::<schematic::State>().close_supply_panel();
         self.dialog_gen += 1;
         self.dialog = Some(dialog);
         Outcome::Done
@@ -1746,9 +1744,7 @@ impl Whole {
                 self.tools.overlay = crate::tools::Overlay::default();
                 self.tools.preview = None;
                 // A box armed before the step that names records the step took away ends at the end of the dispatch
-                // (`after_commit`); so does the supply marks' Potential panel, whose marks the step may have
-                // taken.
-                self.lens_mut::<schematic::State>().close_supply_panel();
+                // (`after_commit`).
                 // Undo and Redo show the page the step changed.
                 let pages = first.map(|i| self.step_pages(i, drew.clone()));
                 self.crossed_step(crossed.zip(pages));
@@ -1771,11 +1767,6 @@ impl Whole {
     /// a tool other than Select is replaced by Select and Select's selection is cleared. A banner has a button of its
     /// own, [`Whole::dismiss_banner`].
     pub(crate) fn act_dismiss(&mut self) -> Outcome {
-        // Escape in the supply marks' Potential panel places the marks without a potential (H9). A modal dialog
-        // stands over the panel, so Escape closes the dialog first (doc 16a §6.29).
-        if self.dialog.is_none() && self.lens_mut::<schematic::State>().close_supply_panel() {
-            return Outcome::Done;
-        }
         // Escape in Parts with nothing over it is its way back (doc 07 §5.2), which asks first while the part has
         // changes not saved; on the company-standard wizard it is its Close (doc 16 §9.2).
         if self.dialog.is_none() && self.palette().is_none() {

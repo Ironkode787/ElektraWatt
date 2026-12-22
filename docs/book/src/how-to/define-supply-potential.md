@@ -37,11 +37,18 @@ potential is electrical: on a fluid port (an air supply's) it is greyed out too,
 
 ## The supply that comes in
 
-Points marked with **Supply comes in here…** (L1, N, PE from another drawing) ask for their potential as soon as they
-are marked: a panel at the marks has a row per mark, its kind of conductor and its voltage already filled in from the
-name where the name tells it. Correct what is wrong and press Enter: each mark's potential is defined, named as the
-mark, in one step. Escape leaves them without a potential. **Potential…** on a mark's right-click menu opens the panel
-again later.
+The supply (L1, N, PE from another drawing) gets its potentials in the form that places it, **What comes in here**:
+
+1. Select the terminals where it comes in, right-click and choose **Supply comes in here…**. Without a terminal, choose
+   **Draw ▸ Supply…**.
+2. Check **What comes in**, the **Voltage** and the row of each conductor. They are filled in already, from the
+   terminals' names and the project's supply voltage.
+3. Press Enter. Each terminal gets its mark with a wire, and each mark its potential, in one step to undo. Without
+   terminals the marks follow the pointer: click where they come in.
+
+Until a supply is drawn, a line above the tools under the page says which breaker or fuse none reaches, since such a
+device gives its wires no size yet. Its button **Supply…** opens the form at the terminals that lead there. The same
+form changes marks that stand: select them and choose **Supply comes in here…** again.
 
 ## Accept a reasoned potential
 

@@ -538,7 +538,6 @@ impl CanvasHost {
         );
         self.context_menu(&response, shell, canvas, group, events);
         Self::potential_offer(&response, shell, canvas, group, events);
-        Self::supply_panel(&response, shell, canvas, group, events);
         Self::list_foot(&response, shell, canvas, group, events);
         Self::divider_note(&response, shell, canvas);
         // A text of the one selected symbol can be grabbed and dragged on its own (doc 06 §2.5).

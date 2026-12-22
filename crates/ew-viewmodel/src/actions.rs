@@ -259,8 +259,6 @@ pub enum Context {
     Properties,
     /// While the find pane has the focus.
     Find,
-    /// While the supply marks' Potential panel is open over the canvas, before the focus's own keys.
-    SupplyPanel,
     /// While the symbol editor shows: its drawing takes the canvas's keys of its tools, of what acts on its
     /// selection and of its context menu ([`crate::shell::symbol_document::TOOL_KEYS`],
     /// [`crate::shell::symbol_document::EDIT_KEYS`], [`crate::shell::symbol_document::MENU_KEY`]).
@@ -670,11 +668,6 @@ const fn in_properties(mut a: ActionMeta) -> ActionMeta {
 
 const fn in_find(mut a: ActionMeta) -> ActionMeta {
     a.context = Context::Find;
-    a
-}
-
-const fn in_supply_panel(mut a: ActionMeta) -> ActionMeta {
-    a.context = Context::SupplyPanel;
     a
 }
 

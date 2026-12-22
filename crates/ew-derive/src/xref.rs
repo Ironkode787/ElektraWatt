@@ -646,6 +646,8 @@ pub struct XrefText {
     pub text: String,
     /// The shown items in text order.
     pub links: Vec<XrefLink>,
+    /// Whether it stands left of its point's name, for a row of supply marks, and not by the name.
+    pub before_name: bool,
 }
 
 /// `xref_text(rep)`: the printed cross-reference of a representation (ARCH §6.4, initial policy Memo).
@@ -676,18 +678,18 @@ impl Query for XrefTextOf {
         let targets = &relation.targets;
         let (rendered, shown) = match &relation.kind {
             XrefKind::None | XrefKind::InOwnBox => (Rendered::default(), Vec::new()),
-            // A group of points prints where it comes from once, at its last point.
-            XrefKind::External(e) => (
-                Rendered {
-                    text: if grouped_before_last(q, *key, *e) {
-                        String::new()
-                    } else {
-                        external_text(q, *e)
+            // A group of points prints where it comes from once.
+            XrefKind::External(e) => {
+                let at = origin_at(q, *key, *e);
+                return Arc::new(XrefText {
+                    text: match at {
+                        OriginAt::Elsewhere => String::new(),
+                        OriginAt::ByName | OriginAt::BeforeName => external_text(q, *e),
                     },
-                    items: Vec::new(),
-                },
-                Vec::new(),
-            ),
+                    links: Vec::new(),
+                    before_name: at == OriginAt::BeforeName,
+                });
+            }
             XrefKind::Ip { .. } => cx.list(&settings.ip, targets),
             XrefKind::AuxToMain => cx.list(&settings.aux_to_main, targets),
             XrefKind::MainToAux => {
@@ -703,6 +705,7 @@ impl Query for XrefTextOf {
         Arc::new(XrefText {
             links: links(&rendered, &shown),
             text: rendered.text,
+            before_name: false,
         })
     }
 }
@@ -880,11 +883,24 @@ fn contact_rows(cx: &TextCx<'_>, targets: &[XrefTarget]) -> XrefText {
     out
 }
 
-/// Whether the external point drawn by `rep` stands in a group (`IpSpec::group`) of points of the reference `e` on its
-/// page and another of them is drawn below it in its column (within 1 mm sideways): a column of points prints its
-/// place once, under its last point. Points of a group that stand side by side each print their own (in a
-/// row the place stood under the first and the last point only, and the middle one seemed to come from nowhere).
-fn grouped_before_last(q: &Q, rep: Id<Representation>, e: Id<ExternalRef>) -> bool {
+/// Where a marked point prints the place it comes from.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum OriginAt {
+    /// By its name, as every external point.
+    ByName,
+    /// Left of its name: the first of a row, for the whole row.
+    BeforeName,
+    /// Not: another of its group prints it.
+    Elsewhere,
+}
+
+/// How far a neighbour of a row of marks stands at most: a terminal's pitch with a long name beside it.
+const ROW_REACH: ew_units::Nm = ew_units::Nm(30_000_000);
+
+/// Where the external point drawn by `rep` prints its place, once per group (`IpSpec::group`) of points of the reference
+/// `e` that stand together on a page (doc 08 §14.3 rule 3): a column of points (within 1 mm sideways) under its last
+/// point; a row, level or in steps, left of its first.
+fn origin_at(q: &Q, rep: Id<Representation>, e: Id<ExternalRef>) -> OriginAt {
     let group_of = |r: &Representation| {
         let f = q.functions().get(*r.functions.first()?)?;
         match &f.kind {
@@ -893,18 +909,31 @@ fn grouped_before_last(q: &Q, rep: Id<Representation>, e: Id<ExternalRef>) -> bo
         }
     };
     let Some(me) = q.reps().get(rep) else {
-        return false;
+        return OriginAt::ByName;
     };
     let Some(group) = group_of(me) else {
-        return false;
+        return OriginAt::ByName;
     };
-    q.reps().iter().any(|(id, r)| {
-        id != rep
-            && r.page == me.page
-            && group_of(r) == Some(group)
-            && (r.pos.x - me.pos.x).abs() <= ew_units::Nm(1_000_000)
-            && r.pos.y > me.pos.y
-    })
+    let mates: Vec<(ew_units::Nm, ew_units::Nm)> = (q.reps().iter())
+        .filter(|(id, r)| *id != rep && r.page == me.page && group_of(r) == Some(group))
+        .map(|(_, r)| (r.pos.x - me.pos.x, r.pos.y - me.pos.y))
+        .collect();
+    let in_column = |dx: ew_units::Nm| dx.abs() <= ew_units::Nm(1_000_000);
+    if mates.iter().any(|(dx, _)| in_column(*dx)) {
+        let below = |(dx, dy): &(ew_units::Nm, ew_units::Nm)| in_column(*dx) && *dy > ew_units::Nm::ZERO;
+        return if mates.iter().any(below) {
+            OriginAt::Elsewhere
+        } else {
+            OriginAt::ByName
+        };
+    }
+    // A row's marks stand level, or each two steps farther out than the one before.
+    let mut row = (mates.iter()).filter(|(dx, dy)| dx.abs() <= ROW_REACH && dy.abs().0 <= 2 * dx.abs().0);
+    match row.clone().any(|(dx, _)| *dx < ew_units::Nm::ZERO) {
+        true => OriginAt::Elsewhere,
+        false if row.next().is_some() => OriginAt::BeforeName,
+        false => OriginAt::ByName,
+    }
 }
 
 /// The printed external target (FR-XRF-012, doc 06 §3.5): the parts the reference holds, "+J-E-206 / JE-N1000-03",

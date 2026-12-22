@@ -162,13 +162,13 @@ impl Whole {
             out.extend(self.menu_item("strip.unbridge"));
             out.extend(self.menu_item("terminal.swap_sides"));
             out.extend(self.menu_item("terminals.spacing"));
+            out.extend(self.lens::<schematic::State>().supply_in_item());
             return out;
         }
         let [(e, kind)] = kinds.as_slice() else {
             // Several interruption points: Supply comes in here… for them all.
             out.extend(self.lens::<schematic::State>().supply_in_item());
             out.extend(self.lens::<schematic::State>().supply_remove_item());
-            out.extend(self.lens::<schematic::State>().supply_potential_item());
             out.extend(self.lens::<schematic::State>().supply_group_item());
             // Arrange and route the symbols selected (docs/design/06a-drafting.md §7.1).
             if kinds.iter().any(|(_, k)| *k == EntityKind::Rep) {
@@ -357,7 +357,6 @@ impl Whole {
     fn ip_fits(&self, rep: &TableRep, out: &mut Vec<ActionItem>) {
         out.extend(self.lens::<schematic::State>().supply_in_item());
         out.extend(self.lens::<schematic::State>().supply_remove_item());
-        out.extend(self.lens::<schematic::State>().supply_potential_item());
         out.extend(self.lens::<schematic::State>().supply_group_item());
         let external = rep.ip.as_ref().is_some_and(|ip| ip.external);
         match self.rep_link(rep).filter(|_| !external) {
@@ -427,6 +426,7 @@ impl Whole {
         out.extend(self.menu_item("terminal.swap_sides"));
         let label = strings::text(key!("canvas-edit-strip")).to_owned();
         out.extend(self.aimed("strip.edit", json!({}), label));
+        out.extend(self.lens::<schematic::State>().supply_in_item());
         if self.lens::<schematic::State>().potential_point().is_ok() {
             out.extend(self.menu_item("potential.show"));
         }

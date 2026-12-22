@@ -437,6 +437,7 @@ impl Area<State> {
             matches!(&row.value, RowValue::One { json: Value::String(v), .. } if v == text.trim());
         if shown.as_deref().map(str::trim) == Some(text.trim()) || same_value {
             self.property_grid.edit = None;
+            self.property_grid.choices = None;
             self.property_grid.error = None;
             return Outcome::Done;
         }

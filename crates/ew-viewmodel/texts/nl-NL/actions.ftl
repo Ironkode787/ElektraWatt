@@ -286,13 +286,12 @@ action-ip-name-hint = Enter of Tab beëindigt de naam en geeft de toetsen terug 
 action-ip-external = Externe verwijzing
 action-ip-continue-on = Voortzetten op pagina…
 action-ip-supply-in = Voeding komt hier binnen…
-# H9: het paneel Potentiaal van de voedingsmarkeringen: een rij per geplaatste markering, met geleider en spanning.
-action-ip-supply-potential = Potentiaal…
-action-ip-supply-apply = Potentialen toepassen
 action-ui-app-menu = App-menu
 action-ui-context-menu = Contextmenu
-# Supply on the Draw tab: what comes in from the mains, placed as supply marks in one go.
+# Supply on the Draw tab: what comes in, placed as supply marks in one go.
 action-supply-place = Voeding…
+action-supply-unfed = Voeding…
+action-supply-hide-notice = De melding van een ontbrekende voeding verbergen
 action-ip-arrange-selected = Onderbrekingspunten schikken
 action-box-grip = Een greep van een black box verplaatsen
 action-box-add-cp = Aansluiting toevoegen
@@ -781,7 +780,6 @@ keymap-in-canvas = in het tekenvlak
 keymap-in-navigator = in de navigator
 keymap-in-properties = in Eigenschappen
 keymap-in-find = in Zoeken
-keymap-in-supply-panel = in het paneel Potentiaal
 keymap-in-symbol-editor = op een tekening in Artikelen
 keymap-none = Geen actie komt overeen met de zoekopdracht.
 keymap-context-global = Overal
@@ -789,7 +787,6 @@ keymap-context-canvas = Tekenvlak
 keymap-context-navigator = Navigator
 keymap-context-properties = Eigenschappen
 keymap-context-find = Zoeken
-keymap-context-supply-panel = Paneel Potentiaal
 keymap-context-symbol-editor = Tekening
 action-macros-value = Een waarde typen voor de variabele van de macrokaart
 action-revision-approve = Revisie goedkeuren…

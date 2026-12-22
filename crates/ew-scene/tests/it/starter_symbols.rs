@@ -1462,6 +1462,7 @@ fn no_text_of_a_symbol_crosses_a_stub_of_its_connection_points() {
                 text: sample_text(&def.text_slots[k].kind, def, fndef),
                 link: None,
                 item_links: Vec::new(),
+                before_name: false,
             })
             .collect();
         let arrangements =

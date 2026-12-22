@@ -467,7 +467,7 @@ fn potential_from_the_menu_the_context_menu_and_the_palette() {
     // The same place now changes the definition: nobody is told that there is one.
     say(&mut shell, "ptype", "L+");
     say(&mut shell, "voltage", "24 V DC");
-    assert_eq!(shown(&shell, "potential_def/ptype"), "l_plus");
+    assert_eq!(shown(&shell, "potential_def/ptype"), "L+");
     assert_eq!(shown(&shell, "potential_def/voltage"), "24 V DC");
     let why = failed(
         &mut shell,
@@ -627,6 +627,9 @@ fn a_changed_voltage_says_what_the_wires_became() {
     assert!(said[0].starts_with("0V: "), "{said:?}");
     assert!(said[0].contains("wires changed from"), "{said:?}");
     assert!(said[0].contains("WH"), "{said:?}");
+    // What feeds it is the power supply as it is, whatever voltage is typed.
+    let fed = shown(&shell, "potential_def/derived.fed_from");
+    assert!(fed.ends_with("output 24 V DC"), "{fed}");
     say(&mut shell, "voltage", "");
     let back: Vec<String> = toasts(&shell)
         .into_iter()

@@ -2241,7 +2241,12 @@ impl Rule for NoSupply {
             )
             .arg("devices", named(shown, more))
             .arg("more", counted(more))
-            .arg("count", one_or_many(unfed.len())),
+            .arg("count", one_or_many(unfed.len()))
+            .with_fix(QuickFix {
+                label: text!("fix-say-supply"),
+                command: "supply.unfed".to_owned(),
+                params: serde_json::json!({}),
+            }),
         ]
     }
 }

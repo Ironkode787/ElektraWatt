@@ -639,7 +639,7 @@ derivation profiles keep wire numbers and properties byte-identical across EW re
    excluded from machine export (FR-CHK-017).
 6. **Wires to an external connection point** print the external target as their From end ("+J-E-206 /
    JE-N1000-03 (L)"). They are field wiring and are excluded from machine export by default.
-   A placed point becomes one by Supply comes in here… (`ip.supply_in`): the supply that
+   A placed point becomes one by the form What comes in here (`ip.supply_in`, [§14.2](08-supply-potentials.md#142-what-comes-in-here-one-form)): the supply that
    enters a drawing set by interruption points (L1, L2, L3, N, PE from another drawing) is an external reference, no
    flag of its own. One transaction makes the location node where the project lacks one of that code, the reference
    (reused for the same location and device), sets every point's `ip.external`, and the supply's

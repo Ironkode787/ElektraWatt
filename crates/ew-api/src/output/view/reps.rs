@@ -347,6 +347,7 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
     let bus = ew_derive::is_bus_symbol(def);
     for (i, slot) in def.text_slots.iter().enumerate() {
         let mut item_links = Vec::new();
+        let mut before_name = false;
         let text = match &slot.kind {
             SlotKind::Tag => match (&f, device) {
                 (Some(f), _) if matches!(f.kind, FunctionKind::Ip(_)) => None,
@@ -452,6 +453,7 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
                         dest: Destination::Representation(l.rep.as_uuid()),
                     })
                     .collect();
+                before_name = x.before_name;
                 Some(x.text.clone())
             }
             // A bus symbol's compartment prints its interface's address (doc 10 §2.7).
@@ -496,6 +498,7 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
                 text,
                 link: None,
                 item_links,
+                before_name,
             });
         }
     }

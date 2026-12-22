@@ -1,66 +1,88 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Supply comes in here… (`ip.supply_in`): the selected interruption points are where the supply enters the
-//! drawing set from another one (L1, L2, L3, N, PE from another drawing). The supply that comes in is an external
-//! reference: the action's form proposes where it comes from (the project supply's origin, else a location named
-//! after the supply) and the device there (the feeder's strip), a field left empty being not known (an address alone,
-//! or a far end not known: signals from another cabinet), and Apply is one `ip.supply_in`: the location node
-//! where the project lacks it, the reference, the points' `ip.external`, and the supply's origin where it has none.
-//! The points then print what an external point prints, and pair with nothing, so the unpaired point's finding is
-//! gone. On points that all have the mark it is Where the supply comes from…, whose form shows where they come from
-//! now and moves them to the place and device typed, with Remove the supply mark beside it in the right-click
-//! menu, which takes the mark off.
+//! Supply comes in here… (`ip.supply_in`, doc 08 §14.2): the terminals or the interruption points selected are where the
+//! supply enters the drawing set. The form ([`super::supply_form`]) says what comes in, per conductor its name, type and
+//! voltage, and where it comes from (the project supply's origin, else a location named after the supply; the device
+//! there, else the feeder's strip), a place or device left empty being not known: signals from another cabinet by their
+//! address alone. On terminals it places a mark at each; on points it marks them, or changes the marks that stand. A
+//! marked point prints what an external point prints and pairs with nothing. Remove the supply mark, beside it in the
+//! menu, takes the marks off.
+//!
+//! `supply.unfed` opens the same form on the terminals a missing supply would come in at (doc 08 §14.5 rule 3).
 
-use ew_api::AnyCommand;
 use ew_api::commands::MarkSupplyIn;
-use ew_api::output::{Id, Uuid};
+use ew_api::output::{Id, TableRep, Uuid};
+use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
 
 use super::State;
+use super::supply_form::SupplyEnd;
 use crate::actions::ActionItem;
 use crate::key;
-use crate::shell::whole::Area;
-use crate::shell::{Dialog, FormDialog, FormField, Mode, Outcome, flag};
+use crate::shell::supply_rows::SUPPLY_IN;
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Dialog, FormDialog, Mode, Outcome, failed, flag, string_param};
 use crate::strings;
-use crate::tools::{EntityKind, selection_kinds};
-
-/// The action.
-const SUPPLY_IN: &str = "ip.supply_in";
+use crate::tools::{EntityKind, SelectionChange, selection_kinds};
 
 impl Area<State> {
+    /// The selected symbols where they are all terminals of a strip or all interruption points; `None` for anything else
+    /// or nothing. A terminal selected by its record, as in Terminal strips, counts by its symbol on the page shown.
+    pub(super) fn selected_supply_reps(&self) -> Option<Vec<TableRep>> {
+        let t = &self.canvas()?.page().tables;
+        let kinds = selection_kinds(&self.tools.selection, t);
+        if kinds.is_empty() {
+            let terminals = self
+                .selected_terminals()
+                .filter(|n| n.len() == self.tools.selection.items.len())?;
+            let drawn = |f: Uuid| {
+                t.reps
+                    .iter()
+                    .find(|r| r.terminal && r.functions.first() == Some(&f))
+            };
+            return terminals.iter().map(|(f, _)| drawn(*f).cloned()).collect();
+        }
+        let mut reps = Vec::new();
+        for (e, kind) in kinds {
+            if kind != EntityKind::Rep {
+                return None;
+            }
+            reps.push(t.reps.iter().find(|r| r.id == e.0)?.clone());
+        }
+        let all = |of: fn(&TableRep) -> bool| reps.iter().all(of);
+        (!reps.is_empty() && (all(|r| r.ip.is_some()) || all(|r| r.terminal))).then_some(reps)
+    }
+
+    /// Whether such symbols are selected.
+    pub(crate) fn supply_places_selected(&self) -> bool {
+        self.selected_supply_reps().is_some()
+    }
+
     /// The selected interruption points of the page shown (their functions) and whether every one has the supply
     /// mark already; `None` when the selection holds anything else or nothing.
     pub(super) fn selected_supply_points(&self) -> Option<(Vec<Uuid>, bool)> {
-        let c = self.canvas()?;
-        let t = &c.page().tables;
-        let kinds = selection_kinds(&self.tools.selection, t);
-        if kinds.is_empty() {
-            return None;
-        }
-        let mut points = Vec::new();
+        let reps = self.selected_supply_reps()?;
         let mut marked = true;
-        for (e, kind) in &kinds {
-            if *kind != EntityKind::Rep {
-                return None;
-            }
-            let rep = t.reps.iter().find(|r| r.id == e.0)?;
+        let mut points = Vec::new();
+        for rep in &reps {
             marked &= rep.ip.as_ref()?.external;
             points.push(*rep.functions.first()?);
         }
         Some((points, marked))
     }
 
-    /// Supply comes in here…, or Where the supply comes from… on points that all have the mark (its form shows where
-    /// it comes from now, to change it), for the selected interruption points (the right-click menu's first
-    /// entry for a point, and its Properties link); `None` for any other selection.
+    /// Supply comes in here… for the selected terminals or interruption points (their right-click menu); `None` for any other selection.
     pub fn supply_in_item(&self) -> Option<ActionItem> {
-        let (_, marked) = self.selected_supply_points()?;
-        let mut item = self.menu_item(SUPPLY_IN)?;
-        if marked {
-            item.label = strings::text(key!("supply-in-change")).to_owned();
-        }
-        Some(item)
+        self.selected_supply_reps()?;
+        self.menu_item(SUPPLY_IN)
+    }
+
+    /// [`Self::supply_in_item`] in the head of Properties, for interruption points: a terminal's Properties are about
+    /// the terminal, and its wire has the link where no supply reaches it.
+    pub fn supply_in_link(&self) -> Option<ActionItem> {
+        self.selected_supply_points()?;
+        self.supply_in_item()
     }
 
     /// Remove the supply mark, for selected interruption points that all have it (the right-click menu's entry after
@@ -91,9 +113,10 @@ impl Area<State> {
         Some(item)
     }
 
-    /// The form's proposals: where the project supply's origin is, when it names one, else a location named after
-    /// the supply; and the device there, the origin's, else the feeder's terminal strip.
-    pub(super) fn supply_in_proposal(&self) -> (String, String) {
+    /// The form's proposals: where the marks `marks` come from when that is one place, to change it; else where the
+    /// project supply's origin is, when it names one, else a location named after the supply; and the device there, the
+    /// origin's, else the feeder's terminal strip.
+    pub(super) fn supply_in_proposal(&self, marks: &[Uuid]) -> (String, String) {
         let proposal = || {
             (
                 strings::text(key!("supply-in-location-proposal")).to_owned(),
@@ -103,9 +126,7 @@ impl Area<State> {
         let Some(project) = &self.project else {
             return proposal();
         };
-        // Points that come from one place already show it, to change it.
-        let points = self.selected_supply_points().map(|(p, _)| p).unwrap_or_default();
-        if let Some(now) = project.session.supply_source(&points) {
+        if let Some(now) = project.session.supply_source(marks) {
             return now;
         }
         let q = project.session.query();
@@ -135,75 +156,98 @@ impl Area<State> {
         }
     }
 
-    /// `ip.supply_in {location?, device?, remove?}` (see the module documentation). In the window without `location`
-    /// and `device` its form opens with the proposals; headless a field not given takes its proposal. A field given
-    /// empty is not known (doc 06 §3.5): the device alone is an address, neither is a far end not known. A selection of anything but
-    /// interruption points is refused in words.
+    /// `ip.supply_in {system?, names?, voltage?, conductors?, location?, device?, remove?, group?}` (see the module
+    /// documentation). In the window without a field its form opens; otherwise a field not given takes what the form
+    /// would show. A selection of anything but terminals or interruption points is refused in words.
     pub(crate) fn act_supply_in(&mut self, p: &Map<String, Value>) -> Outcome {
-        let Some((points, _)) = self.selected_supply_points() else {
-            return Outcome::refused(key!("reason-supply-in-select"));
-        };
-        let remove = flag(p, "remove");
-        // Group these supply points, or take them out of their group.
-        if let Some(join) = p.get("group").and_then(Value::as_bool) {
-            let cmd = MarkSupplyIn {
+        let points = self.selected_supply_points().map(|(p, _)| p).unwrap_or_default();
+        let (remove, group) = (flag(p, "remove"), p.get("group").and_then(Value::as_bool));
+        if remove || group.is_some() {
+            if points.is_empty() {
+                return Outcome::refused(key!("reason-supply-in-points"));
+            }
+            return self.commit_from_host(&MarkSupplyIn {
                 points: points.iter().copied().map(Id::from_uuid).collect(),
                 location: None,
                 device: None,
-                remove: false,
-                group: Some(join),
-            };
-            return self.commit_from_host(&cmd);
+                remove,
+                group,
+            });
         }
-        // A field given empty (or null) is not known (doc 06 §3.5: an address alone, or a far end not known); a field
-        // not given takes the proposal.
-        let given = |name: &str| {
-            p.get(name).map(|v| {
-                v.as_str()
-                    .map(str::trim)
-                    .filter(|t| !t.is_empty())
-                    .map(str::to_owned)
-            })
+        let ends = match self.supply_ends() {
+            Ok(ends) => ends,
+            Err(reason) => return Outcome::Refused { reason },
         };
-        let (mut location, mut device) = (given("location"), given("device"));
-        if !remove && (location.is_none() || device.is_none()) {
-            let (place, feeder) = self.supply_in_proposal();
-            if self.mode == Mode::Gui && !self.in_form_of(SUPPLY_IN) {
-                let field = |name: &'static str, label_key, value: String| FormField {
-                    label: None,
-                    name: name.into(),
-                    label_key,
-                    choices: &crate::shell::choices::NONE,
-                    options: Vec::new(),
-                    value,
-                };
-                let dialog = FormDialog {
-                    action: SUPPLY_IN,
-                    title_key: key!("supply-in-title"),
-                    ok_key: key!("dialog-apply"),
-                    fields: vec![
-                        field("location", key!("supply-in-location"), place),
-                        field("device", key!("supply-in-device"), feeder),
-                    ],
-                    error: None,
-                    table: None,
-                };
-                return self.open_dialog(Dialog::Form(dialog));
-            }
-            location = location.or(Some(Some(place)));
-            device = device.or(Some(Some(feeder)));
-        }
-        let mut params = json!({
-            "points": points.iter().map(Uuid::to_string).collect::<Vec<_>>(),
-            "remove": remove,
-        });
-        if !remove {
-            params["location"] = Value::from(location.flatten());
-            params["device"] = Value::from(device.flatten());
-        }
-        // The place and the device are what the form's fields hold: the engine reads and refuses them.
-        let cmd = AnyCommand::named::<MarkSupplyIn>(params);
-        let out = self.commit_from_host(&cmd);
+        let form = match self.supply_form_given(SUPPLY_IN, &ends, p) {
+            Ok(Some(form)) => form,
+            Ok(None) => return Outcome::Done,
+            Err(out) => return out,
+        };
+        let out = self.take_supply_ends(&form, &ends, &points);
         self.form_done(SUPPLY_IN, out)
+    }
+
+    /// The form of `action` as it is answered: the open one, or one with what `p` gives; `None` where it opens now.
+    pub(super) fn supply_form_given(
+        &mut self,
+        action: &'static str,
+        ends: &[SupplyEnd],
+        p: &Map<String, Value>,
+    ) -> Result<Option<FormDialog>, Outcome> {
+        if let Some(Dialog::Form(open)) = &self.dialog
+            && open.action == action
+        {
+            return Ok(Some(open.clone()));
+        }
+        let mut form = self.supply_form(action, ends);
+        if p.is_empty() && self.mode == Mode::Gui {
+            let _ = self.open_dialog(Dialog::Form(form));
+            return Ok(None);
+        }
+        self.give_supply_form(&mut form, p)?;
+        Ok(Some(form))
+    }
+
+    /// `supply.unfed {potential?}` (Supply… of the notice, the finding's fix, the link under a wire's size and on Fed
+    /// from): selects the terminals the missing supply would come in at, on their page, and opens the form on them; with
+    /// no such terminal the marks float.
+    pub(crate) fn act_supply_unfed(&mut self, p: &Map<String, Value>) -> Outcome {
+        let potential = match string_param(p, "potential").map(|t| t.map(str::parse::<Uuid>)) {
+            Ok(None) => None,
+            Ok(Some(Ok(id))) => Some(id),
+            Ok(Some(Err(_))) => return failed(key!("error-bad-param"), &["potential"]),
+            Err(out) => return out,
+        };
+        let Some((page, terminals)) = self.project_session().and_then(|s| s.unfed_terminals(potential))
+        else {
+            return run_handler!(self, "supply.place", &Map::new());
+        };
+        let _ = run_handler!(self, "tool.select", &Map::new());
+        let folio = (self.page_rows().iter())
+            .find(|r| r.id == page)
+            .map(|r| r.folio.clone());
+        if self.canvas().is_none_or(|c| c.page().tables.page != page)
+            && let Some(folio) = folio
+        {
+            let out = run_handler!(
+                self,
+                "page.goto",
+                &Map::from_iter([("folio".to_owned(), Value::from(folio))])
+            );
+            if out != Outcome::Done {
+                return out;
+            }
+            self.sync_views();
+        }
+        let symbols = self.canvas().map(|c| {
+            let t = &c.page().tables;
+            let of = |f: &Uuid| t.reps.iter().find(|r| r.functions.first() == Some(f));
+            terminals.iter().filter_map(of).map(|r| EntityRef(r.id)).collect()
+        });
+        let change = SelectionChange::Replace(symbols.unwrap_or_default());
+        if self.tools.selection.apply(&change) {
+            self.announce_selection();
+        }
+        run_handler!(self, "ip.supply_in", &Map::new())
     }
 }

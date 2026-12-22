@@ -70,6 +70,12 @@
 {"action":"tool.mirror_y","params":{}}
 {"action":"canvas.activate","params":{"alt":true}}
 {"action":"ui.dismiss","params":{}}
+{"action":"cursor.set","params":{"x_mm":93.294,"y_mm":25.447}}
+{"action":"tool.place","params":{}}
+{"action":"place.pick","params":{"designation":"PE2","strip":"-X1011","part":"EW-GEN-TRM-2"}}
+{"action":"tool.mirror_y","params":{}}
+{"action":"canvas.activate","params":{"alt":true}}
+{"action":"ui.dismiss","params":{}}
 {"action":"cursor.set","params":{"x_mm":54.152,"y_mm":67.199}}
 {"action":"tool.place","params":{}}
 {"action":"place.pick","params":{"part":"EW-GEN-MCB-3"}}
@@ -226,7 +232,7 @@
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"-101F2:N#1"}}
 {"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-X1011:PE/a"}}
+{"action":"cursor.set","params":{"pin":"-X1011:PE2/a"}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"-101G1:PE"}}
 {"action":"canvas.activate","params":{}}
@@ -275,21 +281,10 @@
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
 {"action":"page.goto","params":{"folio":"101"}}
-{"action":"potential.show","params":{"at":"-X1011:L1/a"}}
-{"action":"props.set","params":{"row":"potential_def/name","value":"L1"}}
-{"action":"props.set","params":{"row":"potential_def/voltage","value":"400 V AC"}}
-{"action":"potential.show","params":{"at":"-X1011:L2/a"}}
-{"action":"props.set","params":{"row":"potential_def/name","value":"L2"}}
-{"action":"props.set","params":{"row":"potential_def/voltage","value":"400 V AC"}}
-{"action":"potential.show","params":{"at":"-X1011:L3/a"}}
-{"action":"props.set","params":{"row":"potential_def/name","value":"L3"}}
-{"action":"props.set","params":{"row":"potential_def/voltage","value":"400 V AC"}}
-{"action":"potential.show","params":{"at":"-X1011:N/a"}}
-{"action":"props.set","params":{"row":"potential_def/name","value":"N"}}
-{"action":"props.set","params":{"row":"potential_def/ptype","value":"N"}}
-{"action":"potential.show","params":{"at":"-X1011:PE/a"}}
-{"action":"props.set","params":{"row":"potential_def/name","value":"PE"}}
-{"action":"props.set","params":{"row":"potential_def/ptype","value":"PE"}}
+{"action":"select.set","params":{"refs":["tag:-X1011:PE","tag:-X1011:PE2"]}}
+{"action":"strip.bridge","params":{}}
+{"action":"select.set","params":{"refs":["tag:-X1011:L1","tag:-X1011:L2","tag:-X1011:L3","tag:-X1011:N","tag:-X1011:PE"]}}
+{"action":"ip.supply_in","params":{"system":"supply_3p","voltage":"400 V AC","location":"","device":""}}
 {"action":"potential.show","params":{"at":"-101G1:+2"}}
 {"action":"props.set","params":{"row":"potential_def/name","value":"24V"}}
 {"action":"props.set","params":{"row":"potential_def/ptype","value":"L+"}}

@@ -63,6 +63,9 @@ use crate::page::{
 use crate::symbol;
 use crate::ticks::Ticks;
 
+/// The gap between a row's place of origin and the first mark's name.
+const BEFORE_NAME: Nm = Nm(1_500_000);
+
 /// A text of the labels layer before it prints.
 #[derive(Clone, Debug)]
 pub(crate) struct Text {
@@ -875,6 +878,9 @@ impl Builder<'_> {
                 .get(&rep.id.as_uuid())
                 .is_some_and(|f| f.role == Some(Role::SensorMark));
             let first_label = ctx.page.labels.len();
+            // The mark's name, for the reference that stands left of it (a symbol that sets the name after the reference
+            // keeps the reference at its slot).
+            let mut name_box: Option<Rect> = None;
             for value in values {
                 let Some(slot) = def.text_slots.get(usize::from(value.slot)) else {
                     continue;
@@ -917,6 +923,21 @@ impl Builder<'_> {
                     of_mark: false,
                     printer: None,
                 };
+                let text = match name_box.filter(|_| value.before_name && !moved && !turned) {
+                    Some(name) => Text {
+                        at: Pt2::new(
+                            name.min().x - BEFORE_NAME,
+                            Nm((name.min().y.0 + name.max().y.0) / 2),
+                        ),
+                        align: Align::MiddleRight,
+                        first_line: false,
+                        ..text
+                    },
+                    None => text,
+                };
+                if matches!(slot.kind, SlotKind::FunctionText) {
+                    name_box = self.box_of(&text);
+                }
                 let record = Slot {
                     rep: rep.id.as_uuid(),
                     slot: value.slot,

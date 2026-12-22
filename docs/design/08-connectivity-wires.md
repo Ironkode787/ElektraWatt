@@ -423,7 +423,7 @@ potential_flow(potential):                              // memo per potential; t
   typed from the list, a potential named 0V and a 0 V carried in by an interruption point named 0V are earthed alike.
   A 0 V point is also a definition or an interruption point whose name's head (the part
   before a dash with something after it, spaces aside) is `0V`, `0VDC`, `M` or `L-` (`0VDC-6`, `0 V DC`; the supply
-  marks' panel proposes the kind M for such a name): an imported supply whose pins say nothing, its 0 V named by its
+  form proposes the kind M for such a name): an imported supply whose pins say nothing, its 0 V named by its
   mark, stays 0 V when it is earthed. And the rule follows the potential over the page links: the derived
   `zero_volt_ips` holds every interruption point whose net, joined without the connections to earth points, holds a
   0 V point, or reaches one through the pairs of interruption points, net by net and page by page; such a point is a
@@ -670,8 +670,8 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
     PVC-insulated copper, 40 °C"; its link goes to the protecting device's Parts row.
   - *What a draughtsman is told.* The protecting device is found by the flow from a supply, so where no rating sizes
     a wire whose size comes from below level 3, its Cross-section row says why at the size (`unrated`): chip "no
-    supply" with "no supply found upstream of -101F1, so its rating is not used" where it ends on a rated protective
-    device that no supply reaches, else "no supply found upstream, so no protective device sizes it", or chip "no
+    supply" with the sentence and the link of [§14.5](08-supply-potentials.md#145-while-no-supply-reaches-the-wires)
+    rule 4 under the value, which names the rated protective device the wire ends on where no supply reaches it, or chip "no
     protection" with "no protective device upstream sizes it" (a PE wire, sized by its ends, is not said). The row is
     its own override: a click types the wire's own size, as Enter does, and Reset in its menu takes it back. A size set
     by hand is checked against the same rating the derived size reads (EW-POT-022, `wire_rating`), so behind a breaker
@@ -680,8 +680,7 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
     no colour profile (chip "default", "built-in default: the project has no profile that sets it"); the profile has no
     row for the potential's type, as for a potential typed by its own definition that names no voltage (chip
     "default", "built-in default: the colour profile has no row for its potential's type"); or the potential has no
-    type, as no supply and no definition of it names one (chip "no type", "built-in default: its potential has no
-    type, as no supply and no definition of it names one, so no row of the colour profile matches").
+    type, as no supply and no definition of it names one (chip "no type", said under the value by the same rule 4).
   - *A size set by hand below it* (0.3.5). A wire whose own cross-section (level 7, in mm²) is below the least size
     the current table gives for its protecting device's rating is EW-POT-022 (warning, online and at release; a size
     below the table's first row is reported where the rating is above what that row carries). Its fix "Take the

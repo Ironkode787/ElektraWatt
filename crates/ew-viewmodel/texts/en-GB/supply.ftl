@@ -5,23 +5,33 @@
 # the arguments, always strings. The source language and the fallback of every other.
 
 supply-in-remove = Remove the supply mark
-supply-in-change = Where the supply comes from…
-supply-in-title = Supply comes in here
 supply-in-location = Comes from (location)
 supply-in-device = Device there
 supply-in-location-proposal = Supply
-supply-place-title = Supply from the mains
 supply-place-ok = Place
 supply-place-system = What comes in
-supply-place-names = Names, one per conductor
-supply-place-no-names = Type the names, one per conductor, separated by commas (L1, N, PE).
-supply-potential-title = What comes in here
-supply-potential-name = Mark
-supply-potential-kind = Conductor
-supply-potential-voltage = Voltage
-supply-potential-skip = Not now
-supply-potential-hint = Enter takes every row; Esc places the marks without a potential.
-supply-potential-refused = { $p0 }: { $p1 }
+supply-form-title = What comes in here
+supply-names = Names
+supply-names-hint = Separate the names with commas: L1, N, PE.
+supply-no-names = Type the names first, separated by commas: L1, N, PE.
+supply-voltage-phases = Between the phases, such as 400 V AC.
+supply-voltage-hint = Such as 230 V AC or 24 V DC.
+supply-conductors = Conductors
+supply-column-at = Stands at
+supply-column-name = Name
+supply-column-conductor = Conductor
+supply-column-voltage = Voltage
+supply-foot-floating = Place puts the marks on the pointer: click where they come in. Esc there comes back to this form.
+supply-foot-at = Place puts a mark at each terminal, with its potential, in one step to undo.
+supply-foot-change = Apply changes the marks that stand here and their potentials, in one step to undo.
+supply-unnamed = Give the conductor at { $p0 } a name, such as L1 or 24V
+supply-row-refused = { $p0 }: { $p1 }
+supply-notice = No supply reaches { $p0 } yet: its wires take default sizes.
+supply-notice-more = { $p0 ->
+        [one] No supply reaches { $p1 } and 1 more yet: their wires take default sizes.
+       *[other] No supply reaches { $p1 } and { $p0 } more yet: their wires take default sizes.
+    }
+supply-notice-hide = Hide until the program closes
 potential-offer-title = Potential { $p0 }?
 potential-offer-title-new = New potential { $p0 }?
 potential-offer-role = { $p0 } has the role { $p1 }

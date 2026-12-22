@@ -717,13 +717,20 @@ fn form_fields(
         if let Some(note) = shell.form_note(form, &f.name) {
             field_line(ui, &t, label_width, note);
         }
+        // The supply form's conductors stand between the voltage and where they come from.
+        if form.table_after() == Some(f.name.as_ref())
+            && let Some(table) = &form.table
+        {
+            crate::value_table::show(ui, table, events);
+            ui.add_space(t.space_4);
+        }
     }
     // The form's line at its foot, in the field column as a field's line (Title block fields' Checked).
     if let Some(foot) = shell.form_foot(form) {
         field_line(ui, &t, label_width, foot);
     }
     // Save as macro's value-set table under the fields, the refusal under it.
-    if let Some(table) = &form.table {
+    if let Some(table) = form.table.as_ref().filter(|_| form.table_after().is_none()) {
         let row = crate::value_table::show(ui, table, events);
         // What the column under the pointer holds, and where the choice is kept (List columns…, doc 13 §3.7).
         for line in shell.form_table_note(form, row) {

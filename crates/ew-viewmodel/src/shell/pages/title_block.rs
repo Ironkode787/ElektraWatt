@@ -335,6 +335,9 @@ impl Area<State> {
         if form.action == "page.fit_grid" {
             return self.grid_fit_foot(form);
         }
+        if let Some(foot) = crate::shell::supply_rows::foot(form) {
+            return Some(foot.to_owned());
+        }
         if form.action == "cp.rename" {
             return Some(strings::text(key!("props-cp-rename-hint")).to_owned());
         }

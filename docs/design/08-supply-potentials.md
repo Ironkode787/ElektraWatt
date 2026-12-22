@@ -10,7 +10,7 @@ This section specifies where a person says what comes into the project, the one 
 type and voltage, and what the program says while a supply does not reach the wires. The derivation it rests on is
 [§3.5](08-connectivity-wires.md#35-names-and-aliases) (names), [§3.6](08-connectivity-wires.md#36-types-voltage-circuit-class-and-flow)
 (the flow) and [§4.2](08-connectivity-wires.md#42-profile-rules) (what sizes and colours a wire).
-It is a design: a rule holds once it is built, and §14.8 names what it takes the place of.
+§14.8 names what it took the place of.
 
 ### 14.1 The cause
 
@@ -39,13 +39,18 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 1. One form, titled **What comes in here**, says what comes into the project. It opens from Supply… on the Draw tab,
    from Supply comes in here… on one or more selected terminals or interruption points, from the link of a Fed from
    row (§14.4) and from the notice and the finding of §14.5.
-2. Its fields, in this order: What comes in; Voltage; one row per conductor with Name, Stands at (only where it opened
-   on terminals or points), Conductor and Voltage; Comes from (location); Device there.
+2. Its fields, in this order: What comes in; Voltage; one row per conductor with Stands at (only where it opened on
+   terminals or points, first, since it names the row), Name, Conductor and Voltage; Comes from (location); Device there.
+   A script gives the rows as `conductors: [{name, conductor?, voltage?}, …]` in this order; a conductor and a voltage
+   given empty place the mark without a definition.
 3. What comes in offers: Three phase L1, L2, L3, N, PE; Three phase without N; Single phase L, N, PE; 24 V DC: 24V,
    0V; Own names. No title or label says "mains", so that a control voltage from elsewhere is not hidden.
 4. Every row is filled before the person types. Voltage starts as the project's supply voltage where the project has
-   one, else 400 V AC for three phases, 230 V AC for one and 24 V DC for 24 V DC. It fills the rows of L, L1, L2, L3,
-   L+, L− and M; the rows of N, PE, PEN and FE stay empty. The row 0V holds the voltage of its circuit, 24 V DC.
+   one of that system (for one phase of a three-phase supply the phase's: 230 V AC of 400 V AC), else 400 V AC for three
+   phases, 230 V AC for one and 24 V DC for 24 V DC. It fills the rows of L, L1, L2, L3,
+   L+, L− and M whose current it is; the rows of N, PE, PEN and FE stay empty. The row 0V holds the voltage of its
+   circuit, 24 V DC. A Voltage typed later goes to the rows that held the one before; a name typed later brings its
+   conductor and voltage unless the person set them.
 5. Own names takes the names separated by commas and says so under the field. Each name gets the conductor its word
    says; a name that is no conductor's word leaves Conductor empty.
 6. Opened on terminals or points, the rows are those terminals or points, in the order of the drawing, each named by
@@ -56,7 +61,8 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 8. Place makes the marks, their origin (`ip.supply_in`), their group and their potentials (`potential.define`, or the
    change of an existing definition) in **one** undo step. Nothing is asked after it, so Escape loses nothing.
 9. Escape before Place changes nothing. Escape while the marks float on the pointer returns to the form with
-   what was typed.
+   what was typed. The button reads Place where a mark is made and Apply where only marks that stand change; the line at
+   the form's foot says which.
 10. On marks that stand, the same form changes the name, the potential, the location and the device. Remove the supply
     mark and Group these supply points stay as they are.
 11. The form does not write the cover's Supply line: that also states a frequency, which nobody is asked here.
@@ -67,8 +73,12 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    wire with at most one corner. The arrow points right and the wire starts at its tip
    ([06](06-commands-connecting.md) §3.5), whatever side the terminal faces.
 2. The name stands at the left of its own arrow. Where a name does not fit between two terminals, each mark
-   stands two steps farther out than its left neighbour, so no wire crosses another mark or name.
-3. The group's origin ("+Supply / -X0") prints once, left of the first mark.
+   stands two steps farther out than its left neighbour, so no wire crosses another mark or name. At a terminal that
+   faces right a mark in its line would point away from it or stand on it: it stands one step above the line, as far
+   right as the longest name of the group needs, and its wire turns once under the tip.
+3. The group's origin ("+Supply / -X0") prints once: of a row, level or in steps, left of the first mark's name; of a
+   column under the last mark, as a column of points prints it. Marks more than 30 mm apart are no row, and each prints
+   its own.
 4. The free side is the side without a wire; where both are free, the side that faces up or left. A terminal with a wire on
    both sides is refused (§14.7, S5), before anything is placed.
 5. With Supply… and no terminal selected, the marks float as a column, each name beside its arrow. Pointing at a
@@ -81,8 +91,8 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    point, shows **the potential** in Properties, defined or not. The canvas marks all its wires.
 2. Its key rows: **Name**, **Type**, **Voltage**, **Fed from**, **Protected by**. The first three are typed in place.
    A value from elsewhere (a pin's role, the flow, a part) is shown in italics with a chip that names its source.
-3. Typing in any of the three defines the potential, or changes the definition it has. No one is told that a
-   definition already exists.
+3. Typing in any of the three defines the potential at the point it was picked at, or changes the definition it has. No
+   one is told that a definition already exists. Several rows at once are typed only where all are defined.
 4. Where only a type is typed on a potential without a name, its name is the type's word, as the offered name is
    ([§3.5](08-connectivity-wires.md#35-names-and-aliases)): `0V`, `N`, `L1`, with `-2` where another bears it. Where only a voltage is
    typed, the name is the printed one if a person gave it (a definition or an interruption point, steps 1, 2 and 2c);
@@ -94,7 +104,8 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    supply" and the link Supply comes in here….
 8. A wire's Properties keeps its topic Potential, now on every wire, open while the potential has no type or, for a
    conductor other than N, PE, PEN and FE, no voltage. It holds the same rows.
-9. A change of a potential that changes the colour or the size of wires says so once, with Undo (S9).
+9. A change of a potential that changes the colour or the size of wires says so once, with Undo (S9): the change most
+   wires have, and how many others changed. The action is `potential.show {at?, potential?}`.
 
 ### 14.5 While no supply reaches the wires
 
@@ -102,13 +113,17 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    *unfed* when it has a wire and no supply reaches any input pin of it. Wires that lead to neither keep the chip and
    rule 4; a PLC output or a loose wire is never called unfed. A protective conductor feeds nothing, so a pin for PE or
    FE is no input here, and a source without an input (a battery) is never unfed.
-2. **The notice.** While a project has an unfed device, one line stands above the canvas tool bar (S1), with the button
-   Supply…. It names the first device in drawing order and counts the others. It goes when a supply reaches them all.
-   Its cross hides it for that project until the program closes. It never takes the focus.
-3. The button opens the form on the terminals of the unfed potentials, with the terminals of the same strip and page
-   whose designation is a conductor's word and that have a free side. Without such a terminal the marks float.
+2. **The notice.** While a project has no supply mark and an unfed protective device, one line stands above the canvas
+   tool bar (S1), with the button Supply…. It names the first unfed device in drawing order and counts the others. It
+   goes with the first supply mark: from there the person knows the way, and the check says what is still unfed (rule 5).
+   Its cross hides it for that project until the program closes. It never takes the focus. It is read once per change of
+   the project, never per frame.
+3. The button (`supply.unfed`) goes to the page of the first terminal strip in drawing order that feeds an unfed device and
+   opens the form on its terminals of the unfed potentials, with those of the same strip and page
+   whose designation is a conductor's word; each has a free side. Without such a terminal the marks float.
 4. **At the wire.** The Cross-section row of a wire no supply reaches says S2 or S3 in words under the value, with the
-   link Supply comes in here…. The same for Colour where the potential has no type (S4). The tooltips go.
+   link Supply comes in here…, which does as rule 3; where no device is unfed it opens the form on the wire's own
+   potential. The same for Colour where the potential has no type (S4). The tooltips go.
 5. **The check.** EW-POT-023 "No supply" (pack EW-POT, completeness, warning, online and release, scope project) gives one
    finding with the unfed devices as its targets (S10). Its fix opens the form as rule 3 does.
 6. EW-CORE-086 reads the voltage a potential has by the flow, names the first three potentials that hold a supply mark
@@ -136,8 +151,8 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 | No. | English | Dutch |
 |---|---|---|
 | S1 | No supply reaches { device } yet: its wires take default sizes. / No supply reaches { device } and { n } more yet: their wires take default sizes. | Nog geen voeding bereikt { device }: de draden ervan krijgen standaarddoorsneden. / Nog geen voeding bereikt { device } en nog { n }: de draden ervan krijgen standaarddoorsneden. |
-| S2 | No supply reaches { device }, so its rating does not size this wire. | Geen voeding bereikt { device }, dus de nominale stroom ervan bepaalt deze doorsnede niet. |
-| S3 | No supply reaches this wire, so no protective device sizes it. | Geen voeding bereikt deze draad, dus bepaalt geen beveiliging de doorsnede. |
+| S2 | No supply reaches { device }, so its rating does not size this wire. | Geen voeding bereikt { device }, dus de nominale stroom ervan bepaalt de doorsnede van deze draad niet. |
+| S3 | No supply reaches this wire, so no protective device sizes it. | Geen voeding bereikt deze draad, dus bepaalt geen beveiligingsapparaat de doorsnede. |
 | S4 | The potential has no type, so this is the default colour. | De potentiaal heeft geen type, dus dit is de standaardkleur. |
 | S5 | { terminal } has a wire on both sides. Take it out of the selection, or place the supply on the page with Draw ▸ Supply…. | { terminal } heeft aan beide kanten een draad. Haal hem uit de selectie, of plaats de voeding op de pagina met Tekenen ▸ Voeding…. |
 | S6 | Give this potential a name or a type first, such as 24V or L+. | Geef deze potentiaal eerst een naam of een type, zoals 24V of L+. |

@@ -582,6 +582,7 @@ impl App {
         self.page_pane = page_pane.filter(|_| canvas_shown && !station);
         self.hud_rect = None;
         let mut options_card = None;
+        let mut notice = None;
         if self.page_pane.is_none() {
             self.options_rect = None;
         }
@@ -596,6 +597,9 @@ impl App {
                 ));
             }
             crate::hud::show_zoom(ctx, &self.shell, pane, events);
+            notice = self
+                .hud_rect
+                .and_then(|hud| crate::hud::show_supply_notice(ctx, &self.shell, pane, hud, events));
             options_card = self.tool_options(ctx, pane, events);
         }
         // OV2/OV6: the canvas painted before the HUD (whose place follows the pointer), so the chips keep off this
@@ -606,6 +610,7 @@ impl App {
                 .into_iter()
                 // No obstacle for a ghost under the card.
                 .chain(options_card.filter(|(_, faded)| !faded).map(|(rect, _)| rect))
+                .chain(notice)
                 .collect(),
             _ => Vec::new(),
         };
@@ -633,6 +638,7 @@ impl App {
         };
         let surfaces = [
             egui::Id::unique("tool-hud"),
+            egui::Id::unique(crate::hud::SUPPLY_NOTICE),
             egui::Id::unique("command-row-popover"),
             egui::Id::unique(crate::notifications::TOASTS_AREA),
         ];

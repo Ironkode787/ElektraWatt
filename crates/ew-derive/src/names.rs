@@ -39,7 +39,8 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
 use ew_schema::{
-    AcDc, Channel, ChannelKind, Endpoint, Function, IpDirection, PlcConfigProject, PotentialDef, PotentialEnv, PotentialType,
+    Channel, ChannelKind, Endpoint, Function, IpDirection, PlcConfigProject, PotentialDef, PotentialEnv,
+    PotentialType,
 };
 use ew_units::Dec3;
 
@@ -608,11 +609,9 @@ fn attrs_of(q: &Q, p: &Potential) -> PotentialAttrsV {
     }
 }
 
-/// The voltage and the AC or DC the source outputs on the potential give it (doc 08 §14.6): the output voltage of the
-/// device of the first such pin, in printed order, that states one, DC at a pin of role L+, L− or M and AC at one of L,
-/// a phase or N.
+/// The voltage and the AC or DC the source outputs on the potential give it (doc 08 §14.6): those of the first such pin,
+/// in printed order, whose device states one ([`crate::supply::output_at`]).
 fn output_attrs(q: &Q, p: &Potential) -> (Option<Attr<Dec3>>, Option<Attr<PotentialEnv>>) {
-    use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N};
     let outputs = p.cps.iter().filter(|cp| {
         q.get::<FunctionLinksOf>(cp.function)
             .source_outputs
@@ -621,7 +620,7 @@ fn output_attrs(q: &Q, p: &Potential) -> (Option<Attr<Dec3>>, Option<Attr<Potent
     let rated: Vec<_> = outputs
         .filter_map(|cp| {
             let device = q.functions().get(cp.function)?.device?;
-            Some((*cp, device, crate::supply::output_voltage(q, device)?))
+            Some((*cp, device, crate::supply::output_at(q, *cp)?))
         })
         .collect();
     // Two sources in parallel only are told apart by their tags, so the pins of one do not read it.
@@ -636,20 +635,10 @@ fn output_attrs(q: &Q, p: &Potential) -> (Option<Attr<Dec3>>, Option<Attr<Potent
     } else {
         rated.into_iter().next()
     };
-    let Some((cp, _, value)) = first else {
+    let Some((cp, _, (value, ac_dc))) = first else {
         return (None, None);
     };
     let source = AttrSource::Output(cp);
-    let role = q
-        .get::<FunctionCps>(cp.function)
-        .iter()
-        .find(|c| c.idx == cp.idx)
-        .and_then(|c| c.potential_role.clone());
-    let ac_dc = match role {
-        Some(LPlus | LMinus | M) => Some(AcDc::Dc),
-        Some(L | L1 | L2 | L3 | N) => Some(AcDc::Ac),
-        _ => None,
-    };
     let env = ac_dc.map(|ac_dc| Attr {
         value: PotentialEnv {
             ac_dc: Some(ac_dc),

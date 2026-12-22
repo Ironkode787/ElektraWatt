@@ -168,7 +168,8 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
     };
     // Given rows are text: the first column is as wide as its longest row, so that a long wire name does not run
     // into the next column (the Cable form's "J-E-206-N → -1X1:2/b"), up to half the table, or all the ticks leave.
-    let key_width = if table.fixed {
+    let typed = table.keys_typed();
+    let key_width = if !typed {
         let font = theme::font(&t.type_small);
         let widest = table
             .rows
@@ -268,7 +269,7 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
                     egui::Layout::left_to_right(egui::Align::Center),
                     |ui| {
                         ui.set_min_size(size);
-                        if table.fixed {
+                        if !typed {
                             let (rect, response) = ui
                                 .allocate_exact_size(egui::vec2(key_width, t.size_row), egui::Sense::hover());
                             // Cut at the column's end with "…", the whole text in the tooltip.
@@ -294,9 +295,11 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
                             }
                         } else {
                             let mut key = row.key.clone();
+                            // A row that is given is named by what stands in it; one added by the table's word.
+                            let of_row = if table.fixed { &row.key } else { &row_words };
                             let name = strings::format(
                                 key!("form-table-cell"),
-                                &[strings::text(table.key_label), &row_words],
+                                &[strings::text(table.key_label), of_row],
                             );
                             if let Some(list) = table.lists.first().filter(|l| !l.is_empty()) {
                                 if let Some(v) = list_cell(ui, &t, key_width, (&row.key, list), (i, 0), &name)

@@ -184,6 +184,7 @@ fn a_moved_text_and_a_boxs_pin_texts_stay_where_they_were() {
         text: "-101A1".to_owned(),
         link: None,
         item_links: Vec::new(),
+        before_name: false,
     }];
     let r = runs(&v);
     let pins = |r: &[Run]| {
@@ -241,6 +242,7 @@ fn a_narrow_boxs_cross_reference_stands_outside_it() {
         text: "902-D1, 902-D4".to_owned(),
         link: None,
         item_links: Vec::new(),
+        before_name: false,
     }];
     let r = runs(&v);
     let (_, a, b) = r.iter().find(|(t, _, _)| t.contains("902-D1")).unwrap().clone();

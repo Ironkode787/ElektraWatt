@@ -393,7 +393,8 @@ installed library's symbol by its key as well as by its address, before its firs
     the location and the device joined by " / " ("+J-E-206 / JE-N1000-03"), the device or address alone ("Q4.1"),
     the location alone ("+MCC2"), and nothing for a far end not known; another project's name in front as before. The
     connection prints in the wire list's end, as before. The person chooses what prints by what the reference holds.
-  - *Making one.* Supply comes in here… (`ip.supply_in`) keeps its two fields, the location and the device there; a
+  - *Making one.* What comes in here (`supply.place`, `ip.supply_in`; [08](08-supply-potentials.md) §14.2) asks where it
+    comes from, the location and the device there; a
     field left empty is not known, so the device alone is an address and two empty fields a far end not known (a
     script that leaves a field out takes the proposal). The location is taken with or without its sign
     (`+UP` and `UP` are one node). `external_ref.create` takes any of them or none.

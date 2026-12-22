@@ -473,8 +473,6 @@ impl Whole {
         // A page or tab change ends the gesture a sticky refusal belonged to.
         self.tools.notice = None;
         self.tools.notice_sticky = false;
-        // The supply marks' Potential panel stands at marks of the page it was opened on.
-        self.close_supply_panel();
         self.end_editing_tool();
         // A tool the change ended says so: the keys typed for it next went to the canvas without a word.
         if was != "select" && self.tools.tool.name() == "select" {
@@ -1889,6 +1887,9 @@ impl Whole {
     /// The tool's part of the Escape chain: `Escape` to the tool; when it answers `None` (its first state), a
     /// tool other than Select is replaced by Select, and Select with a selection clears it.
     pub(super) fn dismiss_tool(&mut self) -> Outcome {
+        if self.supply_form_back() {
+            return Outcome::Done;
+        }
         match self.run_tool(&CanvasEvent::Escape) {
             None => Outcome::Done,
             Some(ToolOutput::None) => {

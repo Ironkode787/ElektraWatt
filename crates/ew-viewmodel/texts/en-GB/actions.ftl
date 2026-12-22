@@ -246,13 +246,12 @@ action-ip-external = External reference
 action-ip-continue-on = Continue on page…
 # The selected interruption points are where the supply comes in from another drawing set.
 action-ip-supply-in = Supply comes in here…
-# H9: the supply marks' Potential panel: a row per mark placed, its conductor and voltage.
-action-ip-supply-potential = Potential…
-action-ip-supply-apply = Apply the potentials
 action-ui-app-menu = App menu
 action-ui-context-menu = Context menu
-# Supply on the Draw tab: what comes in from the mains, placed as supply marks in one go.
+# Supply on the Draw tab: what comes in, placed as supply marks in one go.
 action-supply-place = Supply…
+action-supply-unfed = Supply…
+action-supply-hide-notice = Hide the notice of a missing supply
 action-ip-arrange-selected = Arrange interruption points
 action-box-grip = Move a black box grip
 action-box-add-cp = Add pin
@@ -796,7 +795,6 @@ keymap-in-canvas = in the canvas
 keymap-in-navigator = in the navigator
 keymap-in-properties = in Properties
 keymap-in-find = in Find
-keymap-in-supply-panel = in the Potential panel
 keymap-in-symbol-editor = on a drawing in Parts
 keymap-none = No action matches the search.
 keymap-context-global = Everywhere
@@ -804,7 +802,6 @@ keymap-context-canvas = Canvas
 keymap-context-navigator = Navigator
 keymap-context-properties = Properties
 keymap-context-find = Find
-keymap-context-supply-panel = Potential panel
 keymap-context-symbol-editor = Drawing
 
 # The macro card's ad-hoc values and Save as macro's value-set table.

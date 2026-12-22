@@ -59,6 +59,7 @@ fn page(grid: Grid, pos: Pt2, kept: Vec<KeptText>) -> PageView {
         text: text.into(),
         link: None,
         item_links: Vec::new(),
+        before_name: false,
     };
     PageView {
         grid,

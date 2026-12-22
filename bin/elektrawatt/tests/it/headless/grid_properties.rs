@@ -359,7 +359,7 @@ pub(crate) fn pg10_the_pilot_script_is_deterministic_and_replays_case(twice: boo
     );
     let d = describe(25);
     assert!(
-        d.contains("row \"potential_def/voltage\" \"Voltage\" \"26.4\" authored"),
+        d.contains("row \"potential_def/voltage\" \"Voltage\" \"26.4 V DC\" authored"),
         "{d}"
     );
     let d = describe(32);
@@ -382,8 +382,9 @@ pub(crate) fn pg10_the_pilot_script_is_deterministic_and_replays_case(twice: boo
     // as the saved project.
     let log = CmdLog::parse(&std::fs::read_to_string(&record).unwrap()).unwrap();
     assert!(
-        log.commands().all(|c| c.name == "fields.set"),
-        "the grid commits fields.set only here"
+        log.commands()
+            .all(|c| ["fields.set", "fields.set_many"].contains(&c.name.as_str())),
+        "the grid commits field edits only here, a voltage with its AC or DC in one step"
     );
     let fresh = tmp.sample("fresh.ew");
     let (mut replayed, _) = Session::open_read_only(&fresh, "test").unwrap();
@@ -394,11 +395,15 @@ pub(crate) fn pg10_the_pilot_script_is_deterministic_and_replays_case(twice: boo
     // Every row of §6.12 was edited: the commands touch these paths.
     let paths: Vec<String> = log
         .commands()
-        .map(|c| {
+        .flat_map(|c| match c.params["edits"].as_array() {
+            Some(edits) => edits.clone(),
+            None => vec![c.params.clone()],
+        })
+        .map(|edit| {
             format!(
                 "{} {}",
-                c.params["kind"].as_str().unwrap_or(""),
-                c.params["path"].as_str().unwrap_or("")
+                edit["kind"].as_str().unwrap_or(""),
+                edit["path"].as_str().unwrap_or("")
             )
         })
         .collect();

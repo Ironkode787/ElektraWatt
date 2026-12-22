@@ -355,7 +355,7 @@ function = "const SET_AUTHOR"
 reason = "the action of Set revision author, named by an ID equal to its command's name; the form tests read the constant from the source"
 
 [[command_names.edge]]
-path = "crates/ew-viewmodel/src/shell/schematic/supply_in.rs"
+path = "crates/ew-viewmodel/src/shell/supply_rows.rs"
 function = "const SUPPLY_IN"
 reason = "the supply form's action, named by an ID equal to its command's name; the form tests read the constant from the source"
 
@@ -372,6 +372,10 @@ reason = "the scheme names typed on the command line (`--active`, `--release`): 
 [[command_names.bridge]]
 path = "bin/ew/src/cli/revision.rs"
 reason = "the reason typed for a withdrawal: an `MlText`, which the engine reads and refuses when it is not NFC (`WithdrawRevision`)"
+
+[[command_names.bridge]]
+path = "crates/ew-api/src/output/potential_edit.rs"
+reason = "a potential's name typed in Properties, the Potentials table or the supply form: an `Ident` the engine reads, with the type and voltage parsed as fields (`DefinePotential`, `SetFields`, `SetManyFields`)"
 
 [[command_names.bridge]]
 path = "crates/ew-api/src/output/layout_edit.rs"
@@ -458,20 +462,8 @@ path = "crates/ew-viewmodel/src/shell/properties/own_fields.rs"
 reason = "a field of your own: its label typed (`MlText`) and its key (`Ident`) read from the row (`DefineUserProp`, `RenameUserProp`, `RemoveUserProp`)"
 
 [[command_names.bridge]]
-path = "crates/ew-viewmodel/src/shell/schematic/bond.rs"
-reason = "the potential's name typed in its form: an `Ident` the engine reads (`DefinePotential`)"
-
-[[command_names.bridge]]
-path = "crates/ew-viewmodel/src/shell/schematic/supply_in.rs"
-reason = "the supply form's typed place and device: `Ident`s the engine reads (`MarkSupplyIn`)"
-
-[[command_names.bridge]]
-path = "crates/ew-viewmodel/src/shell/schematic/supply_place.rs"
-reason = "the supply points' typed names, places and devices: `Ident`s the engine reads (`PlaceIp`, `DrawToIp`, `MarkSupplyIn`)"
-
-[[command_names.bridge]]
-path = "crates/ew-viewmodel/src/shell/schematic/supply_potential.rs"
-reason = "the supply panel's typed potential names, `Ident`s the engine reads, with the type and voltage parsed as fields (`DefinePotential`)"
+path = "crates/ew-viewmodel/src/shell/schematic/supply_form.rs"
+reason = "the supply form's typed names, place and device: `Ident`s the engine reads (`PlaceIp`, `DrawToIp`, `MarkSupplyIn`)"
 
 [[command_names.bridge]]
 path = "crates/ew-viewmodel/src/shell/schematic/terminals.rs"

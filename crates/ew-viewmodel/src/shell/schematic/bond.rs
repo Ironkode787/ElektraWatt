@@ -20,8 +20,7 @@
 //! where its name, type and voltage are typed (doc 08 §14.4), and the card that offers a name.
 
 use ew_api::commands::{CreateBond, EndpointParam};
-use ew_api::output::table_edit::potential_input;
-use ew_api::output::{Id, InputError, PageTables, TableCp, TableEnd, TableRep, Uuid};
+use ew_api::output::{Id, PageTables, TableCp, TableEnd, TableRep, Uuid};
 use ew_api::symbols::schema::BondKind;
 use serde_json::{Map, Value, json};
 
@@ -254,65 +253,6 @@ impl Area<State> {
             return None;
         };
         self.project_session()?.is_potential(one.0).then_some(one.0)
-    }
-
-    /// One field of a potential definition as typed (`name`, `ptype` as printed, `L+`; `voltage` as printed, `24 V
-    /// DC`), as the command's value, with the `env.ac_dc` the voltage's current sets; a text the field does not take
-    /// fails with the field's words (`param`, as the form labels it), a text worded where it is shown, so the supply
-    /// marks' panel that keeps it follows a language switch. The supply marks' panel.
-    pub(super) fn potential_field(
-        &self,
-        param: &str,
-        path: &str,
-        text: &str,
-    ) -> Result<(Value, Option<Value>), ew_api::Text> {
-        let Some(project) = self.project.as_ref() else {
-            return Err(key!("reason-no-project").into());
-        };
-        let field = crate::palette::PaletteField {
-            name: param.to_owned(),
-            ty: "text".to_owned(),
-            optional: true,
-            value: String::new(),
-            pages: Vec::new(),
-        }
-        .label();
-        let (input, extra) = potential_input("potential_def", path, text);
-        let value = match project.session.parse_field_input("potential_def", path, &input) {
-            Ok(parsed) => parsed.value,
-            // The form takes the printed forms: its refusal names them, not the stored words.
-            Err(InputError::Invalid(_) | InputError::NotOneOf { .. }) if path == "ptype" => {
-                return Err(strings::keyed(key!("error-potential-type"), vec![text.into()]));
-            }
-            Err(InputError::Invalid(_)) if path == "voltage" => {
-                return Err(strings::keyed(key!("error-potential-voltage"), vec![text.into()]));
-            }
-            Err(InputError::Invalid(why)) => {
-                return Err(strings::keyed(
-                    key!("error-command-field"),
-                    vec![
-                        strings::command_title_arg("potential.define"),
-                        field.into(),
-                        ew_api::TextArg::Text(why),
-                    ],
-                ));
-            }
-            Err(InputError::NotOneOf { typed, options }) => {
-                let why = crate::properties::not_one_of_words("potential_def", path, &typed, &options);
-                return Err(strings::keyed(
-                    key!("error-command-field"),
-                    vec![
-                        strings::command_title_arg("potential.define"),
-                        field.into(),
-                        why.into(),
-                    ],
-                ));
-            }
-            Err(InputError::UnknownPart(_) | InputError::Ambiguous { .. }) => {
-                return Err(strings::keyed(key!("error-bad-param"), vec![field.into()]));
-            }
-        };
-        Ok((value, extra.map(|(_, ac_dc)| ac_dc)))
     }
 
     /// The potential reasoned for the one selected wire with the Select tool (`Session::potential_offer`)

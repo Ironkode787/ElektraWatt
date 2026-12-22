@@ -1043,11 +1043,11 @@ pub(super) fn one_ip(m: &Whole) -> Result<(), Text> {
     }
 }
 
-/// A writable project with interruption points selected (Supply comes in here…): without them the command search
-/// says how to make them ("supply" found it and nothing said what it needs).
-pub(super) fn ips_selected(m: &Whole) -> Result<(), Text> {
+/// A writable project with terminals or interruption points selected (Supply comes in here…): without them the command
+/// search says what to select ("supply" found it and nothing said what it needs).
+pub(super) fn supply_places_selected(m: &Whole) -> Result<(), Text> {
     writable(m)?;
-    if m.selected_ip_count() >= 1 {
+    if m.supply_places_selected() {
         Ok(())
     } else {
         Err(key!("reason-supply-in-select").into())

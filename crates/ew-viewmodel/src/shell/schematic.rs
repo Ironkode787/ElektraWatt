@@ -9,12 +9,14 @@ pub mod dialogs;
 mod editing;
 mod interruption;
 mod terminals;
-// Supply comes in here… on interruption points.
+// What comes in here: the one form of Supply… and Supply comes in here….
+mod supply_form;
+// Supply comes in here… on terminals and interruption points.
 mod supply_in;
-// The Draw tab's Supply: what comes in from the mains, as supply marks.
+// The notice above the canvas tool bar while no supply reaches a protective device.
+mod supply_notice;
+// The Draw tab's Supply: its marks float on the pointer.
 mod supply_place;
-// The supply marks' Potential panel (H9).
-pub(in crate::shell) mod supply_potential;
 // The text and graphic tools' host duties.
 pub(in crate::shell) mod drawing;
 // G-PP triage row 7: Draw ▸ Bond.

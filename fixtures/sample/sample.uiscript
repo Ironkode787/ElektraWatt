@@ -31,7 +31,7 @@
 {"action":"select.set","params":{"refs":["folio:101"]}}
 {"action":"props.set","params":{"row":"page/structure.location","value":"+CAB"}}
 {"action":"cursor.set","params":{"x_mm":22.838,"y_mm":46.324}}
-{"action":"supply.place","params":{"system":"supply_3p","location":"UP","device":"-Q0"}}
+{"action":"supply.place","params":{"system":"supply_3p","conductors":[{"name":"L1","conductor":"","voltage":""},{"name":"L2","conductor":"","voltage":""},{"name":"L3","conductor":"","voltage":""},{"name":"N","conductor":"","voltage":""},{"name":"PE","conductor":"","voltage":""}],"location":"UP","device":"-Q0"}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
 {"action":"strip.new","params":{"letter":"X"}}

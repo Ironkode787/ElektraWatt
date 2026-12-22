@@ -28,6 +28,7 @@ use serde_json::Value;
 
 use crate::app::Event;
 use crate::command_bar::{PROMPT_OPACITY, Spec, button_response, paint_icon, state_overlay};
+use crate::icons::IconId;
 use crate::theme::{self, Tokens, TypeToken};
 
 /// The opacity of the HUD's divider (the mockup's `.hud .div`, a quarter of the text colour).
@@ -464,6 +465,69 @@ pub(crate) fn show_zoom(ctx: &egui::Context, shell: &ShellModel, pane: Rect, eve
                 }
             }
         });
+}
+
+/// The area of the notice of a missing supply.
+pub(crate) const SUPPLY_NOTICE: &str = "supply-notice";
+
+/// The notice of a missing supply ([`ShellModel::supply_notice`], doc 08 §14.5 rule 2): one line over the canvas, above
+/// the HUD `hud`, with Supply… and a cross. It never takes the focus. Its rectangle, while it stands.
+pub(crate) fn show_supply_notice(
+    ctx: &egui::Context,
+    shell: &ShellModel,
+    pane: Rect,
+    hud: Rect,
+    events: &mut Vec<Event>,
+) -> Option<Rect> {
+    let words = shell.supply_notice()?;
+    let t = theme::current(ctx);
+    let area = egui::Area::new(Id::unique(SUPPLY_NOTICE))
+        .order(egui::Order::Middle)
+        .pivot(egui::Align2::CENTER_BOTTOM)
+        .fixed_pos(pos2(pane.center().x, hud.top() - t.space_3))
+        .constrain_to(pane)
+        .show(ctx, |ui| {
+            // Clear of the zoom control at the right, which reaches this high.
+            let side = pane.right() - zoom_rect(&t, pane).left() + t.space_4;
+            ui.set_max_width(pane.width() - 2.0 * side);
+            crate::components::card_frame(&t)
+                .fill(t.surface_raised.color32())
+                .shadow(theme::shadow(&t.elevation_1))
+                .inner_margin(egui::Margin::symmetric(
+                    theme::margin_px(t.space_4),
+                    theme::margin_px(t.space_2),
+                ))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = t.space_3;
+                        let (icon, _) = ui.allocate_exact_size(Vec2::splat(t.icon_sm), Sense::hover());
+                        paint_icon(
+                            ui,
+                            "alert-triangle",
+                            icon,
+                            t.warning_icon.color32(),
+                            t.icon_stroke,
+                        );
+                        // The words wrap in what the buttons leave.
+                        let buttons = 5.0 * t.size_control;
+                        ui.scope(|ui| {
+                            ui.set_max_width((ui.available_width() - buttons).max(t.size_dialog_label));
+                            ui.label(&words);
+                        });
+                        if let Some(b) = action_button(shell, "supply.unfed") {
+                            let kind = crate::components::Kind::Primary;
+                            if crate::components::button(ui, kind, &b.label, None, 0.0).clicked() {
+                                events.push(Event::Action(b.id, Value::Null));
+                            }
+                        }
+                        let hide = strings::text(key!("supply-notice-hide"));
+                        if crate::components::icon_button(ui, IconId::x, hide).clicked() {
+                            events.push(Event::Action("supply.hide_notice", Value::Null));
+                        }
+                    });
+                });
+        });
+    Some(area.response.rect)
 }
 
 #[cfg(test)]

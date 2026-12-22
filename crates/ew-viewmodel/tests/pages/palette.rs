@@ -159,7 +159,7 @@ fn the_supply_point_is_found_by_supply_incoming_feed_and_mains_in_both_languages
         supply
             .reason
             .as_deref()
-            .is_some_and(|r| r.contains("Interruption")),
+            .is_some_and(|r| r.contains("interruption points")),
         "{:?}",
         supply.reason
     );

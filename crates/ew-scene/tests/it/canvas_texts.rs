@@ -61,6 +61,7 @@ fn value(slot: u16, text: &str) -> SlotValue {
         text: text.into(),
         link: None,
         item_links: Vec::new(),
+        before_name: false,
     }
 }
 

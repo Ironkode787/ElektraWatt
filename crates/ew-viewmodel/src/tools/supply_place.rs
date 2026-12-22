@@ -1,13 +1,17 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Supply tool (the Draw tab's Supply): the supply marks of what comes in from the mains (L, N, PE; L1, L2,
-//! L3, N, PE; …) float as one group under the pointer or the grid cursor, one under the other two grid steps apart,
+//! The Supply tool (the Draw tab's Supply): the supply marks of what comes in (L1, L2, L3, N, PE; 24V, 0V; …) float
+//! as one group under the pointer or the grid cursor, one under the other two grid steps apart,
 //! each drawn with the target form of an interruption point and its name.
 //!
 //! State `floating` (not sticky). `PointerMove` or `CursorMove` → `Transient`; `Press` or `Activate` → the host step
-//! [`HostStep::SupplyPlace`]: the host places the points, marks them as where the supply comes in (`ip.supply_in`) in
-//! one undo step, and their Potential panel opens. `Escape` answers nothing, so the Escape chain ends the tool.
+//! [`HostStep::SupplyPlace`]: the host places the points with their origin and their potentials in one undo step.
+//! `Escape` is the host's: it returns to the form the marks came from.
+//!
+//! **At terminals** (doc 08 §14.3): pointing at a terminal's free side stands each mark at a terminal of its own, from
+//! that one on along its strip ([`marks_at_pins`]), as the form does on selected terminals; with fewer terminals than
+//! marks the group stays a column.
 //!
 //! **A mark on a pin joins it**, as a point of the IP tool does: the pointer within the catch distance of a pin
 //! ([`super::snap::Snapper::snap_cp`]) puts the CP of the first mark that comes so near on it, the group on the grid
@@ -27,20 +31,120 @@ use ew_api::geometry::Dir;
 use ew_api::output::{PageTables, SymbolShape, TableCp};
 
 use super::ip::{DropOn, box_side, drop_on_cp};
+use super::overlay::{Style, Token};
+use super::wire::PageGridMap;
+use crate::canvas::CanvasPage;
 
 /// The marks' spacing in grid steps.
 pub const SUPPLY_STEPS: i64 = 2;
 
-/// What the Supply tool's marks are placed with (the tool keeps it while it floats them): where the supply
-/// comes from, and the library documents of the interruption-point forms the command carries.
-#[derive(Clone, Debug, Default)]
-pub struct SupplyPlan {
-    /// The place's code.
-    pub location: String,
-    /// The device there.
-    pub device: String,
-    /// The library documents of the interruption-point forms.
-    pub copies: Vec<serde_json::Value>,
+/// Where a mark stands, and what it joins.
+#[derive(Clone, Debug)]
+pub struct MarkPlace {
+    /// Its insertion point (page nm).
+    pub pos: (i64, i64),
+    /// The pin it joins with the wire's route from the pin to the arrow's tip; an empty route on the pin itself.
+    pub join: Option<(TableCp, Vec<(i64, i64)>)>,
+}
+
+/// The room of a mark's name left of its arrow: the arrow of one grid step, then the name, 1.4 mm a character at its
+/// 2.5 mm height (the IP tool's rule of thumb), with a millimetre around it.
+fn name_room(name: &str, step: i64) -> i64 {
+    step + 1_400_000 * name.chars().count() as i64 + 1_000_000
+}
+
+/// The places of the marks `names` at the free terminal sides `pins`, one each (doc 08 §14.3): the arrow points right and
+/// its wire starts at its tip.
+///
+/// - A side that faces up or down: the tip two grid steps beyond the pin, straight over or under it; where a name does
+///   not fit beside the terminal before it, every mark of the row stands two steps farther out than the one before.
+/// - A side that faces left: two steps left of the pin, in its line.
+/// - A side that faces right: one step above the pin's line, as far right as the longest name needs, one corner under
+///   the tip; a mark in the line itself would stand on its own terminal.
+///
+/// # Errors
+///
+/// In words, where a mark would stand outside the drawing area.
+pub fn marks_at_pins(
+    pins: &[TableCp],
+    names: &[String],
+    shape: &SymbolShape,
+    page: &CanvasPage,
+) -> Result<Vec<MarkPlace>, String> {
+    let grid = PageGridMap::new(page.tables.grid);
+    let step = grid.step();
+    let out = |v: i64, steps: i64| grid.coord(grid.index(v) + steps) - grid.coord(grid.index(v)) + v;
+    let far = names
+        .iter()
+        .map(|n| (name_room(n, step) + step - 1) / step + 1)
+        .max()
+        .unwrap_or(2);
+    let cp = shape.cps.first().map_or((0, 0), |c| c.at);
+    let mut places = Vec::new();
+    for pin in pins {
+        let (x, y) = pin.at;
+        let row = |v: i64| {
+            pins.iter()
+                .zip(names)
+                .filter(move |(p, _)| p.dir == pin.dir && p.at.1 == v)
+        };
+        let route = match pin.dir {
+            Some(Dir::Up | Dir::Down) => {
+                let mut along: Vec<(i64, &str)> = row(y).map(|(p, n)| (p.at.0, n.as_str())).collect();
+                along.sort_unstable();
+                let tight = along
+                    .windows(2)
+                    .any(|w| w[1].0 - w[0].0 < name_room(w[1].1, step));
+                let before = along.iter().filter(|(at, _)| *at < x).count() as i64;
+                let steps = 2 + if tight { 2 * before } else { 0 };
+                let away = if pin.dir == Some(Dir::Up) { -steps } else { steps };
+                vec![(x, y), (x, out(y, away))]
+            }
+            Some(Dir::Right) => {
+                let corner = (out(x, far), y);
+                vec![(x, y), corner, (corner.0, out(y, -1))]
+            }
+            Some(Dir::Left) | None => vec![(x, y), (out(x, -2), y)],
+        };
+        let tip = route.last().copied().unwrap_or(pin.at);
+        places.push(MarkPlace {
+            pos: (tip.0 - cp.0, tip.1 - cp.1),
+            join: Some((pin.clone(), route)),
+        });
+    }
+    let first = places.first().map_or((0, 0), |p| p.pos);
+    let marks: Vec<(i64, i64)> = places
+        .iter()
+        .map(|p| (p.pos.0 - first.0, p.pos.1 - first.1))
+        .collect();
+    match super::area::outside_words(page, first, &marks) {
+        Some(why) => Err(why),
+        None => Ok(places),
+    }
+}
+
+/// The free sides of `n` terminals of one strip from `from` on, in its row or its column (the sides that face the same
+/// way in line with it); `None` where `from` is no free side of a terminal or the strip has fewer.
+fn strip_run(tables: &PageTables, from: &TableCp, n: usize) -> Option<Vec<TableCp>> {
+    let strip = |c: &TableCp| c.label.split(':').next().map(str::to_owned);
+    let along = |c: &TableCp| match from.dir {
+        Some(Dir::Up | Dir::Down) => (c.at.0, c.at.1),
+        _ => (c.at.1, c.at.0),
+    };
+    let free = |c: &TableCp| c.side.is_some() && c.dir.is_some() && !c.fluid && c.connections.is_empty();
+    if !free(from) {
+        return None;
+    }
+    let mut run: Vec<TableCp> = tables
+        .cps
+        .iter()
+        .filter(|c| free(c) && c.dir == from.dir && strip(c) == strip(from))
+        .filter(|c| along(c).1 == along(from).1 && along(c).0 >= along(from).0)
+        .cloned()
+        .collect();
+    run.sort_by_key(|c| along(c).0);
+    run.truncate(n);
+    (run.len() == n).then_some(run)
 }
 
 /// The Supply tool.
@@ -53,8 +157,10 @@ pub struct SupplyTool {
     outline: Arc<[Vec<(i64, i64)>]>,
     /// The snapped anchor of the first mark: (sheet nm, page nm), `None` before the first move.
     at: Option<((i64, i64), (i64, i64))>,
-    /// What the marks are placed with.
-    plan: SupplyPlan,
+    /// The library documents of the interruption-point forms the first command carries.
+    copies: Vec<serde_json::Value>,
+    /// The terminals' free sides the marks stand at, while the pointer is on one.
+    pins: Vec<TableCp>,
     /// Alt was held on the last move: the marks join no pin.
     free: bool,
     /// The pin each mark joins where the last overlay stood the group, in words, by the mark's name.
@@ -62,23 +168,24 @@ pub struct SupplyTool {
 }
 
 impl SupplyTool {
-    /// A tool floating the marks `names`, drawn with `shape`, placed with `plan`.
-    pub fn new(names: Vec<String>, shape: Arc<SymbolShape>, plan: SupplyPlan) -> SupplyTool {
+    /// A tool floating the marks `names`, drawn with `shape`; `copies` go with the first command.
+    pub fn new(names: Vec<String>, shape: Arc<SymbolShape>, copies: Vec<serde_json::Value>) -> SupplyTool {
         let outline: Arc<[Vec<(i64, i64)>]> = shape.outline.clone().into();
         SupplyTool {
             names,
             shape,
             outline,
             at: None,
-            plan,
+            copies,
+            pins: Vec::new(),
             free: false,
             shown_joins: Vec::new(),
         }
     }
 
-    /// What the marks are placed with.
-    pub fn plan(&self) -> &SupplyPlan {
-        &self.plan
+    /// The library documents the first command carries.
+    pub fn copies(&self) -> &[serde_json::Value] {
+        &self.copies
     }
 
     /// The marks' names.
@@ -101,6 +208,28 @@ impl SupplyTool {
                 cx.snapper.snap_grid(cx.snapper.page_to_sheet(p)).page_nm
             })
             .collect()
+    }
+
+    /// Where the marks stand with the first at `first` (page nm), as the ghost shows them and the click places them.
+    pub fn marks(&self, first: (i64, i64), cx: &ToolCx<'_>) -> Vec<MarkPlace> {
+        if let Some(Ok(places)) = self.at_terminals(cx) {
+            return places;
+        }
+        let positions = self.positions(first, cx);
+        let joins = self.joins(&positions, &cx.page.tables);
+        positions
+            .into_iter()
+            .zip(joins)
+            .map(|(pos, pin)| MarkPlace {
+                pos,
+                join: pin.map(|p| (p, Vec::new())),
+            })
+            .collect()
+    }
+
+    /// The marks at the terminals pointed at; `None` where none is.
+    fn at_terminals(&self, cx: &ToolCx<'_>) -> Option<Result<Vec<MarkPlace>, String>> {
+        (!self.pins.is_empty()).then(|| marks_at_pins(&self.pins, &self.names, &self.shape, cx.page))
     }
 
     /// The CP of a mark at `pos` (page nm), where a pin there stands.
@@ -135,6 +264,9 @@ impl SupplyTool {
             let _ = self.moved(at, alt, true, cx);
         }
         let (_, first) = self.at?;
+        if let Some(at_terminals) = self.at_terminals(cx) {
+            return at_terminals.err().map(|why| (why, self.overlay(cx)));
+        }
         // The mark that is refused is named: the marks stand one under the other, so a mark below the clicked pin can
         // fall on another point (a click on a breaker's input put a lower mark on the point at its output, and the
         // words named that point as "here").
@@ -167,6 +299,22 @@ impl SupplyTool {
         let s = cx.snapper.snap_grid(at);
         self.at = Some((s.at_nm, s.page_nm));
         let tables = &cx.page.tables;
+        // A terminal's free side under the pointer, or exactly under the grid cursor.
+        let on = if pointer {
+            cx.snapper.snap_cp(at, cx.points_per_nm).map(|pin| pin.page_nm)
+        } else {
+            Some(s.page_nm)
+        };
+        let side = on
+            .filter(|_| !alt)
+            .map(|p| super::ip::pin_point(tables, p))
+            .and_then(|p| tables.cps.iter().find(|c| c.at == p && c.side.is_some()));
+        self.pins = side
+            .and_then(|c| strip_run(tables, c, self.names.len()))
+            .unwrap_or_default();
+        if !self.pins.is_empty() {
+            return ToolOutput::Transient(self.overlay(cx));
+        }
         if let (true, false, Some(c)) = (pointer, alt, self.shape.cps.first()) {
             let p = cx.snapper.sheet_to_page(at);
             let step = SUPPLY_STEPS * grid_step(cx);
@@ -191,33 +339,41 @@ impl SupplyTool {
         let Some((_, first)) = self.at else {
             return Overlay::default();
         };
-        let positions = self.positions(first, cx);
-        let joins = self.joins(&positions, &cx.page.tables);
+        let marks = self.marks(first, cx);
         self.shown_joins = self
             .names
             .iter()
-            .zip(&joins)
-            .filter_map(|(name, pin)| {
-                pin.as_ref()
-                    .map(|p| (name.clone(), crate::describe::pin_in_sentence(&p.label)))
+            .zip(&marks)
+            .filter_map(|(name, mark)| {
+                let (pin, _) = mark.join.as_ref()?;
+                Some((name.clone(), crate::describe::pin_in_sentence(&pin.label)))
             })
             .collect();
         let mut items = Vec::new();
-        for ((name, pos), pin) in self.names.iter().zip(positions).zip(joins) {
+        for (name, MarkPlace { pos, join }) in self.names.iter().zip(marks) {
             items.push(OverlayItem::Paths {
                 paths: Arc::clone(&self.outline),
                 transform: (0, pos),
             });
-            if let Some(pin) = pin {
+            if let Some((pin, route)) = join {
+                if !route.is_empty() {
+                    items.push(OverlayItem::Polyline {
+                        points: route.iter().map(|p| cx.snapper.page_to_sheet(*p)).collect(),
+                        style: Style::dashed(Token::Ghost),
+                    });
+                }
                 items.push(OverlayItem::Marker {
                     at: cx.snapper.page_to_sheet(pin.at),
                     kind: MarkerKind::Cp,
                 });
             }
+            // The name stands left of its own arrow, as it prints.
+            let step = grid_step(cx);
+            let left_of = |steps: i64| cx.snapper.page_to_sheet((pos.0 - steps * step, pos.1));
             items.push(OverlayItem::Label {
-                at: cx.snapper.page_to_sheet(pos),
+                at: left_of(1),
                 text: name.clone(),
-                anchor: Anchor::Beside,
+                anchor: Anchor::Beyond { towards: left_of(2) },
             });
         }
         Overlay::new(items)

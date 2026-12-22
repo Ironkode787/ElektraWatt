@@ -1366,6 +1366,7 @@ pub fn tool_action(name: &str) -> &'static str {
         "paste" => "edit.paste_clip",
         "layout_place" => "tool.place_layout",
         "frame" => "frame.edit",
+        "supply" => "supply.place",
         other => ACTIONS
             .iter()
             .find(|a| a.id.strip_prefix("tool.") == Some(other))

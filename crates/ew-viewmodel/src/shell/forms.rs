@@ -18,6 +18,7 @@ use super::creation::{MEDIUM_NEW, PAGE_GRID_FIT, PAGE_NEW, medium_preset};
 use super::{Dialog, Mode, Outcome, failed};
 use crate::key;
 use crate::shell::Frame;
+use crate::shell::supply_rows::{follow_cell, follow_field, is_supply_form};
 use crate::shell::whole::Whole;
 use crate::shell::whole::run_handler;
 use crate::strings;
@@ -152,10 +153,27 @@ impl FormDialog {
                 .iter()
                 .find(|f| f.name == "kind")
                 .and_then(|f| strings::lookup(&format!("form-hint-feature-size-{}", f.value))),
+            // The supply form's Voltage says what it is of the system chosen; the own names how they are typed.
+            (SUPPLY_PLACE | "ip.supply_in", "voltage") => {
+                let three =
+                    (self.fields.iter()).any(|f| f.name == "system" && f.value.starts_with("supply_3p"));
+                Some(strings::text(if three {
+                    key!("supply-voltage-phases")
+                } else {
+                    key!("supply-voltage-hint")
+                }))
+            }
+            (SUPPLY_PLACE | "ip.supply_in", "names") => Some(strings::text(key!("supply-names-hint"))),
             // Every other field says what it changes, with an example, where its form has the text
             // `form-hint-<action>-<field>`.
             _ => strings::lookup(&format!("form-hint-{}-{field}", self.action).replace(['.', '_'], "-")),
         }
+    }
+
+    /// The field the table stands under, for a form whose table is not its last part (the supply form's conductors, before
+    /// where they come from).
+    pub fn table_after(&self) -> Option<&'static str> {
+        is_supply_form(self).then_some("voltage")
     }
 
     /// Whether the closed choice `field` is drawn as a segmented control (Fluid settings…' Numbering: None | Per page).
@@ -275,42 +293,6 @@ pub(in crate::shell) const NEW_BUS_PART: &str = "<new bus part>";
 
 /// The action of Supply.
 pub(in crate::shell) const SUPPLY_PLACE: &str = "supply.place";
-
-/// The form's names field comes with Own, right after the system, and goes with another system ("Own names
-/// (for Own)" stood in every form and two runs did not understand it).
-fn own_names_field(form: &mut FormDialog) {
-    if form.action != SUPPLY_PLACE {
-        return;
-    }
-    let own = form
-        .fields
-        .iter()
-        .any(|f| f.name == "system" && f.value == "supply_own");
-    match (own, form.fields.iter().position(|f| f.name == "names")) {
-        (true, None) => {
-            let after = form
-                .fields
-                .iter()
-                .position(|f| f.name == "system")
-                .map_or(0, |i| i + 1);
-            form.fields.insert(
-                after,
-                FormField {
-                    label: None,
-                    name: "names".into(),
-                    label_key: key!("supply-place-names"),
-                    choices: &crate::shell::choices::NONE,
-                    options: Vec::new(),
-                    value: String::new(),
-                },
-            );
-        }
-        (false, Some(i)) => {
-            form.fields.remove(i);
-        }
-        _ => {}
-    }
-}
 
 /// The tick Pre-assembled the data say for the new cable of Cable…'s form `form` as its type stands
 /// (`Session::maker_made`); `None` for a form on a cable that exists, whose tick is its own.
@@ -496,6 +478,12 @@ pub struct FormRow {
 }
 
 impl FormTable {
+    /// Whether the first column is typed: every table that adds rows, and the conductors that are given by their number
+    /// alone (Supply…).
+    pub fn keys_typed(&self) -> bool {
+        !self.fixed || (self.name == "conductors" && self.columns.len() == 2)
+    }
+
     /// The table as its action parameter (see [`FormTable`]).
     fn param(&self) -> Value {
         Value::Array(
@@ -663,8 +651,9 @@ impl Whole {
         let frame: &mut Frame = self;
         if let Some(Dialog::Form(form)) = &mut frame.dialog {
             let session = frame.project.as_ref().map(|p| &p.session);
+            let mut was = String::new();
             if let Some(f) = form.fields.iter_mut().find(|f| f.name == name) {
-                f.value = value.to_owned();
+                was = std::mem::replace(&mut f.value, value.to_owned());
             }
             form.error = None;
             // Cable…'s cores follow its type; a cable part chosen is the type. So does the tick Pre-assembled of a new
@@ -706,8 +695,9 @@ impl Whole {
                     .unwrap_or_default();
                 f.options = options;
             }
-            if name == "system" {
-                own_names_field(form);
+            if is_supply_form(form) {
+                let project = session.and_then(ew_api::Session::project_supply);
+                follow_field(form, name, &was, project.as_ref());
             }
             // Copy pages takes a folio offset or a folio to go after, never both: typing into one clears the other.
             if form.action == COPY_PAGES
@@ -792,6 +782,7 @@ impl Frame {
             && let Some(table) = &mut form.table
             && let Some(r) = table.rows.get_mut(row)
         {
+            let was = r.clone();
             let slot = match column {
                 None => Some(&mut r.key),
                 Some(c) => r.cells.get_mut(c),
@@ -799,6 +790,9 @@ impl Frame {
             if let Some(slot) = slot {
                 value.clone_into(slot);
                 form.error = None;
+                if is_supply_form(form) {
+                    follow_cell(form, row, &was);
+                }
             }
         }
     }

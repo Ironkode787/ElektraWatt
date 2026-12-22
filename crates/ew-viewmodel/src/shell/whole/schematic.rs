@@ -14,7 +14,6 @@ use crate::actions::ActionItem;
 use crate::shell::schematic;
 use crate::shell::schematic::IpForms;
 use crate::shell::schematic::drawing::TextPopup;
-use crate::shell::schematic::supply_potential::SupplyPanel;
 use crate::shell::tools::IpPoint;
 use crate::shell::{FormDialog, Outcome};
 use crate::strings::Key;
@@ -97,10 +96,6 @@ impl Whole {
     /// schematic's `chooser_object`.
     pub fn chooser_object(&self) -> Option<ew_dl::EntityRef> {
         self.lens::<schematic::State>().chooser_object()
-    }
-    /// schematic's `close_supply_panel`.
-    pub(in crate::shell) fn close_supply_panel(&mut self) -> bool {
-        self.lens_mut::<schematic::State>().close_supply_panel()
     }
     /// schematic's `commit_from_host`.
     pub(in crate::shell) fn commit_from_host(&mut self, cmd: &dyn ew_api::DynCommand) -> Outcome {
@@ -190,21 +185,29 @@ impl Whole {
     pub fn supply_in_item(&self) -> Option<ActionItem> {
         self.lens::<schematic::State>().supply_in_item()
     }
-    /// schematic's `supply_kinds`.
-    pub fn supply_kinds(&self) -> Vec<(String, String)> {
-        self.lens::<schematic::State>().supply_kinds()
+    /// schematic's `supply_in_link`.
+    pub fn supply_in_link(&self) -> Option<ActionItem> {
+        self.lens::<schematic::State>().supply_in_link()
     }
-    /// schematic's `supply_panel`.
-    pub fn supply_panel(&self) -> Option<&SupplyPanel> {
-        self.lens::<schematic::State>().supply_panel()
+    /// schematic's `potential_picked`.
+    pub(crate) fn potential_picked(&self) -> Option<Uuid> {
+        self.lens::<schematic::State>().potential_picked()
+    }
+    /// schematic's `supply_places_selected`.
+    pub(crate) fn supply_places_selected(&self) -> bool {
+        self.lens::<schematic::State>().supply_places_selected()
+    }
+    /// schematic's `supply_form_back`.
+    pub(in crate::shell) fn supply_form_back(&mut self) -> bool {
+        self.lens_mut::<schematic::State>().supply_form_back()
+    }
+    /// schematic's `supply_notice`.
+    pub fn supply_notice(&self) -> Option<String> {
+        self.lens::<schematic::State>().supply_notice()
     }
     /// schematic's `supply_place_from_tool`.
     pub(in crate::shell) fn supply_place_from_tool(&mut self, at: (i64, i64)) -> Outcome {
         self.lens_mut::<schematic::State>().supply_place_from_tool(at)
-    }
-    /// schematic's `supply_potential_item`.
-    pub fn supply_potential_item(&self) -> Option<ActionItem> {
-        self.lens::<schematic::State>().supply_potential_item()
     }
     /// schematic's `sync_ip_project`.
     pub(in crate::shell) fn sync_ip_project(&mut self) {

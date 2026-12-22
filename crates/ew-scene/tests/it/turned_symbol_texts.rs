@@ -140,6 +140,7 @@ fn rep(
                 text: (*text).into(),
                 link: None,
                 item_links: Vec::new(),
+                before_name: false,
             })
         })
         .collect();

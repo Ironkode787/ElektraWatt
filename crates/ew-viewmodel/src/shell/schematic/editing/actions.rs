@@ -916,8 +916,6 @@ impl Area<State> {
             let text = strings::text(key!("toast-bus-line-no-cable")).to_owned();
             self.notes.push(Note::new("bus_line", text).offering([choose]));
         }
-        // Supply marks placed: their Potential panel (H9).
-        self.after_supply_marks(&before, &now);
         self.turn_new_terminals(&before, &now);
         self.say_first_wire(&before, &now);
         // The IP tool's ghost proposes its next name on the page as the commit left it (its kept direction may meet
