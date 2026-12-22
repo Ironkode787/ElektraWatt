@@ -915,45 +915,17 @@ pub fn first_slotted_box<'a>(
 }
 
 /// The supply of a valve terminal drawn in its box's supply end: the lowest-ID function of the terminal, else of a
-/// child without a position, whose device's part taps a gallery and that has a fluid CP of the tap's designation (the
-/// supply plate's function), or, of the terminal, that is a supply ([`is_supply_def`]: its own supply ports).
-/// `None` when the terminal has neither.
+/// child without a position, that taps a gallery ([`crate::gallery_tap`]: the terminal's own supply ports, a supply
+/// plate's). `None` when the terminal has neither.
 pub fn terminal_supply(q: &Q, terminal: Id<Device>) -> Option<Id<ew_schema::Function>> {
     let devices = q.devices();
-    let parts = q.parts();
-    let functions = q.functions();
-    let fndefs = q.fndefs();
-    let mut candidates = vec![terminal];
-    candidates.extend(
-        crate::fluid::ordered_children(q, terminal)
-            .into_iter()
-            .filter(|c| devices.get(*c).is_some_and(|d| d.position.is_none())),
-    );
-    candidates.into_iter().find_map(|d| {
-        let dev = devices.get(d)?;
-        let taps: Vec<String> = dev
-            .parts
-            .iter()
-            .filter_map(|u| parts.get(u.part.copy))
-            .filter_map(|p| p.item.sections.fluid.clone())
-            .flat_map(|f| {
-                f.galleries
-                    .into_iter()
-                    .filter_map(|g| g.tap.map(|t| t.as_str().to_owned()))
-            })
-            .collect();
-        let mut fns: Vec<_> = q.idx().functions_of_device(d).collect();
-        fns.sort();
-        fns.into_iter().find(|f| {
-            q.get::<crate::FunctionCps>(*f)
-                .iter()
-                .any(|c| crate::is_fluid(&c.discipline) && taps.contains(&c.designation))
-                || d == terminal
-                    && functions
-                        .get(*f)
-                        .and_then(|f| fndefs.get(f.def))
-                        .is_some_and(|d| is_supply_def(&d.item))
-        })
+    let children = crate::fluid::ordered_children(q, terminal).into_iter();
+    let plates = children.filter(|c| devices.get(*c).is_some_and(|d| d.position.is_none()));
+    std::iter::once(terminal).chain(plates).find_map(|d| {
+        let taps = crate::fluid::GALLERIES.iter();
+        taps.filter_map(|g| crate::gallery_tap(q, d, g))
+            .map(|(f, _)| f)
+            .min()
     })
 }
 

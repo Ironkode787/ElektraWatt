@@ -232,7 +232,8 @@ pub fn transform_of(q: &Q, f: Id<Function>) -> Option<MediumTransform> {
     let dev = q.devices().get(function.device?)?;
     let parts = q.parts();
     let cps = q.get::<FunctionCps>(f);
-    // A part names a port as its own data do, not by the name an override of the function prints.
+    // A part names a port as its own data do, not by the name an override of the function prints; a part whose pins
+    // were named anew since is read by the port's role.
     let named = |port: &str| {
         let is = |c: &&crate::Cp| match c.overridden {
             true => crate::base_cp_designation(q, f, c.idx).as_deref() == Some(port),
@@ -245,33 +246,36 @@ pub fn transform_of(q: &Q, f: Id<Function>) -> Option<MediumTransform> {
         of.next().map(|c| c.idx)
     };
     let typed = dev.duty.as_ref().and_then(|d| d.set_pressure);
+    let (class, group, _) = &q.fndefs().get(function.def)?.item.category;
+    let of_function = match (class.as_str(), group.as_str()) {
+        ("AirPreparation", "Regulator" | "ServiceUnit") => {
+            of_role(FluidPortRole::Working2).map(|outlet| MediumTransform::Regulator { outlet, set: None })
+        }
+        ("Vacuum", "Ejector") => {
+            of_role(FluidPortRole::Consumer).map(|vacuum| MediumTransform::Ejector { vacuum })
+        }
+        _ => None,
+    };
     let of_part = (dev.parts.iter()).find_map(|u| {
         let fluid = parts.get(u.part.copy)?.item.sections.fluid.as_ref()?;
-        match fluid.transform.as_ref()? {
-            FluidTransform::Regulator { outlet, p_set } => Some(MediumTransform::Regulator {
-                outlet: named(outlet.as_str())?,
+        match (fluid.transform.as_ref()?, of_function) {
+            (FluidTransform::Regulator { outlet, p_set }, of) => Some(MediumTransform::Regulator {
+                outlet: named(outlet.as_str()).or(match of {
+                    Some(MediumTransform::Regulator { outlet, .. }) => Some(outlet),
+                    _ => None,
+                })?,
                 set: Some(*p_set),
             }),
-            FluidTransform::Ejector { vacuum } => Some(MediumTransform::Ejector {
-                vacuum: named(vacuum.as_str())?,
+            (FluidTransform::Ejector { vacuum }, of) => Some(MediumTransform::Ejector {
+                vacuum: named(vacuum.as_str()).or(match of {
+                    Some(MediumTransform::Ejector { vacuum }) => Some(vacuum),
+                    _ => None,
+                })?,
             }),
-            FluidTransform::Unknown(_) => None,
+            (FluidTransform::Unknown(_), _) => None,
         }
     });
-    let of_function = || {
-        let (class, group, _) = &q.fndefs().get(function.def)?.item.category;
-        match (class.as_str(), group.as_str()) {
-            ("AirPreparation", "Regulator" | "ServiceUnit") => Some(MediumTransform::Regulator {
-                outlet: of_role(FluidPortRole::Working2)?,
-                set: None,
-            }),
-            ("Vacuum", "Ejector") => Some(MediumTransform::Ejector {
-                vacuum: of_role(FluidPortRole::Consumer)?,
-            }),
-            _ => None,
-        }
-    };
-    Some(match of_part.or_else(of_function)? {
+    Some(match of_part.or(of_function)? {
         MediumTransform::Regulator { outlet, set } => MediumTransform::Regulator {
             outlet,
             set: typed.or(set).filter(|p| p.0 > 0),

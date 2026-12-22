@@ -795,7 +795,7 @@ rules 3 to 6.
 A valve placed or moved into a valve terminal's box is that terminal's valve:
 `device.place` and `rep.move` take `into` (the terminal whose box the window saw the insertion point in), and the new
 or moved device joins it as `assembly.attach` makes it, in the same undo step: a valve at the first free position, a
-supply plate (a part whose fluid section taps a gallery) without a position; a device already on it, any other device,
+supply plate (its function a supply's, or a part whose fluid section taps a gallery) without a position; a device already on it, any other device,
 and a valve when no position is free, stay as they are. A valve symbol inside a valve terminal's box is a new device,
 never an auxiliary function of the terminal ([06](06-schematic-editor.md) §2.7). The toast names the position. A
 valve's **Valve position** is a Main row of Properties, typed into to move it to a free position (`assembly.attach`).

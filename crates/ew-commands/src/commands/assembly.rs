@@ -229,17 +229,23 @@ pub(super) fn is_valve_device(tx: &TxBuilder<'_>, device: Id<Device>) -> bool {
     })
 }
 
-/// Whether `device` uses a part whose fluid section taps a manifold gallery (a valve terminal's supply plate).
+/// Whether `device` is a valve terminal's supply plate: no terminal itself, and a function of it is a supply
+/// ([`is_supply_function`]) or its part's fluid section taps a manifold gallery (`ew_derive::gallery_tap`).
 fn is_supply_plate(tx: &TxBuilder<'_>, device: &Device) -> bool {
-    device.parts.iter().any(|u| {
-        tx.get::<LibCopy<ew_schema::Part>>(u.part.copy).is_some_and(|p| {
-            p.item
-                .sections
-                .fluid
-                .as_ref()
-                .is_some_and(|f| f.galleries.iter().any(|g| g.tap.is_some()))
+    if is_terminal(tx, device.id) {
+        return false;
+    }
+    let mut functions = tx.functions_of_device(device.id).into_iter();
+    functions.any(|f| is_supply_function(tx, f))
+        || device.parts.iter().any(|u| {
+            tx.get::<LibCopy<ew_schema::Part>>(u.part.copy).is_some_and(|p| {
+                p.item
+                    .sections
+                    .fluid
+                    .as_ref()
+                    .is_some_and(|f| f.galleries.iter().any(|g| g.tap.is_some()))
+            })
         })
-    })
 }
 
 /// Whether `device` may sit on a valve terminal's position, as the transaction holds it ([`ew_derive::fits_terminal`]:

@@ -9,6 +9,7 @@
 //! (`Feature::Placing`); a piece is drawn by the symbol it names (`TemplateFn.symbol`, his own or another of its
 //! function), else by the first symbol of its function, the starter's.
 
+use crate::part_pneumatic::fluid_ports;
 use ew_l10n::Text;
 use ew_mltext::Ident;
 use ew_schema::{Part, PartKind, TemplateFn};
@@ -851,6 +852,7 @@ impl Session {
                 } else if let Err(why) = names_ok(t) {
                     Err(bad(why))
                 } else {
+                    let drawn = fluid_ports(row);
                     if row.pins.len() <= k {
                         row.pins.resize(k + 1, String::new());
                     }
@@ -858,6 +860,7 @@ impl Session {
                     while row.pins.last().is_some_and(String::is_empty) {
                         row.pins.pop();
                     }
+                    draft.ports_renamed(i, &drawn);
                     draft.pins_from_rows();
                     Ok(())
                 };
@@ -900,7 +903,9 @@ impl Session {
                 // The pins as one text, joined by commas (scripts, tutorials): one name per cell.
                 "pins" => match names_ok(t) {
                     Ok(()) => {
+                        let drawn = fluid_ports(row);
                         row.pins = split(text).map(str::to_owned).collect();
+                        draft.ports_renamed(i, &drawn);
                         draft.pins_from_rows();
                         Ok(())
                     }

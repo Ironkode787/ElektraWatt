@@ -115,6 +115,34 @@ impl PartSheet {
         })
     }
 
+    /// Piece `i`, whose ports were `before` ([`fluid_ports`]), has its pins named anew: each row of the table Ports goes
+    /// with its port to the new name, with the thread and the flow it holds. Not where another piece draws the old name
+    /// still, nor onto a name that has a row of its own.
+    pub(crate) fn ports_renamed(&mut self, i: usize, before: &[(String, bool)]) {
+        let Some(now) = self.pieces.get(i).map(fluid_ports) else {
+            return;
+        };
+        let others = self.pieces.iter().enumerate().filter(|(k, _)| *k != i);
+        let others: Vec<String> = others.flat_map(|(_, p)| fluid_ports(p)).map(|(n, _)| n).collect();
+        let renamed: Vec<(&String, &String)> = (before.iter().zip(&now))
+            .map(|((old, _), (new, _))| (old, new))
+            .filter(|(old, new)| old != new && !others.contains(old))
+            .collect();
+        let Some(t) = self.tables.iter_mut().find(|t| t.path == PORTS) else {
+            return;
+        };
+        let Some(c) = t.columns.iter().position(|(m, _)| *m == "designation") else {
+            return;
+        };
+        let held: Vec<String> = t.rows.iter().map(|r| r[c].trim().to_owned()).collect();
+        for (row, name) in t.rows.iter_mut().zip(&held) {
+            let to = renamed.iter().find(|(old, _)| *old == name).map(|(_, new)| *new);
+            if let Some(to) = to.filter(|to| !held.contains(to) || renamed.iter().any(|(old, _)| old == to)) {
+                to.clone_into(&mut row[c]);
+            }
+        }
+    }
+
     /// The table Ports begins as the ports the pieces draw (§5.14.1 rule 1), each named in its Port cell, in their
     /// function definitions' order: a valve for a terminal's working ports 2 and 4 alone (1, 3 and 5 are the
     /// terminal's), a valve terminal's 2 and 4 with no position. A drawn port without a row gets one after the row of
@@ -176,7 +204,7 @@ impl PartSheet {
 /// The ports piece `p` draws: its starter function's points of a fluid discipline, each by the name the piece gives
 /// that pin, else by the point's designation (§5.14.1 rule 1: a cylinder whose pins are a maker's 1 and 2), and whether
 /// it is a valve's working port, by its role.
-fn fluid_ports(p: &PieceRow) -> Vec<(String, bool)> {
+pub(crate) fn fluid_ports(p: &PieceRow) -> Vec<(String, bool)> {
     crate::output::starter_fndef_by_key(&p.what)
         .map(|d| {
             (d.item.cps.iter().enumerate())

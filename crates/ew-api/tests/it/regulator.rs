@@ -3,7 +3,8 @@
 
 //! A pressure regulator sets the pressure of what is behind it (doc 11 §2.5): the sample's machine fed through a
 //! regulator of a part a person made himself, which says nothing about a pressure, reads the set pressure typed in the
-//! regulator's Properties in its lists, its figures and its checks.
+//! regulator's Properties in its lists, its figures and its checks. A port is known by its role, whatever a maker names
+//! it: the machine renamed throughout, and a supply plate whose maker names its ports P, EA and EB.
 
 use ew_api::Session;
 use ew_api::output::{NavKind, PropertySheet, RowValue};
@@ -337,6 +338,134 @@ fn the_names_of_the_ports_change_no_figure() {
         run(&mut s, "fields.set", params);
     }
     assert_eq!(ports_named(&s, "-201M2"), ["P0", "P1"]);
+    assert_eq!(read(&s), before);
+}
+
+/// The starter part `starter` begun again as a person's own ("Like this") under the number `number`, with `fields` typed.
+fn like(s: &mut Session, starter: &str, number: &str, fields: &[(&str, &str)]) -> Uuid {
+    let copy = library_part(s, starter);
+    let held = (s.library_parts().into_iter()).find(|c| c.id.as_uuid() == copy);
+    let held = held.expect(starter);
+    let of = s.library_part_draft(held.library_id.as_uuid(), held.item_id.as_uuid());
+    let mut sheet = s
+        .new_part_draft_copying(&of.expect("its sheet"))
+        .expect("a sheet like it");
+    let own = [("manufacturer", "Example"), ("part_number", number)];
+    for (field, text) in own.iter().chain(fields) {
+        s.set_draft_field(&mut sheet, field, text)
+            .unwrap_or_else(|e| panic!("{field}: {e:?}"));
+    }
+    let new = s.new_part_command(&sheet).expect("it saves").command;
+    run(s, &new.name, new.params);
+    let q = s.query();
+    let mut parts = q.parts().iter();
+    let own = parts.find(|(_, c)| c.item.part_number.as_str() == number);
+    own.expect("the project holds it").0.as_uuid()
+}
+
+/// A regulator part that says what it sets keeps doing so when its ports are named as its maker prints them.
+#[test]
+fn a_regulator_part_with_port_names_of_its_own_sets_its_pressure() {
+    let (mut s, regulator) = regulated_sample();
+    let part = like(
+        &mut s,
+        "EW-GEN-REG-1",
+        "OWN-REG-2",
+        &[("pieces[0].pins", "IN, OUT, R")],
+    );
+    // As a library says it, by the port's usual name; Parts shows it and does not ask for it.
+    let copy = {
+        let q = s.query();
+        let mut copy = (**q.parts().get(Id::from_uuid(part)).unwrap()).clone();
+        let sets = json!({"regulator": {"outlet": "2", "p_set": "4"}});
+        let mut fluid = copy.item.sections.fluid.clone().unwrap_or_default();
+        fluid.transform = Some(serde_json::from_value(sets).unwrap());
+        copy.item.sections.fluid = Some(fluid);
+        let (library, item) = (Uuid::from_u128(0x0e01), Uuid::from_u128(0x0e03));
+        copy.library_id = Id::from_uuid(library);
+        copy.item_id = Id::from_uuid(item);
+        copy.id = ew_ids::v5::lib_copy_id(library, item);
+        let hash = ew_format::library_copy_hash(&LibDocument::Part(copy.clone())).unwrap();
+        copy.sha256 = ew_schema::Sha256(hash);
+        copy
+    };
+    let old = {
+        let q = s.query();
+        let device = q.devices().get(Id::from_uuid(regulator)).unwrap().clone();
+        device.parts[0].part.copy.to_string()
+    };
+    let params = json!({"devices": [regulator.to_string()], "part": copy.id.to_string(),
+        "copies": [serde_json::to_value(LibDocument::Part(copy)).unwrap()], "mode": "replace", "from": old});
+    run(&mut s, "part.assign", params);
+    let named: Vec<_> = ports(&s, regulator).into_iter().map(|(name, _)| name).collect();
+    assert_eq!(named, ["IN", "OUT", "R"]);
+    assert_eq!(cell(&s, NavKind::Actuators, "-201M2", "pressure"), "4");
+}
+
+/// A supply plate feeds the valves of its terminal through its port 1, whatever the maker names that port: the
+/// machine's cylinders read the pressure, the force and the air they read when the terminal itself was fed. What a
+/// person typed at the plate's ports stays with them.
+#[test]
+fn a_supply_plate_with_port_names_of_its_own_feeds_the_terminal() {
+    let mut s = sample();
+    let read = |s: &Session| cells(s, NavKind::Actuators);
+    let before = read(&s);
+    assert_eq!(cell(&s, NavKind::Actuators, "-201M2", "pressure"), "6");
+
+    let part = like(
+        &mut s,
+        "EW-GEN-VTS-1",
+        "OWN-PLATE",
+        &[("pieces[0].pins", "P, EA, EB")],
+    );
+    let ports = {
+        let q = s.query();
+        let fluid = &q.parts().get(Id::from_uuid(part)).unwrap().item.sections.fluid;
+        serde_json::to_value(&fluid.as_ref().expect("fluid data").ports).unwrap()
+    };
+    let named: Vec<_> = (ports.as_array().unwrap().iter())
+        .map(|p| (p["designation"].as_str().unwrap(), p["thread"].as_str().unwrap()))
+        .collect();
+    assert_eq!(named, [("P", "G1/4"), ("EA", "G1/4"), ("EB", "G1/4")]);
+
+    let page = s.page_tables("201").expect("the fluid page").page;
+    let symbol = s
+        .starter_symbol_copy("ew.iso.valve-supply-plate@qet10")
+        .expect("the symbol");
+    let copies = (s.starter_embed("ew.iso.valve-supply-plate@qet10")).map_or_else(Vec::new, |e| e.copies);
+    let at = s
+        .slot_box(page, (300_000_000, 200_000_000), 1)
+        .expect("a point")
+        .0;
+    let placed = run(
+        &mut s,
+        "device.place",
+        json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [at.0, at.1],
+            "target": {"from_part": {"letter": "Q", "part": part.to_string(), "template": 0}}, "copies": copies}),
+    );
+    let plate = (placed.created.iter()).find(|k| k.0 == Kind::Device);
+    let plate = plate.expect("the plate").1.as_uuid();
+    let terminal = device(&s, "-201K1");
+    run(
+        &mut s,
+        "assembly.attach",
+        json!({"parent": terminal.to_string(), "children": [{"device": plate.to_string()}]}),
+    );
+    let supply = function(&s, device(&s, "-201X1"));
+    let line = line_at(&s, device(&s, "-201X1"), 0);
+    run(
+        &mut s,
+        "connection.delete",
+        json!({ "connections": [line.to_string()] }),
+    );
+    assert_ne!(read(&s), before, "nothing is fed");
+    let port = |f: Uuid| json!({"cp": {"function": f.to_string(), "idx": 0}});
+    let (a, b) = (port(supply), port(function(&s, plate)));
+    run(
+        &mut s,
+        "connection.draw",
+        json!({"a": a, "b": b, "kind": {"fluid": {}}}),
+    );
     assert_eq!(read(&s), before);
 }
 

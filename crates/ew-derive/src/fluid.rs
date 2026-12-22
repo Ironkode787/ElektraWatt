@@ -241,9 +241,8 @@ pub struct GallerySegment {
 /// The slots are the terminal itself, then its children in position order, each followed by its own children in
 /// position order (a module and its valves). Per gallery, a slot whose part's fluid section has an entry for the gallery with
 /// `separates` closes the segment before it; a slot with a valve function joins that function's ports of the
-/// gallery's role; a slot whose entry has a `tap` joins its port of that designation; the terminal itself, without such
-/// an entry, joins the port of the gallery's role of its supply function ([`crate::is_supply_def`]: its own supply ports);
-/// every other slot (a module without fluid data, the CPX block) is transparent. Empty segments are
+/// gallery's role; a slot that taps the gallery (a supply plate, the terminal's own supply ports) joins the port it taps
+/// it with ([`gallery_tap`]); every other slot (a module without fluid data, the CPX block) is transparent. Empty segments are
 /// left out. Empty for a device that is no valve terminal ([`is_valve_terminal`]). Policy Memo.
 #[derive(Debug)]
 pub struct Galleries;
@@ -298,41 +297,44 @@ impl Query for Galleries {
                             }
                         }
                     }
-                } else if let Some(tap) = entry.as_ref().and_then(|e| e.tap.as_ref()) {
-                    let mut functions: Vec<Id<Function>> = q.idx().functions_of_device(*s).collect();
-                    functions.sort();
-                    if let Some(at) = functions.iter().find_map(|f| {
-                        q.get::<FunctionCps>(*f)
-                            .iter()
-                            .find(|c| c.designation == tap.as_str() && is_fluid(&c.discipline))
-                            .map(|c| EndpointKey::Cp(*f, c.idx))
-                    }) {
-                        segment.push(at);
-                    }
-                } else if s == key {
-                    let mut functions: Vec<Id<Function>> = q.idx().functions_of_device(*s).collect();
-                    functions.sort();
-                    let fndefs = q.fndefs();
-                    let supply = functions.into_iter().find(|f| {
-                        q.functions()
-                            .get(*f)
-                            .and_then(|f| fndefs.get(f.def))
-                            .is_some_and(|d| crate::is_supply_def(&d.item))
-                    });
-                    if let Some(f) = supply
-                        && let Some(cp) = q
-                            .get::<FunctionCps>(f)
-                            .iter()
-                            .find(|c| c.port_role.as_ref() == Some(&g))
-                    {
-                        segment.push(EndpointKey::Cp(f, cp.idx));
-                    }
+                } else if let Some((f, idx)) = gallery_tap(q, *s, &g) {
+                    segment.push(EndpointKey::Cp(f, idx));
                 }
             }
             close(&mut segment);
         }
         Arc::new(out)
     }
+}
+
+/// The port of `device` that taps gallery `gallery` of the valve terminal it belongs to: its fluid port of the gallery's
+/// role, where a part of it says that it taps the gallery (`fluid.galleries[].tap`), or, where no part of it says what it
+/// taps, of its supply function ([`crate::is_supply_def`]: a supply plate, a terminal's own supply ports). The port is
+/// known by its role: a maker names his ports as he likes. The name the part gives the tap decides only where no port
+/// has the role.
+pub fn gallery_tap(q: &Q, device: Id<Device>, gallery: &FluidPortRole) -> Option<(Id<Function>, u16)> {
+    let (functions, fndefs, parts) = (q.functions(), q.fndefs(), q.parts());
+    let dev = q.devices().get(device)?;
+    let sections = dev
+        .parts
+        .iter()
+        .filter_map(|u| parts.get(u.part.copy)?.item.sections.fluid.as_ref());
+    let taps: Vec<_> = (sections.flat_map(|f| &f.galleries))
+        .filter_map(|e| Some((&e.gallery, e.tap.as_ref()?)))
+        .collect();
+    let tap = taps.iter().find(|(g, _)| *g == gallery).map(|(_, tap)| *tap);
+    let supply = |f: Id<Function>| {
+        taps.is_empty()
+            && (functions.get(f).and_then(|f| fndefs.get(f.def)))
+                .is_some_and(|d| crate::is_supply_def(&d.item))
+    };
+    (crate::ports_of_role(q, device, |r| r == Some(gallery)).into_iter())
+        .find(|(f, _)| tap.is_some() || supply(*f))
+        .or_else(|| {
+            let tap = tap?;
+            (crate::ports_of_role(q, device, |_| true).into_iter())
+                .find(|(f, idx)| crate::base_cp_designation(q, *f, *idx).as_deref() == Some(tap.as_str()))
+        })
 }
 
 /// The interruption point of a fluid port: a function of kind `ip` whose CP is a fluid port.
