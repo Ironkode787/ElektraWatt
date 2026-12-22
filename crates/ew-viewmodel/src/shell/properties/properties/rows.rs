@@ -170,8 +170,10 @@ impl Area<State> {
                 out.push(RowMenuItem::TakeOutOfBridge);
             }
         }
-        // A wire's Wire number row: Renumber wires…, which tidies the numbers its note says stay (doc 08 §5.4, §5.6).
-        if writable && row.key == "connection/derived.number" {
+        // A wire's Wire number row: Renumber wires…, which tidies the numbers its note says stay (doc 08 §5.4, §5.6);
+        // it numbers no tube, which has the same row.
+        let tube = || section.rows.iter().any(|r| r.key == "connection/line_kind");
+        if writable && row.key == "connection/derived.number" && !tube() {
             out.push(RowMenuItem::RenumberWires);
         }
         // A cylinder sensor's entries (doc 11 §3.4): on an actuator's Sensors row its input entries, Select sensor and

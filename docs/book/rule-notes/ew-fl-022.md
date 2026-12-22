@@ -20,8 +20,9 @@ a tee or a second target of its interruption point, leaves its own number to one
 
 ## How to fix
 
-The tube that keeps it is the first that has the number as its own. The quick fix is offered where Fluid settings…
-numbers the tubes per page.
+Select one of the tubes and change **Tube number** in Properties: type another number, or empty the field and the tube is
+numbered as Fluid settings… says. The quick fix does that for all of them but one, where Fluid settings… numbers the tubes
+per page: the tube that keeps the number is the first that has it as its own.
 
 ## Waiving
 

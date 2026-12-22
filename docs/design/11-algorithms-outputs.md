@@ -551,12 +551,16 @@ names it. **Generate overview…** without a row acts on the selected valve term
 with "Select a valve terminal first: on its page or in the Fluid panel", and on a device that is no terminal with
 "The selection is no valve terminal: a valve terminal is placed from a part with valve positions".
 
-**A tube's Properties** show, beside Line kind, Tube part and Tube length, two derived
-rows: **Medium**, the medium its net carries, its chip saying where it is defined ("medium defined at -201X1:1", else
-"carried through the valves"), chosen among the project's media (one `fluid.medium.define` at the tube's end through
-`Session::layout_edit`, which replaces the net's definition); and **Tube**, its effective specification ("6×4 mm PU"),
+**A tube's Properties** show, beside Line kind, Tube part and Tube length, three derived rows. **Tube number**
+("Slangnummer") is the wire's number row ([08](08-numbering-terminals-cables.md) §5.6): the number the line prints; one
+typed there is the tube's own, on its every line (§2.4 rule 9 of the [concepts](11-concepts-rules.md)), with the chip
+"frozen" and the note "Typed by hand: it stays as written. Empty the field and the tube is numbered as Fluid settings…
+says."; emptied, the tube is numbered again. So a number two tubes show (EW-FL-022) is changed by hand. **Medium** is
+the medium its net carries, its chip saying where it is defined ("medium defined at -201X1:1", else "carried through the
+valves"), chosen among the project's media (one `fluid.medium.define` at the tube's end through
+`Session::layout_edit`, which replaces the net's definition). **Tube**, its effective specification ("6×4 mm PU"),
 its chip naming the sources of its size and material (the project's default tube, a medium's, a tube part's, its own
-override; §5.4), read-only. Its **Tube length** shows a typed length as typed, an estimate as a derived value with
+override; §5.4), is read-only. Its **Tube length** shows a typed length as typed, an estimate as a derived value with
 the chip "estimate" ("schatting") naming its two locations in its tooltip ("+CAB → +FLD, Fluid settings…"), and a
 missing one empty; a length typed there replaces the estimate, and clearing it brings the estimate back. **The Fluid panel's tool line** offers Fluid settings… and New medium…, the Project tab's
 actions.

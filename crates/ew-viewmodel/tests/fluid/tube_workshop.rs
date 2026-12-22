@@ -382,6 +382,52 @@ fn a_tubes_properties_show_its_estimate_until_one_is_typed() {
     );
 }
 
+/// A tube's number is the wire's row: it shows the number the page prints, a number typed there is the tube's own, with
+/// the chip of a number of one's own and the line that says how to give it back, and the field emptied numbers the tube
+/// again. Renumber wires…, which numbers no tube, is not in its menu.
+#[test]
+fn a_tubes_number_is_typed_and_given_back_in_its_row() {
+    use ew_viewmodel::ew_api::output::RowValue;
+    use ew_viewmodel::properties::{RowMenuItem, chip_word, find_row, row_label};
+    const ROW: &str = "connection/derived.number";
+    let tmp = Tmp::new("tube-number-row");
+    let (mut s, ports) = two_controls(&tmp);
+    done(&mut s, "tool.fluid_line", json!({"tube": "EW-GEN-TUB-6"}));
+    click(&mut s, ports[1]);
+    click(&mut s, ports[2]);
+    done(&mut s, "tool.select", json!({}));
+    let tube = drawn_since(&s, &[]).remove(0);
+    done(&mut s, "props.show", json!({"on": true}));
+    let row = |s: &mut ShellModel| {
+        done(s, "select.set", json!({"ids": [tube.clone()]}));
+        let sheet = s.property_grid().sheet().expect("the tube's sheet");
+        let (section, row) = find_row(sheet, ROW).expect("Tube number");
+        assert_eq!(row_label(section, row), "Tube number");
+        let text = match &row.value {
+            RowValue::One { text, .. } => text.clone(),
+            _ => String::new(),
+        };
+        let note = row.note.as_ref().map(|n| n.english()).unwrap_or_default();
+        (text, chip_word(&row.provenance).to_owned(), note)
+    };
+    let given = ("201.1".to_owned(), String::new(), String::new());
+    assert_eq!(row(&mut s), given);
+    assert!(
+        !s.row_menu(ROW).contains(&RowMenuItem::RenumberWires),
+        "{:?}",
+        s.row_menu(ROW)
+    );
+    let set = |value: &str| json!({"row": ROW, "value": value});
+    done(&mut s, "props.set", set("A1"));
+    let (text, chip, note) = row(&mut s);
+    assert_eq!((text.as_str(), chip.as_str()), ("A1", "frozen"));
+    assert!(note.contains("Empty the field"), "{note}");
+    done(&mut s, "navigator.show", json!({"kind": "tubes"}));
+    assert_eq!(cells(&s, "tag"), ["A1"], "the lists say what the row says");
+    done(&mut s, "props.set", set(""));
+    assert_eq!(row(&mut s), given, "numbered again");
+}
+
 /// The tube table opens on the columns a person works in, in their order, so that Source, the fittings and the location
 /// change stand on screen at 1920 × 1080; the ends' roles, Line, Material, Colour and the page stay under Columns.
 #[test]

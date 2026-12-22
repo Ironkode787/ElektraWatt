@@ -9,7 +9,7 @@
 use ew_derive::{Q, cp_label};
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
-use ew_schema::{Connection, Device, Function};
+use ew_schema::{Connection, Device, Function, Kind, NumberSpec};
 use serde_json::Value;
 
 use super::DerivedRow;
@@ -20,7 +20,7 @@ use crate::Session;
 use crate::commands::{Command as _, DefineMedium};
 use crate::output::fields::{Category, EditRoute, FieldType};
 
-/// A fluid line's derived rows (doc 11 §7):
+/// A fluid line's derived rows (doc 11 §7): **Tube number**, the wire's number row for a tube;
 /// **Medium**, the medium its net carries, with where it is defined, chosen among the project's media (one
 /// `fluid.medium.define` at the line's end through [`Session::layout_edit`]); **Tube**, its effective tube
 /// specification (`6×4 mm PU`) with the source of its values (the project's default tube, its medium's, its tube part's,
@@ -192,7 +192,47 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
         provenance: tube_provenance,
         actions: Vec::new(),
     });
-    vec![medium, tube]
+    vec![number_row(q, cx, targets), medium, tube]
+}
+
+/// A tube's number, in the wire's number row (doc 08 §5.6): what each line prints on its page ([`ew_derive::line_tag`]);
+/// a number typed there is the tube's own, with the chip `frozen` and the note that says how to give it back.
+fn number_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Built {
+    let mut own = 0;
+    let mut per = Vec::new();
+    for t in targets {
+        let Some(line) = q.connections().get(Id::from_uuid(*t)) else {
+            continue;
+        };
+        let tag = Some(ew_derive::line_tag(q, line)).filter(|t| !t.is_empty());
+        let provenance = if matches!(line.number, NumberSpec::Frozen(_)) {
+            own += 1;
+            Provenance::Frozen {
+                note: text!("via-frozen"),
+            }
+        } else {
+            Provenance::Authored
+        };
+        per.push((tag.map(Value::String), provenance));
+    }
+    let (value, provenance) = merge(cx, &FieldType::Ident, per);
+    let mut actions = vec![RowAction::Override];
+    if own > 0 {
+        actions.push(RowAction::Unfreeze);
+    }
+    let mut built = derived(DerivedRow {
+        kind: "connection",
+        name: "number",
+        label: text!("field-connection-tube-number").into(),
+        partner: Some(("number", Session::editable(Kind::Connection, "number"), true)),
+        category: Category::Identity,
+        ty: FieldType::Ident,
+        value,
+        provenance,
+        actions,
+    });
+    built.row.note = (own > 0 && own == targets.len()).then(|| text!("note-tube-number-own"));
+    built
 }
 
 /// A fluid line's **Tube length** that is not typed shows its tube's estimate (doc 11 §7, §2.4 rule 5): the length of
