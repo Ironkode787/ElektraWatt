@@ -581,9 +581,18 @@ actions.
 The Medium row's list ends in **New medium…**; the medium its form makes is set
 on the row's tubes. While the project has no medium, the list (and the tube's and the source's menus) offers New
 medium…'s usual media first ("Compressed air, 6 bar"): one is made and set on the row's ports in one undo step
-(`fluid.medium.edit {set, at}`). A row whose only action is Edit opens its editor from its "…" at once. **A source's Properties** (a device with a function on
+(`fluid.medium.edit {set, at}`). While the port's own net defines a medium the list and the menus offer **None**,
+which takes the definition off (`fluid.medium.define` without a medium); a line whose medium comes through the valves
+refuses it and names the supply as the place. A row whose only action is Edit opens its editor from its "…" at once. **A source's Properties** (a device with a function on
 a FnDef of category `Source`, the air-supply point) show the same Medium row among their Key rows: the medium its port's net carries
 and where it is defined, set at its port.
+
+**A medium is changed where it is seen**, as a potential definition is. The sheet of a source and of a fluid line
+reaches the medium its net carries: **Pressure (bar)** stands under the Medium row, the medium's other fields in the
+closed topic "Medium Compressed air". The Medium table types its Medium, Pressure and Kind cells, Kind (Pneumatic,
+Vacuum, Hydraulic) being a column offered under Columns, in the window and in the printed medium overview. Each is a
+`fields.set` of the `medium`, one undo step, its other values kept: the change holds for every supply that gives the
+medium. A supply with a pressure of its own is given a medium of its own (New medium…).
 
 **One word.** The window calls a drawn fluid line a **tube** (Dutch *slang*): Draw ▸
 Connect ▸ Tube, a tube's Properties headed "Tube (Working)", the refusals, the medium's count ("3 tubes"), the layout

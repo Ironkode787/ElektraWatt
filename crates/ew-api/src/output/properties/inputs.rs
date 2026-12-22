@@ -81,6 +81,18 @@ impl Session {
                 })
                 .map_err(InputError::Invalid);
         }
+        // A medium's pressure typed as the Medium table prints it, its unit after the number ("6 bar").
+        if (kind, row_path) == ("medium", "p_nom") {
+            let typed = text.trim();
+            let number = typed.strip_suffix("bar").unwrap_or(typed);
+            return match ew_units::Dec3::parse_lenient(number) {
+                Ok(p) => Ok(ParsedInput {
+                    value: Value::String(p.to_string()),
+                    notes: Vec::new(),
+                }),
+                Err(_) => Err(InputError::Invalid(text!("refusal-input-pressure", typed))),
+            };
+        }
         // A bus port's address typed as its row shows it.
         if (kind, row_path) == ("function", "bus_port.address")
             && let Some(parsed) = bus_address_input(text)

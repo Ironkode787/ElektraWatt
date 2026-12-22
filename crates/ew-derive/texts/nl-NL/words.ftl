@@ -62,6 +62,9 @@ section-title = Sectie { $p0 } - { $p1 }
 
 ## A medium the derivation names
 
+medium-kind-pneumatic = Pneumatisch
+medium-kind-vacuum = Vacuüm
+medium-kind-hydraulic = Hydraulisch
 medium-vacuum = vacuüm (uit { $p0 })
 medium-mixed = gemengd
 title-scale = Schaal { $p0 }

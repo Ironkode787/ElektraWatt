@@ -272,17 +272,29 @@ impl Area<State> {
             }
             // A tube's medium by its name; choosing one commits the medium's ID. While the project has none, the usual
             // media of New medium… (a list with one entry, New medium…, offered no ready medium), each made and
-            // set in one step. New medium… stands last.
+            // set in one step. None takes off the one the row shows. New medium… stands last.
             (crate::properties::EditRoute::Command { command }, _) if command == DefineMedium::NAME => {
                 let f = filter.to_lowercase();
                 let media = p.session.media();
                 let usual = media
                     .is_empty()
                     .then(crate::shell::creation::medium_preset_choices);
+                let none = (row.value != RowValue::Absent).then(|| {
+                    (
+                        strings::text(key!("choice-none")).to_owned(),
+                        Value::String(String::new()),
+                    )
+                });
                 media
                     .into_iter()
-                    .map(|(id, name)| (name, Value::String(id.to_string())))
+                    .map(|(id, name)| {
+                        (
+                            p.session.medium_text(id).unwrap_or(name),
+                            Value::String(id.to_string()),
+                        )
+                    })
                     .chain(usual.into_iter().flatten())
+                    .chain(none)
                     .filter(|(name, _)| name.to_lowercase().contains(&f))
                     .chain([(
                         strings::text(key!("action-fluid-medium-new")).to_owned(),

@@ -352,6 +352,9 @@ impl ReportKindDef for MediumOverview {
             ColumnDef::new("medium", CellType::Text, text!("column-medium")).weighted(16),
             ColumnDef::new("sources", CellType::Ident, text!("column-sources")).weighted(14),
             ColumnDef::new("p_nom", CellType::Qty, text!("column-pressure")).weighted(8),
+            ColumnDef::new("kind", CellType::Text, text!("column-kind"))
+                .weighted(8)
+                .offered(),
             ColumnDef::new("quality", CellType::Ident, text!("column-quality")).weighted(8),
             ColumnDef::new("consumers", CellType::Range, text!("column-consumers")).weighted(20),
             ColumnDef::new("consumer_count", CellType::Number, text!("column-count")).weighted(6),
@@ -375,6 +378,12 @@ impl ReportKindDef for MediumOverview {
                 &mut cells,
                 "p_nom",
                 Cell::Qty(m.p_nom, QtyUnit::Unit(Unit::Bar)),
+            );
+            put(
+                c,
+                &mut cells,
+                "kind",
+                ml_cell(ew_derive::medium_kind_text(&m.discipline)),
             );
             put(
                 c,

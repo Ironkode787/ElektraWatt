@@ -180,7 +180,8 @@ after a preview.
 ### Medium table
 
 The project's media, one row per medium, with the ports that feed it, its pressure, quality, the devices it reaches,
-its default tube and **Consumption Nl/min**, the air its supply's cylinders take. With a row selected, **Highlight**
+its default tube and **Consumption Nl/min**, the air its supply's cylinders take. The medium's name and its pressure are
+typed in their cells, and its **Kind** in the column that **Columns** offers. With a row selected, **Highlight**
 (`Ctrl+Shift+H`) marks the medium's zones on the page in a colour and a hatch pattern; **Check ▸ Clear highlights**
 removes them.
 

@@ -241,6 +241,7 @@ pub struct Chooser {
 ///   length; the dock widens the column to show them.
 /// - Air consumption: what a person reads of each consumer (doc 11 §5.7): its part, pressure, cycles, air and the
 ///   nominal flow with the note (Function, Cylinder, Cylinder Nl and Tubes Nl in the chooser).
+/// - Media: all but the Kind (doc 11 §7), which most projects have one of.
 /// - Actuators: the valve and the sensors with their inputs, then the cycles and the load typed and the figures a person
 ///   decides on: the advancing force (where Edit part… stands), the load share and the air per minute (Outputs,
 ///   Intermediate, Sensor part, Speed, Pressure, Force retracting, Air per cycle, Flow needed, Valve flow and Page in
@@ -281,6 +282,15 @@ pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
             "air_min",
             "nominal_flow",
             "note",
+        ]),
+        NavKind::Media => Some(&[
+            "sources",
+            "p_nom",
+            "quality",
+            "consumers",
+            "consumer_count",
+            "default_tube",
+            "consumption",
         ]),
         NavKind::Actuators => Some(&[
             "function",

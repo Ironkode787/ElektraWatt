@@ -151,3 +151,5 @@ change here.
 - behaviour-change: New checks: EW-FL-023 names an air supply without a medium, EW-FL-025 a regulator without a set pressure, both warnings.
 - behaviour-change: Properties and the menus of a fluid device or a tube say what a port really carries, as the lists do: "exhaust" at an exhaust port, "Compressed air, 6 bar → 4 bar" behind a regulator, "mixed" where several media meet, with the media in its chip; a tube's Medium names its pressure too.
 - behaviour-change: A cylinder whose part names its ports otherwise than A and B, such as 1 and 2, has its force, load share and air consumption as any other, and a port whose name is changed in the project keeps its nominal flow, its thread and its push-in size.
+- behaviour-change: A medium is changed in the window: its pressure in the Properties of the air supply and of every tube that carries it, its name, pressure and kind in the Medium table, whose Columns, and List columns… of the printed medium overview, offer Kind; None in a supply's or a tube's Medium takes the medium off.
+- api-add: `fields.set` takes `name`, `p_nom`, `discipline`, `code`, `quality` and `colour` of a `medium`.

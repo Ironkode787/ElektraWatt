@@ -212,8 +212,8 @@ pub use fluid_media::{
 };
 pub use fluid_rows::{
     MediumRows, TubeEnd, TubeLength, TubePlace, TubeRow, TubeRows, ValveTerminalRows, VtSlot, counter_tag,
-    cut_allowance, is_blanking_plate, langs, line_kind_text, location_text, medium_text, part_number,
-    port_role_text, tube_number_line, tube_spec_text, tube_tag, valve_function,
+    cut_allowance, is_blanking_plate, langs, line_kind_text, location_text, medium_kind_text, medium_text,
+    part_number, port_role_text, tube_number_line, tube_spec_text, tube_tag, valve_function,
 };
 pub use names::{
     AttrConflict, DefAttr, PotentialAttrsOf, PotentialAttrsV, PotentialNameOf, PotentialNames, cp_text,

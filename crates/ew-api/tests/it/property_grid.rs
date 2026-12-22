@@ -1345,8 +1345,11 @@ fn a_fluid_line_shows_its_line_kind_row_and_a_wire_none() {
         .collect();
     assert!(!keys.contains(&"connection/kind"), "{keys:?}");
     // The fluid rows only, none of a wire's, under the line's kind in words.
+    let own: Vec<&str> = (keys.iter().copied())
+        .filter(|k| k.starts_with("connection/"))
+        .collect();
     assert_eq!(
-        keys,
+        own,
         [
             "connection/derived.number",
             "connection/id",
@@ -1363,6 +1366,8 @@ fn a_fluid_line_shows_its_line_kind_row_and_a_wire_none() {
             "connection/source_ref"
         ]
     );
+    // Below them the rows of the medium it carries, its pressure typed there (doc 11 §7).
+    assert_eq!(one(row(&sheet, "medium/p_nom")), "6");
     assert_eq!(sheet.header.title, "drain line");
     let w29 = wire(&s, "102.1");
     let sheet = s.property_sheet(&[w29]);

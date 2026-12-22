@@ -250,6 +250,7 @@ pub static FACES: &[&Face] = &[
     &CARRIER,
     &LAYOUT,
     &POTENTIAL,
+    &MEDIUM,
     &FRAME,
     &PAGE_ITEM,
     &CHANNEL,
@@ -282,6 +283,10 @@ pub static DEVICE: Face = Face {
             named_by: Some("potential_def/name"),
             ..Topic::closed("potential", key!("props-topic-potential"))
         },
+        Topic {
+            named_by: Some("medium/name"),
+            ..Topic::closed("medium", key!("props-topic-medium"))
+        },
     ],
     lines: &[
         Line::key(At::Only("device/derived.tag")),
@@ -294,6 +299,8 @@ pub static DEVICE: Face = Face {
         Line::key(At::Row("device/derived.cabinet")),
         Line::key(At::Row("device/derived.plc")),
         Line::key(At::Row("device/derived.medium")),
+        // The pressure of the medium an air supply gives, typed under it (doc 11 §7).
+        Line::key(At::Only("medium/p_nom")),
         Line::key(At::Row("device/derived.port")),
         // A pressure regulator's set pressure, beside the ports whose pressure it sets (doc 11 §2.5).
         Line::key(At::Only("device/duty.set_pressure")),
@@ -363,6 +370,7 @@ pub static DEVICE: Face = Face {
         Line::summary("potential", At::Only("potential_def/ptype")),
         Line::summary("potential", At::Only("potential_def/voltage")),
         Line::topic("potential", At::Row("potential_def")),
+        Line::topic("medium", At::Row("medium")),
     ],
 };
 
@@ -386,6 +394,10 @@ pub static CONNECTION: Face = Face {
         Topic {
             named_by: Some("potential_def/name"),
             ..Topic::closed("potential", key!("props-topic-potential"))
+        },
+        Topic {
+            named_by: Some("medium/name"),
+            ..Topic::closed("medium", key!("props-topic-medium"))
         },
         Topic::closed("way", key!("props-topic-way")),
         Topic::closed("signal", key!("category-signal")),
@@ -415,6 +427,8 @@ pub static CONNECTION: Face = Face {
         Line::summary("potential", At::Only("potential_def/ptype")),
         Line::summary("potential", At::Only("potential_def/voltage")),
         Line::topic("potential", At::Row("potential_def")),
+        Line::summary("medium", At::Only("medium/p_nom")),
+        Line::topic("medium", At::Row("medium")),
         Line::summary("way", At::Only("connection/derived.way")),
         Line::summary("signal", At::Category(Category::Signal)),
     ],
@@ -652,6 +666,24 @@ pub static POTENTIAL: Face = Face {
         Line::summary("electrical", At::Only("potential_def/props.csa")),
         Line::summary("electrical", At::Only("potential_def/props.colour")),
         Line::topic("electrical", At::Category(Category::Electrical)),
+    ],
+};
+
+/// A project medium: a row of the Medium table.
+pub static MEDIUM: Face = Face {
+    id: "medium",
+    picks: &["medium"],
+    icon: "droplet",
+    facts: &[],
+    actions: &[],
+    topics: &[],
+    lines: &[
+        Line::key(At::Only("medium/name")),
+        Line::key(At::Only("medium/p_nom")),
+        Line::key(At::Only("medium/discipline")),
+        Line::key(At::Only("medium/colour")),
+        Line::key(At::Only("medium/quality")),
+        Line::key(At::Only("medium/code")),
     ],
 };
 

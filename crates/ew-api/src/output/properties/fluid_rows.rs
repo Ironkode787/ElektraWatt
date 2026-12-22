@@ -6,6 +6,8 @@
 //!
 //! Not here: the fluid navigators (`output/navigators/fluid.rs`); the bus rows (`bus_rows.rs`).
 
+use std::collections::BTreeSet;
+
 use ew_derive::{Q, cp_label};
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
@@ -282,7 +284,7 @@ impl Carried {
         let via = match (&medium, def) {
             (Effective::None, _) => none,
             (Effective::Mixed, _) => {
-                let keys: std::collections::BTreeSet<_> = net
+                let keys: BTreeSet<_> = net
                     .into_iter()
                     .flat_map(|n| zones.keys(n))
                     .map(|(k, _)| k)
@@ -298,6 +300,52 @@ impl Carried {
         };
         Carried { medium, def, via }
     }
+}
+
+/// The project media whose rows the sheet of a fluid line or of source devices ([`source_port`]) shows: what the line,
+/// or a source's port, carries comes from them.
+pub(super) fn media_of<'a>(
+    q: &Q,
+    line: Option<Uuid>,
+    devices: impl Iterator<Item = &'a Uuid>,
+) -> BTreeSet<Uuid> {
+    let line = line
+        .and_then(|l| q.connections().get(Id::from_uuid(l)))
+        .filter(|c| matches!(c.kind, ew_schema::ConnectionKind::Fluid(_)))
+        .and_then(|c| EndpointKey::of(&c.a));
+    let sources = devices
+        .filter_map(|d| source_port(q, Id::from_uuid(*d)))
+        .map(|(f, idx)| EndpointKey::Cp(f, idx));
+    (line.into_iter().chain(sources))
+        .filter_map(|at| match ew_derive::effective_at(q, at) {
+            ew_derive::Effective::One(k) => Some(k.root().as_uuid()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The connection points at which the net of each of `points` has its medium defined, each once: what taking the medium
+/// off there removes.
+pub(crate) fn medium_points(
+    q: &Q,
+    points: impl IntoIterator<Item = (Id<Function>, u16)>,
+) -> Vec<ew_derive::CpRef> {
+    let nets: BTreeSet<_> = (points.into_iter())
+        .filter_map(|(f, idx)| ew_derive::node_net(q, EndpointKey::Cp(f, idx)))
+        .collect();
+    let mut out: Vec<ew_derive::CpRef> = Vec::new();
+    for (_, d) in q.table::<ew_schema::MediumDef>().iter() {
+        let at = EndpointKey::of(&d.at);
+        let here = at
+            .and_then(|k| ew_derive::node_net(q, k))
+            .is_some_and(|n| nets.contains(&n));
+        if let Some(cp) = at.and_then(ew_derive::CpRef::of).filter(|_| here)
+            && !out.contains(&cp)
+        {
+            out.push(cp);
+        }
+    }
+    out
 }
 
 /// A **Medium** row's value over its targets: what each carries in words ([`ew_derive::Effective::words`]), its value
@@ -417,6 +465,17 @@ impl Session {
             defined,
             carried,
         })
+    }
+
+    /// Whether the medium of the fluid line or the source device `record` is defined in its own net, so that it can be
+    /// taken off there.
+    pub fn medium_defined_at(&self, record: Uuid) -> bool {
+        let q = self.query();
+        let port = self
+            .line_end_cp(record)
+            .map(|(f, idx)| (Id::from_uuid(f), idx))
+            .or_else(|| source_port(&q, Id::from_uuid(record)));
+        !medium_points(&q, port).is_empty()
     }
 
     /// The fluid sources of the project that are drawn (the air supplies, where a medium is chosen): each its tag

@@ -248,11 +248,19 @@ impl Whole {
         }
         self.lens::<properties::State>()
             .usual_medium_entries("connection/derived.medium", session, out);
+        out.extend(self.medium_off_entry("connection/derived.medium", session.medium_defined_at(line)));
         out.extend(self.menu_item("fluid.medium_new"));
     }
 }
 
 impl Whole {
+    /// Medium: None, which takes the medium off the thing under the pointer through its Properties row `row`; offered
+    /// where one is `defined` there.
+    fn medium_off_entry(&self, row: &str, defined: bool) -> Option<ActionItem> {
+        let label = strings::format(key!("canvas-line-medium"), &[strings::text(key!("choice-none"))]);
+        defined.then(|| self.aimed("props.set", json!({ "row": row, "value": "" }), label))?
+    }
+
     /// The item of action `id` in the present state, with no parameters.
     pub(crate) fn menu_item(&self, id: &str) -> Option<ActionItem> {
         actions::find(id).map(|m| actions::item_of(m, self))
@@ -1721,6 +1729,7 @@ impl Whole {
             }
             self.lens::<properties::State>()
                 .usual_medium_entries("device/derived.medium", session, out);
+            out.extend(self.medium_off_entry("device/derived.medium", session.medium_defined_at(device)));
             out.extend(self.menu_item("fluid.medium_new"));
             return;
         }

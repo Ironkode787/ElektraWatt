@@ -60,6 +60,7 @@ props-topic-technical = Technische gegevens
 props-topic-on-page = Op de pagina
 # The potential a wire or an interruption point lies on, by its name ("Potential L1").
 props-topic-potential = Potentiaal { $p0 }
+props-topic-medium = Medium { $p0 }
 props-topic-ends = Uiteinden
 props-topic-wire-type = Draadsoort
 props-topic-way = Loop

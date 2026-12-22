@@ -491,6 +491,29 @@ pub(crate) fn layout_title(q: &Q, kind: Kind, id: Uuid) -> Option<String> {
     })
 }
 
+/// The medium taken off the ports `points`: one `fluid.medium.define` without a medium at every point it is defined at in
+/// their nets; refused in words where it is defined in none of them (it comes through the valves).
+fn medium_off(
+    q: &ew_derive::Q,
+    points: impl IntoIterator<Item = (Id<ew_schema::Function>, u16)>,
+) -> Result<DefineMedium, LayoutEditError> {
+    let mut at = super::properties::medium_points(q, points).into_iter();
+    let Some(first) = at.next() else {
+        return Err(LayoutEditError::Refused(text!("refusal-layout-medium-not-here")));
+    };
+    Ok(DefineMedium {
+        function: first.function,
+        idx: first.idx,
+        medium: None,
+        also: at
+            .map(|c| HintCp {
+                function: c.function,
+                idx: c.idx,
+            })
+            .collect(),
+    })
+}
+
 impl Session {
     /// Whether the project writes a decimal comma (`settings.formatting.decimal_separator`, else its print
     /// language's): the shell's millimetre texts follow it (the Properties position row).
@@ -844,6 +867,11 @@ impl Session {
                 let Some((function, idx)) = self.line_end_cp(edit.target) else {
                     return invalid(text!("refusal-layout-tube-no-port"));
                 };
+                if text.is_empty() {
+                    let lines = std::iter::once(edit.target).chain(edit.others.iter().copied());
+                    let ends = lines.filter_map(|l| self.line_end_cp(l));
+                    return typed(&medium_off(&q, ends.map(|(f, idx)| (Id::from_uuid(f), idx)))?);
+                }
                 let Ok(medium) = text.parse::<Uuid>() else {
                     return invalid(text!("refusal-layout-medium-choose"));
                 };
@@ -869,6 +897,9 @@ impl Session {
                 else {
                     return invalid(text!("refusal-layout-device-no-fluid-port"));
                 };
+                if text.is_empty() {
+                    return typed(&medium_off(&q, [(function, idx)])?);
+                }
                 let Ok(medium) = text.parse::<Uuid>() else {
                     return invalid(text!("refusal-layout-medium-choose"));
                 };

@@ -11,9 +11,9 @@ use ew_model::Entity;
 use ew_schema::{
     AddrSpec, AddrValue, AnyId, BusMedium, BusSystem, Channel, ChannelState, Conductor, Connection, Device,
     DeviceLink, DeviceLinkKind, Endpoint, ExternalRef, FormDef, Function, FunctionKind, IpDirection, Kind,
-    LibCopy, LogicalNet, NetAddress, OnOff, Page, PageItem, PageItemKind, PageType, PhysicalNet, PlcArea,
-    PlcConfigProject, PlcSize, PortRole, PotentialDef, ReportBlock, Representation, Revision, Section,
-    StructureBox, StructureNode,
+    LibCopy, LogicalNet, Medium, NetAddress, OnOff, Page, PageItem, PageItemKind, PageType, PhysicalNet,
+    PlcArea, PlcConfigProject, PlcSize, PortRole, PotentialDef, ReportBlock, Representation, Revision,
+    Section, StructureBox, StructureNode,
 };
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
@@ -93,6 +93,9 @@ use ew_l10n::{Text, TextArg};
 /// The nets a port names, a master's function and the functions of an `order_hint` must exist; a master is a CP. A
 /// value of a newer format (a bus system, role, address form, termination or medium this build does not know) is
 /// refused at `/value`.
+///
+/// A project medium's `name`, `p_nom` (bar, gauge), `discipline` (pneumatic, vacuum or hydraulic), `code`, `quality` and
+/// `colour`, checked as `fluid.medium.edit` checks them; its default tubes are that command's.
 pub const SETTABLE: &[(KindName, &[&str])] = &[
     (
         KindName::Device,
@@ -340,6 +343,11 @@ pub const SETTABLE: &[(KindName, &[&str])] = &[
     (KindName::DeviceLink, &["kind"]),
     (KindName::LogicalNet, &["name", "bus", "master", "rate"]),
     (KindName::PhysicalNet, &["name", "medium", "order_hint"]),
+    // A project medium, the Medium table's cells and the rows of the supply that gives it (doc 11 §7).
+    (
+        KindName::Medium,
+        &["name", "p_nom", "discipline", "code", "quality", "colour"],
+    ),
 ];
 
 /// The aspect members of a device: a path below one of them needs the aspect to exist.
@@ -778,6 +786,11 @@ impl SetFields {
             KindName::PhysicalNet => {
                 set_one::<PhysicalNet>(tx, t, path, value)?;
                 check_physical_net(tx, t.cast())?;
+            }
+            KindName::Medium => {
+                set_one::<Medium>(tx, t, path, value)?;
+                let medium = tx.require::<Medium>(t.cast())?;
+                crate::commands::fluid::check_medium(tx, &medium.name, &medium.discipline)?;
             }
             // Junctions, bonds and the layout kinds have no settable fields: rejected above.
             KindName::Junction

@@ -754,6 +754,18 @@ pub fn medium_text(q: &Q, net: Option<NetId>) -> MlText {
     }
 }
 
+/// What a medium is, in words ("Pneumatic", "Vacuum", "Hydraulic"); empty for a discipline no tube has.
+pub fn medium_kind_text(d: &ew_schema::Discipline) -> MlText {
+    use ew_schema::Discipline as D;
+    let words = match d {
+        D::Pneumatic => text!("medium-kind-pneumatic"),
+        D::Vacuum => text!("medium-kind-vacuum"),
+        D::Hydraulic => text!("medium-kind-hydraulic"),
+        _ => return MlText::default(),
+    };
+    crate::text::in_languages(&words)
+}
+
 /// Whether a device is a blanking plate.
 pub fn is_blanking_plate(q: &Q, d: Id<Device>) -> bool {
     q.devices()

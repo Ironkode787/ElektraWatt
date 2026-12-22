@@ -62,6 +62,7 @@ props-topic-technical = Technical data
 props-topic-on-page = On page
 # The potential a wire or an interruption point lies on, by its name ("Potential L1").
 props-topic-potential = Potential { $p0 }
+props-topic-medium = Medium { $p0 }
 props-topic-ends = Ends
 props-topic-wire-type = Wire type
 props-topic-way = Way

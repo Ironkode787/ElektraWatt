@@ -60,7 +60,7 @@ pub(crate) use device_rows::{
     gland_part, no_gland_why, strip_accessory_rows, tech_data_with, variant_parts, variant_use,
 };
 pub use fluid_rows::DeviceMedia;
-pub(crate) use fluid_rows::source_port;
+pub(crate) use fluid_rows::{medium_points, source_port};
 use header::marked_cable;
 pub(super) use header::record_title;
 pub(crate) use order::{order_key, order_records};
@@ -1354,6 +1354,12 @@ impl Session {
                     .entry(Kind::PotentialDef)
                     .or_default()
                     .extend(defs.iter().map(|d| d.as_uuid()));
+            }
+            // A fluid line and an air supply reach the medium they carry: its pressure is typed there (doc 11 §7).
+            let devices = reach.get(&Kind::Device).into_iter().flatten();
+            let carried = fluid_rows::media_of(&q, (kind == Kind::Connection).then_some(id), devices);
+            if !carried.is_empty() {
+                reach.entry(Kind::Medium).or_default().extend(carried);
             }
             picked.push(Picked {
                 kind,

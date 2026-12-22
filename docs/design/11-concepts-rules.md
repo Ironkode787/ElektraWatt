@@ -357,7 +357,8 @@ Media that propagation derives without a record:
 `medium` (rank 14, `project.jsonl`) is `{id, name, code?, discipline (pneumatic by default,
 vacuum or hydraulic), p_nom, quality?, t_range?, colour?, default_tube, line_kind_tubes: [{line_kind, tube}]}`;
 `medium_def` (rank 40) is `{id, at, medium}` in the file of the owner of `at`. `fluid.medium.edit` makes, changes and
-deletes a medium (a deletion takes its definitions with it); `fluid.medium.define` sets or removes the definition of
+deletes a medium (a deletion takes its definitions with it); `fields.set` writes its `name`, `p_nom`, `discipline`,
+`code`, `quality` and `colour` one at a time, under the same refusals; `fluid.medium.define` sets or removes the definition of
 a fluid port (FI-04: one per port; a new one replaces the definition of the port's whole net, so that a net is never
 defined twice). The derived keys carry their root medium only:
 `Regulated(root, p_set)`, `Vacuum(root)`, `Exhaust(root)`; their texts are "… → 4 bar", "vacuum (from …)" and

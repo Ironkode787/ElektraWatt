@@ -963,6 +963,14 @@ pub(super) fn walk_kind(
             };
         }
     }
+    if name == "medium" {
+        // What a tube carries is no wire's or bus's: the kinds a medium has (doc 11 §2.5).
+        for f in out.iter_mut().filter(|f| f.path == "discipline") {
+            f.ty = FieldType::Enum {
+                options: ["pneumatic", "vacuum", "hydraulic"].map(str::to_owned).to_vec(),
+            };
+        }
+    }
     if name == "device" {
         // The part of the sensors mounted on an actuator (`fields.set` `sensor_part`), the Actuator table's cell; not a
         // row of Properties, where each sensor shows its own part (doc 11 §3.4).

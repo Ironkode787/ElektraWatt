@@ -58,6 +58,9 @@ sensor-through-direct = wired directly
 
 ## A medium the derivation names
 
+medium-kind-pneumatic = Pneumatic
+medium-kind-vacuum = Vacuum
+medium-kind-hydraulic = Hydraulic
 medium-vacuum = vacuum (from { $p0 })
 medium-exhaust = exhaust
 medium-mixed = mixed

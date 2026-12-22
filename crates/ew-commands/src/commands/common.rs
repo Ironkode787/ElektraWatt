@@ -117,6 +117,8 @@ pub enum KindName {
     LogicalNet,
     /// `physical_net`.
     PhysicalNet,
+    /// `medium`.
+    Medium,
     /// `layout_space`: `edit.delete` only.
     LayoutSpace,
     /// `enclosure`: `edit.delete` only.
@@ -157,6 +159,7 @@ impl KindName {
             KindName::DeviceLink => Kind::DeviceLink,
             KindName::LogicalNet => Kind::LogicalNet,
             KindName::PhysicalNet => Kind::PhysicalNet,
+            KindName::Medium => Kind::Medium,
             KindName::LayoutSpace => Kind::LayoutSpace,
             KindName::Enclosure => Kind::Enclosure,
             KindName::MountingSurface => Kind::MountingSurface,

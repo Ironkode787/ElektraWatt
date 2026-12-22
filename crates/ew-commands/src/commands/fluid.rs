@@ -600,6 +600,24 @@ pub(crate) fn check_tube(tx: &TxBuilder<'_>, spec: &TubeSpec) -> Result<(), CmdE
     Ok(())
 }
 
+/// Checks what a project medium is called and what it is: a name, and a discipline a tube has; refused in words.
+pub(crate) fn check_medium(
+    tx: &TxBuilder<'_>,
+    name: &MlText,
+    discipline: &Discipline,
+) -> Result<(), CmdError> {
+    if name.is_empty() {
+        return tx.reject(text!("refusal-medium-name-required"));
+    }
+    if !matches!(
+        discipline,
+        Discipline::Pneumatic | Discipline::Vacuum | Discipline::Hydraulic
+    ) {
+        return tx.reject(text!("refusal-medium-discipline"));
+    }
+    Ok(())
+}
+
 /// The values of a project medium ([`EditMedium`]).
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -697,15 +715,7 @@ impl Command for EditMedium {
             });
             return Ok(Outcome::default());
         };
-        if set.name.is_empty() {
-            return tx.reject(text!("refusal-medium-name-required"));
-        }
-        if !matches!(
-            set.discipline,
-            Discipline::Pneumatic | Discipline::Vacuum | Discipline::Hydraulic
-        ) {
-            return tx.reject(text!("refusal-medium-discipline"));
-        }
+        check_medium(tx, &set.name, &set.discipline)?;
         check_tube(tx, &set.default_tube)?;
         for t in &set.line_kind_tubes {
             check_tube(tx, &t.tube)?;

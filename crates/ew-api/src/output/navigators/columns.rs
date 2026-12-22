@@ -54,7 +54,7 @@ const CORE_COLOUR: [(&str, &str); 1] = [("colour", key!("column-colour"))];
 
 /// The editable columns of table mode: (navigator, column key, route kind, route path).
 /// Every other column is read-only.
-pub(super) const EDITABLE_COLUMNS: [(NavKind, &str, &str, &str); 44] = [
+pub(super) const EDITABLE_COLUMNS: [(NavKind, &str, &str, &str); 47] = [
     (NavKind::Pages, "title", "page", "title"),
     (NavKind::Pages, "type", "page", "kind"),
     (NavKind::Devices, "function_text", "device", "function_text"),
@@ -109,6 +109,10 @@ pub(super) const EDITABLE_COLUMNS: [(NavKind, &str, &str, &str); 44] = [
     // Its Fitting cells: the fitting of the row's end, on the line whose end it is (`table_edit::tube_end_cell`).
     (NavKind::Tubes, "fitting_a", "connection", "fitting_a"),
     (NavKind::Tubes, "fitting_b", "connection", "fitting_b"),
+    // The Medium table's: what the medium is called, its pressure and its kind (doc 11 §7).
+    (NavKind::Media, "medium", "medium", "name"),
+    (NavKind::Media, "p_nom", "medium", "p_nom"),
+    (NavKind::Media, "kind", "medium", "discipline"),
     // The Actuator table's function text and the part of the row's sensors (doc 11 §3.4).
     (NavKind::Actuators, "function", "device", "function_text"),
     (NavKind::Actuators, "sensor_part", "device", "sensor_part"),
