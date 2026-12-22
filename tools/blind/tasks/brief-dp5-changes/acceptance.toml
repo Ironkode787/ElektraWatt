@@ -5,7 +5,8 @@
 #
 # "Nothing else moved" is decided on a chosen set of the sample's facts: the tags, parts and cells of the devices of the
 # pages 101 and 103, the numbers and ends of wires of the pages 101 to 104, the numbers, ends and lengths of the
-# pneumatics page's first eight tubes (under the page's new number), and the inputs of the four old sensors.
+# pneumatics page's first eight tubes (under the page's new number), the inputs of the four old sensors
+# and the leads of the clamp's two.
 # No api_v1 view holds where a text stands, so A9 leaves the kept text places to the reviewer: the job edits the pages
 # 102, 104 and 201 alone, so the files of all other pages are the start project's, byte for byte. In the run's work
 # folder, `git diff --no-index --stat <the repository>/fixtures/sample/sample.ew/pages project/pages` names three files
@@ -95,10 +96,10 @@ expect = "== 12"
 [[item]]
 id = "A11"
 kind = "hard"
-what = "The four old sensors report on the inputs they had."
+what = "The four old sensors report on the inputs they had, and the clamp's two keep their leads: the same cable, 2 m, with its three cores."
 how = "connections"
-query = "SELECT address FROM api_v1_plc_channel WHERE (address, target) IN (VALUES ('I1.4', '-210B1'), ('I1.6', '-210B2'), ('I0.0', '-210B3'), ('I0.1', '-210B4'))"
-expect = "== 4"
+query = "SELECT address FROM api_v1_plc_channel WHERE (address, target) IN (VALUES ('I1.4', '-210B1'), ('I1.6', '-210B2'), ('I0.0', '-210B3'), ('I0.1', '-210B4')) UNION ALL SELECT w.id FROM api_v1_wire w JOIN api_v1_cable c ON c.id = w.cable_id AND c.length_nm = 2000000000 WHERE (c.tag = '-104W2' AND '-210B1' IN (w.from_tag, w.to_tag)) OR (c.tag = '-104W3' AND '-210B2' IN (w.from_tag, w.to_tag))"
+expect = "== 10"
 
 # `check-brief` decides this item by the check's exit (no error).
 [[item]]
