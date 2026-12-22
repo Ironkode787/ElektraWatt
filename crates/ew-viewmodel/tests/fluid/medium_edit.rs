@@ -211,7 +211,11 @@ fn a_pressure_typed_at_one_of_two_supplies_says_so_and_offers_a_medium_of_its_ow
     // No two media read alike, and the new one's name is typed as any.
     let names = cells(&mut s, NavKind::Media, "medium");
     assert_eq!(names, ["Compressed air", "Compressed air 2"]);
-    done(&mut s, "props.set", json!({"row": "medium/name", "value": "Clamping air"}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "medium/name", "value": "Clamping air"}),
+    );
     let names = cells(&mut s, NavKind::Media, "medium");
     assert!(names.contains(&"Clamping air".to_owned()), "{names:?}");
     done(&mut s, "edit.undo", json!({}));
@@ -259,7 +263,11 @@ fn a_mediums_pressure_reads_with_a_comma_in_dutch() {
         done(s, "props.cancel", json!({}));
         items.into_iter().map(|(w, _)| w).collect()
     };
-    done(&mut s, "props.set", json!({"row": "medium/p_nom", "value": "5,5"}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "medium/p_nom", "value": "5,5"}),
+    );
     assert_eq!(choices(&mut s)[0], "Compressed air, 5,5 bar");
     let id = {
         let sheet = s.property_grid().sheet().expect("a sheet");
@@ -270,7 +278,11 @@ fn a_mediums_pressure_reads_with_a_comma_in_dutch() {
         let of = sheet.sections.iter().find(|x| x.kind == "medium");
         of.expect("its topic").targets[0].to_string()
     };
-    done(&mut s, "command.run", json!({"cmd": "fluid.medium.edit", "params": {"medium": id}}));
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "fluid.medium.edit", "params": {"medium": id}}),
+    );
     let usual = choices(&mut s);
     assert!(usual.contains(&"Vacuüm, -0,9 bar".to_owned()), "{usual:?}");
 }

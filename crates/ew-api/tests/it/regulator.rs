@@ -202,10 +202,14 @@ fn a_supply_names_the_air_that_another_medium_counts() {
     let outlet = json!([{"function": function(&s, regulator).to_string(), "idx": 1}]);
     let set = json!({"name": "Clamping air", "p_nom": "3"});
     let made = run(&mut s, "fluid.medium.edit", json!({"set": set, "at": outlet}));
-    let clamping = made.created.iter().find(|k| k.0 == Kind::Medium).expect("the medium").1;
+    let clamping = made
+        .created
+        .iter()
+        .find(|k| k.0 == Kind::Medium)
+        .expect("the medium")
+        .1;
     let cylinders = ["-201M1", "-201M2"].map(|t| device(&s, t).to_string());
-    let cycles =
-        json!({"kind": "device", "targets": cylinders, "path": "duty.cycles", "value": "10"});
+    let cycles = json!({"kind": "device", "targets": cylinders, "path": "duty.cycles", "value": "10"});
     run(&mut s, "fields.set", cycles);
     let rows = |s: &Session| -> Vec<(String, String)> {
         let table = s.navigator_table(NavKind::Air);
@@ -229,8 +233,16 @@ fn a_supply_names_the_air_that_another_medium_counts() {
     assert!(of("Compressed air") < of("Counted in Clamping air"));
     assert!(of("Counted in Clamping air") < of("-201X1"));
     // Without the medium at the outlet the supply counts them itself, and has no such row.
-    run(&mut s, "fluid.medium.edit", json!({"medium": clamping.to_string()}));
-    assert!(rows(&s).iter().all(|(l, _)| !l.starts_with("Counted in")), "{:?}", rows(&s));
+    run(
+        &mut s,
+        "fluid.medium.edit",
+        json!({"medium": clamping.to_string()}),
+    );
+    assert!(
+        rows(&s).iter().all(|(l, _)| !l.starts_with("Counted in")),
+        "{:?}",
+        rows(&s)
+    );
 }
 
 /// A set pressure that changes nothing is named, with what counts instead: a pressure above the one that reaches the
@@ -436,17 +448,28 @@ fn a_medium_s_words_write_its_pressure_in_the_language_read() {
     let outlet = json!([{"function": function(&s, regulator).to_string(), "idx": 1}]);
     let set = json!({"name": "Klemlucht 3,5 bar", "p_nom": "3.5"});
     let made = run(&mut s, "fluid.medium.edit", json!({"set": set, "at": outlet}));
-    let clamping = made.created.iter().find(|k| k.0 == Kind::Medium).expect("the medium").1;
+    let clamping = made
+        .created
+        .iter()
+        .find(|k| k.0 == Kind::Medium)
+        .expect("the medium")
+        .1;
     assert_eq!(carried(&s, "nl-NL"), "Klemlucht 3,5 bar");
-    let named = json!({"kind": "medium", "targets": [clamping.to_string()], "path": "name", "value": "Klemlucht"});
+    let named =
+        json!({"kind": "medium", "targets": [clamping.to_string()], "path": "name", "value": "Klemlucht"});
     run(&mut s, "fields.set", named);
     assert_eq!(carried(&s, "en-GB"), "Klemlucht, 3.5 bar");
     assert_eq!(carried(&s, "nl-NL"), "Klemlucht, 3,5 bar");
     let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
-    let idle = (check.findings.iter()).find(|f| f.rule == "EW-FL-026").expect("the finding");
+    let idle = (check.findings.iter())
+        .find(|f| f.rule == "EW-FL-026")
+        .expect("the finding");
     let said = ew_checks::render(idle, "nl-NL");
     // A finding writes every pressure with the mark the project sets, here the point, in every language.
-    assert!(said.contains("2.5 bar") && said.contains("Klemlucht, 3.5 bar"), "{said}");
+    assert!(
+        said.contains("2.5 bar") && said.contains("Klemlucht, 3.5 bar"),
+        "{said}"
+    );
 }
 
 /// The cells of a table's rows, as printed.

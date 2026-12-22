@@ -415,7 +415,10 @@ fn an_exhaust_that_two_media_share_is_exhaust() {
     let m = fx.build();
     let q = Q::new(&m);
     let shared: Vec<MediumKey> = keys(&q, key(V, 2)).into_iter().map(|(k, _)| k).collect();
-    assert_eq!(shared, [MediumKey::Exhaust(id(AIR)), MediumKey::Exhaust(id(AIR_2))]);
+    assert_eq!(
+        shared,
+        [MediumKey::Exhaust(id(AIR)), MediumKey::Exhaust(id(AIR_2))]
+    );
     let net = node_net(&q, key(V, 2)).expect("a net");
     let effective = q.get::<MediumZones>(()).effective(net);
     assert_eq!(effective, Effective::One(MediumKey::Exhaust(id(AIR))));

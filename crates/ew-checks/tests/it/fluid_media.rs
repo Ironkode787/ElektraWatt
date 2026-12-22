@@ -297,7 +297,10 @@ fn ew_fl_005_reports_two_media_and_a_defined_outlet_replaces_the_regulated_one()
         found.iter().map(|f| ew_checks::render(f, "nl-NL")).collect()
     };
     let two = said(&fx);
-    assert!(two.len() == 1 && two[0].contains("air 6 bar → 2,5 bar"), "{two:?}");
+    assert!(
+        two.len() == 1 && two[0].contains("air 6 bar → 2,5 bar"),
+        "{two:?}"
+    );
     let mut fx = circuit();
     medium_def(&mut fx, 0x5002, at(REG, 1), AIR_4);
     assert_eq!(messages(&fx, "EW-FL-005"), Vec::<String>::new());
