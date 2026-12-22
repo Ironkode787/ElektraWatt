@@ -14,7 +14,7 @@ use ew_api::output::{RowExport, row_export};
 use ew_derive::layout::{Elsewhere, fitted_elsewhere};
 use ew_derive::{Q, StructureOf, TubePlace};
 use ew_ids::Id;
-use ew_schema::{Device, LayoutSpace, Part, Record, SensorPosition, Slot, StructureNode};
+use ew_schema::{Device, LayoutSpace, Part, Record, SensorPosition, Slot, StructureAssignment, StructureNode};
 use serde_json::{Value, json};
 
 use crate::common::{self, run_cmd};
@@ -875,4 +875,66 @@ fn a_box_among_the_field_s_motors_is_told_to_take_a_location_of_its_own() {
     );
     assert_eq!(said(&s), Vec::<String>::new());
     assert_eq!(stands(&s.query(), motor), "+FLD");
+}
+
+/// Rule 14: a mounted sensor stores no structure of its own. One a project of an older version holds goes when the
+/// project opens, before any session shows it, so it keeps no location from being deleted.
+#[test]
+fn an_older_project_s_mounted_sensor_loses_its_stored_location_on_open() {
+    let (project, mut records, lib) = common::sample_records();
+    let probe = common::sample();
+    let (sensor, field) = (device(&probe, WIRED), location(&probe, "+FLD"));
+    let old: Id<StructureNode> = "019b76da-ffff-7000-8000-000000000001".parse().expect("an ID");
+    let mut node = (records.iter())
+        .find_map(|r| match r {
+            Record::StructureNode(n) if n.id == field => Some(n.clone()),
+            _ => None,
+        })
+        .expect("+FLD");
+    node.id = old;
+    node.code = "OLD".parse().expect("a code");
+    records.push(Record::StructureNode(node));
+    for r in &mut records {
+        if let Record::Device(d) = r
+            && d.id == sensor
+        {
+            d.structure.location = Some(Slot::Node(old));
+        }
+    }
+    let mut s = common::session_of(project, records, lib);
+    assert!(own_slots(&s, sensor).is_empty());
+    assert_eq!(stands(&s.query(), sensor), "+FLD");
+    let again = ew_commands::normalise::steps_on_open(s.world().model.clone(), &|_, _| None).1;
+    assert_eq!(again, Vec::new(), "a second open changes nothing");
+    run_cmd(
+        &mut s,
+        "structure.delete_node",
+        json!({"node": old.to_string(), "mode": "fail_if_used"}),
+    );
+}
+
+/// Rule 14: a sensor that stood on its own and takes a mount stores its own slots no longer.
+#[test]
+fn a_sensor_that_takes_a_mount_stores_no_location() {
+    let mut s = common::sample();
+    let sensor = device(&s, WIRED);
+    let mount = ew_derive::mount_of(&s.query(), sensor).expect("mounted");
+    run_cmd(
+        &mut s,
+        "edit.delete",
+        json!({"targets": [{"kind": "device_link", "id": mount.link.to_string()}]}),
+    );
+    assert!(!own_slots(&s, sensor).is_empty(), "it keeps the place it stood in");
+    run_cmd(
+        &mut s,
+        "device.link",
+        json!({"from": sensor.to_string(), "to": mount.actuator.to_string(), "kind": "senses", "at": "retracted"}),
+    );
+    assert!(own_slots(&s, sensor).is_empty());
+    assert_eq!(stands(&s.query(), sensor), "+FLD");
+}
+
+/// The structure `d` stores itself.
+fn own_slots(s: &Session, d: Id<Device>) -> StructureAssignment {
+    s.query().devices().get(d).expect("the device").structure.clone()
 }

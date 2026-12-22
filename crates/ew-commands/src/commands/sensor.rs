@@ -9,7 +9,7 @@ use ew_ids::Id;
 use ew_l10n::TextArg;
 use ew_schema::{
     Channel, ChannelState, Device, DeviceLink, DeviceLinkKind, Extra, FnDef, Function, Kind, LibCopy, Part,
-    RepType, SensorPosition,
+    RepType, SensorPosition, StructureAssignment,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -83,6 +83,14 @@ pub(crate) fn check_mountable(tx: &TxBuilder<'_>, part: Id<Part>) -> Result<(), 
         return tx.reject(text!("refusal-sensor-not-mountable", words::part(tx, part)));
     }
     Ok(())
+}
+
+/// Takes the structure slots off a sensor that is mounted: it stands where its actuator stands (doc 11 §3.4 rule 14).
+pub(crate) fn drop_slots(sensor: &mut Device) {
+    sensor.structure = StructureAssignment {
+        extra: std::mem::take(&mut sensor.structure.extra),
+        ..StructureAssignment::default()
+    };
 }
 
 /// Whether `device` is mounted on an actuator (the `from` of a `senses` link).

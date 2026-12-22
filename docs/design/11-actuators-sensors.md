@@ -210,10 +210,10 @@ electrical page and wired through terminals to an input) or **plugged** (into an
     ([11](11-algorithms-outputs.md) §8.2).
     - *A mounted sensor* takes every aspect of its structure from its actuator, before any slot of its own
       ([03](03-devices-tags.md) §8.2 step 5; ADR-0009 amendment 11): its location and its function are the
-      actuator's. It holds none of its own: `sensor.add` and `device.link` write none, a slot an older version stored
-      is not read while the mount holds, and `fields.set` of an aspect on the sensor alone is refused in words (rule
-      12); in a selection that holds its actuator too the sensor is left out, the actuator's change carrying it. Its
-      tag prints the location where it differs from the page's, as any device's (+FLD-201B1 on page 104).
+      actuator's. It holds none of its own: `sensor.add` writes none, `device.link` takes off what the sensor held,
+      opening a project takes off what its file holds, and `fields.set` of an aspect on the sensor alone is refused in
+      words (rule 12); in a selection that holds its actuator too the sensor is left out, the actuator's change carrying
+      it. Its tag prints the location where it differs from the page's, as any device's (+FLD-201B1 on page 104).
     - *A mount that goes round* (a sensor on itself, a cylinder on its own sensor), which only a file changed outside
       the program or by an older version holds, counts for nothing: the file opens, and EW-FL-024 names the mount and
       removes it.

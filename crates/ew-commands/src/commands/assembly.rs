@@ -1159,7 +1159,8 @@ impl Command for AddValve {
 /// Creates `DeviceLink {from, to, kind, at}`. Both devices exist ([`CmdError::NotFound`]); rejected: `from =
 /// to` (at `/to`), a link of the same kind between the same devices that exists already, and a position against the
 /// rules of a `senses` link (doc 11 §3.4 rules 1 and 12: the mount of a cylinder sensor `from` on its actuator `to`,
-/// which normaliser N-FL-6 draws). Deleting either device deletes the link (cascade). Outcome: the link.
+/// which normaliser N-FL-6 draws). A sensor mounted so stores no structure slot any more (rule 14). Deleting either
+/// device deletes the link (cascade). Outcome: the link.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LinkDevices {
@@ -1237,6 +1238,9 @@ impl Command for LinkDevices {
         crate::commands::sensor::check_link_position(tx, &link)?;
         let id = link.id;
         tx.insert(link)?;
+        if self.kind == DeviceLinkKind::Senses {
+            tx.update::<Device>(self.from, crate::commands::sensor::drop_slots)?;
+        }
         Ok(Outcome::primary((Kind::DeviceLink, id.cast())))
     }
 }

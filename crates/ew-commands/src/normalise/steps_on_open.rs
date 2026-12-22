@@ -17,7 +17,9 @@
 //!   after a migration; nothing else of it changes, and every reader then reads the copy's own member;
 //! - an enclosure without its own section (`Enclosure.section`, doc 12 §2.8) takes that of its device's first part use
 //!   whose part copy has one, as the project holds the copy, without the plate: the size it was drawn with, which every
-//!   reader then reads from the enclosure; where no part of its device has one, it stays without (not known).
+//!   reader then reads from the enclosure; where no part of its device has one, it stays without (not known);
+//! - a sensor mounted on an actuator holds no structure slot of its own, which nothing reads while the mount holds
+//!   (doc 11 §3.4 rule 14).
 //!
 //! Each step is a batch of its own, judged as the file was when it loaded ([`Model::apply_history`]: the structural
 //! invariants of a loaded file, which it passed): a step changes numbers, a placement's number, an enclosure's own
@@ -51,12 +53,13 @@ pub fn steps_on_open(
 ) -> (Model, Vec<AnyKey>) {
     let (mut model, mut keys) = super::number_on_open(model);
     let accessory_kinds = |q: &Q| accessory_kind_ops(q, item_kind);
-    let steps: [&Step; 5] = [
+    let steps: [&Step; 6] = [
         &part_use_ops,
         &legend_list_ops,
         &wire_default_ops,
         &accessory_kinds,
         &enclosure_section_ops,
+        &mounted_sensor_ops,
     ];
     for step in steps {
         let ops = step(&Q::new(&model));
@@ -130,6 +133,18 @@ fn enclosure_section_ops(q: &Q) -> Vec<Op> {
         }
     }
     ops
+}
+
+/// The ops that take the structure slots off each sensor mounted on an actuator (doc 11 §3.4 rule 14).
+fn mounted_sensor_ops(q: &Q) -> Vec<Op> {
+    (q.devices().iter())
+        .filter(|(id, _)| ew_derive::mount_of(q, *id).is_some())
+        .filter_map(|(_, d)| {
+            let mut after = Device::clone(d);
+            crate::commands::sensor::drop_slots(&mut after);
+            (after != **d).then(|| Op::update(AnyRow::of(Device::clone(d)), AnyRow::of(after)))
+        })
+        .collect()
 }
 
 /// The op that drops `wire_default` from the project settings.
