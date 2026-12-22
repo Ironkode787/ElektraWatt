@@ -202,7 +202,8 @@ change here.
 - behaviour-change: The arrows of Move to page… stand clear of the page's wires, symbols and texts, each at the end of a wire long enough to print its number; on the page the symbol went to they stood on its pins, their names on what is drawn there and the wires without a number.
 - behaviour-change: An arrow with something on every side has its name before its pin, beside its wire's end; it lay across what stands there.
 - behaviour-change: A refusal that names a point of a page gives the millimetres the status bar shows there (on the frame of a QElectroTech page it named another point).
-- behaviour-change: Terminal…'s row of several terminals floats whole at the pointer, and each of them gets the wire a single terminal placed there would get; only the first was shown and wired.
+- behaviour-change: Terminal…'s row of several terminals floats whole at the pointer, and each of them gets the wire a single terminal placed there would get; only the first was shown and wired. The row is one step in History, the turn of its terminals to their wires with it, and a turned row says how many steps down it moved.
+- behaviour-change: Terminal… lists the project's strips first and "New strip" last.
 - behaviour-change: A symbol drawn beside its insertion point, such as a silencer, stays at the pointer when it is turned or mirrored before it is placed.
 - behaviour-change: A circuit moved whole takes its junctions along and keeps its shape; the junctions stayed and the wires ran back to them.
 - behaviour-change: Every text beside a symbol (a rating, a function text) is dragged alone, as its tag is; the drag took the whole symbol.

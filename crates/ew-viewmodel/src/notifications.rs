@@ -583,6 +583,14 @@ impl NotificationLog {
         }
     }
 
+    /// The offers valid while `was` held follow the step it named to `now`: a later command was folded into that step.
+    pub(crate) fn renew(&mut self, was: &Validity, now: &Validity) {
+        let offers = self.entries.iter_mut().flat_map(|n| n.offers.iter_mut());
+        for o in offers.filter(|o| o.validity == *was) {
+            o.validity = now.clone();
+        }
+    }
+
     /// Marks the offer `word` of notification `serial` spent: a `once` offer runs once.
     pub(crate) fn spend(&mut self, serial: u64, word: &str) {
         if let Some(o) = self

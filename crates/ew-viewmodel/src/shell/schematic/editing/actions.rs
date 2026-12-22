@@ -1187,15 +1187,11 @@ impl Area<State> {
     /// `terminal.swap_sides` of `terminals`, folded into the step before it (the one that made the wire); whether they
     /// turned. A refusal changes nothing and says nothing: the wire stands where it was drawn.
     fn swap_folded(&mut self, terminals: &[Uuid]) -> bool {
-        let rev = self.revision();
+        let mark = self.step_mark();
         let cmd = SwapTerminalSides {
             terminals: terminals.iter().copied().map(Id::from_uuid).collect(),
         };
-        let turned = self.run_commit(&cmd) == Outcome::Done && self.revision() != rev;
-        if turned && let Some(p) = &mut self.project {
-            p.session.fold_last_step();
-        }
-        turned
+        self.run_commit(&cmd) == Outcome::Done && self.fold_since(&mark)
     }
 
     /// The commit that gave the project its first numbered wires while its pages print no wire numbers says so once,

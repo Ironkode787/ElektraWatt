@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A whole cabinet on PROFINET, on the window's own path: the Terminal dialog adds to the
-//! page's strip and keeps New strip first, a panel layout page says how its devices reach the plate, and a parts list
+//! page's strip and keeps New strip last, a panel layout page says how its devices reach the plate, and a parts list
 //! that runs on says where.
 
 use crate::own_parts::{cursor_k, new_project};
@@ -49,9 +49,9 @@ fn strip_field(d: &mut Driver) -> (String, Vec<String>) {
 }
 
 /// The dialog chose the strip used last on another page, and New strip moved in the
-/// list. Now it chooses the strip of this page's terminals, New strip first, and a page without terminals a new strip.
+/// list. Now it chooses the strip of this page's terminals, New strip last, and a page without terminals a new strip.
 #[test]
-fn the_terminal_dialog_adds_to_the_pages_strip_with_new_strip_first() {
+fn the_terminal_dialog_adds_to_the_pages_strip_with_new_strip_last() {
     let tmp = Tmp::new();
     let mut d = new_project(&tmp);
     place_terminal(&mut d, "new", (10, 10));
@@ -70,7 +70,7 @@ fn the_terminal_dialog_adds_to_the_pages_strip_with_new_strip_first() {
     );
     d.settle();
     let (chosen, options) = strip_field(&mut d);
-    assert!(options[0].starts_with("New strip"), "{options:?}");
+    assert!(options.last().unwrap().starts_with("New strip"), "{options:?}");
     assert!(chosen.contains("X1"), "page 1's strip: {chosen} of {options:?}");
     d.input(&key("Escape"));
     d.settle();
@@ -83,7 +83,7 @@ fn the_terminal_dialog_adds_to_the_pages_strip_with_new_strip_first() {
     );
     d.settle();
     let (chosen, options) = strip_field(&mut d);
-    assert_eq!(chosen, options[0], "a page without terminals: a new strip");
+    assert_eq!(Some(&chosen), options.last(), "a page without terminals: a new strip");
 }
 
 /// On the layout page with its enclosure it was not clear how the devices reach the plate, and

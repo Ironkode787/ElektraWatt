@@ -108,3 +108,81 @@ fn both_levels_of_a_block_get_their_wires() {
     assert_eq!((terminals(&s), tables(&s).connections.len()), (2, 2));
     s.shutdown();
 }
+
+/// A row whose terminals turn to their wires is one step too: Undo took back one terminal at a time, and the toast's
+/// Undo was grey, since the turn is a command of its own after the row.
+#[test]
+fn a_row_that_turns_to_its_wires_is_one_step() {
+    let tmp = Tmp::new("terminal-row-turns");
+    let mut s = three_buttons(&tmp);
+    let row = json!({"strip": "new", "count": "3", "spacing": "4"});
+    done(&mut s, "tool.place_terminal", row);
+    // Above the buttons: each wire leaves the terminal's lower clamp, which is not the side it wants.
+    let p = sheet(&s, (20, 5));
+    done(&mut s, "canvas.pointer", at(p, json!({})));
+    done(&mut s, "history.show", json!({"on": true}));
+    let steps = |s: &mut ShellModel| {
+        let cursor = s.history_pane().view().expect("the history").cursor;
+        (cursor, s.recorded_commands().len())
+    };
+    let before = steps(&mut s);
+    common::click(&mut s, p, json!({}));
+    let made = tables(&s);
+    assert_eq!((terminals(&s), made.connections.len()), (3, 3));
+    let toast = s.toast().expect("the toast").clone();
+    assert!(toast.text.contains("turned"), "the row turned: {}", toast.text);
+    assert_eq!(steps(&mut s).0, before.0 + 1, "one step of the history");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!((terminals(&s), tables(&s).connections.len()), (0, 0));
+    assert_eq!(steps(&mut s), before, "the record goes back with it");
+    done(&mut s, "edit.redo", json!({}));
+    let again = tables(&s);
+    assert_eq!((&again.reps, &again.connections), (&made.reps, &made.connections));
+    done(&mut s, "edit.undo", json!({}));
+    // The toast's own Undo, right after the row.
+    done(&mut s, "canvas.pointer", at(p, json!({})));
+    done(&mut s, "tool.place_terminal", json!({"count": "3", "spacing": "4"}));
+    done(&mut s, "canvas.pointer", at(p, json!({})));
+    common::click(&mut s, p, json!({}));
+    assert_eq!(terminals(&s), 3);
+    done(&mut s, "toast.undo", json!({}));
+    assert_eq!((terminals(&s), tables(&s).connections.len()), (0, 0));
+    s.shutdown();
+}
+
+/// The preview of a row's ghost gave its own words to every label of the ghost: the letter and the side of each clamp a
+/// stub lands on read "terminal 1 on ...".
+#[test]
+fn the_ghosts_preview_leaves_the_clamps_their_names() {
+    let tmp = Tmp::new("terminal-row-clamps");
+    let row = json!({"strip": "new", "count": "3", "spacing": "4"});
+    let (mut s, p) = armed(&tmp, row.clone());
+    common::click(&mut s, p, json!({}));
+    done(&mut s, "tool.place_terminal", row);
+    let p = sheet(&s, (20, 26));
+    done(&mut s, "canvas.pointer", at(p, json!({})));
+    let labels = |s: &ShellModel| -> Vec<String> { s.tool_overlay().labels().map(str::to_owned).collect() };
+    let before = labels(&s);
+    assert_eq!(before.len(), 4, "the ghost's and three clamps': {before:?}");
+    done(&mut s, "canvas.dwell", json!({"ms": 80}));
+    let after = labels(&s);
+    assert_ne!(after[0], before[0], "the ghost names its strip");
+    assert_eq!(after[1..], before[1..]);
+    s.shutdown();
+}
+
+/// A row of terminals turned a quarter steps down: its toast said nothing of the step.
+#[test]
+fn a_turned_terminal_that_steps_down_says_so() {
+    let tmp = Tmp::new("terminal-row-down");
+    let (mut s, p) = armed(&tmp, json!({"strip": "new", "spacing": "4"}));
+    done(&mut s, "tool.rotate_cw", json!({}));
+    common::click(&mut s, p, json!({"alt": true}));
+    done(&mut s, "tool.place_terminal", json!({"spacing": "4"}));
+    done(&mut s, "tool.rotate_cw", json!({}));
+    done(&mut s, "canvas.pointer", at(p, json!({})));
+    common::click(&mut s, p, json!({"alt": true}));
+    let said = s.toast().expect("the toast").text.clone();
+    assert!(said.contains("4 grid steps down: "), "{said}");
+    s.shutdown();
+}

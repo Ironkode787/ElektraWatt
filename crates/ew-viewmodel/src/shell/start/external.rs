@@ -300,6 +300,7 @@ impl Area<State> {
             self.record.steps.push(RecordedCommand {
                 cmd: "external.apply".to_owned(),
                 params: json!({ "generation": a.generation }),
+                folded: false,
             });
         }
         let records = strings::format_count(crate::count_key!("external-changes"), a.records);

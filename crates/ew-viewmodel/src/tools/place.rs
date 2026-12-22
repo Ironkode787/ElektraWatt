@@ -112,7 +112,7 @@ pub struct PlaceTool {
     target: PlaceTarget,
     /// The snapped insertion point: (sheet nm, page nm).
     at: Option<((i64, i64), (i64, i64))>,
-    /// Where the placement at `at` lands (page nm) and how many grid steps right of `at` that is: `at` itself, but for a
+    /// Where the placement at `at` lands (page nm) and how many grid steps past `at` that is: `at` itself, but for a
     /// terminal moved off a terminal of its strip ([`Self::stacked_pos`]). Set with the overlay.
     landing: Option<((i64, i64), i64)>,
     /// The predicted tag of a fresh preview.
@@ -854,7 +854,9 @@ impl PlaceTool {
         let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
         self.landing = self.at.map(|(_, at)| {
             let pos = self.stacked_pos(cx, at);
-            (pos, grid.index(pos.0) - grid.index(at.0))
+            // To the right of an upright terminal, down from one that lies across.
+            let steps = grid.index(pos.0) - grid.index(at.0) + grid.index(pos.1) - grid.index(at.1);
+            (pos, steps)
         });
         self.propose(cx);
         let o = self.overlay(cx);
@@ -1229,7 +1231,12 @@ impl Tool for PlaceTool {
         let (PlaceTarget::Terminal { strip_tag, .. }, Some((_, steps))) = (&self.target, self.landing) else {
             return None;
         };
-        (steps != 0).then(|| strings::format(key!("toast-placed-moved"), &[strip_tag, &steps.to_string()]))
+        let words = if self.lies_across() {
+            key!("toast-placed-moved-down")
+        } else {
+            key!("toast-placed-moved")
+        };
+        (steps != 0).then(|| strings::format(words, &[strip_tag, &steps.to_string()]))
     }
 
     fn ghost(&self) -> Option<Ghost> {
@@ -1296,16 +1303,13 @@ impl Tool for PlaceTool {
         // label per tag).
         let mut o = self.last.clone();
         let whole = self.new_strip_label(&tag);
-        for item in &mut o.items {
-            if let OverlayItem::Label { text, .. } = item {
-                if let Some(whole) = &whole {
-                    text.clone_from(whole);
-                    continue;
-                }
+        // The ghost's own label is the first; the others name the clamps a stub of a terminal lands on.
+        let own = (o.items.iter_mut()).find(|i| matches!(i, OverlayItem::Label { .. }));
+        if let Some(OverlayItem::Label { text, .. }) = own {
+            if let Some(whole) = &whole {
+                text.clone_from(whole);
+            } else if !self.is_terminal() {
                 // A terminal's label names its tag already.
-                if self.is_terminal() {
-                    continue;
-                }
                 for known in self.tag.iter().chain(std::iter::once(&tag)) {
                     while let Some(n) = text
                         .strip_suffix(known.as_str())

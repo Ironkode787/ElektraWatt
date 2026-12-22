@@ -36,7 +36,7 @@ use super::navigation::bump;
 use super::{Focus, Mode, Outcome, RecordedCommand, failed, flag};
 use crate::canvas::{CanvasModel, CanvasPage, PageId, reading_key};
 use crate::key;
-use crate::notifications::{Note, NoteTone};
+use crate::notifications::{Note, NoteTone, Validity};
 use crate::properties::SheetSection;
 use crate::shell::Frame;
 use crate::shell::whole::{Whole, run_handler};
@@ -50,6 +50,15 @@ use crate::tools::{
 use ew_dl::EntityRef;
 
 use crate::notifications::DISABLED;
+
+/// Where the history stood before a commit ([`Frame::step_mark`]).
+pub(in crate::shell) struct StepMark {
+    rev: Option<u64>,
+    /// How many commands the record held.
+    recorded: usize,
+    /// What the offers on the step before it are valid by.
+    undo: Option<Validity>,
+}
 
 /// A connection-point step of the keyboard.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1768,13 +1777,47 @@ impl Whole {
         }
     }
 
+    /// Where the history stands before a commit that [`Self::fold_since`] folds into the step before it.
+    pub(in crate::shell) fn step_mark(&self) -> StepMark {
+        StepMark {
+            rev: self.revision(),
+            recorded: self.record.steps.len(),
+            undo: self.undo_validity(),
+        }
+    }
+
+    /// Folds what was committed since `mark` into the step before it: what one act of the person took several commands
+    /// for is one step of the history, of the record and of the toast that offers to undo it. Whether anything was
+    /// committed.
+    pub(in crate::shell) fn fold_since(&mut self, mark: &StepMark) -> bool {
+        let Some(p) = self.project.as_mut() else {
+            return false;
+        };
+        let history = p.session.history();
+        let applied = history.entries().iter().take(history.cursor()).rev();
+        let made = applied.take_while(|e| Some(e.rev().0) > mark.rev).count();
+        if made == 0 {
+            return false;
+        }
+        for _ in 0..made {
+            if !p.session.fold_last_step() {
+                return true;
+            }
+        }
+        for step in self.record.steps.iter_mut().skip(mark.recorded) {
+            step.folded = true;
+        }
+        if let (Some(was), Some(now)) = (&mark.undo, self.undo_validity()) {
+            self.notes.renew(was, &now);
+        }
+        true
+    }
+
     /// The one commit path of the shell, for the tool host and the cards alike: headless a one-line command log
     /// through `Session::run_script`, exactly `command.run`'s path, so the exposure rules and `--record` apply; in the
     /// window `Session::commit` of the preview `kept` names, else `Session::execute_with` of the tool's command (a
     /// preview and its commit for a bulk command). A committed step joins the record, and the rows refresh.
     pub(super) fn commit(&mut self, cmd: &AnyCommand, kept: Kept<'_>) -> Outcome {
-        // Another commit ends a Terminal… row's single step for Undo and Redo.
-        self.tools.row_steps = None;
         if self.mode == Mode::Headless {
             return self.run_logged(cmd);
         }
@@ -1847,6 +1890,7 @@ impl Whole {
                 self.record.steps.push(RecordedCommand {
                     cmd: cmd.name.clone(),
                     params: cmd.params.clone(),
+                    folded: false,
                 });
                 Outcome::Done
             }

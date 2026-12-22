@@ -690,6 +690,8 @@ pub struct RecordedCommand {
     pub cmd: String,
     /// Its parameters as written in the script.
     pub params: Value,
+    /// Whether it is folded into the step before it ([`Frame::fold_since`]): Undo and Redo take both.
+    pub folded: bool,
 }
 
 /// The committed `command.run` steps of the project of this run.
@@ -704,6 +706,27 @@ struct Record {
     /// `steps` as they were at the last save: what the project on disk holds. A close or a discard puts the steps
     /// back to this, so what a reopen finds is what the record says, whatever was undone past a save.
     saved_steps: Vec<RecordedCommand>,
+}
+
+impl Record {
+    /// Undo took the last step back, with what was folded into it.
+    fn take_back(&mut self) {
+        while let Some(step) = self.steps.pop() {
+            let folded = step.folded;
+            self.undone.push(step);
+            if !folded {
+                break;
+            }
+        }
+    }
+
+    /// Redo laid the last step taken back again, with what was folded into it.
+    fn lay_again(&mut self) {
+        self.steps.extend(self.undone.pop());
+        while self.undone.last().is_some_and(|s| s.folded) {
+            self.steps.extend(self.undone.pop());
+        }
+    }
 }
 
 /// A project that was opened and its access decided.
@@ -1683,18 +1706,8 @@ impl Whole {
         let p = or_return!(gated_mut(&mut frame.project));
         let origin = Frame::origin_of(frame.mode, frame.person, &frame.origin_file);
         let before = p.session.history().cursor();
-        // A Terminal… row is one step for Undo and Redo: the steps between its ends are taken together.
-        let extra = match frame.tools.row_steps {
-            Some((first, end)) if !redo && before == end => end - first - 1,
-            Some((first, end)) if redo && before == first => end - first - 1,
-            _ => 0,
-        };
         // The pages the step touches as the project stands before it: an Undo takes away what it drew there.
-        let named = if redo {
-            Some(before)
-        } else {
-            before.checked_sub(1 + extra)
-        };
+        let named = if redo { Some(before) } else { before.checked_sub(1) };
         let drew = named
             .and_then(|i| p.session.history_view().rows.get(i).map(|r| r.pages.clone()))
             .unwrap_or_default();
@@ -1703,26 +1716,6 @@ impl Whole {
         } else {
             p.session.undo(&origin)
         };
-        for _ in 0..extra {
-            if stepped.is_err() {
-                break;
-            }
-            let more = if redo {
-                p.session.redo(&origin)
-            } else {
-                p.session.undo(&origin)
-            };
-            if more.is_err() {
-                break;
-            }
-            if redo {
-                if let Some(step) = frame.record.undone.pop() {
-                    frame.record.steps.push(step);
-                }
-            } else if let Some(step) = frame.record.steps.pop() {
-                frame.record.undone.push(step);
-            }
-        }
         match stepped {
             Ok(_) => {
                 let after = p.session.history().cursor();
@@ -1735,11 +1728,9 @@ impl Whole {
                 let crossed = first.and_then(|i| p.session.history().entries().get(i).map(|e| e.rev().0));
                 if first.is_some() {
                     if redo {
-                        if let Some(step) = frame.record.undone.pop() {
-                            frame.record.steps.push(step);
-                        }
-                    } else if let Some(step) = frame.record.steps.pop() {
-                        frame.record.undone.push(step);
+                        frame.record.lay_again();
+                    } else {
+                        frame.record.take_back();
                     }
                 }
                 self.refresh_rows();
@@ -2077,9 +2068,14 @@ impl Whole {
                 self.record.steps.push(RecordedCommand {
                     cmd: embed.name.to_string(),
                     params: embed.params,
+                    folded: false,
                 });
             }
-            self.record.steps.push(RecordedCommand { cmd, params });
+            self.record.steps.push(RecordedCommand {
+                cmd,
+                params,
+                folded: false,
+            });
         }
         self.refresh_rows();
         outcome

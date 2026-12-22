@@ -201,9 +201,6 @@ pub(crate) struct ToolHost {
     /// An Undo or a Redo ran: at the end of the dispatch a terminal placement takes its strip's next designation from
     /// the catalogue again.
     pub reread_designation: bool,
-    /// The history entries a Terminal… row laid with one click, `(first, end)` cursor positions: Undo at `end` takes the
-    /// row back whole and Redo at `first` lays it again whole; forgotten at the next other commit.
-    pub row_steps: Option<(usize, usize)>,
     /// The levels of each terminal the armed Place tool lays (Terminal…'s Levels, else the levels of the terminal part
     /// placed): with more than one, the terminals it lays join in blocks of that many, each after the first the block's
     /// next level (doc 08 §6.3). Set each time the Place tool is armed.

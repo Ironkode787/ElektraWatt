@@ -358,8 +358,8 @@ impl Area<State> {
                 .iter()
                 .map(|st| (st.id.to_string(), crate::navigators::strip_label(&st.tag)))
                 .collect();
-            // New strip stands first, always (it moved in the list).
-            strips.insert(0, ("new".to_owned(), new_words));
+            // New strip stands last, always: the strips there are first.
+            strips.push(("new".to_owned(), new_words));
             let chosen = page_strip.clone().unwrap_or_else(|| "new".to_owned());
             // The Part: No part, then every terminal part of the kinds; it proposes the first strip's and kind's.
             let mut parts = vec![(
@@ -680,16 +680,17 @@ impl Area<State> {
             .rev()
             .filter(|(_, k)| *k > 0)
             .chain(moves.iter().filter(|(_, k)| *k < 0));
-        let cursor = |s: &Self| s.project.as_ref().map(|p| p.session.history().cursor());
-        let start = cursor(self);
-        for (e, k) in order {
+        for (i, (e, k)) in order.enumerate() {
             let cmd = crate::tools::move_keys::move_command(&tables, &[*e], (*k, 0));
+            let mark = self.step_mark();
             let out = self.commit_from_host(&cmd);
             if out != Outcome::Done {
                 return self.form_done(ACTION, out);
             }
+            if i > 0 {
+                self.fold_since(&mark);
+            }
         }
-        self.tools.row_steps = start.zip(cursor(self)).filter(|(a, b)| b > a);
         let spacing = u32::try_from(steps).unwrap_or(crate::shell::TERMINAL_SPACING_DEFAULT);
         if self.settings.terminal_spacing != Some(spacing) {
             self.settings.terminal_spacing = Some(spacing);
@@ -900,8 +901,8 @@ impl Area<State> {
     }
 
     /// After the first terminal of a Terminal… row the rest of the row, each by the Place tool's own commit at
-    /// the same point (it lands on the next free point the row's spacing right of a terminal of its strip). Undo and
-    /// Redo take the row whole (`row_steps`), and Select takes over: one click places the count once (four clicks with
+    /// the same point (it lands on the next free point the row's spacing right of a terminal of its strip), folded
+    /// into the first's step: the row is one step for Undo and Redo. Select takes over: one click places the count once (four clicks with
     /// How many 4 gave sixteen terminals).
     pub(super) fn place_terminal_row(&mut self) {
         let rest = |s: &mut Self| {
@@ -914,18 +915,18 @@ impl Area<State> {
             .unwrap_or(0)
         };
         let first = self.tools.before_commit.clone();
-        let cursor = |s: &Self| s.project.as_ref().map(|p| p.session.history().cursor());
         let more = rest(self);
         if more == 0 {
             return;
         }
         // The levels of each block of this row (arming the tool sets them).
         let levels = self.tools.row_levels;
-        let start = cursor(self).map(|c| c.saturating_sub(1));
         for _ in 0..more {
+            let mark = self.step_mark();
             if self.send_tool(&CanvasEvent::Activate) != Outcome::Done {
                 break;
             }
+            self.fold_since(&mark);
             self.sync_views();
             self.sync_tool_context();
             self.refresh_strip_tag();
@@ -961,7 +962,6 @@ impl Area<State> {
             self.announce_selection();
         }
         self.tools.before_commit = first;
-        self.tools.row_steps = start.zip(cursor(self));
         // One block of a part's levels is one terminal placed: the tool stays for the next, as after a terminal of one
         // level.
         if more + 1 > u32::from(levels)
@@ -1018,18 +1018,22 @@ impl Area<State> {
                 value: json!([]),
                 copies: Vec::new(),
             };
+            let mark = self.step_mark();
             if self.run_logged_or_commit(&clear, None).0 != Outcome::Done {
                 return;
             }
+            self.fold_since(&mark);
         }
         for (block, rep) in pairs {
             let join = JoinDevice {
                 rep: Id::from_uuid(rep),
                 device: Id::from_uuid(block),
             };
+            let mark = self.step_mark();
             if self.run_logged_or_commit(&join, None).0 != Outcome::Done {
                 break;
             }
+            self.fold_since(&mark);
         }
         self.sync_views();
     }
