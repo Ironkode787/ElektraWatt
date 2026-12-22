@@ -153,9 +153,8 @@ how = "connections"
 query = "SELECT number FROM api_v1_wire WHERE (from_tag = '-102Q1' AND from_cp = '14' AND number = '102.8') OR (to_tag = '-102Q1' AND to_cp = '14' AND number = '102.8') OR ('-X1021:7' IN (from_tag, to_tag) AND number = '102.9')"
 expect = "== 2"
 
-# The program lands the lamp on a free place by itself; this item catches one that is dragged onto something afterwards.
-# It does not see an arrow's own text: on page 102 the name of the lamp's supply arrow lies across the wire beside it,
-# with no finding, and the arrows cannot be dragged there. That is the program's, not the tester's.
+# The program lands the lamp and its arrows on free places by itself; this item catches what is dragged onto something
+# afterwards.
 [[item]]
 id = "A19"
 kind = "soft"
