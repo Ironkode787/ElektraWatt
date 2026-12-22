@@ -181,17 +181,20 @@ mod tests {
         }
     }
 
-    /// The tube list heads the roles of a tube's two ends apart, as every other pair of its columns: List columns…, the
-    /// table's columns menu and a file name a column by its heading alone.
+    /// No list heads two of its columns alike (the roles and the CPs of a tube's and a wire's two ends): List columns…,
+    /// the table's columns menu and a file name a column by its heading alone.
     #[test]
-    fn the_tube_list_heads_no_two_columns_alike() {
-        let columns = crate::Registry::builtin().by_name("tube_list").unwrap().columns();
-        for tag in crate::catalogue().tags() {
-            let lang: super::LangTag = tag.parse().unwrap();
-            let mut heads: Vec<&str> = columns.iter().map(|c| c.label.text_in(Some(&lang))).collect();
-            heads.sort_unstable();
-            heads.dedup();
-            assert_eq!(heads.len(), columns.len(), "{tag}: {heads:?}");
+    fn no_list_heads_two_columns_alike() {
+        for name in crate::Registry::builtin().names() {
+            let columns = crate::Registry::builtin().by_name(name).unwrap().columns();
+            for tag in crate::catalogue().tags() {
+                let lang: super::LangTag = tag.parse().unwrap();
+                let mut heads = std::collections::BTreeSet::new();
+                for c in &columns {
+                    let head = c.label.text_in(Some(&lang));
+                    assert!(heads.insert(head), "{name}, {tag}: two columns {head}");
+                }
+            }
         }
     }
 

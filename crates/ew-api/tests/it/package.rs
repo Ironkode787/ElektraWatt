@@ -228,7 +228,7 @@ fn the_lists_are_the_lists_exports_and_contents_counts_the_wires_without_a_lengt
     let header = dump.lines().nth(1).unwrap_or_default();
     assert!(!dump.contains("[_ew"), "no sheet of the round trip: {dump}");
     assert!(
-        header.starts_with("No.\tFrom\tCP\tTo\tCP\t")
+        header.starts_with("No.\tFrom\tCP at From\tTo\tCP at To\t")
             && header.contains("\tFrom part\tFrom strip length mm\t"),
         "the page's columns, no id: {header}"
     );

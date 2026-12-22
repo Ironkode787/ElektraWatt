@@ -1212,26 +1212,31 @@ fn table_set_sets_the_marked_rows_and_takes_the_header_label() {
     shell.shutdown();
 }
 
-/// A header label that heads more than one column (the Connections table's From CP and To CP, both "CP")
-/// names none: `table.set` refuses it and lists their keys, in either case of the label.
+/// A header label heads one column of its table, in either language: `table.set`, the columns menu and a table read back
+/// name a column by it (the Connections table headed both ends' connection points "CP").
 #[test]
-fn table_set_refuses_a_header_label_of_two_columns() {
+fn a_header_label_names_one_column_of_a_table() {
     let tmp = Tmp::new("c53-fx4");
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
-    done(&mut shell, "navigator.show", json!({"kind": "connections"}));
-    done(
-        &mut shell,
-        "navigator.table",
-        json!({"kind": "connections", "on": true}),
-    );
-    for label in ["CP", "cp"] {
-        let params = json!({"kind": "connections", "column": label, "value": "1"});
-        assert_eq!(
-            shell.dispatch("table.set", &params),
-            Outcome::Failed {
-                message: format!("Unknown column {label}; use one of from_cp, to_cp.")
+    for language in ["en", "nl"] {
+        done(&mut shell, "view.language", json!({"value": language}));
+        for kind in NavKind::ALL {
+            done(&mut shell, "navigator.show", json!({"kind": kind.word()}));
+            shell.dispatch("navigator.table", &json!({"kind": kind.word(), "on": true}));
+            // A navigator without a table (the pictures' previews) has no heads.
+            let Some(table) = shell.nav(kind).and_then(|n| n.table()).cloned() else {
+                continue;
+            };
+            let mut heads = std::collections::BTreeSet::new();
+            for c in &table.columns {
+                assert!(
+                    heads.insert(c.label.to_lowercase()),
+                    "{}, {language}: two columns {}",
+                    kind.word(),
+                    c.label
+                );
             }
-        );
+        }
     }
     shell.shutdown();
 }

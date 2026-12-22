@@ -286,7 +286,7 @@ treatment or marker: it is mounted with its strip ([the workshop lists](13-works
 |---|---|---|---|
 | `no` | No. | the wire number; a core, which has none, its cable and core (`-103W1 BN`) | yes |
 | `from`, `to` | From, To | the end's device or terminal (§3.2) | yes |
-| `from_cp`, `to_cp` | CP | the end's pin or clamp (§3.2) | yes |
+| `from_cp`, `to_cp` | CP at From, CP at To | the end's pin or clamp (§3.2) | yes |
 | `potential` | Potential | the potential's name; a bond wire `0V ⇄ PE` | |
 | `colour` | Colour | the effective colour code | yes |
 | `cross_section` | mm² | the effective cross-section, a number (`2.5`): the heading carries the unit | yes |
@@ -301,9 +301,9 @@ treatment or marker: it is mounted with its strip ([the workshop lists](13-works
 | `from_strip`, `to_strip` | From strip length mm, To strip length mm | the strip length in mm, a number: the ferrule's sleeve | yes |
 | `from_marker`, `to_marker` | From marker, To marker | the end's marker text (§5.2), its lines joined by ` / `; empty where the end carries none | yes |
 
-A block without columns of its own prints the fitter's columns, those marked "printed", in this order: No., From, CP,
-To, CP, Colour, mm², Length mm, From end, From part, From strip length mm, From marker, To end, To part, To strip
-length mm, To marker, Pages (`ReportKindDef::printed`, [09](09-reports-forms-output.md) §3.8); Output ▸ List columns…
+A block without columns of its own prints the fitter's columns, those marked "printed", in this order: No., From, CP at
+From, To, CP at To, Colour, mm², Length mm, From end, From part, From strip length mm, From marker, To end, To part, To
+strip length mm, To marker, Pages (`ReportKindDef::printed`, [09](09-reports-forms-output.md) §3.8); Output ▸ List columns…
 ticks the engineering columns (Potential, Source, Via, Wire part, Length from) into a block's print.
 
 **Each end on a line of its own.** The fitter's columns do not fit one line of a sheet at a size a person reads, so
@@ -349,7 +349,7 @@ project but the strips a sentence of the sides names.
 file in the project's language without the round trip's `id` column and hidden sheets
 (`ew_api::output::list_output`, `ew_reports::xlsx::list_xlsx`), the CSV in English. `ew export report --kind wire_list`
 and Export table… hold every column in the order of the table, with the IDs a table read back needs. The Connections
-navigator in table mode has every column; it opens with No., From, CP, To, CP, Colour, mm², Length, From end and To
+navigator in table mode has every column; it opens with No., From, CP at From, To, CP at To, Colour, mm², Length, From end and To
 end, the left column of the window widening to show them, and its column chooser adds the others. Length, From end, To end, From marker and
 To marker are editable there (§12).
 
@@ -454,8 +454,8 @@ order of the state each row prints. The steps are `ReworkStep`, declared once wi
 | Add | a wire is new | — |
 
 A row with several changes takes the first action of the table that applies and lists every change. The columns are
-Action, the wire list's printed columns but Pages (§3.1: No., From, CP, To, CP, Colour, mm², Length, From end, To end,
-From marker, To marker), Change and Because; a pulled wire prints as the release had it, every other row as it is now.
+Action, the wire list's printed columns but Pages (§3.1: No., From, CP at From, To, CP at To, Colour, mm², Length, From end,
+To end, From marker, To marker), Change and Because; a pulled wire prints as the release had it, every other row as it is now.
 
 **Where a device goes or stood** is said in the words of the assembly list ([the workshop
 lists](13-workshop-lists.md) §6.1), from `device_places` in the state the row prints: "Rail 2 · Mounting plate, page
@@ -491,7 +491,7 @@ moves from the wire to the profile), a potential renamed while no marker names i
 **Where it goes.** The Rework list… dialog counts the work in one line in the order of work ("The work, in the order a
 fitter does it: 1 device to mount, 1 wire to pull, …") and the order of work with every step numbered, as the exports
 open (so that a step without rows reads as a gap in the numbers), then shows each step's heading and under it each
-row's action and wire (No., From, CP, To, CP, Colour, mm², Length) and its change, which takes the rest of the dialog's width, with
+row's action and wire (No., From, CP at From, To, CP at To, Colour, mm², Length) and its change, which takes the rest of the dialog's width, with
 "Because: …" under it in the change's own type and colour, since it is read as the change is ([16a](16a-design-language.md)
 §4: `type.body`, `color.text.primary`); the ends' treatments, parts, strip lengths and markers are the export's, and the
 change names those that change. It exports the rows as XLSX and CSV through the list's writers, the order of work and

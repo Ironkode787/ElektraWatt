@@ -67,11 +67,11 @@ impl ReportKindDef for WireList {
             ColumnDef::new("from", CellType::Tag, text!("column-from"))
                 .weighted(13)
                 .other_end("to", text!("column-device")),
-            ColumnDef::new("from_cp", CellType::Ident, text!("column-cp"))
+            ColumnDef::new("from_cp", CellType::Ident, text!("column-from-cp"))
                 .weighted(6)
                 .other_end("to_cp", text!("column-cp")),
             ColumnDef::new("to", CellType::Tag, text!("column-to")).weighted(13),
-            ColumnDef::new("to_cp", CellType::Ident, text!("column-cp")).weighted(6),
+            ColumnDef::new("to_cp", CellType::Ident, text!("column-to-cp")).weighted(6),
             ColumnDef::new("potential", CellType::Ident, text!("column-potential")).weighted(11),
             ColumnDef::new("colour", CellType::Colour, text!("column-colour")).weighted(6),
             ColumnDef::new("cross_section", CellType::Qty, text!("column-mm2")).weighted(6),

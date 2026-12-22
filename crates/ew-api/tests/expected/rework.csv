@@ -1,4 +1,4 @@
-row,Action,No.,From,CP,To,CP,Colour,mm²,Length mm,From end,From part,From strip length mm,From marker,To end,To part,To strip length mm,To marker,Change,Because
+row,Action,No.,From,CP at From,To,CP at To,Colour,mm²,Length mm,From end,From part,From strip length mm,From marker,To end,To part,To strip length mm,To marker,Change,Because
 heading,"The rows stand in the order a fitter works, step by step: 1. Drill and mount; 2. Pull and take out; 3. Move and re-make ends; 4. Add and replace; 5. Mark.",,,,,,,,,,,,,,,,,,
 heading,1. Drill and mount (1),,,,,,,,,,,,,,,,,,
 data,Mount device,-102S3,,,,,,,,,,,,,,,,place missing,
