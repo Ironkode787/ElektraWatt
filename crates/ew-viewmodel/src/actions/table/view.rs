@@ -258,11 +258,11 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_rail_show(p),
         )),
     ),
-    // View ▸ Jobs and View ▸ Notifications.
+    // Output ▸ Jobs and View ▸ Notifications. Jobs has no button: the Output tab does not hold it at 1920 in the
+    // pseudo-locale beside Check project, and the status bar's job opens the pane while one runs (doc 16a §5.2).
     keeps_banner(with_params(
         "on?:bool",
-        placed(
-            place(Group::Jobs, 1, CommandSize::Small, None),
+        with_icon(
             "activity",
             act(
                 "jobs.show",
@@ -270,7 +270,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 Menu::Output,
                 &[],
                 project_open,
-                None,
+                grp(Group::Jobs),
                 |s, p| s.act_jobs_show(p),
             ),
         ),
@@ -695,12 +695,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // Output ▸ Workshop ▸ Workshop settings: the project's Properties at its Workshop rows (doc 13 §12).
     placed(
-        place(
-            Group::Workshop,
-            9,
-            CommandSize::Small,
-            Some(key!("bar-workshop-settings")),
-        ),
+        place(Group::Workshop, 9, CommandSize::Small, None),
         "file-settings",
         act(
             "workshop.settings",

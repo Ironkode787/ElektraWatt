@@ -32,10 +32,12 @@ fn button(s: &ShellModel, tab: Tab, id: &str) -> CommandButton {
 /// tab; the settings of one module, one channel or one fluid line, a bus device given to a PLC and Drive a cylinder…
 /// (on a valve, a cell or a range, doc 11 §7.1 rule 14) stay on that thing's own menu, and Put a station on this page
 /// heads the list of Place port's button. The exchange with PLC software moved from Output to PLC, and each tab ends
-/// with its workspace and its guide.
+/// with its guide. The two workspaces have no button: the switch at the right of the tab row chooses them.
 #[test]
 fn every_plc_and_fluid_command_has_a_button_on_its_tab() {
-    const ROW_ONLY: [&str; 6] = [
+    const ROW_ONLY: [&str; 8] = [
+        "plc.workspace",
+        "fluid.workspace",
         "plc.module_safety",
         "plc.channel_settings",
         "fluid.set_medium",
@@ -69,10 +71,10 @@ fn every_plc_and_fluid_command_has_a_button_on_its_tab() {
     let tmp = Tmp::new("tabs-placed");
     let mut s = new_project(&tmp);
     assert!(buttons(&s, Tab::Output).iter().all(|b| b.id != "plc.export"));
-    for id in ["plc.export", "plc.import", "plc.workspace", "plc.guide"] {
+    for id in ["plc.export", "plc.import", "plc.guide"] {
         button(&s, Tab::Plc, id);
     }
-    for id in ["tool.fluid_line", "fluid.workspace", "fluid.guide"] {
+    for id in ["tool.fluid_line", "fluid.guide"] {
         button(&s, Tab::Fluid, id);
     }
     // The tabs stand between Draw and Check.
@@ -86,8 +88,8 @@ fn every_plc_and_fluid_command_has_a_button_on_its_tab() {
     s.shutdown();
 }
 
-/// The workspace switch: PLC workspace on the PLC tab loads the PLC workspace and shows as on, a second press goes
-/// back to Schematic; the tab row's switch marks the active one, and a saved workspace by its name while it is active.
+/// The workspace switch: PLC workspace loads the PLC workspace, a second choice goes back to Schematic; the tab row's
+/// switch marks the active one, and a saved workspace by its name while it is active.
 #[test]
 fn the_workspace_switch_shows_the_active_workspace() {
     let tmp = Tmp::new("tabs-workspace");
@@ -106,16 +108,13 @@ fn the_workspace_switch_shows_the_active_workspace() {
             ("Fluid power".to_owned(), false)
         ]
     );
-    assert!(!button(&s, Tab::Plc, "plc.workspace").checked);
     done(&mut s, "plc.workspace", json!({}));
     assert_eq!(s.workspace(), "PLC");
-    assert!(button(&s, Tab::Plc, "plc.workspace").checked);
-    assert!(!button(&s, Tab::Fluid, "fluid.workspace").checked);
     assert_eq!(active(&s)[1], ("PLC".to_owned(), true));
     done(&mut s, "plc.workspace", json!({}));
     assert_eq!(s.workspace(), "Schematic");
     done(&mut s, "fluid.workspace", json!({}));
-    assert!(button(&s, Tab::Fluid, "fluid.workspace").checked);
+    assert_eq!(active(&s)[2], ("Fluid power".to_owned(), true));
     done(&mut s, "view.workspace_save", json!({"name": "Bench"}));
     let shown = active(&s);
     assert_eq!(shown.last(), Some(&("Bench".to_owned(), true)));

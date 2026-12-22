@@ -31,7 +31,7 @@ The Fluid workspace shows the pneumatics beside the page:
 
 ## Open the workspace
 
-1. Choose **Fluid power** in the workspace switch at the right of the tab row, or **Fluid workspace** on the Fluid tab.
+1. Choose **Fluid power** in the workspace switch at the right of the tab row.
 2. **Schematic** in the switch goes back. A change you make to the layout is kept for the workspace.
 
 ## Draw a circuit

@@ -130,9 +130,6 @@ bar-draw-plug = Draw plug
 bar-plug-ports = Plug ports
 bar-add-sensors = Sensors
 bar-actuators = Actuators
-bar-plc-workspace = PLC
-bar-fluid-workspace = Fluid
-bar-workshop-settings = Settings
 
 # The tab group's menu of every tab.
 dock-all-tabs = All tabs

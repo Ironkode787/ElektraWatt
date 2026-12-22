@@ -50,7 +50,7 @@ The exchange of the hardware and the tags with the PLC software is at the end of
 
 ## Open the workspace
 
-1. Choose **PLC** in the workspace switch at the right of the tab row, or **PLC workspace** on the PLC tab.
+1. Choose **PLC** in the workspace switch at the right of the tab row.
 2. **Schematic** in the switch goes back. A change you make to the layout is kept for the workspace.
 
 ## Make a station

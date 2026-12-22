@@ -256,11 +256,6 @@ Shows the Bus panel: the bus nets and the ports on them. See [Bus](panels.md#bus
 Shows the PLC grid in the bottom dock: every channel in a row, with its address, its symbol and its device. A column
 that cuts a text grows to show it. See [PLC grid](panels.md#plc-grid).
 
-### PLC workspace
-
-Arranges the window for PLC work: the PLC panel on the left, the PLC grid below. See
-[Open the workspace](../../how-to/plc-workspace.md#open-the-workspace).
-
 ### PLC guide
 
 Opens the guide to the PLC workspace: [Work in the PLC workspace](../../how-to/plc-workspace.md).
@@ -344,11 +339,6 @@ Actuators button and in the Fluid menu, under Lists. See [Air consumption](panel
 Sets the fluid defaults of the project: the default tube of every line, how the tubes are numbered, the cut allowance
 per end, the leakage allowance added to every supply, the load share above which a cylinder is warned and the
 estimated lengths between locations.
-
-### Fluid workspace
-
-Arranges the window for fluid work: the Fluid panel on the left, the tube table below. See
-[Open the workspace](../../how-to/fluid-workspace.md#open-the-workspace).
 
 ### Fluid power guide
 

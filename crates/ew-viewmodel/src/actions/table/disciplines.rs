@@ -71,19 +71,19 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             s.act_discipline_panel(crate::navigators::NavKind::PlcGrid)
         }),
     ),
-    // PLC ▸ Workspace: the PLC workspace and the PLC guide, small: the workspace switch in the tab row does the
-    // same, and Select and Wire lead the tab.
-    placed(
-        place(
-            Group::PlcWorkspace,
-            1,
-            CommandSize::Small,
-            Some(key!("bar-plc-workspace")),
-        ),
+    // PLC ▸ Workspace: the PLC guide, small. The PLC workspace is a menu entry: the switch in the tab row does the
+    // same, and at 1920 the tab does not hold it beside Check project in the pseudo-locale (doc 16a §5.2).
+    with_icon(
         "app-window",
-        act("plc.workspace", View, Menu::Plc, &[], always, None, |s, _| {
-            s.act_discipline_workspace("PLC")
-        }),
+        act(
+            "plc.workspace",
+            View,
+            Menu::Plc,
+            &[],
+            always,
+            grp(Group::PlcWorkspace),
+            |s, _| s.act_discipline_workspace("PLC"),
+        ),
     ),
     keeps_banner(placed(
         place(
@@ -257,18 +257,18 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, _| s.act_discipline_panel(crate::navigators::NavKind::Air),
         ),
     ),
-    // Fluid ▸ Workspace: the Fluid workspace and the fluid guide, small as PLC's.
-    placed(
-        place(
-            Group::FluidWorkspace,
-            1,
-            CommandSize::Small,
-            Some(key!("bar-fluid-workspace")),
-        ),
+    // Fluid ▸ Workspace: the fluid guide, small; the Fluid workspace is a menu entry, as PLC's.
+    with_icon(
         "app-window",
-        act("fluid.workspace", View, Menu::Fluid, &[], always, None, |s, _| {
-            s.act_discipline_workspace("Fluid")
-        }),
+        act(
+            "fluid.workspace",
+            View,
+            Menu::Fluid,
+            &[],
+            always,
+            grp(Group::FluidWorkspace),
+            |s, _| s.act_discipline_workspace("Fluid"),
+        ),
     ),
     keeps_banner(placed(
         place(
