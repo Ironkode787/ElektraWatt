@@ -239,7 +239,7 @@ pub use raster::{DEFAULT_DPI, DPI_RANGE, page_png, sheet_image};
 pub use revisions::{PageDigest, changed_now, changed_pages, last_changed_in, page_digest, page_digests};
 pub use route_measures::{
     Landing, LayoutBends, LayoutCrossing, LayoutError, LayoutJunction, LayoutPair, LayoutParts, LayoutTexts,
-    LayoutThrough, LayoutTouch, PageLayout,
+    LayoutThrough, LayoutTouch, PageLayout, Relocated,
 };
 pub use rows::{
     ListFormat, RowExport, RowsCsv, RowsError, RowsFormat, RowsOutput, block_kind, cover_page_info,

@@ -170,6 +170,15 @@ pub(crate) fn box_slot(q: &Q, b: &StructureBox, aspect: ew_rds::Aspect) -> Optio
     }
 }
 
+/// Whether a device of the structure `own` keeps it where the structure box `b` stands around it: each aspect the box
+/// assigns is the device's, and its location is, where the box leaves it to the page, `page_keeps`.
+pub fn box_keeps(q: &Q, b: &StructureBox, own: &ResolvedStructure, page_keeps: bool) -> bool {
+    PAGE_ASPECTS.iter().all(|aspect| match box_slot(q, b, *aspect) {
+        Some(says) => says.map(|s| s.node) == own.node(*aspect),
+        None => *aspect != ew_rds::Aspect::Location || page_keeps,
+    })
+}
+
 /// `ip_structure(function)`: the structure of an interruption-point function: its representation's structure
 /// box's slots (a node, or `none`) over its page's structure, per aspect. Empty for a function that is not an
 /// interruption point or has no representation. Policy Memo.

@@ -8,7 +8,7 @@
 //! `ew_drafting::measure` and names what it finds the way the page prints it, for `ew layout`; the layout rules
 //! (EW-CORE-067 to -070, -072 to -077) read the same measure.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
 
@@ -17,7 +17,8 @@ use ew_dl::Layer;
 use ew_drafting::consts::TICKS_PER_STEP;
 use ew_drafting::{DraftPage, Passed, Quality, TextRef};
 use ew_ids::{Id, Uuid};
-use ew_schema::PageType;
+use ew_rds::Aspect;
+use ew_schema::{PageType, Representation};
 use ew_units::{Grid, Nm, Pt2};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -605,6 +606,77 @@ pub struct Landing {
     pub clear: bool,
 }
 
+/// Devices whose location a change of the project changes ([`Session::relocated`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Relocated {
+    /// Their tags, as they were.
+    pub devices: Vec<String>,
+    /// The location they leave (`+CAB`); empty for none.
+    pub from: String,
+    /// The location they take; empty for none.
+    pub to: String,
+}
+
+/// Which place on a page keeps its devices where they are installed ([`Session::landing`]).
+struct Fences<'a> {
+    q: &'a Q,
+    /// The structure boxes of the page, the innermost first.
+    boxes: Vec<std::sync::Arc<ew_schema::StructureBox>>,
+    /// The moved symbols of devices: the anchor on the page, the device's structure, and whether it keeps its location
+    /// outside every box.
+    devices: Vec<(Pt2, std::sync::Arc<ew_derive::ResolvedStructure>, bool)>,
+}
+
+impl Fences<'_> {
+    /// The fences of `page` for the symbols `reps`, whose devices are read from `q` and which stand in `after` where
+    /// they stood on the page they leave.
+    fn of<'a>(q: &'a Q, after: &Q, page: Id<ew_schema::Page>, reps: &[Id<Representation>]) -> Fences<'a> {
+        use ew_derive::SlotSource;
+        let mut boxes: Vec<_> = (q.idx().structure_boxes_by_page(page))
+            .filter_map(|b| q.structure_boxes().get(b).cloned())
+            .collect();
+        boxes.sort_by_key(|b| (ew_derive::outline_area2(&b.outline), b.id));
+        let there = q.get::<ew_derive::PageStructure>(page).node(Aspect::Location);
+        let devices = (reps.iter())
+            .filter_map(|r| {
+                let rep = q.reps().get(*r)?;
+                let device = (rep.functions.iter()).find_map(|f| q.functions().get(*f)?.device)?;
+                let own = q.get::<ew_derive::StructureOf>(device);
+                let location = own.slots.get(&Aspect::Location);
+                let follows = *q.get::<ew_derive::MainRep>(device) == Some(*r)
+                    && !location
+                        .is_some_and(|s| matches!(s.source, SlotSource::Explicit | SlotSource::Parent));
+                let keeps = !follows || location.map(|s| s.node) == there;
+                Some((ew_derive::anchor_point(after, *r)?, own, keeps))
+            })
+            .collect();
+        Fences { q, boxes, devices }
+    }
+
+    /// Whether every device keeps its location with the symbols moved by `by`; with `on_page`, one that takes it from
+    /// its page may take that of this page.
+    fn keep(&self, by: Pt2, on_page: bool) -> bool {
+        self.devices.iter().all(|(at, own, keeps)| {
+            let at = Pt2::new(Nm(at.x.0 + by.x.0), Nm(at.y.0 + by.y.0));
+            let keeps = *keeps || on_page;
+            (self.boxes.iter())
+                .find(|b| ew_derive::outline_contains(&b.outline, at))
+                .map_or(keeps, |b| ew_derive::box_keeps(self.q, b, own, keeps))
+        })
+    }
+
+    /// The outlines of the boxes, which nothing may stand across.
+    fn outlines(&self, ticks: crate::routing::Ticks) -> Vec<ew_drafting::Rect> {
+        (self.boxes.iter())
+            .flat_map(|b| {
+                let next = b.outline.iter().cycle().skip(1);
+                b.outline.iter().zip(next)
+            })
+            .map(|(a, b)| ew_drafting::Rect::new(ticks.point(*a).0, ticks.point(*b).0))
+            .collect()
+    }
+}
+
 /// What `after`, a page once symbols came onto it, holds more than `on`, the page before: the symbols, the wires and
 /// junctions that came with them, and the texts of these.
 fn arrived(on: &DraftPage, mut after: DraftPage) -> DraftPage {
@@ -1164,25 +1236,36 @@ impl Session {
 
     /// Where the symbols of `cmd`, a `rep.move` onto another page without a `delta` of its own, stand there: clear of
     /// what that page draws, as near as can be to where they stood ([`ew_drafting::landing()`],
-    /// docs/design/06a-drafting.md §6), with the interruption points, texts and wires the move takes there.
-    pub fn landing(&mut self, cmd: &MoveReps) -> Landing {
+    /// docs/design/06a-drafting.md §6), with the interruption points, texts and wires the move takes there, and where
+    /// their devices keep their location: across no outline of a structure box, and within one only where it is theirs.
+    /// `None` where the boxes of another location leave them no place at all.
+    pub fn landing(&mut self, cmd: &MoveReps) -> Option<Landing> {
         let stay = |clear| Landing {
             delta: Pt2::ORIGIN,
             clear,
         };
         let (Some(first), Some(page)) = (cmd.reps.first(), cmd.page) else {
-            return stay(true);
+            return Some(stay(true));
         };
         // A move that is refused has its reason in its own preview.
         let Ok(preview) = self.preview(cmd) else {
-            return stay(true);
+            return Some(stay(true));
         };
         let before = self.query();
-        let on = draft(&before, PageRef::Drawn(page));
-        let after = draft(&self.query_over(preview.candidate()), PageRef::Drawn(page));
-        let Some(by) = ew_drafting::landing(&on, &arrived(&on, after)) else {
-            return stay(false);
+        let mut on = draft(&before, PageRef::Drawn(page));
+        let candidate = self.query_over(preview.candidate());
+        let group = arrived(&on, draft(&candidate, PageRef::Drawn(page)));
+        let fences = Fences::of(&before, &candidate, page, &cmd.reps);
+        let ticks = crate::routing::Ticks::of(before.pages().get(page)?.grid);
+        on.keep_out.extend(fences.outlines(ticks));
+        let place = |on_page| {
+            ew_drafting::landing(&on, &group, |by| {
+                let (x, y) = ticks.move_nm(by);
+                fences.keep(Pt2::new(Nm(x), Nm(y)), on_page)
+            })
         };
+        // A page of another location gives its own to what takes it from its page, unless a box on it holds theirs.
+        let (by, clear) = place(false).or_else(|| place(true))?;
         // The whole steps as a displacement of the first symbol from grid point to grid point: `rep.move` puts the
         // others on the grid points they come nearest to.
         let anchor = || {
@@ -1205,7 +1288,36 @@ impl Session {
             };
             Some(Pt2::new(step(at.x, by.x)?, step(at.y, by.y)?))
         };
-        anchor().map_or(stay(false), |delta| Landing { delta, clear: true })
+        Some(anchor().map_or(stay(false), |delta| Landing { delta, clear }))
+    }
+
+    /// The devices whose location `preview` changes, those of one change together: what a move says of them. A device
+    /// that takes its location from its parent or its strip is not named beside it.
+    pub fn relocated(&self, preview: &ew_commands::Preview) -> Vec<Relocated> {
+        let (before, after) = (self.query(), self.query_over(preview.candidate()));
+        let mut out: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
+        for device in before.devices().ids() {
+            let [was, is] = [&before, &after].map(|q| q.get::<ew_derive::StructureOf>(device));
+            let parent = |s: &ew_derive::ResolvedStructure| {
+                (s.slots.get(&Aspect::Location)).is_some_and(|s| s.source == ew_derive::SlotSource::Parent)
+            };
+            if after.devices().get(device).is_none()
+                || was.node(Aspect::Location) == is.node(Aspect::Location)
+                || parent(&was)
+                || parent(&is)
+            {
+                continue;
+            }
+            let [from, to] =
+                [was, is].map(|s| s.render_aspect(Aspect::Location, &ew_rds::RdsSyntax::default()));
+            (out.entry((from, to)).or_default()).push(ew_derive::short_tag(&before, device));
+        }
+        out.into_iter()
+            .map(|((from, to), mut devices)| {
+                devices.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+                Relocated { devices, from, to }
+            })
+            .collect()
     }
 
     /// The drawing area of the page labelled `folio` as the router reads it ([`Session::page_draft`]), in page nm:

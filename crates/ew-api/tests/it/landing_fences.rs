@@ -1,0 +1,162 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A move to another page keeps a device where it is installed (docs/design/06a-texts-window.md §6, "Parts from another
+//! page"): the structure boxes of the page are fences, a symbol lands outside every box of another location and in one
+//! only where its own location is the box's, and what the page itself changes is said ([`Session::relocated`]).
+
+use crate::common::{self, run_cmd};
+use ew_api::commands::{KeepAsIps, MoveReps};
+use ew_api::output::{Landing, Relocated};
+use ew_api::Session;
+use ew_ids::Id;
+use ew_schema::{Device, FunctionKind, IpDirection, Page, Representation, StructureNode};
+use ew_units::Pt2;
+use serde_json::json;
+
+const LAMP: &str = "-102E1";
+
+fn page(s: &Session, folio: &str) -> Id<Page> {
+    Id::from_uuid(s.page_tables(folio).expect("the page").page)
+}
+
+fn device(s: &Session, tag: &str) -> Id<Device> {
+    Id::from_uuid(s.resolve_reference(&format!("tag:{tag}")).expect("the device"))
+}
+
+/// The lamp's symbol and where it stands.
+fn lamp(s: &Session) -> (Id<Representation>, Pt2) {
+    let (q, d) = (s.query(), device(s, LAMP));
+    let rep = (*q.get::<ew_derive::MainRep>(d)).expect("drawn");
+    (rep, q.reps().get(rep).expect("the symbol").pos)
+}
+
+/// The move of the lamp to page 104, where [`Session::landing`] puts it.
+fn to_104(s: &mut Session) -> Option<(MoveReps, Landing)> {
+    // The forms of the project's own interruption points, for the wires to what stays on page 102.
+    let q = s.query();
+    let form = |way: IpDirection| {
+        (q.reps().iter())
+            .find(|(_, r)| {
+                let f = r.functions.first().and_then(|f| q.functions().get(*f));
+                f.is_some_and(|f| matches!(&f.kind, FunctionKind::Ip(ip) if ip.direction == way))
+            })
+            .expect("an interruption point")
+            .1
+            .symbol
+    };
+    let (source, target) = (form(IpDirection::Source), form(IpDirection::Target));
+    let mut cmd = MoveReps {
+        reps: vec![lamp(s).0],
+        delta: Pt2::ORIGIN,
+        page: Some(page(s, "104")),
+        steps: None,
+        items: Vec::new(),
+        routes: Vec::new(),
+        connect: Vec::new(),
+        into: None,
+        keep: Some(KeepAsIps {
+            source,
+            target,
+            copies: Vec::new(),
+        }),
+    };
+    let landing = s.landing(&cmd)?;
+    cmd.delta = landing.delta;
+    Some((cmd, landing))
+}
+
+/// A box of `location` on the page, its corners in mm.
+fn fence(s: &mut Session, folio: &str, location: &str, [x0, y0, x1, y1]: [i64; 4]) {
+    let found = s.layout_locations().into_iter().find(|(_, c)| c == location);
+    let node: Id<StructureNode> = Id::from_uuid(found.expect("the location").0);
+    let mm = 1_000_000;
+    run_cmd(
+        s,
+        "box.structure",
+        json!({"page": page(s, folio).to_string(), "style": "dotted", "assigns": {"location": node.to_string()},
+            "outline": [[x0 * mm, y0 * mm], [x1 * mm, y0 * mm], [x1 * mm, y1 * mm], [x0 * mm, y1 * mm]]}),
+    );
+}
+
+/// The lamp's place after `landing`, in whole mm, and a box of 30 mm round it.
+fn round_it(s: &Session, landing: Landing) -> [i64; 4] {
+    let at = lamp(s).1;
+    let [x, y] = [at.x.0 + landing.delta.x.0, at.y.0 + landing.delta.y.0].map(|v| v / 1_000_000);
+    [x - 15, y - 15, x + 15, y + 15]
+}
+
+fn told(s: &mut Session, cmd: &MoveReps) -> Vec<Relocated> {
+    let preview = s.preview(cmd).expect("a preview");
+    s.relocated(&preview)
+}
+
+/// Whether the lamp's place after the move lies in `[x0, y0, x1, y1]`, mm.
+fn inside(s: &Session, landing: Landing, [x0, y0, x1, y1]: [i64; 4]) -> bool {
+    let [a, b, c, d] = round_it(s, landing);
+    let (x, y) = ((a + c) / 2, (b + d) / 2);
+    x >= x0 && x <= x1 && y >= y0 && y <= y1
+}
+
+/// The free place lies in a box of another location: the lamp lands outside it, clear, and keeps its own.
+#[test]
+fn a_box_of_another_location_is_no_place_for_a_moved_device() {
+    let mut s = common::sample();
+    let (cmd, open) = to_104(&mut s).expect("a place");
+    assert!(open.clear);
+    assert_eq!(told(&mut s, &cmd), Vec::new());
+    let there = round_it(&s, open);
+    fence(&mut s, "104", "+FLD", there);
+    let (cmd, fenced) = to_104(&mut s).expect("a place");
+    assert!(fenced.clear && !inside(&s, fenced, there), "{fenced:?} {there:?}");
+    assert_eq!(told(&mut s, &cmd), Vec::new());
+    let faults = |s: &Session| s.layout_report(Some("104")).expect("the page")[0].faults;
+    let (before, d) = (faults(&s), device(&s, LAMP));
+    s.execute(&cmd).expect("the move");
+    assert_eq!(faults(&s), before);
+    let stands = s.query().get::<ew_derive::StructureOf>(d);
+    assert_eq!(
+        stands.render_aspect(ew_rds::Aspect::Location, &ew_rds::RdsSyntax::default()),
+        "+CAB"
+    );
+}
+
+/// A lamp whose location a box of its page gives lands in the box of that location, and without one the page gives it
+/// its own, which is said.
+#[test]
+fn a_device_of_a_box_lands_in_the_box_of_its_location() {
+    let mut s = common::sample();
+    let (_, open) = to_104(&mut s).expect("a place");
+    let at = round_it(&s, Landing { delta: Pt2::ORIGIN, clear: true });
+    fence(&mut s, "102", "+FLD", at);
+    let (cmd, bare) = to_104(&mut s).expect("a place");
+    assert!(bare.clear);
+    let said = [Relocated { devices: vec![LAMP.into()], from: "+FLD".into(), to: "+CAB".into() }];
+    assert_eq!(told(&mut s, &cmd), said);
+    // A box beside the nearest free place, and one of another location at it.
+    let near = round_it(&s, open);
+    let [x0, y0, x1, y1] = near;
+    let own = [x1 + 2, y0, x1 + 62, y1];
+    fence(&mut s, "104", "+FLD", own);
+    let (cmd, landing) = to_104(&mut s).expect("a place");
+    assert!(inside(&s, landing, own), "{landing:?} {own:?} {x0}");
+    assert_eq!(told(&mut s, &cmd), Vec::new());
+}
+
+/// A page without room outside the box of another location: the lamp stands over what is drawn there, not in the box;
+/// where the box takes the whole page, nowhere.
+#[test]
+fn a_page_whose_room_is_another_locations_has_none() {
+    let mut s = common::sample();
+    let [[x0, y0], [x1, y1]] = s.page_area_nm("104").expect("the area").map(|p| p.map(|v| v / 1_000_000));
+    // The lamp stands left of this box.
+    let x = lamp(&s).1.x.0 / 1_000_000 + 6;
+    let right = [x, y0 - 2, x1 + 2, y1 + 2];
+    fence(&mut s, "104", "+FLD", right);
+    fence(&mut s, "104", "+FLD", [x0 - 2, y0 - 2, x - 12, y1 + 2]);
+    let (cmd, landing) = to_104(&mut s).expect("a place");
+    assert!(!landing.clear && !inside(&s, landing, right), "{landing:?}");
+    assert_eq!(told(&mut s, &cmd), Vec::new());
+    fence(&mut s, "104", "+FLD", [x0 - 3, y0 - 3, x1 + 3, y1 + 3]);
+    assert_eq!(to_104(&mut s).map(|(_, l)| l), None);
+}

@@ -389,7 +389,7 @@ What each thing of the page becomes:
 | A cable mark, a wire annotation | a mark across the wires it names; its tag is a label |
 | Tag, captions, pin texts of a symbol, cross-references, contact image, wire number, a mark's tag, a point's name | labels (§5.2) |
 | Pin texts of a drawn box, free texts, captions of structure boxes, plug pin notes | fixed texts |
-| A structure box | its outline is a fence: a part inside stays inside, a part outside stays outside; the parts inside a structure box are locked for the placer |
+| A structure box | its outline is a fence: a part inside stays inside, a part outside stays outside; the parts inside a structure box are locked for the placer; parts from another page land by it ([06a](06a-texts-window.md) §6) |
 | The frame | `area` and `keep_out` |
 | A strip's drawn bridge (doc 08 §6.5) | a `keep_out` of its line and a tick to either side: no text stands on it, and the router does not read it |
 | The page's type | `kind`: a fluid page, a bus page, every other schematic page electrical |

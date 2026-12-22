@@ -17,10 +17,14 @@ fn page(name: &str, at: (i32, i32)) -> Page {
 #[test]
 fn parts_from_another_page_land_clear_of_what_stands_there() {
     let group = page("lamp", (10, 10));
-    assert_eq!(landing(&page("k", (30, 10)).page, &group.page), Some(p(0, 0)));
+    assert_eq!(
+        landing(&page("k", (30, 10)).page, &group.page, |_| true),
+        Some((p(0, 0), true))
+    );
     // A device on the same spot: beside it, on the same row.
     let on = page("k", (10, 10));
-    let by = landing(&on.page, &group.page).expect("a place");
+    let (by, clear) = landing(&on.page, &group.page, |_| true).expect("a place");
+    assert!(clear);
     assert_eq!(by.y, 0, "along the row: {by:?}");
     assert!(by.x >= p(3, 0).x, "clear of the device, to the right: {by:?}");
     // A line through the row: off it, up or down.
@@ -33,13 +37,25 @@ fn parts_from_another_page_land_clear_of_what_stands_there() {
         on.pin("out", "1"),
         &[p(2, 12), p(38, 12)],
     );
-    let by = landing(&on.page, &group.page).expect("a place");
+    let (by, clear) = landing(&on.page, &group.page, |_| true).expect("a place");
+    assert!(clear);
     assert!(by.x == 0 && by.y != 0, "off the line: {by:?}");
 }
 
 #[test]
-fn a_page_without_room_has_no_landing() {
+fn a_page_without_room_has_no_clear_landing() {
     let mut on = Page::new(40, 30);
     on.part("panel", p(1, 1), (p(0, 0), p(38, 28)), &[]);
-    assert_eq!(landing(&on.page, &page("lamp", (10, 10)).page), None);
+    let group = page("lamp", (10, 10));
+    assert_eq!(
+        landing(&on.page, &group.page, |_| true),
+        Some((p(0, 0), false)),
+        "where it stood"
+    );
+    // The nearest place that fits, clear or not; none where none does.
+    let right = |d: ew_drafting::Pt| d.x >= p(2, 0).x;
+    assert_eq!(landing(&on.page, &group.page, right), Some((p(2, 0), false)));
+    let empty = Page::new(40, 30);
+    assert_eq!(landing(&empty.page, &group.page, right), Some((p(2, 0), true)));
+    assert_eq!(landing(&empty.page, &group.page, |_| false), None);
 }

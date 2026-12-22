@@ -55,14 +55,21 @@ impl Frame {
 
 impl Frame {
     /// Gives `cmd`, a move onto another page, its place there ([`ew_api::Session::landing`]): clear of what stands on
-    /// that page. The line for its card where the page has no room for it.
-    pub(super) fn stand_clear(&mut self, cmd: &mut MoveReps) -> Option<ew_api::Text> {
+    /// that page, where its devices keep their location. The line for its card where the page has no room for it; the
+    /// refusal where only the boxes of another location have.
+    pub(super) fn stand_clear(&mut self, cmd: &mut MoveReps) -> Result<Option<ew_api::Text>, Outcome> {
         let folio = (self.page_rows().iter())
             .find(|r| Some(r.id) == cmd.page.map(|p| p.as_uuid()))
-            .map(|r| r.folio.clone())?;
-        let landing = self.project.as_mut()?.session.landing(cmd);
+            .map(|r| r.folio.clone());
+        let (Some(folio), Some(project)) = (folio, self.project.as_mut()) else {
+            return Ok(None);
+        };
+        let Some(landing) = project.session.landing(cmd) else {
+            let why = strings::keyed(key!("reason-move-other-location"), vec![folio.into()]);
+            return Err(Outcome::Refused { reason: why });
+        };
         cmd.delta = landing.delta;
-        (!landing.clear).then(|| strings::keyed(key!("preview-move-no-room"), vec![folio.into()]))
+        Ok((!landing.clear).then(|| strings::keyed(key!("preview-move-no-room"), vec![folio.into()])))
     }
 }
 
@@ -84,7 +91,7 @@ impl Frame {
     /// A cross-page move (`rep.move` or `rep.move_to_new_page` as `page_move`, with its `keep` of
     /// [`Whole::move_keep`]): when the move keeps a wire to what stays behind as a pair of interruption points, or
     /// leaves selected texts and boxes on the page (`stays`, the line that says so), or finds no room on the page it
-    /// goes to (`crowded`, [`Self::stand_clear`]'s line), or `always`, the preview card that
+    /// goes to (`crowded`, [`Self::stand_clear`]'s line), or gives a device another location, or `always`, the preview card that
     /// lists the pairs and those lines under its lead, which says how many symbols move to which page (Apply moves);
     /// `None` otherwise, the caller then commits the move as it is, `keep` in it.
     pub(super) fn move_card(
@@ -122,21 +129,33 @@ impl Frame {
             }
             PageMove::Shares(shares, lead) => (shares, Some(lead)),
         };
-        let notices = self
-            .project
-            .as_mut()
-            .and_then(|p| p.session.preview(cmd).ok())
-            .map(|preview| preview.outcome().notices.clone())
+        let (notices, relocated) = (self.project.as_mut())
+            .and_then(|p| {
+                let preview = p.session.preview(cmd).ok()?;
+                Some((preview.outcome().notices.clone(), p.session.relocated(&preview)))
+            })
             .unwrap_or_default();
+        let relocated = relocated.into_iter().map(|r| {
+            let place = |l: String| if l.is_empty() { "none".to_owned() } else { l };
+            strings::keyed(
+                key!("preview-move-relocated"),
+                vec![
+                    r.devices.join(", ").into(),
+                    place(r.from).into(),
+                    place(r.to).into(),
+                ],
+            )
+        });
+        let warned: Vec<ew_api::Text> = crowded.into_iter().chain(relocated).collect();
         let pairs = notices.iter().any(|n| n.key() == PAIR);
         let reason = match (pairs, &stays) {
             (true, _) => key!("reason-move-keeps-wires"),
             (false, Some(_)) => key!("reason-move-leaves-items"),
-            (false, None) if always || crowded.is_some() => key!("reason-move-preview"),
+            (false, None) if always || !warned.is_empty() => key!("reason-move-preview"),
             (false, None) => return None,
         };
         // The section made for the new page is among the command's notices, which the card shows.
-        let rows = (crowded.into_iter().chain(stays))
+        let rows = (warned.into_iter().chain(stays))
             .map(crate::preview::PreviewNotice::line)
             .collect();
         let origin = CardOrigin::Bulk {
@@ -223,7 +242,10 @@ impl Whole {
                 into: None,
                 keep,
             };
-            crowded = self.stand_clear(&mut to_page);
+            crowded = match self.stand_clear(&mut to_page) {
+                Ok(line) => line,
+                Err(refused) => return refused,
+            };
             PageMove::ToPage(&to_page)
         };
         // With `always` the card opens (or the preview refuses), so `None` does not come back.

@@ -418,6 +418,49 @@ fn a_moved_symbol_lands_clear_of_what_stands_on_the_page() {
     s.shutdown();
 }
 
+/// A move that gives a device another location says so before Apply, and a page all of whose room another location's box
+/// takes refuses it: a lamp a box puts in +FLD goes to page 104, which stands in +CAB.
+#[test]
+fn a_move_says_which_device_changes_location() {
+    let tmp = Tmp::new("move-page-location");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("the copy");
+    let lamp = session.resolve_reference("tag:-102E1").expect("the lamp");
+    let node = |code: &str| {
+        let all = session.layout_locations();
+        all.into_iter().find(|(_, c)| c == code).expect("the location").0
+    };
+    let fence = |s: &mut ShellModel, location: &str, [x0, y0, x1, y1]: [i64; 4]| {
+        let page = s.canvas().expect("a page").page().tables.page.to_string();
+        let params = json!({"page": page, "style": "dotted", "assigns": {"location": node(location).to_string()},
+            "outline": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]});
+        done(s, "command.run", json!({"cmd": "box.structure", "params": params}));
+    };
+    let (rep, (x, y)) = (s.canvas().expect("page 102").page().tables.reps.iter())
+        .find(|r| r.device == Some(lamp))
+        .map(|r| (r.id, r.pos))
+        .expect("the lamp's symbol");
+    let by = 15_000_000;
+    fence(&mut s, "+FLD", [x - by, y - by, x + by, y + by]);
+    done(&mut s, "select.set", json!({"ids": [rep.to_string()]}));
+    done(&mut s, "edit.move_to_page", json!({"page": "104"}));
+    let words = s.preview_pane().notice_words();
+    let line = "-102E1: location changes from +FLD to +CAB";
+    assert!(words.iter().any(|n| n == line), "{words:?}");
+    done(&mut s, "preview.cancel", json!({}));
+    // Its own location again, and page 104 all in a box of the field.
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "104"}));
+    fence(&mut s, "+FLD", [0, 0, 420_000_000, 297_000_000]);
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(&mut s, "select.set", json!({"ids": [rep.to_string()]}));
+    assert_eq!(
+        refused(&mut s, "edit.move_to_page", json!({"page": "104"})),
+        "reason-move-other-location"
+    );
+    s.shutdown();
+}
+
 /// A selected text moved with a symbol stays on its page: the preview says so first, one line counted, even where the
 /// move keeps no wire as a pair; Apply moves the symbol and leaves the text, and one Undo takes the move back.
 #[test]

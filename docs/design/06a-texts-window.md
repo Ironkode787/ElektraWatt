@@ -334,8 +334,14 @@ Select shows guides while the drag moves one symbol; the keyboard move (M) shows
 gives them their place there: where they stood on the page they leave when that is free, else the nearest place, in
 whole grid steps, along the row before out of it (`ew_drafting::landing`). Free is: the parts with their texts, their
 wires and the interruption points the move gives them lie inside the drawing area and a grid step from every body, text,
-mark, junction and wire of the page, its frame and its title block. A page without such a place takes them where they
-stood, and the preview says so before Apply. The person drags them on from there as any part.
+mark, junction and wire of the page, its frame and its title block. A structure box is a fence there: nothing lands
+across its outline, a device lands within a box only where the box assigns what the device has already (its location
+above all), and else outside every box. So a device that takes +FLD from a box or its page lands in the +FLD box of a page
+that stands in +CAB. A page without a clear place takes them at the nearest place that keeps this rule, over what is drawn
+there, and the preview says so before Apply; a page that is all another location's box refuses them. Where the page itself
+stands in another location and no box holds theirs, the devices that take their location from their page take the new
+page's, and the preview names them with both locations ("-102E1: location changes from +FLD to +CAB"). The person drags
+them on from there as any part.
 
 ---
 

@@ -280,7 +280,10 @@ impl Area<State> {
             into: None,
             keep: self.move_keep(),
         };
-        let crowded = self.stand_clear(&mut command);
+        let crowded = match self.stand_clear(&mut command) {
+            Ok(line) => line,
+            Err(refused) => return refused,
+        };
         if let Some(card) = self.move_card(PageMove::ToPage(&command), None, crowded, false) {
             return card;
         }
@@ -349,7 +352,10 @@ impl Area<State> {
                         into: None,
                         keep: keep.clone(),
                     };
-                    crowded = self.stand_clear(&mut lands);
+                    crowded = match self.stand_clear(&mut lands) {
+                        Ok(line) => line,
+                        Err(refused) => return refused,
+                    };
                     ShareTo {
                         reps,
                         page: lands.page,
