@@ -471,6 +471,7 @@ impl Area<State> {
             let shown = self.show_new_surface(page, &before);
             if shown {
                 self.add_view_legend();
+                self.keys_to_page();
             }
             // One toast for the step; it replaces the toast of an earlier step. Its Undo takes back the
             // enclosure, so it is offered only when the plate shown on the page is not the newer step.
@@ -1330,6 +1331,12 @@ impl Area<State> {
             self.notify(strings::format(key!("toast-locate-devices"), &[&n, &code]), true);
         }
         self.layout_form_done(ACTION, out)
+    }
+
+    /// The page a set-up action has put on show takes the keys (Place next, the arrows), not the list that had them before
+    /// its form.
+    pub(in crate::shell::cabinet) fn keys_to_page(&mut self) {
+        self.focus = self.area.as_ref().map(|a| crate::shell::Focus::Canvas(a.focused));
     }
 
     /// The end of a set-up action: a failure stays in its dialog, a success closes it.

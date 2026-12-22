@@ -58,6 +58,7 @@ empty-nav-pages-text = Nieuwe pagina voegt de eerste pagina van het project toe.
 empty-nav-filter = Niets komt overeen met “{ $p0 }”
 empty-nav-filter-text = Wijzig of wis het filter om elke rij te zien.
 empty-nav-clear = Filter wissen
+nav-no-row-starts = Geen rij van deze lijst begint met “{ $p0 }”. Klik eerst op de pagina om de toets daar te gebruiken.
 empty-nav-pages = Nog geen pagina's
 empty-nav-devices = Nog geen apparaten
 empty-nav-connections = Nog geen verbindingen

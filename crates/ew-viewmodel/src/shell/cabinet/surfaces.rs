@@ -117,6 +117,7 @@ impl Area<State> {
         };
         if let Some(page) = offer.page {
             self.show_page_by_id(&page.to_string());
+            self.keys_to_page();
             return self.layout_form_done(ACTION, Outcome::Done);
         }
         let Some(plate_page) = self
@@ -190,6 +191,7 @@ impl Area<State> {
             strings::format(key!("toast-surface-drawn"), &[&words, &folio]),
             true,
         );
+        self.keys_to_page();
         self.layout_form_done(ACTION, Outcome::Done)
     }
 

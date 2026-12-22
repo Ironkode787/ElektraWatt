@@ -2122,7 +2122,7 @@ impl Frame {
         };
         let keys = self.vis_keys(kind);
         if keys.is_empty() || prefix.is_empty() {
-            return Outcome::refused(key!("reason-no-nav-row"));
+            return self.no_row_starts(&prefix);
         }
         let here = self
             .nav_cursor(kind)
@@ -2143,8 +2143,18 @@ impl Frame {
                 self.set_cursor(kind, &key);
                 Outcome::Done
             }
-            None => Outcome::refused(key!("reason-no-nav-row")),
+            None => self.no_row_starts(&prefix),
         }
+    }
+
+    /// The refusal of a letter typed into a list that has no row for it: a letter meant as a key of the page (Place next's
+    /// I) learns who has the keys.
+    fn no_row_starts(&mut self, prefix: &str) -> Outcome {
+        let text = strings::format(key!("nav-no-row-starts"), &[prefix]);
+        self.tools.notice = Some(crate::strings::Kept::said(text.clone()));
+        self.tools.notice_sticky = false;
+        self.tools.announcement = Some(text);
+        Outcome::refused(key!("reason-no-nav-row"))
     }
 }
 

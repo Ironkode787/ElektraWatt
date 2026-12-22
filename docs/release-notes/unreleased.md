@@ -206,3 +206,4 @@ change here.
 - behaviour-change: A symbol drawn beside its insertion point, such as a silencer, stays at the pointer when it is turned or mirrored before it is placed.
 - behaviour-change: A circuit moved whole takes its junctions along and keeps its shape; the junctions stayed and the wires ran back to them.
 - behaviour-change: Every text beside a symbol (a rating, a function text) is dragged alone, as its tag is; the drag took the whole symbol.
+- behaviour-change: After Enclosure… or Surface… shows a layout page the keys go to that page, and a letter no row of a list starts with is answered with how to use it on the page.

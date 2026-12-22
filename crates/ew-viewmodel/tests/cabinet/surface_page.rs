@@ -113,3 +113,24 @@ fn properties_name_the_door_in_the_window_s_language() {
     assert!(ew_viewmodel::strings::set_locale("en"));
     s.shutdown();
 }
+
+/// The page Surface… puts on show takes the keys: I, which its hint gives for Place next, went to the page list, which
+/// said "No navigator row".
+#[test]
+fn a_faces_page_takes_the_keys_from_the_list() {
+    let tmp = Tmp::new("surface-page-keys");
+    let mut s = tmp.sample_in(Mode::Gui, true, "902");
+    done(&mut s, "navigator.show", json!({"kind": "pages"}));
+    let out = s.dispatch("navigator.jump", &json!({"kind": "pages", "prefix": "§"}));
+    assert!(matches!(out, Outcome::Refused { .. }), "{out:?}");
+    assert_eq!(
+        s.tool_notice().as_deref(),
+        Some("No row of this list starts with “§”. To use the key on the page, click the page first.")
+    );
+    done(&mut s, "layout.surface_page", json!({"surface": "door"}));
+    assert_eq!(s.shortcut_action("tool.place").0, "layout.place_next");
+    done(&mut s, "navigator.show", json!({"kind": "pages"}));
+    done(&mut s, "layout.surface_page", json!({"surface": "left"}));
+    assert_eq!(s.shortcut_action("tool.place").0, "layout.place_next");
+    s.shutdown();
+}

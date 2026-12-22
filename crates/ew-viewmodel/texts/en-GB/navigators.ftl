@@ -61,6 +61,7 @@ empty-nav-pages-text = New page adds the first page of the project.
 empty-nav-filter = Nothing matches “{ $p0 }”
 empty-nav-filter-text = Change the filter or clear it to see every row.
 empty-nav-clear = Clear filter
+nav-no-row-starts = No row of this list starts with “{ $p0 }”. To use the key on the page, click the page first.
 empty-nav-pages = No pages yet
 empty-nav-devices = No devices yet
 empty-nav-connections = No connections yet
