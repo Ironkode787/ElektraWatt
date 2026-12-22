@@ -115,7 +115,7 @@ fn box_texts(s: &Session, folio: &str) -> Vec<String> {
 }
 
 /// The texts folio `folio` prints on `layers`.
-fn page_texts(s: &Session, folio: &str, layers: &[Layer]) -> Vec<String> {
+pub(crate) fn page_texts(s: &Session, folio: &str, layers: &[Layer]) -> Vec<String> {
     let q = s.query();
     let page = q
         .get::<PageOrder>(())

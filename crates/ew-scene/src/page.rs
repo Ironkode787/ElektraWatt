@@ -137,7 +137,7 @@
 //!   (aligned bottom left); the cable's tag in style [`CABLE_TAG_STYLE`] and its type line in [`CABLE_KIND_STYLE`]
 //!   (`TYPE 3G1.5`) where the text placer sets them (the type before the line, the tag after it), or the tag at the
 //!   marker's `tag_at` once moved, with its type line under it. Every text is upright. A further mark of a cable on the
-//!   page has its line, its strokes and the tag alone: its type and its core names are empty.
+//!   page has no type line.
 //! - **Wire numbers**: a connection's [`ConnectionView::number`] prints once, in style `marker`, along its
 //!   wire where the text placer sets it: right of a vertical stretch turned to read from the bottom, above a
 //!   horizontal one; beside the dashed line of an unrouted wire; with a marker of its own it is that marker's text,

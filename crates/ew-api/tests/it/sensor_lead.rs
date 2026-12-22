@@ -8,12 +8,14 @@
 use ew_api::Session;
 use ew_api::output::{RowExport, row_export};
 use ew_derive::{EndTreatment, MarkerText, Q, TreatedBy, WireRecordSet};
+use ew_dl::Layer;
 use ew_ids::Id;
 use ew_schema::{Connection, ConnectionKind, Device, Endpoint, Function};
 use serde_json::{Value, json};
 
 use crate::common::{self, run_cmd};
 use crate::drive_cylinder::own_part_with;
+use crate::list_words_dutch::page_texts;
 
 /// The sample's two wired sensors, on one cylinder and one strip.
 const SENSORS: [&str; 2] = ["-201B1", "-201B2"];
@@ -722,28 +724,51 @@ fn a_lead_is_proposed_the_connecting_cable_of_its_part_and_other_wires_nothing()
     }
 }
 
-/// Doc 08 §7.2: of the marks of one cable on a page the one that crosses the most cores prints the type and names its
-/// cores; a further one prints its stroke and the cable's tag alone. Every core of the lead is crossed once. Once the
-/// first mark is gone the further one is the cable's mark, and prints as one.
+/// The marks of the cable tagged `name` on the page of the wire `wire`, with their page items' IDs.
+fn marks_of(s: &Session, wire: Id<Connection>, name: &str) -> Vec<(ew_ids::Uuid, ew_derive::CableMark)> {
+    let q = s.query();
+    let page = q.connections().get(wire).and_then(|c| c.page).expect("a page");
+    ew_api::output::page_items(&q, page, true)
+        .into_iter()
+        .filter_map(|i| Some((i.item.id.as_uuid(), i.cable?)))
+        .filter(|(_, m)| m.tag == name)
+        .collect()
+}
+
+/// Deletes the marks `marks` and places one across each of `groups`, on the first of its wires, as a person does.
+fn mark_anew(s: &mut Session, marks: &[ew_ids::Uuid], groups: &[Vec<Id<Connection>>]) {
+    for id in marks {
+        run_cmd(
+            s,
+            "edit.delete",
+            json!({"targets": [{"kind": "page_item", "id": id.to_string()}]}),
+        );
+    }
+    for group in groups {
+        let place = {
+            let q = s.query();
+            let first = q.connections().get(group[0]).expect("a wire");
+            let (a, b) = (first.route.windows(2).map(|p| (p[0], p[1])))
+                .max_by_key(|(a, b)| (a.x.0 - b.x.0).abs() + (a.y.0 - b.y.0).abs())
+                .expect("a route");
+            json!({"page": first.page.expect("a page").to_string(),
+                "connections": group.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                "at": [(a.x.0 + b.x.0) / 2, (a.y.0 + b.y.0) / 2]})
+        };
+        run_cmd(s, "marker.place", place);
+    }
+}
+
+/// Doc 08 §7.2: every mark of a cable names the cores it crosses, and of its marks on one page the one that crosses the
+/// most prints the cable's type as well. Every core of the lead is crossed once. Once the first mark is gone the further
+/// one is the cable's mark, and prints as one.
 #[test]
-fn a_further_mark_prints_the_tag_alone() {
+fn a_further_mark_prints_the_tag_and_its_cores_without_the_type() {
     let (mut s, [b1, _]) = sample();
     let [bn, bk, bu]: [Id<Connection>; 3] = wires(&s, b1).try_into().unwrap();
     let cable = lead_of(&mut s, b1);
     let name = tag(&s, cable);
-    let page = s
-        .query()
-        .connections()
-        .get(bn)
-        .and_then(|c| c.page)
-        .expect("a page");
-    let marks = |s: &Session| -> Vec<(ew_ids::Uuid, ew_derive::CableMark)> {
-        ew_api::output::page_items(&s.query(), page, true)
-            .into_iter()
-            .filter_map(|i| Some((i.item.id.as_uuid(), i.cable?)))
-            .filter(|(_, m)| m.tag == name)
-            .collect()
-    };
+    let marks = |s: &Session| marks_of(s, bn, &name);
     let all = marks(&s);
     let mut crossed: Vec<Id<Connection>> = (all.iter())
         .flat_map(|(_, m)| m.cores.iter().map(|c| c.0))
@@ -753,27 +778,8 @@ fn a_further_mark_prints_the_tag_alone() {
     lead.sort();
     assert_eq!(crossed, lead, "each core once: {all:?}");
     // The further mark as a person deletes and draws marks: the lead's mark split in two.
-    for (id, _) in &all {
-        run_cmd(
-            &mut s,
-            "edit.delete",
-            json!({"targets": [{"kind": "page_item", "id": id.to_string()}]}),
-        );
-    }
-    let at = |s: &Session, w: Id<Connection>| {
-        let r = s.query().connections().get(w).unwrap().route.clone();
-        let (a, b) = r
-            .windows(2)
-            .map(|p| (p[0], p[1]))
-            .find(|(a, b)| a.x == b.x)
-            .expect("upright");
-        json!([a.x.0, (a.y.0 + b.y.0) / 2])
-    };
-    for group in [vec![bk], vec![bn, bu]] {
-        let place = json!({"page": page.to_string(), "connections": group.iter().map(ToString::to_string).collect::<Vec<_>>(),
-            "at": at(&s, group[0])});
-        run_cmd(&mut s, "marker.place", place);
-    }
+    let ids: Vec<_> = all.iter().map(|(id, _)| *id).collect();
+    mark_anew(&mut s, &ids, &[vec![bk], vec![bn, bu]]);
     let printed = |s: &Session| -> Vec<(String, Vec<String>)> {
         (marks(s).into_iter())
             .map(|(_, m)| (m.kind, m.cores.into_iter().map(|c| c.1).collect()))
@@ -783,15 +789,44 @@ fn a_further_mark_prints_the_tag_alone() {
     assert_eq!(
         printed(&s),
         [
-            (String::new(), words(&[""])),
+            (String::new(), words(&["BK"])),
             ("3X0.25".to_owned(), words(&["BN", "BU"]))
         ]
     );
     let first = marks(&s)[1].0;
-    run_cmd(
-        &mut s,
-        "edit.delete",
-        json!({"targets": [{"kind": "page_item", "id": first.to_string()}]}),
-    );
+    mark_anew(&mut s, &[first], &[]);
     assert_eq!(printed(&s), [("3X0.25".to_owned(), words(&["BK"]))]);
+}
+
+/// Doc 08 §7.2 on a cable marked in two places on its page: the sample's motor cable -103W1, its phases on one line and
+/// GNYE and SHIELD on another, prints the name of every core and its type once.
+#[test]
+fn a_cable_marked_in_two_places_names_every_core_on_its_page() {
+    let mut s = common::sample();
+    let wire = {
+        let q = s.query();
+        let cable = device(&s, "-103W1");
+        q.connections()
+            .iter()
+            .find(|(_, c)| matches!(c.kind, ConnectionKind::Core(k) if q.conductors().get(k).is_some_and(|k| k.cable == cable)))
+            .map(|(id, _)| id)
+            .expect("a core on a page")
+    };
+    let printed = |s: &Session| -> Vec<String> {
+        let mut t: Vec<String> = page_texts(s, "103", &Layer::ALL)
+            .into_iter()
+            .filter(|t| ["BN", "BK", "GY", "GNYE", "SHIELD", "4G2.5"].iter().any(|w| t.contains(w)))
+            .collect();
+        t.sort();
+        t
+    };
+    let before = printed(&s);
+    let [(id, mark)] = marks_of(&s, wire, "-103W1").try_into().expect("one mark");
+    let (rest, phases): (Vec<_>, Vec<_>) =
+        (mark.cores.iter()).partition(|(_, core)| ["GNYE", "SHIELD"].contains(&core.as_str()));
+    assert_eq!(rest.len(), 2, "{mark:?}");
+    let ids = |of: Vec<&(Id<Connection>, String)>| of.into_iter().map(|c| c.0).collect::<Vec<_>>();
+    mark_anew(&mut s, &[id], &[ids(phases), ids(rest)]);
+    assert_eq!(marks_of(&s, wire, "-103W1").len(), 2);
+    assert_eq!(printed(&s), before, "no name less, no type more");
 }
