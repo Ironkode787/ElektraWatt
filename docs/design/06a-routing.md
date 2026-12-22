@@ -289,8 +289,10 @@ is not redrawn, and the message can say honestly that nothing better was found. 
 ### 3.10 Marks follow their wires
 
 A cable mark or wire annotation sits across the wires it names. When one of those wires is routed anew, the mark is
-set on the stretch nearest to its old place where its wires run side by side within two steps of each other,
-across them; with no such stretch, on its first wire alone. Its tag is a label.
+set on the stretch nearest to its old place where its line crosses all its wires, however far apart they run, and
+between them nothing else: no other wire, no symbol and no text of another owner (the number of a wire and the tag of
+a mark aside, which step aside for the line). With no such stretch it is set on its first wire alone: a line across a
+wire that is not the cable's would say that it is. Its tag is a label.
 
 For §3.6 to §3.10: the search prices a label at `LABEL_RANK` (it is taken to step aside) and a fixed
 text in full; the second text round prices in full the texts a wire still crosses. A route found on the grid ends on

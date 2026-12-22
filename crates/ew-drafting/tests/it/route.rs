@@ -608,8 +608,9 @@ fn a_wire_that_runs_as_well_as_the_search_would_draw_it_is_not_redrawn() {
     assert_eq!(plan.routes.iter().map(|(w, _)| *w).collect::<Vec<_>>(), [free]);
 }
 
-/// §3.10: a mark whose wires are routed anew is set on the stretch nearest its place where they run side by side within
-/// two steps, across them; with no such stretch on its first wire alone; a mark that lies across them stays.
+/// §3.10: a mark whose wires are routed anew is set on the stretch nearest its place where its line crosses them all and
+/// nothing between them; with no such stretch (a wire of another between them) on its first wire alone; a mark that lies
+/// across them stays.
 #[test]
 fn a_mark_follows_its_wires_to_the_nearest_stretch_they_share() {
     let mut b = Page::new(30, 30);
@@ -633,6 +634,74 @@ fn a_mark_follows_its_wires_to_the_nearest_stretch_they_share() {
         moved,
         BTreeMap::from([(pair, Pt::new(0, -s(7))), (apart, Pt::new(0, -s(9)))])
     );
+}
+
+/// §3.10: a mark names all its wires however far apart they run, and falls back to its first wire only where something
+/// that is not the cable's lies between them at every stretch they share.
+#[test]
+fn a_mark_spans_wires_far_apart_unless_something_else_lies_between() {
+    // Two wires ten steps apart, the first down from y 6, the second from y 9, both to y 14; the mark stood at y 4. Both
+    // are crossed from y 10 on, the first alone from y 7 on.
+    let set_on = |between: &dyn Fn(&mut Page, MarkId)| {
+        let mut b = Page::new(30, 30);
+        for (name, at) in [
+            ("K", p(10, 2)),
+            ("M", p(10, 14)),
+            ("D1", p(20, 5)),
+            ("D2", p(20, 14)),
+        ] {
+            b.device(name, at);
+        }
+        let first = b.wire("first", b.pin("K", "2"), b.pin("M", "1"), &[]);
+        let second = b.wire("second", b.pin("D1", "2"), b.pin("D2", "1"), &[]);
+        let mark = b.mark("W1", Rect::new(p(9, 4), p(21, 4)), true, &[first, second]);
+        between(&mut b, mark);
+        let plan = route(&b.page, &jobs(&b.page, Scope::Page));
+        assert!(plan.routes.iter().any(|(w, _)| *w == second), "{plan:?}");
+        let moved: Vec<Pt> = plan
+            .marks
+            .iter()
+            .filter(|(m, _)| *m == mark)
+            .map(|(_, d)| *d)
+            .collect();
+        assert_eq!(moved.len(), 1, "{plan:?}");
+        moved[0].y / s(1) + 4
+    };
+    let text = |owner, y0, y1| FixedText {
+        owner,
+        rect: Rect::new(p(14, y0), p(16, y1)),
+    };
+    assert_eq!(set_on(&|_, _| ()), 10, "nothing between them");
+    assert_eq!(
+        set_on(&|b, m| b.page.fixed_texts.push(text(m.0, 5, 15))),
+        10,
+        "a text of its own"
+    );
+    let note = crate::kit::id("note");
+    assert_eq!(
+        set_on(&|b, _| b.page.fixed_texts.push(text(note, 9, 12))),
+        12,
+        "a text over a part of the stretch"
+    );
+    assert_eq!(
+        set_on(&|b, _| b.page.fixed_texts.push(text(note, 5, 15))),
+        7,
+        "a text all along"
+    );
+    let body = (p(-1, 0), p(1, 10));
+    assert_eq!(
+        set_on(&|b, _| {
+            b.part("P", p(15, 5), body, &[]);
+        }),
+        7,
+        "a symbol all along"
+    );
+    let wire = |b: &mut Page, _| {
+        b.device("X1", p(15, 2));
+        b.device("X2", p(15, 14));
+        b.wire("foreign", b.pin("X1", "2"), b.pin("X2", "1"), &[]);
+    };
+    assert_eq!(set_on(&wire), 7, "a wire of another");
 }
 
 /// §1.2 and §3.10: a plan is judged on the page that is stored, its marks set on their wires. A deep U the program drew

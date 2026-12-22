@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Uuid;
 
-use crate::consts::{HALF, TICKS_PER_STEP, TRACK_PITCH};
+use crate::consts::{HALF, TICKS_PER_STEP};
 use crate::geom;
 use crate::labels::settle_labels;
 use crate::measure::{Quality, measure};
@@ -653,7 +653,7 @@ pub fn route(page: &DraftPage, jobs: &Jobs) -> Plan {
         }
     }
     plan.unrouted.extend(reach.iter().copied());
-    plan.marks = marks_follow(&r.page, &changed);
+    plan.marks = marks_follow(&r.page, &changed, &r.texts(&settle_labels(&r.page)));
     plan.marks.retain(|(m, _)| !page.beyond.contains(&m.0));
     if !plan.marks.is_empty() {
         // The page after the plan has its marks where the plan sets them, and is judged so: a mark set on its wires
@@ -707,9 +707,10 @@ impl Router {
 }
 
 /// The marks of `page` whose wires `changed` touches, each with the move that sets it on its wires again (§3.10): onto
-/// the stretch nearest its place where its wires run side by side within [`TRACK_PITCH`] of each other, across them;
-/// with no such stretch, onto its first wire alone. A mark that still lies across its wires so is not moved.
-fn marks_follow(page: &DraftPage, changed: &BTreeSet<WireId>) -> Vec<(MarkId, Pt)> {
+/// the stretch nearest its place where its line crosses all its wires, however far apart, and between them nothing else:
+/// no other wire, no part and none of `texts` ([`Router::texts`]) but its own; with no such stretch, onto its first wire
+/// alone. A mark that still lies across its wires so is not moved.
+fn marks_follow(page: &DraftPage, changed: &BTreeSet<WireId>, texts: &[Text]) -> Vec<(MarkId, Pt)> {
     let mut out = Vec::new();
     let mut marks: Vec<_> = page.marks.iter().collect();
     marks.sort_by_key(|m| m.id);
@@ -744,17 +745,40 @@ fn marks_follow(page: &DraftPage, changed: &BTreeSet<WireId>) -> Vec<(MarkId, Pt
             })
             .collect();
         let along_c = if m.horizontal { c.y } else { c.x };
-        // The lines on the grid where every wire has a stretch strictly across, their places within the pitch.
+        // What the line may not cross between its wires, a wire it only touches with it.
+        let clear = |bar: geom::Seg| {
+            let across = geom::seg_box(bar);
+            let others = page.wires.iter().filter(|w| !m.wires.contains(&w.id));
+            !others
+                .flat_map(|w| w.route.windows(2))
+                .any(|s| geom::texts_meet(geom::seg_box((s[0], s[1])), across))
+                && !page.parts.iter().any(|p| geom::crosses(bar, p.bounds()))
+                && !texts
+                    .iter()
+                    .any(|t| t.owner != m.id.0 && geom::crosses(bar, t.rect))
+        };
+        let beside_c = if m.horizontal { c.x } else { c.y };
+        // The lines on the grid where every wire has a stretch strictly across (of several the nearest, as the mark is
+        // drawn) and nothing else lies between the outer two.
         let fits = |v: i32, wires: &[Vec<(i32, i32, i32)>]| -> bool {
-            let mut at: Vec<i32> = Vec::new();
-            for runs in wires {
-                let Some(&(x, _, _)) = runs.iter().find(|(_, lo, hi)| *lo < v && v < *hi) else {
-                    return false;
-                };
-                at.push(x);
-            }
-            at.sort();
-            at.windows(2).all(|w| w[1] - w[0] <= TRACK_PITCH)
+            let at: Option<Vec<i32>> = wires
+                .iter()
+                .map(|runs| {
+                    let across = runs.iter().filter(|(_, lo, hi)| *lo < v && v < *hi);
+                    across.map(|(x, _, _)| *x).min_by_key(|x| (x - beside_c).abs())
+                })
+                .collect();
+            let Some((a, b)) = at.and_then(|at| Some((*at.iter().min()?, *at.iter().max()?))) else {
+                return false;
+            };
+            let on = |x: i32| {
+                if m.horizontal {
+                    Pt::new(x, v)
+                } else {
+                    Pt::new(v, x)
+                }
+            };
+            a == b || clear((on(a), on(b)))
         };
         if fits(along_c, &runs) {
             continue;
