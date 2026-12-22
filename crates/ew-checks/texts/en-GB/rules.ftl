@@ -1511,6 +1511,7 @@ fix-drop-lost-choices = Drop the choices that find no hole
 fix-draw-valves = Draw its valves in the valve terminal
 fix-continue-drawing = Continue the drawing
 fix-number-tubes-anew = Number the others anew
+fix-take-tube-number-off = Take the number off the others
 terminal-parts-no-folio = ; the section has no free page number after { $p0 }
 fix-plug-open-ports = Plug the open ports
 fix-text-style-minimum = Set to 1.2 mm

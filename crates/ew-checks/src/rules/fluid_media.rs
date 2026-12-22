@@ -412,9 +412,9 @@ meta!(
 
 /// EW-FL-022 (FR-FLU-011, doc 11 §2.4 rule 4): one number on two tubes or more, one finding per number, the tubes named
 /// by their ends, target the lines that show it. A tube shows the number of each of its lines, on the page the line is
-/// drawn on; two lines of one tube may show the same. Under the line-tag scheme `page_counter` the quick fix gives every
-/// tube but one the next free number of its page; the one that keeps the number is the first whose own it is (a frozen
-/// tag), else the first.
+/// drawn on; two lines of one tube may show the same. The quick fix takes the number off every tube but one: under the
+/// line-tag scheme `page_counter` each gets the next free number of its page, without one it has none; the one that
+/// keeps the number is the first whose own it is (a frozen tag), else the first.
 #[derive(Clone, Copy, Debug)]
 pub struct TubeNumberConflict;
 
@@ -459,7 +459,8 @@ impl Rule for TubeNumberConflict {
                     .filter(|(i, _)| *i != keeps)
                     .flat_map(|(_, lines)| lines.iter().map(ToString::to_string))
                     .collect();
-                let finding = Finding::new(
+                let per_page = q.project().settings.fluid.line_tags == Some(LineTagScheme::PageCounter);
+                Finding::new(
                     &TUBE_NUMBER_CONFLICT,
                     tubes
                         .values()
@@ -470,12 +471,13 @@ impl Rule for TubeNumberConflict {
                 )
                 .arg("tubes", and_listed(ends))
                 .arg("count", tubes.len().to_string())
-                .arg("number", number);
-                if q.project().settings.fluid.line_tags != Some(LineTagScheme::PageCounter) {
-                    return finding;
-                }
-                finding.with_fix(QuickFix {
-                    label: text!("fix-number-tubes-anew"),
+                .arg("number", number)
+                .with_fix(QuickFix {
+                    label: if per_page {
+                        text!("fix-number-tubes-anew")
+                    } else {
+                        text!("fix-take-tube-number-off")
+                    },
                     command: "fields.set".to_owned(),
                     params: serde_json::json!({
                         "kind": "connection", "targets": anew, "path": "number", "value": null

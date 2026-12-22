@@ -403,9 +403,10 @@ tubes, on in every shipped scheme, one finding per number, its targets the lines
 -201M3:A → -201M4:A"), the tubes by their ends since their number does not tell them apart. A tube shows the number of
 each of its lines, and its two lines may show the same. The program makes none by itself: N-FL-5 passes over a number
 a tube shows as its own, and N-FL-7 leaves a number of one's own to one tube where a tube parts. A number typed over
-another, by hand or by a script, an import, or a page renumbered so that its counters print a number of one's own can. Its quick fix, offered under the scheme `page_counter`, is
-**Number the others anew** ("De andere opnieuw nummeren"): the first tube that has the number as its own keeps it, else
-the first, and each other one takes the next free number of its page.
+another, by hand or by a script, an import, or a page renumbered so that its counters print a number of one's own can. Its quick fix leaves the number to the first
+tube that has it as its own, else to the first: **Number the others anew** ("De andere opnieuw nummeren") under the
+scheme `page_counter`, where each other one takes the next free number of its page, and **Take the number off the
+others** ("Het nummer bij de andere weghalen") without a scheme, where they have none then.
 
 ---
 

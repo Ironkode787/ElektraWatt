@@ -781,6 +781,33 @@ fn no_two_tubes_have_one_number() {
     );
 }
 
+/// Tubes that take no number of the project: a number typed on two of them is found, and the quick fix leaves it to one
+/// and takes it off the other, which has none then.
+#[test]
+fn without_a_tube_numbering_the_fix_takes_the_number_off_the_others() {
+    let mut k = Kit::new(2616);
+    let at: Vec<Uuid> = (0..4).map(|i| k.cylinder(0, 10 + 12 * i, 10)).collect();
+    for pair in at.chunks(2) {
+        let line = k.tube(0, (pair[0], 0), (pair[1], 0)).0;
+        k.set(line, "number", json!({"frozen": "S1"}));
+    }
+    let found = |k: &Kit| one_number(&k.s).pop().and_then(|f| f.fix);
+    let numbered = found(&k).expect("a quick fix");
+    run(
+        &mut k.s,
+        "project.settings.set",
+        json!({"member": "fluid", "value": {"line_tags": "none"}}),
+    )
+    .expect("no tube numbers");
+    let fix = found(&k).expect("a quick fix");
+    assert_ne!(fix.label, numbered.label, "the button says what it does here");
+    run(&mut k.s, &fix.command, fix.params).expect("taken off");
+    assert!(one_number(&k.s).is_empty());
+    let mut tags: Vec<String> = k.rows().into_iter().map(|r| r.tag).collect();
+    tags.sort();
+    assert_eq!(tags, ["", "S1"]);
+}
+
 /// A number typed on either line of a tube is the tube's: the lists and both pages show it, and emptied on either line it
 /// is gone from both. Where the tube parts, by a second target, one tube keeps it.
 #[test]

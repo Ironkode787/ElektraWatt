@@ -1491,6 +1491,7 @@ fix-drop-lost-choices = De keuzes zonder gat laten vallen
 fix-draw-valves = De ventielen in het ventieleiland tekenen
 fix-continue-drawing = De tekening voortzetten
 fix-number-tubes-anew = De andere opnieuw nummeren
+fix-take-tube-number-off = Het nummer bij de andere weghalen
 terminal-parts-no-folio = ; de sectie heeft na { $p0 } geen vrij paginanummer
 fix-plug-open-ports = Blindstoppen op de open poorten zetten
 fix-text-style-minimum = Op 1,2 mm zetten
