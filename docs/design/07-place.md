@@ -239,7 +239,8 @@ same pins after it.
   ("a – b · Level 2"). The template is made anew only where the levels change: a part made from another (Make my own,
   New part like this) keeps the other's functions, its rail foot and its shafts.
 - *A cable* is drawn as its cores, which stand in its own group: how many, how they are named (numbers, colours, his
-  own names), a cross-section for all or per core, the protective earth core, the shield.
+  own names), a cross-section for all or per core, the protective earth core, the shield. Under
+  them stands the tick Pre-assembled, which Sold by follows and which follows it, said on a line under it (doc 08 §7.3).
 - A kind that is never drawn (a wire, a ferrule, a marker, a rail, a duct, an enclosure, a plate, an accessory) has
   no such group, and a line under the pictures says where it is chosen instead; Ready for reads its pins, where it
   has them (a plug, a bridge), for its clamps alone and says that the schematic does not draw it.

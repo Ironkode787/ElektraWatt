@@ -216,7 +216,7 @@ pub use library_ops::{
 };
 pub use macros::{InsertAt, MacroConflict, MacroError, MacroScope, MacroSpec, MacroValues, SavedMacro};
 pub use page_copy::{CopyFolios, KeptNode, PageCopyPlan, PageCopySpec};
-pub use part_cable::{CABLE_MARKINGS, CABLE_MEMBERS, CableRows, CoreRow};
+pub use part_cable::{CABLE_MARKINGS, CABLE_MEMBERS, CableRows, CoreRow, TickAndUnit};
 pub use part_editor::{
     BusRow, MAX_PORTS, OwnSymbolGap, PartDraftError, PartSheet, PinChange, RedrawnBox, RedrawnSymbol,
     bus_members, bus_words, identity_fields, mount_words, part_kind_plural, part_kinds, role_words,

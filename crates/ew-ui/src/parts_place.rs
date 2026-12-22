@@ -952,6 +952,9 @@ fn group_fields(
                 .map(|row| row_cell(Some(open), (row, None), editable, None))
                 .collect();
             save |= crate::parts_sheet::grid(ui, rows, events);
+            if let Some(says) = ew_viewmodel::shell::parts_place_state::tick_and_unit_says(d) {
+                crate::parts_sheet::message_line(ui, Some(&says));
+            }
             if let Some(plug) = open.bus_part.filter(|b| b.plug) {
                 plug_section(ui, d, plug, events);
             }

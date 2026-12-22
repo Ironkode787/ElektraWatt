@@ -165,6 +165,7 @@ impl Session {
             set_aside: Vec::new(),
             taken_over: Vec::new(),
             coils_gone: Vec::new(),
+            followed: None,
             ports_drawn: Vec::new(),
             type_read: None,
             cable: crate::part_cable::CableRows::new_cable(),

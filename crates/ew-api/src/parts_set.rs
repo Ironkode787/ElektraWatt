@@ -24,6 +24,7 @@ use crate::catalog::{
     table_limits,
 };
 use crate::eplan::FndefMap;
+use crate::part_cable::{PRE_ASSEMBLED, TickAndUnit};
 use crate::part_editor::{PartDraftError, PartSheet};
 use crate::{Session, library};
 
@@ -668,6 +669,17 @@ impl Session {
             }
             self.set_draft_field(&mut sheet, field, text)
                 .map_err(|e| refused(m, e))?;
+        }
+        // A cable by the metre is not pre-assembled: the row's tick gave way to its unit (doc 08 §7.3).
+        let (tick, unit) = (Member::field(PRE_ASSEMBLED), Member::field("unit"));
+        if sheet.tick_and_unit() == Some(TickAndUnit::TickOff)
+            && let Some(text) = texts.get(&tick)
+        {
+            left_out.push(CatalogSay::CellTickByMetre {
+                column: Datum::from_file(column(&tick)),
+                value: Datum::from_file(text),
+                other: Datum::from_file(column(&unit)),
+            });
         }
         let part = self.sectioned_item(&sheet).map_err(|e| {
             let m = match &e {

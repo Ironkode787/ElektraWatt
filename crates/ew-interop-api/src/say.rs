@@ -1598,6 +1598,8 @@ says! {
         CellNoField { column, value, member: PartMember } = "catalog-cell-no-field",
         /// A filled cell of a row is not imported: another column of the row fills the same field and wins.
         CellSameField { column, value, member: PartMember, other } = "catalog-cell-same-field",
+        /// A cable's filled tick Pre-assembled is not imported: the row sells the cable by the metre.
+        CellTickByMetre { column, value, other } = "catalog-cell-tick-by-metre",
         /// A row has no part number.
         RejectNoPartNumber = "catalog-reject-no-part-number",
         /// A row has no manufacturer.

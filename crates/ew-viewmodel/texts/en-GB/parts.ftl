@@ -504,6 +504,11 @@ parts-filter-maker = Maker
 parts-filter-maker-all = Every maker
 parts-lock-read-only = This project is open read-only: its parts are shown here, and none is changed.
 
+## A cable part's tick Pre-assembled and its Sold by (doc 08 §7.3): the line under the tick
+parts-cable-sold-by-piece = Sold by is now Piece: a pre-assembled cable is bought whole, not cut from the reel.
+parts-cable-tick-off = Pre-assembled is now off: a cable sold by the metre is cut from the reel.
+parts-cable-tick-and-metre = Ticked, but sold by the metre: it counts as cable from the reel. Set Sold by to Piece, or take the tick off.
+
 ## On the schematic as tables (doc 07 §5.4): a part's pieces and a terminal's levels
 parts-pieces-none = No piece yet: add what the part is drawn as, a coil, a contact, a lamp, each with its pins.
 parts-piece-what = What it is

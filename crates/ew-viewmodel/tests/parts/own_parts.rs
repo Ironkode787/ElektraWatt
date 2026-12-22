@@ -70,6 +70,47 @@ fn a_module_part_nothing_draws_is_listed_greyed_with_what_to_do() {
     s.shutdown();
 }
 
+/// Doc 08 §7.3: on a new cable part the tick Pre-assembled and Sold by the metre never stand together, and the sheet says
+/// under the tick which of them the other changed. Doc 08 §7.2: a bus cable, whose cores have no cross-section, is
+/// described by its series, once.
+#[test]
+fn a_new_cable_s_tick_and_sold_by_follow_each_other_and_say_so() {
+    let tmp = Tmp::new("own-parts-cable-tick");
+    let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let mut s = new_project(&tmp, mine, "p.ew");
+    done(&mut s, "parts.new", json!({"start": "cable"}));
+    let set = |s: &mut ShellModel, field: &str, value: &str| {
+        done(s, "parts.field", json!({"field": field, "value": value}));
+    };
+    let shown = |s: &ShellModel| {
+        let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
+        let line = ew_viewmodel::shell::parts_place_state::tick_and_unit_says(&open.sheet);
+        let words = line.map(|l| l.line.split(':').next().unwrap_or_default().to_owned());
+        (open.sheet.text("unit").to_owned(), words)
+    };
+    let is = |unit: &str, says: Option<&str>| (unit.to_owned(), says.map(str::to_owned));
+    let tick = "sections.cable.pre_assembled";
+    assert_eq!(shown(&s), is("m", None));
+    set(&mut s, tick, "true");
+    assert_eq!(shown(&s), is("piece", Some("Sold by is now Piece")));
+    set(&mut s, "unit", "m");
+    assert_eq!(shown(&s), is("m", Some("Pre-assembled is now off")));
+    for (field, value) in [
+        ("manufacturer", "Acme"),
+        ("part_number", "BUS-1"),
+        ("type_designation", "Bus lead"),
+        ("cable.bus", "profibus_dp"),
+    ] {
+        set(&mut s, field, value);
+    }
+    done(&mut s, "parts.save", json!({}));
+    assert!(s.dialog().is_none(), "saved: {:?}", s.dialog());
+    let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
+    let said = open.sheet.text("description");
+    assert!(said.starts_with("Bus lead \u{b7} "), "{said}");
+    s.shutdown();
+}
+
 /// FT-2255: a variant row left without its name is refused on Save in words that name the value and the row.
 #[test]
 fn a_variant_row_left_without_its_name_is_refused_naming_it() {

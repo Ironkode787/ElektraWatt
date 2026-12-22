@@ -320,10 +320,7 @@ fn the_cable_form_reads_back_the_type_it_writes() {
     let s = common::session_of(project, records, lib);
     let words = |cores: &[ew_api::window::TypeCore]| {
         let cores: Vec<_> = cores.iter().filter(|c| !c.shield).collect();
-        ew_derive::cable_type_text(
-            cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())),
-            None,
-        )
+        ew_derive::cable_type_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())), None)
     };
     for typed in [
         "3G1.5",

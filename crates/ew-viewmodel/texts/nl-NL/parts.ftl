@@ -490,6 +490,11 @@ parts-filter-maker = Fabrikant
 parts-filter-maker-all = Elke fabrikant
 parts-lock-read-only = Dit project is alleen-lezen geopend: de artikelen staan hier, en geen ervan wordt gewijzigd.
 
+## Het vinkje Voorgemonteerd van een kabelartikel en zijn Verkocht per (doc 08 §7.3): de regel onder het vinkje
+parts-cable-sold-by-piece = Verkocht per is nu Stuk: een voorgemonteerde kabel koopt u heel, hij komt niet van de haspel.
+parts-cable-tick-off = Voorgemonteerd staat nu uit: een kabel die per meter wordt verkocht, komt van de haspel.
+parts-cable-tick-and-metre = Aangevinkt, maar per meter verkocht: hij telt als kabel van de haspel. Zet Verkocht per op Stuk, of haal het vinkje weg.
+
 ## Op het schema als tabellen (doc 07 §5.4): de delen van een artikel en de etages van een klem
 parts-pieces-none = Nog geen deel: voeg toe waarmee het artikel getekend wordt, een spoel, een contact, een lamp, elk met zijn aansluitingen.
 parts-piece-what = Wat het is

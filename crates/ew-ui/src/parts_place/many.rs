@@ -158,6 +158,12 @@ fn groups(ui: &mut Ui, many: &ManySheet, editable: bool, mixed: &str, events: &m
             None,
         );
         let _ = crate::parts_sheet::grid(ui, cells, events);
+        if group == Group::Cable
+            && let Some(says) = (many.sheets.iter())
+                .find_map(|(s, _)| ew_viewmodel::shell::parts_place_state::tick_and_unit_says(s))
+        {
+            crate::parts_sheet::message_line(ui, Some(&says));
+        }
         if let Some((sheet, table)) = table {
             ui.label(components::small_secondary(
                 &theme::current(ui.ctx()),

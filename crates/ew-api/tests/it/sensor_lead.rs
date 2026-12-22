@@ -1043,7 +1043,10 @@ fn every_place_that_shows_a_cable_s_type_names_the_part_its_cores_say_nothing_of
     // The Cable form's list of parts.
     let listed = s.cable_parts_for(&lead, "3X0.34");
     let words = |number: &str| listed.iter().find(|(n, _)| n == number).map(|(_, w)| w.as_str());
-    assert_eq!(words("OWN-CBL-MIX"), Some("OWN-CBL-MIX \u{b7} MIX 3 \u{b7} BN BK BU"));
+    assert_eq!(
+        words("OWN-CBL-MIX"),
+        Some("OWN-CBL-MIX \u{b7} MIX 3 \u{b7} BN BK BU")
+    );
     // The form on a cable of the part, whose type reads back as the cable's own cores.
     let cable = lead_of(&mut s, b1);
     run_cmd(
@@ -1062,7 +1065,12 @@ fn every_place_that_shows_a_cable_s_type_names_the_part_its_cores_say_nothing_of
         kinds: vec!["cable".to_owned()],
         ..Default::default()
     });
-    let data = |number: &str| offers.iter().find(|o| o.part_number == number).map(|o| o.data.as_str());
+    let data = |number: &str| {
+        offers
+            .iter()
+            .find(|o| o.part_number == number)
+            .map(|o| o.data.as_str())
+    };
     assert_eq!(data("OWN-CBL-BUS"), Some("OWN-CBL-BUS"));
     assert_eq!(data("OWN-CBL-MIX"), Some("MIX 3"));
     let target = ew_api::PartTarget::Devices {
@@ -1077,7 +1085,10 @@ fn every_place_that_shows_a_cable_s_type_names_the_part_its_cores_say_nothing_of
         .replace_plan(&target, &pick, false, &Default::default())
         .expect("a plan");
     let value = plan.values.iter().find(|v| v.field == "data").expect("the type");
-    assert_eq!((value.now.as_str(), value.then.as_str()), ("OWN-CBL-BUS", "MIX 3"));
+    assert_eq!(
+        (value.now.as_str(), value.then.as_str()),
+        ("OWN-CBL-BUS", "MIX 3")
+    );
     // The part editor's preview, and the description a new part takes from it.
     let mut d = s.part_draft(bus.as_uuid()).expect("its sheet");
     let reads = |d: &ew_api::PartSheet| d.cable.preview(true, d.name()).expect("it reads");
@@ -1085,6 +1096,83 @@ fn every_place_that_shows_a_cable_s_type_names_the_part_its_cores_say_nothing_of
     s.set_draft_field(&mut d, "type_designation", "BUS 1.5")
         .expect("a type");
     assert!(reads(&d).starts_with("BUS 1.5 \u{b7} "), "{}", reads(&d));
+}
+
+/// Types `text` into `field` of the sheet `d`.
+fn typed(s: &Session, d: &mut ew_api::PartSheet, field: &str, text: &str) {
+    s.set_draft_field(d, field, text)
+        .unwrap_or_else(|e| panic!("{field} {text}: {e:?}"));
+}
+
+/// Doc 08 §7.3: a cable part is not pre-assembled and sold by the metre at once. The tick makes Sold by the piece and the
+/// metre takes the tick off, each in the one step of its Save, and taking either back brings the other back.
+#[test]
+fn a_cable_part_s_tick_and_its_unit_never_contradict() {
+    use ew_api::TickAndUnit as T;
+    const TICK: &str = "sections.cable.pre_assembled";
+    let (mut s, _) = sample();
+    // A new cable part of the project's own, by the metre as the start makes it.
+    let mut d = s
+        .start_sheet(ew_api::parts::start_named("cable").expect("a start"))
+        .expect("a sheet");
+    d.to_library = false;
+    for (field, text) in [("manufacturer", "Example"), ("part_number", "OWN-REEL")] {
+        typed(&s, &mut d, field, text);
+    }
+    let made = s.new_part_command(&d).expect("saved").command;
+    run_cmd(&mut s, &made.name, made.params);
+    let reel = (s.query().parts().iter())
+        .find(|(_, p)| p.item.part_number.as_str() == "OWN-REEL")
+        .map(|(id, _)| id)
+        .expect("held");
+    let stored = |s: &Session| {
+        let p = s.query().parts().get(reel).expect("the part").item.clone();
+        let ticked = p.sections.cable.as_ref().is_some_and(|c| c.pre_assembled);
+        (ticked, p.unit)
+    };
+    use ew_schema::OrderUnit::{Metre, Piece};
+    assert_eq!(stored(&s), (false, Metre));
+    let opened = s.part_draft(reel.as_uuid()).expect("its sheet");
+    let save = |s: &mut Session, d: &ew_api::PartSheet| {
+        let cmd = s.part_edit_command(d).expect("the edit");
+        run_cmd(s, &cmd.name, cmd.params);
+    };
+    // Tick: sold by the piece. The tick taken off again: by the metre again, the sheet as it was opened.
+    let mut d = opened.clone();
+    typed(&s, &mut d, TICK, "true");
+    assert_eq!(
+        (d.text("unit"), d.tick_and_unit()),
+        ("piece", Some(T::SoldByPiece))
+    );
+    let mut back = d.clone();
+    typed(&s, &mut back, TICK, "false");
+    assert_eq!((back.text("unit"), back.tick_and_unit()), ("m", None));
+    // One Save, one undo.
+    save(&mut s, &d);
+    assert_eq!(stored(&s), (true, Piece));
+    s.undo(&ew_api::Origin::default()).expect("undone");
+    assert_eq!(stored(&s), (false, Metre));
+    s.redo(&ew_api::Origin::default()).expect("redone");
+    // By the metre: the tick is off. The piece again: ticked again.
+    let mut d = s.part_draft(reel.as_uuid()).expect("its sheet");
+    assert_eq!(d.tick_and_unit(), None);
+    typed(&s, &mut d, "unit", "m");
+    assert_eq!((d.text(TICK), d.tick_and_unit()), ("", Some(T::TickOff)));
+    let mut back = d.clone();
+    typed(&s, &mut back, "unit", "piece");
+    assert_eq!((back.text(TICK), back.tick_and_unit()), ("yes", None));
+    save(&mut s, &d);
+    assert_eq!(stored(&s), (false, Metre));
+    s.undo(&ew_api::Origin::default()).expect("undone");
+    assert_eq!(stored(&s), (true, Piece));
+    // A part made before the two were kept apart holds both: its sheet says so until one of them changes.
+    let both = own_part_with(&mut s, "EW-GEN-CBL-29", "OWN-BOTH", 53, |p| {
+        p["sections"]["cable"] = json!({"pre_assembled": true});
+    });
+    let mut d = s.part_draft(both.as_uuid()).expect("its sheet");
+    assert_eq!(d.tick_and_unit(), Some(T::Both));
+    typed(&s, &mut d, "unit", "piece");
+    assert_eq!((d.text(TICK), d.tick_and_unit()), ("yes", None));
 }
 
 /// Doc 08 §7.2 on a cable marked in two places on its page: the sample's motor cable -103W1, its phases on one line and

@@ -599,6 +599,89 @@ fn kept_colour(held: &[CableCore], row: &CoreRow) -> Option<Option<ColourSpec>> 
     (shown == row.colour.trim()).then(|| h.colour.clone())
 }
 
+/// The declared row of a cable part's tick Pre-assembled.
+pub(crate) const PRE_ASSEMBLED: &str = "sections.cable.pre_assembled";
+
+/// The order unit Metre as the `unit` field spells it.
+const METRE: &str = "m";
+
+/// The order unit Piece as the `unit` field spells it.
+const PIECE: &str = "piece";
+
+/// What a change of a cable's tick Pre-assembled or of its Sold by set the other to.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Followed {
+    /// The tick was set: Sold by, the metre before, is the piece.
+    Piece,
+    /// Sold by was set to the metre: the tick is off.
+    TickOff,
+}
+
+/// How a cable part's tick Pre-assembled and its Sold by stand to each other, said where the tick stands (doc 08 §7.3).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TickAndUnit {
+    /// The tick made Sold by the piece.
+    SoldByPiece,
+    /// Sold by the metre took the tick off.
+    TickOff,
+    /// The part holds both, as an older or imported one may: it reads as sold by the metre.
+    Both,
+}
+
+impl crate::PartSheet {
+    /// Whether a cable's tick Pre-assembled is set as typed.
+    fn ticked(&self) -> bool {
+        // The words a yes or no field reads as yes.
+        let yes = |t: &str| {
+            ["yes", "true", "1"]
+                .iter()
+                .any(|w| t.trim().eq_ignore_ascii_case(w))
+        };
+        self.text("kind") == "cable" && self.row(PRE_ASSEMBLED).is_some_and(|r| yes(&r.text))
+    }
+
+    /// How the tick Pre-assembled and Sold by stand to each other; `None` where neither set the other and they agree.
+    pub fn tick_and_unit(&self) -> Option<TickAndUnit> {
+        if self.ticked() && self.text("unit") == METRE {
+            return Some(TickAndUnit::Both);
+        }
+        self.followed.map(|f| match f {
+            Followed::Piece => TickAndUnit::SoldByPiece,
+            Followed::TickOff => TickAndUnit::TickOff,
+        })
+    }
+}
+
+impl Session {
+    /// After `field` of a cable's draft changed: a cable whose maker made its ends is no cable by the metre, so its
+    /// tick Pre-assembled makes Sold by the piece, and Sold by the metre takes the tick off. Taking either back brings
+    /// the other back.
+    pub(crate) fn keep_tick_and_unit_apart(&self, draft: &mut crate::PartSheet, field: &str) {
+        if draft.text("kind") != "cable" || !matches!(field, PRE_ASSEMBLED | "unit") {
+            return;
+        }
+        let (ticked, metre) = (draft.ticked(), draft.text("unit") == METRE);
+        let was = draft.followed.take();
+        let mut tick = |text: &str| matches!(self.set_row_text(draft, PRE_ASSEMBLED, text), Some(Ok(())));
+        draft.followed = match (field, ticked, metre, was) {
+            ("unit", true, true, _) => tick("").then_some(Followed::TickOff),
+            ("unit", false, false, Some(Followed::TickOff)) => {
+                tick("yes");
+                None
+            }
+            (PRE_ASSEMBLED, true, true, _) => {
+                draft.set_text("unit", PIECE);
+                Some(Followed::Piece)
+            }
+            (PRE_ASSEMBLED, false, false, Some(Followed::Piece)) => {
+                draft.set_text("unit", METRE);
+                None
+            }
+            _ => None,
+        };
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

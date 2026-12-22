@@ -239,6 +239,9 @@ fn parts_lines(place: &crate::shell::parts_place_state::PartsPlace, lines: &mut 
         if let Some(reads) = d.cable.preview(strings::LengthOf::Library.comma(), d.name()) {
             lines.push(format!("  reads \"{}\"", user(&reads)));
         }
+        if let Some(says) = crate::shell::parts_place_state::tick_and_unit_says(d) {
+            lines.push(format!("  says \"{}\"", user(&says.line)));
+        }
     }
     let none = || strings::text(key!("part-none")).to_owned();
     let functions = if d.functions.is_empty() {

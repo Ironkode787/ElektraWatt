@@ -319,6 +319,23 @@ impl OpenSheet {
 /// A choice of a piece's What it is ([`OpenSheet::piece_choices`]).
 pub type PieceChoice = crate::shell::what_picker::WhatChoice;
 
+/// What the tick Pre-assembled of the cable part `sheet` and its Sold by say of each other, on the line under the tick
+/// (doc 08 §7.3): which of them the last change of the other set, or that the part holds both.
+pub fn tick_and_unit_says(sheet: &ew_api::PartSheet) -> Option<Says> {
+    use ew_api::TickAndUnit as T;
+    let (kind, key) = match sheet.tick_and_unit()? {
+        T::SoldByPiece => (SaysKind::Note, key!("parts-cable-sold-by-piece")),
+        T::TickOff => (SaysKind::Note, key!("parts-cable-tick-off")),
+        T::Both => (SaysKind::Warning, key!("parts-cable-tick-and-metre")),
+    };
+    let line = strings::text(key).to_owned();
+    Some(Says {
+        kind,
+        whole: line.clone(),
+        line,
+    })
+}
+
 /// What the sheet of Parts says at a field, a table or a form (doc 07 §5.4, §5.7).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SaysKind {

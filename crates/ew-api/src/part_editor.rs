@@ -187,6 +187,9 @@ pub struct PartSheet {
     /// it follows the next reading, as one that is empty does. Kept through a type typed letter by letter, which reads
     /// nothing half typed.
     pub(crate) type_read: Option<(u32, u32)>,
+    /// Which of a cable's tick Pre-assembled and its Sold by the last change of the other set
+    /// ([`Session::keep_tick_and_unit_apart`]).
+    pub(crate) followed: Option<crate::part_cable::Followed>,
 }
 
 /// The members of a bus interface row, in the form's order (`parts.field`'s `bus.<row>.<member>`): the declaration's
@@ -1215,6 +1218,7 @@ impl Session {
             set_aside: Vec::new(),
             taken_over: Vec::new(),
             coils_gone: Vec::new(),
+            followed: None,
             ports_drawn: Vec::new(),
             type_read: None,
             drawn_with: None,
@@ -1283,6 +1287,9 @@ impl Session {
         let result = self.set_field(draft, field, text);
         // The table Ports follows the pieces, whatever changed them (a piece, the PLC form that draws a box instead).
         draft.ports_follow();
+        if result.is_ok() {
+            self.keep_tick_and_unit_apart(draft, field);
+        }
         result
     }
 

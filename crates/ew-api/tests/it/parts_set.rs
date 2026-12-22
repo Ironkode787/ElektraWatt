@@ -837,6 +837,37 @@ fn a_cell_another_column_wins_over_is_said_of_its_row() {
     );
 }
 
+/// A row that ticks a cable as pre-assembled and sells it by the metre makes a cable by the metre, and says that the tick
+/// was left out (doc 08 §7.3).
+#[test]
+fn a_tick_beside_the_metre_is_said_of_its_row() {
+    let tmp = ew_testdir::Tmp::new("parts-set-tick-metre");
+    let s = project(&tmp.0);
+    let table = "Maker;Article;Kind;Made up;Sold by\nExample;C-1;cable;yes;m\nExample;C-2;cable;yes;piece\n";
+    let input = ImportInput::new("t.csv", table.as_bytes().to_vec()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("kind", "Kind"),
+            ("sections.cable.pre_assembled", "Made up"),
+            ("unit", "Sold by"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    let read = |i: usize| {
+        let p = set.rows[i].part.clone().expect("a part");
+        let ticked = p.sections.cable.is_some_and(|c| c.pre_assembled);
+        let said: Vec<&str> = set.rows[i].left_out.iter().map(|x| x.kind).collect();
+        (ticked, p.unit, said)
+    };
+    use ew_schema::OrderUnit::{Metre, Piece};
+    assert_eq!(read(0), (false, Metre, vec!["catalog-cell-tick-by-metre"]));
+    assert_eq!(read(1), (true, Piece, vec![]));
+}
+
 /// A row over a part of his own in My parts says what it leaves out as a new row does.
 #[test]
 fn a_row_over_a_part_of_his_own_says_the_cells_it_leaves_out() {

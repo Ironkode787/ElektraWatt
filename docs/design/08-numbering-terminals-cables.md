@@ -304,6 +304,14 @@ parts it is off, since a wrong tick takes glands and ferrules out of the lists a
 Nothing else counts. A sensor's pins are named BN, BK and BU whether its cable is moulded on or plugs into it, and a part
 sold by the piece may be one whose unit nobody gave: neither says that a maker made the ends.
 
+**In Parts the tick and Sold by the metre exclude each other.** Ticking Pre-assembled on a cable part sold by the metre
+makes Sold by the piece in the same step, and choosing the metre takes the tick off; a line under the tick says which
+followed ("Sold by is now Piece: …", "Pre-assembled is now off: …"). Taking the one back brings the other back, and Save
+writes both as one undo step. One rule for the sheet, for many parts at once and for a parts table: a table's row that
+ticks a cable and sells it by the metre makes one by the metre, and says that its tick was left out. A part made before,
+or brought by a library, may hold both: it reads as sold by the metre, and its sheet names the contradiction under the
+tick. No check of its own asks for more: the cable of the project that such a part would mislead is EW-CORE-038's.
+
 **EW-CORE-038** (info) names a cable that is pre-assembled while its part is sold by the metre, with that part: its
 gland and its ferrules are missing from the lists. Its fix opens the Cable form on the cable's cores.
 

@@ -429,6 +429,7 @@ import-catalog-part-number-split = the part number “{ $number }” names { $co
 import-catalog-row-repeats = row repeats line { $line } (same manufacturer and part number): skipped
 import-catalog-cell-no-field = the column “{ $column }” ({ $member }): “{ $value }” is not imported, because a part of this kind has no such field
 import-catalog-cell-same-field = the column “{ $column }” ({ $member }): “{ $value }” is not imported, because the column “{ $other }” fills the same field
+import-catalog-cell-tick-by-metre = the column “{ $column }”: “{ $value }” is not imported, because the column “{ $other }” sells the cable by the metre
 # A refused row in a report: the reason below in its frame; the window names the row its own way.
 import-refusal-row = row rejected: { $why }
 import-catalog-reject-no-part-number = no part number
