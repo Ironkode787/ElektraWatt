@@ -127,16 +127,16 @@ Open `out/cables.csv` in a text editor or a spreadsheet. It starts like this:
 ```text
 row,Cable,Cable type,Core,Colour,mm²,From,To,Length m
 heading,Cable overview,,,,,,,
-data,-101W1,EW-GEN-CBL-17,,,,,-X1011,10
-data,-103W1,EW-GEN-CBL-25,,,,-X1031,-103M1,5
-data,-104W1,EW-GEN-CBL-6,,,,-X1041,-104B1,6
-data,-104W2,comes with -201B1,,,,-X1041,-201B1,2
+data,-101W1,EW-GEN-CBL-17,5 ×,,2.5,,-X1011,10
+data,-103W1,EW-GEN-CBL-25,4 ×,,2.5,-X1031,-103M1,5
+data,-104W1,EW-GEN-CBL-6,4 ×,,0.75,-X1041,-104B1,6
+data,-104W2,comes with -201B1,3 ×,,0.25,-X1041,-201B1,2
 ```
 
 The supply cable `-101W1` comes in from outside the cabinet, so it has no From end; the motor cable `-103W1` runs from
 the strip `-X1031` to the motor, the field cable `-104W1` from the strip `-X1041` to the position switch, and
-`-104W2` from the same strip to the sensor `-201B1`: it is the lead that comes with the sensor. Each has the length
-typed in its Properties. Below these rows come the cores of each cable, one row per core.
+`-104W2` from the same strip to the sensor `-201B1`: it is the lead that comes with the sensor. Each says how many
+cores it has and their cross-section, and has the length typed in its Properties. Below these rows come the cores of each cable, one row per core.
 
 `--mode` of `ew export bom` is `parts` (the default; every component part) or `assembly`, which replaces the parts a
 configured product covers by one row for the product. Both write the rows of the project's own report page, so the

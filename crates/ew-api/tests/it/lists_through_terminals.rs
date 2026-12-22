@@ -220,6 +220,28 @@ fn a_channel_wired_through_a_terminal_is_used_and_the_terminal_names_both_ends()
         terminals.csv
     );
 
+    // A terminal without a text of its own reads what its button does.
+    let texts: Vec<String> = (rows(&terminals.csv).iter())
+        .map(|r| get(r, "Function text").to_owned())
+        .collect();
+    assert_eq!(texts, ["Start", "Stop"]);
+    // The PLC overview names the card's clamp the wire goes on and the terminal it passes.
+    let plc = row_export(&q, &RowExport::Kind("plc_overview".into()), None).expect("plc_overview");
+    let way: Vec<(String, String)> = (rows(&plc.csv).iter())
+        .filter(|r| get(r, "Module") == card_tag)
+        .take(3)
+        .map(|r| (get(r, "Clamp").to_owned(), get(r, "Terminal").to_owned()))
+        .collect();
+    let strip_tag = tag(&s, strip);
+    assert_eq!(
+        way,
+        [
+            ("1".to_owned(), format!("{strip_tag}:1")),
+            ("2".to_owned(), format!("{strip_tag}:2")),
+            ("3".to_owned(), String::new())
+        ]
+    );
+
     // The PLC overview and the I/O list: channels 0 and 1 used by their button, the others spare.
     for kind in ["plc_overview", "io_list"] {
         let out = row_export(&q, &RowExport::Kind(kind.into()), None).expect(kind);
@@ -267,4 +289,43 @@ fn a_channel_wired_through_a_terminal_is_used_and_the_terminal_names_both_ends()
             "channel {n}"
         );
     }
+}
+
+/// Every core of a cable prints its ends in the cable's direction, the one of its overview row, whichever way its signal
+/// runs (a sensor's output beside its feed), and the cores come in the order of the terminals they land on.
+#[test]
+fn a_cable_s_cores_run_one_way_in_the_order_of_their_terminals() {
+    let s = crate::common::sample();
+    let q = s.query();
+    let out =
+        row_export(&q, &RowExport::Kind("cable_overview_diagrams".into()), None).expect("the cable list");
+    let rows = rows(&out.csv);
+    let overview =
+        |cable: &str| (rows.iter()).find(|r| get(r, "Cable") == cable && get(r, "Core").contains('×'));
+    let (mut compared, mut last) = (0, None);
+    for r in rows.iter().filter(|r| !get(r, "Core").contains('×')) {
+        let (cable, from) = (get(r, "Cable"), get(r, "From"));
+        // The clamp a core lands on; a cable from elsewhere, a spare core and a shield have none.
+        let Some((strip, clamp)) = from.split_once(':').filter(|(d, _)| d.starts_with("-X")) else {
+            continue;
+        };
+        let head = overview(cable).unwrap_or_else(|| panic!("{cable} has an overview row"));
+        assert!(
+            get(head, "From").contains(strip),
+            "{cable}: {from} is not at its From end"
+        );
+        let place = (
+            strip.to_owned(),
+            clamp.split('/').next().and_then(|n| n.parse::<u32>().ok()),
+        );
+        if let Some((before, at)) = last.replace((cable.to_owned(), place.clone()))
+            && before == cable
+            && let ((s0, Some(n0)), (s1, Some(n1))) = (at, place)
+            && s0 == s1
+        {
+            assert!(n0 < n1, "{cable}: terminal {n1} after {n0}");
+            compared += 1;
+        }
+    }
+    assert!(compared > 0, "a cable with two cores on numbered terminals");
 }

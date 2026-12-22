@@ -184,6 +184,15 @@ pub(super) fn ip_name(q: &Q, f: Id<Function>) -> String {
     }
 }
 
+/// Where an external point comes from, as its cross-reference prints it ("+Supply / -X0"); `None` for any other function
+/// and a far end not known.
+pub(super) fn external_of(q: &Q, f: Id<Function>) -> Option<String> {
+    let Some(FunctionKind::Ip(ip)) = q.functions().get(f).map(|f| f.kind.clone()) else {
+        return None;
+    };
+    Some(ew_derive::external_partner_text(q, ip.external?)).filter(|t| !t.is_empty())
+}
+
 /// A wire end as the tag cell and the CP cell of the wire list (doc 13 §3.2), read against the wire's other end
 /// `other`: a device end is its tag without the structure the two ends share (`ew_derive::cp_tag_from`) and its pin
 /// (`ew_derive::cp_pin`: a repeated pin with `#n`, a terminal's clamp letter); an external end `ext. <name>` with no

@@ -5,10 +5,12 @@
 //! folio 908 of the standard layout), and the PLC overview box of a module or station embedded on a page
 //! (FR-PLC-052).
 
-use ew_derive::{ChannelAddr, EffectiveState, PageRef, PlcRow, PlcRows, Q, RepAnchorCell, short_tag};
+use ew_derive::{
+    ChannelAddr, CpRef, EffectiveState, PageRef, PlcRow, PlcRows, Q, RepAnchorCell, cp_pin, short_tag,
+};
 use ew_ids::Id;
 use ew_mltext::{MlText, NaturalKey, natural_key};
-use ew_schema::{ChannelKind, Device, ReportBlock, ReportKind};
+use ew_schema::{Channel, ChannelKind, Device, Endpoint, ReportBlock, ReportKind};
 
 use super::conn::{put, words_cell};
 use crate::kind::{EmbeddedLayout, ReportKindDef};
@@ -22,10 +24,12 @@ use crate::rowset::{Cell, CellType, ColumnDef, LinkRef, LinkTarget, Row, RowId, 
 /// natural order of their tags, each with its rows in `plc_rows` order. Rows come from `plc_rows(station)`
 /// (`ew-derive`): the channels of every module in slot order, then by channel number, in every state
 /// (doc 10 §5). The columns are those of doc 10 §5: module, part, address (rendered by the configuration
-/// project's profile; "TBD" for an open item, empty when excluded), channel number, designation, kind,
-/// symbol (manual only before the templates of 1.0), function text (the target's, else the tracked process
-/// tag), process tag, target, state, and the frame cell of the bound coil's representation; the cell links
-/// to the bound CP, the coil's position (doc 10 §5).
+/// project's profile; "TBD" for an open item, empty when excluded), channel number, clamp (the pin of the module the
+/// channel is on; empty for one inside the device), kind, symbol (manual only before the templates of 1.0), function
+/// text (the target's, else the tracked process tag), process tag, the terminals between the channel and its target,
+/// target, state, and the frame cell of the bound coil's representation; the cell links
+/// to the bound CP, the coil's position (doc 10 §5). The channel's designation, which repeats the number for most
+/// cards, is offered in List columns.
 #[derive(Clone, Copy, Debug)]
 pub struct PlcOverview;
 
@@ -43,12 +47,16 @@ impl ReportKindDef for PlcOverview {
             ColumnDef::new("module", CellType::Ident, text!("column-module")).weighted(9),
             ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(8),
             ColumnDef::new("address", CellType::Address, text!("column-address")).weighted(8),
-            ColumnDef::new("channel", CellType::Number, text!("column-channel")).weighted(8),
-            ColumnDef::new("designation", CellType::Ident, text!("column-designation")).weighted(10),
+            ColumnDef::new("channel", CellType::Number, text!("column-channel")).weighted(7),
+            ColumnDef::new("clamp", CellType::Ident, text!("column-clamp")).weighted(6),
+            ColumnDef::new("designation", CellType::Ident, text!("column-designation"))
+                .weighted(10)
+                .offered(),
             ColumnDef::new("kind", CellType::Text, text!("column-kind")).weighted(5),
             ColumnDef::new("symbol", CellType::Ident, text!("column-symbol")).weighted(9),
             ColumnDef::new("function", CellType::Text, text!("column-function-text")).weighted(12),
             ColumnDef::new("process_tag", CellType::Ident, text!("column-process-tag")).weighted(11),
+            ColumnDef::new("terminal", CellType::Ident, text!("column-terminal")).weighted(9),
             ColumnDef::new("target", CellType::Tag, text!("column-target")).weighted(11),
             ColumnDef::new("state", CellType::Text, text!("column-state")).weighted(10),
             ColumnDef::new("page", CellType::CellRef, text!("column-page")).weighted(8),
@@ -192,6 +200,19 @@ fn plc_row(q: &Q, columns: &[ColumnDef], r: &PlcRow) -> Row {
     }
     put(columns, &mut cells, "address", address_cell(&r.address));
     put(columns, &mut cells, "channel", Cell::Number(i64::from(r.number)));
+    if let Some(Endpoint::Cp(f, idx)) = q
+        .table::<Channel>()
+        .get(r.channel)
+        .and_then(|c| c.binding.clone())
+        && super::conn::device_of(q, f) == Some(r.module)
+    {
+        put(
+            columns,
+            &mut cells,
+            "clamp",
+            Cell::ident(&cp_pin(q, CpRef::new(f, idx))),
+        );
+    }
     put(
         columns,
         &mut cells,
@@ -209,6 +230,12 @@ fn plc_row(q: &Q, columns: &[ColumnDef], r: &PlcRow) -> Row {
         "process_tag",
         ident(r.text.process_tag.as_deref()),
     );
+    // The terminals on the way, each once: the trace names both clamps it passes.
+    let mut passed: Vec<String> = (r.passed.iter())
+        .filter_map(|cp| Some(short_tag(q, super::conn::device_of(q, cp.function)?)))
+        .collect();
+    passed.dedup();
+    put(columns, &mut cells, "terminal", Cell::ident(&passed.join(", ")));
     if let Some(d) = r.target_device {
         put(columns, &mut cells, "target", Cell::Tag(d));
     }

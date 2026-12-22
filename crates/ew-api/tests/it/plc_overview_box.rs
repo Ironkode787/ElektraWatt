@@ -122,7 +122,7 @@ fn the_box_of_201k1_on_201_lists_its_channels_with_the_cells_of_its_valves() {
     // the printed columns of each row: channel, address, symbol, function, state, page
     let printed: Vec<[&str; 6]> = rows
         .iter()
-        .map(|r| [&r[3], &r[2], &r[6], &r[7], &r[10], &r[11]].map(String::as_str))
+        .map(|r| [&r[3], &r[2], &r[7], &r[8], &r[12], &r[13]].map(String::as_str))
         .collect();
     assert_eq!(printed, EXPECTED_ROWS);
     let mut box_texts: Vec<&str> = vec![

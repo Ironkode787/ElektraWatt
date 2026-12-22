@@ -312,7 +312,9 @@ fn the_toc_and_the_device_tag_overview_link_their_pages_and_devices() {
     }
 
     let plc = block_rows(&q, "908");
-    let bound = plc.iter().filter(|r| !r.cells[11].is_empty()).count();
+    // The page is the last column.
+    let page = plc[0].cells.len() - 1;
+    let bound = plc.iter().filter(|r| !r.cells[page].is_empty()).count();
     let cp = plc
         .iter()
         .flat_map(|r| &r.links)
@@ -322,7 +324,7 @@ fn the_toc_and_the_device_tag_overview_link_their_pages_and_devices() {
     assert!(
         plc.iter()
             .flat_map(|r| &r.links)
-            .all(|l| l.column == 11 && l.span.is_none())
+            .all(|l| l.column == page && l.span.is_none())
     );
     assert_eq!(plc.iter().flat_map(|r| &r.links).count(), cp);
 }

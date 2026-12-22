@@ -12,8 +12,8 @@ use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{Device, Endpoint, ReportBlock, ReportKind, Side};
 
 use super::conn::{
-    Bridge, Wires, bridges, end_mltext, multi_level_deck_note, terminal_state, terminal_wired, wires_by_cp,
-    words_cell,
+    Bridge, Wires, bridges, device_of, end_mltext, external_of, multi_level_deck_note, terminal_state,
+    terminal_wired, wires_by_cp, words_cell,
 };
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
@@ -28,10 +28,12 @@ use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
 ///
 /// `level` is the level of a block's row (1, 2), empty for a terminal of one level, so that a block's rows read apart
 /// whatever their numbers. `strip` is the strip's tag, so that two strips' terminals of one number read apart.
-/// `label` is the terminal's function text (the "1+" of the reference), `group` the caption of the strip
+/// `label` is the terminal's function text (the "1+" of the reference), and for a terminal without one what the wires
+/// on its strip's field side serve: the automatic function text of the first device there that has one
+/// (`ew_derive::auto_function_text`, as a PLC channel's), `group` the caption of the strip
 /// group that holds its `seq`. `side1` and `side2` list what is wired to the terminal's CPs of that side
 /// (a CP without a side lists on side 1): the far end of
-/// each wire, `via` the cable and core when the wire is a core. `bridge` is the label of the bridge the terminal belongs to (`BR1`).
+/// each wire, an external point with where it comes from, `via` the cable and core when the wire is a core. `bridge` is the label of the bridge the terminal belongs to (`BR1`).
 /// `state` is `spare`, `reserved` or `not fitted` as authored, else `used` when the terminal has a wire or
 /// a bridge and `unused` otherwise (doc 08 §6.6).
 ///
@@ -75,9 +77,12 @@ impl ReportKindDef for TerminalDiagram {
         let by_cp = wires_by_cp(&wires);
         let bridges = bridges(q);
         let partition = q.get::<PotentialPartition>(());
+        let strip_sides = ew_derive::strip_sides(q);
 
         let mut set = RowSet::new(columns);
         for strip in strips {
+            let field_on_2 = (strip_sides.get(&strip).and_then(|s| s.field_on_2()))
+                .unwrap_or_else(|| ew_derive::field_side(q, strip) != Some(Side::Side1));
             let Some(strip_dev) = q.devices().get(strip) else {
                 continue;
             };
@@ -122,6 +127,7 @@ impl ReportKindDef for TerminalDiagram {
                         .collect();
                     let (mut side1, mut side2) = (Vec::new(), Vec::new());
                     let mut potential = Cell::Empty;
+                    let mut text = dev.function_text.clone();
                     for (r, cp) in &here {
                         if potential == Cell::Empty
                             && let Some(p) = partition.potential_at(r.key())
@@ -134,8 +140,12 @@ impl ReportKindDef for TerminalDiagram {
                             Some(Side::Side2) => &mut side2,
                             _ => &mut side1,
                         };
+                        let on_field = matches!(cp.side, Some(Side::Side2)) == field_on_2;
                         for rec in recs {
                             target.push(target_text(q, rec, *r));
+                            if text.is_empty() && on_field {
+                                text = served_text(q, rec, *r);
+                            }
                         }
                     }
                     let bridge = bridges
@@ -156,10 +166,10 @@ impl ReportKindDef for TerminalDiagram {
                             Cell::Tag(strip),
                             Cell::Ident(term.level_designation(level).as_str().to_owned()),
                             level.map_or(Cell::Empty, |l| Cell::Ident(l.to_string())),
-                            if dev.function_text.is_empty() {
+                            if text.is_empty() {
                                 Cell::Empty
                             } else {
-                                Cell::Text(dev.function_text.clone())
+                                Cell::Text(text)
                             },
                             group.clone(),
                             // The block's one part, on its first row.
@@ -222,7 +232,19 @@ pub(super) fn strips_of(q: &Q, block: &ReportBlock) -> Vec<Id<Device>> {
     keyed.into_iter().map(|(_, s)| s).collect()
 }
 
-/// What the wire `rec` ending at `at` leads to: the far end, and the cable and core when it is a core.
+/// The function text of the device the wire `rec` ending at `at` leads to; empty for another terminal and an end on no
+/// device.
+fn served_text(q: &Q, rec: &WireRecord, at: CpRef) -> MlText {
+    (rec.wire.ends.iter())
+        .find(|e| e.cp != at)
+        .and_then(|e| device_of(q, e.cp.function))
+        .filter(|d| (q.devices().get(*d)).is_some_and(|d| d.aspects.terminal.is_none()))
+        .map(|d| ew_derive::auto_function_text(q, d))
+        .unwrap_or_default()
+}
+
+/// What the wire `rec` ending at `at` leads to: the far end, an external point with where it comes from ("ext. L1
+/// (+Supply / -X0)"), and the cable and core when it is a core.
 fn target_text(q: &Q, rec: &WireRecord, at: CpRef) -> MlText {
     let far = rec
         .wire
@@ -230,9 +252,12 @@ fn target_text(q: &Q, rec: &WireRecord, at: CpRef) -> MlText {
         .iter()
         .find(|e| e.cp != at)
         .or_else(|| rec.wire.ends.first());
-    let text = far
+    let mut text = far
         .map(|e| end_mltext(q, e))
         .unwrap_or_else(|| MlText::neutral(""));
+    if let Some(from) = far.and_then(|e| external_of(q, e.cp.function)) {
+        text = ew_derive::map_ml(&text, |s| format!("{s} ({from})"));
+    }
     if let Some(core) = rec.wire.core.and_then(|c| q.conductors().get(c)) {
         let via = format!(" via {} {}", short_tag(q, core.cable), core.core.as_str());
         ew_derive::map_ml(&text, |s| format!("{s}{via}"))

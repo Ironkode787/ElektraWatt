@@ -397,7 +397,7 @@ with natural sort for tags.
 
 | Block kind | Rows | Columns | Release |
 |---|---|---|---|
-| `plc_overview` (FR-PLC-022, FR-REP-019) | one per channel of a station or module, all states | module DT, part, address, channel number, designation, kind, symbol, function text (else the tracked process tag, §3.4), process tag, target DT, state, link to the main representation | MVP |
+| `plc_overview` (FR-PLC-022, FR-REP-019) | one per channel of a station or module, all states | module DT, part, address, channel number, clamp, kind, symbol, function text (else the tracked process tag, §3.4), process tag, passed terminals, target DT, state, link to the main representation; the designation where ticked | MVP |
 | `io_list` (FR-PLC-023) | one per channel; default filter `state != Deactivated` | configuration project, CPU, station and bus address, rack.slot.subslot, module DT and part, channel number, designation, kind, address, symbol, data type, comment, function text (else the tracked process tag, §3.4), process tag, target DT and pin, target page and cell, passed terminals, signal range, F-address, state | MVP (target columns from 1.0) |
 | `plc_card_list` (FR-REP-045) | one per module | station, slot path, module DT, part, type ident, start and length per direction, used / spare / reserved / deactivated counts | 1.0 |
 | `network_address_list` (FR-BUS-008) | one per port with an address | logical net, station DT, device type, address or name, IP, mask, master flag, rate, configuration project, `Tbd` flag | 1.0 |
@@ -427,7 +427,7 @@ their tags) and the F-address (the module's F-destination). `network_address_lis
 with an address that names no logical net after the nets, with an empty net (FR-BUS-008). A cable length prints in
 metres to the millimetre without trailing zeros (`12.5 m`).
 
-`plc_overview` is a report kind in `ew-reports` over `plc_rows(station)`. Folio 908 prints the column set of the table above (module, part, address, channel number, designation, kind, symbol, function text, process tag, target, state and the page cell). Every row whose channel is bound to a coil links with `LinkTarget::Cp` to the coil position, the "link to the main representation" of the table. The station address is not a column. The station list is the block's manual selection of stations, else every station in natural tag order.
+`plc_overview` is a report kind in `ew-reports` over `plc_rows(station)`. Folio 908 prints the column set of the table above (module, part, address, channel number, clamp, kind, symbol, function text, process tag, the terminals passed, target, state and the page cell): the clamp is the module's pin a person puts the wire on, empty for a channel inside its device, and the channel's designation, which repeats the number on most cards, is offered in List columns. Every row whose channel is bound to a coil links with `LinkTarget::Cp` to the coil position, the "link to the main representation" of the table. The station address is not a column. The station list is the block's manual selection of stations, else every station in natural tag order.
 
 ---
 

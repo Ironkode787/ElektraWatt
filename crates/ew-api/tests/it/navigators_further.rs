@@ -407,13 +407,13 @@ fn cables_plc_potentials_parts() {
         ("module", 0),
         ("address", 2),
         ("channel", 3),
-        ("designation", 4),
-        ("kind", 5),
-        ("symbol", 6),
-        ("function_text", 7),
-        ("process_tag", 8),
-        ("target", 9),
-        ("state", 10),
+        ("designation", 5),
+        ("kind", 6),
+        ("symbol", 7),
+        ("function_text", 8),
+        ("process_tag", 9),
+        ("target", 11),
+        ("state", 12),
     ];
     let pick = |rows: Vec<Vec<String>>, grid: bool| -> Vec<Vec<String>> {
         let mut out: Vec<Vec<String>> = rows
