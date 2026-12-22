@@ -60,13 +60,15 @@ how = "connections"
 query = "SELECT c.id FROM api_v1_cable c WHERE c.part_number IS NOT NULL AND c.length_nm > 0 AND (SELECT COUNT(*) FROM api_v1_wire w JOIN api_v1_device s ON s.tag IN (w.from_tag, w.to_tag) AND s.letter = 'B' WHERE w.cable_id = c.id) >= 3"
 expect = ">= 2"
 
+# The check alone does not decide this one: it asks no gland for a cable that is ticked Pre-assembled, which the Cable
+# form proposes for a sensor's three wires. The job asks for one at each cable, so the parts list must hold them.
 [[item]]
 id = "A8"
 kind = "hard"
-what = "Every cable has its gland on the cabinet and on the box."
-how = "check"
-query = "SELECT fingerprint FROM api_v1_message WHERE rule = 'EW-LAY-018'"
-expect = "== 0"
+what = "Every cable has a gland, and every gland asked for has its place: the long cable's on the cabinet and on the box, the two short ones' on the box."
+how = "bom, check"
+query = "SELECT DISTINCT c.tag FROM api_v1_cable c JOIN api_v1_bom_component b ON b.tags LIKE '%\"' || c.tag || '\"%' AND (b.part_number LIKE 'EW-GEN-GLD-%' OR b.description LIKE '%gland%') WHERE NOT EXISTS (SELECT 1 FROM api_v1_message WHERE rule = 'EW-LAY-018')"
+expect = ">= 3"
 
 [[item]]
 id = "A9"
