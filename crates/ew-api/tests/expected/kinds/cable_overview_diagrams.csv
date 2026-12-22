@@ -3,6 +3,8 @@ heading,Cable overview,,,,,,,
 data,-101W1,EW-GEN-CBL-17,,,,,-X1011,10
 data,-103W1,EW-GEN-CBL-25,,,,-X1031,-103M1,5
 data,-104W1,EW-GEN-CBL-6,,,,-X1041,-104B1,6
+data,-104W2,comes with -201B1,,,,-X1041,-201B1,2
+data,-104W3,comes with -201B2,,,,-X1041,-201B2,2
 data,-105W1,EW-GEN-CBL-2,,,,-104A1,-201K1,0.8
 heading,-101W1 EW-GEN-CBL-17,,,,,,,
 data,-101W1,,BK,BK,2.5,ext. L2,-X1011:L2/b,
@@ -21,6 +23,14 @@ data,-104W1,,BK,BK,0.75,-104B1:14,-X1041:2/b,
 data,-104W1,,BN,BN,0.75,-X1041:1/b,-104B1:13,
 data,-104W1,,GNYE,GNYE,0.75,spare,,
 data,-104W1,,GY,GY,0.75,spare,,
+heading,-104W2,,,,,,,
+data,-104W2,,BK,BK,0.25,-201B1:BK,-X1041:4/b,
+data,-104W2,,BN,BN,0.25,-X1041:3/b,-201B1:BN,
+data,-104W2,,BU,BU,0.25,-X1041:5/b,-201B1:BU,
+heading,-104W3,,,,,,,
+data,-104W3,,BK,BK,0.25,-201B2:BK,-X1041:7/b,
+data,-104W3,,BN,BN,0.25,-X1041:6/b,-201B2:BN,
+data,-104W3,,BU,BU,0.25,-X1041:8/b,-201B2:BU,
 heading,-105W1 EW-GEN-CBL-2,,,,,,,
 data,-105W1,,A,GN,,-104A1:DP,-201K1:DP,
 data,-105W1,,B,RD,,-104A1:DP,-201K1:DP,

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-22T09:38:23+01:00\n"
+"POT-Creation-Date: 2026-12-22T11:29:31+01:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3575,12 +3575,12 @@ msgid ""
 "The supply cable `-101W1` comes in from outside the cabinet, so it has no "
 "From end; the motor cable `-103W1` runs from the strip `-X1031` to the "
 "motor, the field cable `-104W1` from the strip `-X1041` to the position "
-"switch, and the bus cable `-105W1` from the PLC to the valve terminal. Each "
-"has the length typed in its Properties. Below these rows come the cores of "
-"each cable, one row per core."
+"switch, and `-104W2` from the same strip to the sensor `-201B1`: it is the "
+"lead that comes with the sensor. Each has the length typed in its "
+"Properties. Below these rows come the cores of each cable, one row per core."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:140
+#: src/how-to/headless-workflow.md:141
 msgid ""
 "`--mode` of `ew export bom` is `parts` (the default; every component part) "
 "or `assembly`, which replaces the parts a configured product covers by one "
@@ -3591,17 +3591,17 @@ msgid ""
 "--kind cable_overview_diagrams`."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:146
+#: src/how-to/headless-workflow.md:147
 msgid "Step 4: ask the project questions with SQL"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:148
+#: src/how-to/headless-workflow.md:149
 msgid ""
 "`ew sql` runs one read-only `SELECT` over the project's SQL views, which are "
 "named `api_v1_...`:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:150
+#: src/how-to/headless-workflow.md:151
 msgid ""
 "```console\n"
 "$ ew sql fixtures/sample/sample.ew \"SELECT count(*) FROM api_v1_terminal\"\n"
@@ -3611,14 +3611,14 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:157
+#: src/how-to/headless-workflow.md:158
 msgid ""
 "The result is CSV with a header line, on the standard output; the row count "
 "goes to the standard error stream. Ask for the cables and where their "
 "lengths come from:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:160
+#: src/how-to/headless-workflow.md:161
 msgid ""
 "```console\n"
 "$ ew sql fixtures/sample/sample.ew \"SELECT tag, cores, length_source FROM "
@@ -3627,42 +3627,44 @@ msgid ""
 "-101W1,5,manual\n"
 "-103W1,5,manual\n"
 "-104W1,4,manual\n"
+"-104W2,3,manual\n"
+"-104W3,3,manual\n"
 "-105W1,3,manual\n"
-"4 rows\n"
+"6 rows\n"
 "```"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:170
+#: src/how-to/headless-workflow.md:173
 msgid ""
 "`ew sql schema` prints every view with its columns. Only `SELECT`, `WITH` "
 "and `VALUES` statements run; anything else, such as `ATTACH`, is refused and "
 "the exit code is 2."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:173
+#: src/how-to/headless-workflow.md:176
 msgid "Step 5: route the cabinet and export the wire list"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:175
+#: src/how-to/headless-workflow.md:178
 msgid ""
 "`ew route` on the cabinet's panel layout page runs the window's Route on the "
 "cabinet: it lays every wire through the ducts and gives it its length. "
 "`--dry-run` prints the plan and saves nothing:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:183
+#: src/how-to/headless-workflow.md:186
 msgid ""
 "The sample is routed already, so nothing is planned. In a cabinet with wires "
 "to lay, the plan lists them, and without `--dry-run` it is saved. `ew export "
 "wires` writes the wire list with every column:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:191
+#: src/how-to/headless-workflow.md:194
 msgid ""
 "Open `out/wires.csv` in a text editor or a spreadsheet. It starts like this:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:193
+#: src/how-to/headless-workflow.md:196
 msgid ""
 "```text\n"
 "row,No.,From,CP at From,To,CP at To,Potential,Colour,mm²,Source,Via,Wire "
@@ -3677,7 +3679,7 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:199
+#: src/how-to/headless-workflow.md:202
 msgid ""
 "The wires stand page by page in the order of their numbers; the cores of a "
 "cable follow the numbered wires of their page: each core is cut with its "
@@ -3695,11 +3697,11 @@ msgid ""
 "lists](workshop-lists.md)."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:208
+#: src/how-to/headless-workflow.md:211
 msgid "Step 6: export the workshop's lists"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:210
+#: src/how-to/headless-workflow.md:213
 msgid ""
 "The other lists of the workshop are report pages of the project: the "
 "assembly lists from page 912, the cut list from 913, the consumables from "
@@ -3707,11 +3709,11 @@ msgid ""
 "its first folio and writes its rows:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:221
+#: src/how-to/headless-workflow.md:224
 msgid "Open `out/holes.csv` in a text editor. It starts like this:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:223
+#: src/how-to/headless-workflow.md:226
 msgid ""
 "```text\n"
 "row,Surface,No.,X mm,Y mm,Hole,What,For\n"
@@ -3721,7 +3723,7 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:229
+#: src/how-to/headless-workflow.md:232
 msgid ""
 "Each surface starts with a heading row that names its page, the side it is "
 "seen from and the corner its holes are measured from; each hole has its "
@@ -3730,29 +3732,29 @@ msgid ""
 "writes the list's pages as a PDF instead, ready to print."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:234
+#: src/how-to/headless-workflow.md:237
 msgid ""
 "The rework list compares the project with a release. The sample has none "
 "yet, so it is refused:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:243
+#: src/how-to/headless-workflow.md:246
 msgid ""
 "After a release, `--since <revision>` names the release to compare with, and "
 "`--archive <file>` an archive file."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:245
+#: src/how-to/headless-workflow.md:248
 msgid "Step 7: write the label files and the drawings for drilling"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:247
+#: src/how-to/headless-workflow.md:250
 msgid ""
 "`ew export labels` writes one file per label set and marker part into a "
 "folder, which it makes when it is missing:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:253
+#: src/how-to/headless-workflow.md:256
 msgid ""
 "It prints one line per file with the number of labels to print, its copies "
 "counted, such as `SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx`, and then the "
@@ -3762,30 +3764,30 @@ msgid ""
 "labels that changed since a release."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:258
+#: src/how-to/headless-workflow.md:261
 msgid ""
 "`ew export drilling` writes, for each surface with holes, a template to "
 "print at full size and a DXF for a machine:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:267
+#: src/how-to/headless-workflow.md:270
 msgid ""
 "The door's and the bottom's files follow, and the last line counts the "
 "files. `--surface Door` takes one surface, `--template a3` prints the "
 "templates on A3, and `--no-dxf` or `--no-template` leaves one kind out."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:270
+#: src/how-to/headless-workflow.md:273
 msgid "Step 8: write the package"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:272
+#: src/how-to/headless-workflow.md:275
 msgid ""
 "`ew export package` writes the package for the workshop: one ZIP file with "
 "the drawings, the lists, the label files and the drawings for drilling."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:281
+#: src/how-to/headless-workflow.md:284
 msgid ""
 "It prints each finding of the release check (the sample has none) and then a "
 "line that says it wrote a draft package, with its number of files: the "
@@ -3804,11 +3806,11 @@ msgid ""
 "stands."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:292
+#: src/how-to/headless-workflow.md:295
 msgid "What you have done"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:294
+#: src/how-to/headless-workflow.md:297
 msgid ""
 "You checked a project and read the exit code, wrote its pages as PDF and "
 "SVG, exported a cable list and a bill of materials, queried the project in "
@@ -3818,24 +3820,24 @@ msgid ""
 "locking it and never need a display."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:299
+#: src/how-to/headless-workflow.md:302
 msgid "Where to go next"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:301
+#: src/how-to/headless-workflow.md:304
 msgid ""
 "The [command reference](../reference/commands/index.md) lists the commands "
 "that change a project, and the [rule reference](../reference/rules/index.md) "
 "the rules that `ew check` runs."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:303
+#: src/how-to/headless-workflow.md:306
 msgid ""
 "More [how-to guides](index.md) for single tasks, such as checking a project "
 "in a CI job, will follow this one."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:304
+#: src/how-to/headless-workflow.md:307
 msgid ""
 "The [explanation](../explanation/index.md) section links the design of the "
 "model and of the check engine."

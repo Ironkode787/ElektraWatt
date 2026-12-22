@@ -354,10 +354,10 @@ fn cables_plc_potentials_parts() {
     assert_eq!(extra("SHIELD", "-105W1"), ["", "yes", ""]);
     assert_eq!(all[0][width..], ["", "", ""]);
     let cables: Vec<&NavNode> = t.nodes.iter().filter(|n| n.role == NavRole::Cable).collect();
-    assert_eq!(cables.len(), 4);
+    assert_eq!(cables.len(), 6);
     assert_eq!(
         t.nodes.iter().filter(|n| n.role == NavRole::Conductor).count(),
-        17
+        23
     );
     let w1 = find(&t, NavRole::Cable, "-101W1");
     let cores = children(&t, w1);

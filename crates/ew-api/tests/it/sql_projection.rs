@@ -54,12 +54,12 @@ fn every_view_has_its_documented_columns_and_the_sample_counts() {
             .rows[0][0]
             .text()
     };
-    // The sample's script: 26 terminals on the strips -X1011, -X1021, -X1031 and -X1041, 4 cables with 17 cores (5, 4
-    // and a shield, 4, 2 and a shield), the two bridge groups of -X1021, the one bond (0 V to PE), a row per page, 11
+    // The sample's script: 26 terminals on the strips -X1011, -X1021, -X1031 and -X1041, 6 cables with 23 cores (5, 4
+    // and a shield, 4, 2 and a shield, 3 in each of the two sensors' leads), the two bridge groups of -X1021, the one bond (0 V to PE), a row per page, 11
     // tubes, one medium.
     assert_eq!(count("api_v1_terminal"), "26");
-    assert_eq!(count("api_v1_cable"), "4");
-    assert_eq!(count("api_v1_conductor"), "17");
+    assert_eq!(count("api_v1_cable"), "6");
+    assert_eq!(count("api_v1_conductor"), "23");
     assert_eq!(
         reader
             .query("SELECT count(*) FROM api_v1_wire WHERE kind = 'bridge'")

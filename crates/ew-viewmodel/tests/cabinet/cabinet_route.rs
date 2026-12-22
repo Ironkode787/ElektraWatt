@@ -91,6 +91,17 @@ fn route_that_lays_nothing_removes_the_ways_of_wires_the_cabinet_no_longer_lays(
 fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
     let tmp = Tmp::new("vm-cabinet-route");
     let mut shell = tmp.sample_in(Mode::Headless, true, "902");
+    // The wires of the cylinder sensors -201B1 and -201B2 in no cable, so made on site.
+    let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("the sample");
+    let leads = ["tag:-104W2", "tag:-104W3"].map(|t| session.resolve_reference(t).expect(t).to_string());
+    drop(session);
+    for lead in leads {
+        done(
+            &mut shell,
+            "command.run",
+            json!({"cmd": "cable.delete", "params": {"cable": lead}}),
+        );
+    }
     assert!(
         !hud(&shell).buttons.iter().any(|b| b.action == "layout.route"),
         "the sample is routed: nothing is due"
@@ -129,9 +140,9 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
     );
     let groups: Vec<_> = card.columns().groups().cloned().collect();
     // The wire to the earth stud keeps its typed length, longer than the way Route gives (the loop to the stud's ring
-    // lug); of the sample's field devices only the cylinder sensors -201B1 and -201B2 are wired without a cable, and
-    // their wires are made on site, each said by its end in +FLD (the other Made on site rows are `ew-api`'s
-    // cabinet_route tests).
+    // lug); of the field devices only the cylinder sensors -201B1 and -201B2 are wired without a cable here, and their
+    // wires are made on site, each said by its end in +FLD (the other Made on site rows are `ew-api`'s cabinet_route
+    // tests).
     let typed = groups[2]
         .rows
         .iter()

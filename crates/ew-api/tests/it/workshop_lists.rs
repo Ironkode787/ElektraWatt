@@ -222,8 +222,8 @@ fn the_cut_list_says_at_its_head_what_a_tubes_piece_holds() {
     assert!(!cut.iter().any(|l| l.contains("cut allowance")), "{cut:#?}");
 }
 
-/// A list that holds the cabinet's share alone says so at its head: the sample has tubes and wires to the field, which
-/// are cut and laid on site.
+/// A list that holds the cabinet's share alone says so at its head: the sample has tubes to the field, and here single
+/// wires, which are cut and laid on site.
 #[test]
 fn a_list_of_the_cabinets_share_says_what_it_leaves_out() {
     let mut s = common::sample();
@@ -245,8 +245,9 @@ fn a_list_of_the_cabinets_share_says_what_it_leaves_out() {
             "Wires with an end outside the cabinet are laid on site",
         ),
     ];
+    let wired = common::sample_with_field_wires(true);
     for (kind, words) in said {
-        let out = lines(&s, kind);
+        let out = lines(&wired, kind);
         assert!(out[1].contains(words), "{kind}: {out:#?}");
     }
     let tubes = |s: &Session| {

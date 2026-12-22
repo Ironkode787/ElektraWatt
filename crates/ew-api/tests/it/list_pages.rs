@@ -884,19 +884,6 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
         assert!(!targets.is_empty(), "the sample has tubes to +FLD");
         common::run_cmd(s, "edit.delete", json!({"targets": targets}));
     };
-    // The sample's single site wires: those of its sensors -201B1 and -201B2 to -X1041, no cable's cores.
-    let delete_site_wires = |s: &mut Session| {
-        let targets: Vec<serde_json::Value> = s
-            .query()
-            .get::<ew_derive::WireRecordSet>(())
-            .iter()
-            .filter(|r| r.flags.field && !matches!(r.length, ew_derive::WireLength::WithCable(_)))
-            .flat_map(|r| r.wire.constituents.clone())
-            .map(|c| json!({"kind": "connection", "id": c.to_string()}))
-            .collect();
-        assert!(!targets.is_empty(), "the sample has wires to +FLD");
-        common::run_cmd(s, "edit.delete", json!({"targets": targets}));
-    };
     let nl_tag: ew_mltext::LangTag = "nl-NL".parse().expect("a tag");
     let notes_nl = |s: &Session| -> Vec<String> {
         let q = s.query();
@@ -906,9 +893,8 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
             .collect()
     };
 
-    // 1. Sample without its single site wires (4 site tubes; cable cores alone do not trigger "wire"): tubes only.
-    let mut sample = common::sample();
-    delete_site_wires(&mut sample);
+    // 1. Sample (4 site tubes; the cores of its cables to the field alone do not trigger "wire"): tubes only.
+    let sample = common::sample();
     let en = reading(&sample, true);
     let nl = notes_nl(&sample);
     assert!(
@@ -966,9 +952,8 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
         "{nl:#?}"
     );
 
-    // 4. Sample with site wires and tubes deleted (cable cores still present): no site line.
+    // 4. Sample with its site tubes deleted (cable cores still present): no site line.
     let mut neither = common::sample();
-    delete_site_wires(&mut neither);
     delete_site_tubes(&mut neither);
     assert!(!says(&reading(&neither, true), "on site"));
     assert!(!says(&notes_nl(&neither), "ter plaatse"));

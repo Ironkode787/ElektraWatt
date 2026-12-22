@@ -288,7 +288,16 @@ fn the_toc_and_the_device_tag_overview_link_their_pages_and_devices() {
         .collect();
     assert_eq!(
         unlinked,
-        ["-101W1", "-103W1", "-104W1", "-105W1", "+CAB-UC1", "+CAB-UC1-U1"]
+        [
+            "-101W1",
+            "-103W1",
+            "-104W1",
+            "-104W2",
+            "-104W3",
+            "-105W1",
+            "+CAB-UC1",
+            "+CAB-UC1-U1"
+        ]
     );
     for r in devices.iter().filter(|r| !r.links.is_empty()) {
         let links = links_of(r, 0);

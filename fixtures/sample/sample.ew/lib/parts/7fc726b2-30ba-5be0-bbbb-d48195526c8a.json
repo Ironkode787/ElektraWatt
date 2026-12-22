@@ -1,14 +1,14 @@
 {
   "$k": "part",
-  "id": "247461fa-18c6-5bd0-bc27-7fcf2d9e0b9b",
-  "library_id": "019b76da-aa60-7000-8000-000000000260",
-  "item_id": "019b76da-aa5f-7000-8000-00000000025f",
+  "id": "7fc726b2-30ba-5be0-bbbb-d48195526c8a",
+  "library_id": "019b76da-aa6c-7000-8000-00000000026c",
+  "item_id": "019b76da-aa6b-7000-8000-00000000026b",
   "version": "0.1.1",
-  "sha256": "sha256:961265865c85dbe9d613f02f3e1fe4b10809169c8cf066b8906c0970e82289c9",
+  "sha256": "sha256:b94cfb09c0d9ee8de14283bdeed47c02ef4aef9ac4f55cf9658379028f3e87d0",
   "meta": {"key": "EX-VTM-8", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "manufacturer": {
-    "library": "019b76da-aa60-7000-8000-000000000260",
-    "item": "0db8317e-667e-5f5c-b561-a38002a6ffd6",
+    "library": "019b76da-aa6c-7000-8000-00000000026c",
+    "item": "d2457a19-effe-5550-aa09-2a761402f317",
     "version_req": "^0.1"
   },
   "part_number": "EX-VTM-8",

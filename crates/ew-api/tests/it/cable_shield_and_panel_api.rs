@@ -387,7 +387,9 @@ fn a_new_type_in_the_cable_form_takes_the_cores_it_does_not_name_away() {
     let cable = cable.as_uuid();
     let rows = s.cable_wires(cable);
     let typed = format!("{}X AWG2/0", rows.len().max(2));
-    let (cores, _) = s.cable_type(Some(cable), &[], &typed).expect("a written type");
+    // Named for its wires, as the form names them: the cable may be a sensor's lead, its maker's colours.
+    let wires: Vec<Uuid> = rows.iter().map(|(w, _)| *w).collect();
+    let (cores, _) = s.cable_type(Some(cable), &wires, &typed).expect("a written type");
     let refused = s
         .cable_apply(Some(cable), None, &typed, &rows, None, None)
         .expect_err("a wire left on a core the type does not name");

@@ -888,7 +888,7 @@ fn a_sensor_without_an_input_is_found_and_fixed() {
 }
 
 /// Doc 11 §8.2 on the sample's machine: an input cell holds the address alone, and Connected through says how the signal
-/// gets there, in English and in Dutch: -201M1's sensors are wired through the terminals of -X1041, -201M2's plugged
+/// gets there, in English and in Dutch: -201M1's sensors are wired by their leads through the terminals of -X1041, -201M2's plugged
 /// into the input module of -201K1. Both Connected through columns are offered: Columns and List columns… add them.
 #[test]
 fn an_input_cell_holds_its_address_and_connected_through_names_the_way() {
@@ -918,8 +918,8 @@ fn an_input_cell_holds_its_address_and_connected_through_names_the_way() {
                 "-201M1",
                 "I1.4",
                 "I1.4",
-                "through -X1041:3,4,5",
-                "via -X1041:3,4,5"
+                "by -104W2 through -X1041:3,4,5",
+                "met -104W2 via -X1041:3,4,5"
             ],
             [
                 "-201M2",
@@ -999,7 +999,7 @@ fn connected_through_follows_a_wire_through_its_junction() {
                 .map(|w| w.to_string())
         })
         .expect("-201M1's retracted cell");
-    assert_eq!(through, "through -X1041:3,4,5,8");
+    assert_eq!(through, "by -104W2 through -X1041:3,4,5,8");
 }
 
 /// The cell of `column` in the Actuator table's row of `actuator`.

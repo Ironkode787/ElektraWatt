@@ -130,12 +130,13 @@ heading,Cable overview,,,,,,,
 data,-101W1,EW-GEN-CBL-17,,,,,-X1011,10
 data,-103W1,EW-GEN-CBL-25,,,,-X1031,-103M1,5
 data,-104W1,EW-GEN-CBL-6,,,,-X1041,-104B1,6
-data,-105W1,EW-GEN-CBL-2,,,,-104A1,-201K1,0.8
+data,-104W2,comes with -201B1,,,,-X1041,-201B1,2
 ```
 
 The supply cable `-101W1` comes in from outside the cabinet, so it has no From end; the motor cable `-103W1` runs from
-the strip `-X1031` to the motor, the field cable `-104W1` from the strip `-X1041` to the position switch, and the bus
-cable `-105W1` from the PLC to the valve terminal. Each has the length typed in its Properties. Below these rows come the cores of each cable, one row per core.
+the strip `-X1031` to the motor, the field cable `-104W1` from the strip `-X1041` to the position switch, and
+`-104W2` from the same strip to the sensor `-201B1`: it is the lead that comes with the sensor. Each has the length
+typed in its Properties. Below these rows come the cores of each cable, one row per core.
 
 `--mode` of `ew export bom` is `parts` (the default; every component part) or `assembly`, which replaces the parts a
 configured product covers by one row for the product. Both write the rows of the project's own report page, so the
@@ -163,8 +164,10 @@ tag,cores,length_source
 -101W1,5,manual
 -103W1,5,manual
 -104W1,4,manual
+-104W2,3,manual
+-104W3,3,manual
 -105W1,3,manual
-4 rows
+6 rows
 ```
 
 `ew sql schema` prints every view with its columns. Only `SELECT`, `WITH` and `VALUES` statements run; anything else, such

@@ -1,5 +1,4 @@
 row,Part number,Description,For,Quantity,Unit,Manufacturer,Order number,Counted from
-heading,"Wires with an end outside the cabinet are laid on site: their lengths, and what their ends outside the cabinet take, are not counted here. The wire list names them.",,,,,,,
 heading,Wire,,,,,,,
 data,EW-GEN-WIRE-0.75-BK,"Single-core wire 0.75 mm², fine-stranded, black",2 wires,2.6,m,Generic,,"2 wires, lengths summed"
 data,EW-GEN-WIRE-0.75-BU,"Single-core wire 0.75 mm², fine-stranded, blue",12 wires,7.11,m,Generic,,"12 wires, lengths summed"
@@ -9,14 +8,15 @@ data,EW-GEN-WIRE-2.5-BU,"Single-core wire 2.5 mm², fine-stranded, blue",2 wires
 data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",7 wires,5.485,m,Generic,,"7 wires, lengths summed"
 data,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow",6 wires,4.52,m,Generic,,"6 wires, lengths summed"
 heading,Ferrules and lugs,,,,,,,
-data,EW-GEN-FER-0.75,"Ferrule 0.75 mm², insulated",0.75 mm²,30,pc,Generic,,30 wire ends
+data,EW-GEN-FER-0.25,"Ferrule 0.25 mm², insulated",0.25 mm²,6,pc,Generic,,6 wire ends
+data,EW-GEN-FER-0.75,"Ferrule 0.75 mm², insulated",0.75 mm²,24,pc,Generic,,24 wire ends
 data,EW-GEN-FER-2.5,"Ferrule 2.5 mm², insulated",2.5 mm²,50,pc,Generic,,50 wire ends
 data,EW-GEN-FER-2X0.75,"Twin ferrule 2 × 0.75 mm², insulated",2 × 0.75 mm²,14,pc,Generic,,14 clamps that take two wires
 data,EW-GEN-FER-2X2.5,"Twin ferrule 2 × 2.5 mm², insulated",2 × 2.5 mm²,6,pc,Generic,,6 clamps that take two wires
 data,EW-GEN-LUG-2.5-M6,"Ring lug 1.5 to 2.5 mm², M6, insulated",2.5 mm²,5,pc,Generic,,5 wire ends on a stud
 heading,Markers,,,,,,,
-data,EW-GEN-MRK-1,"Wire marker, 2 lines of 12 characters",Wire markers,114,pc,Generic,,Wire markers 114
+data,EW-GEN-MRK-1,"Wire marker, 2 lines of 12 characters",Wire markers,102,pc,Generic,,Wire markers 102
 data,EW-GEN-MRK-2,Terminal marker for 5.2 mm terminals,"Terminal markers 26, Strip markers 4",30,pc,Generic,,"Terminal markers 26, Strip markers 4"
-data,EW-GEN-MRK-4,"Cable marker, 1 line of 12 characters",Cable markers,8,pc,Generic,,Cable markers 8
+data,EW-GEN-MRK-4,"Cable marker, 1 line of 12 characters",Cable markers,12,pc,Generic,,Cable markers 12
 data,EW-GEN-MRK-3,"Device label, 1 line of 12 characters",Device labels,37,pc,Generic,,Device labels 37
 data,EW-GEN-MRK-5,"Tube marker, 1 line of 12 characters",Tube markers,22,pc,Generic,,Tube markers 22

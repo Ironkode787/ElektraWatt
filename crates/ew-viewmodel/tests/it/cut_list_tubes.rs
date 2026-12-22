@@ -74,7 +74,7 @@ fn twenty_tubes_of_one_length_are_each_named_on_a_row_of_their_own() {
     // at each end); each part's pieces end with its Order length row.
     let (rows, order): (Vec<Vec<String>>, Vec<Vec<String>>) = csv
         .lines()
-        .skip_while(|l| !l.starts_with("heading,Tubes"))
+        .skip_while(|l| !l.starts_with("heading,Tubes,"))
         .skip(1)
         .take_while(|l| l.starts_with("data,"))
         .map(fields)
