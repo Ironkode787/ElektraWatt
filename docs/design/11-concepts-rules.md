@@ -241,8 +241,9 @@ made for tubes marks it; and fittings are proposed from the ports' threads, as a
    names a push-in size takes the tube itself and is no open end: a valve terminal's push-in port, a bulkhead
    fitting's ports; its Fitting cell in the tube table, the tube list and its exports reads "push-in port"
    ("steekaansluiting") where no fitting is set, so that an end that needs none is never read as one forgotten (an
-   open end's cell stays empty). A port whose data names neither, a device without a part, and an end whose tube has no outer
-   diameter are **listed, not guessed**. A fitting part **fits** an open end when its `port_thread` is the port's
+   open end's cell stays empty); typed or read back from a file, the words in either language are an empty cell. A
+   port whose data names neither, a device without a part, and an end whose tube has no outer diameter are **listed,
+   not guessed**. A fitting part **fits** an open end when its `port_thread` is the port's
    thread (compared without case) and its `tube_od` the tube's outer diameter (§5.4). Of the parts that fit, a
    straight one (`form` absent or `straight`) wins over an elbow (`form: elbow`), then a part the project holds over
    one of My parts over one of an installed library, then the lower part number in natural order. The preview groups

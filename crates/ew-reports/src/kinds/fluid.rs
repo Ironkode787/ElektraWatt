@@ -43,7 +43,7 @@ fn copy_number(q: &Q, part: Option<Id<Part>>) -> String {
 /// itself (nothing is needed there); else empty, a fitting still to be chosen (doc 11 §2.4 rule 8).
 fn fitting_cell(q: &Q, end: &TubeEnd) -> Cell {
     if end.fitting.is_none() && end.push_in {
-        Cell::Text(in_languages(&text!("cell-push-in-port")))
+        Cell::Text(in_languages(&crate::words::push_in_port()))
     } else {
         Cell::ident(&copy_number(q, end.fitting))
     }

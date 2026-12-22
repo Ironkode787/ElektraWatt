@@ -411,6 +411,58 @@ fn a_push_in_port_says_in_its_fitting_cell_that_it_needs_none() {
     assert!(blank.is_empty(), "an end at a port is never blank: {blank:?}");
 }
 
+/// The words of a push-in port's Fitting cell are no part number: in a file read back, in any language the table is
+/// written in, they read as no fitting and take off the one set there.
+#[test]
+fn a_fitting_cell_reads_the_push_in_words_of_a_file_as_no_fitting() {
+    let tmp = Tmp::new("tube-push-in-words");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    done(&mut s, "navigator.show", json!({"kind": "tubes"}));
+    done(&mut s, "navigator.table", json!({"kind": "tubes", "on": true}));
+    done(&mut s, "ui.focus", json!({"area": "navigator", "kind": "tubes"}));
+    let at = (cells(&s, "fitting_a").iter())
+        .position(|c| c == "push-in port")
+        .expect("a tube from a push-in port");
+    let tag = cells(&s, "tag")[at].clone();
+    let row = s.nav(NavKind::Tubes).and_then(|n| n.table()).unwrap().nodes[at]
+        .key
+        .clone();
+    let number = "EW-GEN-FIT-6";
+    for words in ["push-in port", "steekaansluiting"] {
+        done(
+            &mut s,
+            "table.edit",
+            json!({"kind": "tubes", "row": row, "column": "fitting_a"}),
+        );
+        done(&mut s, "table.input", json!({"kind": "tubes", "text": number}));
+        done(&mut s, "table.commit", json!({"kind": "tubes"}));
+        assert_eq!(cells(&s, "fitting_a")[at], number);
+        let file = tmp.0.join(format!("{words}.csv"));
+        let path = file.to_str().unwrap();
+        done(
+            &mut s,
+            "navigator.export_table",
+            json!({"path": path, "preset": "excel-en"}),
+        );
+        let lines: Vec<String> = (std::fs::read_to_string(&file).unwrap().split_inclusive('\n'))
+            .map(|l| match l.contains(&format!(",{tag},")) {
+                true => l.replacen(number, words, 1),
+                false => l.to_owned(),
+            })
+            .collect();
+        std::fs::write(&file, lines.concat()).unwrap();
+        done(&mut s, "navigator.import_table", json!({"path": path}));
+        let card = s.describe();
+        assert!(
+            card.contains(".csv\" changed 1 kept 0 conflicts 0 refused 0 "),
+            "{card}"
+        );
+        done(&mut s, "preview.apply", json!({}));
+        assert_eq!(cells(&s, "fitting_a")[at], "push-in port", "{words}");
+    }
+    s.shutdown();
+}
+
 /// Rule 8 on the sample, whose ports its starter parts describe: the bulkhead fittings take the tube themselves (push-in
 /// 6 mm), the valve terminal's supply and exhausts and the silencers are threaded, so their ends are proposed and the
 /// preview has no Not proposed part.

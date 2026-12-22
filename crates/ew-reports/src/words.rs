@@ -112,6 +112,19 @@ pub fn fills_in(kind: &str, tag: &str) -> String {
     crate::catalogue().text_or_english(&fills_text(kind).unwrap_or_else(|| text!("list-empty")), tag)
 }
 
+/// The words of a tube end's Fitting cell at a port that takes the tube itself: no fitting is needed there.
+pub(crate) fn push_in_port() -> Text {
+    text!("cell-push-in-port")
+}
+
+/// Whether `typed` is the words of such a cell in one of the languages of this crate's text files, in any case: a
+/// table read back holds them where the window shows them, and they name no part.
+pub fn says_push_in_port(typed: &str) -> bool {
+    let (catalogue, words) = (crate::catalogue(), push_in_port());
+    let typed = typed.trim().to_lowercase();
+    (catalogue.tags().iter()).any(|tag| catalogue.text_or_english(&words, tag).to_lowercase() == typed)
+}
+
 /// The text of the key `key` whose pattern selects on its arguments (a message of several lines, which `text!` does
 /// not build), its arguments to be given by name ([`Text::with`]).
 pub(crate) fn selecting(key: &'static str) -> Text {

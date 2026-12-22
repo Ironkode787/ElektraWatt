@@ -444,6 +444,10 @@ pub(crate) fn parse_input(
         // A fitting at a tube's end is an accessory (the Fitting start's kind).
         FieldType::Link { kind } if kind == "part" => {
             let fitting = crate::output::fields::FITTING_PATHS.contains(&member);
+            // The words the Fitting cell shows at a push-in port stand for no fitting.
+            if fitting && ew_reports::words::says_push_in_port(text) {
+                return plain(Value::Null);
+            }
             resolve_part(cx, text, fitting.then_some(&["accessory"][..])).map(|copy| ParsedInput {
                 value: serde_json::json!({ "copy": copy }),
                 notes: Vec::new(),
