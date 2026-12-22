@@ -9053,28 +9053,73 @@ msgstr ""
 #: src/how-to/fluid-workspace.md:61
 msgid ""
 "Every tube the supply feeds through the valves carries it; a device's "
-"Properties show the medium each port carries, and say where to set it when "
-"it carries none."
+"Properties show the medium each port carries, \"exhaust\" at an exhaust "
+"port, and say where to set it when it carries none."
 msgstr ""
+"Elke slang die de voeding via de ventielen voedt, voert het; de "
+"Eigenschappen van een apparaat tonen het medium dat elke poort voert, "
+"\"ontluchting\" bij een ontluchtingspoort, en zeggen waar u het instelt als "
+"een poort er geen voert."
 
 #: src/how-to/fluid-workspace.md:63
+msgid ""
+"To change the pressure, select the air supply, or a tube, and type "
+"**Pressure (bar)** under its Medium row, or type it in the medium's row in "
+"the Medium table, where its name is typed as well; **Columns** there offers "
+"its **Kind**. It is the medium's pressure, so it changes for every supply "
+"that gives that medium: the line under the pressure names the other "
+"supplies, and a message says whose circuits changed. **New medium** beside "
+"the pressure, or in that message, gives this supply a medium of its own with "
+"the pressure you typed, and the others keep theirs. It is named after the "
+"other, as **Compressed air 2**; type a better name in its topic **Medium** "
+"or in the Medium table. **None** in the supply's Medium row takes the medium "
+"off. The tube its lines take when they have none of their own is its "
+"**Default tube**, in the topic **Medium** of the supply's Properties and in "
+"the Medium table."
+msgstr ""
+"Om de druk te wijzigen, selecteert u de persluchtvoeding, of een slang, en "
+"typt u **Druk (bar)** onder de rij Medium, of typt u de druk in de rij van "
+"het medium in de Mediumtabel, waar ook zijn naam wordt getypt; **Kolommen** "
+"biedt daar zijn **Soort** aan. Het is de druk van het medium, dus hij "
+"wijzigt voor elke voeding die dat medium geeft: de regel onder de druk noemt "
+"de andere voedingen, en een melding zegt van welke voedingen de circuits "
+"zijn gewijzigd. **Nieuw medium** naast de druk, of in die melding, geeft "
+"deze voeding een eigen medium met de druk die u typte, en de andere houden "
+"het hunne. Het krijgt de naam van het andere met een volgnummer, zoals "
+"**Perslucht 2**; typ een betere naam in zijn onderwerp **Medium** of in de "
+"Mediumtabel. **Geen** in de rij Medium van de voeding haalt het medium eraf. "
+"De slang die zijn leidingen krijgen als ze geen eigen slang hebben, is zijn "
+"**Standaardslang**, in het onderwerp **Medium** van de Eigenschappen van de "
+"voeding en in de Mediumtabel."
+
+#: src/how-to/fluid-workspace.md:71
+msgid ""
+"Behind a pressure regulator the pressure is the regulator's: select it and "
+"type its **Set pressure (bar)** in Properties. The tubes, the forces and the "
+"air consumption behind it then count with that pressure."
+msgstr ""
+"Achter een drukregelaar geldt de druk van de regelaar: selecteer hem en typ "
+"zijn **Ingestelde druk (bar)** in Eigenschappen. De slangen, de krachten en "
+"het luchtverbruik erachter rekenen dan met die druk."
+
+#: src/how-to/fluid-workspace.md:73
 msgid ""
 "Select a medium's row in the Medium table and press `Ctrl+Shift+H` to "
 "highlight its zones on the page, in a colour with a hatch pattern."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:66
+#: src/how-to/fluid-workspace.md:76
 msgid "The solenoid of a valve"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:68
+#: src/how-to/fluid-workspace.md:78
 msgid ""
 "Select a solenoid valve on its fluid page. Its Properties list each "
 "solenoid, such as **Solenoid 14**, with where it is drawn and the PLC output "
 "that drives it."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:70
+#: src/how-to/fluid-workspace.md:80
 msgid ""
 "Click \"draw it…\" in that row, or right-click the valve and choose **Draw "
 "solenoid 14 on an electrical page…**: the window asks on which electrical "
@@ -9085,7 +9130,7 @@ msgid ""
 "valve**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:74
+#: src/how-to/fluid-workspace.md:84
 msgid ""
 "Wire the coil to a PLC output. The valve's menu then reads **Go to solenoid "
 "14 at** and the place; going there selects the coil and names it beside it. "
@@ -9093,38 +9138,38 @@ msgid ""
 "the coil selected, goes back to the valve."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:77
+#: src/how-to/fluid-workspace.md:87
 msgid ""
 "A coil placed on its own joins a valve when you type the valve's tag into "
 "the coil's **Tag**: the field asks whether to make it the valve's undrawn "
 "solenoid."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:80
+#: src/how-to/fluid-workspace.md:90
 msgid "Valve terminals"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:82
+#: src/how-to/fluid-workspace.md:92
 msgid ""
 "There are two kinds, and its Properties, its menu and its row in the Devices "
 "list say which (\"Valve terminal · PLC station on PROFIBUS DP\", \"Valve "
 "terminal · multipin, wired\"):"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:85
+#: src/how-to/fluid-workspace.md:95
 msgid ""
 "a **valve terminal with bus node** is a PLC station on the bus: its valves "
 "are driven inside it, each by the output its position gives, and nothing is "
 "wired per solenoid;"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:87
+#: src/how-to/fluid-workspace.md:97
 msgid ""
 "a **multipin valve terminal** has a multipin plug: each solenoid is wired "
 "from a PLC output to a pin of the plug."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:89
+#: src/how-to/fluid-workspace.md:99
 msgid ""
 "Choose **Valve terminal** on the Fluid tab and choose the terminal, such as "
 "**Valve terminal with PROFIBUS DP bus node, 4 valve positions, 8 outputs**; "
@@ -9143,7 +9188,7 @@ msgid ""
 "same way: they go to the nearest fluid page, or make one."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:99
+#: src/how-to/fluid-workspace.md:109
 msgid ""
 "Click an empty cell, or right-click it and choose **Fill position 2…**: the "
 "device browser opens with valves; choose a valve for a valve terminal, and "
@@ -9159,7 +9204,7 @@ msgid ""
 "terminal**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:107
+#: src/how-to/fluid-workspace.md:117
 msgid ""
 "Right-click a held cell for **Replace at position 2…**, **Empty position 2** "
 "and **Blanking plate at position 2** (an empty cell's device browser lists "
@@ -9174,7 +9219,7 @@ msgid ""
 "**Set spare** on a valve's menu plugs its open ports with it."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:115
+#: src/how-to/fluid-workspace.md:125
 msgid ""
 "A valve for a valve terminal dropped onto a cell takes that position on "
 "either kind of terminal, and the toast says which. A stand-alone valve, a "
@@ -9182,7 +9227,7 @@ msgid ""
 "a device of its own, and the toast says so."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:118
+#: src/how-to/fluid-workspace.md:128
 msgid ""
 "On a multipin terminal, right-click it on any page and choose **Draw the "
 "plug of -201K1 on an electrical page…** (or **Draw plug** on the Fluid tab, "
@@ -9194,7 +9239,7 @@ msgid ""
 "that output."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:123
+#: src/how-to/fluid-workspace.md:133
 msgid ""
 "<a id=\"the-positions-of-a-valve-terminal\"></a>The terminal's view "
 "(**Positions…**, a tab beside the page tabs) shows its positions as places "
@@ -9211,7 +9256,7 @@ msgid ""
 "and valves, previewed."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:131
+#: src/how-to/fluid-workspace.md:141
 msgid ""
 "A terminal whose part is made in a range of sizes (EW-GEN-VTM-2: 4 to 24 "
 "positions) asks its count while it hangs on the pointer: type the count into "
@@ -9220,11 +9265,11 @@ msgid ""
 "code 2**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:135
+#: src/how-to/fluid-workspace.md:145
 msgid "A valve terminal over several pages"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:137
+#: src/how-to/fluid-workspace.md:147
 msgid ""
 "A terminal with more positions than the page holds is drawn in parts, each a "
 "run of positions on a fluid page of its own. It stays one terminal with one "
@@ -9232,14 +9277,14 @@ msgid ""
 "on: a click on it goes there."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:141
+#: src/how-to/fluid-workspace.md:151
 msgid ""
 "Place the terminal as any other. Where it does not fit, the prompt line says "
 "in how many parts it comes: the click places the first part, and the others "
 "go onto new pages after it, in one step."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:143
+#: src/how-to/fluid-workspace.md:153
 msgid ""
 "Its view (**Positions…**) names the parts. Right-click a position there and "
 "choose **Start a part here** to cut the drawing before it, or **Move to the "
@@ -9248,31 +9293,31 @@ msgid ""
 "preview first; the valves and their tubes move along."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:147
+#: src/how-to/fluid-workspace.md:157
 msgid ""
 "To draw it in one box again, right-click the head in its view and choose "
 "**Join the drawing**. It is greyed, with the reason, while its positions do "
 "not fit one page."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:150
+#: src/how-to/fluid-workspace.md:160
 msgid ""
 "A terminal that grows past its page, by a wider valve for example, is named "
 "in Messages (EW-FL-021): **Continue the drawing** draws the positions that "
 "do not fit on the next page."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:153
+#: src/how-to/fluid-workspace.md:163
 msgid "Drive a cylinder"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:155
+#: src/how-to/fluid-workspace.md:165
 msgid ""
 "**Drive a cylinder…** draws a whole movement above a valve in one step: the "
 "actuator, its speed control, its sensors and the tubes."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:158
+#: src/how-to/fluid-workspace.md:168
 msgid ""
 "Right-click a valve and choose **Drive a cylinder…**, or right-click an "
 "empty position of a valve terminal and choose **Fill and drive a "
@@ -9280,7 +9325,7 @@ msgid ""
 "ghost above the valve."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:161
+#: src/how-to/fluid-workspace.md:171
 msgid ""
 "Choose the **Actuator**, or make one with **New part…**. Under **Speed** "
 "choose **Flow controls** or **Exhaust throttles**, and under **Sensors** "
@@ -9288,35 +9333,35 @@ msgid ""
 "wait: they are in the actuator's Properties later."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:164
+#: src/how-to/fluid-workspace.md:174
 msgid ""
 "Press `Enter` to place it. On a valve terminal **Next position** "
 "(`Ctrl+Enter`) places it and goes on to the next free position with the same "
 "choices."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:167
+#: src/how-to/fluid-workspace.md:177
 msgid "Sensors on a cylinder"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:169
+#: src/how-to/fluid-workspace.md:179
 msgid ""
 "Select a cylinder and choose **Add sensors…** (its menu or the Fluid tab). "
 "Tick the positions and choose the sensor part: each sensor stands as a mark "
 "beside the cylinder with a tag of its own."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:171
+#: src/how-to/fluid-workspace.md:181
 msgid "Connect each sensor to an input, in one of two ways:"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:172
+#: src/how-to/fluid-workspace.md:182
 msgid ""
 "**Draw on an electrical page…**, where the sensor is wired as any other "
 "device: its symbol hangs on the pointer on the page you choose;"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:174
+#: src/how-to/fluid-workspace.md:184
 msgid ""
 "**Plug into an input…**, where its lead goes straight into a valve terminal "
 "or another station with sockets: choose the input from the list. Nothing is "
@@ -9324,24 +9369,24 @@ msgid ""
 "sensor of the cylinders the terminal drives."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:177
+#: src/how-to/fluid-workspace.md:187
 msgid ""
 "Changed your mind? **Wire instead…** unplugs a sensor and gives you its "
 "symbol to draw; **Plug in instead…** takes its drawing away and plugs it."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:180
+#: src/how-to/fluid-workspace.md:190
 msgid ""
 "The cylinder's Properties list its sensors with their inputs, and the "
 "**Actuator table** does so for the whole machine. A sensor that reaches no "
 "input is named in Messages (EW-FL-017)."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:183
+#: src/how-to/fluid-workspace.md:193
 msgid "Tubes and the tube list"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:185
+#: src/how-to/fluid-workspace.md:195
 msgid ""
 "Choose **Fluid settings** on the Fluid tab. **Default tube** is the tube "
 "part every tube without one of its own takes, with its size and material; "
@@ -9351,14 +9396,14 @@ msgid ""
 "until one is typed on it."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:189
+#: src/how-to/fluid-workspace.md:199
 msgid ""
 "Choose **Tube table** on the Fluid tab: one row per tube, with the columns "
 "the [Tube table](../reference/window/panels.md#tube-table) opens with. A "
 "length from **Estimated lengths** reads \"≈ 3 m\" in grey."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:192
+#: src/how-to/fluid-workspace.md:202
 msgid ""
 "Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`), and "
 "**Source** says it is typed; type a tube part into **Tube part** the same "
@@ -9368,7 +9413,7 @@ msgid ""
 "port\": it needs none."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:196
+#: src/how-to/fluid-workspace.md:206
 msgid ""
 "**Propose fittings…** in the table's tool line puts a fitting on every open "
 "end of the marked tubes, or of every tube when none is marked. Its preview "
@@ -9376,24 +9421,24 @@ msgid ""
 "**Apply** sets them all in one step."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:199
+#: src/how-to/fluid-workspace.md:209
 msgid ""
 "To print the tube list, choose **Output ▸ Report block…** and the report "
 "**Tube list**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:201
+#: src/how-to/fluid-workspace.md:211
 msgid "Air and force"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:203
+#: src/how-to/fluid-workspace.md:213
 msgid ""
 "A cylinder's force and air come from its part's sizes (piston diameter, rod "
 "diameter, stroke) and the pressure of the medium that reaches its ports, so "
 "give the air supply its medium first (see [The medium](#the-medium))."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:206
+#: src/how-to/fluid-workspace.md:216
 msgid ""
 "Choose **Actuators** on the Fluid tab (the Actuator table). Each cylinder "
 "reads its force advancing; **Columns** adds its pressure and the air of one "
@@ -9402,7 +9447,7 @@ msgid ""
 "Edit part…**, which opens Parts at the size it lacks."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:210
+#: src/how-to/fluid-workspace.md:220
 msgid ""
 "Type the **Cycles/min** and the **Load N** it moves, or type them in the "
 "cylinder's Properties, group **Duty**, with its **Speed**. **Air/min** "
@@ -9411,7 +9456,7 @@ msgid ""
 "icon in the column **Valve flow** (under **Columns**)."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:214
+#: src/how-to/fluid-workspace.md:224
 msgid ""
 "Choose **Fluid ▸ Lists ▸ Air consumption** (or the arrow of **Actuators** on "
 "the Fluid tab): per supply its cylinders, the leakage allowance and each "
@@ -9419,19 +9464,19 @@ msgid ""
 "flow. The checks EW-FL-018 to EW-FL-020 say the same in Messages."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:217
+#: src/how-to/fluid-workspace.md:227
 msgid ""
 "**Fluid ▸ Fluid settings…** sets the **Leakage allowance** (10 % while "
 "empty) and **Warn above load share** (70 %)."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:218
+#: src/how-to/fluid-workspace.md:228
 msgid ""
 "To print it, choose **Output ▸ Report block…** and the report **Air "
 "consumption**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:220
+#: src/how-to/fluid-workspace.md:230
 msgid ""
 "The panels are described in the [panel "
 "reference](../reference/window/panels.md): Fluid, Tube table, Medium table, "
@@ -10642,7 +10687,7 @@ msgstr ""
 "Staat er geen pagina open, dan toont Eigenschappen het project. Zie "
 "[Eigenschappen](panels.md#properties)."
 
-#: src/reference/window/command-bar.md:17 src/reference/window/panels.md:223
+#: src/reference/window/command-bar.md:17 src/reference/window/panels.md:227
 msgid "Project structure"
 msgstr "Projectstructuur"
 
@@ -10695,7 +10740,7 @@ msgid ""
 "layout](../../how-to/panel-layout.md#add-the-enclosure)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:36 src/reference/window/panels.md:252
+#: src/reference/window/command-bar.md:36 src/reference/window/panels.md:256
 msgid "Parts"
 msgstr ""
 
@@ -11299,7 +11344,7 @@ msgid ""
 "the tube list](../../how-to/fluid-workspace.md#tubes-and-the-tube-list)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:327 src/reference/window/panels.md:199
+#: src/reference/window/command-bar.md:327 src/reference/window/panels.md:203
 msgid "Actuator table"
 msgstr ""
 
@@ -11311,7 +11356,7 @@ msgid ""
 "offers Air consumption."
 msgstr ""
 
-#: src/reference/window/command-bar.md:332 src/reference/window/panels.md:187
+#: src/reference/window/command-bar.md:332 src/reference/window/panels.md:189
 msgid "Air consumption"
 msgstr ""
 
@@ -12393,13 +12438,24 @@ msgstr ""
 msgid ""
 "The project's media, one row per medium, with the ports that feed it, its "
 "pressure, quality, the devices it reaches, its default tube and "
-"**Consumption Nl/min**, the air its supply's cylinders take. With a row "
-"selected, **Highlight** (`Ctrl+Shift+H`) marks the medium's zones on the "
-"page in a colour and a hatch pattern; **Check ▸ Clear highlights** removes "
-"them."
+"**Consumption Nl/min**, the air its supply's cylinders take. The medium's "
+"name, its pressure and its default tube (a tube part, chosen from the cell's "
+"list) are set in their cells, and its **Kind** in the column that "
+"**Columns** offers. With a row selected, **Highlight** (`Ctrl+Shift+H`) "
+"marks the medium's zones on the page in a colour and a hatch pattern; "
+"**Check ▸ Clear highlights** removes them."
 msgstr ""
+"De media van het project, één rij per medium, met de poorten die het voeden, "
+"zijn druk, kwaliteit, de apparaten die het bereikt, zijn standaardslang en "
+"**Verbruik Nl/min**, de lucht die de cilinders van zijn voeding verbruiken. "
+"De naam van het medium, zijn druk en zijn standaardslang (een slangartikel, "
+"gekozen uit de lijst van de cel) stelt u in hun cellen in, en zijn **Soort** "
+"in de kolom die **Kolommen** aanbiedt. Met een rij geselecteerd geeft "
+"**Markeren** (`Ctrl+Shift+H`) de zones van het medium op de pagina aan met "
+"een kleur en een arceringspatroon; **Controle ▸ Markeringen wissen** haalt "
+"ze weg."
 
-#: src/reference/window/panels.md:189
+#: src/reference/window/panels.md:191
 msgid ""
 "The air each supply gives, in the bottom dock of the [Fluid "
 "workspace](../../how-to/fluid-workspace.md), from **Fluid ▸ Lists ▸ Air "
@@ -12408,16 +12464,19 @@ msgid ""
 "from), its cylinders with their part, pressure, cycles per minute and air, "
 "the **Leakage** row (the allowance of Fluid settings…; `Enter` opens it) and "
 "its service units with the air each passes and its share of the unit's "
-"nominal flow, in the warning colour above 100 %. **No medium** lists the "
-"cylinders no medium reaches; the last row, **All supplies**, is the total of "
-"the supplies. A cylinder its part gives no sizes for is listed, not counted: "
-"**Edit part…** in its Note opens Parts at the size it lacks. The rows keep "
-"the order of the report; nothing is typed here. Under the grid stands the "
-"first of the notes, all of them in its tooltip. **Output ▸ Report block…** "
-"prints it as the report **Air consumption**."
+"nominal flow, in the warning colour above 100 %. Behind a regulator that has "
+"a medium of its own at its outlet the cylinders stand under that medium: the "
+"supply in front of it says so in a row, such as **Counted in Clamping air**, "
+"with the air it passes on. **No medium** lists the cylinders no medium "
+"reaches; the last row, **All supplies**, is the total of the supplies. A "
+"cylinder its part gives no sizes for is listed, not counted: **Edit part…** "
+"in its Note opens Parts at the size it lacks. The rows keep the order of the "
+"report; nothing is typed here. Under the grid stands the first of the notes, "
+"all of them in its tooltip. **Output ▸ Report block…** prints it as the "
+"report **Air consumption**."
 msgstr ""
 
-#: src/reference/window/panels.md:201
+#: src/reference/window/panels.md:205
 msgid ""
 "The project's cylinders, grippers and drives, one row per actuator, in the "
 "bottom dock of the [Fluid workspace](../../how-to/fluid-workspace.md): its "
@@ -12440,29 +12499,29 @@ msgid ""
 "pointer) and **Unplug**."
 msgstr ""
 
-#: src/reference/window/panels.md:214
+#: src/reference/window/panels.md:218
 msgid "Potentials"
 msgstr ""
 
-#: src/reference/window/panels.md:216
+#: src/reference/window/panels.md:220
 msgid ""
 "The potentials with their definitions and members. See [Define a supply "
 "potential](../../how-to/define-supply-potential.md)."
 msgstr ""
 
-#: src/reference/window/panels.md:219 src/reference/window/things.md:71
+#: src/reference/window/panels.md:223 src/reference/window/things.md:71
 msgid "Interruption points"
 msgstr ""
 
-#: src/reference/window/panels.md:221
+#: src/reference/window/panels.md:225
 msgid "The interruption points grouped by name, with their partners."
 msgstr ""
 
-#: src/reference/window/panels.md:225
+#: src/reference/window/panels.md:229
 msgid "<a id=\"structure-identifiers\"></a>"
 msgstr "<a id=\"structure-identifiers\"></a>"
 
-#: src/reference/window/panels.md:227
+#: src/reference/window/panels.md:231
 msgid ""
 "The project's functions (`=`) and locations (`+`), and the other aspects of "
 "the structure when they hold something or **More aspects** is on. It is the "
@@ -12485,7 +12544,7 @@ msgstr ""
 "knooppunt zelf hebben (gemarkeerd als **overschreven** waar hun sectie een "
 "ander geeft)."
 
-#: src/reference/window/panels.md:234
+#: src/reference/window/panels.md:238
 msgid ""
 "**+ Function (=)** and **+ Location (+)** make a node; a new node comes "
 "last. A right click on a node offers New child node…, **Move up** and **Move "
@@ -12509,7 +12568,7 @@ msgstr ""
 "om het een wortel te maken, en een paneellayout naar een andere locatie om "
 "hem daarheen te verplaatsen."
 
-#: src/reference/window/panels.md:241
+#: src/reference/window/panels.md:245
 msgid ""
 "A section gives its pages a function and a location: drag the section onto a "
 "node, or choose them in its form. A page takes its section's unless it has "
@@ -12535,7 +12594,7 @@ msgstr ""
 "een sectie die een knooppunt geeft. Een pagina bewaart alleen wat van haar "
 "sectie afwijkt, dus als de sectie verandert, volgen haar pagina's."
 
-#: src/reference/window/panels.md:249
+#: src/reference/window/panels.md:253
 msgid ""
 "A copy of pages keeps the function and location its pages stand in; Copy "
 "pages… offers to replace one of them. See [Copy "
@@ -12545,7 +12604,7 @@ msgstr ""
 "staan; Pagina's kopiëren… biedt aan er een te vervangen. Zie [Pagina's "
 "kopiëren…](command-bar.md#copy-pages)."
 
-#: src/reference/window/panels.md:254
+#: src/reference/window/panels.md:258
 msgid ""
 "The parts the project uses, with their devices. The line at its head says "
 "that parts are made, changed and kept in the Parts place, with **Open "
@@ -12556,40 +12615,40 @@ msgstr ""
 "Artikelen, met **Artikelen openen**. Zie [Artikelen "
 "kiezen](../../how-to/choose-parts.md)."
 
-#: src/reference/window/panels.md:257
+#: src/reference/window/panels.md:261
 msgid "Report blocks"
 msgstr ""
 
-#: src/reference/window/panels.md:259
+#: src/reference/window/panels.md:263
 msgid ""
 "The report blocks: the generated pages such as the terminal diagram, the "
 "cable list and the parts list. See [Reports and "
 "PDF](../../tutorials/reports-and-pdf.md)."
 msgstr ""
 
-#: src/reference/window/panels.md:262
+#: src/reference/window/panels.md:266
 msgid "Unplaced devices"
 msgstr ""
 
-#: src/reference/window/panels.md:264
+#: src/reference/window/panels.md:268
 msgid ""
 "The devices of each layout space that have no place on a rail or the plate "
 "yet."
 msgstr ""
 
-#: src/reference/window/panels.md:266
+#: src/reference/window/panels.md:270
 msgid "Macros"
 msgstr ""
 
-#: src/reference/window/panels.md:268
+#: src/reference/window/panels.md:272
 msgid "The macros of every library tier and of the project."
 msgstr ""
 
-#: src/reference/window/panels.md:270
+#: src/reference/window/panels.md:274
 msgid "Libraries"
 msgstr ""
 
-#: src/reference/window/panels.md:272
+#: src/reference/window/panels.md:276
 msgid ""
 "The installed libraries and the project's library copies with their state. "
 "The line at its head says that parts are made, changed and kept in the Parts "
@@ -12599,11 +12658,11 @@ msgstr ""
 "hun toestand. De regel bovenaan zegt dat artikelen worden gemaakt, gewijzigd "
 "en bewaard op de plek Artikelen, met **Artikelen openen**."
 
-#: src/reference/window/panels.md:275
+#: src/reference/window/panels.md:279
 msgid "Messages"
 msgstr ""
 
-#: src/reference/window/panels.md:277
+#: src/reference/window/panels.md:281
 msgid ""
 "The findings of the project's checks, by severity and rule. Check ▸ Next "
 "finding and Check ▸ Previous finding walk them; `F1` on a finding opens its "
