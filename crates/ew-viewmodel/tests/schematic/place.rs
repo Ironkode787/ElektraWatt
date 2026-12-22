@@ -635,9 +635,7 @@ fn the_place_label_names_a_strip_without_a_tag_in_words() {
     assert!(!strip.contains('?'), "{tag}");
     let after = labels(&s);
     assert!(
-        after
-            .iter()
-            .any(|l| *l == format!("terminal 1 on {strip} (new)")),
+        after.iter().any(|l| *l == format!("terminal 1 on {strip} (new)")),
         "{after:?}"
     );
     done(&mut s, "view.language", json!({"value": "nl"}));
@@ -645,8 +643,7 @@ fn the_place_label_names_a_strip_without_a_tag_in_words() {
     done(&mut s, "canvas.dwell", json!({"ms": 80}));
     let nl = labels(&s);
     assert!(
-        nl.iter()
-            .any(|l| *l == format!("klem 1 op {strip} (nieuw)")),
+        nl.iter().any(|l| *l == format!("klem 1 op {strip} (nieuw)")),
         "{nl:?}"
     );
     done(&mut s, "view.language", json!({"value": "en"}));
@@ -677,9 +674,7 @@ fn a_terminal_joins_strip_x1031_with_its_tag_predicted_and_the_designation_advan
     let g = ghost(&s);
     assert_eq!(g["target"], "terminal");
     assert!(
-        s.tool_overlay()
-            .labels()
-            .any(|l| l == "terminal 30 on -X1031"),
+        s.tool_overlay().labels().any(|l| l == "terminal 30 on -X1031"),
         "{:?}",
         s.tool_overlay()
     );

@@ -1165,7 +1165,11 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
     ));
     // Plugged, it has its input: the Electrical symbol row goes.
     let sheet = s.property_sheet(&[b1.as_uuid()]);
-    let mut keys = sheet.sections.iter().flat_map(|x| &x.rows).map(|r| r.key.as_str());
+    let mut keys = sheet
+        .sections
+        .iter()
+        .flat_map(|x| &x.rows)
+        .map(|r| r.key.as_str());
     assert!(!keys.any(|k| k == "device/derived.sensor_draw"));
     assert_eq!(
         s.plug_into_station(&[b1.as_uuid()], first.station)
@@ -1787,12 +1791,18 @@ fn a_valve_terminals_waiting_sensors_plug_in_one_step() {
     add(&mut s, &cylinders, json!(["retracted", "extended"]));
     let terminal = device(&s, "-201K1").as_uuid();
     let sensor_of = |s: &Session, cylinder: &str, at: usize| {
-        let sensors = s.actuator_sensors(device(s, cylinder).as_uuid()).expect("an actuator");
+        let sensors = s
+            .actuator_sensors(device(s, cylinder).as_uuid())
+            .expect("an actuator");
         sensors[at].clone()
     };
     let one = sensor_of(&s, "-201M1", 0);
     let input = s.sensor_inputs(one.sensor)[0].channel.to_string();
-    run(&mut s, "sensor.connect", json!({"sensors": [{"sensor": one.sensor.to_string(), "input": input}]}));
+    run(
+        &mut s,
+        "sensor.connect",
+        json!({"sensors": [{"sensor": one.sensor.to_string(), "input": input}]}),
+    );
 
     let (cmd, pairs) = s.plug_terminal(terminal).expect("they fit");
     let waiting: Vec<String> = [("-201M1", 1), ("-201M2", 0), ("-201M2", 1)]
@@ -1800,12 +1810,20 @@ fn a_valve_terminals_waiting_sensors_plug_in_one_step() {
         .map(|(c, at)| sensor_of(&s, c, *at).tag)
         .collect();
     let plugged: Vec<&String> = pairs.iter().map(|(tag, _)| tag).collect();
-    assert_eq!(plugged, waiting.iter().collect::<Vec<_>>(), "in the order of the valve positions");
+    assert_eq!(
+        plugged,
+        waiting.iter().collect::<Vec<_>>(),
+        "in the order of the valve positions"
+    );
     let preview = s.preview(&cmd).expect("previews");
     s.commit(preview).expect("applies");
     for c in ["-201M1", "-201M2"] {
         for at in [0, 1] {
-            assert_ne!(sensor_of(&s, c, at).connection, ew_api::output::SensorConnection::None, "{c}");
+            assert_ne!(
+                sensor_of(&s, c, at).connection,
+                ew_api::output::SensorConnection::None,
+                "{c}"
+            );
         }
     }
     let none = s.plug_terminal(terminal).expect_err("none waits").english();
@@ -1815,7 +1833,10 @@ fn a_valve_terminals_waiting_sensors_plug_in_one_step() {
     let mut s = sample();
     let cylinders = [device(&s, "-201M1")];
     add(&mut s, &cylinders, json!(["retracted", "extended"]));
-    let why = s.plug_terminal(device(&s, "-201K1").as_uuid()).expect_err("too few").english();
+    let why = s
+        .plug_terminal(device(&s, "-201K1").as_uuid())
+        .expect_err("too few")
+        .english();
     assert_eq!(
         why,
         "-201K1 has too few free inputs (free: 0, sensors waiting: 2, left without one: 2). Add an input module to \

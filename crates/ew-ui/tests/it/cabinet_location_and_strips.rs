@@ -163,7 +163,12 @@ fn a_parts_list_that_runs_on_says_where() {
         Outcome::Done
     );
     d.settle();
-    let next = d.labels().into_iter().rfind(|(l, _)| l == "Next page").expect("the button").1;
+    let next = d
+        .labels()
+        .into_iter()
+        .rfind(|(l, _)| l == "Next page")
+        .expect("the button")
+        .1;
     for _ in 0..2 {
         d.input(&crate::relays_paste_and_ip_wires::click(next));
         d.settle();

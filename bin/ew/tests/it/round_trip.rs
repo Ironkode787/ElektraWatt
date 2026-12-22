@@ -821,7 +821,8 @@ fn every_table_navigator_exports_and_the_others_are_refused() {
     assert_eq!(o.status.code(), Some(2));
     let said = stderr(&o);
     assert!(
-        said.starts_with("error: unknown navigator `messages` (the table navigators are: pages, ") && said.ends_with(usage),
+        said.starts_with("error: unknown navigator `messages` (the table navigators are: pages, ")
+            && said.ends_with(usage),
         "{said}"
     );
     let o = t.ew(&args([

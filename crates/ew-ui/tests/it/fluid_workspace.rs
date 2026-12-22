@@ -148,7 +148,11 @@ fn the_fluid_workspace_lists_valves_lines_and_tubes_and_edits_a_length() {
     let lengths: Vec<String> = {
         let nav = h.state().shell().nav(NavKind::Tubes).expect("the tube table");
         let table = nav.table().expect("its rows");
-        let at = table.columns.iter().position(|c| c.key == "length").expect("Length");
+        let at = table
+            .columns
+            .iter()
+            .position(|c| c.key == "length")
+            .expect("Length");
         nav.visible()
             .iter()
             .take(2)
@@ -674,6 +678,9 @@ fn the_fluid_table_opens_wide_enough_for_a_tubes_columns() {
             .filter(|t| t.galley.text() == header && t.pos.x < canvas)
             .map(|t| t.pos.x + t.galley.size().x)
             .fold(0.0, f32::max);
-        assert!(right > 0.0, "{header} is not on screen beside the page (canvas at {canvas})");
+        assert!(
+            right > 0.0,
+            "{header} is not on screen beside the page (canvas at {canvas})"
+        );
     }
 }

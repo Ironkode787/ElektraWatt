@@ -399,8 +399,14 @@ fn a_push_in_port_says_in_its_fitting_cell_that_it_needs_none() {
     let (from, to) = (ends("from"), ends("to"));
     let (a, b) = (ends("fitting_a"), ends("fitting_b"));
     let rows: Vec<(&String, &String)> = from.iter().zip(&a).chain(to.iter().zip(&b)).collect();
-    assert!(rows.iter().any(|(_, f)| *f == "push-in port"), "the bulkhead fittings' ends say it");
-    assert!(rows.iter().any(|(_, f)| f.starts_with("EW-")), "a fitted end keeps its number");
+    assert!(
+        rows.iter().any(|(_, f)| *f == "push-in port"),
+        "the bulkhead fittings' ends say it"
+    );
+    assert!(
+        rows.iter().any(|(_, f)| f.starts_with("EW-")),
+        "a fitted end keeps its number"
+    );
     let blank: Vec<_> = rows.iter().filter(|(e, f)| f.is_empty() && *e != "tee").collect();
     assert!(blank.is_empty(), "an end at a port is never blank: {blank:?}");
 }

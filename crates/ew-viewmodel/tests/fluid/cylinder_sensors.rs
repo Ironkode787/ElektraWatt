@@ -181,7 +181,11 @@ fn sensors_are_plugged_drawn_one_after_another_and_plugged_in_instead() {
         .iter()
         .flat_map(|x| x.rows.iter().map(|r| r.key.clone()))
         .collect();
-    let at = |key: &str| keys.iter().position(|k| k == key).unwrap_or_else(|| panic!("{key}: {keys:?}"));
+    let at = |key: &str| {
+        keys.iter()
+            .position(|k| k == key)
+            .unwrap_or_else(|| panic!("{key}: {keys:?}"))
+    };
     assert!(at("device/derived.sensor_draw") < at("device/derived.sensor_input"));
     select(&mut s, "-201M1");
     // A sensor row's entries, Go to (where its input or its symbol is drawn) left out.
@@ -291,7 +295,9 @@ fn the_actuator_table_offers_its_sensors_and_delete_takes_the_marks() {
     done(&mut s, "preview.apply", json!({}));
     select(&mut s, "-201M1");
     assert!(
-        sensors(&s).iter().all(|(words, _)| words.contains("(plugged into ")),
+        sensors(&s)
+            .iter()
+            .all(|(words, _)| words.contains("(plugged into ")),
         "{:?}",
         sensors(&s)
     );

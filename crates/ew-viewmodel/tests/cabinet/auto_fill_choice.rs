@@ -85,7 +85,10 @@ fn the_form_ticks_the_cabinets_devices_and_leaves_the_field_unticked() {
     // With devices to tick the dialog says which are ticked, and Fill can be pressed.
     let spec = ew_viewmodel::dialogs::spec(&Dialog::Form(form.clone()), &s);
     let ticked = ew_viewmodel::strings::text(ew_viewmodel::key!("auto-fill-devices-all"));
-    assert_eq!((spec.body.as_slice(), spec.primary.disabled), (&[ticked.to_owned()][..], None));
+    assert_eq!(
+        (spec.body.as_slice(), spec.primary.disabled),
+        (&[ticked.to_owned()][..], None)
+    );
     let table = form.table.expect("the devices with their ticks");
     let tick = |tag: &str| {
         table

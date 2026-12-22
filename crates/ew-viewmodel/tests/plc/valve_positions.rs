@@ -463,7 +463,9 @@ fn placing_a_terminal_asks_its_count() {
     done(&mut s, "select.set", json!({"ids": [terminal.to_string()]}));
     let words = failed(&mut s, "fluid.positions", json!({"text": "12"}));
     assert!(
-        words.ends_with(" is placed: change its positions at the head of its station view (Positions… on its menu)."),
+        words.ends_with(
+            " is placed: change its positions at the head of its station view (Positions… on its menu)."
+        ),
         "{words}"
     );
     done(&mut s, "select.set", json!({"ids": []}));

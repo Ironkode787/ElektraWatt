@@ -204,12 +204,20 @@ fn the_cut_list_says_at_its_head_what_a_tubes_piece_holds() {
     let mut s = common::sample();
     for kind in ["cut_list", "tube_cut_list"] {
         let cut = lines(&s, kind);
-        assert!(cut.iter().any(|l| l.contains("a cut allowance of 15 mm at each end")), "{cut:#?}");
+        assert!(
+            cut.iter()
+                .any(|l| l.contains("a cut allowance of 15 mm at each end")),
+            "{cut:#?}"
+        );
     }
     // Without an allowance a piece is the tube's length, and nothing says more.
     let mut fluid = serde_json::to_value(&s.query().project().settings.fluid).unwrap();
     fluid.as_object_mut().unwrap().remove("cut_allowance");
-    run(&mut s, "project.settings.set", json!({"member": "fluid", "value": fluid}));
+    run(
+        &mut s,
+        "project.settings.set",
+        json!({"member": "fluid", "value": fluid}),
+    );
     let cut = lines(&s, "cut_list");
     assert!(!cut.iter().any(|l| l.contains("cut allowance")), "{cut:#?}");
 }
@@ -220,31 +228,60 @@ fn the_cut_list_says_at_its_head_what_a_tubes_piece_holds() {
 fn a_list_of_the_cabinets_share_says_what_it_leaves_out() {
     let mut s = common::sample();
     let said = [
-        ("cut_list", "Wires and tubes with an end outside the cabinet are cut on site"),
-        ("tube_cut_list", "Tubes with an end outside the cabinet are cut on site"),
-        ("consumables", "Wires with an end outside the cabinet are laid on site"),
-        ("order_list", "Wires with an end outside the cabinet are laid on site"),
+        (
+            "cut_list",
+            "Wires and tubes with an end outside the cabinet are cut on site",
+        ),
+        (
+            "tube_cut_list",
+            "Tubes with an end outside the cabinet are cut on site",
+        ),
+        (
+            "consumables",
+            "Wires with an end outside the cabinet are laid on site",
+        ),
+        (
+            "order_list",
+            "Wires with an end outside the cabinet are laid on site",
+        ),
     ];
     for (kind, words) in said {
         let out = lines(&s, kind);
         assert!(out[1].contains(words), "{kind}: {out:#?}");
     }
-    let tubes = |s: &Session| lines(s, "tube_cut_list").iter().filter(|l| l.starts_with("data,")).count();
+    let tubes = |s: &Session| {
+        lines(s, "tube_cut_list")
+            .iter()
+            .filter(|l| l.starts_with("data,"))
+            .count()
+    };
     let of_the_cabinet = tubes(&s);
     // With the field's location merged into the cabinet's nothing is outside it: every tube is listed and nothing says
     // otherwise.
     let location = |code: &str| {
         let q = s.query();
-        let node = q.table::<ew_schema::StructureNode>().iter().find(|(_, n)| n.code.as_str() == code);
-        node.unwrap_or_else(|| panic!("the sample's {code}")).0.as_uuid().to_string()
+        let node = q
+            .table::<ew_schema::StructureNode>()
+            .iter()
+            .find(|(_, n)| n.code.as_str() == code);
+        node.unwrap_or_else(|| panic!("the sample's {code}"))
+            .0
+            .as_uuid()
+            .to_string()
     };
     let merge = json!({ "from": location("FLD"), "into": location("CAB") });
     run(&mut s, "structure.merge_nodes", merge);
     for (kind, _) in said {
         let out = lines(&s, kind);
-        assert!(!out.iter().any(|l| l.contains("outside the cabinet")), "{kind}: {out:#?}");
+        assert!(
+            !out.iter().any(|l| l.contains("outside the cabinet")),
+            "{kind}: {out:#?}"
+        );
     }
-    assert!(tubes(&s) > of_the_cabinet, "the field's tubes are on the list again");
+    assert!(
+        tubes(&s) > of_the_cabinet,
+        "the field's tubes are on the list again"
+    );
 }
 
 /// A `tube_cut_list` block lists the cut list's Tubes group with the cut list's columns; Report block… offers the three
@@ -263,7 +300,10 @@ fn the_tube_cut_list_is_the_cut_lists_tubes_group() {
     let old = lines(&s, "tube_cut_list");
     assert_eq!(old[0], cut[0], "the cut list's columns");
     // Past its head.
-    let rows: Vec<&String> = old[1..].iter().skip_while(|l| l.starts_with("heading,")).collect();
+    let rows: Vec<&String> = old[1..]
+        .iter()
+        .skip_while(|l| l.starts_with("heading,"))
+        .collect();
     assert_eq!(rows, tubes.iter().collect::<Vec<_>>());
     let offered = page_report_kinds();
     assert!(!offered.contains(&"tube_cut_list"), "{offered:?}");

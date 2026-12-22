@@ -921,7 +921,9 @@ fn a_wider_bracket_of_the_following_strip_that_does_not_fit_is_said() {
     };
     assert_eq!(
         messages(&wider(87.2), "EW-LAY-010"),
-        ["The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1031 on rail 2; move +J-E-2416-X1032 along rail 2 or to another rail, then Route."]
+        [
+            "The end bracket before +J-E-2416-X1032 overlaps +J-E-2416-X1031 on rail 2; move +J-E-2416-X1032 along rail 2 or to another rail, then Route."
+        ]
     );
     assert_eq!(messages(&wider(97.2), "EW-LAY-010"), Vec::<String>::new());
 }

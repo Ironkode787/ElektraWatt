@@ -1097,17 +1097,28 @@ fn every_table_on_show_writes_its_rows() {
             json!({"path": text(&path), "preset": "excel-en"}),
         );
         let bytes = std::fs::read(&path).unwrap();
-        let sheet = ew_api::output::sheet::read_sheet(&bytes, ew_api::catalog::SourceFormat::Csv, None, &limits).unwrap();
+        let sheet =
+            ew_api::output::sheet::read_sheet(&bytes, ew_api::catalog::SourceFormat::Csv, None, &limits)
+                .unwrap();
         let shown = {
             let n = s.nav(kind).unwrap_or_else(|| panic!("{word}"));
             let t = n.table().unwrap_or_else(|| panic!("{word}"));
-            n.visible().iter().filter(|r| t.nodes[r.node as usize].table_row).count()
+            n.visible()
+                .iter()
+                .filter(|r| t.nodes[r.node as usize].table_row)
+                .count()
         };
         assert_eq!(sheet.rows.len(), shown, "{word}");
         // The sample holds rows for these.
         if matches!(
             kind,
-            NavKind::PlcGrid | NavKind::Bus | NavKind::Fluid | NavKind::Tubes | NavKind::Media | NavKind::Air | NavKind::Actuators
+            NavKind::PlcGrid
+                | NavKind::Bus
+                | NavKind::Fluid
+                | NavKind::Tubes
+                | NavKind::Media
+                | NavKind::Air
+                | NavKind::Actuators
         ) {
             assert!(shown > 0, "{word}");
         }
