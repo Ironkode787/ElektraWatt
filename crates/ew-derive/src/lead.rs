@@ -80,7 +80,7 @@ pub fn last_lead(q: &Q, device: Id<Device>) -> Option<Id<Device>> {
     let part = |d: Id<Device>| Some(q.devices().get(d)?.own_part()?.part.copy);
     let own = part(device)?;
     (q.get::<LeadDevices>(()).iter())
-        .filter(|(_, d)| **d != device && part(**d) == Some(own))
+        .filter(|(c, d)| **d != device && part(**d) == Some(own) && pre_assembled(q, **c))
         .map(|(cable, _)| *cable)
         .max_by_key(|c| ew_mltext::natural_key(&crate::short_tag(q, *c)))
 }
@@ -94,20 +94,27 @@ pub fn core_colour(code: &str) -> Option<ColourSpec> {
     }
 }
 
-/// The device the pre-assembled cable `cable` belongs to (a sensor and its lead): the one device, no terminal, at which
-/// all its connected cores end; of two such, the one outside the cabinet the other stands in. `None` for one that
-/// belongs to none, and for a cable that is not pre-assembled.
-pub fn lead_device(q: &Q, cable: Id<Device>) -> Option<Id<Device>> {
+/// The device whose lead `cable` is by its wiring, pre-assembled or not: the one device, no terminal, at which all its
+/// connected cores end; of two such, the one outside the cabinet the other stands in. `None` where there is none.
+pub fn wired_as_lead_of(q: &Q, cable: Id<Device>) -> Option<Id<Device>> {
     q.get::<LeadDevices>(()).get(&cable).copied()
+}
+
+/// The device the pre-assembled cable `cable` belongs to (a sensor and its lead, [`wired_as_lead_of`]). `None` for one
+/// that belongs to none, and for a cable that is not pre-assembled.
+pub fn lead_device(q: &Q, cable: Id<Device>) -> Option<Id<Device>> {
+    wired_as_lead_of(q, cable).filter(|_| pre_assembled(q, cable))
 }
 
 /// Whether a pre-assembled cable with a part of its own belongs to `device`: that cable is ordered as itself, so the
 /// cable among the accessories of the device's part is not counted beside it (doc 08 §7.3 rule 3). A lead without a part
 /// is that accessory.
 pub(crate) fn has_ordered_lead(q: &Q, device: Id<Device>) -> bool {
-    q.get::<LeadDevices>(())
-        .iter()
-        .any(|(cable, d)| *d == device && q.devices().get(*cable).is_some_and(|c| c.own_part().is_some()))
+    q.get::<LeadDevices>(()).iter().any(|(cable, d)| {
+        *d == device
+            && pre_assembled(q, *cable)
+            && q.devices().get(*cable).is_some_and(|c| c.own_part().is_some())
+    })
 }
 
 /// The device that brings `cable`, a pre-assembled cable without a part of its own, with it (doc 08 §7.3 rule 3): the one
@@ -127,7 +134,7 @@ pub(crate) fn makers_end(q: &Q, cable: Id<Device>, end: &WireEnd) -> bool {
             .is_some_and(|d| q.functions().get(end.cp.function).and_then(|f| f.device) == Some(d))
 }
 
-/// `lead_devices()`: the device of every pre-assembled cable that belongs to one ([`lead_device`]).
+/// `lead_devices()`: the device of every cable wired as the lead of one ([`wired_as_lead_of`]).
 #[derive(Debug)]
 pub struct LeadDevices;
 
@@ -141,8 +148,8 @@ impl Query for LeadDevices {
         let cables: BTreeSet<Id<Device>> = q
             .devices()
             .iter()
+            .filter(|(_, d)| d.aspects.cable.is_some())
             .map(|(id, _)| id)
-            .filter(|id| pre_assembled(q, *id))
             .collect();
         if cables.is_empty() {
             return Arc::default();

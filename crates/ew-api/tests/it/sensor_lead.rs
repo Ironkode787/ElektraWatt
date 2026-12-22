@@ -543,6 +543,46 @@ fn a_lead_without_a_part_comes_with_its_sensor() {
     assert_eq!(findings(&s, "EW-CORE-041", "-101W1").len(), 1);
 }
 
+/// Doc 08 §7.3 rule 3: a cable without a part wired as a sensor's own lead may come with that sensor, so EW-CORE-041 names
+/// both ways out, a part and the tick, and its fix opens the Cable form on the cores; ticked there, nothing is asked.
+#[test]
+fn a_cable_wired_as_a_lead_is_asked_for_its_part_or_its_tick() {
+    let (mut s, [b1, b2]) = sample();
+    let cable = cable_of(&mut s, b1, 2_000_000_000);
+    assert_eq!(ew_derive::lead_device(&s.query(), cable), None, "not ticked");
+    let of = |s: &Session, d: Id<Device>| {
+        let run = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+        let found = (run.findings.iter())
+            .find(|f| f.rule == "EW-CORE-041" && f.targets.iter().any(|t| t.id.as_uuid() == d.as_uuid()))
+            .expect("asked for a part");
+        let words = ["en-GB", "nl-NL"].map(|l| ew_checks::messages::render(found, l));
+        (words, found.fix.clone())
+    };
+    let (words, fix) = of(&s, cable);
+    assert!(
+        words[0].ends_with(
+            "Choose one in its Properties (Part), or, if the cable comes with +FLD-201B1, tick Pre-assembled."
+        ),
+        "{words:?}"
+    );
+    assert!(
+        words[1].ends_with("(Artikel), of vink Voorgemonteerd aan als de kabel bij +FLD-201B1 hoort."),
+        "{words:?}"
+    );
+    let fix = fix.expect("the form offered");
+    let mut named: Vec<ew_ids::Uuid> =
+        serde_json::from_value(fix.params["wires"].clone()).expect("the wires");
+    named.sort();
+    let mut lead = uuids(&wires(&s, b1));
+    lead.sort();
+    assert_eq!((fix.command.as_str(), named), ("cable.from_wires", lead));
+    // Not ticked, it is no lead a person made: the next sensor of the part is proposed nothing from it.
+    assert_eq!(ew_derive::last_lead(&s.query(), b2), None);
+    set(&mut s, cable, "cable.pre_assembled", json!(true));
+    assert_eq!(ew_derive::last_lead(&s.query(), b2), Some(cable));
+    assert_eq!(findings(&s, "EW-CORE-041", "-201B1"), Vec::<String>::new());
+}
+
 /// Rule 3 of doc 08 §7.3 and doc 07 §2.5: the connecting cable of a sensor part of one's own is counted once, for a
 /// plugged sensor with the sensor, for a wired one with a lead without a part as that lead, and with a lead that has a
 /// part as the lead alone. How the signal gets to the input names the cable (doc 11 §8.2). A part without one brings

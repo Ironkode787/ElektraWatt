@@ -288,7 +288,9 @@ follows from it:
    and where a list prints a cable's part it says "comes with -201B1" ("hoort bij -201B1"). **With a part** it is
    ordered as one: the parts list counts it, and the cable among the accessories of its device's part is not counted
    beside it ([07](07-concepts.md) §2.5). One without a part that belongs to no device is asked for its part, as any
-   cable is.
+   cable is. A cable without a part and without the tick, wired as rule 2 has it (`ew_derive::wired_as_lead_of`), may be
+   such a lead: EW-CORE-041 then names both ways out, a part, or the tick if the cable comes with that device, and its fix
+   opens the Cable form.
 4. **No gland is asked for it** unless a person chooses one ([12](12-placement-pages.md) §3.9).
 5. **Its colours are its maker's:** EW-POT-005 does not judge its cores. A sensor's blue is its 0 V (IEC 60947-5-2,
    verify), and no other core of the lead could take it.

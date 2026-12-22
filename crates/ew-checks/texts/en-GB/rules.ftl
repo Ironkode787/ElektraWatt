@@ -204,7 +204,10 @@ rule-ew-core-038 = { $cable } { $by ->
     .title = Pre-assembled cable from the reel
     .hint = For a cable from the reel, take the tick Pre-assembled off and type its length. For a cable whose maker made the ends, choose its own part, sold by the piece.
 
-rule-ew-core-041 = { $device } has no part, so the parts list cannot order it. Choose one in its Properties (Part).
+rule-ew-core-041 = { $device } has no part, so the parts list cannot order it. { $form ->
+        [lead] Choose one in its Properties (Part), or, if the cable comes with { $of }, tick Pre-assembled.
+       *[device] Choose one in its Properties (Part).
+    }
     .title = Device without part
     .hint = Open the message: the device's Properties open. Choose its part there (Part), from the library or a part of your own.
 

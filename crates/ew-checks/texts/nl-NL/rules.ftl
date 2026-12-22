@@ -205,7 +205,10 @@ rule-ew-core-038 = { $cable } { $by ->
     .title = Voorgemonteerde kabel van de haspel
     .hint = Zet voor een kabel van de haspel het vinkje Voorgemonteerd uit en typ zijn lengte. Kies voor een kabel waarvan de fabrikant de einden heeft gemaakt zijn eigen artikel, per stuk verkocht.
 
-rule-ew-core-041 = { $device } heeft geen artikel, dus de stuklijst kan het niet bestellen. Kies er een in zijn eigenschappen (Artikel).
+rule-ew-core-041 = { $device } heeft geen artikel, dus de stuklijst kan het niet bestellen. { $form ->
+        [lead] Kies er een in zijn eigenschappen (Artikel), of vink Voorgemonteerd aan als de kabel bij { $of } hoort.
+       *[device] Kies er een in zijn eigenschappen (Artikel).
+    }
     .title = Apparaat zonder artikel
     .hint = Open de melding: de eigenschappen van het apparaat openen. Kies daar zijn artikel (Artikel), uit de bibliotheek of een eigen artikel.
 

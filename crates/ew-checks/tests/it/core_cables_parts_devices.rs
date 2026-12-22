@@ -512,6 +512,49 @@ fn core041_reports_a_device_without_part() {
     );
 }
 
+/// EW-CORE-041 on a cable from a strip in a cabinet to one outside it, of one core and of two: no device's lead, so it is asked for its part in the
+/// words of any device, and no fix is offered (the lead's words and fix: `ew-api`, `sensor_lead`).
+#[test]
+fn core041_asks_a_cable_between_two_strips_for_its_part_alone() {
+    for cores in [1_u128, 2] {
+        let mut fx = Fx::base();
+        for (n, code) in [(CAB, "CAB"), (FLD, "FLD")] {
+            fx.push(json!({"$k": "structure_node", "id": us(n), "aspect": "location", "code": code}));
+        }
+        fx.push(json!({"$k": "layout_space", "id": us(0x910), "location": us(CAB)}));
+        fx.strip(0x100, 1).with("structure", json!({"location": us(CAB)}));
+        fx.strip(0x200, 2).with("structure", json!({"location": us(FLD)}));
+        fx.cable(0x6000, 9);
+        for i in 1..=cores {
+            let x = 20_000_000 * i as i64;
+            conductor(&mut fx, 0x6000 + i, 0x6000, &i.to_string(), &json!({}));
+            fx.drawn_terminal(0x100 + i, 0x100, &i.to_string(), 0x1000 + i, P1, [x, 40_000_000]);
+            fx.drawn_terminal(0x200 + i, 0x200, &i.to_string(), 0x1100 + i, P1, [x, 80_000_000]);
+            fx.rec_mut(&us(0x100 + i))["structure"] = json!({"location": us(CAB)});
+            fx.rec_mut(&us(0x200 + i))["structure"] = json!({"location": us(FLD)});
+            let core = json!({"kind": {"core": us(0x6000 + i)}});
+            fx.conn(0x2000 + i, P1, cp(0x1000 + i), cp(0x1100 + i), &core);
+        }
+        let m = fx.build();
+        let f = findings_of(&m, "EW-CORE-041");
+        let on_cable = f.iter().find(|f| targets(f) == [(Kind::Device, uid(0x6000))]);
+        let on_cable = on_cable.expect("the cable is asked for its part");
+        assert!(
+            on_cable
+                .message()
+                .ends_with("cannot order it. Choose one in its Properties (Part)."),
+            "{cores}: {}",
+            on_cable.message()
+        );
+        assert!(on_cable.fix.is_none(), "{cores}: {:?}", on_cable.fix);
+        let nl = ew_checks::render(on_cable, "nl-NL");
+        assert!(
+            nl.ends_with("niet bestellen. Kies er een in zijn eigenschappen (Artikel)."),
+            "{nl}"
+        );
+    }
+}
+
 /// EW-CORE-041 asks no part of an earth connection: a device drawn only with earth symbols, protective and functional
 /// earth alike, and given no part. A device with an earth symbol and another function is asked as before.
 #[test]

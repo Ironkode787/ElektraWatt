@@ -68,7 +68,9 @@ pub const DEVICE_WITHOUT_PART: RuleMeta = RuleMeta {
 /// such devices too. Left out: a strip (its terminals carry the parts), a PLC configuration device and a device without
 /// functions that is no cable (nothing is drawn or wired, so nothing is ordered), and an earth connection, a device
 /// drawn only with earth or ground symbols and given no part. A cable without a cable part is
-/// reported: its type is what is ordered; a pre-assembled one that belongs to a device comes with it and is not. One finding per device: target the device, no
+/// reported: its type is what is ordered; a pre-assembled one that belongs to a device comes with it and is not. One wired
+/// as a device's own lead (`ew_derive::wired_as_lead_of`) names both ways out, a part or the tick Pre-assembled, and its
+/// fix opens the Cable form. One finding per device: target the device, no
 /// discriminator, so the fingerprint holds only the device's ID (doc 15 §10.1: waiver W-1 survives a renumber).
 #[derive(Clone, Copy, Debug)]
 pub struct DeviceWithoutPart;
@@ -85,16 +87,25 @@ impl Rule for DeviceWithoutPart {
         if !lacks_part(q, device) {
             return Vec::new();
         }
-        let tag = full_tag(q, device, ew_derive::text::record_name(ew_schema::Kind::Device));
-        vec![
-            Finding::new(
-                &DEVICE_WITHOUT_PART,
-                [Target::new(Kind::Device, device)],
-                "",
-                tag.clone(),
-            )
-            .arg("device", tag),
-        ]
+        let name = |d| full_tag(q, d, ew_derive::text::record_name(ew_schema::Kind::Device));
+        let tag = name(device);
+        let mut finding = Finding::new(
+            &DEVICE_WITHOUT_PART,
+            [Target::new(Kind::Device, device)],
+            "",
+            tag.clone(),
+        )
+        .arg("device", tag);
+        // A cable wired as a device's own lead may come with that device: then the tick is the way out, not a part.
+        let lead_of = ew_derive::wired_as_lead_of(q, device);
+        finding = finding.arg("form", if lead_of.is_some() { "lead" } else { "device" });
+        if let Some(of) = lead_of {
+            finding = finding.arg("of", name(of));
+            if let Some(fix) = crate::rules::cable::open_cable(q, device) {
+                finding = finding.with_fix(fix);
+            }
+        }
+        vec![finding]
     }
 }
 

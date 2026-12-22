@@ -23,8 +23,12 @@ In a copy of the sample project, remove the part of the lamp -102E1.
 ## How to fix
 
 Open the message: the device's Properties open. Choose its part on the Part row, from the library or a part of your
-own; see the how-to on choosing parts. For a lead that comes with its sensor, tick Pre-assembled on the cable instead.
-There is no quick fix.
+own; see the how-to on choosing parts.
+
+A cable whose cores all end at one device, such as a sensor, may be that device's own lead. The message then names the
+device and both ways out: choose the cable's part, or, if the cable comes with the device, tick **Pre-assembled**. The
+parts list then leaves the cable to the device it comes with. The quick fix **Open the cable…** opens the Cable form on
+its cores, where the tick stands under Length. No other finding of this rule has a quick fix.
 
 ## Waiving
 

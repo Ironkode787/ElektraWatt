@@ -297,7 +297,7 @@ pub use labels::{
 };
 pub use lead::{
     LeadDevices, comes_with, core_colour, last_lead, lead_device, maker_made, part_by_the_metre,
-    pre_assembled,
+    pre_assembled, wired_as_lead_of,
 };
 pub use marking::{MarkedBy, MarkerText, NotMarked, marker_end_text, shorten, wire_marker_part};
 pub use text::{

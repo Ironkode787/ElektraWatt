@@ -955,22 +955,26 @@ impl Rule for PreAssembledByTheMetre {
         .arg("part", part.item.part_number.as_str())
         .arg("by", if ticked { "tick" } else { "length" })
         .keyed_on(&[Target::new(Kind::Device, cable)]);
-        let cores: BTreeSet<Id<Conductor>> = conductors_of(q, cable).into_iter().map(|c| c.0).collect();
-        let mut wires: Vec<Id<Connection>> = (q.connections().iter())
-            .filter(|(_, c)| matches!(c.kind, ConnectionKind::Core(k) if cores.contains(&k)))
-            .map(|(id, _)| id)
-            .collect();
-        wires.sort();
-        vec![if wires.is_empty() {
-            finding
-        } else {
-            finding.with_fix(QuickFix {
-                label: text!("fix-open-cable"),
-                command: "cable.from_wires".to_owned(),
-                params: serde_json::json!({
-                    "wires": wires.iter().map(ToString::to_string).collect::<Vec<_>>(),
-                }),
-            })
+        vec![match open_cable(q, cable) {
+            Some(fix) => finding.with_fix(fix),
+            None => finding,
         }]
     }
+}
+
+/// The fix that opens the Cable form on the cores of `cable`; `None` where none is wired.
+pub(crate) fn open_cable(q: &Q, cable: Id<Device>) -> Option<QuickFix> {
+    let cores: BTreeSet<Id<Conductor>> = conductors_of(q, cable).into_iter().map(|c| c.0).collect();
+    let mut wires: Vec<Id<Connection>> = (q.connections().iter())
+        .filter(|(_, c)| matches!(c.kind, ConnectionKind::Core(k) if cores.contains(&k)))
+        .map(|(id, _)| id)
+        .collect();
+    wires.sort();
+    (!wires.is_empty()).then(|| QuickFix {
+        label: text!("fix-open-cable"),
+        command: "cable.from_wires".to_owned(),
+        params: serde_json::json!({
+            "wires": wires.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        }),
+    })
 }
