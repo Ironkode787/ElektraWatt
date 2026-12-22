@@ -105,7 +105,14 @@ fn fixture() -> Fx {
         fx.push(json!({
             "$k": "function", "id": uid(f), "def": uid(0x501), "kind": {"ip": {"name": name, "direction": direction}},
         }));
-        fx.rep(f + 0x10_000, PAGE, 0x511, &[f], 0, i64::try_from(f - 0x1100).expect("a row") * 8_000_000);
+        fx.rep(
+            f + 0x10_000,
+            PAGE,
+            0x511,
+            &[f],
+            0,
+            i64::try_from(f - 0x1100).expect("a row") * 8_000_000,
+        );
     }
     let wires = [
         (cp(0x1101, 0), cp(0x1001, 0)),
@@ -132,7 +139,9 @@ fn names(fx: &Fx) -> Vec<(String, bool)> {
     let part = q.get::<PotentialPartition>(());
     (0..PIN_COUNT)
         .map(|n| {
-            let p = part.potential_at(EndpointKey::Cp(id(PINS), n)).expect("a potential");
+            let p = part
+                .potential_at(EndpointKey::Cp(id(PINS), n))
+                .expect("a potential");
             let name = &q.get::<PotentialNameOf>(p.id).name;
             (name.text.clone(), matches!(name.source, NameSource::Channel(_)))
         })

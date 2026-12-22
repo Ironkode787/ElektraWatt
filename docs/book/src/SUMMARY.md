@@ -248,6 +248,7 @@
       - [EW-CORE-025](reference/rules/ew-core-025.md)
       - [EW-CORE-026](reference/rules/ew-core-026.md)
       - [EW-CORE-027](reference/rules/ew-core-027.md)
+      - [EW-CORE-028](reference/rules/ew-core-028.md)
       - [EW-CORE-031](reference/rules/ew-core-031.md)
       - [EW-CORE-032](reference/rules/ew-core-032.md)
       - [EW-CORE-033](reference/rules/ew-core-033.md)

@@ -213,3 +213,31 @@ pub(in crate::shell) fn people_in_rows(sheet: &mut PropertySheet) {
         section.rows.splice(at..at, rows);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// EW-CORE-028 names the empty cells of a title page as Title block fields… names its fields, and that form can fill
+    /// each of them: its fix opens it.
+    #[test]
+    fn the_title_page_s_empty_cells_are_fields_of_the_form_under_the_form_s_names() {
+        for (path, word) in ew_api::checks::rules::page::TITLE_PAGE_FIELDS {
+            let (_, label, source) = (FIELDS.iter().find(|(p, _, _)| p == path))
+                .unwrap_or_else(|| panic!("{path} is a field of the form"));
+            assert!(
+                !matches!(source, Source::Derived | Source::Edited),
+                "{path} is typed"
+            );
+            for tag in crate::strings::shipped_tags() {
+                let said = (crate::strings::shipped_texts(label.as_str()).into_iter())
+                    .find_map(|(t, text)| (t == tag).then_some(text));
+                assert_eq!(
+                    Some(ew_api::checks::messages::text(&word(), tag).as_str()),
+                    said,
+                    "{path} in {tag}"
+                );
+            }
+        }
+    }
+}

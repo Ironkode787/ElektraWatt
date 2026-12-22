@@ -138,6 +138,10 @@ rule-ew-core-027 = de lijst op folio { $list } drukt { $pages } af buiten het fo
     .title = Lijstpagina buiten zijn sectie
     .hint = Vergroot het foliobereik van de sectie in Sectie bewerken…, of geef de lijst een eerder eerste folio, zodat haar pagina's passen.
 
+rule-ew-core-028 = titelpagina { $page } drukt lege cellen af: { $cells }. Vul ze in met Titelblokvelden…
+    .title = Lege cellen op de titelpagina
+    .hint = Titelblokvelden… toont wat de titelpagina afdrukt; een veld dat daar is ingevuld, vult zijn cel op elke pagina.
+
 rule-ew-core-031 = ader { $core } heeft de kleur { $colour }: { $codes } is geen IEC 60757-code en geen bedrijfscode van het kleurprofiel
     .title = Ongeldige aderkleur
     .hint = Kies een kleurcode uit de norm voor aderkleuren, bijvoorbeeld BN in plaats van BR.
@@ -1536,6 +1540,19 @@ fix-text-style-minimum = Op 1,2 mm zetten
 
 # De woorden die een regel afdrukt waar een record geen eigen naam heeft, per sleutel; een regel geeft ze
 # bij hun sleutel aan zijn patroon door.
+title-field-object = Naam op de tekeningen
+title-field-document-title = Documenttitel
+title-field-description = Projectomschrijving
+title-field-long-description = Lange omschrijving
+title-field-drawing-id = Tekeningnummer
+title-field-reference = Opdrachtnummer
+title-field-created = Aangemaakt
+title-field-customer = Klant
+title-field-end-user = Eindgebruiker
+title-field-panel-builder = Paneelbouwer
+title-field-author = Getekend
+title-field-checker = Controleur
+title-field-engineer = Ontwerper
 word-cable = kabel
 word-without-a-tag = zonder kenmerk
 word-assembly = samenstelling

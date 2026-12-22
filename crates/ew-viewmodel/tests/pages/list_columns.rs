@@ -50,7 +50,11 @@ fn list_columns_and_rows_of_your_own_write_the_list_on_show() {
         table.rows.iter().all(|r| (r.cells[0] == TICKED) != offered(r)),
         "{table:?}"
     );
-    assert_eq!(table.rows.iter().filter(|r| offered(r)).count(), 6, "three per side");
+    assert_eq!(
+        table.rows.iter().filter(|r| offered(r)).count(),
+        6,
+        "three per side"
+    );
     let row = |t: &FormTable, key: &str| {
         t.rows
             .iter()

@@ -276,7 +276,8 @@ impl Whole {
 impl Whole {
     /// The item of action `id` aimed by `params`, labelled `label`, enabled as the action is with them.
     /// What a finding asks the person to do, where the window can take him there: a cable without a part,
-    /// Choose a cable type… (its part dialog); a cable without a length, Type the length… (its Length row). The
+    /// Choose a cable type… (its part dialog); a cable without a length, Type the length… (its Length row); a title page
+    /// with empty cells, Fill in the title page… (its Title block fields…). The
     /// finding row's right-click menu and its detail offer it; `None` for any other row.
     pub fn finding_offer(&self, key: &str) -> Option<ActionItem> {
         let node = self
@@ -302,6 +303,11 @@ impl Whole {
                 "props.edit",
                 json!({ "row": "device/cable.length", "record": record }),
                 strings::text(key!("messages-offer-length")).to_owned(),
+            ),
+            "EW-CORE-028" => self.aimed(
+                "page.title_block",
+                json!({ "page": record }),
+                strings::text(key!("messages-offer-title-page")).to_owned(),
             ),
             // A binding or an address that differs from the part's map: the module's part in the part
             // editor, whose PLC section holds the map (the finding's command fix rebinds instead).

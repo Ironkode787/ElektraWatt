@@ -275,6 +275,63 @@ fn core027_reports_a_list_that_grows_past_its_sections_range() {
     assert!(found(2).is_empty(), "198 and 199 lie in the range");
 }
 
+/// A page of folio 101 of type `kind` on a frame whose cells print the given templates.
+fn title_page_fx(kind: &str, cells: &[&str]) -> Fx {
+    let mut fx = folios_fx(101, 102);
+    fx.frame(0x8601, cells);
+    let page = fx.rec_mut(&us(PA));
+    page["kind"] = json!(kind);
+    page["form"] = json!(us(0x8601));
+    fx
+}
+
+/// EW-CORE-028: a title page names the fields of the project its frame prints that nobody filled in, once each in the
+/// order of their cells: an info while drawing, a warning at a release. What the program fills or nobody types (the
+/// supply, the logo) is not named, and no other page is judged.
+#[test]
+fn core028_reports_the_empty_cells_of_a_title_page_only() {
+    let cells = [
+        "{project.drawing_id}",
+        "{project.object}",
+        "{project.supply}",
+        "{project.logo}",
+        "Rev. {project.drawing_id}",
+        "{party.end_user.name}",
+        "Fixed text",
+    ];
+    let m = title_page_fx("title_page", &cells).build();
+    let f = findings_of(&m, "EW-CORE-028");
+    assert_eq!(
+        texts(&f),
+        [(
+            "folio 101".to_owned(),
+            "title page 101 prints empty cells: Drawing number, Name on the drawings, End user. Fill them in with \
+             Title block fields…"
+                .to_owned()
+        )]
+    );
+    assert_eq!(
+        dutch(&m, "EW-CORE-028"),
+        [
+            "titelpagina 101 drukt lege cellen af: Tekeningnummer, Naam op de tekeningen, Eindgebruiker. Vul ze in met \
+          Titelblokvelden…"
+        ]
+    );
+    assert_eq!(f[0].severity, Severity::Info);
+    let release: Vec<Severity> = (release_findings_of(&m, "EW-CORE-028").iter())
+        .map(|f| f.severity)
+        .collect();
+    assert_eq!(release, [Severity::Warning]);
+    assert_eq!(targets(&f[0]), [(Kind::Page, uid(PA))]);
+    let other = title_page_fx("multi_line", &cells).build();
+    assert!(findings_of(&other, "EW-CORE-028").is_empty(), "no title page");
+    let own = title_page_fx("title_page", &["Fixed text", "{project.supply}"]).build();
+    assert!(
+        findings_of(&own, "EW-CORE-028").is_empty(),
+        "nothing a person fills in"
+    );
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Texts and graphics: EW-CORE-061, -063, -071
 

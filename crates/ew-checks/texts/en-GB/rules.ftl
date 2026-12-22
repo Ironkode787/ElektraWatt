@@ -143,6 +143,10 @@ rule-ew-core-027 = the list on folio { $list } prints { $pages } outside the fol
     .title = List page outside its section
     .hint = Widen the section's folio range in Edit section…, or give the list an earlier first folio, so its pages fit.
 
+rule-ew-core-028 = title page { $page } prints empty cells: { $cells }. Fill them in with Title block fields…
+    .title = Empty cells on the title page
+    .hint = Title block fields… lists what the title page prints; a field typed there fills its cell on every page.
+
 rule-ew-core-031 = core { $core } has the colour { $colour }: { $codes } is not an IEC 60757 code or a company code of the colour profile
     .title = Invalid core colour
     .hint = Choose a colour code of the core colour standard, for example BN instead of BR.
@@ -1556,6 +1560,19 @@ fix-text-style-minimum = Set to 1.2 mm
 
 # The words a rule prints where a record has no name of its own: a rule passes them to its pattern by key,
 # and each language prints its own.
+title-field-object = Name on the drawings
+title-field-document-title = Document title
+title-field-description = Project description
+title-field-long-description = Long description
+title-field-drawing-id = Drawing number
+title-field-reference = Job number
+title-field-created = Created
+title-field-customer = Customer
+title-field-end-user = End user
+title-field-panel-builder = Panel builder
+title-field-author = Author
+title-field-checker = Checker
+title-field-engineer = Engineer
 word-cable = cable
 word-without-a-tag = without a tag
 word-assembly = assembly

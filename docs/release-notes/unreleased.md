@@ -226,3 +226,4 @@ change here.
 - behaviour-change: A signal nobody named reads by the address of its PLC channel (`I0.3`) in every list, the window and the checks, in place of a name built from pins ("24V1/102B1:BK"); a project that numbers its wires by potential prints the address on them. With two PLC projects the card's tag stands before it.
 - behaviour-change: The terminal diagram offers the size, the colour and the page of the wires on each side as columns to tick in List columns.
 - behaviour-change: The overview row of a cable that comes from outside the project says where it comes from.
+- behaviour-change: The check names the cells of a title page that print empty (EW-CORE-028, an info while drawing and a warning before a delivery); right-click the finding to open the page's title block fields.

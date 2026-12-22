@@ -31,6 +31,7 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::page::TocFixpoint,
     &shipped::page::ReportCoverageGap,
     &shipped::page::ListOutsideSection,
+    &shipped::page::TitlePageEmpty,
     &shipped::cable::InvalidCoreColour,
     &shipped::cable::CoreDiffersFromPart,
     &shipped::core::CableWithoutLength,

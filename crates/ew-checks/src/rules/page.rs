@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! EW-CORE rules of pages, report blocks and texts (doc 15 §4.2): EW-CORE-021, -022, -025, -026 and -027
-//! (folios, the table of contents, report coverage and lists past their section, doc 09 §3.1 and §7), EW-CORE-061,
-//! -063 and -071 (text heights, unstyled text sizes and graphic lines on connection points), and the layout rules
-//! EW-CORE-067 to -070 and -072 to -077, whose findings the session joins from the one measure
-//! (docs/design/06a-drafting.md §1.2).
+//! EW-CORE rules of pages, report blocks and texts (doc 15 §4.2): EW-CORE-021, -022, -025, -026, -027 and -028
+//! (folios, the table of contents, report coverage, lists past their section and the title page's empty cells, doc 09
+//! §3.1, §3.6 and §7), EW-CORE-061, -063 and -071 (text heights, unstyled text sizes and graphic lines on connection
+//! points), and the layout rules EW-CORE-067 to -070 and -072 to -077, whose findings the session joins from the one
+//! measure (docs/design/06a-drafting.md §1.2).
 //!
 //! # Determinism
 //!
@@ -16,14 +16,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
-    CpRef, FunctionCps, Origin, PageOrder, PageRef, Q, box_caption, connection_marker, cp_label, cp_point,
-    folio_label, free_text, group_marker, live_connections, text_styles,
+    CpRef, FunctionCps, Origin, PageOrder, PageRef, Q, TitleBlockValues, box_caption, connection_marker,
+    cp_label, cp_point, folio_label, free_text, group_marker, live_connections, page_frame_form,
+    placeholder_paths, text_styles,
 };
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
 use ew_schema::{
     AnyId, Connection, Device, EffectiveStyle, Function, GraphicShape, Junction, Kind, Page, PageItem,
-    PageItemKind, Primitive, ReportBlock, ReportKind, ReportSource, Representation, StructureBox, TextSlot,
+    PageItemKind, PageType, Primitive, ReportBlock, ReportKind, ReportSource, Representation, StructureBox,
+    TextSlot,
 };
 use ew_units::Pt2;
 
@@ -501,6 +503,104 @@ impl Rule for ListOutsideSection {
             .collect();
         found.sort_by(|a, b| natural_cmp(&a.0, &b.0).then_with(|| a.0.cmp(&b.0)));
         found.into_iter().map(|(_, f)| f).collect()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-CORE-028
+
+/// EW-CORE-028 "Empty cells on the title page" (doc 09 §3.6): completeness, o r, info (release: warning), page.
+pub const TITLE_PAGE_EMPTY: RuleMeta = RuleMeta {
+    id: "EW-CORE-028",
+    message: key!("rule-ew-core-028"),
+    code: "101028",
+    kind: RuleKind::Completeness,
+    modes: Modes::letters("or"),
+    severity: Severity::Info,
+    release_severity: Some(Severity::Warning),
+    scope: ScopeKind::Page,
+    supersedes: &[],
+    release: Release::Mvp,
+};
+
+/// A field of a title-block cell: the path its cell prints and its name.
+pub type TitlePageField = (&'static str, fn() -> ew_l10n::Text);
+
+/// The project's fields a person fills in for the title page, by the path its cell prints, each named as Title block
+/// fields… names it. What the program fills (the date of the last save, the supply, the revision), the address under a
+/// name, the logo and the company's notice are not judged.
+pub const TITLE_PAGE_FIELDS: &[TitlePageField] = &[
+    ("project.object", || text!("title-field-object")),
+    ("project.document_title", || text!("title-field-document-title")),
+    ("project.description", || text!("title-field-description")),
+    ("project.long_description", || {
+        text!("title-field-long-description")
+    }),
+    ("project.drawing_id", || text!("title-field-drawing-id")),
+    ("project.reference", || text!("title-field-reference")),
+    ("project.created", || text!("title-field-created")),
+    ("party.customer.name", || text!("title-field-customer")),
+    ("party.end_user.name", || text!("title-field-end-user")),
+    ("party.panel_builder.name", || text!("title-field-panel-builder")),
+    ("party.author.name", || text!("title-field-author")),
+    ("party.checker.name", || text!("title-field-checker")),
+    ("party.engineer.name", || text!("title-field-engineer")),
+];
+
+/// EW-CORE-028: a title page whose frame or title block prints a field of the project that has no value
+/// ([`TITLE_PAGE_FIELDS`]), so that its cell stays empty on paper. One finding per title page, naming its fields in the
+/// order of their cells: target the page, discriminator `empty-cells`.
+#[derive(Clone, Copy, Debug)]
+pub struct TitlePageEmpty;
+
+impl Rule for TitlePageEmpty {
+    fn meta(&self) -> &'static RuleMeta {
+        &TITLE_PAGE_EMPTY
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Page(page) = *scope else {
+            return Vec::new();
+        };
+        let Some(p) = q.pages().get(page).filter(|p| p.kind == PageType::TitlePage) else {
+            return Vec::new();
+        };
+        let at = PageRef::Drawn(page);
+        let forms = q.forms();
+        let frame = page_frame_form(q, &at).and_then(|id| forms.get(id));
+        let block = frame
+            .and_then(|f| f.item.title_block)
+            .and_then(|id| forms.get(id));
+        let values = q.get::<TitleBlockValues>(at);
+        let mut empty: Vec<&TitlePageField> = Vec::new();
+        for template in ([frame, block].into_iter().flatten())
+            .flat_map(|f| &f.item.cells)
+            .filter_map(|c| c.value.as_ref())
+        {
+            for path in placeholder_paths(template) {
+                if let Some(field) = TITLE_PAGE_FIELDS.iter().find(|(f, _)| *f == path)
+                    && values.get(field.0).is_none()
+                    && !empty.iter().any(|e| e.0 == field.0)
+                {
+                    empty.push(field);
+                }
+            }
+        }
+        if empty.is_empty() {
+            return Vec::new();
+        }
+        let folio = folio_label(p);
+        vec![
+            Finding::new(
+                &TITLE_PAGE_EMPTY,
+                [Target::new(Kind::Page, page)],
+                "empty-cells",
+                text!("word-scope-folio", folio.to_string()),
+            )
+            .arg("page", folio.to_string())
+            .arg("cells", listed(empty.iter().map(|(_, word)| word())))
+            .on_page(page),
+        ]
     }
 }
 

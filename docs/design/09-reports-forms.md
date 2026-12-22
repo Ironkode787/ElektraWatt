@@ -548,6 +548,11 @@ ORDER BY potential COLLATE ew_natural, load COLLATE ew_natural, pin COLLATE ew_n
 | `Tag` | full designation (`=P01+J-E-2416-102G1`) or displayed form, per column setting; the displayed form leaves out the structure the page prints (a list's page its section's, and where that names no location the location of the project's one cabinet, `list_display_structure`), so a device of another location carries its location on a list of +CAB ("+FLD-102H1"), where it sorts; a CSV, which is no page, prints it without structure | frozen S51 (`sign: Hidden`) prints "S51" in displayed form and `=P01+J-E-2416-S51` in full form ([03](03-domain-model.md) §8) |
 | `Range` | compressed tag list (below) | "-201U3-Q1 … -202U2-Q4" |
 
+**An empty cell of a title page.** A title-block cell whose field has no value prints nothing. On a page of the type
+Title page EW-CORE-028 names the fields a person fills in that print empty (one finding per page, an info while
+drawing, a warning at a release); its offer in the window opens Title block fields… on that page. On other pages an
+empty cell is no finding: every page prints the same frame, and the title page is the one a reader sees first.
+
 **Tag-range compression** (FR-REP-046):
 
 ```text

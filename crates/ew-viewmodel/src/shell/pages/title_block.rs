@@ -368,7 +368,24 @@ impl Area<State> {
     /// value comes from in one `fields.set_many`, and a revision label typed in a project without a revision makes
     /// one (`revision.create`). In the form a field left empty clears it; given as parameters, a field not named
     /// keeps its value. A title block that prints no field of the project's data is refused in words.
+    ///
+    /// `page` names another page by its record: that page is shown first, as a finding about it opens its form.
     pub(crate) fn act_page_title_block(&mut self, p: &Map<String, Value>) -> Outcome {
+        if p.contains_key("page") {
+            let page = match self.record_param(p, "page") {
+                Ok(page) => page,
+                Err(refused) => return refused,
+            };
+            let Some(at) = self.page_rows().iter().position(|r| r.id == page) else {
+                return Outcome::refused(key!("reason-no-page"));
+            };
+            if self.focused_page_id() != Some(page) {
+                let out = self.walk(at);
+                if out != Outcome::Done {
+                    return out;
+                }
+            }
+        }
         let Some((page, facts, fields)) = self.title_block_fields() else {
             return Outcome::refused(key!("reason-no-page"));
         };

@@ -87,7 +87,7 @@ cross-reference links:
 ```console
 $ ew export pdf fixtures/sample/sample.ew --out out/sample.pdf
 PDF written to out/sample.pdf: 65 pages, 290 links
-340 page findings: 340 empty fields in a frame or title block
+274 page findings: 274 empty fields in a frame or title block
 ```
 
 The second line, on the standard error stream, counts remarks about the rendering of single pages and says what
@@ -100,7 +100,7 @@ pages 101 to 105:
 ```console
 $ ew export svg fixtures/sample/sample.ew --out out/svg --pages 101-105
 SVG written to out/svg: 5 files
-25 page findings: 25 empty fields in a frame or title block
+20 page findings: 20 empty fields in a frame or title block
 ```
 
 The directory now holds `101.svg` to `105.svg`. Both ends of a range are folio labels of the project. `ew` replaces

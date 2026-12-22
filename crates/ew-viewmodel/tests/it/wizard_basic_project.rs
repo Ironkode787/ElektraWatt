@@ -11,7 +11,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use common::{SAMPLE, Tmp, done};
-use ew_viewmodel::shell::{Mode, ShellConfig, ShellModel};
+use ew_viewmodel::ew_api::output::NavRole;
+use ew_viewmodel::navigators::NavKind;
+use ew_viewmodel::shell::{Dialog, Mode, ShellConfig, ShellModel};
 use serde_json::{Value, json};
 
 /// The members the comparison leaves out, each with its reason.
@@ -282,6 +284,55 @@ fn a_project_made_from_a_standard_opens_with_its_title_page() {
         .find(|e| e["page_type"] == "title_page")
         .expect("the frame of title pages");
     assert_eq!(form_key(&new, &cover["form"]), ew_api::output::COVER_FRAME);
+}
+
+/// The check names the cells its title page prints empty; the finding opens Title block fields… on that page, wherever
+/// the person is, and the cells filled there are named no more.
+#[test]
+fn the_check_names_the_title_page_s_empty_cells_and_opens_their_fields() {
+    let tmp = Tmp::new("title-page-empty");
+    let new = new_project(&tmp, "title-page");
+    let mut s = ShellModel::new(
+        Mode::Headless,
+        ShellConfig::in_dir(&tmp.0.join("config-title-page-check"), "0.0.0-test"),
+    );
+    done(&mut s, "file.open", json!({ "dir": new.to_string_lossy() }));
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "101", "title": "Supply", "type": "multi_line"}),
+    );
+    done(&mut s, "messages.show", json!({"on": true}));
+    let finding = |s: &ShellModel| {
+        let table = s.nav(NavKind::Messages)?.table()?;
+        (table.nodes.iter())
+            .find(|n| n.role == NavRole::Finding && n.cells.get(1).is_some_and(|c| c == "EW-CORE-028"))
+            .cloned()
+    };
+    let found = finding(&s).expect("the title page has empty cells");
+    let offer = s.finding_offer(&found.key).expect("its fix");
+    assert!(offer.enabled, "{:?}", offer.reason);
+    done(&mut s, offer.id, offer.params.clone());
+    let Some(Dialog::Form(form)) = s.dialog() else {
+        panic!("Title block fields… is open")
+    };
+    let empty: Vec<String> = (form.fields.iter())
+        .filter(|f| f.value.is_empty() && !f.name.starts_with("revision."))
+        .map(|f| f.name.to_string())
+        .collect();
+    assert!(empty.iter().any(|f| f == "project.object"), "{empty:?}");
+    let values: serde_json::Map<String, Value> = (form.fields.iter())
+        .map(|f| {
+            let value = match f.value.as_str() {
+                "" if f.name == "project.created" => "31-12-2026",
+                "" => "Filled",
+                typed => typed,
+            };
+            (f.name.to_string(), json!(value))
+        })
+        .collect();
+    done(&mut s, "page.title_block", Value::Object(values));
+    assert!(finding(&s).is_none(), "every cell is filled");
 }
 
 /// SC-8: a project made from a template the wizard wrote carries the readable text styles of a new project: no style of

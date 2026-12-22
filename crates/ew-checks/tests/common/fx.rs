@@ -481,6 +481,21 @@ impl Fx {
         self
     }
 
+    /// A frame with copy ID `n` whose cells print the templates `cells`.
+    pub fn frame(&mut self, n: u128, cells: &[&str]) -> &mut Fx {
+        let cells: Vec<Value> = (cells.iter())
+            .map(
+                |value| json!({"rect": [[0, 0], [10_000_000, 5_000_000]], "value": value, "style": "text.normal", "align": "middle_left", "overflow": "ellipsis"}),
+            )
+            .collect();
+        self.lib_item(
+            "form",
+            n,
+            &json!({"kind": "frame", "sheet": {"width": 297_000_000, "height": 210_000_000}, "cells": cells}),
+        );
+        self
+    }
+
     /// Gives the record with ID `n` (a device) the part uses `parts`, one piece each.
     pub fn with_parts(&mut self, n: u128, parts: &[u128]) -> &mut Fx {
         let id = us(n);
