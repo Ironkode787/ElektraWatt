@@ -104,6 +104,8 @@ pub struct Mounted {
     pub from: i128,
     /// Where it ends.
     pub to: i128,
+    /// Whether the interval holds end brackets beside the terminals.
+    pub brackets: bool,
     /// Its footprint is unknown (its part has no width): the interval is the placeholder's, not the device's.
     pub unknown: bool,
 }
@@ -209,6 +211,7 @@ pub fn rail_assembly(q: &Q, rail: Id<Carrier>) -> Option<RailAssembly> {
                     .and_then(|g| g.part.clone()),
                 from,
                 to,
+                brackets: (s0, s1) != (o.s0, o.s1),
                 unknown: o.unknown,
             }
         })

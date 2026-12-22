@@ -683,7 +683,7 @@ their kinds counted, "4 devices, 3 cable glands", with the face and its page und
 | How it is held | Which things | Its rows | Counts from |
 |---|---|---|---|
 | Free on the face | a device in a cut-out or screwed on, a cable gland, a hole of his own; on the plate as on a door, a wall, the top and the bottom | Centre X, Centre Y | the face's datum corner ([12](12-placement-pages.md) §2.8), as the hole table, the assembly list and the template count |
-| On a rail | a device, a strip | Position | the rail's start, the end the assembly list counts from ([13](13-workshop-lists.md) §6.1) |
+| On a rail | a device, a strip | Position, to where it clips on (a strip: to its terminals) | the rail's start, the end the assembly list counts from ([13](13-workshop-lists.md) §6.1); the line under it gives the edges the assembly list prints, a strip's with its end brackets |
 | A rail, a duct | | its own rows, as it has them | — |
 
 A line under the rows says where the measure counts from, in the face's own words: "Measured from the bottom-left

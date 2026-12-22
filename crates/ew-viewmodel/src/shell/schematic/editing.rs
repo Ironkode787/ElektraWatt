@@ -459,11 +459,8 @@ impl Area<State> {
         } else {
             tag
         };
-        let cell = self.canvas().and_then(|c| {
-            let page = c.page();
-            page.cell_text(page.snapper.page_to_sheet(pos))
-        });
-        let placed = match cell {
+        let place = self.project_session().and_then(|s| s.symbol_place(rep.id));
+        let placed = match place {
             Some(cell) => strings::format(key!("toast-placed"), &[&tag, &cell]),
             None => strings::format(key!("toast-placed-no-cell"), &[&tag]),
         };

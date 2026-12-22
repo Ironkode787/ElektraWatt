@@ -705,7 +705,7 @@ fn the_sets_edited_elsewhere_say_where_and_their_links_answer_the_keyboard() {
 fn a_closed_topic_says_what_it_shows() {
     use ew_viewmodel::properties::find_row;
     let tmp = Tmp::new("plan-summaries");
-    let mut s = tmp.sample_shell("102");
+    let mut s = tmp.sample_in(ew_viewmodel::shell::Mode::Headless, true, "102");
     let text_of = |s: &ShellModel, key: &str| {
         let sheet = s.property_grid().sheet().expect("a sheet");
         find_row(sheet, key)
@@ -733,6 +733,30 @@ fn a_closed_topic_says_what_it_shows() {
         }
     }
     assert!(elsewhere > 0, "a symbol away from its device's main location");
+    // A device drawn once stands where its symbol does: the panel's head and the row On page name one cell, also for a
+    // symbol whose anchor lies in another cell than its origin.
+    let drawn_once: Vec<String> = {
+        let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("the sample");
+        let q = session.query();
+        (q.devices().iter())
+            .filter_map(|(d, _)| {
+                let reps: Vec<_> = (q.idx().functions_of_device(d))
+                    .flat_map(|f| q.idx().reps_of_function(f).collect::<Vec<_>>())
+                    .collect();
+                let [one] = reps.as_slice() else { return None };
+                Some(one.to_string())
+            })
+            .collect()
+    };
+    assert!(!drawn_once.is_empty());
+    for id in drawn_once {
+        done(&mut s, "select.set", json!({ "ids": [id] }));
+        let main = text_of(&s, "device/derived.main_location");
+        assert!(
+            text_of(&s, "representation/pos").starts_with(&format!("{main} · ")),
+            "{main}"
+        );
+    }
     done(&mut s, "select.set", json!({"refs": ["tag:-102Q1"]}));
     assert_eq!(
         topic_line(&s, "on_page").expect("On page").summary,

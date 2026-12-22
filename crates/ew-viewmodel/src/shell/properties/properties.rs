@@ -585,7 +585,7 @@ impl Area<State> {
         crate::properties::solenoids_in_words(&mut sheet);
         crate::properties::ports_in_words(&mut sheet);
         crate::properties::connection_kind_in_words(&mut sheet);
-        self.positions_in_words(&mut sheet, p.session.decimal_comma());
+        Self::positions_in_words(&mut sheet, &p.session);
         Self::valve_positions_in_words(&mut sheet, &p.session);
         crate::properties::header_in_words(&mut sheet);
         // The header's finding chips in the UI language, as the Messages detail renders
@@ -647,13 +647,13 @@ impl Area<State> {
         }
     }
 
-    /// A representation's position reads in millimetres, with its grid cell when the focused
-    /// canvas shows its page (`102-C5 · x 18.5 y 74.1 mm`), never in nanometres; one decimal, as the
-    /// status bar's, with the project's decimal separator (`comma`).
-    fn positions_in_words(&self, sheet: &mut PropertySheet, comma: bool) {
-        let page = self.canvas().map(|c| c.page());
+    /// A representation's position reads in millimetres after the place the head and every list give its symbol
+    /// (`102-C5 · x 18.5 y 74.1 mm`), never in nanometres; one decimal, as the status bar's, with the project's
+    /// decimal separator (`comma`).
+    fn positions_in_words(sheet: &mut PropertySheet, session: &ew_api::Session) {
+        let comma = session.decimal_comma();
         for section in sheet.sections.iter_mut().filter(|s| s.kind == "representation") {
-            let rep = section.targets.first().copied();
+            let place = section.targets.first().and_then(|r| session.symbol_place(*r));
             for row in section.rows.iter_mut().filter(|r| r.key == "representation/pos") {
                 let RowValue::One { json, text } = &mut row.value else {
                     continue;
@@ -667,11 +667,8 @@ impl Area<State> {
                 let mm =
                     |nm: i64| strings::mm_number(&crate::canvas::mm1(nm), strings::LengthOf::Project(comma));
                 let (x_mm, y_mm) = (mm(x), mm(y));
-                let cell = page
-                    .filter(|p| p.tables.reps.iter().any(|r| Some(r.id) == rep))
-                    .and_then(|p| p.cell_text(p.snapper.page_to_sheet((x, y))));
-                *text = match cell {
-                    Some(cell) => strings::format(key!("props-position-cell"), &[&cell, &x_mm, &y_mm]),
+                *text = match &place {
+                    Some(place) => strings::format(key!("props-position-cell"), &[place, &x_mm, &y_mm]),
                     None => strings::format(key!("props-position"), &[&x_mm, &y_mm]),
                 };
             }

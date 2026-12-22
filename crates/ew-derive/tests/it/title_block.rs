@@ -153,6 +153,26 @@ fn a_page_outside_the_order_has_no_page_or_doc_values() {
     assert_eq!(tb.get("revision.current.label"), Some(&text("V2.0")));
 }
 
+/// The cover's Project Description prints the description every page prints while no longer one is written.
+#[test]
+fn the_long_description_is_the_description_until_one_is_written() {
+    let long = |fx: &Fx| {
+        block(fx, PageRef::Drawn(id(PAGE102)))
+            .get("project.long_description")
+            .cloned()
+    };
+    let mut fx = fixture();
+    assert_eq!(
+        long(&fx),
+        Some(TbValue::Ml(ml("Expansion Control Cabinets <end user>")))
+    );
+    fx.project_set(
+        "master",
+        json!({"description": {"en": "Expansion Control Cabinets"}}),
+    );
+    assert_eq!(long(&fx), Some(TbValue::Ml(ml("Expansion Control Cabinets"))));
+}
+
 #[test]
 fn description_override_wins() {
     let mut fx = fixture();

@@ -1644,3 +1644,29 @@ fn an_unknown_footprint_is_a_word_of_the_program_in_both_languages() {
         ("unknown".to_owned(), "onbekend".to_owned())
     );
 }
+
+/// The line under Position gives the edges the assembly list prints for the same device, for each that stands on a rail
+/// of the sample; a strip's hold its end brackets, and the line says so.
+#[test]
+fn the_position_says_the_edges_the_assembly_list_prints() {
+    let s = common::sample();
+    let q = s.query();
+    let rails: Vec<_> = (q.table::<Carrier>().iter())
+        .filter_map(|(id, _)| ew_derive::layout::rail_assembly(&q, id))
+        .collect();
+    let mut strips = 0;
+    for m in rails.iter().flat_map(|r| &r.items) {
+        let sheet = s.property_sheet(&[m.placement.as_uuid()]);
+        let note = (sheet.sections.iter().flat_map(|x| &x.rows))
+            .find(|r| r.key == "placement/derived.position")
+            .and_then(|r| r.note.as_ref())
+            .map(ew_api::Text::english)
+            .expect("the line under Position");
+        let mm = |nm: i128| ew_derive::text::mm_sheet(nm, false);
+        let edges = format!("{} to {} mm.", mm(m.from), mm(m.to));
+        assert!(note.ends_with(&edges), "{note} / {edges}");
+        assert_eq!(note.contains("end brackets"), m.brackets, "{note}");
+        strips += usize::from(m.brackets);
+    }
+    assert!(strips > 0, "a strip with end brackets");
+}

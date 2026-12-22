@@ -1649,6 +1649,13 @@ pub(crate) fn rep_location(q: &Q, rep: Id<Representation>) -> Option<String> {
     })
 }
 
+impl Session {
+    /// Where the symbol `rep` stands, as a cross-reference to it prints: its page's folio and its anchor's cell.
+    pub fn symbol_place(&self, rep: Uuid) -> Option<String> {
+        rep_location(&self.query(), Id::from_uuid(rep))
+    }
+}
+
 /// Where a cable's mark stands: its page's folio and the cell of its anchor (`101-E8`), the folio alone without a cell.
 fn mark_location(q: &Q, item: Id<ew_schema::PageItem>) -> Option<String> {
     let item = q.page_items().get(item)?;

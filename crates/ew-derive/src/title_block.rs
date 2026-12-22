@@ -197,6 +197,8 @@ impl Out {
 fn project_scope(out: &mut Out, q: &Q, project: &Project) {
     let master = &project.master;
     out.ml("project.description", &master.description);
+    // The cover's Project Description: the longer text, else the one every page prints.
+    out.ml("project.long_description", &master.description);
     out.ml("project.long_description", &master.long_description);
     out.ml("project.document_title", &master.document_title);
     if let Some(r) = &master.project_ref {

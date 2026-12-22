@@ -454,11 +454,16 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
             r.category = Category::Place;
             r.note = ew_derive::layout::rail_assembly(q, *c).and_then(|a| {
                 let rail = ew_derive::layout::carrier_label(q, *c)?;
-                Some(text!(
-                    "place-along-rail",
-                    ew_derive::text::carrier_label(rail),
-                    ew_derive::text::rail_start(a.start)
-                ))
+                // What it takes as the assembly list prints it: its edges, a strip's with its end brackets.
+                let on = a.items.iter().find(|i| i.placement == id)?;
+                let rail = ew_derive::text::carrier_label(rail);
+                let start = ew_derive::text::rail_start(a.start);
+                let (from, to) = (mm_sheet(on.from, comma(q)), mm_sheet(on.to, comma(q)));
+                Some(if on.brackets {
+                    text!("place-along-rail-brackets", rail, start, from, to)
+                } else {
+                    text!("place-along-rail", rail, start, from, to)
+                })
             });
             rows.push(r);
         }

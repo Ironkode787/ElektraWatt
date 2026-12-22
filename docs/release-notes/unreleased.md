@@ -219,3 +219,6 @@ change here.
 - behaviour-change: The terminal diagram fills Function text from the device its field side serves, where the terminal has no text of its own, and says where a supply from elsewhere comes from.
 - behaviour-change: The cable list prints all cores of a cable in one direction and in the order of their terminals; a cable's overview row says how many cores it has and their cross-section.
 - behaviour-change: The PLC list prints the module's clamp and the terminals passed; the channel's designation, which repeated its number, waits in List columns.
+- behaviour-change: The title page prints the project's Description under Project Description while no Long description is filled in.
+- text-change: The line under a Position on a rail gives the edges the assembly list prints, a strip's with its end brackets.
+- behaviour-change: A symbol's place in Properties and in the message after placing it is the one its cross-references print; it could name the neighbouring grid cell.
