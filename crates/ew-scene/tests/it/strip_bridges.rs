@@ -756,3 +756,24 @@ fn a_lane_past_the_clamp_draws_the_lead_on_to_its_dot() {
         assert!(!stubs.iter().any(|(a, _)| *a == pin), "terminal {n}: {stubs:?}");
     }
 }
+
+/// Two rows of terminals stand one under the other, column under column, each row with a bridge of its own: the page
+/// draws the two bars and no line between the rows, which would read as a wire from one potential to the other.
+#[test]
+fn bridged_rows_one_under_the_other_are_not_joined() {
+    let mut v = blank_page(PAGE);
+    v.reps = (0..3)
+        .flat_map(|k| {
+            let x = 30 + 6 * i64::try_from(k).unwrap();
+            [terminal(1 + k, x, 13), terminal(11 + k, x, 50)]
+        })
+        .collect();
+    v.bridges = vec![bridge(&[1, 2, 3]), bridge(&[11, 12, 13])];
+    let (lines, dots) = drawn(&v);
+    assert_eq!(
+        lines,
+        [(mid(30, 13), mid(42, 13)), (mid(30, 50), mid(42, 50))],
+        "the two bars alone"
+    );
+    assert_eq!(dots.len(), 6);
+}

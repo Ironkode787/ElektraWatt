@@ -523,9 +523,9 @@ impl Builder<'_> {
         // A strip's drawn bridge (doc 08 §6.5) is no record the layout moves or routes round: a text keeps clear of
         // its line, a tick to either side, as of the frame's bands; the router does not read it.
         for (_, points) in Self::bridge_rows(view) {
-            if let (Some(&first), Some(&last)) = (points.first(), points.last()) {
+            if let (Some(first), Some(last)) = (points.first(), points.last()) {
                 page.keep_out
-                    .push(ticks.outward(Rect::from_points(first, last)).grown(1));
+                    .push(ticks.outward(Rect::from_points(first.at, last.at)).grown(1));
             }
         }
         // A valve terminal's galleries and cell numbers (doc 11 §3.2) are drawn by the cells, no record: the box round
