@@ -430,8 +430,6 @@ canvas-choose-part-strip = { $p0 ->
         [one] Choose part for 1 terminal without one…
        *[other] Choose part for { $p0 } terminals without one…
     }
-node-candidate-under = { $p0 } (under { $p1 })
-node-candidate-top = { $p0 } (top level)
 preview-none = No preview is open
 preview-header = Preview: { $p0 } · as of rev { $p1 }
 preview-title = Preview: { $p0 }

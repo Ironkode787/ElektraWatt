@@ -283,12 +283,15 @@ impl Whole {
             };
             return self.open_dialog(super::Dialog::Form(form));
         };
-        let Some((location, code)) = locations.iter().find(|(id, code)| {
-            id.to_string() == given
-                || *code == given
-                || code.trim_start_matches('+') == given.trim_start_matches('+')
-        }) else {
-            return self.form_failed(ACTION, strings::format(key!("error-no-location"), &[&given]));
+        let named = (self.project.as_ref())
+            .map(|p| p.session.typed_node(ew_api::Aspect::Location, &given))
+            .transpose();
+        let node = match named {
+            Ok(node) => node,
+            Err(why) => return self.form_failed(ACTION, strings::render(&why)),
+        };
+        let Some((location, code)) = locations.iter().find(|(id, _)| Some(*id) == node) else {
+            return Outcome::refused(key!("reason-no-location"));
         };
         let out = self.commit_from_host(&SetFields {
             kind: KindName::Device,

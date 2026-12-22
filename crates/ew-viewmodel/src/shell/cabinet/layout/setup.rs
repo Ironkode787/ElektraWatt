@@ -336,17 +336,17 @@ impl Area<State> {
         let project = or_return!(crate::shell::gated(&self.project));
         let locations = project.session.layout_locations();
         let named = |text: &str| {
-            locations
+            let id = project.session.typed_node(ew_api::Aspect::Location, text)?;
+            Ok(locations
                 .iter()
-                .find(|(id, code)| {
-                    id.to_string() == text || code == text || code.trim_start_matches('+') == text
-                })
+                .find(|(l, _)| *l == id)
                 .cloned()
+                .unwrap_or_default())
         };
         // An existing location, else the new one's code (its sign taken off, as Structure node… takes it).
         let target = match named(&location) {
-            Some(found) => Ok(found),
-            None if location == NEW_LOCATION => {
+            Ok(found) => Ok(found),
+            Err(_) if location == NEW_LOCATION => {
                 let Some(code) = new_code else {
                     let message = strings::text(key!("reason-enclosure-new-location")).to_owned();
                     return self.form_failed(ACTION, message);
@@ -356,14 +356,11 @@ impl Area<State> {
                         let message = strings::text(key!("reason-enclosure-new-location")).to_owned();
                         return self.form_failed(ACTION, message);
                     }
-                    Ok(code) => named(&code).ok_or(code),
+                    Ok(code) => named(&code).map_err(|_: ew_api::Text| code),
                     Err(message) => return self.form_failed(ACTION, message),
                 }
             }
-            None => {
-                let message = strings::format(key!("error-no-location"), &[&location]);
-                return self.form_failed(ACTION, message);
-            }
+            Err(why) => return self.form_failed(ACTION, strings::render(&why)),
         };
         // A location that has an enclosure: drawn on this panel layout page when it does not show it yet, or on a new
         // one (the enclosure made from another page could not be drawn on the layout page).
@@ -1227,9 +1224,10 @@ impl Area<State> {
         let locations = project.session.layout_locations();
         let location = match string_param(p, "location") {
             Err(e) => return e,
-            Ok(Some(l)) => locations
-                .iter()
-                .find(|(id, code)| id.to_string() == l || code.eq_ignore_ascii_case(l)),
+            Ok(Some(l)) => match project.session.typed_node(ew_api::Aspect::Location, l) {
+                Ok(id) => locations.iter().find(|(l, _)| *l == id),
+                Err(why) => return self.form_failed(ACTION, strings::render(&why)),
+            },
             Ok(None) => locations.iter().find(|(_, code)| *code == panel.location),
         };
         let Some((location, code)) = location.cloned() else {

@@ -617,17 +617,17 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
     );
     assert_eq!(
         m,
-        "2 nodes share the designation “X”: @1 (under A), @2 (under B). Give the alias of one of them instead."
+        "Location “X” is more than one in the project: write one of +A+X, +B+X whole."
     );
-    // The aliases the refusal printed are the nodes: the next step names one as the parent.
+    // The designations the refusal printed are the nodes: the next step names one as the parent.
     done(
         &mut shell,
         "structure.new",
-        json!({"kind": "location", "designation": "Y", "parent": "@2"}),
+        json!({"kind": "location", "designation": "Y", "parent": "+B+X"}),
     );
     // Another aspect's sign is refused naming both, in the designation, the parent and the location.
     let wrong =
-        "“=P01” starts with =, the sign of the function aspect, but this node is in the location aspect.";
+        "“=P01” starts with =, the sign of Function; Location starts with +.";
     for (action, params) in [
         (
             "structure.new",
@@ -648,7 +648,7 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
     );
     assert_eq!(
         m,
-        "“==P01” starts with ==, the sign of the functional assignment aspect, but this node is in the function aspect."
+        "“==P01” starts with ==, the sign of Functional assignment; Function starts with =."
     );
     assert_eq!(
         failed(
@@ -663,7 +663,7 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
         "structure.new",
         json!({"kind": "location", "designation": "Y", "parent": "Q"}),
     );
-    assert_eq!(m, "The project has no location node “Q”.");
+    assert_eq!(m, "Location “Q” is not in the project. One below another is written after it, such as +A1+B2.");
     // A node of another aspect is no parent, and a location is the only place of an external reference.
     done(
         &mut shell,
@@ -675,13 +675,13 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
         "structure.new",
         json!({"kind": "location", "designation": "Y", "parent": "P01"}),
     );
-    assert_eq!(m, "The project has no location node “P01”.");
+    assert_eq!(m, "Location “P01” is not in the project. One below another is written after it, such as +A1+B2.");
     let m = failed(
         &mut shell,
         "external_ref.new",
         json!({"location": "P01", "device": "d"}),
     );
-    assert_eq!(m, "The project has no location node “P01”.");
+    assert_eq!(m, "Location “P01” is not in the project. One below another is written after it, such as +A1+B2.");
     let m = failed(
         &mut shell,
         "structure.new",
@@ -769,7 +769,7 @@ fn a_second_aspect_sign_is_refused_and_one_sign_still_creates() {
             format!("“{text}” contains a second aspect sign {sign}; give one designation")
         );
     }
-    // The parent and the location text are checked the same way.
+    // A parent and a location name a node there is: `+K1+K2` is K2 below K1, which this project does not have.
     for (action, params) in [
         (
             "structure.new",
@@ -779,7 +779,7 @@ fn a_second_aspect_sign_is_refused_and_one_sign_still_creates() {
     ] {
         assert_eq!(
             failed(&mut shell, action, params),
-            "“+K1+K2” contains a second aspect sign +; give one designation",
+            "Location “+K1+K2” is not in the project. One below another is written after it, such as +A1+B2.",
             "{action}"
         );
     }

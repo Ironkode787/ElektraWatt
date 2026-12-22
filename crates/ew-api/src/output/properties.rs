@@ -54,7 +54,7 @@ mod signal_rows;
 use crate::commands::{Command as _, SetProfile};
 pub(crate) use bus_rows::port_words;
 use connection_rows::{ip_ends, potential_defs_at, prop_via};
-pub(crate) use context::{SheetCx, cable_length_text};
+pub(crate) use context::{SheetCx, aspect_label, cable_length_text};
 pub(crate) use device_rows::{
     base_cp_designation, cable_gland, cp_designation_command, device_cp_entries, duplicate_cp_host,
     gland_part, no_gland_why, strip_accessory_rows, tech_data_with, variant_parts, variant_use,

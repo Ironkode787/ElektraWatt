@@ -83,8 +83,9 @@ use parts::parts_table;
 use plc::plc_table;
 use potentials::potentials_table;
 use strips::strips_table;
-pub use structure::StructureNodeRow;
+pub(crate) use structure::named_node;
 use structure::structure_table;
+pub use structure::{StructureNodeRow, wrong_sign};
 use unplaced::unplaced_table;
 
 /// The navigators (adds the message panel last), in View ▸ Navigators order.

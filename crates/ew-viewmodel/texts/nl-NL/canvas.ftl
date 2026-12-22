@@ -395,8 +395,6 @@ canvas-choose-part-strip = { $p0 ->
         [one] Artikel kiezen voor 1 klem zonder artikel…
        *[other] Artikel kiezen voor { $p0 } klemmen zonder artikel…
     }
-node-candidate-under = { $p0 } (onder { $p1 })
-node-candidate-top = { $p0 } (hoogste niveau)
 preview-none = Er is geen voorbeeld open
 preview-header = Voorbeeld: { IN_SENTENCE($p0) } · vanaf revisie { $p1 }
 preview-title = Voorbeeld: { IN_SENTENCE($p0) }

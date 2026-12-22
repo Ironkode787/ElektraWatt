@@ -101,7 +101,10 @@ refusal-input-below = { $p0 } is lager dan { $p1 }
 refusal-input-above = { $p0 } is hoger dan { $p1 }
 refusal-input-no-unit = “{ $p0 }” heeft geen eenheid; eenheden: { $p1 }
 refusal-input-ac-dc = “{ $p0 }”: typ alleen het getal en de eenheid, zoals 24 V; DC of AC is het type van een potentiaal, in te stellen bij haar definitie
-refusal-input-no-node = geen structuurknooppunt “{ $p0 }” van dit aspect
+# Een getypte functie of locatie die niet te lezen is ($p0 het aspect, een zelfstandig naamwoord met een hoofdletter; $p1 zoals getypt).
+typed-node-missing = { $p0 } “{ $p1 }” staat niet in het project. Wat onder een andere staat, schrijf je erachter, zoals { $p2 }A1{ $p2 }B2.
+typed-node-several = { $p0 } “{ $p1 }” komt meer dan eens voor in het project: schrijf een van { $p2 } voluit.
+typed-node-other-aspect = “{ $p0 }” begint met { $p1 }, het teken van { $p2 }; { $p3 } begint met { $p4 }.
 refusal-input-form = geen formulier van het project heet “{ $p0 }”; zijn formulieren: { $p1 }
 library-form-frame = Kader
 library-form-title-block = Titelblok

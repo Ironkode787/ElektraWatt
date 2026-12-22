@@ -1726,3 +1726,47 @@ fn typed_draw_measures_survive_pointer_movement() {
 
     s.shutdown();
 }
+
+/// A location below another is typed as the lists print it (`+MA+JB1`) or with a point (`+MA.JB1`), and every place
+/// that takes a typed location reads both: a form, a row of Properties and the enclosure's form.
+#[test]
+fn a_nested_location_is_typed_alike_in_a_form_and_in_a_row() {
+    let tmp = Tmp::new("nested-location");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    for params in [
+        json!({"kind": "location", "designation": "MA"}),
+        json!({"kind": "location", "designation": "JB1", "parent": "+MA"}),
+        json!({"kind": "location", "designation": "BOX", "parent": "+MA.JB1"}),
+        json!({"kind": "location", "designation": "LID", "parent": "+MA+JB1"}),
+    ] {
+        done(&mut s, "structure.new", params);
+    }
+    done(&mut s, "select.set", json!({"refs": ["tag:-104B1"]}));
+    for (folio, text) in [("801", "+MA+JB1"), ("802", "+MA.JB1")] {
+        for value in ["+CAB", text] {
+            done(
+                &mut s,
+                "props.set",
+                json!({"row": "device/derived.structure.location", "value": value}),
+            );
+        }
+        done(&mut s, "page.new", json!({"folio": folio, "title": "Box", "location": text}));
+        done(&mut s, "select.set", json!({"refs": ["tag:-104B1"]}));
+    }
+    // The enclosure's form reads the location before the part.
+    let Outcome::Failed { message } = s.dispatch(
+        "layout.enclosure_new",
+        &json!({"location": "+MA.JB1", "part": "no such part"}),
+    ) else {
+        panic!("no such part")
+    };
+    assert!(message.contains("no such part"), "the location is read: {message}");
+    let missing = s.dispatch(
+        "props.set",
+        &json!({"row": "device/derived.structure.location", "value": "+MA/JB1"}),
+    );
+    let Outcome::Failed { message } = missing else {
+        panic!("{missing:?}");
+    };
+    assert!(message.contains("+A1+B2"), "it says how to write one: {message}");
+}

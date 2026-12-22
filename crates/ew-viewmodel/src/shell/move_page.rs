@@ -227,7 +227,8 @@ impl Whole {
             PageMove::ToPage(&to_page)
         };
         // With `always` the card opens (or the preview refuses), so `None` does not come back.
-        self.move_card(page_move, stays, crowded, true).unwrap_or(Outcome::Done)
+        self.move_card(page_move, stays, crowded, true)
+            .unwrap_or(Outcome::Done)
     }
 }
 

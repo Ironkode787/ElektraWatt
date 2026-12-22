@@ -185,3 +185,4 @@ change here.
 - behaviour-change: a project without a drawn cabinet leaves the wires and tubes that go to another location out of the cut lists, as one with a cabinet does; the consumables count what their ends take, not their lengths, and say so.
 - behaviour-change: EW-POT-001 no longer reports a phase of type L1, L2 or L3 that feeds a single-phase input, an L pin, through a breaker, a fuse or a contact: what may meet on one wire may meet through them.
 - text-change: the cut list says of each rail and duct on which surface it lies ("Rail 1 · Mounting plate, page 902"), so that the rails of two cabinets, or of the plate and the door, are told apart.
+- behaviour-change: a typed function or location reads alike in Properties, the tables, the forms and the cards: `+MA+JB1` as the lists print it, `+MA.JB1`, or `+JB1` where one node alone has that code; a text that names none says how one is written.

@@ -349,6 +349,11 @@ Every state is distinguished by icon and text, not by colour (FR-UI-025).
   text in an error state and shows the reason and rule ID under the field.
 - **Multi-selection.** The grid shows the fields common to the selection, `‹varies›` where values differ; an edit
   sets all of them in one command (FR-DEV-031).
+- **A typed function or location** reads alike in a row, a table's cell, a form and a card
+  (`ew_api::Session::typed_node`, the one reader): the whole designation as every list prints it (`+MA+JB1`) or with a
+  point between the codes (`+MA.JB1`), else the node's own code where one node alone has it (`+JB1`), the sign at the
+  start and the case left to the person. A text that names no node, or more than one, is refused with how one is
+  written, never with an alias or an ID.
 - **Override or freeze.** Derived properties (csa, colour, function text from a path) are overridden; derived
   identifiers (tag, wire number, address) are frozen. Both are explicit commands with a visible marker; typing into
   a derived tag offers "Freeze as 'S51'" or "Change numbering rule…" and never edits silently.

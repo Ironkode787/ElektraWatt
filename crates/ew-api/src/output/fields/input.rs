@@ -663,7 +663,7 @@ fn parse_form(cx: &dyn ParseCx, text: &str) -> Result<ParsedInput, InputError> {
     }
 }
 
-/// A structure slot: empty (inherit), `none`, or a node by its path, its ID or an alias.
+/// A structure slot: empty (inherit), `none`, or a node as a person types it ([`crate::output::navigators::named_node`]), or by an alias.
 fn parse_slot(cx: &dyn ParseCx, member: &str, text: &str) -> Result<ParsedInput, InputError> {
     let t = text.trim();
     if t.is_empty() {
@@ -673,12 +673,14 @@ fn parse_slot(cx: &dyn ParseCx, member: &str, text: &str) -> Result<ParsedInput,
         return plain(Value::String("none".into()));
     }
     let nodes = cx.slot_nodes(member);
-    if let Some((id, _, _)) = nodes.iter().find(|(_, path, _)| path == t) {
-        return plain(Value::String(id.clone()));
-    }
-    if let Some((id, _, _)) = nodes.iter().find(|(id, _, _)| id == t) {
-        return plain(Value::String(id.clone()));
-    }
+    let aspect = member.parse().unwrap_or(ew_rds::Aspect::Location);
+    let named: Vec<(&str, &str)> = (nodes.iter())
+        .map(|(id, designation, _)| (id.as_str(), designation.as_str()))
+        .collect();
+    let why = match crate::output::navigators::named_node(aspect, &named, t) {
+        Ok(id) => return plain(Value::String(id.to_owned())),
+        Err(why) => why,
+    };
     match nodes
         .iter()
         .find(|(_, _, aliases)| aliases.iter().any(|a| a == t))
@@ -687,7 +689,7 @@ fn parse_slot(cx: &dyn ParseCx, member: &str, text: &str) -> Result<ParsedInput,
             value: Value::String(id.clone()),
             notes: vec![format!("resolved through alias '{t}'")],
         }),
-        None => Err(invalid(text!("refusal-input-no-node", t))),
+        None => Err(invalid(why)),
     }
 }
 

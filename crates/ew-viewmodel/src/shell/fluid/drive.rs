@@ -521,9 +521,9 @@ impl Area<State> {
                 };
                 fields.insert(name.to_owned(), at);
             } else if name == "location" {
-                let Some((id, _)) = (drive.locations.iter()).find(|(_, code)| value.as_str() == Some(code))
-                else {
-                    return failed(key!("error-bad-param"), &["location"]);
+                let id = match self.structure_node("location", value.as_str().unwrap_or_default()) {
+                    Ok(id) => id,
+                    Err(message) => return Outcome::Failed { message },
                 };
                 fields.insert(name.to_owned(), json!(id.to_string()));
             } else if ["extends", "speed"].contains(&name) {

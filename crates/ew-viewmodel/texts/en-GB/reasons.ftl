@@ -527,9 +527,7 @@ error-page-grid = “{ $p0 }” is not a connection grid; use one of: { $p1 }.
 error-list-grid = A list prints on the frame of the lists, which has no connection grid: leave the grid out for a list.
 error-structure-kind = “{ $p0 }” is not a structure kind; use one of: { $p1 }.
 error-no-node = The project has no { $p0 } node “{ $p1 }”.
-error-ambiguous-node = { $p0 } nodes share the designation “{ $p1 }”: { $p2 }. Give the alias of one of them instead.
 error-second-sign = “{ $p0 }” contains a second aspect sign { $p1 }; give one designation
-error-wrong-sign = “{ $p0 }” starts with { $p1 }, the sign of the { $p2 } aspect, but this node is in the { $p3 } aspect.
 # The form's refusals name its fields, not the script's parameters.
 error-page-copy-offset = The folio offset is a whole number of 0 or more, not { $p0 }.
 error-page-copy-node = Choose the function or location to replace, or leave the code of the copy's node empty.
@@ -637,7 +635,6 @@ reason-no-rail-part = Add a rail part to the project first
 reason-rail-no-profile = The rail part has no profile; choose a rail part with a rail section
 reason-duct-two-points = A duct needs two points
 reason-duct-vertices = A duct takes at most 256 points
-error-no-location = The project has no location { $p0 }; choose one of the list.
 error-move-layout-function = { $p0 } is a function, not a location.
 error-no-enclosure-part = No enclosure part { $p0 } is on offer; choose one of the list.
 error-enclosure-other-part = { $p1 } has the enclosure { $p0 } already, part { $p2 }: Create enclosure draws it as it is and does not give it { $p3 }; Change its cabinet… does.

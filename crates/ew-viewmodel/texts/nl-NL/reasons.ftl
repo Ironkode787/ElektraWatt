@@ -497,9 +497,7 @@ error-page-grid = “{ $p0 }” is geen verbindingsraster; gebruik een van: { $p
 error-list-grid = Een lijst wordt afgedrukt op het kader van de lijsten, dat geen verbindingsraster heeft: geef voor een lijst geen raster op.
 error-structure-kind = “{ $p0 }” is geen structuursoort; gebruik een van: { $p1 }.
 error-no-node = Het project heeft geen knooppunt { $p0 } “{ $p1 }”.
-error-ambiguous-node = { $p0 } knooppunten delen de aanduiding “{ $p1 }”: { $p2 }. Geef in plaats daarvan de alias van een ervan.
 error-second-sign = “{ $p0 }” bevat een tweede aspectteken { $p1 }; geef één aanduiding
-error-wrong-sign = “{ $p0 }” begint met { $p1 }, het teken van het aspect { $p2 }, maar dit knooppunt hoort bij het aspect { $p3 }.
 # The form's refusals name its fields, not the script's parameters.
 error-page-copy-offset = De foliosprong is een geheel getal van 0 of meer, niet { $p0 }.
 error-page-copy-node = Kies de te vervangen functie of locatie, of laat de code van het knooppunt van de kopie leeg.
@@ -601,7 +599,6 @@ reason-no-rail-part = Voeg eerst een railartikel aan het project toe
 reason-rail-no-profile = Het railartikel heeft geen profiel; kies een railartikel met een railprofiel
 reason-duct-two-points = Een kabelgoot heeft twee punten nodig
 reason-duct-vertices = Een kabelgoot neemt ten hoogste 256 punten
-error-no-location = Het project heeft geen locatie { $p0 }; kies er een uit de lijst.
 error-move-layout-function = { $p0 } is een functie, geen locatie.
 error-no-enclosure-part = Er wordt geen kastartikel { $p0 } aangeboden; kies er een uit de lijst.
 error-enclosure-other-part = { $p1 } heeft de kast { $p0 } al, artikel { $p2 }: Kast maken tekent haar zoals ze is en geeft haar geen { $p3 }; Kast wijzigen… doet dat wel.

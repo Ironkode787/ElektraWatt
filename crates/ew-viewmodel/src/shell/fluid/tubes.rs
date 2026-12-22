@@ -683,6 +683,14 @@ impl Area<State> {
         self.form_done(action, out)
     }
 
+    /// The location node an estimate's row names, as typed or by its ID (a removed one's too).
+    fn estimate_location(&self, text: &str) -> Result<String, String> {
+        if let Ok(id) = text.parse::<Uuid>() {
+            return Ok(id.to_string());
+        }
+        self.structure_node("location", text).map(|id| id.to_string())
+    }
+
     /// The estimates of Fluid settings…' table rows as the member `fluid.estimates` stores them; a row with an empty
     /// From location is left out, an empty To location is the same location, a length that is none and a pair held
     /// already are refused in words.
@@ -691,16 +699,6 @@ impl Area<State> {
             .project_session()
             .map(|s| s.layout_locations())
             .unwrap_or_default();
-        // A location by its ID (a removed one's too) or its code.
-        let node = |text: &str| -> Option<String> {
-            locations
-                .iter()
-                .find(|(id, code)| {
-                    id.to_string() == text || code == text || code.trim_start_matches('+') == text
-                })
-                .map(|(id, _)| id.to_string())
-                .or_else(|| text.parse::<Uuid>().ok().map(|u| u.to_string()))
-        };
         let to_column = strings::text(key!("form-estimate-to"));
         let length_column = strings::text(key!("form-estimate-length"));
         let mut out: Vec<Value> = Vec::new();
@@ -720,16 +718,17 @@ impl Area<State> {
                     .trim()
                     .to_owned()
             };
-            let Some(a) = node(from) else {
-                return Err(failed(key!("error-bad-param"), &["estimates"]));
+            let a = match self.estimate_location(from) {
+                Ok(a) => a,
+                Err(why) => return Err(self.form_failed(FLUID_SETTINGS.action, why)),
             };
             let to = cell(to_column);
             let b = if to.is_empty() || to == "same" {
                 a.clone()
             } else {
-                match node(&to) {
-                    Some(b) => b,
-                    None => return Err(failed(key!("error-bad-param"), &["estimates"])),
+                match self.estimate_location(&to) {
+                    Ok(b) => b,
+                    Err(why) => return Err(self.form_failed(FLUID_SETTINGS.action, why)),
                 }
             };
             let Some(length) = ew_api::output::parse_mm(&cell(length_column)).filter(|nm| *nm > 0) else {

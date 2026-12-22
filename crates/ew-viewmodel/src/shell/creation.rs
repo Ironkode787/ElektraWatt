@@ -116,17 +116,14 @@ pub(super) const SIGNS: [(&str, &str); 7] = [
 /// is refused with a text naming both, and any sign left in the code (`+K1+K2`) is refused: a designation names one
 /// aspect, so it holds one sign.
 pub(super) fn strip_sign(aspect: &str, text: &str) -> Result<String, String> {
-    let code = match SIGNS.iter().find(|e| text.starts_with(e.0)) {
-        Some(&(sign, of)) if of == aspect => &text[sign.len()..],
-        Some(&(sign, of)) => {
-            let word = |aspect: &str| strings::format(key!("structure-aspect"), &[aspect]);
-            return Err(strings::format(
-                key!("error-wrong-sign"),
-                &[text, sign, &word(of), &word(aspect)],
-            ));
-        }
-        None => text,
-    };
+    if let Some(why) = aspect
+        .parse()
+        .ok()
+        .and_then(|a| ew_api::output::wrong_sign(a, text))
+    {
+        return Err(strings::render(&why));
+    }
+    let code = text.strip_prefix(aspect_sign(aspect)).unwrap_or(text);
     let code = code.trim();
     if let Some((second, _)) = SIGNS.iter().find(|(sign, _)| code.contains(sign)) {
         return Err(strings::format(key!("error-second-sign"), &[text, second]));
@@ -209,26 +206,6 @@ pub(in crate::shell) fn structure_node_options(
             (value, label)
         })
         .collect()
-}
-
-/// A structure node as `structure_node` looks it up: its id, its code and its parent's id.
-type NodeRow = (Id<StructureNode>, String, Option<Id<StructureNode>>);
-
-/// The codes from the root to node `id` in `nodes`.
-fn node_path(nodes: &[NodeRow], id: Id<StructureNode>) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cur = Some(id);
-    while let Some(c) = cur.take() {
-        let Some(n) = nodes.iter().find(|n| n.0 == c) else {
-            break;
-        };
-        out.push(n.1.clone());
-        if out.len() < 64 {
-            cur = n.2;
-        }
-    }
-    out.reverse();
-    out
 }
 
 /// New medium… (doc 11 §2.5, FR-FLU-008): a usual medium to start from, then the medium's name, its nominal pressure
@@ -1192,75 +1169,18 @@ impl Frame {
         self.form_done(STRIP_NEW.action, out)
     }
 
-    /// The structure node `text` names in the aspect `aspect`: its alias or UUID (resolved by
-    /// dispatch), or its code (with the aspect's own prefix sign, which is taken off) when exactly one node of the aspect
-    /// has it, or else its dotted path of codes from the root (`=P01.S1`). Several nodes with the code are refused listing them as aliases `@n` with their parent's code, ordered by
-    /// their codes from the root, because no navigator prints a node's alias yet.
+    /// The structure node a person typed as `text` in the aspect `aspect` (its word), or its alias `@n` resolved by
+    /// dispatch: [`ew_api::Session::typed_node`], which reads every typed function and location.
     pub(super) fn structure_node(&self, aspect: &str, text: &str) -> Result<Id<StructureNode>, String> {
         let Some(project) = &self.project else {
             return Err(strings::text(key!("reason-no-project")).to_owned());
         };
-        let whole_uuid =
-            crate::alias::find_uuid(text).is_some_and(|(at, u)| at == 0 && u.len() == text.len());
-        let code = if whole_uuid {
-            text.to_owned()
-        } else {
-            strip_sign(aspect, text)?
-        };
-        let q = project.session.query();
-        let mut all: Vec<NodeRow> = Vec::new();
-        for (id, node) in q.structure_nodes().iter() {
-            let node_aspect = serde_json::to_value(&node.aspect).ok();
-            if node_aspect.as_ref().and_then(Value::as_str) != Some(aspect) {
-                continue;
-            }
-            all.push((id, node.code.as_str().to_owned(), node.parent));
-        }
-        let mut hits: Vec<&NodeRow> = all
-            .iter()
-            .filter(|n| {
-                if whole_uuid {
-                    n.0.to_string().eq_ignore_ascii_case(&code)
-                } else {
-                    n.1 == code
-                }
-            })
-            .collect();
-        // A dotted designation no node has as its own code is a path from the root (`=P01.S1`, as the Project structure
-        // panel and the pickers print a nested node).
-        if hits.is_empty() && !whole_uuid && code.contains('.') {
-            hits = all
-                .iter()
-                .filter(|n| node_path(&all, n.0).join(".") == code)
-                .collect();
-        }
-        match hits.len() {
-            0 => Err(strings::format(
-                key!("error-no-node"),
-                &[&aspect.replace('_', " "), text],
-            )),
-            1 => Ok(hits[0].0),
-            n => {
-                let mut cands: Vec<(Vec<String>, String)> = hits
-                    .iter()
-                    .map(|h| (node_path(&all, h.0), h.0.to_string()))
-                    .collect();
-                cands.sort();
-                let list: Vec<String> = cands
-                    .iter()
-                    .map(
-                        |(path, id)| match path.len().checked_sub(2).and_then(|i| path.get(i)) {
-                            Some(parent) => strings::format(key!("node-candidate-under"), &[id, parent]),
-                            None => strings::format(key!("node-candidate-top"), &[id]),
-                        },
-                    )
-                    .collect();
-                Err(self.alias_text(&strings::format(
-                    key!("error-ambiguous-node"),
-                    &[&n.to_string(), text, &list.join(", ")],
-                )))
-            }
-        }
+        let of = aspect
+            .parse::<ew_api::Aspect>()
+            .map_err(|_| strings::format(key!("error-bad-param"), &[aspect]))?;
+        (project.session.typed_node(of, text))
+            .map(Id::from_uuid)
+            .map_err(|why| strings::render(&why))
     }
 }
 

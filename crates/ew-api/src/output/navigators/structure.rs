@@ -5,7 +5,8 @@
 //! `ew_derive::structure_order` (`Functions (=)` and `Locations (+)` always, the other aspects when they hold something),
 //! the nodes in that order with descriptions and counts, nested `LayoutSpace`, `Section`, and `Page` attachments
 //! (`table_row: false`), and an `Unassigned` bucket for an aspect of function or location that has nodes.
-//! [`crate::Session::structure_nodes`] lists the nodes of one aspect in the same order for the window's pickers.
+//! [`crate::Session::structure_nodes`] lists the nodes of one aspect in the same order for the window's pickers, and
+//! [`crate::Session::typed_node`] reads one a person typed.
 
 use std::collections::BTreeMap;
 
@@ -38,7 +39,91 @@ pub struct StructureNodeRow {
     pub depth: usize,
 }
 
+/// The refusal of a typed designation or code of `aspect` that starts with the sign of another aspect (`=P01` for a
+/// location), naming both; `None` for every other text.
+pub fn wrong_sign(aspect: Aspect, typed: &str) -> Option<Text> {
+    let of = (PAGE_ASPECTS.into_iter())
+        .filter(|a| typed.starts_with(a.default_sign()))
+        .max_by_key(|a| a.default_sign().len())?;
+    let label = |a| crate::output::properties::aspect_label(a, false);
+    (of != aspect).then(|| {
+        text!(
+            "typed-node-other-aspect",
+            typed,
+            of.default_sign(),
+            label(of),
+            label(aspect),
+            aspect.default_sign()
+        )
+    })
+}
+
+/// The node of `aspect` that `text` names among `nodes` (each its ID and its printed designation), the one reader of a
+/// typed function or location for the forms, the rows of Properties and the tables' cells. First match wins, as written
+/// before without regard to case: its ID; its whole designation, as every list prints it (`+MA+JB1`) or with a point
+/// between the codes (`+MA.JB1`); its own code, where one node alone has it (`+JB1`). The sign at the start may be left
+/// out. A text that names none, or more than one, is refused in words that say how a designation is written.
+pub(crate) fn named_node<'n>(
+    aspect: Aspect,
+    nodes: &[(&'n str, &'n str)],
+    text: &str,
+) -> Result<&'n str, Text> {
+    let typed = text.trim();
+    if let Some((id, _)) = nodes.iter().find(|(id, _)| id.eq_ignore_ascii_case(typed)) {
+        return Ok(id);
+    }
+    if let Some(why) = wrong_sign(aspect, typed) {
+        return Err(why);
+    }
+    let label = crate::output::properties::aspect_label(aspect, false);
+    let sign = aspect.default_sign();
+    let rest = typed.strip_prefix(sign).unwrap_or(typed).trim_start();
+    let hits = |same: &dyn Fn(&str) -> bool| -> Vec<(&'n str, &'n str)> {
+        let codes = |d: &'n str| d.strip_prefix(sign).unwrap_or(d);
+        let of = |reads: &dyn Fn(&'n str) -> bool| {
+            (nodes.iter().copied())
+                .filter(|(_, d)| reads(codes(d)))
+                .collect::<Vec<_>>()
+        };
+        let whole = of(&|c| same(c) || same(&c.replace(sign, ".")));
+        if whole.is_empty() {
+            of(&|c| c.rsplit(sign).next().is_some_and(|own| same(own)))
+        } else {
+            whole
+        }
+    };
+    let mut found = hits(&|c| c == rest);
+    if found.is_empty() {
+        found = hits(&|c| c.to_lowercase() == rest.to_lowercase());
+    }
+    match found.as_slice() {
+        [(id, _)] => Ok(id),
+        [] => Err(text!("typed-node-missing", label, typed, sign)),
+        several => {
+            let named: Vec<&str> = several.iter().map(|(_, d)| *d).collect();
+            Err(text!("typed-node-several", label, typed, named.join(", ")))
+        }
+    }
+}
+
 impl crate::Session {
+    /// The structure node of `aspect` that a person typed as `text`: its ID, its whole designation, or its own code
+    /// where one node alone has it. The one reader of a typed function or location.
+    ///
+    /// # Errors
+    ///
+    /// The refusal in words, which says how a designation is written.
+    pub fn typed_node(&self, aspect: Aspect, text: &str) -> Result<Uuid, Text> {
+        let rows = self.structure_nodes(aspect);
+        let ids: Vec<String> = rows.iter().map(|n| n.id.to_string()).collect();
+        let nodes: Vec<(&str, &str)> = (ids.iter().zip(&rows))
+            .map(|(id, n)| (id.as_str(), n.designation.as_str()))
+            .collect();
+        let named = named_node(aspect, &nodes, text)?;
+        let at = ids.iter().position(|id| id == named).unwrap_or_default();
+        Ok(rows[at].id)
+    }
+
     /// The structure nodes of `aspect` in the one order of the structure (`ew_derive::structure_order`, the Project
     /// structure panel's), each with its designation, description, aliases and depth.
     pub fn structure_nodes(&self, aspect: Aspect) -> Vec<StructureNodeRow> {
@@ -589,5 +674,52 @@ pub(super) fn structure_table(q: &Q, b: &mut Builder, show_all_aspects: bool) {
         {
             cx.push_unassigned(b, anode, a, word, sign);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_typed_node_reads_in_every_form_the_program_prints_it() {
+        let nodes = [
+            ("n1", "+MA"),
+            ("n2", "+MA+JB1"),
+            ("n3", "+CAB"),
+            ("n4", "+CAB+DOOR"),
+            ("n5", "+MA+DOOR"),
+            ("n6", "+DOOR"),
+            ("n7", "+CAB+LID"),
+            ("n8", "+MA+LID"),
+            ("n9", "+A.1"),
+        ];
+        let read = |text: &str| named_node(Aspect::Location, &nodes, text).map_err(|why| why.english());
+        for (text, id) in [
+            ("+MA+JB1", "n2"),
+            ("+MA.JB1", "n2"),
+            ("MA+JB1", "n2"),
+            (" +ma.jb1 ", "n2"),
+            ("+JB1", "n2"),
+            ("JB1", "n2"),
+            ("n2", "n2"),
+            // The whole designation of one is no other's own code.
+            ("+DOOR", "n6"),
+            ("+A.1", "n9"),
+        ] {
+            assert_eq!(read(text), Ok(id), "{text}");
+        }
+        let missing = read("+MA+JB2").unwrap_err();
+        assert!(
+            missing.contains("+MA+JB2") && missing.contains("such as +A1+B2"),
+            "{missing}"
+        );
+        let several = read("+LID").unwrap_err();
+        assert!(
+            several.contains("+CAB+LID, +MA+LID"),
+            "named by their designations: {several}"
+        );
+        let other = read("=MA").unwrap_err();
+        assert!(other.contains("starts with =, the sign of Function"), "{other}");
     }
 }

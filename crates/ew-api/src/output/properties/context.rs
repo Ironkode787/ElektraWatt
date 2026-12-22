@@ -176,7 +176,7 @@ fn aspect_of_member(member: &str) -> Option<Aspect> {
 
 /// The label of the row of an aspect's structure assignment; a device's function and location rows say they are the
 /// effective ones (`effective`), a page's are the assignments themselves.
-pub(super) fn aspect_label(aspect: Aspect, effective: bool) -> crate::Text {
+pub(crate) fn aspect_label(aspect: Aspect, effective: bool) -> crate::Text {
     match aspect {
         Aspect::FunctionalAssignment => text!("field-word-functional-assignment"),
         Aspect::Function if effective => text!("field-device-derived-structure-function"),
