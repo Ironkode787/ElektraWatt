@@ -1811,3 +1811,47 @@ fn a_door_that_fills_its_page_stands_inside_the_frame_with_its_caption() {
     );
     s.shutdown();
 }
+
+/// New location makes one whatever a location elsewhere in the tree is called: with +H1+CAB1 and its enclosure in the
+/// project, the code CAB1 the form proposes makes +CAB1 and an enclosure of its own.
+#[test]
+fn a_new_locations_code_is_free_where_only_a_nested_one_has_it() {
+    let tmp = Tmp::new("new-location-nested-code");
+    let mut s = new_project(&tmp);
+    let node = |s: &mut ShellModel, code: &str, parent: &str| {
+        done(
+            s,
+            "structure.new",
+            json!({"kind": "location", "designation": code, "parent": parent}),
+        );
+    };
+    node(&mut s, "H1", "");
+    node(&mut s, "CAB1", "H1");
+    done(
+        &mut s,
+        "layout.enclosure_new",
+        json!({"location": "+H1+CAB1", "part": "EW-GEN-ENC-1", "new_page": true}),
+    );
+    assert_eq!(panel(&s).location, "+H1+CAB1");
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "950", "type": "panel_layout", "title": "Second cabinet"}),
+    );
+    done(&mut s, "layout.enclosure_new", json!({}));
+    let new = match s.dialog() {
+        Some(Dialog::Form(f)) => (f.fields.iter().filter(|x| x.name == "location"))
+            .flat_map(|x| x.options.iter())
+            .find(|(_, words)| words == "New location")
+            .map(|(value, _)| value.clone()),
+        other => panic!("{other:?}"),
+    }
+    .expect("New location");
+    s.set_form_field("location", &new);
+    let Some(Dialog::Form(f)) = s.dialog() else { panic!() };
+    let code = f.fields.iter().find(|x| x.name == "new_location").map(|x| x.value.clone());
+    assert_eq!(code.as_deref(), Some("CAB1"), "as proposed");
+    assert!(matches!(s.submit_form(), Outcome::Done), "{:?}", s.dialog());
+    assert_eq!(panel(&s).location, "+CAB1");
+    s.shutdown();
+}

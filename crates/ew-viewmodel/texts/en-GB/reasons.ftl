@@ -527,6 +527,7 @@ error-page-grid = “{ $p0 }” is not a connection grid; use one of: { $p1 }.
 error-list-grid = A list prints on the frame of the lists, which has no connection grid: leave the grid out for a list.
 error-structure-kind = “{ $p0 }” is not a structure kind; use one of: { $p1 }.
 error-no-node = The project has no { $p0 } node “{ $p1 }”.
+error-node-aspects = “{ $p0 }” is more than one in the project: write its sign in front, such as = for a function or + for a location.
 error-second-sign = “{ $p0 }” contains a second aspect sign { $p1 }; give one designation
 # The form's refusals name its fields, not the script's parameters.
 error-page-copy-offset = The folio offset is a whole number of 0 or more, not { $p0 }.

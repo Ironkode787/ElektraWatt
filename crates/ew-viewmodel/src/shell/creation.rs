@@ -1182,6 +1182,20 @@ impl Frame {
             .map(Id::from_uuid)
             .map_err(|why| strings::render(&why))
     }
+
+    /// The location of the code `code` below `parent` (`None`: at the top), which is where the code of a new location
+    /// goes: one there has it already, whatever a location elsewhere in the tree is called (`structure.create_node`
+    /// refuses the same).
+    pub(super) fn location_below(&self, parent: Option<Uuid>, code: &str) -> Option<Id<StructureNode>> {
+        let q = self.project.as_ref()?.session.query();
+        (q.structure_nodes().iter())
+            .find(|(_, n)| {
+                aspect_word(&n.aspect) == "location"
+                    && n.parent.map(|p| p.as_uuid()) == parent
+                    && n.code.as_str() == code
+            })
+            .map(|(id, _)| id)
+    }
 }
 
 #[cfg(test)]

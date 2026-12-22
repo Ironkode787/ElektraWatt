@@ -419,3 +419,38 @@ fn edit_section_refuses_a_range_that_leaves_a_list_out() {
     );
     s.shutdown();
 }
+
+/// Moving, merging and deleting a node read what is typed as every form does, without its sign as well: the whole
+/// designation of a nested one, a code in lower case; a code two nodes have is said to be more than one.
+#[test]
+fn a_node_typed_without_its_sign_is_found_in_every_aspect() {
+    let tmp = Tmp::new("structure-typed-node");
+    let mut s = common::new_project(&tmp);
+    for (kind, code, parent) in [
+        ("location", "MA", ""),
+        ("location", "JB1", "MA"),
+        ("location", "FLD", ""),
+        ("location", "LID", "MA"),
+        ("location", "LID", "FLD"),
+        ("function", "FLD", ""),
+    ] {
+        done(
+            &mut s,
+            "structure.new",
+            json!({"kind": kind, "designation": code, "parent": parent}),
+        );
+    }
+    for typed in ["MA+JB1", "jb1", "+ma+jb1"] {
+        done(&mut s, "structure.move_node", json!({"node": typed, "parent": "+FLD"}));
+        done(&mut s, "edit.undo", json!({}));
+    }
+    let mut words = |typed: &str| match s.dispatch("structure.move_node", &json!({"node": typed, "parent": ""})) {
+        Outcome::Failed { message } => message,
+        other => panic!("{typed}: {other:?}"),
+    };
+    let twice = words("LID");
+    assert!(twice.contains("+MA+LID") && twice.contains("+FLD+LID"), "{twice}");
+    assert!(words("fld").contains("write its sign in front"));
+    assert!(words("NONE").contains("NONE"));
+    s.shutdown();
+}

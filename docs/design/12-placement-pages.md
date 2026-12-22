@@ -122,7 +122,9 @@ The step stands where the cabinet is: on a location's row in Project structure w
 layout's own row, on a layout page's row in Pages and on the layout page's background, in Enclosure's split and the
 Project menu, and in the command search by "move cabinet" and "move layout" ("kast verplaatsen"). Each opens one form
 with the layout filled in (the shown layout page's, else the first, where none is named). Its **To** lists the location
-nodes that hold no layout, by code and title, and last **New location**, whose code is typed under it: the node is
+nodes that hold no layout, by code and title, and last **New location**, whose code is typed under it: a code is
+taken only by a location in that place (here and in Create enclosure, where the new one stands at the top), so CAB1 is
+free where only +H1+CAB1 has it. The node is
 made under the old location's parent at once, as its own step, and Apply folds the move into that step, so one Undo
 takes back both; Cancel on the card takes the node back. Before Apply the card says, under **What prints otherwise**,
 which pages print the new location in their title block ("Pages 901–913 print +CAB2 in the title block's location."),

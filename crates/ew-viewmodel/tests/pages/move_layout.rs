@@ -444,3 +444,35 @@ fn a_selection_on_the_layout_moves_to_another_location() {
     );
     s.shutdown();
 }
+
+/// The new location of a moved layout goes beside the old one: a location of its code below another one is not it.
+#[test]
+fn a_new_location_is_made_where_only_a_nested_one_has_the_code() {
+    let tmp = Tmp::new("move-layout-nested-code");
+    let mut s = tmp.sample_in(Mode::Headless, true, "902");
+    for (code, parent) in [("MA", ""), ("JB1", "MA")] {
+        done(
+            &mut s,
+            "structure.new",
+            json!({"kind": "location", "designation": code, "parent": parent}),
+        );
+    }
+    let session = saved(&mut s, &tmp);
+    let (space, _) = cab_space(&session);
+    let nested = (session.layout_locations().into_iter())
+        .find(|(_, c)| c == "+MA+JB1")
+        .expect("+MA+JB1")
+        .0;
+    done(
+        &mut s,
+        "structure.move_layout",
+        json!({ "space": space.to_string(), "location": "new", "new_location": "JB1" }),
+    );
+    done(&mut s, "preview.apply", json!({}));
+    let session = saved(&mut s, &tmp);
+    let at = space_location(&session, space).expect("a location");
+    assert_ne!(at, nested);
+    let codes = session.layout_locations();
+    assert_eq!(codes.iter().find(|(l, _)| *l == at).map(|(_, c)| c.as_str()), Some("+JB1"));
+    s.shutdown();
+}

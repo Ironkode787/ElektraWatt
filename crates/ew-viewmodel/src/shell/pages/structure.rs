@@ -104,8 +104,9 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// Resolves any structure node by UUID text, alias, or unique designation across all aspects, returning
-    /// `(uuid_string, aspect_word, display_label)`.
+    /// Resolves any structure node by its ID (an alias `@n` is one by now) or as a person types it, in the aspect its sign
+    /// names, else in whichever aspect has it ([`Self::structure_node`] reads each), returning
+    /// `(id, aspect_word, display_label)`.
     fn resolve_any_structure_node(&self, raw: &str) -> Result<(Id<StructureNode>, String, String), Outcome> {
         let project = gated(&self.project)?;
         let q = project.session.query();
@@ -129,18 +130,27 @@ impl Area<State> {
                 Err(message) => return Err(Outcome::Failed { message }),
             }
         }
-        let mut matches = Vec::new();
-        for (id, node) in q.structure_nodes().iter() {
-            if node.code.as_str() == trimmed {
-                let aspect = aspect_word(&node.aspect);
-                let label = format!("{}{}", aspect_sign(&aspect), node.code.as_str());
-                matches.push((id, aspect, label));
+        let session = &project.session;
+        let (mut found, mut why) = (Vec::new(), None);
+        for (_, aspect) in SIGNS {
+            let Ok(of) = aspect.parse() else { continue };
+            match session.typed_node(of, trimmed) {
+                Ok(id) => found.push((id, aspect)),
+                // Of one aspect more than once: its words name each.
+                Err(text) if text.key() == "typed-node-several" => why = Some(strings::render(&text)),
+                Err(_) => {}
             }
         }
-        match matches.len() {
-            1 => Ok(matches.into_iter().next().expect("single match")),
-            _ => Err(Outcome::Failed {
+        match (found.as_slice(), why) {
+            ([(id, aspect)], None) => {
+                Ok((Id::from_uuid(*id), (*aspect).to_owned(), node_words(session, *id)))
+            }
+            ([], Some(message)) => Err(Outcome::Failed { message }),
+            ([], None) => Err(Outcome::Failed {
                 message: strings::format(key!("error-no-node"), &["structure", trimmed]),
+            }),
+            _ => Err(Outcome::Failed {
+                message: strings::format(key!("error-node-aspects"), &[trimmed]),
             }),
         }
     }
@@ -654,7 +664,11 @@ impl Area<State> {
             new_location_field(&mut form, &self.proposed_location_code());
             return self.open_dialog(Dialog::Form(form));
         }
-        // The location: a node of the project, else the code of the one to make.
+        // The location: a node of the project, else the code of the one to make, below the old one's parent.
+        let parent = (self.project.as_ref()).and_then(|p| {
+            let q = p.session.query();
+            q.structure_nodes().get(Id::from_uuid(old_loc?))?.parent
+        });
         let target = if raw_location.is_empty() || raw_location == NEW_LOCATION {
             let Some(code) = new_code else {
                 let message = strings::text(key!("reason-enclosure-new-location")).to_owned();
@@ -665,7 +679,7 @@ impl Area<State> {
                     let message = strings::text(key!("reason-enclosure-new-location")).to_owned();
                     return self.form_failed(MOVE_LAYOUT_ACTION, message);
                 }
-                Ok(code) => self.structure_node("location", &code).map_err(|_| code),
+                Ok(code) => (self.location_below(parent.map(|n| n.as_uuid()), &code)).ok_or(code),
                 Err(message) => return self.form_failed(MOVE_LAYOUT_ACTION, message),
             }
         } else {
@@ -689,18 +703,13 @@ impl Area<State> {
         let (loc_id, made) = match target {
             Ok(id) => (id, None),
             Err(code) => {
-                let (before, parent) = {
+                let before: BTreeSet<Uuid> = {
                     let project = or_return!(gated(&self.project));
                     let q = project.session.query();
-                    let before: BTreeSet<Uuid> =
-                        q.structure_nodes().iter().map(|(id, _)| id.as_uuid()).collect();
-                    let parent = old_loc
-                        .and_then(|l| q.structure_nodes().get(Id::from_uuid(l)).and_then(|n| n.parent))
-                        .map(|n| n.to_string());
-                    (before, parent)
+                    q.structure_nodes().iter().map(|(id, _)| id.as_uuid()).collect()
                 };
                 let command = AnyCommand::named::<CreateStructureNode>(
-                    json!({"aspect": "location", "code": code, "parent": parent}),
+                    json!({"aspect": "location", "code": code, "parent": parent.map(|n| n.to_string())}),
                 );
                 let out = self.commit_from_host(&command);
                 if out != Outcome::Done {

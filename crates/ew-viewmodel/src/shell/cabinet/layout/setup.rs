@@ -335,17 +335,15 @@ impl Area<State> {
         let page = self.focused_page_id();
         let project = or_return!(crate::shell::gated(&self.project));
         let locations = project.session.layout_locations();
-        let named = |text: &str| {
-            let id = project.session.typed_node(ew_api::Aspect::Location, text)?;
-            Ok(locations
-                .iter()
+        let listed = |id: Uuid| {
+            (locations.iter())
                 .find(|(l, _)| *l == id)
                 .cloned()
-                .unwrap_or_default())
+                .unwrap_or_default()
         };
         // An existing location, else the new one's code (its sign taken off, as Structure node… takes it).
-        let target = match named(&location) {
-            Ok(found) => Ok(found),
+        let target = match project.session.typed_node(ew_api::Aspect::Location, &location) {
+            Ok(id) => Ok(listed(id)),
             Err(_) if location == NEW_LOCATION => {
                 let Some(code) = new_code else {
                     let message = strings::text(key!("reason-enclosure-new-location")).to_owned();
@@ -356,7 +354,9 @@ impl Area<State> {
                         let message = strings::text(key!("reason-enclosure-new-location")).to_owned();
                         return self.form_failed(ACTION, message);
                     }
-                    Ok(code) => named(&code).map_err(|_: ew_api::Text| code),
+                    Ok(code) => (self.location_below(None, &code))
+                        .map(|id| listed(id.as_uuid()))
+                        .ok_or(code),
                     Err(message) => return self.form_failed(ACTION, message),
                 }
             }

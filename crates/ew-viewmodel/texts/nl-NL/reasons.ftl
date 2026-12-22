@@ -497,6 +497,7 @@ error-page-grid = “{ $p0 }” is geen verbindingsraster; gebruik een van: { $p
 error-list-grid = Een lijst wordt afgedrukt op het kader van de lijsten, dat geen verbindingsraster heeft: geef voor een lijst geen raster op.
 error-structure-kind = “{ $p0 }” is geen structuursoort; gebruik een van: { $p1 }.
 error-no-node = Het project heeft geen knooppunt { $p0 } “{ $p1 }”.
+error-node-aspects = “{ $p0 }” komt meer dan eens voor in het project: schrijf het teken ervoor, zoals = voor een functie of + voor een locatie.
 error-second-sign = “{ $p0 }” bevat een tweede aspectteken { $p1 }; geef één aanduiding
 # The form's refusals name its fields, not the script's parameters.
 error-page-copy-offset = De foliosprong is een geheel getal van 0 of meer, niet { $p0 }.
