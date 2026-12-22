@@ -713,6 +713,73 @@ fn draw_marks_excludes_text_pieces_from_line_and_mark_places_has_fallbacks() {
     );
 }
 
+/// The last core's upright name stands over the right end of its mark's bar: where the place left of the bar is taken, a
+/// tag stands past that name, and its type under it, clear of the symbol's designation on the bar's left.
+#[test]
+fn a_mark_s_tag_stands_past_the_last_core_s_name() {
+    let mut b = Page::new(60, 40);
+    let (a1, c1) = (b.junction("a1", p(18, 10)), b.junction("c1", p(18, 30)));
+    let (a2, c2) = (b.junction("a2", p(26, 10)), b.junction("c2", p(26, 30)));
+    let w1 = b.wire("w1", a1, c1, &[p(18, 10), p(18, 30)]);
+    let w2 = b.wire("w2", a2, c2, &[p(26, 10), p(26, 30)]);
+    let m = ew_drafting::MarkId(id("m1"));
+    let line = Rect::new(p(17, 20), p(27, 20));
+    b.page.marks.push(ew_drafting::Mark {
+        id: m,
+        line,
+        wires: vec![w1, w2],
+        horizontal: true,
+        follow: None,
+    });
+    let tag = b.label(
+        Owner::Mark(m),
+        0,
+        LabelKind::CableTag,
+        (74, 29),
+        Places::At(Vec::new()),
+    );
+    let kind = b.label(
+        Owner::Mark(m),
+        1,
+        LabelKind::CableType,
+        (47, 20),
+        Places::At(Vec::new()),
+    );
+    // Each core's name above the bar, right of its wire: the last one reaches past the bar's end.
+    let name = |x: i32| Rect::new(Pt::new(x + 10, line.y0 - 18), Pt::new(x + 26, line.y0 - 2));
+    let last = name(s(26));
+    assert!(last.x1 > line.x1);
+    // What stands left of the bar: a strip's designation above it, the symbol's own under it.
+    let (over, under) = (
+        Rect::new(
+            Pt::new(line.x0 - 70, line.y0 - 50),
+            Pt::new(line.x0 - 40, line.y0 - 28),
+        ),
+        Rect::new(
+            Pt::new(line.x0 - 90, line.y0 + 9),
+            Pt::new(line.x0 - 14, line.y0 + 38),
+        ),
+    );
+    for (owner, rect) in [
+        (m.0, name(s(18))),
+        (m.0, last),
+        (id("strip"), over),
+        (id("symbol"), under),
+    ] {
+        b.page.fixed_texts.push(FixedText { owner, rect });
+    }
+    let settled = settle_labels(&b.page);
+    let (tag, kind) = (find(&settled, tag).rect, find(&settled, kind).rect);
+    for r in [tag, kind] {
+        for t in &b.page.fixed_texts {
+            assert!(!t.rect.overlaps(r), "{r:?} lies on {:?}", t.rect);
+        }
+        assert!(!r.overlaps(line), "{r:?} lies on the bar");
+    }
+    assert!(tag.x0 >= last.x1, "{tag:?} past {last:?}");
+    assert!(kind.y0 >= tag.y1, "{kind:?} under {tag:?}");
+}
+
 /// The data of a drawn box with pins on its left edge (a card's supply pins) stand left of it line under line, each on
 /// a line of its own that no pin's way out crosses: before, the second line stood on the first supply pin.
 #[test]

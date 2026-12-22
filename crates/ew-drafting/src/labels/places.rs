@@ -427,6 +427,13 @@ fn mark_places(ground: &Ground<'_>, unit: &Unit, mark: MarkId) -> Vec<Rect> {
             if other == (0, 0) {
                 out.extend([bx(after, under, size), bx(before, under, size)]);
             }
+            // Tag over type at the bar's right end, past the core names: an upright name of the last core stands over
+            // that end, on every place measured from the bar alone.
+            let past = (ground.fixed.iter())
+                .filter(|(_, owner)| *owner == mark.0)
+                .map(|(r, _)| r.x1 + g)
+                .fold(after, Tick::max);
+            out.push(bx(past, c.y - half(g) - h, size));
             out
         } else {
             vec![
