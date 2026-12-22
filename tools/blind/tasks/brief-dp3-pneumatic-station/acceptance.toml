@@ -126,6 +126,12 @@ what = "The hand-back gives the air in litres a minute and the force of each cyl
 how = "handback"
 infeasible = "decided by the reviewer from the hand-back: no api_v1 view holds the tester's answer. The reference solution's figures at 4 bar are 44 Nl/min with 10 % leakage (the Air consumption page), 322 N for the pusher and 785 N for the clamp, both advancing (their properties; no page prints a force)"
 
+# The cable comes with the sensor: it is ticked Pre-assembled and has no part of its own. The starter part of the sensor
+# does not say that its cable is moulded on, so the Cable form leaves the tick off and the tester sets it, there or as
+# "Cable moulded on" at a sensor's part of his own. Without the tick the check asks for the cable's part (EW-CORE-041).
+# No api_v1 view holds the tick, so the reviewer reads it from the lists: the wire list prints a dash at the sensor's
+# ends, and the cable list says that the cable comes with the sensor. A cable with a part of its own is ordered beside
+# the sensor: note it, it does not fail the item.
 [[item]]
 id = "A17"
 kind = "soft"
