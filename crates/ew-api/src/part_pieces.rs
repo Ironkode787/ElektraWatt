@@ -739,8 +739,8 @@ impl PartSheet {
 
 impl Session {
     /// The symbols a piece of what `key` is (a starter function's key) can be drawn with (doc 07 §5.6): first the
-    /// starter's, which the empty address means, then every symbol of another installed library that draws the same
-    /// function on a schematic page, his own among them; each by its address and its name in language `lang` (`en`).
+    /// starter's, which the empty address means, then every symbol of another installed library that draws a piece of the
+    /// same function ([`RepType::PIECE`](ew_schema::RepType::PIECE)), his own among them; each by its address and its name in language `lang` (`en`).
     pub fn piece_symbols(&self, key: &str, lang: &str) -> Vec<(String, String)> {
         use ew_schema::{Kind, LibDocument, RepType};
         let Some(def) = crate::output::starter_fndef_by_key(key) else {
@@ -767,7 +767,7 @@ impl Session {
                 let LibDocument::Symbol(s) = doc else { continue };
                 let draws: ew_ids::Id<ew_schema::FnDef> =
                     ew_ids::v5::lib_copy_id(s.item.fndef.library.as_uuid(), s.item.fndef.item.as_uuid());
-                if s.item.rep_type == RepType::MultiLine && draws == def.id {
+                if RepType::PIECE.contains(&s.item.rep_type) && draws == def.id {
                     out.push((library_address(&s), name(&s.item)));
                 }
             }

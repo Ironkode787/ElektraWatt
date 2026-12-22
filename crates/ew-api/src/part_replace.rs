@@ -616,8 +616,8 @@ impl Session {
     }
 
     /// The symbol part `p` is drawn with, by its name ([`crate::part_pieces::symbol_words`]): its main entry's own
-    /// symbol (the project's copy, else the library's), else the project's first symbol by key that draws the entry's
-    /// function on a schematic page, else the starter's; a part none of whose symbols has a name, by its function in
+    /// symbol (the project's copy, else the library's), else the project's first symbol by key that draws a piece of the
+    /// entry's function ([`RepType::PIECE`](ew_schema::RepType::PIECE)), else the starter's; a part none of whose symbols has a name, by its function in
     /// words ([`Session::drawn_as`]).
     fn drawn_with(&self, q: &ew_derive::Q, p: &ew_schema::Part) -> Option<crate::Text> {
         let entry = (p.function_template.iter())
@@ -636,10 +636,10 @@ impl Session {
                     _ => None,
                 })
         });
-        let held = || {
+        let held = |rep: &ew_schema::RepType| {
             (q.symbols().iter())
                 .filter(|(_, s)| {
-                    s.item.rep_type == ew_schema::RepType::MultiLine
+                    s.item.rep_type == *rep
                         && ew_ids::v5::lib_copy_id::<ew_schema::FnDef>(
                             s.item.fndef.library.as_uuid(),
                             s.item.fndef.item.as_uuid(),
@@ -650,7 +650,7 @@ impl Session {
         };
         // A part whose symbol has no name (the format leaves it optional), or whose function of one's own no held
         // symbol draws yet, is named by its function in words.
-        own.or_else(held)
+        own.or_else(|| ew_schema::RepType::PIECE.iter().find_map(held))
             .or_else(|| crate::output::starter_function_name(def))
             .filter(|n| !n.is_empty())
             .map(|n| crate::part_pieces::symbol_words(&n))

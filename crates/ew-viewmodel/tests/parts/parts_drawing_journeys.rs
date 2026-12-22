@@ -278,6 +278,36 @@ fn a_contactor_of_his_own_is_drawn_with_the_symbols_he_draws_for_it() {
     );
 }
 
+/// A pneumatic piece is changed as an electrical one: a cylinder of his own, whose piece a fluid page draws, reads its
+/// symbol by name in the Symbol cell; Change it for this part… opens his copy of the starter's fluid symbol, and Save
+/// gives it to the piece, whose cell then offers it by its name.
+#[test]
+fn a_cylinder_of_his_own_is_drawn_with_a_copy_of_the_starter_s_symbol() {
+    let tmp = Tmp::new("journey-fluid-piece-symbol");
+    let mut s = project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "cylinder"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "CY-OWN")] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    let cell = |s: &ShellModel| -> (String, Vec<(String, String)>) {
+        let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
+        (open.sheet.pieces[0].symbol.clone(), open.piece_symbols[0].clone())
+    };
+    let (_, symbols) = cell(&s);
+    assert!(symbols.iter().all(|(_, name)| !name.is_empty()), "{symbols:?}");
+    done(&mut s, "parts.draw", json!({"piece": 0, "from": "change"}));
+    let editor = s.symbol_editor().expect("the copy");
+    assert!(!editor.draft.symbol.cps.is_empty(), "with the starter symbol's ports");
+    done(&mut s, "parts.save", json!({}));
+    let (own, symbols) = cell(&s);
+    let name = (symbols.iter()).find(|(a, _)| *a == own).map(|(_, n)| n.as_str());
+    assert!(
+        name.is_some_and(|n| n.contains("CY-OWN")),
+        "{own} among {symbols:?}"
+    );
+}
+
 /// Journey h: a network switch of his own drawn as a box, its supply pins L+ and M and one PROFINET interface of two
 /// sockets (drawn on the network page); Arrange… puts both supply pins on the top edge; Done and Save, and one click
 /// of the Place tool draws the box so on the schematic page.

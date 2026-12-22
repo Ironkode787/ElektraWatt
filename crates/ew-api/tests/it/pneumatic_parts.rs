@@ -333,3 +333,25 @@ fn a_cylinder_s_mode_of_operation_follows_its_piece() {
     s.set_draft_field(&mut c, ACTING, "double").unwrap();
     assert_eq!(c.acting_drawn(), None);
 }
+
+/// The Symbol cell of every piece Parts offers names the symbol the program draws it with, in both languages, a
+/// pneumatic piece's fluid symbol as well as a schematic one (doc 07 §5.6, §5.14 rule 6), and the pneumatic pieces have
+/// one to copy (Change it for this part…).
+#[test]
+fn every_piece_names_the_symbol_that_draws_it() {
+    let tmp = ew_testdir::Tmp::new("piece-symbol-names");
+    let s = sample_with_my_parts(&tmp);
+    for kind in ew_api::part_pieces::piece_kinds_ref() {
+        for lang in ["en", "nl"] {
+            let symbols = s.piece_symbols(&kind.key, lang);
+            let name = symbols.first().map(|(_, name)| name.as_str());
+            assert!(name.is_some_and(|n| !n.is_empty()), "{} in {lang}: {symbols:?}", kind.key);
+        }
+    }
+    let names = |key: &str, lang: &str| s.piece_symbols(key, lang).swap_remove(0).1;
+    assert_eq!(names("ew.fn.cylinder-double-acting", "en"), "Cylinder, double-acting");
+    assert_eq!(names("ew.fn.cylinder-double-acting", "nl"), "Cilinder, dubbelwerkend");
+    for key in ["ew.fn.cylinder-double-acting", "ew.fn.valve-5-2-sol-spring", "ew.fn.regulator"] {
+        assert!(ew_api::output::starter_piece_symbol(key).is_some(), "{key} has a symbol to copy");
+    }
+}

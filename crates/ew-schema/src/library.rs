@@ -676,6 +676,12 @@ pub enum RepType {
     Unknown(Value),
 }
 
+impl RepType {
+    /// The kinds of symbol that draw a piece of a part where the part is drawn: a schematic page's first, then a fluid
+    /// page's, which a pneumatic piece alone has (doc 07 §5.14 rule 6).
+    pub const PIECE: [RepType; 2] = [RepType::MultiLine, RepType::Fluid];
+}
+
 /// Discipline of a connection point.
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]

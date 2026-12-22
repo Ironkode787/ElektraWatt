@@ -1315,7 +1315,6 @@ impl Session {
         mark: Option<(usize, ew_dl::Color)>,
     ) -> Option<(ew_dl::DisplayList, (ew_units::Nm, ew_units::Nm))> {
         let q = self.query();
-        const DRAWN: [RepType; 2] = [RepType::MultiLine, RepType::Fluid];
         let symbol_of = |entry: &ew_schema::TemplateFn| -> Option<SymbolDef> {
             let def = fndef_copy(&entry.fndef);
             let draws = |s: &SymbolDef, rep: &RepType| s.rep_type == *rep && fndef_copy(&s.fndef) == def;
@@ -1323,7 +1322,7 @@ impl Session {
                 .symbol
                 .as_ref()
                 .and_then(|r| match self.libraries().resolve(r) {
-                    Ok(LibDocument::Symbol(c)) if DRAWN.iter().any(|rep| draws(&c.item, rep)) => {
+                    Ok(LibDocument::Symbol(c)) if RepType::PIECE.iter().any(|rep| draws(&c.item, rep)) => {
                         Some((c.id.as_uuid(), c.item))
                     }
                     _ => None,
@@ -1342,7 +1341,10 @@ impl Session {
                 });
                 held.into_iter().chain(starter).collect::<Vec<_>>()
             };
-            ew_derive::placed_symbol(entry, own.into_iter().chain(DRAWN.iter().flat_map(of_rep)))
+            ew_derive::placed_symbol(
+                entry,
+                own.into_iter().chain(RepType::PIECE.iter().flat_map(of_rep)),
+            )
         };
         let mut list = ew_dl::DisplayList::new();
         let (mut x, mut height) = (0i64, 0i64);
@@ -1521,20 +1523,29 @@ pub(crate) fn starter_fndef_by_key(key: &str) -> Option<&'static LibCopy<FnDef>>
     })
 }
 
-/// The key of the starter symbol that draws a piece of what `key` is (a starter function's key) on a schematic page
-/// on the native grid: what Change it for this part… copies (doc 07 §5.6).
+/// The starter symbol that draws a piece of starter FnDef `def`, with its key ([`RepType::PIECE`]), of those `keep`
+/// takes by their key.
+fn piece_symbol_of(
+    def: Id<FnDef>,
+    keep: impl Fn(&str) -> bool,
+) -> Option<(&'static str, &'static LibCopy<SymbolDef>)> {
+    RepType::PIECE.iter().find_map(|rep| {
+        starter_docs().iter().find_map(|(k, _, d)| match d {
+            LibDocument::Symbol(c)
+                if c.item.rep_type == *rep && fndef_copy(&c.item.fndef) == def && keep(k) =>
+            {
+                Some((*k, c))
+            }
+            _ => None,
+        })
+    })
+}
+
+/// The key of the starter symbol that draws a piece of what `key` is (a starter function's key) on the native grid:
+/// what Change it for this part… copies (doc 07 §5.6).
 pub fn starter_piece_symbol(key: &str) -> Option<String> {
     let def = starter_fndef_by_key(key)?;
-    starter_docs().iter().find_map(|(k, _, d)| match d {
-        LibDocument::Symbol(c)
-            if c.item.rep_type == RepType::MultiLine
-                && fndef_copy(&c.item.fndef) == def.id
-                && !k.ends_with(ew_schema::starter::QET10_EDITION) =>
-        {
-            Some((*k).to_owned())
-        }
-        _ => None,
-    })
+    piece_symbol_of(def.id, |k| !k.ends_with(ew_schema::starter::QET10_EDITION)).map(|(k, _)| k.to_owned())
 }
 
 /// The name of the first starter symbol that draws starter FnDef `def`, on a page of any kind, in each language it
@@ -1563,17 +1574,11 @@ pub(crate) fn starter_function_keywords(def: Id<FnDef>) -> Vec<String> {
     out
 }
 
-/// The name of the starter symbol that draws starter FnDef `def` on a schematic page, in the language `lang`.
+/// The name of the starter symbol that draws a piece of starter FnDef `def`, in the language `lang`.
 pub(crate) fn starter_symbol_name(def: Id<FnDef>, lang: &str) -> Option<String> {
-    starter_docs().iter().find_map(|(_, _, d)| match d {
-        LibDocument::Symbol(c)
-            if c.item.rep_type == RepType::MultiLine && fndef_copy(&c.item.fndef) == def =>
-        {
-            let lang: Option<ew_mltext::LangTag> = lang.parse().ok();
-            lang.and_then(|l| c.item.name.text_for(&l))
-                .or_else(|| c.item.name.neutral_or_first())
-                .map(str::to_owned)
-        }
-        _ => None,
-    })
+    let (_, c) = piece_symbol_of(def, |_| true)?;
+    let lang: Option<ew_mltext::LangTag> = lang.parse().ok();
+    lang.and_then(|l| c.item.name.text_for(&l))
+        .or_else(|| c.item.name.neutral_or_first())
+        .map(str::to_owned)
 }
