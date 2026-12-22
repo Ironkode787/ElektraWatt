@@ -391,21 +391,13 @@ pub fn hold(after: &DraftPage, stood: &Stood) -> Held {
             })
             .collect()
     };
-    // The texts of cable marks and strips, which keep no place, where they stood: no text goes onto one either. (A
-    // wire's number slides along its wire.)
-    let marks: Vec<Text> = (before.labels.iter())
-        .filter(|l| labels_now.contains_key(&l.id))
-        .filter(|l| matches!(l.owner, Owner::Mark(_)) || l.kind == LabelKind::StripTag)
-        .filter_map(|l| Some((l.id, l.kind, settled.get(&l.id)?.rect, false)))
-        .collect();
     for k in 0..held.len() {
         let block = &held[k];
         let covered = pages.covered(block) || (block.rights > 0 && on_a_text(&held, k, &texts_was));
         if !covered {
             continue;
         }
-        let mut others = texts(&held, k);
-        others.extend(&marks);
+        let others = texts(&held, k);
         if let Some(to) = first_clear(&pages, &free, &held, k, &others) {
             let block = &mut held[k];
             for (l, r) in block.lines.iter_mut().zip(to) {
@@ -425,8 +417,7 @@ pub fn hold(after: &DraftPage, stood: &Stood) -> Held {
         if block.stepped || block.at_home() || !pages.left(block, &texts_was, &|id| stays.contains(&id)) {
             continue;
         }
-        let mut others = texts(&held, k);
-        others.extend(&marks);
+        let others = texts(&held, k);
         if pages.home_clear(block, &others) {
             for l in &mut held[k].lines {
                 l.at = l.own;

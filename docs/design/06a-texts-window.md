@@ -208,8 +208,8 @@ of the place where a text *stood*, so a person never has to know which of the th
 5. **A covered text steps aside.** Where the edit sets something on a text that stood clear of it (a wire through it, a
    body, a set text or a caption on it, the area's edge past it, a symbol so near that the text reads as that one's),
    the text goes with its block to the first *clear* place of its list, its symbol's own place first, and is kept
-   there. It never goes onto another text, a cable mark's and a strip's included, so no second text moves for it; only a
-   wire's number slides along its wire. A place across a wire is not clear, and the count and cost of §5.3
+   there. It never goes onto another symbol's text, so no second one moves for it; only the texts that stay derived (below:
+   a wire's number, a cable's tag, a strip's designation) are placed after it and make way. A place across a wire is not clear, and the count and cost of §5.3
    choose none for a held text: with no clear place it stays, and the checks name it (EW-CORE-070, -075, -076).
    What covered a text before the edit is no cause: the page is as the person left it. Over a text that did not move a
    wire is the same one where it runs along its old line, so a wire split by a node covers nothing new, and one drawn
