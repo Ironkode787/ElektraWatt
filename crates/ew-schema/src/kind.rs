@@ -449,6 +449,13 @@ pub enum MergeOrder {
     OursFirst,
 }
 
+/// Whether the member `path` of a `kind` record is a list the program keeps for itself ([`MergeStrategy::Kept`]): a
+/// merge never asks about it, no field list shows it and no list of changes names it.
+pub fn kept_by_program(kind: Kind, path: &str) -> bool {
+    (MERGE_STRATEGIES.iter())
+        .any(|r| r.kind == kind && r.path == path && matches!(r.strategy, MergeStrategy::Kept { .. }))
+}
+
 /// One row of [`MERGE_STRATEGIES`].
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct MergeRule {

@@ -35,7 +35,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_ids::v5::conflict_file_id;
 use ew_schema::{
     ConflictBody, ConflictSide, Date, FORMAT, Kind, KindStatus, LibDocument, MERGE_STRATEGIES, MergeOrder,
-    MergeStrategy, Record,
+    MergeStrategy, Record, kept_by_program,
 };
 use serde_json::{Map, Value};
 
@@ -589,12 +589,7 @@ fn merge_kept(key: &str, o: Option<&Value>, a: Option<&Value>, b: Option<&Value>
 /// Whether the member `name` of the record `value` is one the merge never asks about ([`MergeStrategy::Kept`]).
 fn never_asked(value: &Value, name: &str) -> bool {
     let kind = value.get("$k").and_then(Value::as_str).and_then(Kind::from_name);
-    kind.is_some_and(|k| {
-        matches!(
-            strategy_at(k, &[name.to_owned()]),
-            Some(MergeStrategy::Kept { .. })
-        )
-    })
+    kind.is_some_and(|k| kept_by_program(k, name))
 }
 
 /// `set`: (o ∩ a ∩ b) ∪ (a ∖ o) ∪ (b ∖ o), in ours' order then theirs' additions, or sorted by the elements' compact

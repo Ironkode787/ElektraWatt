@@ -141,7 +141,8 @@ pub use hole::{Cutout, Gland, Hole, HoleKind, HoleParseError, Screw, mm_text};
 pub use json::{Extra, Open, check_value, normalize_nfc};
 pub use kind::{
     FORMAT, FileRule, Kind, KindRegistry, KindStatus, MERGE_STRATEGIES, MergeOrder, MergeRule, MergeStrategy,
-    PERSONAL_DATA_FIELDS, RELEASED_FORMATS, SCHEMA_VERSIONS, parse_format, parse_format_lenient,
+    PERSONAL_DATA_FIELDS, RELEASED_FORMATS, SCHEMA_VERSIONS, kept_by_program, parse_format,
+    parse_format_lenient,
 };
 pub use layout::{
     Carrier, CarrierKind, CarrierParams, CarrierRef, CommittedRoute, Corner, DuctParams, DuctStretch,

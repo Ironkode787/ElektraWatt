@@ -105,9 +105,7 @@ impl ModelDiff {
                     }
                     let mut fields = Vec::new();
                     field_paths("", &row_json(a)?, &row_json(b)?, &mut fields);
-                    if key.0 == ew_schema::Kind::Representation {
-                        fields.retain(|f| f != "kept_texts");
-                    }
+                    fields.retain(|f| !ew_schema::kept_by_program(key.0, f));
                     if fields.is_empty() {
                         continue;
                     }

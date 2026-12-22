@@ -898,8 +898,9 @@ pub(super) fn walk_kind(
         return out;
     };
     for (member, node) in props {
-        // The record's own bookkeeping (`$k` its kind, `$v` its schema version) is no property.
-        if member.starts_with('$') {
+        // The record's own bookkeeping (`$k` its kind, `$v` its schema version) is no property, nor is a list the
+        // program keeps for itself.
+        if member.starts_with('$') || ew_schema::kept_by_program(kind, member) {
             continue;
         }
         let ty = node_type(schema, node, 1);
