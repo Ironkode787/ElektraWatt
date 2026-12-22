@@ -24,6 +24,9 @@ const TERMINAL: &str = "-201K1";
 const DRIVING: &str = "-201K1-Q1";
 const DRIVEN: &str = "-201M1";
 const SPARE: &str = "-201K1-Q3";
+/// The other spare valve beside it, and the sample's wired sensor at -201M1's retracted end.
+const SPARE_2: &str = "-201K1-Q4";
+const WIRED: &str = "-201B1";
 
 fn run(s: &mut Session, name: &str, params: Value) -> ew_api::Receipt {
     s.execute(&AnyCommand {
@@ -509,6 +512,76 @@ fn spare_column(s: &mut Session, speed: SpeedParam) -> Vec<(String, String)> {
         .filter(|(rule, _)| rule.starts_with("EW-CORE-"))
         .cloned()
         .collect()
+}
+
+/// Rule 9 and §3.4 rule 3 for cylinders in the field: a driven cylinder stands in +FLD, so its tag prints the location
+/// before it and starts left of the outline, under the texts of its retracted sensor. With the three lines a connected
+/// sensor prints, whether it is wired (the sample's -201B1, mounted on the new cylinder) or plugged, and with a second
+/// column beside it, no text lies on another and none on a symbol.
+#[test]
+fn a_field_cylinders_long_tag_and_its_sensors_texts_stand_clear() {
+    for (valves, wired) in [(&[SPARE][..], true), (&[SPARE], false), (&[SPARE, SPARE_2], false)] {
+        let mut s = common::sample();
+        let own = own_parts(&mut s);
+        let before = drafting(&s);
+        for valve in valves {
+            let sensors = if wired {
+                vec![SensorPosition::Extended]
+            } else {
+                vec![SensorPosition::Retracted, SensorPosition::Extended]
+            };
+            let cmd = DriveValve {
+                sensors,
+                sensor_part: Some(own.sensor),
+                function: Some("Lift".into()),
+                ..drive(device(&s, valve), Some(own.cylinder))
+            };
+            let any = s.drive_command(cmd).expect("composed");
+            s.execute(&any).unwrap_or_else(|e| panic!("{valve}: {e}"));
+        }
+        let cylinders = made_of(&s.query(), own.cylinder);
+        if wired {
+            // Its mount and its mark go in one step, and the new mount draws the mark at the new cylinder.
+            let sensor = device(&s, WIRED);
+            let (link, mark) = {
+                let q = s.query();
+                let function = ew_derive::mark_function(&q, sensor).expect("its mark's function");
+                let mark = q.idx().reps_of_function(function).next().expect("its mark");
+                (ew_derive::mount_of(&q, sensor).expect("mounted").link, mark)
+            };
+            run(
+                &mut s,
+                "edit.delete",
+                json!({"targets": [
+                    {"kind": "device_link", "id": link.to_string()},
+                    {"kind": "representation", "id": mark.to_string()},
+                ]}),
+            );
+            run(
+                &mut s,
+                "device.link",
+                json!({"from": sensor.to_string(), "to": cylinders[0].to_string(), "kind": "senses", "at": "retracted"}),
+            );
+        }
+        for sensor in made_of(&s.query(), own.sensor) {
+            let input = ew_derive::free_inputs(&s.query(), None)[0].channel;
+            run(
+                &mut s,
+                "sensor.connect",
+                json!({"sensors": [{"sensor": sensor.to_string(), "input": input.to_string()}]}),
+            );
+        }
+        let page = Id::from_uuid(s.resolve_reference("folio:201").expect("201"));
+        for cylinder in &cylinders {
+            let tag = (s.query().get::<ew_derive::DisplayedTag>((*cylinder, page))).to_string();
+            assert!(tag.starts_with("+FLD-"), "{tag}");
+        }
+        let on_another: Vec<_> = (drafting(&s).difference(&before))
+            .filter(|(rule, _)| rule == "EW-CORE-075" || rule == "EW-CORE-076")
+            .cloned()
+            .collect();
+        assert_eq!(on_another, [], "{valves:?}, wired: {wired}");
+    }
 }
 
 /// Rules 4 and 11 on a terminal's second part: the sample's terminal cut after its first position draws the spare

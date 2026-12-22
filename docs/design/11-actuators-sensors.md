@@ -77,7 +77,11 @@ electrical page and wired through terminals to an input) or **plugged** (into an
      square's middle (so that the blocks of two neighbouring columns of Drive a cylinder, meeting between them, stand
      at different heights: [11-drive-cylinder](11-drive-cylinder.md) rule 9), the other lines under it; beside
      its top or its foot (the actuator turned a quarter) running away from the actuator. Where that place meets
-     another mark, another mark's block or any other symbol or text of the page, the block stands **above its mark**
+     another mark, another mark's block or any other symbol or text of the page, a block beside a left side is tried
+     beside it once more with its tag above the square's top, as beside a right side: the tag of a cylinder in the
+     field prints its location and starts left of the outline (+FLD-201M3,
+     [11-drive-cylinder](11-drive-cylinder.md) rule 9), where it would touch the third line of a connected retracted
+     sensor. Else the block stands **above its mark**
      on the page: one grid step beyond its first place (past the texts beside the neighbouring marks, whose tags rise
      above the squares), starting over the square's edge nearer its cylinder's middle and running as beside, so that
      it stands over its own mark and reads as its own, not as the neighbour's it runs towards. A block whose first

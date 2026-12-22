@@ -1448,6 +1448,8 @@ fn follow_mark(ctx: &mut Ctx<'_>, mark: Mark, at: MarkAt, pieces: &[(Anchor, Rec
 ///   neighbouring columns of Drive a cylinder meeting between them stand at different heights, doc 11 §7.1 rule 9),
 ///   and the other lines under it; beside its top or its foot the lines run
 ///   away from the actuator (the way from the mark's foot to its top).
+/// - **Beside, lifted** (a left side alone): the tag above the square's top there too, for a block whose last line
+///   reaches the tag of its cylinder, which starts left of the outline where the location stands before it.
 /// - **Above** the square on the page, one step beyond the first place's top (past the texts beside the neighbouring
 ///   marks, whose tags rise above their squares), starting over the square's edge nearer its cylinder's middle and
 ///   running as beside, so that it reads as this mark's and not a neighbour's. A block whose first place is above the
@@ -1464,6 +1466,8 @@ fn sensor_mark_block(labels: &mut [Label], body: ew_drafting::Rect, orient: Orie
     let gap = TICKS_PER_STEP / 4;
     let run = orient.apply(Pt2::new(Nm(1), Nm::ZERO));
     let away = orient.apply(Pt2::new(Nm::ZERO, Nm(-1)));
+    // The tag above the square's top.
+    let lifted = body.y0.saturating_sub(labels[first].size.1);
     // The top-left corner of the block beside the square, and whether its lines run left (aligned at their right).
     let (beside, leftward) = if run.y.0 == 0 {
         let left = run.x.0 < 0;
@@ -1479,7 +1483,7 @@ fn sensor_mark_block(labels: &mut [Label], body: ew_drafting::Rect, orient: Orie
                 .saturating_add((body.y1.saturating_sub(body.y0)) / 2)
                 .saturating_sub(labels[first].size.1 / 2)
         } else {
-            body.y0.saturating_sub(labels[first].size.1)
+            lifted
         };
         (ew_drafting::Pt::new(x0, y0), left)
     } else {
@@ -1494,6 +1498,8 @@ fn sensor_mark_block(labels: &mut [Label], body: ew_drafting::Rect, orient: Orie
             left,
         )
     };
+    let beside_lifted =
+        (run.y.0 == 0 && leftward).then(|| ew_drafting::Pt::new(beside.x, lifted.min(beside.y)));
     let above = (run.y.0 >= 0).then(|| {
         let x0 = match (run.y.0 == 0, leftward) {
             (true, true) => body.x1.saturating_sub(w),
@@ -1513,6 +1519,7 @@ fn sensor_mark_block(labels: &mut [Label], body: ew_drafting::Rect, orient: Orie
         let line = ew_drafting::Pt::new(if leftward { w.saturating_sub(wi) } else { 0 }, down);
         labels[i].places = Places::At(
             std::iter::once(beside)
+                .chain(beside_lifted)
                 .chain(above)
                 .map(|p| p.plus(line))
                 .collect(),
