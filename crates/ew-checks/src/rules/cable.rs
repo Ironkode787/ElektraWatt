@@ -549,8 +549,8 @@ fn wires_at(q: &Q, cps: impl Iterator<Item = EndpointKey>) -> BTreeMap<Id<Connec
 /// EW-CORE-034 on the field wires of the project itself (doc 08 §7.7): the single wires from a device in a cabinet to one
 /// outside it, a terminal by its strip, that are the cores of no cable. One finding per pair of devices across the
 /// pages, on the first page in page order that draws one of its wires at the outside device; none for a pair that one
-/// protective conductor alone joins. Its fix opens the Cable form on the wires. Targets: the two devices, which it is
-/// keyed on, and the wires; discriminator `field`.
+/// protective conductor alone joins. Its fix opens the Cable form on the wires. Targets: the wires and the devices they
+/// end at (of a strip those terminals alone); keyed on the pair; discriminator `field`.
 ///
 /// A run reads the potentials of the page's own connections, then those of the outside device of each pair found there:
 /// the work grows with the page and the pair, not with the project, but for a potential that runs through all of it.
@@ -581,6 +581,7 @@ fn field_pairs(q: &Q, page: Id<Page>) -> Vec<Finding> {
             let idx: Vec<u16> = q.get::<FunctionCps>(f).iter().map(|c| c.idx).collect();
             idx.into_iter().map(move |i| EndpointKey::Cp(f, i))
         });
+        let mut ends: BTreeSet<Id<Device>> = BTreeSet::new();
         // The wires of the pair: how each prints, its connection at the outside device, and its potential there.
         let mut wires: Vec<(String, Id<Connection>, EndpointKey)> = wires_at(q, cps)
             .values()
@@ -588,6 +589,11 @@ fn field_pairs(q: &Q, page: Id<Page>) -> Vec<Finding> {
                 let (of, end) = field_pair(q, w)?;
                 let cp = w.ends[end].cp;
                 (of == pair).then(|| {
+                    ends.extend(
+                        w.ends
+                            .iter()
+                            .filter_map(|e| q.functions().get(e.cp.function)?.device),
+                    );
                     (
                         wire_label(q, w),
                         connection_at(w, end),
@@ -610,10 +616,6 @@ fn field_pairs(q: &Q, page: Id<Page>) -> Vec<Finding> {
         {
             continue;
         }
-        let devices = [
-            Target::new(Kind::Device, inside),
-            Target::new(Kind::Device, outside),
-        ];
         let mut at: Vec<Id<Connection>> = Vec::new();
         for (_, c, _) in &wires {
             if !at.contains(c) {
@@ -631,8 +633,7 @@ fn field_pairs(q: &Q, page: Id<Page>) -> Vec<Finding> {
         out.push(
             Finding::new(
                 &EXTERNAL_WITHOUT_CABLE,
-                devices
-                    .into_iter()
+                (ends.into_iter().map(|d| Target::new(Kind::Device, d)))
                     .chain(at.iter().map(|c| Target::new(Kind::Connection, *c))),
                 "field",
                 List::new(
@@ -646,7 +647,7 @@ fn field_pairs(q: &Q, page: Id<Page>) -> Vec<Finding> {
             .arg("outside", to)
             .arg("count", count)
             .arg("wires", and_listed(labels))
-            .keyed_on(&devices)
+            .keyed_on(&pair.map(|d| Target::new(Kind::Device, d)))
             .on_page(page)
             .with_fix(QuickFix {
                 label: if count == "one" {

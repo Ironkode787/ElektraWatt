@@ -282,9 +282,13 @@ fn core034_names_the_field_wires_of_a_pair_across_pages_once() {
     assert!(nl.ends_with("; maak er de aders van een kabel van"), "{nl}");
     assert_eq!(f[0].severity, Severity::Warning);
     assert_eq!(f[0].page, Some(uid(P1).cast()));
-    for t in [STRIP, SENSOR] {
-        assert!(targets(&f[0]).contains(&(Kind::Device, uid(t))));
-    }
+    let mut about: Vec<_> = [STRIP + 1, STRIP + 2, STRIP + 3, SENSOR]
+        .map(|d| (Kind::Device, uid(d)))
+        .into_iter()
+        .chain([0x2001, 0x2002, 0x2003].map(|c| (Kind::Connection, uid(c))))
+        .collect();
+    about.sort();
+    assert_eq!(targets(&f[0]), about, "the terminals at the wires, not the whole strip");
     let mut wires = fixed_wires(&f[0]);
     wires.sort();
     assert_eq!(wires, [us(0x2001), us(0x2002), us(0x2003)]);
