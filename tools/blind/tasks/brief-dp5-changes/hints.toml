@@ -4,7 +4,7 @@
 text = "The valve terminal's third valve can drive a cylinder: select the valve and look in the Fluid menu. The cylinder and its sensors come with it; plugging the sensors in and the length of the tubes come after."
 
 [[hint]]
-text = "A symbol is moved to another page from the Edit menu or its context menu, with its wires; look afterwards where it landed and drag it and its two arrows to a free place. Pages get new numbers from the Page menu, a section at a time."
+text = "A symbol is moved to another page from the Edit menu or its context menu, with its wires, and lands on a free place; look on both pages how it stands with its arrows. Pages get new numbers from the Page menu, a section at a time."
 
 [[hint]]
 text = "A part of your own starts from the part it replaces: open that one in Parts and make your own from it. A list is a page of the project; with that page open it can be exported as a file. Export the same pages under two names, before and after, and lay the files side by side."
