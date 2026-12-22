@@ -13,18 +13,18 @@
 //! - a line that goes leaves the tube's values to the lines that stay; its length only where the tube still runs between
 //!   its two ends (a tube drawn whole again): a half left of it is not as long. A half pasted back brings the length,
 //!   which a copy of it carries, once;
-//! - tubes joined into one, or drawn on: the length is the sum where each had a typed one, else none; the tube set on
-//!   the line the lists name it by, else the other's;
+//! - tubes joined into one, or drawn on: the length is the sum where each had a typed one, else none; the tube and the
+//!   line kind set on the line the lists name it by, else the other's (a working line sets none);
 //! - a tube made into several, by a tee or a device in it, by its pair being none any more (a second target) or by the
 //!   line in its middle going: each part keeps its tube, none its typed length (nobody measured the parts), a fitting
 //!   stays at its own end, and a number of one's own on one of them, that of the line the tube was listed by.
 //!
-//! What a tube before held and no tube holds after is said in a notice, whatever the command did. A tube new in the transaction keeps what the command set. A second run
-//! finds every value in place and changes nothing.
+//! What a tube before held and no tube holds after is said in a notice, whatever the command did. A tube new in the
+//! transaction keeps what the command set. A second run finds every value in place and changes nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ew_derive::{CpRef, FluidTube, FluidTubes, IpPairingQ, Q, TubeRows, own_tube_spec, typed_sum};
+use ew_derive::{CpRef, FluidTube, FluidTubes, IpPairingQ, Q, TubeRows, typed_sum};
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
 use ew_mltext::Ident;
@@ -233,7 +233,7 @@ fn name(q: &Q, own: Line) -> TextArg {
     row.map_or_else(|| String::new().into(), |r| r.name_arg())
 }
 
-/// What the lines of one tube hold: its length on one of them, its tube and, where it was changed, its kind on all.
+/// What the lines of one tube hold: its length on one of them, its tube and its line kind on all.
 #[derive(Default)]
 struct Wanted {
     /// `None`: as it stands. A typed length stands on the own line, 0 mm on the others.
@@ -363,27 +363,34 @@ fn unmeasured(q: &Q, lines: &[Line]) -> Vec<Connection> {
         .collect()
 }
 
-/// The tube set on tube `a`, made of the tubes `from`, and the others its lines had, which it cannot keep.
-fn tube(t: &Tubes<'_>, a: &FluidTube, from: &[usize]) -> (Option<TubeSpec>, Vec<TubeSpec>) {
+/// The value `read` of tube `a`, made of the tubes `from`, and the others its lines had, which it cannot keep: the one
+/// changed on it, else the first that a person set (`set`), the line the lists name the tube by first.
+fn one_value<T: PartialEq>(
+    t: &Tubes<'_>,
+    a: &FluidTube,
+    from: &[usize],
+    read: impl Fn(&FluidLine) -> T,
+    set: impl Fn(&T) -> bool,
+) -> (Option<T>, Vec<T>) {
     if let [one] = from
         && !t.several(*one)
-        && let Some(set) = changed(t, a, |l| l.tube.clone()).into_iter().next()
+        && let Some(value) = changed(t, a, &read).into_iter().next()
     {
-        return (Some(set), Vec::new());
+        return (Some(value), Vec::new());
     }
-    let of_before = from
-        .iter()
-        .map(|b| &t.before[*b])
-        .map(|b| own_tube_spec(t.qb, b.id, &b.constituents));
-    let of_new = new_lines(t, a).into_iter();
-    let of_new = of_new.map(|l| own_tube_spec(t.qa, l, &[]));
-    let mut held: Vec<TubeSpec> = Vec::new();
-    // The tube the lists name this one by comes first: a new line's own where that is the own line.
+    let on = |q: &Q, l: Line| fluid(q, l).map(|(_, line)| read(line)).filter(&set);
+    let of_before = from.iter().map(|b| &t.before[*b]).filter_map(|b| {
+        let own_first = std::iter::once(&b.id).chain(&b.constituents);
+        own_first.copied().find_map(|l| on(t.qb, l))
+    });
+    let of_new = new_lines(t, a).into_iter().filter_map(|l| on(t.qa, l));
+    // A new line's own comes first where that is the own line.
     let own_is_new = fluid(t.qb, a.id).is_none();
-    let own = own_is_new.then(|| own_tube_spec(t.qa, a.id, &[]));
-    for spec in own.into_iter().chain(of_before).chain(of_new) {
-        if !spec.is_empty() && !held.contains(&spec) {
-            held.push(spec);
+    let own = own_is_new.then(|| on(t.qa, a.id)).flatten();
+    let mut held: Vec<T> = Vec::new();
+    for value in own.into_iter().chain(of_before).chain(of_new) {
+        if !held.contains(&value) {
+            held.push(value);
         }
     }
     let mut held = held.into_iter();
@@ -434,10 +441,7 @@ fn settle(qb: &Q, qa: &Q) -> (Vec<Connection>, Vec<Text>) {
     };
     for (n, from) in &t.made_of {
         let a = &t.after[*n];
-        let mut want = Wanted {
-            kind: changed(&t, a, |l| l.line_kind.clone()).into_iter().next(),
-            ..Wanted::default()
-        };
+        let mut want = Wanted::default();
         let (typed, goes_on) = length(&t, a, from);
         if goes_on {
             kept.extend(from);
@@ -454,7 +458,7 @@ fn settle(qb: &Q, qa: &Q) -> (Vec<Connection>, Vec<Text>) {
             Length::Off => Some(LengthSource::Missing),
             Length::Left => (held(qa, &a.constituents).0 > 0).then_some(LengthSource::Manual(Nm(0))),
         };
-        let (tube, lost) = tube(&t, a, from);
+        let (tube, lost) = one_value(&t, a, from, |l| l.tube.clone(), |tube| !tube.is_empty());
         if let Some(tube) = &tube {
             for l in &lost {
                 notices.push(text!(
@@ -466,6 +470,15 @@ fn settle(qb: &Q, qa: &Q) -> (Vec<Connection>, Vec<Text>) {
             }
         }
         want.tube = tube;
+        // A working line is what a tube is without a kind of its own.
+        let (kind, lost) = one_value(&t, a, from, |l| l.line_kind.clone(), |k| *k != LineKind::Working);
+        if let Some(kind) = &kind {
+            for l in &lost {
+                let [is, goes] = [kind, l].map(ew_derive::text::line_kind);
+                notices.push(text!("notice-tube-kind-off", t.name(from[0]), is, goes));
+            }
+        }
+        want.kind = kind;
         let (own, others) = number(&t, *n, a, from);
         if let Some(own) = &own {
             for tag in others {

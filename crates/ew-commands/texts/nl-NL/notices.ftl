@@ -42,6 +42,7 @@ notice-parts-part-new = { $p0 } op een nieuwe pagina { $p1 }
 notice-parts-valve-moves = positie { $p0 }: { $p1 } gaat naar { $p2 }
 notice-tube-length-off = de getypte lengte van slang { $p0 }, { DECIMAL($p1) } m, klopt niet meer en vervalt: typ de lengte opnieuw
 notice-tube-size-off = slang { $p0 } is nu over de hele lengte { $p1 }: { $p2 } op een van de lijnen vervalt
+notice-tube-kind-off = de leidingsoort van slang { $p0 } is nu over de hele lengte { $p1 }: { $p2 } op een van de lijnen vervalt
 notice-tube-number-off = slang { $p0 } houdt het eigen nummer: het nummer { $p1 } van de lijn die erbij komt, vervalt
 notice-parts-tube-pair = slang { $p0 } naar { $p1 } loopt door via het paar { $p2 } en staat in de lijsten als { $p3 }
 notice-parts-tube-pair-plain = de slang van { $p0 } naar { $p1 } loopt door via het paar { $p2 }

@@ -42,6 +42,7 @@ notice-parts-part-new = { $p0 } on a new page { $p1 }
 notice-parts-valve-moves = position { $p0 }: { $p1 } moves to { $p2 }
 notice-tube-length-off = the typed length of tube { $p0 }, { DECIMAL($p1) } m, holds no longer and is taken off: type its length again
 notice-tube-size-off = tube { $p0 } is { $p1 } over its whole length now: { $p2 } on one of its lines goes
+notice-tube-kind-off = the line kind of tube { $p0 } is { $p1 } over its whole length now: { $p2 } on one of its lines goes
 notice-tube-number-off = tube { $p0 } keeps its number: the number { $p1 } of the line joined to it goes
 notice-parts-tube-pair = tube { $p0 } to { $p1 } continues through the pair { $p2 } and is listed as { $p3 }
 notice-parts-tube-pair-plain = the tube from { $p0 } to { $p1 } continues through the pair { $p2 }

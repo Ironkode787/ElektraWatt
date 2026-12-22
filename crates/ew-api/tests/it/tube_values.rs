@@ -246,6 +246,17 @@ impl Kit {
         one
     }
 
+    /// The line kind each of `lines` holds.
+    fn line_kinds<const N: usize>(&self, lines: [Uuid; N]) -> [String; N] {
+        let q = self.s.query();
+        lines.map(|l| match &q.connections().get(Id::from_uuid(l)).expect("a line").kind {
+            ew_schema::ConnectionKind::Fluid(line) => {
+                ew_derive::text::line_kind(&line.line_kind).english()
+            }
+            other => panic!("a fluid line: {other:?}"),
+        })
+    }
+
     fn label(&self, f: Uuid, idx: u16) -> String {
         ew_derive::cp_label(&self.s.query(), ew_derive::CpRef::new(Id::from_uuid(f), idx))
     }
@@ -597,6 +608,46 @@ fn tubes_joined_by_a_pair_add_their_typed_lengths_or_say_that_one_goes() {
             "{said:?}"
         );
         assert!(named("on one of its lines goes"), "{said:?}");
+    }
+}
+
+/// Two tubes that become one have one line kind, on each of its lines: the one a person set, a working line being what a
+/// tube is without one; of two set, that of the line the lists name the tube by, and the step names the other.
+#[test]
+fn tubes_joined_by_a_pair_have_one_line_kind_or_say_that_one_goes() {
+    for (far_kind, near_kind, kind, said) in [
+        ("pilot", "working", "pilot", None),
+        ("working", "pilot", "pilot", None),
+        ("exhaust", "pilot", "pilot", Some("exhaust on one of its lines goes")),
+    ] {
+        let mut k = Kit::new(2615);
+        let (m1, m2) = (k.cylinder(0, 10, 10), k.cylinder(1, 10, 10));
+        let (source, target) = (k.point(0, "IP", true, 20, 20), k.point(1, "P", false, 20, 20));
+        let far = k.tube(0, (m1, 0), (source, 0)).0;
+        let near = k.tube(1, (target, 0), (m2, 0)).0;
+        k.set(far, "line_kind", json!(far_kind));
+        k.set(near, "line_kind", json!(near_kind));
+        let r = run(
+            &mut k.s,
+            "fields.set",
+            json!({"kind": "function", "targets": [target.to_string()], "path": "kind.ip.name", "value": "IP"}),
+        )
+        .expect("the target takes the source's name");
+        assert_eq!(k.line_kinds([far, near]), [kind; 2], "{far_kind} and {near_kind}");
+        let lost: Vec<String> = r
+            .outcome
+            .notices
+            .iter()
+            .filter(|n| ew_api::lost_work(n))
+            .map(ew_api::Text::english)
+            .collect();
+        assert_eq!(lost.len(), usize::from(said.is_some()), "{lost:?}");
+        if let Some(said) = said {
+            assert!(lost[0].contains(said), "{lost:?}");
+        }
+        // One tube, whichever of its lines the kind is chosen on: a working line too.
+        k.set(far, "line_kind", json!("working"));
+        assert_eq!(k.line_kinds([far, near]), ["working"; 2]);
     }
 }
 

@@ -1124,7 +1124,7 @@ pub fn typed_sum(q: &Q, lines: &[Id<Connection>]) -> Option<Nm> {
 /// The tube set on the fluid lines `lines` of one tube, whose own line ([`FluidTube::id`]) is `own`: what the own line
 /// sets, else what the first other line that sets one does; empty where none does. One line's values are taken whole:
 /// a size of one line is never put with the part of another.
-pub fn own_tube_spec(q: &Q, own: Id<Connection>, lines: &[Id<Connection>]) -> TubeSpec {
+fn own_tube_spec(q: &Q, own: Id<Connection>, lines: &[Id<Connection>]) -> TubeSpec {
     std::iter::once(&own)
         .chain(lines.iter().filter(|l| **l != own))
         .filter_map(|l| match &q.connections().get(*l)?.kind {

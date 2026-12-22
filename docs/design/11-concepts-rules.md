@@ -275,8 +275,9 @@ koppeling."). On a read-only project the action is greyed with the window's read
      copy of a part of a tube carries the length typed for the whole;
    - tubes that become one (two points that become a pair, a line drawn on from an interruption point, a tee whose
      branch goes) have the sum of the typed lengths where each part had one. Where a part had none (a half that was
-     left has none) the tube has no typed length: a tube cut to a part of its way is too short. Of two tube parts the one of the line the lists name
-     it by stays;
+     left has none) the tube has no typed length: a tube cut to a part of its way is too short. Of two tube parts the
+     one of the line the lists name it by stays, and so of two line kinds, where a working line, which a tube is when
+     nobody chose a kind, gives way to any other;
    - a number of one's own stands on every line of its tube, so that each page prints it;
    - a tube made into several keeps its tube on every part and its fittings each at its own end. A number of one's own
      stays on one part, that of the line the lists named the tube by, and no part has a typed length: nobody measured the
@@ -288,7 +289,7 @@ koppeling."). On a read-only project the action is greyed with the window's read
 
    What a tube before held and no tube holds after is said, whatever the command did: "the typed length of tube 201.5, 4 m, holds no longer and is taken
    off: type its length again" ("de getypte lengte van slang 201.5, 4 m, klopt niet meer en vervalt: typ de lengte
-   opnieuw"), and likewise the tube part and the number of one's own that another takes the place of.
+   opnieuw"), and likewise the tube part, the line kind and the number of one's own that another takes the place of.
 
 **What is refused**, each in words under its field, with the typed text kept:
 
