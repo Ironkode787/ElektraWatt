@@ -257,7 +257,7 @@
     },
     "Duty": {
       "additionalProperties": true,
-      "description": "The duty of an actuator (doc 11 §5.7 rule 1): what the person types of its use, each value optional.",
+      "description": "The duty of a fluid device (doc 11 §5.7 rule 1): what the person types of its use, each value optional. The cycles,\nthe load and the speed are an actuator's, the set pressure a pressure regulator's.",
       "properties": {
         "cycles": {
           "anyOf": [
@@ -280,6 +280,17 @@
             }
           ],
           "description": "The force the cylinder moves advancing (N), 0 or more."
+        },
+        "set_pressure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Dec3"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The pressure a regulator or a service unit is set to (bar), above 0; absent: its part's, if that gives one."
         },
         "speed": {
           "anyOf": [
@@ -1437,7 +1448,7 @@
           "type": "null"
         }
       ],
-      "description": "An actuator's duty (doc 11 §5.7 rule 1): its cycles per minute, load and speed, as typed; absent: nothing typed.\nA device that is no actuator keeps a duty it holds, and nothing reads it."
+      "description": "What a person types of a fluid device's use (doc 11 §5.7 rule 1): an actuator's cycles per minute, load and\nspeed, a pressure regulator's set pressure; absent: nothing typed. A device keeps a value its kind does not use,\nand nothing reads it."
     },
     "function_text": {
       "$ref": "#/$defs/MlText",

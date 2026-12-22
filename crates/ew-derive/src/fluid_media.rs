@@ -98,13 +98,18 @@ impl MediumKey {
     }
 }
 
-/// A project medium in words: its name and its nominal pressure ("Compressed air, 6 bar").
+/// A project medium in words: its name and its nominal pressure ("Compressed air, 6 bar"), once where the name ends in it
+/// ("Air 6 bar").
 pub fn medium_words(q: &Q, m: &Medium) -> String {
     let name = crate::printed_text(q, &m.name);
-    if m.p_nom == Dec3::ZERO {
+    let pressure = format!("{} bar", m.p_nom);
+    let said = name
+        .strip_suffix(pressure.as_str())
+        .is_some_and(|n| n.ends_with([' ', ',']));
+    if m.p_nom == Dec3::ZERO || said {
         name.to_owned()
     } else {
-        format!("{name}, {} bar", m.p_nom)
+        format!("{name}, {pressure}")
     }
 }
 

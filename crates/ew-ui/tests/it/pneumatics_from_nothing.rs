@@ -704,12 +704,12 @@ fn a_tubes_properties_show_and_set_its_medium_and_its_tube() {
         .choices()
         .and_then(|c| c.items.first().cloned())
         .expect("the project's medium as a choice");
-    assert_eq!(name, "Compressed air");
+    assert_eq!(name, "Compressed air, 6 bar");
     let set = json!({"row": "connection/derived.medium", "value": id});
     assert_eq!(d.shell_mut().dispatch("props.set", &set), Outcome::Done);
     one_tube_selected(&mut d);
     let (text, chip) = prop_row(&mut d, "connection/derived.medium");
-    assert_eq!(text, "Compressed air");
+    assert_eq!(text, "Compressed air, 6 bar");
     assert!(chip.contains("medium defined at"), "{chip}");
     // The project's default tube is a tube part: its size and material are the part's.
     let (text, chip) = prop_row(&mut d, "connection/derived.tube");
@@ -971,7 +971,7 @@ fn a_medium_set_on_two_tubes_at_once_holds_on_both() {
     assert_eq!(d.shell_mut().dispatch("props.set", &set), Outcome::Done);
     let _ = d.shell_mut().dispatch("select.set", &pick);
     let (text, chip) = prop_row(&mut d, "connection/derived.medium");
-    assert_eq!(text, "Compressed air");
+    assert_eq!(text, "Compressed air, 6 bar");
     assert!(!chip.contains("varies"), "{chip}");
     for l in &lines[1..] {
         assert_eq!(tube_cell(&mut d, *l, "medium"), "Compressed air");
@@ -1028,9 +1028,9 @@ fn new_medium_from_the_tubes_medium_and_the_supplys_medium() {
     assert!(d.shell_mut().dialog().is_none(), "the form is done");
     one_tube_selected(&mut d);
     let (text, _) = prop_row(&mut d, "connection/derived.medium");
-    assert_eq!(text, "Compressed air", "the new medium is the tube's");
+    assert_eq!(text, "Compressed air, 6 bar", "the new medium is the tube's");
     assert_eq!(d.shell_mut().dispatch("props.edit", &edit), Outcome::Done);
-    assert_eq!(choice_texts(&mut d), ["Compressed air", "New medium…"]);
+    assert_eq!(choice_texts(&mut d), ["Compressed air, 6 bar", "None", "New medium…"]);
     let _ = d.shell_mut().dispatch("props.cancel", &json!({}));
     // The air supply says what it supplies, in Main.
     let supply = device_drawn(&mut d, "ew.iso.air-supply");
@@ -1130,7 +1130,7 @@ fn a_usual_medium_is_chosen_from_the_medium_list() {
         Outcome::Done
     );
     one_tube_selected(&mut d);
-    assert_eq!(prop_row(&mut d, "connection/derived.medium").0, "Compressed air");
+    assert_eq!(prop_row(&mut d, "connection/derived.medium").0, "Compressed air, 6 bar");
     // One undo step takes the medium and its definition back.
     assert_eq!(d.shell_mut().dispatch("edit.undo", &json!({})), Outcome::Done);
     one_tube_selected(&mut d);
