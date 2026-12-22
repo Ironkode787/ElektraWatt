@@ -217,7 +217,7 @@ of the place where a text *stood*, so a person never has to know which of the th
    nothing.
    A cable's tag or type or a strip's designation that the edit leaves with no clear place is set on a text in the same
    way: the one block in its way steps aside to a clear place of its own, where both then come clear; else the block
-   stands.
+   stands. A text a person set is never the one sent aside, and where one lies in the way too, the block stands.
    What covered a text before the edit is no cause: the page is as the person left it. Over a text that did not move a
    wire is the same one where it runs along its old line, so a wire split by a node covers nothing new, and one drawn
    over the text another way is set on it anew.

@@ -783,6 +783,25 @@ fn a_new_cables_tag_without_a_clear_place_sends_a_text_aside() {
     let mut near = Page { page: b.page.clone() };
     cable_tag(&mut near, own.moved(Pt::new(24, 0)));
     assert_eq!(find(&held(&b.page, &near.page).settled, name("K1", 0)).rect, own);
+    // Nor does one that would lie on a text a person set: that text moves for nothing, and the line beside it stays.
+    let mut set = Page { page: b.page.clone() };
+    set.page.labels.clear();
+    let line = Rect::new(Pt::new(own.x1 - 8, own.y0), Pt::new(own.x1, own.y1));
+    let at = line.top_left().minus(p(20, 10));
+    text(&mut set, PartId(id("K1")), 1, LabelKind::Data, at, line.size());
+    let dragged = Rect::new(own.top_left(), Pt::new(line.x0 - 4, own.y1));
+    let mut alone = Page {
+        page: set.page.clone(),
+    };
+    set.page.fixed_texts.push(fixed("K1", dragged));
+    for (b, stays) in [(&mut alone, false), (&mut set, true)] {
+        let before = b.page.clone();
+        assert_eq!(find(&settle_labels(&before), name("K1", 1)).rect, line);
+        cable_tag(b, own);
+        let h = held(&before, &b.page);
+        assert_eq!(find(&h.settled, name("K1", 1)).rect == line, stays);
+        assert_eq!(h.stepped.is_empty(), stays);
+    }
     b.page.labels[0].kept = Some(own.moved(Pt::default().minus(p(20, 10))));
     let tag = cable_tag(&mut b, own);
     let before = b.page.clone();

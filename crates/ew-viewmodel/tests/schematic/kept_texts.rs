@@ -246,6 +246,43 @@ fn a_text_that_steps_aside_is_said_and_can_be_put_back() {
     shell.shutdown();
 }
 
+/// Rule 5 for a cable's tag: on this page the tag of a new cable has no clear place but the one the switch's tag stands
+/// at. The switch's texts step aside for it where the program placed them; a tag the person dragged stays, and so do the
+/// lines beside it.
+#[test]
+fn a_new_cables_tag_sends_no_text_aside_that_a_person_set() {
+    let tmp = Tmp::new("kept-texts-cable");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "104");
+    let switch = symbol(&mut shell, "-104B1");
+    done(&mut shell, "select.set", json!({"refs": ["tag:-104W1"]}));
+    let cable = shell.selection().primary.expect("the cable").0.to_string();
+    let delete = json!({"cmd": "cable.delete", "params": {"cable": cable}});
+    done(&mut shell, "command.run", delete);
+    done(&mut shell, "select.set", json!({"ids": [switch.to_string()]}));
+    done(&mut shell, "rep.reset_texts", json!({}));
+    let make = |shell: &mut ShellModel| {
+        let wires = json!({"refs": ["wire:-X1041:1/b -> -104B1:13", "wire:-104B1:14 -> -X1041:2/b"]});
+        done(shell, "select.set", wires);
+        let cable = json!({"tag": "-104W1", "type": "4G0.75", "cores": "BN BK"});
+        done(shell, "cable.from_wires", cable);
+        texts(shell)
+    };
+    let free = texts(&shell);
+    let gone = moved(&free, &make(&mut shell));
+    assert!(
+        gone.contains(&(switch, 0)) && gone.iter().all(|id| id.0 == switch),
+        "{gone:?}"
+    );
+    done(&mut shell, "edit.undo", json!({}));
+    assert_eq!(texts(&shell), free);
+    done(&mut shell, "select.set", json!({"ids": []}));
+    drag(&mut shell, middle(free[&(switch, 0)]), (-MM, 0));
+    let set = texts(&shell);
+    assert_eq!(moved(&free, &set), [(switch, 0)]);
+    assert_eq!(moved(&set, &make(&mut shell)), []);
+    shell.shutdown();
+}
+
 /// Drawing a PLC with its cards and wires from an empty project leaves no more texts that cannot be read than it did
 /// when every text was placed anew: a tag the wires run through steps aside, though no place is clear (rule 5).
 #[test]
