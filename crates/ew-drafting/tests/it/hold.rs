@@ -701,6 +701,51 @@ fn a_cables_tag_makes_way_for_a_symbols_text() {
     }
 }
 
+/// Rule 5: a new cable's tag that has no clear place is set on the text in its way, which has another place; where that
+/// text has none, it stands, and so it does where the tag lay on it before the edit.
+#[test]
+fn a_new_cables_tag_without_a_clear_place_sends_a_text_aside() {
+    let mut b = Page::new(60, 30);
+    b.device("K1", p(20, 10));
+    let own = find(&settle_labels(&b.page), name("K1", 0)).rect;
+    // Captions on every place of the cable's tag but the one K1's tag stands at.
+    let ring = [
+        Rect::new(p(8, 2), Pt::new(s(30), s(10) - 4)),
+        Rect::new(p(8, 10), Pt::new(own.x0 - 4, s(20))),
+        Rect::new(Pt::new(own.x0 - 4, own.y1 + 4), p(20, 20)),
+    ];
+    for (i, r) in ring.into_iter().enumerate() {
+        b.page.fixed_texts.push(fixed(&format!("c{i}"), r));
+    }
+    for room in [true, false] {
+        let mut b = Page { page: b.page.clone() };
+        if !room {
+            let beside = Rect::new(Pt::new(s(21) + 4, s(8)), p(30, 20));
+            b.page.fixed_texts.push(fixed("c3", beside));
+        }
+        let before = b.page.clone();
+        assert_eq!(find(&settle_labels(&before), name("K1", 0)).rect, own);
+        let tag = cable_tag(&mut b, own);
+        let h = held(&before, &b.page);
+        let (k1, w1) = (find(&h.settled, name("K1", 0)).rect, find(&h.settled, tag).rect);
+        assert_eq!(k1 == own, !room, "{k1:?}");
+        assert!(!room || (w1 == own && !k1.overlaps(w1)), "{k1:?} {w1:?}");
+        assert_eq!(h.stepped.contains(&PartId(id("K1"))), room);
+        assert_eq!(settle_labels(&stored(&b.page, &h)), h.settled);
+    }
+    // A tag that would lie on the symbol all the same sends nobody.
+    let mut near = Page { page: b.page.clone() };
+    cable_tag(&mut near, own.moved(Pt::new(24, 0)));
+    assert_eq!(find(&held(&b.page, &near.page).settled, name("K1", 0)).rect, own);
+    b.page.labels[0].kept = Some(own.moved(Pt::default().minus(p(20, 10))));
+    let tag = cable_tag(&mut b, own);
+    let before = b.page.clone();
+    assert!(find(&settle_labels(&before), tag).rect.overlaps(own));
+    b.device("Q1", p(45, 10));
+    let h = held(&before, &b.page);
+    assert_eq!(find(&h.settled, name("K1", 0)).rect, own);
+}
+
 /// Rule 10: a kept text at its symbol's own place counts as standing there.
 #[test]
 fn a_kept_text_at_its_own_place_has_rank_0() {

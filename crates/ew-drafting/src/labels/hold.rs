@@ -457,6 +457,7 @@ pub fn hold(after: &DraftPage, stood: &Stood) -> Held {
         }
     }
     let mut out = page.clone();
+    let mut tried = BTreeSet::new();
     let mut placed = loop {
         for l in &mut out.labels {
             l.kept = keep.get(&l.id).copied().flatten();
@@ -475,9 +476,18 @@ pub fn hold(after: &DraftPage, stood: &Stood) -> Held {
                 }
             }
         }
-        if !any {
-            break placed;
+        if any {
+            continue;
         }
+        let Some((k, to)) = make_room(&pages, &free, &held, (&settled, &at), &mut tried) else {
+            break placed;
+        };
+        let block = &mut held[k];
+        for (l, r) in block.lines.iter_mut().zip(to) {
+            l.at = r;
+        }
+        block.stepped = true;
+        store(&mut keep, block);
     };
     // A text that did not move counts as it did before.
     for s in &mut placed {
@@ -537,6 +547,70 @@ fn choose(page: &DraftPage, held: &mut [Block]) {
             l.at = to(l);
         }
     }
+}
+
+/// Rule 5 for the texts that stay derived: a cable's tag or a strip's designation that the edit leaves without a clear
+/// place is set on the one block in its way, where that has a clear place to step aside to and both come clear. That
+/// block, and each line's box there; every such text is tried once (`tried`). `settled` and `at` are the places of the
+/// texts before the edit and now.
+fn make_room(
+    pages: &Pages<'_>,
+    free: &[Unit],
+    held: &[Block],
+    (settled, at): (&BTreeMap<LabelId, Settled>, &BTreeMap<LabelId, Rect>),
+    tried: &mut BTreeSet<LabelId>,
+) -> Option<(usize, Vec<Rect>)> {
+    // The texts of a page but wires' numbers, which are placed after these and make way.
+    let texts = |ground: &Ground<'_>, at: &dyn Fn(LabelId) -> Option<Rect>| -> Vec<Text> {
+        (ground.page.labels.iter())
+            .filter(|l| !matches!(l.owner, Owner::Wire(_)))
+            .filter_map(|l| Some((l.id, l.kind, at(l.id)?, false)))
+            .collect()
+    };
+    let now = texts(&pages.now, &|id| at.get(&id).copied());
+    let was = texts(&pages.was, &|id| settled.get(&id).map(|s| s.rect));
+    for unit in free {
+        let ids: BTreeSet<LabelId> = (unit.members.iter())
+            .map(|(i, _)| pages.now.page.labels[*i].id)
+            .collect();
+        let derived = matches!(unit.owner, Owner::Mark(_)) || unit.kind == LabelKind::StripTag;
+        let Some(&id) = ids.first().filter(|id| derived && !tried.contains(id)) else {
+            continue;
+        };
+        let bounds =
+            |texts: &[Text]| (texts.iter().filter(|t| ids.contains(&t.0)).map(|t| t.2)).reduce(Rect::union);
+        let clear = |ground: &Ground<'_>, texts: &[Text], r: Rect, home: bool| {
+            let me = (id, unit.kind, r, home);
+            ground.clear(unit.owner, r, mode(unit.kind, home))
+                && !texts.iter().any(|t| !ids.contains(&t.0) && touch(me, *t))
+        };
+        let home = |r: Rect| unit.given.first() == Some(&r);
+        let Some(stands) = bounds(&now) else { continue };
+        // What lay on it before the edit is no cause.
+        let stood = bounds(&was) == Some(stands) && !clear(&pages.was, &was, stands, home(stands));
+        if stood || clear(&pages.now, &now, stands, home(stands)) {
+            continue;
+        }
+        tried.insert(id);
+        for (r, _) in places_of(&pages.now, unit, (&[], None), &[]) {
+            let me = (id, unit.kind, r, home(r));
+            let on = |b: &Block| b.lines.iter().any(|l| touch(me, (l.id, l.kind, l.at, false)));
+            let Some(k) = held.iter().position(on) else {
+                continue;
+            };
+            let mut others: Vec<Text> = (now.iter().filter(|t| !held[k].holds(t.0) && !ids.contains(&t.0)))
+                .copied()
+                .collect();
+            if !clear(&pages.now, &others, r, home(r)) {
+                continue;
+            }
+            others.push(me);
+            if let Some(to) = first_clear(pages, free, held, k, &others) {
+                return Some((k, to));
+            }
+        }
+    }
+    None
 }
 
 /// What is known of the labels: their places in the page after's list, their symbols' own places after and before, and

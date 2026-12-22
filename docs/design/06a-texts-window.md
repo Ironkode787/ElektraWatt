@@ -208,12 +208,16 @@ of the place where a text *stood*, so a person never has to know which of the th
 5. **A covered text steps aside.** Where the edit sets something on a text that stood clear of it (a wire through it, a
    body, a set text or a caption on it, the area's edge past it, a symbol so near that the text reads as that one's),
    the text goes with its block to the first *clear* place of its list, its symbol's own place first, and is kept
-   there. It never goes onto another symbol's text, so no second one moves for it; only the texts that stay derived (below:
-   a wire's number, a cable's tag, a strip's designation) are placed after it and make way. With no clear place it takes the one that §5.3 chooses, on the
-   fewest texts and then of the least cost, beside every held text where it stands: none of them moves for it. It
-   chooses before the texts of what the edit set down (the newcomer gives way), and it stays where it stood when its
-   lines lie on fewer texts there than at the place chosen. What it still lies on the checks name (EW-CORE-070, -075,
-   -076). A text a person set (rule 1) moves for nothing.
+   there. It never goes onto another symbol's text, so no second one moves for it; only the texts that stay derived
+   (below: a wire's number, a cable's tag, a strip's designation) are placed after it and make way.
+   With no clear place it takes the one that §5.3 chooses, on the fewest texts and then of the least cost, beside
+   every held text where it stands: none of them moves for it. It chooses before the texts of what the edit set down
+   (the newcomer gives way), and it stays where it stood when its lines lie on fewer texts there than at the place
+   chosen. What it still lies on the checks name (EW-CORE-070, -075, -076). A text a person set (rule 1) moves for
+   nothing.
+   A cable's tag or type or a strip's designation that the edit leaves with no clear place is set on a text in the same
+   way: the one block in its way steps aside to a clear place of its own, where both then come clear; else the block
+   stands.
    What covered a text before the edit is no cause: the page is as the person left it. Over a text that did not move a
    wire is the same one where it runs along its old line, so a wire split by a node covers nothing new, and one drawn
    over the text another way is set on it anew.

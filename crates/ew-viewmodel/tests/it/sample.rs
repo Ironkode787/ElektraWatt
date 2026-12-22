@@ -56,8 +56,8 @@ fn counting() -> Box<dyn IdSource + Send> {
 }
 
 /// Runs the script in a headless shell whose new IDs count and that has no date, with every `dir` the script names
-/// inside `tmp`; the folder of the project it made.
-fn make(tmp: &Tmp) -> PathBuf {
+/// inside `tmp`, its texts held or not (doc 06a §5.5 rule 8); the folder of the project it made.
+fn make(tmp: &Tmp, hold: bool) -> PathBuf {
     let text = std::fs::read_to_string(SCRIPT).expect("the sample's script");
     let mut steps = script::parse(&text).expect("the sample's script parses");
     for step in &mut steps {
@@ -67,7 +67,7 @@ fn make(tmp: &Tmp) -> PathBuf {
     }
     let mut shell = tmp.empty_shell(Mode::Headless);
     shell.set_id_source_for_tests(Some(counting));
-    shell.set_hold_texts_for_tests(false);
+    shell.set_hold_texts_for_tests(hold);
     let mut lines = Vec::new();
     script::run(&mut shell, &mut NoExtension, &steps, false, &mut |l| {
         lines.push(l.to_owned());
@@ -113,7 +113,7 @@ fn write_sample(made: &Path) {
 #[test]
 fn the_committed_sample_is_what_its_script_makes() {
     let tmp = Tmp::new("sample-made");
-    let made = make(&tmp);
+    let made = make(&tmp, false);
     if ew_testdir::bless() {
         write_sample(&made);
     }
@@ -152,4 +152,17 @@ fn the_sample_opens_in_place_without_a_finding() {
         .map(|f| format!("{} {}", f.rule, f.message()))
         .collect();
     assert!(findings.is_empty(), "{findings:#?}");
+}
+
+/// Drawn in a session that holds its texts, as a person would draw it, the sample has no text that cannot be read: a
+/// wire through it, another text or a symbol under it.
+#[test]
+#[ignore = "deep run: the whole sample drawn a second time"]
+fn the_sample_drawn_with_its_texts_held_reads_as_well() {
+    let tmp = Tmp::new("sample-held");
+    let (s, _) = Session::open_read_only(&make(&tmp, true), "test").expect("the project opens");
+    for p in s.layout_report(None).expect("the layout") {
+        let unread = (&p.through_texts, &p.texts_on_texts, &p.texts_on_symbols);
+        assert!(unread.0.is_empty() && unread.1.is_empty() && unread.2.is_empty(), "{}: {unread:#?}", p.folio);
+    }
 }
