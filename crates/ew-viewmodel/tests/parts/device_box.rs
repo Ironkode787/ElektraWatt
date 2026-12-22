@@ -451,7 +451,7 @@ fn a_plc_card_s_channel_pins_are_not_renamed_on_the_box() {
     }
     done(&mut s, "parts.draw", json!({"what": "box"}));
     let why = device_box(&s).pins_from().expect("the sentence");
-    assert!(why.contains("PLC card"), "{why}");
+    assert!(why.contains("come from its channels"), "{why}");
     let first = device_box(&s)
         .pin_table()
         .into_iter()
