@@ -1043,9 +1043,14 @@ const LOST_FEW: usize = 3;
 impl Whole {
     /// Keeps the notices of the command just committed, whatever ran it: the work it lost ([`ew_api::lost_work`]) for
     /// its own toast at the end of the action ([`Self::say_lost`]; a later commit of the action, a fitted paste's
-    /// routes, keeps it), the rest in the window's words for the toasts that say them.
+    /// routes, keeps it), the texts that stepped aside for theirs ([`Self::say_aside`]), the rest in the window's words
+    /// for the toasts that say them.
     pub(super) fn took_notices(&mut self, notices: &[ew_api::Text]) {
-        self.took_aside(notices);
+        for n in notices.iter().filter(|n| ew_api::output::texts_stepped_aside(n)) {
+            if !self.tools.commit_aside.contains(n) {
+                self.tools.commit_aside.push(n.clone());
+            }
+        }
         let (lost, said): (Vec<&ew_api::Text>, Vec<&ew_api::Text>) = (notices.iter())
             .filter(|n| !ew_api::output::texts_stepped_aside(n))
             .partition(|n| ew_api::lost_work(n));
@@ -1055,16 +1060,6 @@ impl Whole {
             }
         }
         self.tools.commit_notices = said.into_iter().map(rejected_words).collect();
-    }
-
-    /// Keeps what `notices` say of texts that stepped aside for its own toast at the end of the action
-    /// ([`Self::say_aside`]), each once.
-    pub(super) fn took_aside(&mut self, notices: &[ew_api::Text]) {
-        for n in notices.iter().filter(|n| ew_api::output::texts_stepped_aside(n)) {
-            if !self.tools.commit_aside.contains(n) {
-                self.tools.commit_aside.push(n.clone());
-            }
-        }
     }
 
     /// The texts of a symbol the person did not touch that stepped aside for what the action drew, as a toast of its
