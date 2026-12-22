@@ -567,26 +567,6 @@ action = "ui.dismiss"
 class = "setup"
 
 [[step]]
-action = "tool.select"
-class = "setup"
-
-[[step]]
-action = "canvas.press"
-class = "setup"
-
-[[step]]
-action = "canvas.pointer"
-class = "setup"
-
-[[step]]
-action = "canvas.release"
-class = "setup"
-
-[[step]]
-action = "ui.dismiss"
-class = "setup"
-
-[[step]]
 action = "page.goto"
 class = "setup"
 
