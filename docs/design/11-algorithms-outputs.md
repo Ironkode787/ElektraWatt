@@ -356,40 +356,8 @@ version holds (ADR-0009 amendment 11). "-201B1 is mounted on itself, so the moun
 another device "-201M1 is mounted on -201B1, which takes its place from -201M1, so the mount counts for nothing: remove
 it". Its quick fix **Remove the mount** deletes the link.
 
-**EW-FL-018**, **-019** and **-020** read `air_rows()` ([§5.7](11-air-force.md#57-air-consumption-and-force)), each
-of kind conflict, scope device, one finding per device (EW-FL-020 one per valve below the need), on in every shipped
-scheme, with no quick fix: the remedy is a part or a number the person chooses. Their figures print as the tables
-print them, after "≈" where marked; Show opens the device's Duty group (a unit's Properties for -019).
-- **EW-FL-018** "Load above the warning share" ("Last boven het waarschuwingsaandeel", `120018`): "-201M2 moves
-  400 N, 83 % of its 483 N advancing at 6 bar, above the project's 70 %: choose a larger piston or a higher pressure"
-  ("-201M2 beweegt 400 N, 83 % van zijn 483 N bij uitschuiven bij 6 bar, boven de 70 % van het project: kies een
-  grotere zuiger of een hogere druk"). Hint: "A cylinder needs force to spare for friction and speed. Replace part…
-  gives it a larger piston; the share warned above is in Fluid settings…."
-- **EW-FL-019** "Unit too small for its air" ("Eenheid te klein voor haar lucht", `120019`), on the unit: "-202A1
-  passes ≈ 401.5 Nl/min, leakage 10 % included, above its nominal flow of 300 l/min: choose a unit with a larger
-  nominal flow, or lower the cycles" ("-202A1 laat ≈ 401,5 Nl/min door, lektoeslag 10 % inbegrepen, boven zijn
-  nominaal debiet van 300 l/min: kies een eenheid met een groter nominaal debiet, of verlaag de cycli"). Hint: "The
-  figure is the average demand at the cycles typed in the Actuator table; the Air consumption tab lists what it
-  passes."
-- **EW-FL-020** "Valve flow below the speed's need" ("Ventieldebiet onder de behoefte van de snelheid", `120020`),
-  information, on the actuator: "-202M1 needs 647 Nl/min to move at 500 mm/s at 6 bar; its valve -202K1-Q1 gives
-  400 l/min: a valve with a larger flow, or a lower speed" ("-202M1 heeft 647 Nl/min nodig om met 500 mm/s te
-  bewegen bij 6 bar; zijn ventiel -202K1-Q1 geeft 400 l/min: een ventiel met een groter debiet, of een lagere
-  snelheid"). No speed is predicted: the two figures stand side by side.
-
-**EW-FL-023** and **-025** name what leaves the media without a pressure and **-026** a set pressure that does nothing, each per device, on in every shipped scheme,
-with no quick fix: the medium and the pressure are the person's choice, one row of the device's Properties.
-- **EW-FL-023** "Air supply without a medium" ("Persluchtvoeding zonder medium", `120023`): "-201X1 gives no medium, so
-  nothing behind it has a pressure: choose its Medium in its Properties". EW-FL-010 cannot say it: the valves behind
-  the supply do have a supply line. A plug, a silencer, a drain or a reservoir also has one plain port and is no source.
-- **EW-FL-025** "Regulator without a set pressure" ("Drukregelaar zonder ingestelde druk", `120025`): "-201Q1 has no
-  set pressure, so what is behind it is counted at 6 bar, the pressure in front of it: type its Set pressure in its
-  Properties". A regulator that no pressure reaches is not named: its supply is.
-- **EW-FL-026** "Set pressure without effect" ("Ingestelde druk zonder effect", `120026`): "-201Q1 is set to 8 bar, but
-  only 6 bar reaches it, so 6 bar is behind it: type a lower Set pressure, or give its supply a higher pressure"; or
-  "-201Q1 is set to 2.5 bar, but behind it stands the medium Clamping air, 3 bar, which counts there: change the
-  pressure of that medium, or choose None as the Medium of the tube behind -201Q1". Set at exactly the pressure that
-  reaches it, a regulator passes that on and is not named.
+The words of the rules on air and pressure, **EW-FL-018** to **-020**, **-023**, **-025** and **-026**, stand with the
+figures they judge: [§5.7](11-air-force.md#57-air-consumption-and-force), *The checks*.
 
 **EW-FL-021** "Valve terminal not drawn whole" ("Ventieleiland niet heel getekend", `120021`, completeness, scope
 device) runs on every terminal drawn as its positions, on in every shipped scheme, a warning while drawing and an
