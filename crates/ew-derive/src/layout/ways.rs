@@ -837,22 +837,43 @@ pub fn laid_locations(q: &Q) -> BTreeSet<Id<ew_schema::StructureNode>> {
     q.table::<LayoutSpace>().iter().map(|(_, s)| s.location).collect()
 }
 
-/// Whether end `i` of a two-ended wire or tube (`external`: whether each end is outside the project; `places`: where
-/// each end lies for a cabinet's location) is a site end (doc 13 §2.1, §9.3): an external end, an end on the machine
-/// wherever the other lies, in a project with a cabinet, or an end outside a cabinet whose other end lies inside it
-/// ([`EndPlace`]), so that both ends of a connection between two cabinets are site ends. One rule for a wire and a tube.
-pub fn is_site_end(
+/// What the site makes of a two-ended wire or tube ([`site_ends`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct SiteEnds {
+    /// Whether each end is a site end: the cabinet, which a layout space names, does not hold it.
+    pub ends: [bool; 2],
+    /// Whether the wire or tube as a whole is cut and laid on site, not in the shop.
+    pub made: bool,
+}
+
+/// Which ends of a two-ended wire or tube are site ends, and whether it is made on site (doc 13 §2.1, §9.3); `external`:
+/// whether each end is outside the project; `devices`: the device each end is on. One rule for a wire and a tube.
+///
+/// A site end is an external end, an end on the machine wherever the other lies, in a project with a cabinet, or an end
+/// outside a cabinet whose other end lies inside it ([`EndPlace`]), so that both ends of a connection between two
+/// cabinets are site ends. Which of two locations is the cabinet only a layout space says; that the wire leaves the
+/// one it starts in, the two locations say themselves. So it is made on site with a site end and with its ends in two
+/// locations, whether a cabinet is drawn or not; within one location only a drawn cabinet tells the machine apart.
+pub(crate) fn site_ends(
+    q: &Q,
     external: [bool; 2],
-    places: impl Fn(usize, Id<ew_schema::StructureNode>) -> EndPlace,
-    i: usize,
+    devices: [Option<Id<Device>>; 2],
     spaces: &BTreeSet<Id<ew_schema::StructureNode>>,
-) -> bool {
-    external[i]
-        || spaces.iter().any(|&loc| match places(i, loc) {
-            EndPlace::OnMachine(_) => true,
-            EndPlace::Outside(_) => places(1 - i, loc) == EndPlace::Inside,
-            EndPlace::Inside | EndPlace::Unknown => false,
-        })
+) -> SiteEnds {
+    let place = |i: usize, loc| device_place(q, devices[i], loc);
+    let ends = [0, 1].map(|i| {
+        external[i]
+            || spaces.iter().any(|&loc| match place(i, Some(loc)) {
+                EndPlace::OnMachine(_) => true,
+                EndPlace::Outside(_) => place(1 - i, Some(loc)) == EndPlace::Inside,
+                EndPlace::Inside | EndPlace::Unknown => false,
+            })
+    });
+    let [a, b] = devices.map(|d| d.and_then(|d| super::queries::location_of(q, d)));
+    SiteEnds {
+        ends,
+        made: ends[0] || ends[1] || (a.is_some() && b.is_some() && a != b),
+    }
 }
 
 /// `cabinet_wires(space)`: the wires of the cabinet a layout space lays out, in the order of the wire list, each with

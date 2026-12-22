@@ -140,7 +140,7 @@ pub struct TubeRow {
     pub cut_length: Option<Nm>,
     /// The page of the tube's own connection.
     pub page: Option<Id<Page>>,
-    /// Whether an end lies outside a cabinet its other end lies inside (cut and fitted on site; doc 13 §9.3).
+    /// Whether it is cut and fitted on site, not in the shop (doc 13 §2.1, §9.3).
     pub site: bool,
 }
 
@@ -419,15 +419,7 @@ impl Query for TubeRows {
             let cut_length = length
                 .value()
                 .and_then(|n| n.0.checked_add(allowance.0.saturating_mul(2)).map(Nm));
-            let devs = [from.device, to.device];
-            let site = [0, 1].into_iter().any(|i| {
-                crate::layout::is_site_end(
-                    [false, false],
-                    |j, loc| crate::layout::device_place(q, devs[j], Some(loc)),
-                    i,
-                    &spaces,
-                )
-            });
+            let site = crate::layout::site_ends(q, [false, false], [from.device, to.device], &spaces).made;
             out.push(TubeRow {
                 id: tube.id,
                 constituents: tube.constituents.clone(),

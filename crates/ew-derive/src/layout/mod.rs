@@ -138,7 +138,7 @@ pub use ways::{
     plate_of_space, reserve, route_status, routed_length, space_of_wire, stored_way, unlocated_end,
     way_points, way_surface,
 };
-pub(crate) use ways::{device_place, is_site_end, laid_locations};
+pub(crate) use ways::{SiteEnds, device_place, laid_locations, site_ends};
 
 #[cfg(test)]
 mod tests;

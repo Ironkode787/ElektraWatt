@@ -18,7 +18,7 @@ use ew_ids::Id;
 use ew_schema::{ColourSpec, Connection, Csa, Device, Part, PartRef, StructureNode};
 use ew_units::Nm;
 
-use crate::layout::{RouteStatus, StaleWhy, end_place, route_status, routed_length};
+use crate::layout::{RouteStatus, SiteEnds, StaleWhy, route_status, routed_length};
 use crate::marking::{MarkedBy, MarkerText, NotMarked, mark};
 use crate::numbering::{WireNumbers, orient_wire};
 use crate::potentials::PotentialPartition;
@@ -118,7 +118,7 @@ impl WireLength {
 /// What the shop reads of a wire as a whole.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct WireRecordFlags {
-    /// A field wire: an end of it is a site end ([`EndRecord::site`]).
+    /// A field wire, made on site: an end of it is a site end ([`EndRecord::site`]), or its ends stand in two locations.
     pub field: bool,
 }
 
@@ -177,14 +177,15 @@ pub fn wire_length(q: &Q, w: &PhysicalWire) -> WireLength {
     }
 }
 
-/// Whether end `i` of `ends` is a site end (doc 13 §2.1): the shared site-end rule ([`is_site_end`]) over
-/// [`end_place`].
-fn site_end(q: &Q, ends: &[WireEnd; 2], i: usize, spaces: &BTreeSet<Id<StructureNode>>) -> bool {
-    let external = [
-        ends[0].kind == EndKind::External,
-        ends[1].kind == EndKind::External,
-    ];
-    crate::layout::is_site_end(external, |j, loc| end_place(q, &ends[j], loc), i, spaces)
+/// The site ends of a wire's `ends`, and whether it is made on site (doc 13 §2.1, [`crate::layout::site_ends`]).
+fn site_ends(q: &Q, ends: &[WireEnd; 2], spaces: &BTreeSet<Id<StructureNode>>) -> SiteEnds {
+    let external = [0, 1].map(|i: usize| ends[i].kind == EndKind::External);
+    let devices = [0, 1].map(|i: usize| {
+        (ends[i].kind == EndKind::Device)
+            .then(|| q.functions().get(ends[i].cp.function)?.device)
+            .flatten()
+    });
+    crate::layout::site_ends(q, external, devices, spaces)
 }
 
 /// Which end of `wire` lies in a cabinet that the other end, a device of the project, stands outside of (doc 08 §7.7):
@@ -197,7 +198,7 @@ pub fn leaves_cabinet(q: &Q, wire: &PhysicalWire) -> [bool; 2] {
     }
     let mut leaves = [false; 2];
     for loc in crate::layout::laid_locations(q) {
-        let at = wire.ends.map(|e| end_place(q, &e, loc));
+        let at = wire.ends.map(|e| crate::layout::end_place(q, &e, loc));
         for i in 0..2 {
             leaves[i] |= at[i] == EndPlace::Inside
                 && matches!(at[1 - i], EndPlace::Outside(_) | EndPlace::OnMachine(_));
@@ -234,10 +235,11 @@ impl Query for WireRecordSet {
                     let props = props.wires.get(&w.id).cloned().unwrap_or_default();
                     // A cable's core is cut with its cable: no wire part of the stock is taken for it.
                     let wire_part = wire.core.is_none().then(|| wire_part_of(q, &props)).flatten();
+                    let site = site_ends(q, &wire.ends, &spaces);
                     let ends = [0, 1].map(|i| EndRecord {
                         treatment: EndTreatment::External,
                         part: None,
-                        site: site_end(q, &wire.ends, i, &spaces),
+                        site: site.ends[i],
                         treated_by: TreatedBy::Outside,
                         part_by_hand: false,
                         hand_at: None,
@@ -248,9 +250,7 @@ impl Query for WireRecordSet {
                     });
                     WireRecord {
                         length: wire_length(q, &wire),
-                        flags: WireRecordFlags {
-                            field: ends.iter().any(|e| e.site),
-                        },
+                        flags: WireRecordFlags { field: site.made },
                         ends,
                         wire,
                         csa: props.csa,

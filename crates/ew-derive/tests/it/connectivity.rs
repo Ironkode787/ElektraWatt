@@ -1468,9 +1468,12 @@ fn a_site_end_lies_outside_the_cabinet_of_the_wires_other_end() {
         g.iter().map(|g| g.cable.as_uuid().as_u128()).collect()
     };
     let (no, yes) = (vec![false, false], vec![false, true]);
-    // Without a layout space no device end is a site end: nothing says which location is the cabinet.
+    // Without a layout space no device end is a site end, as nothing says which location is the cabinet; the wire from
+    // the one location to the other is made on site all the same. An unfinished wire is not.
     let m = fx.build();
-    assert_eq!(read(&m, 0x2001), (no.clone(), false, None, None));
+    assert_eq!(read(&m, 0x2001), (no.clone(), true, None, None));
+    assert_eq!(read(&m, 0x2003), (no.clone(), false, None, None));
+    assert_eq!(read(&m, 0x2004), (no.clone(), false, None, None));
     assert_eq!(read(&m, 0x2002), (yes.clone(), true, None, None));
     // With one for +CAB the end in +FLD is made on site; an open end and an end of no location are unfinished: no way,
     // with why, and not made on site.

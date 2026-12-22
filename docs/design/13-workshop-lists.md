@@ -267,7 +267,7 @@ wire by its number; the tube by its name as its markers name it, the line tag, e
 -201X2:1": one rule for a piece that is one thing on the drawing), Pieces (1), the piece length in millimetres and the
 total in metres. No cell names more than one piece, so a name never shrinks or is cut off on the page or in the Excel
 file, however many pieces share a part and a length. A piece without a length prints
-"length missing"; a field wire or a tube with a site end (`is_site_end`, [13](13-manufacturing-outputs.md) §2.1) is
+"length missing"; a field wire or a tube made on site (`site_ends`, [13](13-manufacturing-outputs.md) §2.1) is
 cut on site and left out (from `cut_list` and `tube_cut_list` alike). A wire's length along a way that no longer holds
 ([12-3d](12-3d-routing-thermal.md) §8.5) prints after "≈", piece and total alike. The cut increment is the project's
 (`workshop.cut_increment`, [07](07-symbols-parts-macros.md) §2.5; Project properties ▸ Workshop ▸ Cut to), 5 mm unless
@@ -281,8 +281,9 @@ not in this list: 6 wires and 4 tubes with an end outside the cabinet. The wire 
 them, and the parts list counts the metres of every tube." / "Ter plaatse gemaakt en daarom niet in deze lijst: 6 draden
 en 4 slangen met een eind buiten de kast. De draadlijst en de slangenlijst bevatten ze allemaal, en de stuklijst telt de
 meters van elke slang." (each part only where the project has such wires or tubes). The order row of a tube part counts
-this list's pieces alone. In a project without a layout space no cabinet is known: every tube is listed, and only a wire
-to an external point is made on site.
+this list's pieces alone. A project without a layout space, whose cabinet
+nobody drew, has the same list: a tube or a wire from one location to another is made on site there too
+([13](13-manufacturing-outputs.md) §2.1); the head of its consumables says that they count what its ends take.
 
 | A tube from the valve in +CAB to a cylinder on the machine | |
 |---|---|

@@ -1188,7 +1188,11 @@ impl Session {
         let anchor = || {
             let rep = before.reps().get(*first)?;
             let grid = before.pages().get(page)?.grid;
-            let on_grid = |p: Pt2| Pt2::new(grid.snap_point(p.x)?, grid.snap_point(p.y)?).eq(&p).then_some(p);
+            let on_grid = |p: Pt2| {
+                Pt2::new(grid.snap_point(p.x)?, grid.snap_point(p.y)?)
+                    .eq(&p)
+                    .then_some(p)
+            };
             let at = on_grid(rep.pos).or_else(|| {
                 let (symbol, _) = ew_derive::drawn(&before, rep)?;
                 (ew_derive::rep_drawn_cps(rep, &symbol).iter())

@@ -995,3 +995,38 @@ fn a_cylinder_with_ports_1_and_2_stands_on_the_machine_with_its_force_and_its_ai
     );
     assert_eq!(figures, starter);
 }
+
+/// Doc 13 §2.1: what is made on site is so whether the cabinet is drawn or not. The sample without its panel layout
+/// leaves the same tubes and wires out of the cut lists as with it, as its locations tell; what the shop fits at the
+/// ends counts every end until a cabinet says which end is its own.
+#[test]
+fn without_a_drawn_cabinet_the_locations_say_what_is_made_on_site() {
+        let on_site = |s: &Session| {
+        let q = s.query();
+        let mut out: Vec<String> = (q.get::<ew_derive::WireRecordSet>(()).iter())
+            .filter(|r| r.flags.field)
+            .map(|r| format!("{:?}", r.wire.constituents))
+            .collect();
+        out.extend(
+            (q.get::<ew_derive::TubeRows>(()).iter())
+                .filter(|t| t.site)
+                .map(|t| t.tag.clone()),
+        );
+        out.sort();
+        out
+    };
+    let drawn = on_site(&common::sample());
+    let s = without_a_layout();
+    assert!(!drawn.is_empty());
+    assert_eq!(on_site(&s), drawn);
+    let says = |kind: &str, what: &str| lines(&s, kind).iter().any(|l| l.contains(what));
+    assert!(says("tube_cut_list", "cut on site"));
+    assert!(says("consumables", "Wires to another location"));
+    let q = s.query();
+    let wires = q.get::<ew_derive::WireRecordSet>(());
+    assert!(
+        (wires.iter().flat_map(|r| [0, 1].map(|i| (r, i))))
+            .all(|(r, i)| r.ends[i].site == (r.wire.ends[i].kind == ew_derive::EndKind::External)),
+        "no cabinet says whose end is whose"
+    );
+}

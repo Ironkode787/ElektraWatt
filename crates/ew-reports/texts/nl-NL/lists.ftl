@@ -278,6 +278,7 @@ list-cut-left-out = { $what ->
         [wires] Draden met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de draadlijst noemt ze.
        *[tubes] Slangen met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de slangenlijst noemt ze.
     }
+list-consumables-lengths-left-out = Draden naar een andere locatie, of naar een extern punt (ext.), worden ter plaatse gelegd: hun lengtes tellen hier niet mee, wat hun einden vragen wel. De draadlijst noemt ze.
 list-consumables-left-out = Draden met een eind buiten de kast worden ter plaatse gelegd: hun lengtes, en wat hun einden buiten de kast vragen, tellen hier niet mee. De draadlijst noemt ze.
 list-cut-allowance = Een stuk slang is haar lengte met een kniptoeslag van { $p0 } mm aan elk eind.
 read-order = Werk in deze volgorde: boren (boortekeningen, gatentabel), monteren (montagelijsten), knippen (afkortlijst), bedraden (draadlijst), merken (labelbestanden).

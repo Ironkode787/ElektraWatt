@@ -234,12 +234,16 @@ impl ReportKindDef for Consumables {
             .collect();
         groups.push((text!("cell-group-markers"), markers));
         let mut set = RowSet::new(columns);
-        // Wires laid on site count neither their lengths nor their ends outside the cabinet.
+        // Wires laid on site count neither their lengths nor their ends outside the cabinet; without a cabinet that
+        // says which end is outside it, each end counts.
         if matches!(cut_on_site(q), Some("wires" | "both")) {
-            set.rows.extend(head_rows(
-                set.columns.len(),
-                &[text!("list-consumables-left-out")],
-            ));
+            let drawn = q.table::<ew_schema::LayoutSpace>().iter().next().is_some();
+            let left_out = if drawn {
+                text!("list-consumables-left-out")
+            } else {
+                text!("list-consumables-lengths-left-out")
+            };
+            set.rows.extend(head_rows(set.columns.len(), &[left_out]));
         }
         for (g, (words, rows)) in groups.into_iter().enumerate() {
             if rows.is_empty() {
