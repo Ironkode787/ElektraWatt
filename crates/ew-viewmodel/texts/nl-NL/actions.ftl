@@ -35,6 +35,7 @@
 # term: black box = black box
 # term: cross-reference = kruisverwijzing
 # term: cable = kabel
+# term: ferrules and lugs = adereindhulzen en kabelschoenen
 # term: core = ader
 # term: frame = kader
 # term: finding = bevinding
