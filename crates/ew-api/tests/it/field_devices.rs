@@ -1154,7 +1154,7 @@ fn the_shops_lists_tell_one_story_of_two_locations() {
         );
         assert_eq!(
             head.expect("a head")
-                .contains("what their ends outside the cabinet take"),
+                .contains("the ferrules and lugs of their ends outside the cabinet"),
             drawn
         );
 
@@ -1166,6 +1166,37 @@ fn the_shops_lists_tell_one_story_of_two_locations() {
         move_to(&mut s, &[l], &own);
         let (sample, _) = counted(&common::sample());
         assert_eq!(counted(&s).0, [sample[0] - 2, sample[1] - 2, sample[2] - 4]);
+    }
+}
+
+/// Doc 13-workshop-lists §3.6: the ends of a lamp outside the cabinet take no ferrule from the consumables and keep
+/// their markers, which the label files print for every end, and the head of the consumables and of the order list says
+/// both.
+#[test]
+fn an_end_outside_the_cabinet_leaves_its_ferrule_out_and_keeps_its_marker() {
+    // How many wire markers each row of the list orders, as its For cell counts them.
+    let markers = |s: &Session, kind: &str| -> Vec<String> {
+        (lines(s, kind).iter())
+            .filter(|l| l.starts_with("data,"))
+            .filter_map(|l| Some(l.split_once("Wire markers ")?.1.split(',').next()?.to_owned()))
+            .collect()
+    };
+    let mut s = common::sample();
+    let ([_, _, ends], _) = counted(&s);
+    let before = ["consumables", "order_list"].map(|k| markers(&s, k));
+    assert!(before.iter().all(|m| !m.is_empty()), "{before:?}");
+    let lamp = device(&s, "-102E1");
+    move_to(&mut s, &[lamp], "+FLD");
+    assert_eq!(counted(&s).0[2], ends - 2, "the lamp's two ends");
+    for (kind, before) in ["consumables", "order_list"].into_iter().zip(before) {
+        assert_eq!(markers(&s, kind), before, "{kind}");
+        let head = lines(&s, kind)[1].clone();
+        for says in [
+            "the ferrules and lugs of their ends outside the cabinet, are not counted here",
+            "Wire markers are counted for every end, as the label files print them",
+        ] {
+            assert!(head.contains(says), "{kind}: {head}");
+        }
     }
 }
 
