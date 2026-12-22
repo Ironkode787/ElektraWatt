@@ -182,7 +182,7 @@ electrical page and wired through terminals to an input) or **plugged** (into an
 | Not enough inputs | -201K1 has 6 free inputs for 8 sensors: choose fewer sensors or another station | -201K1 heeft 6 vrije ingangen voor 8 sensoren: kies minder sensoren of een ander station |
 | Drawn sensor without `undraw` | -201B1 is drawn on page 105: choose Plug in instead… to remove its drawing | -201B1 staat op pagina 105: kies In plaats daarvan insteken… om de tekening te verwijderen |
 | Unplug, not plugged | -201B1 is not plugged into an input | -201B1 is niet in een ingang gestoken |
-| A mounted sensor's structure (`fields.set` of an aspect on the sensor alone; rule 14) | -201B1 is mounted on -201M1 and takes its location from it: set the location on -201M1 (another aspect by its name: "its function … the function") | -201B1 is op -201M1 gemonteerd en neemt zijn locatie daarvan over: stel de locatie in op -201M1 ("zijn functie … de functie") |
+| A mounted sensor's structure (`fields.set` of an aspect on the sensor alone; rule 14) | -201B1 is mounted on -201M1 and takes its location from it: change it on -201M1 (another aspect by its name: "its function") | -201B1 is op -201M1 gemonteerd en neemt zijn locatie daarvan over: wijzig dat op -201M1 ("zijn functie") |
 | A mount that goes round (`sensor.add`, `device.link`; ADR-0009 amendment 11) | -201B1 cannot be mounted on -201M1: -201M1 takes its structure from -201B1 | -201B1 kan niet op -201M1 worden gemonteerd: -201M1 neemt zijn structuur over van -201B1 |
 
 13. **When something changes.**
