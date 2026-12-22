@@ -128,7 +128,8 @@ infeasible = "decided by the reviewer from the hand-back: no api_v1 view holds t
 
 # The cable comes with the sensor: it is ticked Pre-assembled and has no part of its own. The starter part of the sensor
 # does not say that its cable is moulded on, so the Cable form leaves the tick off and the tester sets it, there or as
-# "Cable moulded on" at a sensor's part of his own. Without the tick the check asks for the cable's part (EW-CORE-041).
+# "Cable moulded on" at a sensor's part of his own. Without the tick the check warns (EW-CORE-041) and names both ways
+# out, a part or the tick: here the tick is right.
 # No api_v1 view holds the tick, so the reviewer reads it from the lists: the wire list prints a dash at the sensor's
 # ends, and the cable list says that the cable comes with the sensor. A cable with a part of its own is ordered beside
 # the sensor: note it, it does not fail the item.
