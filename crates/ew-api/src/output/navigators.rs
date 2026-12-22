@@ -199,6 +199,15 @@ impl NavKind {
         self != NavKind::Messages
     }
 
+    /// The words of the kinds with a table, comma-separated, as `ew export table` names them in its help and in the
+    /// refusal of another word.
+    pub fn table_words() -> String {
+        let words: Vec<&str> = (NavKind::ALL.iter().filter(|k| k.has_table()))
+            .map(|k| k.word())
+            .collect();
+        words.join(", ")
+    }
+
     /// The kind of a word.
     pub fn from_word(w: &str) -> Option<NavKind> {
         NavKind::ALL.into_iter().find(|k| k.word() == w)

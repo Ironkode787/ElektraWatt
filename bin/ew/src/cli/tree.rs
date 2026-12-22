@@ -925,8 +925,7 @@ pub(crate) enum ExportCli {
     Report(ReportCli),
     /// Write a navigator's table as CSV or XLSX for a round trip.
     ///
-    /// Writes the table of a navigator (pages, devices, connections, strips, cables, plc, potentials, ips,
-    /// structure, parts, blocks, unplaced) unfiltered: its table rows in node order with every column, each row with
+    /// Writes the table of a navigator unfiltered: its table rows in node order with every column, each row with
     /// its ID. `--strip <tag>` writes one strip's rows of `export table strips`. `--format xlsx` writes a workbook to
     /// `--out` with the hidden round-trip sheets (`_ew`, and `_ew_base` with the editable cells as exported), which
     /// `ew import table` reads back; `--preset`, `--bom` and `--line-end` as for `export cables`. Exit 0 on success, 2

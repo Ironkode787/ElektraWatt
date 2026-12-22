@@ -83,18 +83,11 @@ pub enum TableError {
 impl fmt::Display for TableError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            TableError::UnknownNavigator(word) => {
-                let words: Vec<&str> = NavKind::ALL
-                    .iter()
-                    .filter(|k| k.has_table())
-                    .map(|k| k.word())
-                    .collect();
-                write!(
-                    f,
-                    "unknown navigator `{word}` (the table navigators are: {})",
-                    words.join(", ")
-                )
-            }
+            TableError::UnknownNavigator(word) => write!(
+                f,
+                "unknown navigator `{word}` (the table navigators are: {})",
+                NavKind::table_words()
+            ),
             TableError::StripElsewhere => f.write_str("`--strip` applies to `export table strips`"),
             TableError::UnknownStrip(tag, tags) => write!(
                 f,

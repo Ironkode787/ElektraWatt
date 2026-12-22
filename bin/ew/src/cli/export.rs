@@ -1849,8 +1849,12 @@ impl ReportCli {
 /// `ew export table`.
 #[derive(Args, Clone, PartialEq, Eq, Debug)]
 pub(crate) struct TableCli {
-    /// The navigator.
-    #[arg(value_name = "navigator", value_parser = word)]
+    /// The navigator, one of those with a table.
+    #[arg(
+        value_name = "navigator",
+        value_parser = word,
+        help = format!("The navigator: {}", ew_api::output::NavKind::table_words())
+    )]
     pub(super) navigator: String,
     /// The project directory: the positional one or `--project`.
     #[command(flatten)]

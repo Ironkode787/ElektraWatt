@@ -77,6 +77,22 @@ fn index_warning_prints_the_index_error_only_when_there_is_one() {
     assert!(text.contains("disk full"), "{text}");
 }
 
+/// `ew export table --help` names every table there is, as the refusal of another word does.
+#[test]
+fn the_help_of_export_table_names_every_table() {
+    let mut cmd = super::command();
+    cmd.build();
+    let table = cmd
+        .find_subcommand_mut("export")
+        .and_then(|e| e.find_subcommand_mut("table"))
+        .expect("`export table`");
+    let help = table.render_long_help().to_string();
+    let words: Vec<&str> = (help.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')).collect();
+    for kind in ew_api::output::NavKind::ALL.into_iter().filter(|k| k.has_table()) {
+        assert!(words.contains(&kind.word()), "{}: {help}", kind.word());
+    }
+}
+
 /// The release run's record is kept per user, so the help names it as the person's own.
 #[test]
 fn the_help_names_the_release_record_as_the_users() {
