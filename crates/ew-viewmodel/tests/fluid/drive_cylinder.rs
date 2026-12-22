@@ -583,3 +583,34 @@ fn a_column_with_room_adds_no_layout_finding() {
     let added: Vec<_> = layout(&mut s, &file).difference(&before).cloned().collect();
     assert_eq!(added, [], "the column on the new terminal");
 }
+
+/// The card's lists read in the reader's language, the project's own beside it: in a Dutch window on the sample, whose
+/// texts are English, the actuators and the valves an empty position is filled with show their Dutch descriptions.
+#[test]
+fn the_card_s_lists_read_in_the_window_s_language() {
+    let tmp = Tmp::new("drive-dutch");
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
+    done(&mut s, "view.language", json!({ "value": "nl" }));
+    let terminal = select(&mut s, TERMINAL);
+    done(&mut s, "plc.rack_editor", json!({ "station": terminal }));
+    done(
+        &mut s,
+        "plc.rack_select",
+        json!({ "module": terminal, "position": 3 }),
+    );
+    done(&mut s, "plc.rack_positions", json!({ "op": "empty" }));
+    done(&mut s, "preview.apply", json!({}));
+    done(&mut s, "fluid.drive", json!({ "range": true }));
+    let c = card(&s);
+    let actuators: Vec<&str> = (c.offers.iter())
+        .filter(|o| o.kind.actuator())
+        .map(|o| o.words.as_str())
+        .collect();
+    assert!(actuators.iter().any(|w| w.starts_with("Cilinder ")), "{actuators:?}");
+    assert!(!actuators.iter().any(|w| w.starts_with("Cylinder ")), "{actuators:?}");
+    assert!(
+        c.valves.iter().any(|(_, w)| w.contains("ventieleiland")),
+        "{:?}",
+        c.valves
+    );
+}

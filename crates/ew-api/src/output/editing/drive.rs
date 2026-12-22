@@ -78,6 +78,17 @@ pub struct DriveOffer {
     pub ports: usize,
 }
 
+/// Part `part` in words as the Drive card's lists show it: its description in the reader's language `lang` (else in
+/// English, else in its first; [`ew_derive::text_in`]) and its part number, the number alone without a description.
+fn part_words(part: &Part, lang: &str) -> String {
+    let lang = lang.parse().ok();
+    let number = part.part_number.as_str();
+    match ew_derive::text_in(&part.description, lang.as_ref()) {
+        "" => number.to_owned(),
+        description => format!("{description} · {number}"),
+    }
+}
+
 /// One symbol of a ghost: its outline at orientation A ([`super::SymbolShape::outline`]), its orientation (`0..=7`)
 /// and its insertion point on the page.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -254,11 +265,11 @@ impl Session {
 
     /// The parts the Drive card offers for an actuator and a speed control (rule 15): the project's, then My parts' and
     /// the installed libraries', then the starter library's, each group by part number in natural order. The card
-    /// puts the one used last first and heads the actuators by [`DriveKind`].
-    pub fn drive_offers(&self) -> Vec<DriveOffer> {
+    /// puts the one used last first and heads the actuators by [`DriveKind`]. Each in words ([`part_words`]) in the
+    /// reader's language `lang` (`nl-NL`).
+    pub fn drive_offers(&self, lang: &str) -> Vec<DriveOffer> {
         let q = self.query();
         let starter = ew_schema::starter::LIBRARY;
-        let langs = q.project().languages.as_ref().map(|l| l.source.clone());
         let mut out: Vec<(u8, String, DriveOffer)> = Vec::new();
         let mut seen: BTreeSet<Uuid> = BTreeSet::new();
         let mut push = |rank: u8, id: Uuid, part: &Part| {
@@ -274,20 +285,13 @@ impl Session {
             if !seen.insert(id) {
                 return;
             }
-            let number = part.part_number.as_str().to_owned();
-            let description = ew_derive::text_in(&part.description, langs.as_ref());
-            let words = if description.is_empty() {
-                number.clone()
-            } else {
-                format!("{description} · {number}")
-            };
             out.push((
                 rank,
-                number,
+                part.part_number.as_str().to_owned(),
                 DriveOffer {
                     part: id,
                     kind,
-                    words,
+                    words: part_words(part, lang),
                     held: rank == 0,
                     ports,
                 },
@@ -305,6 +309,21 @@ impl Session {
         }
         out.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| ew_mltext::natural_cmp(&a.1, &b.1)));
         out.into_iter().map(|(_, _, o)| o).collect()
+    }
+
+    /// The valves the Drive card offers for an empty position, of the copies `valves`, held or a library's, in their
+    /// order, each in words as [`Session::drive_offers`] gives its parts.
+    pub fn drive_fills(&self, valves: &[Uuid], lang: &str) -> Vec<(Uuid, String)> {
+        let q = self.query();
+        let library = self.library_parts();
+        let part = |id: Uuid| {
+            (q.parts().get(Id::from_uuid(id)).map(|c| &c.item))
+                .or_else(|| library.iter().find(|c| c.id.as_uuid() == id).map(|c| &c.item))
+        };
+        valves
+            .iter()
+            .filter_map(|v| Some((*v, part_words(part(*v)?, lang))))
+            .collect()
     }
 
     /// The library documents `cmd` needs that the project does not hold (its `copies`): each part's closure, the cell's
@@ -516,7 +535,7 @@ impl Session {
         let frame_only = sketch.actuator.is_none();
         if frame_only {
             let first = self
-                .drive_offers()
+                .drive_offers("en")
                 .into_iter()
                 .find(|o| o.kind == DriveKind::Cylinder)?;
             sketch.actuator = Some(Id::from_uuid(first.part));

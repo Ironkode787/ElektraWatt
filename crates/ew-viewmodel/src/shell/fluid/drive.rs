@@ -621,15 +621,18 @@ impl Area<State> {
                     .then_some(last.fill)
                     .flatten()
                     .map(|f| f.as_uuid());
-                let mut fills: Vec<(Uuid, String)> = self
+                let valves: Vec<Uuid> = self
                     .catalogue()
                     .map(|c| {
-                        c.parts
-                            .iter()
+                        (c.parts.iter())
                             .filter(|p| p.terminal_valve && p.cell_symbol)
-                            .map(|p| (p.copy, offer_words(&p.description, &p.part_number)))
+                            .map(|p| p.copy)
                             .collect()
                     })
+                    .unwrap_or_default();
+                let mut fills = self
+                    .project_session()
+                    .map(|s| s.drive_fills(&valves, strings::rule_language()))
                     .unwrap_or_default();
                 fills.sort_by_key(|(id, _)| Some(*id) != used);
                 fills
@@ -673,7 +676,7 @@ impl Area<State> {
         }
         // The lists, the ones used last first (a stable sort keeps the rest in their order).
         let used = [last.actuator, last.speed_part].map(|p| p.map(|p| p.as_uuid()));
-        drive.offers = session.drive_offers();
+        drive.offers = session.drive_offers(strings::rule_language());
         drive.offers.sort_by_key(|o| !used.contains(&Some(o.part)));
         drive.sensor_parts = session
             .sensor_parts()
@@ -964,15 +967,6 @@ impl Area<State> {
             (a, b) => a.or(b),
         });
         details
-    }
-}
-
-/// A part in words as the card's lists show it: its description and part number, the number alone without one.
-fn offer_words(description: &str, number: &str) -> String {
-    if description.is_empty() {
-        number.to_owned()
-    } else {
-        format!("{description} \u{b7} {number}")
     }
 }
 
