@@ -1854,8 +1854,13 @@ fn plug_all_leaves_a_half_wired_sensor_alone_and_names_it() {
     // The wire at its input taken away: still drawn and wired on its other pins, at no input.
     let at_input: Vec<Value> = {
         let q = s.query();
-        let channel = ew_derive::sensor_input(&q, b1).expect("wired to an input").channel;
-        let binding = q.table::<ew_schema::Channel>().get(channel).and_then(|c| c.binding.clone());
+        let channel = ew_derive::sensor_input(&q, b1)
+            .expect("wired to an input")
+            .channel;
+        let binding = q
+            .table::<ew_schema::Channel>()
+            .get(channel)
+            .and_then(|c| c.binding.clone());
         let Some(ew_schema::Endpoint::Cp(f, idx)) = binding else {
             panic!("a bound channel")
         };
@@ -1871,10 +1876,16 @@ fn plug_all_leaves_a_half_wired_sensor_alone_and_names_it() {
     let drawing = |s: &Session| {
         let q = s.query();
         let f = ew_derive::electrical_function(&q, b1).expect("its electrical piece");
-        (q.idx().reps_of_function(f).count(), q.idx().connected_cps_of_function(f))
+        (
+            q.idx().reps_of_function(f).count(),
+            q.idx().connected_cps_of_function(f),
+        )
     };
     let before = drawing(&s);
-    assert!(before.0 == 1 && !before.1.is_empty(), "drawn and half wired: {before:?}");
+    assert!(
+        before.0 == 1 && !before.1.is_empty(),
+        "drawn and half wired: {before:?}"
+    );
     assert!(ew_derive::sensor_input(&s.query(), b1).is_none(), "at no input");
 
     let terminal = device(&s, "-201K1").as_uuid();

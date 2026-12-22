@@ -327,17 +327,34 @@ fn plug_all_names_a_wired_sensor_it_leaves_out_and_says_the_pairs() {
     let tmp = Tmp::new("sensors-plug-all");
     let mut s = tmp.sample_in(Mode::Headless, true, "104");
     let b1 = select(&mut s, "-201B1");
-    done(&mut s, "select.set", json!({ "refs": ["wire:-201B1:BK -> -X1041:4/b"] }));
+    done(
+        &mut s,
+        "select.set",
+        json!({ "refs": ["wire:-201B1:BK -> -X1041:4/b"] }),
+    );
     done(&mut s, "edit.delete_selection", json!({}));
-    done(&mut s, "fluid.unplug_sensor", json!({ "sensors": ["tag:-201B3", "tag:-201B4"] }));
+    done(
+        &mut s,
+        "fluid.unplug_sensor",
+        json!({ "sensors": ["tag:-201B3", "tag:-201B4"] }),
+    );
     let drawn = reps_of(&s, &b1);
-    done(&mut s, "fluid.plug_terminal_sensors", json!({ "terminal": "tag:-201K1" }));
+    done(
+        &mut s,
+        "fluid.plug_terminal_sensors",
+        json!({ "terminal": "tag:-201K1" }),
+    );
     let notices: Vec<String> = s.preview_pane().notices().iter().map(|n| n.text()).collect();
-    assert!(notices.iter().any(|n| n == "Not plugged, wired already: -201B1"), "{notices:?}");
+    assert!(
+        notices.iter().any(|n| n == "Not plugged, wired already: -201B1"),
+        "{notices:?}"
+    );
     done(&mut s, "preview.apply", json!({}));
     let said = toast(&s);
     assert!(
-        said.starts_with("Plugged: -201B3 \u{2192} ") && said.contains(", -201B4 \u{2192} ") && !said.contains("-201B1"),
+        said.starts_with("Plugged: -201B3 \u{2192} ")
+            && said.contains(", -201B4 \u{2192} ")
+            && !said.contains("-201B1"),
         "{said}"
     );
     assert_eq!(reps_of(&s, &b1), drawn, "its symbol stays");
