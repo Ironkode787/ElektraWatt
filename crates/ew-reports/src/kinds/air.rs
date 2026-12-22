@@ -9,9 +9,8 @@
 use ew_derive::{
     ActuatorAir, AirRows, AirRowsV, NotCounted, Q, Supply, auto_function_text, litres, newtons, short_tag,
 };
-use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
-use ew_schema::{Device, LibCopy, Medium, Part, ReportBlock, ReportKind};
+use ew_schema::{Device, Medium, ReportBlock, ReportKind};
 use ew_units::{Dec3, Nm};
 
 use super::conn::{ml_cell, put};
@@ -112,16 +111,6 @@ pub fn actuator_cells(q: &Q, columns: &[ColumnDef], cells: &mut [Cell], a: &Actu
     }
 }
 
-/// The part number of a part copy; empty when the copy is absent.
-fn part_number(q: &Q, part: Option<Id<Part>>) -> String {
-    part.and_then(|p| {
-        q.table::<LibCopy<Part>>()
-            .get(p)
-            .map(|c| c.item.part_number.as_str().to_owned())
-    })
-    .unwrap_or_default()
-}
-
 /// Why an actuator is listed and not counted, as its Note says it ("not counted: no piston diameter and stroke in
 /// EW-GEN-GRP-1").
 pub fn not_counted_text(q: &Q, a: &ActuatorAir) -> Option<Text> {
@@ -132,7 +121,7 @@ pub fn not_counted_text(q: &Q, a: &ActuatorAir) -> Option<Text> {
         NotCounted::NotSized(fields) => text!(
             "air-note-not-sized",
             ew_derive::part_fields::fields_arg(fields),
-            part_number(q, a.part)
+            ew_derive::part_number(q, a.device)
         ),
         NotCounted::NoCycles => text!("air-note-no-cycles"),
     })
@@ -395,7 +384,12 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
             "consumer",
             Cell::ident(&short_tag(q, u.device)),
         );
-        put(&columns, &mut cells, "part", Cell::ident(&part_number(q, u.part)));
+        put(
+            &columns,
+            &mut cells,
+            "part",
+            Cell::ident(&ew_derive::part_number(q, u.device)),
+        );
         put(
             &columns,
             &mut cells,
@@ -435,7 +429,12 @@ fn actuator_row(q: &Q, columns: &[ColumnDef], a: &ActuatorAir) -> Row {
         "function",
         ml_cell(auto_function_text(q, a.device)),
     );
-    put(columns, &mut cells, "part", Cell::ident(&part_number(q, a.part)));
+    put(
+        columns,
+        &mut cells,
+        "part",
+        Cell::ident(&ew_derive::part_number(q, a.device)),
+    );
     if let Some(t) = cylinder_text(a) {
         put(columns, &mut cells, "cylinder", ml_cell(in_languages(&t)));
     }

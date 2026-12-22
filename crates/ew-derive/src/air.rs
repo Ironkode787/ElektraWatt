@@ -256,8 +256,6 @@ impl ActuatorAir {
 pub struct UnitAir {
     /// The unit.
     pub device: Id<Device>,
-    /// Its own part's copy; `None` without a part.
-    pub part: Option<Id<Part>>,
     /// Its standard nominal flow at its outlet (l/min); `None` where its part gives none.
     pub qn: Option<Dec3>,
     /// The air it passes (nl/min): the consumers its outlet reaches, leakage allowance included.
@@ -712,10 +710,6 @@ impl Query for AirRows {
                     let sum: i128 = passed.iter().map(|a| i128::from(a.per_minute.unwrap_or(0))).sum();
                     UnitAir {
                         device: *device,
-                        part: devices
-                            .get(*device)
-                            .and_then(|d| d.own_part())
-                            .map(|u| u.part.copy),
                         qn: qn_at(q, *at),
                         passes: i64::try_from(with_leak(sum)).unwrap_or(i64::MAX),
                         approx: passed.iter().any(|a| a.approx),

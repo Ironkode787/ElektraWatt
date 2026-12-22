@@ -75,6 +75,23 @@ fn the_valve_terminal_list_prints_a_valve_terminals_variant() {
     assert!(list(&s, "valve_terminal_config").contains(&number));
 }
 
+/// Air consumption prints a cylinder's and an air supply's variant, as the Actuator list prints the cylinder's; and the
+/// Actuator table a sensor's.
+#[test]
+fn the_air_consumption_and_the_actuator_table_print_a_fluid_devices_variant() {
+    let (s, cylinder) = with_variant("-201M1");
+    for kind in ["actuator_list", "air_consumption"] {
+        assert!(list(&s, kind).contains(&cylinder), "{kind} prints {cylinder}");
+    }
+    let (s, supply) = with_variant("-201X1");
+    let air = list(&s, "air_consumption");
+    assert!(air.contains(&supply), "{air}");
+    let (s, sensor) = with_variant("-201B1");
+    let table = s.navigator_table(ew_api::output::NavKind::Actuators);
+    let shown = |n: &ew_api::output::NavNode| n.cells.iter().any(|c| c.to_string().contains(&sensor));
+    assert!(table.nodes.iter().any(shown), "the Actuator table prints {sensor}");
+}
+
 #[test]
 fn the_enclosure_legend_prints_a_placed_devices_variant() {
     let (s, number) = with_variant("-102F1");

@@ -617,12 +617,6 @@ pub(super) fn duty_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         b
     };
     let tag = ew_derive::short_tag(q, device);
-    let part_number = || {
-        a.part
-            .and_then(|p| q.parts().get(p))
-            .map(|p| p.item.part_number.as_str().to_owned())
-            .unwrap_or_default()
-    };
     let why = match &a.not_counted {
         Some(NotCounted::NoMedium) => Some((text!("air-why-no-medium", tag), None)),
         Some(NotCounted::NoPressure) => Some((text!("air-why-no-pressure", tag), None)),
@@ -636,7 +630,7 @@ pub(super) fn duty_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
         Some(NotCounted::NotSized(fields)) => Some((
             text!(
                 "air-why-not-sized",
-                part_number(),
+                ew_derive::part_number(q, device),
                 ew_derive::part_fields::fields_arg(fields)
             ),
             a.part.map(|p| super::RowLink {

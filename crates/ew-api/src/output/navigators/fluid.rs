@@ -335,10 +335,7 @@ pub(super) fn actuators_table(q: &Q, b: &mut Builder) {
             .iter()
             .find(|a| a.device == device)
             .and_then(|a| a.sensors.first())
-            .and_then(|s| q.devices().get(s.sensor))
-            .and_then(|d| d.own_part())
-            .and_then(|u| q.parts().get(u.part.copy))
-            .map(|p| p.item.part_number.as_str().to_owned())
+            .map(|s| ew_derive::part_number(q, s.sensor))
             .unwrap_or_default();
         if let Some(tubes) = set.column("tubes") {
             texts[tubes] = plain(part);
