@@ -1030,7 +1030,10 @@ fn new_medium_from_the_tubes_medium_and_the_supplys_medium() {
     let (text, _) = prop_row(&mut d, "connection/derived.medium");
     assert_eq!(text, "Compressed air, 6 bar", "the new medium is the tube's");
     assert_eq!(d.shell_mut().dispatch("props.edit", &edit), Outcome::Done);
-    assert_eq!(choice_texts(&mut d), ["Compressed air, 6 bar", "None", "New medium…"]);
+    assert_eq!(
+        choice_texts(&mut d),
+        ["Compressed air, 6 bar", "None", "New medium…"]
+    );
     let _ = d.shell_mut().dispatch("props.cancel", &json!({}));
     // The air supply says what it supplies, in Main.
     let supply = device_drawn(&mut d, "ew.iso.air-supply");
@@ -1130,7 +1133,10 @@ fn a_usual_medium_is_chosen_from_the_medium_list() {
         Outcome::Done
     );
     one_tube_selected(&mut d);
-    assert_eq!(prop_row(&mut d, "connection/derived.medium").0, "Compressed air, 6 bar");
+    assert_eq!(
+        prop_row(&mut d, "connection/derived.medium").0,
+        "Compressed air, 6 bar"
+    );
     // One undo step takes the medium and its definition back.
     assert_eq!(d.shell_mut().dispatch("edit.undo", &json!({})), Outcome::Done);
     one_tube_selected(&mut d);

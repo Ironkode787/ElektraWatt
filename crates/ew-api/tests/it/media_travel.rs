@@ -230,7 +230,9 @@ fn an_inserted_macro_gives_its_supply_its_medium() {
         groups: Vec::new(),
         value_sets: Vec::new(),
     };
-    let saved = source.save_macro(library, &spec).unwrap_or_else(|e| panic!("{e}"));
+    let saved = source
+        .save_macro(library, &spec)
+        .unwrap_or_else(|e| panic!("{e}"));
 
     let mut s = Session::new_project(ProjectTemplate::Builtin, NewProjectKind::Schematic, options())
         .expect("a new project");

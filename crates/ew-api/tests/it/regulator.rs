@@ -5,8 +5,8 @@
 //! regulator of a part a person made himself, which says nothing about a pressure, reads the set pressure typed in the
 //! regulator's Properties in its lists, its figures and its checks.
 
-use ew_api::output::{NavKind, PropertySheet, RowValue};
 use ew_api::Session;
+use ew_api::output::{NavKind, PropertySheet, RowValue};
 use ew_ids::{Id, Uuid};
 use ew_schema::{Endpoint, Kind, LibDocument, Part};
 use serde_json::{Value, json};
@@ -25,7 +25,8 @@ fn device(s: &Session, tag: &str) -> Uuid {
 /// The fluid function of a device.
 fn function(s: &Session, device: Uuid) -> Uuid {
     let q = s.query();
-    let fluid = |f: &Id<_>| (q.get::<ew_derive::FunctionCps>(*f).iter()).any(|c| ew_derive::is_fluid(&c.discipline));
+    let fluid =
+        |f: &Id<_>| (q.get::<ew_derive::FunctionCps>(*f).iter()).any(|c| ew_derive::is_fluid(&c.discipline));
     let mut of = q.idx().functions_of_device(Id::from_uuid(device));
     of.find(fluid).expect("a fluid function").as_uuid()
 }
@@ -57,7 +58,10 @@ fn regulated_sample() -> (Session, Uuid) {
     let mut copies = s.starter_embed(key).map_or_else(Vec::new, |e| e.copies);
     let (part, doc) = own_regulator(&s);
     copies.push(doc);
-    let at = s.slot_box(page, (300_000_000, 200_000_000), 1).expect("a point").0;
+    let at = s
+        .slot_box(page, (300_000_000, 200_000_000), 1)
+        .expect("a point")
+        .0;
     let placed = run(
         &mut s,
         "device.place",
@@ -79,7 +83,11 @@ fn regulated_sample() -> (Session, Uuid) {
     let port = |f: Uuid, idx: u16| json!({"cp": {"function": f.to_string(), "idx": idx}});
     let reg = function(&s, regulator);
     for (a, b) in [(port(supply, 0), port(reg, 0)), (port(reg, 1), far)] {
-        run(&mut s, "connection.draw", json!({"a": a, "b": b, "kind": {"fluid": {}}}));
+        run(
+            &mut s,
+            "connection.draw",
+            json!({"a": a, "b": b, "kind": {"fluid": {}}}),
+        );
     }
     (s, regulator)
 }
@@ -92,8 +100,12 @@ fn set_pressure(s: &mut Session, device: Uuid, value: &Value) -> Result<(), Stri
 /// The text of a cell of the table `kind` in the row labelled `tag`.
 fn cell(s: &Session, kind: NavKind, tag: &str, column: &str) -> String {
     let table = s.navigator_table(kind);
-    let row = (table.nodes.iter()).find(|n| n.table_row && n.label == tag).expect(tag);
-    let at = (table.columns.iter()).position(|c| c.key == column).expect(column);
+    let row = (table.nodes.iter())
+        .find(|n| n.table_row && n.label == tag)
+        .expect(tag);
+    let at = (table.columns.iter())
+        .position(|c| c.key == column)
+        .expect(column);
     row.cells[at].clone()
 }
 
@@ -120,7 +132,10 @@ fn a_regulator_s_typed_set_pressure_is_the_pressure_behind_it() {
     assert_eq!(pressure(&s), "6");
     let unset = findings(&s, "EW-FL-025");
     assert_eq!(unset.len(), 1, "{unset:?}");
-    assert!(unset[0].contains("has no set pressure") && unset[0].contains("6 bar"), "{unset:?}");
+    assert!(
+        unset[0].contains("has no set pressure") && unset[0].contains("6 bar"),
+        "{unset:?}"
+    );
 
     // Its Properties have the row, a cylinder's have not; and the regulator has no row of a cylinder's duty.
     let sheet = s.property_sheet(&[regulator]);
@@ -130,12 +145,18 @@ fn a_regulator_s_typed_set_pressure_is_the_pressure_behind_it() {
     assert_eq!(row(&of_cylinder, "device/duty.set_pressure"), None);
     assert!(row(&of_cylinder, "device/duty.cycles").is_some());
 
-    let typed = s.parse_field_input("device", "duty.set_pressure", "4 bar").expect("a pressure");
-    let full: i32 = cell(&s, NavKind::Actuators, "-201M2", "force_adv").parse().expect("newtons");
+    let typed = s
+        .parse_field_input("device", "duty.set_pressure", "4 bar")
+        .expect("a pressure");
+    let full: i32 = cell(&s, NavKind::Actuators, "-201M2", "force_adv")
+        .parse()
+        .expect("newtons");
     set_pressure(&mut s, regulator, &typed.value).expect("typed");
     assert_eq!(pressure(&s), "4");
     // Two thirds of the pressure, two thirds of the force (each printed whole).
-    let force: i32 = cell(&s, NavKind::Actuators, "-201M2", "force_adv").parse().expect("newtons");
+    let force: i32 = cell(&s, NavKind::Actuators, "-201M2", "force_adv")
+        .parse()
+        .expect("newtons");
     assert!((force * 3 - full * 2).abs() <= 3, "{force} of {full}");
     assert_eq!(findings(&s, "EW-FL-025"), Vec::<String>::new());
     let sheet = s.property_sheet(&[regulator]);
@@ -211,7 +232,11 @@ fn properties_menus_and_lists_say_the_same_of_a_port() {
     let own = |p: &str, m: &str| (p.to_owned(), m.to_owned());
     assert_eq!(
         ports(&s, regulator),
-        [own("1", "Compressed air, 6 bar"), own("2", behind), own("3", "exhaust")]
+        [
+            own("1", "Compressed air, 6 bar"),
+            own("2", behind),
+            own("3", "exhaust")
+        ]
     );
     let cylinder = device(&s, "-201M2");
     assert_eq!(ports(&s, cylinder), [own("A", behind), own("B", behind)]);
@@ -219,8 +244,15 @@ fn properties_menus_and_lists_say_the_same_of_a_port() {
     let menu: Vec<_> = menu.iter().flatten().map(ew_api::Text::english).collect();
     assert_eq!(menu, [behind]);
     let tube = line_at(&s, cylinder, 0);
-    assert_eq!(row(&s.property_sheet(&[tube]), "connection/derived.medium").as_deref(), Some(behind));
-    assert_eq!(s.line_medium(tube), None, "the tube carries no medium as it is defined");
+    assert_eq!(
+        row(&s.property_sheet(&[tube]), "connection/derived.medium").as_deref(),
+        Some(behind)
+    );
+    assert_eq!(
+        s.line_medium(tube),
+        None,
+        "the tube carries no medium as it is defined"
+    );
     // What the valve terminal vents.
     let terminal = ports(&s, device(&s, "-201K1"));
     assert!(terminal.contains(&own("3", "exhaust")), "{terminal:?}");
@@ -244,7 +276,11 @@ fn the_supply_s_own_medium_at_the_outlet_is_a_conflict() {
     let supply = device(&s, "-201X1");
     let port = |f: Uuid, idx: u16| json!({"cp": {"function": f.to_string(), "idx": idx}});
     let (a, b) = (port(function(&s, supply), 0), port(function(&s, regulator), 1));
-    run(&mut s, "connection.draw", json!({"a": a, "b": b, "kind": {"fluid": {}}}));
+    run(
+        &mut s,
+        "connection.draw",
+        json!({"a": a, "b": b, "kind": {"fluid": {}}}),
+    );
     let met = findings(&s, "EW-FL-005");
     assert_eq!(met.len(), 1, "{met:?}");
 }
@@ -252,7 +288,10 @@ fn the_supply_s_own_medium_at_the_outlet_is_a_conflict() {
 /// The cells of a table's rows, as printed.
 fn cells(s: &Session, kind: NavKind) -> Vec<Vec<String>> {
     let table = s.navigator_table(kind);
-    (table.nodes.iter()).filter(|n| n.table_row).map(|n| n.cells.clone()).collect()
+    (table.nodes.iter())
+        .filter(|n| n.table_row)
+        .map(|n| n.cells.clone())
+        .collect()
 }
 
 /// A port is known by what it is, not by the name printed at it: with every port of the machine named otherwise, as the
@@ -267,7 +306,10 @@ fn the_names_of_the_ports_change_no_figure() {
     }
     // The supply's row names the port it feeds from, which is the one text that may follow the name.
     let read = |s: &Session| -> Vec<String> {
-        let of = [NavKind::Actuators, NavKind::Air].into_iter().flat_map(|k| cells(s, k)).flatten();
+        let of = [NavKind::Actuators, NavKind::Air]
+            .into_iter()
+            .flat_map(|k| cells(s, k))
+            .flatten();
         of.map(|c| c.replace("-201X1:P0", "-201X1:1")).collect()
     };
     let before = read(&s);
@@ -286,8 +328,12 @@ fn the_names_of_the_ports_change_no_figure() {
             .collect()
     };
     for (f, ports) in ports {
-        let names: Vec<_> = ports.iter().map(|i| json!({"idx": i, "designation": format!("P{i}")})).collect();
-        let params = json!({"kind": "function", "targets": [f.to_string()], "path": "cp_overrides", "value": names});
+        let names: Vec<_> = ports
+            .iter()
+            .map(|i| json!({"idx": i, "designation": format!("P{i}")}))
+            .collect();
+        let params =
+            json!({"kind": "function", "targets": [f.to_string()], "path": "cp_overrides", "value": names});
         run(&mut s, "fields.set", params);
     }
     assert_eq!(ports_named(&s, "-201M2"), ["P0", "P1"]);
@@ -295,5 +341,8 @@ fn the_names_of_the_ports_change_no_figure() {
 }
 
 fn ports_named(s: &Session, tag: &str) -> Vec<String> {
-    ports(s, device(s, tag)).into_iter().map(|(name, _)| name).collect()
+    ports(s, device(s, tag))
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect()
 }

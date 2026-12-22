@@ -55,15 +55,29 @@ fn type_in_table(s: &mut ShellModel, column: &str, text: &str) {
 fn the_pressure_of_a_supplys_medium_is_typed_in_its_properties() {
     let tmp = Tmp::new("medium-pressure");
     let mut s = sample(&tmp);
-    assert_eq!(row(&s, "device/derived.medium").as_deref(), Some("Compressed air, 6 bar"));
+    assert_eq!(
+        row(&s, "device/derived.medium").as_deref(),
+        Some("Compressed air, 6 bar")
+    );
     assert_eq!(row(&s, "medium/p_nom").as_deref(), Some("6"));
     assert!(
         crate::common::topic_keys(&s, None).contains(&"medium/p_nom".to_owned()),
         "beside its Medium row"
     );
-    assert_eq!(row(&s, "medium/discipline").as_deref(), Some("Pneumatic"), "no dash");
-    done(&mut s, "props.set", json!({"row": "medium/p_nom", "value": "5,5 bar"}));
-    assert_eq!(row(&s, "device/derived.medium").as_deref(), Some("Compressed air, 5.5 bar"));
+    assert_eq!(
+        row(&s, "medium/discipline").as_deref(),
+        Some("Pneumatic"),
+        "no dash"
+    );
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "medium/p_nom", "value": "5,5 bar"}),
+    );
+    assert_eq!(
+        row(&s, "device/derived.medium").as_deref(),
+        Some("Compressed air, 5.5 bar")
+    );
     assert_eq!(cells(&mut s, NavKind::Actuators, "pressure"), ["5.5", "5.5"]);
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(cells(&mut s, NavKind::Actuators, "pressure"), ["6", "6"]);
@@ -79,15 +93,27 @@ fn the_medium_table_changes_a_mediums_name_pressure_and_kind() {
     assert_eq!(cells(&mut s, NavKind::Actuators, "pressure"), ["7", "7"]);
     assert!(cells(&mut s, NavKind::Air, "consumer").contains(&"Machine air".to_owned()));
     // The kind is offered under Columns; a medium that is a liquid is no air supply.
-    done(&mut s, "table.columns", json!({"kind": "media", "show": ["kind"]}));
+    done(
+        &mut s,
+        "table.columns",
+        json!({"kind": "media", "show": ["kind"]}),
+    );
     type_in_table(&mut s, "kind", "Hydraulic");
     assert_eq!(cells(&mut s, NavKind::Media, "kind"), ["Hydraulic"]);
-    assert_eq!(cells(&mut s, NavKind::Media, "p_nom"), ["7 bar"], "its other values stay");
+    assert_eq!(
+        cells(&mut s, NavKind::Media, "p_nom"),
+        ["7 bar"],
+        "its other values stay"
+    );
     // The cell takes what it prints, and refuses what is no pressure in words.
     type_in_table(&mut s, "p_nom", "6,5 bar");
     assert_eq!(cells(&mut s, NavKind::Media, "p_nom"), ["6.5 bar"]);
     done(&mut s, "select.set", json!({"refs": ["tag:-201X1"]}));
-    let refused = failed(&mut s, "props.set", json!({"row": "medium/p_nom", "value": "high"}));
+    let refused = failed(
+        &mut s,
+        "props.set",
+        json!({"row": "medium/p_nom", "value": "high"}),
+    );
     assert!(refused.contains("“high” is no pressure"), "{refused}");
     assert!(!cells(&mut s, NavKind::Air, "consumer").contains(&"Machine air".to_owned()));
 }
@@ -113,7 +139,8 @@ fn none_in_the_medium_row_takes_the_medium_off_the_supply() {
     done(&mut s, "edit.undo", json!({}));
     let tube = {
         let tables = crate::common::tables(&s);
-        let cylinder = (tables.reps.iter()).find(|r| r.symbol_key.contains("cylinder") && !r.symbol_key.contains("sensor"));
+        let cylinder = (tables.reps.iter())
+            .find(|r| r.symbol_key.contains("cylinder") && !r.symbol_key.contains("sensor"));
         let functions = cylinder.expect("a cylinder").functions.clone();
         let at = |e: &TableEnd| matches!(e, TableEnd::Cp { function, .. } if functions.contains(function));
         let line = tables.connections.iter().find(|c| at(&c.a) || at(&c.b));

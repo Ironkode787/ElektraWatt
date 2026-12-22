@@ -631,7 +631,8 @@ impl Query for AirRows {
 
         // The units (rule 10): a device with a function whose categories hold AirPreparation and that has a port of
         // role 2, or hold Source; its outlet is that port, else its first plain one or port 1.
-        let mut units: Vec<(Id<Device>, (Id<Function>, u16), NetId)> = Vec::new();
+        type Unit = (Id<Device>, (Id<Function>, u16), NetId);
+        let mut units: Vec<Unit> = Vec::new();
         for (device, _) in devices.iter() {
             let first = |takes: &dyn Fn(Option<&FluidPortRole>) -> bool| {
                 crate::ports_of_role(q, device, takes).into_iter().next()
@@ -690,7 +691,7 @@ impl Query for AirRows {
                 .map(|a| i128::from(a.per_minute.unwrap_or(0)))
                 .sum();
             let total = with_leak(demand);
-            let mut in_zone: Vec<&(Id<Device>, (Id<Function>, u16), NetId)> = units
+            let mut in_zone: Vec<&Unit> = units
                 .iter()
                 .filter(|(_, _, n)| zones.keys(*n).any(|(k, _)| k.root() == m && !k.is_exhaust()))
                 .collect();

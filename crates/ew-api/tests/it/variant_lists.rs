@@ -89,7 +89,10 @@ fn the_air_consumption_and_the_actuator_table_print_a_fluid_devices_variant() {
     let (s, sensor) = with_variant("-201B1");
     let table = s.navigator_table(ew_api::output::NavKind::Actuators);
     let shown = |n: &ew_api::output::NavNode| n.cells.iter().any(|c| c.to_string().contains(&sensor));
-    assert!(table.nodes.iter().any(shown), "the Actuator table prints {sensor}");
+    assert!(
+        table.nodes.iter().any(shown),
+        "the Actuator table prints {sensor}"
+    );
 }
 
 #[test]
