@@ -277,10 +277,34 @@ fn supply_air(s: &Supply, nl: i64, approx: bool) -> Cell {
     }
 }
 
-/// The total of supply `s` as every list prints it: the Air consumption's supply row and the medium overview's
-/// Consumption, "—" while it counts no actuator.
-pub fn supply_total(s: &Supply) -> Cell {
+/// The total of supply `s` at the head of its group in the Air consumption, "—" while it counts no actuator.
+fn supply_total(s: &Supply) -> Cell {
     supply_air(s, s.total, s.approx)
+}
+
+/// The medium overview's Consumption: the supply's total, or, where it counts no actuator and another supply counts the
+/// air its units pass, where that air is counted.
+pub fn consumption(q: &Q, s: &Supply) -> Cell {
+    if s.counted == 0 && !s.elsewhere.is_empty() {
+        counted_in(q, &s.elsewhere)
+    } else {
+        supply_total(s)
+    }
+}
+
+/// "Counted in Clamping air": the media that count the air `of` a supply's units.
+fn counted_in(q: &Q, of: &[ew_derive::Elsewhere]) -> Cell {
+    let media = q.table::<Medium>();
+    let names: Vec<_> = of.iter().filter_map(|e| media.get(e.medium)).collect();
+    let names = ew_mltext::MlText::from_langs(crate::catalogue().tags().into_iter().filter_map(|tag| {
+        let lang: ew_mltext::LangTag = tag.parse().ok()?;
+        let of: Vec<&str> = names
+            .iter()
+            .map(|m| ew_derive::text_in(&m.name, Some(&lang)))
+            .collect();
+        Some((lang, of.join(", ")))
+    }));
+    ml_cell(in_languages(&text!("air-counted-in", TextArg::Ml(names))))
 }
 
 /// A supply's group header in every language of the list texts (doc 11 §8.2): the medium `name`, its pressure `p`, its
@@ -380,16 +404,12 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
         cells,
     ));
     for e in &s.elsewhere {
-        let Some(other) = media.get(e.medium) else {
-            continue;
-        };
-        let counted_in = text!("air-counted-in", TextArg::Ml(other.name.clone()));
         let mut cells = vec![Cell::Empty; columns.len()];
         put(
             &columns,
             &mut cells,
             "consumer",
-            ml_cell(in_languages(&counted_in)),
+            counted_in(q, std::slice::from_ref(e)),
         );
         put(&columns, &mut cells, "air_min", air_total(e.air, e.approx));
         set.rows.push(Row::data(

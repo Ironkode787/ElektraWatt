@@ -99,7 +99,7 @@ fn set_pressure(s: &mut Session, device: Uuid, value: &Value) -> Result<(), Stri
 }
 
 /// The text of a cell of the table `kind` in the row labelled `tag`.
-fn cell(s: &Session, kind: NavKind, tag: &str, column: &str) -> String {
+pub(crate) fn cell(s: &Session, kind: NavKind, tag: &str, column: &str) -> String {
     let table = s.navigator_table(kind);
     let row = (table.nodes.iter())
         .find(|n| n.table_row && n.label == tag)
@@ -229,6 +229,13 @@ fn a_supply_names_the_air_that_another_medium_counts() {
     assert_eq!(figure("Counted in Clamping air"), figure("-201X1"));
     assert_eq!(figure("Clamping air"), figure("-201X1"));
     assert_eq!(figure("All supplies"), figure("Clamping air"));
+    // The Medium table says it in the same words where its total would stand.
+    let table = |s: &Session| cell(s, NavKind::Media, "Compressed air", "consumption");
+    assert_eq!(table(&s), "Counted in Clamping air");
+    assert_eq!(
+        cell(&s, NavKind::Media, "Clamping air", "consumption"),
+        figure("Clamping air")
+    );
     let of = |label: &str| air.iter().position(|(l, _)| l == label).expect("a row");
     assert!(of("Compressed air") < of("Counted in Clamping air"));
     assert!(of("Counted in Clamping air") < of("-201X1"));
@@ -238,6 +245,9 @@ fn a_supply_names_the_air_that_another_medium_counts() {
         "fluid.medium.edit",
         json!({"medium": clamping.to_string()}),
     );
+    let own = rows(&s).into_iter().find(|(l, _)| l == "Compressed air");
+    assert_eq!(table(&s), own.expect("its group").1);
+    assert!(table(&s).parse::<f64>().is_ok(), "{}", table(&s));
     assert!(
         rows(&s).iter().all(|(l, _)| !l.starts_with("Counted in")),
         "{:?}",
@@ -528,7 +538,7 @@ fn the_names_of_the_ports_change_no_figure() {
 }
 
 /// The starter part `starter` begun again as a person's own ("Like this") under the number `number`, with `fields` typed.
-fn like(s: &mut Session, starter: &str, number: &str, fields: &[(&str, &str)]) -> Uuid {
+pub(crate) fn like(s: &mut Session, starter: &str, number: &str, fields: &[(&str, &str)]) -> Uuid {
     let copy = library_part(s, starter);
     let held = (s.library_parts().into_iter()).find(|c| c.id.as_uuid() == copy);
     let held = held.expect(starter);
@@ -655,7 +665,7 @@ fn a_supply_plate_with_port_names_of_its_own_feeds_the_terminal() {
     assert_eq!(read(&s), before);
 }
 
-fn ports_named(s: &Session, tag: &str) -> Vec<String> {
+pub(crate) fn ports_named(s: &Session, tag: &str) -> Vec<String> {
     ports(s, device(s, tag))
         .into_iter()
         .map(|(name, _)| name)

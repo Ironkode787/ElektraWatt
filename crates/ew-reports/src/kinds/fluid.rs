@@ -404,9 +404,10 @@ impl ReportKindDef for MediumOverview {
                 "default_tube",
                 Cell::ident(&tube_spec_text(q, &m.default_tube)),
             );
-            // A supply's total (doc 11 §5.7 rule 9), "—" while nothing is counted; a medium of another discipline none.
+            // A supply's total (doc 11 §5.7 rule 9), where its air is counted when another supply counts it (rule 10), "—"
+            // while nothing is counted; a medium of another discipline none.
             if let Some(s) = air.supply(r.medium) {
-                put(c, &mut cells, "consumption", super::air::supply_total(s));
+                put(c, &mut cells, "consumption", super::air::consumption(q, s));
             }
             let mut row = Row::data(RowId::entity(r.medium), cells);
             row.sources = vec![r.medium.cast()];

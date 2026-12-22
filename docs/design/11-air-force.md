@@ -70,7 +70,8 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
    medium below or at 0 (a vacuum's -0.9 bar) is none: it has no row, no leakage row and no units. Its **consumers** are the
    sized actuators whose port A (else B) carries a pressure rooted in it (rule 2); its **demand** is the sum of their
    air per minute; its **total** is the demand and the **leakage allowance** (rule 14), a share of the demand. An
-   actuator that two media reach counts in the medium of its port A. The Medium table's **Consumption** is the total.
+   actuator that two media reach counts in the medium of its port A. The Medium table's **Consumption** is the total; of a
+   supply that counts none itself while another counts its air (rule 10) it says so, "Counted in Clamping air".
 10. **A supply's units** are its air-preparation devices: a device with a function on a FnDef whose categories hold
     `AirPreparation` and that has a port of role 2 (a filter, regulator, lubricator, service unit, shut-off or soft-start
     valve), or whose categories hold `Source` (the air supply), and whose **outlet** (that port, else its first plain one) lies in the
