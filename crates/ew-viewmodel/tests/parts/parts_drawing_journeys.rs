@@ -298,7 +298,10 @@ fn a_cylinder_of_his_own_is_drawn_with_a_copy_of_the_starter_s_symbol() {
     assert!(symbols.iter().all(|(_, name)| !name.is_empty()), "{symbols:?}");
     done(&mut s, "parts.draw", json!({"piece": 0, "from": "change"}));
     let editor = s.symbol_editor().expect("the copy");
-    assert!(!editor.draft.symbol.cps.is_empty(), "with the starter symbol's ports");
+    assert!(
+        !editor.draft.symbol.cps.is_empty(),
+        "with the starter symbol's ports"
+    );
     done(&mut s, "parts.save", json!({}));
     let (own, symbols) = cell(&s);
     let name = (symbols.iter()).find(|(a, _)| *a == own).map(|(_, n)| n.as_str());

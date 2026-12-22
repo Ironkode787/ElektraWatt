@@ -2087,9 +2087,7 @@ fn a_cylinder_s_tag_printed_with_its_location_keeps_its_place_beside_the_marks()
                 let q = s.query();
                 let (rep, short) = (main_rep(&q, cylinder), tag(&q, cylinder));
                 (page_runs(&q, rep.page).into_iter())
-                    .find(|(owner, words, _)| {
-                        *owner == rep.id.as_uuid() && *words == format!("+FLD{short}")
-                    })
+                    .find(|(owner, words, _)| *owner == rep.id.as_uuid() && *words == format!("+FLD{short}"))
                     .map(|(_, _, b)| b)
                     .unwrap_or_else(|| panic!("{case}: the tag printed with its location"))
             };

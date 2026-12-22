@@ -1439,11 +1439,17 @@ fn a_starter_part_says_in_words_where_it_is_listed() {
             "EW-GEN-CYL-3",
             Some("Cylinders \u{b7} Cylinder, double-acting, magnetic piston"),
         ),
-        ("EW-GEN-VLV-3", Some("Directional valves \u{b7} 5/2 valve, solenoid and spring")),
+        (
+            "EW-GEN-VLV-3",
+            Some("Directional valves \u{b7} 5/2 valve, solenoid and spring"),
+        ),
     ] {
         done(&mut s, "parts.open", json!({ "part": part }));
         let sheet = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
-        assert!(!sheet.sheet.text("category").is_empty(), "{part} names a category");
+        assert!(
+            !sheet.sheet.text("category").is_empty(),
+            "{part} names a category"
+        );
         assert_eq!(sheet.listed_words().as_deref(), words, "{part}");
         done(&mut s, "parts.back", json!({}));
     }

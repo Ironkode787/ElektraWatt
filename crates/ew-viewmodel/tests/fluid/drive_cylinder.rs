@@ -606,8 +606,14 @@ fn the_card_s_lists_read_in_the_window_s_language() {
         .filter(|o| o.kind.actuator())
         .map(|o| o.words.as_str())
         .collect();
-    assert!(actuators.iter().any(|w| w.starts_with("Cilinder ")), "{actuators:?}");
-    assert!(!actuators.iter().any(|w| w.starts_with("Cylinder ")), "{actuators:?}");
+    assert!(
+        actuators.iter().any(|w| w.starts_with("Cilinder ")),
+        "{actuators:?}"
+    );
+    assert!(
+        !actuators.iter().any(|w| w.starts_with("Cylinder ")),
+        "{actuators:?}"
+    );
     assert!(
         c.valves.iter().any(|(_, w)| w.contains("ventieleiland")),
         "{:?}",

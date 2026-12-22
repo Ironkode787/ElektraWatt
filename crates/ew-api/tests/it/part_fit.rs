@@ -182,7 +182,12 @@ fn choosing_the_part_in_use_names_no_other_drawing() {
                 added: None,
             },
         };
-        let plan = s.replace_plan(&target, &PartPick::Held(copy.as_uuid()), false, &Default::default());
+        let plan = s.replace_plan(
+            &target,
+            &PartPick::Held(copy.as_uuid()),
+            false,
+            &Default::default(),
+        );
         if let Some(d) = plan.and_then(|p| p.drawn) {
             said.push(format!("{device}: {} / {}", d.now.english(), d.then.english()));
         }

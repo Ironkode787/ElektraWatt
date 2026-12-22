@@ -345,13 +345,30 @@ fn every_piece_names_the_symbol_that_draws_it() {
         for lang in ["en", "nl"] {
             let symbols = s.piece_symbols(&kind.key, lang);
             let name = symbols.first().map(|(_, name)| name.as_str());
-            assert!(name.is_some_and(|n| !n.is_empty()), "{} in {lang}: {symbols:?}", kind.key);
+            assert!(
+                name.is_some_and(|n| !n.is_empty()),
+                "{} in {lang}: {symbols:?}",
+                kind.key
+            );
         }
     }
     let names = |key: &str, lang: &str| s.piece_symbols(key, lang).swap_remove(0).1;
-    assert_eq!(names("ew.fn.cylinder-double-acting", "en"), "Cylinder, double-acting");
-    assert_eq!(names("ew.fn.cylinder-double-acting", "nl"), "Cilinder, dubbelwerkend");
-    for key in ["ew.fn.cylinder-double-acting", "ew.fn.valve-5-2-sol-spring", "ew.fn.regulator"] {
-        assert!(ew_api::output::starter_piece_symbol(key).is_some(), "{key} has a symbol to copy");
+    assert_eq!(
+        names("ew.fn.cylinder-double-acting", "en"),
+        "Cylinder, double-acting"
+    );
+    assert_eq!(
+        names("ew.fn.cylinder-double-acting", "nl"),
+        "Cilinder, dubbelwerkend"
+    );
+    for key in [
+        "ew.fn.cylinder-double-acting",
+        "ew.fn.valve-5-2-sol-spring",
+        "ew.fn.regulator",
+    ] {
+        assert!(
+            ew_api::output::starter_piece_symbol(key).is_some(),
+            "{key} has a symbol to copy"
+        );
     }
 }
