@@ -197,6 +197,13 @@ rule-ew-core-037 = shield { $core } is connected at neither end; connect it at o
     .title = Shield not connected
     .hint = Connect the shield to an earthing point, or mark it as not connected on purpose.
 
+rule-ew-core-038 = { $cable } { $by ->
+        [tick] is ticked Pre-assembled
+       *[length] takes its length from its part, as a pre-assembled cable does
+    }, but its part { $part } is sold by the metre: it is not cut, and no gland and no ferrules at its sensor are listed for it
+    .title = Pre-assembled cable from the reel
+    .hint = For a cable from the reel, take the tick Pre-assembled off and type its length. For a cable whose maker made the ends, choose its own part, sold by the piece.
+
 rule-ew-core-041 = { $device } has no part, so the parts list cannot order it. Choose one in its Properties (Part).
     .title = Device without part
     .hint = Open the message: the device's Properties open. Choose its part there (Part), from the library or a part of your own.
@@ -1528,6 +1535,7 @@ fix-open-bus-symbol = Open the bus symbol
 fix-choose-part = Choose part…
 fix-place-gland-bottom = Place on the bottom
 fix-choose-gland = Choose gland…
+fix-open-cable = Open the cable…
 fix-make-cable = Make a cable of them…
 fix-make-cable-one = Make a cable of it…
 fix-take-gland = Take { $p0 }

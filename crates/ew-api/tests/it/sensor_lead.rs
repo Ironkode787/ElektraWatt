@@ -627,7 +627,8 @@ fn uuids(wires: &[Id<Connection>]) -> Vec<ew_ids::Uuid> {
     wires.iter().map(|w| w.as_uuid()).collect()
 }
 
-/// The form of `wires` applied as it opened, with the type and the length `typed` where given: its cable.
+/// The form of `wires` applied as it opened, or with the type and the length `typed` and Pre-assembled ticked by hand
+/// where given: its cable.
 fn apply_form(s: &mut Session, wires: &[ew_ids::Uuid], typed: Option<(&str, i64)>) -> Id<Device> {
     let form = s.cable_form(wires);
     let (type_text, nm) = match typed {
@@ -646,7 +647,7 @@ fn apply_form(s: &mut Session, wires: &[ew_ids::Uuid], typed: Option<(&str, i64)
             &type_text,
             &rows,
             Some(json!({"manual": nm})),
-            Some(form.pre_assembled),
+            Some(typed.is_some() || form.pre_assembled),
         )
         .expect("applies")
         .expect("a command");
@@ -656,8 +657,8 @@ fn apply_form(s: &mut Session, wires: &[ew_ids::Uuid], typed: Option<(&str, i64)
 }
 
 /// Doc 08 §7.2, a device's lead in the Cable form: the wires at a sensor's BN, BK and BU, in any order, take the cores
-/// of their pins' colours, a type of three cores has those colours, and the tick is set; one Apply stores cores, length
-/// and tick in one step. The next sensor of the same part gets the last one's type, length and tick, so its form as it
+/// of their pins' colours and a type of three cores has those colours; the tick is off while nothing says that a maker
+/// made the ends, and one Apply stores cores, length and tick in one step. The next sensor of the same part gets the last one's type, length and tick, so its form as it
 /// opens makes a lead the checks have nothing to say of.
 #[test]
 fn the_cable_form_knows_a_sensors_lead_and_the_next_one_is_apply_alone() {
@@ -667,7 +668,7 @@ fn the_cable_form_knows_a_sensors_lead_and_the_next_one_is_apply_alone() {
     let form = s.cable_form(&mixed);
     assert_eq!(
         (form.cable, form.pre_assembled, form.length.as_str()),
-        (None, true, "")
+        (None, false, "")
     );
     assert!(form.type_text.starts_with("3X"), "{}", form.type_text);
     let named = |s: &Session, t: &str| {
@@ -810,6 +811,103 @@ fn a_lead_is_proposed_the_connecting_cable_of_its_part_and_other_wires_nothing()
             json!({"cable": {"existing": cable.to_string()}, "pre_assembled": !tick})
         );
     }
+}
+
+/// Doc 08 §7.3: Pre-assembled is ticked for a new cable where the data say that its maker made the ends, never for a
+/// cable part sold by the metre: neither the colours of the pins nor a cable sold by the piece says so by itself.
+#[test]
+fn the_tick_of_a_new_cable_is_what_its_parts_say() {
+    let own = |s: &mut Session, number: &str, n: u128, unit: &str, pre_assembled: bool| {
+        own_part_with(s, "EW-GEN-CBL-29", number, n, |p| {
+            p["unit"] = json!(unit);
+            if pre_assembled {
+                p["sections"]["cable"] = json!({"pre_assembled": true});
+            }
+        });
+    };
+    let types = [
+        "3x0.25",
+        "EW-GEN-CBL-29",
+        "OWN-PIECE",
+        "OWN-MADE",
+        "OWN-REEL",
+        "OWN-CBL-M8",
+    ];
+    // The ticks for `types` on the sensor's three wires, its part's document changed by `edit`.
+    let ticks = |edit: fn(&mut Value), named: bool| {
+        let mut s = common::sample();
+        own(&mut s, "OWN-PIECE", 50, "piece", false);
+        own(&mut s, "OWN-MADE", 51, "piece", true);
+        own(&mut s, "OWN-REEL", 52, "m", true);
+        let (_, accessory) = connecting_cable(&mut s);
+        let (s, [b1, _]) = sample_with(s, |p| {
+            edit(p);
+            if named {
+                accessory(p);
+            }
+        });
+        let lead = uuids(&wires(&s, b1));
+        let said = types.map(|t| s.maker_made(&lead, t));
+        // Two of the wires are no device's lead: the cable's own part alone speaks of them.
+        let other = (s.query().connections().iter())
+            .find(|(id, c)| c.kind == ConnectionKind::Wire && !lead.contains(&id.as_uuid()))
+            .map(|(id, _)| id.as_uuid())
+            .expect("another wire");
+        assert_eq!(
+            types.map(|t| s.maker_made(&[lead[0], other], t)),
+            [false, false, false, true, false, false]
+        );
+        said
+    };
+    let moulded = |p: &mut Value| p["sections"]["lead"] = json!({"moulded": true});
+    assert_eq!(ticks(|_| {}, false), [false, false, false, true, false, false]);
+    assert_eq!(ticks(moulded, false), [true, false, false, true, false, false]);
+    assert_eq!(ticks(|_| {}, true), [true, false, false, true, false, true]);
+}
+
+/// EW-CORE-038 (doc 08 §7.3): a cable ticked Pre-assembled whose part is sold by the metre is named with that part, and
+/// its fix opens the form on its cores; neither the tick with another part nor the reel without the tick is.
+#[test]
+fn a_ticked_cable_from_the_reel_is_named_with_its_part() {
+    let (mut s, [b1, _]) = sample();
+    let made = cable_part(&mut s);
+    let reel = own_part_with(&mut s, "EW-GEN-CBL-29", "OWN-REEL", 52, |_| {});
+    let cable = lead_of(&mut s, b1);
+    let name = tag(&s, cable);
+    let said = |s: &Session| findings(s, "EW-CORE-038", "");
+    assert_eq!(said(&s), Vec::<String>::new());
+    let assign = |s: &mut Session, part: Id<ew_schema::Part>| {
+        run_cmd(
+            s,
+            "part.assign",
+            json!({"devices": [cable.to_string()], "part": part.to_string(), "mode": "replace"}),
+        );
+    };
+    assign(&mut s, reel);
+    let all = said(&s);
+    let start = format!("{name} is ticked Pre-assembled, but its part OWN-REEL is sold by the metre: ");
+    assert!(all.len() == 1 && all[0].starts_with(&start), "{all:?}");
+    let report = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    let fix = (report.findings.iter())
+        .find(|f| f.rule == "EW-CORE-038")
+        .and_then(|f| f.fix.clone())
+        .expect("a fix");
+    let mut named: Vec<ew_ids::Uuid> =
+        serde_json::from_value(fix.params["wires"].clone()).expect("the wires");
+    named.sort();
+    let mut lead = uuids(&wires(&s, b1));
+    lead.sort();
+    assert_eq!((fix.command.as_str(), named), ("cable.from_wires", lead));
+    set(&mut s, cable, "cable.pre_assembled", json!(false));
+    assert_eq!(said(&s), Vec::<String>::new());
+    set(&mut s, cable, "cable.length", json!("from_part"));
+    assert!(
+        said(&s)[0].contains("takes its length from its part"),
+        "{:?}",
+        said(&s)
+    );
+    assign(&mut s, made);
+    assert_eq!(said(&s), Vec::<String>::new());
 }
 
 /// The marks of the cable tagged `name` on the page of the wire `wire`, with their page items' IDs.

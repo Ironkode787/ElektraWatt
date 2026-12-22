@@ -254,6 +254,7 @@
       - [EW-CORE-034](reference/rules/ew-core-034.md)
       - [EW-CORE-036](reference/rules/ew-core-036.md)
       - [EW-CORE-037](reference/rules/ew-core-037.md)
+      - [EW-CORE-038](reference/rules/ew-core-038.md)
       - [EW-CORE-041](reference/rules/ew-core-041.md)
       - [EW-CORE-042](reference/rules/ew-core-042.md)
       - [EW-CORE-043](reference/rules/ew-core-043.md)

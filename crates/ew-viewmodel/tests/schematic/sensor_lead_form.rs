@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A sensor's lead in the Cable form (doc 08 §7.2): on the wires of a sensor's symbol it opens with the tick
-//! Pre-assembled and the pins' cores, and on the next sensor of the same part Apply alone makes the lead. EW-CORE-034's
+//! A sensor's lead in the Cable form (doc 08 §7.2): on the wires of a sensor's symbol it opens with the pins' cores and
+//! the tick Pre-assembled the parts say, and on the next sensor of the same part Apply alone makes the lead. EW-CORE-034's
 //! fix opens it on the wires the finding names (§7.7).
 
 use crate::common;
@@ -60,11 +60,18 @@ fn the_form_opens_on_a_sensors_lead_and_apply_alone_makes_the_next() {
     }
     done(&mut s, "cable.from_wires", json!({}));
     let f = form(&s);
-    assert_eq!(value(&f, "pre_assembled"), "true");
-    // No part from the reel is proposed for a lead: the size, to be typed.
+    // No power cable is proposed for a lead: the size, to be typed.
     assert_eq!(value(&f, "part"), "");
+    // Nothing says that a maker made its ends: a person does.
+    assert_eq!(value(&f, "pre_assembled"), "false");
+    s.set_form_field("pre_assembled", "true");
     s.set_form_field("type", "3x0.25");
     s.set_form_field("length", "2");
+    assert_eq!(
+        value(&form(&s), "pre_assembled"),
+        "true",
+        "a tick set by hand stays"
+    );
     let mut cores: Vec<String> = (form(&s).table.expect("the cores").rows.into_iter())
         .map(|r| r.cells[0].clone())
         .collect();
@@ -90,6 +97,54 @@ fn the_form_opens_on_a_sensors_lead_and_apply_alone_makes_the_next() {
     assert_eq!(leads, vec![json!({"manual": 2_000_000_000_i64}); 2]);
 }
 
+/// Doc 08 §7.3: the tick follows the cable type chosen, a cable sold by the metre off, one whose part says Pre-assembled
+/// on; one set by hand stays whatever type follows. A type made with New cable type… comes back with what was said of it
+/// in Parts.
+#[test]
+fn the_tick_follows_what_the_cables_part_says() {
+    let tmp = Tmp::new("sensor-lead-follows");
+    let mut s = tmp.sample_in(Mode::Gui, true, "104");
+    select_lead(&mut s, &tmp, "-201B2");
+    let lead = select_lead(&mut s, &tmp, "-201B1");
+    done(&mut s, "cable.from_wires", json!({}));
+    let tick = |s: &ShellModel| value(&form(s), "pre_assembled");
+    s.set_form_field("part", "<new cable type>");
+    for (field, text) in [
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-LEAD-3"),
+        ("unit", "piece"),
+        ("cable.pe", "false"),
+        ("cable.csa", "0.25"),
+        ("sections.cable.pre_assembled", "true"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": text}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    assert_eq!(
+        (value(&form(&s), "type"), tick(&s)),
+        ("OWN-LEAD-3".to_owned(), "true".to_owned())
+    );
+    s.set_form_field("type", "EW-GEN-CBL-29");
+    assert_eq!(tick(&s), "false");
+    s.set_form_field("type", "OWN-LEAD-3");
+    assert_eq!(tick(&s), "true");
+    s.set_form_field("pre_assembled", "false");
+    s.set_form_field("type", "3x0.25");
+    s.set_form_field("type", "OWN-LEAD-3");
+    assert_eq!(tick(&s), "false", "taken off by hand");
+    done(&mut s, "ui.dismiss", json!({}));
+    // A script without the tick gets what the type it names says.
+    select_ids(&mut s, &lead);
+    done(
+        &mut s,
+        "cable.from_wires",
+        json!({"type": "OWN-LEAD-3", "length": "2"}),
+    );
+    select_ids(&mut s, &lead);
+    done(&mut s, "cable.from_wires", json!({}));
+    assert_eq!(tick(&s), "true");
+}
+
 /// Untouched, a selection that is no device's lead has the tick off, and unticking a lead's makes a cable from the reel.
 #[test]
 fn the_tick_is_off_on_other_wires_and_can_be_taken_off() {
@@ -98,6 +153,7 @@ fn the_tick_is_off_on_other_wires_and_can_be_taken_off() {
     let lead = select_lead(&mut s, &tmp, "-201B1");
     done(&mut s, "cable.from_wires", json!({}));
     s.set_form_field("type", "3x0.25");
+    s.set_form_field("pre_assembled", "true");
     s.set_form_field("pre_assembled", "false");
     apply(&mut s);
     select_ids(&mut s, &lead);
@@ -138,7 +194,6 @@ fn the_fix_of_a_sensors_loose_wires_opens_the_form_on_them() {
     done(&mut s, "messages.fix", json!({"finding": print}));
     let f = form(&s);
     assert_eq!(f.action, "cable.from_wires");
-    assert_eq!(value(&f, "pre_assembled"), "true");
     assert_eq!(f.table.expect("the cores").rows.len(), 3);
     let mut selected: Vec<String> = (s.selection().items.iter()).map(|e| e.0.to_string()).collect();
     selected.sort();

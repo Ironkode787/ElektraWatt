@@ -946,6 +946,12 @@ fn group_fields(
         Group::Ports => bus_section(ui, d, anew, events),
         Group::Cable => {
             save |= cable_section(ui, d, events);
+            // What the form does not ask for, as rows (whether its maker made its ends).
+            let rows = (d.rows.iter())
+                .filter(|r| r.group == group && d.shows(r.path))
+                .map(|row| row_cell(Some(open), (row, None), editable, None))
+                .collect();
+            save |= crate::parts_sheet::grid(ui, rows, events);
             if let Some(plug) = open.bus_part.filter(|b| b.plug) {
                 plug_section(ui, d, plug, events);
             }
@@ -2113,6 +2119,11 @@ fn row_cell<'a>(
         }
         FieldType::Bool => Box::new(move |ui, ev| {
             let t = theme::current(ui.ctx());
+            // A tick's word says what it is for: what reads it, by its declaration.
+            let help = help.or_else(|| {
+                let declared = ew_viewmodel::ew_api::part_fields::field(field)?;
+                strings::lookup(declared.readers.first()?.says)
+            });
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 crate::parts_sheet::label(ui, &label, help);

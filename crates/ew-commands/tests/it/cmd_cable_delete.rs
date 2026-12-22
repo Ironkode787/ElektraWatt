@@ -59,7 +59,7 @@ fn cable_part(item: u128, number: &str) -> LibCopy<Part> {
     c.item.kind = PartKind::Cable;
     c.item.sections.cable = Some(CableSection {
         outer_diameter: Some(Nm(8_500_000)),
-        extra: Default::default(),
+        ..CableSection::default()
     });
     c
 }

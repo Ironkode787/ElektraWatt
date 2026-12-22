@@ -37,6 +37,7 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::cable::ExternalWithoutCable,
     &shipped::cable::CoreAssignedTwice,
     &shipped::cable::ShieldNotConnected,
+    &shipped::cable::PreAssembledByTheMetre,
     &shipped::device::DeviceWithoutPart,
     &shipped::device::IncompletePartData,
     &shipped::device::PlaceholderPart,

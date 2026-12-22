@@ -162,6 +162,8 @@ pub enum Has {
     /// A part with a clamp now: a pin that is no port (doc 07 §5.14.2), which a wire lands on. A reader of the pins'
     /// clamps on it reads those pins alone.
     Clamps,
+    /// A device with a pin named by a conductor's colour (a sensor's BN, BK and BU): the parts a cable can be moulded on.
+    Coloured,
     /// A part that is drawn on a schematic page: a device, a terminal, a configured product.
     Drawn,
     /// A part drawn with pieces whose wires land on clamps: drawn, with a piece whose pins take wires (not a piece of
@@ -229,6 +231,12 @@ impl Has {
             // A pin that waits for its piece is not named on one yet (doc 07 §5.14.2 rule 1).
             Has::Clamps => {
                 (p.cp_pattern.iter()).any(|c| !pieces.is_port(p, c.idx) && !pieces.waits(p, c.idx))
+            }
+            Has::Coloured => {
+                p.kind == K::Device
+                    && (p.cp_pattern.iter())
+                        .map(|c| c.designation.as_str())
+                        .any(|d| crate::lead::core_colour(d).is_some())
             }
             Has::Drawn => matches!(p.kind, K::Device | K::Terminal | K::Configured),
             Has::Wired => {
@@ -955,6 +963,7 @@ impl Has {
             Has::Clamps => key!("part-not-here-named-clamps"),
             // No piece whose pins take wires: ports alone, a coil inside its valve, a mark.
             Has::Wired => key!("part-not-here-clamps"),
+            Has::Coloured => key!("part-not-here-coloured"),
             Has::Drawn => key!("part-not-here-drawn"),
             Has::Fluid => key!("part-not-here-fluid"),
             Has::Solenoids => key!("part-not-here-solenoids"),

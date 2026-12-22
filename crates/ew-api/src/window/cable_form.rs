@@ -19,8 +19,10 @@
 //!   free core that is not green-yellow (HD 308 S2). A row whose core is emptied leaves the cable.
 //! - **A device's lead** (doc 08 §7.2): where every wire ends on one device that is no terminal, at a pin named by a
 //!   conductor's colour (a sensor's BN, BK and BU), each wire takes the core of its pin's colour, a written type of as
-//!   many cores has the pins' colours, and a new cable is proposed pre-assembled, with the type and the length of the
-//!   last lead of another device of the same part, else the cable among the accessories of the device's part.
+//!   many cores has the pins' colours, and a new cable is proposed the type and the length of the last lead of another
+//!   device of the same part, else the cable among the accessories of the device's part.
+//! - **The tick Pre-assembled** of a new cable is what the data say of its type ([`Session::maker_made`]): off for a cable
+//!   sold by the metre, on where a part says that its maker made the ends.
 //! - **Apply** ([`Session::cable_apply`]) is one `cable.apply`: one transaction, one undo step, whole or not at all. A
 //!   new cable is made as `cable.create` makes it, its conductors listing their wires; an existing cable gets the
 //!   cores it does not have yet with their wires (a core no wire takes, a shield, with none), its fields set (its tag,
@@ -32,7 +34,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_commands::commands::{ApplyCable, ConductorSpec, KindName, SetFields, TargetRef};
-use ew_derive::PotentialPartition;
+use ew_derive::{PotentialPartition, core_colour};
 use ew_ids::Id;
 use ew_model::EndpointKey;
 use ew_schema::{
@@ -90,8 +92,11 @@ pub struct CableForm {
     /// That cable's length in metres as typed (`25`), for a new lead the length proposed (`2`, or the words of a length
     /// from the part), else empty (the form asks for it, as a bus line's does).
     pub length: String,
-    /// The tick Pre-assembled: as the cable has it, set for a new cable that is a device's lead.
+    /// The tick Pre-assembled: as the cable has it, for a new cable what its parts say ([`Session::maker_made`]).
     pub pre_assembled: bool,
+    /// Whether the wires are a device's lead: no power or control cable is proposed for it, whose cores have other
+    /// colours than its pins.
+    pub lead: bool,
 }
 
 /// The wires of a device's lead (module documentation).
@@ -156,15 +161,6 @@ fn written_parts(text: &str) -> Option<(usize, bool, &str)> {
     Some((count, pe, &rest[sign.len_utf8()..]))
 }
 
-/// The colour of a core named by its IEC 60757 colour code (`GNYE` is green and yellow).
-fn colour_of(code: &str) -> Option<ColourSpec> {
-    let iec = |c: &str| c.parse::<IecColour>().ok().map(ColourCode::Iec);
-    match code {
-        "GNYE" => Some(ColourSpec::two(iec("GN")?, iec("YE")?)),
-        _ => iec(code).map(ColourSpec::one),
-    }
-}
-
 /// A length typed in metres as the form shows it (`25`), else empty.
 fn length_metres(length: &ew_schema::LengthSource) -> String {
     match length {
@@ -192,7 +188,7 @@ pub(crate) fn written_cores(count: usize, pe: bool, csa: Csa) -> Vec<TypeCore> {
         .iter()
         .map(|c| TypeCore {
             core: (*c).to_owned(),
-            colour: colour_of(c),
+            colour: core_colour(c),
             csa: Some(csa.clone()),
             shield: false,
             pair: None,
@@ -208,7 +204,7 @@ pub(crate) fn numbered_cores(count: usize, pe: bool, csa: Csa) -> Vec<TypeCore> 
     let mut cores: Vec<TypeCore> = (1..=numbered)
         .map(|n| TypeCore {
             core: n.to_string(),
-            colour: colour_of("BK"),
+            colour: core_colour("BK"),
             csa: csa.clone(),
             shield: false,
             pair: None,
@@ -217,7 +213,7 @@ pub(crate) fn numbered_cores(count: usize, pe: bool, csa: Csa) -> Vec<TypeCore> 
     if pe {
         cores.push(TypeCore {
             core: "GNYE".to_owned(),
-            colour: colour_of("GNYE"),
+            colour: core_colour("GNYE"),
             csa,
             shield: false,
             pair: None,
@@ -272,7 +268,7 @@ impl Session {
                 let Some(pin) = cps.iter().find(|cp| cp.idx == *idx) else {
                     continue;
                 };
-                if let Some(colour) = colour_of(&pin.designation) {
+                if let Some(colour) = core_colour(&pin.designation) {
                     let pins = at.entry(device).or_default();
                     pins.push((*idx, *w, pin.designation.clone(), colour));
                 }
@@ -298,14 +294,8 @@ impl Session {
     /// another device of its part has a lead nor its part brings a cable.
     fn lead_proposal(&self, device: Id<Device>) -> Option<(String, String)> {
         let q = self.query();
-        let part = |d: Id<Device>| Some(q.devices().get(d)?.own_part()?.part.copy);
         let number = |copy| Some(q.parts().get(copy)?.item.part_number.as_str().to_owned());
-        let own = part(device)?;
-        let last = (q.devices().iter())
-            .map(|(id, _)| id)
-            .filter(|c| ew_derive::lead_device(&q, *c).is_some_and(|d| d != device && part(d) == Some(own)))
-            .max_by_key(|c| ew_mltext::natural_key(&ew_derive::short_tag(&q, *c)));
-        if let Some(cable) = last {
+        if let Some(cable) = ew_derive::last_lead(&q, device) {
             let d = q.devices().get(cable)?;
             let type_text = (d.own_part().and_then(|u| number(u.part.copy)))
                 .unwrap_or_else(|| self.cable_type_text(cable.as_uuid()));
@@ -325,6 +315,24 @@ impl Session {
                     .is_some_and(|p| p.item.kind == ew_schema::PartKind::Cable)
             })
             .and_then(|a| Some((number(a.part.copy)?, String::new())))
+    }
+
+    /// The tick Pre-assembled the data say for a new cable of the type `text`, a written one or a cable part's number, on
+    /// the wires `wires` ([`ew_derive::maker_made`]).
+    pub fn maker_made(&self, wires: &[Uuid], text: &str) -> bool {
+        let q = self.query();
+        let of = (self.cable_type(None, wires, text))
+            .and_then(|(_, part)| part)
+            .map(Id::from_uuid);
+        let device = self.lead_of(wires).map(|l| l.device);
+        match of {
+            None => ew_derive::maker_made(&q, device, None),
+            Some(id) => match q.parts().get(id) {
+                Some(held) => ew_derive::maker_made(&q, device, Some(held)),
+                None => (self.library_parts().iter().find(|c| c.id == id))
+                    .is_some_and(|c| ew_derive::maker_made(&q, device, Some(c))),
+            },
+        }
     }
 
     /// The cores of the cable type `text` (module documentation) for the cable `cable` (none: a new one) and the wires
@@ -564,10 +572,11 @@ impl Session {
         CableForm {
             cable,
             tag,
-            type_text,
             rows: self.assign_cores(&cores, &rows),
             length,
-            pre_assembled: held.map_or(lead.is_some(), |c| c.pre_assembled),
+            pre_assembled: held.map_or_else(|| self.maker_made(wires, &type_text), |c| c.pre_assembled),
+            type_text,
+            lead: lead.is_some(),
         }
     }
 

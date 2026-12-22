@@ -310,6 +310,16 @@ impl Area<State> {
         (self.state().form_wires.clone()).unwrap_or_else(|| self.selected_wires())
     }
 
+    /// Whether a person set the tick Pre-assembled of the open Cable form.
+    pub(in crate::shell) fn cable_tick_set(&self) -> bool {
+        self.state().tick_set
+    }
+
+    /// A person set the tick Pre-assembled of the open Cable form.
+    pub(in crate::shell) fn set_cable_tick(&mut self) {
+        self.state_mut().tick_set = true;
+    }
+
     /// The wires of Cable…'s rows, in the rows' order: the form's rows of its wires.
     pub(in crate::shell) fn cable_row_wires(&self) -> Vec<Uuid> {
         self.project.as_ref().map_or_else(Vec::new, |p| {
@@ -470,7 +480,7 @@ impl Area<State> {
             }
         };
         let pre_assembled = match p.get("pre_assembled") {
-            None => cable.is_none().then_some(form.pre_assembled),
+            None => (cable.is_none()).then(|| project.session.maker_made(&row_wires, &type_text)),
             Some(_) => Some(or_return!(crate::shell::bulk::bool_text_param(
                 p,
                 "pre_assembled",
@@ -577,11 +587,12 @@ impl Area<State> {
                 // the plugs (a bus line's).
                 let mut fields = Vec::new();
                 let mut type_text = form.type_text.clone();
+                let mut pre_assembled = form.pre_assembled;
                 if form.cable.is_none() {
                     let options = from_wires_options(&project.session, &wires, &form.type_text);
-                    // The best part that fits, else no part (never New cable type…, the list's last entry). A device's
-                    // lead takes no part from the reel: the part proposed for it, else the size.
-                    let best = if form.pre_assembled {
+                    // The best part that fits, else no part (never New cable type…, the list's last entry). For a
+                    // device's lead the part proposed for it, else the size.
+                    let best = if form.lead {
                         options.iter().find(|o| o.0 == form.type_text)
                     } else {
                         options.get(1)
@@ -593,6 +604,7 @@ impl Area<State> {
                     if !value.is_empty() {
                         type_text.clone_from(&value);
                     }
+                    pre_assembled = project.session.maker_made(&wires, &type_text);
                     fields.push(FormField {
                         label: None,
                         name: "part".into(),
@@ -611,7 +623,7 @@ impl Area<State> {
                     label_key: key!("field-word-pre-assembled"),
                     choices: &crate::shell::choices::BOOL,
                     options: Vec::new(),
-                    value: form.pre_assembled.to_string(),
+                    value: pre_assembled.to_string(),
                 });
                 let mut dialog = FormDialog {
                     action: CABLE_FROM_WIRES,
@@ -632,6 +644,7 @@ impl Area<State> {
                 };
                 let row_wires: Vec<Uuid> = form.rows.iter().map(|r| r.0).collect();
                 retype(Some(&project.session), &row_wires, &mut dialog);
+                self.state_mut().tick_set = false;
                 self.open_dialog(Dialog::Form(dialog))
             }
         }

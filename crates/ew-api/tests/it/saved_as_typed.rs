@@ -306,6 +306,8 @@ fn fill(t: &mut Typing<'_>, group: Group, n: usize, number: &str, found: &mut Fi
                 let colour = ["BK", "BN", "BU", "GY", "WH", "RD", "VT", "PK"][i % 8];
                 t.set_any(&format!("cable.colour.{i}"), &[colour.into()], found, label);
             }
+            // What the form does not ask for, a row each.
+            fill_declared(t, Group::Cable, found, label);
         }
         Group::Schematic => schematic(t, found, label),
         g => fill_declared(t, g, found, label),

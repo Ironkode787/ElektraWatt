@@ -32,19 +32,20 @@ pub const HOLE_SIZE: &str = "hole.size";
 /// The member of a list's item that holds a [`Hole`], edited in two cells ([`HOLE_KIND`], [`HOLE_SIZE`]).
 const HOLE: &str = "hole";
 
-/// Whether the editor writes the fields of `group` typed one value each through a form of its own (the identity, the
-/// technical data, the cable), not as declared rows. The PLC's and the network ports' forms write their own members
-/// ([`Entry::Form`]); a field of theirs typed one value each that the form does not ask for (a station's I/O lengths,
-/// the outputs' ratings) is a declared row under the form.
-fn by_form(group: Group) -> bool {
-    matches!(group, Group::Identity | Group::Technical | Group::Cable)
+/// Whether the editor writes `field`, typed as one value, through a form of its own (the identity, the technical data, a
+/// cable's outer diameter), not as a declared row. The PLC's, the network ports' and the cable's forms write their own
+/// members ([`Entry::Form`]); a field of theirs typed one value each that the form does not ask for (a station's I/O
+/// lengths, the outputs' ratings, whether a cable is pre-assembled) is a declared row under the form.
+fn by_form(field: &PartField) -> bool {
+    matches!(field.group, Group::Identity | Group::Technical)
+        || field.path == crate::parts_set::OUTER_DIAMETER
 }
 
 /// The declared rows: each field typed as one value, outside the groups with forms of their own.
 fn declared_rows() -> impl Iterator<Item = &'static PartField> {
     PART_FIELDS
         .iter()
-        .filter(|f| f.entry == Entry::Field && !by_form(f.group) && !f.path.contains('['))
+        .filter(|f| f.entry == Entry::Field && !by_form(f) && !f.path.contains('['))
 }
 
 /// A declared table: a list member and the members of its item that are its columns.
@@ -66,7 +67,7 @@ fn declared_tables() -> &'static [TableDecl] {
     static TABLES: OnceLock<Vec<TableDecl>> = OnceLock::new();
     TABLES.get_or_init(|| {
         let mut out: Vec<TableDecl> = Vec::new();
-        for f in PART_FIELDS.iter().filter(|f| !by_form(f.group)) {
+        for f in PART_FIELDS.iter().filter(|f| !by_form(f)) {
             let list = match f.entry {
                 Entry::Column(list) => list,
                 Entry::Form(Form::Holes) => f.path.split_once("[].").map_or(f.path, |(l, _)| l),

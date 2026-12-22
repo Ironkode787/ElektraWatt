@@ -805,6 +805,14 @@ pub static PART_FIELDS: &[PartField] = &[
         &[r(Ft::GlandChoice, Skipped, key!("part-says-cable-diameter"))],
     ),
     f(
+        "sections.cable.pre_assembled",
+        key!("part-field-cable-pre-assembled"),
+        G::Cable,
+        CABLE,
+        Field,
+        &[r(Ft::CableCores, Printed, key!("part-says-cable-pre-assembled"))],
+    ),
+    f(
         "sections.bus.cable_for[]",
         key!("part-field-bus-cable-for"),
         G::Cable,
@@ -1725,6 +1733,14 @@ pub static PART_FIELDS: &[PartField] = &[
         &[r(Ft::AssemblyList, Printed, key!("part-says-terminal-colour"))],
     ),
     // Goes with it
+    f(
+        "sections.lead.moulded",
+        key!("part-field-lead-moulded"),
+        G::GoesWith,
+        Has::Coloured,
+        Field,
+        &[r(Ft::CableCores, Printed, key!("part-says-lead-moulded"))],
+    ),
     f(
         "accessories[].part",
         key!("part-field-accessories-part"),

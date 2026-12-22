@@ -26,6 +26,8 @@ pub(crate) struct State {
     /// The wires a finding opened the Cable form on (`cable.from_wires`' `wires`), which may lie on several pages, while
     /// that form is open; none for a form on the selection.
     pub(in crate::shell::schematic) form_wires: Option<Vec<Uuid>>,
+    /// Whether a person set the tick Pre-assembled of the open Cable form: it no longer follows the type.
+    pub(in crate::shell::schematic) tick_set: bool,
 }
 
 impl Area<State> {

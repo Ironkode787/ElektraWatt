@@ -216,6 +216,8 @@ part-field-cable-cores-pair = Paar
 part-field-cable-cores-pair-in = paar
 part-field-cable-outer-diameter = Buitendiameter
 part-field-cable-outer-diameter-in = buitendiameter
+part-field-cable-pre-assembled = Voorgemonteerd
+part-field-cable-pre-assembled-in = voorgemonteerd
 part-field-bus-cable-for = Gemaakt voor
 part-field-bus-cable-for-in = gemaakt voor
 part-field-wire-csa = Doorsnede
@@ -462,6 +464,8 @@ part-tech-setpoint = Instelwaarde
 
 ## Hoort erbij
 
+part-field-lead-moulded = Kabel aangespoten
+part-field-lead-moulded-in = kabel aangespoten
 part-field-accessories-part = Komt met
 part-field-accessories-part-in = toebehoren
 part-field-accessories-kind = Waarvoor
@@ -580,6 +584,8 @@ part-says-plate-size = Zonder { $p0 } heeft de plaat geen ruimte om apparaten op
 part-says-rail-profile = Een rail kan pas getekend of aangeboden worden als hij zijn profiel zegt.
 part-says-cores = Een kabel kan pas met dit artikel getekend worden als het zijn aders heeft.
 part-says-core-data = Per ader afgedrukt in de kabellijsten.
+part-says-cable-pre-assembled = Kabel… vinkt Voorgemonteerd aan voor deze kabel: de fabrikant heeft de uiteinden gemaakt, dus ze krijgen geen wartel en geen adereindhulzen. Een kabel die per meter wordt verkocht, krijgt nooit een vinkje.
+part-says-lead-moulded = Kabel… vinkt Voorgemonteerd aan voor zijn draden: de kabel komt mee. Een aansluitkabel met een steker voegt u hieronder toe, met Toebehoren toevoegen.
 part-says-cable-diameter = Zonder buitendiameter wordt voor een kabel van dit artikel geen wartel voorgesteld.
 part-says-cable-for = Aangeboden voor een buslijn van deze systemen.
 part-says-wire = Een draadartikel zonder { $p0 } past bij geen draad: de lijsten noemen geen artikel voor de draad.
@@ -640,6 +646,7 @@ part-not-here-behind = Het zit in de uitsparing van de deur: de gesloten deur ho
 part-not-here-pins = Het heeft geen aansluitingen: dit geldt niet.
 part-not-here-clamps = Het heeft geen aansluiting die een draad neemt: dit geldt niet.
 part-not-here-named-clamps = Geen aansluiting ervan die een draad neemt is benoemd: dit geldt zodra er een is.
+part-not-here-coloured = Geen aansluiting ervan heet naar een aderkleur (BN, BK, BU): er is geen kabel aan gespoten.
 part-not-here-drawn = Het wordt niet op een schemapagina getekend: dit geldt niet.
 part-not-here-fluid = Het heeft geen pneumatische gegevens: dit geldt niet.
 part-not-here-solenoids = Het heeft geen spoelen: er is geen spoel te controleren.

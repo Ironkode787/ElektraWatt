@@ -36,7 +36,7 @@ pub const SHARED_SIZES: [&str; 3] = ["width", "height", "depth"];
 pub const CABLE_CORES: [&str; 2] = ["cable.cores", "cable.csa"];
 
 /// The cable's outer diameter, whose one home on the sheet is its Cores form.
-const OUTER_DIAMETER: &str = "sections.cable.outer_diameter";
+pub(crate) const OUTER_DIAMETER: &str = "sections.cable.outer_diameter";
 
 /// The fields a column of a table goes to (doc 07 §3.6), in the declaration's order: every field of a part that is one
 /// value typed or chosen (the maker included), the sizes several kinds share once as [`SHARED_SIZES`], and the named

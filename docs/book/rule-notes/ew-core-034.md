@@ -30,7 +30,7 @@ the strip to the sensor are in no cable.
 
 For an external connection, draw the cable over its wires and assign a core to each. For a pair of devices the quick
 fix **Make a cable of them…** opens the Cable form on the wires, on other pages too; Apply makes the cable. The wires of
-a sensor open as its lead, with **Pre-assembled** ticked.
+a sensor open as its lead, each on the core of its pin's colour.
 
 ## Waiving
 

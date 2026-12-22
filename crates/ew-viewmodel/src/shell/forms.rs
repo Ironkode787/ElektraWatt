@@ -312,6 +312,18 @@ fn own_names_field(form: &mut FormDialog) {
     }
 }
 
+/// The tick Pre-assembled the data say for the new cable of Cable…'s form `form` as its type stands
+/// (`Session::maker_made`); `None` for a form on a cable that exists, whose tick is its own.
+fn proposed_tick(
+    session: &ew_api::Session,
+    wires: &[Uuid],
+    form: &crate::shell::FormDialog,
+) -> Option<String> {
+    let of = |name: &str| form.fields.iter().find(|f| f.name == name);
+    of("part")?;
+    Some(session.maker_made(wires, &of("type")?.value).to_string())
+}
+
 /// The rows' cores of Cable…'s table after its type changed: a wire that is a cable's core already keeps it where
 /// the new type has that core, and every other wire takes a core as the form proposes it for the new type
 /// (`Session::assign_cores`, by the potential of the row's wire, `wires` in the rows' order), so a core typed by hand
@@ -625,6 +637,10 @@ impl Whole {
         let cable_rows = (["type", "part"].contains(&name)
             && matches!(&self.dialog, Some(Dialog::Form(f)) if f.action == "cable.from_wires"))
         .then(|| self.cable_row_wires());
+        if name == "pre_assembled" && self.in_form_of("cable.from_wires") {
+            self.set_cable_tick();
+        }
+        let tick_set = self.cable_tick_set();
         // Create enclosure's code of a new location comes and goes with its "New location" choice, and its part
         // choices follow the location: the part of its enclosure alone, where it has one.
         let code = (name == "location").then(|| self.proposed_location_code());
@@ -646,11 +662,13 @@ impl Whole {
         };
         let frame: &mut Frame = self;
         if let Some(Dialog::Form(form)) = &mut frame.dialog {
+            let session = frame.project.as_ref().map(|p| &p.session);
             if let Some(f) = form.fields.iter_mut().find(|f| f.name == name) {
                 f.value = value.to_owned();
             }
             form.error = None;
-            // Cable…'s cores follow its type; a cable part chosen is the type.
+            // Cable…'s cores follow its type; a cable part chosen is the type. So does the tick Pre-assembled of a new
+            // cable, until a person sets it.
             if let Some(wires) = &cable_rows {
                 if name == "part"
                     && !value.is_empty()
@@ -665,7 +683,13 @@ impl Whole {
                 {
                     p.value = String::new();
                 }
-                retype(frame.project.as_ref().map(|p| &p.session), wires, form);
+                retype(session, wires, form);
+                if !tick_set
+                    && let Some(tick) = session.and_then(|s| proposed_tick(s, wires, form))
+                    && let Some(f) = form.fields.iter_mut().find(|f| f.name == "pre_assembled")
+                {
+                    f.value = tick;
+                }
             }
             if matches!(form.action, "layout.enclosure_new" | "structure.move_layout")
                 && let Some(code) = code

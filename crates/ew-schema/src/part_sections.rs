@@ -57,9 +57,12 @@ pub struct PartSections {
     /// The marker section of a marker part (FR-PRT-035).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub marker: Option<MarkerSection>,
-    /// The cable section of a cable part: its outer diameter.
+    /// The cable section of a cable part: its outer diameter, and whether its maker made its ends.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cable: Option<CableSection>,
+    /// The lead section of a sensor or an actuator part: the cable its maker put on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lead: Option<LeadSection>,
     /// The gland section of a gland part (doc 12 §3.9).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gland: Option<GlandSection>,
@@ -507,6 +510,20 @@ pub struct CableSection {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<NmS>")]
     pub outer_diameter: Option<Nm>,
+    /// Its maker made its ends (a connecting cable with a plug, a patch cable): doc 08 §7.3.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub pre_assembled: bool,
+    /// Unknown members.
+    #[serde(flatten, deserialize_with = "de_extra")]
+    pub extra: Extra,
+}
+
+/// The lead section of a part whose pins are named by a conductor's colour (doc 08 §7.3).
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct LeadSection {
+    /// Its cable is moulded on it: it comes with the part, its end there made by the maker.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub moulded: bool,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! EW-CORE cable rules of the 03x block (doc 15 §4.2; content in doc 08 §8.1): EW-CORE-031,
-//! -032, -034, -036 and -037. EW-CORE-033 is in [`core`](super::core).
+//! -032, -034, -036, -037 and -038. EW-CORE-033 is in [`core`](super::core).
 //!
 //! # Determinism
 //!
@@ -899,5 +899,78 @@ impl Rule for ShieldNotConnected {
                 .arg("core", core)
             })
             .collect()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-CORE-038
+
+/// EW-CORE-038 "Pre-assembled cable from the reel" (doc 15 §4.2): conflict, o r, info, cable.
+pub const PRE_ASSEMBLED_BY_THE_METRE: RuleMeta = RuleMeta {
+    id: "EW-CORE-038",
+    message: key!("rule-ew-core-038"),
+    code: "003038",
+    kind: RuleKind::Conflict,
+    modes: Modes::letters("or"),
+    severity: Severity::Info,
+    release_severity: None,
+    scope: ScopeKind::Cable,
+    supersedes: &[],
+    release: Release::V1_0,
+};
+
+/// EW-CORE-038: a pre-assembled cable ([`ew_derive::pre_assembled`]: ticked, or its length its part's) whose part is sold
+/// by the metre. The lists leave out its cut, its gland and the ends at its device, which a cable from the reel needs.
+/// Its fix opens the Cable form on the cable's cores, where it has any. Targets: the cable and the part copy, keyed on
+/// the cable; discriminator `metre`.
+#[derive(Clone, Copy, Debug)]
+pub struct PreAssembledByTheMetre;
+
+impl Rule for PreAssembledByTheMetre {
+    fn meta(&self) -> &'static RuleMeta {
+        &PRE_ASSEMBLED_BY_THE_METRE
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Cable(cable) = *scope else {
+            return Vec::new();
+        };
+        if !ew_derive::pre_assembled(q, cable) {
+            return Vec::new();
+        }
+        let Some(part) = ew_derive::part_by_the_metre(q, cable) else {
+            return Vec::new();
+        };
+        let ticked = (q.devices().get(cable))
+            .and_then(|d| d.aspects.cable.as_ref())
+            .is_some_and(|c| c.pre_assembled);
+        let tag = device_tag(q, cable);
+        let finding = Finding::new(
+            &PRE_ASSEMBLED_BY_THE_METRE,
+            [Target::new(Kind::Device, cable), Target::new(Kind::Part, part.id)],
+            "metre",
+            tag.clone(),
+        )
+        .arg("cable", tag)
+        .arg("part", part.item.part_number.as_str())
+        .arg("by", if ticked { "tick" } else { "length" })
+        .keyed_on(&[Target::new(Kind::Device, cable)]);
+        let cores: BTreeSet<Id<Conductor>> = conductors_of(q, cable).into_iter().map(|c| c.0).collect();
+        let mut wires: Vec<Id<Connection>> = (q.connections().iter())
+            .filter(|(_, c)| matches!(c.kind, ConnectionKind::Core(k) if cores.contains(&k)))
+            .map(|(id, _)| id)
+            .collect();
+        wires.sort();
+        vec![if wires.is_empty() {
+            finding
+        } else {
+            finding.with_fix(QuickFix {
+                label: text!("fix-open-cable"),
+                command: "cable.from_wires".to_owned(),
+                params: serde_json::json!({
+                    "wires": wires.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                }),
+            })
+        }]
     }
 }

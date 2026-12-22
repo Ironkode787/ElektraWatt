@@ -240,6 +240,10 @@
             }
           ],
           "description": "The cable's outer diameter: what its gland must seal (doc 12 §3.9)."
+        },
+        "pre_assembled": {
+          "description": "Its maker made its ends (a connecting cable with a plug, a patch cable): doc 08 §7.3.",
+          "type": "boolean"
         }
       },
       "type": "object"
@@ -2054,6 +2058,17 @@
         }
       ]
     },
+    "LeadSection": {
+      "additionalProperties": true,
+      "description": "The lead section of a part whose pins are named by a conductor's colour (doc 08 §7.3).",
+      "properties": {
+        "moulded": {
+          "description": "Its cable is moulded on it: it comes with the part, its end there made by the maker.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "LibRef": {
       "additionalProperties": true,
       "description": "A reference between library items (doc 07 §2.1): library, item and a semantic-version requirement.",
@@ -2760,7 +2775,7 @@
               "type": "null"
             }
           ],
-          "description": "The cable section of a cable part: its outer diameter."
+          "description": "The cable section of a cable part: its outer diameter, and whether its maker made its ends."
         },
         "cable_cores": {
           "description": "Cores of a cable part, from which conductors are generated (FR-CBL-004).",
@@ -2823,6 +2838,17 @@
             }
           ],
           "description": "The gland section of a gland part (doc 12 §3.9)."
+        },
+        "lead": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LeadSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The lead section of a sensor or an actuator part: the cable its maker put on it."
         },
         "marker": {
           "anyOf": [

@@ -78,6 +78,10 @@ impl Whole {
     pub(in crate::shell) fn cable_row_wires(&self) -> Vec<Uuid> {
         self.lens::<schematic::State>().cable_row_wires()
     }
+    /// schematic's `cable_tick_set`.
+    pub(in crate::shell) fn cable_tick_set(&self) -> bool {
+        self.lens::<schematic::State>().cable_tick_set()
+    }
     /// schematic's `cable_type_made`.
     pub(in crate::shell) fn cable_type_made(&mut self, form: FormDialog, number: &str) {
         self.lens_mut::<schematic::State>().cable_type_made(form, number)
@@ -173,6 +177,10 @@ impl Whole {
     /// schematic's `selected_wires`.
     pub(in crate::shell) fn selected_wires(&self) -> Vec<Uuid> {
         self.lens::<schematic::State>().selected_wires()
+    }
+    /// schematic's `set_cable_tick`.
+    pub(in crate::shell) fn set_cable_tick(&mut self) {
+        self.lens_mut::<schematic::State>().set_cable_tick()
     }
     /// schematic's `strip_editor_shown`.
     pub(crate) fn strip_editor_shown(&self) -> Result<(), Key<'static>> {

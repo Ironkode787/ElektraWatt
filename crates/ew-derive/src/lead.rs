@@ -5,12 +5,17 @@
 //! lead moulded on a sensor, a connecting cable with a plug, a patch cable), and [`lead_device`], the device such a
 //! cable belongs to. The cut list, the treatment and the marker of an end, the glands, the accessories, the lists, the
 //! checks and the Cable form ask these two and nothing else.
+//!
+//! [`maker_made`] is the one reading of what the data say of a cable not made yet: what the Cable form ticks
+//! Pre-assembled by.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ew_ids::Id;
-use ew_schema::{Device, LengthSource};
+use ew_schema::{
+    ColourCode, ColourSpec, Device, IecColour, LengthSource, LibCopy, OrderUnit, Part, PartKind,
+};
 
 use crate::layout::{EndPlace, cabinet_of, device_place};
 use crate::potentials::PotentialPartition;
@@ -25,6 +30,68 @@ pub fn pre_assembled(q: &Q, cable: Id<Device>) -> bool {
         .get(cable)
         .and_then(|d| d.aspects.cable.as_ref())
         .is_some_and(|c| c.pre_assembled || c.length == LengthSource::FromPart)
+}
+
+/// The part of `cable` where it is sold by the metre, cut from the reel: a cable no maker made the ends of.
+pub fn part_by_the_metre(q: &Q, cable: Id<Device>) -> Option<Arc<LibCopy<Part>>> {
+    crate::part_text::main_part(q, cable).filter(|p| by_the_metre(&p.item))
+}
+
+fn by_the_metre(p: &Part) -> bool {
+    p.unit == OrderUnit::Metre
+}
+
+/// Whether the data say that the maker made the ends of the cable part `cable` (`None`: a cable without a part) on the
+/// wires of `device`, the device whose lead they are (`None`: of no device), doc 08 §7.3. A part sold by the metre says
+/// no, whatever else says yes. Else its part says it (Pre-assembled in Parts), or the device's part does: it names that
+/// cable among what comes with it, or, of a cable without a part, any cable not sold by the metre or one moulded on it;
+/// or the last lead of another device of the same part, which a person ticked, is such a cable ([`last_lead`]). The unit
+/// Piece says nothing: it is also what a part without a unit reads as.
+pub fn maker_made(q: &Q, device: Option<Id<Device>>, cable: Option<&LibCopy<Part>>) -> bool {
+    if cable.is_some_and(|c| by_the_metre(&c.item)) {
+        return false;
+    }
+    if (cable.and_then(|c| c.item.sections.cable.as_ref())).is_some_and(|s| s.pre_assembled) {
+        return true;
+    }
+    let Some(device) = device else { return false };
+    let named = (q.get::<crate::PartAccessories>(device).iter()).any(|a| {
+        cable.is_none_or(|c| c.id == a.part.copy)
+            && (q.parts().get(a.part.copy))
+                .is_some_and(|p| p.item.kind == PartKind::Cable && !by_the_metre(&p.item))
+    });
+    let moulded = || {
+        cable.is_none()
+            && crate::part_text::main_part(q, device)
+                .and_then(|p| p.item.sections.lead.as_ref().map(|l| l.moulded))
+                .unwrap_or_default()
+    };
+    let before = || {
+        last_lead(q, device).is_some_and(|l| {
+            let part = q.devices().get(l).and_then(|d| Some(d.own_part()?.part.copy));
+            part == cable.map(|c| c.id)
+        })
+    };
+    named || moulded() || before()
+}
+
+/// The last pre-assembled cable, by its tag, that belongs to another device of the part of `device`.
+pub fn last_lead(q: &Q, device: Id<Device>) -> Option<Id<Device>> {
+    let part = |d: Id<Device>| Some(q.devices().get(d)?.own_part()?.part.copy);
+    let own = part(device)?;
+    (q.get::<LeadDevices>(()).iter())
+        .filter(|(_, d)| **d != device && part(**d) == Some(own))
+        .map(|(cable, _)| *cable)
+        .max_by_key(|c| ew_mltext::natural_key(&crate::short_tag(q, *c)))
+}
+
+/// The colour a core or a pin named by its IEC 60757 colour code has (`GNYE` is green and yellow).
+pub fn core_colour(code: &str) -> Option<ColourSpec> {
+    let iec = |c: &str| c.parse::<IecColour>().ok().map(ColourCode::Iec);
+    match code {
+        "GNYE" => Some(ColourSpec::two(iec("GN")?, iec("YE")?)),
+        _ => iec(code).map(ColourSpec::one),
+    }
 }
 
 /// The device the pre-assembled cable `cable` belongs to (a sensor and its lead): the one device, no terminal, at which

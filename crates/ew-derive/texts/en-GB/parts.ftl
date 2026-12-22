@@ -218,6 +218,8 @@ part-field-cable-cores-pair = Pair
 part-field-cable-cores-pair-in = pair
 part-field-cable-outer-diameter = Outer diameter
 part-field-cable-outer-diameter-in = outer diameter
+part-field-cable-pre-assembled = Pre-assembled
+part-field-cable-pre-assembled-in = pre-assembled
 part-field-bus-cable-for = Made for
 part-field-bus-cable-for-in = made for
 part-field-wire-csa = Cross-section
@@ -466,6 +468,8 @@ part-tech-setpoint = Setpoint
 
 ## Goes with it
 
+part-field-lead-moulded = Cable moulded on
+part-field-lead-moulded-in = cable moulded on
 part-field-accessories-part = Comes with
 part-field-accessories-part-in = accessory
 part-field-accessories-kind = What it is for
@@ -584,6 +588,8 @@ part-says-plate-size = Without { $p0 } the plate has no area to place devices on
 part-says-rail-profile = A rail cannot be drawn or offered until it says its profile.
 part-says-cores = A cable cannot be drawn with this part until it has its cores.
 part-says-core-data = Printed for each core in the cable lists.
+part-says-cable-pre-assembled = Cable… ticks Pre-assembled for this cable: its maker made the ends, so they get no gland and no ferrules. A cable sold by the metre is never ticked.
+part-says-lead-moulded = Cable… ticks Pre-assembled for its wires: the cable comes with it. Add a connecting cable with a plug below instead, with Add accessory.
 part-says-cable-diameter = Without an outer diameter no gland is proposed for a cable of this part.
 part-says-cable-for = Offered for a bus line of these systems.
 part-says-wire = A wire part without { $p0 } matches no wire: the lists name no part for the wire.
@@ -644,6 +650,7 @@ part-not-here-behind = It sits in the door's cut-out: the closed door has nothin
 part-not-here-pins = It has no pins: this does not apply.
 part-not-here-clamps = It has no pin that takes a wire: this does not apply.
 part-not-here-named-clamps = No pin of it that takes a wire is named: this applies once one is.
+part-not-here-coloured = None of its pins is named by a conductor's colour (BN, BK, BU): no cable is moulded on it.
 part-not-here-drawn = It is not drawn on a schematic page: this does not apply.
 part-not-here-fluid = It has no pneumatic data: this does not apply.
 part-not-here-solenoids = It has no solenoids: there is no coil to check.

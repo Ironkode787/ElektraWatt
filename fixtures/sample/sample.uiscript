@@ -1139,9 +1139,9 @@
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
 {"action":"select.set","params":{"refs":["wire:-X1041:3/b -> -201B1:BN","wire:-201B1:BK -> -X1041:4/b","wire:-201B1:BU -> -X1041:5/b"]}}
-{"action":"cable.from_wires","params":{"type":"3x0.25","length":"2"}}
+{"action":"cable.from_wires","params":{"type":"3x0.25","length":"2","pre_assembled":true}}
 {"action":"select.set","params":{"refs":["wire:-X1041:6/b -> -201B2:BN","wire:-201B2:BK -> -X1041:7/b","wire:-201B2:BU -> -X1041:8/b"]}}
-{"action":"cable.from_wires","params":{"type":"3x0.25","length":"2"}}
+{"action":"cable.from_wires","params":{"type":"3x0.25","length":"2","pre_assembled":true}}
 {"action":"page.goto","params":{"folio":"201"}}
 {"action":"navigator.show","params":{"kind":"tubes"}}
 {"action":"fluid.propose_fittings","params":{}}

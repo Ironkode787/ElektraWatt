@@ -294,7 +294,10 @@ pub use terminal_side::{StripSides, asked_side, strip_sides, wanted_side};
 pub use labels::{
     GENERIC_PROFILE, LabelColumn, LabelRecord, LabelRows, LabelSet, LabelTarget, label_profile,
 };
-pub use lead::{LeadDevices, comes_with, lead_device, pre_assembled};
+pub use lead::{
+    LeadDevices, comes_with, core_colour, last_lead, lead_device, maker_made, part_by_the_metre,
+    pre_assembled,
+};
 pub use marking::{MarkedBy, MarkerText, NotMarked, marker_end_text, shorten, wire_marker_part};
 pub use text::{
     awg_gauge, bus_address, channel_address, channel_address_words, colour_code_text, colour_text, csa_text,

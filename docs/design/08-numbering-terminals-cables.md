@@ -245,11 +245,13 @@ by a conductor's colour (a sensor's BN, BK and BU), the wires are that device's 
 - each wire takes the core of its pin's colour, by the core's colour, not its name (EW-GEN-CBL-29's brown L+ goes to
   BN); a written type of as many cores as there are such wires has the pins' colours as its cores, so `3x0.25` is BN BK
   BU here, not BN BK GY;
-- **Pre-assembled** ("Voorgemonteerd"), a tick of the form under Length, is ticked for a new cable; on the wires of a cable
-  that exists it stands as that cable has it, and on any other selection off;
-- the type, the length and the tick are proposed from the first of these there is: the cable that belongs (§7.3) to
-  another device of the same part, the last by tag; the cable among the accessories of the device's part (Goes with it),
-  ticked. So the first sensor's lead is typed and every further one is Apply.
+- the type and the length are proposed from the first of these there is: the cable that belongs (§7.3) to another
+  device of the same part, the last by tag; the cable among the accessories of the device's part (Goes with it). So the
+  first sensor's lead is typed and every further one is Apply.
+
+**The tick Pre-assembled** ("Voorgemonteerd") stands in the form under Length. For a new cable it is what the parts say
+of the type in the form (§7.3), and follows the type until a person sets it; he may always tick or untick it. On the
+wires of a cable that exists it stands as that cable has it. A script that names no tick gets the same proposal.
 
 Apply stores the tick in the same step (`cable.apply {pre_assembled?}`), and the cable's row Pre-assembled in Properties
 changes it afterwards.
@@ -287,6 +289,20 @@ follows from it:
 4. **No gland is asked for it** unless a person chooses one ([12](12-placement-pages.md) §3.9).
 5. **Its colours are its maker's:** EW-POT-005 does not judge its cores. A sensor's blue is its 0 V (IEC 60947-5-2,
    verify), and no other core of the lead could take it.
+
+**What the parts say of a new cable.** One reading, `ew_derive::maker_made`, proposes the tick; without a word of the
+parts it is off, since a wrong tick takes glands and ferrules out of the lists and a wrong blank only asks for them:
+- a cable part sold by the metre is cut from the reel: off, whatever else says yes;
+- a cable part with **Pre-assembled** ticked in Parts, under Cable (`sections.cable.pre_assembled`): on, on any wires;
+- on the wires of a device's lead: on for the cable the device's part names under Goes with it; for a cable without a
+  part also where that part has **Cable moulded on** ticked there (`sections.lead.moulded`, asked of a device with a pin
+  named by a conductor's colour), and for the type of the last lead a person ticked for the same part.
+
+Nothing else counts. A sensor's pins are named BN, BK and BU whether its cable is moulded on or plugs into it, and a part
+sold by the piece may be one whose unit nobody gave: neither says that a maker made the ends.
+
+**EW-CORE-038** (info) names a cable that is pre-assembled while its part is sold by the metre, with that part: its
+gland and its ferrules are missing from the lists. Its fix opens the Cable form on the cable's cores.
 
 A project made before holds no tick unless a person set one, so its cables read as they did; one whose length is
 "from part" is no longer asked for a gland. An example: -201B1's lead, `3x0.25`, 2 m, ticked. The Cables panel and the
@@ -414,6 +430,7 @@ p = prevent and r = release.
 | EW-CORE-035 | Pre-assembled core on a pin other than the part's pin map | FR-CHK-056 | o r | warning |
 | EW-CORE-036 | Core assigned to two wires, or more assignments than cores (invariant CI-05) | FR-CBL-003, FR-CBL-011 | p o | error |
 | EW-CORE-037 | Shield connected at neither end | FR-CBL-007 | o | warning |
+| EW-CORE-038 | Pre-assembled cable whose part is sold by the metre (§7.3) | FR-CBL-013 | o r | info |
 
 A wire's number of its own has no rule value to deviate from (§5.5), so no rule compares it. The
 PLC-specific card supply rule EW-PLC-013 supersedes EW-POT-003 at 1.0 (EF-22). The opt-in EW-EN60204 pack

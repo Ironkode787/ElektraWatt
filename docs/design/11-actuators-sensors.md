@@ -120,10 +120,12 @@ electrical page and wired through terminals to an input) or **plugged** (into an
    wires. Those wires are the sensor's **lead**, moulded on it or a connecting cable with a plug, and a lead is a
    **cable of the project**: it has a tag, its cores and a length, which the Cables panel, the wire list, the cable
    overview and its labels print. He makes it as any cable, with the Cable form on the wires: the form knows a lead by
-   the sensor's pins, ticks **Pre-assembled** and proposes type and length from the last lead of the same sensor part
+   the sensor's pins, proposes type and length from the last lead of the same sensor part, and ticks **Pre-assembled**
+   where a part says that its maker made the ends
    ([08-numbering-terminals-cables](08-numbering-terminals-cables.md) §7.2, §7.3). EW-CORE-034 names the wires until
-   they are in a cable. The lead is no property of the sensor's part, because its cores land on terminals: every list
-   that names a wire's end treats a core apart already, and a lead beside the cables would need each of them told again.
+   they are in a cable. The sensor's part says only that a cable is moulded on it, or which one connects it; the lead
+   itself is no property of the part, because its cores land on terminals: every list that names a wire's end treats a
+   core apart already, and a lead beside the cables would need each of them told again.
 7. **Plugged.** **Plug into an input…** lists the free inputs ([10](10-plc-behaviour.md) §3.3, in its order, the
    first chosen; a script that names no input takes the first) and plugs the sensor into the one chosen:
    `sensor.connect` sets that channel's manual `target` to the sensor's main function. Nothing is drawn, so the lead to

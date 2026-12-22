@@ -198,6 +198,13 @@ rule-ew-core-037 = afscherming { $core } is aan geen van beide einden aangeslote
     .title = Afscherming niet aangesloten
     .hint = Sluit de afscherming aan op een aardingspunt, of markeer haar als bewust niet aangesloten.
 
+rule-ew-core-038 = { $cable } { $by ->
+        [tick] staat op Voorgemonteerd
+       *[length] neemt zijn lengte van zijn artikel, zoals een voorgemonteerde kabel
+    }, maar zijn artikel { $part } wordt per meter verkocht: hij wordt niet geknipt, en er staan geen wartel en geen adereindhulzen bij zijn sensor voor in de lijsten
+    .title = Voorgemonteerde kabel van de haspel
+    .hint = Zet voor een kabel van de haspel het vinkje Voorgemonteerd uit en typ zijn lengte. Kies voor een kabel waarvan de fabrikant de einden heeft gemaakt zijn eigen artikel, per stuk verkocht.
+
 rule-ew-core-041 = { $device } heeft geen artikel, dus de stuklijst kan het niet bestellen. Kies er een in zijn eigenschappen (Artikel).
     .title = Apparaat zonder artikel
     .hint = Open de melding: de eigenschappen van het apparaat openen. Kies daar zijn artikel (Artikel), uit de bibliotheek of een eigen artikel.
@@ -1508,6 +1515,7 @@ fix-open-bus-symbol = Het bussymbool openen
 fix-choose-part = Artikel kiezen…
 fix-place-gland-bottom = Op de onderkant plaatsen
 fix-choose-gland = Wartel kiezen…
+fix-open-cable = De kabel openen…
 fix-make-cable = Maak er een kabel van…
 fix-make-cable-one = Maak er een kabel van…
 fix-take-gland = { $p0 } nemen
