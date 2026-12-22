@@ -302,7 +302,7 @@ and lengths are [12-3d](12-3d-routing-thermal.md) §8 and §9's.
 
 **The footprint.** On a rail the clip point lies on the axis at `s`; on a surface the pose is the front's bottom-left
 corner before the turn. A part without `W` or `H`, or a device without a part, has the unknown 20 × 20 mm square about
-the pose. A strip is its terminals and the accessories standing in it side by side (`strip_layout`): the terminals by
+the pose, and an overlap of that square names the missing size (EW-LAY-006), since moving the device mends nothing. A strip is its terminals and the accessories standing in it side by side (`strip_layout`): the terminals by
 `seq` and, after each, the accessories its terminals' parts stand there (`part_accessories`); the accessories a
 person added to the strip (`Strip.accessories`: an end plate, a partition plate, a cover, a marker carrier) stand
 after the terminal whose `seq` is the greatest not above their `after_seq` (before the first terminal when none is)

@@ -1337,7 +1337,7 @@ fn layout_faults(before: &ew_derive::Q, after: &ew_derive::Q, homes: &[Id<Device
             })
         };
         let said = match (form, devices.as_slice()) {
-            (Some("placements"), [a, b]) => Some(text!("replace-overlaps", tag(a), tag(b))),
+            (Some("placements" | "unknown_size"), [a, b]) => Some(text!("replace-overlaps", tag(a), tag(b))),
             (Some("overflow" | "off_rail" | "bracket_outside"), [a]) => {
                 rail().map(|rail| text!("replace-past-end", placed(a), rail))
             }

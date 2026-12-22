@@ -591,6 +591,7 @@ rule-ew-lay-004 = { $device } { $location ->
 
 rule-ew-lay-006 = { $form ->
         [placements] { $device } overlapt { $other }; verplaats een van beide
+        [unknown_size] de maat van { $device } is niet bekend, en het blok dat ervoor staat overlapt { $other }; geef zijn artikel een breedte en een hoogte
         [same] twee plaatsingen van { $device } overlappen; verplaats een van beide
         [limit] meer voetafdrukken overlappen op de montageplaat van { $enclosure }; de eerste { $listed } overlappingen staan vermeld
         [duct] { $device } overlapt de kabelgoot bij { $duct }; verplaats het apparaat of de kabelgoot

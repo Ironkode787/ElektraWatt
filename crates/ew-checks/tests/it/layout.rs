@@ -472,6 +472,25 @@ fn the_wider_part_overlaps_its_neighbour() {
     others_silent(&m, &["EW-LAY-001", "EW-LAY-006"]);
 }
 
+/// A device whose part has no size overlaps its neighbour by its stand-in alone: the finding names the size to give,
+/// whichever of the two it is, and not a move.
+#[test]
+fn an_overlap_of_a_part_without_a_size_names_the_size() {
+    let mut fx = plate();
+    device(&mut fx, 0xdc, "K", 1, LOC, &[]);
+    device(&mut fx, 0xdd, "A", 1, LOC, &[P_MCB]);
+    place(&mut fx, 0xfc, 0xdc, None, on(R1), rail_pose(400.0));
+    place(&mut fx, 0xfd, 0xdd, Some(P_MCB), on(R1), rail_pose(405.0));
+    let m = fx.build();
+    assert_eq!(
+        messages(&m, "EW-LAY-006"),
+        [
+            "the size of +J-E-2416-K1 is not known, and the stand-in for it overlaps +J-E-2416-A1; give its part a \
+          width and a height"
+        ]
+    );
+}
+
 #[test]
 fn a_placement_over_a_duct_and_a_rail_across_a_duct() {
     let mut fx = plate();

@@ -731,7 +731,8 @@ fn crowded_finding(q: &Q, surface: Id<MountingSurface>) -> Finding {
 /// duct's outline, or of a rail's outline and a duct's, found by a sweep over each surface's rectangles whose
 /// active sets are ordered by y (see `surface_overlaps`). One finding per pair, whatever the number of segment
 /// rectangles that overlap; at most [`OVERLAPS_PER_SURFACE`] per surface, then one summary finding on the surface
-/// (`limit`). Two placements of one device read as such (`same`). Targets: the two placements' devices and
+/// (`limit`). Two placements of one device read as such (`same`), and a device whose size is not known names that
+/// (`unknown_size`). Targets: the two placements' devices and
 /// placements, or the placement's device and placement and the duct, or the two carriers, or the surface;
 /// discriminator `overlap` (`overlap_limit` for the summary).
 #[derive(Clone, Copy, Debug)]
@@ -810,16 +811,33 @@ impl Rule for Collision {
                         continue;
                     }
                     let (mut nx, mut ny) = (device_name(q, px.device), device_name(q, py.device));
+                    let (mut x, mut y) = (x, y);
                     if nx.order(&ny).is_gt() {
                         std::mem::swap(&mut nx, &mut ny);
+                        std::mem::swap(&mut x, &mut y);
                     }
+                    // A thing whose part has no size overlaps by its stand-in alone: its size is what to give, and
+                    // no move of it helps between two neighbours that stand closer than the stand-in is wide.
+                    let sizeless = |p| {
+                        (q.get::<PlacementGeometry>(p).as_ref())
+                            .as_ref()
+                            .is_some_and(|g| g.unknown)
+                    };
+                    let form = if sizeless(x) || sizeless(y) {
+                        if !sizeless(x) {
+                            std::mem::swap(&mut nx, &mut ny);
+                        }
+                        "unknown_size"
+                    } else {
+                        "placements"
+                    };
                     Finding::new(
                         &COLLISION,
                         placement_targets(px).into_iter().chain(placement_targets(py)),
                         "overlap",
                         nx.clone(),
                     )
-                    .arg("form", "placements")
+                    .arg("form", form)
                     .arg("device", nx)
                     .arg("other", ny)
                 }

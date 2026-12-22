@@ -591,6 +591,7 @@ rule-ew-lay-004 = { $device } { $location ->
 
 rule-ew-lay-006 = { $form ->
         [placements] { $device } overlaps { $other }; move one of them
+        [unknown_size] the size of { $device } is not known, and the stand-in for it overlaps { $other }; give its part a width and a height
         [same] two placements of { $device } overlap; move one of them
         [limit] more footprints overlap on the mounting plate of { $enclosure }; the first { $listed } overlaps are listed
         [duct] { $device } overlaps the duct at { $duct }; move the device or the duct
