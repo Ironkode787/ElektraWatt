@@ -56,6 +56,7 @@ pub(crate) mod library_update;
 mod macro_insert;
 mod merge;
 mod move_keep;
+mod move_places;
 mod overview;
 mod page;
 mod page_copy;

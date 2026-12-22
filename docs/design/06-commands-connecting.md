@@ -261,14 +261,19 @@ installed library's symbol by its key as well as by its address, before its firs
   - **The name** of a pair is the wire's potential's (its name, a fallback name such as `-K1:13` included; `IP` for
     a wire the potentials do not know), the next free name of its series (`24VDC-1`, §3.5) where an interruption
     point of the project, or another pair of the same move, has it already: the rule of a new interruption point.
-  - **The source point** stands on the page left, where the wire left it: on the free grid point of the wire's old
-    path nearest to its moved end (the moved pin's old place, unless a pin or a junction stands there), the wire
-    shortened to it. **The target point** stands on the new page at the moved pin, joined to it by a wire of length
-    zero that takes the old wire's kind and its values.
+  - **The source point** stands on the page left, where the wire left it: on the wire's old path near its moved end,
+    led on past that end (what moved has left the room), or beside one of these with the wire turned to it. **The
+    target point** stands on the new page straight out from the moved pin or beside that line, joined to it by a
+    drawn wire that takes the old wire's kind and its values. Both stand on grid points where no pin or junction
+    stands, at the least cost: a wire with too short a stretch for its number, and an arrow, its name or its
+    cross-reference on a body, a wire or another arrow, weigh most, a wire that crosses another one least, and
+    of equals the nearest is taken. Two wires at one pin part before the first one's point, so that neither runs
+    through the other's. All points of a move are planned together, each chosen again once the others stand, before
+    anything is written (`move_places.rs`).
   - **A wire with junctions:** a junction stays with the larger part. It stays where it is when at least as
     many of its wires end at what stays as at what moves, and each wire from it to a moved pin becomes a pair
     as above; else it moves to the new page with the moved symbols and the wires between them, and each wire from it
-    to what stays becomes a pair, the target point at the junction. A net of several junctions is settled junction by
+    to what stays becomes a pair, the target point joined to the junction. A net of several junctions is settled junction by
     junction from the moved symbols, one that moves counting as moved for its neighbours: a supply line that runs on
     past the moved symbols stays whole on its page.
   - **Refused**, in words and with nothing written: a wire whose old path has no free grid point left.

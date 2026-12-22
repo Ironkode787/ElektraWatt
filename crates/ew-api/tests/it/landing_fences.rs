@@ -151,8 +151,9 @@ fn a_device_of_a_box_lands_in_the_box_of_its_location() {
     assert_eq!(told(&mut s, &cmd), said);
     // A box beside the nearest free place, and one of another location at it.
     let near = round_it(&s, open);
-    let [x0, y0, x1, y1] = near;
-    let own = [x1 + 2, y0, x1 + 62, y1];
+    let [x0, y0, _, y1] = near;
+    // Room for the interruption points over and under it too, on the page's own side of the place.
+    let own = [x0 - 82, y0 - 40, x0 - 2, y1 + 40];
     fence(&mut s, "104", "+FLD", own);
     let (cmd, landing) = to_104(&mut s).expect("a place");
     assert!(inside(&s, landing, own), "{landing:?} {own:?} {x0}");

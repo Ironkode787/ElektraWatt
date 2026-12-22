@@ -1455,10 +1455,8 @@ impl MoveReps {
         if let Some(keep) = self.keep.as_ref().filter(|_| !plan.cuts.is_empty()) {
             embed_closure(Self::NAME, tx, &keep.copies)?;
         }
-        // What the cuts need of the page left before anything moves: each cut end's point, the points a pin or a
-        // junction that stays holds there, and each cut wire's words.
+        // What the cuts need of the page left before anything moves: each cut end's point, and each cut wire's words.
         let mut ends: Vec<(Endpoint, Pt2)> = Vec::new();
-        let mut taken: BTreeSet<Pt2> = BTreeSet::new();
         let mut words: Vec<Text> = Vec::new();
         for k in &plan.cuts {
             let c = tx.require::<Connection>(k.connection())?;
@@ -1466,19 +1464,6 @@ impl MoveReps {
             for e in [&c.a, &c.b] {
                 if let Some(p) = crate::geometry::end_point(tx, e, page) {
                     ends.push((e.clone(), p));
-                }
-            }
-            for r in tx.reps_on_page(page) {
-                if ids.contains(&r) {
-                    continue;
-                }
-                if let Some(rep) = tx.get::<Representation>(r) {
-                    taken.extend(crate::geometry::rep_cps(tx, &rep).into_iter().map(|c| c.pos));
-                }
-            }
-            for j in tx.junctions_on_page(page) {
-                if let Some(j) = tx.get::<Junction>(j).filter(|j| !plan.junctions.contains(&j.id)) {
-                    taken.insert(j.at);
                 }
             }
             words.push(crate::words::wire(tx, k.connection()));
@@ -1559,6 +1544,11 @@ impl MoveReps {
         for cid in off_page {
             tx.unlink_markers(cid, None, self.page);
         }
+        let moved_ends: Vec<Endpoint> = (moved.iter())
+            .flat_map(|r| crate::geometry::rep_cps(tx, r))
+            .map(|c| Endpoint::Cp(c.function, c.idx))
+            .chain(plan.junctions.iter().map(|j| Endpoint::Junction(*j)))
+            .collect();
         for rep in moved {
             tx.put(rep);
         }
@@ -1576,22 +1566,16 @@ impl MoveReps {
                 })?;
             }
             let old = |e: &Endpoint| ends.iter().find(|(x, _)| x == e).map(|(_, p)| *p);
-            let mut names: BTreeSet<String> = BTreeSet::new();
-            for (k, words) in plan.cuts.iter().zip(words) {
-                let Some(from) = tx.require::<Connection>(k.connection())?.page else {
-                    continue;
-                };
-                notices.push(super::move_keep::cut(
-                    tx,
-                    k,
-                    keep,
-                    (from, new_page),
-                    &old,
-                    &mut taken,
-                    &mut names,
-                    words,
-                )?);
-            }
+            let came = |e: &Endpoint| moved_ends.contains(e);
+            notices.extend(super::move_keep::cut_all(
+                tx,
+                &plan,
+                keep,
+                new_page,
+                (&|r| ids.contains(&r), &came),
+                &old,
+                words,
+            )?);
         }
         Self::put_items(tx, &items, self.delta)?;
         notices.extend(self.routes_and_hints(tx)?);

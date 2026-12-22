@@ -630,8 +630,8 @@ fn a_pair_that_feeds_another_place_stays_when_the_valve_goes_back() {
 }
 
 /// On the sample's pages (a 10 px grid, whose steps are a third of a nanometre off a whole number) a valve and the target
-/// point at its port move by differences that part by 1 nm: the point stands at the port's own grid point again, on the
-/// first part's page and on a third, and the terminal is drawn whole. Once with a second target on the pair, once with
+/// point of its tube move by differences that part by 1 nm: the point stands on the grid with its tube drawn to the
+/// port, on the first part's page and on a third, and the terminal is drawn whole. Once with a second target on the pair, once with
 /// the valve on a page of its own first.
 #[test]
 fn a_kept_pair_goes_along_on_a_10_px_page() {
@@ -680,7 +680,7 @@ fn a_kept_pair_goes_along_on_a_10_px_page() {
             p201
         };
         draw_parts(&mut s, t, &[(1, Some(whole))]).expect("drawn whole");
-        // Every point that went along stands where its tube's other end, the valve's port, is drawn.
+        // Every point that went along stands where its tube, drawn to the valve's port, begins.
         let q = s.query();
         let mut along = 0;
         for (id, name) in &at_valve {
@@ -695,7 +695,18 @@ fn a_kept_pair_goes_along_on_a_10_px_page() {
                     _ => None,
                 };
                 assert_eq!(page.as_uuid(), whole, "{name}");
-                assert_eq!(at(&line.a), at(&line.b), "{name}: at the port");
+                let drawn = [line.route.first(), line.route.last()].map(|p| p.copied());
+                let ends = [at(&line.a), at(&line.b)];
+                assert!(
+                    ends.iter().all(|e| e.is_some_and(|p| drawn.contains(&Some(p)))),
+                    "{name}: {ends:?} {drawn:?}"
+                );
+                let grid = q.pages().get(page).expect("the page").grid;
+                let on = |v: ew_units::Nm| grid.at(grid.snap(v)) == Some(v);
+                assert!(
+                    ends.iter().flatten().all(|p| on(p.x) && on(p.y)),
+                    "{name}: {ends:?}"
+                );
                 along += 1;
             }
         }

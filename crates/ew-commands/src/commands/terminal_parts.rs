@@ -438,9 +438,8 @@ fn end_words(q: &ew_derive::Q, tx: &TxBuilder<'_>, end: &Endpoint) -> ew_l10n::T
 /// and the valve end's fitting go over to it by N-FL-7 (`tube_values`). A line per tube.
 ///
 /// A pair that joins more than these two lines (its source has another target) stays, which a line says, as does one
-/// whose source stands on another page than `to`: its target point goes along with the valve where it stands at the
-/// valve's port, as a cut puts it (the second value: the symbols that go along); one that stands apart is left to
-/// `rep.move`, which keeps its line through a pair of its own.
+/// whose source stands on another page than `to`: its target point goes along with the valve and with the line between
+/// them (the second value: the symbols that go along).
 fn rejoin(
     tx: &mut TxBuilder<'_>,
     rep: &Representation,
@@ -457,7 +456,7 @@ fn rejoin(
                 continue;
             }
             let other = if near.a == end { &near.b } else { &near.a };
-            let Endpoint::Cp(target, target_idx) = other else {
+            let Endpoint::Cp(target, _) = other else {
                 continue;
             };
             let Some(FunctionKind::Ip(spec)) = tx.get::<Function>(*target).map(|f| f.kind.clone()) else {
@@ -478,9 +477,7 @@ fn rejoin(
                 Some((source, far))
             });
             let Some((source, far)) = whole else {
-                let at_port = crate::geometry::cp_position(tx, *target, *target_idx, rep.page)
-                    == crate::geometry::cp_position(tx, cp.function, cp.idx, rep.page);
-                if at_port && tx.connections_of_function(*target).len() == 1 {
+                if tx.connections_of_function(*target).len() == 1 {
                     along.extend(
                         tx.reps_of_function(*target)
                             .into_iter()

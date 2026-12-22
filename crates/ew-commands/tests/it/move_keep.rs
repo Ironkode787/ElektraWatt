@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! `rep.move` to another page with `keep` (doc 06 §3.4): a wire whose other end stays behind is kept as a pair of
-//! interruption points, the source where the wire left the page left, the target at the moved pin; a junction stays
+//! interruption points, the source where the wire left the page left, the target away from the moved pin; a junction stays
 //! with the larger part, in a net of several junctions too; a pair's name taken goes on in its series; a wire with no
 //! free grid point on its path is refused in words; one undo step.
 // A reader of ew-model's raw API (ADR-0001 amendment 2): the workspace clippy.toml guard does not apply here.
@@ -22,7 +22,7 @@ use ew_schema::{
     Connection, Device, Dir4, Endpoint, Extra, FnRole, Function, FunctionKind, IpDirection, Junction,
     LibCopy, LibDocument, Record, Representation, SymbolCp, SymbolDef,
 };
-use ew_units::Pt2;
+use ew_units::{Nm, Pt2};
 
 /// An item whose FnDef has one CP, the interruption point's.
 const ITEM_IP: Uuid = Uuid::from_u128(0x9311);
@@ -204,9 +204,30 @@ fn ip_end(e: &ew_commands::Engine, direction: IpDirection) -> Endpoint {
     Endpoint::Cp(f.id, 0)
 }
 
+/// Whether `at` lies on the drawn `path`.
+fn on_path(at: Pt2, path: &[Pt2]) -> bool {
+    path.windows(2).any(|w| {
+        let within = |a: Nm, v: Nm, b: Nm| a.min(b) <= v && v <= a.max(b);
+        within(w[0].x, at.x, w[1].x) && within(w[0].y, at.y, w[1].y)
+    })
+}
+
+/// Checks that `joined` is drawn from the target point at `point` to `end`, with a straight stretch that has room for a
+/// wire's number (8 mm).
+fn assert_led(joined: &Connection, point: Pt2, end: Pt2) {
+    let route = &joined.route;
+    let mut ends = [route.first(), route.last()].map(|p| *p.expect("a drawn wire"));
+    ends.sort();
+    let mut wanted = [point, end];
+    wanted.sort();
+    assert_eq!(ends, wanted, "from the point to the pin");
+    let long = |w: &[Pt2]| (w[0].x.0 - w[1].x.0).abs() + (w[0].y.0 - w[1].y.0).abs();
+    assert!(route.windows(2).any(|w| long(w) >= 8_000_000), "{route:?}");
+}
+
 /// A plain wire: the source point stands where the wire left page 102, the wire shortened to it; the target point
-/// stands on page 101 at the moved pin, joined to it by a wire of length zero; one name for the pair, said in the
-/// move's notice; one undo step.
+/// stands on page 101 away from the moved pin, joined to it by a wire with room for its number; one name for the pair,
+/// said in the move's notice; one undo step.
 #[test]
 fn a_wire_to_a_symbol_that_stays_becomes_a_pair_of_interruption_points() {
     let w = 0x4a0;
@@ -223,7 +244,6 @@ fn a_wire_to_a_symbol_that_stays_becomes_a_pair_of_interruption_points() {
     assert_eq!((&target.1, target.2), (&IpDirection::Target, PAGE_101));
     assert_eq!(source.0, target.0, "one name for the pair");
     assert_eq!(source.3, at(0), "the source where the wire left the page");
-    assert_eq!(target.3, at(0), "the target at the moved pin");
     let kept = row::<Connection>(&e, id(w));
     assert_eq!(kept.page, Some(PAGE_102));
     assert_eq!(
@@ -233,7 +253,8 @@ fn a_wire_to_a_symbol_that_stays_becomes_a_pair_of_interruption_points() {
     assert_eq!(kept.route, vec![at(0), at(1)]);
     let joined =
         wire_between(&e, &ip_end(&e, IpDirection::Target), &cp(FNS[0], 0)).expect("the joining wire");
-    assert_eq!((joined.page, joined.route.len()), (Some(PAGE_101), 0));
+    assert_eq!(joined.page, Some(PAGE_101));
+    assert_led(&joined, target.3, at(0));
     assert!(
         r.outcome.notices.iter().any(|n| n.english().ends_with(&format!(
             "is kept as the pair of interruption points {}",
@@ -271,7 +292,7 @@ fn a_junction_stays_with_the_symbols_that_stay() {
 }
 
 /// A junction with more wires to moved symbols goes with them, those wires too; the wire from it to the symbol that
-/// stays becomes the pair, its target point at the junction on the new page.
+/// stays becomes the pair, its target point joined to the junction on the new page.
 #[test]
 fn a_junction_goes_with_the_moved_symbols_when_they_are_more() {
     let j = pt(5 * G, 4 * G);
@@ -303,11 +324,7 @@ fn a_junction_goes_with_the_moved_symbols_when_they_are_more() {
         (PAGE_102, j),
         "the source where the junction stood"
     );
-    assert_eq!(
-        (pair[1].2, pair[1].3),
-        (PAGE_101, j),
-        "the target at the junction"
-    );
+    assert_eq!(pair[1].2, PAGE_101);
     let kept = row::<Connection>(&e, id(0x4a3));
     assert_eq!(kept.page, Some(PAGE_102));
     assert_eq!(
@@ -318,6 +335,7 @@ fn a_junction_goes_with_the_moved_symbols_when_they_are_more() {
     );
     let joined =
         wire_between(&e, &ip_end(&e, IpDirection::Target), &at_junction(J1)).expect("the joining wire");
+    assert_led(&joined, pair[1].3, j);
     assert!(
         junction.sequence.contains(&joined.id),
         "the junction's wire order names the new wire"
@@ -339,7 +357,8 @@ fn a_net_with_two_junctions_is_cut_where_it_parts() {
         (0x4a5, at_junction(J2), cp(FNS[3], 0), vec![j2, at(3)]),
     ];
     let mut names: BTreeSet<String> = BTreeSet::new();
-    // Moves `which`: the page of each junction, the sources' places, the wires that are on page 101 as they were.
+    // Moves `which`: the page of each junction, the wires that end at a source point there, the wires that are on
+    // page 101 as they were.
     let mut moved = |which: &[usize]| {
         let mut e = engine(model(
             &wires,
@@ -352,25 +371,32 @@ fn a_net_with_two_junctions_is_cut_where_it_parts() {
         if which.len() < 4 {
             names.insert(ips(&e)[0].0.clone());
         }
-        let mut sources: Vec<Pt2> = (ips(&e).into_iter())
-            .filter(|(_, d, page, _)| *d == IpDirection::Source && *page == PAGE_102)
-            .map(|(_, _, _, at)| at)
+        let sources: BTreeSet<Id<Function>> = (rows::<Function>(&e).into_iter())
+            .filter(|f| ![FN_IP_101, FN_IP_102].contains(&f.id))
+            .filter(|f| matches!(&f.kind, FunctionKind::Ip(s) if s.direction == IpDirection::Source))
+            .map(|f| f.id)
             .collect();
-        sources.sort();
+        let at_source = |end: &Endpoint| matches!(end, Endpoint::Cp(f, _) if sources.contains(f));
+        let cut: Vec<u128> = [0x4a1, 0x4a2, 0x4a3, 0x4a4, 0x4a5]
+            .into_iter()
+            .filter(|w| {
+                let c = row::<Connection>(&e, id(*w));
+                c.page == Some(PAGE_102) && (at_source(&c.a) || at_source(&c.b))
+            })
+            .collect();
+        assert_eq!(sources.len(), cut.len(), "a source for each wire cut");
         let went: Vec<u128> = [0x4a1, 0x4a2, 0x4a3, 0x4a4, 0x4a5]
             .into_iter()
             .filter(|w| row::<Connection>(&e, id(*w)).page == Some(PAGE_101))
             .collect();
         let pages = [J1, J2].map(|j| row::<Junction>(&e, j).page);
-        (pages, sources, went)
+        (pages, cut, went)
     };
-    assert_eq!(moved(&[0]), ([PAGE_102; 2], vec![at(0)], vec![]));
-    let mut both = vec![at(0), at(2)];
-    both.sort();
-    assert_eq!(moved(&[0, 2]), ([PAGE_102; 2], both, vec![]));
+    assert_eq!(moved(&[0]), ([PAGE_102; 2], vec![0x4a1], vec![]));
+    assert_eq!(moved(&[0, 2]), ([PAGE_102; 2], vec![0x4a1, 0x4a4], vec![]));
     assert_eq!(
         moved(&[0, 1]),
-        ([PAGE_101, PAGE_102], vec![j1], vec![0x4a1, 0x4a2])
+        ([PAGE_101, PAGE_102], vec![0x4a3], vec![0x4a1, 0x4a2])
     );
     assert_eq!(
         moved(&[0, 1, 2, 3]),
@@ -464,8 +490,8 @@ fn a_pair_whose_name_is_taken_goes_on_in_its_series() {
     );
 }
 
-/// Two wires of one potential cut by one move make two pairs: the second takes the next name of the series, and its
-/// source point the next free grid point of its path, the first pair's standing at the moved pin's old place.
+/// Two wires of one potential cut by one move make two pairs: the second takes the next name of the series, each source
+/// point stands on its own wire's old path, and no two points share a place.
 #[test]
 fn two_pairs_of_one_potential_in_one_move_take_two_names_and_two_places() {
     let name = plain_pair_name();
@@ -485,20 +511,19 @@ fn two_pairs_of_one_potential_in_one_move_take_two_names_and_two_places() {
     let next = ew_commands::commands::next_in_series(&name);
     let pairs = ips(&e);
     assert_eq!(pairs.len(), 4, "{pairs:?}");
-    // One step of the page's grid down the second wire's first segment.
-    let grid = row::<ew_schema::Page>(&e, PAGE_102).grid;
-    let below = grid.at(grid.snap(at(0).y) + 1).expect("a grid point");
-    for (n, source) in [(&name, at(0)), (&next, Pt2::new(at(0).x, below))] {
+    let places: BTreeSet<_> = pairs.iter().map(|p| (p.2, p.3)).collect();
+    assert_eq!(places.len(), 4, "{pairs:?}");
+    let corner = [at(0), pt(8 * G, 6 * G), pt(2 * G, 6 * G), at(2)];
+    for (n, path) in [(&name, &[at(0), at(1)][..]), (&next, &corner)] {
         let of: Vec<_> = pairs.iter().filter(|p| &p.0 == n).collect();
         assert_eq!(of.len(), 2, "{n}: {pairs:?}");
         assert!(
             of.iter()
-                .any(|p| (&p.1, p.2, p.3) == (&IpDirection::Source, PAGE_102, source)),
+                .any(|p| (&p.1, p.2) == (&IpDirection::Source, PAGE_102) && on_path(p.3, path)),
             "{n}: {pairs:?}"
         );
         assert!(
-            of.iter()
-                .any(|p| (&p.1, p.2, p.3) == (&IpDirection::Target, PAGE_101, at(0))),
+            of.iter().any(|p| (&p.1, p.2) == (&IpDirection::Target, PAGE_101)),
             "{n}: {pairs:?}"
         );
     }
