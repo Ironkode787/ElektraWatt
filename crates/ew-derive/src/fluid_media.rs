@@ -6,9 +6,9 @@
 //! **Propagation** seeds every medium definition (`medium_def`) at its CP's fluid net and follows, to a fixpoint,
 //! every path of every switching position of every section of a function's valve model (a `flow` path from its
 //! `from` CP to its `to` CP only, an `open` path both ways). A key reaching a port with an exhaust role (3, 5, 82,
-//! 84) becomes `Exhaust(root)`; a key reaching the outlet of a regulator becomes `Regulated(root, p)`, p the lower
-//! of its set pressure and the key's own (a regulator cannot raise the pressure), the vacuum port of an ejector
-//! `Vacuum(root)`, both direct ([`transform_of`]); a medium defined in the outlet's net replaces the key made there
+//! 84) becomes `Exhaust(root)`; a key reaching the outlet of a regulator of a lower set pressure becomes
+//! `Regulated(root, p)` (one set no lower passes it on: a regulator cannot raise the pressure), the vacuum port of an
+//! ejector `Vacuum(root)`, both direct ([`transform_of`]); a medium defined in the outlet's net replaces the key made there
 //! (doc 11 §2.5). The union over all positions describes what a port
 //! *can* carry, which is what tube sizing and the pressure checks need; it never depends on a simulated state. A
 //! net that no line or gallery joins is the CP alone. A definition whose CP or medium is gone seeds nothing.
@@ -308,6 +308,51 @@ pub fn unset_regulator(q: &Q, device: Id<Device>) -> Option<(CpRef, Dec3)> {
     })
 }
 
+/// What stands behind a regulator instead of its set pressure ([`idle_regulator`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Overruled {
+    /// The pressure that reaches its inlet (bar), lower than the set pressure.
+    Inlet(Dec3),
+    /// Another medium than its inlet's, defined at its outlet.
+    Medium(Id<Medium>),
+}
+
+/// A regulator whose set pressure changes nothing: the set pressure and what stands behind it instead, a medium defined
+/// at its outlet with another pressure or the lower pressure at its inlet; `None` for one that regulates, one without a
+/// set pressure ([`unset_regulator`]) and one that no pressure reaches.
+pub fn idle_regulator(q: &Q, device: Id<Device>) -> Option<(Dec3, Overruled)> {
+    let zones = q.get::<MediumZones>(());
+    let media = q.table::<Medium>();
+    q.idx().functions_of_device(device).find_map(|f| {
+        let Some(MediumTransform::Regulator {
+            outlet,
+            set: Some(set),
+        }) = transform_of(q, f)
+        else {
+            return None;
+        };
+        let inlets: Vec<NetId> = (q.get::<FunctionCps>(f).iter())
+            .filter(|c| c.idx != outlet && paths_from(q, f, c.idx, false).contains(&outlet))
+            .filter_map(|c| node_net(q, EndpointKey::Cp(f, c.idx)))
+            .collect();
+        let feeds = |m: Id<Medium>| inlets.iter().any(|n| zones.keys(*n).any(|(k, _)| k.root() == m));
+        let behind = node_net(q, EndpointKey::Cp(f, outlet))?;
+        let given = zones.keys(behind).find_map(|(k, o)| match k {
+            MediumKey::Defined(m) if *o == MediumOrigin::Direct && !feeds(*m) => Some(*m),
+            _ => None,
+        });
+        if let Some(m) = given {
+            let other = media.get(m).is_some_and(|m| m.p_nom != set);
+            return other.then_some((set, Overruled::Medium(m)));
+        }
+        let inlet = inlets
+            .iter()
+            .filter_map(|n| zones.highest_pressure(q, *n))
+            .max()?;
+        (inlet < set).then_some((set, Overruled::Inlet(inlet)))
+    })
+}
+
 /// The CPs a key at CP `idx` of function `f` moves to along the paths of its FnDef's valve model, in CP order; with
 /// `both_ways` also against a path's flow (a check valve crossed from its outlet), as N-FL-4's walk does.
 pub(crate) fn paths_from(q: &Q, f: Id<Function>, idx: u16, both_ways: bool) -> Vec<u16> {
@@ -422,16 +467,16 @@ impl Query for MediumZones {
                             continue;
                         }
                         let (key, origin) = match (transform, k.pressure(q)) {
-                            // A regulator cannot raise the pressure: its outlet carries the lower of its set pressure
-                            // and its inlet's (doc 11 §5.7 rule 2).
+                            // A regulator cannot raise the pressure: set at its inlet's or above, it passes on what
+                            // reaches it (doc 11 §5.7 rule 2).
                             (
                                 Some(MediumTransform::Regulator {
                                     outlet,
                                     set: Some(set),
                                 }),
                                 Some(inlet),
-                            ) if outlet == to => {
-                                (MediumKey::Regulated(root, inlet.min(set)), MediumOrigin::Direct)
+                            ) if outlet == to && set < inlet => {
+                                (MediumKey::Regulated(root, set), MediumOrigin::Direct)
                             }
                             (Some(MediumTransform::Ejector { vacuum }), Some(_)) if vacuum == to => {
                                 (MediumKey::Vacuum(root), MediumOrigin::Direct)

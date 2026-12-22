@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The EW-FL pack, its 1.0 rules (doc 11 §6, doc 15 §4.5.3): EW-FL-005 … -010, -012, -014, -023 and -025. They read the
+//! The EW-FL pack, its 1.0 rules (doc 11 §6, doc 15 §4.5.3): EW-FL-005 … -010, -012, -014, -023, -025 and -026. They read the
 //! media propagation, the effective tube properties and the physical tubes of `ew-derive` (doc 11 §5).
 //!
 //! Texts name a tube by its line tag, else by its two ends (`-201U3-Q1:2 → -203Q1:A`), a port by `DT:port` and a
@@ -1182,5 +1182,57 @@ impl Rule for RegulatorUnset {
                 .arg("device", device_tag(q, d))
                 .arg("pressure", pressure.to_string()),
         ]
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-FL-026
+
+meta!(
+    REGULATOR_IDLE,
+    "EW-FL-026",
+    "rule-ew-fl-026",
+    "120026",
+    Conflict,
+    "or",
+    Warning,
+    Device
+);
+
+/// EW-FL-026 (doc 11 §6): a pressure regulator or a service unit whose set pressure changes nothing: the pressure at its
+/// inlet is lower, or a medium defined at its outlet with another pressure counts there. One finding per device, target
+/// the device; no quick fix, since which of the two pressures is right is the person's to say.
+#[derive(Clone, Copy, Debug)]
+pub struct RegulatorIdle;
+
+impl Rule for RegulatorIdle {
+    fn meta(&self) -> &'static RuleMeta {
+        &REGULATOR_IDLE
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Device(d) = *scope else {
+            return Vec::new();
+        };
+        if (q.devices().get(d)).is_none_or(|x| x.state == DeviceState::NotFitted) {
+            return Vec::new();
+        }
+        let Some((set, by)) = ew_derive::idle_regulator(q, d) else {
+            return Vec::new();
+        };
+        let name = full_tag(q, d, ew_derive::text::record_name(ew_schema::Kind::Device));
+        let finding = Finding::new(&REGULATOR_IDLE, [Target::new(Kind::Device, d)], "", name)
+            .arg("device", device_tag(q, d))
+            .arg("set", set.to_string());
+        let media = q.table::<ew_schema::Medium>();
+        vec![match by {
+            ew_derive::Overruled::Inlet(p) => finding.arg("form", "inlet").arg("pressure", p.to_string()),
+            ew_derive::Overruled::Medium(m) => finding.arg("form", "medium").arg(
+                "medium",
+                media
+                    .get(m)
+                    .map_or_else(String::new, |m| ew_derive::medium_words(q, m)),
+            ),
+        }]
     }
 }

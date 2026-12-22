@@ -167,6 +167,10 @@ fn a_regulator_s_typed_set_pressure_is_the_pressure_behind_it() {
     set_pressure(&mut s, regulator, &json!("8")).expect("typed");
     assert_eq!(pressure(&s), "6");
 
+    // Set at the pressure that reaches it, it passes that pressure on, and says nothing.
+    set_pressure(&mut s, regulator, &json!("6")).expect("typed");
+    assert_eq!(findings(&s, "EW-FL-026"), Vec::<String>::new());
+
     // What it does not take is refused in words, and so is a set pressure of a cylinder.
     let none = s.parse_field_input("device", "duty.set_pressure", "0");
     assert!(
@@ -188,6 +192,38 @@ fn a_medium_defined_at_the_outlet_replaces_the_supply_s() {
     assert_eq!(cell(&s, NavKind::Actuators, "-201M2", "pressure"), "3");
     assert_eq!(findings(&s, "EW-FL-025"), Vec::<String>::new());
     assert_eq!(findings(&s, "EW-FL-005"), Vec::<String>::new());
+}
+
+/// A set pressure that changes nothing is named, with what counts instead: a pressure above the one that reaches the
+/// regulator, whose air reads as what it is and not as "6 bar → 6 bar"; and one beside a medium given at its outlet.
+#[test]
+fn a_set_pressure_without_effect_is_named() {
+    let (mut s, regulator) = regulated_sample();
+    set_pressure(&mut s, regulator, &json!("8")).expect("typed");
+    let found = findings(&s, "EW-FL-026");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].contains("is set to 8 bar") && found[0].contains("only 6 bar reaches it"),
+        "{found:?}"
+    );
+    let behind: Vec<String> = ports(&s, device(&s, "-201M2"))
+        .into_iter()
+        .map(|(_, m)| m)
+        .collect();
+    assert_eq!(behind, ["Compressed air, 6 bar", "Compressed air, 6 bar"]);
+
+    set_pressure(&mut s, regulator, &json!("2.5")).expect("typed");
+    assert_eq!(findings(&s, "EW-FL-026"), Vec::<String>::new());
+    let outlet = json!([{"function": function(&s, regulator).to_string(), "idx": 1}]);
+    let set = json!({"name": "Clamping air", "p_nom": "3"});
+    run(&mut s, "fluid.medium.edit", json!({"set": set, "at": outlet}));
+    assert_eq!(cell(&s, NavKind::Actuators, "-201M2", "pressure"), "3");
+    let found = findings(&s, "EW-FL-026");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].contains("2.5 bar, has no effect") && found[0].contains("Clamping air, 3 bar"),
+        "{found:?}"
+    );
 }
 
 /// An air supply without a medium is named once, and no longer once it has one.

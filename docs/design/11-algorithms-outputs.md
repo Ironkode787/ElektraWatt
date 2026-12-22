@@ -294,6 +294,7 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-023 | Drawn air supply (category group `Source`) whose port's net carries no medium | FR-FLU-020 | o r | warning | 0.5.0 |
 | EW-FL-024 | Mount that closes a round: a device mounted as a sensor on itself, or on one that takes its structure from it (ADR-0009 amendment 11) | FR-FLU-046 | o r | error | 1.0 |
 | EW-FL-025 | Pressure regulator or service unit that a pressure reaches, without a set pressure of its own or its part's and without a medium defined at its outlet | FR-FLU-020 | o r | warning | 0.5.0 |
+| EW-FL-026 | Pressure regulator or service unit whose set pressure changes nothing: a lower pressure reaches it, or another medium with another pressure is defined at its outlet | FR-FLU-020 | o r | warning | 0.5.0 |
 
 The core rule FR-CHK-022 ([02a](02a-requirements-core.md)) covers hand-drawn or imported overviews that disagree
 with the children (MF-14). Generated overviews cannot disagree. EW-PLC-012, the address-map rule, is in
@@ -375,7 +376,7 @@ print them, after "≈" where marked; Show opens the device's Duty group (a unit
   bewegen bij 6 bar; zijn ventiel -202K1-Q1 geeft 400 l/min: een ventiel met een groter debiet, of een lagere
   snelheid"). No speed is predicted: the two figures stand side by side.
 
-**EW-FL-023** and **-025** name what leaves the media without a pressure, each per device, on in every shipped scheme,
+**EW-FL-023** and **-025** name what leaves the media without a pressure and **-026** a set pressure that does nothing, each per device, on in every shipped scheme,
 with no quick fix: the medium and the pressure are the person's choice, one row of the device's Properties.
 - **EW-FL-023** "Air supply without a medium" ("Persluchtvoeding zonder medium", `120023`): "-201X1 gives no medium, so
   nothing behind it has a pressure: choose its Medium in its Properties". EW-FL-010 cannot say it: the valves behind
@@ -383,6 +384,10 @@ with no quick fix: the medium and the pressure are the person's choice, one row 
 - **EW-FL-025** "Regulator without a set pressure" ("Drukregelaar zonder ingestelde druk", `120025`): "-201Q1 has no
   set pressure, so what is behind it is counted at 6 bar, the pressure in front of it: type its Set pressure in its
   Properties". A regulator that no pressure reaches is not named: its supply is.
+- **EW-FL-026** "Set pressure without effect" ("Ingestelde druk zonder effect", `120026`): "-201Q1 is set to 8 bar, but
+  only 6 bar reaches it, so 6 bar is behind it: type a lower Set pressure, or give its supply a higher pressure"; or
+  "The set pressure of -201Q1, 2.5 bar, has no effect: behind it stands the medium Clamping air, 3 bar". Set at exactly
+  the pressure that reaches it, a regulator passes that on and is not named.
 
 **EW-FL-021** "Valve terminal not drawn whole" ("Ventieleiland niet heel getekend", `120021`, completeness, scope
 device) runs on every terminal drawn as its positions, on in every shipped scheme, a warning while drawing and an

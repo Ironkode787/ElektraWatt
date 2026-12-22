@@ -279,14 +279,13 @@ fn ew_fl_005_reports_two_media_and_a_defined_outlet_replaces_the_regulated_one()
         medium_def(&mut fx, 0x5001, at(SRC, 0), AIR);
         fx
     };
+    // Two media in front of the regulator, set to 4 bar: the air of 4 bar passes it as it is, so the net behind it repeats
+    // nothing.
     let mut fx = circuit();
     medium_def(&mut fx, 0x5002, at(REG, 0), AIR_4);
     assert_eq!(
         messages(&fx, "EW-FL-005"),
-        [
-            "the fluid net at -1AS1:1 carries air 4 bar and air 6 bar directly; keep one medium per net",
-            "the fluid net at -1M1:A carries air 4 bar → 4 bar and air 6 bar → 4 bar directly; keep one medium per net",
-        ]
+        ["the fluid net at -1AS1:1 carries air 4 bar and air 6 bar directly; keep one medium per net"]
     );
     let mut fx = circuit();
     medium_def(&mut fx, 0x5002, at(REG, 1), AIR_4);

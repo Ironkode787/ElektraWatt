@@ -370,7 +370,7 @@ carries the regulator's **set pressure**, or the inlet's where that is lower. Wh
 regulator of a part a person made himself regulates as a starter's does, and so does one without a part. The set
 pressure is `Device.duty.set_pressure` (bar, above 0), typed in the regulator's Properties, **Set pressure (bar)**
 ("Ingestelde druk (bar)"), beside the media of its ports; without one the part's `transform` gives it, where the part
-has one (§2.6). A regulator that neither sets passes on what reaches it, and EW-FL-025 says so. An **ejector** makes a
+has one (§2.6). A regulator that neither sets passes on what reaches it, and EW-FL-025 says so; one set at the pressure that reaches it or above passes that on too, and EW-FL-026 names a set pressure that changes nothing. An **ejector** makes a
 vacuum at its port of role `Consumer`, by its category `Vacuum`, group `Ejector`
 (the shipped `ew.fn.ejector`: 1 supply, 2 vacuum, 3 exhaust). A medium a person defines in the net
 of either outlet replaces what would be made there. The medium that feeds the regulator, defined at its outlet too, is

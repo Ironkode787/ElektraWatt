@@ -575,6 +575,13 @@ rule-ew-fl-025 = { $device } heeft geen ingestelde druk, dus wat erachter zit te
     .title = Drukregelaar zonder ingestelde druk
     .hint = Selecteer de drukregelaar of de verzorgingseenheid en typ de ingestelde druk in Eigenschappen. Een regelaar die de volle druk doorlaat krijgt die druk als ingestelde druk.
 
+rule-ew-fl-026 = { $form ->
+        [medium] De ingestelde druk van { $device }, { DECIMAL($set) } bar, heeft geen effect: erachter staat het medium { $medium }. Geef dat medium de druk, of kies Geen bij het medium van de slang achter { $device }
+       *[inlet] { $device } is ingesteld op { DECIMAL($set) } bar, maar er komt maar { DECIMAL($pressure) } bar aan, dus erachter staat { DECIMAL($pressure) } bar: typ een lagere ingestelde druk, of geef zijn voeding een hogere druk
+    }
+    .title = Ingestelde druk zonder effect
+    .hint = Een drukregelaar verlaagt een druk en verhoogt hem nooit, en een medium dat erachter is gegeven vervangt wat hij maakt. Typ een ingestelde druk onder de druk die aankomt, of wijzig de druk van het medium erachter of ervoor.
+
 rule-ew-lay-001 = { $form ->
         [part] { $device } met zijn artikel { $part } is niet geplaatst in de layout van { $location }; plaats het in de paneellayout
         [loose] { $device } is niet geplaatst in de layout van { $location }: plaats het daar; als het buiten de kast staat, geef het dan de locatie waar het staat of geef de kast een eigen locatie, liefst onder { $location }
