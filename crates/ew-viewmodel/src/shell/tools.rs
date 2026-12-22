@@ -1045,14 +1045,42 @@ impl Whole {
     /// its own toast at the end of the action ([`Self::say_lost`]; a later commit of the action, a fitted paste's
     /// routes, keeps it), the rest in the window's words for the toasts that say them.
     pub(super) fn took_notices(&mut self, notices: &[ew_api::Text]) {
-        let (lost, said): (Vec<&ew_api::Text>, Vec<&ew_api::Text>) =
-            notices.iter().partition(|n| ew_api::lost_work(n));
+        self.took_aside(notices);
+        let (lost, said): (Vec<&ew_api::Text>, Vec<&ew_api::Text>) = (notices.iter())
+            .filter(|n| !ew_api::output::texts_stepped_aside(n))
+            .partition(|n| ew_api::lost_work(n));
         for lost in lost {
             if !self.tools.commit_lost.contains(lost) {
                 self.tools.commit_lost.push(lost.clone());
             }
         }
         self.tools.commit_notices = said.into_iter().map(rejected_words).collect();
+    }
+
+    /// Keeps what `notices` say of texts that stepped aside for its own toast at the end of the action
+    /// ([`Self::say_aside`]), each once.
+    pub(super) fn took_aside(&mut self, notices: &[ew_api::Text]) {
+        for n in notices.iter().filter(|n| ew_api::output::texts_stepped_aside(n)) {
+            if !self.tools.commit_aside.contains(n) {
+                self.tools.commit_aside.push(n.clone());
+            }
+        }
+    }
+
+    /// The texts of a symbol the person did not touch that stepped aside for what the action drew, as a toast of its
+    /// own beneath the action's own toasts, whatever the action was (doc 06a §5.5 rule 9), with Undo of the step.
+    pub(super) fn say_aside(&mut self) {
+        let aside = std::mem::take(&mut self.tools.commit_aside);
+        if aside.is_empty() {
+            return;
+        }
+        let said: Vec<String> = aside.iter().map(rejected_words).collect();
+        let undo = self.undo_offer();
+        self.notes.push_beneath(
+            Note::new("texts-aside", said.join(" "))
+                .toned(NoteTone::Info)
+                .offering([undo]),
+        );
     }
 
     /// The work the action lost (what a paste, duplicate, macro or copy of pages left unbound, what a tube could not

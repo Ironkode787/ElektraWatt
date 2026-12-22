@@ -239,8 +239,8 @@ make room: it moves, upright, to the other side of its symbol, above or below wh
 below its symbol, and stays where it is when none of these is free. It never moves onto its own symbol; where a symbol
 turned by a half turn and a neighbour's tag or body meet, the tag moves off the body and takes no place on a body.
 
-**A text stands where it stood** (specified; not built). An edit elsewhere on the page moves no text of a symbol: a symbol, a wire or a text
-that joins the page gives way to the texts that stand there. A symbol's text changes its place when the symbol is
+**A text stands where it stood.** An edit elsewhere on the page moves no text of a symbol: a symbol, a wire or a text
+that joins the page gives way to the texts that stand there. A symbol's text changes its place when its symbol is
 turned, mirrored or drawn by another symbol, when something is set on the text (it steps aside to a clear place, with
 its block), when what stood at its symbol's own place for it leaves, or by a person's hand. The rules, and what the
 representation keeps for them (`kept_texts`), are in [06a](06a-texts-window.md) §5.5.

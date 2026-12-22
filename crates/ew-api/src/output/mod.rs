@@ -207,6 +207,7 @@ pub use ew_scene::forms::SheetMap;
 pub use ew_scene::page::SlotTextBox;
 pub use ew_scene::panel::LabelShow;
 pub(crate) use held_texts::WindowTexts;
+pub use held_texts::texts_stepped_aside;
 pub use natures::Natures;
 pub use navigators::{
     AIR_LACK, Drawable, EARTH_CONNECTION, FIX_ALL, HighlightTarget, LibraryCopyDetail, MacroDetail,

@@ -445,7 +445,7 @@ third only when it holds a text:
 | `Representation.kept_texts: [{slot, rect}]` | the box each named text of the symbol stood in when an edit elsewhere would have moved it, relative to the representation's position, along the page's axes; keyed by slot, sorted | every text without a set place is placed by the text placer |
 
 All three are additive (ADR-0011 amendment 6: an optional member without cascade semantics), so a project without them
-opens and saves unchanged. `kept_texts` (specified; not built) is the program's: Properties and the field list do not show it, `fields.set`
+opens and saves unchanged. `kept_texts` is the program's: Properties and the field list do not show it, `fields.set`
 does not write it, and only the step of §5.5 rule 2 and the normaliser of its rule 4 change it. A text that belongs to
 no symbol's slot has no member (§5.5), nor have trunks or the kind of a page.
 

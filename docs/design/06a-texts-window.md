@@ -174,7 +174,6 @@ A symbol's text has **one place, the one it stands at on the page**, and that pl
 own symbol is drawn another way (rule 4), the edit sets something on it (rule 5), what kept it from its symbol's own
 place leaves (rule 6), or a person takes it (rule 7). A change elsewhere on the page is none of them. The rules speak
 of the place where a text *stood*, so a person never has to know which of the three kinds of rule 1 a text is.
-*State of the code:* specified; not built: until it is, every text without a set place is free.
 
 1. **Free, kept, set.** A *free* text has nothing stored: §5.2 and §5.3 place it. A *kept* text has the place the
    program holds it at: the box it stood in, relative to its symbol's position, along the page's axes
@@ -193,25 +192,30 @@ of the place where a text *stood*, so a person never has to know which of the th
    takes the place its row's kept texts have (the row rule), where that is clear.
 3. **Words that change stay at their symbol.** A text whose words grow or shrink (a renumbered tag, a contact list, the
    other language) keeps the edge that faces its symbol: left of the body its right edge, right of it its left edge,
-   over or under it its alignment; its top stays, over the body its bottom. A block grows and shrinks as one text
-   does: a line that comes takes its place in the block's order and the lines after it move by a line, where that is
-   clear; else the lines stay and the new one takes a place of its own (§5.2). A box is stored, and not a point, for
-   this rule.
-4. **A symbol drawn another way has its texts placed anew:** turned, mirrored, another variant or symbol, its drawing
-   changed in Parts, a drawn box's outline changed, the page's grid changed, and a symbol that is new on its page
-   (pasted, duplicated, from a macro, moved to another page). Its kept places go, in every program that makes the edit
-   (normaliser `kept_texts`, [06](06-commands-connecting.md) §3.2). A page made by the edit itself (a copy of pages, a
-   page macro) keeps them, so the copy looks like its source. A symbol moved on its page takes its texts along as they
-   stand to it.
+   over or under it its alignment; its top stays, over the body its bottom. A block at its symbol's own place keeps to
+   that place, whose alignment says how it grows, as long as nothing new covers it there. A block grows and shrinks as
+   one text does: a line that comes stands at its author's distance from its neighbour, where that is clear; else it
+   takes its place in the block's order and the lines after it move by a line, where that is clear; else the lines stay
+   and the new one takes a place of its own (§5.2). Where a line goes, the lines after it close up, no nearer than their
+   author's distance; a line dragged out of the block closes nothing. A box is stored, and not a point, for this rule.
+4. **A symbol drawn another way has its texts placed anew:** turned, mirrored, another variant or symbol, another set
+   of texts, its drawing changed in Parts, a drawn box's outline changed, the page's grid changed, and a symbol that is
+   new on its page (pasted, duplicated, from a macro, moved to another page). Its kept places go, in every program that
+   makes the edit (normaliser `kept_texts`, [06](06-commands-connecting.md) §3.2). A page made by the edit itself (a copy
+   of pages, a page macro, symbols moved to a new page) keeps them, so the copy looks like its source. A symbol moved on
+   its page takes its texts along as they stand to it.
 5. **A covered text steps aside.** Where the edit sets something on a text that stood clear of it (a wire through it, a
    body, a set text or a caption on it, the area's edge past it, a symbol so near that the text reads as that one's),
    the text goes with its block to the first *clear* place of its list, its symbol's own place first, and is kept
-   there. It never goes onto another text, so no second text moves for it. With no clear place it stays, and the
-   checks name it (EW-CORE-070, -075, -076). What covered a text before the edit is no cause: the page is as the
-   person left it.
+   there. It never goes onto another text, a cable mark's and a strip's included, so no second text moves for it; only a
+   wire's number slides along its wire. With no clear place it stays, and the checks name it (EW-CORE-070, -075, -076).
+   What covered a text before the edit is no cause: the page is as the person left it. Over a text that did not move a
+   wire is the same one where it runs along its old line, so a wire split by a node covers nothing new, and one drawn
+   over the text another way is set on it anew.
 6. **A text goes back to its symbol's own place** when the edit takes away what stood there: the thing is deleted or
    moved off, or the symbol is moved off it. It is judged with every other text where it stands, so one going back
-   never sends another. A text whose own place was clear already is not sent there, and a drag of another text sends
+   never sends another: a text the program itself moves in the edit has not left. In a row only the text whose own place
+   was blocked goes back. A text whose own place was clear already is not sent there, and a drag of another text sends
    none. Without this rule each symbol set down and adjusted would leave its neighbours' texts pushed out for good.
 7. **The person's hand.** A drag moves the text taken and no other: its block's other lines stay. A text set down on
    another makes that one step aside (rule 5). *Put the text back* takes the place, the angle and the kept place from
@@ -225,10 +229,13 @@ of the place where a text *stood*, so a person never has to know which of the th
    several commands is compared command by command. The **window** does this, with its headless twin; `ew` does not,
    nor do the scripts and imports it runs, because a page made by a program is laid out from its records whatever the
    order of its lines. `ew` obeys the kept places it finds, and the window's next edit starts from the page as it
-   prints then.
+   prints then. The sample project is made without the step too ([18](18-tests-ci.md) §3.10). Where a preview has gone
+   stale, its command is run again: the kept places are judged on the page as it is then.
 9. **It is said where it is not seen.** When a text of a symbol the edit did not touch steps aside (rule 5), the edit's
-   outcome says so: "Moved the texts of -201B5 to a free place: something now stands where they stood." For the edit's
-   own symbols and wires nothing is said.
+   outcome says so, and the window shows it in a toast whatever the edit was: "Moved the texts of -201B5 to a free
+   place: something now stands where they stood." Several symbols are counted after the first in page order ("-201B5 and
+   2 more symbols"). For the edit's own symbols nothing is said: those it changes, those of the functions and devices it
+   changes, and those at the ends of its wires.
 10. **One reader.** `settle_labels` reads the kept place and puts the text there; the canvas, the PDF, `measure` with
     its checks, `ew layout` and the router read its answer and never the stored list. A kept text at its symbol's own
     place counts as standing there (its rank is 0). A plan is judged by the page that will be drawn: in the window its

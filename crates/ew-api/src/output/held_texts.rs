@@ -92,6 +92,12 @@ impl HoldTexts for WindowTexts {
     }
 }
 
+/// Whether `notice` says that texts of a symbol the edit did not touch stepped aside (§5.5 rule 9): a front end says it
+/// after any edit, whatever else it says of that edit.
+pub fn texts_stepped_aside(notice: &Text) -> bool {
+    notice.key().starts_with("texts-stepped-aside")
+}
+
 /// The symbols the edit itself is about: those it changes, those of the functions and the devices it changes, and those
 /// at the ends of its wires.
 fn own_symbols(before: &Q, after: &Q, ops: &[Op]) -> BTreeSet<Id<Representation>> {

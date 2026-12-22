@@ -1161,7 +1161,7 @@ impl Area<State> {
         ))
     }
 
-    /// The selected symbols with a text moved or turned by an override.
+    /// The selected symbols with a text moved or turned by an override, or held at a place the program keeps for it.
     pub(crate) fn selected_reps_with_moved_texts(&self) -> Vec<Uuid> {
         let Some(canvas) = self.canvas() else {
             return Vec::new();
@@ -1170,7 +1170,7 @@ impl Area<State> {
         let mut out: Vec<Uuid> = crate::tools::transform::selected_reps(&self.tools.selection, page)
             .into_iter()
             .map(|e| e.0)
-            .filter(|r| page.texts.iter().any(|t| t.rep == *r && t.moved))
+            .filter(|r| page.texts.iter().any(|t| t.rep == *r && (t.moved || t.kept)))
             .collect();
         out.dedup();
         out
@@ -1208,7 +1208,7 @@ impl Area<State> {
     }
 
     /// `rep.reset_texts` (Put the text back in the canvas context menu over a text or a symbol): `rep.texts_reset` of the
-    /// selected symbols whose texts were moved or turned.
+    /// selected symbols whose texts were moved or turned, or are kept at a place.
     pub(crate) fn act_rep_reset_texts(&mut self) -> Outcome {
         let reps = self.selected_reps_with_moved_texts();
         if reps.is_empty() {

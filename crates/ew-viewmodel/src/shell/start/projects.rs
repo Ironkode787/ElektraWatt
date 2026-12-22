@@ -583,6 +583,7 @@ impl Area<State> {
                 batch,
                 ew_api::SessionOptions {
                     ids: self.new_ids(),
+                    hold_texts: self.hold_texts,
                     ..ew_api::SessionOptions::default()
                 },
             ),
@@ -1342,6 +1343,7 @@ impl Area<State> {
                 .filter_map(|e| e.split_once('/'))
                 .filter_map(|(l, i)| Some((l.parse().ok()?, i.parse().ok()?)))
                 .collect(),
+            hold_texts: self.hold_texts,
             ..SessionOptions::default()
         }
     }

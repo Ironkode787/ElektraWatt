@@ -67,6 +67,7 @@ fn make(tmp: &Tmp) -> PathBuf {
     }
     let mut shell = tmp.empty_shell(Mode::Headless);
     shell.set_id_source_for_tests(Some(counting));
+    shell.set_hold_texts_for_tests(false);
     let mut lines = Vec::new();
     script::run(&mut shell, &mut NoExtension, &steps, false, &mut |l| {
         lines.push(l.to_owned());

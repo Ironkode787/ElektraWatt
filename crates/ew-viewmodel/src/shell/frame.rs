@@ -120,6 +120,9 @@ pub struct Frame {
     /// The source of new record IDs for the sessions the shell opens or creates: `None` (the system clock and OS
     /// entropy) except in a test that replays one script under different IDs (a debug build's).
     pub(in crate::shell) id_source: Option<fn() -> Box<dyn IdSource + Send>>,
+    /// Whether the sessions the shell opens or creates hold a page's texts where they stand (doc 06a §5.5): always, but
+    /// for the test that makes the sample project (a debug build's).
+    pub(in crate::shell) hold_texts: bool,
     /// The tape of a session record's new IDs (doc 16 §3.11): the window's while it records, the visual runner's.
     pub(in crate::shell) id_tape: Option<ew_api::IdTape>,
     /// Today's date (`YYYY-MM-DD`) as the window last read it before an action; `None` headless. The shell never reads
@@ -431,6 +434,14 @@ impl Frame {
     #[cfg(debug_assertions)]
     pub fn set_id_source_for_tests(&mut self, make: Option<IdSourceFactory>) {
         self.id_source = make;
+    }
+
+    /// Whether every session the shell opens or creates from now on holds a page's texts where they stand (a debug
+    /// build only). The sample project is made without: like any page a program makes, its texts are laid out from its
+    /// records and not from the order of its script (doc 06a §5.5 rule 8).
+    #[cfg(debug_assertions)]
+    pub fn set_hold_texts_for_tests(&mut self, hold: bool) {
+        self.hold_texts = hold;
     }
 
     /// The tape of a session record's new IDs (doc 16 §3.11) for every session the shell opens or creates from now

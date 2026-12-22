@@ -1195,6 +1195,7 @@ impl ShellModel {
                 clip: crate::clipboard::ClipboardState::default(),
                 aliases: std::cell::RefCell::new(crate::alias::AliasTable::new()),
                 id_source: None,
+                hold_texts: true,
                 id_tape: None,
                 today: None,
                 jobs: crate::jobs::JobsState::default(),
@@ -1398,6 +1399,7 @@ impl ShellModel {
         self.lens_mut::<schematic::State>().after_commit();
         // Draw sensor…'s next sensor on the pointer once the one before it is placed.
         self.lens_mut::<fluid::State>().next_sensor();
+        self.say_aside();
         // The work the action lost, last: its toast stands above what the action made.
         self.say_lost();
         // A finished text edit returns to Select, the selection kept.

@@ -545,6 +545,15 @@ impl NotificationLog {
         serial
     }
 
+    /// Adds `note` beneath the toasts the action on hand said: what it did besides, never read before what it made.
+    pub(crate) fn push_beneath(&mut self, note: Note) {
+        let from = self.action_from.unwrap_or(u64::MAX);
+        let serial = self.push(note);
+        self.visible.retain(|s| *s != serial);
+        let at = self.visible.iter().position(|s| *s > from);
+        self.visible.insert(at.unwrap_or(self.visible.len()), serial);
+    }
+
     /// Marks the start of an action: the toasts it says until [`Self::end_action`] are its own
     /// ([`Self::said_in_action`], [`Self::push`]). An action run inside another is part of it. Returns what
     /// [`Self::end_action`] restores.
