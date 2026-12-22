@@ -1595,6 +1595,8 @@ impl crate::Session {
         let Some(space) = q.table::<Enclosure>().get(surf.enclosure).map(|e| e.space) else {
             return diag;
         };
+        diag.cabinet = (q.table::<LayoutSpace>().get(space))
+            .map_or_else(String::new, |s| ew_derive::layout::location_text(&q, s.location));
         let glands = q.get::<ew_derive::layout::CableGlands>(space);
         let mut seen_cables: std::collections::BTreeSet<Id<Device>> = std::collections::BTreeSet::new();
         for g in glands.iter() {
@@ -1610,6 +1612,9 @@ impl crate::Session {
                 }
                 Err(ew_derive::layout::NoGland::NoneSeals { od }) => {
                     diag.none_seals.push((g.cable.as_uuid(), i128::from(od.0)));
+                }
+                Err(ew_derive::layout::NoGland::PreAssembled) => {
+                    diag.pre_assembled.push(g.cable.as_uuid());
                 }
             }
         }
@@ -1717,6 +1722,10 @@ pub struct GlandDiagnostics {
     /// Cables leaving this cabinet whose outer diameter no workshop-stock gland seals (`NoGland::NoneSeals { od }`),
     /// each with that diameter in nanometres.
     pub none_seals: Vec<(Uuid, i128)>,
+    /// Cables leaving this cabinet that are pre-assembled, for which none is asked (`NoGland::PreAssembled`).
+    pub pre_assembled: Vec<Uuid>,
+    /// The cabinet as its location prints (`+CAB`).
+    pub cabinet: String,
     /// Cables leaving this cabinet whose gland is already placed on a surface.
     pub already_placed: Vec<Uuid>,
     /// Cables of the project that leave no cabinet of this one's location: those between other locations, those that

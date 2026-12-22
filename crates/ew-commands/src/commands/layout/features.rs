@@ -375,6 +375,9 @@ impl Command for PlaceGlands {
             if g.placed.is_some() {
                 return tx.reject(text!("refusal-layout-gland-placed", tag));
             }
+            if g.part == Err(ew_derive::layout::NoGland::PreAssembled) {
+                return tx.reject(text!("refusal-layout-gland-pre-assembled", tag));
+            }
             let Some(section) = g
                 .part
                 .as_ref()

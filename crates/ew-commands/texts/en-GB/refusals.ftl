@@ -936,6 +936,7 @@ refusal-layout-gland-stays = { $p0 } has no end outside the cabinet, so it needs
 refusal-layout-gland-placed = The gland of { $p0 } is placed already.
 refusal-layout-gland-twice = { $p0 } is named twice: a cable has one gland in each cabinet it leaves.
 refusal-layout-gland-unknown = The gland of { $p0 } is not known: give its cable part an outer diameter, or choose its gland in its Properties.
+refusal-layout-gland-pre-assembled = { $p0 } is pre-assembled, so no gland is asked for it: choose its gland in its Properties where it takes its own, then place it.
 refusal-layout-enclosure-turn = an enclosure's pose is a translation at this version; give it without a turn
 refusal-layout-part-copy-missing = part copy { $p0 } is not held by the project
 refusal-layout-part-unused = { $p0 } does not use this part

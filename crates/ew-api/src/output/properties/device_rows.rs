@@ -57,11 +57,14 @@ pub(crate) fn gland_part(q: &Q, g: &ew_derive::layout::CableGland) -> (String, O
         Err(ew_derive::layout::NoGland::NoneSeals { od }) => {
             (String::new(), Some(text!("via-gland-none-seals", mm(*od))))
         }
+        Err(ew_derive::layout::NoGland::PreAssembled) => {
+            (String::new(), Some(text!("via-gland-pre-assembled")))
+        }
     }
 }
 
 /// Why the cable `d` has no gland, in words with what to do (doc 12 §3.9): one that leaves a cabinet without a gland
-/// part (its part gives no outer diameter, or no gland of the stock seals it), one that stays inside its cabinet, one
+/// part (its part gives no outer diameter, no gland of the stock seals it, or it is pre-assembled), one that stays inside its cabinet, one
 /// with an end open or on a device without a location, one with no end in a cabinet. `None` for a cable with its
 /// gland, a device that is no cable, and a project without a cabinet.
 pub(crate) fn no_gland_why(q: &Q, d: Id<Device>) -> Option<crate::Text> {
@@ -76,6 +79,7 @@ pub(crate) fn no_gland_why(q: &Q, d: Id<Device>) -> Option<crate::Text> {
                 tag,
                 crate::output::layout_edit::mm_text(q, i128::from(od.0))
             )),
+            Err(ew_derive::layout::NoGland::PreAssembled) => Some(text!("gland-why-pre-assembled", tag)),
         };
     }
     let spaces = q.table::<ew_schema::LayoutSpace>();

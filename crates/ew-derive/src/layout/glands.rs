@@ -3,7 +3,7 @@
 
 //! The cable glands of a cabinet (doc 12 §3.9): every cable that leaves the cabinet's location gets one gland, the part
 //! its Properties chose or the first gland of the workshop stock whose clamping range holds the cable's outer
-//! diameter; placed, it is a `SurfaceFeature` of the cable. [`cable_outer_diameter`] is the one reader of a cable's
+//! diameter; a pre-assembled cable gets one only where a person chose or placed it; placed, it is a `SurfaceFeature` of the cable. [`cable_outer_diameter`] is the one reader of a cable's
 //! outer diameter.
 
 use std::collections::BTreeMap;
@@ -116,6 +116,10 @@ pub enum NoGland {
         /// Its outer diameter.
         od: Nm,
     },
+    /// It is pre-assembled ([`crate::pre_assembled`]) and none is asked for it: a moulded plug passes no gland, and the
+    /// leads of a machine's sensors come in through an entry they share. One chosen for it, or placed for it already,
+    /// is its gland as any cable's.
+    PreAssembled,
 }
 
 /// The gland of one cable that leaves a cabinet.
@@ -208,13 +212,14 @@ fn cable_glands(q: &Q, space: Id<LayoutSpace>) -> Vec<CableGland> {
             continue;
         };
         let od = cable_part(q, device).and_then(|p| cable_outer_diameter(&p.item));
-        let (part, chosen) = match &device.gland {
-            Some(g) => (Ok(g.clone()), true),
-            None => (propose(q, stock, od), false),
-        };
         // Its gland in this cabinet: a hole made for it on a surface of this space. A cable that leaves two cabinets
         // has a gland in each, and placing one says nothing about the other.
         let placed = placed_by_cable.get(&cable).copied();
+        let (part, chosen) = match &device.gland {
+            Some(g) => (Ok(g.clone()), true),
+            None if placed.is_none() && crate::pre_assembled(q, cable) => (Err(NoGland::PreAssembled), false),
+            None => (propose(q, stock, od), false),
+        };
         out.push(CableGland {
             cable,
             part,

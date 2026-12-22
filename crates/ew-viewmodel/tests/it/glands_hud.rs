@@ -514,3 +514,34 @@ fn a_gland_placed_by_keys_takes_its_centre_typed_on_the_card() {
     );
     s.shutdown();
 }
+
+/// Where every cable that leaves the cabinet is pre-assembled no gland waits, and the bottom's page says why and where
+/// one is chosen (doc 12 §3.9).
+#[test]
+fn the_hud_says_that_pre_assembled_cables_are_asked_no_gland() {
+    let tmp = Tmp::new("glands-pre-assembled");
+    let mut s = tmp.sample_in(Mode::Gui, true, "905");
+    let holes: Vec<String> = (s.panel_tables().expect("905's tables").features.iter())
+        .map(|f| f.id.to_string())
+        .collect();
+    done(&mut s, "select.set", json!({"ids": holes}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    assert!(hud(&s).prompt.ends_with("wait for this bottom"));
+    for tag in ["-101W1", "-103W1", "-104W1"] {
+        done(&mut s, "select.set", json!({"refs": [format!("tag:{tag}")]}));
+        done(
+            &mut s,
+            "props.set",
+            json!({"row": "device/cable.pre_assembled", "value": "true"}),
+        );
+    }
+    done(&mut s, "page.goto", json!({"folio": "905"}));
+    let h = hud(&s);
+    assert_eq!(
+        h.prompt,
+        "The cables that leave +CAB are pre-assembled, so no gland is asked for them: choose one in a cable's \
+         Properties (Gland) where it takes its own."
+    );
+    assert!(h.buttons.is_empty(), "{:?}", h.buttons);
+    s.shutdown();
+}

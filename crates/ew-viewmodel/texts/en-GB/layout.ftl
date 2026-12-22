@@ -483,6 +483,7 @@ reason-glands-none-seals = { $p0 ->
        *[other] { $p0 } cables leaving this cabinet have an outer diameter that no workshop-stock gland seals.
     }
 reason-glands-location-mismatch = All cables in the project stay inside one location or have unwired ends; none leaves this cabinet.
+reason-glands-pre-assembled = The cables that leave { $p0 } are pre-assembled, so no gland is asked for them: choose one in a cable's Properties (Gland) where it takes its own.
 reason-glands-already-placed = All cable glands of this cabinet are already placed.
 gland-note-new-gland = New cable gland…
 surface-chooser-title-of = Which surface of { $p0 }?

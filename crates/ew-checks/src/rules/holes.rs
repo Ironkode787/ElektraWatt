@@ -362,7 +362,8 @@ pub const CABLE_GLAND: RuleMeta = RuleMeta {
 
 /// EW-LAY-018: a cable that leaves a cabinet whose gland is not placed (form `unplaced`), whose gland is not known
 /// (`no_diameter`: its part gives no outer diameter; `none_seals`: no stock gland seals it), whose placed hole is not
-/// its gland's thread (`differs`), and a hole made for a cable that serves none any more (`no_cable`).
+/// its gland's thread (`differs`), and a hole made for a cable that serves none any more (`no_cable`). A pre-assembled
+/// cable is asked for none; a gland chosen or placed for it is judged as any cable's.
 #[derive(Clone, Copy, Debug)]
 pub struct CableGland;
 
@@ -431,6 +432,8 @@ impl Rule for CableGland {
                         );
                         continue;
                     }
+                    // None is asked for a pre-assembled cable (doc 08 §7.3).
+                    Err(ew_derive::layout::NoGland::PreAssembled) => continue,
                     Ok(p) => ew_derive::layout::gland_section(q, p),
                 };
                 let Some(f) = g.placed.and_then(|id| features.get(id)) else {

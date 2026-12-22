@@ -933,6 +933,7 @@ refusal-layout-gland-stays = { $p0 } heeft geen eind buiten de kast, dus heeft g
 refusal-layout-gland-placed = De wartel van { $p0 } is al geplaatst.
 refusal-layout-gland-twice = { $p0 } staat er twee keer in: een kabel heeft één wartel in elke kast die hij verlaat.
 refusal-layout-gland-unknown = De wartel van { $p0 } is niet bekend: geef zijn kabelartikel een buitendiameter, of kies zijn wartel in zijn eigenschappen.
+refusal-layout-gland-pre-assembled = { $p0 } is voorgemonteerd, dus er wordt geen wartel voor gevraagd: kies zijn wartel in zijn eigenschappen als hij een eigen wartel neemt en plaats die daarna.
 refusal-layout-enclosure-turn = de stand van een kast is in deze versie een verschuiving; geef haar zonder draaiing
 refusal-layout-part-copy-missing = artikelkopie { $p0 } staat niet in het project
 refusal-layout-part-unused = { $p0 } gebruikt dit artikel niet

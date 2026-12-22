@@ -384,7 +384,8 @@ fn field(
 }
 
 /// Why no gland of a cabinet waits to be placed, from its diagnostics on one surface: no cable in the project, a cable
-/// without an outer diameter, one that no gland of the stock seals, or no cable that leaves the cabinet; `None` where a
+/// without an outer diameter, one that no gland of the stock seals, pre-assembled cables alone, or no cable that leaves
+/// the cabinet; `None` where a
 /// gland waits or every one is placed (the refusal and the note say their own words for those).
 /// A cable's diameter is a length of the project, in its mark `of`.
 fn gland_why(diag: &ew_api::output::GlandDiagnostics, of: strings::LengthOf) -> Option<ew_api::Text> {
@@ -406,6 +407,11 @@ fn gland_why(diag: &ew_api::output::GlandDiagnostics, of: strings::LengthOf) -> 
         ))
     } else if !diag.waiting.is_empty() || !diag.already_placed.is_empty() {
         None
+    } else if !diag.pre_assembled.is_empty() {
+        Some(strings::keyed(
+            key!("reason-glands-pre-assembled"),
+            vec![diag.cabinet.clone().into()],
+        ))
     } else if !diag.location_mismatch.is_empty() {
         Some(key!("reason-glands-location-mismatch").into())
     } else {

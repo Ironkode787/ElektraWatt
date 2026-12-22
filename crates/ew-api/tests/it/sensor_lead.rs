@@ -262,3 +262,79 @@ fn lead_straight_to_a_card(base: Session) {
     let cable = lead_of(&mut s, b1);
     assert_eq!(ew_derive::lead_device(&s.query(), cable), Some(b1));
 }
+
+/// The surface of `kind` of the cabinet.
+fn surface(s: &Session, kind: ew_schema::SurfaceKind) -> ew_ids::Uuid {
+    let q = s.query();
+    (q.table::<ew_schema::MountingSurface>().iter())
+        .find(|(_, m)| m.kind == kind)
+        .map(|(id, _)| id.as_uuid())
+        .expect("the surface")
+}
+
+/// The messages of the findings of `rule` that name `text`, in English.
+fn findings(s: &Session, rule: &str, text: &str) -> Vec<String> {
+    s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
+        .findings
+        .iter()
+        .filter(|f| f.rule == rule)
+        .map(|f| ew_checks::render(f, "en-GB"))
+        .filter(|t| t.contains(text))
+        .collect()
+}
+
+/// Rule 4 of doc 08 §7.3 (doc 12 §3.9): a cable from the reel to a sensor asks a gland where it leaves the cabinet;
+/// ticked it asks none, waits nowhere and says so; a gland chosen in its Gland row waits, is counted and checked as any
+/// cable's; one placed for it stays its gland after the choice is taken back.
+#[test]
+fn no_gland_is_asked_for_a_lead_unless_one_is_chosen() {
+    let (mut s, [b1, _]) = sample();
+    let cable = cable_of(&mut s, b1, 2_000_000_000);
+    let name = tag(&s, cable);
+    let bottom = surface(&s, ew_schema::SurfaceKind::Bottom);
+    assert_eq!(findings(&s, "EW-LAY-018", &name).len(), 1, "a cable from the reel");
+    set(&mut s, cable, "cable.pre_assembled", json!(true));
+    assert_eq!(findings(&s, "EW-LAY-018", &name), Vec::<String>::new());
+    let diag = s.gland_diagnostics(bottom);
+    assert_eq!((diag.pre_assembled, diag.no_diameter), (vec![cable.as_uuid()], Vec::new()));
+    assert_eq!(diag.cabinet, "+CAB");
+    let why = s.cable_no_gland_why(cable.as_uuid()).expect("why it has none");
+    assert_eq!(
+        why.english(),
+        format!(
+            "{name} is pre-assembled, so no gland is asked for it. Choose one in its Gland row where it takes its own."
+        )
+    );
+    let place = ew_api::AnyCommand {
+        name: "layout.glands_place".into(),
+        params: json!({"surface": bottom.to_string(), "at": [200_000_000, 125_000_000], "cables": [cable.to_string()]}),
+    };
+    assert_eq!(
+        s.execute(&place).expect_err("refused").to_string(),
+        format!(
+            "layout.glands_place: {name} is pre-assembled, so no gland is asked for it: choose its gland in its \
+             Properties where it takes its own, then place it."
+        )
+    );
+    // One chosen: it waits, is counted, and the check asks its place.
+    let gland = (s.query().parts().iter())
+        .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-GLD-M20")
+        .map(|(id, _)| id)
+        .expect("a gland of the project");
+    let glands_of = |s: &Session| {
+        (s.query().get::<ew_derive::DevicePartLines>(cable).iter())
+            .filter(|l| l.source == ew_derive::LineSource::Gland)
+            .count()
+    };
+    assert_eq!(glands_of(&s), 0);
+    set(&mut s, cable, "gland", json!({"copy": gland.to_string()}));
+    assert_eq!(s.waiting_glands(bottom), [cable.as_uuid()]);
+    assert_eq!(glands_of(&s), 1);
+    assert_eq!(findings(&s, "EW-LAY-018", &name).len(), 1);
+    s.execute(&place).expect("placed");
+    assert_eq!(findings(&s, "EW-LAY-018", &name), Vec::<String>::new());
+    // The choice taken back: the hole placed for it still makes it a cable with a gland, checked as any.
+    set(&mut s, cable, "gland", Value::Null);
+    assert!(s.gland_diagnostics(bottom).pre_assembled.is_empty());
+    assert_eq!(findings(&s, "EW-LAY-018", &name).len(), 1);
+}
