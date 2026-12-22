@@ -85,9 +85,9 @@ locale	neutral
 ew	<version>
 column	no	No.	Ident	false
 column	from	From	Tag	false
-column	from_cp	CP	Ident	false
+column	from_cp	CP at From	Ident	false
 column	to	To	Tag	false
-column	to_cp	CP	Ident	false
+column	to_cp	CP at To	Ident	false
 column	potential	Potential	Ident	false
 column	colour	Colour	Colour	false
 column	cross_section	mm²	Qty	false
