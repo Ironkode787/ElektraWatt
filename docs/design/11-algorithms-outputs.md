@@ -109,7 +109,8 @@ while n = queue.pop_front():
 
 **Effective medium of a net:**
 1. the single non-exhaust key;
-2. else, with no non-exhaust key, `Exhaust(k)`;
+2. else, with no non-exhaust key, `Exhaust(k)`; where several media vent into one net (valves on one silencer) that of
+   the first medium by ID: it is exhaust, no mix;
 3. else several reached keys, which is allowed and shown as "mixed" (for example behind a shuttle valve).
 
 Two different **direct** keys in one net is EW-FL-005.

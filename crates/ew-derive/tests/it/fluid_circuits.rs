@@ -397,6 +397,32 @@ fn a_regulator_regulates_a_defined_outlet_replaces_it_and_a_shuttle_mixes() {
     assert!(props.mixed && props.od.is_none(), "{props:?}");
 }
 
+/// Doc 11 §5.3, §5.4: the exhausts of two valves with a medium each, joined to one silencer, carry exhaust and no mix, and
+/// their tube has the values of the first medium.
+#[test]
+fn an_exhaust_that_two_media_share_is_exhaust() {
+    const V_2: u128 = 0x924;
+    let mut fx = base();
+    dev(&mut fx, SRC, "AS", 1, ONE);
+    dev(&mut fx, SRC_2, "AS", 2, ONE);
+    dev(&mut fx, V, "Q", 1, VALVE);
+    dev(&mut fx, V_2, "Q", 2, VALVE);
+    define(&mut fx, 0xc00, at(SRC, 0), AIR);
+    define(&mut fx, 0xc01, at(SRC_2, 0), AIR_2);
+    line(&mut fx, 0xb00, at(SRC, 0), at(V, 0), json!({}));
+    line(&mut fx, 0xb01, at(SRC_2, 0), at(V_2, 0), json!({}));
+    line(&mut fx, 0xb02, at(V, 2), at(V_2, 2), json!({}));
+    let m = fx.build();
+    let q = Q::new(&m);
+    let shared: Vec<MediumKey> = keys(&q, key(V, 2)).into_iter().map(|(k, _)| k).collect();
+    assert_eq!(shared, [MediumKey::Exhaust(id(AIR)), MediumKey::Exhaust(id(AIR_2))]);
+    let net = node_net(&q, key(V, 2)).expect("a net");
+    let effective = q.get::<MediumZones>(()).effective(net);
+    assert_eq!(effective, Effective::One(MediumKey::Exhaust(id(AIR))));
+    let props = q.get::<TubePropsOf>(id(0xb02));
+    assert!(!props.mixed && props.od.is_some(), "{props:?}");
+}
+
 /// Doc 11 §5.4: each tube value comes from the highest level that sets it: the project's default tube (1), the
 /// medium's (2), the tube part's data (3) and the line's override (4), each with its source.
 #[test]

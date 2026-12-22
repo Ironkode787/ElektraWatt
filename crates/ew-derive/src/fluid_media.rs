@@ -127,7 +127,7 @@ pub enum MediumOrigin {
 pub enum Effective {
     /// No medium reaches it.
     None,
-    /// The single non-exhaust key, else the exhaust key.
+    /// The single non-exhaust key, else the exhaust key: where several media vent there, the first medium's.
     One(MediumKey),
     /// Several keys reach it (behind a shuttle valve): allowed, shown as "mixed".
     Mixed,
@@ -171,10 +171,9 @@ impl MediumZonesV {
     pub fn effective(&self, net: NetId) -> Effective {
         let keys: BTreeSet<&MediumKey> = self.keys(net).map(|(k, _)| k).collect();
         let live: Vec<&MediumKey> = keys.iter().copied().filter(|k| !k.is_exhaust()).collect();
-        match (live.as_slice(), keys.len()) {
-            ([one], _) => Effective::One((*one).clone()),
-            ([], 0) => Effective::None,
-            ([], 1) => Effective::One((*keys.iter().next().expect("one key")).clone()),
+        match live.as_slice() {
+            [one] => Effective::One((*one).clone()),
+            [] => (keys.first()).map_or(Effective::None, |k| Effective::One((*k).clone())),
             _ => Effective::Mixed,
         }
     }
