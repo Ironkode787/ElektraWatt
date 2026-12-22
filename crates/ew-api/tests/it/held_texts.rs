@@ -462,3 +462,34 @@ fn putting_every_text_back_places_the_page_anew() {
     assert_eq!(kept(&s), 0);
     assert!(texts(&s, "101") == texts(&loose, "101"));
 }
+
+/// A symbol that comes from another page is a newcomer (rules 2 and 4): where Move to page finds it a clear place no text
+/// of the page moves for it, nothing is said and its own texts lie on nothing; on a page without one, a text that steps
+/// aside for it is said.
+#[test]
+fn a_symbol_from_another_page_moves_no_text_there() {
+    let mut s = sample(true);
+    let faults = |s: &Session, folio: &str| s.layout_report(Some(folio)).expect("the page")[0].faults;
+    let mut landed = 0;
+    for (from, to) in [("102", "104"), ("104", "102"), ("103", "102")] {
+        let (before, was) = (texts(&s, to), faults(&s, to));
+        let page = s.page_tables(from).expect("a drawn page");
+        for rep in (page.reps.iter()).filter(|r| r.device.is_some()).map(|r| r.id) {
+            let placed = crate::landing_fences::onto(&mut s, Id::from_uuid(rep), to);
+            let Some((cmd, landing)) = placed else { continue };
+            // A symbol whose wires cannot be kept is refused in words.
+            let Ok(r) = s.execute(&cmd) else { continue };
+            let gone = moved(&before, &texts(&s, to), &BTreeSet::new());
+            if landing.clear {
+                landed += 1;
+                assert_eq!(gone, Vec::new(), "{from} to {to}, {rep}");
+                assert!(!stepped_aside(&r), "{from} to {to}, {rep}: {:?}", r.outcome.notices);
+                assert_eq!(faults(&s, to), was, "{from} to {to}, {rep}");
+            } else {
+                assert!(gone.is_empty() || stepped_aside(&r), "{from} to {to}, {rep}");
+            }
+            s.undo(&Origin::Gui).expect("undo");
+        }
+    }
+    assert!(landed > 5, "{landed}");
+}

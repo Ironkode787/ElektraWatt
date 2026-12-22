@@ -33,7 +33,13 @@ fn lamp(s: &Session) -> (Id<Representation>, Pt2) {
 
 /// The move of the lamp to page 104, where [`Session::landing`] puts it.
 fn to_104(s: &mut Session) -> Option<(MoveReps, Landing)> {
-    // The forms of the project's own interruption points, for the wires to what stays on page 102.
+    let rep = lamp(s).0;
+    onto(s, rep, "104")
+}
+
+/// The move of the symbol `rep` to page `folio` as the window makes it, where [`Session::landing`] puts it.
+pub(crate) fn onto(s: &mut Session, rep: Id<Representation>, folio: &str) -> Option<(MoveReps, Landing)> {
+    // The forms of the project's own interruption points, for the wires to what stays behind.
     let q = s.query();
     let form = |way: IpDirection| {
         (q.reps().iter())
@@ -47,9 +53,9 @@ fn to_104(s: &mut Session) -> Option<(MoveReps, Landing)> {
     };
     let (source, target) = (form(IpDirection::Source), form(IpDirection::Target));
     let mut cmd = MoveReps {
-        reps: vec![lamp(s).0],
+        reps: vec![rep],
         delta: Pt2::ORIGIN,
-        page: Some(page(s, "104")),
+        page: Some(page(s, folio)),
         steps: None,
         items: Vec::new(),
         routes: Vec::new(),
