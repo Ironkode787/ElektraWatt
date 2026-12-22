@@ -171,7 +171,7 @@ pub use ip::{IpInfoOf, IpPairing, IpPairingQ};
 // Page items and structure boxes, derived.
 pub use items::{
     BINDABLE, CableMark, IpStructure, PageWireNumbers, RepStructureBox, SYMBOL_BINDABLE, bound_text,
-    box_caption, box_keeps, cable_mark, cable_size_text, connection_marker, connection_number,
+    box_caption, box_keeps, cable_mark, cable_type, connection_marker, connection_number,
     connection_wire, effective_marker_text, free_text, group_marker, grouped_connections, live_connections,
     marker_mode, outline_area2, outline_contains, shows_marker, strips_named_on,
 };
@@ -232,8 +232,9 @@ pub use pages::{
     print_language, printed_tag, printed_text, section_ranks, text_in,
 };
 pub use part_text::{
-    coil_voltage, cores_text, main_part, manufacturer_copy, manufacturer_name, part_confidence,
-    part_contacts, part_data_text, part_values, printed_number, printed_part, tech_data_text, tech_value,
+    cable_type_text, coil_voltage, main_part, manufacturer_copy, manufacturer_name, part_confidence,
+    part_contacts, part_data_text, part_name, part_values, printed_number, printed_part, tech_data_text,
+    tech_value,
 };
 pub use pattern::{PatternError, expand_pattern};
 pub use plc::{

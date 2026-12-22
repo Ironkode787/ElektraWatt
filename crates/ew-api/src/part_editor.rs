@@ -430,6 +430,14 @@ impl PartSheet {
             .map_or("", |(_, v)| v.as_str())
     }
 
+    /// What the part is called as typed so far ([`ew_derive::part_name`]): its type designation, else its number; `None`
+    /// before either is.
+    pub fn name(&self) -> Option<&str> {
+        (["type_designation", "part_number"].into_iter())
+            .map(|f| self.text(f).trim())
+            .find(|t| !t.is_empty() && *t != ew_schema::PLACEHOLDER_PART_NUMBER)
+    }
+
     /// The message of a field, if it does not parse.
     pub fn message(&self, field: &str) -> Option<&DraftMessage> {
         self.messages.iter().find(|m| m.field == field)

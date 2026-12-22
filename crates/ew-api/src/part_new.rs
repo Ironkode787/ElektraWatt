@@ -323,10 +323,16 @@ impl Session {
             if draft.new
                 && draft.text("description").trim().is_empty()
                 // Stored: one form in every language, with the point.
-                && let Some(reads) = draft.cable.preview(false)
+                && let Some(reads) = draft.cable.preview(false, draft.name())
             {
+                // A cable called by its series already names it.
                 let series = draft.text("type_designation").trim();
-                p.description.set_neutral(format!("{series} {reads}").trim());
+                let said = if reads.starts_with(&format!("{series} \u{b7}")) {
+                    reads
+                } else {
+                    format!("{series} {reads}")
+                };
+                p.description.set_neutral(said.trim());
             }
         }
         // A plug (an accessory with a bus interface) is no device drawn by its port: it has no template. A part with

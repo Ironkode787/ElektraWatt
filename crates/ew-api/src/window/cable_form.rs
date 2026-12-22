@@ -6,7 +6,7 @@
 //! - **The type** is what a person writes: `3G1.5` (three cores, the last green-yellow), `4x0.75` (no green-yellow),
 //!   `2 x 1,5 mm²`, `2X AWG20`, `4G 250 kcmil` (the cross-section read as Properties reads one), or a cable part's
 //!   number ([`Session::layout_part_offers`]). The form shows a cable's type in the one wording of
-//!   [`ew_derive::cores_text`], and reads it back as the cable's own cores. A written type's cores follow the
+//!   [`ew_derive::cable_type_text`], and reads it back as the cable's own cores. A written type's cores follow the
 //!   harmonised colours of HD 308 S2 up to five cores (`2x`: BN BU; `3x`: BN BK GY; `4x`: BU BN BK GY; `2G`: BN
 //!   GNYE; `3G`: BN BU GNYE; `4G`: BN BK GY GNYE; `5G`: BN BK GY BU GNYE), and are numbered black cores beyond, the
 //!   green-yellow last; each core takes the written cross-section. A part's cores are the part's, as New cable…
@@ -138,7 +138,7 @@ pub struct CableRefused {
 
 /// The written type `text` (module documentation): its core count, whether it has a green-yellow core and its
 /// cross-section, read as Properties reads one (`1,5`, `1.5 mm²`, `AWG20`, `250 kcmil`); `None` when it is not a type.
-/// It reads back every type [`ew_derive::cores_text`] writes with a cross-section (`3G1.5`, `2X AWG20`).
+/// It reads back every type [`ew_derive::cable_type_text`] writes with a cross-section (`3G1.5`, `2X AWG20`).
 fn written_type(text: &str) -> Option<(usize, bool, Csa)> {
     let (count, pe, size) = written_parts(text)?;
     let csa = crate::output::given_csa(size)?;
@@ -398,9 +398,10 @@ impl Session {
         out
     }
 
-    /// The type of `cable` in writing, from its conductors (`ew_derive::cable_size_text`: `3G1.5`, `4X`).
+    /// The type of `cable` in writing ([`ew_derive::cable_type`]: `3G1.5`; its part's name where its cores share no
+    /// cross-section).
     pub fn cable_type_text(&self, cable: Uuid) -> String {
-        ew_derive::cable_size_text(&self.query(), Id::from_uuid(cable))
+        ew_derive::cable_type(&self.query(), Id::from_uuid(cable))
     }
 
     /// The wires that are cores of `cable`, each with its core, in core order (a core's wires by ID); empty for a
@@ -427,7 +428,8 @@ impl Session {
     /// each wire whose potential says PE, and one of another colour for each other wire (a green-yellow core is never
     /// given to another wire, so a 3G cable takes two wires that are no PE); the closest core count first, then
     /// the cross-section of the size `proposed`, then unshielded, then by number. Each is its number and its words,
-    /// `number · 3G1.5 · BN BU GNYE`, the type as [`ew_derive::cores_text`] words it (`3G AWG18` for another unit).
+    /// `number · 3G1.5 · BN BU GNYE`, the type as [`ew_derive::cable_type_text`] words it (`3G AWG18` for another unit);
+    /// a part whose cores differ in cross-section is called by its name, and its number stands once.
     pub fn cable_parts_for(&self, wires: &[Uuid], proposed: &str) -> Vec<(String, String)> {
         let pe_wires = wires
             .iter()
@@ -438,6 +440,7 @@ impl Session {
         // One read of the offers; each makes its command from itself (each offer read every library again).
         for offer in self.layout_part_offers("cable") {
             let number = offer.number.clone();
+            let name = offer.type_designation.clone();
             let all = super::cable_edit::cable_command(offer).conductors;
             let shielded = all.iter().any(|c| c.shield);
             let cores: Vec<&ConductorSpec> = all.iter().filter(|c| !c.shield).collect();
@@ -458,9 +461,14 @@ impl Session {
                 _ => None,
             };
             // The type as the cable will read it (`3G1.5`, `3G AWG18`).
-            let size = ew_derive::cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())));
+            let kind = ew_derive::cable_type_text(
+                cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())),
+                Some(name.as_deref().unwrap_or(&number)),
+            );
             let names: Vec<&str> = cores.iter().map(|c| c.core.as_str()).collect();
-            let words = format!("{number} \u{b7} {size} \u{b7} {}", names.join(" "));
+            let mut said = vec![number.clone(), kind, names.join(" ")];
+            said.dedup();
+            let words = said.join(" \u{b7} ");
             let off = want.is_none() || want != csa;
             fit.push((cores.len() - wires.len(), off, shielded, number, words));
         }
@@ -546,7 +554,10 @@ impl Session {
                         let green_yellow = |l: &Lead| l.pins.iter().any(|(_, name, _)| name == "GNYE");
                         let pe = lead.as_ref().map_or(pe, green_yellow);
                         let cores = written_cores(wires.len(), pe, csa);
-                        ew_derive::cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())))
+                        ew_derive::cable_type_text(
+                            cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())),
+                            None,
+                        )
                     },
                     |(text, known)| {
                         length = known;

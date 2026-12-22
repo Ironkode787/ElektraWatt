@@ -117,6 +117,8 @@ pub struct LayoutPartOffer {
     pub part: Uuid,
     /// The part number.
     pub number: String,
+    /// The type designation, if it has one.
+    pub type_designation: Option<String>,
     /// The description in the project's language ([`ew_derive::printed_text`]), else English, else its first language.
     pub description: String,
     /// A rail part's profile; a duct part's `W × H` in nm (`mech`), when known.
@@ -1488,6 +1490,7 @@ impl Session {
                 .and_then(|m| Some((i128::from(m.width?.0), i128::from(m.height?.0)))),
             copies,
             sections: c.item.sections.clone(),
+            type_designation: c.item.type_designation.as_ref().map(|t| t.as_str().to_owned()),
             library: c.library_id.as_uuid(),
         };
         // A part is one entry, by the rule every list that offers parts reads (doc 07 §5.8).

@@ -282,7 +282,7 @@ fn project_properties_expose_editable_notice_and_company_name() {
     );
 }
 
-/// The Cable form reads back every type its one wording (`ew_derive::cores_text`) writes (FT-2544): a written type in
+/// The Cable form reads back every type its one wording (`ew_derive::cable_type_text`) writes (FT-2544): a written type in
 /// mm², AWG or kcmil, with a green-yellow core or without, gives cores that word as the text typed; a cable's own type
 /// is its own cores, an AWG cross-section, a foreign colour and a shield kept, and Apply on the form as it opens
 /// changes nothing.
@@ -320,7 +320,10 @@ fn the_cable_form_reads_back_the_type_it_writes() {
     let s = common::session_of(project, records, lib);
     let words = |cores: &[ew_api::window::TypeCore]| {
         let cores: Vec<_> = cores.iter().filter(|c| !c.shield).collect();
-        ew_derive::cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())))
+        ew_derive::cable_type_text(
+            cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())),
+            None,
+        )
     };
     for typed in [
         "3G1.5",

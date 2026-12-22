@@ -1025,6 +1025,68 @@ fn a_mark_names_the_part_of_a_cable_whose_cores_give_no_cross_section() {
     assert_eq!(printed(all, Some("BUS 3")), "BUS 3 3X0.34");
 }
 
+/// Doc 08 §7.2: every place that shows a cable's type words it alike. Cores without a cross-section they share make a
+/// count, not a type, so the form, its list of parts, the part dialog's Data column, its now and then, and the part
+/// editor's preview name the part instead.
+#[test]
+fn every_place_that_shows_a_cable_s_type_names_the_part_its_cores_say_nothing_of() {
+    let (mut s, [b1, _]) = sample();
+    let bus = own_part_with(&mut s, "EW-GEN-CBL-29", "OWN-CBL-BUS", 42, |_| {});
+    let mixed = own_part_with(&mut s, "EW-GEN-CBL-29", "OWN-CBL-MIX", 43, |p| {
+        let cores = [("BN", "0.34"), ("BK", "0.34"), ("BU", "0.75")];
+        p["sections"]["cable_cores"] = (cores.into_iter())
+            .map(|(c, csa)| json!({"core": c, "colour": [c], "csa": csa}))
+            .collect();
+        p["type_designation"] = json!("MIX 3");
+    });
+    let lead = uuids(&wires(&s, b1));
+    // The Cable form's list of parts.
+    let listed = s.cable_parts_for(&lead, "3X0.34");
+    let words = |number: &str| listed.iter().find(|(n, _)| n == number).map(|(_, w)| w.as_str());
+    assert_eq!(words("OWN-CBL-MIX"), Some("OWN-CBL-MIX \u{b7} MIX 3 \u{b7} BN BK BU"));
+    // The form on a cable of the part, whose type reads back as the cable's own cores.
+    let cable = lead_of(&mut s, b1);
+    run_cmd(
+        &mut s,
+        "part.assign",
+        json!({"devices": [cable.to_string()], "part": bus.to_string(), "mode": "replace"}),
+    );
+    let form = s.cable_form(&lead);
+    assert_eq!(form.type_text, "OWN-CBL-BUS");
+    let unchanged = s
+        .cable_apply(form.cable, None, &form.type_text, &form.rows, None, None)
+        .expect("applies");
+    assert!(unchanged.is_none(), "{unchanged:?}");
+    // The Data column, and the value now and then of a replacement.
+    let offers = s.part_offers(&ew_api::PartOfferQuery {
+        kinds: vec!["cable".to_owned()],
+        ..Default::default()
+    });
+    let data = |number: &str| offers.iter().find(|o| o.part_number == number).map(|o| o.data.as_str());
+    assert_eq!(data("OWN-CBL-BUS"), Some("OWN-CBL-BUS"));
+    assert_eq!(data("OWN-CBL-MIX"), Some("MIX 3"));
+    let target = ew_api::PartTarget::Devices {
+        devices: vec![cable.as_uuid()],
+        mode: ew_api::AssignMode::Replace {
+            from: bus.as_uuid(),
+            added: None,
+        },
+    };
+    let pick = ew_api::PartPick::Held(mixed.as_uuid());
+    let plan = s
+        .replace_plan(&target, &pick, false, &Default::default())
+        .expect("a plan");
+    let value = plan.values.iter().find(|v| v.field == "data").expect("the type");
+    assert_eq!((value.now.as_str(), value.then.as_str()), ("OWN-CBL-BUS", "MIX 3"));
+    // The part editor's preview, and the description a new part takes from it.
+    let mut d = s.part_draft(bus.as_uuid()).expect("its sheet");
+    let reads = |d: &ew_api::PartSheet| d.cable.preview(true, d.name()).expect("it reads");
+    assert!(reads(&d).starts_with("OWN-CBL-BUS \u{b7} "), "{}", reads(&d));
+    s.set_draft_field(&mut d, "type_designation", "BUS 1.5")
+        .expect("a type");
+    assert!(reads(&d).starts_with("BUS 1.5 \u{b7} "), "{}", reads(&d));
+}
+
 /// Doc 08 §7.2 on a cable marked in two places on its page: the sample's motor cable -103W1, its phases on one line and
 /// GNYE and SHIELD on another, prints the name of every core and its type once.
 #[test]

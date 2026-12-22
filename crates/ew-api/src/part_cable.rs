@@ -257,20 +257,22 @@ impl CableRows {
         }
     }
 
-    /// The cable as it will read (`3G1.5 · BN BU GNYE`): the type as [`ew_derive::cores_text`] words it, with a decimal
-    /// comma where `comma` (a window that writes one: `3G1,5`), then the cores' designations; `None` while the count or
-    /// the cross-section does not parse.
-    pub fn preview(&self, comma: bool) -> Option<String> {
+    /// The cable as it will read (`3G1.5 · BN BU GNYE`): the type as [`ew_derive::cable_type_text`] words it, with
+    /// a decimal comma in its cross-section where `comma` (a window that writes one: `3G1,5`), then the cores'
+    /// designations; `named` is what its part is called ([`crate::PartSheet::name`]), which a bus cable's cores without a
+    /// cross-section read as. `None` while the count or the cross-section does not parse.
+    pub fn preview(&self, comma: bool, named: Option<&str>) -> Option<String> {
         let cores = self.cores_of(&self.marking);
         if cores.is_empty() {
             return None;
         }
-        let mut size = ew_derive::cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())));
-        if comma {
-            size = ew_l10n::render::decimal_with_comma(&size);
+        let mut kind =
+            ew_derive::cable_type_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())), named);
+        if comma && named != Some(kind.as_str()) {
+            kind = ew_l10n::render::decimal_with_comma(&kind);
         }
         let names: Vec<&str> = cores.iter().map(|c| c.core.as_str()).collect();
-        Some(format!("{size} \u{b7} {}", names.join(" ")))
+        Some(format!("{kind} \u{b7} {}", names.join(" ")))
     }
 }
 
@@ -605,11 +607,20 @@ mod tests {
     #[test]
     fn each_marking_gives_its_cores_and_reads_as_the_cable() {
         let mut rows = CableRows::new_cable();
-        assert_eq!(rows.preview(false).as_deref(), Some("3G1.5 \u{b7} BN BU GNYE"));
-        assert_eq!(rows.preview(true).as_deref(), Some("3G1,5 \u{b7} BN BU GNYE"));
+        assert_eq!(
+            rows.preview(false, None).as_deref(),
+            Some("3G1.5 \u{b7} BN BU GNYE")
+        );
+        assert_eq!(
+            rows.preview(true, None).as_deref(),
+            Some("3G1,5 \u{b7} BN BU GNYE")
+        );
         rows.marking = "numbers".to_owned();
         rows.cores = "4".to_owned();
-        assert_eq!(rows.preview(false).as_deref(), Some("4G1.5 \u{b7} 1 2 3 GNYE"));
+        assert_eq!(
+            rows.preview(false, None).as_deref(),
+            Some("4G1.5 \u{b7} 1 2 3 GNYE")
+        );
         rows.fit_table("numbers", &[]);
         rows.marking = "own".to_owned();
         rows.fit_table("numbers", &[]);
@@ -628,8 +639,8 @@ mod tests {
             colour: "BK".to_owned(),
             held: None,
         };
-        assert_eq!(rows.preview(false).as_deref(), Some("4X1.5 \u{b7} 1 2 3 4"));
+        assert_eq!(rows.preview(false, None).as_deref(), Some("4X1.5 \u{b7} 1 2 3 4"));
         rows.cores = "nine".to_owned();
-        assert_eq!(rows.preview(false), None);
+        assert_eq!(rows.preview(false, None), None);
     }
 }

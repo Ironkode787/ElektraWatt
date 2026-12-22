@@ -212,9 +212,13 @@ the project's colour table are kept, never left out, and the form's list of part
 its unit (`3G AWG18`). A project whose colour profile does not take a foreign code refuses such a core in words under
 the form ("core -102W1/2 has the colour BR: …"), and the cable is not made without it. A cable's type has one wording
 wherever it is written (the form's type, its list of parts, the cable's mark on the page, the part dialog's Data
-column, the part editor's preview): the cores' count, `G` or `X`, and the cross-section they share, in mm² as a bare
-number and in another unit after a space (`2X AWG20`, `4G 250 kcmil`; `5G` for mixed ones); the part editor's
-preview writes the window's decimal mark (`3G0,205` in Dutch), a stored description the point. The form reads back
+column and what it says a replacement changes, the part editor's preview): the cores' count, `G` or `X`, and the
+cross-section they share, in mm² as a bare number and in another unit after a space (`2X AWG20`, `4G 250 kcmil`).
+Cores that share none (a bus cable's part gives none, another's differ) make a count, not a type: the part's type
+designation stands there, else its number (`EW-GEN-CBL-29`), and the count (`3X`, `5G`) only for a cable without a
+part. One reading, `ew_derive::cable_type_text`. The cable overview and the Cables panel name a cable's part by its
+number, as it is ordered. The part editor's preview writes the window's decimal mark (`3G0,205` in Dutch), a stored
+description the point. The form reads back
 each: a written type's cross-section is read as Properties reads one (`1,5`, `AWG 20`, `250 kcmil`), and a cable's
 own type, unchanged, is its own cores with every value kept (a foreign colour, a shield, mixed cross-sections), so
 Apply on the form as it opens changes nothing. A table's cross-section cell, and a cable part's cores in the part
@@ -261,9 +265,8 @@ and a core that does not run there is crossed by no mark: a sensor's black wire 
 blue go up to the supply, and the page would show a lead of three with two cores. So the cores a mark does not cross
 get a further mark of the same cable, placed among them by the same rule, until each core with a straight run on the
 page is crossed once. The mark that crosses the most cores (of equal ones the one drawn first) prints the cable's type: its
-part's type designation with the size (`3G1.5`), or the size alone. Cores that share no cross-section (a bus cable's
-part gives none) make a count, not a type: the mark prints the part's designation, else its number (`EW-GEN-CBL-29`),
-and the count (`3X`) only for a cable without a part. A
+part's type designation with the type its cores make (`3G1.5`, or what stands for it, above) unless it holds that
+already, or that type alone. A
 further one prints the tag and its cores alone. A core added later joins a mark of the cable whose line crosses it, else
 it gets a further one. Marks drawn before stay as they are.
 

@@ -166,7 +166,7 @@ pub fn tech_data_text(q: &Q, device: Id<Device>) -> String {
 
 /// What tells a part apart from the others of its kind, as the part dialog's Data column and its now and then read it
 /// (doc 07 §5.11): its technical data as a device's symbol prints them ([`tech_data_text`]: "C16", "24 V, 9 A"); a
-/// cable part without them its cores and their cross-section ("5G1.5"); a terminal its clamps' largest cross-section
+/// cable part without them its type ([`cable_type_text`]: "5G1.5"); a terminal its clamps' largest cross-section
 /// ("2.5 mm²"); empty when it gives none.
 pub fn part_data_text(part: &Part) -> String {
     let tech = values_text(part_values(part));
@@ -175,7 +175,10 @@ pub fn part_data_text(part: &Part) -> String {
     }
     let cores: Vec<_> = part.sections.cable_cores.iter().filter(|c| !c.shield).collect();
     if !cores.is_empty() {
-        return cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())));
+        return cable_type_text(
+            cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())),
+            part_name(part),
+        );
     }
     if part.kind == ew_schema::PartKind::Terminal
         && let Some(max) = part.cp_pattern.iter().filter_map(|c| c.csa_max).max()
@@ -185,34 +188,38 @@ pub fn part_data_text(part: &Part) -> String {
     String::new()
 }
 
-/// The cross-section cores with the cross-sections `csas` share; `None` where they differ or one gives none.
-pub(crate) fn shared_csa<'a>(
-    csas: impl IntoIterator<Item = Option<&'a ew_schema::Csa>>,
-) -> Option<&'a ew_schema::Csa> {
-    let mut csas = csas.into_iter();
-    let first = csas.next()??;
-    csas.all(|c| c == Some(first)).then_some(first)
+/// What a part is called where its number or its cores would say less: its type designation, else its number; `None` for
+/// a placeholder without a designation.
+pub fn part_name(part: &Part) -> Option<&str> {
+    (part.type_designation.as_ref().map(|t| t.as_str()))
+        .or_else(|| (!part.is_placeholder()).then(|| part.part_number.as_str()))
 }
 
-/// Cores in writing, the one wording of a cable's type (the Cable form's type, the cable list, a cable's mark, the part
-/// dialog's Data column): their count, `G` with a green-yellow core else `X`, and the cross-section they share, in mm²
-/// as a bare number and in another unit after a space (`3G1.5`, `4X0.75`, `2X AWG20`, `3G 250 kcmil`; `5G` for mixed or
-/// unknown cross-sections). The Cable form reads back each with a cross-section.
-pub fn cores_text<'a>(
-    cores: impl ExactSizeIterator<Item = (Option<&'a ew_schema::ColourSpec>, Option<&'a ew_schema::Csa>)>,
+/// A cable's type in writing, the one wording of every place that shows it (the Cable form's type and its list of parts,
+/// a cable's mark, the part dialog's Data column and its now and then, the part editor's preview): the count of its
+/// `cores` (shields left out), `G` with a green-yellow core else `X`, and the cross-section they share, in mm² as a bare
+/// number and in another unit after a space (`3G1.5`, `4X0.75`, `2X AWG20`, `3G 250 kcmil`). Cores that share no
+/// cross-section (a bus cable's part gives none) make a count, not a type: the cable is called by its part `named`
+/// ([`part_name`]) instead, and by the count (`3X`, `5G`) only without one. Empty without cores and without a part. The
+/// Cable form reads back each with a cross-section.
+pub fn cable_type_text<'a>(
+    cores: impl IntoIterator<Item = (Option<&'a ew_schema::ColourSpec>, Option<&'a ew_schema::Csa>)>,
+    named: Option<&str>,
 ) -> String {
-    let count = cores.len();
-    let (colours, csas): (Vec<_>, Vec<_>) = cores.unzip();
-    let pe = (colours.into_iter().flatten()).any(|c| crate::text::colour_text(c) == "GNYE");
+    let (colours, csas): (Vec<_>, Vec<_>) = cores.into_iter().unzip();
+    let shared = (csas.first().copied().flatten()).filter(|one| csas.iter().all(|c| *c == Some(*one)));
     // csa-form: the cores' size printed as given, a gauge after a space.
-    let csa = match shared_csa(csas) {
-        Some(one @ ew_schema::Csa::Mm2(_)) => crate::text::csa_text(one).unwrap_or_default(),
-        Some(one) => crate::text::csa_text(one)
+    let csa = match (shared, named) {
+        (Some(one @ ew_schema::Csa::Mm2(_)), _) => crate::text::csa_text(one).unwrap_or_default(),
+        (Some(one), _) => crate::text::csa_text(one)
             .map(|t| format!(" {t}"))
             .unwrap_or_default(),
-        None => String::new(),
+        (None, Some(name)) => return name.to_owned(),
+        (None, None) if colours.is_empty() => return String::new(),
+        (None, None) => String::new(),
     };
-    format!("{count}{}{csa}", if pe { "G" } else { "X" })
+    let pe = (colours.iter().copied().flatten()).any(|c| crate::text::colour_text(c) == "GNYE");
+    format!("{}{}{csa}", colours.len(), if pe { "G" } else { "X" })
 }
 
 /// Technical values in writing, in key order joined by ", " (see the module documentation).
