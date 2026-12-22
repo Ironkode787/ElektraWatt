@@ -1028,8 +1028,8 @@
 {"action":"preview.apply","params":{}}
 {"action":"page.goto","params":{"folio":"904"}}
 {"action":"tool.select","params":{}}
-{"action":"canvas.press","params":{"x_mm":115.895,"y_mm":50.472}}
-{"action":"canvas.release","params":{"x_mm":115.895,"y_mm":50.472}}
+{"action":"canvas.press","params":{"x_mm":115.895,"y_mm":51.885}}
+{"action":"canvas.release","params":{"x_mm":115.895,"y_mm":51.885}}
 {"action":"props.set","params":{"row":"placement/derived.centre_x","value":"170.2"}}
 {"action":"props.set","params":{"row":"placement/derived.centre_y","value":"620"}}
 {"action":"ui.dismiss","params":{}}
