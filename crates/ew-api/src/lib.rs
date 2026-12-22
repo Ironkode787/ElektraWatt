@@ -1376,6 +1376,13 @@ impl Session {
                             .find(|w| w.constituents.contains(&c.id))
                             .cloned()
                     })
+                    // A point to another page asks for nothing: the terminal keeps the turn it is drawn in.
+                    .filter(|w| {
+                        w.ips.is_empty()
+                            || w.ends
+                                .iter()
+                                .any(|e| e.cp != here && e.kind == ew_derive::EndKind::External)
+                    })
                     .and_then(|w| ew_derive::asked_side(&q, t, here, &w))
                 else {
                     continue;
@@ -1760,7 +1767,7 @@ impl Session {
 
     /// The name the project gives the check scheme of a run in `mode` (the member [`Session::project_check_scheme`]
     /// reads), whether or not this build ships it; `None` when the project names none. `ew check` prints a notice for
-    /// a name this build does not ship before it falls back to `pre-delivery`. The lookup
+    /// a name this build does not ship before it falls back to the mode's default. The lookup
     /// is `ew-checks`' ([`checks::project_scheme_name`]), which the open-items list shares.
     pub fn project_check_scheme_name(&self, mode: checks::CheckMode) -> Option<String> {
         checks::project_scheme_name(&self.query(), mode)

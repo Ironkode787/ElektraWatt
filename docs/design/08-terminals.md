@@ -151,7 +151,9 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     strip's; none on both counts as the same) asks for the internal side. **The field** (a device that stands on the
     machine, whatever its location: an actuator, a sensor mounted on one, [12](12-placement-pages.md) §2.7; a device of
     another location where both have one; a cable's core; an external point, where the supply comes in from outside the
-    drawing) asks for the field side. Anything else (one of the two has no location, a point to another page) asks for
+    drawing) asks for the field side. Where no location tells it (the device, the strip or both have none), a wire asks
+    for the side most of its device's other wires lie on, where two terminals of the strip at least have one: a motor's
+    earth goes beside its phases. Anything else (one of the two has no location, a point to another page) asks for
     nothing.
   - *The turn.* A terminal drawn alone, with no connection of any kind, whose facing end is the other side turns
     in the same undo step (`terminal.swap_sides`), and with it the terminals of its strip that stand in its row on the
@@ -169,7 +171,8 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     was imported or drawn before this rule. **EW-TERM-007 "Terminal turned the wrong way"** ("Klem verkeerd om
     gedraaid") says so, one finding per strip with its terminals in strip order. A terminal is turned the wrong way
     when a wire of it asks for the field side and lies on the internal side, and none of its wires lies on the side it
-    asks for; a wire that asks for nothing is not counted. "-X1041:3, :4 and :5 are turned the wrong way: their wires
+    asks for; a wire that asks for nothing is not counted, and one through a point to another page is read by the device
+    it ends at. "-X1041:3, :4 and :5 are turned the wrong way: their wires
     to +FLD-103M2 lie on the cabinet's side" / "-X1041:3, :4 en :5 zijn verkeerd om gedraaid: hun draden naar
     +FLD-103M2 liggen aan de kastzijde". Its fix is **Swap sides** on those terminals; where they are all the strip's
     terminals with a wire to the field, it is instead the strip's **Field side** set to the side those wires lie on,
@@ -183,7 +186,8 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
   - *By hand.* Swap sides in a terminal's menu (`terminal.swap_sides`) exchanges the two sides of the selected
     terminals: every wire, core and bridge end on a clamp of side 1 goes to the clamp of side 2 of its level and back,
     and the symbol draws each clamp at its partner's pin, so nothing moves on the page, not its texts, and the
-    letters at its ends change places. A terminal of several levels swaps every level at once, whichever of its
+    letters at its ends change places. Each wire stays the wire it is: its number, its length and an end set by hand stay
+    with it. A terminal of several levels swaps every level at once, whichever of its
     symbols is chosen, each wire staying on its level, in one undo step. It puts right
     a strip that was drawn before this rule or wired against it. Refused in words: a terminal that only a strip
     segment draws (set the strip's Field side in Properties), and a terminal whose wires of one side find no clamp
@@ -192,12 +196,14 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     ([07](07-place.md) §5.4), or the two sides of the starter terminal definition where the terminal has no part yet.
     A terminal whose pins name no side lands by the ends of its symbol and never turns; the chip then shows the
     clamp alone, and the hint says that the part names no sides, with the way to its pins in Parts.
-  - *One reader.* `ew_derive::strip_sides` says of each strip what its wires make its sides: the field where a wire on
-    a side has its other end made on site, the cabinet's wiring where it has wires and none so, the strip's setting
-    where it has none; and whether the two sides are told apart. The hint and the wire list's legend
-    ([13](13-manufacturing-outputs.md) §3.1) read it, so the window and the papers cannot say two things of one strip.
-    The turn's wanted side (`ew_derive::wanted_side`) reads where the far end lies for the strip's cabinet
-    ([12-3d](12-3d-routing-thermal.md) §8.2), a core and an external point; the turn and EW-TERM-007 both ask it.
+  - *One reader.* Whether a wire goes to the field is read in one place (`ew-derive`, `terminal_side`): from where its
+    far end lies for the strip's cabinet ([12-3d](12-3d-routing-thermal.md) §8.2), a core and an external point, with or
+    without a cabinet drawn; without a location nothing tells it. `ew_derive::strip_sides` says of each strip what its
+    wires make its sides: the field is the side its wires to the field lie on, the cabinet's wiring the side only wires
+    within the cabinet lie on, and what no wire tells is what the strip's setting says (never "both the cabinet's" of
+    devices without a location). The hint and the wire list's legend ([13](13-manufacturing-outputs.md) §3.1) read it, so
+    the window and the papers cannot say two things of one strip. The side a wire asks for (`ew_derive::asked_side`) is
+    read from the same; the turn and EW-TERM-007 both ask it.
 
 ### 6.4 PE terminals
 
@@ -386,8 +392,10 @@ it joins with a connection dot on each.
 `crates/ew-reports/src/kinds/terminal_diagram.rs`, whose head names each column (and prints the multi-level deck
 reading note once—`Level 1` upper deck, `Level 2` lower deck, `Level 3` bottom deck—whenever any strip in the block
 contains a multi-level terminal): per terminal (and per level of a
-block of several levels) its strip, designation, level, printed label, group, part, potential, the far ends wired to
-side 1 and side 2 (a CP without a side lists on side 1; a core with its cable), its bridge (the bridge's name on a
+block of several levels) its strip, designation, level, function text (its own, else that of the device its field side
+serves), group, part, potential, the far ends wired to
+side 1 and side 2 (a CP without a side lists on side 1; a core with its cable; a supply from elsewhere with where it
+comes from), its bridge (the bridge's name on a
 terminal it joins, the name and "passes" on one it passes, §6.5) and its state.
 
 Strip statistics are one value per strip. -X1031 has 20 terminals and 12 spares, its levels and parts. At 1.0 the

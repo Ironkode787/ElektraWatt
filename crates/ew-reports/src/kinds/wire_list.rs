@@ -555,7 +555,8 @@ fn side_notes(q: &Q) -> Vec<Text> {
                 text!("cell-list-and"),
             ));
             let (form, first, second) = match kind {
-                StripSides::Field(on_2) => ("sides", side(!on_2), side(on_2)),
+                StripSides::Field { on_2, shared: false } => ("sides", side(!on_2), side(on_2)),
+                StripSides::Field { on_2, shared: true } => ("shared", side(!on_2), side(on_2)),
                 StripSides::Cabinet => ("cabinet", side(false), side(true)),
                 StripSides::Mixed => ("mixed", side(false), side(true)),
                 StripSides::BothField => ("field", side(false), side(true)),

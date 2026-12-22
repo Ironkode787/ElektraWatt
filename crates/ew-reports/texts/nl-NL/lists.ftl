@@ -22,6 +22,7 @@ column-changed-pages = Gewijzigde pagina's
 column-reason = Reden
 column-channel = Kanaal
 column-checker = Controleur
+column-clamp = Aansluiting
 column-class = Klasse
 column-code = Code
 column-colour = Kleur
@@ -259,6 +260,7 @@ read-sides = { $form ->
            *[named] Op { $tags }
         } { $form ->
             [sides] is { $first } de bedrading van de kast en { $second } het veld.
+            [shared] is { $first } de bedrading van de kast en { $second } het veld, met ook draden van de kast erop.
             [cabinet] zijn beide zijden de bedrading van de kast.
             [field] gaan beide zijden naar het veld: de kolom Aansluitpunt geeft de aansluiting van elke draad.
             [open-cabinet] is { $first } de bedrading van de kast en heeft { $second } geen draad.

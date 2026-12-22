@@ -3,7 +3,8 @@
 A terminal with a wire that goes to the field while it lies on the terminal's cabinet side, and with no wire on the side
 that wire asks for. A wire goes to the field when its other end stands in another location than the strip, or on the
 machine (a cylinder, a sensor on it), is an external point, or is a core of a cable. A wire whose other end tells nothing
-is not counted. One finding per strip, with its terminals in strip order.
+is not counted. Where the other end has no location, the terminal is compared with the strip's other terminals: a wire
+to a motor lies wrong when most of the motor's other wires lie on the field side. One finding per strip, with its terminals in strip order.
 
 ## Why
 

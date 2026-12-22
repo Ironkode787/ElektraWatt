@@ -11,51 +11,120 @@ use ew_schema::{Device, Side};
 
 use crate::layout::{EndPlace, device_place, location_of};
 use crate::wires::{EndKind, PhysicalWire, WireEnd};
-use crate::{CpRef, FunctionCps, Q, WireRecordSet};
+use crate::{CpRef, FunctionCps, PhysicalWiresOf, PotentialPartition, Q, WireRecordSet};
 
-/// The side of `terminal` that a wire from it wants (doc 08 §6.3), read from where the wire's far end `far` (the physical
-/// wire's other end) lies for the strip's cabinet ([`device_place`]): the strip's internal side when the far end's
-/// device stands in it (none on both counts as the same location); its field side when it stands outside, on the machine
-/// or in another location, when the far end is an external point (a supply that comes in from outside the drawing), or
-/// when `core` (a cable's core goes to the field); `None` when it cannot be told (one of the two without a location, a
-/// point without a partner).
-pub fn wanted_side(q: &Q, terminal: Id<Device>, far: &WireEnd, core: bool) -> Option<Side> {
-    let strip = q.devices().get(terminal)?.aspects.terminal.as_ref()?.strip;
-    let field = q.devices().get(strip)?.aspects.strip.as_ref()?.field_side.clone();
-    let internal = match field {
-        Side::Side1 => Side::Side2,
-        _ => Side::Side1,
-    };
+/// The side of a strip's terminals that faces the field by its setting (`Strip.field_side`, side 2 unless it says
+/// otherwise): the side a wire to the field belongs on. `None` for a device that is no strip.
+pub fn field_side(q: &Q, strip: Id<Device>) -> Option<Side> {
+    Some(q.devices().get(strip)?.aspects.strip.as_ref()?.field_side.clone())
+}
+
+/// The strip of the terminal the CP `cp` is on, and the terminal; `None` for a CP of another device.
+fn terminal_of(q: &Q, cp: CpRef) -> Option<(Id<Device>, Id<Device>)> {
+    let terminal = q.functions().get(cp.function)?.device?;
+    Some((
+        q.devices().get(terminal)?.aspects.terminal.as_ref()?.strip,
+        terminal,
+    ))
+}
+
+/// The physical side of the CP `cp`, as its part or definition names it.
+fn side_of(q: &Q, cp: CpRef) -> Option<Side> {
+    q.get::<FunctionCps>(cp.function)
+        .iter()
+        .find(|c| c.idx == cp.idx)?
+        .side
+        .clone()
+}
+
+/// Whether a wire of `strip` with the far end `far` goes to the field, read from where that end lies for the strip's
+/// cabinet ([`device_place`]): `Some(true)` for a cable's core (`core`), an external point (a supply that comes in from
+/// outside the drawing), a device on the machine or in another location; `Some(false)` for a device in the strip's own
+/// cabinet; `None` when nothing tells it: an open end, or a location missing at the device, at the strip or at both.
+fn to_the_field(q: &Q, strip: Id<Device>, far: &WireEnd, core: bool) -> Option<bool> {
     if core || far.kind == EndKind::External {
-        return Some(field);
+        return Some(true);
     }
     if far.kind != EndKind::Device {
         return None;
     }
-    let device = q.functions().get(far.cp.function)?.device;
-    match device_place(q, device, location_of(q, strip)) {
-        EndPlace::Inside => Some(internal),
-        EndPlace::Outside(_) | EndPlace::OnMachine(_) => Some(field),
+    let home = location_of(q, strip);
+    match device_place(q, q.functions().get(far.cp.function)?.device, home) {
+        EndPlace::Outside(_) | EndPlace::OnMachine(_) => Some(true),
+        EndPlace::Inside => home.map(|_| false),
         EndPlace::Unknown => None,
     }
 }
 
-/// The side of `terminal` that the physical wire `wire`, which ends at its clamp `here`, asks for (doc 08 §6.3): what
-/// [`wanted_side`] reads from its other end, reached without a point, or outside the project where a supply comes in; a
-/// point to another page tells nothing. The turn of a terminal to its first wire and EW-TERM-007 both ask it.
+/// The side of `strip` most of the wires of `device` lie on: two of its terminals at least, and more than on the other
+/// side. `None` when they tell nothing.
+fn side_beside(q: &Q, strip: Id<Device>, device: Id<Device>) -> Option<Side> {
+    let partition = q.get::<PotentialPartition>(());
+    let mut on: [BTreeSet<Id<Device>>; 2] = Default::default();
+    for f in q.idx().functions_of_device(device) {
+        for cp in q.get::<FunctionCps>(f).iter() {
+            let here = CpRef::new(f, cp.idx);
+            let Some(potential) = partition.potential_at(here.key()) else {
+                continue;
+            };
+            for w in &q.get::<PhysicalWiresOf>(potential.id).wires {
+                if !w.ends.iter().any(|e| e.cp == here) {
+                    continue;
+                }
+                let Some(far) = w.ends.iter().find(|e| e.cp != here) else {
+                    continue;
+                };
+                if let (Some((s, terminal)), Some(side)) = (terminal_of(q, far.cp), side_of(q, far.cp))
+                    && s == strip
+                {
+                    on[usize::from(side != Side::Side1)].insert(terminal);
+                }
+            }
+        }
+    }
+    match (on[0].len(), on[1].len()) {
+        (one, two) if one >= 2 && one > two => Some(Side::Side1),
+        (one, two) if two >= 2 && two > one => Some(Side::Side2),
+        _ => None,
+    }
+}
+
+/// The side of `terminal` that the physical wire `wire`, which ends at its clamp `here`, asks for (doc 08 §6.3), read
+/// from its other end: the strip's field side where the wire goes to the field and its internal side where it stays in
+/// the cabinet ([`to_the_field`]). Where no location tells it, the side the other wires of the far device lie on (a
+/// motor's earth goes beside its phases), else the internal side for a device and a strip that both have no location,
+/// which count as in one place; `None` when nothing tells it. The turn of a terminal to its first wire and EW-TERM-007
+/// both ask it.
 pub fn asked_side(q: &Q, terminal: Id<Device>, here: CpRef, wire: &PhysicalWire) -> Option<Side> {
     let far = wire.ends.iter().find(|e| e.cp != here)?;
-    (far.kind == EndKind::External || wire.ips.is_empty())
-        .then(|| wanted_side(q, terminal, far, wire.core.is_some()))
-        .flatten()
+    let strip = q.devices().get(terminal)?.aspects.terminal.as_ref()?.strip;
+    let field = field_side(q, strip)?;
+    let internal = match field {
+        Side::Side1 => Side::Side2,
+        _ => Side::Side1,
+    };
+    match to_the_field(q, strip, far, wire.core.is_some()) {
+        Some(true) => return Some(field),
+        Some(false) => return Some(internal),
+        None if far.kind != EndKind::Device => return None,
+        None => {}
+    }
+    let device = q.functions().get(far.cp.function)?.device?;
+    side_beside(q, strip, device)
+        .or_else(|| (location_of(q, strip).is_none() && location_of(q, device).is_none()).then_some(internal))
 }
 
 /// What a strip's two sides are by its wires (doc 08 §6.1, doc 13 §3.1): the one reading of them, which the papers'
 /// legend and the window's hint say.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum StripSides {
-    /// The cabinet's wiring on one side and the field on the other: the field on side 2 (`true`) or on side 1.
-    Field(bool),
+    /// The cabinet's wiring on one side and the field on the other.
+    Field {
+        /// The field is on side 2 (`true`) or on side 1.
+        on_2: bool,
+        /// Wires that stay in the cabinet lie on the field's side too, at some terminals.
+        shared: bool,
+    },
     /// The cabinet's wires on both sides.
     Cabinet,
     /// The field on side 1 of one terminal and on side 2 of another.
@@ -76,86 +145,80 @@ impl StripSides {
     /// as the other of the wired one; `None` for a strip whose sides are not one of each.
     pub fn field_on_2(self) -> Option<bool> {
         match self {
-            Self::Field(on_2) => Some(on_2),
+            Self::Field { on_2, .. } => Some(on_2),
             Self::Open { field, on_2 } => Some(field == on_2),
             Self::Cabinet | Self::Mixed | Self::BothField => None,
         }
     }
 }
 
-/// Every strip with terminals and what its two sides are (doc 08 §6.1, doc 13 §3.1). Per side: the field where a wire
-/// on it has its other end made on site, the cabinet's wiring where it has wires and none so, and for a strip without a
-/// wire what its field side setting says (the field cable not drawn yet).
+/// Every strip with terminals and what its two sides are (doc 08 §6.1, doc 13 §3.1). The field is the side the wires to
+/// the field lie on ([`to_the_field`], as [`asked_side`] reads it), the cabinet's wiring the side only wires within the
+/// cabinet lie on; what no wire tells (a strip without a wire, or whose devices have no location) is what the strip's
+/// field side setting says.
 pub fn strip_sides(q: &Q) -> BTreeMap<Id<Device>, StripSides> {
-    let devices = q.devices();
-    // Per strip, per terminal: (internal !site wire on side 1, on side 2, field site wire on side 1, on side 2).
-    let mut terminals: BTreeMap<Id<Device>, BTreeMap<Id<Device>, [bool; 4]>> = BTreeMap::new();
-    for (id, d) in devices.iter() {
+    /// The terminals of one side with a wire, with a wire to the field, and with a wire that stays in the cabinet.
+    #[derive(Default)]
+    struct On {
+        wired: BTreeSet<Id<Device>>,
+        field: BTreeSet<Id<Device>>,
+        cabinet: BTreeSet<Id<Device>>,
+    }
+    let mut strips: BTreeMap<Id<Device>, [On; 2]> = BTreeMap::new();
+    for (_, d) in q.devices().iter() {
         if let Some(t) = &d.aspects.terminal {
-            terminals.entry(t.strip).or_default().entry(id).or_default();
+            strips.entry(t.strip).or_default();
         }
     }
     for r in q.get::<WireRecordSet>(()).iter() {
         for (i, end) in r.wire.ends.iter().enumerate() {
-            let Some((terminal, strip)) = q
-                .functions()
-                .get(end.cp.function)
-                .and_then(|f| f.device)
-                .and_then(|d| Some((d, devices.get(d)?.aspects.terminal.as_ref()?.strip)))
-            else {
+            let Some((strip, terminal)) = terminal_of(q, end.cp) else {
                 continue;
             };
-            let side2 = q
-                .get::<FunctionCps>(end.cp.function)
-                .iter()
-                .any(|c| c.idx == end.cp.idx && c.side == Some(Side::Side2));
-            let k = usize::from(side2);
-            let seen = terminals.entry(strip).or_default().entry(terminal).or_default();
-            if r.ends[1 - i].site {
-                seen[2 + k] = true;
-            } else {
-                seen[k] = true;
-            }
+            let on = &mut strips.entry(strip).or_default()
+                [usize::from(side_of(q, end.cp).is_some_and(|s| s != Side::Side1))];
+            on.wired.insert(terminal);
+            match to_the_field(q, strip, &r.wire.ends[1 - i], r.wire.core.is_some()) {
+                Some(true) => on.field.insert(terminal),
+                Some(false) => on.cabinet.insert(terminal),
+                None => false,
+            };
         }
     }
-    let mut out = BTreeMap::new();
-    for (strip, of) in terminals {
-        let Some(setting) = devices.get(strip).and_then(|d| d.aspects.strip.as_ref()) else {
-            continue;
-        };
-        let any = |k: usize| of.values().any(|t| t[k]);
-        let (int_1, int_2, fld_1, fld_2) = (any(0), any(1), any(2), any(3));
-        let (wired_1, wired_2) = (int_1 || fld_1, int_2 || fld_2);
-        let field_on_1 = matches!(setting.field_side, ew_schema::Side::Side1);
-        let kind = match (wired_1, wired_2) {
-            (false, false) => StripSides::Field(!field_on_1),
-            (true, false) | (false, true) => {
-                let on_2 = !wired_1;
-                let (has_int, has_fld) = if on_2 { (int_2, fld_2) } else { (int_1, fld_1) };
-                if has_int && has_fld {
-                    StripSides::Mixed
-                } else {
-                    StripSides::Open { field: has_fld, on_2 }
+    strips
+        .into_iter()
+        .filter_map(|(strip, [one, two])| {
+            let setting_on_2 = field_side(q, strip)? != Side::Side1;
+            let field = |on_2: bool| StripSides::Field {
+                on_2,
+                shared: !(if on_2 { &two } else { &one }).cabinet.is_empty(),
+            };
+            let open = match (one.wired.is_empty(), two.wired.is_empty()) {
+                (false, true) => Some((false, &one)),
+                (true, false) => Some((true, &two)),
+                _ => None,
+            };
+            let kind = match (one.field.is_empty(), two.field.is_empty()) {
+                _ if let Some((on_2, side)) = open => StripSides::Open {
+                    field: !side.field.is_empty() || (side.cabinet.is_empty() && on_2 == setting_on_2),
+                    on_2,
+                },
+                (false, false)
+                    if one.field == two.field && one.cabinet.is_empty() && two.cabinet.is_empty() =>
+                {
+                    StripSides::BothField
                 }
-            }
-            (true, true) => match (int_1, int_2, fld_1, fld_2) {
-                (true, false, false, true) => StripSides::Field(true),
-                (false, true, true, false) => StripSides::Field(false),
-                (true, true, false, false) => StripSides::Cabinet,
-                (false, false, true, true) => {
-                    let on = |k: usize| -> BTreeSet<Id<Device>> {
-                        of.iter().filter(|(_, t)| t[k]).map(|(id, _)| *id).collect()
-                    };
-                    if on(2) == on(3) {
-                        StripSides::BothField
-                    } else {
-                        StripSides::Mixed
-                    }
-                }
-                _ => StripSides::Mixed,
-            },
-        };
-        out.insert(strip, kind);
-    }
-    out
+                (false, false) => StripSides::Mixed,
+                (true, false) => field(true),
+                (false, true) => field(false),
+                (true, true) => match (one.cabinet.is_empty(), two.cabinet.is_empty()) {
+                    (false, false) => StripSides::Cabinet,
+                    (false, true) => field(true),
+                    (true, false) => field(false),
+                    (true, true) => field(setting_on_2),
+                },
+            };
+            Some((strip, kind))
+        })
+        .collect()
 }

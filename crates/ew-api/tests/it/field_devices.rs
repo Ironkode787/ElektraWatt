@@ -568,7 +568,7 @@ fn a_mount_that_goes_round_is_refused_in_words() {
 }
 
 /// Runs the fix of the one finding of `rule`; its command.
-fn fix(s: &mut Session, rule: &str) -> String {
+pub(crate) fn fix(s: &mut Session, rule: &str) -> String {
     let report = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
     let fixes: Vec<_> = (report.findings.iter())
         .filter(|f| f.rule == rule)

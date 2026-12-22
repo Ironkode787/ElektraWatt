@@ -81,6 +81,7 @@ Wire tool, a wire made on placing or on a move, a paste, a macro, an import, a s
 | A wire is made: drawn, made on placing or on a move, pasted, duplicated, brought by a macro | The **next free number** of its page: one above the highest counter in use on the page. A gap that a deleted wire left is not filled, so a number that was pulled out of a cabinet does not come back on another wire |
 | Its route is edited, the symbols at its ends are moved on the page, the page is routed anew | Stays |
 | One end is put on another pin | Stays: it is the same wire, ended elsewhere |
+| A terminal's sides are swapped, its wires exchanging clamps | Stays, each wire its own |
 | A wire is drawn onto it (a junction), or a junction's order is changed | A wire that still joins the same two pins keeps its number; otherwise, as for a cut, the wire that now holds its From end keeps it and the others are new |
 | It is cut in two by a device placed on it | The part that keeps the wire's From end keeps the number ([06](06-schematic-editor.md) §5.3); the other part is a new wire |
 | Two wires become one: the device between them is deleted, a junction dissolves | A number of one's own if one of the two has one, else the lower of the two numbers; the other number is free |
@@ -389,8 +390,10 @@ unverified (IEC 60364-5-52 informative), so the table ships with `verified = fal
 
 The cable diagram (FR-REP-012) and the cable overview (FR-REP-013) on folio 906 are one report kind,
 `cable_overview_diagrams` of `crates/ew-reports/src/kinds/cable_overview.rs`, whose head names its rows and columns:
-one row per cable (type, ends A and B, length), then per cable a heading and one row per core (colour,
-cross-section, the ends of its wire; a core that no wire and no bus line uses says "spare" in its From cell). A memo
+one row per cable (type, ends A and B, how many cores and their cross-section, length), then per cable a heading and
+one row per core (colour, cross-section, the ends of its wire; a core that no wire and no bus line uses says "spare" in
+its From cell). A cable has one direction, its overview row's: every core prints that end under From, whichever way its
+signal runs, and the cores come in the order of the clamps they land on there. A memo
 `cable_rows(cable)` shared
 with other consumers is specified; not built.
 

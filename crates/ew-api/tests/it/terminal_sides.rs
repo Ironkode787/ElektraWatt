@@ -1,0 +1,232 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Which side of a terminal is the field (doc 08 §6.3) in a project whose devices have no location, and what Swap sides
+//! leaves alone.
+
+use ew_api::Session;
+use ew_derive::{FunctionCps, Q};
+use ew_ids::Id;
+use ew_schema::{Connection, ConnectionKind, Device, EndMarker, EndOverride, Endpoint, Record, Side};
+use serde_json::json;
+
+use crate::common::{self, run_cmd};
+
+/// The wires (no cores) at the clamps of side `side` of the terminal `t`.
+fn wires_at(q: &Q, t: Id<Device>, side: &Side) -> Vec<Id<Connection>> {
+    q.idx()
+        .functions_of_device(t)
+        .flat_map(|f| {
+            (q.get::<FunctionCps>(f).iter())
+                .filter(|c| c.side.as_ref() == Some(side))
+                .flat_map(|c| q.idx().connections_at_cp(f, c.idx).collect::<Vec<_>>())
+                .collect::<Vec<_>>()
+        })
+        .filter(|c| (q.connections().get(*c)).is_some_and(|c| matches!(c.kind, ConnectionKind::Wire)))
+        .collect()
+}
+
+/// Swap sides moves nothing and leaves the wires what they are: on every terminal of the sample drawn alone with a wire
+/// on both sides, each wire keeps its number, and the length and the marker a person set on one stay with it and reach
+/// no other. The wires exchange clamps, so none of them is known again by its clamps.
+#[test]
+fn swap_sides_keeps_every_wire_s_number_and_values() {
+    let probe = common::sample();
+    let q = probe.query();
+    let alone = |t: Id<Device>| {
+        q.idx().functions_of_device(t).all(|f| {
+            (q.idx().reps_of_function(f)).all(|r| q.reps().get(r).is_some_and(|r| r.functions.len() == 1))
+        })
+    };
+    // Each terminal with one of its wires, whose end there gets a marker of its own.
+    let terminals: Vec<(Id<Device>, Id<Connection>)> = (q.devices().iter())
+        .filter(|(t, d)| d.aspects.terminal.is_some() && alone(*t))
+        .filter_map(|(t, _)| {
+            wires_at(&q, t, &Side::Side2).first()?;
+            Some((t, *wires_at(&q, t, &Side::Side1).first()?))
+        })
+        .collect();
+    let functions_of = |t| q.idx().functions_of_device(t).collect::<Vec<_>>();
+    let ends: Vec<_> = terminals.iter().map(|(t, w)| (*w, functions_of(*t))).collect();
+    assert!(!terminals.is_empty());
+    let (project, mut records, lib) = common::sample_records();
+    for r in &mut records {
+        if let Record::Connection(c) = r
+            && let Some((_, at)) = ends.iter().find(|(w, _)| *w == c.id)
+        {
+            c.overrides.length = Some(ew_units::Nm::from_mm(1234));
+            let end = Some(EndOverride {
+                marker: Some(EndMarker::Text("OWN".parse().unwrap())),
+                ..EndOverride::default()
+            });
+            if matches!(c.a, Endpoint::Cp(f, _) if at.contains(&f)) {
+                c.overrides.end_a = end;
+            } else {
+                c.overrides.end_b = end;
+            }
+        }
+    }
+    let values = |s: &Session| -> Vec<String> {
+        (s.query().connections().iter())
+            .map(|(id, c)| format!("{id} {:?} {:?}", c.number, c.overrides))
+            .collect()
+    };
+    for (t, _) in terminals {
+        let mut s = common::session_of(project.clone(), records.clone(), lib.clone());
+        let before = values(&s);
+        run_cmd(
+            &mut s,
+            "terminal.swap_sides",
+            json!({"terminals": [t.to_string()]}),
+        );
+        let changed: Vec<_> = (before.iter().zip(values(&s))).filter(|(b, a)| *b != a).collect();
+        assert!(changed.is_empty(), "{changed:#?}");
+    }
+}
+
+/// The sample as a first-timer draws it: no device has a location, and the motor's cable is drawn as wires.
+fn without_locations() -> Session {
+    let (project, mut records, lib) = common::sample_records();
+    for r in &mut records {
+        match r {
+            Record::Device(d) => d.structure.location = None,
+            Record::Page(p) => p.structure.location = None,
+            Record::Connection(c) if matches!(c.kind, ConnectionKind::Core(_)) => {
+                c.kind = ConnectionKind::Wire
+            }
+            _ => {}
+        }
+    }
+    common::session_of(project, records, lib)
+}
+
+fn terminal(s: &Session, tag: &str) -> Id<Device> {
+    Id::from_uuid(
+        s.resolve_reference(&format!("tag:{tag}"))
+            .unwrap_or_else(|e| panic!("{tag}: {e:?}")),
+    )
+}
+
+/// What the check says of terminals turned the wrong way.
+fn turned(s: &Session) -> Vec<String> {
+    (s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
+        .findings
+        .iter())
+    .filter(|f| f.rule == "EW-TERM-007")
+    .map(|f| f.message().to_string())
+    .collect()
+}
+
+/// Where no location tells which wires go to the field, nothing says that both sides are the cabinet's: the strip's
+/// setting says which is which, in the window's hint and in the papers alike. A terminal whose wire to the motor lies on
+/// the other side than the motor's other wires is named by the check, swapped back by its fix.
+#[test]
+fn a_motor_s_earth_on_the_other_side_than_its_phases_is_found_without_a_location() {
+    let mut s = without_locations();
+    let pe = terminal(&s, "-X1031:PE");
+    let sides = |s: &Session| {
+        s.terminal_sides(pe.as_uuid())
+            .expect("a terminal")
+            .sides
+            .field_on_2()
+    };
+    assert_eq!(sides(&s), Some(true));
+    let said = |s: &Session| {
+        let notes = ew_reports::kinds::reading_notes(&s.query(), true);
+        (notes.iter())
+            .map(|t| ew_derive::text_in(&ew_reports::words::in_languages(t), None).to_owned())
+            .find(|t| t.contains("-X1031") || t.starts_with("On a terminal"))
+    };
+    let words = "Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.";
+    assert!(said(&s).is_some_and(|t| t.ends_with(words)), "{:?}", said(&s));
+    assert_eq!(turned(&s), Vec::<String>::new());
+
+    run_cmd(
+        &mut s,
+        "terminal.swap_sides",
+        json!({"terminals": [pe.to_string()]}),
+    );
+    let found = turned(&s);
+    assert_eq!(
+        found,
+        ["-X1031:PE is turned the wrong way: its wire to -103M1 lies on the cabinet's side"]
+    );
+    assert_eq!(
+        sides(&s),
+        Some(true),
+        "the strip's sides stay what its setting says"
+    );
+    assert_eq!(
+        crate::field_devices::fix(&mut s, "EW-TERM-007"),
+        "terminal.swap_sides"
+    );
+    assert_eq!(turned(&s), Vec::<String>::new());
+}
+
+/// The terminal of a motor's earth turns to its first wire as the motor's phases lie, also where no location says that
+/// the motor stands in the field.
+#[test]
+fn a_motor_s_earth_turns_beside_its_phases() {
+    let mut s = without_locations();
+    let pe = terminal(&s, "-X1031:PE");
+    let (gone, wire) = {
+        let q = s.query();
+        let to_motor = wires_at(&q, pe, &Side::Side2);
+        let wire = q
+            .connections()
+            .get(to_motor[0])
+            .expect("the wire to the motor")
+            .clone();
+        let gone: Vec<String> = (to_motor.iter())
+            .chain(&wires_at(&q, pe, &Side::Side1))
+            .map(ToString::to_string)
+            .collect();
+        (gone, wire)
+    };
+    run_cmd(&mut s, "connection.delete", json!({ "connections": gone }));
+    // Drawn from the clamp of the cabinet's side.
+    let end = |s: &Session, e: &Endpoint| {
+        let Endpoint::Cp(f, i) = e else { panic!("{e:?}") };
+        let q = s.query();
+        let here = q.functions().get(*f).and_then(|f| f.device) == Some(pe);
+        let side_1 = (q.get::<FunctionCps>(*f).iter())
+            .find(|c| c.side == Some(Side::Side1))
+            .map(|c| c.idx);
+        let idx = if here {
+            side_1.expect("a clamp of side 1")
+        } else {
+            *i
+        };
+        json!({"cp": {"function": f.to_string(), "idx": idx}})
+    };
+    let (a, b) = (end(&s, &wire.a), end(&s, &wire.b));
+    let page = wire.page.map(|p| p.to_string());
+    let made = common::made(&run_cmd(
+        &mut s,
+        "connection.draw",
+        json!({"a": a, "b": b, "page": page}),
+    ));
+    assert!(s.terminals_to_turn(&[made]).contains(&pe.as_uuid()));
+}
+
+/// The papers say where the field is from the wires, also without a cabinet drawn (a cable's cores go to the field) and
+/// where some terminals of the field's side feed the cabinet; "differs per terminal" is only said of a strip whose
+/// field lies on both sides.
+#[test]
+fn the_papers_say_where_the_field_is_whatever_the_project_has() {
+    let notes = |s: &Session| -> Vec<String> {
+        (ew_reports::kinds::reading_notes(&s.query(), true).iter())
+            .map(|t| ew_derive::text_in(&ew_reports::words::in_languages(t), None).to_owned())
+            .collect()
+    };
+    let s = crate::field_devices::without_a_layout();
+    let words = "-X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.";
+    assert!(notes(&s).iter().any(|t| t.ends_with(words)), "{:#?}", notes(&s));
+
+    let mut s = common::sample();
+    let button = terminal(&s, "-102S2");
+    crate::field_devices::move_to(&mut s, &[button], "+FLD");
+    let words = "On -X1021 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field, with wires of the \
+                 cabinet on it too.";
+    assert!(notes(&s).iter().any(|t| t == words), "{:#?}", notes(&s));
+}

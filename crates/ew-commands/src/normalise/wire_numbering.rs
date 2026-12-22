@@ -8,7 +8,8 @@
 //! the command as `own_values` does (`wiring_change`, `ew_derive::wire_changes`), and stores each wire's number on its
 //! carrier, whatever the command was:
 //!
-//! - a wire with the same two clamps as a wire before keeps that wire's number;
+//! - a wire with the same two clamps as a wire before, or whose ends only changed clamp on their terminals (Swap
+//!   sides), keeps that wire's number;
 //! - a wire made from wires before (cut in two, two joined, an end put on another pin) keeps a number of one's own
 //!   if one of them had one, else the lowest number: each wire before gives its number to the wire that holds its
 //!   From end, else to the wire that keeps its ID, else to the one that holds its To end;
@@ -34,7 +35,7 @@ use ew_schema::{AssignedNumber, Connection, ConnectionKind, Kind, NumberSpec, Pa
 
 use crate::error::CmdError;
 use crate::normalise::Normaliser;
-use crate::normalise::own_values::{clamps, wiring_change};
+use crate::normalise::own_values::{clamps, same_wire, wiring_change};
 use crate::tx::TxBuilder;
 
 /// Normaliser #12.
@@ -191,7 +192,7 @@ fn brought(qb: &Q, before: &[PhysicalWire], qa: &Q, after: &[PhysicalWire]) -> V
         if let (Some(b), Some(a)) = (pair.before, pair.after)
             && let (Some(ib), Some(ia)) = (at(before, b), at(after, a))
         {
-            if clamps(b) == clamps(a) {
+            if same_wire(qb, b, a) {
                 same.insert(ia, ib);
             } else {
                 by_id.insert(ib, ia);

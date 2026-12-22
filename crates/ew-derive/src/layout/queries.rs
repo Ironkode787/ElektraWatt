@@ -716,17 +716,11 @@ fn behind_terminals(q: &Q, device: Id<Device>) -> bool {
             let other = if a == at { b } else { a };
             match other {
                 EndpointKey::Cp(f, idx) if !own.contains(&f) => {
-                    // A terminal's point on its strip's field side (default side 2).
+                    // A terminal's point on its strip's field side.
                     let field = functions
                         .get(f)
                         .and_then(|f| devices.get(f.device?))
-                        .and_then(|t| devices.get(t.aspects.terminal.as_ref()?.strip))
-                        .map(|s| {
-                            s.aspects
-                                .strip
-                                .as_ref()
-                                .map_or(ew_schema::Side::Side2, |s| s.field_side.clone())
-                        })
+                        .and_then(|t| crate::field_side(q, t.aspects.terminal.as_ref()?.strip))
                         .is_some_and(|side| {
                             q.get::<crate::FunctionCps>(f)
                                 .iter()

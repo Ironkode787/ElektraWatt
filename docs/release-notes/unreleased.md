@@ -214,3 +214,5 @@ change here.
 - behaviour-change: The tube list stays open when "Make this the project's default" is ticked or cleared, until a tube is picked.
 - behaviour-change: A row's right-click menu opens at the pointer; it opened at the row's left end.
 - behaviour-change: A list's chevron in Properties stays at the end of its row when the pointer reaches it, with "…" before it.
+- behaviour-change: Which side of a terminal is the field is read in one way by the hint, the check, Swap sides and the papers: a motor, a sensor or a supply without a location no longer counts as the cabinet's. EW-TERM-007 names a terminal whose wire lies on the other side than the rest of its device's wires.
+- behaviour-change: Swap sides keeps every wire's number, length and end markers; it numbered wires anew and lost what a person had set on them.

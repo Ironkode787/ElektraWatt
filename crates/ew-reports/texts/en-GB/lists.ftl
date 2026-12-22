@@ -22,6 +22,7 @@ column-changed-pages = Changed pages
 column-reason = Because
 column-channel = Channel
 column-checker = Checker
+column-clamp = Clamp
 column-class = Class
 column-code = Code
 column-colour = Colour
@@ -259,6 +260,7 @@ read-sides = { $form ->
            *[named] On { $tags }
         } { $form ->
             [sides] { $first } is the cabinet's wiring and { $second } the field.
+            [shared] { $first } is the cabinet's wiring and { $second } the field, with wires of the cabinet on it too.
             [cabinet] both sides are the cabinet's wiring.
             [field] both sides go to the field: the CP column gives each wire's clamp.
             [open-cabinet] { $first } is the cabinet's wiring and { $second } has no wire.

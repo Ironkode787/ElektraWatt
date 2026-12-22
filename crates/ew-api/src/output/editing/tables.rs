@@ -216,7 +216,7 @@ fn box_rows(q: &Q, page: Id<Page>) -> Vec<TableStructureBox> {
 }
 
 /// The side of a terminal CP in the model's words: `field` when the CP's side is its strip's `field_side` (side 2
-/// when the terminal has no strip aspect to read), `internal` for the other side, `None` for a CP without a side.
+/// when the device is no terminal of a strip), `internal` for the other side, `None` for a CP without a side.
 fn terminal_side(q: &Q, function: Id<Function>, idx: u16) -> Option<&'static str> {
     use ew_schema::Side;
     let cps = q.get::<FunctionCps>(function);
@@ -227,8 +227,7 @@ fn terminal_side(q: &Q, function: Id<Function>, idx: u16) -> Option<&'static str
         .and_then(|f| f.device)
         .and_then(|d| q.devices().get(d))
         .and_then(|d| d.aspects.terminal.as_ref().map(|t| t.strip))
-        .and_then(|s| q.devices().get(s))
-        .and_then(|s| s.aspects.strip.as_ref().map(|s| s.field_side.clone()))
+        .and_then(|s| ew_derive::field_side(q, s))
         .unwrap_or(Side::Side2);
     Some(if side == field { "field" } else { "internal" })
 }

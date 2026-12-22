@@ -15,8 +15,8 @@
 //! a wire to earth such a bond), over the potentials that holds, after `connection_split` and `junction_cleanup`,
 //! whose results it reads. Each wire after the command wants ([`want`]):
 //!
-//! - a wire with the same two clamps as a wire before (`ew_derive::wire_changes`): that wire's values, each end the
-//!   one of its clamp;
+//! - a wire with the same two clamps as a wire before (`ew_derive::wire_changes`), or whose ends only changed clamp on
+//!   their terminals (Swap sides, [`same_wire`]): that wire's values, each end the one of its clamp;
 //! - a wire whose clamps changed (a device placed on a wire cuts it in two, a deleted arm joins two wires, a junction
 //!   turned from a chain into a star): what divides of the wires it is made from (the wires before that lost a clamp
 //!   it ends at; the one whose ID it keeps first, the others filling what that one leaves unset), each end from the
@@ -168,6 +168,21 @@ pub(super) fn clamps(w: &PhysicalWire) -> [CpRef; 2] {
     c
 }
 
+/// Whether `after` is the wire `before` still, not one made from it: it ends at the same two clamps, or it keeps the ID
+/// and each end that changed is on another clamp of the same terminal (`terminal.swap_sides`, whose wires exchange
+/// clamps, so that the clamps alone would take one for the other).
+pub(super) fn same_wire(qb: &Q, before: &PhysicalWire, after: &PhysicalWire) -> bool {
+    let terminal = |c: CpRef| {
+        (qb.functions().get(c.function))
+            .and_then(|f| qb.devices().get(f.device?))
+            .is_some_and(|d| d.aspects.terminal.is_some())
+    };
+    clamps(before) == clamps(after)
+        || (before.id == after.id
+            && (clamps(before).iter().zip(clamps(after)))
+                .all(|(b, a)| *b == a || (b.function == a.function && terminal(a))))
+}
+
 /// What each wire of `after` wants (see the module), from the wires of `before`.
 fn want(qb: &Q, before: &[PhysicalWire], qa: &Q, after: &[PhysicalWire]) -> Vec<Want> {
     let had: Vec<Want> = before
@@ -189,7 +204,7 @@ fn want(qb: &Q, before: &[PhysicalWire], qa: &Q, after: &[PhysicalWire]) -> Vec<
         if let (Some(b), Some(a)) = (pair.before, pair.after)
             && let (Some(ib), Some(ia)) = (at(before, b), at(after, a))
         {
-            if clamps(b) == clamps(a) {
+            if same_wire(qb, b, a) {
                 same.insert(ia, ib);
             } else {
                 by_id.insert(ia, ib);
@@ -202,7 +217,14 @@ fn want(qb: &Q, before: &[PhysicalWire], qa: &Q, after: &[PhysicalWire]) -> Vec<
         .enumerate()
         .map(|(ia, a)| {
             if let Some(ib) = same.get(&ia) {
-                return had[*ib].clone();
+                let mut out = had[*ib].clone();
+                if clamps(&before[*ib]) != clamps(a) {
+                    // An end set by hand goes with its end to the terminal's other clamp.
+                    out.ends = (clamps(&before[*ib]).iter().zip(clamps(a)))
+                        .filter_map(|(was, now)| Some((now, had[*ib].ends.get(was)?.clone())))
+                        .collect();
+                }
+                return out;
             }
             // The wires it is made from: the one whose ID it keeps first, then in order.
             let mut from: Vec<usize> = by_id.get(&ia).copied().into_iter().collect();

@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_derive::{
     CpRef, DeriveNote, DeviceTag, EndKind, FunctionCps, NoteFact, PhysicalWiresOf, PotentialPartition, Q,
     RailTerminalOf, StripBridges, WireNumbers, asked_side, cp_label, cp_point, cp_tag_from, drawn_path,
-    on_segment, short_tag,
+    field_side, on_segment, short_tag,
 };
 use ew_ids::Id;
 use ew_mltext::CaseSensitivity;
@@ -433,11 +433,9 @@ impl Rule for SpareWiredOnFieldSide {
         let Scope::Strip(strip) = *scope else {
             return Vec::new();
         };
-        let field = q
-            .devices()
-            .get(strip)
-            .and_then(|s| s.aspects.strip.as_ref().map(|s| s.field_side.clone()))
-            .unwrap_or(Side::Side2);
+        let Some(field) = field_side(q, strip) else {
+            return Vec::new();
+        };
         let mut terminals: Vec<(u32, Id<Device>)> = q
             .idx()
             .terminals_of_strip(strip)
@@ -959,7 +957,8 @@ pub const TURNED_THE_WRONG_WAY: RuleMeta = RuleMeta {
 };
 
 /// EW-TERM-007: the terminals of a strip a wire of which asks for the field side (`ew_derive::asked_side`: its far end
-/// stands outside the cabinet or on the machine, or it is a cable's core) and lies on the other side, while none of
+/// stands outside the cabinet or on the machine, or it is a cable's core; where no location tells it, the other wires of
+/// its far device lie on that side) and lies on the other side, while none of
 /// their wires lies on the side it asks for. A wire that asks for nothing is not counted; a terminal with one wire right
 /// and one wrong is not named, since turning it would exchange the fault. One finding per strip, its targets the
 /// terminals in strip order. The fix swaps their sides (`terminal.swap_sides`), offered where that command turns each of
@@ -977,9 +976,7 @@ impl Rule for TurnedTheWrongWay {
         let Scope::Strip(strip) = *scope else {
             return Vec::new();
         };
-        let Some(field) =
-            (q.devices().get(strip)).and_then(|s| Some(s.aspects.strip.as_ref()?.field_side.clone()))
-        else {
+        let Some(field) = field_side(q, strip) else {
             return Vec::new();
         };
         let mut terminals: Vec<(u32, Id<Device>)> = (q.idx().terminals_of_strip(strip))
