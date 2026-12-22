@@ -127,13 +127,17 @@ fn column(s: &mut Session, at: Option<&str>) -> Column {
     Column {
         cylinder,
         flow_controls: made_of(flow_control),
-        sensors: ew_derive::sensors_of(&q, cylinder).into_iter().map(|m| m.sensor).collect(),
+        sensors: ew_derive::sensors_of(&q, cylinder)
+            .into_iter()
+            .map(|m| m.sensor)
+            .collect(),
     }
 }
 
 /// The lines of the list `kind`.
 fn lines(s: &Session, kind: &str) -> Vec<String> {
-    let out = row_export(&s.query(), &RowExport::Kind(kind.to_owned()), None).unwrap_or_else(|e| panic!("{kind}: {e}"));
+    let out = row_export(&s.query(), &RowExport::Kind(kind.to_owned()), None)
+        .unwrap_or_else(|e| panic!("{kind}: {e}"));
     out.csv.lines().map(str::to_owned).collect()
 }
 
@@ -171,10 +175,17 @@ fn a_column_in_the_cabinets_location_stands_on_the_machine() {
             let cab = || TubePlace::In("+CAB".into());
             for ends in change {
                 let ends = ends.expect("a tube to the machine changes location");
-                assert!(ends.contains(&cab()) && ends.contains(&TubePlace::OnMachine), "{ends:?}");
+                assert!(
+                    ends.contains(&cab()) && ends.contains(&TubePlace::OnMachine),
+                    "{ends:?}"
+                );
             }
             drop(q);
-            assert!(lines(&s, "tube_list").iter().any(|l| l.contains("+CAB → on the machine")));
+            assert!(
+                lines(&s, "tube_list")
+                    .iter()
+                    .any(|l| l.contains("+CAB → on the machine"))
+            );
         } else {
             assert!(matches!(elsewhere, Some(Elsewhere::In(_))), "{elsewhere:?}");
         }
@@ -192,12 +203,19 @@ fn a_cylinder_moved_to_the_cabinet_s_location_leaves_the_cut_lists_as_they_are()
             .filter(|r| r.flags.field)
             .map(|r| format!("{:?}", r.wire.constituents))
             .collect();
-        site.extend((q.get::<ew_derive::TubeRows>(()).iter()).filter(|t| t.site).map(|t| format!("{:?}", t.constituents)));
+        site.extend(
+            (q.get::<ew_derive::TubeRows>(()).iter())
+                .filter(|t| t.site)
+                .map(|t| format!("{:?}", t.constituents)),
+        );
         drop(q);
         (site, lines(s, "cut_list").len(), lines(s, "tube_cut_list").len())
     };
     let before = cuts(&s);
-    assert!(!before.0.is_empty(), "the sample has wires and tubes made on site");
+    assert!(
+        !before.0.is_empty(),
+        "the sample has wires and tubes made on site"
+    );
     let cylinder = device(&s, CYLINDER);
     move_to(&mut s, &[cylinder], "+CAB");
     assert_eq!(stands(&s.query(), cylinder), "+CAB");
@@ -247,7 +265,10 @@ fn an_actuator_whose_part_mounts_in_a_cabinet_counts_as_any_device() {
     let q = s.query();
     assert_eq!(fitted_elsewhere(&q, cylinder), None);
     let tubes = tubes_at(&q, cylinder);
-    assert!(!tubes.is_empty() && tubes.iter().all(|(site, change)| !site && change.is_none()), "{tubes:?}");
+    assert!(
+        !tubes.is_empty() && tubes.iter().all(|(site, change)| !site && change.is_none()),
+        "{tubes:?}"
+    );
 }
 
 /// The other half of the exception: an actuator a person placed in a layout stands there, and its sensors with it.
@@ -268,11 +289,17 @@ fn an_actuator_placed_in_a_layout_stands_in_its_cabinet() {
     }
     let s = common::session_of(project, records, lib);
     let q = s.query();
-    assert!(q.idx().placements_of_device(cylinder).next().is_some(), "the cylinder is placed");
+    assert!(
+        q.idx().placements_of_device(cylinder).next().is_some(),
+        "the cylinder is placed"
+    );
     assert_eq!(fitted_elsewhere(&q, cylinder), None);
     assert_eq!(fitted_elsewhere(&q, wired), None);
     let tubes = tubes_at(&q, cylinder);
-    assert!(!tubes.is_empty() && tubes.iter().all(|(site, _)| !site), "{tubes:?}");
+    assert!(
+        !tubes.is_empty() && tubes.iter().all(|(site, _)| !site),
+        "{tubes:?}"
+    );
 }
 
 /// A project without a layout has no cabinet to stand outside of: its tubes to a cylinder are not made on site and no
@@ -284,7 +311,10 @@ fn a_project_without_a_layout_has_nothing_on_site_at_a_cylinder() {
     move_to(&mut s, &[cylinder], "+CAB");
     let q = s.query();
     let tubes = tubes_at(&q, cylinder);
-    assert!(!tubes.is_empty() && tubes.iter().all(|(site, change)| !site && change.is_none()), "{tubes:?}");
+    assert!(
+        !tubes.is_empty() && tubes.iter().all(|(site, change)| !site && change.is_none()),
+        "{tubes:?}"
+    );
 }
 
 /// Rule 14: a sensor stands where its actuator stands: a changed location is printed by both, the sensor alone refuses
@@ -301,7 +331,10 @@ fn a_mounted_sensor_takes_its_actuator_s_location() {
     let node = location(&s, "+FLD").to_string();
     let b = c.sensors[0];
     let refused = set(&mut s, &[b], "structure.location", json!(node)).expect_err("refused");
-    let (sensor, cylinder) = (ew_derive::short_tag(&s.query(), b), ew_derive::short_tag(&s.query(), c.cylinder));
+    let (sensor, cylinder) = (
+        ew_derive::short_tag(&s.query(), b),
+        ew_derive::short_tag(&s.query(), c.cylinder),
+    );
     assert!(
         refused.ends_with(&format!(
             "{sensor} is mounted on {cylinder} and takes its location from it: change it on {cylinder}"
@@ -310,8 +343,19 @@ fn a_mounted_sensor_takes_its_actuator_s_location() {
     );
     move_to(&mut s, &[c.cylinder, b], "+FLD");
     let q = s.query();
-    assert_eq!((stands(&q, c.cylinder), stands(&q, b)), ("+FLD".into(), "+FLD".into()));
-    assert!(q.devices().get(b).expect("the sensor").structure.location.is_none(), "nothing stored on the sensor");
+    assert_eq!(
+        (stands(&q, c.cylinder), stands(&q, b)),
+        ("+FLD".into(), "+FLD".into())
+    );
+    assert!(
+        q.devices()
+            .get(b)
+            .expect("the sensor")
+            .structure
+            .location
+            .is_none(),
+        "nothing stored on the sensor"
+    );
     drop(q);
 
     let probe = common::sample();
@@ -336,11 +380,10 @@ fn a_sensor_without_its_actuator_keeps_the_location_it_stood_in() {
     let c = column(&mut s, Some("+FLD"));
     let mark = {
         let q = s.query();
-        let mark = (q.idx().functions_of_device(c.sensors[1]))
+        (q.idx().functions_of_device(c.sensors[1]))
             .flat_map(|f| q.idx().reps_of_function(f).collect::<Vec<_>>())
             .next()
-            .expect("its mark");
-        mark
+            .expect("its mark")
     };
     let fragment = ew_api::window::parse_fragment(&s.copy_fragment(&[mark.as_uuid()]).expect("copied").text)
         .expect("the copy reads")
@@ -356,7 +399,10 @@ fn a_sensor_without_its_actuator_keeps_the_location_it_stood_in() {
     let q = s.query();
     let copies: Vec<Id<Device>> = q.devices().ids().filter(|d| !before.contains(d)).collect();
     assert_eq!(copies.len(), 1);
-    assert_eq!((ew_derive::mount_of(&q, copies[0]), stands(&q, copies[0])), (None, "+FLD".to_owned()));
+    assert_eq!(
+        (ew_derive::mount_of(&q, copies[0]), stands(&q, copies[0])),
+        (None, "+FLD".to_owned())
+    );
     drop(q);
 
     run_cmd(
@@ -366,9 +412,15 @@ fn a_sensor_without_its_actuator_keeps_the_location_it_stood_in() {
     );
     let q = s.query();
     for b in c.sensors.iter().filter(|b| q.devices().contains(**b)) {
-        assert_eq!((ew_derive::mount_of(&q, *b), stands(&q, *b)), (None, "+FLD".to_owned()));
+        assert_eq!(
+            (ew_derive::mount_of(&q, *b), stands(&q, *b)),
+            (None, "+FLD".to_owned())
+        );
     }
-    assert!(c.sensors.iter().any(|b| q.devices().contains(*b)), "a sensor stays");
+    assert!(
+        c.sensors.iter().any(|b| q.devices().contains(*b)),
+        "a sensor stays"
+    );
 }
 
 /// Rule 14: where a new actuator stands. The locations of the actuators drawn on its page go first, then those of the
@@ -398,7 +450,15 @@ fn a_new_actuator_takes_the_location_of_those_already_drawn() {
     );
     let boxed = place_cylinder(&mut s, part, page, 2);
     assert_eq!(stands(&s.query(), boxed), "+FLD");
-    assert!(s.query().devices().get(boxed).expect("the cylinder").structure.location.is_none());
+    assert!(
+        s.query()
+            .devices()
+            .get(boxed)
+            .expect("the cylinder")
+            .structure
+            .location
+            .is_none()
+    );
     // Without an actuator the layout tells: +CAB is laid out, +FLD holds the motors.
     delete_actuators(&mut s);
     let on_201 = |s: &Session| {
@@ -438,9 +498,13 @@ fn without_a_layout() -> Session {
 /// A cylinder made from `part` placed by hand on `page`, the `n`th; the device.
 fn place_cylinder(s: &mut Session, part: Id<Part>, page: Id<ew_schema::Page>, n: i64) -> Id<Device> {
     let key = "ew.iso.cylinder-double-acting@qet10";
-    let copies = (s.starter_embed_part(part.as_uuid(), key).expect("closure")).map_or_else(Vec::new, |e| e.copies);
+    let copies =
+        (s.starter_embed_part(part.as_uuid(), key).expect("closure")).map_or_else(Vec::new, |e| e.copies);
     let symbol = s.starter_symbol_copy(key).expect("the cylinder's symbol");
-    let at = s.slot_box(page.as_uuid(), (74_083_333 + n * 60_000_000, 58_208_333), 1).expect("a point").0;
+    let at = s
+        .slot_box(page.as_uuid(), (74_083_333 + n * 60_000_000, 58_208_333), 1)
+        .expect("a point")
+        .0;
     let before: BTreeSet<Id<Device>> = s.query().devices().ids().collect();
     run_cmd(
         s,
@@ -449,7 +513,10 @@ fn place_cylinder(s: &mut Session, part: Id<Part>, page: Id<ew_schema::Page>, n:
             "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": "M"}}, "copies": copies}),
     );
     let q = s.query();
-    q.devices().ids().find(|d| !before.contains(d)).expect("the cylinder")
+    q.devices()
+        .ids()
+        .find(|d| !before.contains(d))
+        .expect("the cylinder")
 }
 
 /// ADR-0009 amendment 11: a sensor is not mounted on an actuator that takes its structure from the sensor.
@@ -509,7 +576,9 @@ fn a_terminal_turned_the_wrong_way_is_found_and_fixed() {
     move_to(&mut s, &moved, "+FLD");
     assert_eq!(
         said(&s),
-        ["-X1021:6 and :7 are turned the wrong way: their wires to +FLD-102Q1 and +FLD-102E1 lie on the cabinet's side"]
+        [
+            "-X1021:6 and :7 are turned the wrong way: their wires to +FLD-102Q1 and +FLD-102E1 lie on the cabinet's side"
+        ]
     );
     assert_eq!(fix(&mut s, RULE), "fields.set");
     assert_eq!(said(&s), Vec::<String>::new());
@@ -517,10 +586,16 @@ fn a_terminal_turned_the_wrong_way_is_found_and_fixed() {
     // One of a strip's terminals to the field turned by hand: turned back.
     let mut s = common::sample();
     let turned = device(&s, "-X1041:3");
-    run_cmd(&mut s, "terminal.swap_sides", json!({"terminals": [turned.to_string()]}));
+    run_cmd(
+        &mut s,
+        "terminal.swap_sides",
+        json!({"terminals": [turned.to_string()]}),
+    );
     assert_eq!(
         said(&s),
-        [format!("-X1041:3 is turned the wrong way: its wire to +FLD{WIRED} lies on the cabinet's side")]
+        [format!(
+            "-X1041:3 is turned the wrong way: its wire to +FLD{WIRED} lies on the cabinet's side"
+        )]
     );
     // The sensor on its cylinder in the cabinet's own location: its wire goes to the machine all the same.
     let cylinder = device(&s, CYLINDER);
@@ -549,11 +624,18 @@ fn an_unplaced_device_without_a_mount_kind_is_told_of_its_location() {
     );
     let breaker = device(&s, "-102F1");
     let placement = common::placement_of(&s, "-102F1");
-    run_cmd(&mut s, "layout.remove", json!({"placement": placement.to_string()}));
+    run_cmd(
+        &mut s,
+        "layout.remove",
+        json!({"placement": placement.to_string()}),
+    );
     let [said] = &asked(&s, &[breaker])[..] else {
         panic!("one finding")
     };
-    assert!(said.ends_with("place it on a rail or on the mounting plate"), "{said}");
+    assert!(
+        said.ends_with("place it on a rail or on the mounting plate"),
+        "{said}"
+    );
 }
 
 /// What the papers and the checks say of a cylinder in the cabinet's own location: its label, the package's Contents
@@ -565,14 +647,22 @@ fn the_papers_say_that_a_cylinder_stands_on_the_machine() {
     let tag = ew_derive::short_tag(&s.query(), c.cylinder);
     let labels = lines(&s, "labels");
     assert!(
-        labels.iter().any(|l| l.contains(&format!("{tag} · on the machine, not fitted in the cabinet"))),
+        labels
+            .iter()
+            .any(|l| l.contains(&format!("{tag} · on the machine, not fitted in the cabinet"))),
         "{labels:#?}"
     );
     let (_, entries) = crate::package::package(&s, &crate::package::ask());
     let contents = &crate::package::entry(&entries, |n| n == "Contents.txt").data;
     let contents = String::from_utf8(contents.clone()).expect("UTF-8");
-    let on = contents.split("on the machine (").nth(1).and_then(|t| t.split(')').next());
-    assert!(on.is_some_and(|tags| tags.split(", ").any(|t| t == tag)), "{contents}");
+    let on = contents
+        .split("on the machine (")
+        .nth(1)
+        .and_then(|t| t.split(')').next());
+    assert!(
+        on.is_some_and(|tags| tags.split(", ").any(|t| t == tag)),
+        "{contents}"
+    );
     let crossing: Vec<String> = s
         .check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online)
         .findings
@@ -581,7 +671,9 @@ fn the_papers_say_that_a_cylinder_stands_on_the_machine() {
         .map(|f| f.message().to_string())
         .collect();
     assert!(
-        crossing.iter().any(|m| m.contains("+CAB") && m.contains("the machine")),
+        crossing
+            .iter()
+            .any(|m| m.contains("+CAB") && m.contains("the machine")),
         "{crossing:#?}"
     );
 }

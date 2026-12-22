@@ -1923,7 +1923,10 @@ fn marks_stand_at_their_own_cylinder_with_a_neighbour_one_cell_away() {
             let case = format!("turned {rotate} mirrored {mirror}");
             let mut s = sample();
             let cylinders = own_cylinders(&mut s, CELL);
-            for (m, text) in cylinders.iter().zip(["Clamp the workpiece", "Eject the workpiece"]) {
+            for (m, text) in cylinders
+                .iter()
+                .zip(["Clamp the workpiece", "Eject the workpiece"])
+            {
                 run(
                     &mut s,
                     "fields.set",
@@ -1933,7 +1936,10 @@ fn marks_stand_at_their_own_cylinder_with_a_neighbour_one_cell_away() {
             }
             add(&mut s, &cylinders, json!(["retracted", "extended"]));
             let q = s.query();
-            let reps: Vec<String> = cylinders.iter().map(|m| main_rep(&q, *m).id.to_string()).collect();
+            let reps: Vec<String> = cylinders
+                .iter()
+                .map(|m| main_rep(&q, *m).id.to_string())
+                .collect();
             drop(q);
             run(
                 &mut s,
@@ -1979,21 +1985,35 @@ fn a_text_lifts_the_marks_only_where_it_runs_along_their_side() {
     add(&mut s, &[m], json!(["retracted"]));
     let q = s.query();
     let sensor = mounted(&q, m)[0].1;
-    let symbol = q.symbols().get(mark(&q, sensor).symbol).expect("the mark").item.clone();
+    let symbol = q
+        .symbols()
+        .get(mark(&q, sensor).symbol)
+        .expect("the mark")
+        .item
+        .clone();
     let grid = ew_derive::page_grid(&q, mark(&q, sensor).page);
     let step = i64::try_from(grid.num() / grid.den()).expect("a step");
     drop(q);
     // How far the foot stands right of the outline, on the side away from the ports.
     let foot = |s: &Session| {
         let q = s.query();
-        let place = ew_derive::sensor_mark_place(&q, m, &SensorPosition::Retracted, &symbol).expect("a place");
+        let place =
+            ew_derive::sensor_mark_place(&q, m, &SensorPosition::Retracted, &symbol).expect("a place");
         place.pos.x.0 - outline(&q, &main_rep(&q, m)).1.x.0
     };
     let level = foot(&s);
-    assert!((step..=2 * step + 1).contains(&level), "{level}, a step is {step}");
+    assert!(
+        (step..=2 * step + 1).contains(&level),
+        "{level}, a step is {step}"
+    );
     let slot = {
         let q = s.query();
-        let drawn = q.symbols().get(main_rep(&q, m).symbol).expect("its symbol").item.clone();
+        let drawn = q
+            .symbols()
+            .get(main_rep(&q, m).symbol)
+            .expect("its symbol")
+            .item
+            .clone();
         (drawn.text_slots.iter())
             .position(|t| t.kind == ew_schema::SlotKind::Tag)
             .expect("a tag slot")
@@ -2001,7 +2021,10 @@ fn a_text_lifts_the_marks_only_where_it_runs_along_their_side() {
     // Its point four steps right of the outline, so that it stands on that side whichever way it runs.
     let q = s.query();
     let (own, at) = (outline(&q, &main_rep(&q, m)), main_rep(&q, m).pos);
-    let pos = [own.1.x.0 + 4 * step - at.x.0, (own.0.y.0 + own.1.y.0) / 2 - at.y.0];
+    let pos = [
+        own.1.x.0 + 4 * step - at.x.0,
+        (own.0.y.0 + own.1.y.0) / 2 - at.y.0,
+    ];
     drop(q);
     run(
         &mut s,
@@ -2014,5 +2037,9 @@ fn a_text_lifts_the_marks_only_where_it_runs_along_their_side() {
         "rep.text_set",
         json!({"rep": rep.to_string(), "slot": slot, "pos": pos, "angle": 90_000}),
     );
-    assert!(foot(&s) > 4 * step, "a text along the side lifts the mark: {}", foot(&s));
+    assert!(
+        foot(&s) > 4 * step,
+        "a text along the side lifts the mark: {}",
+        foot(&s)
+    );
 }

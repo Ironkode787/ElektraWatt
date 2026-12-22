@@ -118,17 +118,30 @@ fn the_location_chosen_on_the_card_is_the_columns() {
     };
     let c = card(&s);
     assert_eq!(shown(&c).as_deref(), Some("+FLD"));
-    assert!(c.locations.iter().any(|(_, code)| code == "+CAB"), "{:?}", c.locations);
+    assert!(
+        c.locations.iter().any(|(_, code)| code == "+CAB"),
+        "{:?}",
+        c.locations
+    );
     failed(&mut s, "fluid.drive_set", json!({ "location": "+NONE" }));
     assert_eq!(shown(&card(&s)).as_deref(), Some("+FLD"));
     // The Details say where the pieces stand while that is not the page's own location, +CAB.
-    let stands = |s: &ShellModel| s.preview_pane().notices().iter().any(|n| n.words().contains(" stand in +FLD"));
+    let stands = |s: &ShellModel| {
+        s.preview_pane()
+            .notices()
+            .iter()
+            .any(|n| n.words().contains(" stand in +FLD"))
+    };
     done(&mut s, "fluid.drive_set", json!({ "speed": "flow_controls" }));
     assert!(stands(&s));
     done(&mut s, "fluid.drive_set", json!({ "location": "+CAB" }));
     assert!(!stands(&s));
     done(&mut s, "fluid.drive_next", json!({}));
-    assert_eq!(shown(&card(&s)).as_deref(), Some("+CAB"), "kept for the next column");
+    assert_eq!(
+        shown(&card(&s)).as_deref(),
+        Some("+CAB"),
+        "kept for the next column"
+    );
 }
 
 /// Rule 14: on the terminal's box each valve's cell offers Drive a cylinder…, greyed in words where the valve drives
@@ -417,8 +430,9 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
     );
     // Where the pieces stand (rule 20), the page's own location being another; a sensor stands where its cylinder does.
     assert!(
-        en[1].ends_with(&format!(" stand in +FLD. The function text Spare of {SPARE} goes"))
-            && en[1].contains(" and -")
+        en[1].ends_with(&format!(
+            " stand in +FLD. The function text Spare of {SPARE} goes"
+        )) && en[1].contains(" and -")
             && !en[1].contains("-201B"),
         "{en:?}"
     );
@@ -430,7 +444,9 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
         "{nl:?}"
     );
     assert!(
-        nl[1].ends_with(&format!(" staan in +FLD. De functietekst Spare van {SPARE} vervalt")),
+        nl[1].ends_with(&format!(
+            " staan in +FLD. De functietekst Spare van {SPARE} vervalt"
+        )),
         "{nl:?}"
     );
     done(&mut s, "view.language", json!({ "value": "en" }));
