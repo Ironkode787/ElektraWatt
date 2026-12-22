@@ -167,4 +167,14 @@ mod tests {
             assert!(ew_mltext::is_nfc(source), "{tag}");
         }
     }
+
+    /// The page of an empty Air consumption names the air supply, as its table in the window does: without one drawn,
+    /// cylinders alone give it no rows.
+    #[test]
+    fn the_empty_air_consumption_names_the_air_supply() {
+        for (tag, supply) in [("en-GB", "air supply"), ("nl-NL", "persluchtaansluiting")] {
+            let says = super::fills_in("air_consumption", tag);
+            assert!(says.contains(supply), "{tag}: {says}");
+        }
+    }
 }
