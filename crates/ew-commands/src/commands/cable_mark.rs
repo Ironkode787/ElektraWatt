@@ -7,9 +7,11 @@
 //! carries (`bus.cable.set`) gets the mark the same way, listed as a core is, placed across the middle of the
 //! line's longest run ([`bus_placement`]).
 //!
-//! - **A page with a mark of the cable** already (a marker listing one of its cores) takes the new cores into that
-//!   mark's list; a core some marker lists already stays where it is.
-//! - **Else the place** ([`placement`]): from the stored routes of the cores on the page (a connection without a route
+//! - **A page with a mark of the cable** already (a marker listing one of its cores) takes the new cores that mark's line
+//!   crosses into its list, and those without a route; a core some marker lists already stays where it is.
+//! - **Each other core** is crossed by a mark of its own cable placed for it, and a core that does not run beside those a
+//!   mark crosses by a further one, until each core with a straight run on the page is crossed once (doc 08 §7.2).
+//! - **The place** of a mark ([`placement`]): from the stored routes of the cores on the page (a connection without a route
 //!   is left out), for a horizontal line across their vertical segments and for a vertical line across their
 //!   horizontal ones, the stretch between two consecutive segment ends that the most cores run through side by side;
 //!   the most cores first, then a stretch of at least [`CABLE_MARK_ROOM`], then the horizontal line (across vertical
@@ -46,28 +48,19 @@ pub(crate) fn mark_cores(
     }
     let own: BTreeSet<Id<Conductor>> = tx.conductors_of_cable(cable).into_iter().collect();
     for (page, cores) in by_page {
-        let mark = tx.page_items_on_page(page).into_iter().find(|i| {
-            tx.get::<PageItem>(*i)
-                .and_then(|item| item.kind.wire_marker().cloned())
-                .is_some_and(|m| {
-                    m.connections.iter().any(|c| {
-                        tx.get::<Connection>(*c).is_some_and(|c| match &c.kind {
-                            ConnectionKind::Core(k) => own.contains(k),
-                            ConnectionKind::Bus(line) => line.cable == Some(cable),
-                            _ => false,
-                        })
+        let marks: Vec<(Id<PageItem>, WireMarker)> = (tx.page_items_on_page(page).into_iter())
+            .filter_map(|i| Some((i, tx.get::<PageItem>(i)?.kind.wire_marker()?.clone())))
+            .filter(|(_, m)| {
+                m.connections.iter().any(|c| {
+                    tx.get::<Connection>(*c).is_some_and(|c| match &c.kind {
+                        ConnectionKind::Core(k) => own.contains(k),
+                        ConnectionKind::Bus(line) => line.cable == Some(cable),
+                        _ => false,
                     })
                 })
-        });
-        if let Some(mark) = mark {
-            tx.update::<PageItem>(mark, |item| {
-                if let PageItemKind::WireMarker(m) = &mut item.kind {
-                    m.connections.extend(cores.iter().copied());
-                }
-            })?;
-            continue;
-        }
-        let routes: Vec<(Id<Connection>, Vec<Pt2>)> = cores
+            })
+            .collect();
+        let mut routes: Vec<(Id<Connection>, Vec<Pt2>)> = cores
             .iter()
             .filter_map(|c| Some((*c, tx.get::<Connection>(*c)?.route.clone())))
             .collect();
@@ -75,30 +68,56 @@ pub(crate) fn mark_cores(
             tx.get::<Connection>(*c)
                 .is_some_and(|c| matches!(c.kind, ConnectionKind::Bus(_)))
         });
-        let place = if bus {
+        // The cores that join a mark: those its line crosses; a bus line and a core without a route the first one.
+        if let Some((first, _)) = marks.first() {
+            let mut joined: BTreeMap<Id<PageItem>, Vec<Id<Connection>>> = BTreeMap::new();
+            routes.retain(|(c, pts)| {
+                let mark = if bus || pts.len() < 2 {
+                    Some(first)
+                } else {
+                    (marks.iter())
+                        .find(|(_, m)| {
+                            ew_drafting::marks::crossing(pts, m.at, m.angle != Angle2(90_000)).is_some()
+                        })
+                        .map(|(i, _)| i)
+                };
+                if let Some(mark) = mark {
+                    joined.entry(*mark).or_default().push(*c);
+                }
+                mark.is_none()
+            });
+            for (mark, cores) in joined {
+                tx.update::<PageItem>(mark, |item| {
+                    if let PageItemKind::WireMarker(m) = &mut item.kind {
+                        m.connections.extend(cores.iter().copied());
+                    }
+                })?;
+            }
+        }
+        // Each place crosses one core at least, so the cores left grow fewer.
+        while let Some((at, angle, connections)) = if bus {
             bus_placement(&routes)
         } else {
             placement(&routes)
-        };
-        let Some((at, angle, connections)) = place else {
-            continue;
-        };
-        let id = tx.mint::<PageItem>();
-        tx.insert(PageItem {
-            id,
-            v: 1,
-            page,
-            layer: None,
-            kind: PageItemKind::WireMarker(WireMarker {
-                connections,
-                at,
-                angle,
-                fields: vec![MarkerField::Csa, MarkerField::Colour],
-                tag_at: None,
+        } {
+            routes.retain(|(c, _)| !connections.contains(c));
+            let id = tx.mint::<PageItem>();
+            tx.insert(PageItem {
+                id,
+                v: 1,
+                page,
+                layer: None,
+                kind: PageItemKind::WireMarker(WireMarker {
+                    connections,
+                    at,
+                    angle,
+                    fields: vec![MarkerField::Csa, MarkerField::Colour],
+                    tag_at: None,
+                    extra: Extra::new(),
+                }),
                 extra: Extra::new(),
-            }),
-            extra: Extra::new(),
-        })?;
+            })?;
+        }
     }
     Ok(())
 }

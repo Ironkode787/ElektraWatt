@@ -791,9 +791,11 @@ pub struct CableMark {
     /// The cable's tag as the marker's page prints it (`-W1`).
     pub tag: String,
     /// The type line under the tag: the cable part's type designation, then the size ([`cable_size_text`]) unless
-    /// the designation already holds it (`TYPE 3G1.5`); the size alone without a part.
+    /// the designation already holds it (`TYPE 3G1.5`); the size alone without a part; empty for a further mark of
+    /// the cable on its page (doc 08 §7.2).
     pub kind: String,
-    /// Each live connection with its core's designation (`BN`, `1`, `GNYE`; empty for a bus line), in list order.
+    /// Each live connection with its core's designation (`BN`, `1`, `GNYE`; empty for a bus line and in a further
+    /// mark), in list order.
     pub cores: Vec<(Id<Connection>, String)>,
 }
 
@@ -813,10 +815,10 @@ pub fn cable_size_text(q: &Q, cable: Id<Device>) -> String {
     crate::part_text::cores_text(cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())))
 }
 
-/// The cable mark of a wire-marker item: `None` for another item, a marker without live connections, or one that
-/// lists a connection which is neither a core nor a bus line of the same cable as the others. A bus line is
-/// listed with no core name: the cable carries the whole line.
-pub fn cable_mark(q: &Q, item: &PageItem) -> Option<CableMark> {
+/// The cable whose mark a wire-marker item is, with what it crosses ([`CableMark::cores`], each core named): `None` for
+/// another item, a marker without live connections, or one that lists a connection which is neither a core nor a bus line
+/// of the same cable as the others. A bus line is listed with no core name: the cable carries the whole line.
+fn marked_cable(q: &Q, item: &PageItem) -> Option<(Id<Device>, Vec<(Id<Connection>, String)>)> {
     item.kind.wire_marker()?;
     let conductors = q.conductors();
     let mut cable: Option<Id<Device>> = None;
@@ -835,7 +837,33 @@ pub fn cable_mark(q: &Q, item: &PageItem) -> Option<CableMark> {
         }
         cores.push((c.id, core));
     }
-    let cable = cable?;
+    Some((cable?, cores))
+}
+
+/// The cable mark of a wire-marker item ([`CableMark`]); `None` for an item that is none. Of the marks of one cable on a
+/// page the one that crosses the most cores (of equal ones the first by ID) names the type and the cores; a further one
+/// prints its strokes and the tag alone (doc 08 §7.2).
+pub fn cable_mark(q: &Q, item: &PageItem) -> Option<CableMark> {
+    let (cable, mut cores) = marked_cable(q, item)?;
+    let tag = q.get::<DisplayedTag>((cable, item.page)).as_ref().clone();
+    let rank = |item: &PageItem, crossed: usize| (std::cmp::Reverse(crossed), item.id);
+    let mine = rank(item, cores.len());
+    let further = (q.idx().page_items_by_page(item.page))
+        .filter(|id| *id != item.id)
+        .filter_map(|id| q.page_items().get(id))
+        .any(|other| {
+            marked_cable(q, other).is_some_and(|(c, crossed)| c == cable && rank(other, crossed.len()) < mine)
+        });
+    if further {
+        for (_, core) in &mut cores {
+            core.clear();
+        }
+        return Some(CableMark {
+            tag,
+            kind: String::new(),
+            cores,
+        });
+    }
     let size = cable_size_text(q, cable);
     let squeeze = |s: &str| s.to_lowercase().replace([' ', '×'], "").replace(',', ".");
     let kind = match crate::part_text::main_part(q, cable)
@@ -845,11 +873,7 @@ pub fn cable_mark(q: &Q, item: &PageItem) -> Option<CableMark> {
         Some(t) => format!("{t} {size}"),
         None => size,
     };
-    Some(CableMark {
-        tag: q.get::<DisplayedTag>((cable, item.page)).as_ref().clone(),
-        kind,
-        cores,
-    })
+    Some(CableMark { tag, kind, cores })
 }
 
 #[cfg(test)]

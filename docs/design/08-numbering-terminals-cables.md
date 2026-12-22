@@ -258,8 +258,8 @@ changes it afterwards.
 and a core that does not run there is crossed by no mark: a sensor's black wire goes down to its input while brown and
 blue go up to the supply, and the page would show a lead of three with two cores. So the cores a mark does not cross
 get a further mark of the same cable, placed among them by the same rule, until each core with a straight run on the
-page is crossed once. The mark that crosses the most cores prints the cable's type; a further one prints the tag and
-its cores alone. A core added later joins a mark of the cable whose line crosses it, else it gets a further one. Marks
+page is crossed once. The mark that crosses the most cores (of equal ones the one drawn first) prints the cable's type and
+its cores' names; a further one prints its strokes and the cable's tag alone. A core added later joins a mark of the cable whose line crosses it, else it gets a further one. Marks
 drawn before stay as they are.
 
 ### 7.3 Pre-assembled cables

@@ -1273,6 +1273,65 @@ fn a_cable_made_from_wires_gets_its_mark_on_each_page() {
     assert_eq!(marks_on(&e, PAGE_102), [vec![id(0x4102), id(0x4101), id(0x4104)]]);
 }
 
+/// Doc 08 §7.2, every core is marked on its page: a core that does not run beside those a mark crosses gets a further
+/// mark of the cable, in the same step; one added later joins the mark whose line crosses it, else it gets one more, and
+/// one without a route joins the first. The marks there before stay where they stand.
+#[test]
+fn a_core_no_mark_crosses_gets_a_further_mark() {
+    let mm = |x: i64, y: i64| Pt2::new(ew_units::Nm(x * 1_000_000), ew_units::Nm(y * 1_000_000));
+    let wire = |n: u128, route: Vec<Pt2>| {
+        let mut c = connection(id(n), Some(PAGE_102), cp(FN_102G1, 0), cp(FN_T1, 1));
+        c.route = route;
+        Record::Connection(c)
+    };
+    // A sensor's lead: brown and blue go up side by side, black goes down.
+    let model = mini_model_with(|r| {
+        r.push(wire(0x4101, vec![mm(40, 20), mm(40, 60)]));
+        r.push(wire(0x4102, vec![mm(48, 20), mm(48, 60)]));
+        r.push(wire(0x4103, vec![mm(40, 80), mm(40, 110)]));
+        r.push(wire(0x4104, vec![mm(56, 80), mm(56, 110)]));
+        r.push(wire(0x4105, vec![mm(70, 150), mm(70, 170)]));
+        r.push(wire(0x4106, Vec::new()));
+    });
+    let mut e = engine(model);
+    let mut cmd = cable_cmd(&["BN", "BU", "BK"]);
+    for (spec, n) in cmd.conductors.iter_mut().zip([0x4101, 0x4102, 0x4103]) {
+        spec.wires = vec![id(n)];
+    }
+    let r = e.execute(&cmd).unwrap();
+    assert_eq!(
+        marks_on(&e, PAGE_102),
+        [vec![id(0x4101), id(0x4102)], vec![id(0x4103)]]
+    );
+    let places = |e: &Engine| -> Vec<Pt2> {
+        (e.model().table::<ew_schema::PageItem>().iter())
+            .filter(|(_, i)| i.page == PAGE_102)
+            .filter_map(|(_, i)| i.kind.wire_marker().map(|m| m.at))
+            .collect()
+    };
+    let before = places(&e);
+    let cable: ew_ids::Id<Device> = primary(&r);
+    let more = [("1", 0x4104), ("2", 0x4105), ("3", 0x4106)].map(|(core, n)| {
+        let mut c = conductor_spec(core);
+        c.wires = vec![id(n)];
+        c
+    });
+    e.execute(&AddConductors {
+        cable,
+        conductors: more.to_vec(),
+    })
+    .unwrap();
+    assert_eq!(
+        marks_on(&e, PAGE_102),
+        [
+            vec![id(0x4101), id(0x4102), id(0x4106)],
+            vec![id(0x4103), id(0x4104)],
+            vec![id(0x4105)]
+        ]
+    );
+    assert_eq!(places(&e)[..2], before[..]);
+}
+
 /// A cable part with the cores `cores` of 1.5 mm² (`GNYE` green-yellow, the others their own code as colour).
 fn cable_part(item: u128, cores: &[&str]) -> LibCopy<ew_schema::Part> {
     let mut c = lib_part(0x7700, item, &format!("CAB-{item}"));

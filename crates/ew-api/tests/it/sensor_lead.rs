@@ -633,3 +633,60 @@ fn a_lead_is_proposed_the_connecting_cable_of_its_part_and_other_wires_nothing()
         );
     }
 }
+
+/// Doc 08 §7.2: of the marks of one cable on a page the one that crosses the most cores prints the type and names its
+/// cores; a further one prints its stroke and the cable's tag alone. Every core of the lead is crossed once. Once the
+/// first mark is gone the further one is the cable's mark, and prints as one.
+#[test]
+fn a_further_mark_prints_the_tag_alone() {
+    let (mut s, [b1, _]) = sample();
+    let [bn, bk, bu]: [Id<Connection>; 3] = wires(&s, b1).try_into().unwrap();
+    let cable = lead_of(&mut s, b1);
+    let name = tag(&s, cable);
+    let page = s.query().connections().get(bn).and_then(|c| c.page).expect("a page");
+    let marks = |s: &Session| -> Vec<(ew_ids::Uuid, ew_derive::CableMark)> {
+        ew_api::output::page_items(&s.query(), page, true)
+            .into_iter()
+            .filter_map(|i| Some((i.item.id.as_uuid(), i.cable?)))
+            .filter(|(_, m)| m.tag == name)
+            .collect()
+    };
+    let all = marks(&s);
+    let mut crossed: Vec<Id<Connection>> = (all.iter())
+        .flat_map(|(_, m)| m.cores.iter().map(|c| c.0))
+        .collect();
+    crossed.sort();
+    let mut lead = vec![bn, bk, bu];
+    lead.sort();
+    assert_eq!(crossed, lead, "each core once: {all:?}");
+    // The further mark as a person deletes and draws marks: the lead's mark split in two.
+    for (id, _) in &all {
+        run_cmd(&mut s, "edit.delete", json!({"targets": [{"kind": "page_item", "id": id.to_string()}]}));
+    }
+    let at = |s: &Session, w: Id<Connection>| {
+        let r = s.query().connections().get(w).unwrap().route.clone();
+        let (a, b) = r.windows(2).map(|p| (p[0], p[1])).find(|(a, b)| a.x == b.x).expect("upright");
+        json!([a.x.0, (a.y.0 + b.y.0) / 2])
+    };
+    for group in [vec![bk], vec![bn, bu]] {
+        let place = json!({"page": page.to_string(), "connections": group.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            "at": at(&s, group[0])});
+        run_cmd(&mut s, "marker.place", place);
+    }
+    let printed = |s: &Session| -> Vec<(String, Vec<String>)> {
+        (marks(s).into_iter())
+            .map(|(_, m)| (m.kind, m.cores.into_iter().map(|c| c.1).collect()))
+            .collect()
+    };
+    let words = |cores: &[&str]| cores.iter().map(|c| (*c).to_owned()).collect::<Vec<_>>();
+    assert_eq!(
+        printed(&s),
+        [
+            (String::new(), words(&[""])),
+            ("3X0.25".to_owned(), words(&["BN", "BU"]))
+        ]
+    );
+    let first = marks(&s)[1].0;
+    run_cmd(&mut s, "edit.delete", json!({"targets": [{"kind": "page_item", "id": first.to_string()}]}));
+    assert_eq!(printed(&s), [("3X0.25".to_owned(), words(&["BK"]))]);
+}
