@@ -42,7 +42,8 @@ pub enum EndTreatment {
     Bare,
     /// A connector's own contact, which comes with the connector.
     Connector,
-    /// An end made outside the project (an external end, or an interruption point without a partner).
+    /// An end made outside the project (an external end, or an interruption point without a partner), or by its cable's
+    /// maker ([`TreatedBy::Maker`]).
     External,
     /// The table cannot decide: the end cannot be made as drawn (EW-MFG-008).
     Unknown {
@@ -72,6 +73,8 @@ pub enum TreatedBy {
     Hand,
     /// Nothing decides it: the end is made outside the project.
     Outside,
+    /// The cable's maker made it: a pre-assembled cable's end at the device it belongs to (doc 08 §7.3).
+    Maker,
 }
 
 /// The assumptions a rule made for an end (doc 13 §4.2), said in Properties.
@@ -300,6 +303,7 @@ pub(crate) fn treat(q: &Q, records: &mut [WireRecord]) {
     for (n, r) in records.iter_mut().enumerate() {
         let csa = mm2(r);
         let class = class_of(r);
+        let core = r.wire.core.and_then(|c| q.conductors().get(c));
         let wire_ends = r.wire.ends;
         for (i, end) in wire_ends.iter().enumerate() {
             let by_hand = hands[n][i].as_ref().and_then(|o| match o.treatment.as_ref()? {
@@ -311,13 +315,11 @@ pub(crate) fn treat(q: &Q, records: &mut [WireRecord]) {
             });
             let (treatment, by) = if let Some(t) = by_hand {
                 (t, TreatedBy::Hand)
+            } else if core.is_some_and(|c| crate::lead::makers_end(q, c.cable, end)) {
+                (EndTreatment::External, TreatedBy::Maker)
             } else if end.kind == EndKind::Device {
                 let clamp = clamps.entry(end.cp).or_insert_with(|| clamp_of(q, end.cp));
-                let shield = r
-                    .wire
-                    .core
-                    .and_then(|c| q.conductors().get(c))
-                    .is_some_and(|c| c.shield);
+                let shield = core.is_some_and(|c| c.shield);
                 let (rule, assumed) = rule_for(clamp.as_ref(), class, shield, &workshop.ferrules);
                 let treatment = match rule.gives {
                     RuleGives::Connector => EndTreatment::Connector,

@@ -716,6 +716,9 @@ fn end_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Vec<Built> {
                     TreatedBy::Outside => Provenance::Derived {
                         via: text!("via-made-outside"),
                     },
+                    TreatedBy::Maker => Provenance::Derived {
+                        via: text!("via-made-by-maker"),
+                    },
                 },
             ));
             let part = end.part.map(|p| serde_json::json!({ "copy": p.to_string() }));

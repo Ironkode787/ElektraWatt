@@ -31,7 +31,8 @@ pub enum NotMarked {
     Core,
     /// A jumper on one device, while the shop does not mark jumpers.
     Jumper,
-    /// An end made outside the project.
+    /// An end made outside the project, or by its cable's maker (a pre-assembled cable's end at the device it belongs
+    /// to, doc 08 §7.3).
     Outside,
     /// Set by hand to none.
     ByHand,
@@ -144,7 +145,7 @@ pub fn shorten(made: &[String], lines: Option<u8>, chars: Option<u8>) -> (Vec<St
 }
 
 /// Fills the marker of every end of `records` (doc 13 §5.1): set by hand, else none for an end made outside the
-/// project, a core or a jumper the shop does not mark, else the shop's marking, shortened to the wire markers' part.
+/// project or by its cable's maker, a core or a jumper the shop does not mark, else the shop's marking, shortened to the wire markers' part.
 pub(crate) fn mark(q: &Q, records: &mut [WireRecord]) {
     let workshop = &q.project().settings.workshop;
     let part = wire_marker_part(q);
@@ -174,6 +175,9 @@ pub(crate) fn mark(q: &Q, records: &mut [WireRecord]) {
                 Some(EndMarker::Text(t)) => (Ok(vec![t.as_str().to_owned()]), MarkedBy::Hand),
                 Some(EndMarker::None) => (Err(NotMarked::ByHand), MarkedBy::Hand),
                 _ if here.kind != EndKind::Device => (Err(NotMarked::Outside), MarkedBy::Setting),
+                _ if core.is_some_and(|c| crate::lead::makers_end(q, c.cable, &here)) => {
+                    (Err(NotMarked::Outside), MarkedBy::Setting)
+                }
                 _ if core.is_some() && !workshop.mark_cores => (Err(NotMarked::Core), MarkedBy::Setting),
                 _ if jumper && !workshop.mark_jumpers => (Err(NotMarked::Jumper), MarkedBy::Setting),
                 _ => {

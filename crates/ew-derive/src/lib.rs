@@ -82,6 +82,7 @@ mod joins;
 // The layout's pure geometry, the compatibility table and the pose validator
 mod labels;
 pub mod layout;
+mod lead;
 mod links;
 mod marking;
 mod memo_keys;
@@ -293,6 +294,7 @@ pub use terminal_side::{StripSides, asked_side, strip_sides, wanted_side};
 pub use labels::{
     GENERIC_PROFILE, LabelColumn, LabelRecord, LabelRows, LabelSet, LabelTarget, label_profile,
 };
+pub use lead::{LeadDevices, lead_device, pre_assembled};
 pub use marking::{MarkedBy, MarkerText, NotMarked, marker_end_text, shorten, wire_marker_part};
 pub use text::{
     awg_gauge, bus_address, channel_address, channel_address_words, colour_code_text, colour_text, csa_text,

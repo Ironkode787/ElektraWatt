@@ -164,3 +164,4 @@ change here.
 - behaviour-change: Put the text back is also offered for a symbol whose texts the program keeps at a place, and places them anew.
 - text-change: The reason Put the text back is greyed reads "The program places this symbol's texts; none has a place of its own to give back" ("Het programma plaatst de teksten van dit symbool; er is geen eigen plaats om terug te geven").
 - behaviour-change: A wire that shares the line of another wire of its pin leaves it before a wire of another pin joins that line; it went on along it, and the two wires lay on top of each other (EW-CORE-068).
+- behaviour-change: A pre-assembled cable (its row Pre-assembled ticked, or its length from its part) is not cut: the cut list leaves it out. The end of its cores at the device it belongs to, the sensor of a lead, is its maker's: no end treatment and no marker, in the wire list `—`.

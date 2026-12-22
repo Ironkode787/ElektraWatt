@@ -264,6 +264,8 @@ pub fn sweep(memo: &Q, cold: Option<&Q>) -> Sweep {
     check::<WirePropsOf>(memo, cold, keys.potentials.iter().copied(), o);
     // The workshop's wire records (doc 13 §2.4): one value that the lists and the checks read.
     check::<ew_derive::WireRecordSet>(memo, cold, [()], o);
+    // The devices the pre-assembled cables belong to (doc 08 §7.3).
+    check::<ew_derive::LeadDevices>(memo, cold, [()], o);
     check::<XrefTextOf>(memo, cold, keys.reps.iter().copied(), o);
     // The layout queries; a label in both modes on every page (the abbreviated one reads the page).
     check::<ew_derive::layout::Unplaced>(memo, cold, keys.spaces.iter().copied(), o);

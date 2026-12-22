@@ -8,7 +8,7 @@
 //! - **Rails** and **Ducts**: the carriers of every mounting surface in the legend's order, by part and piece length in
 //!   the order of their first carrier; a duct's `unit` accessories (its cover, `carrier_accessories`, the enclosure
 //!   device's choices applied) each a row beside it, one piece of the duct's length.
-//! - **Cables**: in natural order of the tag, the length as entered; a cable of its part's own length (pre-assembled) is
+//! - **Cables**: in natural order of the tag, the length as entered; a pre-assembled cable ([`crate::pre_assembled`]) is
 //!   not cut and is left out.
 //! - **Wires**: the wire records (`wire_record_set`) cut in the shop, by wire part (else size and colour) and length,
 //!   each in the numbering order; a cable's core is cut with its cable and a field wire on site, both left out.
@@ -241,6 +241,7 @@ fn cable_rows(q: &Q) -> Vec<CutRow> {
     let mut cables: Vec<KeyedCable> = q
         .devices()
         .iter()
+        .filter(|(id, _)| !crate::pre_assembled(q, *id))
         .filter_map(|(id, d)| {
             let length = match &d.aspects.cable.as_ref()?.length {
                 LengthSource::Manual(n) => Some(cut_to(q, i128::from(n.0))),

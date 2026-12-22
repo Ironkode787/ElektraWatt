@@ -1006,6 +1006,7 @@ via-set-by-hand = met de hand gezet
 via-workshop-marking = de merkertekst van het project
 via-workshop-stock = werkplaatsvoorraad
 via-made-outside = buiten het project gemaakt
+via-made-by-maker = door de fabrikant van de kabel gemaakt
 via-rule-unverified = regel (niet bevestigd)
 via-rule-assumed-class = regel (niet bevestigd): fijndradige draad
 via-rule-assumed-clamp = regel (niet bevestigd): klemsoort onbekend

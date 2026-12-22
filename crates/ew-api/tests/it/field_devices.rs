@@ -503,7 +503,7 @@ fn delete_actuators(s: &mut Session) {
 }
 
 /// The sample without its layout.
-fn without_a_layout() -> Session {
+pub(crate) fn without_a_layout() -> Session {
     let (project, mut records, lib) = common::sample_records();
     records.retain(|r| {
         (r.kind()).is_none_or(|k| ew_schema::Kind::file_rule(k) != ew_schema::FileRule::LayoutFile)

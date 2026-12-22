@@ -1032,6 +1032,7 @@ via-set-by-hand = set by hand
 via-workshop-marking = the project's marking
 via-workshop-stock = workshop stock
 via-made-outside = made outside the project
+via-made-by-maker = made by the cable's maker
 via-rule-unverified = rule (unverified)
 via-rule-assumed-class = rule (unverified): fine-stranded wire
 via-rule-assumed-clamp = rule (unverified): clamp kind not known
