@@ -1,0 +1,34 @@
+# A persona brief of M5's deep round (plan section 7, step 4a, job 4): persona `switcher` (a panel builder),
+# picture-only. The prelude draws a small finished schematic in a new project; the cabinet, the field box, the cables
+# and the lists are the tester's. `check-brief brief-dp4-cabinet` proves it runnable by replaying `solution.uiscript`
+# and deciding `acceptance.toml` on its exports.
+kind = "brief"
+grade = 3
+version = 1
+turn_budget = 200
+senses = ["text", "visual"]
+requires = [
+    "part: EW-GEN-ENC-1",
+    "part: EW-GEN-RAIL-1",
+    "part: EW-GEN-DUCT-1",
+    "part: EW-GEN-CBL-8",
+    "part: EW-GEN-CBL-29",
+    "part: EW-GEN-GLD-M20",
+    "part: EW-GEN-GLD-M16",
+    "action: structure.new",
+    "action: parts.new",
+    "action: layout.enclosure_new",
+    "action: tool.rail_draw",
+    "action: tool.duct_draw",
+    "action: tool.place_layout",
+    "action: cable.from_wires",
+    "action: layout.glands_place",
+    "action: layout.route",
+    "action: report_block.new",
+    "action: lists.export",
+    "action: labels.write",
+    "action: file.export_pdf",
+]
+areas = ["locations", "own part", "panel layout", "rails and ducts", "door", "cables", "cable glands", "wire lengths", "workshop lists", "labels", "check", "save and export"]
+task_id = "DP4"
+rounds = ["M5"]

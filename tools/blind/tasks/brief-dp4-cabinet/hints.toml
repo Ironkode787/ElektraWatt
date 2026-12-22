@@ -1,0 +1,10 @@
+# The hints, from where to look to what to do, in the user's words; `hint` gives them one at a time.
+
+[[hint]]
+text = "A place on the machine is a location: make a new one below the machine's, and give it to the small strip in the strip's properties. The box itself is a part of your own, made in Parts from the card Enclosure, with its plate."
+
+[[hint]]
+text = "A page of the type Panel layout shows an enclosure's plate to scale; the first thing on it is the enclosure of its location. The door and the bottom have pages of their own, reached from the plate's page, and what still waits for a place is listed under Unplaced devices."
+
+[[hint]]
+text = "A cable is made from the wires you select. Its gland is a row of its properties once its box is drawn; the gland goes on the bottom's page. When everything has its place, route the wires: that gives them their lengths. The lists and the labels are in the Output menu."

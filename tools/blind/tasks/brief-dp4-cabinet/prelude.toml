@@ -1,0 +1,1619 @@
+# The class of every step of `prelude.uiscript`, in order: a brief's prelude is `setup` only (the first-run flow's
+# company-standard wizard with its defaults, the new project, and the small project the job starts from, drawn through
+# the window's own steps); what the job asks for is the tester's work.
+
+[[step]]
+action = "tools.company_standard"
+class = "setup"
+
+[[step]]
+action = "wizard.finish"
+class = "setup"
+
+[[step]]
+action = "wizard.cancel"
+class = "setup"
+
+[[step]]
+action = "file.new"
+class = "setup"
+
+[[step]]
+action = "structure.new"
+class = "setup"
+
+[[step]]
+action = "structure.new"
+class = "setup"
+
+[[step]]
+action = "page.new"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "strip.new"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "tool.rotate_ccw"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "tool.rotate_ccw"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "tool.rotate_cw"
+class = "setup"
+
+[[step]]
+action = "tool.mirror_x"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.ip"
+class = "setup"
+
+[[step]]
+action = "tool.ip_direction"
+class = "setup"
+
+[[step]]
+action = "ip.name"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "tool.ip_direction"
+class = "setup"
+
+[[step]]
+action = "ip.name"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "page.new"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "tool.ip"
+class = "setup"
+
+[[step]]
+action = "tool.ip_direction"
+class = "setup"
+
+[[step]]
+action = "ip.name"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "tool.ip_direction"
+class = "setup"
+
+[[step]]
+action = "ip.name"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "plc.new_station"
+class = "setup"
+
+[[step]]
+action = "plc.rack_set"
+class = "setup"
+
+[[step]]
+action = "plc.rack_add"
+class = "setup"
+
+[[step]]
+action = "plc.rack_add"
+class = "setup"
+
+[[step]]
+action = "plc.rack_create"
+class = "setup"
+
+[[step]]
+action = "plc.rack_select"
+class = "setup"
+
+[[step]]
+action = "plc.module_place"
+class = "setup"
+
+[[step]]
+action = "nav.goto"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "plc.rack_editor"
+class = "setup"
+
+[[step]]
+action = "plc.rack_next"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "page.new"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "tool.ip"
+class = "setup"
+
+[[step]]
+action = "tool.ip_direction"
+class = "setup"
+
+[[step]]
+action = "ip.name"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "tool.ip_direction"
+class = "setup"
+
+[[step]]
+action = "ip.name"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.ip"
+class = "setup"
+
+[[step]]
+action = "tool.ip_direction"
+class = "setup"
+
+[[step]]
+action = "ip.name"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "tool.ip_direction"
+class = "setup"
+
+[[step]]
+action = "ip.name"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "strip.new"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "tool.mirror_y"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "tool.mirror_y"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "tool.ip"
+class = "setup"
+
+[[step]]
+action = "tool.ip_direction"
+class = "setup"
+
+[[step]]
+action = "ip.name"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "tool.ip_direction"
+class = "setup"
+
+[[step]]
+action = "ip.name"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "potential.draw"
+class = "setup"
+
+[[step]]
+action = "potential.draw"
+class = "setup"
+
+[[step]]
+action = "wires.renumber"
+class = "setup"
+
+[[step]]
+action = "preview.apply"
+class = "setup"
+
+[[step]]
+action = "file.save"
+class = "setup"

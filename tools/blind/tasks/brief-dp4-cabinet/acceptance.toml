@@ -1,0 +1,136 @@
+# The acceptance list of the deep round's cabinet job. `check-brief` decides each item on the reference solution, `stop`
+# on the tester's saved project and exports. The hard items are the two enclosures and what stands in them, the
+# cables, the check and the deliveries; the soft items are how the layout and the lists serve a panel builder, which
+# the reviewer judges from the pictures and the hand-back as well. The prelude names the cabinet's location +CAB and
+# the machine's +MA.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "The cabinet and the field box are drawn as enclosures at two locations, and the box's lies below the machine's."
+how = "pages"
+query = "SELECT DISTINCT structure_location FROM api_v1_device WHERE letter = 'UC' AND (structure_location = '+CAB' OR structure_location LIKE '+MA_%')"
+expect = ">= 2"
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "The second strip with its six terminals stands in the field box."
+how = "pages"
+query = "SELECT t.tag FROM api_v1_device t WHERE t.kind = 'terminal' AND t.structure_location LIKE '+MA_%' AND t.structure_location IN (SELECT structure_location FROM api_v1_device WHERE letter = 'UC')"
+expect = ">= 6"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "The field box is a part of the tester's own."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE letter = 'UC' AND has_part = 1 AND part_number NOT LIKE 'EW-GEN-%'"
+expect = ">= 1"
+
+[[item]]
+id = "A4"
+kind = "hard"
+what = "Every device of the cabinet and of the box has its place on a plate, a rail or the door."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule = 'EW-LAY-001'"
+expect = "== 0"
+
+[[item]]
+id = "A5"
+kind = "hard"
+what = "The cabinet has a rail and a wiring duct, and the box a rail."
+how = "bom"
+query = "SELECT part_number FROM api_v1_bom_component WHERE tags LIKE '%-UC%' AND (description LIKE '%rail%' OR description LIKE '%duct%')"
+expect = ">= 2"
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "One cable with a part and a length carries the six wires from the cabinet to the box."
+how = "connections"
+query = "SELECT c.id FROM api_v1_cable c WHERE c.part_number IS NOT NULL AND c.length_nm > 0 AND (SELECT COUNT(*) FROM api_v1_wire w JOIN api_v1_device f ON f.tag = w.from_tag AND f.kind = 'terminal' JOIN api_v1_device t ON t.tag = w.to_tag AND t.kind = 'terminal' WHERE w.cable_id = c.id AND COALESCE(f.structure_location, '') <> COALESCE(t.structure_location, '')) >= 6"
+expect = ">= 1"
+
+[[item]]
+id = "A7"
+kind = "hard"
+what = "Each sensor has a cable of its own from the box, with a part and a length."
+how = "connections"
+query = "SELECT c.id FROM api_v1_cable c WHERE c.part_number IS NOT NULL AND c.length_nm > 0 AND (SELECT COUNT(*) FROM api_v1_wire w JOIN api_v1_device s ON s.tag IN (w.from_tag, w.to_tag) AND s.letter = 'B' WHERE w.cable_id = c.id) >= 3"
+expect = ">= 2"
+
+[[item]]
+id = "A8"
+kind = "hard"
+what = "Every cable has its gland on the cabinet and on the box."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule = 'EW-LAY-018'"
+expect = "== 0"
+
+[[item]]
+id = "A9"
+kind = "hard"
+what = "Every wire in the cabinet has a length."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule = 'EW-MFG-001'"
+expect = "== 0"
+
+[[item]]
+id = "A10"
+kind = "hard"
+what = "Every device, terminal, cable, enclosure and plate has a part."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE has_part = 0 AND aspects NOT LIKE '%strip%'"
+expect = "== 0"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A11"
+kind = "hard"
+what = "The check report has no error, and every warning left is explained in the tester's hand-back."
+how = "check, handback"
+
+[[item]]
+id = "A12"
+kind = "hard"
+what = "The tester exported the lists he builds from and the labels as files."
+how = "outcomes"
+actions = ["lists.export or navigator.export_table or package.export", "labels.write or package.export"]
+
+[[item]]
+id = "A13"
+kind = "hard"
+what = "Delivered: the tester saved the project and exported the PDF itself."
+how = "pdf, work, outcomes"
+
+[[item]]
+id = "A14"
+kind = "soft"
+what = "The assembly list and the cut list are pages of the project."
+how = "pages"
+query = "SELECT folio FROM api_v1_page WHERE generated = 1 AND (title LIKE 'Assembly list%' OR title LIKE 'Cut list%')"
+expect = ">= 2"
+
+[[item]]
+id = "A15"
+kind = "soft"
+what = "The cables have the lengths asked for: 10 m to the box and 2 m to each sensor."
+how = "connections"
+query = "SELECT id FROM api_v1_cable WHERE length_nm IN (10000000000, 2000000000)"
+expect = ">= 3"
+
+[[item]]
+id = "A16"
+kind = "soft"
+what = "The circuit diagram is as the customer sent it: thirty-two wires, none added and none taken away."
+how = "connections"
+query = "SELECT id FROM api_v1_wire"
+expect = "== 32"
+
+[[item]]
+id = "A17"
+kind = "soft"
+what = "The layout could be built: the lamps and buttons in the door, room for hands and wires round the devices, the glands where the cables arrive; and the hand-back says what a panel builder would still ask or measure."
+how = "handback"
+infeasible = "decided by the reviewer from the layout pages in the PDF and the hand-back: no api_v1 view holds where a device stands"

@@ -1,0 +1,122 @@
+{"$schema":"ew.uiscript/1","label":"brief-dp4-cabinet reference solution"}
+{"action":"structure.new","params":{"kind":"location","designation":"JB1","parent":"+MA","description":"Field box"}}
+{"action":"page.goto","params":{"folio":"103"}}
+{"action":"select.set","params":{"refs":["tag:-X1031"]}}
+{"action":"props.set","params":{"row":"device/derived.structure.location","value":"+MA+JB1"}}
+{"action":"parts.new","params":{"start":"enclosure"}}
+{"action":"parts.field","params":{"field":"manufacturer","value":"Example"}}
+{"action":"parts.field","params":{"field":"part_number","value":"EX-BOX-30"}}
+{"action":"parts.field","params":{"field":"description","value":"Field box 300 x 200 x 120 mm"}}
+{"action":"parts.field","params":{"field":"sections.enclosure.width","value":"300"}}
+{"action":"parts.field","params":{"field":"sections.enclosure.height","value":"200"}}
+{"action":"parts.field","params":{"field":"sections.enclosure.depth","value":"120"}}
+{"action":"parts.new","params":{"start":"plate","for_field":"sections.enclosure.plate"}}
+{"action":"parts.field","params":{"field":"manufacturer","value":"Example"}}
+{"action":"parts.field","params":{"field":"part_number","value":"EX-BOX-30-P"}}
+{"action":"parts.field","params":{"field":"description","value":"Mounting plate 270 x 170 mm"}}
+{"action":"parts.field","params":{"field":"sections.mounting_plate.width","value":"270"}}
+{"action":"parts.field","params":{"field":"sections.mounting_plate.height","value":"170"}}
+{"action":"parts.save","params":{}}
+{"action":"parts.save","params":{}}
+{"action":"parts.back","params":{}}
+{"action":"page.goto","params":{"folio":"103"}}
+{"action":"select.set","params":{"refs":["wire:-X1011:3/b -> -X1031:1/b","wire:-X1011:4/b -> -X1031:2/b","wire:-X1011:5/b -> -X1031:3/b","wire:-X1011:6/b -> -X1031:4/b","wire:-X1011:7/b -> -X1031:5/b","wire:-X1011:8/b -> -X1031:6/b"]}}
+{"action":"cable.from_wires","params":{"type":"EW-GEN-CBL-8"}}
+{"action":"select.set","params":{"refs":["tag:-103W1"]}}
+{"action":"props.set","params":{"row":"device/cable.length","value":"10"}}
+{"action":"select.set","params":{"refs":["wire:-X1031:1/a -> -103B1:BN","wire:-X1031:2/a -> -103B1:BK","wire:-X1031:3/a -> -103B1:BU"]}}
+{"action":"cable.from_wires","params":{"type":"EW-GEN-CBL-29"}}
+{"action":"select.set","params":{"refs":["tag:-103W2"]}}
+{"action":"props.set","params":{"row":"device/cable.length","value":"2"}}
+{"action":"select.set","params":{"refs":["wire:-X1031:4/a -> -103B2:BN","wire:-X1031:5/a -> -103B2:BK","wire:-X1031:6/a -> -103B2:BU"]}}
+{"action":"cable.from_wires","params":{"type":"EW-GEN-CBL-29"}}
+{"action":"select.set","params":{"refs":["tag:-103W3"]}}
+{"action":"props.set","params":{"row":"device/cable.length","value":"2"}}
+{"action":"page.new","params":{"folio":"902","title":"Mounting plate of the cabinet","type":"panel_layout","section":"9"}}
+{"action":"page.goto","params":{"folio":"902"}}
+{"action":"select.set","params":{"refs":["folio:902"]}}
+{"action":"props.set","params":{"row":"page/structure.location","value":"+CAB"}}
+{"action":"layout.enclosure_new","params":{"location":"+CAB","part":"EW-GEN-ENC-1"}}
+{"action":"tool.rail_draw","params":{}}
+{"action":"cursor.set","params":{"x_mm":101.276,"y_mm":54.975}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":195.176,"y_mm":54.975}}
+{"action":"canvas.activate","params":{}}
+{"action":"ui.dismiss","params":{}}
+{"action":"tool.rail_draw","params":{}}
+{"action":"cursor.set","params":{"x_mm":101.276,"y_mm":117.575}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":195.176,"y_mm":117.575}}
+{"action":"canvas.activate","params":{}}
+{"action":"ui.dismiss","params":{}}
+{"action":"tool.duct_draw","params":{}}
+{"action":"cursor.set","params":{"x_mm":101.276,"y_mm":83.675}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":195.176,"y_mm":83.675}}
+{"action":"canvas.activate","params":{}}
+{"action":"canvas.activate","params":{}}
+{"action":"ui.dismiss","params":{}}
+{"action":"tool.place_layout","params":{"device":"tag:-X1011"}}
+{"action":"canvas.pointer","params":{"x_mm":108.0,"y_mm":117.575}}
+{"action":"canvas.release","params":{"x_mm":108.0,"y_mm":117.575}}
+{"action":"ui.dismiss","params":{}}
+{"action":"layout.auto_fill_rail","params":{"order":"schematic","rail":"rail 1"}}
+{"action":"layout.surface_page","params":{"surface":"door"}}
+{"action":"tool.place_layout","params":{"device":"tag:-102E1"}}
+{"action":"canvas.pointer","params":{"x_mm":136.174,"y_mm":62.638}}
+{"action":"canvas.release","params":{"x_mm":136.174,"y_mm":62.638}}
+{"action":"tool.place_layout","params":{"device":"tag:-102E2"}}
+{"action":"canvas.pointer","params":{"x_mm":148.34,"y_mm":62.638}}
+{"action":"canvas.release","params":{"x_mm":148.34,"y_mm":62.638}}
+{"action":"tool.place_layout","params":{"device":"tag:-102S1"}}
+{"action":"canvas.pointer","params":{"x_mm":136.174,"y_mm":78.861}}
+{"action":"canvas.release","params":{"x_mm":136.174,"y_mm":78.861}}
+{"action":"tool.place_layout","params":{"device":"tag:-102S2"}}
+{"action":"canvas.pointer","params":{"x_mm":148.34,"y_mm":78.861}}
+{"action":"canvas.release","params":{"x_mm":148.34,"y_mm":78.861}}
+{"action":"ui.dismiss","params":{}}
+{"action":"page.goto","params":{"folio":"103"}}
+{"action":"select.set","params":{"refs":["tag:-103W1"]}}
+{"action":"props.set","params":{"row":"device/derived.gland","value":"EW-GEN-GLD-M20"}}
+{"action":"page.goto","params":{"folio":"902"}}
+{"action":"layout.surface_page","params":{"surface":"bottom"}}
+{"action":"layout.glands_place","params":{"cables":"tag:-103W1","x":"80","y":"125"}}
+{"action":"page.goto","params":{"folio":"902"}}
+{"action":"page.new","params":{"folio":"920","title":"Field box","type":"panel_layout","section":"9"}}
+{"action":"page.goto","params":{"folio":"920"}}
+{"action":"select.set","params":{"refs":["folio:920"]}}
+{"action":"props.set","params":{"row":"page/structure.location","value":"+MA+JB1"}}
+{"action":"layout.enclosure_new","params":{"location":"+MA+JB1","part":"EX-BOX-30"}}
+{"action":"tool.rail_draw","params":{}}
+{"action":"cursor.set","params":{"x_mm":90.0,"y_mm":98.8}}
+{"action":"canvas.activate","params":{}}
+{"action":"cursor.set","params":{"x_mm":205.0,"y_mm":98.8}}
+{"action":"canvas.activate","params":{}}
+{"action":"ui.dismiss","params":{}}
+{"action":"tool.place_layout","params":{"device":"tag:-X1031"}}
+{"action":"canvas.pointer","params":{"x_mm":140.0,"y_mm":98.8}}
+{"action":"canvas.release","params":{"x_mm":140.0,"y_mm":98.8}}
+{"action":"ui.dismiss","params":{}}
+{"action":"page.goto","params":{"folio":"103"}}
+{"action":"select.set","params":{"refs":["tag:-103W2"]}}
+{"action":"props.set","params":{"row":"device/derived.gland","value":"EW-GEN-GLD-M16"}}
+{"action":"select.set","params":{"refs":["tag:-103W3"]}}
+{"action":"props.set","params":{"row":"device/derived.gland","value":"EW-GEN-GLD-M16"}}
+{"action":"page.goto","params":{"folio":"920"}}
+{"action":"layout.surface_page","params":{"surface":"bottom"}}
+{"action":"layout.glands_place","params":{"cables":"tag:-103W1","x":"60","y":"60"}}
+{"action":"layout.glands_place","params":{"cables":"tag:-103W2, tag:-103W3","x":"150","y":"60"}}
+{"action":"page.goto","params":{"folio":"902"}}
+{"action":"layout.route","params":{}}
+{"action":"preview.apply","params":{}}
+{"action":"report_block.new","params":{"kind":"assembly_list","folio":"912"}}
+{"action":"report_block.new","params":{"kind":"cut_list","folio":"913"}}
+{"action":"report_block.new","params":{"kind":"consumables","folio":"914"}}
+{"action":"page.goto","params":{"folio":"913"}}
+{"action":"lists.export","params":{"path":"cut-list.csv"}}
+{"action":"page.goto","params":{"folio":"912"}}
+{"action":"lists.export","params":{"path":"assembly-list.csv"}}
+{"action":"labels.show","params":{}}
+{"action":"labels.write","params":{"dir":"labels"}}
+{"action":"file.save","params":{}}
+{"action":"file.export_pdf","params":{"path":"project.pdf","wait":true}}
