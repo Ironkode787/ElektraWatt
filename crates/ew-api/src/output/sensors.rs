@@ -18,6 +18,10 @@ use serde_json::Value;
 use crate::commands::{AddSensors, ConnectSensors, SensorPlug};
 use crate::{AnyCommand, Session};
 
+/// What [`Session::plug_terminal`] gives: the command, the pairs it makes ("-201B1", "I4.0") and the tags of the
+/// wired sensors it leaves out.
+pub type TerminalPlug = (AnyCommand, Vec<(String, String)>, Vec<String>);
+
 /// How a sensor reaches its input (doc 11 §3.4 rules 6 to 8).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum SensorConnection {
@@ -83,6 +87,15 @@ pub struct SensorInputChoice {
     pub station_tag: String,
     /// The address ("I4.1"); empty when it does not resolve.
     pub address: String,
+}
+
+/// Whether a wire ends at the sensor's electrical symbol: such a sensor waits for no input, also while its wires reach
+/// none (doc 11 §3.4 rule 7).
+fn wired(q: &Q, sensor: Id<Device>) -> bool {
+    let mark = ew_derive::mark_function(q, sensor);
+    (q.idx().functions_of_device(sensor))
+        .filter(|f| Some(*f) != mark)
+        .any(|f| !q.idx().connected_cps_of_function(f).is_empty())
 }
 
 /// The facts of a mounted sensor; `None` for a device mounted nowhere.
@@ -175,7 +188,7 @@ impl Session {
     /// free inputs of `station` in their order (the Actuator table's Plug into inputs of -201K1): the command and the
     /// pairs it makes ("-201B1", "I4.0"). Refused in words when none of them waits for an input, or the station has
     /// fewer free inputs than they are ("-201K1 has 6 free inputs for 8 sensors: choose fewer sensors or another
-    /// station").
+    /// station"). A sensor drawn on a page is refused by the command, as a drawn one (Plug in instead…).
     ///
     /// # Errors
     ///
@@ -184,6 +197,16 @@ impl Session {
         &self,
         sensors: &[Uuid],
         station: Uuid,
+    ) -> Result<(AnyCommand, Vec<(String, String)>), crate::Text> {
+        self.connect_into(sensors, station, false)
+    }
+
+    /// [`Session::plug_into_station`]; with `undraw` the drawings of the waiting sensors go in the same step.
+    fn connect_into(
+        &self,
+        sensors: &[Uuid],
+        station: Uuid,
+        undraw: bool,
     ) -> Result<(AnyCommand, Vec<(String, String)>), crate::Text> {
         let q = self.query();
         let waiting: Vec<Id<Device>> = sensors
@@ -221,24 +244,26 @@ impl Session {
                     input: Some(f.channel),
                 })
                 .collect(),
-            // A sensor drawn on a page and not wired loses its drawing in the same step, as the single plug does.
-            undraw: waiting
-                .iter()
-                .any(|s| ew_derive::electrical_place(&q, *s).is_some()),
+            undraw: undraw
+                && waiting
+                    .iter()
+                    .any(|s| ew_derive::electrical_place(&q, *s).is_some()),
         };
         let cmd = AnyCommand::of(&cmd).map_err(|_| text!("sensor-none-waiting"))?;
         Ok((cmd, pairs))
     }
 
-    /// The `sensor.connect` that plugs every sensor that reaches no input, of the cylinders the valves of `station`
-    /// drive, into the station's free inputs, in the order of the valve positions and on each cylinder of the sensor
-    /// positions ([`Session::plug_into_station`]). Refused in words when none waits, or the free inputs are fewer than
-    /// the sensors that wait.
+    /// The `sensor.connect` that plugs every waiting sensor of the cylinders the valves of `station` drive into the
+    /// station's free inputs, in the order of the valve positions and on each cylinder of the sensor positions: the
+    /// command, the pairs it makes and the tags of the sensors left out. A sensor waits while it is neither plugged nor
+    /// wired: one drawn and not wired loses its drawing in the same step, as the single plug does; one with a wire that
+    /// reaches no input is left out. Refused in words when none waits, or the free inputs are fewer than the sensors
+    /// that wait.
     ///
     /// # Errors
     ///
     /// The refusal in words.
-    pub fn plug_terminal(&self, station: Uuid) -> Result<(AnyCommand, Vec<(String, String)>), crate::Text> {
+    pub fn plug_terminal(&self, station: Uuid) -> Result<TerminalPlug, crate::Text> {
         let q = self.query();
         let id = Id::<Device>::from_uuid(station);
         let mut cylinders: Vec<Id<Device>> = Vec::new();
@@ -254,7 +279,7 @@ impl Session {
                 cylinders.push(cylinder);
             }
         }
-        let waiting: Vec<Uuid> = (cylinders.iter())
+        let (left, waiting): (Vec<Id<Device>>, Vec<Id<Device>>) = (cylinders.iter())
             .flat_map(|c| {
                 ew_derive::sensors_of(&q, *c)
                     .iter()
@@ -262,8 +287,9 @@ impl Session {
                     .collect::<Vec<_>>()
             })
             .filter(|s| ew_derive::sensor_input(&q, *s).is_none())
-            .map(|s| s.as_uuid())
-            .collect();
+            .partition(|s| wired(&q, *s));
+        let left: Vec<String> = left.iter().map(|s| ew_derive::short_tag(&q, *s)).collect();
+        let waiting: Vec<Uuid> = waiting.iter().map(|s| s.as_uuid()).collect();
         let free = (ew_derive::free_inputs(&q, Some(id)).iter())
             .filter(|f| f.station == id)
             .count();
@@ -277,7 +303,8 @@ impl Session {
             ));
         }
         drop(q);
-        self.plug_into_station(&waiting, station)
+        let (command, pairs) = self.connect_into(&waiting, station, true)?;
+        Ok((command, pairs, left))
     }
 
     /// The parts a cylinder sensor is made of (doc 11 §3.4 rule 2): the project's mountable parts, then the libraries'

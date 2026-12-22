@@ -14,12 +14,13 @@ use serde_json::{Map, Value, json};
 
 use super::State;
 use crate::key;
+use crate::preview::PreviewNotice;
 use crate::shell::bulk::bool_text_param;
 use crate::shell::creation::{ADD_SENSORS, DRAW_SENSOR, PLUG_SENSOR};
 use crate::shell::forms::{FormDialog, text_param};
 use crate::shell::natural::natural_cmp;
 use crate::shell::whole::{Area, run_handler};
-use crate::shell::{Dialog, Mode, Outcome, failed};
+use crate::shell::{CardOrigin, Dialog, Mode, Outcome, failed};
 use crate::strings;
 
 /// A sensor with the position it is mounted at, as the Add sensors… form and its toast list them: "-201B1 (retracted)".
@@ -464,13 +465,24 @@ impl Area<State> {
     }
 
     /// `fluid.plug_terminal_sensors {terminal}` (Plug all sensors of the valve terminal…, doc 11 §3.4 rule 7): every
-    /// sensor of the cylinders the terminal drives that reaches no input into its free inputs, in the order of the valve
-    /// positions, a Bulk card previewing it; refused in words when the inputs do not suffice.
+    /// sensor of the cylinders the terminal drives that is neither plugged nor wired into its free inputs, in the order
+    /// of the valve positions, a Bulk card previewing it and naming the wired ones it leaves out; refused in words when
+    /// the inputs do not suffice.
     pub(crate) fn act_fluid_plug_terminal_sensors(&mut self, p: &Map<String, Value>) -> Outcome {
         let terminal = or_return!(self.record_param(p, "terminal"));
         let session = &or_return!(crate::shell::gated(&self.project)).session;
         match session.plug_terminal(terminal) {
-            Ok((cmd, _)) => self.preview_bulk(&cmd),
+            Ok((cmd, _, left)) => {
+                let wired = (!left.is_empty()).then(|| {
+                    PreviewNotice::list(strings::keyed(key!("sensor-left-wired"), Vec::new()), left)
+                });
+                let origin = CardOrigin::Bulk {
+                    rows: wired.into_iter().collect(),
+                    lead: None,
+                    made: None,
+                };
+                self.preview_host_card_as(&cmd, key!("reason-bulk"), origin)
+            }
             Err(reason) => Outcome::Refused { reason },
         }
     }

@@ -130,7 +130,9 @@ electrical page and wired through terminals to an input) or **plugged** (into an
    drives the cylinder, plugs every sensor of the terminal's cylinders that is neither plugged nor wired into the
    terminal's free inputs, in the order of the valve positions and on each cylinder retracted, intermediate, extended; a
    Bulk card previews it (a sensor drawn and not wired loses its drawing with it), and it is refused whole when the free
-   inputs are fewer than the sensors that wait.
+   inputs are fewer than the sensors that wait. A sensor with a wire is left out, also while its wires reach no input,
+   and the card names it; after Apply the pairs, sensor and input, are said. The station's own entry (**Plug into inputs
+   of -201K1**) refuses a drawn sensor, as `sensor.connect` without `undraw` does.
 8. **The sensor's input** is the channel whose target, manual or traced, is a function of the sensor: *plugged* when
    manual, *wired* when traced. A mounted sensor with neither is *not connected* (EW-FL-017).
 9. **Changing way.** Plugged to wired: **Wire instead…** unplugs (one step: "Unplugged -201B2 from I4.1 of -201K1 ·

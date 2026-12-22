@@ -320,6 +320,30 @@ fn the_actuator_table_offers_its_sensors_and_delete_takes_the_marks() {
     s.shutdown();
 }
 
+/// Plug all sensors of the valve terminal on the sample with -201B1's signal wire taken away: the card names it as left
+/// out, Apply plugs the two unplugged ones and says which took which input, and -201B1 keeps its symbol.
+#[test]
+fn plug_all_names_a_wired_sensor_it_leaves_out_and_says_the_pairs() {
+    let tmp = Tmp::new("sensors-plug-all");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    let b1 = select(&mut s, "-201B1");
+    done(&mut s, "select.set", json!({ "refs": ["wire:-201B1:BK -> -X1041:4/b"] }));
+    done(&mut s, "edit.delete_selection", json!({}));
+    done(&mut s, "fluid.unplug_sensor", json!({ "sensors": ["tag:-201B3", "tag:-201B4"] }));
+    let drawn = reps_of(&s, &b1);
+    done(&mut s, "fluid.plug_terminal_sensors", json!({ "terminal": "tag:-201K1" }));
+    let notices: Vec<String> = s.preview_pane().notices().iter().map(|n| n.text()).collect();
+    assert!(notices.iter().any(|n| n == "Not plugged, wired already: -201B1"), "{notices:?}");
+    done(&mut s, "preview.apply", json!({}));
+    let said = toast(&s);
+    assert!(
+        said.starts_with("Plugged: -201B3 \u{2192} ") && said.contains(", -201B4 \u{2192} ") && !said.contains("-201B1"),
+        "{said}"
+    );
+    assert_eq!(reps_of(&s, &b1), drawn, "its symbol stays");
+    s.shutdown();
+}
+
 /// A cylinder selected by its tag turns as its symbol selected on the page does: its marks are not turned with it as a
 /// group but go to the places N-FL-6 derives (doc 11 §3.4 rules 4 and 5: only Delete, Cut, Copy and Duplicate take
 /// them along).

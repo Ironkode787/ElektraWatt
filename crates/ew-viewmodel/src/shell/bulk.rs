@@ -20,9 +20,9 @@
 //! exactly the listed hashes from the GUI origin. The command is `HumanOnly`: headless the action refuses.
 
 use ew_api::commands::{
-    Command as _, DeleteSelection, DeviceScope, FreezeAddresses, MergeStructureNodes, MoveLayoutSpace,
-    NumberingScheme, OccupancyParam, PageScope, Readdress, RenumberDevices, RenumberOptions, RenumberPages,
-    RenumberWires, SetPositions, UpdateLibraryCopies, WireScope,
+    Command as _, ConnectSensors, DeleteSelection, DeviceScope, FreezeAddresses, MergeStructureNodes,
+    MoveLayoutSpace, NumberingScheme, OccupancyParam, PageScope, Readdress, RenumberDevices, RenumberOptions,
+    RenumberPages, RenumberWires, SetPositions, UpdateLibraryCopies, WireScope,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::{DynCommand, PurgeError, Submit};
@@ -482,6 +482,7 @@ impl Whole {
                 .or_else(|| self.libraries_update_toast(&card))
                 .or_else(|| self.structure_toast(&card))
                 .or_else(|| self.positions_toast(&card))
+                .or_else(|| self.plugged_toast(&card))
                 .or_else(|| {
                     let (device, on) = self.shares_moved_to(&card)?;
                     Some(self.card_drawn_on(device, &on))
@@ -556,6 +557,32 @@ fn renumber_toast(card: &Card) -> Option<String> {
 }
 
 impl Frame {
+    /// What Apply of a card that plugs sensors did (doc 11 §3.4 rule 7), as its toast says it: each sensor with the
+    /// input it takes ("-201B1 → I4.0 of -201K1"), read before the step while the inputs are free; `None` for another
+    /// card.
+    fn plugged_toast(&self, card: &Card) -> Option<String> {
+        if card.edit.command.name != ConnectSensors::NAME {
+            return None;
+        }
+        let connect = card.edit.command.parse::<ConnectSensors>().ok()??;
+        let session = self.project_session()?;
+        let pairs: Vec<String> = (connect.sensors.iter())
+            .filter_map(|plug| {
+                let (sensor, input) = (plug.sensor.as_uuid(), plug.input?.as_uuid());
+                let choice = session
+                    .sensor_inputs(sensor)
+                    .into_iter()
+                    .find(|c| c.channel == input)?;
+                let words = strings::format(
+                    key!("sensor-input-choice"),
+                    &[&choice.address, &choice.station_tag],
+                );
+                Some(format!("{} \u{2192} {words}", session.sensor_facts(sensor)?.tag))
+            })
+            .collect();
+        (!pairs.is_empty()).then(|| strings::format(key!("toast-sensors-plugged"), &[&pairs.join(", ")]))
+    }
+
     /// What Apply of a card of a valve terminal's positions did (doc 10 §3.7), as its toast says it: what went on the
     /// positions, from the first to the last, and how many pasted lines were left out; `None` for another card.
     fn positions_toast(&self, card: &Card) -> Option<String> {

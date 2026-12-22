@@ -1804,7 +1804,8 @@ fn a_valve_terminals_waiting_sensors_plug_in_one_step() {
         json!({"sensors": [{"sensor": one.sensor.to_string(), "input": input}]}),
     );
 
-    let (cmd, pairs) = s.plug_terminal(terminal).expect("they fit");
+    let (cmd, pairs, left) = s.plug_terminal(terminal).expect("they fit");
+    assert!(left.is_empty(), "{left:?}");
     let waiting: Vec<String> = [("-201M1", 1), ("-201M2", 0), ("-201M2", 1)]
         .iter()
         .map(|(c, at)| sensor_of(&s, c, *at).tag)
@@ -1842,4 +1843,55 @@ fn a_valve_terminals_waiting_sensors_plug_in_one_step() {
         "-201K1 has too few free inputs (free: 0, sensors waiting: 2, left without one: 2). Add an input module to \
          -201K1, or plug them one at a time."
     );
+}
+
+/// A drawn sensor with a wire does not wait, although it reaches no input (doc 11 §3.4 rule 7): Plug all leaves it,
+/// its symbol and its wires alone and names it, and the station's own plug refuses it as a drawn one.
+#[test]
+fn plug_all_leaves_a_half_wired_sensor_alone_and_names_it() {
+    let mut s = common::sample();
+    let b1 = device(&s, "-201B1");
+    // The wire at its input taken away: still drawn and wired on its other pins, at no input.
+    let at_input: Vec<Value> = {
+        let q = s.query();
+        let channel = ew_derive::sensor_input(&q, b1).expect("wired to an input").channel;
+        let binding = q.table::<ew_schema::Channel>().get(channel).and_then(|c| c.binding.clone());
+        let Some(ew_schema::Endpoint::Cp(f, idx)) = binding else {
+            panic!("a bound channel")
+        };
+        (q.idx().connections_at_cp(f, idx))
+            .map(|c| json!({"kind": "connection", "id": c.to_string()}))
+            .collect()
+    };
+    run(&mut s, "edit.delete", json!({"targets": at_input}));
+    let others = [device(&s, "-201B3"), device(&s, "-201B4")];
+    let unplug: Vec<Value> = others.iter().map(|d| json!({"sensor": d.to_string()})).collect();
+    run(&mut s, "sensor.connect", json!({"sensors": unplug}));
+    // Its electrical symbol and the wires at it.
+    let drawing = |s: &Session| {
+        let q = s.query();
+        let f = ew_derive::electrical_function(&q, b1).expect("its electrical piece");
+        (q.idx().reps_of_function(f).count(), q.idx().connected_cps_of_function(f))
+    };
+    let before = drawing(&s);
+    assert!(before.0 == 1 && !before.1.is_empty(), "drawn and half wired: {before:?}");
+    assert!(ew_derive::sensor_input(&s.query(), b1).is_none(), "at no input");
+
+    let terminal = device(&s, "-201K1").as_uuid();
+    let (station, _) = s
+        .plug_into_station(&[b1.as_uuid()], terminal)
+        .expect("an input is free");
+    let why = s.preview(&station).expect_err("a drawn sensor").to_string();
+    assert!(why.contains("-201B1 is drawn on page"), "{why}");
+
+    let (cmd, pairs, left) = s.plug_terminal(terminal).expect("the others fit");
+    assert_eq!(left, ["-201B1"]);
+    let plugged: Vec<&str> = pairs.iter().map(|(tag, _)| tag.as_str()).collect();
+    assert_eq!(plugged, ["-201B3", "-201B4"]);
+    let preview = s.preview(&cmd).expect("previews");
+    s.commit(preview).expect("applies");
+    assert_eq!(drawing(&s), before, "its symbol and wires stay");
+    for d in others {
+        assert!(ew_derive::sensor_input(&s.query(), d).is_some());
+    }
 }
