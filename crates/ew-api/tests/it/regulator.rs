@@ -194,6 +194,45 @@ fn a_medium_defined_at_the_outlet_replaces_the_supply_s() {
     assert_eq!(findings(&s, "EW-FL-005"), Vec::<String>::new());
 }
 
+/// The supply in front of a regulator with a medium at its outlet passes air that the other medium counts: its group in
+/// the Air consumption names that air and where it is counted, as much as its unit passes, and no air counts twice.
+#[test]
+fn a_supply_names_the_air_that_another_medium_counts() {
+    let (mut s, regulator) = regulated_sample();
+    let outlet = json!([{"function": function(&s, regulator).to_string(), "idx": 1}]);
+    let set = json!({"name": "Clamping air", "p_nom": "3"});
+    let made = run(&mut s, "fluid.medium.edit", json!({"set": set, "at": outlet}));
+    let clamping = made.created.iter().find(|k| k.0 == Kind::Medium).expect("the medium").1;
+    let cylinders = ["-201M1", "-201M2"].map(|t| device(&s, t).to_string());
+    let cycles =
+        json!({"kind": "device", "targets": cylinders, "path": "duty.cycles", "value": "10"});
+    run(&mut s, "fields.set", cycles);
+    let rows = |s: &Session| -> Vec<(String, String)> {
+        let table = s.navigator_table(NavKind::Air);
+        let at = (table.columns.iter()).position(|c| c.key == "air_min");
+        let at = at.expect("the column");
+        let rows = table.nodes.iter().filter(|n| n.table_row);
+        rows.map(|n| (n.label.clone(), n.cells[at].clone())).collect()
+    };
+    let air = rows(&s);
+    let figure = |label: &str| {
+        let row = air.iter().find(|(l, _)| l == label);
+        row.unwrap_or_else(|| panic!("{label}: {air:?}")).1.clone()
+    };
+    // It counts no cylinder itself, and says where the air that its unit passes is counted.
+    assert_eq!(figure("Compressed air"), "\u{2014}");
+    assert_ne!(figure("-201X1"), "\u{2014}");
+    assert_eq!(figure("Counted in Clamping air"), figure("-201X1"));
+    assert_eq!(figure("Clamping air"), figure("-201X1"));
+    assert_eq!(figure("All supplies"), figure("Clamping air"));
+    let of = |label: &str| air.iter().position(|(l, _)| l == label).expect("a row");
+    assert!(of("Compressed air") < of("Counted in Clamping air"));
+    assert!(of("Counted in Clamping air") < of("-201X1"));
+    // Without the medium at the outlet the supply counts them itself, and has no such row.
+    run(&mut s, "fluid.medium.edit", json!({"medium": clamping.to_string()}));
+    assert!(rows(&s).iter().all(|(l, _)| !l.starts_with("Counted in")), "{:?}", rows(&s));
+}
+
 /// A set pressure that changes nothing is named, with what counts instead: a pressure above the one that reaches the
 /// regulator, whose air reads as what it is and not as "6 bar → 6 bar"; and one beside a medium given at its outlet.
 #[test]

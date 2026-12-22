@@ -81,6 +81,11 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
     one gripper that gripper's air. A unit that passes more than its nominal flow is a warning, EW-FL-019. A unit
     whose regulator is set to a lower pressure passes the same free air. A unit
     without `qn` reads "—" with Edit part…; nothing reports it, since a plant's own supply has no figure to give.
+    Air that a supply's units pass but **another supply counts** (the consumers behind a regulator with a medium defined
+    at its outlet; those that a second medium reaches with a higher pressure) stands in the supply's group as a row of
+    its own, "Counted in Clamping air" ("Geteld bij Clamping air"), one per such supply, with its air, the leakage
+    allowance included: the group's total and these rows account for the air its units pass, and All supplies counts each
+    consumer once.
 11. **Not counted**, each listed in its supply with why: not sized ("no piston diameter and stroke in
     EW-GEN-GRP-1"), no part, no cycles per minute; an actuator that no pressure reaches stands in the last group,
     **No medium** ("Geen medium": "no medium reaches its ports"), which EW-FL-010 reports at a valve that nothing feeds
@@ -170,7 +175,8 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   -201X1:1" in Note; a click highlights its zone as the Medium table's row does), its **actuator rows** in natural tag
   order (Show on page and the actuator's menu, as in the Actuator table; a row not counted says why in Note, "not
   counted: no piston diameter and stroke · Edit part…"), its **leakage row** ("Leakage 10 %", its allowance in
-  Air/min; Enter or a double click opens Fluid settings…, a click selects it as any row) and its **unit rows** (tag,
+  Air/min; Enter or a double click opens Fluid settings…, a click selects it as any row), the air its units pass that
+  another supply counts ("Counted in Clamping air", rule 10; the filter keeps it as it keeps a unit row) and its **unit rows** (tag,
   part, Nominal flow, the flow it passes in Air/min, its share in Note, the warning colour and triangle above
   100 %); then **No medium**; then, last, with any supply, **All supplies** ("Alle voedingen") with the sum of their
   totals, also where there is one: its own total stands at the head of a group that may be scrolled away. While a supply counts no actuator, its total, its leakage and the flow of a unit that

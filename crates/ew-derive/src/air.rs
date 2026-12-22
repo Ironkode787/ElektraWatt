@@ -295,6 +295,20 @@ pub struct Supply {
     pub approx: bool,
     /// Its units, in natural tag order.
     pub units: Vec<UnitAir>,
+    /// The air its units pass that another supply counts, in natural order of that supply's name.
+    pub elsewhere: Vec<Elsewhere>,
+}
+
+/// The air that the units of a supply pass to consumers another supply counts (rule 9): those behind a regulator with a
+/// medium defined at its outlet, and those a second medium reaches with a higher pressure.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Elsewhere {
+    /// The medium of the supply that counts them.
+    pub medium: Id<Medium>,
+    /// Their air per minute (nl/min), leakage allowance included, as a unit passes it.
+    pub air: i64,
+    /// Whether one of them prints "≈".
+    pub approx: bool,
 }
 
 /// The value of [`AirRows`].
@@ -669,7 +683,8 @@ impl Query for AirRows {
         let with_leak = |nl: i128| nl + nl * i128::from(leak.0) / 100_000;
 
         let mut supplies: Vec<Supply> = Vec::new();
-        for row in q.get::<MediumRows>(()).iter() {
+        let media = q.get::<MediumRows>(());
+        for row in media.iter() {
             let m = row.medium;
             // A supply gives a working pressure (rules 2 and 9): a vacuum's -0.9 bar or a pressure of 0 is none.
             if !pneumatic(m) || mediums.get(m).is_none_or(|x| x.p_nom.0 <= 0) {
@@ -696,6 +711,8 @@ impl Query for AirRows {
                 .filter(|(_, _, n)| zones.keys(*n).any(|(k, _)| k.root() == m && !k.is_exhaust()))
                 .collect();
             in_zone.sort_by_key(|u| tag_key(&u.0));
+            // The consumers of other supplies that its units reach.
+            let mut others: BTreeMap<Id<Medium>, BTreeSet<Id<Device>>> = BTreeMap::new();
             let units = in_zone
                 .into_iter()
                 .map(|(device, at, _)| {
@@ -708,6 +725,11 @@ impl Query for AirRows {
                                 .is_some_and(|nets| nets.iter().any(|n| reached.contains(n)))
                         })
                         .collect();
+                    for a in &passed {
+                        if let Some(other) = a.medium.filter(|o| *o != m) {
+                            others.entry(other).or_default().insert(a.device);
+                        }
+                    }
                     let sum: i128 = passed.iter().map(|a| i128::from(a.per_minute.unwrap_or(0))).sum();
                     UnitAir {
                         device: *device,
@@ -715,6 +737,19 @@ impl Query for AirRows {
                         passes: i64::try_from(with_leak(sum)).unwrap_or(i64::MAX),
                         approx: passed.iter().any(|a| a.approx),
                     }
+                })
+                .collect();
+            let elsewhere = (media.iter())
+                .filter_map(|r| {
+                    let of: Vec<&ActuatorAir> = (others.get(&r.medium)?.iter())
+                        .filter_map(|d| actuators.get(d))
+                        .collect();
+                    let sum: i128 = of.iter().map(|a| i128::from(a.per_minute.unwrap_or(0))).sum();
+                    Some(Elsewhere {
+                        medium: r.medium,
+                        air: i64::try_from(with_leak(sum)).unwrap_or(i64::MAX),
+                        approx: of.iter().any(|a| a.approx),
+                    })
                 })
                 .collect();
             supplies.push(Supply {
@@ -726,6 +761,7 @@ impl Query for AirRows {
                 approx: counted.iter().any(|a| a.approx),
                 actuators: members,
                 units,
+                elsewhere,
             });
         }
         let mut no_medium: Vec<Id<Device>> = actuators

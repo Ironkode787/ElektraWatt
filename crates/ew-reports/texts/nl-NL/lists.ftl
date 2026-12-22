@@ -703,6 +703,7 @@ air-from = vanaf { $p0 }
 air-supply-head = { $p0 } · { $p1 } bar · { $p2 } Nl/min
 air-supply-head-from = { $p0 } · { $p1 } bar · { $p2 } Nl/min · vanaf { $p3 }
 air-leakage = Lektoeslag { $p0 } %
+air-counted-in = Geteld bij { $p0 }
 air-cylinder-double = { $p0 } mm, dubbelwerkend
 air-cylinder-single = { $p0 } mm, enkelwerkend
 air-note-no-medium = geen medium bereikt zijn poorten

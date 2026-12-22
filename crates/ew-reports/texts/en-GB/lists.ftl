@@ -713,6 +713,7 @@ air-from = from { $p0 }
 air-supply-head = { $p0 } · { $p1 } bar · { $p2 } Nl/min
 air-supply-head-from = { $p0 } · { $p1 } bar · { $p2 } Nl/min · from { $p3 }
 air-leakage = Leakage { $p0 } %
+air-counted-in = Counted in { $p0 }
 air-cylinder-double = { $p0 } mm, double-acting
 air-cylinder-single = { $p0 } mm, single-acting
 air-note-no-medium = no medium reaches its ports

@@ -18,11 +18,13 @@ use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::{in_languages, in_languages_measured};
 
-/// The rows' discriminators: a supply's row, its leakage row and its units' rows, All supplies, No medium and the
-/// notes. An actuator's row is its device alone.
+/// The rows' discriminators: a supply's row, its leakage row, the rows of its units' air that other supplies count and
+/// its units' rows, All supplies, No medium and the notes. An actuator's row is its device alone.
 pub const SUPPLY: &str = "supply";
 /// A supply's leakage row.
 pub const LEAKAGE: &str = "leakage";
+/// The row of the air a supply's units pass that another supply counts: the supply's medium, then the other's.
+pub const ELSEWHERE: &str = "elsewhere";
 /// A unit's row.
 pub const UNIT: &str = "unit";
 /// The row All supplies.
@@ -306,7 +308,8 @@ fn supply_head(q: &Q, name: &ew_mltext::MlText, p: Dec3, s: &Supply, sources: &s
     }))
 }
 
-/// The rows of one supply: its row, its actuators, its leakage, its units.
+/// The rows of one supply: its row, its actuators, its leakage, the air its units pass that other supplies count, its
+/// units.
 fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
     let columns = set.columns.clone();
     let media = q.table::<Medium>();
@@ -376,6 +379,28 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
         ]),
         cells,
     ));
+    for e in &s.elsewhere {
+        let Some(other) = media.get(e.medium) else {
+            continue;
+        };
+        let counted_in = text!("air-counted-in", TextArg::Ml(other.name.clone()));
+        let mut cells = vec![Cell::Empty; columns.len()];
+        put(
+            &columns,
+            &mut cells,
+            "consumer",
+            ml_cell(in_languages(&counted_in)),
+        );
+        put(&columns, &mut cells, "air_min", air_total(e.air, e.approx));
+        set.rows.push(Row::data(
+            RowId(vec![
+                RowKey::Name(ELSEWHERE.to_owned()),
+                RowKey::Entity(s.medium.as_uuid()),
+                RowKey::Entity(e.medium.as_uuid()),
+            ]),
+            cells,
+        ));
+    }
     for u in &s.units {
         let mut cells = vec![Cell::Empty; columns.len()];
         put(

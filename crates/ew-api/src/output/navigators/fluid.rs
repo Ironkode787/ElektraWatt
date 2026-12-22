@@ -433,10 +433,11 @@ pub const AIR_WHY: [(&str, &str); 5] = [
 /// notes left out (the tab shows them under its grid, [`Session::air_notes`]). A supply's row is its medium's (badge
 /// `supply`; a click highlights its zone), an actuator's its device's (as in the Actuator table, a not-counted one's
 /// Note a link to Edit part…), a leakage row has the badge `leakage` (a click opens Fluid settings…), a unit's row its
-/// device's (badge `unit`, and `over` above its nominal flow), and All supplies and No medium the badge `heading`. The
-/// window's filter reads `supply`, `heading`, `leakage` and `unit` to keep a group's frame with its matching rows.
+/// device's (badge `unit`, and `over` above its nominal flow), the row of their air that another supply counts has the
+/// badge `unit` alone, and All supplies and No medium the badge `heading`. The window's filter reads `supply`,
+/// `heading`, `leakage` and `unit` to keep a group's frame with its matching rows.
 pub(super) fn air_table(q: &Q, b: &mut Builder) {
-    use ew_reports::air::{ALL, LEAKAGE, NO_MEDIUM, SUPPLY, UNIT};
+    use ew_reports::air::{ALL, ELSEWHERE, LEAKAGE, NO_MEDIUM, SUPPLY, UNIT};
     let Some(set) = ew_reports::project_rows(q, &ew_schema::ReportKind::AirConsumption, None) else {
         return;
     };
@@ -479,6 +480,13 @@ pub(super) fn air_table(q: &Q, b: &mut Builder) {
             LEAKAGE => (
                 NavRole::Medium,
                 vec!["leakage".to_owned()],
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+            ),
+            ELSEWHERE => (
+                NavRole::Medium,
+                vec!["unit".to_owned()],
                 Vec::new(),
                 Vec::new(),
                 Vec::new(),

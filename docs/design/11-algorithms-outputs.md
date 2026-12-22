@@ -640,7 +640,7 @@ alike (ADR-0018, FR-EXP-002).
 | Medium overview (FR-FLU-016, 1.0) | medium, sources (DT:port), p_nom, quality, consumers (devices whose port 1 lies in the zone, and the actuators it reaches), default tube, consumption (the supply's total in Nl/min, [§5.7](11-air-force.md#57-air-consumption-and-force) rule 9) |
 | Fluid BOM lines (FR-FLU-014, 1.0) | Tubes as consumables in m per tube part, each tube its cut length, after "≈" where one is an estimate; fittings per end; plugs and silencers from closures and devices; blanking plates; configured assemblies in assembly mode (FR-REP-005); field devices supplied by others excluded |
 | Actuator list (FR-FLU-036, 1.0) | one row per actuator ([11](11-actuators-sensors.md) §3.4): tag, function text, part, valve (the valves whose tracked target it is), outputs by solenoid ("14 Q0.0 / 12 Q0.1"), retracted sensor and its input, extended sensor and its input, intermediate sensors with inputs ("-201B5 I4.4"), the tubes at its ports with their size ("A 201.3 6×4"), cycles per minute, load, speed, pressure, force advancing and retracting, load share, air per cycle and per minute, flow needed, valve flow ([§5.7](11-air-force.md#57-air-consumption-and-force)), page/cell |
-| Air consumption (FR-FLU-044, 0.5.0) | per supply (§5.7 rule 9): the medium with its pressure, definition points and total; its actuators: tag, function text, part, cylinder ("32/12 × 100 mm, double-acting"), pressure, cycles per minute, cylinder Nl, tubes Nl, per cycle Nl, per minute Nl/min, note (why not counted); its leakage allowance; its units: tag, part, nominal flow, the flow passed and its share; then No medium and All supplies; the notes |
+| Air consumption (FR-FLU-044, 0.5.0) | per supply (§5.7 rule 9): the medium with its pressure, definition points and total; its actuators: tag, function text, part, cylinder ("32/12 × 100 mm, double-acting"), pressure, cycles per minute, cylinder Nl, tubes Nl, per cycle Nl, per minute Nl/min, note (why not counted); its leakage allowance; the air its units pass that another supply counts, by that supply's medium; its units: tag, part, nominal flow, the flow passed and its share; then No medium and All supplies; the notes |
 
 The row sources are `tube_rows()`, `valve_terminal_rows()` and `medium_rows()` of
 `ew-derive`, shared by the report kinds and the SQL views. A terminal that is its own valve module (EW-GEN-VTM-1:
@@ -700,8 +700,9 @@ consumption tab's rows. Its supplies stand in natural order of the medium's name
 medium, its pressure, its total and its definition points, a heading row that prints across the table ("Compressed
 air · 6 bar · 40.1 Nl/min · from -201X1:1", the figures in their own cells too for the CSV and the tab); its rows the
 actuators of rule 9 and those of rule 11 in natural tag order; its footer the leakage allowance ("Leakage 10 %", the
-allowance in Nl/min) and one row per unit in natural tag order ("-201X1 · EW-GEN-AIR-1 · nominal flow 1 500 l/min ·
-passes 40.1 Nl/min · 3 %"). Then the group No medium (its header a heading row as well), with any supply the row All
+allowance in Nl/min), one row per other supply that counts air its units pass ("Counted in Clamping air", §5.7 rule
+10) and one row per unit in natural tag order ("-201X1 · EW-GEN-AIR-1 · nominal flow 1 500 l/min · passes
+40.1 Nl/min · 3 %"). Then the group No medium (its header a heading row as well), with any supply the row All
 supplies (the last row of the table), and the **notes**, rows after the last group that print on the last page and
 in the CSV and XLSX. **The page prints nine columns**: Consumer, Part, Cylinder, Pressure bar, Cycles/min, Air/cycle Nl, Air/min
 Nl/min, Nominal flow l/min and Note, the tab's own; Function text, Cylinder Nl and Tubes Nl are offered in List
