@@ -565,7 +565,7 @@ rule-ew-fl-024 = { $form ->
 
 rule-ew-lay-001 = { $form ->
         [part] { $device } with its part { $part } is not placed in the layout of { $location }; place it in the cabinet layout
-        [loose] { $device } is not placed in the layout of { $location }: place it there or, where it stands outside the cabinet, give it the location it stands in
+        [loose] { $device } is not placed in the layout of { $location }: place it there; where it stands outside the cabinet, give it the location it stands in, or give the cabinet a location of its own, best below { $location }
        *[device] { $device } is not placed in the layout of { $location }; place it on a rail or on the mounting plate
     }
     .title = Unplaced device
@@ -674,7 +674,7 @@ rule-ew-lay-018 = { $form ->
         [differs] the gland hole of { $cable } on { $surface } is { $hole }; its gland is now { $gland }
         [no_cable] the hole { $hole } on { $surface } was made for a cable that is gone: remove the hole, or keep it as a hole
         [inside] the gland hole { $hole } of { $cable } on { $surface } serves a cable that no longer leaves its cabinet: remove the hole, or keep it as a hole
-       *[unplaced] the cable gland of { $cable } in { $cabinet } is not placed: place it on the bottom, the top or a side of that cabinet
+       *[unplaced] the cable gland of { $cable } in { $cabinet } is not placed: place it on the bottom, the top or a side of that cabinet; where the cable does not enter it, give the cabinet a location of its own, best below { $cabinet }
     }
     .title = Cable gland
     .hint = Place each cable's gland where the cable enters its cabinet, and keep its hole the size of its gland.

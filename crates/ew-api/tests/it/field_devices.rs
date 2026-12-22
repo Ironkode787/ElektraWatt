@@ -14,7 +14,7 @@ use ew_api::output::{RowExport, row_export};
 use ew_derive::layout::{Elsewhere, fitted_elsewhere};
 use ew_derive::{Q, StructureOf, TubePlace};
 use ew_ids::Id;
-use ew_schema::{Device, Part, Record, SensorPosition, Slot, StructureNode};
+use ew_schema::{Device, LayoutSpace, Part, Record, SensorPosition, Slot, StructureNode};
 use serde_json::{Value, json};
 
 use crate::common::{self, run_cmd};
@@ -232,21 +232,26 @@ fn a_cylinder_moved_to_the_cabinet_s_location_leaves_the_cut_lists_as_they_are()
     assert_eq!(cuts(&s), before);
 }
 
-/// Doc 12 §2.7: a cabinet laid out under the cylinder's own location (a field box) holds neither the cylinder nor its
-/// sensors, so nothing asks a place for them there.
-#[test]
-fn a_box_laid_out_in_the_cylinder_s_location_does_not_hold_it() {
-    let mut s = common::sample();
-    let field = location(&s, "+FLD");
+/// A field box laid out under +FLD itself, the location of the devices around it.
+fn field_box(s: &mut Session) {
+    let field = location(s, "+FLD");
     let part = (s.layout_part_offers("enclosure").into_iter())
         .find(|o| o.number == "EW-GEN-ENC-1" && o.copies.is_empty())
         .expect("the project's enclosure part")
         .part;
     run_cmd(
-        &mut s,
+        s,
         "layout.enclosure.create_from_part",
         json!({"location": field.to_string(), "part": part.to_string()}),
     );
+}
+
+/// Doc 12 §2.7: a cabinet laid out under the cylinder's own location (a field box) holds neither the cylinder nor its
+/// sensors, so nothing asks a place for them there.
+#[test]
+fn a_box_laid_out_in_the_cylinder_s_location_does_not_hold_it() {
+    let mut s = common::sample();
+    field_box(&mut s);
     let c = column(&mut s, Some("+FLD"));
     assert_eq!(asked(&s, &c.devices()), Vec::<String>::new());
     let wired = [device(&s, CYLINDER), device(&s, WIRED)];
@@ -627,8 +632,8 @@ fn an_unplaced_device_without_a_mount_kind_is_told_of_its_location() {
     };
     assert!(
         said.ends_with(
-            "is not placed in the layout of +CAB: place it there or, where it stands outside the cabinet, give it \
-             the location it stands in"
+            "is not placed in the layout of +CAB: place it there; where it stands outside the cabinet, give it the \
+             location it stands in, or give the cabinet a location of its own, best below +CAB"
         ),
         "{said}"
     );
@@ -828,4 +833,46 @@ fn a_file_with_a_cylinder_under_its_own_sensor_opens_and_the_check_names_the_mou
         s,
         "-201B1 is mounted on -201M1, which takes its place from -201B1, so the mount counts for nothing: remove it",
     );
+}
+
+/// A field box laid out under the machine's own location is asked a place for the motor beside it and a gland for the
+/// motor's cable, and both sentences say what clears them: a location of the box's own. Following them does (doc 12
+/// §2.7).
+#[test]
+fn a_box_among_the_field_s_motors_is_told_to_take_a_location_of_its_own() {
+    let mut s = common::sample();
+    field_box(&mut s);
+    let (motor, cable) = (device(&s, "-103M1"), device(&s, "-103W1"));
+    let said = |s: &Session| {
+        let glands = (findings(s, "EW-LAY-018").into_iter())
+            .filter(|(d, _)| d.contains(&cable))
+            .map(|(_, m)| m);
+        (asked(s, &[motor]).into_iter().chain(glands)).collect::<Vec<_>>()
+    };
+    let before = said(&s);
+    assert_eq!(before.len(), 2, "{before:?}");
+    for m in &before {
+        assert!(
+            m.ends_with("give the cabinet a location of its own, best below +FLD"),
+            "{m}"
+        );
+    }
+    let field = location(&s, "+FLD");
+    let made = run_cmd(
+        &mut s,
+        "structure.create_node",
+        json!({"aspect": "location", "code": "BOX", "parent": field.to_string()}),
+    );
+    let own: Id<StructureNode> = Id::from_uuid(common::made(&made));
+    let space = (s.query().table::<LayoutSpace>().iter())
+        .find(|(_, l)| l.location == field)
+        .map(|(id, _)| id)
+        .expect("the box's layout");
+    run_cmd(
+        &mut s,
+        "layout.space.move",
+        json!({"space": space.to_string(), "location": own.to_string()}),
+    );
+    assert_eq!(said(&s), Vec::<String>::new());
+    assert_eq!(stands(&s.query(), motor), "+FLD");
 }

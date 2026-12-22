@@ -22,7 +22,10 @@ Draw a cable from a cabinet's terminal to a motor in the field and do not place 
 ## How to fix
 
 Place the gland on the bottom, the top or a side of the cabinet; give the cable part its outer diameter or choose the
-gland; take the new gland's size for its hole, or keep a hole without a cable as a hole. There is no quick fix.
+gland; take the new gland's size for its hole, or keep a hole without a cable as a hole. Where the cable goes to a motor
+beside a box in the field and not into the box, the two share a location: give the box a location of its own, best below
+the motor's, with **Move layout to another location…** in the right-click menu of its layout page. There is no quick
+fix.
 
 ## Waiving
 

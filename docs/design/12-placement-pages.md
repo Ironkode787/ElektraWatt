@@ -350,7 +350,8 @@ and a sensor mounted on it stands where it stands. The exception is a person's o
 placement in a layout, or whose part mounts in a cabinet (rule 5), stands where its location says, as any device. A
 motor, a proximity sensor, a flow control or a valve terminal may stand in a cabinet as well as beside it, so for them
 the location decides, and a field box is best laid out under a location of its own below the machine's: laid out under
-+FLD itself, it is asked a place for every motor of +FLD (EW-LAY-001, whose words say what to do). `on_machine` is read
++FLD itself, it is asked a place for every motor of +FLD and a gland for every cable to one (EW-LAY-001 and EW-LAY-018,
+whose words say what to do: Move layout to another location… gives the box its own). `on_machine` is read
 in one place, where an end lies for a cabinet ([12-3d](12-3d-routing-thermal.md) §8.2), from which the site ends of
 wires and tubes, Route, the cable glands, a terminal's right side and what is not fitted in the cabinet all follow.
 
@@ -771,7 +772,7 @@ show their revision stamp.
 
 | Rule | Finding | Severity | Mode | Release | Implementation | Quick fix |
 |---|---|---|---|---|---|---|
-| EW-LAY-001 | A part use to place (§2.7) without a placement in the layout space of its location (FR-LAY-017, FR-CHK-039); a device with two such part uses is reported for each one not placed. A device without a part, or whose part names no mount kind, may stand outside the cabinet, and its finding says so: "-103M2 is not placed in the layout of +CAB: place it there or, where it stands outside the cabinet, give it the location it stands in" / "-103M2 is niet geplaatst in de layout van +CAB: plaats het daar of geef het, als het buiten de kast staat, de locatie waar het staat" | warning; error at release, but a further part use (a door coupling handle) a warning at release too, so a project made before a door could hold it releases as it did | online, release | MVP | `unplaced(space)` | open unplaced list; place on active rail |
+| EW-LAY-001 | A part use to place (§2.7) without a placement in the layout space of its location (FR-LAY-017, FR-CHK-039); a device with two such part uses is reported for each one not placed. A device without a part, or whose part names no mount kind, may stand outside the cabinet, and its finding says so: "-103M2 is not placed in the layout of +CAB: place it there; where it stands outside the cabinet, give it the location it stands in, or give the cabinet a location of its own, best below +CAB" / "-103M2 is niet geplaatst in de layout van +CAB: plaats het daar; als het buiten de kast staat, geef het dan de locatie waar het staat of geef de kast een eigen locatie, liefst onder +CAB" | warning; error at release, but a further part use (a door coupling handle) a warning at release too, so a project made before a door could hold it releases as it did | online, release | MVP | `unplaced(space)` | open unplaced list; place on active rail |
 | EW-LAY-002 | Placement without device | structural (cascade) | prevent | MVP | invariant; on lenient import an unmatched QET rectangle becomes a layout graphic, never a placement | — |
 | EW-LAY-003 | Placement's part use is not on the device (FR-LAY-059) | error | online | MVP | (`Placement.part`, `Placement.added`) ∉ `device.parts` | realise primary part |
 | EW-LAY-004 | Device location ≠ layout space location | warning | online | MVP | structure query | remove / move placement |

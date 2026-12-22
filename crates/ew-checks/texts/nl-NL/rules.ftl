@@ -565,7 +565,7 @@ rule-ew-fl-024 = { $form ->
 
 rule-ew-lay-001 = { $form ->
         [part] { $device } met zijn artikel { $part } is niet geplaatst in de layout van { $location }; plaats het in de paneellayout
-        [loose] { $device } is niet geplaatst in de layout van { $location }: plaats het daar of geef het, als het buiten de kast staat, de locatie waar het staat
+        [loose] { $device } is niet geplaatst in de layout van { $location }: plaats het daar; als het buiten de kast staat, geef het dan de locatie waar het staat of geef de kast een eigen locatie, liefst onder { $location }
        *[device] { $device } is niet geplaatst in de layout van { $location }; plaats het op een rail of op de montageplaat
     }
     .title = Niet geplaatst apparaat
@@ -674,7 +674,7 @@ rule-ew-lay-018 = { $form ->
         [differs] het wartelgat van { $cable } in { $surface } is { $hole }; zijn wartel is nu { $gland }
         [no_cable] het gat { $hole } in { $surface } is gemaakt voor een kabel die weg is: verwijder het gat, of houd het als gat
         [inside] het wartelgat { $hole } van { $cable } in { $surface } dient een kabel die zijn kast niet meer verlaat: verwijder het gat, of houd het als gat
-       *[unplaced] de kabelwartel van { $cable } in { $cabinet } is niet geplaatst: plaats hem in de onderkant, de bovenkant of een zijwand van die kast
+       *[unplaced] de kabelwartel van { $cable } in { $cabinet } is niet geplaatst: plaats hem in de onderkant, de bovenkant of een zijwand van die kast; als de kabel die kast niet binnenkomt, geef de kast dan een eigen locatie, liefst onder { $cabinet }
     }
     .title = Kabelwartel
     .hint = Plaats de wartel van elke kabel waar de kabel zijn kast binnenkomt, en houd zijn gat op de maat van zijn wartel.

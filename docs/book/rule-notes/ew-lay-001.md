@@ -20,7 +20,10 @@ In a copy of the sample project, place a new device on page 102 and do not place
 ## How to fix
 
 Place the device from the device navigator onto the layout page. A device that stands outside the cabinet, such as a
-motor or a proximity sensor, takes the location it stands in instead (Location in Properties). There is no quick fix.
+motor or a proximity sensor, takes the location it stands in instead (Location in Properties). A box in the field that
+shares the location of the motors and sensors around it is asked a place for each of them: give the box a location of
+its own, best below theirs, with **Move layout to another location…** in the right-click menu of its layout page. There
+is no quick fix.
 
 ## Waiving
 
