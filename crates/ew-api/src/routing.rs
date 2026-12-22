@@ -199,10 +199,10 @@ fn routes_nm(
         .collect()
 }
 
-/// A move's re-solve (doc 06a §7.4) on the page of `tables`, `before` the page as the layout sees it: the symbols and junctions of
-/// `moves` displaced by their move in page nm, each connection of `followed` along the route it follows the move by
-/// (page nm; unrouted where it has no stored route), then [`ew_drafting::resolve_move`]. The connections it lays
-/// again, with their routes in page nm between the points `ends` gives their ends after the move.
+/// A move's re-solve (doc 06a §7.4) on the page of `tables`, `before` the page as the layout sees it: the symbols and
+/// junctions of `moves` displaced by their move in page nm, each connection of `followed` along the route it follows
+/// the move by (page nm; unrouted where it has no stored route), then [`ew_drafting::resolve_move`]. The connections it
+/// lays again, with their routes in page nm between the points `ends` gives their ends after the move.
 pub fn move_routes(
     tables: &PageTables,
     before: &DraftPage,
@@ -212,13 +212,16 @@ pub fn move_routes(
 ) -> Vec<(Uuid, Vec<(i64, i64)>)> {
     let ticks = Ticks::new(tables.grid);
     let mut after = before.clone();
-    // The preview moves a part's place, its pins with it; its fixed texts stay where they stood (the placer's
-    // `moved` moves them too): the form the move's re-solve has always judged its jobs on. A move or a route beyond the
-    // layout's reach marks what it holds, which the re-solve then leaves as it follows the move (doc 06a §2.1).
+    // A part moves with its pins and its fixed texts, as the placer's `moved` moves them: a text left behind stood in
+    // the way of the wires that went with it. A move or a route beyond the layout's reach marks what it holds, which
+    // the re-solve then leaves as it follows the move (doc 06a §2.1).
     for p in &mut after.parts {
         if let Some((_, d)) = moves.iter().find(|(rep, _)| *rep == p.id.0) {
             let (d, beyond) = ticks.pt_reach(*d);
             p.at = p.at.plus(d);
+            for t in after.fixed_texts.iter_mut().filter(|t| t.owner == p.id.0) {
+                t.rect = t.rect.moved(d);
+            }
             if beyond {
                 after.beyond.insert(p.id.0);
             }

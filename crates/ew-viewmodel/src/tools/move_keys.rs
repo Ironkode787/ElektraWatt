@@ -73,8 +73,8 @@ fn cp_shift(tables: &ew_api::output::PageTables, at: (i64, i64), d: (i64, i64)) 
     (to.0 - at.0, to.1 - at.1)
 }
 
-/// The junctions that go with a move of `moved` by `steps`, each with its displacement: those a circuit moved whole takes
-/// with it, by the rule `rep.move` moves them by (`junctions_moved`).
+/// The junctions that go with a move of `moved` by `steps`, each with its displacement: those a circuit moved whole
+/// takes with it, by the rule `rep.move` moves them by (`junctions_moved`).
 fn moved_junctions(
     cx: &ToolCx<'_>,
     moved: &[EntityRef],
@@ -325,8 +325,9 @@ pub fn release_command(cx: &ToolCx<'_>, moved: &[EntityRef], steps: (i64, i64), 
 /// §7.4). On the page as the layout sees it with the move applied (the moved symbols displaced with their pins and
 /// texts; each connection with a moved end drawn along its rubber band), every such connection that is unrouted, has a
 /// fault or runs across a text there, or has more bends than before is a job of `ew_drafting::route`, the other wires
-/// fixed and every junction where the move leaves it ([`moved_junctions`]); the others keep the followed route, and so does one the router finds no
-/// way for.
+/// fixed and every junction where the move leaves it ([`moved_junctions`]); the others keep the followed route, and so
+/// does one the router finds no way for. A wire whose two ends move by one step is a job only where it now meets
+/// something that stayed.
 pub fn resolved_routes(cx: &ToolCx<'_>, moved: &[EntityRef], steps: (i64, i64)) -> Vec<RouteConnection> {
     let tables = &cx.page.tables;
     let delta_of = |rep: ew_api::output::Uuid| -> Option<(i64, i64)> {

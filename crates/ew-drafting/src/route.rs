@@ -504,10 +504,22 @@ pub(crate) fn worse(
     (wires, texts)
 }
 
+/// Where end `e` of a wire stands on `page`.
+fn end_point(page: &DraftPage, e: End) -> Option<Pt> {
+    match e {
+        End::Pin(p) => (page.parts.iter())
+            .flat_map(crate::model::Part::pin_points)
+            .find(|(pin, _)| pin.id == p)
+            .map(|(_, at)| at),
+        End::Junction(j) => page.junctions.iter().find(|x| x.id == j).map(|x| x.at),
+    }
+}
+
 /// A move's re-solve (§7.4): on `after`, the page with the move applied, each wire of `affected` that is unrouted, or
 /// routed with a finding of F2 to F6 or C4 or with more bends than on `before`, is a job of [`route`], the other wires
 /// fixed and every junction where it stands; the others keep the route they follow the move by, and so does a job the
-/// router finds no way for.
+/// router finds no way for. A wire the move carries, both its ends by one step, keeps its shape: it is a job only with
+/// a finding more than on `before`, which is with something that stayed.
 pub fn resolve_move(before: &DraftPage, after: &DraftPage, affected: &[WireId]) -> Plan {
     let (was, now) = (measure(before), measure(after));
     let bends = |q: &Quality, w: WireId| {
@@ -518,6 +530,22 @@ pub fn resolve_move(before: &DraftPage, after: &DraftPage, affected: &[WireId]) 
             .map_or(0, |(_, n)| *n)
     };
     let broken = wires_with_findings(&now);
+    let findings = |q: &Quality, w: WireId| {
+        let f = &q.findings;
+        f.through_points.iter().filter(|x| x.0 == w).count()
+            + f.on_wires.iter().filter(|x| x.0.contains(&w)).count()
+            + f.through_parts.iter().filter(|x| x.0 == w).count()
+            + f.false_joints.iter().filter(|x| x.0.contains(&w)).count()
+            + f.across_texts.iter().filter(|x| x.0 == w).count()
+    };
+    let step = |e: &End| {
+        let (a, b) = (end_point(before, *e)?, end_point(after, *e)?);
+        Some((b.x - a.x, b.y - a.y))
+    };
+    let carried = |w: &crate::Wire| {
+        let [a, b] = w.ends.each_ref().map(step);
+        a.is_some() && a == b
+    };
     let wires: Vec<WireId> = affected
         .iter()
         .copied()
@@ -526,7 +554,12 @@ pub fn resolve_move(before: &DraftPage, after: &DraftPage, affected: &[WireId]) 
                 return false;
             };
             now.findings.unrouted.contains(w)
-                || (!wire.route.is_empty() && (broken.contains(w) || bends(&now, *w) > bends(&was, *w)))
+                || (!wire.route.is_empty()
+                    && if carried(wire) {
+                        findings(&now, *w) > findings(&was, *w)
+                    } else {
+                        broken.contains(w) || bends(&now, *w) > bends(&was, *w)
+                    })
         })
         .collect();
     if wires.is_empty() {
