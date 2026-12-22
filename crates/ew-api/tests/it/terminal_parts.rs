@@ -500,9 +500,15 @@ fn a_tube_drawn_whole_again_keeps_what_was_set_on_it_while_it_ran_through_a_pair
     let named = |s: &Session| {
         let q = s.query();
         let rows = q.get::<ew_derive::TubeRows>(());
-        let r = rows.iter().find(|r| r.tag == "GRIP-1").expect("the tube by its number");
+        let r = rows
+            .iter()
+            .find(|r| r.tag == "GRIP-1")
+            .expect("the tube by its number");
         let port = ew_derive::cp_label(&q, ew_derive::CpRef::new(valve8, cp(s, valve8, "2")));
-        let end = [&r.from, &r.to].into_iter().find(|e| e.text == port).expect("at the valve");
+        let end = [&r.from, &r.to]
+            .into_iter()
+            .find(|e| e.text == port)
+            .expect("at the valve");
         (
             r.constituents.len(),
             r.length,
@@ -510,7 +516,14 @@ fn a_tube_drawn_whole_again_keeps_what_was_set_on_it_while_it_ran_through_a_pair
             end.fitting.is_some(),
         )
     };
-    let set = |lines| (lines, TubeLength::Typed(ew_units::Nm(7_000_000_000)), Some(8_000_000), true);
+    let set = |lines| {
+        (
+            lines,
+            TubeLength::Typed(ew_units::Nm(7_000_000_000)),
+            Some(8_000_000),
+            true,
+        )
+    };
     assert_eq!(named(&c.s), set(2));
     c.cut_at(9);
     assert_eq!(drawn_on(&c.s, c.valve8), ["201"]);
@@ -541,7 +554,9 @@ fn a_pair_that_feeds_another_place_stays_when_the_valve_goes_back() {
     };
     // The pair of the first tube, fed on to a second cylinder on 202.
     let name = points(&c.s)[0].1.clone();
-    let symbol = c.s.starter_symbol_copy("ew.iso.ip-target@qet10").expect("the target");
+    let symbol =
+        c.s.starter_symbol_copy("ew.iso.ip-target@qet10")
+            .expect("the target");
     let r = run(
         &mut c.s,
         "ip.place",

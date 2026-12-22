@@ -161,7 +161,10 @@ impl Kit {
     fn row(&self, end: &str) -> Row {
         let rows = self.rows();
         let mut at = rows.iter().filter(|r| r.ends.iter().any(|e| e == end));
-        let one = at.next().unwrap_or_else(|| panic!("a tube at {end}: {rows:?}")).clone();
+        let one = at
+            .next()
+            .unwrap_or_else(|| panic!("a tube at {end}: {rows:?}"))
+            .clone();
         assert!(at.next().is_none(), "one tube at {end}: {rows:?}");
         one
     }
@@ -174,7 +177,10 @@ impl Kit {
     /// line on 202 (at the target, which the lists name the tube by) and the two cylinders' ports.
     fn through_a_pair(&mut self) -> ([Uuid; 2], [Uuid; 2]) {
         let (m1, m2) = (self.cylinder(0, 10, 10), self.cylinder(1, 10, 10));
-        let (source, target) = (self.point(0, "IP", true, 20, 20), self.point(1, "IP", false, 20, 20));
+        let (source, target) = (
+            self.point(0, "IP", true, 20, 20),
+            self.point(1, "IP", false, 20, 20),
+        );
         let far = self.tube(0, (m1, 0), (source, 0)).0;
         let near = self.tube(1, (target, 0), (m2, 0)).0;
         ([far, near], [m1, m2])
@@ -202,7 +208,11 @@ fn a_source_with_two_targets_is_a_tube_at_each_point() {
     let third = k.tube(1, (second, 0), (m3, 0)).0;
     let ends: Vec<String> = [m1, m2, m3].map(|f| k.label(f, 0)).to_vec();
     assert_eq!(k.rows().len(), 3, "{:?}", k.rows());
-    for (line, end, metres) in [(lines[0], &ends[0], 1), (lines[1], &ends[1], 2), (third, &ends[2], 3)] {
+    for (line, end, metres) in [
+        (lines[0], &ends[0], 1),
+        (lines[1], &ends[1], 2),
+        (third, &ends[2], 3),
+    ] {
         k.set(line, "tube_length", json!(metres * M));
         let row = k.row(end);
         assert_eq!((row.lines, row.typed), (1, Some(metres * M)), "{row:?}");
@@ -267,7 +277,11 @@ fn a_value_typed_on_either_line_of_a_tube_is_the_tubes() {
     k.set(lines[1], "tube_length", Value::Null);
     assert_eq!(k.row(&end).typed, None);
     k.set(lines[1], "tube_length", json!(7 * M));
-    assert_eq!(k.row(&end).typed, Some(7 * M), "nothing left of the length before");
+    assert_eq!(
+        k.row(&end).typed,
+        Some(7 * M),
+        "nothing left of the length before"
+    );
     for (part, od, line) in [
         ("EW-GEN-TUB-8", 8_000_000, lines[0]),
         ("EW-GEN-TUB-6", 6_000_000, lines[1]),
@@ -383,7 +397,11 @@ fn tubes_joined_by_a_pair_add_their_typed_lengths_or_say_that_one_goes() {
         assert_eq!((row.lines, row.typed, row.od), (2, joined, Some(8_000_000)));
         let said = notices(&r);
         let named = |part: &str| said.iter().any(|n| n.contains(part));
-        assert_eq!(named("the typed length of tube 201.1, 2 m,"), joined.is_none(), "{said:?}");
+        assert_eq!(
+            named("the typed length of tube 201.1, 2 m,"),
+            joined.is_none(),
+            "{said:?}"
+        );
         assert!(named("on one of its lines goes"), "{said:?}");
     }
 }
@@ -434,7 +452,8 @@ fn a_tee_drawn_into_a_tube_leaves_each_end_its_fitting_and_no_part_the_whole_len
     .expect("the branch");
     let said = notices(&r);
     assert!(
-        said.iter().any(|n| n.contains("the typed length of tube 201.1, 4 m,")),
+        said.iter()
+            .any(|n| n.contains("the typed length of tube 201.1, 4 m,")),
         "{said:?}"
     );
     let (la, lb) = (k.label(m1, 0), k.label(m2, 0));
@@ -487,7 +506,11 @@ fn no_two_tubes_have_one_number() {
     k.set(first, "number", json!({"frozen": "201.1"}));
     k.set(other, "number", json!({"frozen": "201.2"}));
     let second = k.tube(0, (at[2], 0), (at[3], 0)).0;
-    assert_eq!(tag(&k, at[2], 0), "201.3", "201.1 and 201.2 are shown by other tubes");
+    assert_eq!(
+        tag(&k, at[2], 0),
+        "201.3",
+        "201.1 and 201.2 are shown by other tubes"
+    );
     assert!(one_number(&k.s).is_empty());
 
     k.set(second, "number", json!({"frozen": "201.2"}));

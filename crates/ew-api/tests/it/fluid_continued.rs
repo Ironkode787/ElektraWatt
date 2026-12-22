@@ -174,7 +174,11 @@ fn a_fluid_line_continued_across_pages_is_one_tube() {
         "fluid.length.set",
         json!({"lines": source_line, "length": 500_000_000}),
     );
-    assert_eq!(length(&s), typed("0.5 m"), "typed on the other line, in its place");
+    assert_eq!(
+        length(&s),
+        typed("0.5 m"),
+        "typed on the other line, in its place"
+    );
     s.undo(&Origin::Gui).expect("undo");
     assert_eq!(length(&s), typed("1.5 m"));
 }
