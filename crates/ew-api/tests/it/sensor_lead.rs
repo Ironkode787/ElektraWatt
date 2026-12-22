@@ -886,6 +886,47 @@ fn a_further_mark_prints_the_tag_and_its_cores_without_the_type() {
     assert_eq!(printed(&s), [("3X0.25".to_owned(), words(&["BK"]))]);
 }
 
+/// Doc 08 §7.2: cores that share no cross-section make no type (`3X`), so the mark names the cable's own part: by its
+/// type designation, else by its number; cores that share one print their size as before.
+#[test]
+fn a_mark_names_the_part_of_a_cable_whose_cores_give_no_cross_section() {
+    let printed = |csa: [Option<&str>; 3], designation: Option<&str>| {
+        let (mut s, [b1, _]) = sample();
+        let part = own_part_with(&mut s, "EW-GEN-CBL-29", "OWN-CBL-BUS", 42, |p| {
+            let cores = ["BN", "BK", "BU"].into_iter().zip(csa).map(|(c, csa)| {
+                let mut core = json!({"core": c, "colour": [c]});
+                if let Some(csa) = csa {
+                    core["csa"] = json!(csa);
+                }
+                core
+            });
+            p["sections"]["cable_cores"] = cores.collect();
+            if let Some(d) = designation {
+                p["type_designation"] = json!(d);
+            }
+        });
+        let cable = lead_of(&mut s, b1);
+        run_cmd(
+            &mut s,
+            "part.assign",
+            json!({"devices": [cable.to_string()], "part": part.to_string(), "mode": "replace"}),
+        );
+        let wire = wires(&s, b1)[0];
+        let kinds: Vec<String> = (marks_of(&s, wire, &tag(&s, cable)).into_iter())
+            .map(|(_, m)| m.kind)
+            .filter(|k| !k.is_empty())
+            .collect();
+        kinds.join("|")
+    };
+    let (none, all) = ([None; 3], [Some("0.34"); 3]);
+    let mixed = [Some("0.34"), Some("0.34"), Some("0.75")];
+    assert_eq!(printed(none, None), "OWN-CBL-BUS");
+    assert_eq!(printed(mixed, None), "OWN-CBL-BUS");
+    assert_eq!(printed(none, Some("BUS 3")), "BUS 3");
+    assert_eq!(printed(all, None), "3X0.34");
+    assert_eq!(printed(all, Some("BUS 3")), "BUS 3 3X0.34");
+}
+
 /// Doc 08 §7.2 on a cable marked in two places on its page: the sample's motor cable -103W1, its phases on one line and
 /// GNYE and SHIELD on another, prints the name of every core and its type once.
 #[test]

@@ -800,8 +800,9 @@ pub struct CableMark {
     /// The cable's tag as the marker's page prints it (`-W1`).
     pub tag: String,
     /// The type line under the tag: the cable part's type designation, then the size ([`cable_size_text`]) unless
-    /// the designation already holds it (`TYPE 3G1.5`); the size alone without a part; empty for a further mark of
-    /// the cable on its page (doc 08 §7.2).
+    /// the designation already holds it (`TYPE 3G1.5`); the size alone without a designation. Cores that share no
+    /// cross-section give a count alone (`3X`), which is no type: the part is named instead, by its designation, else
+    /// by its part number. Empty for a further mark of the cable on its page (doc 08 §7.2).
     pub kind: String,
     /// Each live connection with its core's designation (`BN`, `1`, `GNYE`; empty for a bus line), in list order.
     pub cores: CrossedCores,
@@ -810,16 +811,19 @@ pub struct CableMark {
 /// The connections a cable mark crosses, each with its core's name.
 pub type CrossedCores = Vec<(Id<Connection>, String)>;
 
+/// The cores of `cable`, its shields left out.
+fn cable_cores(q: &Q, cable: Id<Device>) -> Vec<std::sync::Arc<ew_schema::Conductor>> {
+    let conductors = q.conductors();
+    (q.idx().conductors_of_cable(cable))
+        .filter_map(|c| conductors.get(c).cloned())
+        .filter(|c| !c.shield)
+        .collect()
+}
+
 /// The size of `cable` in writing: its cores (shields left out) as [`cores_text`](crate::cores_text) words them
 /// (`3G1.5`, `2X AWG20`, `5G` for mixed or unknown cross-sections); empty for a cable without cores.
 pub fn cable_size_text(q: &Q, cable: Id<Device>) -> String {
-    let conductors = q.conductors();
-    let cores: Vec<_> = q
-        .idx()
-        .conductors_of_cable(cable)
-        .filter_map(|c| conductors.get(c).cloned())
-        .filter(|c| !c.shield)
-        .collect();
+    let cores = cable_cores(q, cable);
     if cores.is_empty() {
         return String::new();
     }
@@ -874,12 +878,16 @@ pub fn cable_mark(q: &Q, item: &PageItem) -> Option<CableMark> {
     }
     let size = cable_size_text(q, cable);
     let squeeze = |s: &str| s.to_lowercase().replace([' ', '×'], "").replace(',', ".");
-    let kind = match crate::part_text::main_part(q, cable)
-        .and_then(|p| p.item.type_designation.as_ref().map(|t| t.as_str().to_owned()))
-    {
-        Some(t) if size.is_empty() || squeeze(&t).contains(&squeeze(&size)) => t,
-        Some(t) => format!("{t} {size}"),
-        None => size,
+    let cores_of = cable_cores(q, cable);
+    let sized = crate::part_text::shared_csa(cores_of.iter().map(|c| c.csa.as_ref())).is_some();
+    let part = crate::part_text::main_part(q, cable);
+    let designation =
+        (part.as_ref()).and_then(|p| Some(p.item.type_designation.as_ref()?.as_str().to_owned()));
+    let kind = match (designation, part) {
+        (Some(t), _) if !sized || squeeze(&t).contains(&squeeze(&size)) => t,
+        (Some(t), _) => format!("{t} {size}"),
+        (None, Some(p)) if !sized && !p.item.is_placeholder() => p.item.part_number.as_str().to_owned(),
+        (None, _) => size,
     };
     Some(CableMark { tag, kind, cores })
 }

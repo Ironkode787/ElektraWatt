@@ -258,7 +258,10 @@ changes it afterwards.
 and a core that does not run there is crossed by no mark: a sensor's black wire goes down to its input while brown and
 blue go up to the supply, and the page would show a lead of three with two cores. So the cores a mark does not cross
 get a further mark of the same cable, placed among them by the same rule, until each core with a straight run on the
-page is crossed once. The mark that crosses the most cores (of equal ones the one drawn first) prints the cable's type; a
+page is crossed once. The mark that crosses the most cores (of equal ones the one drawn first) prints the cable's type: its
+part's type designation with the size (`3G1.5`), or the size alone. Cores that share no cross-section (a bus cable's
+part gives none) make a count, not a type: the mark prints the part's designation, else its number (`EW-GEN-CBL-29`),
+and the count (`3X`) only for a cable without a part. A
 further one prints the tag and its cores alone. A core added later joins a mark of the cable whose line crosses it, else
 it gets a further one. Marks drawn before stay as they are.
 
