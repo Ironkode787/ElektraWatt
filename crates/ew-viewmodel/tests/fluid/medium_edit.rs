@@ -246,6 +246,41 @@ fn a_pressure_typed_at_one_of_two_supplies_says_so_and_offers_a_medium_of_its_ow
     );
 }
 
+/// What EW-FL-007 advises ends it: with a default tube chosen for the medium, every tube that its air or its exhaust
+/// goes through is specified.
+#[test]
+fn a_mediums_default_tube_ends_the_finding_that_advised_it() {
+    let tmp = Tmp::new("medium-tube-check");
+    let mut s = sample(&tmp);
+    let unspecified = |s: &mut ShellModel| -> Vec<String> {
+        done(s, "messages.show", json!({"on": true}));
+        done(s, "messages.check", json!({}));
+        let table = s.nav(NavKind::Messages).and_then(|n| n.table());
+        let rows = table.expect("the messages").nodes.iter();
+        rows.filter(|n| n.cells.get(1).is_some_and(|c| c == "EW-FL-007"))
+            .map(|n| n.label.clone())
+            .collect()
+    };
+    assert_eq!(unspecified(&mut s), Vec::<String>::new());
+    // The sample's tubes without the tube part each was given.
+    done(&mut s, "navigator.show", json!({"kind": "tubes", "on": true}));
+    let tubes: Vec<String> = {
+        let table = s.nav(NavKind::Tubes).and_then(|n| n.table());
+        let rows = table.expect("the tubes").nodes.iter();
+        rows.flat_map(|n| n.records.iter().map(ToString::to_string))
+            .collect()
+    };
+    let off = json!({"kind": "connection", "targets": tubes, "path": "tube_part", "value": null});
+    done(&mut s, "command.run", json!({"cmd": "fields.set", "params": off}));
+    let found = unspecified(&mut s);
+    assert!(!found.is_empty(), "each asks for a tube");
+
+    done(&mut s, "select.set", json!({"refs": ["tag:-201X1"]}));
+    let tube = json!({"row": "medium/tube_part", "value": "EW-GEN-TUB-6"});
+    done(&mut s, "props.set", tube);
+    assert_eq!(unspecified(&mut s), Vec::<String>::new(), "of {found:?}");
+}
+
 /// EW-FL-007 tells a person to give the medium a default tube: the medium's topic of its supply and the Medium table
 /// take one, a tube part of the project or of a library, and every other row of the topic but the ID can be set too.
 #[test]
