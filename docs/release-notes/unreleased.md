@@ -175,3 +175,4 @@ change here.
 - behaviour-change: EW-CORE-034 also names the single wires from a cabinet to a device outside it that are in no cable, one finding per pair of devices across the pages ("the wires from -X1041 to +FLD-201B1 are in no cable: …"), a terminal by its strip; not a pair that one protective conductor alone joins. Its quick fix Make a cable of them… opens the Cable form on those wires.
 - api-add: the action `cable.from_wires` takes `wires`, the IDs of the wires its form is about, on other pages too.
 - behaviour-change: Under a fix in Messages that opens a form or a place (Make a cable of them…, Choose part…, Edit part…) stands "Opens the place where you finish it." instead of "Previews changes before applying."
+- behaviour-change: EW-CORE-075 and EW-CORE-076 name a cable mark by the text that lies there: a tag printed over its own core's name is reported as the tag (-104W4), no longer as the core (BU).

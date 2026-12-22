@@ -579,6 +579,22 @@ pub(super) fn symbol_words(
     })
 }
 
+/// The text of `owner` in `runs` whose box fits `r` best (their shared area over the area both cover), the first of
+/// several alike: a cable mark's tag may hold a core's name whole, and a stretch of wire crosses one line of a text.
+fn text_in(runs: &[(Uuid, [i64; 4], String)], owner: Uuid, r: [i64; 4]) -> Option<&str> {
+    let area = |b: [i64; 4]| i128::from((b[2] - b[0]).max(0)) * i128::from((b[3] - b[1]).max(0));
+    let cover = |b: [i64; 4]| {
+        let both = area([b[0].max(r[0]), b[1].max(r[1]), b[2].min(r[2]), b[3].min(r[3])]);
+        both * 1_000_000 / (area(b) + area(r) - both).max(1)
+    };
+    // The greatest from the end is the first of several alike.
+    runs.iter()
+        .rev()
+        .filter(|(o, _, _)| *o == owner)
+        .max_by_key(|(_, b, _)| cover(*b))
+        .map(|(_, _, text)| text.as_str())
+}
+
 /// What a page's findings are named by: the page's records, its grid and the labels layer's texts.
 struct Reader<'a> {
     q: &'a Q,
@@ -661,8 +677,7 @@ impl Reader<'_> {
         }
     }
 
-    /// The text `owner` prints at `rect` (the run of the owner whose box's middle lies in it, else one whose box meets it,
-    /// else its first run).
+    /// The text `owner` prints at `rect` ([`text_in`]).
     fn text(&self, owner: Uuid, rect: ew_drafting::Rect) -> String {
         let runs = self.runs.get_or_init(|| {
             let owners: BTreeSet<Uuid> = self
@@ -676,16 +691,9 @@ impl Reader<'_> {
                 .collect();
             text_runs(self.q, self.page_ref, &owners)
         });
-        let r = self.rect(rect.grown(1));
-        let own = || runs.iter().filter(|(o, _, _)| *o == owner);
-        own()
-            .find(|(_, b, _)| {
-                let (x, y) = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
-                r[0] <= x && x <= r[2] && r[1] <= y && y <= r[3]
-            })
-            .or_else(|| own().find(|(_, b, _)| b[0] <= r[2] && r[0] <= b[2] && b[1] <= r[3] && r[1] <= b[3]))
-            .or_else(|| own().next())
-            .map_or_else(String::new, |(_, _, s)| s.clone())
+        text_in(runs, owner, self.rect(rect.grown(1)))
+            .unwrap_or_default()
+            .to_owned()
     }
 
     /// A representation as a layout rule names it: an interruption point by its name, else by `words`, its tag; a
@@ -1159,5 +1167,27 @@ impl Session {
             out.push(page_layout(&reader, &quality));
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A cable mark's tag that lies on its core's name is named as the tag, and the core's name as itself; a stretch of
+    /// wire is given the line it crosses.
+    #[test]
+    fn a_text_is_named_by_the_run_that_fits_its_box() {
+        let (mark, other) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        let run = |owner, b, text: &str| (owner, b, text.to_owned());
+        let runs = [
+            run(other, [0, 0, 60, 20], "3X0.25"),
+            run(mark, [30, 4, 44, 18], "BU"),
+            run(mark, [0, 0, 60, 20], "-104W4"),
+            run(mark, [0, 24, 40, 40], "3X0.25"),
+        ];
+        assert_eq!(text_in(&runs, mark, [-1, -1, 61, 21]), Some("-104W4"));
+        assert_eq!(text_in(&runs, mark, [29, 3, 45, 19]), Some("BU"));
+        assert_eq!(text_in(&runs, mark, [9, 23, 13, 41]), Some("3X0.25"));
     }
 }
