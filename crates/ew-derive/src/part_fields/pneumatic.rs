@@ -194,20 +194,18 @@ impl Pieces {
     }
 }
 
-/// The mode of operation a cylinder's, a gripper's or a drive's piece of part `p` draws (doc 07 §5.14 rule 5): ports A
-/// and B double-acting, port A alone single-acting; `None` without such a piece.
+/// The mode of operation a cylinder's, a gripper's or a drive's piece of part `p` draws (doc 07 §5.14 rule 5): two
+/// consumer ports (A and B) double-acting, one single-acting; `None` without such a piece.
 pub fn acting_drawn(p: &Part, pieces: &Pieces) -> Option<CylinderActing> {
-    let ports: Vec<&str> = (pieces.entries(p))
+    let ports = (pieces.entries(p))
         .filter_map(|(_, d)| d)
         .filter(|d| d.category.0.as_str() == "CylinderFluid")
-        .flat_map(|d| d.cps.iter())
-        .filter(|c| is_fluid(&c.discipline))
-        .map(|c| c.designation.as_str())
-        .collect();
-    match (ports.contains(&"A"), ports.contains(&"B")) {
-        (true, true) => Some(CylinderActing::Double),
-        (true, false) => Some(CylinderActing::Single),
-        _ => None,
+        .map(|d| crate::drive_column::actuator_ports(d).len())
+        .sum::<usize>();
+    match ports {
+        0 => None,
+        1 => Some(CylinderActing::Single),
+        _ => Some(CylinderActing::Double),
     }
 }
 

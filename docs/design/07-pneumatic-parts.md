@@ -75,7 +75,7 @@ they are entered, and the three things the sheet does for a pneumatic part alone
    en B2."). So a valve of one's own is, from its first Save, a valve part to normaliser N-FL-1 and to the coil check,
    as a starter valve is. A valve worked by a lever, a push button or a pilot has no solenoid and no coil piece.
 5. **Mode of operation follows the piece.** While Mode of operation is empty it shows, greyed, what the cylinder piece
-   draws (ports A and B: Double-acting; port A alone: Single-acting), and the features that read it take that; a
+   draws (two working ports, A and B: Double-acting; one: Single-acting; by their role, whatever the maker names them), and the features that read it take that; a
    value typed wins. Nothing is written for the greyed value, as for Listed under (§5.4).
 6. **What it is shows pictures for pneumatic pieces.** In the list of What it is, a row of a pneumatic piece is two
    rows high, its symbol drawn at its left, so that "5/2 valve, solenoid and spring" is a picture to click; the picture

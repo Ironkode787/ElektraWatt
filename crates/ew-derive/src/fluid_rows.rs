@@ -687,6 +687,14 @@ impl Query for MediumRows {
         let mut supply: Vec<(Id<Device>, NetId)> = Vec::new();
         for d in q.devices().ids() {
             let valves = valve_functions(q, d);
+            // Of an actuator, the ports its force and its air are read from (its consumer ports).
+            if crate::is_actuator(q, d) {
+                let ports = crate::actuator_working_ports(q, d);
+                let nets = ports
+                    .into_iter()
+                    .filter_map(|(f, idx)| node_net(q, EndpointKey::Cp(f, idx)));
+                supply.extend(nets.map(|n| (d, n)));
+            }
             for f in q.idx().functions_of_device(d) {
                 for cp in q.get::<FunctionCps>(f).iter() {
                     let takes = match cp.port_role {

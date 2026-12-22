@@ -248,3 +248,52 @@ fn the_supply_s_own_medium_at_the_outlet_is_a_conflict() {
     let met = findings(&s, "EW-FL-005");
     assert_eq!(met.len(), 1, "{met:?}");
 }
+
+/// The cells of a table's rows, as printed.
+fn cells(s: &Session, kind: NavKind) -> Vec<Vec<String>> {
+    let table = s.navigator_table(kind);
+    (table.nodes.iter()).filter(|n| n.table_row).map(|n| n.cells.clone()).collect()
+}
+
+/// A port is known by what it is, not by the name printed at it: with every port of the machine named otherwise, as the
+/// maker of a cylinder names his 1 and 2, its forces, its air, its regulator and its units read the same.
+#[test]
+fn the_names_of_the_ports_change_no_figure() {
+    let (mut s, regulator) = regulated_sample();
+    set_pressure(&mut s, regulator, &json!("4")).expect("typed");
+    for tag in ["-201M1", "-201M2"] {
+        let params = json!({"kind": "device", "targets": [device(&s, tag).to_string()], "path": "duty.cycles", "value": "12"});
+        run(&mut s, "fields.set", params);
+    }
+    // The supply's row names the port it feeds from, which is the one text that may follow the name.
+    let read = |s: &Session| -> Vec<String> {
+        let of = [NavKind::Actuators, NavKind::Air].into_iter().flat_map(|k| cells(s, k)).flatten();
+        of.map(|c| c.replace("-201X1:P0", "-201X1:1")).collect()
+    };
+    let before = read(&s);
+    assert_eq!(cell(&s, NavKind::Actuators, "-201M2", "pressure"), "4");
+
+    let ports: Vec<(Uuid, Vec<u16>)> = {
+        let q = s.query();
+        let functions = q.functions().ids();
+        functions
+            .map(|f| {
+                let cps = q.get::<ew_derive::FunctionCps>(f);
+                let fluid = cps.iter().filter(|c| ew_derive::is_fluid(&c.discipline));
+                (f.as_uuid(), fluid.map(|c| c.idx).collect())
+            })
+            .filter(|(_, ports): &(_, Vec<u16>)| !ports.is_empty())
+            .collect()
+    };
+    for (f, ports) in ports {
+        let names: Vec<_> = ports.iter().map(|i| json!({"idx": i, "designation": format!("P{i}")})).collect();
+        let params = json!({"kind": "function", "targets": [f.to_string()], "path": "cp_overrides", "value": names});
+        run(&mut s, "fields.set", params);
+    }
+    assert_eq!(ports_named(&s, "-201M2"), ["P0", "P1"]);
+    assert_eq!(read(&s), before);
+}
+
+fn ports_named(s: &Session, tag: &str) -> Vec<String> {
+    ports(s, device(s, tag)).into_iter().map(|(name, _)| name).collect()
+}

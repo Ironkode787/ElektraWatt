@@ -15,8 +15,8 @@ use std::sync::Arc;
 use ew_ids::{Id, v5};
 use ew_mltext::MlText;
 use ew_schema::{
-    ClampKey, ClampType, CpData, CpDef, Discipline, FluidPortRole, FnDef, Function, FunctionKind, PinFace,
-    PotentialType, Representation, Side, TemplateFn, template_entry_of_function,
+    ClampKey, ClampType, CpData, CpDef, Device, Discipline, FluidPortRole, FnDef, Function, FunctionKind,
+    PinFace, PotentialType, Representation, Side, TemplateFn, template_entry_of_function,
 };
 use ew_units::Dec3;
 
@@ -169,6 +169,46 @@ pub fn base_cp_designation(q: &Q, key: Id<Function>, idx: u16) -> Option<String>
         .into_iter()
         .find(|c| c.idx == idx)
         .map(|c| c.designation)
+}
+
+/// The fluid ports of a device whose role `takes` takes, in function ID and CP order: a port is known by the role its
+/// function definition gives it, never by the name that is printed at it, which a part or a person may change.
+pub fn ports_of_role(
+    q: &Q,
+    device: Id<Device>,
+    takes: impl Fn(Option<&FluidPortRole>) -> bool,
+) -> Vec<(Id<Function>, u16)> {
+    let mut functions: Vec<_> = q.idx().functions_of_device(device).collect();
+    functions.sort();
+    let mut out = Vec::new();
+    for f in functions {
+        let cps = q.get::<FunctionCps>(f);
+        let fluid = cps.iter().filter(|c| crate::is_fluid(&c.discipline));
+        out.extend(fluid.filter(|c| takes(c.port_role.as_ref())).map(|c| (f, c.idx)));
+    }
+    out
+}
+
+/// The working ports of an actuator, the advancing stroke's first and the retracting stroke's second (doc 11 §5.7
+/// rule 2): its ports of role `consumer`; of one whose definition gives its ports no such role, those that neither
+/// vent, pilot nor sense.
+pub fn actuator_working_ports(q: &Q, device: Id<Device>) -> Vec<(Id<Function>, u16)> {
+    let mut out = ports_of_role(q, device, |r| r == Some(&FluidPortRole::Consumer));
+    if out.is_empty() {
+        out = ports_of_role(q, device, |r| {
+            matches!(
+                r,
+                None | Some(
+                    FluidPortRole::Generic
+                        | FluidPortRole::Supply1
+                        | FluidPortRole::Working2
+                        | FluidPortRole::Working4
+                )
+            )
+        });
+    }
+    out.truncate(2);
+    out
 }
 
 fn base_cps(q: &Q, key: Id<Function>, function: &Function) -> Vec<Cp> {

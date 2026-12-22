@@ -6,7 +6,7 @@
 //! from its piece while none is typed (rule 5), and the rows the table Ports begins with (§5.14.1 rule 1).
 
 use ew_derive::part_fields::{PneuKind, is_fluid, pneumatic_kind};
-use ew_schema::{CylinderData, Part};
+use ew_schema::{CylinderData, FluidPortRole, Part};
 
 use crate::Session;
 use crate::part_editor::PartSheet;
@@ -130,8 +130,8 @@ impl PartSheet {
             drawn = vec!["2".to_owned(), "4".to_owned()];
         }
         for p in pieces {
-            for name in fluid_ports(p) {
-                if (!inside || matches!(name.as_str(), "2" | "4")) && !drawn.contains(&name) {
+            for (name, working) in fluid_ports(p) {
+                if (!inside || working) && !drawn.contains(&name) {
                     drawn.push(name);
                 }
             }
@@ -174,17 +174,22 @@ impl PartSheet {
 }
 
 /// The ports piece `p` draws: its starter function's points of a fluid discipline, each by the name the piece gives
-/// that pin, else by the point's designation (§5.14.1 rule 1: a cylinder whose pins are a maker's 1 and 2).
-fn fluid_ports(p: &PieceRow) -> Vec<String> {
+/// that pin, else by the point's designation (§5.14.1 rule 1: a cylinder whose pins are a maker's 1 and 2), and whether
+/// it is a valve's working port, by its role.
+fn fluid_ports(p: &PieceRow) -> Vec<(String, bool)> {
     crate::output::starter_fndef_by_key(&p.what)
         .map(|d| {
             (d.item.cps.iter().enumerate())
                 .filter(|(_, c)| is_fluid(&c.discipline))
                 .map(|(k, c)| {
-                    (p.pins.get(k).map(|n| n.trim()))
+                    let name = (p.pins.get(k).map(|n| n.trim()))
                         .filter(|n| !n.is_empty())
-                        .unwrap_or(c.designation.as_str())
-                        .to_owned()
+                        .unwrap_or(c.designation.as_str());
+                    let working = matches!(
+                        c.port_role,
+                        Some(FluidPortRole::Working2 | FluidPortRole::Working4)
+                    );
+                    (name.to_owned(), working)
                 })
                 .collect()
         })

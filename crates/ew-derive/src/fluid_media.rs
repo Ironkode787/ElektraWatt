@@ -227,7 +227,14 @@ pub fn transform_of(q: &Q, f: Id<Function>) -> Option<MediumTransform> {
     let dev = q.devices().get(function.device?)?;
     let parts = q.parts();
     let cps = q.get::<FunctionCps>(f);
-    let named = |port: &str| cps.iter().find(|c| c.designation == port).map(|c| c.idx);
+    // A part names a port as its own data do, not by the name an override of the function prints.
+    let named = |port: &str| {
+        let is = |c: &&crate::Cp| match c.overridden {
+            true => crate::base_cp_designation(q, f, c.idx).as_deref() == Some(port),
+            false => c.designation == port,
+        };
+        cps.iter().find(is).map(|c| c.idx)
+    };
     let of_role = |role: FluidPortRole| {
         let mut of = cps.iter().filter(|c| c.port_role.as_ref() == Some(&role));
         of.next().map(|c| c.idx)

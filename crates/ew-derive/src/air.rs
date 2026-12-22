@@ -6,13 +6,14 @@
 //!
 //! - **The pressure of a port** comes from the keys of its net rooted in a pneumatic medium that carry one
 //!   ([`MediumKey::pressure`], above 0): with several, the air is counted at the highest and the force at the lowest
-//!   (rule 2). Port A gives the advancing stroke's, port B the retracting stroke's.
-//! - **The sizes** are the `fluid.cylinder` of the actuator's own part; an absent `acting` follows its piece: ports A
-//!   and B double-acting, port A alone single-acting (rule 3).
+//!   (rule 2). The first working port gives the advancing stroke's, the second the retracting stroke's
+//!   ([`crate::actuator_working_ports`]: A and B, whatever a part prints at them).
+//! - **The sizes** are the `fluid.cylinder` of the actuator's own part; an absent `acting` follows its piece: two
+//!   working ports double-acting, one single-acting (rule 3).
 //! - **The working tubes of a port** are the tubes of the nets [`crate::fluid_reach`] reaches from it, a passive in-line
 //!   component crossed and a directional valve ending them; a tube that several actuators' ports reach counts once, in
 //!   equal shares (rule 7).
-//! - **A supply** is a pneumatic medium, its consumers the actuators whose port A (else B) it reaches; **its units**
+//! - **A supply** is a pneumatic medium, its consumers the actuators whose first working port (else the second) it reaches; **its units**
 //!   are the air-preparation devices whose outlet lies in its zone, each passing the air of the consumers its outlet
 //!   reaches along the paths of the valve models (rules 9 and 10).
 //!
@@ -26,7 +27,7 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_model::EndpointKey;
-use ew_schema::{CylinderActing, Device, Discipline, FluidPortRole, Medium, Part};
+use ew_schema::{CylinderActing, Device, Discipline, FluidPortRole, Function, Medium, Part};
 use ew_units::{Dec3, Nm};
 
 use crate::fluid_media::{MediumZones, node_net, paths_from};
@@ -347,16 +348,6 @@ fn exhaust(role: &Option<FluidPortRole>) -> bool {
     )
 }
 
-/// The first CP named `port` of a device's functions.
-fn port_of(q: &Q, device: Id<Device>, port: &str) -> Option<EndpointKey> {
-    q.idx().functions_of_device(device).find_map(|f| {
-        q.get::<FunctionCps>(f)
-            .iter()
-            .find(|c| c.designation == port)
-            .map(|c| EndpointKey::Cp(f, c.idx))
-    })
-}
-
 /// The nets the medium reaches from `start` along the paths of every switching position (doc 11 §5.3), never into
 /// an exhaust port, the functions of `own` (the unit itself) not crossed.
 fn downstream(q: &Q, start: EndpointKey, own: Id<Device>) -> BTreeSet<NetId> {
@@ -391,12 +382,11 @@ fn downstream(q: &Q, start: EndpointKey, own: Id<Device>) -> BTreeSet<NetId> {
     seen
 }
 
-/// The standard nominal flow (l/min) of a device's port `port` ([`crate::port_data`]).
-fn qn_at(q: &Q, at: EndpointKey, port: &str) -> Option<Dec3> {
-    let EndpointKey::Cp(f, _) = at else {
-        return None;
-    };
-    crate::port_data(q, f, port).and_then(|d| d.qn)
+/// The standard nominal flow (l/min) of a device's port ([`crate::port_data`]).
+fn qn_at(q: &Q, (f, idx): (Id<Function>, u16)) -> Option<Dec3> {
+    let cps = q.get::<FunctionCps>(f);
+    let port = cps.iter().find(|c| c.idx == idx)?;
+    crate::port_data(q, f, &port.designation).and_then(|d| d.qn)
 }
 
 /// `air_rows()` (doc 11 §5.7, §5.6): every actuator's pressures, forces, air and flow need, and every supply's
@@ -446,7 +436,7 @@ impl Query for AirRows {
         let parts = q.parts();
         let tag_key = |d: &Id<Device>| (natural_key(&short_tag(q, *d)), *d);
 
-        // The actuators with their working ports, A and, where it acts both ways, B: each with the nets of its working
+        // The actuators with their working ports, the advancing one and, where it acts both ways, the retracting one: each with the nets of its working
         // tubes.
         struct Working {
             device: Id<Device>,
@@ -460,7 +450,8 @@ impl Query for AirRows {
             if !crate::is_actuator(q, device) {
                 continue;
             }
-            let (a, b) = (port_of(q, device, "A"), port_of(q, device, "B"));
+            let own = crate::actuator_working_ports(q, device);
+            let [a, b] = [0, 1].map(|k| own.get(k).map(|(f, idx)| EndpointKey::Cp(*f, *idx)));
             let part = dev.own_part().map(|u| u.part.copy);
             let sizes = part
                 .and_then(|p| parts.get(p))
@@ -580,10 +571,12 @@ impl Query for AirRows {
             let valves = crate::driving_valves(q, w.device)
                 .into_iter()
                 .map(|valve| {
-                    let at = |port| port_of(q, valve, port).and_then(|at| qn_at(q, at, port));
+                    let working = crate::ports_of_role(q, valve, |r| {
+                        matches!(r, Some(FluidPortRole::Working2 | FluidPortRole::Working4))
+                    });
                     ValveFlow {
                         valve,
-                        qn: [at("2"), at("4")].into_iter().flatten().min(),
+                        qn: working.into_iter().filter_map(|at| qn_at(q, at)).min(),
                     }
                 })
                 .collect();
@@ -638,11 +631,14 @@ impl Query for AirRows {
             );
         }
 
-        // The units (rule 10): a device with a function whose categories hold AirPreparation and that has a port 2, or
-        // hold Source; its outlet is port 2, else port 1.
-        let mut units: Vec<(Id<Device>, EndpointKey, &'static str, NetId)> = Vec::new();
+        // The units (rule 10): a device with a function whose categories hold AirPreparation and that has a port of
+        // role 2, or hold Source; its outlet is that port, else its first plain one or port 1.
+        let mut units: Vec<(Id<Device>, (Id<Function>, u16), NetId)> = Vec::new();
         for (device, _) in devices.iter() {
-            let outlet = port_of(q, device, "2").map(|at| (at, "2"));
+            let first = |takes: &dyn Fn(Option<&FluidPortRole>) -> bool| {
+                crate::ports_of_role(q, device, takes).into_iter().next()
+            };
+            let outlet = first(&|r| r == Some(&FluidPortRole::Working2));
             let unit = q
                 .idx()
                 .functions_of_device(device)
@@ -652,20 +648,21 @@ impl Query for AirRows {
                     let holds = |s: &str| [c, g, k].iter().any(|x| x.as_str() == s);
                     (holds("AirPreparation") && outlet.is_some()) || holds("Source")
                 });
-            let outlet = outlet.or_else(|| port_of(q, device, "1").map(|at| (at, "1")));
-            if let (true, Some((at, port))) = (unit, outlet)
-                && let Some(net) = node_net(q, at)
+            let outlet = outlet.or_else(|| {
+                first(&|r| matches!(r, None | Some(FluidPortRole::Generic | FluidPortRole::Supply1)))
+            });
+            if let (true, Some((f, idx))) = (unit, outlet)
+                && let Some(net) = node_net(q, EndpointKey::Cp(f, idx))
             {
-                units.push((device, at, port, net));
+                units.push((device, (f, idx), net));
             }
         }
         let port_nets: BTreeMap<Id<Device>, Vec<NetId>> = actuators
             .values()
             .filter(|a| a.not_counted.is_none())
             .map(|a| {
-                let nets = ["A", "B"]
-                    .into_iter()
-                    .filter_map(|p| port_of(q, a.device, p).and_then(|at| node_net(q, at)))
+                let nets = (crate::actuator_working_ports(q, a.device).into_iter())
+                    .filter_map(|(f, idx)| node_net(q, EndpointKey::Cp(f, idx)))
                     .collect();
                 (a.device, nets)
             })
@@ -695,15 +692,15 @@ impl Query for AirRows {
                 .map(|a| i128::from(a.per_minute.unwrap_or(0)))
                 .sum();
             let total = with_leak(demand);
-            let mut in_zone: Vec<&(Id<Device>, EndpointKey, &'static str, NetId)> = units
+            let mut in_zone: Vec<&(Id<Device>, (Id<Function>, u16), NetId)> = units
                 .iter()
-                .filter(|(_, _, _, n)| zones.keys(*n).any(|(k, _)| k.root() == m && !k.is_exhaust()))
+                .filter(|(_, _, n)| zones.keys(*n).any(|(k, _)| k.root() == m && !k.is_exhaust()))
                 .collect();
             in_zone.sort_by_key(|u| tag_key(&u.0));
             let units = in_zone
                 .into_iter()
-                .map(|(device, at, port, _)| {
-                    let reached = downstream(q, *at, *device);
+                .map(|(device, at, _)| {
+                    let reached = downstream(q, EndpointKey::Cp(at.0, at.1), *device);
                     let passed: Vec<&ActuatorAir> = actuators
                         .values()
                         .filter(|a| {
@@ -719,7 +716,7 @@ impl Query for AirRows {
                             .get(*device)
                             .and_then(|d| d.own_part())
                             .map(|u| u.part.copy),
-                        qn: qn_at(q, *at, port),
+                        qn: qn_at(q, *at),
                         passes: i64::try_from(with_leak(sum)).unwrap_or(i64::MAX),
                         approx: passed.iter().any(|a| a.approx),
                     }

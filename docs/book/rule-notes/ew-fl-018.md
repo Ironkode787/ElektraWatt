@@ -1,7 +1,8 @@
 ## What it checks
 
 A cylinder whose load, typed in the Actuator table or in its **Duty** group, is more than the project's warning share
-of its advancing force: the theoretical force of the lowest pressure that reaches its port A on its piston. The share
+of its advancing force: the theoretical force of the lowest pressure that reaches its
+advancing port (A, or the first port of a part that names its ports otherwise) on its piston. The share
 is 70 % unless **Fluid settings…** sets another. One finding per cylinder.
 
 ## Why

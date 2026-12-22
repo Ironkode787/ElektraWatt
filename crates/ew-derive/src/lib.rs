@@ -151,7 +151,9 @@ pub use cp_point::{
     cp_cell, cp_end, cp_point, cp_rep, rep_cp_end, rep_drawn_cps, rep_point, segment_point, strip_segment_of,
     strip_terminal_end, terminal_drawn_function,
 };
-pub use cps::{ClampData, Cp, FunctionCps, base_cp_designation, terminal_levels};
+pub use cps::{
+    ClampData, Cp, FunctionCps, actuator_working_ports, base_cp_designation, ports_of_role, terminal_levels,
+};
 pub use cut_list::{CUT_INCREMENT, CutFor, CutGroup, CutRow, CutWhat, OrderLength, cut_rows, cut_to};
 pub use drawn_path::{
     dir_vertical, drawn_path, on_segment, oriented_dir, page_grid, read_connection, read_junction,

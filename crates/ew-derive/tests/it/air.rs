@@ -30,6 +30,7 @@ const MODULE_PART: u128 = 0x817;
 const REG_4: u128 = 0x818;
 const REG_8: u128 = 0x819;
 const PUSH_IN_MODULE: u128 = 0x81a;
+const CYL_PLAIN: u128 = 0x81b;
 const AIR: u128 = 0x820;
 const PAGE: u128 = 0x10;
 
@@ -358,6 +359,37 @@ fn a_push_in_terminal_passes_the_flow_of_its_valves_own_part() {
         (port.push_in_od.map(|o| o.0), port.thread, port.qn),
         (Some(6_000_000), None, Some(dec("400")))
     );
+}
+
+/// Doc 11 §5.7 rule 2: an actuator of a definition whose ports are named 1 and 2 and have no role reads its force and
+/// its air as one with the ports A and B does.
+#[test]
+fn an_actuator_s_ports_are_known_by_what_they_are() {
+    let mut fx = base();
+    supply(&mut fx);
+    let plain = |i: u16, name: &str| json!({"idx": i, "designation": name, "discipline": "pneumatic"});
+    fx.lib_item(
+        "fndef",
+        CYL_PLAIN,
+        json!({"meta": {}, "category": ["CylinderFluid", "Own", "Test"], "contact_kind": "pole",
+            "cps": [plain(0, "1"), plain(1, "2")]}),
+    );
+    for (q, m, def, lines) in [(Q1, M1, CYL, 0xb10), (Q2, M2, CYL_PLAIN, 0xb20)] {
+        dev(&mut fx, q, "Q", (q - A1) as u32, VALVE, Some(VALVE_PART));
+        dev(&mut fx, m, "M", (m - Q3) as u32, def, Some(CYL_63));
+        fx.record(m)["duty"] = json!({"cycles": "20", "speed": "500"});
+        drive(&mut fx, q, m, lines, Some(3000));
+    }
+    let m = fx.build();
+    let q = Q::new(&m);
+    let rows = q.get::<AirRows>(());
+    let figures = |d: u128| {
+        let a = &rows.actuators[&id(d)];
+        (a.a, a.b, a.force_adv, a.force_retr, a.per_minute, a.flow_needed)
+    };
+    assert!(figures(M1).2.is_some() && figures(M1).4.is_some());
+    assert_eq!(figures(M2), figures(M1));
+    assert_eq!(rows.supply(id(AIR)).expect("the supply").counted, 2);
 }
 
 /// Doc 11 §5.7 rules 3, 4, 6 and 11: a cylinder part without a mode of operation on a piece with port A alone is

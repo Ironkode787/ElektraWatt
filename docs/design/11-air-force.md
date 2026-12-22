@@ -30,10 +30,14 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
    a net carries several pressures (behind a shuttle valve, a valve choosing between two regulators), the **air** is
    counted at the highest and the **force** at the lowest, and the pressure prints as both ("4–6 bar"): the air is
    never under-counted and the force never over-stated. Port A gives the advancing stroke's pressure p_A, port B the
-   retracting stroke's p_B (§3.4: the retracted end is port A's).
+   retracting stroke's p_B (§3.4: the retracted end is port A's). **A port is what its role says, never what is printed
+   at it**: ports A and B are the first and the second port of role `consumer` of the actuator's function definition
+   (`actuator_working_ports`; of a definition without that role, its first two that neither vent, pilot nor sense), a
+   valve's working ports are those of roles 2 and 4, a unit's outlet that of role 2. So a cylinder whose maker names
+   its ports 1 and 2 reads as one with A and B does.
 3. **A cylinder's sizes** are the `fluid.cylinder` of its main part: piston diameter D, rod diameter d, stroke s and
    acting. An absent `acting` follows the cylinder piece, as Parts shows it greyed ([07](07-pneumatic-parts.md)
-   §5.14 rule 5): ports A and B double-acting, port A alone single-acting. An actuator is **sized** when D and s are
+   §5.14 rule 5): two consumer ports double-acting, one single-acting. An actuator is **sized** when D and s are
    given and, double-acting, d (0 for a rodless cylinder). A = π/4·D², a = π/4·d². A gripper, a rotary drive and a
    part of one's own without these are not sized: their force and air read "—" and they are not counted (rule 11).
 4. **Force**, the theoretical force data sheets give: advancing F⁺ = p_A·A, retracting F⁻ = p_B·(A − a), a pressure
@@ -68,8 +72,8 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
    air per minute; its **total** is the demand and the **leakage allowance** (rule 14), a share of the demand. An
    actuator that two media reach counts in the medium of its port A. The Medium table's **Consumption** is the total.
 10. **A supply's units** are its air-preparation devices: a device with a function on a FnDef whose categories hold
-    `AirPreparation` and that has a port 2 (a filter, regulator, lubricator, service unit, shut-off or soft-start
-    valve), or whose categories hold `Source` (the air supply), and whose **outlet** (port 2, else port 1) lies in the
+    `AirPreparation` and that has a port of role 2 (a filter, regulator, lubricator, service unit, shut-off or soft-start
+    valve), or whose categories hold `Source` (the air supply), and whose **outlet** (that port, else its first plain one) lies in the
     zone. A unit's **nominal flow** is its part's `qn` at the outlet, its Standard nominal flow rate
     ([11](11-concepts-rules.md) §2.6 rule 6), as EW-GEN-AIR-1, EW-GEN-FRL-1 and EW-GEN-REG-1 give 1 500 l/min. It
     **passes** the demand of the consumers that its outlet reaches along the paths of §5.3 (never into an exhaust),

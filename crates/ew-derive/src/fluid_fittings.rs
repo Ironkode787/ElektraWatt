@@ -22,9 +22,15 @@ use crate::fluid_rows::{TubeEnd, TubeRow, TubeRows};
 /// position without one of its own (doc 07 §5.14.1 rule 2), gives the connection (its thread or push-in size) where it
 /// names one and the nominal flow where it gives one, the device's own part's entry each datum the module's leaves out
 /// (a terminal whose base is push-in still passes the flow of the valve on it); `None` where neither part names the
-/// port.
+/// port. The parts name a port as their own data do: one that the project prints under another name (an override of the
+/// function) is looked up by the name it had.
 pub fn port_data(q: &Q, f: Id<Function>, port: &str) -> Option<FluidPortData> {
-    let device = q.functions().get(f)?.device?;
+    let function = q.functions().get(f)?;
+    let device = function.device?;
+    let renamed = (function.cp_overrides.iter())
+        .find(|o| o.designation.as_ref().is_some_and(|d| d.as_str() == port))
+        .and_then(|o| crate::base_cp_designation(q, f, o.idx));
+    let port = renamed.as_deref().unwrap_or(port);
     let devices = q.devices();
     let parts = q.parts();
     let dev = devices.get(device)?;
