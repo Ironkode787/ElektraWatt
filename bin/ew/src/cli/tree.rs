@@ -167,7 +167,9 @@ pub(crate) enum Top {
     ///
     /// Runs a check scheme (mode `release`, format `text`) over a project directory and exits 0 with no unwaived
     /// errors, 1 with errors, 2 on usage and open errors. Without `--scheme` the scheme is the one the project names
-    /// (`project checks set`: `--release` for mode `release`, `--active` for mode `online`), else `pre-delivery`.
+    /// (`project checks set`: `--release` for mode `release`, `--active` for mode `online`), else
+    /// `pre-delivery` for mode `release` and `drafting`, the window's, for mode `online`. A run in mode `release` whose
+    /// scheme leaves out what the window's check shows says so in a notice.
     /// `--lang` renders the messages in a shipped language (en-GB, the default, or nl-NL); a message without a text
     /// in that language prints in en-GB.
     Check(CheckCli),
@@ -666,7 +668,7 @@ pub(crate) struct CheckCli {
     /// The project directory: the positional one or `--project`.
     #[command(flatten)]
     pub project: ProjectArg,
-    /// The check scheme (default: the project's scheme for the mode, else `pre-delivery`).
+    /// The check scheme (default: the project's scheme for the mode, else `pre-delivery`, or `drafting` for mode `online`).
     #[arg(long, value_name = "name", allow_hyphen_values = true, overrides_with = "scheme", value_parser = scheme_name())]
     pub(super) scheme: Option<String>,
     /// The check mode.

@@ -222,3 +222,4 @@ change here.
 - behaviour-change: The title page prints the project's Description under Project Description while no Long description is filled in.
 - text-change: The line under a Position on a rail gives the edges the assembly list prints, a strip's with its end brackets.
 - behaviour-change: A symbol's place in Properties and in the message after placing it is the one its cross-references print; it could name the neighbouring grid cell.
+- behaviour-change: `ew check --mode online` checks as the window does (scheme `drafting` where the project names none), and `ew check` counts in a notice what the window shows and its release scheme leaves out.

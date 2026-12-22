@@ -187,9 +187,10 @@ lower its severity. The scheme editor shows the lock and the effective value (FR
 
 The slots are stored by `project.checks.set` in
 `settings.extra.checks` ([03](03-domain-model.md) §5.1), and the first reader is `ew check`: without `--scheme` it runs
-the project's `release_scheme` in mode `release` and its `active_scheme` in mode `online`, and `pre-delivery` when the
-slot is empty (`Session::project_check_scheme`). A slot naming a scheme this build does not ship (written by a newer
-version or by hand; `project.checks.set` accepts shipped schemes only) also falls back to `pre-delivery`; `ew check` then prints a notice on stderr naming the scheme and the fallback, with the exit status unchanged,
+the project's `release_scheme` in mode `release` and its `active_scheme` in mode `online`, and the slot's default when
+it is empty (`Session::project_check_scheme`), so that `ew check --mode online` answers as the window does. A run in mode
+`release` counts, in a notice, what the window's check shows and its own scheme leaves out, with the rules' IDs. A slot naming a scheme this build does not ship (written by a newer
+version or by hand; `project.checks.set` accepts shipped schemes only) also falls back to that default; `ew check` then prints a notice on stderr naming the scheme and the fallback, with the exit status unchanged,
 because a silent fallback hides that the run is weaker or different from the one the project asks for. The notice reads `notice: project scheme '<name>' is not shipped by this build; using pre-delivery` (the name printed with Rust's `escape_debug`), and only the slot of the run's mode is read. The
 release gate does not read the slots yet; when it does, it refuses an unshipped `release_scheme` instead of falling
 back. The message panel's online checks do not read `active_scheme` yet either.

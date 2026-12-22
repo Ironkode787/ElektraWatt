@@ -124,6 +124,37 @@ fn check_uses_the_schemes_the_project_names() {
     assert_eq!(v["scheme"], "pre-delivery");
 }
 
+/// `ew check` says what the window shows and its release scheme leaves out: a separator in a structure code (EW-RDS-002)
+/// is no finding of the release run, and the notice counts it; `--mode online` prints it, by the window's scheme. A
+/// `--scheme` chosen by the person gives no notice.
+#[test]
+fn check_says_what_the_window_s_check_shows_beside_it() {
+    let t = Tmp::new("ew-cli-test");
+    let dir = t.0.join("separator.ew");
+    copy_dir(std::path::Path::new(SAMPLE), &dir);
+    let file = dir.join("structure.jsonl");
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(text.contains(r#""code":"FLD""#));
+    std::fs::write(&file, text.replace(r#""code":"FLD""#, r#""code":"F.D""#)).unwrap();
+    let out = |extra: &[&str]| {
+        let mut args: Vec<&std::ffi::OsStr> = vec!["check".as_ref(), dir.as_os_str()];
+        args.extend(extra.iter().map(|a| std::ffi::OsStr::new(*a)));
+        let o = ew(&args);
+        (stdout(&o), String::from_utf8_lossy(&o.stderr).into_owned())
+    };
+    let (release, said) = out(&[]);
+    let (online, online_said) = out(&["--mode", "online"]);
+    assert!(!release.contains("EW-RDS-002"), "{release}");
+    assert!(
+        said.contains("the window's check (drafting) shows 1 finding more, of EW-RDS-002"),
+        "{said}"
+    );
+    assert!(online.contains("EW-RDS-002"), "{online}");
+    assert!(!online_said.contains("notice:"), "{online_said}");
+    let (_, chosen) = out(&["--scheme", "pre-delivery"]);
+    assert!(!chosen.contains("notice:"), "{chosen}");
+}
+
 /// A project naming a scheme this build does not ship (a newer writer, a hand edit) is
 /// checked with `pre-delivery` and a notice on stderr naming the scheme; the exit status is the check's own, the same
 /// as for the project without the slot. A shipped name in the other slot, or `--scheme`, prints no notice; only the
@@ -178,9 +209,9 @@ fn check_notices_a_project_scheme_this_build_does_not_ship() {
     record["settings"]["checks"] = serde_json::json!({"active_scheme": "live-2031"});
     std::fs::write(&file, format!("{record}\n{rest}")).unwrap();
     let (_, scheme, stderr) = run(&dir, &["--mode", "online"]);
-    assert_eq!(scheme, "pre-delivery");
+    assert_eq!(scheme, "drafting", "the window's default");
     assert!(
-        stderr.contains("project scheme 'live-2031' is not shipped by this build; using pre-delivery"),
+        stderr.contains("project scheme 'live-2031' is not shipped by this build; using drafting"),
         "{stderr}"
     );
     // Only the slot for the run's mode is read: the release run ignores the unshipped online slot.

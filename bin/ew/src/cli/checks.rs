@@ -351,9 +351,14 @@ pub(super) fn run_check(a: &CheckCli, io: &mut Io<'_>) -> i32 {
             io,
         );
     }
-    // `--scheme`, else the scheme the project names for the mode, else the shipped default. A project naming a
+    // `--scheme`, else the scheme the project names for the mode, else the shipped default, which for `online` is the
+    // window's. A project naming a
     // scheme this build does not ship (a newer writer, a hand edit) gets the default and a notice; the exit status is
     // the check's.
+    let default = match a.check_mode() {
+        CheckMode::Release => &ew_api::checks::PRE_DELIVERY,
+        CheckMode::Online => &ew_api::checks::DRAFTING,
+    };
     let sch = match &a.scheme {
         Some(name) => scheme(name),
         None => {
@@ -365,11 +370,12 @@ pub(super) fn run_check(a: &CheckCli, io: &mut Io<'_>) -> i32 {
                         // The name comes from the project file: escaped so control characters cannot reach the
                         // terminal.
                         io.notice(format_args!(
-                            "project scheme '{}' is not shipped by this build; using pre-delivery",
-                            name.escape_debug()
+                            "project scheme '{}' is not shipped by this build; using {}",
+                            name.escape_debug(),
+                            default.name
                         ));
                     }
-                    scheme("pre-delivery")
+                    Some(default)
                 }
             }
         }
@@ -377,21 +383,41 @@ pub(super) fn run_check(a: &CheckCli, io: &mut Io<'_>) -> i32 {
     let Some(sch) = sch else {
         io.error(format_args!(
             "unknown scheme `{}`",
-            a.scheme.as_deref().unwrap_or("pre-delivery")
+            a.scheme.as_deref().unwrap_or(default.name)
         ));
         return 2;
     };
     // The integrity findings of opening (EW-CORE-001 … 019) join the report: in release mode the "n r"
     // errors count and set the exit code (doc 15 §4.2).
     let result = session.check_opened(sch, a.check_mode(), &opened);
-    print_check(
-        format,
-        a.out.as_ref(),
-        &a.lang,
-        &result,
-        &undrawn_notices(&session),
-        io,
-    )
+    let mut notices = undrawn_notices(&session);
+    if a.scheme.is_none() && a.check_mode() == CheckMode::Release {
+        notices.extend(window_notice(&session, &result));
+    }
+    print_check(format, a.out.as_ref(), &a.lang, &result, &notices, io)
+}
+
+/// What the window's check finds on the same project and `result`, the release run, leaves out by its scheme: how many
+/// findings, their rules, and the command that prints them. `None` where both find the same.
+fn window_notice(session: &ew_api::Session, result: &ew_api::checks::CheckReport) -> Option<String> {
+    let window = session.online_scheme();
+    let shown = session.check(window, CheckMode::Online);
+    let more: Vec<_> = (shown.findings.iter())
+        .filter(|f| !(result.findings.iter()).any(|r| r.rule == f.rule && r.fingerprint == f.fingerprint))
+        .collect();
+    let rules: std::collections::BTreeSet<&str> = more.iter().map(|f| f.rule).collect();
+    let (n, noun) = match more.len() {
+        0 => return None,
+        1 => (1, "finding"),
+        n => (n, "findings"),
+    };
+    Some(format!(
+        "the window's check ({}) shows {n} {noun} more, of {}, which {} leaves out; `ew check --mode online` prints \
+         what the window shows",
+        window.name,
+        rules.into_iter().collect::<Vec<_>>().join(", "),
+        result.scheme
+    ))
 }
 
 /// The notices of the images the project keeps but no drawing shows, in the window's words.
