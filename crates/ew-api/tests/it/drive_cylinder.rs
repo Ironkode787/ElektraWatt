@@ -783,10 +783,12 @@ fn neighbouring_columns_fit_on_pages_of_every_folio() {
 fn a_neighbour_s_tag_printed_with_its_location_takes_its_room_from_the_column() {
     let mut s = common::sample();
     let own = own_parts(&mut s);
-    let field = (s.query().structure_nodes().iter())
-        .find(|(_, n)| n.code.as_str() == "FLD")
-        .map(|(id, _)| id.to_string())
-        .expect("+FLD");
+    let [cabinet, field] = ["CAB", "FLD"].map(|code| {
+        (s.query().structure_nodes().iter())
+            .find(|(_, n)| n.code.as_str() == code)
+            .map(|(id, _)| id.to_string())
+            .expect("the location")
+    });
     let page = s.page_tables("201").expect("page 201").page;
     let key = "ew.iso.cylinder-double-acting@qet10";
     let symbol = s.starter_symbol_copy(key).expect("a cylinder's symbol");
@@ -805,6 +807,16 @@ fn a_neighbour_s_tag_printed_with_its_location_takes_its_room_from_the_column() 
     let neighbour = (s.query().devices().iter().map(|(id, _)| id))
         .find(|d| !start.contains(d))
         .expect("the neighbour");
+    // A new cylinder stands with those already drawn, in +FLD: this one first in its page's own location.
+    let stand = |s: &mut Session, location: &str| {
+        run(
+            s,
+            "fields.set",
+            json!({"kind": "device", "targets": [neighbour.to_string()], "path": "structure.location",
+                "value": location}),
+        );
+    };
+    stand(&mut s, &cabinet);
     let any = |s: &mut Session| {
         let spare = device(s, SPARE);
         s.drive_command(drive(spare, Some(own.cylinder)))
@@ -813,11 +825,7 @@ fn a_neighbour_s_tag_printed_with_its_location_takes_its_room_from_the_column() 
     let cmd = any(&mut s);
     s.execute(&cmd).expect("the column has its room");
     s.undo(&ew_api::Origin::Gui).expect("undone");
-    run(
-        &mut s,
-        "fields.set",
-        json!({"kind": "device", "targets": [neighbour.to_string()], "path": "structure.location", "value": field}),
-    );
+    stand(&mut s, &field);
     let cmd = any(&mut s);
     let refusal = s.execute(&cmd).expect_err("refused").to_string();
     let tag = ew_derive::short_tag(&s.query(), neighbour);
