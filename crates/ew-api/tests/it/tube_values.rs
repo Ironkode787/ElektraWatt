@@ -139,14 +139,15 @@ impl Kit {
         notices(&r)
     }
 
+    fn symbol(&self, f: Uuid) -> Uuid {
+        let q = self.s.query();
+        let mut reps = q.idx().reps_of_function(Id::from_uuid(f));
+        reps.next().expect("a symbol").as_uuid()
+    }
+
     /// The symbol of function `f` deleted, as Del deletes it.
     fn erase(&mut self, f: Uuid) -> Vec<String> {
-        let rep = {
-            let q = self.s.query();
-            let mut reps = q.idx().reps_of_function(Id::from_uuid(f));
-            reps.next().expect("a symbol").as_uuid()
-        };
-        self.erase_reps(&[rep])
+        self.erase_reps(&[self.symbol(f)])
     }
 
     fn erase_reps(&mut self, reps: &[Uuid]) -> Vec<String> {
@@ -447,11 +448,16 @@ fn a_second_target_takes_the_length_of_the_whole_off() {
     assert!(rows.iter().all(|r| r.typed.is_none()), "{rows:?}");
     assert!(taken_off(&said, "202.1, 7 m"), "{said:?}");
 
-    k.set(lines[1], "tube_length", json!(2 * M));
-    let said = k.erase(second);
+    k.set(lines[1], "tube_length", json!(2 * M + M / 2));
+    let target = json!({"kind": "representation", "id": k.symbol(second).to_string()});
+    let r = run(&mut k.s, "edit.delete", json!({ "targets": [target] })).expect("deleted");
     let row = k.row(&k.label(ends[0], 0));
     assert_eq!((row.lines, row.typed), (2, None), "one half was measured: {row:?}");
-    assert!(taken_off(&said, "202.1, 2 m"), "{said:?}");
+    assert!(taken_off(&notices(&r), "202.1, 2.5 m"), "{:?}", notices(&r));
+    // The length as the reader's language writes a decimal.
+    let cat = ew_api::catalogue();
+    let mut dutch = r.outcome.notices.iter().map(|n| cat.text_or_english(n, "nl-NL"));
+    assert!(dutch.any(|n| n.contains("202.1, 2,5 m,")), "2,5 m in Dutch");
 }
 
 /// The half left of a tube has no length of its own: joined by its name to another tube of 3 m, the two have none.
