@@ -35,9 +35,10 @@ how = "connections"
 query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag FROM api_v1_wire) SELECT DISTINCT w.a, w.ap FROM w JOIN api_v1_device s ON s.tag = w.a AND s.letter = 'B' JOIN api_v1_device t ON t.tag = w.b AND t.kind = 'terminal'"
 expect = ">= 6"
 
-# These cables are cut from the roll, 8 m and 12 m, and are no leads moulded on the sensors. The Cable form proposes
-# Pre-assembled for a sensor's three wires; the reference solution takes the tick off. No api_v1 view holds the tick, so
-# the reviewer reads it from the wire list: with it, the ends at the sensors have no ferrule.
+# These cables are cut from the roll, 8 m and 12 m, and are no leads moulded on the sensors. The Cable form leaves
+# Pre-assembled off for a cable sold by the metre; a tester who ticks it is told so by the check (EW-CORE-038). No
+# api_v1 view holds the tick, so the reviewer reads it from the wire list: with it, the ends at the sensors have no
+# ferrule.
 [[item]]
 id = "A5"
 kind = "hard"
