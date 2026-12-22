@@ -57,7 +57,8 @@ pub enum Prompt {
     SavePlcExchange(&'static str),
     /// An existing PLC exchange file, AML or a TIA tag workbook (PLC exchange…'s import).
     OpenPlcExchange,
-    /// An as-built archive of a release, `.ewarchive` (Rework list…'s Archive file…).
+    /// The archive a rework list compares with: a release's, `.ewarchive`, or a project archive, `.ewz` (Rework list…'s
+    /// Archive file…).
     OpenArchive,
     /// A rework list file name, XLSX or CSV (Rework list…'s Export…).
     SaveRework,
@@ -202,7 +203,7 @@ impl Prompt {
                 title(key!("prompt-open-archive-title")),
                 PickKind::File,
                 None,
-                vec![filter("EWARCHIVE", &["ewarchive"])],
+                vec![filter("EWARCHIVE, EWZ", &["ewarchive", "ewz"])],
             ),
             Prompt::LabelFolder => (
                 title(key!("prompt-label-folder-title")),

@@ -1044,7 +1044,7 @@ fn the_rework_list_compares_with_the_release() {
     s.shutdown();
 }
 
-/// A file chosen with Archive file… that is no as-built archive is said so in the window's language, not in the
+/// A file chosen with Archive file… that is no archive is said so in the window's language, not in the
 /// archive reader's English (which names its entries).
 #[test]
 fn a_file_that_is_no_archive_is_said_so_in_the_windows_language() {
@@ -1061,7 +1061,7 @@ fn a_file_that_is_no_archive_is_said_so_in_the_windows_language() {
     );
     let text = dialog_text(&mut s);
     assert!(
-        text.contains("  note \"Het bestand is geen vrijgavearchief van ElektraWatt, of het is beschadigd"),
+        text.contains("  note \"Het bestand is geen archief van ElektraWatt, of het is beschadigd"),
         "{text}"
     );
     s.shutdown();

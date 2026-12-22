@@ -1231,7 +1231,7 @@ pub(crate) struct ReworkCli {
     /// The release to compare with, by its label (default: the last one whose archive is found).
     #[arg(long, value_name = "revision", conflicts_with = "archive")]
     pub(super) since: Option<String>,
-    /// An archive file to compare with.
+    /// An archive file to compare with: a release's (`.ewarchive`) or a project archive (`.ewz`).
     #[arg(long, value_name = "file", allow_hyphen_values = true)]
     pub(super) archive: Option<PathBuf>,
     /// The format: csv (default) or xlsx.

@@ -411,8 +411,8 @@ number, a row without a number after the numbered of its page. A block may group
 
 **Between which states.** The project as it is now and a release: by default the last released revision, whose archive
 the program finds where the project keeps its archives ([05](05-project-format-and-persistence.md) §14.2), or an
-archive file the person chooses. The archive opens read-only; `wire_record_set()` and `label_rows()` run on both
-states.
+archive file the person chooses: a release's archive, or the project's own archive (`.ewz`), exported before a change
+that needs no release. The archive opens read-only; `wire_record_set()` and `label_rows()` run on both states.
 
 **Which wire is which.** A wire of now is the wire of the release with the same ID; a wire whose carrier changed (a
 junction edit) is matched by its two end CPs, so it is not pulled and added again. The same matching gives the wire

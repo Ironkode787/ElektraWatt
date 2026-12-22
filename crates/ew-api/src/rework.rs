@@ -3,7 +3,8 @@
 
 //! The rework list between a release and now (doc 13 §3.5): the as-built archive of a released revision, found by the
 //! name and the SHA-256 its release record keeps in the project's archive root (doc 05 §14.2), or an archive file a
-//! person chooses, opened read-only ([`Session::open_archive`]) and compared with the project as it is
+//! person chooses: a release's (`.ewarchive`) or the project's own, exported before a change (`.ewz`). It is opened
+//! read-only ([`Session::open_archive`], [`Session::open_ewz`]) and compared with the project as it is
 //! ([`ew_derive::rework`]). It reads a file outside the project, so it is made when asked for and never stored.
 
 use std::fmt;
@@ -13,18 +14,19 @@ use ew_derive::{ReworkAction, ReworkItem};
 use ew_ids::Id;
 use ew_reports::RowSet;
 use ew_schema::{Date, Revision, RevisionState};
-use ew_store::archive;
+use ew_store::ewz::{self, EwzError};
+use ew_store::{OsVfs, archive};
 use sha2::Digest as _;
 
 use crate::output::PdfDate;
-use crate::{ArchiveOpenError, Session};
+use crate::{ArchiveOpenError, OpenError, Session};
 
 /// What a rework list compares with.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ReworkBase {
     /// The archive of a released revision, found in the project's archive root.
     Release(Id<Revision>),
-    /// An archive file a person chose.
+    /// An archive file a person chose: a release's, or a project archive (`.ewz`, [`ew_store::ewz::is_ewz`]).
     File(PathBuf),
 }
 
@@ -217,7 +219,7 @@ impl Session {
     /// [`ReworkError`]: the release has no archive found, or the archive does not open.
     pub fn rework(&self, base: &ReworkBase) -> Result<Rework, ReworkError> {
         let archived = self.archive_of(base)?;
-        let (then, now) = (archived.session.query(), self.query());
+        let (then, now) = (archived.query(), self.query());
         let items: Vec<ReworkItem> = ew_derive::rework(&then, &now);
         let mut counts: Vec<(ReworkAction, usize)> = Vec::new();
         for item in &items {
@@ -233,15 +235,20 @@ impl Session {
     }
 
     /// The items of the rework list against `base`, as [`Session::rework`] makes them, with the label of the release it
-    /// compares with: the archive's last released revision ("V1.0"), else the archive file's name.
+    /// compares with: the last released revision of a release's archive ("V1.0"), else the archive file's name.
     ///
     /// # Errors
     ///
     /// As [`Session::rework`].
     pub(crate) fn rework_items(&self, base: &ReworkBase) -> Result<(Vec<ReworkItem>, String), ReworkError> {
         let archived = self.archive_of(base)?;
-        let then = archived.session.query();
-        let label = match (ew_derive::last_released_revision(&then), base) {
+        let then = archived.query();
+        // A project archive holds the project between two releases: the last one in it is not what it is.
+        let released = match base {
+            ReworkBase::File(path) if ewz::is_ewz(&OsVfs, path) => None,
+            _ => ew_derive::last_released_revision(&then),
+        };
+        let label = match (released, base) {
             (Some(r), _) => r.label.as_str().to_owned(),
             (None, ReworkBase::File(path)) => path
                 .file_stem()
@@ -257,13 +264,26 @@ impl Session {
         Ok((ew_derive::rework(&then, &self.query()), label))
     }
 
-    /// The archive `base` names, opened read-only.
-    fn archive_of(&self, base: &ReworkBase) -> Result<crate::OpenedArchive, ReworkError> {
+    /// The project in the archive `base` names, opened read-only.
+    fn archive_of(&self, base: &ReworkBase) -> Result<Session, ReworkError> {
         let path = match base {
             ReworkBase::Release(id) => self.release_archive(*id)?,
+            ReworkBase::File(path) if ewz::is_ewz(&OsVfs, path) => {
+                return Session::open_ewz(path, env!("CARGO_PKG_VERSION"))
+                    .map(|(session, _)| session)
+                    .map_err(|e| {
+                        ReworkError::Open(match e {
+                            OpenError::Ewz(EwzError::Io(e)) => ArchiveOpenError::Io(e),
+                            OpenError::Ewz(EwzError::TooLarge { len }) => ArchiveOpenError::TooLarge { len },
+                            e => ArchiveOpenError::Open(e),
+                        })
+                    });
+            }
             ReworkBase::File(path) => path.clone(),
         };
-        Session::open_archive(&path, env!("CARGO_PKG_VERSION")).map_err(ReworkError::Open)
+        Session::open_archive(&path, env!("CARGO_PKG_VERSION"))
+            .map(|a| a.session)
+            .map_err(ReworkError::Open)
     }
 
     /// The rework list's rows as CSV in the `ew` dialect: a header line, then every row's printed cells.

@@ -177,3 +177,4 @@ change here.
 - api-add: the action `cable.from_wires` takes `wires`, the IDs of the wires its form is about, on other pages too.
 - behaviour-change: Under a fix in Messages that opens a form or a place (Make a cable of them…, Choose part…, Edit part…) stands "Opens the place where you finish it." instead of "Previews changes before applying."
 - behaviour-change: EW-CORE-075 and EW-CORE-076 name a cable mark by the text that lies there: a tag printed over its own core's name is reported as the tag (-104W4), no longer as the core (BU).
+- behaviour-change: Rework list… and `ew export rework --archive` compare with a project archive (`.ewz`) as well as with a release's archive (`.ewarchive`), so a change to a project without a release has its list; so do the labels for these changes.
