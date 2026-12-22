@@ -338,3 +338,154 @@ fn no_gland_is_asked_for_a_lead_unless_one_is_chosen() {
     assert!(s.gland_diagnostics(bottom).pre_assembled.is_empty());
     assert_eq!(findings(&s, "EW-LAY-018", &name).len(), 1);
 }
+
+/// A cable part of one's own sold by the piece, `OWN-CBL-M8`, with the cores BN, BK and BU.
+fn cable_part(s: &mut Session) -> Id<ew_schema::Part> {
+    own_part_with(s, "EW-GEN-CBL-4", "OWN-CBL-M8", 41, |p| {
+        p["unit"] = json!("pc");
+        p["sections"]["cable_cores"] =
+            json!(["BN", "BK", "BU"].map(|c| json!({"core": c, "colour": [c], "csa": "0.25"})));
+    })
+}
+
+/// [`cable_part`] in the project, and the edit that makes it an accessory of a sensor's part.
+fn connecting_cable(s: &mut Session) -> (Id<ew_schema::Part>, impl FnOnce(&mut Value) + use<>) {
+    let cable = cable_part(s);
+    let q = s.query();
+    let copy = q.parts().get(cable).expect("held");
+    let part = json!({"library": copy.library_id.to_string(), "item": copy.item_id.to_string(), "version_req": "*"});
+    (cable, move |p| {
+        p["accessories"] = json!([{"part": part, "qty": "1", "per": "unit"}]);
+    })
+}
+
+/// The pieces of the part `number` in the parts of `devices`.
+fn pieces(s: &Session, devices: &[Id<Device>], number: &str) -> i64 {
+    let q = s.query();
+    (devices.iter())
+        .flat_map(|d| q.get::<ew_derive::DevicePartLines>(*d).iter().cloned().collect::<Vec<_>>())
+        .filter(|l| l.part_number(&q).as_deref() == Some(number))
+        .map(|l| l.qty.to_string().parse::<i64>().expect("whole pieces"))
+        .sum()
+}
+
+/// `t` in English and in Dutch.
+fn both(t: &ew_mltext::MlText) -> [String; 2] {
+    ["en-GB", "nl-NL"].map(|l| {
+        let lang: ew_mltext::LangTag = l.parse().expect("a language");
+        t.text_for(&lang).map(|w| w.to_string()).unwrap_or_default()
+    })
+}
+
+/// The actuator list's Connected through cell of `sensor`, in English and in Dutch.
+fn through(s: &Session, sensor: Id<Device>) -> [String; 2] {
+    let rows = s.query().get::<ew_derive::ActuatorRows>(());
+    let cell = (rows.iter().flat_map(|r| r.sensors.iter()))
+        .find(|c| c.sensor == sensor)
+        .expect("a sensor of an actuator");
+    both(&cell.through)
+}
+
+/// Rule 3 of doc 08 §7.3: a lead without a part comes with its sensor, in the cable overview, the device list and the
+/// Cables panel, and EW-CORE-041 asks no part of it; one from the reel is asked for one, and so is a pre-assembled
+/// cable that belongs to no device.
+#[test]
+fn a_lead_without_a_part_comes_with_its_sensor() {
+    let (mut s, [b1, _]) = sample();
+    let cable = cable_of(&mut s, b1, 2_000_000_000);
+    let name = tag(&s, cable);
+    let words = "comes with -201B1";
+    assert_eq!(findings(&s, "EW-CORE-041", &name).len(), 1);
+    assert!(lines(&s, "cable_overview_diagrams", words).is_empty());
+    set(&mut s, cable, "cable.pre_assembled", json!(true));
+    assert_eq!(findings(&s, "EW-CORE-041", &name), Vec::<String>::new());
+    for list in ["cable_overview_diagrams", "device_list"] {
+        assert_eq!(lines(&s, list, words).len(), 1, "{list}");
+    }
+    assert_eq!(
+        both(&ew_derive::text::comes_with("-201B1")),
+        [words, "hoort bij -201B1"]
+    );
+    assert!(lines(&s, "parts_list", &name).is_empty());
+    // With a part it is ordered, and no longer comes with anything.
+    let part = cable_part(&mut s);
+    run_cmd(
+        &mut s,
+        "part.assign",
+        json!({"devices": [cable.to_string()], "part": part.to_string(), "mode": "replace"}),
+    );
+    assert!(lines(&s, "cable_overview_diagrams", words).is_empty());
+    assert!(!lines(&s, "cable_overview_diagrams", "OWN-CBL-M8").is_empty());
+    // The sample's supply cable, without its part and ticked, belongs to no device.
+    let free = device(&s, "-101W1");
+    set(&mut s, free, "parts", json!([]));
+    set(&mut s, free, "cable.pre_assembled", json!(true));
+    assert_eq!(ew_derive::lead_device(&s.query(), free), None);
+    assert_eq!(findings(&s, "EW-CORE-041", "-101W1").len(), 1);
+}
+
+/// Rule 3 of doc 08 §7.3 and doc 07 §2.5: the connecting cable of a sensor part of one's own is counted once, for a
+/// plugged sensor with the sensor, for a wired one with a lead without a part as that lead, and with a lead that has a
+/// part as the lead alone. How the signal gets to the input names the cable (doc 11 §8.2). A part without one brings
+/// none.
+#[test]
+fn a_connecting_cable_is_counted_once_and_named_on_the_way_to_the_input() {
+    let mut s = common::sample();
+    let (cable, accessory) = connecting_cable(&mut s);
+    let (mut s, [b1, b2]) = sample_with(s, accessory);
+    let b3 = device(&s, "-201B3");
+    let own = {
+        let q = s.query();
+        q.devices().get(b1).and_then(|d| d.own_part()).expect("a part").part.copy
+    };
+    assert_eq!(through(&s, b3), ["plugged into -201K1", "ingestoken in -201K1"]);
+    run_cmd(
+        &mut s,
+        "part.assign",
+        json!({"devices": [b3.to_string()], "part": own.to_string(), "mode": "replace"}),
+    );
+    assert_eq!(pieces(&s, &[b3], "OWN-CBL-M8"), 1);
+    assert_eq!(
+        through(&s, b3),
+        [
+            "plugged into -201K1 with OWN-CBL-M8",
+            "ingestoken in -201K1 met OWN-CBL-M8"
+        ]
+    );
+    let [strip, _] = through(&s, b1);
+    let strip = strip.strip_prefix("through ").expect("through its strip").to_owned();
+    let lead = lead_of(&mut s, b1);
+    let name = tag(&s, lead);
+    assert_eq!(
+        through(&s, b1),
+        [
+            format!("by {name} through {strip}"),
+            format!("met {name} via {strip}")
+        ]
+    );
+    // The lead without a part is the accessory: ordered with the sensor.
+    assert_eq!((pieces(&s, &[b1], "OWN-CBL-M8"), pieces(&s, &[lead], "OWN-CBL-M8")), (1, 0));
+    run_cmd(
+        &mut s,
+        "part.assign",
+        json!({"devices": [lead.to_string()], "part": cable.to_string(), "mode": "replace"}),
+    );
+    assert_eq!((pieces(&s, &[b1], "OWN-CBL-M8"), pieces(&s, &[lead], "OWN-CBL-M8")), (0, 1));
+    // The other sensor has no cable of the project, so its accessory still counts; a cable from the reel changes none.
+    assert_eq!(pieces(&s, &[b2], "OWN-CBL-M8"), 1);
+    set(&mut s, lead, "cable.pre_assembled", json!(false));
+    assert_eq!(pieces(&s, &[b1], "OWN-CBL-M8"), 1);
+}
+
+/// Rule 5 of doc 08 §7.3: the blue core of a cable from the reel on 0 V is found by EW-POT-005, a lead's is not, for its
+/// colours are its maker's.
+#[test]
+fn the_colours_of_a_leads_cores_are_not_judged() {
+    let (mut s, [b1, _]) = sample();
+    let count = |s: &Session| findings(s, "EW-POT-005", "").len();
+    let before = count(&s);
+    let cable = cable_of(&mut s, b1, 2_000_000_000);
+    assert_eq!(count(&s), before + 1, "the blue core on 0 V");
+    set(&mut s, cable, "cable.pre_assembled", json!(true));
+    assert_eq!(count(&s), before);
+}

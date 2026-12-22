@@ -17,7 +17,8 @@ use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, Row, RowId, RowKey
 
 /// The cable overview and the core lists.
 ///
-/// A heading "Cable overview", one row per cable in natural order of its tag (type, ends A and B, length),
+/// A heading "Cable overview", one row per cable in natural order of its tag (type, a lead without a part the device it
+/// comes with, ends A and B, length),
 /// then for each cable a heading with its tag and part and one row per core.
 ///
 /// The ends of a cable are the devices at the From and To ends of its cores (doc 08 §7.7, a terminal
@@ -127,6 +128,12 @@ fn heading(width: usize, key: &str, text: MlText) -> Row {
         links: Vec::new(),
         sources: Vec::new(),
     }
+}
+
+/// What a list prints for the part of a cable that comes with a device ([`ew_derive::comes_with`]: "comes with -201B1");
+/// `None` for every other device.
+pub(super) fn comes_with(q: &Q, cable: Id<Device>) -> Option<MlText> {
+    ew_derive::comes_with(q, cable).map(|d| ew_derive::text::comes_with(&ew_derive::short_tag(q, d)))
 }
 
 fn part_number(q: &Q, cable: Id<Device>) -> String {
@@ -246,10 +253,9 @@ fn cable_row(q: &Q, cable: Id<Device>, by_core: &BTreeMap<Id<Conductor>, Vec<&Wi
         RowId::entity(cable),
         vec![
             Cell::Tag(cable),
-            if part.is_empty() {
-                Cell::Empty
-            } else {
-                Cell::Ident(part)
+            match comes_with(q, cable) {
+                Some(words) => Cell::Text(words),
+                None => Cell::ident(&part),
             },
             Cell::Empty,
             Cell::Empty,

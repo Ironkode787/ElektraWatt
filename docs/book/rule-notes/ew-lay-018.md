@@ -2,7 +2,8 @@
 
 Every cable with an end in a cabinet and an end outside it (in the field, or in another cabinet) needs a cable gland
 where it enters the cabinet: the gland the cable's Properties chose, else the first gland of the workshop stock whose
-clamping range holds the cable's outer diameter. The rule reports a gland that is not placed, a gland that is not
+clamping range holds the cable's outer diameter. A pre-assembled cable, such as a sensor's lead, needs one only where a
+person chose or placed it. The rule reports a gland that is not placed, a gland that is not
 known (the cable part gives no outer diameter, or no stock gland seals it), a placed gland hole whose size is no longer
 its gland's, and a hole made for a cable that is gone.
 

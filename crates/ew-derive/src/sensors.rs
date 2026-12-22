@@ -822,8 +822,9 @@ pub fn input_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> Ml
 }
 
 /// How a sensor's signal reaches its input (doc 11 §8.2), in every language: "plugged into -201K1" for a plugged
-/// sensor; for a wired one the terminals its electrical symbol's wires land on ([`wired_terminals`]: "through
-/// -X1041:3,4,5"), or "wired directly" where they land on none; empty without an input.
+/// sensor, with its connecting cable where its part names one ("with SC-M8-5"); for a wired one the cable its wires are
+/// cores of ([`wired_cables`]: "by -104W2"), then the terminals its electrical symbol's wires land on
+/// ([`wired_terminals`]: "through -X1041:3,4,5"), or "wired directly" where they land on none; empty without an input.
 pub fn through_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> MlText {
     let Some(input) = input else {
         return MlText::default();
@@ -831,18 +832,60 @@ pub fn through_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> 
     let t = match input.way {
         SensorWay::Plugged => {
             let station = station_of(q, input.module).unwrap_or(input.module);
-            text!("sensor-through-plugged", short_tag(q, station))
+            let cables = connecting_cables(q, sensor);
+            if cables.is_empty() {
+                text!("sensor-through-plugged", short_tag(q, station))
+            } else {
+                text!(
+                    "sensor-through-plugged-with",
+                    short_tag(q, station),
+                    cables.join(", ")
+                )
+            }
         }
         SensorWay::Wired => {
-            let strips = wired_terminals(q, sensor);
-            if strips.is_empty() {
-                text!("sensor-through-direct")
-            } else {
-                text!("sensor-through-terminals", strips.join(", "))
+            let (cables, strips) = (
+                wired_cables(q, sensor).join(", "),
+                wired_terminals(q, sensor).join(", "),
+            );
+            match (cables.is_empty(), strips.is_empty()) {
+                (true, true) => text!("sensor-through-direct"),
+                (true, false) => text!("sensor-through-terminals", strips),
+                (false, true) => text!("sensor-through-lead-direct", cables),
+                (false, false) => text!("sensor-through-lead", cables, strips),
             }
         }
     };
     crate::text::in_languages(&t)
+}
+
+/// The numbers of the cables among what a sensor's parts bring with them: its connecting cable.
+fn connecting_cables(q: &Q, sensor: Id<Device>) -> Vec<String> {
+    (q.get::<crate::PartAccessories>(sensor).iter())
+        .filter(|a| {
+            q.parts()
+                .get(a.part.copy)
+                .is_some_and(|c| c.item.kind == ew_schema::PartKind::Cable)
+        })
+        .map(|a| crate::printed_number(q, &a.part))
+        .collect()
+}
+
+/// The tags of the cables whose cores the wires at a sensor's electrical symbol are, in tag order: its lead.
+fn wired_cables(q: &Q, sensor: Id<Device>) -> Vec<String> {
+    let Some(f) = electrical_function(q, sensor) else {
+        return Vec::new();
+    };
+    let cables: std::collections::BTreeSet<Id<Device>> = (q.idx().connected_cps_of_function(f).into_iter())
+        .flat_map(|(_, connections)| connections)
+        .filter_map(|c| match q.connections().get(c)?.kind {
+            ew_schema::ConnectionKind::Core(core) => Some(q.conductors().get(core)?.cable),
+            _ => None,
+        })
+        .collect();
+    let mut tags: Vec<String> = cables.into_iter().map(|c| short_tag(q, c)).collect();
+    tags.sort_by_cached_key(|t| ew_mltext::natural_key(t));
+    tags
 }
 
 /// The terminals a sensor's electrical symbol is wired to, one text per strip in the strips' tag order, each with its

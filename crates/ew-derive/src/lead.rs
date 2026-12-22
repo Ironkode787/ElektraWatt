@@ -34,6 +34,24 @@ pub fn lead_device(q: &Q, cable: Id<Device>) -> Option<Id<Device>> {
     q.get::<LeadDevices>(()).get(&cable).copied()
 }
 
+/// Whether a pre-assembled cable with a part of its own belongs to `device`: that cable is ordered as itself, so the
+/// cable among the accessories of the device's part is not counted beside it (doc 08 §7.3 rule 3). A lead without a part
+/// is that accessory.
+pub(crate) fn has_ordered_lead(q: &Q, device: Id<Device>) -> bool {
+    q.get::<LeadDevices>(())
+        .iter()
+        .any(|(cable, d)| *d == device && q.devices().get(*cable).is_some_and(|c| c.own_part().is_some()))
+}
+
+/// The device that brings `cable`, a pre-assembled cable without a part of its own, with it (doc 08 §7.3 rule 3): the one
+/// it belongs to. `None` for a cable with a part, one that belongs to no device, and any other device.
+pub fn comes_with(q: &Q, cable: Id<Device>) -> Option<Id<Device>> {
+    q.devices()
+        .get(cable)
+        .filter(|d| d.own_part().is_none())
+        .and_then(|_| lead_device(q, cable))
+}
+
 /// The pre-assembled cable's core end `end` of the cable `cable` that its maker made: the one at the device the cable
 /// belongs to.
 pub(crate) fn makers_end(q: &Q, cable: Id<Device>, end: &WireEnd) -> bool {

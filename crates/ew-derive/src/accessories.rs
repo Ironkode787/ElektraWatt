@@ -85,13 +85,10 @@ fn taken(q: &Q, choices: &[AccessoryChoice], a: &PartAccessory) -> Option<PartRe
     }
 }
 
-/// The `unit` accessories of `units` pieces (or metres) of part `part`, with `choices` applied.
-fn unit_accessories(
-    q: &Q,
-    part: Id<Part>,
-    units: Dec3,
-    choices: &[AccessoryChoice],
-) -> Vec<DerivedAccessory> {
+/// The `unit` accessories of `units` pieces (or metres) of part `part` of the device `device`, with its choices applied;
+/// without a cable among them where a pre-assembled cable of the project is that cable
+/// ([`crate::lead::has_ordered_lead`]).
+fn unit_accessories(q: &Q, device: &Device, part: Id<Part>, units: Dec3) -> Vec<DerivedAccessory> {
     let parts = q.parts();
     let Some(copy) = parts.get(part) else {
         return Vec::new();
@@ -101,8 +98,11 @@ fn unit_accessories(
         .iter()
         .filter(|a| a.per == AccessoryPer::Unit)
         .filter_map(|a| {
-            let counted = taken(q, choices, a)?;
-            parts.get(counted.copy)?;
+            let counted = taken(q, &device.accessory_choices, a)?;
+            let kind = &parts.get(counted.copy)?.item.kind;
+            if *kind == PartKind::Cable && crate::lead::has_ordered_lead(q, device.id) {
+                return None;
+            }
             Some(DerivedAccessory {
                 part: counted,
                 of: accessory_copy(a),
@@ -128,7 +128,7 @@ pub fn part_brings(q: &Q, device: Id<Device>, part: &PartRef) -> Vec<DerivedAcce
     if dev.state == ew_schema::DeviceState::NotFitted {
         return Vec::new();
     }
-    unit_accessories(q, part.copy, Dec3::ONE, &dev.accessory_choices)
+    unit_accessories(q, &dev, part.copy, Dec3::ONE)
 }
 
 /// The `unit` accessories of the carriers of the device of an enclosure, by each carrier's length in metres, with the
@@ -141,7 +141,7 @@ pub fn carrier_accessories(q: &Q, device: &Device, carriers: &[Id<Carrier>]) -> 
             continue;
         };
         let metres = crate::layout::metres_of_nm(crate::layout::carrier_length(q, *c).unwrap_or(0));
-        for a in unit_accessories(q, part.copy, metres, &device.accessory_choices) {
+        for a in unit_accessories(q, device, part.copy, metres) {
             match out.iter_mut().find(|o| o.part == a.part && o.of == a.of) {
                 Some(o) => {
                     o.qty = Dec3(o.qty.0.saturating_add(a.qty.0));
@@ -486,7 +486,7 @@ impl Query for PartAccessories {
         let mut out: Vec<DerivedAccessory> = dev
             .parts
             .iter()
-            .flat_map(|u| unit_accessories(q, u.part.copy, u.qty, &dev.accessory_choices))
+            .flat_map(|u| unit_accessories(q, &dev, u.part.copy, u.qty))
             .collect();
         // Unit accessories of a cable's derived glands (e.g. metric locknuts paired with cable glands).
         if dev.aspects.cable.is_some() {
@@ -500,7 +500,7 @@ impl Query for PartAccessories {
                     .filter(|g| g.cable == *key)
                 {
                     if let Ok(part) = &g.part {
-                        for a in unit_accessories(q, part.copy, Dec3::ONE, &dev.accessory_choices) {
+                        for a in unit_accessories(q, &dev, part.copy, Dec3::ONE) {
                             match out.iter_mut().find(|o| o.part == a.part && o.of == a.of) {
                                 Some(o) => {
                                     o.qty = Dec3(o.qty.0.saturating_add(a.qty.0));

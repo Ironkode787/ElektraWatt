@@ -53,8 +53,14 @@ sensor-input-none = not connected
 # How a sensor's signal reaches its input, the actuator list's Connected through: plugged into a station, through
 # terminals (strip and terminals, "-X1041:3,4,5"), or wired without one.
 sensor-through-plugged = plugged into { $p0 }
+sensor-through-plugged-with = plugged into { $p0 } with { $p1 }
 sensor-through-terminals = through { $p0 }
 sensor-through-direct = wired directly
+sensor-through-lead = by { $p0 } through { $p1 }
+sensor-through-lead-direct = by { $p0 }, wired directly
+
+# What a list prints for the part of a pre-assembled cable without one: the device it comes with (doc 08 §7.3).
+cable-comes-with = comes with { $p0 }
 
 ## A medium the derivation names
 

@@ -24,7 +24,7 @@ use crate::rowset::{Cell, CellType, ColumnDef, LinkRef, LinkTarget, Row, RowId, 
 /// - `function_text`: the device's function text, empty when none.
 /// - `parts`: the part numbers of the device's own part uses (`LineSource::Device` lines and a placed strip's end-bracket
 ///   line, `LineSource::GroupAccessory`, which is one of its part uses; no strip accessory, bridge, configuration or
-///   carrier line), each once, in line order, joined by ", ".
+///   carrier line), each once, in line order, joined by ", "; of a lead without a part the device it comes with.
 /// - `tech_data`: the technical-data text (`ew_derive::tech_data_text`).
 /// - `location`: the location designation, as `structure_overview` prints it.
 /// - `main_rep`: the frame cell of the device's main representation (`MainRep`, `RepAnchorCell`), empty when the
@@ -80,7 +80,11 @@ impl ReportKindDef for DeviceList {
                     Cell::Text(dev.function_text.clone()),
                 );
             }
-            put(&columns, &mut cells, "parts", Cell::ident(&parts_text(q, id)));
+            let parts = match super::cable_overview::comes_with(q, id) {
+                Some(words) => Cell::Text(words),
+                None => Cell::ident(&parts_text(q, id)),
+            };
+            put(&columns, &mut cells, "parts", parts);
             put(
                 &columns,
                 &mut cells,

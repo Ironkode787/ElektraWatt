@@ -2,7 +2,8 @@
 
 A wire or cable core whose colour is exactly the code BU (blue) on a potential that is not N, in a project that has an
 N potential. A company code such as DBU (dark blue) is not judged, and neither is the colour a wire takes from the
-program's built-in table when the project chose none. One finding per wire.
+program's built-in table when the project chose none. A core of a pre-assembled cable is not judged: its maker chose
+the colours, and a sensor's blue is its 0 V. One finding per wire.
 
 ## Why
 
@@ -23,4 +24,5 @@ For a DC control circuit, a company colour such as DBU keeps the blue look witho
 
 ## Waiving
 
-Waive it for a cable whose core colours are fixed by the manufacturer and the documentation marks the core's use.
+Waive it for a cable from the reel whose core colours are fixed by the manufacturer and the documentation marks the
+core's use.

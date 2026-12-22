@@ -981,7 +981,7 @@ pub const BU_ON_NON_N: RuleMeta = RuleMeta {
 
 /// EW-POT-005: a wire or core whose effective colour is exactly the IEC code BU (not a company code such as DBU) on a
 /// potential that is not N, in a project that has an N potential (doc 08 §8.1, FR-CHK-031, STD M-10). One finding
-/// per wire, target the carrier connection; a vendor cable's BU core on 0V is one.
+/// per wire, target the carrier connection; a vendor cable's BU core on 0V is one, a pre-assembled cable's is not.
 ///
 /// The rule judges a colour the project chose (an override, a core's conductor, a potential definition, a colour
 /// profile row, the project default), not the program's built-in fallback (level 0 of doc 08 §4.1): the built-in
@@ -1010,7 +1010,10 @@ impl Rule for BuOnNonN {
                     .colour
                     .as_ref()
                     .filter(|c| !matches!(c.source, ew_derive::PropSource::BuiltIn { .. }));
-                w.bond.is_none() && colour_is(chosen.map(|c| &c.value), &[IecColour::Bu])
+                // A pre-assembled cable's colours are its maker's (doc 08 §7.3): a sensor's blue is its 0 V.
+                let makers = (w.core.and_then(|c| q.conductors().get(c)))
+                    .is_some_and(|c| ew_derive::pre_assembled(q, c.cable));
+                w.bond.is_none() && !makers && colour_is(chosen.map(|c| &c.value), &[IecColour::Bu])
             })
             .collect();
         if wires.is_empty() || !project_has_n(q) {

@@ -52,8 +52,14 @@ sensor-input-none = niet aangesloten
 # How a sensor's signal reaches its input, the actuator list's Connected through: plugged into a station, through
 # terminals (strip and terminals, "-X1041:3,4,5"), or wired without one.
 sensor-through-plugged = ingestoken in { $p0 }
+sensor-through-plugged-with = ingestoken in { $p0 } met { $p1 }
 sensor-through-terminals = via { $p0 }
 sensor-through-direct = rechtstreeks bedraad
+sensor-through-lead = met { $p0 } via { $p1 }
+sensor-through-lead-direct = met { $p0 }, rechtstreeks bedraad
+
+# What a list prints for the part of a pre-assembled cable without one: the device it comes with (doc 08 §7.3).
+cable-comes-with = hoort bij { $p0 }
 
 ## A section divider's title and a section as the PDF's outline names it
 

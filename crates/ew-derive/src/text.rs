@@ -861,6 +861,12 @@ pub fn device_places(q: &crate::Q, places: &[crate::layout::DevicePlace]) -> Tex
     ))
 }
 
+/// What a list prints for the part of a cable that comes with the device tagged `tag` ([`crate::comes_with`]), in every
+/// language: "comes with -201B1".
+pub fn comes_with(tag: &str) -> MlText {
+    in_languages(&text!("cable-comes-with", tag))
+}
+
 /// Where a cable's length comes from: "typed", "from part", "missing" (a source of a newer format too).
 pub fn length_source(source: &LengthSource) -> Text {
     match source {
