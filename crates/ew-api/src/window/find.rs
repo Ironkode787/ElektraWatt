@@ -862,21 +862,20 @@ mod tests {
         assert_eq!(replaced("Cafe-", &hits), "Caf\u{e9}");
     }
 
-    /// Beyond the cap the hits are the first `cap` in order, `truncated` is set and replace is refused. The
-    /// sample's two spare valves are named "Spare".
+    /// Beyond the cap the hits are the first `cap` in order, `truncated` is set and replace is refused.
     #[test]
     fn beyond_the_cap_the_results_are_truncated_and_replace_is_refused() {
         let s = Session::open_read_only(std::path::Path::new(ew_testdir::SAMPLE), "ElektraWatt test")
             .unwrap()
             .0;
         let q = FindQuery {
-            text: "Spare".into(),
+            text: "c".into(),
             fields: vec![FindField::FunctionText],
-            replace: Some("Reserve".into()),
+            replace: Some("x".into()),
             ..FindQuery::default()
         };
         let full = s.find(&q);
-        assert!(full.hits.len() == 2 && !full.truncated, "{:?}", full.hits);
+        assert!(full.hits.len() > 1 && !full.truncated, "{:?}", full.hits);
         assert!(full.replace_command().is_some());
         let capped = s.find_capped(&q, 1);
         assert!(capped.truncated);

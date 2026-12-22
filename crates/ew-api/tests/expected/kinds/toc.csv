@@ -62,5 +62,5 @@ data,925,Hole table,,+CAB
 data,925.1,Hole table (continued),,+CAB
 data,930,Tube list,,+CAB
 data,931,Actuator list,,+CAB
-data,932,Air consumption,,+CAB
+data,932,Air consumption and force,,+CAB
 data,933,Valve-terminal configuration,,+CAB

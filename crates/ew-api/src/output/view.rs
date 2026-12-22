@@ -65,7 +65,7 @@
 //!   first segment on its page in (row, column, ID) order, and an interruption point has no `tag`;
 //!   `cp_designation(i)` → the designation of the function CP that symbol CP `i` draws; `function_text` → the
 //!   device's function text, or an interruption point's pairing name; `process_tag` → the device's process tag;
-//!   `xref` → `xref_text(rep)` with one link per listed item; `tech_data` → `tech_data_text(device)`;
+//!   `xref` → `xref_text(rep)` with one link per listed item; `tech_data` → `tech_data_with_value(device)`;
 //!   `manufacturer`, `part_number` and `type_designation` → the device's main part (its own part);
 //!   `order_code` → `order_code_text(device)` (the order code of its first assembly config, D-36); `plc_address` →
 //!   the first drawn function's `ew_derive::PlcAddressText` text; every other kind has no value. An
@@ -111,7 +111,7 @@ use ew_derive::{
     DisplayedTag, FunctionCps, GeneratedPage, MainRep, PageOrder, PageRef, PlcAddressText, Policy, Q, Query,
     RepAnchorCell, TbValue, TitleBlockValues, XrefTextOf, box_caption, connection_marker, connection_number,
     frame_form_of, free_text, group_marker, grouped_connections, main_part, manufacturer_name,
-    order_code_part, order_code_text, tech_data_text,
+    order_code_part, order_code_text, tech_data_with_value,
 };
 use ew_dl::Destination;
 use ew_ids::{self, Id, Uuid};
@@ -121,9 +121,9 @@ use ew_reports::{BlockRows, Cell, EmbeddedLayout, LinkTarget, Registry, Row, Row
 use ew_scene::embedded::{CoverTables, EmbeddedContent, EmbeddedTable, EmbeddedView, Lookup};
 use ew_scene::forms::{AssetRef, BoundValue, PageBindings};
 use ew_scene::page::{
-    BreakMarkView, BreakSide, BridgeView, CellView, ConnectionView, CpTarget, CutMark, FrameView, ItemLink,
-    JunctionView, PinText, PlugNoteView, RepView, SegmentTerminal, SlotValue, StripTagView, SymbolRef,
-    ValveCellsView, ValveGlyph, ValveGlyphsView,
+    BreakMarkView, BreakSide, BridgeView, CellView, ClosedPortView, ConnectionView, CpTarget, CutMark,
+    FrameView, ItemLink, JunctionView, PinText, PlugNoteView, RepView, SegmentTerminal, SlotValue,
+    StripTagView, SymbolRef, ValveCellsView, ValveGlyph, ValveGlyphsView,
 };
 use ew_scene::table::{TableColumn, TableLink, TableRow, TableRowKind, TableView};
 use ew_schema::{

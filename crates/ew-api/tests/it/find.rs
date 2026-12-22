@@ -13,6 +13,17 @@ use ew_api::window::{FindError, FindField, FindQuery, FindResults};
 use ew_api::{AnyCommand, Session};
 use serde_json::{Value, json};
 
+/// The sample with the function text "Spare" typed on its two spare valves.
+fn sample() -> Session {
+    let mut s = common::sample();
+    for tag in ["-201K1-Q3", "-201K1-Q4"] {
+        let params = json!({"kind": "device", "targets": [device_of(&s, tag).to_string()],
+            "path": "function_text", "value": "Spare"});
+        common::run_cmd(&mut s, "fields.set", params);
+    }
+    s
+}
+
 fn query(text: &str) -> FindQuery {
     FindQuery {
         text: text.into(),
@@ -41,7 +52,7 @@ fn subjects(r: &FindResults) -> Vec<String> {
 /// FR3: "Spare" in the function texts of 201 is the two spare valves of the valve terminal; on 104 none.
 #[test]
 fn spare_on_201_is_the_two_spare_valves_and_none_on_104() {
-    let s = common::sample();
+    let s = sample();
     let r = s.find(&spare(&["201"]));
     assert_eq!(r.error, None);
     assert!(!r.truncated);
@@ -76,7 +87,7 @@ fn spare_on_201_is_the_two_spare_valves_and_none_on_104() {
 
 #[test]
 fn case_whole_word_and_regular_expressions() {
-    let s = common::sample();
+    let s = sample();
     let lower = s.find(&FindQuery {
         match_case: true,
         ..spare(&["201"])
@@ -112,7 +123,7 @@ fn case_whole_word_and_regular_expressions() {
 
 #[test]
 fn errors_and_empty_queries() {
-    let s = common::sample();
+    let s = sample();
     assert_eq!(s.find(&query("")), FindResults::default());
     let long = s.find(&FindQuery {
         text: "a".repeat(1_001),
@@ -141,7 +152,7 @@ fn errors_and_empty_queries() {
 /// The sample's devices carry no technical value of their own: -101F1 is given one first.
 #[test]
 fn every_string_and_the_cap() {
-    let mut s = common::sample();
+    let mut s = sample();
     device_with_tech_data(&mut s, "-101F1", json!([{"key": "curve", "value": "C"}]));
     let all = s.find(&FindQuery {
         text: "^".into(),
@@ -171,7 +182,7 @@ fn every_string_and_the_cap() {
 /// A derived tag and a part number are found but not replaced, with their reasons.
 #[test]
 fn derived_tags_and_part_numbers_are_found_but_not_replaced() {
-    let mut s = common::sample();
+    let mut s = sample();
     // The enclosure's tag frozen as it prints (the sample freezes none).
     let uc1 = s.resolve_reference("-UC1").expect("-UC1");
     s.execute(&ew_api::AnyCommand {
@@ -234,7 +245,7 @@ fn derived_tags_and_part_numbers_are_found_but_not_replaced() {
 /// The scopes: `within` keeps the records named and the records they reach.
 #[test]
 fn the_selection_scope_keeps_the_records_reached() {
-    let s = common::sample();
+    let s = sample();
     let all = s.find(&spare(&["201"]));
     let first = all.hits[0].record;
     let within = s.find(&FindQuery {
@@ -249,7 +260,7 @@ fn the_selection_scope_keeps_the_records_reached() {
 /// and undo restores every text.
 #[test]
 fn a_replace_is_one_set_many_and_one_undo_step() {
-    let mut s = common::sample();
+    let mut s = sample();
     let r = s.find(&FindQuery {
         replace: Some("Reserve".into()),
         ..spare(&["201"])
@@ -302,7 +313,7 @@ fn a_replace_is_one_set_many_and_one_undo_step() {
 /// with that item changed; a quantity value is found but not replaced, and a match in the key is refused.
 #[test]
 fn a_technical_value_is_replaced_in_its_list() {
-    let mut s = common::sample();
+    let mut s = sample();
     let device = device_with_tech_data(
         &mut s,
         "-101F1",
@@ -366,7 +377,7 @@ fn device_with_tech_data(s: &mut Session, tag: &str, items: Value) -> ew_ids::Uu
 /// The replaced string is NFC (the replacement is as typed): a combining mark composes with the letter before it.
 #[test]
 fn the_replacement_is_taken_in_nfc() {
-    let s = common::sample();
+    let s = sample();
     let r = s.find(&FindQuery {
         replace: Some("Cafe\u{301}".into()),
         ..spare(&["201"])
@@ -384,7 +395,7 @@ fn the_replacement_is_taken_in_nfc() {
 /// A replacement that NFC would merge with the unchanged `key=` is not written: `=` and a combining slash are `≠`.
 #[test]
 fn a_replacement_that_merges_with_the_key_is_refused() {
-    let mut s = common::sample();
+    let mut s = sample();
     let device = device_with_tech_data(&mut s, "-101F1", json!([{"key": "curve", "value": "C"}]));
     let r = s.find(&FindQuery {
         within: vec![device],
@@ -403,7 +414,7 @@ fn a_replacement_that_merges_with_the_key_is_refused() {
 /// frozen tag shown with its sign: "-K9" holds "K9").
 #[test]
 fn a_match_in_the_structure_prefix_names_prefix_and_cp() {
-    let mut s = common::sample();
+    let mut s = sample();
     let device = device_of(&s, "-101F1");
     let freeze = AnyCommand {
         name: "fields.set".into(),
@@ -428,7 +439,7 @@ fn a_match_in_the_structure_prefix_names_prefix_and_cp() {
 /// Row paths sort in natural order (a technical value's row `derived.tech.v2` before `derived.tech.v10`).
 #[test]
 fn row_paths_sort_in_natural_order() {
-    let mut s = common::sample();
+    let mut s = sample();
     // Stored in the keyed list's order, which is not the natural one (v1, v10, v11, v12, v2, …).
     let mut keys: Vec<String> = (1..=12).map(|i| format!("v{i}")).collect();
     keys.sort();
@@ -448,7 +459,7 @@ fn row_paths_sort_in_natural_order() {
 /// mixed search counts only the hits that differ.
 #[test]
 fn changes_count_only_hits_that_differ() {
-    let mut s = common::sample();
+    let mut s = sample();
     let same = s.find(&FindQuery {
         replace: Some("Spare".into()),
         match_case: true,

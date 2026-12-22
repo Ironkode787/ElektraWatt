@@ -398,7 +398,7 @@ fn sample_with_old_tube_cut_list() -> (Session, String, String) {
 /// A `tube_cut_list` block of 0.3.5 reads its stored keys as the cut list's columns at one place: it prints Description
 /// (material, size and colour, once, as wide as they were), Part number under its own heading "Tube", Pieces and Total;
 /// it sorts by the pieces (each tube one piece, the row of one's own of two after them, the part's order row of seven
-/// last, the tube left out counted); its row of one's own keeps its texts; the row of the tube left out stays out; List
+/// and the four cut on site last, the tube left out counted); its row of one's own keeps its texts; the row of the tube left out stays out; List
 /// columns… offers the new keys. The two tubes of 1001 mm are two pieces of 1035 mm in the cut list: the sample's cut
 /// allowance of 15 mm at each end, each piece rounded once.
 #[test]
@@ -414,7 +414,7 @@ fn an_old_tube_cut_list_block_reads_its_stored_keys_as_the_new_columns() {
     let (order, rows) = rows.split_last().expect("rows");
     assert_eq!(
         order[..3],
-        ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "7"],
+        ["Tube PU 6 × 4 mm, blue", "EW-GEN-TUB-6", "11"],
         "the part's order row last"
     );
     let (own, tubes) = rows.split_last().expect("rows");

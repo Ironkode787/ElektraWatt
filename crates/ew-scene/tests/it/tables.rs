@@ -46,6 +46,7 @@ fn view(table: Option<TableView>) -> PageView {
         valve_glyphs: Vec::new(),
         valve_cells: Vec::new(),
         plug_notes: Vec::new(),
+        closed_ports: Vec::new(),
         cp_targets: Vec::new(),
         crossings: Default::default(),
         items: Vec::new(),

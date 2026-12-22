@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The page items of a page's view (see the module documentation of `view`): its graphics and free texts, its
-//! structure boxes, the break marks of assembly overviews, the valve glyphs and cells and the notes beside a plug's pins.
+//! structure boxes, the break marks of assembly overviews, the valve glyphs and cells, the notes beside a plug's pins and
+//! the closed ports.
 
 #[allow(clippy::wildcard_imports)]
 use super::*;
@@ -352,6 +353,50 @@ pub fn page_plug_notes(q: &Q, page: Id<Page>) -> Vec<PlugNoteView> {
                 forward,
                 text,
             });
+        }
+    }
+    out
+}
+
+/// The closed ports a drawn page draws (doc 11 §8.4 rule 6), by the representation that draws each, in ID order, then in
+/// port order: its point and the way out of it as the representation is turned. A plain function of the tracked reads
+/// of `q`, like `page_valve_cells`.
+pub fn page_closed_ports(q: &Q, page: Id<Page>) -> Vec<ClosedPortView> {
+    use ew_schema::Dir4;
+    let (reps, symbols) = (q.reps(), q.symbols());
+    let grid = page_grid(q, ew_derive::PageRef::Drawn(page));
+    let mut ids: Vec<Id<Representation>> = q.idx().reps_by_page(page).collect();
+    ids.sort();
+    let mut out = Vec::new();
+    for rid in ids {
+        let Some(rep) = reps.get(rid) else { continue };
+        for &function in &rep.functions {
+            let closed = ew_derive::closed_ports(q, function);
+            if closed.is_empty() {
+                continue;
+            }
+            let Some(symbol) = symbols.get(rep.symbol) else {
+                continue;
+            };
+            for p in closed {
+                let Some((at, Some(dir))) = ew_derive::rep_cp_end(rep, &symbol.item, grid, function, p.idx)
+                else {
+                    continue;
+                };
+                let step = match dir {
+                    Dir4::Up => (0, -1),
+                    Dir4::Down => (0, 1),
+                    Dir4::Left => (-1, 0),
+                    Dir4::Right => (1, 0),
+                    Dir4::Unknown(_) => continue,
+                };
+                out.push(ClosedPortView {
+                    rep: rid,
+                    at,
+                    out: step,
+                    silencer: p.kind == ew_schema::ClosureKind::Silencer,
+                });
+            }
         }
     }
     out

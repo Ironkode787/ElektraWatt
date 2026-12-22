@@ -702,6 +702,17 @@ impl Query for XrefTextOf {
             }
             XrefKind::ContactImage => return Arc::new(contact_rows(&cx, targets)),
         };
+        // The mark of a sensor plugged into a card that no page draws names its socket (doc 11 §8.4 rule 16).
+        if rendered.text.is_empty()
+            && let Some(sensor) = source_function.and_then(|f| q.functions().get(f)?.device)
+            && let Some(input) = crate::sensor_input(q, sensor).filter(|i| i.way == crate::SensorWay::Plugged)
+        {
+            return Arc::new(XrefText {
+                links: Vec::new(),
+                text: crate::socket_text(q, input.channel),
+                before_name: false,
+            });
+        }
         Arc::new(XrefText {
             links: links(&rendered, &shown),
             text: rendered.text,

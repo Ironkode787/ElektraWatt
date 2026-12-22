@@ -26,11 +26,12 @@ pub enum FluidDialog {
 pub struct ProposeCard {
     /// The proposal (`Session::propose_fittings`).
     pub proposal: ew_api::tubes::FittingProposal,
-    /// Per group, the fitting chosen: an index into its offers, `None` for none.
+    /// Per row, the part chosen: an index into its offers, `None` for none.
     pub chosen: Vec<Option<usize>>,
-    /// The sentence over the groups: how many ends get a fitting, by group.
+    /// The sentences over the rows: how many ends get a fitting and how many closed ports a plug, by group, and which
+    /// tubes were looked at where not all were.
     pub sentence: String,
-    /// One row per group, in the proposal's order.
+    /// One row per group of open ends, then one per group of closed ports, in the proposal's order.
     pub rows: Vec<ProposeRow>,
     /// The Not proposed part: one line per reason an end gets no fitting, its ports and where it is mended.
     pub not_proposed: Vec<String>,
@@ -39,15 +40,38 @@ pub struct ProposeCard {
 /// One group of Propose fittings…' preview in words.
 #[derive(Clone, PartialEq, Debug)]
 pub struct ProposeRow {
-    /// The ports' thread (`G1/8`).
-    pub thread: String,
-    /// The tube size ("6 mm").
+    /// What the ports take: the thread (`G1/8`), or for a plug the push-in size ("push-in 6 mm").
+    pub port: String,
+    /// The tube size ("6 mm"); "plug" for closed ports.
     pub tube: String,
-    /// How many ends.
+    /// How many ends or closed ports.
     pub ends: usize,
-    /// Each fitting that fits, in its order: its words ("EW-GEN-FIT-6 · straight · G1/8 for 6 mm") and the name of the
-    /// library it comes from (empty for the project's).
-    pub offers: Vec<(String, String)>,
+    /// Whether the row's ports are closed and take a plug.
+    pub plug: bool,
+    /// Each part that fits, in its order.
+    pub offers: Vec<ProposeOffer>,
+}
+
+impl ProposeRow {
+    /// Why the row has no offers, in words.
+    pub fn no_fit(&self) -> &'static str {
+        strings::text(if self.plug {
+            key!("propose-fittings-no-plug")
+        } else {
+            key!("propose-fittings-no-fit")
+        })
+    }
+}
+
+/// One part of a row of Propose fittings…' preview.
+#[derive(Clone, PartialEq, Debug)]
+pub struct ProposeOffer {
+    /// Its words ("EW-GEN-FIT-6 · straight · G1/8 for 6 mm").
+    pub words: String,
+    /// The name of the library it comes from; empty for the project's.
+    pub library: String,
+    /// Its part number.
+    pub number: String,
 }
 
 /// A card that fluid alone opens.
@@ -84,7 +108,7 @@ impl Area<State> {
             // only Close.
             FluidDialog::ProposeFittings(card) => {
                 let title = strings::text(key!("propose-fittings-title")).to_owned();
-                if card.proposal.groups.is_empty() {
+                if card.rows.is_empty() {
                     return small(title, vec![card.sentence.clone()], close());
                 }
                 DialogSpec {
@@ -113,15 +137,13 @@ impl Area<State> {
                 }
                 for (row, chosen) in card.rows.iter().zip(&card.chosen) {
                     let fitting = match chosen.and_then(|i| row.offers.get(i)) {
-                        Some((words, _)) => words.clone(),
-                        None if row.offers.is_empty() => {
-                            strings::text(key!("propose-fittings-no-fit")).to_owned()
-                        }
+                        Some(offer) => offer.words.clone(),
+                        None if row.offers.is_empty() => row.no_fit().to_owned(),
                         None => strings::choice_text("none"),
                     };
                     lines.push(format!(
                         "  group \"{}\" \"{}\" {} \"{}\"",
-                        user(&row.thread),
+                        user(&row.port),
                         user(&row.tube),
                         row.ends,
                         user(&fitting)

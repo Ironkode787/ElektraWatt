@@ -6,6 +6,14 @@
 # same arguments; a message missing here falls back to en-GB. Product and file names, rule IDs, command names, key
 # caps, identifiers and units are not translated.
 
+ports-plugged-with = { $p0 } dicht gezet met { $p1 }.
+ports-plugged-none-fits = { $p0 } dicht gezet. Geen blindstop past in { $p1 }: maak er een in Artikelen, daarna geeft Koppelingen voorstellen… hem aan deze poorten.
+ports-plugged-no-size = { $p0 } dicht gezet. Zijn artikel noemt geen schroefdraad of steekmaat voor deze poorten: geef ze er een in Artikelen.
+ports-first = Poorten { $p0 } van { $p1 }
+ports-first-one = Poort { $p0 } van { $p1 }
+ports-next = poorten { $p0 } van { $p1 }
+ports-next-one = poort { $p0 } van { $p1 }
+ports-and = {" en "}
 error-part-length = “{ $p0 }” is geen lengte: geef millimeters, zoals 45 of 22,5.
 error-part-above-zero = Geef bij { $p0 } een lengte groter dan 0 mm, zoals 32.
 error-part-hole-incomplete = Gat { $p0 } heeft { $p1 } nodig.

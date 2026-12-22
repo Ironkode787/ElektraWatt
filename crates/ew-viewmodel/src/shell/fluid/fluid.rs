@@ -9,8 +9,8 @@
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
 use ew_api::commands::{
-    ClosePort, ClosureKindParam, ClosureParam, Command as _, DrawSlots, FixCommand, OccupancyParam,
-    PositionRow, SetPositions, SetValveOccupancy, ValveStateParam,
+    Command as _, DrawSlots, FixCommand, OccupancyParam, PositionRow, SetPositions, SetValveOccupancy,
+    ValveStateParam,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;
@@ -302,40 +302,57 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// `fluid.plug_ports` (Fluid ▸ Plug ports: no need to right-click one port at a
-    /// time): the open working ports of the selected valves plugged, one undo step; a toast says whose.
-    pub(crate) fn act_fluid_plug_ports(&mut self) -> Outcome {
-        let (fixes, tags) = match self.selected_open_ports() {
-            Ok(found) => found,
-            Err(reason) => return failed(reason, &[]),
+    /// `fluid.plug_ports {valve?, port?, spare?}` (Fluid ▸ Plug ports, a valve's Plug port 2 and Set spare): the open
+    /// working ports of `valve`, else of the selected valves, closed in one step, each with the plug that fits (doc 11
+    /// §8.4 rule 7); `port` names one of them; `spare` also sets the valves spare. A toast says what was closed with
+    /// what.
+    pub(crate) fn act_fluid_plug_ports(&mut self, p: &Map<String, Value>) -> Outcome {
+        let valves = if p.get("valve").is_none_or(Value::is_null) {
+            self.selected_devices()
+        } else {
+            vec![or_return!(self.record_param(p, "valve"))]
         };
+        let port = or_return!(text_param(p, "port"));
+        let spare = p.get("spare").and_then(Value::as_bool).unwrap_or_default();
+        let session = &or_return!(crate::shell::gated(&self.project)).session;
+        let (mut fixes, mut ports) = (Vec::new(), Vec::new());
+        for id in valves {
+            let menu = session.fluid_menu(id);
+            if spare
+                && let Some((module, position, state)) = &menu.own
+                && !["spare", "blank"].contains(&state.as_str())
+            {
+                fixes.push(FixCommand {
+                    cmd: SetValveOccupancy::NAME.to_owned(),
+                    params: json!({ "module": module.to_string(), "position": position,
+                        "occupancy": { "valve": { "state": "spare" } } }),
+                });
+            }
+            ports.extend(
+                (menu.open_ports.iter())
+                    .filter(|(.., name)| port.is_empty() || port == *name)
+                    .map(|(f, idx, _)| (*f, *idx)),
+            );
+        }
+        if fixes.is_empty() && ports.is_empty() {
+            return failed(key!("reason-plug-ports-select"), &[]);
+        }
+        let closes = session.close_ports(&ports);
+        fixes.extend(closes.iter().map(ew_api::plugs::as_fix));
         let out = self.run_commit(&FixAll { fixes });
         if out == Outcome::Done {
-            self.notify(
-                strings::format(key!("toast-ports-plugged"), &[&tags.join(", ")]),
-                true,
-            );
+            self.notify_closed(&closes);
         }
         out
     }
 
-    /// The open working ports of the selected valves as plugs ([`plug_fix`]) and the valves' tags; else why not, in
-    /// words.
-    pub(crate) fn selected_open_ports(&self) -> Result<(Vec<FixCommand>, Vec<String>), Key<'static>> {
+    /// Whether a selected valve has an open working port; else why not, in words.
+    pub(crate) fn selected_open_ports(&self) -> Result<(), Key<'static>> {
         let session = self.project_session().ok_or(key!("reason-no-project"))?;
-        let (mut plugs, mut tags) = (Vec::new(), Vec::new());
-        for id in self.selected_devices() {
-            let open = session.fluid_menu(id).open_ports;
-            if open.is_empty() {
-                continue;
-            }
-            tags.push(session.device_tag(id).unwrap_or_default());
-            plugs.extend(open.iter().map(|(f, idx, _)| plug_fix(*f, *idx)));
-        }
-        if plugs.is_empty() {
-            return Err(key!("reason-plug-ports-select"));
-        }
-        Ok((plugs, tags))
+        (self.selected_devices().into_iter())
+            .any(|id| !session.fluid_menu(id).open_ports.is_empty())
+            .then_some(())
+            .ok_or(key!("reason-plug-ports-select"))
     }
 
     /// The multipin valve terminal the selection is; else the reason in words: select one, or the selected device is
@@ -681,21 +698,5 @@ impl Area<State> {
         // The page change ends the tool now, not after a tool is armed on the new page.
         self.sync_tool_context();
         Ok(true)
-    }
-}
-
-/// The plug of port `idx` of fluid function `function`: a `fluid.port.close` as `command.run` and `check.fix_all` take it.
-pub(crate) fn plug_fix(function: Uuid, idx: u16) -> FixCommand {
-    let close = ClosePort {
-        function: Id::from_uuid(function),
-        idx,
-        closure: Some(ClosureParam {
-            kind: ClosureKindParam::Plug,
-            part: None,
-        }),
-    };
-    FixCommand {
-        cmd: ClosePort::NAME.to_owned(),
-        params: json!(close),
     }
 }

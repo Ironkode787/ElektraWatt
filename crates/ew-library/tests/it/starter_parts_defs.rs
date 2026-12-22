@@ -1688,6 +1688,14 @@ pub(crate) fn defs() -> Vec<Def> {
             "ew.fn.plug-fluid",
         ),
         fluid(
+            "EW-GEN-STP-2",
+            [
+                "Blanking plug for a 6 mm push-in port",
+                "Blindstop voor een steekaansluiting van 6 mm",
+            ],
+            "ew.fn.plug-fluid",
+        ),
+        fluid(
             "EW-GEN-DIS-1",
             ["Distributor block, four outlets", "Verdeelblok, vier uitgangen"],
             "ew.fn.distributor",

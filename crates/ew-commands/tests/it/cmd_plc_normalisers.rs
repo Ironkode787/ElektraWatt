@@ -739,6 +739,7 @@ fn n_fl_1_carries_lines_closures_and_media_to_the_new_valve_and_names_what_goes(
         e.execute(&ClosePort {
             function: body,
             idx,
+            copies: Vec::new(),
             closure: Some(ClosureParam {
                 kind: ClosureKindParam::Plug,
                 part: None,

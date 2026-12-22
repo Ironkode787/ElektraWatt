@@ -85,12 +85,22 @@ fn a_cells_fill_and_the_terminals_add_valve_name_a_valve_alike() {
 fn a_silencer_autoconnects_to_a_free_fluid_port_with_a_fluid_line() {
     let tmp = Tmp::new("fluid-silencer");
     let mut s = tmp.sample_in(Mode::Gui, true, "201");
+    // A spare valve's ports opened: a closed port takes no tube of itself.
+    let closed: Vec<_> = (s.canvas().unwrap().page().tables.cps.iter())
+        .filter(|c| c.closed)
+        .map(|c| (c.function, c.idx))
+        .collect();
+    assert!(!closed.is_empty());
+    for (function, idx) in closed {
+        let open = json!({"function": function.to_string(), "idx": idx});
+        done(&mut s, "command.run", json!({"cmd": "fluid.port.close", "params": open}));
+    }
     let (free, step) = {
         let t = &s.canvas().unwrap().page().tables;
         let free: Vec<(i64, i64)> = t
             .cps
             .iter()
-            .filter(|p| p.fluid && p.connections.is_empty() && p.dir.is_some())
+            .filter(|p| p.fluid && !p.closed && p.connections.is_empty() && p.dir.is_some())
             .map(|p| p.at)
             .collect();
         (free, t.grid.0 / t.grid.1.max(1))

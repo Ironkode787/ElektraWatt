@@ -5,7 +5,9 @@ DRAFT: revision V1.0 is open, not released. Every page of the drawings says “D
 
 This package builds +CAB. Not fitted in it, though on the parts list and in the label files: the devices of +FLD (-103M1, -104B1, -201B1, -201B2, -201B3, -201B4, -201M1, -201M2).
 
-Before it went to the workshop the project was checked: the release check found no error, no warning and no info.
+Before it went to the workshop the project was checked: 2 things stood. An error stops a release; a warning or an info stops nothing.
+  EW-FL-004 info: Spare positions: +CAB-201K1-Q3
+  EW-FL-004 info: Spare positions: +CAB-201K1-Q4
 
 Every wire has its length in the wire list; a cable core has its cable's.
 

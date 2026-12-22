@@ -410,6 +410,7 @@ canvas-valve-used = Set used
 canvas-valve-spare = Set spare
 canvas-valve-blank = Blank position { $p0 }
 canvas-port-plug = Plug port { $p0 }
+canvas-port-open = Open port { $p0 }
 canvas-line-kind = Line kind: { $p0 }
 marker-export-table = Exported the table to { $p0 }
 link-preview-go-none = Click the link or use Page ▸ Follow cross-reference to go there

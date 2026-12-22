@@ -11,13 +11,14 @@ use ew_derive::{
     tube_spec_text,
 };
 use ew_ids::Id;
+use ew_l10n::{List, Text, TextArg};
 use ew_mltext::{LangTag, MlText};
 use ew_model::EndpointKey;
 use ew_schema::{DeviceState, LibCopy, Medium, Part, ReportBlock, ReportKind, SensorPosition, Unit};
 
 use super::conn::{ml_cell, put, words_cell};
 use crate::kind::ReportKindDef;
-use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowSet};
+use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::in_languages;
 
 /// A tube end: its `DT:port`, or "tee" in the reader's language for a junction.
@@ -60,7 +61,8 @@ fn source_text(length: &ew_derive::TubeLength) -> MlText {
 /// The tube list (doc 11 §8.2, FR-FLU-012): one row per physical tube, in `tube_rows` order (natural by tag, ties by
 /// the from end, then ID); row ID the tube. `from` is a valve's working port end, else end a. `size` prints od×id in
 /// millimetres, `length` in metres with its source; `location` prints "from → to" when the tube crosses a location
-/// boundary, empty otherwise; `page` the page of the tube's own connection.
+/// boundary, empty otherwise; `page` the page of the tube's own connection. After the tubes stand the ports without one
+/// ([`tube_notes`]), each note a line across the table.
 #[derive(Clone, Copy, Debug)]
 pub struct TubeList;
 
@@ -101,8 +103,71 @@ impl ReportKindDef for TubeList {
             let row = tube_row(q, &set.columns, r);
             set.rows.push(row);
         }
+        for (i, note) in (0u32..).zip(tube_notes(q)) {
+            let mut cells = vec![Cell::Empty; set.columns.len()];
+            cells[0] = ml_cell(in_languages(&note));
+            set.rows.push(Row {
+                id: RowId(vec![RowKey::Name(super::air::NOTE.to_owned()), RowKey::Index(i)]),
+                kind: RowKind::GroupFooter,
+                cells,
+                links: Vec::new(),
+                sources: Vec::new(),
+            });
+        }
         set
     }
+}
+
+/// The ports the tube list has no tube for, one sentence each (doc 11 §8.4 rule 22): per plug part the ports it closes
+/// ("Closed with plug EW-GEN-STP-2: -201K1-Q3:2, -201K1-Q3:4."), then the ports closed with a plug without a part; the
+/// same of the silencers; then the fittings screwed into a port. A sentence with nothing to name is left out. The
+/// window's Tube table shows them under its rows.
+pub fn tube_notes(q: &Q) -> Vec<Text> {
+    use ew_schema::ClosureKind;
+    // By what closes them: plugs before silencers, a part in natural order before none.
+    type By = (bool, bool, ew_mltext::NaturalKey, String);
+    let mut closed: std::collections::BTreeMap<By, Vec<String>> = std::collections::BTreeMap::new();
+    for p in ew_derive::all_closed_ports(q) {
+        let number = (p.part.as_ref()).map_or_else(String::new, |r| ew_derive::printed_number(q, r));
+        let by = (
+            p.kind == ClosureKind::Silencer,
+            number.is_empty(),
+            ew_mltext::natural_key(&number),
+            number,
+        );
+        closed.entry(by).or_default().push(p.text);
+    }
+    let mut out: Vec<Text> = closed
+        .into_iter()
+        .map(|((silencer, _, _, number), ports)| {
+            let ports = ports.join(", ");
+            match (silencer, number.is_empty()) {
+                (false, false) => text!("tube-note-plug", number, ports),
+                (false, true) => text!("tube-note-plug-no-part", ports),
+                (true, false) => text!("tube-note-silencer", number, ports),
+                (true, true) => text!("tube-note-silencer-no-part", ports),
+            }
+        })
+        .collect();
+    let mounted: Vec<TextArg> = ew_derive::mounted_fittings(q)
+        .into_iter()
+        .map(|(fitting, port)| {
+            text!(
+                "tube-note-mounted-one",
+                short_tag(q, fitting),
+                ew_derive::cp_label(q, port)
+            )
+            .into()
+        })
+        .collect();
+    if !mounted.is_empty() {
+        let between = || Text::bare(", ");
+        out.push(text!(
+            "tube-note-mounted",
+            Text::bare(List::new(mounted, between(), between()))
+        ));
+    }
+    out
 }
 
 fn tube_row(q: &Q, columns: &[ColumnDef], r: &TubeRow) -> Row {

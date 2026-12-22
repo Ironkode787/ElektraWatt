@@ -32,6 +32,10 @@ pub(super) fn cables_table(q: &Q, b: &mut Builder) {
         let Some(cable) = row_entity(&r.id, 0) else {
             continue;
         };
+        // A plugged sensor's cable (doc 11 §8.4 rule 17) is no record of its own: the sensor stands in Devices.
+        if ew_derive::mark_function(q, Id::from_uuid(cable)).is_some() {
+            continue;
+        }
         let texts = ew_reports::csv::row_texts(q, &set, i);
         let part = cell_of(&set, &texts, "part").to_lowercase();
         match row_entity(&r.id, 1) {

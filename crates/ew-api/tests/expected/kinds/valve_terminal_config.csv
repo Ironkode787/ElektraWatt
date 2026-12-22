@@ -2,6 +2,6 @@ row,Slot,Module,Module part,Order code,Position,Valve,Valve part,Solenoids,Addre
 data,,-201K1,EX-VTM-8,,,,,,,,,,201-E2
 data,,-201K1,EX-VTM-8,,1,-201K1-Q1,EW-GEN-VLV-3,14,Q0.0,Clamp,,valve,201-E4
 data,,-201K1,EX-VTM-8,,2,-201K1-Q2,EW-GEN-VLV-3,14,Q0.2,Eject,,valve,201-E6
-data,,-201K1,EX-VTM-8,,3,-201K1-Q3,EW-GEN-VLV-3,14,Q0.4,Spare,,valve,201-E8
-data,,-201K1,EX-VTM-8,,4,-201K1-Q4,EW-GEN-VLV-3,14,Q0.6,Spare,,valve,201-E9
+data,,-201K1,EX-VTM-8,,3,-201K1-Q3,EW-GEN-VLV-3,14,Q0.4,Spare,,"valve, spare",201-E8
+data,,-201K1,EX-VTM-8,,4,-201K1-Q4,EW-GEN-VLV-3,14,Q0.6,Spare,,"valve, spare",201-E9
 data,1,-201K1-K1,EW-GEN-VTI-1,,,,,,,,,,105.1-H0

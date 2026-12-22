@@ -1554,6 +1554,11 @@ impl Session {
             own,
             valve_part: part,
             open_ports,
+            closed_ports: ew_derive::all_closed_ports(&q)
+                .into_iter()
+                .filter(|c| c.device == Some(id))
+                .map(|c| (c.function.as_uuid(), c.idx, c.port))
+                .collect(),
         }
     }
 
@@ -2238,4 +2243,6 @@ pub struct FluidMenu {
     pub valve_part: Option<Uuid>,
     /// The open working ports: (function, CP index, designation).
     pub open_ports: Vec<(Uuid, u16, String)>,
+    /// Its closed ports, in the same form.
+    pub closed_ports: Vec<(Uuid, u16, String)>,
 }

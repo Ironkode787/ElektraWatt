@@ -382,7 +382,14 @@ propose-fittings-sentence = { $p0 ->
        *[other] { $p0 } tube ends get a fitting
     }: { $p1 }.
 propose-fittings-group = { $p0 } × { $p1 } for { $p2 } mm
-propose-fittings-none = Every tube end has its fitting, or its port takes the tube itself.
+propose-fittings-plugs = { $p0 ->
+        [one] 1 closed port gets a plug
+       *[other] { $p0 } closed ports get a plug
+    }: { $p1 }.
+propose-fittings-plug-thread = { $p0 } × plug for a { $p1 } port
+propose-fittings-plug-push-in = { $p0 } × plug for a { $p1 } mm push-in port
+propose-fittings-marked = Only the { $p0 } marked tubes: clear the marks for every tube and every closed port.
+propose-fittings-none = Every tube end has its fitting, or its port takes the tube itself, and every closed port has its plug.
 propose-fittings-none-open = No tube end gets a fitting.
 propose-fittings-not-proposed = Not proposed
 propose-fittings-no-thread = { $p1 }: { $p0 ->
@@ -401,10 +408,17 @@ propose-fittings-screws-in = { $p1 }: { $p0 ->
         [one] it screws into a port itself; draw it on that port, or choose its fitting in the Tube table.
        *[other] they screw into a port themselves; draw each on its port, or choose their fittings in the Tube table.
     }
+propose-fittings-plug-no-size = { $p1 }: { $p0 ->
+        [one] its part names no thread or push-in size for this closed port; give it one in Parts.
+       *[other] their parts name no thread or push-in size for these closed ports; give them one in Parts.
+    }
 propose-fittings-no-fit = no fitting part fits: make one in Parts
-propose-fittings-thread = Thread
-propose-fittings-tube = Tube
-propose-fittings-ends = Ends
+propose-fittings-no-plug = no plug part fits: make one in Parts
+propose-fittings-push-in = push-in { $p0 } mm
+propose-fittings-plug = plug
+propose-fittings-port = Port
+propose-fittings-tube = Tube or plug
+propose-fittings-ends = Number
 propose-fittings-fitting = Fitting
 fitting-offer = { $p0 } · { $p1 } · { $p2 } for { $p3 } mm
 fitting-form-straight = straight

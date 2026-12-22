@@ -491,7 +491,7 @@ fn propose_fittings_sets_every_open_end_in_one_step() {
         panic!("the preview: {:?}", s.dialog());
     };
     assert_eq!(card.sentence, "2 tube ends get a fitting: 2 × G1/8 for 6 mm.");
-    let (words, _) = &card.rows[0].offers[card.chosen[0].expect("a fit")];
+    let words = &card.rows[0].offers[card.chosen[0].expect("a fit")].words;
     assert!(
         words.ends_with("straight \u{b7} G1/8 for 6 mm"),
         "straight first: {words}"
@@ -511,7 +511,7 @@ fn propose_fittings_sets_every_open_end_in_one_step() {
     };
     assert_eq!(
         card.sentence,
-        "Every tube end has its fitting, or its port takes the tube itself."
+        "Every tube end has its fitting, or its port takes the tube itself, and every closed port has its plug."
     );
     // Nothing to apply, so nothing to cancel.
     let spec = ew_viewmodel::dialogs::spec(s.dialog().expect("the preview"), &s);
@@ -545,6 +545,100 @@ fn propose_fittings_sets_every_open_end_in_one_step() {
     done(&mut s, "table.input", json!({"kind": "tubes", "text": number}));
     done(&mut s, "table.commit", json!({"kind": "tubes"}));
     assert_eq!(cells(&s, "fitting_a"), [number]);
+}
+
+/// The one mark a click leaves goes along with the cell cursor: the rows a table's commands act on are the marked ones,
+/// so a mark left behind on the first row sent them there after Enter had walked down the column. Several marked rows
+/// stay marked.
+#[test]
+fn the_mark_of_a_click_goes_with_the_cell_cursor() {
+    let tmp = Tmp::new("tube-mark-follows");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    done(&mut s, "navigator.show", json!({"kind": "tubes"}));
+    done(&mut s, "navigator.table", json!({"kind": "tubes", "on": true}));
+    let keys: Vec<String> = (s.nav(NavKind::Tubes).and_then(|n| n.table()).unwrap().nodes.iter())
+        .map(|n| n.key.clone())
+        .take(4)
+        .collect();
+    let acted = |s: &ShellModel| -> Vec<String> {
+        let nav = s.nav(NavKind::Tubes).unwrap();
+        let table = nav.table().unwrap();
+        (ew_viewmodel::navigators::table::gesture_rows(nav).into_iter())
+            .map(|i| table.nodes[i as usize].key.clone())
+            .collect()
+    };
+    done(&mut s, "navigator.select", json!({"kind": "tubes", "keys": [keys[0]]}));
+    done(&mut s, "table.cell", json!({"kind": "tubes", "column": "length"}));
+    assert_eq!(acted(&s), [keys[0].clone()]);
+    // Typed and Enter: the cursor goes down.
+    done(&mut s, "table.edit", json!({"kind": "tubes"}));
+    done(&mut s, "table.input", json!({"kind": "tubes", "text": "1234"}));
+    done(&mut s, "table.commit", json!({"kind": "tubes", "down": true}));
+    assert_eq!(acted(&s), [keys[1].clone()]);
+    done(&mut s, "table.cell", json!({"kind": "tubes", "step": 1}));
+    assert_eq!(acted(&s), [keys[2].clone()]);
+    let two = json!({"kind": "tubes", "keys": [keys[0], keys[2]]});
+    done(&mut s, "navigator.select", two);
+    done(&mut s, "table.cell", json!({"kind": "tubes", "step": 1}));
+    assert_eq!(acted(&s), [keys[0].clone(), keys[2].clone()], "chosen rows stay");
+    s.shutdown();
+}
+
+/// Doc 11 §8.4 rules 7 to 10 on ports closed before their plug was made: the ports close without a part and the toast
+/// says why; Propose fittings…, with one row marked by a click, takes every closed port, with the plugs that fit first
+/// and a plug of one's own, and sets them in one step; with several tubes marked it takes those alone and says so.
+#[test]
+fn propose_fittings_gives_the_closed_ports_their_plugs() {
+    let tmp = Tmp::new("tube-propose-plugs");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    // The ports of one spare valve, closed as a project made before has them.
+    let ports: Vec<_> = (tables(&s).cps.iter())
+        .filter(|c| c.closed && c.label.contains("-201K1-Q3:"))
+        .map(|c| (c.function, c.idx))
+        .collect();
+    assert_eq!(ports.len(), 2, "both working ports");
+    for (function, idx) in ports {
+        let plug = json!({"function": function.to_string(), "idx": idx, "closure": {"kind": "plug"}});
+        done(&mut s, "command.run", json!({"cmd": "fluid.port.close", "params": plug}));
+    }
+    done(&mut s, "navigator.show", json!({"kind": "tubes"}));
+    let keys: Vec<String> = (s.nav(NavKind::Tubes).and_then(|n| n.table()).unwrap().nodes.iter())
+        .map(|n| n.key.clone())
+        .take(2)
+        .collect();
+    done(&mut s, "navigator.select", json!({"kind": "tubes", "keys": keys}));
+    done(&mut s, "fluid.propose_fittings", json!({}));
+    let Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) = s.dialog() else {
+        panic!("the preview: {:?}", s.dialog());
+    };
+    assert!(card.sentence.contains("Only the 2 marked tubes"), "{}", card.sentence);
+    assert!(card.rows.iter().all(|r| !r.plug));
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "navigator.select", json!({"kind": "tubes", "keys": [keys[0]]}));
+    done(&mut s, "fluid.propose_fittings", json!({}));
+    let Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) = s.dialog() else {
+        panic!("the preview: {:?}", s.dialog());
+    };
+    assert!(
+        (card.sentence).contains("2 closed ports get a plug: 2 × plug for a 6 mm push-in port."),
+        "{}",
+        card.sentence
+    );
+    let at = card.rows.iter().position(|r| r.plug).expect("the plugs' row");
+    assert_eq!(card.rows[at].offers[0].number, "EW-GEN-STP-2");
+    for i in (0..at).map(|i| i + 1) {
+        done(&mut s, "fluid.propose_fittings", json!({"group": i, "part": ""}));
+    }
+    let steps = s.recorded_commands().len();
+    done(&mut s, "fluid.propose_fittings", json!({"apply": true}));
+    assert_eq!(toast(&s), "2 plugs set.");
+    assert_eq!(s.recorded_commands().len(), steps + 1, "one undo step");
+    done(&mut s, "fluid.propose_fittings", json!({}));
+    let Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) = s.dialog() else {
+        panic!("the preview: {:?}", s.dialog());
+    };
+    assert!(card.rows.iter().all(|r| !r.plug), "each has its plug now");
+    s.shutdown();
 }
 
 /// A tube end at a port that takes the tube itself needs no fitting and says so in its Fitting cell, so that nothing

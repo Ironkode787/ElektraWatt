@@ -105,7 +105,7 @@ fn cells_of(s: &Session, kind: &str, include: Option<Uuid>) -> Vec<String> {
         .collect()
 }
 
-fn cells(s: &Session, kind: &str) -> Vec<String> {
+pub(crate) fn cells(s: &Session, kind: &str) -> Vec<String> {
     cells_of(s, kind, None)
 }
 

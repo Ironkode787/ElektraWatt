@@ -458,6 +458,7 @@ fn close(f: Id<Function>, idx: u16, kind: Option<ClosureKindParam>) -> ClosePort
     ClosePort {
         function: f,
         idx,
+        copies: Vec::new(),
         closure: kind.map(|kind| ClosureParam { kind, part: None }),
     }
 }

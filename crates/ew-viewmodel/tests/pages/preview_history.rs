@@ -428,6 +428,7 @@ fn every_origin_opens_the_tab_and_closing_it_cancels() {
     shell.set_layout(closed, 1.0);
     assert!(shell.property_grid().card().is_none(), "closed in the window");
     // Find: a replace card is the find pane's (doc 16-panels §7.6): it opens no tab, and closing a tab does not cancel it.
+    crate::common::type_spare(&mut shell);
     done(&mut shell, "find.open_replace", json!({}));
     done(&mut shell, "find.text", json!({"text": "Spare"}));
     done(&mut shell, "find.replacement", json!({"text": "Reserve"}));

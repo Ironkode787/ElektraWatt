@@ -1182,8 +1182,12 @@ impl Whole {
         }
         let Card { preview, edit, .. } = card;
         let out = self.commit(&edit.command, Kept::Card(preview, None));
-        // Fix all says what it did, with Undo: "29 pins marked not used."
-        if out == Outcome::Done
+        // Ports closed are said with their plug; another Fix all says what it did, with Undo: "29 pins marked not used."
+        let closes = ew_api::plugs::closes_of(&edit.command);
+        if out == Outcome::Done && !closes.is_empty() {
+            self.messages.fix_all = None;
+            self.notify_closed(&closes);
+        } else if out == Outcome::Done
             && edit.command.name == FixAll::NAME
             && let Some((kind, n)) = self.messages.fix_all.take()
         {
@@ -1370,8 +1374,9 @@ fn fix_params(session: &ew_api::Session, fix: &ew_api::checks::QuickFix) -> Valu
         draw.keep = folio.and_then(|f| super::copies::fluid_keep(session, &f));
         return serde_json::json!(draw);
     }
-    // Another fix, or one the reader refuses: the commit refuses it in words.
-    command.params
+    // A plug the rule names no part for takes the one that fits (doc 11 §8.4 rule 7). Another fix, or one the reader
+    // refuses, stays as the rule's: the commit refuses it in words.
+    session.with_plugs(command).params
 }
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowKind, RowS
 /// where its numbers are measured from ("Door, page 904, seen from outside, measured from the bottom-left corner"),
 /// then its holes in their numbers' order (`ew_derive::layout::SurfaceFeatures`): the number, X and Y from the datum
 /// to the 0.1 mm (a whole millimetre without its ".0"), how it is made, its kind and size, and its owners. A surface
-/// without holes is not listed. The Surface column leads the CSV and the XLSX; the page prints the others.
+/// without holes is not listed; the surfaces of several cabinets are named with their cabinet. The Surface column leads the CSV and the XLSX; the page prints the others.
 #[derive(Clone, Copy, Debug)]
 pub struct HoleTable;
 
@@ -50,8 +50,15 @@ impl ReportKindDef for HoleTable {
 
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let mut set = RowSet::new(self.columns());
-        for (surface, folio) in surfaces_in_page_order(q) {
-            surface_rows(q, surface, &folio, &mut set);
+        let surfaces = surfaces_in_page_order(q);
+        // The surfaces of two cabinets have the same words ("Mounting plate"): each then says its cabinet.
+        let cabinets: std::collections::BTreeSet<_> = surfaces
+            .iter()
+            .filter(|(s, _)| !q.get::<SurfaceFeatures>(*s).is_empty())
+            .filter_map(|(s, _)| Some(q.table::<MountingSurface>().get(*s)?.enclosure))
+            .collect();
+        for (surface, folio) in surfaces {
+            surface_rows(q, surface, &folio, cabinets.len() > 1, &mut set);
         }
         set
     }
@@ -75,8 +82,15 @@ pub(super) fn surfaces_in_page_order(q: &Q) -> Vec<(ew_ids::Id<MountingSurface>,
     listed
 }
 
-/// The heading and the hole rows of `surface`, whose first layout page is `folio`.
-fn surface_rows(q: &Q, surface: ew_ids::Id<MountingSurface>, folio: &str, set: &mut RowSet) {
+/// The heading and the hole rows of `surface`, whose first layout page is `folio`; its words name its cabinet where the
+/// table holds the surfaces of several (`with_cabinet`: "-UC2 mounting plate").
+fn surface_rows(
+    q: &Q,
+    surface: ew_ids::Id<MountingSurface>,
+    folio: &str,
+    with_cabinet: bool,
+    set: &mut RowSet,
+) {
     let features = q.get::<SurfaceFeatures>(surface);
     let (Some(s), Some(face)) = (q.table::<MountingSurface>().get(surface), face_of(q, surface)) else {
         return;
@@ -84,7 +98,11 @@ fn surface_rows(q: &Q, surface: ew_ids::Id<MountingSurface>, folio: &str, set: &
     if features.is_empty() {
         return;
     }
-    let word = ew_derive::text::surface_word(&face.kind, face.door, face.doors);
+    let word = if with_cabinet {
+        Text::bare(ew_derive::text::surface_words(q, surface))
+    } else {
+        ew_derive::text::surface_word(&face.kind, face.door, face.doors)
+    };
     let words = |t: &Text| Cell::Text(ew_derive::text::in_languages(t));
     let heading = ew_derive::text::hole_table_heading(
         word.clone(),

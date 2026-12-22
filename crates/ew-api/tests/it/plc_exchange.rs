@@ -798,14 +798,14 @@ fn a_tag_table_comes_back() {
     channel_of(&s, "FEED_15");
 }
 
-/// FR-PLC-050, EW-PRC-002: eight instrument rows with seven DO tags for -104A1 reserve the six spare channels of
-/// -104A1-A2 (Q1.0 and Q1.3 … Q1.7); the DO tag left over and the AI tag, which the station has no module for, are
+/// FR-PLC-050, EW-PRC-002: ten instrument rows with nine DO tags for -104A1 reserve the six spare channels of
+/// -104A1-A2 (Q1.0 and Q1.3 … Q1.7) and the outputs of the two spare valves of -201K1; the DO tag left over and the AI tag, which the station has no module for, are
 /// open items; applying the list again changes nothing.
 #[test]
 fn an_instrument_list_reserves_spare_channels() {
     let mut s = exchange();
     let mut list = String::from("Tag;Description;Signal type;Range;Field location;Preferred station\n");
-    for n in 40..47 {
+    for n in 40..49 {
         list.push_str(&format!("CV-V-{n};Valve {n};DO;;Hall 1;-104A1\n"));
     }
     list.push_str("CV-L-01;Level;AI;4..20 mA;Hall 1;-104A1\n");
@@ -822,7 +822,7 @@ fn an_instrument_list_reserves_spare_channels() {
         .collect();
     assert_eq!(
         notices.iter().filter(|n| n.contains("reserved")).count(),
-        6,
+        8,
         "{notices:?}"
     );
     assert_eq!(
@@ -832,18 +832,18 @@ fn an_instrument_list_reserves_spare_channels() {
     );
 
     let q = s.query();
-    assert_eq!(q.devices().len(), devices + 8, "one placeholder per row");
-    let a2 = device(&s, "-104A1-A2");
+    assert_eq!(q.devices().len(), devices + 10, "one placeholder per row");
+    let (a2, terminal) = (device(&s, "-104A1-A2"), device(&s, "-201K1"));
     let reserved: Vec<_> = q
         .table::<Channel>()
         .iter()
         .filter(|(_, c)| c.state == Some(ChannelState::Reserved))
         .map(|(_, c)| (c.module, c.symbol.as_ref().map(ToString::to_string)))
         .collect();
-    assert_eq!(reserved.len(), 6);
-    assert!(reserved.iter().all(|(m, _)| *m == a2), "{reserved:?}");
+    let of = |module| reserved.iter().filter(|(m, _)| *m == module).count();
+    assert_eq!((of(a2), of(terminal), reserved.len()), (6, 2, 8), "{reserved:?}");
     let symbols: BTreeSet<String> = reserved.into_iter().filter_map(|(_, s)| s).collect();
-    assert_eq!(symbols, (40..46).map(|n| format!("CV_V_{n}")).collect());
+    assert_eq!(symbols, (40..48).map(|n| format!("CV_V_{n}")).collect());
     let placeholder = q
         .devices()
         .iter()
@@ -864,7 +864,7 @@ fn an_instrument_list_reserves_spare_channels() {
                 .english()
         })
         .collect();
-    assert_eq!(tags, ["CV-L-01".to_owned(), "CV-V-46".to_owned()].into());
+    assert_eq!(tags, ["CV-L-01".to_owned(), "CV-V-48".to_owned()].into());
     assert!(
         open[0].message().contains("has no channel: no spare"),
         "{}",

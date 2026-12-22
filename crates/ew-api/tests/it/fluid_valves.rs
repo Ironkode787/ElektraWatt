@@ -201,7 +201,8 @@ fn fl6_a_full_module_refuses_a_valve_and_the_sample_has_no_occupancy_defect() {
     let count = |rule: &str| report.findings.iter().filter(|f| f.rule == rule).count();
     assert_eq!(
         (count("EW-FL-002"), count("EW-FL-004"), count("EW-FL-013")),
-        (0, 0, 0)
+        (0, 2, 0),
+        "its two spare positions are listed"
     );
 }
 
@@ -391,7 +392,7 @@ fn fl10_the_first_working_line_links_the_valve() {
 }
 
 /// FR-FLU-005: the function-text slot of the 5/2 valve falls back to the tracked process tag, so the two used
-/// valves print their cylinder's tag; the spare valves keep their manual text "Spare".
+/// valves print their cylinder's tag; the spare valves say "Spare".
 #[test]
 fn d14_the_used_valves_print_the_process_tag_of_their_field_device() {
     let s = with_process_tags();

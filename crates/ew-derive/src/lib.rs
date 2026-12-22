@@ -74,6 +74,7 @@ mod flow_distance;
 mod fluid;
 mod fluid_fittings;
 mod fluid_media;
+mod fluid_printed;
 mod fluid_rows;
 mod index;
 mod ip;
@@ -214,6 +215,10 @@ pub use fluid_media::{
     Effective, MediumKey, MediumOrigin, MediumTransform, MediumZones, Overruled, TubePropsOf, TubeSource,
     effective_at, idle_regulator, is_regulator, medium_words, node_net, transform_of, unset_regulator,
 };
+pub use fluid_printed::{
+    ClosedPort, PortSize, all_closed_ports, closed_ports, cylinder_sizes, fluid_value, gallery_joined,
+    is_plug_def, is_plug_part, module_lines, mounted_fittings, plug_size, port_size, text_with_value,
+};
 pub use fluid_rows::{
     MediumRows, TubeEnd, TubeLength, TubePlace, TubeRow, TubeRows, ValveTerminalRows, VtSlot, counter_tag,
     cut_allowance, is_blanking_plate, langs, line_kind_text, location_text, medium_kind_text, medium_text,
@@ -237,7 +242,7 @@ pub use pages::{
 pub use part_text::{
     cable_type_text, coil_voltage, main_part, manufacturer_copy, manufacturer_name, part_confidence,
     part_contacts, part_data_text, part_name, part_values, printed_number, printed_part, tech_data_text,
-    tech_value,
+    tech_data_with_value, tech_value,
 };
 pub use pattern::{PatternError, expand_pattern};
 pub use plc::{
@@ -275,10 +280,10 @@ pub use settings::{
 // Actuators and their cylinder sensors (doc 11 §3.4).
 pub use sensors::{
     ActuatorRow, ActuatorRows, DrivenBy, FreeInput, MarkPlace, Mount, Mounts, SensorCell, SensorInput,
-    SensorMounts, SensorWay, auto_function_text, channel_address_text, driving_station, driving_valves,
-    electrical_function, electrical_place, field_location, free_inputs, held_by, input_rep, input_words,
-    is_actuator, is_actuator_def, mark_function, mount_of, mountable, part_mountable, position_rank,
-    rep_place_text, round_free, sensor_input, sensor_mark_place, sensors_of,
+    SensorMounts, SensorWay, auto_function_text, channel_address_text, connecting_cables, driving_station,
+    driving_valves, electrical_function, electrical_place, field_location, free_inputs, held_by, input_rep,
+    input_words, is_actuator, is_actuator_def, mark_function, mount_of, mountable, part_mountable,
+    position_rank, rep_place_text, round_free, sensor_input, sensor_mark_place, sensors_of, socket_text,
 };
 pub use signal_way::{WayStation, signal_ways, ways_of};
 pub use stitch::{EdgeKind, IpInfo, Level, PairMode, ShortSource, StitchGraph, StitchGraphQ};

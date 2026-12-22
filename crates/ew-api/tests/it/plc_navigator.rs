@@ -119,7 +119,8 @@ fn the_tree_levels_and_badges() {
 }
 
 /// PG4: each facet on the sample, then after the edit that sets it. FR-PLC-021: `spare` shows the spare channels,
-/// those of the two cards and of the valve terminal's input module without a target; `unplaced` those drawn on no
+/// those of the two cards and of the valve terminal's input module without a target, and the outputs of its spare valves;
+/// `unplaced` those drawn on no
 /// page.
 #[test]
 fn each_facet_on_the_sample() {
@@ -128,6 +129,10 @@ fn each_facet_on_the_sample() {
     let spare = with(&t, "spare", "");
     assert!(!spare.is_empty(), "FR-PLC-021");
     for n in &spare {
+        if cell(&t, n, "module") == "-201K1" {
+            assert!(cell(&t, n, "target").contains("-201K1-Q"), "a spare valve's output");
+            continue;
+        }
         assert!(cell(&t, n, "target").is_empty(), "a spare channel has no target");
         assert!(
             ["-104A1-A1", "-104A1-A2", "-201K1-K1"].contains(&cell(&t, n, "module")),

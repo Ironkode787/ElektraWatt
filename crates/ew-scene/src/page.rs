@@ -426,6 +426,50 @@ pub struct PlugNoteView {
     pub text: String,
 }
 
+/// A closed fluid port as the page draws it (doc 11 §8.4 rule 6): the plug's bars, or the silencer's box, on a stub that
+/// goes out of the port. Derived, never stored.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ClosedPortView {
+    /// The representation that draws the port (the mark's entity).
+    pub rep: Id<Representation>,
+    /// The port's point on the page.
+    pub at: Pt2,
+    /// The direction out of the port, a unit step per axis.
+    pub out: (i64, i64),
+    /// Whether a silencer closes it, else a plug.
+    pub silencer: bool,
+}
+
+impl ClosedPortView {
+    /// The mark's strokes on a page of `grid`, at half the size of the starter's plug and silencer (grid steps of a
+    /// sixteenth): the stub of half a step, then across it a plug's two bars, or a silencer's box with its two lines.
+    /// Each with whether it is drawn with the thin pen.
+    pub(crate) fn strokes(&self, grid: Grid) -> Vec<(bool, Vec<Pt2>)> {
+        let step = i64::try_from(i128::from(grid.num()) / i128::from(grid.den().max(1))).unwrap_or(0);
+        let (ox, oy) = self.out;
+        // The point `along` sixteenths of a step out of the port and `across` sixteenths beside that way.
+        let p = |along: i64, across: i64| {
+            let of = |n: i64| step.saturating_mul(n) / 16;
+            Pt2::new(
+                Nm(self.at.x.0.saturating_add(of(ox * along - oy * across))),
+                Nm(self.at.y.0.saturating_add(of(oy * along + ox * across))),
+            )
+        };
+        let bar = |along: i64, half: i64| vec![p(along, -half), p(along, half)];
+        let mut out = vec![(false, vec![p(0, 0), p(8, 0)])];
+        if self.silencer {
+            let corners = vec![p(8, -6), p(8, 6), p(26, 6), p(26, -6), p(8, -6)];
+            out.push((false, corners));
+            out.push((true, bar(14, 6)));
+            out.push((true, bar(20, 6)));
+        } else {
+            out.push((false, bar(8, 6)));
+            out.push((true, bar(11, 4)));
+        }
+        out
+    }
+}
+
 /// The cells of one valve terminal's box drawn as its positions (`BoxSpec.slots`): the sub-base along the bottom with
 /// its galleries and each cell's number in it, the supply end on the left, and per cell what it holds.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -537,6 +581,8 @@ pub struct PageView {
     /// The texts beside the pins of the multipin valve terminals' plugs on this page, drawn in
     /// [`Layer::Symbols`] after the valve cells.
     pub plug_notes: Vec<PlugNoteView>,
+    /// The closed ports of this page, drawn in [`Layer::Symbols`] after the plug notes.
+    pub closed_ports: Vec<ClosedPortView>,
     /// The connection points of this page that a link of the export points at (a PLC overview row links to
     /// its coil, doc 10 §5): each gets a named destination ([`Destination::Cp`]) at its drawn position, else
     /// at its representation's position (a CP the symbol does not draw, such as the internal coil 14).

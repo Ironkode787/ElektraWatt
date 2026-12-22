@@ -283,6 +283,15 @@ impl Frame {
         self.notes.push(Note::new(key, text).offering([undo]));
     }
 
+    /// Says which ports `closes` closed and with which plug (doc 11 §8.4 rules 7 and 8), with Undo.
+    pub(super) fn notify_closed(&mut self, closes: &[ew_api::commands::ClosePort]) {
+        let words = (self.project_session().map(|s| s.closed_words(closes))).unwrap_or_default();
+        if !words.is_empty() {
+            let words: Vec<String> = words.iter().map(strings::render).collect();
+            self.notify(words.join(" "), true);
+        }
+    }
+
     /// Shows `text` as a toast: what a command did that the page does not show by itself (a new strip, the
     /// wires a placement drew); `undo` offers Undo. The toasts of these callers share the key `edit`, so a
     /// newer one replaces an older one on screen; every one enters the notifications log.

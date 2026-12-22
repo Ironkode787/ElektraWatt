@@ -4,13 +4,14 @@
 //! `device_list`: the device list (FR-REP-008).
 
 use ew_derive::{
-    DevicePartLines, DeviceTag, LineSource, MainRep, PageRef, Q, RepAnchorCell, StructureOf, tech_data_text,
+    DevicePartLines, DeviceTag, LineSource, MainRep, PageRef, Q, RepAnchorCell, StructureOf,
+    tech_data_with_value,
 };
 use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
 use ew_schema::{Device, ReportBlock, ReportKind};
 
-use super::conn::{is_listed_device, put, text_cell};
+use super::conn::{is_listed_device, ml_cell, put};
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, LinkRef, LinkTarget, Row, RowId, RowSet};
 
@@ -25,7 +26,7 @@ use crate::rowset::{Cell, CellType, ColumnDef, LinkRef, LinkTarget, Row, RowId, 
 /// - `parts`: the part numbers of the device's own part uses (`LineSource::Device` lines and a placed strip's end-bracket
 ///   line, `LineSource::GroupAccessory`, which is one of its part uses; no strip accessory, bridge, configuration or
 ///   carrier line), each once, in line order, joined by ", "; of a lead without a part the device it comes with.
-/// - `tech_data`: the technical-data text (`ew_derive::tech_data_text`).
+/// - `tech_data`: a fluid device's value and the technical data (`ew_derive::tech_data_with_value`).
 /// - `location`: the location designation, as `structure_overview` prints it.
 /// - `main_rep`: the frame cell of the device's main representation (`MainRep`, `RepAnchorCell`), empty when the
 ///   device has none.
@@ -89,7 +90,7 @@ impl ReportKindDef for DeviceList {
                 &columns,
                 &mut cells,
                 "tech_data",
-                text_cell(tech_data_text(q, id)),
+                ml_cell(tech_data_with_value(q, id)),
             );
             let location = q
                 .get::<StructureOf>(id)

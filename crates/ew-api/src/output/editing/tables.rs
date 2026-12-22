@@ -418,6 +418,11 @@ pub struct TableCp {
     /// Whether it is a fluid port (a pneumatic, vacuum or hydraulic CP): autoconnect joins a fluid port to a fluid port
     /// only.
     pub fluid: bool,
+    /// Whether it is a fluid port that something closes (a plug, a silencer; doc 11 §8.4 rule 6): it is no open end, and
+    /// autoconnect joins nothing to it.
+    pub closed: bool,
+    /// Whether it is a fluid port that a gallery of its valve terminal joins to others (doc 11 §5.2): it is no open end.
+    pub gallery: bool,
     /// Its side of EW-FL-012 (a valve's working or exhaust port): autoconnect never joins two sides that conflict.
     pub valve_port: Option<ew_derive::ValvePort>,
     /// The printed PLC address of the channel bound to it (`ew_derive::PlcAddressText`'s pins); `None`
@@ -732,6 +737,7 @@ impl PageTables {
         let partition = q.get::<PotentialPartition>(());
         let bound = q.get::<ew_derive::ChannelsByCp>(());
         let mut cps = Vec::new();
+        let mut closed: BTreeMap<Id<Function>, Vec<u16>> = BTreeMap::new();
         for (function, idx) in cp_candidates(q, page_id) {
             let Some(at) = cp_point(q, function, idx, page_id) else {
                 continue;
@@ -778,6 +784,16 @@ impl PageTables {
                     .iter()
                     .find(|c| c.idx == idx)
                     .is_some_and(|c| ew_derive::is_fluid(&c.discipline)),
+                closed: closed
+                    .entry(function)
+                    .or_insert_with(|| {
+                        ew_derive::closed_ports(q, function)
+                            .iter()
+                            .map(|p| p.idx)
+                            .collect()
+                    })
+                    .contains(&idx),
+                gallery: ew_derive::gallery_joined(q, function, idx),
                 valve_port: q
                     .functions()
                     .get(function)

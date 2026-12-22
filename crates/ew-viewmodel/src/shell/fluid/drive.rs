@@ -580,11 +580,15 @@ impl Area<State> {
             return self.show_drive(drive, true);
         }
         let Card { preview, edit, .. } = card;
+        let closes = (self.project_session().zip(preview.result.as_ref().ok()))
+            .map(|(s, p)| s.closed_by(p))
+            .unwrap_or_default();
         let out = self.commit(&edit.command, Kept::Card(preview, None));
         if out != Outcome::Done {
             return out;
         }
         self.state_mut().drive = Some(drive.cmd.clone());
+        self.notify_closed(&closes);
         let said = self.tools.commit_notices.join(" ");
         if !said.is_empty() {
             self.notify(said, true);

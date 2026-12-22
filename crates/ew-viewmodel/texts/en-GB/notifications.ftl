@@ -404,7 +404,6 @@ toast-sensors-plugged = Plugged: { $p0 }.
 toast-sensors-unmounted = { $p0 } stays, wired: mounted on no actuator now.
 toast-zoom-way-back = Zoomed far in: { $p0 }, or Fit page at the page's lower right, shows the whole page again.
 toast-plug-draw = Click where the plug of { $p0 } goes on page { $p1 }.
-toast-ports-plugged = Plugged the open working ports of { $p0 }.
 
 # The words say what to do.
 toast-bind-off-card = { $p0 } is not on the module { $p1 }: wire { $p0 } to a pin of { $p1 } first; the channel binds the module's pin.
@@ -761,6 +760,10 @@ toast-estimates = { $p0 ->
         [0] no tube takes one
         [one] 1 tube takes one
        *[other] { $p1 } tubes take one
+    }.
+toast-plugs-set = { $p0 ->
+        [one] 1 plug set
+       *[other] { $p0 } plugs set
     }.
 toast-fittings-set = { $p0 ->
         [one] 1 fitting set

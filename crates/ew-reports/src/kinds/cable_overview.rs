@@ -19,7 +19,9 @@ use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, Row, RowId, RowKey
 ///
 /// A heading "Cable overview", one row per cable in natural order of its tag (type, a lead without a part the device it
 /// comes with, the count of its cores without the shield ("4 ×") and the cross-section they all have, ends A and B,
-/// length), then for each cable a heading with its tag and part and one row per core.
+/// length), one row per plugged sensor in natural order of its tag (doc 11 §8.4 rule 17: no cable tag, the connecting
+/// cable its part names, from the sensor to its socket; it has no core rows), then for each cable a heading with its
+/// tag and part and one row per core.
 ///
 /// The ends of a cable are the devices at the From and To ends of its cores (doc 08 §7.7, a terminal
 /// standing for its strip) and the external points there by where they come from ("+Supply / -X0"), and of a bus
@@ -76,8 +78,9 @@ impl ReportKindDef for CableOverview {
             .collect();
         cables.sort();
 
+        let plugged = plugged_rows(q);
         let mut set = RowSet::new(columns);
-        if cables.is_empty() {
+        if cables.is_empty() && plugged.is_empty() {
             return set;
         }
         set.rows.push(heading(
@@ -91,6 +94,7 @@ impl ReportKindDef for CableOverview {
         for ((_, cable), ends) in cables.iter().zip(&ends) {
             set.rows.push(cable_row(q, *cable, ends, &by_core));
         }
+        set.rows.extend(plugged);
         for (_, cable) in &cables {
             let tag = short_tag(q, *cable);
             let part = part_number(q, *cable);
@@ -124,6 +128,50 @@ impl ReportKindDef for CableOverview {
         }
         set
     }
+}
+
+/// The rows of the sensors plugged into an input, in natural order of their tags: each stands for the cable it is plugged
+/// in with, which has no device of its own.
+fn plugged_rows(q: &Q) -> Vec<Row> {
+    let mut sensors: Vec<(NaturalKey, Id<Device>, String)> = (q.devices().ids())
+        .filter(|d| ew_derive::mark_function(q, *d).is_some())
+        .filter_map(|d| {
+            let input = ew_derive::sensor_input(q, d)?;
+            (input.way == ew_derive::SensorWay::Plugged).then(|| {
+                (
+                    natural_key(&short_tag(q, d)),
+                    d,
+                    ew_derive::socket_text(q, input.channel),
+                )
+            })
+        })
+        .collect();
+    sensors.sort();
+    sensors
+        .into_iter()
+        .map(|(_, sensor, socket)| {
+            let cables = ew_derive::connecting_cables(q, sensor);
+            let mut r = Row::data(
+                RowId::entity(sensor),
+                vec![
+                    Cell::Empty,
+                    if cables.is_empty() {
+                        words_cell(&text!("cell-plugged-no-cable"))
+                    } else {
+                        Cell::ident(&cables.join(", "))
+                    },
+                    Cell::Empty,
+                    Cell::Empty,
+                    Cell::Empty,
+                    text_cell(short_tag(q, sensor)),
+                    text_cell(socket),
+                    Cell::Empty,
+                ],
+            );
+            r.sources = vec![sensor.cast()];
+            r
+        })
+        .collect()
 }
 
 /// A heading row of `width` cells, `text` in the first.

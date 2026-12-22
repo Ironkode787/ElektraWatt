@@ -40,7 +40,7 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
 use crate::{count_key, key};
-use ew_api::commands::{Command as _, FixAll, SetValveOccupancy, Unlock};
+use ew_api::commands::{ClosePort, Command as _, SetValveOccupancy, Unlock};
 
 /// How far beyond a symbol's body a cross-reference of its own prints (nm): a contact's reference to its coil and an
 /// interruption point's to its partner stand beside it.
@@ -1455,24 +1455,21 @@ impl Whole {
             if state == "blank" {
                 add(out, *module, *position);
             } else {
-                let spare = json!({ "valve": { "state": "spare" } });
-                let used = json!({ "valve": { "state": "used" } });
-                let (word, change, icon) = if state == "spare" {
-                    (key!("canvas-valve-used"), used, "circle-check")
+                // A valve set spare has its open working ports plugged in the same step, so it asks for nothing.
+                let (word, action, run, icon) = if state == "spare" {
+                    let used = occupancy(*module, *position, &json!({ "valve": { "state": "used" } }));
+                    (key!("canvas-valve-used"), "command.run", used, "circle-check")
                 } else {
-                    (key!("canvas-valve-spare"), spare, "circle-dot")
+                    let spare = json!({ "valve": device.to_string(), "spare": true });
+                    (
+                        key!("canvas-valve-spare"),
+                        "fluid.plug_ports",
+                        spare,
+                        "circle-dot",
+                    )
                 };
-                let mut run = occupancy(*module, *position, &change);
-                // A valve set spare has its open working ports plugged in the same step, so it asks for nothing (the
-                // a rack run set two valves spare to quiet their open ports and they still warned).
-                if state != "spare" && !menu.open_ports.is_empty() {
-                    let fixes: Vec<Value> = std::iter::once(run)
-                        .chain(menu.open_ports.iter().map(|(f, idx, _)| plug_run(*f, *idx)))
-                        .collect();
-                    run = json!({ "cmd": FixAll::NAME, "params": { "fixes": fixes } });
-                }
                 out.extend(
-                    self.aimed("command.run", run, strings::text(word).to_owned())
+                    self.aimed(action, run, strings::text(word).to_owned())
                         .map(|mut i| {
                             i.icon = Some(icon);
                             i
@@ -1492,15 +1489,22 @@ impl Whole {
                 );
             }
         }
-        for (function, idx, designation) in &menu.open_ports {
-            let label = strings::format(key!("canvas-port-plug"), &[designation]);
-            out.extend(
-                self.aimed("command.run", plug_run(*function, *idx), label)
-                    .map(|mut i| {
-                        i.icon = Some("plug");
-                        i
-                    }),
-            );
+        for (.., port) in &menu.open_ports {
+            let label = strings::format(key!("canvas-port-plug"), &[port]);
+            let plug = json!({ "valve": device.to_string(), "port": port });
+            out.extend(self.aimed("fluid.plug_ports", plug, label).map(|mut i| {
+                i.icon = Some("plug");
+                i
+            }));
+        }
+        for (function, idx, port) in &menu.closed_ports {
+            let label = strings::format(key!("canvas-port-open"), &[port]);
+            let open =
+                json!({ "cmd": ClosePort::NAME, "params": { "function": function.to_string(), "idx": idx } });
+            out.extend(self.aimed("command.run", open, label).map(|mut i| {
+                i.icon = Some("circle-dot");
+                i
+            }));
         }
         // A cylinder sensor's input entries by its way, on its mark, its electrical symbol and its rows (doc 11 §3.4).
         if let Some(facts) = session.sensor_facts(device) {
@@ -2047,10 +2051,4 @@ fn structure_row_place(node: &NavNode) -> StructurePlace {
             .iter()
             .any(|s| s.starts_with("unassigned:")),
     }
-}
-
-/// The plug of port `idx` of fluid function `function` as the parameters of `command.run`.
-fn plug_run(function: Uuid, idx: u16) -> Value {
-    let plug = super::fluid::fluid::plug_fix(function, idx);
-    json!({ "cmd": plug.cmd, "params": plug.params })
 }

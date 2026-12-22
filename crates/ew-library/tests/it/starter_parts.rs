@@ -103,7 +103,9 @@ const VERSION: &str = "0.1.0";
 /// take (doc 07 §5.14.2); the 5/3 valve for a valve terminal EW-GEN-VLV-53 has the 5/2's size on its rail (a 5/3 put in
 /// a 5/2's place overlapped its neighbours in the layout).
 /// 0.31.0 since the white 0.75 mm² wire EW-GEN-WIRE-0.75-WH was added: the 0 V side of the colour profile "DBU/WH 24 V".
-const LIBRARY_VERSION: &str = "0.31.0";
+/// 0.32.0 since the blanking plug EW-GEN-STP-1 says its thread and the push-in plug EW-GEN-STP-2 was added (closing a
+/// port takes the plug that fits it, doc 11 §8.4).
+const LIBRARY_VERSION: &str = "0.32.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -120,7 +122,7 @@ const PART_VERSION: &str = "0.1.1";
 /// their description (0.28.0); the valve terminals with a bus node since they take modules, EW-GEN-VTM-2 since it is
 /// made in a range, and EW-GEN-VTP-1 since its Dutch description says "ventielposities" (0.29.0); the solenoid valves
 /// since their coil's voltage is their pneumatic section's and the stand-alone ones' coil pins have a clamp, the 5/3 for
-/// a valve terminal also since it has its size (0.30.0).
+/// a valve terminal also since it has its size (0.30.0); the blanking plug since it says its thread (0.32.0).
 const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SEL-1", "0.1.3"),
     ("EW-GEN-EP-1", "0.1.2"),
@@ -165,6 +167,7 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-CBL-25", "0.1.3"),
     ("EW-GEN-CBL-6", "0.1.2"),
     ("EW-GEN-SIL-1", "0.1.3"),
+    ("EW-GEN-STP-1", "0.1.2"),
     ("EW-GEN-VLV-3", "0.1.4"),
     ("EW-GEN-AIR-1", "0.1.3"),
     ("EW-GEN-EST-6", "0.1.3"),
@@ -475,7 +478,8 @@ fn fluid_data(number: &str) -> Option<Value> {
             let ports = ["1", "2"].map(|d| json!({"designation": d, "push_in_od": mm("6")}));
             json!({ "ports": ports })
         }
-        "EW-GEN-SIL-1" => json!({"ports": threads(&["1"], "G1/8")}),
+        "EW-GEN-SIL-1" | "EW-GEN-STP-1" => json!({"ports": threads(&["1"], "G1/8")}),
+        "EW-GEN-STP-2" => json!({"ports": [{"designation": "1", "push_in_od": mm("6")}]}),
         _ => return None,
     })
 }

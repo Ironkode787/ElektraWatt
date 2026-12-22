@@ -23,6 +23,7 @@
 //! | 12 | `wire_numbering` | A transaction that changed the wiring or brought a wire to another page stores each wire's number on its carrier (doc 08 §5.3): a wire keeps its number through edits, a cut keeps it on the From part, a join keeps a number of one's own else the lower, a wire that arrives keeps its counter where free, and a new wire takes one above the highest counter of its page |
 //! | 12a⁰ | `tube_values` | N-FL-7: a tube's own values (its typed length, its tube, its line kind, a number of one's own, the fittings at its ends) follow the tube over its lines, from the tubes before and after: a value changed on one line is the tube's, a line that goes leaves them to the lines that stay, a joined tube has the sum of typed lengths only, a cut one none; what goes is said (doc 11 §4.2) |
 //! | 12a | `tube_tags` | N-FL-5: under the line-tag scheme `page_counter`, a fluid line of the transaction without a counter, or with one another fluid line of its page holds, gets the lowest free counter of its page; without a scheme a new fluid line has none (doc 11 §4.2) |
+//! | 12b | `port_opening` | N-FL-8: a fluid line of the transaction takes the plug or silencer off each closed port it joins, with a notice (doc 11 §8.4 rule 11) |
 //! | 13 | `solenoid_binding` | N2: a valve added to or moved within a module whose part has a solenoid-position map, or a new channel of such a module, binds the declared coil to the channel the map assigns when both are free (doc 10 §3.3, FR-PLC-051) |
 //! | 14 | `module_pin_binding` | N3: a new unbound channel of a module whose part has a channel → pin map binds the module pin (doc 10 §3.3) |
 //! | 14a | `bus_ports` | N5: a device that is new or whose bus part (the first part use with a `bus` section with ports) changed, or a bus-port function new to or moved onto a device with a bus part, gives the part's uncarried ports to the device's port-less bus-port functions in list and ID order: address `not_applicable` for a passive port, else `tbd`, no nets; it never rewrites a port, and a carried port that disagrees with the part gives a notice |
@@ -66,6 +67,7 @@ pub(crate) mod part_functions;
 pub(crate) mod part_numbers;
 mod part_placements;
 pub(crate) mod plc_aspects;
+mod port_opening;
 mod revision_ensure_open;
 mod sensor_marks;
 mod solenoid_binding;
@@ -99,6 +101,7 @@ pub use part_functions::{PartFunctions, drawing_symbol, entry_for};
 pub use part_numbers::PartNumbers;
 pub use part_placements::PartPlacements;
 pub use plc_aspects::PlcAspects;
+pub use port_opening::PortOpening;
 pub use revision_ensure_open::RevisionEnsureOpen;
 pub use sensor_marks::SensorMarks;
 pub use solenoid_binding::SolenoidBinding;
@@ -149,6 +152,7 @@ pub fn registry() -> Vec<Box<dyn Normaliser>> {
         Box::new(WireNumbering),
         Box::new(TubeValues),
         Box::new(TubeTags),
+        Box::new(PortOpening),
         Box::new(SolenoidBinding),
         Box::new(ModulePinBinding),
         Box::new(BusPorts),

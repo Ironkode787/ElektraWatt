@@ -10,7 +10,8 @@
 
 use std::collections::BTreeSet;
 
-use ew_commands::commands::{KindName, SetFields, SetManyFields};
+use ew_commands::commands::{FixAll, FixCommand, KindName, SetFields, SetManyFields};
+use ew_commands::{AnyCommand, Command as _};
 use ew_derive::{fits, fitting_order};
 use ew_ids::{Id, Uuid};
 use ew_mltext::natural_cmp;
@@ -20,6 +21,7 @@ use serde_json::{Value, json};
 pub use ew_derive::{FittingFrom, NotProposed};
 
 use crate::Session;
+use crate::plugs::PlugOffer;
 
 /// One tube part the Tube tool's list and Fluid settings…' Default tube offer (doc 11 §2.4 rule 2).
 #[derive(Clone, PartialEq, Debug)]
@@ -96,21 +98,65 @@ pub struct FittingGroup {
     pub offers: Vec<FittingOffer>,
 }
 
-/// Propose fittings…' preview (doc 11 §2.4 rule 8): the open ends by group, smaller tubes first, and the ends listed
-/// instead, each with its reason.
+/// The closed ports of one size without a part in Propose fittings…' preview (doc 11 §8.4 rule 9), with the plugs that
+/// fit them, the winner first.
+#[derive(Clone, PartialEq, Debug)]
+pub struct PlugGroup {
+    /// What the ports take.
+    pub size: ew_derive::PortSize,
+    /// The ports.
+    pub ports: Vec<(Uuid, u16)>,
+    /// The plugs that fit, in their order; empty where none does.
+    pub offers: Vec<PlugOffer>,
+}
+
+/// Propose fittings…' preview (doc 11 §2.4 rule 8): the open ends by group, smaller tubes first, the closed ports without
+/// a part by size, and the ends listed instead, each with its reason.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct FittingProposal {
     /// The groups.
     pub groups: Vec<FittingGroup>,
+    /// The groups of closed ports, threads before push-in ports; empty for a proposal of some tubes.
+    pub plugs: Vec<PlugGroup>,
+    /// The closed ports without a part whose own part names no size for them, as `DT:port`.
+    pub unsized_plugs: Vec<String>,
     /// The ends listed, not guessed: the port as `DT:port` and why.
     pub listed: Vec<(String, NotProposed)>,
 }
 
 impl FittingProposal {
-    /// The `fields.set_many` of Apply: on every end of each group, the fitting `chosen` names for it (an index into
-    /// its offers; `None` for a group left without), each on its line's end, with the library documents they bring;
-    /// `None` when it sets nothing.
-    pub fn command(&self, chosen: &[Option<usize>]) -> Option<SetManyFields> {
+    /// The one command of Apply: on every end of each group, then on every port of each group of closed ports, the part
+    /// `chosen` names for it (an index into its offers; `None` for a group left without), with the library documents
+    /// they bring: a `fields.set_many`, with plugs in a `check.fix_all` that holds their `fluid.port.close` too; `None`
+    /// when it sets nothing.
+    pub fn command(&self, chosen: &[Option<usize>]) -> Option<AnyCommand> {
+        let fittings = self.set_fittings(chosen);
+        let mut fixes: Vec<FixCommand> = Vec::new();
+        for (group, choice) in self.plugs.iter().zip(chosen.iter().skip(self.groups.len())) {
+            let Some(offer) = choice.and_then(|i| group.offers.get(i)) else {
+                continue;
+            };
+            for (function, idx) in &group.ports {
+                fixes.push(crate::plugs::as_fix(&offer.closes(*function, *idx)));
+            }
+        }
+        if fixes.is_empty() {
+            return fittings.map(|f| AnyCommand::named::<SetManyFields>(json!(f)));
+        }
+        if let Some(f) = fittings {
+            fixes.insert(
+                0,
+                FixCommand {
+                    cmd: SetManyFields::NAME.to_owned(),
+                    params: json!(f),
+                },
+            );
+        }
+        Some(AnyCommand::named::<FixAll>(json!(FixAll { fixes })))
+    }
+
+    /// The fittings of [`Self::command`].
+    fn set_fittings(&self, chosen: &[Option<usize>]) -> Option<SetManyFields> {
         let mut edits = Vec::new();
         let mut copies = Vec::new();
         let mut seen = BTreeSet::new();
@@ -144,6 +190,16 @@ impl FittingProposal {
             .zip(chosen)
             .filter(|(g, c)| c.is_some_and(|i| i < g.offers.len()))
             .map(|(g, _)| g.ends.len())
+            .sum()
+    }
+
+    /// The closed ports Apply gives a plug with `chosen`.
+    pub fn plugs_set(&self, chosen: &[Option<usize>]) -> usize {
+        self.plugs
+            .iter()
+            .zip(chosen.iter().skip(self.groups.len()))
+            .filter(|(g, c)| c.is_some_and(|i| i < g.offers.len()))
+            .map(|(g, _)| g.ports.len())
             .sum()
     }
 }
@@ -228,6 +284,15 @@ impl Session {
             .collect()
     }
 
+    /// Where an offered part comes from.
+    pub(crate) fn fitting_from(&self, o: &crate::output::LayoutPartOffer) -> FittingFrom {
+        match self.lives_in(o.library) {
+            _ if o.copies.is_empty() => FittingFrom::Project,
+            crate::parts::Lives::Mine => FittingFrom::Mine,
+            _ => FittingFrom::Library,
+        }
+    }
+
     /// Every fitting part offered: the project's, then My parts' and the installed libraries' that it does not hold.
     fn fitting_parts(&self) -> Vec<FittingOffer> {
         self.layout_part_offers("fitting")
@@ -235,11 +300,7 @@ impl Session {
             .filter_map(|o| {
                 let f = o.sections.fluid.as_ref()?.fitting.as_ref()?;
                 let held = o.copies.is_empty();
-                let from = match self.lives_in(o.library) {
-                    _ if held => FittingFrom::Project,
-                    crate::parts::Lives::Mine => FittingFrom::Mine,
-                    _ => FittingFrom::Library,
-                };
+                let from = self.fitting_from(&o);
                 Some(FittingOffer {
                     part: o.part,
                     number: o.number,
@@ -299,7 +360,7 @@ impl Session {
 
     /// Propose fittings… on the tubes `tubes` (every tube where empty; doc 11 §2.4 rule 8): the open ends grouped by
     /// thread (without case) and tube size, smaller tubes first, each group with the parts that fit, and the ends
-    /// listed instead.
+    /// listed instead; on every tube, the closed ports without a part too (§8.4 rule 9).
     pub fn propose_fittings(&self, tubes: &[Uuid]) -> FittingProposal {
         let q = self.query();
         let tubes: Vec<Id<ew_schema::Connection>> = tubes.iter().map(|t| Id::from_uuid(*t)).collect();
@@ -322,8 +383,32 @@ impl Session {
             }
         }
         groups.sort_by(|a, b| a.od.cmp(&b.od).then_with(|| natural_cmp(&a.thread, &b.thread)));
+        let (mut plugs, mut unsized_plugs): (Vec<PlugGroup>, Vec<String>) = (Vec::new(), Vec::new());
+        if tubes.is_empty() {
+            let bare = (ew_derive::all_closed_ports(&q).into_iter())
+                .filter(|p| p.part.is_none() && p.kind != ew_schema::ClosureKind::Silencer);
+            let offers = self.plug_offers();
+            for p in bare {
+                let Some(size) = ew_derive::port_size(&q, p.function, &p.port) else {
+                    unsized_plugs.push(p.text);
+                    continue;
+                };
+                let at = (p.function.as_uuid(), p.idx);
+                match plugs.iter_mut().find(|g| g.size == size) {
+                    Some(g) => g.ports.push(at),
+                    None => plugs.push(PlugGroup {
+                        offers: crate::plugs::plugs_that_fit(&offers, &size),
+                        size,
+                        ports: vec![at],
+                    }),
+                }
+            }
+            plugs.sort_by(|a, b| a.size.cmp(&b.size));
+        }
         FittingProposal {
             groups,
+            plugs,
+            unsized_plugs,
             listed: listed.into_iter().map(|l| (l.port, l.why)).collect(),
         }
     }

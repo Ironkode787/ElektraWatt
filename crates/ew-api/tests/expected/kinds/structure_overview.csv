@@ -29,8 +29,8 @@ data,+CAB-201K1,Device,,EX-VTM-8,+CAB
 data,+CAB-201K1-K1,Device,,EW-GEN-VTI-1,+CAB
 data,+CAB-201K1-Q1,Device,,EW-GEN-VLV-3,+CAB
 data,+CAB-201K1-Q2,Device,,EW-GEN-VLV-3,+CAB
-data,+CAB-201K1-Q3,Device,Spare,EW-GEN-VLV-3,+CAB
-data,+CAB-201K1-Q4,Device,Spare,EW-GEN-VLV-3,+CAB
+data,+CAB-201K1-Q3,Device,,EW-GEN-VLV-3,+CAB
+data,+CAB-201K1-Q4,Device,,EW-GEN-VLV-3,+CAB
 data,+CAB-201X1,Device,,EW-GEN-AIR-1,+CAB
 data,+CAB-201X2,Device,,EW-GEN-SIL-1,+CAB
 data,+CAB-201X3,Device,,EW-GEN-SIL-1,+CAB

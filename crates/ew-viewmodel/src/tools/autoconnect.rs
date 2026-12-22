@@ -69,7 +69,8 @@ pub struct GhostCp {
     pub at: (i64, i64),
     /// The direction a wire leaves it.
     pub dir: Dir,
-    /// Whether a connection already ends at it (a moved representation's CP); such a CP proposes nothing.
+    /// Whether a connection already ends at it or a plug closes it (a moved representation's CP); such a CP proposes
+    /// nothing.
     pub connected: bool,
     /// The strip tag of the ghost's terminal as the page prints it (`-X1031`), `None` for a non-terminal: a CP of a
     /// terminal of that strip is never a hit.
@@ -284,6 +285,7 @@ fn ray_hits(
 fn may_join(cp: &GhostCp, q: &TableCp, tables: &PageTables, own: &[EntityRef]) -> bool {
     !own.contains(&EntityRef(q.rep))
         && q.connections.is_empty()
+        && !q.closed
         && q.dir == Some(opposite(cp.dir))
         && q.fluid == cp.fluid
         && !ew_api::output::ValvePort::conflict(q.valve_port, cp.valve_port)
@@ -591,7 +593,7 @@ pub fn moved_cps(tables: &PageTables, delta: &dyn Fn(EntityRef) -> Option<(i64, 
             designation,
             at: super::ip::pin_point(tables, (cp.at.0 + d.0, cp.at.1 + d.1)),
             dir,
-            connected: !cp.connections.is_empty(),
+            connected: !cp.connections.is_empty() || cp.closed,
             strip_tag: moved_strip_tag(tables, cp.rep),
             fluid: cp.fluid,
             valve_port: cp.valve_port,
@@ -664,6 +666,8 @@ mod tests {
             wired: false,
             level: None,
             fluid: false,
+            closed: false,
+            gallery: false,
             valve_port: None,
             plc_address: None,
             plc_output: false,

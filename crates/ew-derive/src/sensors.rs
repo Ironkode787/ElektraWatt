@@ -364,7 +364,8 @@ pub fn input_rep(q: &Q, channel: Id<Channel>) -> Option<Id<Representation>> {
 
 /// The automatic function text of a device (FR-DEV-011 as built, doc 11 §3.4 rule 10): its own; for a mounted
 /// cylinder sensor without one, the actuator's text, else its tag, and the position ("Clamp 1 retracted", "Klem 1
-/// ingetrokken"), in every language of the derivation's words. The path's function text is not built.
+/// ingetrokken"); for a valve set spare without one, "Spare" ("Reserve", doc 11 §8.4 rule 14); in every language of the
+/// derivation's words. The path's function text is not built.
 pub fn auto_function_text(q: &Q, device: Id<Device>) -> MlText {
     let own = q
         .devices()
@@ -380,7 +381,13 @@ pub fn auto_function_text(q: &Q, device: Id<Device>) -> MlText {
         ..
     }) = mount_of(q, device)
     else {
-        return own;
+        let spare = (q.devices().get(device)).is_some_and(|d| d.state == ew_schema::DeviceState::Spare)
+            && !crate::valve_functions(q, device).is_empty();
+        return if spare {
+            crate::text::in_languages(&text!("valve-spare"))
+        } else {
+            own
+        };
     };
     let actuator_text = q
         .devices()
@@ -658,6 +665,7 @@ pub fn sensor_mark_place(
     // The tag as the page prints it (its location where it differs from the page's).
     let tag = (*q.get::<crate::DisplayedTag>((actuator, rep.page))).clone();
     let function = crate::printed_text(q, &auto_function_text(q, actuator)).to_owned();
+    let function = crate::text_with_value(q, rep, symbol, actuator, &function);
     for (i, slot) in symbol.text_slots.iter().enumerate() {
         let content = match slot.kind {
             SlotKind::Tag => &tag,
@@ -669,8 +677,7 @@ pub fn sensor_mark_place(
             continue;
         }
         // The box as the fit of Drive a cylinder takes it.
-        let Some((b, upward)) = crate::drive_column::slot_box(q, rep, symbol, i, content.chars().count())
-        else {
+        let Some((b, upward)) = crate::drive_column::slot_box(q, rep, symbol, i, content) else {
             continue;
         };
         // The marks above or below: a level text runs along their side; beside: one that reads upward.
@@ -798,6 +805,26 @@ pub fn electrical_place(q: &Q, sensor: Id<Device>) -> Option<String> {
         .and_then(|r| rep_place_text(q, r))
 }
 
+/// The socket of a channel a sensor is plugged into (doc 11 §8.4 rule 16): its module and the pin the module's part gives
+/// the channel ([`crate::channel_pin`]), else the channel's designation: "-201K1-K1:X1"; the module alone where neither
+/// names one. The one name of it on the page, in Properties, in the actuator list and in the cable overview.
+pub fn socket_text(q: &Q, channel: Id<Channel>) -> String {
+    let Some(c) = q.table::<Channel>().get(channel).cloned() else {
+        return String::new();
+    };
+    let pin = crate::module_part(q, c.module)
+        .and_then(|(_, plc)| crate::channel_pin(plc.pin_of.as_ref()?, c.number))
+        .or_else(|| {
+            let texts = q.get::<crate::ChannelTexts>(c.module);
+            texts.iter().find(|(id, _)| *id == channel)?.1.designation.clone()
+        });
+    let module = short_tag(q, c.module);
+    match pin {
+        Some(pin) => format!("{module}:{pin}"),
+        None => module,
+    }
+}
+
 /// The input of a sensor in words (doc 11 §8.2), in every language.
 pub fn input_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> MlText {
     let Some(input) = input else {
@@ -805,10 +832,7 @@ pub fn input_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> Ml
     };
     let address = channel_address_text(q, input.channel).unwrap_or_else(|| "?".to_owned());
     let t = match input.way {
-        SensorWay::Plugged => {
-            let station = station_of(q, input.module).unwrap_or(input.module);
-            text!("sensor-input-plugged", address, short_tag(q, station))
-        }
+        SensorWay::Plugged => text!("sensor-input-plugged", address, socket_text(q, input.channel)),
         SensorWay::Wired => match electrical_place(q, sensor) {
             Some(place) => text!("sensor-input-wired", address, place),
             None => return crate::langs(&address, &address),
@@ -817,7 +841,7 @@ pub fn input_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> Ml
     crate::text::in_languages(&t)
 }
 
-/// How a sensor's signal reaches its input (doc 11 §8.2), in every language: "plugged into -201K1" for a plugged
+/// How a sensor's signal reaches its input (doc 11 §8.2), in every language: "plugged into -201K1-K1:X1" for a plugged
 /// sensor, with its connecting cable where its part names one ("with SC-M8-5"); for a wired one the cable its wires are
 /// cores of ([`wired_cables`]: "by -104W2"), then the terminals its electrical symbol's wires land on
 /// ([`wired_terminals`]: "through -X1041:3,4,5"), or "wired directly" where they land on none; empty without an input.
@@ -827,16 +851,12 @@ pub fn through_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> 
     };
     let t = match input.way {
         SensorWay::Plugged => {
-            let station = station_of(q, input.module).unwrap_or(input.module);
+            let socket = socket_text(q, input.channel);
             let cables = connecting_cables(q, sensor);
             if cables.is_empty() {
-                text!("sensor-through-plugged", short_tag(q, station))
+                text!("sensor-through-plugged", socket)
             } else {
-                text!(
-                    "sensor-through-plugged-with",
-                    short_tag(q, station),
-                    cables.join(", ")
-                )
+                text!("sensor-through-plugged-with", socket, cables.join(", "))
             }
         }
         SensorWay::Wired => {
@@ -856,7 +876,7 @@ pub fn through_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> 
 }
 
 /// The numbers of the cables among what a sensor's parts bring with them: its connecting cable.
-fn connecting_cables(q: &Q, sensor: Id<Device>) -> Vec<String> {
+pub fn connecting_cables(q: &Q, sensor: Id<Device>) -> Vec<String> {
     (q.get::<crate::PartAccessories>(sensor).iter())
         .filter(|a| {
             q.parts()

@@ -14,7 +14,8 @@
 //!   each in the numbering order; a cable's core is cut with its cable and a field wire on site, both left out.
 //! - **Tubes**: the tube rows (`tube_rows`), by tube part (else material, size and colour) and cut length (the length
 //!   and the cut allowance at both ends), each named as its markers name it, an estimate after "≈"; after each part's
-//!   pieces its order row, their total rounded up to the part's order increment.
+//!   pieces its order row, their total with the tubes of the part that are cut on site, rounded up to the part's order
+//!   increment.
 //!
 //! A piece is rounded up once, here, to the project's cut increment ([`cut_to`]); a wire's length is the wire list's and
 //! never rounded again. Rails and ducts come from the layout: a project without one lists none.
@@ -106,7 +107,8 @@ pub enum CutFor {
     /// tube).
     Tube(ew_l10n::TextArg),
     /// The order row after the pieces of a tube part (else of a material, size and colour; doc 11 §8.2): the pieces
-    /// with a length, their total and the order length, and the pieces without a length, which it does not count.
+    /// with a length, those cut on site with them, their total and the order length, and the pieces without a length,
+    /// which it does not count.
     Order(OrderLength),
 }
 
@@ -119,6 +121,8 @@ pub struct OrderLength {
     pub pieces: u32,
     /// The pieces without a length.
     pub without_length: u32,
+    /// The pieces cut on site, which no row of the list is: they are counted here, since they come from the same stock.
+    pub on_site: u32,
     /// Their total in nanometres, each piece rounded as the list prints it.
     pub total: i128,
     /// The total rounded up to the part's order increment; the total where it names none.
@@ -364,12 +368,12 @@ fn round_up(n: i128, step: Option<i128>) -> i128 {
 /// (else material, size, colour), then length (no length last), the tubes of one part and length in the tube rows'
 /// order, each piece its cut length (the length and the allowance at both ends) rounded up, an estimate marked; after
 /// the pieces of a part (else of a material, size and colour) its order row ([`CutFor::Order`]). A tube with an end in
-/// another location is cut on site and left out.
+/// another location is cut on site: it has no row, and its part's order row counts it.
 fn tube_rows(q: &Q) -> Vec<CutRow> {
     let pieces = tube_pieces(q);
     let mut out = Vec::new();
-    for group in pieces.chunk_by(|a, b| a.what == b.what) {
-        out.extend_from_slice(group);
+    for group in pieces.chunk_by(|(_, a), (_, b)| a.what == b.what) {
+        out.extend(group.iter().filter(|(site, _)| !site).map(|(_, r)| r.clone()));
         out.push(order_row(q, group));
     }
     out
@@ -377,40 +381,43 @@ fn tube_rows(q: &Q) -> Vec<CutRow> {
 
 /// The order row of the pieces `pieces` of one tube part (else of one material, size and colour): their count and
 /// total, and the total rounded up to the part's `order_increment` (the total itself where it names none); marked as
-/// an estimate where one of the pieces it counts is.
-fn order_row(q: &Q, pieces: &[CutRow]) -> CutRow {
-    let step = match &pieces[0].what {
+/// an estimate where one of the pieces it counts is. Each piece with whether it is cut on site.
+fn order_row(q: &Q, pieces: &[(bool, CutRow)]) -> CutRow {
+    let on_site = pieces.iter().filter(|(site, _)| *site).count();
+    let first = &pieces[0].1;
+    let step = match &first.what {
         CutWhat::Part(p) => crate::printed_part(q, p)
             .and_then(|c| c.item.sections.fluid.as_ref()?.tube.as_ref()?.order_increment)
             .map(|n| i128::from(n.0)),
         _ => None,
     };
-    let counted = || pieces.iter().filter(|r| r.length.is_some());
+    let counted = || pieces.iter().map(|(_, r)| r).filter(|r| r.length.is_some());
     let total = counted()
         .filter_map(|r| r.length)
         .fold(0i128, i128::saturating_add);
     let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
     CutRow {
-        what: pieces[0].what.clone(),
+        what: first.what.clone(),
         what_for: CutFor::Order(OrderLength {
-            tubes: pieces.iter().map(|r| r.source).collect(),
+            tubes: pieces.iter().map(|(_, r)| r.source).collect(),
             pieces: count(counted().count()),
             without_length: count(pieces.len() - counted().count()),
+            on_site: count(on_site),
             total,
             order: round_up(total, step),
         }),
         length: None,
-        source: pieces[0].source,
+        source: first.source,
         stale: counted().any(|r| r.stale),
         no_location: None,
     }
 }
 
-/// The tubes' pieces, sorted (see [`tube_rows`]).
-fn tube_pieces(q: &Q) -> Vec<CutRow> {
+/// The tubes' pieces, sorted (see [`tube_rows`]), each with whether it is cut on site.
+fn tube_pieces(q: &Q) -> Vec<(bool, CutRow)> {
     let tubes = q.get::<TubeRows>(());
-    let mut rows: Vec<(TubeOrder, CutRow)> = Vec::new();
-    for t in tubes.iter().filter(|t| !t.site) {
+    let mut rows: Vec<(TubeOrder, (bool, CutRow))> = Vec::new();
+    for t in tubes.iter() {
         let what = match &t.props.part {
             Some(p) => CutWhat::Part(PartRef::new(p.value)),
             None => CutWhat::Tube {
@@ -440,14 +447,17 @@ fn tube_pieces(q: &Q) -> Vec<CutRow> {
         };
         rows.push((
             (key.0, key.1, key.2, length.is_none(), length),
-            CutRow {
-                what,
-                what_for: CutFor::Tube(t.name_arg()),
-                length,
-                source: t.id.cast(),
-                stale: !t.length.exact(),
-                no_location: None,
-            },
+            (
+                t.site,
+                CutRow {
+                    what,
+                    what_for: CutFor::Tube(t.name_arg()),
+                    length,
+                    source: t.id.cast(),
+                    stale: !t.length.exact(),
+                    no_location: None,
+                },
+            ),
         ));
     }
     // A stable sort: the tubes of one part and length keep the tube rows' order.

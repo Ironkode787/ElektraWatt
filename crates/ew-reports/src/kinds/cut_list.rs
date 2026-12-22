@@ -5,7 +5,7 @@
 //! `tube_cut_list`, a block of a project made before the cut list, which prints the cut list's Tubes group.
 
 use ew_derive::{CutFor, CutGroup, CutRow, CutWhat, OrderLength, Q, colour_text, short_tag};
-use ew_l10n::{Text, TextArg};
+use ew_l10n::{List, Text, TextArg};
 use ew_schema::{ReportBlock, ReportKind};
 use ew_units::Dec3;
 
@@ -267,16 +267,23 @@ fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, r: &CutRow) -> Row {
 }
 
 /// A tube part's order row (doc 11 §8.2), its part number and description already in `cells`: For "Order length" (with
-/// the pieces without a length, which it does not count), Pieces their count, Total m their total and Order m that
-/// total rounded up to the part's order increment, each after "≈" where one of its pieces is an estimate. Its ID is
-/// its first piece's with "order"; it stands for the tubes of its pieces.
+/// the pieces cut on site, which it counts and no row lists, and the pieces without a length, which it does not count),
+/// Pieces their count, Total m their total and Order m that total rounded up to the part's order increment, each after
+/// "≈" where one of its pieces is an estimate. Its ID is its first piece's with "order"; it stands for the tubes of its
+/// pieces.
 fn order_row(columns: &[ColumnDef], mut cells: Vec<Cell>, r: &CutRow, order: &OrderLength) -> Row {
     let mut set = |key: &str, cell: Cell| put(columns, &mut cells, key, cell);
-    let what_for = match order.without_length {
-        0 => text!("cell-order-length"),
-        n => selecting(key!("cell-order-length-missing")).with("count", TextArg::Number(i64::from(n))),
-    };
-    set("for", words_cell(&what_for));
+    let of = |key, n: u32| (n > 0).then(|| selecting(key).with("count", TextArg::Number(i64::from(n))));
+    let what_for: Vec<TextArg> = std::iter::once(text!("cell-order-length"))
+        .chain(of(key!("cell-order-on-site"), order.on_site))
+        .chain(of(key!("cell-order-without-length"), order.without_length))
+        .map(TextArg::from)
+        .collect();
+    let between = || Text::bare(" · ");
+    set(
+        "for",
+        words_cell(&Text::bare(List::new(what_for, between(), between()))),
+    );
     set("pieces", Cell::Number(i64::from(order.pieces)));
     if order.pieces > 0 {
         let metres = |nm| {

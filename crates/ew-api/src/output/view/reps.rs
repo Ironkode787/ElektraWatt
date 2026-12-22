@@ -395,18 +395,25 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
                         }
                         (own, _) => own,
                     };
-                    match (&own, &slot.fallback) {
+                    let text = match (&own, &slot.fallback) {
                         (Some(t), Some(ew_schema::SlotFallback::ProcessTag)) if t.is_empty() => {
                             device.and_then(|d| ew_derive::tracked_process_tag(q, d)).or(own)
                         }
                         _ => own,
+                    };
+                    // A fluid device's value under it (doc 11 §8.4 rule 3).
+                    match (text, device) {
+                        (Some(t), Some(d)) => Some(ew_derive::text_with_value(q, rep, def, d, &t)),
+                        (t, _) => t,
                     }
                 }
             },
             SlotKind::ProcessTag => dev
                 .as_ref()
                 .and_then(|d| d.process_tag.as_ref().map(|t| t.as_str().to_owned())),
-            SlotKind::TechData => device.map(|d| tech_data_text(q, d)),
+            SlotKind::TechData => {
+                device.map(|d| ew_derive::printed_text(q, &tech_data_with_value(q, d)).to_owned())
+            }
             // Beside an `order_code` slot the manufacturer is the configured part's of that order code (the
             // DP port of folio 3), else the main part's.
             SlotKind::Manufacturer => device
@@ -427,17 +434,23 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
                 .and_then(|d| main_part(q, d))
                 .map(|p| bus_part_words(q, &p.item)),
             // A part of a valve terminal drawn over several pages prints its positions under its part number, in the
-            // language the pages print (doc 11 §3.2, *A terminal over several pages*, rule 3).
-            SlotKind::PartNumber => device.and_then(|d| main_part(q, d)).map(|p| {
-                let number = p.item.part_number.as_str();
-                match part_held(q, rep) {
-                    Some(held) => {
-                        let words = ew_derive::text::in_languages(&ew_derive::part_positions(&held));
-                        format!("{number}\n{}", ew_derive::printed_text(q, &words))
+            // language the pages print (doc 11 §3.2, *A terminal over several pages*, rule 3); the box drawn as the
+            // positions that holds the supply names the terminal's modules without positions there (§8.4 rule 15).
+            SlotKind::PartNumber => device
+                .and_then(|d| main_part(q, d).map(|p| (d, p)))
+                .map(|(d, p)| {
+                    let mut lines = vec![p.item.part_number.as_str().to_owned()];
+                    let held = part_held(q, rep);
+                    if let Some(held) = &held {
+                        let words = ew_derive::text::in_languages(&ew_derive::part_positions(held));
+                        lines.push(ew_derive::printed_text(q, &words).to_owned());
                     }
-                    None => number.to_owned(),
-                }
-            }),
+                    let as_positions = rep.box_.as_ref().is_some_and(|b| b.slots.is_some());
+                    if as_positions && held.is_none_or(|h| h.start == 0) {
+                        lines.extend(ew_derive::module_lines(q, d));
+                    }
+                    lines.join("\n")
+                }),
             SlotKind::OrderCode => device.map(|d| order_code_text(q, d)),
             SlotKind::TypeDesignation => device
                 .and_then(|d| main_part(q, d))

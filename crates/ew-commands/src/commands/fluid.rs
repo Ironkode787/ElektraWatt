@@ -474,7 +474,8 @@ pub enum ClosureKindParam {
 /// `fluid.port.close` (`ClosePort`, doc 11 §4.3, FR-FLU-028): closes a fluid port with a plug, a
 /// silencer or a blanking (`CpOverride.closure`), or opens it again without `closure`.
 ///
-/// A closed port is exempt from EW-FL-001. Refused: a CP that is no fluid port; a fluid port with a fluid line (when
+/// A closed port is exempt from EW-FL-001, and a tube drawn to it opens it ([`crate::normalise::PortOpening`]). `copies`
+/// embeds library documents first, as `part.assign` does. Refused: a CP that is no fluid port; a fluid port with a fluid line (when
 /// closing); a part copy the project does not hold (`NotFound`). Opening a port whose override then holds nothing
 /// else removes the override. Interactive, one undo step. Outcome: the function.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -488,6 +489,9 @@ pub struct ClosePort {
     /// The closure; absent opens the port.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closure: Option<ClosureParam>,
+    /// The library documents to embed (`lib/` JSON form); may be empty when the project holds them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub copies: Vec<Value>,
 }
 
 impl Command for ClosePort {
@@ -498,6 +502,7 @@ impl Command for ClosePort {
     }
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
+        crate::commands::assign::embed_closure(Self::NAME, tx, &self.copies)?;
         tx.require::<Function>(self.function)?;
         let (f, idx) = (self.function, self.idx);
         if !matches!(cp_fluid_class(tx, f, idx), FluidPortClass::Fluid(_)) {

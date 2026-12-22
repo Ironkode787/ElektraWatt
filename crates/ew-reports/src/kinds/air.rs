@@ -11,7 +11,7 @@ use ew_derive::{
 };
 use ew_l10n::{Text, TextArg};
 use ew_schema::{Device, Medium, ReportBlock, ReportKind};
-use ew_units::{Dec3, Nm};
+use ew_units::Dec3;
 
 use super::conn::{ml_cell, put};
 use crate::kind::ReportKindDef;
@@ -77,10 +77,7 @@ pub fn actuator_cells(q: &Q, columns: &[ColumnDef], cells: &mut [Cell], a: &Actu
             put(columns, cells, key, number(v));
         }
     }
-    put(columns, cells, "pressure", pressure_cell(q, a.pressure()));
-    let force = |f: Option<i64>| f.map_or_else(dash, |f| number(newtons(f)));
-    put(columns, cells, "force_adv", force(a.force_adv));
-    put(columns, cells, "force_retr", force(a.force_retr));
+    pressure_and_force(q, columns, cells, a);
     if let Some(share) = a.load_share() {
         put(columns, cells, "load_share", share_cell(share));
     }
@@ -113,6 +110,15 @@ pub fn actuator_cells(q: &Q, columns: &[ColumnDef], cells: &mut [Cell], a: &Actu
     }
 }
 
+/// An actuator's pressure and the forces that follow from it, the actuator list's cells and the air consumption's: "—" for
+/// a single-acting cylinder's return and for a cylinder without sizes.
+fn pressure_and_force(q: &Q, columns: &[ColumnDef], cells: &mut [Cell], a: &ActuatorAir) {
+    put(columns, cells, "pressure", pressure_cell(q, a.pressure()));
+    let force = |f: Option<i64>| f.map_or_else(dash, |f| number(newtons(f)));
+    put(columns, cells, "force_adv", force(a.force_adv));
+    put(columns, cells, "force_retr", force(a.force_retr));
+}
+
 /// Why an actuator is listed and not counted, as its Note says it ("not counted: no piston diameter and stroke in
 /// EW-GEN-GRP-1").
 pub fn not_counted_text(q: &Q, a: &ActuatorAir) -> Option<Text> {
@@ -131,11 +137,7 @@ pub fn not_counted_text(q: &Q, a: &ActuatorAir) -> Option<Text> {
 
 /// A cylinder's sizes as the report prints them ("32/12 × 100 mm, double-acting"); `None` without a piston and a stroke.
 fn cylinder_text(a: &ActuatorAir) -> Option<Text> {
-    let mm = |n: Nm| ew_derive::text::mm_micro(n);
-    let sizes = match a.rod {
-        Some(rod) => format!("{}/{} × {}", mm(a.piston?), mm(rod), mm(a.stroke?)),
-        None => format!("{} × {}", mm(a.piston?), mm(a.stroke?)),
-    };
+    let sizes = ew_derive::cylinder_sizes(a.piston, a.rod, a.stroke)?;
     Some(if a.double {
         text!("air-cylinder-double", sizes)
     } else {
@@ -162,27 +164,30 @@ impl ReportKindDef for AirConsumption {
 
     /// The widths are millimetres of the house table (261 mm): a number column the width its heading takes at the full
     /// size in the wider of English and Dutch, so every heading prints at one size; the rest to the texts. Function
-    /// text, Cylinder Nl and Tubes Nl are offered in List columns…: twelve columns do not fit the sheet at one size.
+    /// text, Cylinder Nl and Tubes Nl are offered in List columns…: the page prints eleven columns, and a twelfth does not fit it
+    /// at one size. The texts wrap in their cells, the headings do not.
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
-            ColumnDef::new("consumer", CellType::Ident, text!("column-consumer")).weighted(23),
+            ColumnDef::new("consumer", CellType::Ident, text!("column-consumer")).weighted(20),
             ColumnDef::new("function", CellType::Text, text!("column-function-text"))
                 .weighted(22)
                 .offered(),
-            ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(23),
-            ColumnDef::new("cylinder", CellType::Text, text!("column-cylinder")).weighted(47),
-            ColumnDef::new("pressure", CellType::Qty, text!("column-pressure-bar")).weighted(21),
-            ColumnDef::new("cycles", CellType::Qty, text!("column-cycles")).weighted(18),
+            ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(21),
+            ColumnDef::new("cylinder", CellType::Text, text!("column-cylinder")).weighted(28),
+            ColumnDef::new("pressure", CellType::Qty, text!("column-pressure-bar")).weighted(23),
+            ColumnDef::new("force_adv", CellType::Qty, text!("column-force-adv")).weighted(23),
+            ColumnDef::new("force_retr", CellType::Qty, text!("column-force-retr")).weighted(22),
+            ColumnDef::new("cycles", CellType::Qty, text!("column-cycles")).weighted(20),
             ColumnDef::new("cylinder_nl", CellType::Qty, text!("column-cylinder-nl"))
                 .weighted(18)
                 .offered(),
             ColumnDef::new("tubes_nl", CellType::Qty, text!("column-tubes-nl"))
                 .weighted(18)
                 .offered(),
-            ColumnDef::new("air_cycle", CellType::Qty, text!("column-air-cycle")).weighted(24),
+            ColumnDef::new("air_cycle", CellType::Qty, text!("column-air-cycle")).weighted(28),
             ColumnDef::new("air_min", CellType::Qty, text!("column-air-min")).weighted(28),
-            ColumnDef::new("nominal_flow", CellType::Qty, text!("column-nominal-flow")).weighted(35),
-            ColumnDef::new("note", CellType::Text, text!("column-note")).weighted(42),
+            ColumnDef::new("nominal_flow", CellType::Qty, text!("column-nominal-flow")).weighted(28),
+            ColumnDef::new("note", CellType::Text, text!("column-note")).weighted(20),
         ]
     }
 
@@ -458,7 +463,7 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
     }
 }
 
-/// An actuator's row: its tag, function text, part and cylinder, its pressure and cycles, its air (each counted one),
+/// An actuator's row: its tag, function text, part and cylinder, its pressure, forces and cycles, its air (each counted one),
 /// and why it is not counted.
 fn actuator_row(q: &Q, columns: &[ColumnDef], a: &ActuatorAir) -> Row {
     let mut cells = vec![Cell::Empty; columns.len()];
@@ -483,7 +488,7 @@ fn actuator_row(q: &Q, columns: &[ColumnDef], a: &ActuatorAir) -> Row {
     if let Some(t) = cylinder_text(a) {
         put(columns, &mut cells, "cylinder", ml_cell(in_languages(&t)));
     }
-    put(columns, &mut cells, "pressure", pressure_cell(q, a.pressure()));
+    pressure_and_force(q, columns, &mut cells, a);
     if let Some(c) = a.cycles {
         put(columns, &mut cells, "cycles", number(c));
     }

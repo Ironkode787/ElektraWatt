@@ -214,10 +214,7 @@ pub(super) fn multipin_terminal_selected(m: &Whole) -> Result<(), Text> {
 /// The project can be written and a selected valve has open working ports (Plug ports).
 pub(super) fn open_ports_selected(m: &Whole) -> Result<(), Text> {
     writable(m)?;
-    m.lens::<fluid::State>()
-        .selected_open_ports()
-        .map(|_| ())
-        .map_err(Into::into)
+    m.lens::<fluid::State>().selected_open_ports().map_err(Into::into)
 }
 
 /// The project can be written and has an open revision (Approve, Release, Set author).

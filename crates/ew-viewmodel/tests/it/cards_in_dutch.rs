@@ -208,6 +208,7 @@ fn a_cabinet_route_card_follows_the_language() {
 #[test]
 fn a_find_card_follows_the_language() {
     let (_tmp, mut s) = sample("cards-nl-find", "201");
+    crate::common::type_spare(&mut s);
     done(&mut s, "find.open_replace", json!({}));
     done(&mut s, "find.text", json!({"text": "Spare"}));
     done(&mut s, "find.replacement", json!({"text": "Reserve"}));

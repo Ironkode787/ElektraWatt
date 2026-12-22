@@ -8,11 +8,12 @@
 use ew_api::FluidRefusal;
 use ew_api::commands::SetProjectSettings;
 use ew_api::output::{NavKind, Uuid};
+use ew_api::plugs::PortSize;
 use ew_api::tubes::{FittingOffer, NotProposed, TubeOffer};
 use serde_json::{Map, Value, json};
 
 use super::State;
-use super::dialogs::{FluidDialog, ProposeCard, ProposeRow};
+use super::dialogs::{FluidDialog, ProposeCard, ProposeOffer, ProposeRow};
 use crate::key;
 use crate::shell::creation::FLUID_SETTINGS;
 use crate::shell::forms::{FormRow, FormTable, given_text, text_param};
@@ -331,10 +332,10 @@ impl Area<State> {
     }
 
     /// `fluid.propose_fittings {group?, part?, apply?}` (the tube table's Propose fittings…, doc 11 §2.4 rule 8): without
-    /// parameters its preview of the tubes marked in the tube table, else of every tube; `group` (1-based) with `part`
-    /// (a part number of the group's, empty for none) changes the fitting of a group; `apply` sets every fitting of the
-    /// preview (without one open, of the proposal as it stands) as one `fields.set_many`, one undo step, and its toast
-    /// counts them.
+    /// parameters its preview of the tubes marked in the tube table, else of every tube and every closed port without a
+    /// plug part (§8.4 rule 9); `group` (1-based, a row of the preview) with `part` (a part number of the row's, empty
+    /// for none) changes the part of a row; `apply` sets every fitting and plug of the preview (without one open, of
+    /// the proposal as it stands), one undo step, and its toast counts them.
     pub(crate) fn act_fluid_propose_fittings(&mut self, p: &Map<String, Value>) -> Outcome {
         let open = match &self.dialog {
             Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) => Some(card.clone()),
@@ -351,14 +352,22 @@ impl Area<State> {
             let Some(command) = card.proposal.command(&card.chosen) else {
                 return Outcome::refused(key!("reason-propose-nothing"));
             };
-            let set = card.proposal.ends_set(&card.chosen);
+            let (set, plugs) = (
+                card.proposal.ends_set(&card.chosen),
+                card.proposal.plugs_set(&card.chosen),
+            );
             let out = self.host_create(&command);
             if out == Outcome::Done {
                 self.dialog = None;
-                self.notify(
-                    strings::format_count(crate::count_key!("toast-fittings-set"), set),
-                    true,
-                );
+                let said: Vec<String> = [
+                    (set, crate::count_key!("toast-fittings-set")),
+                    (plugs, crate::count_key!("toast-plugs-set")),
+                ]
+                .into_iter()
+                .filter(|(n, _)| *n > 0)
+                .map(|(n, key)| strings::format_count(key, n))
+                .collect();
+                self.notify(said.join(" "), true);
             }
             return out;
         }
@@ -376,13 +385,17 @@ impl Area<State> {
                 Ok(t) => t,
                 Err(e) => return e,
             };
-            let Some(g) = card.proposal.groups.get(i) else {
+            let Some(row) = card.rows.get(i) else {
                 return failed(key!("error-bad-param"), &["group"]);
             };
             let choice = if part.is_empty() {
                 None
             } else {
-                match g.offers.iter().position(|o| o.number.eq_ignore_ascii_case(&part)) {
+                match row
+                    .offers
+                    .iter()
+                    .position(|o| o.number.eq_ignore_ascii_case(&part))
+                {
                     Some(at) => Some(at),
                     None => return failed(key!("error-bad-param"), &["part"]),
                 }
@@ -397,11 +410,12 @@ impl Area<State> {
         }
     }
 
-    /// Propose fittings…' preview of the tubes marked in the tube table, else of every tube: each group with the
-    /// fitting that wins, the sentence, the rows in words and the ends not proposed.
+    /// Propose fittings…' preview of the tubes marked in the tube table, else of every tube and every closed port
+    /// without a plug part: each group with the part that wins, the sentences, the rows in words and the ends not
+    /// proposed. One marked row is no choice of tubes: a click to read or edit a cell marks its row.
     fn propose_card(&self) -> Result<ProposeCard, Outcome> {
         let session = &crate::shell::gated(&self.project)?.session;
-        let marked: Vec<Uuid> = self
+        let mut marked: Vec<Uuid> = self
             .generic(NavKind::Tubes)
             .and_then(|n| {
                 let table = n.table()?;
@@ -415,22 +429,26 @@ impl Area<State> {
                 )
             })
             .unwrap_or_default();
+        if marked.len() < 2 {
+            marked.clear();
+        }
         let proposal = session.propose_fittings(&marked);
-        let chosen: Vec<Option<usize>> = proposal
-            .groups
-            .iter()
-            .map(|g| (!g.offers.is_empty()).then_some(0))
-            .collect();
         let ends: usize = proposal.groups.iter().map(|g| g.ends.len()).sum();
-        let not_proposed = not_proposed(&proposal.listed);
-        let sentence = if ends == 0 && !not_proposed.is_empty() {
-            strings::text(key!("propose-fittings-none-open")).to_owned()
-        } else if ends == 0 {
-            strings::text(key!("propose-fittings-none")).to_owned()
-        } else {
-            let groups: Vec<String> = proposal
-                .groups
-                .iter()
+        let ports: usize = proposal.plugs.iter().map(|g| g.ports.len()).sum();
+        let mut not_proposed = not_proposed(&proposal.listed);
+        if !proposal.unsized_plugs.is_empty() {
+            not_proposed.push(strings::format_counted(
+                crate::count_key!("propose-fittings-plug-no-size"),
+                proposal.unsized_plugs.len(),
+                &[&crate::preview::shortened(
+                    &proposal.unsized_plugs,
+                    NOT_PROPOSED_SHOWN,
+                )],
+            ));
+        }
+        let mut said: Vec<String> = Vec::new();
+        if ends > 0 {
+            let groups: Vec<String> = (proposal.groups.iter())
                 .map(|g| {
                     strings::format(
                         key!("propose-fittings-group"),
@@ -438,33 +456,83 @@ impl Area<State> {
                     )
                 })
                 .collect();
-            strings::format_counted(
+            said.push(strings::format_counted(
                 crate::count_key!("propose-fittings-sentence"),
                 ends,
                 &[&groups.join(", ")],
-            )
-        };
-        let rows = proposal
-            .groups
-            .iter()
-            .map(|g| ProposeRow {
-                thread: g.thread.clone(),
-                tube: format!("{} mm", self.tube_mm(g.od)),
-                ends: g.ends.len(),
-                offers: g
-                    .offers
-                    .iter()
-                    .map(|o| {
-                        let library = o.library.as_ref().map(strings::render).unwrap_or_default();
-                        (self.fitting_words(o), library)
-                    })
-                    .collect(),
-            })
-            .collect();
+            ));
+        }
+        if ports > 0 {
+            let groups: Vec<String> = (proposal.plugs.iter())
+                .map(|g| {
+                    let n = g.ports.len().to_string();
+                    match &g.size {
+                        PortSize::Thread(t) => {
+                            strings::format(key!("propose-fittings-plug-thread"), &[&n, t])
+                        }
+                        PortSize::PushIn(od) => {
+                            strings::format(key!("propose-fittings-plug-push-in"), &[&n, &self.tube_mm(od.0)])
+                        }
+                    }
+                })
+                .collect();
+            said.push(strings::format_counted(
+                crate::count_key!("propose-fittings-plugs"),
+                ports,
+                &[&groups.join(", ")],
+            ));
+        }
+        if said.is_empty() {
+            let none = if not_proposed.is_empty() {
+                key!("propose-fittings-none")
+            } else {
+                key!("propose-fittings-none-open")
+            };
+            said.push(strings::text(none).to_owned());
+        }
+        if !marked.is_empty() {
+            said.push(strings::format(
+                key!("propose-fittings-marked"),
+                &[&marked.len().to_string()],
+            ));
+        }
+        let library = |l: &Option<ew_api::Text>| l.as_ref().map(strings::render).unwrap_or_default();
+        let fittings = proposal.groups.iter().map(|g| ProposeRow {
+            port: g.thread.clone(),
+            tube: format!("{} mm", self.tube_mm(g.od)),
+            ends: g.ends.len(),
+            plug: false,
+            offers: (g.offers.iter())
+                .map(|o| ProposeOffer {
+                    words: self.fitting_words(o),
+                    library: library(&o.library),
+                    number: o.number.clone(),
+                })
+                .collect(),
+        });
+        let plugs = proposal.plugs.iter().map(|g| ProposeRow {
+            port: match &g.size {
+                PortSize::Thread(t) => t.clone(),
+                PortSize::PushIn(od) => {
+                    strings::format(key!("propose-fittings-push-in"), &[&self.tube_mm(od.0)])
+                }
+            },
+            tube: strings::text(key!("propose-fittings-plug")).to_owned(),
+            ends: g.ports.len(),
+            plug: true,
+            offers: (g.offers.iter())
+                .map(|o| ProposeOffer {
+                    words: o.number.clone(),
+                    library: library(&o.library),
+                    number: o.number.clone(),
+                })
+                .collect(),
+        });
+        let rows: Vec<ProposeRow> = fittings.chain(plugs).collect();
         Ok(ProposeCard {
+            chosen: rows.iter().map(|r| (!r.offers.is_empty()).then_some(0)).collect(),
             proposal,
-            chosen,
-            sentence,
+            sentence: said.join(" "),
             rows,
             not_proposed,
         })

@@ -250,11 +250,11 @@ impl Session {
                 _ => None,
             })?;
         let entry = item.function_template.iter().find(|e| e.main)?;
-        self.drive_def(q, &entry.fndef)
+        self.fndef_by(q, &entry.fndef)
     }
 
     /// A FnDef by its reference: the embedded copy, else the starter's, else the library's.
-    fn drive_def(&self, q: &Q, r: &LibRef) -> Option<(Id<FnDef>, FnDef)> {
+    pub(crate) fn fndef_by(&self, q: &Q, r: &LibRef) -> Option<(Id<FnDef>, FnDef)> {
         fndef_of(q, r)
             .map(|c| (c.id, c.item.clone()))
             .or_else(|| match self.libraries().resolve(r) {
@@ -277,7 +277,7 @@ impl Session {
                 return;
             };
             let Some((kind, ports)) = self
-                .drive_def(&q, &entry.fndef)
+                .fndef_by(&q, &entry.fndef)
                 .and_then(|(_, d)| Some((DriveKind::of(&d)?, drive_column::actuator_ports(&d).len())))
             else {
                 return;
@@ -346,7 +346,13 @@ impl Session {
                 }
             }
         };
-        let parts = [cmd.fill, cmd.actuator, cmd.speed_part, cmd.sensor_part];
+        let parts = [
+            cmd.fill,
+            cmd.actuator,
+            cmd.speed_part,
+            cmd.plug_part,
+            cmd.sensor_part,
+        ];
         for part in parts.into_iter().flatten() {
             match self.starter_embed_part(part.as_uuid(), "") {
                 Ok(e) => add(e.map(|e| e.copies).unwrap_or_default()),
@@ -374,8 +380,8 @@ impl Session {
         Ok(copies)
     }
 
-    /// The `valve.drive` the Drive card sends (rule 12): `cmd` with the library documents it needs as its `copies`,
-    /// among them, for a line whose push-in port asks a tube size the project holds no tube part of (rule 10), the
+    /// The `valve.drive` the Drive card sends (rule 12): `cmd` with the plug that fits the port it closes (doc 11 §8.4
+    /// rule 7) and with the library documents it needs as its `copies`, among them, for a line whose push-in port asks a tube size the project holds no tube part of (rule 10), the
     /// first library tube part of that outer diameter in the Tube list's order.
     ///
     /// # Errors
@@ -383,6 +389,18 @@ impl Session {
     /// A part whose definitions no library holds, in words.
     pub fn drive_command(&mut self, mut cmd: DriveValve) -> Result<AnyCommand, crate::Text> {
         cmd.copies = self.drive_copies(&cmd)?;
+        if cmd.plug_part.is_none()
+            && let Ok(p) = self.preview(&cmd)
+        {
+            let ports: Vec<(Uuid, u16)> = (self.closed_by(&p).iter())
+                .map(|c| (c.function.as_uuid(), c.idx))
+                .collect();
+            let plug = (self.close_ports(&ports).into_iter()).find_map(|c| c.closure?.part);
+            if plug.is_some() {
+                cmd.plug_part = plug;
+                cmd.copies = self.drive_copies(&cmd)?;
+            }
+        }
         let needs: Vec<i64> = match self.preview(&cmd) {
             Ok(p) => {
                 let q = Q::new(p.candidate());

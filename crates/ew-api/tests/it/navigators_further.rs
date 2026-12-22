@@ -341,7 +341,9 @@ fn cables_plc_potentials_parts() {
     // cable row.
     let t = s.navigator_table(NavKind::Cables);
     assert_tree_contract(&t);
-    let report = block_rows(&s, 906);
+    // The report's rows but those of the plugged sensors, which have no cable of their own (doc 11 §8.4 rule 17).
+    let mut report = block_rows(&s, 906);
+    report.retain(|r| !r[0].is_empty());
     let width = report[0].len();
     let all = cells(&t);
     assert_eq!(

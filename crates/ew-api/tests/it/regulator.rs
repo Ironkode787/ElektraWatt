@@ -24,7 +24,7 @@ fn device(s: &Session, tag: &str) -> Uuid {
 }
 
 /// The fluid function of a device.
-fn function(s: &Session, device: Uuid) -> Uuid {
+pub(crate) fn function(s: &Session, device: Uuid) -> Uuid {
     let q = s.query();
     let fluid =
         |f: &Id<_>| (q.get::<ew_derive::FunctionCps>(*f).iter()).any(|c| ew_derive::is_fluid(&c.discipline));
@@ -51,7 +51,7 @@ fn own_regulator(s: &Session) -> (Uuid, Value) {
 }
 
 /// The sample with a regulator of a person's own between its air supply -201X1 and what that fed.
-fn regulated_sample() -> (Session, Uuid) {
+pub(crate) fn regulated_sample() -> (Session, Uuid) {
     let mut s = sample();
     let page = s.page_tables("201").expect("the fluid page").page;
     let key = "ew.iso.regulator@qet10";
@@ -93,7 +93,7 @@ fn regulated_sample() -> (Session, Uuid) {
     (s, regulator)
 }
 
-fn set_pressure(s: &mut Session, device: Uuid, value: &Value) -> Result<(), String> {
+pub(crate) fn set_pressure(s: &mut Session, device: Uuid, value: &Value) -> Result<(), String> {
     let params = json!({"kind": "device", "targets": [device.to_string()], "path": "duty.set_pressure", "value": value});
     try_run(s, "fields.set", params).map(drop)
 }
@@ -118,7 +118,7 @@ fn row(sheet: &PropertySheet, key: &str) -> Option<String> {
     })
 }
 
-fn findings(s: &Session, rule: &str) -> Vec<String> {
+pub(crate) fn findings(s: &Session, rule: &str) -> Vec<String> {
     let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
     let of = check.findings.iter().filter(|f| f.rule == rule);
     of.map(|f| ew_checks::render(f, "en-GB")).collect()
@@ -451,8 +451,8 @@ fn a_medium_s_words_write_its_pressure_in_the_language_read() {
         let text = ew_derive::medium_text(&q, net);
         text.text_in(Some(&lang.parse().unwrap())).to_owned()
     };
-    assert_eq!(listed(&s, "en-GB"), "Compressed air → 2.5 bar");
-    assert_eq!(listed(&s, "nl-NL"), "Compressed air → 2,5 bar");
+    assert_eq!(listed(&s, "en-GB"), "Compressed air, 2.5 bar");
+    assert_eq!(listed(&s, "nl-NL"), "Compressed air, 2,5 bar");
 
     // A name that ends in its pressure says it once, whichever mark it was typed with.
     let outlet = json!([{"function": function(&s, regulator).to_string(), "idx": 1}]);

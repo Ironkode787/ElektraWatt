@@ -226,6 +226,7 @@ impl Builder<'_> {
         }
         self.valve_cells(view);
         self.plug_notes(view);
+        self.closed_ports(view);
         // The CP destinations of the page, after the symbols (an empty group at the CP: invisible).
         if !view.cp_targets.is_empty() {
             let cps = cp_map(view);
@@ -463,6 +464,24 @@ impl Builder<'_> {
                 link: None,
                 items: &[],
             });
+        }
+    }
+}
+
+impl Builder<'_> {
+    /// The marks of the closed ports ([`ClosedPortView::strokes`]).
+    fn closed_ports(&mut self, view: &PageView) {
+        let stroke = wire_stroke(view.grid);
+        let thin = Stroke {
+            width: Nm(stroke.width.0 / 2),
+            ..stroke.clone()
+        };
+        for port in &view.closed_ports {
+            let entity = EntityRef(port.rep.as_uuid());
+            for (is_thin, points) in port.strokes(view.grid) {
+                let pen = if is_thin { &thin } else { &stroke };
+                self.push(Item::path(Path::polyline(&points), Some(pen.clone()), None).with_entity(entity));
+            }
         }
     }
 }

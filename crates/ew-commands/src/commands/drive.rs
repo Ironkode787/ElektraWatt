@@ -4,8 +4,6 @@
 //! `valve.drive` (`DriveValve`, doc 11 §7.1 rules 12 and 19): a movement drawn in one step above its valve, from the
 //! records a person draws by hand.
 
-use std::collections::BTreeSet;
-
 use ew_derive::Q;
 use ew_derive::drive_column::{
     AreaSide, ColumnChoice, ColumnFit, ColumnMisfit, ColumnSymbol, ColumnTexts, ColumnTube, Extends,
@@ -64,7 +62,8 @@ pub enum SpeedParam {
 /// In one transaction: the valve on the position (as `valve.set_occupancy` puts it); a spare valve set used, its function
 /// text gone (a used valve carries none); the actuator made from `actuator` as `device.place` makes a device from its
 /// part, its main symbol placed by the column's rules (`ew_derive::drive_column`); the speed control's devices
-/// (`speed` with `speed_part`); a single-acting actuator's other working port plugged (as `fluid.port.close`); the tubes
+/// (`speed` with `speed_part`); a single-acting actuator's other working port plugged with `plug_part` (as
+/// `fluid.port.close`; absent, without a part); the tubes
 /// (as `connection.draw` draws a fluid line, with a tube part where a push-in port asks one, rule 10); the sensors at
 /// `sensors` made from `sensor_part` (as `sensor.add`); the actuator's function text and duty (`function`, `cycles`,
 /// `load`, as `fields.set` writes them). The actuator and its flow controls stand in `location` (absent: the location a
@@ -114,6 +113,10 @@ pub struct DriveValve {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
     pub speed_part: Option<Id<Part>>,
+    /// The part of the plug in a single-acting actuator's other working port.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<UuidS>")]
+    pub plug_part: Option<Id<Part>>,
     /// The sensors' positions.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sensors: Vec<SensorPosition>,
@@ -664,35 +667,9 @@ impl Command for DriveValve {
                 idx,
                 closure: Some(ClosureParam {
                     kind: ClosureKindParam::Plug,
-                    part: None,
+                    part: self.plug_part,
                 }),
-            }
-            .run(tx)?;
-        }
-
-        // A port of the valve the column draws a line from is opened: its plug or silencer goes (a spare valve's working
-        // ports are plugged, Plug ports).
-        let opened: BTreeSet<u16> = column
-            .tubes
-            .iter()
-            .flat_map(|t| [t.a, t.b])
-            .filter_map(|e| match e {
-                TubeEnd::Valve(idx) => Some(idx),
-                TubeEnd::Piece(..) => None,
-            })
-            .filter(|idx| {
-                tx.get::<Function>(f).is_some_and(|func| {
-                    func.cp_overrides
-                        .iter()
-                        .any(|o| o.idx == *idx && o.closure.is_some())
-                })
-            })
-            .collect();
-        for idx in opened {
-            ClosePort {
-                function: f,
-                idx,
-                closure: None,
+                copies: Vec::new(),
             }
             .run(tx)?;
         }

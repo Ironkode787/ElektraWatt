@@ -1102,17 +1102,60 @@ pub fn medium_regulated(medium: impl Into<TextArg>, bar: ew_units::Dec3) -> Text
     text!("medium-regulated", medium, bar.to_string())
 }
 
-/// [`medium_regulated`] of the medium `name` as the lists print it: in every language of the program and of the name,
-/// the pressure as they print a quantity in that language ([`writes_comma`]).
-pub fn medium_regulated_ml(q: &crate::Q, name: &MlText, bar: ew_units::Dec3) -> MlText {
-    let tags = languages_with(name);
-    MlText::from_langs(tags.into_iter().map(|tag| {
-        let mut bar = bar.to_string();
-        if writes_comma(q, Some(&tag)) {
-            bar = ew_l10n::render::decimal_with_comma(&bar);
-        }
-        let text = format!("{} → {bar} bar", crate::text_in(name, Some(&tag)));
+/// The medium `name`, whose nominal pressure is `own`, as it stands at the pressure `bar`, as the page and the lists
+/// print it ("Compressed air, 4 bar"): in every language of the program and of the name, the pressure as they print a
+/// quantity in that language ([`writes_comma`]). A name that ends in the medium's own pressure says it once ("Air 6
+/// bar", behind a regulator "Air, 4 bar"); a pressure of 0 is left out.
+pub fn medium_standing(q: &crate::Q, name: &MlText, own: ew_units::Dec3, bar: ew_units::Dec3) -> MlText {
+    MlText::from_langs(languages_with(name).into_iter().map(|tag| {
+        let name = crate::text_in(name, Some(&tag));
+        let said = crate::fluid_media::without_pressure(name, own);
+        let text = match said {
+            _ if bar == ew_units::Dec3::ZERO => name.to_owned(),
+            Some(_) if bar == own => name.to_owned(),
+            said => format!("{}, {} bar", said.unwrap_or(name), quantity(q, bar, &tag)),
+        };
         (tag, text)
+    }))
+}
+
+/// The number `value` as the lists print a quantity in the language `tag` ([`writes_comma`]).
+fn quantity(q: &crate::Q, value: ew_units::Dec3, tag: &ew_mltext::LangTag) -> String {
+    let text = value.to_string();
+    if writes_comma(q, Some(tag)) {
+        ew_l10n::render::decimal_with_comma(&text)
+    } else {
+        text
+    }
+}
+
+/// `text`, which holds measured values and no word, in every language of the program, each decimal point between two
+/// digits written as the lists print a quantity in that language ([`writes_comma`]).
+pub(crate) fn in_languages_with_quantities(q: &crate::Q, text: &str) -> MlText {
+    let tags = crate::catalogue().tags().into_iter();
+    MlText::from_langs(tags.filter_map(|t| {
+        let tag: ew_mltext::LangTag = t.parse().ok()?;
+        let text = if writes_comma(q, Some(&tag)) {
+            ew_l10n::render::decimal_with_comma(text)
+        } else {
+            text.to_owned()
+        };
+        Some((tag, text))
+    }))
+}
+
+/// `make`'s text of the number `value` in every language of the program, the number as the lists print a quantity in
+/// that language.
+pub(crate) fn in_languages_of_quantity(
+    q: &crate::Q,
+    value: ew_units::Dec3,
+    make: impl Fn(String) -> Text,
+) -> MlText {
+    let catalogue = crate::catalogue();
+    MlText::from_langs(catalogue.tags().into_iter().filter_map(|t| {
+        let tag: ew_mltext::LangTag = t.parse().ok()?;
+        let text = make(quantity(q, value, &tag));
+        Some((tag, catalogue.text_or_english(&text, t)))
     }))
 }
 

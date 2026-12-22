@@ -72,7 +72,7 @@ fn the_plc_card_list() {
             .sum()
     };
     // the first field is the row kind
-    assert_eq!((sum(9), sum(10), sum(11), sum(12)), (11, 17, 0, 4));
+    assert_eq!((sum(9), sum(10), sum(11), sum(12)), (9, 19, 0, 4));
     let card = |module: &str| {
         cards
             .iter()

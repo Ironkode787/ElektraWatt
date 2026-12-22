@@ -52,8 +52,8 @@ column-extended-through = Extended connected through
 column-external = External
 column-f-destination = F-destination
 column-f-source = F-source
-column-fitting-a = Fitting A
-column-fitting-b = Fitting B
+column-fitting-a = Fitting at From
+column-fitting-b = Fitting at To
 column-folio = Folio
 column-folios = Folios
 column-for = For
@@ -150,7 +150,7 @@ column-consumer = Consumer
 column-cylinder = Cylinder
 column-cylinder-nl = Cylinder Nl
 column-tubes-nl = Tubes Nl
-column-nominal-flow = Nominal flow l/min
+column-nominal-flow = Nominal l/min
 column-process-tag = Process tag
 column-qty = Qty
 column-quality = Quality
@@ -238,6 +238,8 @@ cell-colours-company = Company's own colour convention (no external standard).
 title-sizes-control = WIRE SIZES: CONTROL CIRCUITS
 title-sizes-mains = WIRE SIZES: MAINS CIRCUITS
 cell-sizes-note = If size or sign is not indicated in diagram, standard size or sign is to be used.
+# A plugged sensor without a connecting cable in its part (doc 11 §8.4 rule 17).
+cell-plugged-no-cable = plugged in, its part names no cable
 cell-cable-overview = Cable overview
 cell-bridges = Bridges
 read-head = How to read these papers
@@ -283,9 +285,9 @@ read-site = { $what ->
     } with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
 # The head of the cut list: what it leaves out, and what a tube's piece holds beside its length.
 list-cut-left-out = { $what ->
-        [both] Wires and tubes with an end outside the cabinet are cut on site and are not in this list: the wire list and the tube list name them.
+        [both] Wires and tubes with an end outside the cabinet are cut on site and are not in this list: the wire list and the tube list name them. An order length counts such tubes.
         [wires] Wires with an end outside the cabinet are cut on site and are not in this list: the wire list names them.
-       *[tubes] Tubes with an end outside the cabinet are cut on site and are not in this list: the tube list names them.
+       *[tubes] Tubes with an end outside the cabinet are cut on site and are not in this list: the tube list names them. An order length counts them.
     }
 list-consumables-lengths-left-out = Wires to another location, or to an external point (ext.), are laid on site: their lengths are not counted here, what their ends take is. The wire list names them.
 list-consumables-left-out = Wires with an end outside the cabinet are laid on site: their lengths, and the ferrules and lugs of their ends outside the cabinet, are not counted here. The wire list names these wires. Wire markers are counted for every end, as the label files print them.
@@ -459,7 +461,7 @@ report-kind-tube-labels = Tube labels
 report-kind-valve-terminal-config = Valve-terminal configuration
 report-kind-medium-overview = Medium overview
 report-kind-actuator-list = Actuator list
-report-kind-air-consumption = Air consumption
+report-kind-air-consumption = Air consumption and force
 report-kind-labels = Labels
 report-kind-assembly-list = Assembly lists
 report-kind-cut-list = Cut list
@@ -688,7 +690,12 @@ cell-qty-and-missing = { $qty } and { $count ->
        *[other] { $count } pieces
     } without a length
 cell-order-length = Order length
-cell-order-length-missing = Order length · { $count ->
+# After "Order length": the pieces of the part that are cut on site, which the list has no row for, and those without a length.
+cell-order-on-site = { $count ->
+        [one] 1 piece
+       *[other] { $count } pieces
+    } cut on site, counted here
+cell-order-without-length = { $count ->
         [one] 1 piece
        *[other] { $count } pieces
     } without a length
@@ -711,6 +718,13 @@ cell-end-external = ext. { $p0 }
 cell-end-open = open { $p0 }
 
 ## The air consumption (doc 11 §5.7, §8.2): its rows' words, an actuator's note, its cylinder and the notes
+# The tube list's last lines: the ports without a tube (doc 11 §8.4 rule 22).
+tube-note-plug = Closed with plug { $p0 }: { $p1 }.
+tube-note-plug-no-part = Closed with a plug, no part: { $p0 }.
+tube-note-silencer = Closed with silencer { $p0 }: { $p1 }.
+tube-note-silencer-no-part = Closed with a silencer, no part: { $p0 }.
+tube-note-mounted = Screwed into the port, no tube: { $p0 }.
+tube-note-mounted-one = { $p0 } in { $p1 }
 air-all-supplies = All supplies
 air-no-medium = No medium
 air-from = from { $p0 }

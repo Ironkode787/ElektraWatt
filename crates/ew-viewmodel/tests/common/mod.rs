@@ -771,3 +771,12 @@ pub(crate) fn undefined(tmp: &Tmp) -> ShellModel {
     );
     shell
 }
+
+/// Types the function text "Spare" on the sample's two spare valves.
+pub fn type_spare(s: &mut ShellModel) {
+    for tag in ["tag:-201K1-Q3", "tag:-201K1-Q4"] {
+        let set =
+            json!({"kind": "device", "targets": [{"ref": tag}], "path": "function_text", "value": "Spare"});
+        done(s, "command.run", json!({"cmd": "fields.set", "params": set}));
+    }
+}

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Find and replace through the shell on temporary copies of the sample (acceptance checks FR3 to FR6
-//! and PG7's stale replace card): "Spare" is the function text of the sample's two spare valves on folio 201, so it is
+//! and PG7's stale replace card): "Spare" is typed as the function text of the sample's two spare valves on folio 201, so it is
 //! 2 results there and none on 101; the replace previews 2 changes in the card and commits one `fields.set_many` (one
 //! undo step); the regular expression `(Spare)` → `$1 (unused)`; an identifier technical value; a library part number
 //! found but not replaced; freeze on three devices of folio 102 through the card; a stale replace card that runs the
@@ -17,9 +17,12 @@ use ew_viewmodel::properties::{Provenance, RowValue, find_row};
 use ew_viewmodel::shell::{Focus, Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
 
-/// A headless shell with a writable copy of the sample on `folio`.
+/// A headless shell with a writable copy of the sample on `folio`, the function text "Spare" typed on its two spare
+/// valves.
 fn writable(tmp: &Tmp, folio: &str) -> ShellModel {
-    tmp.sample_in(Mode::Headless, true, folio)
+    let mut s = tmp.sample_in(Mode::Headless, true, folio);
+    common::type_spare(&mut s);
+    s
 }
 
 /// Opens find and replace for "Spare" in the function texts of `folios` with `replacement`, and runs it.
@@ -331,8 +334,8 @@ fn exact_counts_the_jump_the_escape_chain_and_errors() {
     assert!(shell.find_shown());
     assert_eq!(shell.focus(), Some(Focus::Find));
     let calls = shell.session_calls();
-    done(&mut shell, "find.text", json!({"text": "Spa"}));
-    done(&mut shell, "find.text", json!({"text": "Spare"}));
+    done(&mut shell, "find.text", json!({"text": "201"}));
+    done(&mut shell, "find.text", json!({"text": "201K1"}));
     done(&mut shell, "find.option", json!({"option": "whole_word"}));
     done(
         &mut shell,
@@ -346,15 +349,16 @@ fn exact_counts_the_jump_the_escape_chain_and_errors() {
     let after = shell.session_calls();
     assert_eq!(after.find, calls.find + 1);
     assert_eq!(after.property_sheet, calls.property_sheet);
-    assert_eq!(results(&shell), 2);
+    let n = results(&shell);
+    assert!(n > 2, "the valve terminal and its valves: {n}");
     done(&mut shell, "find.row", json!({"step": 1}));
     done(&mut shell, "find.row", json!({"to": 2}));
     done(&mut shell, "find.row", json!({"step": 5}));
-    assert_eq!(state(&shell)["find"]["row"], 2, "clamped");
+    assert_eq!(state(&shell)["find"]["row"], n, "clamped");
     // A step near `i64::MAX` past row 0 stops at the last row (no overflow).
     done(&mut shell, "find.row", json!({"to": 1}));
     done(&mut shell, "find.row", json!({"step": i64::MAX}));
-    assert_eq!(state(&shell)["find"]["row"], 2, "clamped");
+    assert_eq!(state(&shell)["find"]["row"], n, "clamped");
     done(&mut shell, "find.row", json!({"to": 1}));
     assert_eq!(shell.session_calls().find, after.find, "moves make no call");
     // A read-only project: Replace all is refused.

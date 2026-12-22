@@ -804,5 +804,5 @@ reason-frame-no-templates = The list of company standards is empty: add one with
 reason-frame-adopt = The frames of the company standard take the place of the project's on every page without a frame of its own
 error-frame-template = The company standard { $p0 } cannot be read: { $p1 }.
 reason-part-row-typed = A part is chosen in the part dialog, not typed: Enter on the row opens it.
-reason-propose-nothing = No tube end gets a fitting: every end has its fitting, or its port takes the tube itself.
+reason-propose-nothing = Nothing to set: no fitting or plug is chosen, or every tube end and every closed port has its part.
 reason-propose-closed = Propose fittings… is not open: choose it in the tube table first.

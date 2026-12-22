@@ -5,6 +5,14 @@
 # pane's fields, the symbol importers, the libraries' states. One message per key; `{ $p0 }`, `{ $p1 }`, ... are the
 # arguments, always strings. The source language and the fallback of every other.
 
+ports-plugged-with = Plugged { $p0 } with { $p1 }.
+ports-plugged-none-fits = Plugged { $p0 }. No plug part fits { $p1 }: make one in Parts, then Propose fittings… gives it to them.
+ports-plugged-no-size = Plugged { $p0 }. Its part names no thread or push-in size for these ports: give them one in Parts.
+ports-first = ports { $p0 } of { $p1 }
+ports-first-one = port { $p0 } of { $p1 }
+ports-next = ports { $p0 } of { $p1 }
+ports-next-one = port { $p0 } of { $p1 }
+ports-and = {" and "}
 error-part-length = “{ $p0 }” is not a length: give millimetres, as 45 or 22.5.
 error-part-above-zero = For { $p0 }, give a length larger than 0 mm, such as 32.
 error-part-hole-incomplete = Hole { $p0 } needs { $p1 }.

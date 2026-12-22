@@ -69,18 +69,17 @@ impl MediumKey {
         }
     }
 
-    /// The text it prints as: the medium's name; "compressed air 6 bar → 4 bar"; "vacuum (from compressed air 6
-    /// bar)"; "exhaust", in en-GB and nl-NL where the derivation adds words or a pressure, which has the decimal mark of
-    /// the list's quantities.
+    /// The text it prints as where it stands, in a tube and at a source (doc 11 §8.4 rules 1 and 21): the medium and the
+    /// pressure that stands there ("Compressed air, 4 bar" behind a regulator), in every language of the program and of
+    /// the name, the pressure with the decimal mark of the list's quantities; "vacuum (from Compressed air)"; "exhaust".
     pub fn text(&self, q: &Q) -> MlText {
-        let name = q
-            .table::<Medium>()
-            .get(self.root())
-            .map(|m| m.name.clone())
-            .unwrap_or_default();
+        let medium = q.table::<Medium>().get(self.root()).cloned();
+        let name = medium.as_ref().map(|m| m.name.clone()).unwrap_or_default();
         match self {
-            MediumKey::Defined(_) => name,
-            MediumKey::Regulated(_, p) => crate::text::medium_regulated_ml(q, &name, *p),
+            MediumKey::Defined(_) | MediumKey::Regulated(..) => {
+                let own = medium.map_or(Dec3::ZERO, |m| m.p_nom);
+                crate::text::medium_standing(q, &name, own, self.pressure(q).unwrap_or(own))
+            }
             MediumKey::Vacuum(_) => crate::text::in_languages(&crate::text::medium_vacuum(TextArg::Ml(name))),
             MediumKey::Exhaust(_) => crate::text::in_languages(&crate::text::medium_exhaust()),
         }
@@ -106,15 +105,21 @@ impl MediumKey {
 /// mark of the language read, and once where the name ends in it ("Air 6 bar", "Lucht 2,5 bar").
 pub fn medium_words(q: &Q, m: &Medium) -> Text {
     let name = crate::printed_text(q, &m.name);
-    let pressure = format!("{} bar", m.p_nom);
-    let said = [ew_l10n::render::decimal_with_comma(&pressure), pressure]
-        .iter()
-        .any(|p| (name.strip_suffix(p.as_str())).is_some_and(|n| n.ends_with([' ', ','])));
-    if m.p_nom == Dec3::ZERO || said {
+    if m.p_nom == Dec3::ZERO || without_pressure(name, m.p_nom).is_some() {
         Text::bare(name)
     } else {
         crate::text::medium_at(name, m.p_nom)
     }
+}
+
+/// The name of a medium that ends in its nominal pressure `bar` ("Air 6 bar", "Lucht 2,5 bar"), without it; `None` for a
+/// name that does not say it.
+pub(crate) fn without_pressure(name: &str, bar: Dec3) -> Option<&str> {
+    let pressure = format!("{bar} bar");
+    [ew_l10n::render::decimal_with_comma(&pressure), pressure]
+        .iter()
+        .find_map(|p| name.strip_suffix(p.as_str()).filter(|n| n.ends_with([' ', ','])))
+        .map(|n| n.trim_end_matches([' ', ',']))
 }
 
 /// How a key reached a net.

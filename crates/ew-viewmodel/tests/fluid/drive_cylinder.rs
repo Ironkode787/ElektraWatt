@@ -404,8 +404,8 @@ fn two_selected_valves_are_driven_one_after_another() {
 }
 
 /// Rule 13: before Apply the Details say what the column adds, each part's devices under its number with a sensor's
-/// position, the tubes with the tube they take, and what the valve loses: the sample's spare valve its function text, a
-/// valve set spare also its state; in Dutch alike. The toast's past tense ("Added …") is not among them.
+/// position, the tubes with the tube they take, and what the valve loses: the sample's spare valve its state, one
+/// with a function text of its own also that; in Dutch alike. The toast's past tense ("Added …") is not among them.
 #[test]
 fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
     let tmp = Tmp::new("drive-details");
@@ -431,7 +431,7 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
     // Where the pieces stand (rule 20), the page's own location being another; a sensor stands where its cylinder does.
     assert!(
         en[1].ends_with(&format!(
-            " stand in +FLD. The function text Spare of {SPARE} goes"
+            " stand in +FLD. {SPARE} becomes used"
         )) && en[1].contains(" and -")
             && !en[1].contains("-201B"),
         "{en:?}"
@@ -445,21 +445,15 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
     );
     assert!(
         nl[1].ends_with(&format!(
-            " staan in +FLD. De functietekst Spare van {SPARE} vervalt"
+            " staan in +FLD. {SPARE} komt in gebruik"
         )),
         "{nl:?}"
     );
     done(&mut s, "view.language", json!({ "value": "en" }));
     done(&mut s, "preview.cancel", json!({}));
 
-    // A valve set spare becomes used as well.
-    let terminal = select(&mut s, TERMINAL);
-    let spare = json!({ "module": terminal, "position": 4, "occupancy": { "valve": { "state": "spare" } } });
-    done(
-        &mut s,
-        "command.run",
-        json!({ "cmd": "valve.set_occupancy", "params": spare }),
-    );
+    // A text of its own goes with the state.
+    crate::common::type_spare(&mut s);
     let q4 = select(&mut s, SPARE_2);
     done(&mut s, "fluid.drive", json!({ "valve": q4 }));
     assert!(

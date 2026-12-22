@@ -389,6 +389,8 @@ mod tests {
             wired: false,
             level: None,
             fluid: false,
+            closed: false,
+            gallery: false,
             valve_port: None,
             plc_address: None,
             plc_output: false,

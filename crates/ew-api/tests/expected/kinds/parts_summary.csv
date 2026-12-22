@@ -29,22 +29,23 @@ data,27,4,pc,Generic,EW-GEN-CYS-1,"Cylinder sensor, magnetic, PNP, three-wire, n
 data,28,2,pc,Generic,EW-GEN-CYL-3,"Cylinder double-acting, magnetic piston, bore 32 mm, stroke 100 mm","-201M1, -201M2",201,,,,2 tags
 data,29,4,pc,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,"-201X4, -201X5, -201X6, -201X7",201,,,,4 tags
 data,30,4,pc,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",-201K1-Q1 … -201K1-Q4,201,,,,4 tags
-data,31,1,pc,Generic,EW-GEN-ENC-1,Wall enclosure 600 × 800 × 250 mm,-UC1,902,,,,1 tag
-data,32,1,pc,Generic,EW-GEN-PLT-1,Mounting plate 520 × 720 mm,-UC1-U1,902,,,,1 tag
-data,33,0.94,m,Generic,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,-UC1,902,,,,"2 rails, lengths summed"
-data,34,0.47,m,Generic,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,-UC1,902,,,,"1 duct, its length"
-data,35,2,pc,Generic,EW-GEN-BRG-4,"Plug-in bridge, 4 poles, for 5.2 mm terminals",-X1021,102,,,,2 bridges of -X1021
-data,36,0.8,m,Generic,EW-GEN-CBL-2,"PROFIBUS cable, 2 cores green and red, shielded",-105W1,105,,,,length of -105W1
-data,37,6,m,Generic,EW-GEN-CBL-6,"Cable 4G0.75 mm², cores brown, black, grey and green-yellow",-104W1,104,,,,length of -104W1
-data,38,10,m,Generic,EW-GEN-CBL-17,"Cable 5G2.5 mm², cores brown, black, grey, blue and green-yellow",-101W1,101,,,,length of -101W1
-data,39,5,m,Generic,EW-GEN-CBL-25,"Cable 4G2.5 mm², cores brown, black, grey and green-yellow, shielded",-103W1,103,,,,length of -103W1
-data,40,0.47,m,Generic,EW-GEN-COV-40,"Duct cover, 40 mm wide",-UC1,902,,,,"with EW-GEN-DUCT-1, per metre: 0.47 m"
-data,41,8,pc,Generic,EW-GEN-EB-1,End bracket for TS 35,"-X1011, -X1021, -X1031, -X1041",902,,,,"with EW-GEN-TRM-1, per rail group: 4 strips + 4 groups"
-data,42,4,pc,Generic,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,"-X1011, -X1021, -X1031, -X1041",101–104,,,,"with EW-GEN-TRM-1 and EW-GEN-TRM-2, per strip: 4 strips"
-data,43,4,pc,Generic,EW-GEN-FIT-6,Push-in fitting G1/8 for tube 6 mm,"-201M1, -201M2",201,,,,2 tags
-data,44,4,pc,Generic,EW-GEN-FIT-G14-6,Push-in fitting G1/4 for tube 6 mm,"-201K1, -201X1",201,,,,2 tags
-data,45,1,pc,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",-104W1,905,,,,1 cable that leaves +CAB
-data,46,2,pc,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide","-101W1, -103W1",905,,,,2 cables that leave +CAB
-data,47,1,pc,Generic,EW-GEN-LKN-M16,"Locknut M16, polyamide",-104W1,905,,,,"with EW-GEN-GLD-M16, per piece: 1"
-data,48,2,pc,Generic,EW-GEN-LKN-M20,"Locknut M20, polyamide","-101W1, -103W1",905,,,,"with EW-GEN-GLD-M20, per piece: 2"
-data,49,2,pc,Generic,EW-GEN-PLG-1,"PROFIBUS plug, switchable termination","-104A1, -201K1","104, 201",,,,2 ends of the bus cable -105W1
+data,31,4,pc,Generic,EW-GEN-STP-2,Blanking plug for a 6 mm push-in port,"-201K1-Q3, -201K1-Q4",201,,,,2 tags
+data,32,1,pc,Generic,EW-GEN-ENC-1,Wall enclosure 600 × 800 × 250 mm,-UC1,902,,,,1 tag
+data,33,1,pc,Generic,EW-GEN-PLT-1,Mounting plate 520 × 720 mm,-UC1-U1,902,,,,1 tag
+data,34,0.94,m,Generic,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,-UC1,902,,,,"2 rails, lengths summed"
+data,35,0.47,m,Generic,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,-UC1,902,,,,"1 duct, its length"
+data,36,2,pc,Generic,EW-GEN-BRG-4,"Plug-in bridge, 4 poles, for 5.2 mm terminals",-X1021,102,,,,2 bridges of -X1021
+data,37,0.8,m,Generic,EW-GEN-CBL-2,"PROFIBUS cable, 2 cores green and red, shielded",-105W1,105,,,,length of -105W1
+data,38,6,m,Generic,EW-GEN-CBL-6,"Cable 4G0.75 mm², cores brown, black, grey and green-yellow",-104W1,104,,,,length of -104W1
+data,39,10,m,Generic,EW-GEN-CBL-17,"Cable 5G2.5 mm², cores brown, black, grey, blue and green-yellow",-101W1,101,,,,length of -101W1
+data,40,5,m,Generic,EW-GEN-CBL-25,"Cable 4G2.5 mm², cores brown, black, grey and green-yellow, shielded",-103W1,103,,,,length of -103W1
+data,41,0.47,m,Generic,EW-GEN-COV-40,"Duct cover, 40 mm wide",-UC1,902,,,,"with EW-GEN-DUCT-1, per metre: 0.47 m"
+data,42,8,pc,Generic,EW-GEN-EB-1,End bracket for TS 35,"-X1011, -X1021, -X1031, -X1041",902,,,,"with EW-GEN-TRM-1, per rail group: 4 strips + 4 groups"
+data,43,4,pc,Generic,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,"-X1011, -X1021, -X1031, -X1041",101–104,,,,"with EW-GEN-TRM-1 and EW-GEN-TRM-2, per strip: 4 strips"
+data,44,4,pc,Generic,EW-GEN-FIT-6,Push-in fitting G1/8 for tube 6 mm,"-201M1, -201M2",201,,,,2 tags
+data,45,4,pc,Generic,EW-GEN-FIT-G14-6,Push-in fitting G1/4 for tube 6 mm,"-201K1, -201X1",201,,,,2 tags
+data,46,1,pc,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",-104W1,905,,,,1 cable that leaves +CAB
+data,47,2,pc,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide","-101W1, -103W1",905,,,,2 cables that leave +CAB
+data,48,1,pc,Generic,EW-GEN-LKN-M16,"Locknut M16, polyamide",-104W1,905,,,,"with EW-GEN-GLD-M16, per piece: 1"
+data,49,2,pc,Generic,EW-GEN-LKN-M20,"Locknut M20, polyamide","-101W1, -103W1",905,,,,"with EW-GEN-GLD-M20, per piece: 2"
+data,50,2,pc,Generic,EW-GEN-PLG-1,"PROFIBUS plug, switchable termination","-104A1, -201K1","104, 201",,,,2 ends of the bus cable -105W1

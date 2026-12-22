@@ -842,11 +842,29 @@ fn text_length(em: i64, chars: usize) -> i64 {
         / 10
 }
 
+/// A text's longest line in characters, and the height of its lines for an `em` of its style: an em for one, and a line
+/// spacing of 1.2 em for each further one.
+fn text_measure(em: i64, text: &str) -> (usize, i64) {
+    let chars = text.lines().map(|l| l.chars().count()).max().unwrap_or(0);
+    let further = i64::try_from(text.lines().count().saturating_sub(1)).unwrap_or(0);
+    (chars, em.saturating_add(em.saturating_mul(12 * further) / 10))
+}
+
+/// The box of the text `text` at `anchor`, of one line or several ([`text_measure`]), as [`text_box`] lays one line.
+fn lined_box(anchor: Pt2, into: (i64, i64), em: i64, text: &str, vertical: bool) -> Rect {
+    let (chars, high) = text_measure(em, text);
+    laid_box(anchor, into, (text_length(em, chars), high), vertical)
+}
+
 /// The box of a text of `chars` characters at `anchor`, `em` high: it lies on the side of the anchor `into` points to
 /// (`-1`, `0` or `1` per axis: before, centred on, after), along x, or along y for an upright text (`vertical`).
 pub(crate) fn text_box(anchor: Pt2, into: (i64, i64), em: i64, chars: usize, vertical: bool) -> Rect {
-    let long = text_length(em, chars);
-    let (w, h) = if vertical { (em, long) } else { (long, em) };
+    laid_box(anchor, into, (text_length(em, chars), em), vertical)
+}
+
+/// The box of a text `long` along its line and `high` across it, at `anchor` as [`text_box`] lays it.
+fn laid_box(anchor: Pt2, into: (i64, i64), (long, high): (i64, i64), vertical: bool) -> Rect {
+    let (w, h) = if vertical { (high, long) } else { (long, high) };
     let span = |at: i64, size: i64, side: i64| match side.signum() {
         1 => (at, at.saturating_add(size)),
         -1 => (at.saturating_sub(size), at),
@@ -902,8 +920,9 @@ fn text_into(align: &Align, angle: Angle2) -> (i64, i64) {
     }
 }
 
-/// The box of the text, `chars` characters long, that slot `i` of `symbol` prints on `rep` (rule 11), and whether it
-/// reads upward (else level): an em of its style high and 0.6 em a character long, at its point (the representation's
+/// The box of the text `text` that slot `i` of `symbol` prints on `rep` (rule 11), and whether it
+/// reads upward (else level): an em of its style high (more for a text of several lines, [`text_measure`]) and 0.6 em a
+/// character long, at its point (the representation's
 /// override of it, else the slot's), on the side of the point its alignment and the turn put it; a slot an override
 /// turns lies as the page prints it ([`text_into`]), and the tag of a valve standing in its terminal's cell under that
 /// cell ([`crate::seated_tag_at`]). The fit of a column and the place of a sensor's mark measure a symbol's texts by it
@@ -913,7 +932,7 @@ pub(crate) fn slot_box(
     rep: &Representation,
     symbol: &SymbolDef,
     i: u16,
-    chars: usize,
+    text: &str,
 ) -> Option<(Rect, bool)> {
     let slot = symbol.text_slots.get(usize::from(i))?;
     let em = style_em(q, &slot_style(slot));
@@ -921,7 +940,7 @@ pub(crate) fn slot_box(
         && let Some(at) = crate::seated_tag_at(q, rep.id)
     {
         return Some((
-            text_box(at, into_of(&Align::BottomCentre), em, chars, false),
+            lined_box(at, into_of(&Align::BottomCentre), em, text, false),
             false,
         ));
     }
@@ -936,7 +955,7 @@ pub(crate) fn slot_box(
             ((into.x.0, into.y.0), reads_upward(slot.rot))
         }
     };
-    Some((text_box(anchor, into, em, chars, upward), upward))
+    Some((lined_box(anchor, into, em, text, upward), upward))
 }
 
 /// The text style of slot `slot`: its own, else its kind's default.
@@ -982,6 +1001,7 @@ pub fn piece_text_places(
     // The tag as the page prints it (its location where it differs from the page's), the text the fit measures.
     let tag = (*q.get::<crate::DisplayedTag>((device, rep.page))).clone();
     let function = crate::printed_text(q, &crate::auto_function_text(q, device)).to_owned();
+    let function = crate::text_with_value(q, rep, symbol, device, &function);
     let tframe = crate::text_frame(rep, symbol);
     let kinds: &[SlotKind] = if actuator {
         &[SlotKind::Tag, SlotKind::FunctionText]
@@ -1000,7 +1020,8 @@ pub fn piece_text_places(
             continue;
         }
         let em = style_em(q, &slot_style(slot));
-        let len = text_length(em, content.chars().count());
+        let (chars, high) = text_measure(em, content);
+        let len = text_length(em, chars);
         let rect = |x0: i64, y0: i64, x1: i64, y1: i64| (x0, y0, x1, y1);
         // The box, whether it stands turned, and the side of its anchor wanted along its line (where the printed text,
         // shorter than its box, begins).
@@ -1010,8 +1031,8 @@ pub fn piece_text_places(
             } else {
                 b0.x.0
             };
-            let b = rect(x0, bottom - em, x0 + len, bottom);
-            bottom -= em + clear;
+            let b = rect(x0, bottom - high, x0 + len, bottom);
+            bottom -= high + clear;
             (b, false, 1)
         } else {
             let room = if left {
@@ -1121,6 +1142,7 @@ pub fn rep_fit_items(
     // The tag as the page prints it (its location where it differs from the page's), the text the fit measures.
     let tag = (*q.get::<crate::DisplayedTag>((device, rep.page))).clone();
     let function = crate::printed_text(q, &crate::auto_function_text(q, device)).to_owned();
+    let function = crate::text_with_value(q, rep, symbol, device, &function);
     // The name of symbol CP `idx`: its function CP's designation.
     let name = |idx: u16| -> String {
         let Some(cp) = symbol.cps.as_slice().iter().find(|c| c.idx == idx) else {
@@ -1146,7 +1168,7 @@ pub fn rep_fit_items(
         if content.is_empty() || !slot_shown(rep, symbol, i) {
             continue;
         }
-        if let Some((b, _)) = slot_box(q, rep, symbol, i, content.chars().count()) {
+        if let Some((b, _)) = slot_box(q, rep, symbol, i, &content) {
             out.push(FitItem {
                 owner,
                 shape: FitShape::Text(b),

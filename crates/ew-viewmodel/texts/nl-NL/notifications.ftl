@@ -357,7 +357,6 @@ toast-sensors-plugged = Ingestoken: { $p0 }.
 toast-sensors-unmounted = { $p0 } blijft, bedraad: nu op geen actuator gemonteerd.
 toast-zoom-way-back = Ver ingezoomd: { $p0 }, of Pagina passend rechtsonder op de pagina, toont de hele pagina weer.
 toast-plug-draw = Klik waar de stekker van { $p0 } komt op pagina { $p1 }.
-toast-ports-plugged = Blindstoppen op de open werkpoorten van { $p0 } gezet.
 toast-bind-off-card = { $p0 } ligt niet op de module { $p1 }: bedraad { $p0 } eerst met een pen van { $p1 }; het kanaal koppelt de pen van de module.
 toast-bind-off-card-untagged = Het aansluitpunt ligt niet op de module { $p0 }: een kanaal koppelt een pen van zijn module of de spoel van een ventiel erop.
 toast-bind-module-undrawn = { $p0 } staat nog op geen schemapagina, dus er is geen pen die het kanaal kan nemen: klik in het PLC-paneel met rechts op { $p0 } en kies Hier plaatsen op een schemapagina; zet het kanaal daarna op zijn pen.
@@ -703,6 +702,10 @@ toast-estimates = { $p0 ->
         [0] geen slang neemt er een
         [one] 1 slang neemt er een
        *[other] { $p1 } slangen nemen er een
+    }.
+toast-plugs-set = { $p0 ->
+        [one] 1 blindstop gezet
+       *[other] { $p0 } blindstoppen gezet
     }.
 toast-fittings-set = { $p0 ->
         [one] 1 koppeling gezet

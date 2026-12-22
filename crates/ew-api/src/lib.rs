@@ -148,6 +148,7 @@ pub mod parts_many;
 pub mod parts_set;
 pub mod piece_symbols;
 pub mod plc_exchange;
+pub mod plugs;
 pub mod qet_collection;
 pub mod symbols;
 pub mod window;

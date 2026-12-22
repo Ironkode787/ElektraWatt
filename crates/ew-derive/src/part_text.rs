@@ -41,6 +41,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_ids::{Id, v5};
+use ew_mltext::MlText;
 use ew_schema::{
     Confidence, Device, FnDef, FnRole, LibCopy, LibRef, Manufacturer, Part, PartRef, TechVal, Unit,
 };
@@ -162,6 +163,22 @@ pub fn part_confidence(copy: &LibCopy<Part>, section: &str) -> Confidence {
 /// The text of the technical-data slot of `device` (see the module documentation); empty without data.
 pub fn tech_data_text(q: &Q, device: Id<Device>) -> String {
     values_text(tech_values(q, device))
+}
+
+/// The technical data of `device` as the page and the device list print them (doc 11 §8.4 rules 3 and 5): a fluid
+/// device's value ([`crate::fluid_value`]) before its technical values ([`tech_data_text`]); empty without either.
+pub fn tech_data_with_value(q: &Q, device: Id<Device>) -> MlText {
+    let (value, data) = (crate::fluid_value(q, device), tech_data_text(q, device));
+    if value.is_empty() {
+        return MlText::neutral(&data);
+    }
+    if data.is_empty() {
+        return value;
+    }
+    MlText::from_langs((value.languages()).map(|l| {
+        let text = format!("{}, {data}", crate::text_in(&value, Some(l)));
+        (l.clone(), text)
+    }))
 }
 
 /// What tells a part apart from the others of its kind, as the part dialog's Data column and its now and then read it

@@ -60,7 +60,7 @@ fn twenty_tubes_of_one_length_are_each_named_on_a_row_of_their_own() {
     .unwrap()
     .csv
     .lines()
-    .filter(|l| l.starts_with("data,") && !l.contains(",Order length,"))
+    .filter(|l| l.starts_with("data,") && !l.contains("Order length"))
     .count();
     assert!(
         cabinet_tubes >= 20 && cabinet_tubes < tubes.len(),
@@ -78,7 +78,7 @@ fn twenty_tubes_of_one_length_are_each_named_on_a_row_of_their_own() {
         .skip(1)
         .take_while(|l| l.starts_with("data,"))
         .map(fields)
-        .partition(|r| r[3] != "Order length");
+        .partition(|r| !r[3].starts_with("Order length"));
     assert!(!order.is_empty(), "{csv}");
     assert_eq!(rows.len(), cabinet_tubes, "{csv}");
     let mut names: Vec<&str> = rows.iter().map(|r| r[3].as_str()).collect();

@@ -91,7 +91,7 @@ fn own_sensor(s: &Session) -> (String, Vec<Value>) {
 }
 
 /// Adds sensors of one's own at `at` on `actuators`.
-fn add(s: &mut Session, actuators: &[Id<Device>], at: Value) -> ew_api::Receipt {
+pub(crate) fn add(s: &mut Session, actuators: &[Id<Device>], at: Value) -> ew_api::Receipt {
     let (part, copies) = own_sensor(s);
     let actuators: Vec<String> = actuators.iter().map(ToString::to_string).collect();
     run(
@@ -199,7 +199,7 @@ fn assert_beside(q: &Q, cylinder: Id<Device>, sensors: &[(SensorPosition, Id<Dev
 }
 
 /// The sensors on an actuator by position.
-fn mounted(q: &Q, actuator: Id<Device>) -> Vec<(SensorPosition, Id<Device>)> {
+pub(crate) fn mounted(q: &Q, actuator: Id<Device>) -> Vec<(SensorPosition, Id<Device>)> {
     ew_derive::sensors_of(q, actuator)
         .into_iter()
         .filter_map(|m| Some((m.at?, m.sensor)))
@@ -749,7 +749,7 @@ fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
             table_cell(&s, m1, "extended_input"),
             table_cell(&s, m1, "extended_through")
         ],
-        [first.address.clone(), "plugged into -201K1".to_owned()]
+        [first.address.clone(), "plugged into -201K1-K1:X1".to_owned()]
     );
     // The I/O list names it on the input of the terminal's module in slot 1.
     let form = (s.query().report_blocks().iter())
@@ -925,8 +925,8 @@ fn an_input_cell_holds_its_address_and_connected_through_names_the_way() {
                 "-201M2",
                 "I0.0",
                 "I0.0",
-                "plugged into -201K1",
-                "ingestoken in -201K1"
+                "plugged into -201K1-K1:X1",
+                "ingestoken in -201K1-K1:X1"
             ],
         ]
         .map(|r| r.map(str::to_owned))
@@ -935,7 +935,7 @@ fn an_input_cell_holds_its_address_and_connected_through_names_the_way() {
     let m2 = device(&s, "-201M2");
     assert_eq!(
         ["retracted_input", "retracted_through"].map(|c| table_cell(&s, m2, c)),
-        ["I0.0", "plugged into -201K1"].map(str::to_owned)
+        ["I0.0", "plugged into -201K1-K1:X1"].map(str::to_owned)
     );
     let offered: Vec<String> = (ew_reports::Registry::builtin().get(&ew_schema::ReportKind::ActuatorList))
         .expect("the kind")

@@ -587,8 +587,7 @@
 {"action":"fluid.valve_add","params":{"module":"tag:-201K1","position":4}}
 {"action":"ui.dismiss","params":{}}
 {"action":"select.set","params":{"refs":["tag:-201K1-Q3","tag:-201K1-Q4"]}}
-{"action":"props.set","params":{"row":"device/function_text","value":"Spare"}}
-{"action":"fluid.plug_ports","params":{}}
+{"action":"fluid.plug_ports","params":{"spare":true}}
 {"action":"cursor.set","params":{"x_mm":82.857,"y_mm":67.2}}
 {"action":"tool.place","params":{}}
 {"action":"place.pick","params":{"part":"EW-GEN-CYL-3"}}

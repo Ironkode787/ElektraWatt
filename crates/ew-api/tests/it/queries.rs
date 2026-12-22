@@ -215,7 +215,7 @@ fn every_query_answers_on_the_sample() {
                 let zones = out["zones"].as_array().expect("zones");
                 assert!(
                     zones.iter().any(|z| z["at"] == "-201X1:1"
-                        && z["media"][0] == json!({"medium": "Compressed air", "origin": "direct"})),
+                        && z["media"][0] == json!({"medium": "Compressed air, 6 bar", "origin": "direct"})),
                     "{out}"
                 );
             }

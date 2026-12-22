@@ -1,8 +1,8 @@
 row,Configuration project,CPU,Station,Bus address,Slot,Module,Part,Channel,Designation,Kind,Address,Symbol,Data type,Comment,Function text,Process tag,Target,Target pin,Target page,State
 data,PLC1,-104A1,-201K1,3,0,-201K1,EX-VTM-8,0,0,DO,Q0.0,,Bool,,Clamp,,-201K1-Q1,14,201-E4,used
 data,PLC1,-104A1,-201K1,3,0,-201K1,EX-VTM-8,2,2,DO,Q0.2,,Bool,,Eject,,-201K1-Q2,14,201-E6,used
-data,PLC1,-104A1,-201K1,3,0,-201K1,EX-VTM-8,4,4,DO,Q0.4,,Bool,,Spare,,-201K1-Q3,14,201-E8,used
-data,PLC1,-104A1,-201K1,3,0,-201K1,EX-VTM-8,6,6,DO,Q0.6,,Bool,,Spare,,-201K1-Q4,14,201-E9,used
+data,PLC1,-104A1,-201K1,3,0,-201K1,EX-VTM-8,4,4,DO,Q0.4,,Bool,,Spare,,-201K1-Q3,14,201-E8,spare
+data,PLC1,-104A1,-201K1,3,0,-201K1,EX-VTM-8,6,6,DO,Q0.6,,Bool,,Spare,,-201K1-Q4,14,201-E9,spare
 data,PLC1,-104A1,-201K1,3,1,-201K1-K1,EW-GEN-VTI-1,0,0,DI,I0.0,,Bool,,Eject retracted,,-201B3,,105.1-H0,used
 data,PLC1,-104A1,-201K1,3,1,-201K1-K1,EW-GEN-VTI-1,1,1,DI,I0.1,,Bool,,Eject extended,,-201B4,,105.1-H0,used
 data,PLC1,-104A1,-201K1,3,1,-201K1-K1,EW-GEN-VTI-1,2,2,DI,I0.2,,Bool,,,,,,105.1-H0,spare

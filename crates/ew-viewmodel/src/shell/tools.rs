@@ -350,7 +350,8 @@ impl Whole {
 }
 
 impl Frame {
-    /// The sheet points of the connection points of group `group`'s page that have no connection on the page, in the
+    /// The sheet points of the connection points of group `group`'s page that have no connection on the page and are no
+    /// closed port and no port that a valve terminal's gallery joins, in the
     /// page tables' order: the window marks each open (a session overlay like the CP rings, doc 16a §7), so that a
     /// wire drawn across one is visibly not connected to it. The page's display list, its print and its export do not
     /// change. A terminal left unwired by design (a spare) shows the mark too.
@@ -362,7 +363,7 @@ impl Frame {
         page.tables
             .cps
             .iter()
-            .filter(|cp| cp.connections.is_empty())
+            .filter(|cp| cp.connections.is_empty() && !cp.closed && !cp.gallery)
             .map(|cp| page.snapper.page_to_sheet(cp.at))
             .collect()
     }

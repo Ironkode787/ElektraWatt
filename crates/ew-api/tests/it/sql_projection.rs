@@ -75,8 +75,8 @@ fn every_view_has_its_documented_columns_and_the_sample_counts() {
     assert_eq!(count("api_v1_meta"), "1");
     assert_eq!(count("api_v1_fluid_line"), "11");
     assert_eq!(count("api_v1_medium"), "1");
-    // The 32 channels of the two cards, the valve terminal and its input module; 6 outputs used: two lamps and four
-    // valves.
+    // The 32 channels of the two cards, the valve terminal and its input module; 4 outputs used: two lamps and two
+    // valves; the two spare valves' are spare.
     assert_eq!(count("api_v1_plc_channel"), "32");
     assert_eq!(
         reader
@@ -84,7 +84,7 @@ fn every_view_has_its_documented_columns_and_the_sample_counts() {
             .unwrap()
             .rows[0][0]
             .text(),
-        "6"
+        "4"
     );
     // doc 10 §5: the channel view carries the I/O list's station bus address, CPU, passed terminals and F-address;
     // the valve terminal -201K1 is at DP address 3 under the CPU -104A1, its outputs pass no terminal, no F-module.
@@ -296,7 +296,7 @@ fn a_modules_valve_positions_are_rows_of_the_derivation_and_of_the_view() {
         (module_id.clone(), Some(1), VtSlot::Module)
     );
     for ((row, (position, valve, _)), (channel, number)) in rows[2..].iter().zip(&valves).zip(&channels) {
-        let state = if *position == 4 {
+        let state = if *position >= 3 {
             DeviceState::Spare
         } else {
             DeviceState::Used
@@ -339,7 +339,7 @@ fn a_modules_valve_positions_are_rows_of_the_derivation_and_of_the_view() {
                 json!(["14"]).to_string(),
                 json!([channel]).to_string(),
                 format!("Q0.{number}"),
-                if *position == 4 { "spare" } else { "used" }.to_owned(),
+                if *position >= 3 { "spare" } else { "used" }.to_owned(),
             ]
         })
         .collect();

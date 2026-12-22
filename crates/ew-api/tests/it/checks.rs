@@ -61,14 +61,14 @@ fn wire(number: &str) -> String {
         .unwrap_or_else(|| panic!("no wire {number}"))
 }
 
-/// The sample under pre-delivery in release mode: no finding at all (its enclosure's tags are the scheme's), and
-/// in particular nothing of FR-CHK-016 (designations) and FR-CHK-017 (interruption points).
+/// The sample under pre-delivery in release mode: the positions of its two spare valves are listed and nothing else (its
+/// enclosure's tags are the scheme's), in particular nothing of FR-CHK-016 (designations) and FR-CHK-017 (interruption points).
 #[test]
 fn the_sample_is_clean_under_pre_delivery() {
     let s = common::sample();
     let report = s.check(&PRE_DELIVERY, CheckMode::Release);
     let by_rule = counts(&report);
-    assert_eq!(by_rule, BTreeMap::new(), "{:#?}", report.findings);
+    assert_eq!(by_rule, BTreeMap::from([("EW-FL-004", 2)]), "{:#?}", report.findings);
     assert_eq!((report.counts.errors, report.counts.warnings), (0, 0));
     assert_eq!(report.exit_code(), 0);
 }

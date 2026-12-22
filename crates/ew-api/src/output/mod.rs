@@ -270,7 +270,8 @@ pub use typeface::{DrawingFonts, ProjectFonts, ProjectFontsQ, TypefaceState, fon
 pub use underlay::{UNDERLAY_IMPORTER, UnderlaySource, underlay_cache_dir};
 pub use view::{
     FrameForms, PageConnectionsOf, PageEmbeddedOf, PageFrameOf, PageSlotsOf, PageTableOf, SHIPPED_FORMS,
-    page_destination, page_items, page_plug_notes, page_uuid, page_valve_cells, page_valve_glyphs,
+    page_closed_ports, page_destination, page_items, page_plug_notes, page_uuid, page_valve_cells,
+    page_valve_glyphs,
 };
 
 pub(crate) use panel::{LegendOfferOf, PageSurfaceView, ShapedText};

@@ -376,7 +376,14 @@ propose-fittings-sentence = { $p0 ->
        *[other] { $p0 } slanguiteinden krijgen een koppeling
     }: { $p1 }.
 propose-fittings-group = { $p0 } × { $p1 } voor { $p2 } mm
-propose-fittings-none = Elk slanguiteinde heeft zijn koppeling, of zijn poort neemt de slang zelf.
+propose-fittings-plugs = { $p0 ->
+        [one] 1 dichte poort krijgt een blindstop
+       *[other] { $p0 } dichte poorten krijgen een blindstop
+    }: { $p1 }.
+propose-fittings-plug-thread = { $p0 } × blindstop voor een { $p1 }-poort
+propose-fittings-plug-push-in = { $p0 } × blindstop voor een steekaansluiting van { $p1 } mm
+propose-fittings-marked = Alleen de { $p0 } gemarkeerde slangen: haal de markering weg voor elke slang en elke dichte poort.
+propose-fittings-none = Elk slanguiteinde heeft zijn koppeling, of zijn poort neemt de slang zelf, en elke dichte poort heeft zijn blindstop.
 propose-fittings-none-open = Geen slanguiteinde krijgt een koppeling.
 propose-fittings-not-proposed = Niet voorgesteld
 propose-fittings-no-thread = { $p1 }: { $p0 ->
@@ -395,10 +402,17 @@ propose-fittings-screws-in = { $p1 }: { $p0 ->
         [one] schroeft zelf in een poort; teken het op die poort, of kies zijn koppeling in de Slangentabel.
        *[other] schroeven zelf in een poort; teken elk op zijn poort, of kies hun koppeling in de Slangentabel.
     }
+propose-fittings-plug-no-size = { $p1 }: { $p0 ->
+        [one] het artikel noemt geen schroefdraad of steekmaat voor deze dichte poort; geef die er een in Artikelen.
+       *[other] hun artikelen noemen geen schroefdraad of steekmaat voor deze dichte poorten; geef ze er een in Artikelen.
+    }
 propose-fittings-no-fit = geen koppelingsartikel past: maak er een in Artikelen
-propose-fittings-thread = Schroefdraad
-propose-fittings-tube = Slang
-propose-fittings-ends = Uiteinden
+propose-fittings-no-plug = geen blindstop past: maak er een in Artikelen
+propose-fittings-push-in = steek { $p0 } mm
+propose-fittings-plug = blindstop
+propose-fittings-port = Poort
+propose-fittings-tube = Slang of blindstop
+propose-fittings-ends = Aantal
 propose-fittings-fitting = Koppeling
 fitting-offer = { $p0 } · { $p1 } · { $p2 } voor { $p3 } mm
 fitting-form-straight = recht

@@ -1455,16 +1455,18 @@ impl Session {
     /// `enclosure` the parts with an enclosure section, of any kind; for `rail` only parts with a rail section; for `cable` (New
     /// cable…) only parts with cable cores; for `plug` (a bus line's Cable…) the accessories with a bus interface; for
     /// `tube` (the Tube tool's list) the tube parts; for `fitting` (a tube end's fitting) the parts with fitting data, of
-    /// any kind; nothing for any other word. A library part whose closure does not
+    /// any kind; for `port_plug` (a closed port's part) the plugs ([`ew_derive::is_plug_part`]), of any kind; nothing for
+    /// any other word. A library part whose closure does not
     /// resolve is left out.
     pub fn layout_part_offers(&self, kind: &str) -> Vec<LayoutPartOffer> {
         let fitting = kind == "fitting";
+        let port_plug = kind == "port_plug";
         let kind = match kind {
             "enclosure" => PartKind::Enclosure,
             "rail" => PartKind::Rail,
             "duct" => PartKind::Duct,
             "cable" => PartKind::Cable,
-            "plug" | "fitting" => PartKind::Accessory,
+            "plug" | "fitting" | "port_plug" => PartKind::Accessory,
             "tube" => PartKind::Tube,
             _ => return Vec::new(),
         };
@@ -1477,6 +1479,11 @@ impl Session {
                     .fluid
                     .as_ref()
                     .is_some_and(|f| f.fitting.is_some());
+            }
+            if port_plug {
+                return ew_derive::is_plug_part(&c.item, |r| {
+                    (self.fndef_by(&q, r)).is_some_and(|(_, d)| ew_derive::is_plug_def(&d))
+                });
             }
             // An enclosure is made from a part's enclosure section alone (`layout.enclosure.create_from_part`): a part
             // with one is offered whatever its kind (a parts import gives the kind `device` when its row names none).

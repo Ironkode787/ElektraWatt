@@ -112,6 +112,7 @@ pub(crate) fn drive(valve: Id<Device>, actuator: Option<Id<Part>>) -> DriveValve
         extends: ExtendsParam::With14,
         speed: SpeedParam::None,
         speed_part: None,
+        plug_part: None,
         sensors: Vec::new(),
         sensor_part: None,
         location: None,

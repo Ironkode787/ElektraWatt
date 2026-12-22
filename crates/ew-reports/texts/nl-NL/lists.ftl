@@ -52,8 +52,8 @@ column-extended-through = Uit aangesloten via
 column-external = Extern
 column-f-destination = F-bestemming
 column-f-source = F-bron
-column-fitting-a = Koppeling A
-column-fitting-b = Koppeling B
+column-fitting-a = Koppeling van
+column-fitting-b = Koppeling naar
 column-folio = Folio
 column-folios = Folio's
 column-for = Voor
@@ -150,7 +150,7 @@ column-consumer = Verbruiker
 column-cylinder = Cilinder
 column-cylinder-nl = Cilinder Nl
 column-tubes-nl = Slangen Nl
-column-nominal-flow = Nominaal debiet l/min
+column-nominal-flow = Nominaal l/min
 column-process-tag = Proceskenmerk
 column-qty = Aantal
 column-quality = Kwaliteit
@@ -238,6 +238,8 @@ cell-colours-company = Eigen kleurconventie van het bedrijf (geen externe norm).
 title-sizes-control = DRAADDOORSNEDEN: STUURSTROOMCIRCUITS
 title-sizes-mains = DRAADDOORSNEDEN: HOOFDSTROOMCIRCUITS
 cell-sizes-note = Staat in het schema geen doorsnede of markering, dan geldt de standaarddoorsnede of -markering.
+# A plugged sensor without a connecting cable in its part (doc 11 §8.4 rule 17).
+cell-plugged-no-cable = ingestoken, zijn artikel noemt geen kabel
 cell-cable-overview = Kabeloverzicht
 cell-bridges = Bruggen
 read-head = Zo leest u deze papieren
@@ -282,9 +284,9 @@ read-site = { $what ->
        *[tubes] Een slang
     } met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg.
 list-cut-left-out = { $what ->
-        [both] Draden en slangen met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de draadlijst en de slangenlijst noemen ze.
+        [both] Draden en slangen met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de draadlijst en de slangenlijst noemen ze. Een bestellengte telt zulke slangen mee.
         [wires] Draden met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de draadlijst noemt ze.
-       *[tubes] Slangen met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de slangenlijst noemt ze.
+       *[tubes] Slangen met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de slangenlijst noemt ze. Een bestellengte telt ze mee.
     }
 list-consumables-lengths-left-out = Draden naar een andere locatie, of naar een extern punt (ext.), worden ter plaatse gelegd: hun lengtes tellen hier niet mee, wat hun einden vragen wel. De draadlijst noemt ze.
 list-consumables-left-out = Draden met een eind buiten de kast worden ter plaatse gelegd: hun lengtes, en de adereindhulzen en kabelschoenen van hun einden buiten de kast, tellen hier niet mee. De draadlijst noemt deze draden. Adermarkeringen tellen mee voor elk eind, zoals de labelbestanden ze afdrukken.
@@ -457,7 +459,7 @@ report-kind-tube-labels = Slangmerkers
 report-kind-valve-terminal-config = Ventieleilandconfiguratie
 report-kind-medium-overview = Mediumoverzicht
 report-kind-actuator-list = Actuatorenlijst
-report-kind-air-consumption = Luchtverbruik
+report-kind-air-consumption = Luchtverbruik en kracht
 report-kind-labels = Labels
 report-kind-assembly-list = Montagelijsten
 report-kind-cut-list = Afkortlijst
@@ -679,7 +681,12 @@ cell-qty-and-missing = { $qty } en { $count ->
        *[other] { $count } stuks
     } zonder lengte
 cell-order-length = Bestellengte
-cell-order-length-missing = Bestellengte · { $count ->
+# After "Order length": the pieces of the part that are cut on site, which the list has no row for, and those without a length.
+cell-order-on-site = { $count ->
+        [one] 1 stuk
+       *[other] { $count } stuks
+    } ter plaatse geknipt, meegeteld
+cell-order-without-length = { $count ->
         [one] 1 stuk
        *[other] { $count } stuks
     } zonder lengte
@@ -702,6 +709,13 @@ cell-end-external = extern { $p0 }
 cell-end-open = open { $p0 }
 
 ## The air consumption (doc 11 §5.7, §8.2): its rows' words, an actuator's note, its cylinder and the notes
+# The tube list's last lines: the ports without a tube (doc 11 §8.4 rule 22).
+tube-note-plug = Dicht met blindstop { $p0 }: { $p1 }.
+tube-note-plug-no-part = Dicht met een blindstop, geen artikel: { $p0 }.
+tube-note-silencer = Dicht met geluiddemper { $p0 }: { $p1 }.
+tube-note-silencer-no-part = Dicht met een geluiddemper, geen artikel: { $p0 }.
+tube-note-mounted = In de poort geschroefd, geen slang: { $p0 }.
+tube-note-mounted-one = { $p0 } in { $p1 }
 air-all-supplies = Alle voedingen
 air-no-medium = Geen medium
 air-from = vanaf { $p0 }

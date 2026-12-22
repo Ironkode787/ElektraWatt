@@ -545,6 +545,13 @@ impl Builder<'_> {
                 Pt2::new(right, bottom),
             )));
         }
+        // A closed port's mark (doc 11 §8.4 rule 6) is derived, no record: a text keeps clear of it as of a bridge's line.
+        for port in &view.closed_ports {
+            let points = port.strokes(view.grid).into_iter().flat_map(|(_, p)| p);
+            if let Some(r) = points.map(Rect::from_point).reduce(Rect::union) {
+                page.keep_out.push(ticks.outward(r));
+            }
+        }
         let owners = cp_owners(view);
         let frames: Vec<ew_ids::Uuid> = view.valve_cells.iter().map(|v| v.rep.as_uuid()).collect();
         let mut origins: BTreeMap<ew_ids::Uuid, ew_drafting::Pt> = BTreeMap::new();

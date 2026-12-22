@@ -42,7 +42,8 @@ use super::panel::{Parts, panel_view};
 use super::view::{
     GeneratedCoverOf, PageBindingsOf, PageConnectionsOf, PageCpTargetsOf, PageEmbeddedOf, PageFrameOf,
     PageJunctionsOf, PageRepsOf, PageSlotsOf, PageTableOf, page_boxes, page_break_marks, page_bridges,
-    page_grid, page_items, page_plug_notes, page_strip_tags, page_uuid, page_valve_cells, page_valve_glyphs,
+    page_closed_ports, page_grid, page_items, page_plug_notes, page_strip_tags, page_uuid, page_valve_cells,
+    page_valve_glyphs,
 };
 
 /// One layer of one page: the display list in page coordinates, the symbol geometry its instances name and the
@@ -89,6 +90,7 @@ fn base_view(page: PageRef) -> PageView {
         valve_glyphs: Vec::new(),
         valve_cells: Vec::new(),
         plug_notes: Vec::new(),
+        closed_ports: Vec::new(),
         cp_targets: Vec::new(),
         crossings: Crossings::Plain,
         items: Vec::new(),
@@ -156,6 +158,7 @@ struct ViewParts {
     valve_glyphs: bool,
     valve_cells: bool,
     plug_notes: bool,
+    closed_ports: bool,
     connections: bool,
     junctions: bool,
     crossings: bool,
@@ -186,6 +189,7 @@ impl ViewParts {
         valve_glyphs: false,
         valve_cells: false,
         plug_notes: false,
+        closed_ports: false,
         connections: false,
         junctions: false,
         crossings: false,
@@ -220,6 +224,7 @@ impl ViewParts {
                 valve_glyphs: true,
                 valve_cells: true,
                 plug_notes: true,
+                closed_ports: true,
                 grid: true,
                 items: Form::Plain,
                 ..drawn
@@ -236,8 +241,8 @@ impl ViewParts {
                 ..drawn
             },
             // The layout's page: a valve terminal drawn as its cells is an outline round its valves, the texts beside a
-            // plug's pins are fixed texts the others keep clear of, and a strip's drawn bridge is a line the texts keep
-            // clear of.
+            // plug's pins are fixed texts the others keep clear of, and a strip's drawn bridge and a closed port's mark
+            // are lines the texts keep clear of.
             Layer::Labels => ViewParts {
                 frame: Form::Plain,
                 grid: true,
@@ -249,6 +254,7 @@ impl ViewParts {
                 draft: true,
                 valve_cells: true,
                 plug_notes: true,
+                closed_ports: true,
                 bridges: true,
                 // The glands' tags are labels too (the holes of the surface), and so are the ducts' sizes (the carriers).
                 panel: Parts {
@@ -302,6 +308,7 @@ impl ViewParts {
             valve_glyphs: self.valve_glyphs || o.valve_glyphs,
             valve_cells: self.valve_cells || o.valve_cells,
             plug_notes: self.plug_notes || o.plug_notes,
+            closed_ports: self.closed_ports || o.closed_ports,
             connections: self.connections || o.connections,
             junctions: self.junctions || o.junctions,
             crossings: self.crossings || o.crossings,
@@ -394,6 +401,9 @@ fn view_of(q: &Q, page: PageRef, parts: ViewParts) -> Option<PageView> {
     }
     if parts.plug_notes {
         v.plug_notes = page_plug_notes(q, p);
+    }
+    if parts.closed_ports {
+        v.closed_ports = page_closed_ports(q, p);
     }
     if parts.crossings {
         v.crossings = crossings(q);
