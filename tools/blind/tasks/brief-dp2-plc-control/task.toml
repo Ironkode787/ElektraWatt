@@ -1,0 +1,30 @@
+# A persona brief of M5's deep round (plan section 7, step 4a, job 2): persona `qet-user`, picture-only, from an empty
+# project. Beside `brief-plc-io` it asks for the field side (sensors through terminals, a cable each) and for a reading
+# of the lists. `check-brief brief-dp2-plc-control` proves it runnable by replaying `solution.uiscript` and deciding
+# `acceptance.toml` on its exports.
+kind = "brief"
+grade = 3
+version = 1
+turn_budget = 180
+senses = ["text", "visual"]
+requires = [
+    "part: EW-GEN-TRM-1",
+    "part: EW-GEN-MCB-1",
+    "part: EW-GEN-CPU-1",
+    "part: EW-GEN-DI-1",
+    "part: EW-GEN-DO-1",
+    "part: EW-GEN-PB-1",
+    "part: EW-GEN-PB-2",
+    "part: EW-GEN-LMP-3",
+    "part: EW-GEN-PRX-1",
+    "part: EW-GEN-CBL-29",
+    "action: strip.new",
+    "action: plc.new_station",
+    "action: tool.wire",
+    "action: cable.from_wires",
+    "action: lists.export",
+    "action: file.export_pdf",
+]
+areas = ["new page", "device from part", "PLC cards and channels", "terminal strips", "cables", "wiring", "check", "lists", "save and export"]
+task_id = "DP2"
+rounds = ["M5"]

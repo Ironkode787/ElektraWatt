@@ -1,0 +1,10 @@
+# The hints, from where to look to what to do, in the user's words; `hint` gives them one at a time.
+
+[[hint]]
+text = "The PLC tab makes a new station: choose the CPU, add the input card and the output card, create it, and put all of it on your page. The cards then stand on the page with a pin for each input and output."
+
+[[hint]]
+text = "Wire each sensor to three terminals of one strip and the terminals on to 24 V, 0 V and the input. Then select the three wires between a sensor and its terminals and choose Cable… to make a cable of them; its length is one of its properties."
+
+[[hint]]
+text = "What an input or output is for is the function text of the button, lamp or sensor on it, in its properties. The terminal diagram, the cable overview and the PLC overview are pages near the end of the page list; with one of them open, Export list… in the Output menu writes it to a file."

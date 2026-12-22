@@ -1,0 +1,127 @@
+# The acceptance list of the deep round's PLC job. `check-brief` decides each item on the reference solution, `stop` on
+# the tester's saved project and exports. The hard items are the wiring, the cables, the parts, the check and the
+# deliveries; the soft items are how the drawing and the lists read, which the reviewer judges from the pictures and
+# the hand-back as well. In the queries `w` holds every wire in both directions.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "Two buttons are each on an input of the PLC of their own."
+how = "connections"
+query = "SELECT DISTINCT c.target FROM api_v1_plc_channel c JOIN api_v1_device d ON d.tag = c.target WHERE c.kind = 'DI' AND d.letter = 'S'"
+expect = ">= 2"
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "Two sensors are each on an input of the PLC of their own, through a terminal of the strip."
+how = "connections"
+query = "SELECT DISTINCT c.target FROM api_v1_plc_channel c JOIN api_v1_device d ON d.tag = c.target WHERE c.kind = 'DI' AND d.letter = 'B' AND c.passed_terminals <> '[]'"
+expect = ">= 2"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "Three lamps are each on an output of the PLC of their own."
+how = "connections"
+query = "SELECT DISTINCT c.target FROM api_v1_plc_channel c JOIN api_v1_function f ON f.device_tag = c.target AND f.fndef = 'ew.fn.lamp' WHERE c.kind = 'DO'"
+expect = ">= 3"
+
+[[item]]
+id = "A4"
+kind = "hard"
+what = "All three wires of each sensor go to terminals."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag FROM api_v1_wire) SELECT DISTINCT w.a, w.ap FROM w JOIN api_v1_device s ON s.tag = w.a AND s.letter = 'B' JOIN api_v1_device t ON t.tag = w.b AND t.kind = 'terminal'"
+expect = ">= 6"
+
+[[item]]
+id = "A5"
+kind = "hard"
+what = "Each sensor has a cable of its own: a cable with a part and a length carries its three wires."
+how = "connections"
+query = "SELECT c.id FROM api_v1_cable c WHERE c.part_number IS NOT NULL AND c.length_nm > 0 AND (SELECT COUNT(*) FROM api_v1_wire w JOIN api_v1_device s ON s.tag IN (w.from_tag, w.to_tag) AND s.letter = 'B' WHERE w.cable_id = c.id) >= 3"
+expect = ">= 2"
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "The supply reaches the PLC: the CPU and the output card have 24 V and 0 V, the input card 0 V."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap FROM api_v1_wire UNION SELECT to_tag, to_cp FROM api_v1_wire) SELECT w.a, w.ap FROM w JOIN api_v1_device k ON k.tag = w.a AND k.letter IN ('A', 'K') WHERE w.ap IN ('L+', 'M')"
+expect = ">= 5"
+
+[[item]]
+id = "A7"
+kind = "hard"
+what = "The incoming 24 V goes from a terminal through a circuit breaker."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag FROM api_v1_wire) SELECT DISTINCT f.tag FROM api_v1_device f JOIN w ON w.a = f.tag JOIN api_v1_device t ON t.tag = w.b AND t.kind = 'terminal' WHERE f.letter = 'F' AND (SELECT COUNT(DISTINCT x.ap) FROM w x WHERE x.a = f.tag) >= 2"
+expect = ">= 1"
+
+[[item]]
+id = "A8"
+kind = "hard"
+what = "Every device, terminal and cable has a part."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE has_part = 0 AND aspects NOT LIKE '%strip%' AND letter IN ('A', 'B', 'E', 'F', 'K', 'P', 'S', 'W', 'X')"
+expect = "== 0"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A9"
+kind = "hard"
+what = "The check report has no error, and every warning left is explained in the tester's hand-back."
+how = "check, handback"
+
+[[item]]
+id = "A10"
+kind = "hard"
+what = "The tester exported a list as a file."
+how = "outcomes"
+actions = ["lists.export or navigator.export_table"]
+
+[[item]]
+id = "A11"
+kind = "hard"
+what = "Delivered: the tester saved the project and exported the PDF itself."
+how = "pdf, work, outcomes"
+
+[[item]]
+id = "A12"
+kind = "soft"
+what = "Every input and output in use says what it is for."
+how = "connections"
+query = "SELECT designation FROM api_v1_plc_channel WHERE target IS NOT NULL AND target <> '' AND (function_text IS NULL OR function_text = '')"
+expect = "== 0"
+
+[[item]]
+id = "A13"
+kind = "soft"
+what = "The two cables have the lengths asked for, 8 m and 12 m."
+how = "connections"
+query = "SELECT id FROM api_v1_cable WHERE length_nm IN (8000000000, 12000000000)"
+expect = ">= 2"
+
+[[item]]
+id = "A14"
+kind = "soft"
+what = "The sensors are drawn as standing outside the box, on the machine: another location than the PLC's."
+how = "pages"
+query = "SELECT s.tag FROM api_v1_device s WHERE s.letter = 'B' AND COALESCE(s.structure_location, '') NOT IN (SELECT COALESCE(k.structure_location, '') FROM api_v1_device k WHERE k.tag IN (SELECT module FROM api_v1_plc_channel))"
+expect = ">= 2"
+
+[[item]]
+id = "A15"
+kind = "soft"
+what = "No wire runs through a symbol, along another wire or past a pin it does not join, and none is left without a route."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule IN ('EW-CORE-067', 'EW-CORE-068', 'EW-CORE-069', 'EW-CORE-072', 'EW-CORE-073')"
+expect = "== 0"
+
+[[item]]
+id = "A16"
+kind = "soft"
+what = "The hand-back says of the terminal diagram, the cable overview and the list of inputs and outputs what the tester would give the panel builder, what he would tell him beside it, and what in them is wrong or unclear."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back: the three lists are pages of the project, but no api_v1 view holds the tester's answer"
