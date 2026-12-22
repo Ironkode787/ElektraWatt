@@ -187,6 +187,25 @@ fn site_end(q: &Q, ends: &[WireEnd; 2], i: usize, spaces: &BTreeSet<Id<Structure
     crate::layout::is_site_end(external, |j, loc| end_place(q, &ends[j], loc), i, spaces)
 }
 
+/// Which end of `wire` lies in a cabinet that the other end, a device of the project, stands outside of (doc 08 §7.7):
+/// the wire then leaves that cabinet. Both ends of a wire between two cabinets; neither of a wire within one, of one
+/// between two devices on the machine, and of one with an end that is no device's or has no place yet.
+pub fn leaves_cabinet(q: &Q, wire: &PhysicalWire) -> [bool; 2] {
+    use crate::layout::EndPlace;
+    if wire.ends.iter().any(|e| e.kind != EndKind::Device) {
+        return [false; 2];
+    }
+    let mut leaves = [false; 2];
+    for loc in crate::layout::laid_locations(q) {
+        let at = wire.ends.map(|e| end_place(q, &e, loc));
+        for i in 0..2 {
+            leaves[i] |= at[i] == EndPlace::Inside
+                && matches!(at[1 - i], EndPlace::Outside(_) | EndPlace::OnMachine(_));
+        }
+    }
+    leaves
+}
+
 /// `wire_record_set()`: see the module documentation. Policy Memo: one value for every reader in a state. The checks read
 /// it once per potential and per device they check, and a family of policy Cold is computed again in every memoised
 /// execution that reads it, so every such check computed the whole set again: each wire's treatment and markers once

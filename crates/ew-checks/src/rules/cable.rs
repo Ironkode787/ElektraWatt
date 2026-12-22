@@ -12,23 +12,24 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
-    CpRef, DeviceTag, EndKind, IpInfoOf, Member, PhysicalWire, PhysicalWiresOf, PotentialPartition, Q,
-    SettingsMember, WireNumbers, company_codes, csa_with_unit,
+    CpRef, DeviceTag, DrawnPageOrder, EndKind, FunctionCps, IpInfoOf, Member, PageRef, PhysicalWire,
+    PhysicalWiresOf, PotentialPartition, Q, SettingsMember, WireNumbers, company_codes, csa_with_unit,
 };
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
 use ew_model::EndpointKey;
 use ew_schema::{
     CableCore, ColourCode, Conductor, Connection, ConnectionKind, Device, ExternalRef, Function,
-    FunctionKind, Kind, LibCopy, Part, StructureNode,
+    FunctionKind, Kind, LibCopy, Page, Part, PotentialType, StructureNode,
 };
 
 use crate::engine::touched_ids;
-use crate::finding::{Finding, Severity, Target};
+use crate::finding::{Finding, QuickFix, Severity, Target};
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
+use crate::rules::pot::final_type;
 use crate::rules::term::location_text;
-use crate::rules::{Named, listed, wire_ends};
-use ew_l10n::TextArg;
+use crate::rules::{Named, and_listed, device_tag, listed, wire_ends};
+use ew_l10n::{List, TextArg};
 
 // ---------------------------------------------------------------------------------------------------------
 // Shared texts
@@ -371,6 +372,8 @@ fn inside_device(q: &Q, cp: CpRef) -> Option<Id<Device>> {
 /// nothing, as coming from a place not known. An external point without a connection point or a
 /// connection is not wired and not reported (EW-CORE-051 owns pairing). Targets: the location node (else the
 /// reference) and the points' functions; discriminator `external`; shown on the page.
+///
+/// The single wires from a cabinet to a device of the project outside it are the rule's second form ([`field_pairs`]).
 #[derive(Clone, Copy, Debug)]
 pub struct ExternalWithoutCable;
 
@@ -475,6 +478,7 @@ impl Rule for ExternalWithoutCable {
                     "external",
                     subject.clone(),
                 )
+                .arg("form", "external")
                 .arg("connection", subject)
                 .arg("inside", inside)
                 .arg("far", far)
@@ -484,8 +488,180 @@ impl Rule for ExternalWithoutCable {
                 .on_page(page),
             );
         }
+        out.extend(field_pairs(q, page));
         out
     }
+}
+
+/// The two devices a single wire joins across a cabinet's border, a terminal by its strip: the one in the cabinet and
+/// the one outside it.
+type Pair = [Id<Device>; 2];
+
+/// The pair the wire `w` joins, with the index of its outside end; `None` for a core and for a wire that leaves no
+/// cabinet for a device of the project. Of two cabinets the one whose tag prints first is the inside of all their wires.
+fn field_pair(q: &Q, w: &PhysicalWire) -> Option<(Pair, usize)> {
+    if w.core.is_some() {
+        return None;
+    }
+    let leaves = ew_derive::leaves_cabinet(q, w);
+    let inside = match leaves {
+        [false, false] => return None,
+        [true, false] => 0,
+        [false, true] => 1,
+        [true, true] => {
+            let key = |i: usize| {
+                let d = inside_device(q, w.ends[i].cp);
+                (d.map(|d| ew_mltext::natural_key(&ew_derive::short_tag(q, d))), d)
+            };
+            usize::from(key(1) < key(0))
+        }
+    };
+    let pair = [
+        inside_device(q, w.ends[inside].cp)?,
+        inside_device(q, w.ends[1 - inside].cp)?,
+    ];
+    (pair[0] != pair[1]).then_some((pair, 1 - inside))
+}
+
+/// The connection of `w` at its end `i`.
+fn connection_at(w: &PhysicalWire, i: usize) -> Id<Connection> {
+    let at = if i == 0 {
+        w.constituents.first()
+    } else {
+        w.constituents.last()
+    };
+    at.copied().unwrap_or(w.id)
+}
+
+/// The physical wires of the potentials at `cps`, once each.
+fn wires_at(q: &Q, cps: impl Iterator<Item = EndpointKey>) -> BTreeMap<Id<Connection>, PhysicalWire> {
+    let partition = q.get::<PotentialPartition>(());
+    let potentials: BTreeSet<_> = cps
+        .filter_map(|at| partition.potential_at(at).map(|p| p.id))
+        .collect();
+    potentials
+        .into_iter()
+        .flat_map(|p| q.get::<PhysicalWiresOf>(p).wires.clone())
+        .map(|w| (w.id, w))
+        .collect()
+}
+
+/// EW-CORE-034 on the field wires of the project itself (doc 08 §7.7): the single wires from a device in a cabinet to one
+/// outside it, a terminal by its strip, that are the cores of no cable. One finding per pair of devices across the
+/// pages, on the first page in page order that draws one of its wires at the outside device; none for a pair that one
+/// protective conductor alone joins. Its fix opens the Cable form on the wires. Targets: the two devices, which it is
+/// keyed on, and the wires; discriminator `field`.
+///
+/// A run reads the potentials of the page's own connections, then those of the outside device of each pair found there:
+/// the work grows with the page and the pair, not with the project, but for a potential that runs through all of it.
+fn field_pairs(q: &Q, page: Id<Page>) -> Vec<Finding> {
+    let connections = q.connections();
+    let drawn: BTreeSet<Id<Connection>> = q.idx().connections_by_page(page).collect();
+    let ends = (drawn.iter())
+        .filter_map(|c| connections.get(*c))
+        .flat_map(|c| [&c.a, &c.b])
+        .filter_map(EndpointKey::of);
+    let here: BTreeSet<Pair> = wires_at(q, ends)
+        .values()
+        .filter_map(|w| {
+            let (pair, outside) = field_pair(q, w)?;
+            drawn.contains(&connection_at(w, outside)).then_some(pair)
+        })
+        .collect();
+    if here.is_empty() {
+        return Vec::new();
+    }
+    let order = q.get::<DrawnPageOrder>(());
+    let mut out = Vec::new();
+    for pair in here {
+        let [inside, outside] = pair;
+        let index = q.idx();
+        let members = index.terminals_of_strip(outside).chain(std::iter::once(outside));
+        let cps = members.flat_map(|d| index.functions_of_device(d)).flat_map(|f| {
+            let idx: Vec<u16> = q.get::<FunctionCps>(f).iter().map(|c| c.idx).collect();
+            idx.into_iter().map(move |i| EndpointKey::Cp(f, i))
+        });
+        // The wires of the pair: how each prints, its connection at the outside device, and its potential there.
+        let mut wires: Vec<(String, Id<Connection>, EndpointKey)> = wires_at(q, cps)
+            .values()
+            .filter_map(|w| {
+                let (of, end) = field_pair(q, w)?;
+                let cp = w.ends[end].cp;
+                (of == pair).then(|| {
+                    (
+                        wire_label(q, w),
+                        connection_at(w, end),
+                        EndpointKey::Cp(cp.function, cp.idx),
+                    )
+                })
+            })
+            .collect();
+        wires.sort_by(|a, b| natural_cmp(&a.0, &b.0).then_with(|| a.cmp(b)));
+        let first = wires
+            .iter()
+            .filter_map(|(_, c, _)| connections.get(*c)?.page)
+            .min_by_key(|p| (order.position(PageRef::Drawn(*p)).unwrap_or(usize::MAX), *p));
+        if first != Some(page) {
+            continue;
+        }
+        if let [(_, _, at)] = wires[..]
+            && (q.get::<PotentialPartition>(()).potential_at(at))
+                .is_some_and(|p| final_type(q, p.id) == Some(PotentialType::Pe))
+        {
+            continue;
+        }
+        let devices = [
+            Target::new(Kind::Device, inside),
+            Target::new(Kind::Device, outside),
+        ];
+        let mut at: Vec<Id<Connection>> = Vec::new();
+        for (_, c, _) in &wires {
+            if !at.contains(c) {
+                at.push(*c);
+            }
+        }
+        let from = device_tag(q, inside);
+        let to = match ew_derive::tag_against(q, outside, inside) {
+            t if t.is_empty() => device_tag(q, outside),
+            t => t.into(),
+        };
+        let count = if wires.len() == 1 { "one" } else { "many" };
+        let mut labels: Vec<String> = wires.into_iter().map(|w| w.0).collect();
+        labels.dedup();
+        out.push(
+            Finding::new(
+                &EXTERNAL_WITHOUT_CABLE,
+                devices
+                    .into_iter()
+                    .chain(at.iter().map(|c| Target::new(Kind::Connection, *c))),
+                "field",
+                List::new(
+                    vec![from.clone().into(), to.clone().into()],
+                    text!("join-connection"),
+                    text!("join-connection"),
+                ),
+            )
+            .arg("form", "field")
+            .arg("inside", from)
+            .arg("outside", to)
+            .arg("count", count)
+            .arg("wires", and_listed(labels))
+            .keyed_on(&devices)
+            .on_page(page)
+            .with_fix(QuickFix {
+                label: if count == "one" {
+                    text!("fix-make-cable-one")
+                } else {
+                    text!("fix-make-cable")
+                },
+                command: "cable.from_wires".to_owned(),
+                params: serde_json::json!({
+                    "wires": at.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                }),
+            }),
+        );
+    }
+    out
 }
 
 /// Sorts texts in natural order, then by bytes.

@@ -328,7 +328,9 @@ pub use wire_props::{
     WirePropsMap, WirePropsOf, pick, unfed_protection, unrated, wire_part_of, wire_props_below_overrides,
     wire_rating,
 };
-pub use wire_record::{EndRecord, WireLength, WireRecord, WireRecordFlags, WireRecordSet, wire_length};
+pub use wire_record::{
+    EndRecord, WireLength, WireRecord, WireRecordFlags, WireRecordSet, leaves_cabinet, wire_length,
+};
 pub use wires::{EndKind, PhysicalWire, PhysicalWiresOf, WireEnd};
 // A wire's own values (doc 13 §2.3).
 pub use own_values::{HandEnd, WireValues, hand_ends, members, wire_values, with_members};

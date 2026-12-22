@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A sensor's lead in the Cable form (doc 08 §7.2): on the wires of a sensor's symbol it opens with the tick
-//! Pre-assembled and the pins' cores, and on the next sensor of the same part Apply alone makes the lead.
+//! Pre-assembled and the pins' cores, and on the next sensor of the same part Apply alone makes the lead. EW-CORE-034's
+//! fix opens it on the wires the finding names (§7.7).
 
 use crate::common;
 
@@ -112,4 +113,62 @@ fn the_tick_is_off_on_other_wires_and_can_be_taken_off() {
     select_ids(&mut s, &other);
     done(&mut s, "cable.from_wires", json!({}));
     assert_eq!(value(&form(&s), "pre_assembled"), "false");
+}
+
+/// Doc 08 §7.7: Make a cable of them… of a sensor's loose wires, on another page, shows their page with them selected and
+/// the Cable form on them; Apply makes the lead, and the finding is gone.
+#[test]
+fn the_fix_of_a_sensors_loose_wires_opens_the_form_on_them() {
+    let tmp = Tmp::new("sensor-lead-fix");
+    let mut s = tmp.sample_in(Mode::Gui, true, "104");
+    let mut wires = select_lead(&mut s, &tmp, "-201B1");
+    let finding = |s: &mut ShellModel| {
+        done(s, "file.save", json!({}));
+        let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("the saved copy");
+        let report = session.check(session.online_scheme(), ew_viewmodel::ew_api::checks::CheckMode::Online);
+        (report.findings.iter())
+            .find(|f| f.rule == "EW-CORE-034" && f.message().contains("-201B1"))
+            .map(|f| f.fingerprint.to_string())
+    };
+    let print = finding(&mut s).expect("the loose wires are named");
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(&mut s, "messages.fix", json!({"finding": print}));
+    let f = form(&s);
+    assert_eq!(f.action, "cable.from_wires");
+    assert_eq!(value(&f, "pre_assembled"), "true");
+    assert_eq!(f.table.expect("the cores").rows.len(), 3);
+    let mut selected: Vec<String> = (s.selection().items.iter()).map(|e| e.0.to_string()).collect();
+    selected.sort();
+    wires.sort();
+    assert_eq!(selected, wires);
+    s.set_form_field("type", "3x0.25");
+    apply(&mut s);
+    assert_eq!(finding(&mut s), None);
+}
+
+/// Wires given to the form that lie on two pages are all its rows and all cores after Apply; the form opened on the
+/// selection afterwards is about the selection.
+#[test]
+fn the_form_takes_the_wires_of_a_finding_on_two_pages() {
+    let tmp = Tmp::new("sensor-lead-pages");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    let far = (tables(&s).connections.iter())
+        .find(|c| c.kind == "wire")
+        .map(|c| c.id.to_string())
+        .expect("a wire");
+    done(&mut s, "page.goto", json!({"folio": "104"}));
+    let near = select_lead(&mut s, &tmp, "-201B1");
+    let given = [near[0].clone(), far.clone()];
+    done(&mut s, "cable.from_wires", json!({"wires": given}));
+    assert_eq!(form(&s).table.expect("the cores").rows.len(), 2);
+    s.set_form_field("type", "2x0.75");
+    apply(&mut s);
+    done(&mut s, "file.save", json!({}));
+    let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("the saved copy");
+    let cables = given.map(|w| session.cable_of_wire(Uuid::parse_str(&w).expect("an ID")));
+    assert!(cables[0].is_some() && cables[0] == cables[1], "{cables:?}");
+    select_ids(&mut s, &near[1..]);
+    done(&mut s, "cable.from_wires", json!({}));
+    assert_eq!(form(&s).table.expect("the cores").rows.len(), 2);
+    done(&mut s, "ui.dismiss", json!({}));
 }

@@ -1947,15 +1947,15 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         )),
     ),
     // Draw ▸ Connect ▸ Cable…: the selected wires as a cable's cores in one form, on the bar after Route
-    // selection, in a column of its own; with `cable`, a Cables row's Cable… on that cable's wires, which it
-    // selects itself.
+    // selection, in a column of its own; with `cable`, a Cables row's Cable… on that cable's wires, and with `wires`
+    // the fix of a finding on those wires, which it selects itself.
     with_params(
-        "tag?:text, type?:text, cores?:json, length?:text, pre_assembled?:bool, cable?:text",
+        "tag?:text, type?:text, cores?:json, length?:text, pre_assembled?:bool, cable?:text, wires?:json",
         in_canvas(placed(
             place(Group::Connect, 9, CommandSize::Small, Some(key!("bar-cable"))),
             "ew-cable",
             enabled_when_named(
-                &["cable"],
+                &["cable", "wires"],
                 cable_named,
                 act(
                     "cable.from_wires",

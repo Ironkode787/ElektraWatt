@@ -171,13 +171,22 @@ rule-ew-core-033 = { $cable } heeft nog geen lengte: typ die in de eigenschappen
     .title = Kabel zonder lengte
     .hint = Typ de lengte in de eigenschappen van de kabel, routeer de kabel in de layout of kies een kabelartikel met een vaste lengte. Alleen in de controle voor oplevering is het een fout.
 
-rule-ew-core-034 = de externe verbinding { $far ->
-        [unknown] van een onbekende plek naar { $inside }
-       *[known] { $connection }
-    } heeft geen kabel: { $count ->
-        [one] draad { $wires } is
-       *[many] draden { $wires } zijn
-    } geen kabelader; voeg de kabel toe en wijs de aders toe
+rule-ew-core-034 = { $form ->
+        [field] de { $count ->
+            [one] draad
+           *[many] draden
+        } van { $inside } naar { $outside } { $count ->
+            [one] zit in geen kabel: { $wires }; maak er een ader van een kabel van
+           *[many] zitten in geen kabel: { $wires }; maak er de aders van een kabel van
+        }
+       *[external] de externe verbinding { $far ->
+            [unknown] van een onbekende plek naar { $inside }
+           *[known] { $connection }
+        } heeft geen kabel: { $count ->
+            [one] draad { $wires } is
+           *[many] draden { $wires } zijn
+        } geen kabelader; voeg de kabel toe en wijs de aders toe
+    }
     .title = Externe verbinding zonder kabel
     .hint = Voeg de kabel toe die de locatie verlaat en wijs de aders toe aan de draden.
 
@@ -1499,6 +1508,8 @@ fix-open-bus-symbol = Het bussymbool openen
 fix-choose-part = Artikel kiezen…
 fix-place-gland-bottom = Op de onderkant plaatsen
 fix-choose-gland = Wartel kiezen…
+fix-make-cable = Maak er een kabel van…
+fix-make-cable-one = Maak er een kabel van…
 fix-take-gland = { $p0 } nemen
 fix-remove-hole = Het gat verwijderen
 fix-swap-sides = Zijden wisselen

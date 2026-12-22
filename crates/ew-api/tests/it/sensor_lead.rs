@@ -578,6 +578,42 @@ fn the_cable_form_knows_a_sensors_lead_and_the_next_one_is_apply_alone() {
     assert_eq!(s.cable_form(&next).length, "from part");
 }
 
+/// Doc 08 §7.7: the single wires of a sensor outside the cabinet are one finding per sensor, in the text of the document,
+/// until they are its lead; its fix names those wires. A sensor plugged into a station has none, and without a layout
+/// nothing leaves a cabinet.
+#[test]
+fn the_loose_wires_of_a_sensor_are_named_until_they_are_its_lead() {
+    let (mut s, [b1, b2]) = sample();
+    let said = |s: &Session| findings(s, "EW-CORE-034", "");
+    let all = said(&s);
+    assert_eq!(all.len(), 2, "{all:?}");
+    for t in SENSORS {
+        let start = format!("the wires from -X1041 to +FLD{t} are in no cable: ");
+        assert!(all.iter().any(|x| x.starts_with(&start)), "{all:?}");
+    }
+    let report = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    let fix = (report.findings.iter())
+        .filter(|f| f.rule == "EW-CORE-034")
+        .find(|f| f.targets.iter().any(|t| t.id == b1.cast()))
+        .and_then(|f| f.fix.clone())
+        .expect("a fix");
+    assert_eq!(
+        ["en-GB", "nl-NL"].map(|l| ew_checks::messages::fix_label(&fix, l)),
+        ["Make a cable of them…", "Maak er een kabel van…"]
+    );
+    let mut named: Vec<ew_ids::Uuid> = serde_json::from_value(fix.params["wires"].clone()).expect("the wires");
+    named.sort();
+    let mut own = uuids(&wires(&s, b1));
+    own.sort();
+    assert_eq!(named, own);
+    lead_of(&mut s, b1);
+    assert_eq!(said(&s).len(), 1);
+    lead_of(&mut s, b2);
+    assert_eq!(said(&s), Vec::<String>::new());
+    let (bare, _) = sample_with(crate::field_devices::without_a_layout(), |_| {});
+    assert_eq!(said(&bare), Vec::<String>::new());
+}
+
 /// Doc 08 §7.2: with no lead of its part yet, a sensor whose part names a connecting cable (Goes with it) is proposed
 /// that cable, ticked. Wires that are no device's lead, and an existing cable, stand as before: the tick is off, or as
 /// the cable has it, and the form as it opens changes nothing.

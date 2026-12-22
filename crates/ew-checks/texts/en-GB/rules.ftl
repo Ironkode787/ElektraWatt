@@ -170,13 +170,22 @@ rule-ew-core-033 = { $cable } has no length yet: type it in its Properties, or r
     .title = Cable without length
     .hint = Type the length in the cable's Properties, route the cable in the layout, or choose a cable part with a fixed length. It is an error only in the check for delivery.
 
-rule-ew-core-034 = the external connection { $far ->
-        [unknown] from a place not known to { $inside }
-       *[known] { $connection }
-    } has no cable: { $count ->
-        [one] wire { $wires } is
-       *[many] wires { $wires } are
-    } not a cable core; add the cable and assign its cores
+rule-ew-core-034 = { $form ->
+        [field] the { $count ->
+            [one] wire
+           *[many] wires
+        } from { $inside } to { $outside } { $count ->
+            [one] is in no cable: { $wires }; make it a core of one
+           *[many] are in no cable: { $wires }; make them the cores of one
+        }
+       *[external] the external connection { $far ->
+            [unknown] from a place not known to { $inside }
+           *[known] { $connection }
+        } has no cable: { $count ->
+            [one] wire { $wires } is
+           *[many] wires { $wires } are
+        } not a cable core; add the cable and assign its cores
+    }
     .title = External connection without cable
     .hint = Add the cable that leaves the location and assign its cores to the wires.
 
@@ -1519,6 +1528,8 @@ fix-open-bus-symbol = Open the bus symbol
 fix-choose-part = Choose part…
 fix-place-gland-bottom = Place on the bottom
 fix-choose-gland = Choose gland…
+fix-make-cable = Make a cable of them…
+fix-make-cable-one = Make a cable of it…
 fix-take-gland = Take { $p0 }
 fix-remove-hole = Remove the hole
 fix-swap-sides = Swap sides

@@ -184,14 +184,23 @@ impl Area<State> {
     /// (Cable… from a Cables row). A cable without a wire is refused in words.
     fn show_cable_wires(&mut self, cable: Uuid) -> Result<(), Outcome> {
         let project = crate::shell::gated(&self.project)?;
-        let wires = project.session.cable_wires(cable);
-        let Some(page) = wires.first().and_then(|(w, _)| project.session.wire_page(*w)) else {
+        let wires: Vec<Uuid> = (project.session.cable_wires(cable).into_iter())
+            .map(|(w, _)| w)
+            .collect();
+        self.show_wires(&wires)
+    }
+
+    /// Shows the page of the first of `wires` in the focused tab, as a jump, with those of them on it selected. None of
+    /// them drawn: refused in words.
+    fn show_wires(&mut self, wires: &[Uuid]) -> Result<(), Outcome> {
+        let project = crate::shell::gated(&self.project)?;
+        let Some(page) = wires.first().and_then(|w| project.session.wire_page(*w)) else {
             return Err(Outcome::refused(key!("reason-cable-no-wire")));
         };
         let on_page: Vec<EntityRef> = wires
             .iter()
-            .filter(|(w, _)| project.session.wire_page(*w) == Some(page))
-            .map(|(w, _)| EntityRef(*w))
+            .filter(|w| project.session.wire_page(**w) == Some(page))
+            .map(|w| EntityRef(*w))
             .collect();
         let page = PageId(Destination::Page(page));
         if let Some(g) = self.area.as_ref().map(|a| a.focused)
@@ -296,10 +305,15 @@ impl Area<State> {
 }
 
 impl Area<State> {
-    /// The wires of Cable…'s rows, in the rows' order: the form's rows of the selected wires.
+    /// The wires Cable… is about: those a finding opened its form on, else the selected ones.
+    fn cable_wires(&self) -> Vec<Uuid> {
+        (self.state().form_wires.clone()).unwrap_or_else(|| self.selected_wires())
+    }
+
+    /// The wires of Cable…'s rows, in the rows' order: the form's rows of its wires.
     pub(in crate::shell) fn cable_row_wires(&self) -> Vec<Uuid> {
         self.project.as_ref().map_or_else(Vec::new, |p| {
-            let form = p.session.cable_form(&self.selected_wires());
+            let form = p.session.cable_form(&self.cable_wires());
             form.rows.into_iter().map(|(w, _)| w).collect()
         })
     }
@@ -317,7 +331,7 @@ impl Area<State> {
             .map_or_else(|| wire.to_string(), |t| crate::shell::tools::rejected_words(&t))
     }
 
-    /// `cable.from_wires {tag?, type?, cores?, length?, pre_assembled?}` (Draw ▸ Connect ▸ Cable…): the selected wires as the cores of
+    /// `cable.from_wires {tag?, type?, cores?, length?, pre_assembled?, wires?}` (Draw ▸ Connect ▸ Cable…): the selected wires as the cores of
     /// a cable, in one form. Without `type` the window opens the form: the cable's tag (the cable one of the wires
     /// already belongs to, else the tag a new cable would take), its type (that cable's, else `<n>X<cross-section>`
     /// of the first wire), and the wires with the core each gets, which the person can change. With `type` it applies:
@@ -327,8 +341,12 @@ impl Area<State> {
     /// or takes the next free one. `pre_assembled` is the tick under the length; absent, it is as the form proposes it for
     /// a new cable, else as the cable has it. A new cable is one undo step; an existing cable that gains cores is two. No wire
     /// selected, a type, a core or a tag the form does not take: refused in words. With `cable` (its ID, a Cables row's
-    /// Cable…) the page of its first wire shows first, the cable's wires there selected.
+    /// Cable…) the page of its first wire shows first, the cable's wires there selected; with `wires` (their IDs, the
+    /// fix of EW-CORE-034) so does theirs, and the form is about all of them, those on other pages too.
     pub(crate) fn act_cable_from_wires(&mut self, p: &Map<String, Value>) -> Outcome {
+        if !self.in_form_of(CABLE_FROM_WIRES) {
+            self.state_mut().form_wires = None;
+        }
         if let Some(cable) = given(p, "cable") {
             let Ok(cable) = cable.parse::<Uuid>() else {
                 return failed(key!("error-bad-param"), &["cable"]);
@@ -337,11 +355,20 @@ impl Area<State> {
                 return out;
             }
         }
+        if let Some(wires) = p.get("wires") {
+            let Ok(wires) = serde_json::from_value::<Vec<Uuid>>(wires.clone()) else {
+                return failed(key!("error-bad-param"), &["wires"]);
+            };
+            if let Err(out) = self.show_wires(&wires) {
+                return out;
+            }
+            self.state_mut().form_wires = Some(wires);
+        }
         // A bus line takes a bus cable and its plugs: its own form, never a refusal of a wire's cores.
         if self.only_bus_lines_selected() {
             return self.act_bus_cable(&Map::new());
         }
-        let wires = self.selected_wires();
+        let wires = self.cable_wires();
         if wires.is_empty() {
             return Outcome::refused(key!("reason-cores-no-wires"));
         }
@@ -655,7 +682,7 @@ impl Area<State> {
                 .map(|o| o.part.to_string());
             (new_cable_options(&project.session), value)
         } else {
-            let wires = self.selected_wires();
+            let wires = self.cable_wires();
             let size = form
                 .fields
                 .iter()

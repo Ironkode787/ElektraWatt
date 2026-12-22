@@ -23,6 +23,9 @@ pub(crate) struct State {
     pub(in crate::shell::schematic) offer_cache: RefCell<Option<((u64, Uuid), Option<PotentialOffer>)>>,
     /// The wires whose reasoned potential was declined in this session: it is not offered again.
     pub(in crate::shell::schematic) declined_offers: BTreeSet<Uuid>,
+    /// The wires a finding opened the Cable form on (`cable.from_wires`' `wires`), which may lie on several pages, while
+    /// that form is open; none for a form on the selection.
+    pub(in crate::shell::schematic) form_wires: Option<Vec<Uuid>>,
 }
 
 impl Area<State> {

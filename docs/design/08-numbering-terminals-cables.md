@@ -351,8 +351,9 @@ unverified (IEC 60364-5-52 informative), so the table ships with `verified = fal
   no length. One finding per pair of devices, a terminal by its strip: "the wires from -X1041 to +FLD-201B1 are in no
   cable: 104.9, 104.10 and 104.13; make them the cores of one" / "de draden van -X1041 naar +FLD-201B1 zitten in geen
   kabel: 104.9, 104.10 en 104.13; maak er de aders van een kabel van". Its fix **Make a cable of them…** ("Maak er een
-  kabel van…") opens the Cable form on them (§7.2). A pair joined by one protective conductor alone is not named: an
-  earth conductor runs on its own.
+  kabel van…") opens the Cable form on them (§7.2), those on other pages too. The finding stands on the first page that
+  draws one of the wires at the outside device. A pair joined by one protective conductor alone is not named: an earth
+  conductor runs on its own. The wires between two cabinets are one finding as well.
 
 The cable diagram (FR-REP-012) and the cable overview (FR-REP-013) on folio 906 are one report kind,
 `cable_overview_diagrams` of `crates/ew-reports/src/kinds/cable_overview.rs`, whose head names its rows and columns:

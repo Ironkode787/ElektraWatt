@@ -229,6 +229,127 @@ fn core034_reports_an_external_connection_without_cable() {
     assert!(findings_of(&supply(true), "EW-CORE-034").is_empty());
 }
 
+/// The location codes `+CAB`, laid out as a cabinet, and `+FLD`.
+const CAB: u128 = 0x900;
+const FLD: u128 = 0x901;
+/// The strip `-X1` in the cabinet, and the device `-B1` outside it.
+const STRIP: u128 = 0x100;
+const SENSOR: u128 = 0x200;
+
+/// `wires` single wires, each from a terminal of the strip `-X1` in the cabinet `+CAB` to its own symbol of the device
+/// `-B1` in `+FLD`: `(page, extra)` is the page it is drawn on and the connection's extra members.
+fn field_fx(wires: &[(u128, Value)]) -> Fx {
+    let mut fx = Fx::base();
+    for (n, code) in [(CAB, "CAB"), (FLD, "FLD")] {
+        fx.push(json!({"$k": "structure_node", "id": us(n), "aspect": "location", "code": code}));
+    }
+    fx.push(json!({"$k": "layout_space", "id": us(0x910), "location": us(CAB)}));
+    fx.strip(STRIP, 1).with("structure", json!({"location": us(CAB)}));
+    fx.device(SENSOR, "B", Some(1)).with("structure", json!({"location": us(FLD)}));
+    for (i, (page, extra)) in (1..).zip(wires) {
+        let at = [20_000_000 * i as i64, 40_000_000];
+        fx.drawn_terminal(STRIP + i, STRIP, &i.to_string(), 0x1000 + i, *page, at);
+        fx.rec_mut(&us(STRIP + i))["structure"] = json!({"location": us(CAB)});
+        fx.drawn_function(0x1100 + i, SENSOR, *page, [at[0], 80_000_000]);
+        if i > 1 {
+            fx.rec_mut(&us(0x1100 + i))["role"] = json!("aux");
+        }
+        fx.conn(0x2000 + i, *page, cp(0x1000 + i), cp(0x1100 + i), extra);
+    }
+    fx
+}
+
+/// The wires a finding's fix opens the Cable form on.
+fn fixed_wires(f: &ew_checks::Finding) -> Vec<String> {
+    let fix = f.fix.as_ref().expect("a fix");
+    assert_eq!(fix.command, "cable.from_wires");
+    serde_json::from_value(fix.params["wires"].clone()).expect("the wires")
+}
+
+/// EW-CORE-034 (doc 08 §7.7): the single wires from a cabinet to a device outside it are one finding per pair of devices
+/// across the pages, a terminal by its strip, on the first page that draws one; its fix is on all of them.
+#[test]
+fn core034_names_the_field_wires_of_a_pair_across_pages_once() {
+    let m = field_fx(&[(P2, none()), (P1, none()), (P2, none())]).build();
+    let f = findings_of(&m, "EW-CORE-034");
+    assert_eq!(f.len(), 1, "{f:#?}");
+    assert_eq!(f[0].subject_english(), "-1X1 → +FLD-2B1");
+    let said = f[0].message();
+    assert!(said.starts_with("the wires from -1X1 to +FLD-2B1 are in no cable: "), "{said}");
+    assert!(said.contains(" and ") && said.ends_with("; make them the cores of one"), "{said}");
+    let nl = &dutch(&m, "EW-CORE-034")[0];
+    assert!(nl.starts_with("de draden van -1X1 naar +FLD-2B1 zitten in geen kabel: "), "{nl}");
+    assert!(nl.ends_with("; maak er de aders van een kabel van"), "{nl}");
+    assert_eq!(f[0].severity, Severity::Warning);
+    assert_eq!(f[0].page, Some(uid(P1).cast()));
+    for t in [STRIP, SENSOR] {
+        assert!(targets(&f[0]).contains(&(Kind::Device, uid(t))));
+    }
+    let mut wires = fixed_wires(&f[0]);
+    wires.sort();
+    assert_eq!(wires, [us(0x2001), us(0x2002), us(0x2003)]);
+    // A wire more is the same finding: a waiver holds.
+    let more = findings_of(
+        &field_fx(&[(P2, none()), (P1, none()), (P2, none()), (P1, none())]).build(),
+        "EW-CORE-034",
+    );
+    assert_eq!(more[0].fingerprint, f[0].fingerprint);
+}
+
+/// The wires that are a cable's cores are not named, the loose one beside them is; a pair within the cabinet, one with a
+/// device that has no place, and a project without a layout have no field wires.
+#[test]
+fn core034_leaves_cores_and_the_wires_of_one_cabinet_alone() {
+    let core = json!({"kind": {"core": us(0x6001)}});
+    let mut fx = field_fx(&[(P1, core), (P1, none())]);
+    fx.cable(0x6000, 9);
+    conductor(&mut fx, 0x6001, 0x6000, "1", &json!({}));
+    let f = findings_of(&fx.build(), "EW-CORE-034");
+    assert_eq!(f.len(), 1, "{f:#?}");
+    assert!(f[0].message().starts_with("the wire from -1X1 to +FLD-1B1 is in no cable: "));
+    assert!(f[0].message().ends_with("; make it a core of one"));
+    assert_eq!(fixed_wires(&f[0]), [us(0x2002)]);
+    for place in [json!({"location": us(CAB)}), json!({})] {
+        let mut fx = field_fx(&[(P1, none()), (P1, none())]);
+        fx.rec_mut(&us(SENSOR))["structure"] = place;
+        assert!(findings_of(&fx.build(), "EW-CORE-034").is_empty());
+    }
+    let mut fx = field_fx(&[(P1, none()), (P1, none())]);
+    fx.rec_mut(&us(0x910))["location"] = json!(us(FLD));
+    fx.rec_mut(&us(SENSOR))["structure"] = json!({"location": us(CAB)});
+    assert!(findings_of(&fx.build(), "EW-CORE-034").is_empty(), "both outside the cabinet laid out");
+}
+
+/// A pair joined by one protective conductor alone is not named; with another wire beside it both are.
+#[test]
+fn core034_leaves_a_protective_conductor_on_its_own_alone() {
+    let earth = |fx: &mut Fx| fx.def(0x5001, cp(0x1001), &json!({"ptype": "pe"}));
+    let mut fx = field_fx(&[(P1, none())]);
+    assert_eq!(findings_of(&fx.build(), "EW-CORE-034").len(), 1, "a wire of another potential");
+    earth(&mut fx);
+    assert!(findings_of(&fx.build(), "EW-CORE-034").is_empty());
+    let mut fx = field_fx(&[(P1, none()), (P2, none())]);
+    earth(&mut fx);
+    let f = findings_of(&fx.build(), "EW-CORE-034");
+    assert_eq!(f.len(), 1, "{f:#?}");
+    assert_eq!(fixed_wires(&f[0]).len(), 2);
+}
+
+/// The wires between two cabinets are one finding, whichever way each is drawn.
+#[test]
+fn core034_names_the_wires_between_two_cabinets_once() {
+    let mut fx = field_fx(&[(P1, none()), (P1, none())]);
+    fx.push(json!({"$k": "layout_space", "id": us(0x911), "location": us(FLD)}));
+    let wire = fx.rec_mut(&us(0x2002));
+    let (a, b) = (wire["a"].clone(), wire["b"].clone());
+    wire["a"] = b;
+    wire["b"] = a;
+    let f = findings_of(&fx.build(), "EW-CORE-034");
+    assert_eq!(f.len(), 1, "{f:#?}");
+    assert_eq!(f[0].subject_english(), "-1B1 → +CAB-1X1");
+    assert_eq!(fixed_wires(&f[0]).len(), 2);
+}
+
 /// A cable with core `1` used by connections `conns` (each between two fresh functions).
 fn cores_fx(conns: &[u128]) -> Fx {
     let mut fx = Fx::base();
@@ -848,6 +969,11 @@ fn findings_do_not_follow_record_ids() {
             "EW-CORE-034",
             supply_fx(false),
             vec![(0x3001, 0x3002), (0x1001, 0x1002), (0x2001, 0x2002)],
+        ),
+        (
+            "EW-CORE-034",
+            field_fx(&[(P1, none()), (P1, none())]),
+            vec![(STRIP, SENSOR), (0x2001, 0x2002)],
         ),
         (
             "EW-CORE-036",
