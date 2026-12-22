@@ -600,6 +600,8 @@ fn a_silencer_behind_an_interruption_point_stays_on_its_tube() {
         json!({"$k": "connection", "id": uid(0xb12), "page": uid(PAGE_2), "a": {"cp": [uid(0xd01), 0]},
                    "b": at(C2, 0), "kind": {"fluid": {}}}),
     );
+    // A number of one's own on the line the lists do not name the tube by, as an older project may hold it.
+    fx.record(0xb11)["number"] = json!({"frozen": "A1"});
     let m = fx.build();
     let q = Q::new(&m);
     let tubes: Vec<(Vec<ew_ids::Id<ew_schema::Connection>>, [EndpointKey; 2])> = q
@@ -617,6 +619,9 @@ fn a_silencer_behind_an_interruption_point_stays_on_its_tube() {
         ends, expected,
         "the tube runs from the exhaust to the silencer behind the pair"
     );
+    let printed = [0xb11, 0xb12].map(|l| ew_derive::connection_number(&q, id(l)));
+    assert_eq!(printed, [Some("A1".to_owned()), Some("A1".to_owned())]);
+    assert_eq!(q.get::<TubeRows>(())[0].tag, "A1", "one tube, one number");
 }
 
 const CAB: u128 = 0x60;

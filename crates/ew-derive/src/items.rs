@@ -22,7 +22,7 @@
 //!   connections would show a marker ([`group_marker`]).
 //! - **Wire numbers on the page**: `settings.extra.drawing.wire_numbers`; on, the page prints the number of every
 //!   wire once ([`connection_number`], [`connection_wire`], [`PageWireNumbers`]), on a stretch it runs through; a core
-//!   prints none (its cable and core name it). A fluid line prints its line tag (FR-FLU-011)
+//!   prints none (its cable and core name it). A fluid line prints its tube's number (FR-FLU-011)
 //!   whenever it has one, under the project's line-tag scheme or frozen, as the Fluid settings promise (the tubes of a
 //!   project tagged by page and counter showed no tag on the page).
 //! - **Group text** (FR-CON-039): the distinct effective cross-sections in list order joined by `/`, then one colour
@@ -465,8 +465,8 @@ pub fn connection_marker(q: &Q, c: &Connection, grouped: bool) -> Option<String>
     })
 }
 
-/// The number a connection prints on the page: a fluid line's line tag where it has one
-/// ([`crate::line_tag`]); else, with the project's `drawing.wire_numbers` on, the printed number of the wire it stands
+/// The number a connection prints on the page: a fluid line's the number of its tube where it has one
+/// ([`crate::tube_tag`]); else, with the project's `drawing.wire_numbers` on, the printed number of the wire it stands
 /// for ([`PageWireNumbers`], or [`connection_wire`] for a connection without a page); `None` with the setting off, and
 /// for a connection that forms no numbered wire (a cable's core, which its cable and core name; a bridge; a fluid line
 /// without a tag).
@@ -474,7 +474,7 @@ pub fn connection_number(q: &Q, c: Id<Connection>) -> Option<String> {
     if let Some(line) = q.connections().get(c)
         && matches!(line.kind, ConnectionKind::Fluid(_))
     {
-        return Some(crate::line_tag(q, line)).filter(|t| !t.is_empty());
+        return Some(crate::tube_tag(q, c)).filter(|t| !t.is_empty());
     }
     if !q.get::<DrawingSettingsQ>(()).wire_numbers {
         return None;

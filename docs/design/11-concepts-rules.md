@@ -168,7 +168,7 @@ a line's overrides, a medium's defaults and `ProjectSettings.fluid.default_tube`
 `fluid.tube` (§2.6). `fluid.tube.set` and `fluid.length.set` write them (§4.3). The line-tag scheme is
 `ProjectSettings.fluid.line_tags`: `page_counter`, printed `{page}.{counter}` (N-FL-5, §4.2), or `none`; absent reads
 as no tags (rule 4 below); a frozen number prints as written; the ISO 1219-2 line number (FR-FLU-023) is Later. A tube with a
-tag prints it beside the line on its page, as a wire prints its number (`ew_derive::connection_number`), and in the
+tag prints it beside each of its lines, as a wire prints its number (`ew_derive::connection_number`), and in the
 tube list; its size, its tube part and a length from the drawing are not printed or derived at the tube (a length is
 typed in the tube table; routed lengths are 1.x).
 
@@ -218,7 +218,10 @@ made for tubes marks it; and fittings are proposed from the ports' threads, as a
    keeps the counters, which then print nothing, so that Per page again gives the same tags. A counter per project
    is not built: it is a scheme of its own with its own counting rule. A counter is free on a page where no line of the
    page holds it and no tube of the project shows what it would print as a number of its own (`Frozen`: 201.5 typed, or
-   kept from an import), and EW-FL-022 (§6) names two tubes that show one number all the same.
+   kept from an import), and EW-FL-022 (§6) names two tubes that show one number all the same. A tube through a pair of
+   interruption points has one number (`ew_derive::tube_tag`): the one of the line the lists name it by, on every page
+   it runs over, in Properties and in the lists. Its other lines keep the counters N-FL-5 gave them, which nothing shows
+   while the pair stands and no other tube takes: the pair gone, the line on 201 is 201.5 again.
 5. **Lengths.** A tube's length is, in this order: **typed**, the sum of its lines' typed lengths when each of its
    lines has one; **estimate**, the length of the project's estimate that matches the locations of its two ends
    (`fluid.estimates`, §5.4); else **missing**. An end's location is its device's location, the one the tube list
@@ -278,7 +281,7 @@ koppeling."). On a read-only project the action is greyed with the window's read
      left has none) the tube has no typed length: a tube cut to a part of its way is too short. Of two tube parts the
      one of the line the lists name it by stays, and so of two line kinds, where a working line, which a tube is when
      nobody chose a kind, gives way to any other;
-   - a number of one's own stands on every line of its tube, so that each page prints it;
+   - a number of one's own stands on every line of its tube, so that a line that goes leaves it;
    - a tube made into several keeps its tube on every part and its fittings each at its own end. A number of one's own
      stays on one part, that of the line the lists named the tube by, and no part has a typed length: nobody measured the
      parts. A tee or a device in it does so; so does a second target of its source, which

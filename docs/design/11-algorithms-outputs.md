@@ -398,15 +398,16 @@ terminal's parts each stand on a fluid page of their own; Start a part here on a
 part begins." Its station view's To do lists the finding with the fix as its button.
 
 **EW-FL-022** "Tube-number conflict" ("Slangnummerconflict", `120022`, conflict, scope project) is EW-POT-015 for
-tubes, on in every shipped scheme, one finding per number, its targets the lines that show it: "tube number 201.5 is on
-2 tubes: -201M1:A → -201M2:A and -201M3:A → -201M4:A" ("slangnummer 201.5 staat op 2 slangen: -201M1:A → -201M2:A en
--201M3:A → -201M4:A"), the tubes by their ends since their number does not tell them apart. A tube shows the number of
-each of its lines, and its two lines may show the same. The program makes none by itself: N-FL-5 passes over a number
-a tube shows as its own, and N-FL-7 leaves a number of one's own to one tube where a tube parts. A number typed over
-another, by hand or by a script, an import, or a page renumbered so that its counters print a number of one's own can. Its quick fix leaves the number to the first
-tube that has it as its own, else to the first: **Number the others anew** ("De andere opnieuw nummeren") under the
-scheme `page_counter`, where each other one takes the next free number of its page, and **Take the number off the
-others** ("Het nummer bij de andere weghalen") without a scheme, where they have none then.
+tubes, on in every shipped scheme, one finding per number, its targets the lines that show it: "tube number 201.5 is
+on 2 tubes: -201M1:A → -201M2:A and -201M3:A → -201M4:A" ("slangnummer 201.5 staat op 2 slangen: -201M1:A → -201M2:A
+en -201M3:A → -201M4:A"), the tubes by their ends since their number does not tell them apart. A tube has one number,
+whichever of its lines shows it (§2.4 rule 4 of the [concepts](11-concepts-rules.md)). The program makes none by
+itself: N-FL-5 passes over a number a tube shows as its own, and N-FL-7 leaves a number of one's own to one tube where
+a tube parts. A number typed over another, by hand or by a script, an import, or a page renumbered so that its
+counters print a number of one's own can. Its quick fix leaves the number to the first tube that has it as its own,
+else to the first: **Number the others anew** ("De andere opnieuw nummeren") under the scheme `page_counter`, where
+each other one takes the next free number of its page, and **Take the number off the others** ("Het nummer bij de
+andere weghalen") without a scheme, where they have none then.
 
 ---
 
@@ -553,7 +554,7 @@ with "Select a valve terminal first: on its page or in the Fluid panel", and on 
 "The selection is no valve terminal: a valve terminal is placed from a part with valve positions".
 
 **A tube's Properties** show, beside Line kind, Tube part and Tube length, three derived rows. **Tube number**
-("Slangnummer") is the wire's number row ([08](08-numbering-terminals-cables.md) §5.6): the number the line prints; one
+("Slangnummer") is the wire's number row ([08](08-numbering-terminals-cables.md) §5.6): the number of its tube; one
 typed there is the tube's own, on its every line (§2.4 rule 9 of the [concepts](11-concepts-rules.md)), with the chip
 "frozen" and the note "Typed by hand: it stays as written. Empty the field and the tube is numbered as Fluid settings…
 says."; emptied, the tube is numbered again. So a number two tubes show (EW-FL-022) is changed by hand. **Medium** is

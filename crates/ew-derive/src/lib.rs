@@ -207,8 +207,8 @@ pub use fluid_fittings::{
 pub use fluid_media::{Effective, MediumKey, MediumOrigin, MediumZones, TubePropsOf, TubeSource, node_net};
 pub use fluid_rows::{
     MediumRows, TubeEnd, TubeLength, TubePlace, TubeRow, TubeRows, ValveTerminalRows, VtSlot, counter_tag,
-    cut_allowance, is_blanking_plate, langs, line_kind_text, line_tag, location_text, medium_text,
-    part_number, port_role_text, tube_spec_text, valve_function,
+    cut_allowance, is_blanking_plate, langs, line_kind_text, location_text, medium_text, part_number,
+    port_role_text, tube_number_line, tube_spec_text, tube_tag, valve_function,
 };
 pub use names::{
     AttrConflict, DefAttr, PotentialAttrsOf, PotentialAttrsV, PotentialNameOf, PotentialNames, cp_text,

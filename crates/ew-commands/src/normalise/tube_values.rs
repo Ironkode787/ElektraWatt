@@ -9,7 +9,7 @@
 //! with its tube, from the tubes before the command and those after it:
 //!
 //! - a value changed on one line of a tube is the tube's: its other lines take it (the length stands on one line, the
-//!   others then hold 0 mm; a number of one's own on each of them, for each page prints its line's);
+//!   others then hold 0 mm; a number of one's own on each of them, so that a line that goes leaves it);
 //! - a line that goes leaves the tube's values to the lines that stay; its length only where the tube still runs between
 //!   its two ends (a tube drawn whole again): a half left of it is not as long. A half pasted back brings the length,
 //!   which a copy of it carries, once;

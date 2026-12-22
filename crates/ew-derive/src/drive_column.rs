@@ -1156,14 +1156,14 @@ pub fn rep_fit_items(
     out
 }
 
-/// The box of the number fluid line `c` prints (rule 11): its line tag in the style of a wire's number, beside the
+/// The box of the number fluid line `c` prints (rule 11): its tube's in the style of a wire's number, beside the
 /// middle of its longest straight stretch (the first of equal ones), where the text placer stands it first: right of a
 /// vertical stretch, reading upward, above a horizontal one. `None` for a line that prints none.
 fn number_box(q: &Q, c: &Connection) -> Option<Rect> {
     if !matches!(c.kind, ew_schema::ConnectionKind::Fluid(_)) {
         return None;
     }
-    let tag = crate::line_tag(q, c);
+    let tag = crate::tube_tag(q, c.id);
     if tag.is_empty() {
         return None;
     }

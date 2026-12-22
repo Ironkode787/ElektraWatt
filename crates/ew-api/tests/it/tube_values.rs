@@ -249,12 +249,14 @@ impl Kit {
     /// The line kind each of `lines` holds.
     fn line_kinds<const N: usize>(&self, lines: [Uuid; N]) -> [String; N] {
         let q = self.s.query();
-        lines.map(|l| match &q.connections().get(Id::from_uuid(l)).expect("a line").kind {
-            ew_schema::ConnectionKind::Fluid(line) => {
-                ew_derive::text::line_kind(&line.line_kind).english()
-            }
-            other => panic!("a fluid line: {other:?}"),
-        })
+        lines.map(
+            |l| match &q.connections().get(Id::from_uuid(l)).expect("a line").kind {
+                ew_schema::ConnectionKind::Fluid(line) => {
+                    ew_derive::text::line_kind(&line.line_kind).english()
+                }
+                other => panic!("a fluid line: {other:?}"),
+            },
+        )
     }
 
     fn label(&self, f: Uuid, idx: u16) -> String {
@@ -618,7 +620,12 @@ fn tubes_joined_by_a_pair_have_one_line_kind_or_say_that_one_goes() {
     for (far_kind, near_kind, kind, said) in [
         ("pilot", "working", "pilot", None),
         ("working", "pilot", "pilot", None),
-        ("exhaust", "pilot", "pilot", Some("exhaust on one of its lines goes")),
+        (
+            "exhaust",
+            "pilot",
+            "pilot",
+            Some("exhaust on one of its lines goes"),
+        ),
     ] {
         let mut k = Kit::new(2615);
         let (m1, m2) = (k.cylinder(0, 10, 10), k.cylinder(1, 10, 10));
@@ -834,6 +841,50 @@ fn a_number_typed_on_either_line_is_the_tubes_and_stays_on_one() {
         assert_eq!(rows.iter().filter(|r| r.tag == "A1").count(), 1, "{rows:?}");
         assert!(one_number(&k.s).is_empty(), "{:?}", one_number(&k.s));
     }
+}
+
+/// A tube through a pair has one number, that of the line the lists name it by: both pages print it, Properties shows it
+/// on either line, and the counter of the other line, which nothing shows, conflicts with no number typed. The pair
+/// gone, that line is a tube of its own with its own number again, which no other tube took.
+#[test]
+fn a_tube_through_a_pair_has_one_number_on_both_pages() {
+    let mut k = Kit::new(2617);
+    let m3 = (k.cylinder(0, 34, 10), k.cylinder(0, 46, 10));
+    let (lines, ends) = k.through_a_pair();
+    let label = k.label(ends[0], 0);
+    let printed = |k: &Kit, l: Uuid| ew_derive::connection_number(&k.s.query(), Id::from_uuid(l));
+    let row = |k: &Kit, l: Uuid| {
+        let sheet = k.s.property_sheet(&[l]);
+        let mut rows = sheet.sections.iter().flat_map(|x| &x.rows);
+        let number = rows
+            .find(|r| r.key == "connection/derived.number")
+            .expect("the row");
+        number.value.clone()
+    };
+    let listed = k.row(&label).tag;
+    assert_eq!(listed, "202.1");
+    for l in lines {
+        assert_eq!(printed(&k, l).as_ref(), Some(&listed));
+        let ew_api::output::RowValue::One { text, .. } = row(&k, l) else {
+            panic!("one number: {:?}", row(&k, l))
+        };
+        assert_eq!(text, listed);
+    }
+    let other = k.tube(0, (m3.0, 0), (m3.1, 0)).0;
+    assert_eq!(
+        printed(&k, other).as_deref(),
+        Some("201.2"),
+        "201.1 stays the line's"
+    );
+    k.set(other, "number", json!({"frozen": "201.1"}));
+    assert!(
+        one_number(&k.s).is_empty(),
+        "no page and no list shows 201.1 twice"
+    );
+    k.set(other, "number", Value::Null);
+    k.delete(lines[1]);
+    assert_eq!(k.row(&label).tag, "201.1");
+    assert_eq!(printed(&k, lines[0]).as_deref(), Some("201.1"));
 }
 
 /// A line with a number of its own drawn on over a pair, and the pair given a second target: one tube has the number.

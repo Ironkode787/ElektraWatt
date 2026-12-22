@@ -503,7 +503,7 @@ fn rejoin(
             let at_a = matches!(&far.a, Endpoint::Cp(f, _) if *f == source);
             let far_end = if at_a { far.b.clone() } else { far.a.clone() };
             let (listed, far_words, port) = (
-                ew_derive::line_tag(&q, &near),
+                ew_derive::tube_tag(&q, near.id),
                 end_words(&q, tx, &far_end),
                 end_words(&q, tx, &end),
             );
@@ -549,8 +549,8 @@ fn rejoin(
 }
 
 /// Rule 9's first case, said once the tubes are numbered: each tube this step kept as a pair of interruption points
-/// (a target point it made, on a fluid line), by the number of the line that stays, its far end, the pair and the
-/// number of the line on the valve's new page, which the lists name it by (N-FL-5 numbers it here as at the commit).
+/// (a target point it made, on a fluid line), by the number it had, its far end, the pair and the number it has now, that
+/// of the line on the valve's new page (N-FL-5 numbers it here as at the commit).
 fn kept_tubes(tx: &mut TxBuilder<'_>) -> Result<Vec<Text>, CmdError> {
     // A number of one's own first, which goes on with its tube (N-FL-7).
     crate::normalise::Normaliser::run(&crate::normalise::TubeValues, tx)?;
@@ -594,9 +594,11 @@ fn kept_tubes(tx: &mut TxBuilder<'_>) -> Result<Vec<Text>, CmdError> {
         let (valve_end, far_end) = (at(&joined, *target), at(&stays, source));
         let model = tx.planning_model()?.clone();
         let q = ew_derive::Q::new(&model);
-        let (was, now) = (ew_derive::line_tag(&q, &stays), ew_derive::line_tag(&q, &joined));
+        let before = ew_derive::Q::new(tx.base_model());
+        let was = ew_derive::tube_tag(&before, stays.id);
+        let now = ew_derive::tube_tag(&q, joined.id);
         let (port, far) = (end_words(&q, tx, &valve_end), end_words(&q, tx, &far_end));
-        out.push(if now.is_empty() {
+        out.push(if now == was {
             text!("notice-parts-tube-pair-plain", port, far, spec.name.to_string())
         } else {
             text!("notice-parts-tube-pair", was, far, spec.name.to_string(), now)

@@ -121,7 +121,7 @@ pub struct TubeRow {
     pub id: Id<Connection>,
     /// Its connections.
     pub constituents: Vec<Id<Connection>>,
-    /// The line tag ("203.1", a frozen tag); empty without a tag scheme.
+    /// Its number ("203.1", a frozen tag; [`tube_tag`]); empty without a tag scheme.
     pub tag: String,
     /// The from end: the working port when only the other end is none, else end a.
     pub from: TubeEnd,
@@ -221,9 +221,31 @@ pub fn counter_tag(page: Option<&Page>, counter: u32) -> String {
     format!("{}.{counter}", page.map(folio_label).unwrap_or_default())
 }
 
-/// The line tag of a fluid connection (FR-FLU-011): a frozen tag; under the scheme `page_counter` an assigned
+/// The line whose stored number is the number of the tube fluid line `line` is part of: the first that holds a number of
+/// one's own, the tube's own line ([`crate::FluidTube::id`]) before its others, else the own line.
+pub fn tube_number_line(q: &Q, line: Id<Connection>) -> Option<&Connection> {
+    let connections = q.connections();
+    let (own, lines) = crate::tube_of(q, line).map_or((line, Vec::new()), |t| (t.id, t.constituents));
+    std::iter::once(own)
+        .chain(lines)
+        .filter_map(|l| connections.get(l))
+        .find(|c| matches!(c.number, NumberSpec::Frozen(_)))
+        .or_else(|| connections.get(own))
+        .map(|c| &**c)
+}
+
+/// The number of the tube fluid line `line` is part of (doc 11 §2.4 rule 4), empty where it has none: one number, which
+/// every page the tube runs over prints and Properties, the lists, the checks and every message show
+/// ([`tube_number_line`]).
+pub fn tube_tag(q: &Q, line: Id<Connection>) -> String {
+    tube_number_line(q, line)
+        .map(|c| line_tag(q, c))
+        .unwrap_or_default()
+}
+
+/// The line tag that fluid line `c` stores (FR-FLU-011): a frozen tag; under the scheme `page_counter` an assigned
 /// counter ([`counter_tag`]); else empty.
-pub fn line_tag(q: &Q, c: &Connection) -> String {
+fn line_tag(q: &Q, c: &Connection) -> String {
     match &c.number {
         NumberSpec::Frozen(t) => t.as_str().to_owned(),
         NumberSpec::Assigned(a)
@@ -408,7 +430,7 @@ impl Query for TubeRows {
             out.push(TubeRow {
                 id: tube.id,
                 constituents: tube.constituents.clone(),
-                tag: line_tag(q, own),
+                tag: tube_tag(q, tube.id),
                 net: node_net(q, tube.ends[0]),
                 from,
                 to,

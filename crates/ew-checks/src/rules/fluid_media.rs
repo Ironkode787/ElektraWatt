@@ -12,14 +12,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_derive::{
     CpRef, FluidNets, FunctionCps, Galleries, MediumKey, MediumOrigin, MediumZones, NetId, PotentialAttrsOf,
     PotentialPartition, Q, TubeLength, TubePlace, TubeRow, TubeRows, cp_label, is_fluid, is_fluid_terminal,
-    line_tag, node_net, parent_chain, solenoid_coil, valve_functions, valve_solenoids,
+    node_net, parent_chain, solenoid_coil, valve_functions, valve_solenoids,
 };
 use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_model::EndpointKey;
 use ew_schema::{
-    AcDc, Connection, ContactKind, CpOverride, Device, DeviceState, FluidPortRole, Function, Kind,
-    LineTagScheme, MountingSurface, NumberSpec, Placement, SupplyKind, SurfaceKind,
+    AcDc, ContactKind, CpOverride, Device, DeviceState, FluidPortRole, Function, Kind, LineTagScheme,
+    MountingSurface, NumberSpec, Placement, SupplyKind, SurfaceKind,
 };
 use ew_units::Dec3;
 
@@ -411,10 +411,9 @@ meta!(
 );
 
 /// EW-FL-022 (FR-FLU-011, doc 11 §2.4 rule 4): one number on two tubes or more, one finding per number, the tubes named
-/// by their ends, target the lines that show it. A tube shows the number of each of its lines, on the page the line is
-/// drawn on; two lines of one tube may show the same. The quick fix takes the number off every tube but one: under the
-/// line-tag scheme `page_counter` each gets the next free number of its page, without one it has none; the one that
-/// keeps the number is the first whose own it is (a frozen tag), else the first.
+/// by their ends, target their lines. The quick fix takes the number off every tube but one: under the line-tag scheme
+/// `page_counter` each gets the next free number of its page, without one it has none; the one that keeps the number is
+/// the first whose own it is (a frozen tag), else the first.
 #[derive(Clone, Copy, Debug)]
 pub struct TubeNumberConflict;
 
@@ -428,50 +427,41 @@ impl Rule for TubeNumberConflict {
             return Vec::new();
         }
         let rows = q.get::<TubeRows>(());
-        let mut shown: BTreeMap<String, BTreeMap<usize, Vec<Id<Connection>>>> = BTreeMap::new();
-        for (i, r) in rows.iter().enumerate() {
-            for id in &r.constituents {
-                let tag = q.connections().get(*id).map(|c| line_tag(q, c));
-                if let Some(tag) = tag.filter(|t| !t.is_empty()) {
-                    shown.entry(tag).or_default().entry(i).or_default().push(*id);
-                }
-            }
+        let mut shown: BTreeMap<&str, Vec<&TubeRow>> = BTreeMap::new();
+        for r in rows.iter().filter(|r| !r.tag.is_empty()) {
+            shown.entry(&r.tag).or_default().push(r);
         }
         shown
             .into_iter()
             .filter(|(_, tubes)| tubes.len() > 1)
             .map(|(number, tubes)| {
-                let ends = tubes.keys().map(|i| {
-                    let r = &rows[*i];
-                    TextArg::from(ew_derive::text::tube_ends(r.from.arg(), r.to.arg()))
-                });
-                let own = |l: &Id<Connection>| {
-                    let c = q.connections().get(*l);
-                    c.is_some_and(|c| matches!(c.number, NumberSpec::Frozen(_)))
+                let ends = tubes
+                    .iter()
+                    .map(|r| TextArg::from(ew_derive::text::tube_ends(r.from.arg(), r.to.arg())));
+                let own = |r: &&TubeRow| {
+                    ew_derive::tube_number_line(q, r.id)
+                        .is_some_and(|c| matches!(c.number, NumberSpec::Frozen(_)))
                 };
-                let keeps = tubes
-                    .values()
-                    .position(|lines| lines.iter().any(own))
-                    .unwrap_or(0);
+                let keeps = tubes.iter().position(own).unwrap_or(0);
                 let anew: Vec<String> = tubes
-                    .values()
+                    .iter()
                     .enumerate()
                     .filter(|(i, _)| *i != keeps)
-                    .flat_map(|(_, lines)| lines.iter().map(ToString::to_string))
+                    .flat_map(|(_, r)| r.constituents.iter().map(ToString::to_string))
                     .collect();
                 let per_page = q.project().settings.fluid.line_tags == Some(LineTagScheme::PageCounter);
                 Finding::new(
                     &TUBE_NUMBER_CONFLICT,
                     tubes
-                        .values()
-                        .flatten()
+                        .iter()
+                        .flat_map(|r| &r.constituents)
                         .map(|l| Target::new(Kind::Connection, *l)),
                     "",
-                    number.clone(),
+                    number.to_owned(),
                 )
                 .arg("tubes", and_listed(ends))
                 .arg("count", tubes.len().to_string())
-                .arg("number", number)
+                .arg("number", number.to_owned())
                 .with_fix(QuickFix {
                     label: if per_page {
                         text!("fix-number-tubes-anew")

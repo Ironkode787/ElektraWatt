@@ -411,6 +411,15 @@ fn a_cut_moved_by_one_keeps_the_valves_tubes_through_pairs() {
     }
     assert_eq!(tubes(&s), [(None, 0, 1), (Some(400_000_000), 2, 1)]);
 
+    let numbers = |s: &Session| -> Vec<String> {
+        let printed = |l: &String| {
+            let line = ew_ids::Id::from_uuid(l.parse().expect("an ID"));
+            ew_derive::connection_number(&s.query(), line).expect("numbered")
+        };
+        lines.iter().map(printed).collect()
+    };
+    let before = numbers(&s);
+
     let r = draw_parts(&mut s, t, &[(1, Some(p201)), (8, Some(p202))]).expect("the cut moved by one");
     assert_eq!(drawn_on(&s, valve8), ["202"]);
     assert_eq!(
@@ -429,7 +438,15 @@ fn a_cut_moved_by_one_keeps_the_valves_tubes_through_pairs() {
         .filter(|n| n.contains("continues through the pair"))
         .collect();
     assert_eq!(kept.len(), 2, "{said:?}");
-    assert!(kept.iter().all(|n| n.contains("is listed as 202.")), "{kept:?}");
+    // The tube has one number, that of its line on 202, which the line that stays on 201 prints too.
+    for (was, now) in before.iter().zip(&numbers(&s)) {
+        assert!(now.starts_with("202."), "{now}");
+        let words = (format!("tube {was} to "), format!("is numbered {now} now"));
+        assert!(
+            kept.iter().any(|n| n.contains(&words.0) && n.contains(&words.1)),
+            "{words:?}: {kept:?}"
+        );
+    }
     let ips = |s: &Session| {
         s.query()
             .functions()

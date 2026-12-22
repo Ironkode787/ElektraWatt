@@ -1,7 +1,7 @@
 ## What it checks
 
-One tube number on two tubes or more. One finding per number, naming the tubes by their ends. A tube shows the number
-of each of its lines, so a tube that runs over two pages through a pair of interruption points is one tube here.
+One tube number on two tubes or more. One finding per number, naming the tubes by their ends. A tube that runs over two
+pages through a pair of interruption points is one tube with one number, which both pages print.
 
 ## Why
 

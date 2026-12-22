@@ -195,16 +195,17 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
     vec![number_row(q, cx, targets), medium, tube]
 }
 
-/// A tube's number, in the wire's number row (doc 08 §5.6): what each line prints on its page ([`ew_derive::line_tag`]);
+/// A tube's number, in the wire's number row (doc 08 §5.6), the same on each of its lines ([`ew_derive::tube_tag`]);
 /// a number typed there is the tube's own, with the chip `frozen` and the note that says how to give it back.
 fn number_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Built {
     let mut own = 0;
     let mut per = Vec::new();
     for t in targets {
-        let Some(line) = q.connections().get(Id::from_uuid(*t)) else {
+        let id = Id::from_uuid(*t);
+        let Some(line) = ew_derive::tube_number_line(q, id) else {
             continue;
         };
-        let tag = Some(ew_derive::line_tag(q, line)).filter(|t| !t.is_empty());
+        let tag = Some(ew_derive::tube_tag(q, id)).filter(|t| !t.is_empty());
         let provenance = if matches!(line.number, NumberSpec::Frozen(_)) {
             own += 1;
             Provenance::Frozen {

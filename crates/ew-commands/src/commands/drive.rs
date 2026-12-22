@@ -448,16 +448,12 @@ fn misfit_words(
     }
 }
 
-/// A crossed thing of the page in words: a device by its tag, a tube by its line tag, a free text.
+/// A crossed thing of the page in words: a device by its tag, a tube by its number, a free text.
 fn crossed_words(tx: &TxBuilder<'_>, q: &Q, owner: FitOwner) -> TextArg {
     match owner {
         FitOwner::Device(d) => words::device(tx, d),
         FitOwner::Tube(c) => {
-            let tag = q
-                .connections()
-                .get(c)
-                .map(|c| ew_derive::line_tag(q, c))
-                .unwrap_or_default();
+            let tag = ew_derive::tube_tag(q, c);
             if tag.is_empty() {
                 text!("refusal-words-drive-tube-untagged").into()
             } else {
