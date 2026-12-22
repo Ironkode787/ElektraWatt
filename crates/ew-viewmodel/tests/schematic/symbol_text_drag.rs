@@ -305,3 +305,51 @@ fn a_tag_turned_while_it_is_dragged_lands_where_its_ghost_showed_it() {
     }
     shell.shutdown();
 }
+
+/// Dragging a symbol's rating, a text beside its body, moved the whole symbol and wired it, while its tag beside it moved
+/// alone: every text outside its symbol's body drags alone.
+#[test]
+fn every_text_beside_a_symbol_drags_alone() {
+    let tmp = Tmp::new("symbol-text-drag-beside");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    let beside = |shell: &ew_viewmodel::shell::ShellModel| {
+        let page = shell.canvas().unwrap().page().clone();
+        page.texts.iter().find_map(|t| {
+            let rep = page.tables.reps.iter().find(|r| r.id == t.rep)?;
+            let (x, y) = (
+                (t.rect.min().x.0 + t.rect.max().x.0) / 2,
+                (t.rect.min().y.0 + t.rect.max().y.0) / 2,
+            );
+            let [x0, y0, x1, y1] = rep.body;
+            let inside = (x0..=x1).contains(&x) && (y0..=y1).contains(&y);
+            let tag = rep.tag_at.is_some_and(|a| a.0 == t.at.x.0);
+            let link = (page.links.iter()).any(|l| {
+                let p = page.snapper.page_to_sheet((x, y));
+                (l.rect.min().x.0..=l.rect.max().x.0).contains(&p.0)
+                    && (l.rect.min().y.0..=l.rect.max().y.0).contains(&p.1)
+            });
+            let plain = rep.device.is_some() && rep.black_box.is_none() && !rep.terminal;
+            (plain && !inside && !tag && !t.pin && !link).then(|| (rep.clone(), *t))
+        })
+    };
+    let (rep, text) = ["101", "102", "103", "104", "105", "201"]
+        .into_iter()
+        .find_map(|folio| {
+            done(&mut shell, "page.goto", json!({ "folio": folio }));
+            beside(&shell)
+        })
+        .expect("a symbol with a text beside it that is not its tag");
+    let grab = middle(&shell, &text);
+    let to = (grab.0 + 10 * MM, grab.1 + 5 * MM);
+    done(&mut shell, "canvas.press", at(grab, json!({})));
+    done(&mut shell, "canvas.pointer", at(to, json!({})));
+    done(&mut shell, "canvas.release", at(to, json!({})));
+    let now = shell.canvas().unwrap().page().clone();
+    let after = now.tables.reps.iter().find(|r| r.id == rep.id).unwrap();
+    assert_eq!(after.pos, rep.pos, "its symbol stayed");
+    let moved = (now.texts.iter())
+        .find(|t| t.rep == rep.id && t.slot == text.slot)
+        .expect("the text still prints");
+    assert!(moved.at.x.0 > text.at.x.0 + 8 * MM, "the text moved");
+    shell.shutdown();
+}

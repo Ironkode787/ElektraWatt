@@ -39,7 +39,8 @@
 //! CP with `cps`, the CP at the grid point of the outline nearest to the pointer); a release without a move is a
 //! click on the box; Escape cancels.
 //!
-//! Connections and junctions in a selection are never moved; the movable entities are representations, page items and
+//! Connections and junctions in a selection are never moved by themselves (a junction goes with a circuit moved whole:
+//! `moved_junctions` of [`super::move_keys`]); the movable entities are representations, page items and
 //! structure boxes. Picking uses the entity rectangles (an entity may have several: it lies inside a band
 //! when all do, and touches it when one does) plus the exact segment distance of connections and structure-box
 //! outlines. A release on empty canvas within 3 points clears the selection (Shift keeps it).
@@ -246,8 +247,8 @@ struct TextPress {
 /// representation selected, the tag of the one selected page item (a cable mark's). Else the tag or a pin's label
 /// under the point of a symbol or an item that is not one of several selected (a drag at a tag moved its symbol, or
 /// the symbol under it, so the tag under the pointer wins over a symbol's body; a pin's label by its body too), and so
-/// a drawn box's caption outside its outline (its part number: dragged, it moved the whole box); several selected move
-/// together.
+/// every text that stands outside its symbol's body (a rating, a function text, a box's part number: dragged, it moved
+/// the whole symbol while the tag beside it moved alone); several selected move together.
 pub(crate) fn text_under(cx: &ToolCx<'_>, at: (i64, i64)) -> Option<ew_api::output::SlotTextBox> {
     let reps = selected_reps(cx.selection, cx.page);
     let items: Vec<EntityRef> = super::selection_kinds(cx.selection, &cx.page.tables)
@@ -269,8 +270,8 @@ pub(crate) fn text_under(cx: &ToolCx<'_>, at: (i64, i64)) -> Option<ew_api::outp
     if cx.link_at(at).is_some() {
         return None;
     }
-    // A symbol's tag (the text at its tag's anchor) and its pins' labels (`pin`); its other texts leave a drag to the
-    // symbol.
+    // A symbol's tag (the text at its tag's anchor) and its pins' labels (`pin`); its other texts inside its body leave
+    // a drag to the symbol.
     let tag = |t: &ew_api::output::SlotTextBox| {
         cx.page
             .tables
@@ -279,21 +280,14 @@ pub(crate) fn text_under(cx: &ToolCx<'_>, at: (i64, i64)) -> Option<ew_api::outp
             .any(|r| r.id == t.rep && r.tag_at.is_some_and(|a| a.0 == t.at.x.0))
             || cx.page.tables.items.iter().any(|i| i.id == t.rep)
     };
-    // A drawn box's caption outside its outline (the tag rule's texts stand inside a box only as pin texts).
-    let caption = |t: &ew_api::output::SlotTextBox| {
+    let outside = |t: &ew_api::output::SlotTextBox| {
         cx.page.tables.reps.iter().any(|r| {
-            r.id == t.rep
-                && r.black_box.as_ref().is_some_and(|b| {
-                    let xs = b.outline.iter().map(|q| q.0);
-                    let ys = b.outline.iter().map(|q| q.1);
-                    let (x0, x1) = (xs.clone().min().unwrap_or(0), xs.max().unwrap_or(0));
-                    let (y0, y1) = (ys.clone().min().unwrap_or(0), ys.max().unwrap_or(0));
-                    !((x0..=x1).contains(&p.0) && (y0..=y1).contains(&p.1))
-                })
+            let [x0, y0, x1, y1] = r.body;
+            r.id == t.rep && !((x0..=x1).contains(&p.0) && (y0..=y1).contains(&p.1))
         })
     };
     cx.page.texts.iter().rev().copied().find(|t| {
-        under(t) && (tag(t) || t.pin || caption(t)) && !cx.selection.items.contains(&EntityRef(t.rep))
+        under(t) && (tag(t) || t.pin || outside(t)) && !cx.selection.items.contains(&EntityRef(t.rep))
     })
 }
 

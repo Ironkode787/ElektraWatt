@@ -247,8 +247,8 @@ rules, and what the representation keeps for them (`kept_texts`), are in [06a](0
 
 With one symbol (or black box) selected, each of its texts can be grabbed (the pointer shows a grab
 hand over it) and dragged alone; the tag of a symbol that is not selected is grabbed the same way, the tag under the
-pointer winning over a symbol's body, and so is a pin's label (the text of a connection point's designation),
-and a click on either selects its symbol; a click without a drag on a selected symbol's text that is a
+pointer winning over a symbol's body, and so is a pin's label (the text of a connection point's designation) and every
+other text that stands outside its symbol's body, and a click on any of them selects its symbol; a click without a drag on a selected symbol's text that is a
 cross-reference follows it, as with nothing selected. This rule covers every text of a symbol a drag moves
 alone, pin labels included: the anchor snaps to the fine grid (Alt: free), the Rotate key turns the text a quarter
 counter-clockwise while it is dragged (its box turns about its anchor; turned, the text takes its new angle's
