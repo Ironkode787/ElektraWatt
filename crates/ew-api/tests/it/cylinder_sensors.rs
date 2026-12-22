@@ -2065,7 +2065,8 @@ fn a_text_lifts_the_marks_only_where_it_runs_along_their_side() {
     };
     let page = main_rep(&s.query(), m).page.to_string();
     stand(&mut s, "page", page, "CAB");
-    let along = (own.0.y.0 - 24 * step..own.1.y.0 + 24 * step).step_by(usize::try_from(step).expect("a step"));
+    let along =
+        (own.0.y.0 - 24 * step..own.1.y.0 + 24 * step).step_by(usize::try_from(step).expect("a step"));
     let reached = along.map(|y| y - at.y.0).any(|y| {
         run(
             &mut s,

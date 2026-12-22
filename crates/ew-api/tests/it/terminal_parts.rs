@@ -1519,11 +1519,7 @@ fn a_deleted_part_is_redrawn_and_its_tubes_say_what_they_lose() {
         let (t, [_, p202]) = (c.terminal, c.pages);
         let whole = (tubes(&c.s), parts(&c.s, t));
         let r = if with_page {
-            run(
-                &mut c.s,
-                "page.delete",
-                json!({"pages": [p202.to_string()]}),
-            )
+            run(&mut c.s, "page.delete", json!({"pages": [p202.to_string()]}))
         } else {
             let part = (ew_derive::terminal_parts(&c.s.query(), Id::from_uuid(t)).into_iter())
                 .find(|p| p.page.as_uuid() == p202)
