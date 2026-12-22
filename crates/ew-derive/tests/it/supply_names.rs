@@ -134,6 +134,7 @@ fn names(q: &Q) -> Vec<(String, &'static str)> {
                 NameSource::Def(_) => "def",
                 NameSource::SourceIp(_) => "source",
                 NameSource::Supply { .. } => "supply",
+                NameSource::Channel(_) => "channel",
                 NameSource::Fallback(_) => "fallback",
             };
             (n.name.text.clone(), kind)

@@ -41,7 +41,7 @@ The project has one of two schemes, a drawing setting apart ([03](03-domain-mode
   A drawing specification may ask for wire codes by potential: one code per potential (0 V DC `D01`, 24 V DC `D02`),
   a circuit number in front where a set has several circuits (`6A03`), every wire carrying its potential's code. Under
   this scheme every wire prints the name of its potential by steps 1 to 2c of §3.5 (a definition's name, an
-  interruption point's, a supply's), exactly as written. *What it is:* the person names the potentials as the
+  interruption point's, a PLC channel's address, a supply's), exactly as written. *What it is:* the person names the potentials as the
   specification codes them, circuit number included, and every wire of the potential prints that code; a number of
   one's own still prints in place of the code; two potentials of one name are one. *What it is not:* it does not make
   the codes nor the circuit number, which the model does not have; it gives no code to a potential named only by its
@@ -390,7 +390,7 @@ unverified (IEC 60364-5-52 informative), so the table ships with `verified = fal
 
 The cable diagram (FR-REP-012) and the cable overview (FR-REP-013) on folio 906 are one report kind,
 `cable_overview_diagrams` of `crates/ew-reports/src/kinds/cable_overview.rs`, whose head names its rows and columns:
-one row per cable (type, ends A and B, how many cores and their cross-section, length), then per cable a heading and
+one row per cable (type, ends A and B, an end outside the project by where it comes from, how many cores and their cross-section, length), then per cable a heading and
 one row per core (colour, cross-section, the ends of its wire; a core that no wire and no bus line uses says "spare" in
 its From cell). A cable has one direction, its overview row's: every core prints that end under From, whichever way its
 signal runs, and the cores come in the order of the clamps they land on there. A memo

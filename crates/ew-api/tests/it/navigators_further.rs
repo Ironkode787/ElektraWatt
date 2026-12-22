@@ -297,13 +297,18 @@ fn strips_are_the_terminal_diagrams() {
         }
     }
     // The navigator shows the Level column only where a strip has a terminal of several levels: the sample has none.
+    // What the list only offers is no column of the navigator.
     let level = level_column(&s, 903);
+    let columns = ew_reports::Registry::builtin()
+        .get(&ew_schema::ReportKind::TerminalDiagram)
+        .expect("the kind")
+        .columns();
     let printed: Vec<Vec<String>> = block_rows(&s, 903)
         .into_iter()
         .map(|r| {
             r.into_iter()
                 .enumerate()
-                .filter(|(i, _)| *i != level)
+                .filter(|(i, _)| *i != level && !columns[*i].offered)
                 .map(|(_, c)| c)
                 .collect()
         })

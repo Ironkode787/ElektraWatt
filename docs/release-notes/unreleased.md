@@ -223,3 +223,6 @@ change here.
 - text-change: The line under a Position on a rail gives the edges the assembly list prints, a strip's with its end brackets.
 - behaviour-change: A symbol's place in Properties and in the message after placing it is the one its cross-references print; it could name the neighbouring grid cell.
 - behaviour-change: `ew check --mode online` checks as the window does (scheme `drafting` where the project names none), and `ew check` counts in a notice what the window shows and its release scheme leaves out.
+- behaviour-change: A signal nobody named reads by the address of its PLC channel (`I0.3`) in every list, the window and the checks, in place of a name built from pins ("24V1/102B1:BK"); a project that numbers its wires by potential prints the address on them. With two PLC projects the card's tag stands before it.
+- behaviour-change: The terminal diagram offers the size, the colour and the page of the wires on each side as columns to tick in List columns.
+- behaviour-change: The overview row of a cable that comes from outside the project says where it comes from.

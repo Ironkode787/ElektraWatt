@@ -487,3 +487,22 @@ pub(super) fn bridge_span_from_to(q: &Q, b: &Bridge) -> Text {
         _ => Text::bare(String::new()),
     }
 }
+
+/// Several texts as one cell, joined by `, ` in each language; `Empty` for none.
+pub(super) fn text_cell_ml(items: Vec<MlText>) -> Cell {
+    if items.is_empty() {
+        return Cell::Empty;
+    }
+    if items.iter().all(|m| m.as_neutral().is_some()) {
+        let joined: Vec<&str> = items.iter().filter_map(|m| m.as_neutral()).collect();
+        return Cell::Text(MlText::neutral(&joined.join(", ")));
+    }
+    let mut langs = std::collections::BTreeSet::new();
+    for m in &items {
+        langs.extend(m.languages().cloned());
+    }
+    Cell::Text(MlText::from_langs(langs.into_iter().map(|lang| {
+        let joined: Vec<&str> = items.iter().map(|m| ew_derive::text_in(m, Some(&lang))).collect();
+        (lang, joined.join(", "))
+    })))
+}

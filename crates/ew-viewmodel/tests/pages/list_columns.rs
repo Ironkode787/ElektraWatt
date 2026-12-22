@@ -8,7 +8,7 @@
 use crate::common;
 
 use common::{Tmp, done, form};
-use ew_viewmodel::shell::{FormTable, Mode, Outcome, TICKED};
+use ew_viewmodel::shell::{FormRow, FormTable, Mode, Outcome, TICKED};
 use serde_json::{Map, Value, json};
 
 /// The table parameter of `table` with its cells as given: one object per row, its cells by column name.
@@ -43,8 +43,14 @@ fn list_columns_and_rows_of_your_own_write_the_list_on_show() {
     done(&mut s, "report_block.columns", json!({}));
     let f = form(&s);
     let mut table = f.table.clone().expect("the columns' table");
-    // The list prints its kind's columns: every row ticked, numbered in order.
-    assert!(table.rows.iter().all(|r| r.cells[0] == TICKED), "{table:?}");
+    // The list prints its kind's columns: every row ticked, numbered in order, but for what it only offers, the size, the
+    // colour and the page of each side's wires.
+    let offered = |r: &FormRow| ["mm²", "colour", "page"].iter().any(|w| r.key.ends_with(w));
+    assert!(
+        table.rows.iter().all(|r| (r.cells[0] == TICKED) != offered(r)),
+        "{table:?}"
+    );
+    assert_eq!(table.rows.iter().filter(|r| offered(r)).count(), 6, "three per side");
     let row = |t: &FormTable, key: &str| {
         t.rows
             .iter()

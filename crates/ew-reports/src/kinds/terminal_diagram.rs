@@ -4,7 +4,8 @@
 //! `terminal_diagram`: the terminal diagram of one strip (FR-REP-009; from folio 903 of the standard layout).
 
 use ew_derive::{
-    Cp, CpRef, DevicePartLines, FunctionCps, PotentialNameOf, PotentialPartition, Q, WireRecord, short_tag,
+    Cp, CpRef, DevicePartLines, FunctionCps, PageRef, PotentialNameOf, PotentialPartition, Q, WireRecord,
+    short_tag,
 };
 use ew_ids::Id;
 use ew_l10n::Text;
@@ -12,8 +13,8 @@ use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{Device, Endpoint, ReportBlock, ReportKind, Side};
 
 use super::conn::{
-    Bridge, Wires, bridges, device_of, end_mltext, external_of, multi_level_deck_note, terminal_state,
-    terminal_wired, wires_by_cp, words_cell,
+    Bridge, Wires, bridges, colour_cell, csa_cell, device_of, end_mltext, external_of, multi_level_deck_note,
+    pages_cell, terminal_state, terminal_wired, text_cell_ml, wires_by_cp, words_cell,
 };
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
@@ -34,6 +35,8 @@ use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
 /// group that holds its `seq`. `side1` and `side2` list what is wired to the terminal's CPs of that side
 /// (a CP without a side lists on side 1): the far end of
 /// each wire, an external point with where it comes from, `via` the cable and core when the wire is a core. `bridge` is the label of the bridge the terminal belongs to (`BR1`).
+/// `side1_mm2`, `side1_colour` and `side1_pages` (and side 2's) are the size, the colour and the pages of those wires,
+/// which a block prints only where they are ticked in List columns….
 /// `state` is `spare`, `reserved` or `not fitted` as authored, else `used` when the terminal has a wire or
 /// a bridge and `unused` otherwise (doc 08 §6.6).
 ///
@@ -60,7 +63,25 @@ impl ReportKindDef for TerminalDiagram {
             ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(11),
             ColumnDef::new("potential", CellType::Ident, text!("column-potential")).weighted(9),
             ColumnDef::new("side1", CellType::Text, text!("column-side-1-clamp-a")).weighted(21),
+            ColumnDef::new("side1_mm2", CellType::Qty, text!("column-side-1-mm2"))
+                .weighted(7)
+                .offered(),
+            ColumnDef::new("side1_colour", CellType::Colour, text!("column-side-1-colour"))
+                .weighted(7)
+                .offered(),
+            ColumnDef::new("side1_pages", CellType::Folio, text!("column-side-1-page"))
+                .weighted(7)
+                .offered(),
             ColumnDef::new("side2", CellType::Text, text!("column-side-2-clamp-b")).weighted(24),
+            ColumnDef::new("side2_mm2", CellType::Qty, text!("column-side-2-mm2"))
+                .weighted(7)
+                .offered(),
+            ColumnDef::new("side2_colour", CellType::Colour, text!("column-side-2-colour"))
+                .weighted(7)
+                .offered(),
+            ColumnDef::new("side2_pages", CellType::Folio, text!("column-side-2-page"))
+                .weighted(7)
+                .offered(),
             ColumnDef::new("bridge", CellType::Ident, text!("column-bridge")).weighted(6),
             ColumnDef::new("state", CellType::Text, text!("column-state")).weighted(7),
         ]
@@ -125,7 +146,7 @@ impl ReportKindDef for TerminalDiagram {
                         .iter()
                         .filter(|(_, c)| level.is_none() || c.level == level || (first && c.level.is_none()))
                         .collect();
-                    let (mut side1, mut side2) = (Vec::new(), Vec::new());
+                    let (mut side1, mut side2) = (SideWires::default(), SideWires::default());
                     let mut potential = Cell::Empty;
                     let mut text = dev.function_text.clone();
                     for (r, cp) in &here {
@@ -142,7 +163,8 @@ impl ReportKindDef for TerminalDiagram {
                         };
                         let on_field = matches!(cp.side, Some(Side::Side2)) == field_on_2;
                         for rec in recs {
-                            target.push(target_text(q, rec, *r));
+                            target.targets.push(target_text(q, rec, *r));
+                            target.wires.push(rec);
                             if text.is_empty() && on_field {
                                 text = served_text(q, rec, *r);
                             }
@@ -156,6 +178,8 @@ impl ReportKindDef for TerminalDiagram {
                         Some(_) => here.iter().any(|(r, _)| by_cp.contains_key(r)),
                     };
                     let state = terminal_state(&dev.state, wired, bridge.is_some());
+                    let [size1, colour1, pages1] = side1.properties(q);
+                    let [size2, colour2, pages2] = side2.properties(q);
                     let mut r = Row::data(
                         RowId(vec![
                             RowKey::Entity(strip.as_uuid()),
@@ -175,8 +199,14 @@ impl ReportKindDef for TerminalDiagram {
                             // The block's one part, on its first row.
                             if first { part.clone() } else { Cell::Empty },
                             potential,
-                            text_cell_ml(side1),
-                            text_cell_ml(side2),
+                            text_cell_ml(side1.targets),
+                            size1,
+                            colour1,
+                            pages1,
+                            text_cell_ml(side2.targets),
+                            size2,
+                            colour2,
+                            pages2,
                             // A terminal a bridge passes says so: "BR3 passes" (doc 08 §6.5).
                             match (bridge, bridges.iter().find(|b| b.passed.contains(&t))) {
                                 (Some(b), _) => Cell::Ident(b.label.clone()),
@@ -192,6 +222,54 @@ impl ReportKindDef for TerminalDiagram {
             }
         }
         set
+    }
+}
+
+/// What is wired to one side of a terminal: the far ends as printed and their wires, in one order.
+#[derive(Default)]
+struct SideWires<'a> {
+    targets: Vec<MlText>,
+    wires: Vec<&'a WireRecord>,
+}
+
+impl SideWires<'_> {
+    /// The size, the colour and the pages of the side's wires. One value where they all have it; else a size and a
+    /// colour for each wire in the order of the far ends, `—` for a wire without one.
+    fn properties(&self, q: &Q) -> [Cell; 3] {
+        let sizes: Vec<_> = (self.wires.iter())
+            .map(|w| w.csa.as_ref().map(|c| &c.value))
+            .collect();
+        let colours: Vec<_> = (self.wires.iter())
+            .map(|w| w.colour.as_ref().map(|c| &c.value))
+            .collect();
+        let size = if sizes.windows(2).all(|w| w[0] == w[1]) {
+            csa_cell(sizes.first().copied().flatten())
+        } else {
+            Cell::Text(crate::words::in_languages_sized(q, |size| {
+                let texts = sizes.iter().map(|c| match c {
+                    None => "—".to_owned(),
+                    Some(c) => ew_derive::text::csa_gauge(c)
+                        .or_else(|| c.area_mm2().map(size))
+                        .unwrap_or_default(),
+                });
+                Text::bare(texts.collect::<Vec<_>>().join(", "))
+            }))
+        };
+        let colour = if colours.windows(2).all(|w| w[0] == w[1]) {
+            colour_cell(colours.first().copied().flatten())
+        } else {
+            let texts = (colours.iter()).map(|c| c.map_or_else(|| "—".to_owned(), ew_derive::colour_text));
+            Cell::Ident(texts.collect::<Vec<_>>().join(", "))
+        };
+        let order = q.get::<ew_derive::DrawnPageOrder>(());
+        let mut pages: Vec<_> = self
+            .wires
+            .iter()
+            .flat_map(|w| w.wire.pages.iter().copied())
+            .collect();
+        pages.sort_by_key(|p| (order.position(PageRef::Drawn(*p)), *p));
+        pages.dedup();
+        [size, colour, pages_cell(&pages)]
     }
 }
 
@@ -264,22 +342,4 @@ fn target_text(q: &Q, rec: &WireRecord, at: CpRef) -> MlText {
     } else {
         text
     }
-}
-
-fn text_cell_ml(items: Vec<MlText>) -> Cell {
-    if items.is_empty() {
-        return Cell::Empty;
-    }
-    if items.iter().all(|m| m.as_neutral().is_some()) {
-        let joined: Vec<&str> = items.iter().filter_map(|m| m.as_neutral()).collect();
-        return Cell::Text(MlText::neutral(&joined.join(", ")));
-    }
-    let mut langs = std::collections::BTreeSet::new();
-    for m in &items {
-        langs.extend(m.languages().cloned());
-    }
-    Cell::Text(MlText::from_langs(langs.into_iter().map(|lang| {
-        let joined: Vec<&str> = items.iter().map(|m| ew_derive::text_in(m, Some(&lang))).collect();
-        (lang, joined.join(", "))
-    })))
 }

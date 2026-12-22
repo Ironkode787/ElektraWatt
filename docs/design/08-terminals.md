@@ -396,7 +396,8 @@ block of several levels) its strip, designation, level, function text (its own, 
 serves), group, part, potential, the far ends wired to
 side 1 and side 2 (a CP without a side lists on side 1; a core with its cable; a supply from elsewhere with where it
 comes from), its bridge (the bridge's name on a
-terminal it joins, the name and "passes" on one it passes, §6.5) and its state.
+terminal it joins, the name and "passes" on one it passes, §6.5) and its state. The size, the colour and the pages of
+the wires on each side are columns List columns… offers, unticked.
 
 Strip statistics are one value per strip. -X1031 has 20 terminals and 12 spares, its levels and parts. At 1.0 the
 strip length is the sum of terminal and accessory widths (FR-TRM-024).

@@ -73,6 +73,8 @@ pub enum NameSource {
     Def(Id<PotentialDef>),
     /// A source interruption point, or (doc 08 §3.5 step 2c) a point of another direction that no source feeds.
     SourceIp(Id<Function>),
+    /// A PLC channel (doc 08 §3.5 step 2a): the printed address of the channel whose signal it carries.
+    Channel(Id<ew_schema::Channel>),
     /// The supply (doc 08 §3.5 step 2b): `<root>/<tag>:<designation>` of the pass-through pair of
     /// `via` that enters the potential from upstream.
     Supply {

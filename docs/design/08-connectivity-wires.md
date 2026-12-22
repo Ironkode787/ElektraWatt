@@ -267,9 +267,16 @@ an undefined one.
   1. the `PotentialDef.name` (of the first definition in rank order, §3.6);
   2. the name of the first source IP in page order;
 
+     2a. the printed address (`I0.3`) of the PLC channel bound to one of its CPs, the first in natural order, where no
+     interruption point names the potential: a signal reads by the address the program and the drawing share. With more
+     than one PLC configuration project the tag of the channel's module stands before it (`102A2:I0.3`), since two
+     controllers may both have an I0.3. A channel without an address names nothing, and neither does an input that only
+     watches a supply: a potential whose own pins give it a supply's or an earth's type, or that a protective device is
+     on, keeps the name of the steps below;
+
      2b. the supply's name `<root>/<tag>:<designation>` of a potential entered through the pass-through pair of a
      function f (its flow `upstream`, §3.6): `<root>` is the name of the nearest upstream potential named by step 1
-     or 2 (the walk passes through potentials named by step 2b), `<tag>` is f's displayed tag without its leading
+     or 2 (the walk passes through potentials named by steps 2a and 2b), `<tag>` is f's displayed tag without its leading
      aspect sign and `<designation>` is the pair's downstream CP, for example `L/S51:2`. A potential without an
      upstream, or whose walk reaches a potential named by step 3, takes step 3;
 
@@ -305,7 +312,7 @@ an undefined one.
   defining cell: typing a name compiles to one `potential.define {at: the row's CP, name}`, with the Type, Voltage
   and `env.ac_dc` typed in the same gesture. Type, Voltage or `env.ac_dc` alone on such a row refuse in the cell with
   "Name the potential first".
-- Step 2b lives in `potential_name`, between the source point and the
+- Steps 2a and 2b live in `potential_name`, between the source point and the
   fallback; the walk is guarded against a revisit (the flow is a tree). Supply names over a fuse and a switch are
   equal over two runs and under permuted IDs.
 

@@ -184,7 +184,8 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
             }
         };
         push_derived(b, None);
-        // `bridge_part` follows `bridge`; the list's `strip` cell is the row's first already.
+        // `bridge_part` follows `bridge`; the list's `strip` cell is the row's first already, and what the list only
+        // offers is no column here (`columns.rs`).
         let bridge_part_at = set.column("bridge").map_or(usize::MAX, |c| c + 1);
         let strip_at = set.column("strip");
         // A block's rows: the Terminal cell is the level's number, the Level cell which level of the block it is (empty
@@ -256,7 +257,7 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
                 }
                 if further && Some(c) == part_at {
                     cells.push(plain(String::new()));
-                } else if Some(c) != strip_at {
+                } else if Some(c) != strip_at && !set.columns[c].offered {
                     cells.push(text);
                 }
             }

@@ -126,7 +126,7 @@ fn the_type_cell_of_an_undefined_potential_is_editable() {
 }
 
 /// The row with a context menu, in the window `h` on a copy of the sample: the Potentials table
-/// filtered to the first row with a point to define its potential at; the accessible name of its
+/// filtered to the first row with wires and a point to define its potential at; the accessible name of its
 /// Potential cell and the point (the census opens its menu too).
 pub(crate) fn a_row_to_define(
     h: &mut Harness<'static, App>,
@@ -138,8 +138,12 @@ pub(crate) fn a_row_to_define(
         let i = t
             .nodes
             .iter()
-            .position(|n| n.table_row && n.define_at.is_some())
-            .expect("a potential with a point to define it at");
+            .enumerate()
+            .position(|(i, n)| {
+                let wired = t.nodes.iter().any(|c| c.parent.is_some_and(|p| p as usize == i));
+                n.table_row && n.define_at.is_some() && wired
+            })
+            .expect("a potential with wires and a point to define it at");
         (
             u32::try_from(i).unwrap(),
             t.nodes[i].label.clone(),

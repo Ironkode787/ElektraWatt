@@ -7,6 +7,7 @@
 //! - **`potential_name(p)`** (doc 08 §3.5): the name of the first definition in rank order ([`ranked_defs`]: natural
 //!   order of the name, the defining point's printed text, the ID); else the first non-external source interruption point in page order (page position, anchor
 //!   row, anchor column, ID); else the first external source interruption point in that order;
+//!   else (step 2a) the printed address of the PLC channel the potential carries the signal of (`I0.3`);
 //!   else (doc 08 §3.5 step 2b) the supply's name `<root>/<tag>:<designation>` when the
 //!   potential is entered through the pass-through pair of a function f (its flow `upstream`): `<root>` is the
 //!   name of the nearest upstream potential named by a definition or a source point (the walk passes potentials
@@ -35,18 +36,23 @@ use std::sync::Arc;
 
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
-use ew_schema::{Endpoint, Function, IpDirection, PotentialDef, PotentialType};
+use ew_schema::{
+    Channel, ChannelKind, Endpoint, Function, IpDirection, PlcConfigProject, PotentialDef, PotentialType,
+};
 
 use crate::flow::FlowBfs;
 use crate::ip::{IpFnInfo, IpInfoOf};
-use crate::links::BondPathsQ;
+use crate::links::{BondPathsQ, FunctionLinksOf};
 use crate::memo_keys::PartKey;
 use crate::nets::{CpRef, NetId};
 use crate::potentials::{
     Attr, AttrSource, NameSource, Potential, PotentialAttrs, PotentialId, PotentialName, PotentialPartition,
 };
 use crate::query::{Policy, Query};
-use crate::{DeviceTag, DrawnPageOrder, FunctionCps, PageRef, Q, RepAnchorCell};
+use crate::{
+    ChannelAddr, ChannelAddresses, ChannelsByCp, DeviceTag, DrawnPageOrder, FunctionCps, PageRef, Q,
+    RepAnchorCell,
+};
 
 /// The value of [`PotentialNameOf`].
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -132,6 +138,8 @@ impl Query for PotentialNameOf {
                 text: i.name().to_owned(),
                 source: NameSource::SourceIp(*f),
             }
+        } else if let Some(address) = channel_name(q, p, &ip_names) {
+            address
         } else if let Some(supply) = supply_name(q, *key) {
             supply
         } else if let Some((f, i)) = [false, true].into_iter().find_map(|external| {
@@ -174,6 +182,47 @@ impl Query for PotentialNameOf {
     }
 }
 
+/// Step 2a of doc 08 §3.5: the printed address (`I0.3`) of the PLC channel bound to a member CP, the first in natural
+/// order where several are; with more than one PLC configuration project, whose addresses may be alike, after the tag
+/// of the channel's module (`102A2:I0.3`). `None` where an interruption point names the potential, where no channel
+/// with an address is on it, and where it is a supply that an input only watches: its own pins give it a supply's or an
+/// earth's type, or a protective device is on it.
+fn channel_name(q: &Q, p: &Potential, ip_names: &[String]) -> Option<PotentialName> {
+    if !ip_names.is_empty() {
+        return None;
+    }
+    let bound = q.get::<ChannelsByCp>(());
+    let several = q.table::<PlcConfigProject>().len() > 1;
+    let (text, channel) = (p.cps.iter())
+        .flat_map(|cp| bound.at_cp(cp.function, cp.idx))
+        .filter_map(|id| {
+            let module = q.table::<Channel>().get(id)?.module;
+            let addresses = q.get::<ChannelAddresses>(module);
+            let ChannelAddr::At { text, .. } = &addresses.iter().find(|a| a.channel == id)?.address else {
+                return None;
+            };
+            let tag = several.then(|| crate::short_tag(q, module));
+            Some((
+                tag.map_or_else(
+                    || text.clone(),
+                    |t| format!("{}:{text}", t.strip_prefix('-').unwrap_or(&t)),
+                ),
+                id,
+            ))
+        })
+        .min_by(|(a, x), (b, y)| natural_cmp(a, b).then_with(|| a.cmp(b)).then_with(|| x.cmp(y)))?;
+    let own = q.get::<PotentialAttrsOf>(p.id);
+    let supply = (own.ptype.as_ref())
+        .is_some_and(|t| !matches!(t.value, PotentialType::Signal | PotentialType::Undefined));
+    let output = (q.table::<Channel>().get(channel))
+        .is_some_and(|c| matches!(c.kind, ChannelKind::Do | ChannelKind::Ao));
+    let fused = || (p.cps.iter()).any(|cp| q.get::<FunctionLinksOf>(cp.function).protection);
+    (!supply && (output || !fused())).then_some(PotentialName {
+        text,
+        source: NameSource::Channel(channel),
+    })
+}
+
 /// Step 2b of doc 08 §3.5: `<root>/<tag without aspect sign>:<designation>` of the pass-through
 /// pair that enters `key` from upstream (its flow entry's `upstream`), the designation the pair's CP on this side.
 /// `<root>` is the name of the nearest upstream potential named by a definition or a source point; potentials
@@ -197,7 +246,7 @@ fn supply_name(q: &Q, key: PotentialId) -> Option<PotentialName> {
         let names = q.get::<PotentialNameOf>(at);
         match names.name.source {
             NameSource::Def(_) | NameSource::SourceIp(_) => break names.name.text.clone(),
-            NameSource::Supply { .. } => at = entry(at)?.from,
+            NameSource::Supply { .. } | NameSource::Channel(_) => at = entry(at)?.from,
             NameSource::Fallback(_) => return None,
         }
     };
