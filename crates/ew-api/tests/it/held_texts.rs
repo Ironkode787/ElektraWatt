@@ -11,7 +11,7 @@ use crate::common;
 
 use ew_api::drafting::{LabelId, Rect, settle_labels};
 use ew_api::routing::RouteScope;
-use ew_api::{AnyCommand, Origin, Receipt, Session, SessionOptions};
+use ew_api::{AnyCommand, NewProjectKind, Origin, ProjectTemplate, Receipt, Session, SessionOptions};
 use ew_ids::{Id, Uuid};
 use serde_json::{Value, json};
 
@@ -262,6 +262,51 @@ fn a_text_that_steps_aside_is_said() {
             .collect::<Vec<_>>(),
         [""; 0]
     );
+}
+
+/// Rule 9: a wire drawn between two lamps over the tag of one of them is about them: the tag steps aside and nothing is
+/// said. Over the tag of a third lamp, that one is named.
+#[test]
+fn nothing_is_said_of_the_symbols_at_a_wires_ends() {
+    let options = SessionOptions {
+        hold_texts: true,
+        ..SessionOptions::default()
+    };
+    let mut s = Session::new_project(ProjectTemplate::Builtin, NewProjectKind::Schematic, options)
+        .expect("a new project");
+    let page = s.page_tables("1").expect("page 1").page.to_string();
+    let key = "ew.iec.lamp@qet10";
+    if let Some(embed) = s.starter_embed(key) {
+        common::run_cmd(&mut s, "library.embed", json!(embed));
+    }
+    let lamp = s.starter_symbol_copy(key).expect("the lamp").to_string();
+    let grid = s.page_grid("1").expect("the page's grid");
+    let at = |[x, y]: [i64; 2]| json!([(x * grid.num_nm + grid.den / 2) / grid.den, (y * grid.num_nm + grid.den / 2) / grid.den]);
+    // A lamp stands at its upper pin; the lower one is three steps under it.
+    let mut lamps = Vec::new();
+    for pos in [[40, 20], [40, 40], [60, 20]] {
+        let known: BTreeSet<_> = s.query().reps().ids().collect();
+        common::run_cmd(
+            &mut s,
+            "device.place",
+            json!({"page": page, "symbol": lamp, "pos": at(pos), "target": {"new_device": {"letter": "E"}}}),
+        );
+        let q = s.query();
+        let rep = q.reps().ids().find(|r| !known.contains(r)).expect("a lamp");
+        lamps.push((rep.as_uuid(), q.reps().get(rep).expect("the lamp").functions[0].to_string()));
+    }
+    for (over, said) in [(0, false), (2, true)] {
+        let before = texts(&s, "1");
+        let (tag, (was, _)) = (before.iter()).find(|(id, _)| id.owner == lamps[over].0).expect("its tag");
+        let x = i64::from(was.centre().x) / 16;
+        let route = [[40, 23], [40, 26], [x, 26], [x, 10], [30, 10], [30, 34], [40, 34], [40, 40]];
+        let draw = json!({"page": page, "route": route.map(at),
+            "a": {"cp": {"function": lamps[0].1, "idx": 1}}, "b": {"cp": {"function": lamps[1].1, "idx": 0}}});
+        let r = s.execute(&cmd("connection.draw", draw)).expect("the wire");
+        assert_ne!(texts(&s, "1")[tag].0, *was, "it steps aside");
+        assert_eq!(stepped_aside(&r), said);
+        s.undo(&Origin::Gui).expect("undo");
+    }
 }
 
 /// Rules 2 and 3 past the page the edit is on: an interruption point of page 102 gets the name 0V back, so page 101

@@ -102,6 +102,10 @@ fn a_symbol_drawn_another_way_loses_its_kept_places() {
         ("rep.transform", json!({"reps": [f1], "variant": 1})),
         ("rep.exchange_symbol", json!({"rep": f1, "symbol": sym2})),
         (
+            "fields.set",
+            json!({"kind": "representation", "targets": [f1], "path": "arrangement", "value": "short"}),
+        ),
+        (
             "rep.move",
             json!({"reps": [f1], "delta": step, "page": id_of(PAGE_102)}),
         ),

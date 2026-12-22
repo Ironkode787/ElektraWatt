@@ -581,6 +581,47 @@ fn a_drag_moves_one_text() {
     );
 }
 
+/// Rule 6: a text goes back only when the edit took away what stood at its symbol's own place. A text a person set there
+/// and now takes elsewhere sends none, and neither does another symbol's text that steps aside in the same edit.
+#[test]
+fn a_text_that_makes_room_sends_no_other_back() {
+    let page = |set: bool| {
+        let mut b = Page::new(60, 30);
+        b.device("K1", p(20, 10));
+        let own = find(&settle_labels(&b.page), name("K1", 0)).rect;
+        b.page.labels[0].kept = Some(own.moved(Pt::new(0, s(6)).minus(p(20, 10))));
+        b.device("K2", p(34, 13));
+        if set {
+            b.page.fixed_texts.push(fixed("K2", own));
+        } else {
+            b.page.labels[1].kept = Some(own.moved(Pt::default().minus(p(34, 13))));
+        }
+        (b, own)
+    };
+    let (b, own) = page(true);
+    let stood = find(&settle_labels(&b.page), name("K1", 0)).rect;
+    assert_ne!(stood, own);
+    let mut dragged = b.page.clone();
+    dragged.fixed_texts[0].rect = own.moved(p(20, 10));
+    assert_eq!(find(&held(&b.page, &dragged).settled, name("K1", 0)).rect, stood);
+    let mut gone = b.page.clone();
+    gone.fixed_texts.clear();
+    gone.parts.retain(|x| x.id.0 != id("K2"));
+    gone.labels.retain(|l| l.id.owner != id("K2"));
+    assert_eq!(find(&held(&b.page, &gone).settled, name("K1", 0)).rect, own);
+
+    let (mut b, _) = page(false);
+    let beside = own.moved(Pt::new(-20, 0));
+    b.page.labels[1].kept = Some(beside.moved(Pt::default().minus(p(34, 13))));
+    let before = b.page.clone();
+    assert_eq!(find(&settle_labels(&before), name("K2", 0)).rect, beside);
+    // A wire through K2's tag that leaves K1's own place clear.
+    down(&mut b, "w", own.x0 - 12, (2, 28));
+    let h = held(&before, &b.page);
+    assert!(!find(&h.settled, name("K2", 0)).rect.overlaps(own));
+    assert_eq!(find(&h.settled, name("K1", 0)).rect, stood);
+}
+
 /// Rule 2 and 4: a symbol moved on its page takes its texts along as they stand to it, and they give way to those the
 /// edit left alone.
 #[test]
