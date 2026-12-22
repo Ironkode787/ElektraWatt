@@ -6713,15 +6713,18 @@ msgid ""
 "Choose **Output ▸ Workshop ▸ Rework list…**. It compares the project as it "
 "is now with the newest release whose archive is in the folder beside the "
 "project; **Compare with** chooses another release, and **Archive file…** an "
-"archive file."
+"archive file: a release's, or the project archive you made with **Export "
+".ewz…** before a change that needs no release."
 msgstr ""
 "Na een vrijgave is een wijziging van het project werk in de gebouwde kast. "
 "Kies **Uitvoer ▸ Werkplaats ▸ Wijzigingslijst…**. Ze vergelijkt het project "
 "zoals het nu is met de nieuwste vrijgave waarvan het archief in de map naast "
 "het project staat; **Vergelijken met** kiest een andere vrijgave, en "
-"**Archiefbestand…** een archiefbestand."
+"**Archiefbestand…** een archiefbestand: dat van een vrijgave, of het "
+"projectarchief dat je met **.ewz exporteren…** maakte vóór een wijziging die "
+"geen vrijgave nodig heeft."
 
-#: src/how-to/workshop-lists.md:62
+#: src/how-to/workshop-lists.md:63
 msgid ""
 "A line counts the work in the order a fitter does it, then the rows stand "
 "under the steps of that order, each with its count: 1. Drill and mount, 2. "
@@ -6740,7 +6743,7 @@ msgid ""
 "route, and a new wire number.\""
 msgstr ""
 
-#: src/how-to/workshop-lists.md:72
+#: src/how-to/workshop-lists.md:73
 msgid ""
 "**Export…** writes the rework list as an Excel file or a CSV; **Labels for "
 "these changes…** opens Labels… on the labels of the change: those of what "
@@ -6758,11 +6761,11 @@ msgstr ""
 "wijzigingslijst vergelijkt met een vrijgave. Geef het vrij op het tabblad "
 "Controle, of kies een archiefbestand.\""
 
-#: src/how-to/workshop-lists.md:77
+#: src/how-to/workshop-lists.md:78
 msgid "Order what a job takes"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:79
+#: src/how-to/workshop-lists.md:80
 msgid ""
 "Choose **Output ▸ Lists ▸ Open order list** (on the Output tab **Order "
 "list**, beside **Parts list**). A project without one opens **Report "
@@ -6776,14 +6779,14 @@ msgid ""
 "under, so that the rows sort and filter by it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:86
+#: src/how-to/workshop-lists.md:87
 msgid ""
 "**Counted from** says why a quantity is what it is, such as \"with "
 "EW-GEN-TRM-1, per rail group: 4 strips + 4 groups\" for the end brackets or "
 "\"2 rails, lengths summed\", so you need not open a part to trust a number."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:88
+#: src/how-to/workshop-lists.md:89
 msgid ""
 "A part's **Order number** is typed in Parts, under Identity. The generic "
 "starter parts have none: their cell stays empty and they are ordered by "
@@ -6793,7 +6796,7 @@ msgid ""
 "it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:92
+#: src/how-to/workshop-lists.md:93
 msgid ""
 "The parts list and the consumables offer the same columns: open the list's "
 "page, choose **Output ▸ List columns…** and tick Order number, Type, GTIN or "
@@ -6802,11 +6805,11 @@ msgid ""
 "and the lists of a company standard give every new project theirs."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:97
+#: src/how-to/workshop-lists.md:98
 msgid "Print the lists, or hand them over as files"
 msgstr "De lijsten afdrukken, of ze als bestanden overdragen"
 
-#: src/how-to/workshop-lists.md:99
+#: src/how-to/workshop-lists.md:100
 #, fuzzy
 #| msgid ""
 #| "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
@@ -6825,7 +6828,7 @@ msgstr ""
 "`907-907.5`; of open de pagina van de lijst en kies **Huidige pagina**. "
 "**PDF exporteren…** schrijft elke pagina, de lijsten erbij."
 
-#: src/how-to/workshop-lists.md:103
+#: src/how-to/workshop-lists.md:104
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -6850,7 +6853,7 @@ msgstr ""
 "`ew export wires` en `ew export report` één lijst ([De opdrachtregel "
 "gebruiken op het voorbeeldproject](headless-workflow.md))."
 
-#: src/how-to/workshop-lists.md:112
+#: src/how-to/workshop-lists.md:113
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."
