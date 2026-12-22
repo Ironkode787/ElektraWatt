@@ -245,17 +245,29 @@ fn stepped(pos: Pt2, steps: [i64; 2]) -> Pt2 {
     )
 }
 
+/// The point `p` of `page` in the millimetres of its sheet, as the status bar shows it.
+fn on_sheet(s: &Session, page: Id<Page>, p: Pt2) -> Pt2 {
+    let q = s.query();
+    let form = ew_derive::page_frame_form(&q, &ew_derive::PageRef::Drawn(page)).expect("the page's frame");
+    let form = q.forms().get(form).expect("the form");
+    let map = form.item.page_to_sheet.as_ref();
+    map.expect("the frame prints a page set in from the edge")
+        .on_sheet(p)
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // a. rep.move by grid steps
 
+/// No nm delta is one step for every symbol on this grid. Moved by the rounded one or by steps, each symbol stands on
+/// the grid's own number at its index plus the steps, never 1 nm beside it; a delta that is no step is refused.
 #[test]
-fn rep_move_by_steps_lands_on_the_grid_where_one_nm_delta_cannot() {
+fn rep_move_by_steps_or_a_steps_rounded_delta_lands_each_symbol_on_the_grid() {
     let work = Tmp::new("ew-testkit-place-arrange");
     let mut s = open_copy(&work, 1);
     let page = page_of(&s, 101);
     let g = grid();
-    // Three representations on 101 whose x grid indices have three different residues modulo 3 (so any uniform nm
-    // delta leaves at least one off the grid), each on the grid and with a wire. The sample's script places on the
+    // Three representations on 101 whose x grid indices have three different residues modulo 3 (so the bare sum with
+    // any uniform nm delta leaves at least one off the grid), each on the grid and with a wire. The sample's script places on the
     // cells' centres (residue 2), so three of residue 2 are taken and two of them first moved right by the nm delta of
     // one and of two steps. Each one's wires have their other ends 0 or at least 3 grid steps away in x and 0 or at
     // least 2 in y (after its first move): the test's moves (at most 2 steps right and 1 down) then never put a bend
@@ -325,37 +337,41 @@ fn rep_move_by_steps_lands_on_the_grid_where_one_nm_delta_cannot() {
         .collect();
     let vertices: Vec<usize> = wires.iter().map(|w| connection(&s, *w).route.len()).collect();
 
-    // One nm delta of one step (7_937_500 / 3 = 2_645_833.33 nm, rounded) is refused: the representation of
-    // residue 1 would land 1 nm off.
+    // One step is 7_937_500 / 3 = 2_645_833.33 nm: the bare sum with it rounded takes the representation of residue 1
+    // 1 nm beside its grid point.
     let one_step = grid_at(1);
     assert_eq!(one_step.0, 2_645_833);
-    let off = rep(&s, reps[1]).pos;
+    let bare = Nm(rep(&s, reps[1]).pos.x.0 + one_step.0);
+    assert_ne!(g.snap_point(bare), Some(bare), "the case this test is about");
+    // A delta 2 nm off a step is no step: refused, the first place named where the sheet shows it, and nothing written.
+    let no_step = one_step.0 + 2;
+    let off = rep(&s, reps[0]).pos;
+    let off = on_sheet(&s, page, Pt2::new(Nm(off.x.0 + no_step), off.y));
     let mm = |n: Nm| n.0 as f64 / 1e6;
     let before = lines(&s);
-    match run(
-        &mut s,
-        "rep.move",
-        json!({"reps": reps, "delta": [one_step.0, 0]}),
-    ) {
+    match run(&mut s, "rep.move", json!({"reps": reps, "delta": [no_step, 0]})) {
         Err(CmdError::Rejected { text, .. }) => {
             assert_eq!(
                 text.english(),
                 format!(
                     "the position at x {:.1}, y {:.1} mm on page 101 is not on the drawing grid; move it onto the grid",
-                    mm(Nm(off.x.0 + one_step.0)),
+                    mm(off.x),
                     mm(off.y)
                 )
             );
         }
-        other => panic!("the nm delta must be refused, got {other:?}"),
+        other => panic!("a delta that is no step must be refused, got {other:?}"),
     }
     assert_eq!(lines(&s), before, "a refused move writes nothing");
 
-    // The same move as one grid step along x, then along y, then both ways: each position is exactly the grid
-    // point at its index plus the steps, and the routes follow.
-    for steps in [[1, 0], [0, 1], [-1, -1], [2, 0]] {
+    // The rounded delta of one step, then one grid step along x, along y and both ways: each position is exactly the
+    // grid point at its index plus the steps, and the routes follow.
+    let by_steps =
+        [[1, 0], [0, 1], [-1, -1], [2, 0]].map(|steps| (steps, json!({"reps": reps, "steps": steps})));
+    let by_delta = ([1, 0], json!({"reps": reps, "delta": [one_step.0, 0]}));
+    for (steps, params) in std::iter::once(by_delta).chain(by_steps) {
         let old: Vec<Pt2> = reps.iter().map(|r| rep(&s, *r).pos).collect();
-        must(&mut s, "rep.move", json!({"reps": reps, "steps": steps}));
+        must(&mut s, "rep.move", params);
         for (r, old) in reps.iter().zip(&old) {
             assert_eq!(rep(&s, *r).pos, stepped(*old, steps), "{r} by {steps:?}");
         }
