@@ -1142,20 +1142,6 @@
 {"action":"cable.from_wires","params":{"type":"3x0.25","length":"2"}}
 {"action":"select.set","params":{"refs":["wire:-X1041:6/b -> -201B2:BN","wire:-201B2:BK -> -X1041:7/b","wire:-201B2:BU -> -X1041:8/b"]}}
 {"action":"cable.from_wires","params":{"type":"3x0.25","length":"2"}}
-{"action":"select.set","params":{"refs":[]}}
-{"action":"tool.select","params":{}}
-{"action":"canvas.press","params":{"x_mm":123.840,"y_mm":145.460}}
-{"action":"canvas.pointer","params":{"x_mm":127.430,"y_mm":143.300}}
-{"action":"canvas.release","params":{"x_mm":127.430,"y_mm":143.300}}
-{"action":"canvas.press","params":{"x_mm":165.593,"y_mm":145.460}}
-{"action":"canvas.pointer","params":{"x_mm":169.183,"y_mm":143.300}}
-{"action":"canvas.release","params":{"x_mm":169.183,"y_mm":143.300}}
-{"action":"canvas.press","params":{"x_mm":111.460,"y_mm":120.860}}
-{"action":"canvas.pointer","params":{"x_mm":140.000,"y_mm":119.100}}
-{"action":"canvas.release","params":{"x_mm":140.000,"y_mm":119.100}}
-{"action":"canvas.press","params":{"x_mm":153.213,"y_mm":120.860}}
-{"action":"canvas.pointer","params":{"x_mm":181.753,"y_mm":119.100}}
-{"action":"canvas.release","params":{"x_mm":181.753,"y_mm":119.100}}
 {"action":"page.goto","params":{"folio":"201"}}
 {"action":"navigator.show","params":{"kind":"tubes"}}
 {"action":"fluid.propose_fittings","params":{}}
