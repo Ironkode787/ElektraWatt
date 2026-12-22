@@ -204,3 +204,4 @@ change here.
 - behaviour-change: A refusal that names a point of a page gives the millimetres the status bar shows there (on the frame of a QElectroTech page it named another point).
 - behaviour-change: Terminal…'s row of several terminals floats whole at the pointer, and each of them gets the wire a single terminal placed there would get; only the first was shown and wired.
 - behaviour-change: A symbol drawn beside its insertion point, such as a silencer, stays at the pointer when it is turned or mirrored before it is placed.
+- behaviour-change: A circuit moved whole takes its junctions along and keeps its shape; the junctions stayed and the wires ran back to them.

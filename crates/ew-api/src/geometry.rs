@@ -9,6 +9,7 @@
 //! A value above 7 is taken modulo 8. [`orient_then`] composes as `rep.transform` does: first the current
 //! orientation, then `rotate` quarter turns clockwise, then, with `mirror`, the mirror about the vertical axis.
 
+pub use ew_commands::geometry::{EndMove, junctions_moved};
 use ew_units::{Nm, Orient2, Pt2};
 
 /// A direction on the page (y down): the side a wire leaves a connection point to.

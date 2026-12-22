@@ -10,6 +10,7 @@
 //! [`OutOfRange`], which the commands turn into a `Rejected` in words. Point tests treat a
 //! point outside the range as lying on nothing, which also keeps their `i128` products from overflowing.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ew_ids::Id;
@@ -763,6 +764,56 @@ pub fn split_route(route: &[Pt2], at: Pt2) -> Option<(Vec<Pt2>, Vec<Pt2>)> {
     let mut second = vec![at];
     second.extend(route[seg + 1..].iter().copied().skip_while(|v| *v == at));
     Some((first, second))
+}
+
+/// Where one end of a wire goes in a move, as [`junctions_moved`] reads it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum EndMove<J> {
+    /// At a connection point that moves.
+    Moves,
+    /// At anything that stays.
+    Stays,
+    /// At a junction.
+    Junction(J),
+}
+
+/// The junctions that go with a move on their page: those whose every wire leads, directly or through others of them, to
+/// a connection point that moves (`wires`: the two ends of each wire of the page). A circuit moved whole keeps its shape;
+/// a junction with one wire to what stays, stays too.
+pub fn junctions_moved<J: Copy + Ord>(wires: &[(EndMove<J>, EndMove<J>)]) -> BTreeSet<J> {
+    // The far end of each wire at a junction.
+    let mut far: BTreeMap<J, Vec<EndMove<J>>> = BTreeMap::new();
+    for &(a, b) in wires {
+        for (near, other) in [(a, b), (b, a)] {
+            if let EndMove::Junction(j) = near {
+                far.entry(j).or_default().push(other);
+            }
+        }
+    }
+    let mut stay: BTreeSet<J> = BTreeSet::new();
+    while let Some(j) = far.iter().find_map(|(j, ends)| {
+        let held = ends.iter().any(|e| match e {
+            EndMove::Moves => false,
+            EndMove::Stays => true,
+            EndMove::Junction(other) => stay.contains(other),
+        });
+        (held && !stay.contains(j)).then_some(*j)
+    }) {
+        stay.insert(j);
+    }
+    // Junctions wired only to each other have nothing that moves them.
+    let mut go: BTreeSet<J> = BTreeSet::new();
+    while let Some(j) = far.iter().find_map(|(j, ends)| {
+        let led = ends.iter().any(|e| match e {
+            EndMove::Moves => true,
+            EndMove::Stays => false,
+            EndMove::Junction(other) => go.contains(other),
+        });
+        (led && !stay.contains(j) && !go.contains(j)).then_some(*j)
+    }) {
+        go.insert(j);
+    }
+    go
 }
 
 /// Moves the route end next to a moved endpoint (the v0 stand-in for re-solving the route parts next to a moved CP,

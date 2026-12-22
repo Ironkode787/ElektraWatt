@@ -17,6 +17,7 @@
 use std::collections::BTreeSet;
 
 use ew_api::commands::{EndpointParam, HintCp, MoveHint, MoveReps, RouteConnection};
+use ew_api::geometry::{EndMove, junctions_moved};
 use ew_api::output::{Id, PageTables, TableEnd};
 use ew_dl::EntityRef;
 use ew_units::arith::div_round_ties_toward_zero;
@@ -72,6 +73,37 @@ fn cp_shift(tables: &ew_api::output::PageTables, at: (i64, i64), d: (i64, i64)) 
     (to.0 - at.0, to.1 - at.1)
 }
 
+/// The junctions that go with a move of `moved` by `steps`, each with its displacement: those a circuit moved whole takes
+/// with it, by the rule `rep.move` moves them by (`junctions_moved`).
+fn moved_junctions(
+    cx: &ToolCx<'_>,
+    moved: &[EntityRef],
+    steps: (i64, i64),
+) -> Vec<(ew_api::output::Uuid, (i64, i64))> {
+    let tables = &cx.page.tables;
+    let end = |e: &TableEnd| match e {
+        TableEnd::Junction { id } => EndMove::Junction(*id),
+        TableEnd::Cp { function, idx } => {
+            let cp = (tables.cps.iter()).find(|c| c.function == *function && c.idx == *idx);
+            if cp.is_some_and(|c| moved.contains(&EntityRef(c.rep))) {
+                EndMove::Moves
+            } else {
+                EndMove::Stays
+            }
+        }
+    };
+    let wires: Vec<_> = tables
+        .connections
+        .iter()
+        .map(|c| (end(&c.a), end(&c.b)))
+        .collect();
+    let go = junctions_moved(&wires);
+    (tables.junctions.iter())
+        .filter(|j| go.contains(&j.id))
+        .map(|j| (j.id, rep_delta(cx, j.at, steps)))
+        .collect()
+}
+
 /// The movable entities of a drag that starts on `pressed`: the selection's representations, page items and
 /// structure boxes when the pressed entity is selected, else the pressed entity alone; in selection order, each with
 /// the other boxes of its device's interfaces on a bus page ([`super::transform::with_its_boxes`]).
@@ -97,10 +129,12 @@ pub fn move_overlay(cx: &ToolCx<'_>, moved: &[EntityRef], steps: (i64, i64)) -> 
     let mut items = Vec::new();
     let tables = &cx.page.tables;
     let moved_ids: BTreeSet<_> = moved.iter().map(|e| e.0).collect();
-    // The displacement of each end drawn by a moved representation.
+    let junctions = moved_junctions(cx, moved, steps);
+    // The displacement of each end drawn by a moved representation, or at a junction that goes with them.
     let end_delta = |end: &TableEnd| -> Option<(i64, i64)> {
-        let TableEnd::Cp { function, idx } = end else {
-            return None;
+        let (function, idx) = match end {
+            TableEnd::Cp { function, idx } => (function, idx),
+            TableEnd::Junction { id } => return junctions.iter().find(|(j, _)| j == id).map(|(_, d)| *d),
         };
         let cp = tables
             .cps
@@ -291,7 +325,7 @@ pub fn release_command(cx: &ToolCx<'_>, moved: &[EntityRef], steps: (i64, i64), 
 /// §7.4). On the page as the layout sees it with the move applied (the moved symbols displaced with their pins and
 /// texts; each connection with a moved end drawn along its rubber band), every such connection that is unrouted, has a
 /// fault or runs across a text there, or has more bends than before is a job of `ew_drafting::route`, the other wires
-/// fixed and every junction where it stands; the others keep the followed route, and so does one the router finds no
+/// fixed and every junction where the move leaves it ([`moved_junctions`]); the others keep the followed route, and so does one the router finds no
 /// way for.
 pub fn resolved_routes(cx: &ToolCx<'_>, moved: &[EntityRef], steps: (i64, i64)) -> Vec<RouteConnection> {
     let tables = &cx.page.tables;
@@ -305,10 +339,13 @@ pub fn resolved_routes(cx: &ToolCx<'_>, moved: &[EntityRef], steps: (i64, i64)) 
             .find(|r| r.id == rep)
             .map(|r| rep_delta(cx, r.pos, steps))
     };
+    let junctions = moved_junctions(cx, moved, steps);
+    let junction_delta = |id: ew_api::output::Uuid| junctions.iter().find(|(j, _)| *j == id).map(|(_, d)| *d);
     let moves: Vec<(ew_api::output::Uuid, (i64, i64))> = tables
         .reps
         .iter()
         .filter_map(|r| Some((r.id, delta_of(r.id)?)))
+        .chain(junctions.iter().copied())
         .collect();
     // The moved CPs' new points, by (function, index).
     let moved_cp = |function: ew_api::output::Uuid, idx: u16| -> Option<(i64, i64)> {
@@ -329,7 +366,8 @@ pub fn resolved_routes(cx: &ToolCx<'_>, moved: &[EntityRef], steps: (i64, i64)) 
                     .map(|c| c.at)
             }),
             ew_api::output::TableEnd::Junction { id } => {
-                tables.junctions.iter().find(|j| j.id == *id).map(|j| j.at)
+                let d = junction_delta(*id).unwrap_or((0, 0));
+                (tables.junctions.iter().find(|j| j.id == *id)).map(|j| (j.at.0 + d.0, j.at.1 + d.1))
             }
         }
     };
@@ -341,7 +379,7 @@ pub fn resolved_routes(cx: &ToolCx<'_>, moved: &[EntityRef], steps: (i64, i64)) 
                 .find(|c| c.function == *function && c.idx == *idx)?;
             delta_of(cp.rep).map(|d| cp_shift(tables, cp.at, d))
         }
-        ew_api::output::TableEnd::Junction { .. } => None,
+        ew_api::output::TableEnd::Junction { id } => junction_delta(*id),
     };
     let snap = |v: i64| grid_point_of(cx.snapper.grid(), v);
     let followed: Vec<(ew_api::output::Uuid, Vec<(i64, i64)>)> = tables

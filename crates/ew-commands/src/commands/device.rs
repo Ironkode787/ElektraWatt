@@ -29,7 +29,8 @@ use crate::commands::layout::push_after_growth;
 use crate::commands::terminal::{TerminalSpec, insert_terminal, strip_usage};
 use crate::error::CmdError;
 use crate::geometry::{
-    OutOfRange, add, follow_end, follow_ends, rep_cps_checked, require_on_grid, sub, translate,
+    EndMove, OutOfRange, add, follow_end, follow_ends, junctions_moved, rep_cps_checked, require_on_grid,
+    sub, translate,
 };
 use crate::meta::CommandMeta;
 use crate::proxy::{Angle2S, IdentS, MlTextS, Orient2S, Pt2S, UuidS};
@@ -739,7 +740,9 @@ fn zero() -> Pt2 {
 /// point, as `page.set_grid` puts it there, so that a move is the way back onto the grid; a move by `delta` that ends
 /// off the grid is rejected, named. Each representation takes the grid point its new position comes within 1 nm of: on
 /// that grid no one `delta` takes several from grid point to grid point.
-/// Routes follow: a connection with an end drawn by a moved representation has that end follow its CP's own
+/// A junction whose every wire leads to a moved end, directly or through another such junction, moves with them
+/// (`geometry::junctions_moved`; by a `delta` on one page too), so a circuit moved whole keeps its shape; any other
+/// junction stays. Routes follow: a connection with an end drawn by a moved representation has that end follow its CP's own
 /// displacement (`follow_end`); a connection with both ends moved keeps its shape vertex by vertex: an end vertex
 /// becomes its CP's new position, an interior coordinate equal to the old coordinate of an end CP moves with that
 /// CP, a coordinate on the grid moves by the same number of steps, and any other coordinate (the router
@@ -1006,6 +1009,35 @@ impl MoveReps {
         Ok(())
     }
 
+    /// The junctions of the moved symbols' page that go with them ([`crate::geometry::junctions_moved`]), from the wires
+    /// `at_symbols` at the moved symbols; `moved` says whether a connection point on a page is a moved symbol's.
+    fn junctions_with(
+        tx: &TxBuilder<'_>,
+        at_symbols: &BTreeSet<Id<Connection>>,
+        moved: &dyn Fn(&Endpoint, Id<Page>) -> bool,
+    ) -> Result<BTreeSet<Id<Junction>>, CmdError> {
+        let mut seen: BTreeSet<Id<Connection>> = BTreeSet::new();
+        let mut next: Vec<Id<Connection>> = at_symbols.iter().copied().collect();
+        let mut wires = Vec::new();
+        while let Some(cid) = next.pop() {
+            if !seen.insert(cid) {
+                continue;
+            }
+            let c = tx.require::<Connection>(cid)?;
+            let Some(page) = c.page else { continue };
+            let [a, b] = [&c.a, &c.b].map(|e| match e {
+                Endpoint::Junction(j) => {
+                    next.extend(tx.connections_at(ew_model::EndpointKey::Junction(*j)));
+                    EndMove::Junction(*j)
+                }
+                e if moved(e, page) => EndMove::Moves,
+                _ => EndMove::Stays,
+            });
+            wires.push((a, b));
+        }
+        Ok(junctions_moved(&wires))
+    }
+
     /// The step move (see the type's documentation).
     fn run_steps(&self, tx: &mut TxBuilder<'_>, steps: [i64; 2]) -> Result<Outcome, CmdError> {
         if self.delta != Pt2::ORIGIN {
@@ -1056,6 +1088,30 @@ impl MoveReps {
                     Some((sub(to, at).ok()?, at))
                 })
         };
+        let mut junctions: BTreeMap<Id<Junction>, (Pt2, Pt2)> = BTreeMap::new();
+        for j in Self::junctions_with(tx, &connections, &|e, page| end_of(tx, e, page).is_some())? {
+            let at = tx.require::<Junction>(j)?.clone();
+            let grid = tx.require::<Page>(at.page)?.grid;
+            let axis = |x: Nm, k: i64| {
+                if crate::geometry::on_grid(grid, x) {
+                    step_axis(grid, x, k)
+                } else {
+                    x.0.checked_add(steps_nm(grid, k)).map(Nm)
+                }
+            };
+            let to = (axis(at.at.x, steps[0]).zip(axis(at.at.y, steps[1])))
+                .map(|(x, y)| Pt2::new(x, y))
+                .filter(|p| crate::geometry::point_in_range(*p));
+            let Some(to) = to else {
+                return tx.reject(text!("refusal-rep-move-junction-out-of-range"));
+            };
+            junctions.insert(j, (at.at, to));
+            connections.extend(tx.connections_at(ew_model::EndpointKey::Junction(j)));
+        }
+        let end_of = |tx: &TxBuilder<'_>, e: &Endpoint, page: Id<Page>| match e {
+            Endpoint::Junction(j) => (junctions.get(j)).and_then(|(at, to)| Some((sub(*to, *at).ok()?, *at))),
+            e => end_of(tx, e, page),
+        };
         let mut changed: Vec<Connection> = Vec::new();
         for cid in connections {
             let c = tx.require::<Connection>(cid)?;
@@ -1089,6 +1145,9 @@ impl MoveReps {
         }
         for rep in moved {
             tx.put(rep);
+        }
+        for (j, (_, to)) in junctions {
+            tx.update::<Junction>(j, |j| j.at = to)?;
         }
         if let Some(first) = items.first() {
             let grid = tx.require::<Page>(first.page())?.grid;
@@ -1448,6 +1507,11 @@ impl MoveReps {
                 let moved_cp = |e: &Endpoint| reps.iter().any(|r| drawn(e, r.page));
                 super::move_keep::plan(tx, &crossing, &moved_cp)?
             }
+            // On one page a circuit moved whole takes its junctions with it.
+            (_, None) => super::move_keep::Plan {
+                junctions: Self::junctions_with(tx, &connections, &drawn)?,
+                ..Default::default()
+            },
             _ => super::move_keep::Plan::default(),
         };
         // The interruption points' symbols, only when the move cuts a wire: a move that cuts none leaves the project's
@@ -1554,17 +1618,17 @@ impl MoveReps {
         }
         // The junctions that go with the moved symbols, by the same delta; then each cut wire kept as a pair.
         let mut notices: Vec<Text> = Vec::new();
+        for j in &plan.junctions {
+            let at = tx.require::<Junction>(*j)?.at;
+            let Ok(at) = add(at, self.delta) else {
+                return tx.reject(text!("refusal-rep-move-junction-out-of-range"));
+            };
+            tx.update::<Junction>(*j, |j| {
+                j.page = self.page.unwrap_or(j.page);
+                j.at = at;
+            })?;
+        }
         if let (Some(keep), Some(new_page)) = (&self.keep, self.page) {
-            for j in &plan.junctions {
-                let at = tx.require::<Junction>(*j)?.at;
-                let Ok(at) = add(at, self.delta) else {
-                    return tx.reject(text!("refusal-rep-move-junction-out-of-range"));
-                };
-                tx.update::<Junction>(*j, |j| {
-                    j.page = new_page;
-                    j.at = at;
-                })?;
-            }
             let old = |e: &Endpoint| ends.iter().find(|(x, _)| x == e).map(|(_, p)| *p);
             let came = |e: &Endpoint| moved_ends.contains(e);
             notices.extend(super::move_keep::cut_all(

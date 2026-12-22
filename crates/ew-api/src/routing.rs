@@ -199,7 +199,7 @@ fn routes_nm(
         .collect()
 }
 
-/// A move's re-solve (doc 06a §7.4) on the page of `tables`, `before` the page as the layout sees it: the symbols of
+/// A move's re-solve (doc 06a §7.4) on the page of `tables`, `before` the page as the layout sees it: the symbols and junctions of
 /// `moves` displaced by their move in page nm, each connection of `followed` along the route it follows the move by
 /// (page nm; unrouted where it has no stored route), then [`ew_drafting::resolve_move`]. The connections it lays
 /// again, with their routes in page nm between the points `ends` gives their ends after the move.
@@ -221,6 +221,15 @@ pub fn move_routes(
             p.at = p.at.plus(d);
             if beyond {
                 after.beyond.insert(p.id.0);
+            }
+        }
+    }
+    for j in &mut after.junctions {
+        if let Some((_, d)) = moves.iter().find(|(id, _)| *id == j.id.0) {
+            let (d, beyond) = ticks.pt_reach(*d);
+            j.at = j.at.plus(d);
+            if beyond {
+                after.beyond.insert(j.id.0);
             }
         }
     }
