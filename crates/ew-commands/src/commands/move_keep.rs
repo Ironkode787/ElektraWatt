@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::CmdError;
-use crate::geometry::{end_point, on_grid, split_route};
+use crate::geometry::{end_point, nearest_grid_point, on_grid, split_route};
 use crate::proxy::UuidS;
 use crate::tx::TxBuilder;
 use ew_l10n::Text;
@@ -149,15 +149,14 @@ fn junction_of(e: &Endpoint) -> Option<Id<Junction>> {
 }
 
 /// The grid points of `path` from its first vertex toward its last, the last left out: along each horizontal or
-/// vertical segment every grid point in order, of any other segment its first vertex alone.
+/// vertical segment on a grid line every grid point in order; after them, for a segment on no grid line (at a pin that a
+/// change of the grid left between two lines), the grid point nearest its first vertex.
 fn path_points(path: &[Pt2], grid: Grid) -> Vec<Pt2> {
     let mut out: Vec<Pt2> = Vec::new();
+    let mut beside: Vec<Pt2> = Vec::new();
     for w in path.windows(2) {
         let (p, q) = (w[0], w[1]);
         let along = |fixed: Nm, from: Nm, to: Nm, horizontal: bool| -> Vec<Pt2> {
-            if !on_grid(grid, fixed) {
-                return Vec::new();
-            }
             let (k0, k1) = (grid.snap(from), grid.snap(to));
             let step = if k1 >= k0 { 1 } else { -1 };
             let mut ks = Vec::new();
@@ -177,12 +176,13 @@ fn path_points(path: &[Pt2], grid: Grid) -> Vec<Pt2> {
                 })
                 .collect()
         };
-        let points = if p.y == q.y && p.x != q.x {
+        let points = if p.y == q.y && p.x != q.x && on_grid(grid, p.y) {
             along(p.y, p.x, q.x, true)
-        } else if p.x == q.x && p.y != q.y {
+        } else if p.x == q.x && p.y != q.y && on_grid(grid, p.x) {
             along(p.x, p.y, q.y, false)
         } else {
-            vec![p]
+            beside.extend(nearest_grid_point(grid, p));
+            Vec::new()
         };
         for pt in points {
             if out.last() != Some(&pt) {
@@ -190,6 +190,7 @@ fn path_points(path: &[Pt2], grid: Grid) -> Vec<Pt2> {
             }
         }
     }
+    out.extend(beside);
     out
 }
 
@@ -281,7 +282,8 @@ pub(super) fn cut(
         if !moving_is_b {
             sm.reverse();
         }
-        let mut kept = split_route(&sm, at).map_or(sm, |(first, _)| first);
+        // A source point beside the path leaves the wire to be routed anew.
+        let mut kept = split_route(&sm, at).map_or(Vec::new(), |(first, _)| first);
         if !moving_is_b {
             kept.reverse();
         }
@@ -311,6 +313,8 @@ pub(super) fn cut(
             "rep.move: a cut wire's moving end is not on the new page",
         ));
     };
+    let arrive = nearest_grid_point(tx.require::<Page>(to)?.grid, arrive)
+        .map_err(|_| CmdError::internal("rep.move: a cut wire's moving end is out of range"))?;
     let (target, tidx) =
         super::connection::ip_at(tx, to, keep.target, name.clone(), IpDirection::Target, arrive)?;
     let joined: Id<Connection> = tx.mint();

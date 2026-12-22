@@ -605,7 +605,6 @@ refusal-rep-move-item-text = text
 refusal-rep-move-item-wire-marker = wire annotation
 refusal-rep-move-item-image = image
 refusal-rep-move-box-out-of-range = the move takes a structure box on { $p0 } outside the drawable range; move it less far
-refusal-rep-move-steps-off-grid = { $p0 }, so it cannot be moved by grid steps; move it onto the grid first
 refusal-rep-move-steps-out-of-range = the move takes { $p0 } outside the drawable range; move it fewer grid steps
 refusal-rep-move-steps-cp-out-of-range = the move takes a connection point of { $p0 } outside the drawable range; move it fewer grid steps
 refusal-rep-move-route-out-of-range = the move takes the route of { $p0 } outside the drawable range; move it less far

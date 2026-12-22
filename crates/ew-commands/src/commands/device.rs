@@ -735,9 +735,10 @@ fn zero() -> Pt2 {
 /// several representations stay on the grid even where a uniform nm delta cannot keep them there (the QET grid
 /// `7_937_500/3` nm). A symbol fitted to a grid its pin spacing does not fit (its position between grid points, its
 /// first connection point on one) steps by that pin instead, its position moving by the same displacement
-/// (`geometry::grid_anchor`). A representation with neither on the grid cannot be moved by steps (rejected, named);
-/// a move by `delta` checks the same. A cross-page move of several puts each but the first on the grid point its
-/// position comes within 1 nm of: on that grid no one `delta` takes them all from grid point to grid point.
+/// (`geometry::grid_anchor`). A representation with neither on the grid is first put onto it by its first connection
+/// point, as `page.set_grid` puts it there, so that a move is the way back onto the grid; a move by `delta` that ends
+/// off the grid is rejected, named. Each representation takes the grid point its new position comes within 1 nm of: on
+/// that grid no one `delta` takes several from grid point to grid point.
 /// Routes follow: a connection with an end drawn by a moved representation has that end follow its CP's own
 /// displacement (`follow_end`); a connection with both ends moved keeps its shape vertex by vertex: an end vertex
 /// becomes its CP's new position, an interior coordinate equal to the old coordinate of an end CP moves with that
@@ -1102,8 +1103,9 @@ impl MoveReps {
 }
 
 /// `rep` moved by `steps` grid steps (see [`MoveReps`]): the point the steps are counted from (its position, or a
-/// fitted symbol's first pin) at its grid index plus the steps, exactly; refused when it has neither on the
-/// grid, or the move leaves the drawable range for it or a connection point.
+/// fitted symbol's first pin) at its grid index plus the steps, exactly. A symbol with neither on the grid is fitted to
+/// it first ([`crate::geometry::fitted_pos`]), so a move brings it back onto the grid. Refused when the move leaves the
+/// drawable range for it or a connection point.
 pub(crate) fn stepped(
     tx: &TxBuilder<'_>,
     rep: &Representation,
@@ -1111,23 +1113,25 @@ pub(crate) fn stepped(
 ) -> Result<Representation, CmdError> {
     let id = rep.id;
     let grid = tx.require::<Page>(rep.page)?.grid;
-    let Some(anchor) = crate::geometry::grid_anchor(tx, rep, grid) else {
-        return tx.reject(text!(
-            "refusal-rep-move-steps-off-grid",
-            crate::geometry::off_grid(tx, crate::words::symbol(tx, id), rep.page, rep.pos)
-        ));
-    };
-    let (Some(x), Some(y)) = (
-        step_axis(grid, anchor.x, steps[0]),
-        step_axis(grid, anchor.y, steps[1]),
+    let mut next = rep.clone();
+    next.pos = grid.settle_point(rep.pos);
+    if crate::geometry::grid_anchor(tx, &next, grid).is_none()
+        && let Ok(pos) = crate::geometry::fitted_pos(tx, &next, grid)
+    {
+        next.pos = pos;
+    }
+    let anchor = crate::geometry::grid_anchor(tx, &next, grid);
+    let (Some(anchor), Some(x), Some(y)) = (
+        anchor,
+        anchor.and_then(|a| step_axis(grid, a.x, steps[0])),
+        anchor.and_then(|a| step_axis(grid, a.y, steps[1])),
     ) else {
         return tx.reject(text!(
             "refusal-rep-move-steps-out-of-range",
             crate::words::symbol(tx, id)
         ));
     };
-    let mut next = rep.clone();
-    let Ok(pos) = sub(Pt2::new(x, y), anchor).and_then(|d| add(rep.pos, d)) else {
+    let Ok(pos) = sub(Pt2::new(x, y), anchor).and_then(|d| crate::geometry::placed(grid, next.pos, d)) else {
         return tx.reject(text!(
             "refusal-rep-move-steps-out-of-range",
             crate::words::symbol(tx, id)
@@ -1370,7 +1374,11 @@ impl MoveReps {
         for id in &ids {
             let rep = tx.require::<Representation>(*id)?;
             let mut next = (*rep).clone();
-            next.pos = match add(rep.pos, self.delta) {
+            let grid = match &target_page {
+                Some(page) => page.grid,
+                None => tx.require::<Page>(rep.page)?.grid,
+            };
+            next.pos = match crate::geometry::placed(grid, rep.pos, self.delta) {
                 Ok(p) => p,
                 Err(OutOfRange) => {
                     return tx.reject(text!(
@@ -1382,10 +1390,6 @@ impl MoveReps {
             if let (Some(p), Some(page)) = (self.page, &target_page) {
                 next.page = p;
                 check_rep_type(tx, page, &rep.rep_type)?;
-                // `delta` is the first one's difference between two grid points; another's can part from it by 1 nm.
-                if Some(id) != self.reps.first() {
-                    next.pos = page.grid.settle_point(next.pos);
-                }
             }
             crate::geometry::require_rep_on_grid(tx, next.page, &next, "/delta")?;
             if rep_cps_checked(tx, &next).is_err() {

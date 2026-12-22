@@ -85,6 +85,14 @@ pub fn sub(a: Pt2, b: Pt2) -> Result<Pt2, OutOfRange> {
     ))
 }
 
+/// The place of a symbol on a page of `grid` that stood at `pos` and moves by `d`: the grid's own number where the sum
+/// lies within 1 nm of a grid point ([`Grid::settle_point`]). Every place a command computes for a symbol is made here:
+/// on a grid whose step is not a whole number of nanometres a sum can part from the grid by 1 nm, and a symbol stored
+/// there would be off the grid to every later command.
+pub(crate) fn placed(grid: Grid, pos: Pt2, d: Pt2) -> Result<Pt2, OutOfRange> {
+    add(pos, d).map(|p| grid.settle_point(p))
+}
+
 /// The drawn CPs of a representation, in symbol-CP order: the function CPs it draws by its symbol's CPs or its black
 /// box ([`ew_derive::rep_drawn_cps`]), each placed at `rep.pos + rep.orient(cp.pos)`. A point within 1 nm of a position
 /// of the page's grid is the grid's own number for it ([`Grid::settle_point`]). The rule of `ew_derive`'s `cp_point`,
@@ -117,7 +125,7 @@ pub(crate) fn nearest_grid_point(grid: Grid, p: Pt2) -> Result<Pt2, OutOfRange> 
 pub(crate) fn fitted_pos(tx: &TxBuilder<'_>, rep: &Representation, grid: Grid) -> Result<Pt2, OutOfRange> {
     let at = rep_cps_checked(tx, rep)?.first().map_or(rep.pos, |c| c.pos);
     let to = nearest_grid_point(grid, at)?;
-    add(rep.pos, sub(to, at)?)
+    placed(grid, rep.pos, sub(to, at)?)
 }
 
 /// The body of `rep` as its symbol's graphics bound it (a drawn box: its outline's corners where the page draws them,

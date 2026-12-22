@@ -1170,39 +1170,32 @@ fn two_end_cps_on_one_coordinate_keep_an_orthogonal_route_when_both_move_by_step
     assert!(parted >= 1, "the case reproduces for some steps");
 }
 
+/// One step is 7 937 500 / 3 = 2 645 833.33 nm, so no one `delta` takes every symbol from grid point to grid point: each
+/// takes the grid point it comes within 1 nm of, as the move by one step puts it there. A `delta` farther off is
+/// refused.
 #[test]
-fn the_same_move_as_one_nm_delta_is_refused() {
-    let g = grid();
-    // One step is 7_937_500 / 3 = 2_645_833.33 nm: as one nm delta, 2_645_833.
+fn a_nm_delta_of_one_step_moves_as_one_step_does() {
     let one_step = grid_at(1);
     assert_eq!(one_step.0, 2_645_833);
     let reps = vec![REP_102F2, REP_T1, REP_102G1];
     let mut e = engine(steps_model());
-    let rev = e.model().rev();
-    let delta = delta_cmd(reps.clone(), p(one_step, Nm(0)), None);
-    match e.execute(&delta) {
+    match e.execute(&delta_cmd(reps.clone(), p(one_step + Nm(2), Nm(0)), None)) {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
             text.english(),
-            "the position at x 13.2, y 15.9 mm on page 102 is not on the drawing grid; move it onto the grid"
+            "the position at x 10.6, y 31.8 mm on page 102 is not on the drawing grid; move it onto the grid"
         ),
         other => panic!("expected a rejection, got {other:?}"),
     }
-    assert_eq!(e.model().rev(), rev);
-    // The refusal is about one of them: x index 4 plus 2_645_833 nm is off the grid; 8 and 3 stay on it.
-    let lands_on_grid = |r: Id<Representation>| {
-        let moved = Nm(row(&e, r).pos.x.0 + one_step.0);
-        g.snap_point(moved) == Some(moved)
-    };
-    assert_eq!(
-        (
-            lands_on_grid(REP_102F2),
-            lands_on_grid(REP_T1),
-            lands_on_grid(REP_102G1)
-        ),
-        (false, true, true)
-    );
-    // The same move by one step each succeeds.
-    e.execute(&steps_cmd(reps, [1, 0])).expect("one step each");
+    assert_eq!(e.model().rev().0, 0);
+    e.execute(&delta_cmd(reps.clone(), p(one_step, Nm(0)), None))
+        .expect("within 1 nm of a step each");
+    let mut by_steps = engine(steps_model());
+    by_steps
+        .execute(&steps_cmd(reps.clone(), [1, 0]))
+        .expect("one step each");
+    for r in reps {
+        assert_eq!(row(&e, r).pos, row(&by_steps, r).pos, "{r}");
+    }
 }
 
 #[test]
@@ -1239,28 +1232,6 @@ fn move_by_steps_rejections() {
         rejection(split.execute(&delta_cmd(vec![REP_102F2], pt(0, 0), Some(PAGE_101)))),
         "the move would keep one end of a wire on page 102 behind on the old page; move both ends together"
     );
-    // A representation off the grid cannot be moved by steps, and the refusal names it.
-    let mut off = engine(arrange_model(|records| {
-        for rec in records.iter_mut() {
-            if let Record::Representation(r) = rec {
-                if r.id == REP_102F2 {
-                    r.pos = pt(1, 0);
-                }
-            }
-        }
-    }));
-    match off.execute(&steps_cmd(vec![REP_102F2], [1, 0])) {
-        Err(CmdError::Rejected { text, .. }) => {
-            // The symbol by its device's tag, never its ID; the point in mm on its page
-            assert_eq!(
-                text.english(),
-                "the symbol of -102F2 at x 0, y 0 mm on page 102 is not on the drawing grid, so it cannot be \
-                 moved by grid steps; move it onto the grid first"
-            );
-        }
-        other => panic!("expected a rejection, got {other:?}"),
-    }
-    assert_eq!(off.model().rev().0, 0);
     // An empty list, an unknown representation.
     rejected_with(e.execute(&steps_cmd(vec![], [1, 0])), "at least one");
     not_found(e.execute(&steps_cmd(vec![id(0x999)], [1, 0])));

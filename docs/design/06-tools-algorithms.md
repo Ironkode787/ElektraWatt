@@ -351,7 +351,9 @@ never leave the connection grid in any tool. All snapping works on grid indices,
 rejects a position off the page's connection grid (`Page.grid`, ADR-0027) and a route with a point off the grid or
 an end that does not meet its CP (a route's corner may stand half way between two grid lines, where the router steps
 between close pins: ADR-0033 amendment 3). GUI tools snap before they issue the command, so they never meet the rejection.
-A point is judged where the page draws it: within 1 nm of a grid position it is that position (06a §2.1). A refusal
+A point is judged where the page draws it: within 1 nm of a grid position it is that position (06a §2.1). A symbol that
+stands off the grid (a page an importer brought in) goes onto it with its first move by steps: it is fitted by its
+first connection point, as `page.set_grid` fits it, and then takes the steps, so a drag is the way back. A refusal
 names a point by the millimetres of the sheet, as the status bar shows it (`page_to_sheet` of the page's form).
 `box.reshape` judges every coordinate it sets or moves (a corner, a side, a pin, given or implied) and none it
 leaves where it was: a box off the grid (after `page.set_grid`, an import) is reshaped on its other sides and keeps

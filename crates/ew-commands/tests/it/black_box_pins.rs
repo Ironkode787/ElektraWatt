@@ -954,8 +954,10 @@ fn an_off_grid_position_is_refused_in_words() {
     );
 }
 
+/// A symbol off the grid (a page an importer brought in, an arrow an earlier version set down 1 nm beside it) goes onto
+/// the grid with the first move by steps, as Change and fit puts it there: its first pin on the grid point nearest.
 #[test]
-fn a_step_move_of_an_off_grid_symbol_is_refused_in_words() {
+fn a_step_move_brings_an_off_grid_symbol_back_onto_the_grid() {
     let (dev, f, r): (Id<ew_schema::Device>, Id<Function>, Id<Representation>) =
         (id(0x7002), id(0x7102), id(0x7202));
     let (p, mut records, _) = mini_project_parts();
@@ -963,15 +965,16 @@ fn a_step_move_of_an_off_grid_symbol_is_refused_in_words() {
     records.push(Record::Function(function(f, dev, fndef_two(), FnRole::Main)));
     let mut rec = rep(r, PAGE_101, vec![f]);
     rec.symbol = SYM_TWO;
-    rec.pos = pt(G + 500_000, 3 * G);
-    records.push(Record::Representation(rec));
-    let mut e = engine(Model::from_records(p, records, library()).expect("valid model"));
-    let reason = rejection(e.execute(&steps(r, [1, 0])));
-    assert_eq!(
-        reason,
-        "the symbol of -101K7 at x 8.4, y 23.8 mm on page 101 is not on the drawing grid, so it cannot be moved by \
-         grid steps; move it onto the grid first"
-    );
+    let step = |k: i64| Grid::QET_10PX.at(k).expect("a grid point");
+    for off in [500_000, 1, -1] {
+        rec.pos = pt(G + off, 3 * G);
+        let mut records = records.clone();
+        records.push(Record::Representation(rec.clone()));
+        let mut e = engine(Model::from_records(p.clone(), records, library()).expect("valid model"));
+        e.execute(&steps(r, [1, 0])).expect("moved");
+        let at = rows::<Representation>(&e).into_iter().find(|x| x.id == r);
+        assert_eq!(at.expect("the symbol").pos, Pt2::new(step(4), step(9)), "{off}");
+    }
 }
 
 #[test]

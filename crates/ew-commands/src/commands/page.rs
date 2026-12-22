@@ -1129,7 +1129,7 @@ impl Command for SetPageGrid {
             if *d == Pt2::ORIGIN {
                 continue;
             }
-            let Ok(pos) = crate::geometry::add(r.pos, *d) else {
+            let Ok(pos) = crate::geometry::placed(grid, r.pos, *d) else {
                 out_of_range(tx)?;
                 continue;
             };

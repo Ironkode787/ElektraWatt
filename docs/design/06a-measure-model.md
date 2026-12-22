@@ -348,9 +348,10 @@ box's text frame (`ew_derive::text_frame`), whose origin `2C − pos` is exact, 
 text's stored position as it was and a second gives the record back; on a box moved by grid steps a settled centre
 would lie 1 nm off and the turn would rewrite the position. `box.reshape` judges what it sets by that point (doc 06
 §5.7). A move (by steps, by a script's `delta`) and the Select tool's re-solve move a
-wire's end by its pin's own displacement, which can differ from its symbol's by 1 nm. A position 1 nm beside a grid
-point is still off the grid to the commands (its pins' points are on it, but it is no fitted symbol). `Grid::settle`
-is the rule `settle_point` applies.
+wire's end by its pin's own displacement, which can differ from its symbol's by 1 nm. Every place a
+command computes for a symbol is settled the same way before it is stored (`ew_commands`' `geometry::placed`), and a
+position an older build stored 1 nm beside a grid point is read as that point by the move by steps and by the paste.
+`Grid::settle` is the rule `settle_point` applies.
 
 A stored route and a junction are read by the same rule, so that a drawing of an older build
 (an earlier build's projects, every import) compares with its pins by equal numbers: `ew_derive::read_connection`

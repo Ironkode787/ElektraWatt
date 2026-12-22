@@ -233,6 +233,7 @@ impl Insertion<'_> {
             match record {
                 Record::Representation(r) => {
                     let before = r.clone();
+                    r.pos = grid.settle_point(r.pos);
                     // A fitted symbol (its position between grid points) steps by its first pin.
                     let anchor = crate::geometry::grid_anchor(tx, r, grid)
                         .filter(|a| *a == r.pos || !motion.turns())
@@ -1151,7 +1152,7 @@ impl Insertion<'_> {
                 let (i, m) = (*i, moves.get(i).copied().unwrap_or(Pt2::ORIGIN));
                 match record {
                     Record::Representation(r) => {
-                        r.pos = crate::geometry::add(r.pos, m).map_err(|_| too_far(i))?;
+                        r.pos = crate::geometry::placed(grid, r.pos, m).map_err(|_| too_far(i))?;
                         if rep_cps_checked(tx, r).is_err() {
                             return Err(too_far(i));
                         }

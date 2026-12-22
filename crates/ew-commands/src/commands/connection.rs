@@ -308,11 +308,12 @@ pub(crate) fn ip_at(
         return tx.reject(text!("refusal-draw-to-ip-symbol-cp"));
     };
     if cp != at {
+        let grid = tx.require::<Page>(page)?.grid;
         let shift = crate::geometry::sub(at, cp).map_err(|_| CmdError::internal("ip_at: out of range"))?;
         for rep in tx.reps_of_function(function) {
             let pos = tx.require::<Representation>(rep)?.pos;
-            let pos =
-                crate::geometry::add(pos, shift).map_err(|_| CmdError::internal("ip_at: out of range"))?;
+            let pos = crate::geometry::placed(grid, pos, shift)
+                .map_err(|_| CmdError::internal("ip_at: out of range"))?;
             tx.update::<Representation>(rep, |r| r.pos = pos)?;
         }
     }

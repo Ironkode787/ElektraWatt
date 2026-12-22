@@ -602,7 +602,6 @@ refusal-rep-move-item-text = de tekst
 refusal-rep-move-item-wire-marker = de draadaanduiding
 refusal-rep-move-item-image = het beeld
 refusal-rep-move-box-out-of-range = de verplaatsing brengt een structuurkader op { $p0 } buiten het tekenbereik; verplaats minder ver
-refusal-rep-move-steps-off-grid = { $p0 }, dus het kan niet in rasterstappen worden verplaatst; zet het eerst op het raster
 refusal-rep-move-steps-out-of-range = de verplaatsing brengt { $p0 } buiten het tekenbereik; verplaats minder rasterstappen
 refusal-rep-move-steps-cp-out-of-range = de verplaatsing brengt een aansluitpunt van { $p0 } buiten het tekenbereik; verplaats minder rasterstappen
 refusal-rep-move-route-out-of-range = de verplaatsing brengt het verloop van { $p0 } buiten het tekenbereik; verplaats minder ver
