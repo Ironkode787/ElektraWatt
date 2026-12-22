@@ -192,7 +192,7 @@ of the place where a text *stood*, so a person never has to know which of the th
    makes no room by moving a kept text. A new symbol in a row
    takes the place its row's kept texts have (the row rule), where that is clear.
 3. **Words that change stay at their symbol.** A text whose words grow or shrink (a renumbered tag, a contact list, the
-   other language) keeps the edge that faces its symbol: left of the body its right edge, right of it its left edge,
+   other language, another size of its text style in the project) keeps the edge that faces its symbol: left of the body its right edge, right of it its left edge,
    over or under it its alignment; its top stays, over the body its bottom. A block at its symbol's own place keeps to
    that place, whose alignment says how it grows, as long as nothing new covers it there. A block grows and shrinks as
    one text does: a line that comes stands at its author's distance from its neighbour, where that is clear; else it

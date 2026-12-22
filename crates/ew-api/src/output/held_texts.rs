@@ -59,8 +59,11 @@ impl HoldTexts for WindowTexts {
                 continue;
             };
             // Another grid places every text of the page anew. A page no record of which changed can still print
-            // another tag or cross-reference.
-            let prints_alike = || before.get::<PageSlotsOf>(page) == after.get::<PageSlotsOf>(page);
+            // another tag or cross-reference, or its texts in another size.
+            let prints_alike = || {
+                ew_derive::text_styles(&before) == ew_derive::text_styles(&after)
+                    && before.get::<PageSlotsOf>(page) == after.get::<PageSlotsOf>(page)
+            };
             if was.grid != now.grid || (changed.binary_search(&page).is_err() && prints_alike()) {
                 continue;
             }

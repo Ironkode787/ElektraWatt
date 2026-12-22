@@ -296,6 +296,41 @@ fn a_page_that_prints_another_cross_reference_is_changed_too() {
     assert_eq!((now.x1, now.y0, now.y1), (was.x1, was.y0, was.y1));
 }
 
+/// Rules 2 and 3 over the sample: the text style of the pins' names gets another size in the project. No text
+/// of another size moves, and a smaller name stays at its place; where none is held, texts go elsewhere. (A larger name
+/// that comes on something steps aside.)
+#[test]
+fn another_text_size_moves_no_text_of_another_size() {
+    for size in [2_600_000, 1_400_000] {
+        let [held, loose] = [true, false].map(|hold| {
+            let mut s = sample(hold);
+            let folios = folios(&s);
+            let before: Vec<_> = folios.iter().map(|f| texts(&s, f)).collect();
+            let value = json!({"member": "text_styles", "value": {"cp.small": {"size": size}}});
+            let preview = s
+                .preview(&cmd("project.settings.set", value))
+                .expect("a preview");
+            s.commit(preview).expect("the size");
+            let mut went = Vec::new();
+            for (folio, before) in folios.iter().zip(before) {
+                let after = texts(&s, folio);
+                for (id, (was, _)) in before {
+                    let now = after[&id].0;
+                    let (w, h) = ((now.w() - was.w()).abs(), (now.h() - was.h()).abs());
+                    let (a, b) = (was.centre(), now.centre());
+                    let larger = now.h() > was.h();
+                    if !larger && ((a.x - b.x).abs() > w || (a.y - b.y).abs() > h) {
+                        went.push((folio.clone(), id, was, now));
+                    }
+                }
+            }
+            went
+        });
+        assert!(!loose.is_empty(), "{size}");
+        assert_eq!(held, [], "{size}");
+    }
+}
+
 /// Rule 10: a plan is judged by the page that is drawn once it is stored, its texts held as that edit holds them.
 #[test]
 fn a_plan_is_judged_with_the_texts_as_its_edit_holds_them() {
