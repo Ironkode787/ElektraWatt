@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 use super::editing::{PageTables, TableCp, TableEnd};
 use super::layers::page_layer;
 use crate::Session;
+use crate::commands::MoveReps;
 
 /// Why a layout report is refused.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -595,6 +596,38 @@ fn text_in(runs: &[(Uuid, [i64; 4], String)], owner: Uuid, r: [i64; 4]) -> Optio
         .map(|(_, _, text)| text.as_str())
 }
 
+/// Where symbols moved onto another page stand there ([`Session::landing`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Landing {
+    /// The displacement from where they stood on the page they leave.
+    pub delta: Pt2,
+    /// Whether they stand clear there; `false` where the page has no room for them.
+    pub clear: bool,
+}
+
+/// What `after`, a page once symbols came onto it, holds more than `on`, the page before: the symbols, the wires and
+/// junctions that came with them, and the texts of these.
+fn arrived(on: &DraftPage, mut after: DraftPage) -> DraftPage {
+    let there: BTreeSet<Uuid> = (on.parts.iter().map(|p| p.id.0))
+        .chain(on.wires.iter().map(|w| w.id.0))
+        .chain(on.junctions.iter().map(|j| j.id.0))
+        .chain(on.marks.iter().map(|m| m.id.0))
+        .chain(on.fixed_texts.iter().map(|t| t.owner))
+        .collect();
+    let came = |id: Uuid| !there.contains(&id);
+    after.parts.retain(|p| came(p.id.0));
+    after.wires.retain(|w| came(w.id.0));
+    after.junctions.retain(|j| came(j.id.0));
+    after.marks.retain(|m| came(m.id.0));
+    after.fixed_texts.retain(|t| came(t.owner));
+    after.labels.retain(|l| match l.owner {
+        ew_drafting::Owner::Part(p) => came(p.0),
+        ew_drafting::Owner::Wire(w) => came(w.0),
+        ew_drafting::Owner::Mark(m) => came(m.0),
+    });
+    after
+}
+
 /// What a page's findings are named by: the page's records, its grid and the labels layer's texts.
 struct Reader<'a> {
     q: &'a Q,
@@ -1127,6 +1160,48 @@ impl Session {
         let q = self.query();
         let page = entry_of(&q, folio).ok()?;
         Some(draft(&q, page))
+    }
+
+    /// Where the symbols of `cmd`, a `rep.move` onto another page without a `delta` of its own, stand there: clear of
+    /// what that page draws, as near as can be to where they stood ([`ew_drafting::landing()`],
+    /// docs/design/06a-drafting.md §6.4), with the interruption points, texts and wires the move takes there.
+    pub fn landing(&mut self, cmd: &MoveReps) -> Landing {
+        let stay = |clear| Landing {
+            delta: Pt2::ORIGIN,
+            clear,
+        };
+        let (Some(first), Some(page)) = (cmd.reps.first(), cmd.page) else {
+            return stay(true);
+        };
+        // A move that is refused has its reason in its own preview.
+        let Ok(preview) = self.preview(cmd) else {
+            return stay(true);
+        };
+        let before = self.query();
+        let on = draft(&before, PageRef::Drawn(page));
+        let after = draft(&self.query_over(preview.candidate()), PageRef::Drawn(page));
+        let Some(by) = ew_drafting::landing(&on, &arrived(&on, after)) else {
+            return stay(false);
+        };
+        // The whole steps as a displacement of the first symbol from grid point to grid point: `rep.move` puts the
+        // others on the grid points they come nearest to.
+        let anchor = || {
+            let rep = before.reps().get(*first)?;
+            let grid = before.pages().get(page)?.grid;
+            let on_grid = |p: Pt2| Pt2::new(grid.snap_point(p.x)?, grid.snap_point(p.y)?).eq(&p).then_some(p);
+            let at = on_grid(rep.pos).or_else(|| {
+                let (symbol, _) = ew_derive::drawn(&before, rep)?;
+                (ew_derive::rep_drawn_cps(rep, &symbol).iter())
+                    .filter_map(|c| ew_derive::cp_point(&before, c.function, c.idx, rep.page))
+                    .find_map(on_grid)
+            })?;
+            let step = |v: Nm, by: i32| {
+                let to = grid.at(grid.snap(v).checked_add(i64::from(by / TICKS_PER_STEP))?)?;
+                Some(Nm(to.0 - v.0))
+            };
+            Some(Pt2::new(step(at.x, by.x)?, step(at.y, by.y)?))
+        };
+        anchor().map_or(stay(false), |delta| Landing { delta, clear: true })
     }
 
     /// The drawing area of the page labelled `folio` as the router reads it ([`Session::page_draft`]), in page nm:

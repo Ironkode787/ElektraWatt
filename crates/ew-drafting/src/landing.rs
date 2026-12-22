@@ -1,0 +1,48 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Where parts that come from another page stand on a page (docs/design/06a-drafting.md §6.4): [`landing`].
+
+use crate::consts::TICKS_PER_STEP;
+use crate::labels::settle_labels;
+use crate::model::{DraftPage, Pt, Rect, Tick};
+
+/// What `page` draws, as boxes: its bodies, its texts where the text placer sets them, its marks, junctions and wires.
+fn drawn(page: &DraftPage) -> Vec<Rect> {
+    let segments = (page.wires.iter()).flat_map(|w| w.route.windows(2).map(|s| Rect::new(s[0], s[1])));
+    (page.parts.iter().map(|p| p.bounds()))
+        .chain(settle_labels(page).into_iter().map(|s| s.rect))
+        .chain(page.fixed_texts.iter().map(|t| t.rect))
+        .chain(page.marks.iter().map(|m| m.line))
+        .chain(page.junctions.iter().map(|j| Rect::new(j.at, j.at)))
+        .chain(segments)
+        .collect()
+}
+
+/// The offset by which `group`, the parts, wires and texts that come onto the page `on` as they stood on the page they
+/// come from, stands clear there: inside the drawing area, a grid step from everything the page draws and off its
+/// frame and title block. The least offset in whole grid steps, along the row before out of it, to the right before to
+/// the left; `None` where the page has no such place.
+pub fn landing(on: &DraftPage, group: &DraftPage) -> Option<Pt> {
+    let moving = drawn(group);
+    let bounds = moving.iter().copied().reduce(Rect::union)?;
+    let mut there = drawn(on);
+    there.extend(&on.keep_out);
+    let span = |lo: Tick, hi: Tick, a: Tick, b: Tick| {
+        let least = (lo - a).div_euclid(TICKS_PER_STEP) + i32::from((lo - a).rem_euclid(TICKS_PER_STEP) != 0);
+        least..=(hi - b).div_euclid(TICKS_PER_STEP)
+    };
+    let mut steps: Vec<(Tick, Tick)> = span(on.area.y0, on.area.y1, bounds.y0, bounds.y1)
+        .flat_map(|y| span(on.area.x0, on.area.x1, bounds.x0, bounds.x1).map(move |x| (x, y)))
+        .collect();
+    steps.sort_by_key(|(x, y)| (x.abs() + y.abs(), y.abs(), *x < 0, *y < 0));
+    steps
+        .into_iter()
+        .map(|(x, y)| Pt::new(x * TICKS_PER_STEP, y * TICKS_PER_STEP))
+        .find(|d| {
+            moving.iter().all(|m| {
+                let m = m.moved(*d).grown(TICKS_PER_STEP);
+                !there.iter().any(|t| m.overlaps(*t))
+            })
+        })
+}

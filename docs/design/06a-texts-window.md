@@ -330,6 +330,13 @@ Select shows guides while the drag moves one symbol; the keyboard move (M) shows
 `canvas.snap`, solid with a tick across half a step from the hanging pin when in line; Level guides are dotted in
 `canvas.ghost`.
 
+**Parts from another page.** Move to page… (doc 06 §3.4) has no pointer on the page the parts go to, so the program
+gives them their place there: where they stood on the page they leave when that is free, else the nearest place, in
+whole grid steps, along the row before out of it (`ew_drafting::landing`). Free is: the parts with their texts, their
+wires and the interruption points the move gives them lie inside the drawing area and a grid step from every body, text,
+mark, junction and wire of the page, its frame and its title block. A page without such a place takes them where they
+stood, and the preview says so before Apply. The person drags them on from there as any part.
+
 ---
 
 ## 7. The window

@@ -379,6 +379,45 @@ fn move_to_page_asks_for_the_symbols_to_move() {
     s.shutdown();
 }
 
+/// A symbol moved onto a page that draws something where it stood lands beside that, with the points that keep its
+/// wires: a lamp of page 102 stood on page 104's 24 V line, and a lamp of page 104, on a line of several junctions,
+/// goes to page 102. No page gets a fault it had not.
+#[test]
+fn a_moved_symbol_lands_clear_of_what_stands_on_the_page() {
+    let tmp = Tmp::new("move-page-lands-clear");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    // The saved project: the faults of both pages, and a tag's symbol with where it stands on a page.
+    let saved = || {
+        let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("the copy");
+        session
+    };
+    let faults = || {
+        let session = saved();
+        ["102", "104"].map(|folio| session.layout_report(Some(folio)).expect("the page")[0].faults)
+    };
+    let before = faults();
+    for (tag, from, to) in [("-102E1", "102", "104"), ("-104E2", "104", "102")] {
+        let device = saved()
+            .resolve_reference(&format!("tag:{tag}"))
+            .expect("the lamp");
+        let drawn = |s: &mut ShellModel, folio: &str| {
+            done(s, "page.goto", json!({ "folio": folio }));
+            (s.canvas().expect("the page").page().tables.reps.iter())
+                .find(|r| r.device == Some(device))
+                .map(|r| (r.id, r.pos))
+        };
+        let (rep, at) = drawn(&mut s, from).expect("the lamp's symbol");
+        done(&mut s, "select.set", json!({"ids": [rep.to_string()]}));
+        done(&mut s, "edit.move_to_page", json!({ "page": to }));
+        done(&mut s, "preview.apply", json!({}));
+        let (_, now) = drawn(&mut s, to).expect("the lamp on its new page");
+        assert_ne!(now, at, "{tag}: where it stood something is drawn");
+        done(&mut s, "file.save", json!({}));
+        assert_eq!(faults(), before, "{tag}: the faults of pages 102 and 104");
+    }
+    s.shutdown();
+}
+
 /// A selected text moved with a symbol stays on its page: the preview says so first, one line counted, even where the
 /// move keeps no wire as a pair; Apply moves the symbol and leaves the text, and one Undo takes the move back.
 #[test]

@@ -12,6 +12,7 @@
 //! - `labels`: the one text placer (§5): [`settle_labels`].
 //! - [`marks`]: a mark drawn from its wires' routes (§3.10): [`marks::draw_marks`].
 //! - `guides`: the guides and the light nudge of a part placed by hand (§6): [`guides()`].
+//! - `landing`: where parts that come from another page stand (§6.4): [`landing()`].
 //! - [`occupancy`] (§3.3), `search` (§3.6), [`nets`] (§3.4), `tracks` (§3.5), `rounds` (§3.5, the rings round a
 //!   body) and `route` (§3.2, §3.7 to §3.10): the router. [`route()`] makes a page's plan, [`route_wire`] the Wire tool's route; [`unrouted_line`] is
 //!   the line of a wire without a route; [`tracks_needed`] counts the tracks of a row's stepping wires for the placer.
@@ -24,6 +25,7 @@ pub mod consts;
 pub mod geom;
 pub(crate) mod guides;
 pub(crate) mod labels;
+mod landing;
 pub mod marks;
 pub(crate) mod measure;
 pub(crate) mod model;
@@ -38,6 +40,7 @@ pub(crate) mod tracks;
 
 pub use guides::{Guide, GuideKind, Guided, guides};
 pub use labels::{Held, Settled, Stood, hold, settle_labels};
+pub use landing::landing;
 pub use measure::{Counts, Findings, Passed, Quality, TextRef, measure};
 pub use model::*;
 pub use place::{Arranged, InTheWay, StripHeld, arrange, far_move};

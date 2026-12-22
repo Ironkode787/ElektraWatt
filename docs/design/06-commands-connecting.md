@@ -250,7 +250,9 @@ installed library's symbol by its key as well as by its address, before its firs
   (FR-CON-043); Apply moves, one undo step. Move to page… always shows its preview first, and its question's foot
   line says so: the summary says how many symbols move to which page and what the count of items is made of (each
   kind counted), each cross-reference row names the page of its text as the move leaves it; Apply moves and shows
-  the page. To a new page makes the page where a made page goes (§2.3) with the title of the page moved from. Move to
+  the page. On a page that is there already the symbols stand clear of what it draws, as near as can be to where they
+  stood ([06a](06a-texts-window.md) §6, "Parts from another page"); a page without room for them takes them where they
+  stood, which the preview says first. To a new page makes the page where a made page goes (§2.3) with the title of the page moved from. Move to
   page… is greyed until symbols are selected ("Select the
   symbols to move"); selected texts and boxes stay on the page, which the preview says first, counted. `rep.move`
   makes the pairs with `keep` (the two forms of the interruption-point symbol and the library documents they need,

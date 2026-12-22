@@ -16,7 +16,7 @@ use crate::command::{Command, Outcome};
 use crate::commands::{DeletePages, KeepAsIps, MoveReps, MoveRepsToNewPage};
 use crate::error::CmdError;
 use crate::meta::CommandMeta;
-use crate::proxy::{MlTextS, UuidS};
+use crate::proxy::{MlTextS, Pt2S, UuidS};
 use crate::tx::TxBuilder;
 
 /// One share of a card on the move: the representations it draws on one page and where they go.
@@ -30,6 +30,10 @@ pub struct ShareTo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
     pub page: Option<Id<Page>>,
+    /// The displacement on `page`, as `rep.move`'s `delta`; default `[0, 0]`.
+    #[serde(default, skip_serializing_if = "is_origin")]
+    #[schemars(with = "Pt2S")]
+    pub delta: Pt2,
     /// The new page's folio number, as `rep.move_to_new_page`'s `number`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub number: Option<u32>,
@@ -37,6 +41,11 @@ pub struct ShareTo {
     #[serde(default, skip_serializing_if = "MlText::is_empty")]
     #[schemars(with = "MlTextS")]
     pub title: MlText,
+}
+
+/// Whether a share stands where it stood.
+fn is_origin(d: &Pt2) -> bool {
+    *d == Pt2::ORIGIN
 }
 
 /// `rep.move_shares`: the shares of a card drawn over several pages moved whole, in one undo step: each in order as
@@ -87,7 +96,7 @@ impl Command for MoveShares {
             let moved = match share.page {
                 Some(page) => MoveReps {
                     reps: share.reps.clone(),
-                    delta: Pt2::ORIGIN,
+                    delta: share.delta,
                     page: Some(page),
                     steps: None,
                     items: Vec::new(),

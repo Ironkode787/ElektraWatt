@@ -458,6 +458,7 @@ preview-move-lead-new = { $p0 ->
         [one] Moves 1 symbol to the new page { $p1 }
        *[other] Moves { $p0 } symbols to the new page { $p1 }
     }
+preview-move-no-room = Page { $p0 } has no free place for them: they stand where they stood, over what is drawn there
 preview-move-stays = { $p0 ->
         [one] 1 selected text or box stays on page { $p1 }
        *[other] { $p0 } selected texts and boxes stay on page { $p1 }

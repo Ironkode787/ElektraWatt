@@ -423,6 +423,7 @@ preview-move-lead-new = { $p0 ->
         [one] Verplaatst 1 symbool naar de nieuwe pagina { $p1 }
        *[other] Verplaatst { $p0 } symbolen naar de nieuwe pagina { $p1 }
     }
+preview-move-no-room = Pagina { $p0 } heeft er geen vrije plaats voor: ze komen waar ze stonden, over wat daar getekend is
 preview-move-stays = { $p0 ->
         [one] 1 geselecteerde tekst of kader blijft op pagina { $p1 }
        *[other] { $p0 } geselecteerde teksten en kaders blijven op pagina { $p1 }

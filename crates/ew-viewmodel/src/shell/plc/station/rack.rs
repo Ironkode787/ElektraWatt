@@ -151,7 +151,7 @@ impl Area<State> {
     }
 
     /// `plc.module_move {folio}` (Move to page): the drawings on electrical pages of the module or the head
-    /// under the cursor move to the schematic page `folio` where they stand, with one `rep.move` (one undo step), so the
+    /// under the cursor move to the schematic page `folio`, clear of what stands there ([`Frame::stand_clear`]), with one `rep.move` (one undo step), so the
     /// device keeps its channels, bindings, slot and wires drawn with it; the page is shown. A wire whose other end
     /// stays behind is kept as a pair of interruption points, which a preview card lists first
     /// ([`Frame::move_card`]); a module drawn on that page already is refused. A card that goes on over pages of its own
@@ -210,7 +210,7 @@ impl Area<State> {
             if let Some((_, on)) = drawings.first() {
                 (command.number, command.new_section) = self.new_page_folio(*on);
             }
-            if let Some(card) = self.move_card(PageMove::ToNewPage(&command), None, false) {
+            if let Some(card) = self.move_card(PageMove::ToNewPage(&command), None, None, false) {
                 return card;
             }
             let makes = command.new_section.is_some();
@@ -269,7 +269,7 @@ impl Area<State> {
                 strings::text(key!("reason-rack-move-same-page")).to_owned(),
             );
         }
-        let command = MoveReps {
+        let mut command = MoveReps {
             reps,
             delta: Pt2::ORIGIN,
             page: Some(Id::from_uuid(page)),
@@ -280,7 +280,8 @@ impl Area<State> {
             into: None,
             keep: self.move_keep(),
         };
-        if let Some(card) = self.move_card(PageMove::ToPage(&command), None, false) {
+        let crowded = self.stand_clear(&mut command);
+        if let Some(card) = self.move_card(PageMove::ToPage(&command), None, crowded, false) {
             return card;
         }
         let out = self.rack_commit(cursor, &command);
@@ -326,6 +327,8 @@ impl Area<State> {
         let retitle = self.program_titled(device, &pins);
         let mut on: Vec<String> = Vec::new();
         let mut moves = Vec::new();
+        let mut crowded = None;
+        let keep = self.move_keep();
         for (k, (page, reps)) in shares.iter().enumerate() {
             let reps: Vec<Id<_>> = reps.iter().map(|r| Id::from_uuid(*r)).collect();
             let share = match to.filter(|_| k == 0) {
@@ -335,9 +338,22 @@ impl Area<State> {
                             .find(|r| r.id == page)
                             .map(|r| r.folio.clone()),
                     );
+                    let mut lands = MoveReps {
+                        reps: reps.clone(),
+                        delta: Pt2::ORIGIN,
+                        page: Some(Id::from_uuid(page)),
+                        steps: None,
+                        items: Vec::new(),
+                        routes: Vec::new(),
+                        connect: Vec::new(),
+                        into: None,
+                        keep: keep.clone(),
+                    };
+                    crowded = self.stand_clear(&mut lands);
                     ShareTo {
                         reps,
-                        page: Some(Id::from_uuid(page)),
+                        page: lands.page,
+                        delta: lands.delta,
                         number: None,
                         title: MlText::default(),
                     }
@@ -354,6 +370,7 @@ impl Area<State> {
                     ShareTo {
                         reps,
                         page: None,
+                        delta: Pt2::ORIGIN,
                         number,
                         title,
                     }
@@ -363,7 +380,7 @@ impl Area<State> {
         }
         let command = MoveShares {
             shares: moves,
-            keep: self.move_keep(),
+            keep,
             retitle: retitle.into_iter().map(Id::from_uuid).collect(),
             left_title: MlText::neutral(strings::text(key!("rack-draw-page-title"))),
         };
@@ -371,7 +388,7 @@ impl Area<State> {
             key!("preview-move-card-lead"),
             vec![tag.into(), crate::shell::card_pages::folio_run(&on).into()],
         );
-        self.move_card(PageMove::Shares(&command, lead), None, true)
+        self.move_card(PageMove::Shares(&command, lead), None, crowded, true)
             .unwrap_or(Outcome::Done)
     }
 
