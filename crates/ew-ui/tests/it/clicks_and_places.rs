@@ -95,7 +95,10 @@ fn a_page_gone_to_shows_the_row_after_it_in_the_list() {
             .find(|r| r.contains(at.center()))
             .expect("in its list");
         if i + 1 < all.len() {
-            assert!(at.bottom() + at.height() <= list.bottom() + 1.0, "{folio} is the last row on show");
+            assert!(
+                at.bottom() + at.height() <= list.bottom() + 1.0,
+                "{folio} is the last row on show"
+            );
             lowest = lowest.max(at.bottom() + 2.0 * at.height() - list.bottom());
         }
     }
@@ -282,7 +285,12 @@ fn a_cards_button_acts_on_the_field_its_click_left() {
         dispatch(&mut h, "find.text", json!({"text": "Press the lid"}));
         dispatch(&mut h, "find.run", json!({}));
         settle(&mut h);
-        let hits = h.state().shell().find_state().results().map_or(0, |r| r.hits.len());
+        let hits = h
+            .state()
+            .shell()
+            .find_state()
+            .results()
+            .map_or(0, |r| r.hits.len());
         assert!(hits > 0, "{button}: the cylinder has the function typed");
         h.state_mut().shell_mut().shutdown();
     }
@@ -386,7 +394,10 @@ fn the_wheel_scrolls_the_results_of_find() {
     assert_ne!(shown(&h)[0], before[0], "the wheel moved the results");
     dispatch(&mut h, "find.row", json!({"to": 2}));
     settle(&mut h);
-    assert!(shown(&h).contains(&before[1]), "the row the keys go to comes into view");
+    assert!(
+        shown(&h).contains(&before[1]),
+        "the row the keys go to comes into view"
+    );
     h.state_mut().shell_mut().shutdown();
 }
 
@@ -400,7 +411,12 @@ fn a_click_elsewhere_takes_a_name_typed_in_a_list() {
         dispatch(&mut h, "navigator.show", json!({"kind": "devices"}));
         settle(&mut h);
         let row = h.state_mut().shell_mut().shown_rows(NavKind::Devices);
-        let row = row.iter().find(|r| r.name.starts_with("-101")).expect("a device").key.clone();
+        let row = row
+            .iter()
+            .find(|r| r.name.starts_with("-101"))
+            .expect("a device")
+            .key
+            .clone();
         dispatch(&mut h, "navigator.row", json!({"kind": "devices", "key": row}));
         dispatch(&mut h, "navigator.rename", json!({"kind": "devices"}));
         settle(&mut h);
@@ -456,7 +472,10 @@ fn a_click_elsewhere_takes_a_text_typed_in_the_rack() {
             }
             settle(&mut h);
             let tab = h.state().shell().station_tab().expect("the rack stays");
-            assert!(tab.channel.is_none() && tab.rename.is_none(), "{open}: the field closes");
+            assert!(
+                tab.channel.is_none() && tab.rename.is_none(),
+                "{open}: the field closes"
+            );
             assert_eq!(shown(&h, text), keep, "{open}: {text}");
             assert!(!h.state().shell().is_dirty(), "{open}: Save wrote it");
         }

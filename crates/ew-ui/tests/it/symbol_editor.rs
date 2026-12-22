@@ -477,7 +477,11 @@ fn a_text_typed_on_the_drawing_is_made_when_its_field_is_left() {
         d.settle();
         d.input(&Input::Type { text: "START".into() });
         d.settle();
-        d.input(&if keep { click((cx - 60, cy - 160)) } else { key("Escape") });
+        d.input(&if keep {
+            click((cx - 60, cy - 160))
+        } else {
+            key("Escape")
+        });
         d.settle();
         assert_eq!(count(&mut d), made, "left by a click: {keep}");
     }

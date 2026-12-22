@@ -141,7 +141,11 @@ fn a_row_that_turns_to_its_wires_is_one_step() {
     done(&mut s, "edit.undo", json!({}));
     // The toast's own Undo, right after the row.
     done(&mut s, "canvas.pointer", at(p, json!({})));
-    done(&mut s, "tool.place_terminal", json!({"count": "3", "spacing": "4"}));
+    done(
+        &mut s,
+        "tool.place_terminal",
+        json!({"count": "3", "spacing": "4"}),
+    );
     done(&mut s, "canvas.pointer", at(p, json!({})));
     common::click(&mut s, p, json!({}));
     assert_eq!(terminals(&s), 3);

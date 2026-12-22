@@ -25,7 +25,10 @@ fn drag(s: &mut ShellModel, k: (i64, i64)) {
     let (x, y) = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
     let (from, to) = {
         let sn = &s.canvas().unwrap().page().snapper;
-        (sn.page_to_sheet((x, y)), sn.page_to_sheet((x + k.0 * step(s), y + k.1 * step(s))))
+        (
+            sn.page_to_sheet((x, y)),
+            sn.page_to_sheet((x + k.0 * step(s), y + k.1 * step(s))),
+        )
     };
     done(s, "canvas.press", at(from, json!({})));
     done(s, "canvas.pointer", at(to, json!({})));

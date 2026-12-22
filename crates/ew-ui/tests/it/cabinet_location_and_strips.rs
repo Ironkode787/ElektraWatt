@@ -83,7 +83,11 @@ fn the_terminal_dialog_adds_to_the_pages_strip_with_new_strip_last() {
     );
     d.settle();
     let (chosen, options) = strip_field(&mut d);
-    assert_eq!(Some(&chosen), options.last(), "a page without terminals: a new strip");
+    assert_eq!(
+        Some(&chosen),
+        options.last(),
+        "a page without terminals: a new strip"
+    );
 }
 
 /// On the layout page with its enclosure it was not clear how the devices reach the plate, and
