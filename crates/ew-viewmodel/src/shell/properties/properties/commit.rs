@@ -843,6 +843,30 @@ impl Area<State> {
                     sentences.push(strings::sentence_start(&sentence).into_owned());
                 }
                 sentences.extend(self.notice_sentences());
+                // The pressure of a medium several supplies give: whose circuits changed, and New medium for the supply
+                // on show, which takes the pressure typed for itself alone.
+                let shared = self.shared_pressure(&edit.command);
+                let own = section
+                    .as_ref()
+                    .and_then(|s| s.rows.iter().find(|r| r.key == edit.row)?.link.as_ref())
+                    .and_then(|l| l.actions.first())
+                    .filter(|(action, _)| !shared.is_empty() && *action == "fluid.medium_own")
+                    .cloned();
+                let own = own.and_then(|step| {
+                    let device = step.1["device"].as_str()?.parse().ok()?;
+                    let tag = self.project_session()?.device_tag(device)?;
+                    let valid = self.undo_validity()?;
+                    self.property_grid.pressure_typed = Some(valid.clone());
+                    let label = strings::format(key!("note-action-medium-own"), &[&tag]);
+                    let offer = crate::notifications::Offer::steps(
+                        "new_medium",
+                        key!("note-action-medium-own"),
+                        valid,
+                        vec![step],
+                    );
+                    Some(offer.once().labelled(label))
+                });
+                sentences.extend(shared);
                 if let Some(before) = fixings
                     && let Some(after) = self.project_session().map(ew_api::Session::carrier_fixing_holes)
                 {
@@ -855,7 +879,7 @@ impl Area<State> {
                 if !sentences.is_empty() {
                     let undo = self.undo_offer();
                     self.notes
-                        .push(crate::notifications::Note::of("edit", sentences).offering([undo]));
+                        .push(crate::notifications::Note::of("edit", sentences).offering([undo, own]));
                 }
             }
             Outcome::Failed { message } => {

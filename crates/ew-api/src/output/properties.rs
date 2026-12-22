@@ -1485,6 +1485,18 @@ impl Session {
                 }
             }
         }
+        // A medium several supplies give: its Pressure row says where else it changes (doc 11 §7).
+        if let Some(section) = sections.iter_mut().find(|s| s.kind == "medium")
+            && let [medium] = section.targets[..]
+            && let Some(row) = section.rows.iter_mut().find(|r| r.key == "medium/p_nom")
+        {
+            let devices = match picked.as_slice() {
+                [p] => p.reach.get(&Kind::Device),
+                _ => None,
+            };
+            let device = devices.filter(|d| d.len() == 1).and_then(|d| d.first().copied());
+            fluid_rows::say_shared_medium(&q, row, medium, device);
+        }
         // A cable's mark picked alone says where it stands, as a symbol does: its folio and cell, in the On page topic
         // and the fact line, in place of its cable's main location (a cable has no symbol).
         let mark_at = match (picked.as_slice(), ids.first()) {

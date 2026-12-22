@@ -802,7 +802,9 @@ impl Whole {
                     ],
                 );
                 // A capital where a language puts the columns first ("Functietekst ingesteld op 2 klemmen.").
-                self.notify(strings::sentence_start(&set).into_owned(), true);
+                let mut said = vec![strings::sentence_start(&set).into_owned()];
+                said.extend(self.shared_pressure(&c.command));
+                self.notify(said.join(" "), true);
             }
             Outcome::Failed { message } if gesture.kind == GestureKind::Edit => {
                 if let Some(m) = self.mode_mut(gesture.nav) {
@@ -812,6 +814,33 @@ impl Whole {
             _ => {}
         }
         out
+    }
+
+    /// A sentence for each medium whose pressure `cmd` sets and that several supplies give: whose circuits it changed.
+    pub(in crate::shell) fn shared_pressure(&self, cmd: &AnyCommand) -> Vec<String> {
+        let edits = match (cmd.parse::<SetFields>(), cmd.parse::<SetManyFields>()) {
+            (Ok(Some(one)), _) => vec![one],
+            (_, Ok(Some(many))) => many.edits,
+            _ => return Vec::new(),
+        };
+        let Some(session) = self.project_session() else {
+            return Vec::new();
+        };
+        let set = edits
+            .iter()
+            .filter(|e| e.kind == KindName::Medium && e.path == "p_nom");
+        set.flat_map(|e| &e.targets)
+            .filter_map(|m| {
+                let supplies = session.medium_supplies(m.as_uuid());
+                (supplies.len() > 1).then(|| {
+                    let medium = session.medium_text(m.as_uuid()).unwrap_or_default();
+                    strings::format(
+                        key!("toast-medium-shared"),
+                        &[&strings::and_list(&supplies), &medium],
+                    )
+                })
+            })
+            .collect()
     }
 }
 

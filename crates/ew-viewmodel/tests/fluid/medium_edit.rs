@@ -155,3 +155,86 @@ fn none_in_the_medium_row_takes_the_medium_off_the_supply() {
     let refused = failed(&mut s, "props.set", off);
     assert!(refused.starts_with("No medium is defined here"), "{refused}");
 }
+
+/// The sample with a copy of its air supply, -201X8, on the page: one medium at two supplies, the copy's shown.
+fn two_supplies(tmp: &Tmp) -> ShellModel {
+    let mut s = sample(tmp);
+    done(&mut s, "edit.copy", json!({}));
+    done(&mut s, "cursor.set", json!({"x_mm": 60, "y_mm": 60}));
+    done(&mut s, "edit.paste_clip", json!({}));
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "select.set", json!({"refs": ["tag:-201X8"]}));
+    s
+}
+
+/// The line under the Pressure row and the words of its link.
+fn said(s: &ShellModel) -> (Option<String>, Option<String>) {
+    let sheet = s.property_grid().sheet().expect("a sheet");
+    let mut rows = sheet.sections.iter().flat_map(|x| &x.rows);
+    let row = rows.find(|r| r.key == "medium/p_nom").expect("the pressure");
+    let link = row.link.as_ref().map(|l| l.label.english());
+    (row.note.as_ref().map(ew_viewmodel::ew_api::Text::english), link)
+}
+
+/// The pressure of a medium two supplies give is never changed at one of them in silence: its row names the other, the
+/// toast says whose circuits changed, and New medium gives this supply the pressure typed for itself alone, the other
+/// keeping what it had.
+#[test]
+fn a_pressure_typed_at_one_of_two_supplies_says_so_and_offers_a_medium_of_its_own() {
+    let tmp = Tmp::new("medium-shared");
+    let mut s = two_supplies(&tmp);
+    let note = "Also for -201X1: the pressure changes there too.";
+    let shared = (Some(note.to_owned()), Some("New medium".to_owned()));
+    assert_eq!(said(&s), shared);
+    done(&mut s, "props.set", json!({"row": "medium/p_nom", "value": "4"}));
+    let toast = s.notifications().newest_visible().expect("a toast").clone();
+    assert_eq!(
+        toast.shown(),
+        "The circuits of -201X1 and -201X8 now have Compressed air, 4 bar."
+    );
+    assert_eq!(toast.label("new_medium"), "New medium for -201X8");
+    assert_eq!(cells(&mut s, NavKind::Actuators, "pressure"), ["4", "4"]);
+
+    done(
+        &mut s,
+        "notifications.run",
+        json!({"entry": toast.serial, "action": "new_medium"}),
+    );
+    assert_eq!(
+        row(&s, "device/derived.medium").as_deref(),
+        Some("Compressed air, 4 bar")
+    );
+    assert_eq!(said(&s), (None, None), "its own alone");
+    assert_eq!(cells(&mut s, NavKind::Actuators, "pressure"), ["6", "6"]);
+    assert_eq!(cells(&mut s, NavKind::Media, "p_nom"), ["6 bar", "4 bar"]);
+    // One step: taken back, the two supplies share the medium as before anything was typed.
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "select.set", json!({"refs": ["tag:-201X8"]}));
+    assert_eq!(row(&s, "medium/p_nom").as_deref(), Some("6"));
+    assert_eq!(said(&s), shared);
+
+    // The row's own New medium with nothing typed: the medium first, then its pressure, which is this supply's alone.
+    done(&mut s, "props.follow", json!({"row": "medium/p_nom"}));
+    assert_eq!(
+        s.property_grid().edit().expect("the pressure opens").row,
+        "medium/p_nom"
+    );
+    done(&mut s, "props.set", json!({"row": "medium/p_nom", "value": "3"}));
+    assert_eq!(cells(&mut s, NavKind::Actuators, "pressure"), ["6", "6"]);
+
+    // The Medium table says it too, of the medium two supplies give alone.
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "edit.undo", json!({}));
+    type_in_table(&mut s, "p_nom", "5");
+    let toast = s
+        .notifications()
+        .newest_visible()
+        .expect("a toast")
+        .shown()
+        .to_owned();
+    assert!(
+        toast.ends_with("The circuits of -201X1 and -201X8 now have Compressed air, 5 bar."),
+        "{toast}"
+    );
+}

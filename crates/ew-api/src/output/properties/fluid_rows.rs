@@ -19,7 +19,7 @@ use super::context::SheetCx;
 use super::sections::{Built, derived, merge};
 use super::{Provenance, RowAction, RowValue, SourceLink, device_tag_text, rep_location};
 use crate::Session;
-use crate::commands::{Command as _, DefineMedium};
+use crate::commands::{Command as _, DefineMedium, EditMedium, HintCp, MediumParam};
 use crate::output::fields::{Category, EditRoute, FieldType};
 
 /// A fluid line's derived rows (doc 11 §7): **Tube number**, the wire's number row for a tube;
@@ -324,6 +324,79 @@ pub(super) fn media_of<'a>(
         .collect()
 }
 
+/// The places where project medium `medium` is given ([`ew_schema::MediumDef`]): the device's tag, else the connection
+/// point's label, with the net it is given to; in the natural order of the tags, each once.
+fn medium_places(q: &Q, medium: Id<ew_schema::Medium>) -> Vec<(String, ew_derive::NetId)> {
+    let mut out: Vec<(String, ew_derive::NetId)> = (q.table::<ew_schema::MediumDef>().iter())
+        .filter(|(_, d)| d.medium == medium)
+        .filter_map(|(_, d)| {
+            let at = EndpointKey::of(&d.at)?;
+            let net = ew_derive::node_net(q, at)?;
+            let cp = ew_derive::CpRef::of(at)?;
+            let device = q.functions().get(cp.function)?.device;
+            Some((
+                device.map_or_else(|| cp_label(q, cp), |d| device_tag_text(q, d)),
+                net,
+            ))
+        })
+        .collect();
+    out.sort_by(|a, b| ew_mltext::natural_cmp(&a.0, &b.0).then_with(|| a.cmp(b)));
+    out.dedup();
+    out
+}
+
+/// `tags` in a sentence, the last after "and".
+fn and_tags(tags: impl IntoIterator<Item = String>) -> crate::TextArg {
+    let items = tags.into_iter().map(crate::TextArg::Plain).collect();
+    crate::TextArg::List(ew_l10n::List::new(
+        items,
+        ew_derive::text!("part-fields-between"),
+        ew_derive::text!("part-fields-and"),
+    ))
+}
+
+/// The Pressure row of a medium that several supplies give says where else its pressure changes, and on the sheet of
+/// one of these supplies (`device`) it offers that supply a medium of its own (doc 11 §7). A tube, or a silencer at the
+/// end of one, only passes the medium on: its row names every supply.
+pub(super) fn say_shared_medium(q: &Q, row: &mut super::PropRow, medium: Uuid, device: Option<Uuid>) {
+    let places = medium_places(q, Id::from_uuid(medium));
+    let own = device.map(Id::from_uuid).and_then(|d| {
+        let (f, idx) = source_port(q, d)?;
+        let net = ew_derive::node_net(q, EndpointKey::Cp(f, idx))?;
+        let gives = places.iter().any(|(_, n)| *n == net);
+        gives.then(|| (net, device_tag_text(q, d)))
+    });
+    match own {
+        Some((net, tag)) => {
+            let others: Vec<_> = places.into_iter().filter(|(t, _)| *t != tag).collect();
+            if others.is_empty() {
+                return;
+            }
+            // Supplies joined in one net have one medium: there is none of its own to give.
+            if others.iter().any(|(_, n)| *n != net) {
+                row.link = Some(super::RowLink {
+                    label: text!("row-link-medium-own"),
+                    actions: vec![(
+                        "fluid.medium_own",
+                        serde_json::json!({ "device": device.map(|d| d.to_string()) }),
+                    )],
+                });
+            }
+            row.note = Some(text!(
+                "note-medium-also-at",
+                and_tags(others.into_iter().map(|(t, _)| t))
+            ));
+        }
+        None if places.len() > 1 => {
+            row.note = Some(text!(
+                "note-medium-at-each",
+                and_tags(places.into_iter().map(|(t, _)| t))
+            ));
+        }
+        None => {}
+    }
+}
+
 /// The connection points at which the net of each of `points` has its medium defined, each once: what taking the medium
 /// off there removes.
 pub(crate) fn medium_points(
@@ -498,6 +571,49 @@ impl Session {
             .collect();
         out.sort_by(|a, b| ew_mltext::natural_cmp(&a.0, &b.0));
         out
+    }
+
+    /// The supplies that give medium `medium` in the project, by their tags in natural order.
+    pub fn medium_supplies(&self, medium: Uuid) -> Vec<String> {
+        let mut tags: Vec<String> = (medium_places(&self.query(), Id::from_uuid(medium)).into_iter())
+            .map(|(tag, _)| tag)
+            .collect();
+        tags.dedup();
+        tags
+    }
+
+    /// The command that gives the supply `device` a medium of its own (`fluid.medium.edit {set, at}`): with the values
+    /// of the medium it gives now, and the pressure `p_nom` where one is given; `None` for a device that is no supply or
+    /// gives no medium.
+    pub fn own_medium(&self, device: Uuid, p_nom: Option<ew_units::Dec3>) -> Option<EditMedium> {
+        let q = self.query();
+        let (function, idx) = source_port(&q, Id::from_uuid(device))?;
+        let ew_derive::Effective::One(key) = ew_derive::effective_at(&q, EndpointKey::Cp(function, idx))
+        else {
+            return None;
+        };
+        let m = q.table::<ew_schema::Medium>().get(key.root())?.clone();
+        let set = MediumParam {
+            name: m.name.clone(),
+            code: m.code.clone(),
+            discipline: m.discipline.clone(),
+            p_nom: p_nom.unwrap_or(m.p_nom),
+            quality: m.quality.clone(),
+            t_range: m.t_range.clone(),
+            colour: m.colour.clone(),
+            default_tube: m.default_tube.clone(),
+            line_kind_tubes: m.line_kind_tubes.clone(),
+        };
+        Some(EditMedium {
+            medium: None,
+            set: Some(set),
+            at: vec![HintCp { function, idx }],
+        })
+    }
+
+    /// The nominal pressure (bar) of the medium the supply `device` gives; `None` as for [`Session::own_medium`].
+    pub fn supply_pressure(&self, device: Uuid) -> Option<ew_units::Dec3> {
+        Some(self.own_medium(device, None)?.set?.p_nom)
     }
 
     /// The medium `medium` in words ([`ew_derive::medium_words`]); `None` for an ID that names none.

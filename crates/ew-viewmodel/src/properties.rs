@@ -294,6 +294,9 @@ pub struct PropertiesState {
     pub(crate) tag_proposal: Option<TagProposal>,
     /// The Medium row whose New medium… opened the form: the medium it makes is set there.
     pub(crate) medium_for: Option<String>,
+    /// The step that typed the pressure of a medium several supplies give, while it is the next undo step:
+    /// `fluid.medium_own` takes that pressure for its supply alone.
+    pub(crate) pressure_typed: Option<crate::notifications::Validity>,
 }
 
 /// The proposal that comes with a tag-letter edit refused for a colliding counter (FR-NUM-029): the same letter with the counter left to online numbering, which gives the next free one. Accepting it is

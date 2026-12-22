@@ -597,7 +597,12 @@ reaches the medium its net carries: **Pressure (bar)** stands under the Medium r
 closed topic "Medium Compressed air". The Medium table types its Medium, Pressure and Kind cells, Kind (Pneumatic,
 Vacuum, Hydraulic) being a column offered under Columns, in the window and in the printed medium overview. Each is a
 `fields.set` of the `medium`, one undo step, its other values kept: the change holds for every supply that gives the
-medium. A supply with a pressure of its own is given a medium of its own (New medium…).
+medium. Where several do, nothing changes in silence: the line under Pressure names the other supplies ("Also for
+-201X1: the pressure changes there too."), on a tube every supply, and the toast says whose circuits changed ("The
+circuits of -201X1 and -201X8 now have Compressed air, 4 bar."), from the Medium table too. On a supply's sheet the row
+and the toast offer **New medium** (`fluid.medium_own`): this supply gives a medium of its own, with the other's values
+and the pressure just typed, which is taken back at the other supplies, one undo step; with nothing typed the medium is
+made first and its Pressure opens.
 
 **One word.** The window calls a drawn fluid line a **tube** (Dutch *slang*): Draw ▸
 Connect ▸ Tube, a tube's Properties headed "Tube (Working)", the refusals, the medium's count ("3 tubes"), the layout

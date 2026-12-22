@@ -62,8 +62,10 @@ The Fluid workspace shows the pneumatics beside the page:
    "exhaust" at an exhaust port, and say where to set it when it carries none.
 4. To change the pressure, select the air supply, or a tube, and type **Pressure (bar)** under its Medium row, or type
    it in the medium's row in the Medium table, where its name is typed as well; **Columns** there offers its **Kind**.
-   It is the medium's pressure, so it changes for every supply that gives that medium: a supply at another pressure
-   gets a medium of its own. **None** in the supply's Medium row takes the medium off.
+   It is the medium's pressure, so it changes for every supply that gives that medium: the line under the pressure names
+   the other supplies, and a message says whose circuits changed. **New medium** beside the pressure, or in that message,
+   gives this supply a medium of its own with the pressure you typed, and the others keep theirs. **None** in the
+   supply's Medium row takes the medium off.
 5. Behind a pressure regulator the pressure is the regulator's: select it and type its **Set pressure (bar)** in
    Properties. The tubes, the forces and the air consumption behind it then count with that pressure.
 6. Select a medium's row in the Medium table and press `Ctrl+Shift+H` to highlight its zones on the page, in a colour

@@ -866,6 +866,19 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ),
     ),
+    // New medium on the Pressure row of a supply whose medium another supply gives too, and on its toast (doc 11 §7).
+    with_params(
+        "device:ref",
+        hidden(act(
+            "fluid.medium_own",
+            Command,
+            Menu::Fluid,
+            &[],
+            writable,
+            None,
+            |s, p| s.act_fluid_medium_own(p),
+        )),
+    ),
     with_params(
         "module:ref, slot:text",
         hidden(act(

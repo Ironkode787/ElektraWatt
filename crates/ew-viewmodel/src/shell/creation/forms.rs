@@ -138,6 +138,58 @@ impl Whole {
         out
     }
 
+    /// `fluid.medium_own {device}` (New medium on the Pressure row of a supply that shares its medium, and on the toast
+    /// after typing there; doc 11 §7): the supply `device` gives a medium of its own, with the values of the one it gave.
+    /// A pressure typed there in the last step is the new medium's alone: the step is taken back first, so the other
+    /// supplies keep the pressure they had. With no pressure typed the Pressure row opens for it.
+    pub(crate) fn act_fluid_medium_own(&mut self, p: &Map<String, Value>) -> Outcome {
+        let id = or_return!(self.record_param(p, "device"));
+        let supply = (self.project_session()).and_then(|s| Some((s.device_tag(id)?, s.supply_pressure(id)?)));
+        let Some((tag, pressure)) = supply else {
+            return failed(key!("error-bad-param"), &["device"]);
+        };
+        let step = self.property_grid.pressure_typed.take();
+        let typed = step.is_some() && step == self.undo_validity();
+        if typed {
+            self.history.unsaid = true;
+            let out = self.dispatch("edit.undo", &Value::Null);
+            self.history.unsaid = false;
+            if out != Outcome::Done {
+                return out;
+            }
+        }
+        let Some(own) = (self.project_session()).and_then(|s| s.own_medium(id, typed.then_some(pressure)))
+        else {
+            return failed(key!("error-bad-param"), &["device"]);
+        };
+        let out = self.run_logged(&own);
+        if out != Outcome::Done {
+            if typed {
+                let _ = self.dispatch("edit.redo", &Value::Null);
+            }
+            return out;
+        }
+        let made = self.project_session().and_then(|s| {
+            let sheet = s.property_sheet(&[id]);
+            let medium = sheet
+                .sections
+                .iter()
+                .find(|x| x.kind == "medium")?
+                .targets
+                .first()
+                .copied()?;
+            s.medium_text(medium)
+        });
+        self.notify(
+            strings::format(key!("toast-medium-own"), &[&tag, &made.unwrap_or_default()]),
+            true,
+        );
+        if !typed && self.props_find("medium/p_nom").is_some() {
+            return self.dispatch("props.edit", &json!({ "row": "medium/p_nom" }));
+        }
+        out
+    }
+
     /// The form Put a station on this page: "Put -1A1 here" for each station or bus device the bus page does not draw
     /// yet (with `pending`, each PLC station of its part copy; on an electrical page each station or module of its part
     /// copy no electrical page draws), the first chosen, then "A new station" ("A new module" where only modules are
