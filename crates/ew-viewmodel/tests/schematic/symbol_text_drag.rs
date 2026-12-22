@@ -312,7 +312,7 @@ fn a_tag_turned_while_it_is_dragged_lands_where_its_ghost_showed_it() {
 fn every_text_beside_a_symbol_drags_alone() {
     let tmp = Tmp::new("symbol-text-drag-beside");
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
-    let beside = |shell: &ew_viewmodel::shell::ShellModel| {
+    let beside = |shell: &ShellModel, reference: bool| {
         let page = shell.canvas().unwrap().page().clone();
         page.texts.iter().find_map(|t| {
             let rep = page.tables.reps.iter().find(|r| r.id == t.rep)?;
@@ -329,27 +329,40 @@ fn every_text_beside_a_symbol_drags_alone() {
                     && (l.rect.min().y.0..=l.rect.max().y.0).contains(&p.1)
             });
             let plain = rep.device.is_some() && rep.black_box.is_none() && !rep.terminal;
-            (plain && !inside && !tag && !t.pin && !link).then(|| (rep.clone(), *t))
+            // A contact's cross-reference stands under its tag, at the same x.
+            (plain && !inside && (link || !tag) && !t.pin && link == reference).then(|| (rep.clone(), *t))
         })
     };
-    let (rep, text) = ["101", "102", "103", "104", "105", "201"]
-        .into_iter()
-        .find_map(|folio| {
-            done(&mut shell, "page.goto", json!({ "folio": folio }));
-            beside(&shell)
-        })
-        .expect("a symbol with a text beside it that is not its tag");
-    let grab = middle(&shell, &text);
-    let to = (grab.0 + 10 * MM, grab.1 + 5 * MM);
-    done(&mut shell, "canvas.press", at(grab, json!({})));
-    done(&mut shell, "canvas.pointer", at(to, json!({})));
-    done(&mut shell, "canvas.release", at(to, json!({})));
-    let now = shell.canvas().unwrap().page().clone();
-    let after = now.tables.reps.iter().find(|r| r.id == rep.id).unwrap();
-    assert_eq!(after.pos, rep.pos, "its symbol stayed");
-    let moved = (now.texts.iter())
-        .find(|t| t.rep == rep.id && t.slot == text.slot)
-        .expect("the text still prints");
-    assert!(moved.at.x.0 > text.at.x.0 + 8 * MM, "the text moved");
+    for reference in [false, true] {
+        let (rep, text) = ["101", "102", "103", "104", "105", "201"]
+            .into_iter()
+            .find_map(|folio| {
+                done(&mut shell, "page.goto", json!({ "folio": folio }));
+                beside(&shell, reference)
+            })
+            .unwrap_or_else(|| panic!("a symbol with a text beside it, a cross-reference: {reference}"));
+        done(&mut shell, "select.set", json!({"ids": []}));
+        let grab = middle(&shell, &text);
+        let to = (grab.0 + 10 * MM, grab.1 + 5 * MM);
+        done(&mut shell, "canvas.press", at(grab, json!({})));
+        done(&mut shell, "canvas.pointer", at(to, json!({})));
+        done(&mut shell, "canvas.release", at(to, json!({})));
+        let now = shell.canvas().unwrap().page().clone();
+        let after = now.tables.reps.iter().find(|r| r.id == rep.id).unwrap();
+        assert_eq!(after.pos, rep.pos, "its symbol stayed");
+        let moved = *(now.texts.iter())
+            .find(|t| t.rep == rep.id && t.slot == text.slot)
+            .expect("the text still prints");
+        assert!(moved.at.x.0 > text.at.x.0 + 8 * MM, "the text moved");
+        if reference {
+            // A click on it still follows it.
+            done(&mut shell, "select.set", json!({"ids": []}));
+            let on = middle(&shell, &moved);
+            done(&mut shell, "canvas.press", at(on, json!({})));
+            done(&mut shell, "canvas.release", at(on, json!({})));
+            let shown = shell.selected_rep_texts().map(|(r, _)| r);
+            assert_ne!(shown, Some(rep.id), "followed, not selected");
+        }
+    }
     shell.shutdown();
 }

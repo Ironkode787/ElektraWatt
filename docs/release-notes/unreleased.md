@@ -206,7 +206,7 @@ change here.
 - behaviour-change: Terminal… lists the project's strips first and "New strip" last.
 - behaviour-change: A symbol drawn beside its insertion point, such as a silencer, stays at the pointer when it is turned or mirrored before it is placed.
 - behaviour-change: A circuit moved whole takes its junctions along and keeps its shape; the junctions stayed and the wires ran back to them.
-- behaviour-change: Every text beside a symbol (a rating, a function text) is dragged alone, as its tag is; the drag took the whole symbol.
+- behaviour-change: Every text beside a symbol (a rating, a function text, a cross-reference) is dragged alone, as its tag is; the drag took the whole symbol. A click on a cross-reference still follows it.
 - behaviour-change: After Enclosure… or Surface… shows a layout page the keys go to that page, and a letter no row of a list starts with is answered with how to use it on the page.
 - behaviour-change: The page list stays where it is when a row in view is clicked and when a panel opens or closes, so a double click opens the page under the pointer.
 - behaviour-change: The Join list stays where it opened, so its rows can be clicked; the floating symbol says "new device" until a device is chosen.

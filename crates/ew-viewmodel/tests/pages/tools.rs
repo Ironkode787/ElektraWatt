@@ -241,7 +241,8 @@ fn a_click_on_a_link_follows_it_and_the_selection_survives_tabs() {
     done(&mut shell, "tab.next", json!({}));
     done(&mut shell, "view.side_by_side", json!({}));
     assert_eq!(selected(&shell), sel);
-    // A press on a link that moves away is dropped: no follow, nothing selected.
+    // A press on a link that moves away drags its text, which this read-only project refuses: no follow, nothing
+    // selected.
     done(&mut shell, "view.side_by_side", json!({}));
     done(&mut shell, "page.goto", json!({"folio": "101"}));
     let folio = shell.current_folio().unwrap().to_owned();
@@ -251,10 +252,9 @@ fn a_click_on_a_link_follows_it_and_the_selection_survives_tabs() {
         "canvas.pointer",
         at((p.0 + 20_000_000, p.1), json!({})),
     );
-    done(
-        &mut shell,
-        "canvas.release",
-        at((p.0 + 20_000_000, p.1), json!({})),
+    assert_eq!(
+        common::refused(&mut shell, "canvas.release", at((p.0 + 20_000_000, p.1), json!({}))),
+        "reason-read-only"
     );
     assert_eq!(shell.current_folio(), Some(folio.as_str()));
     assert_eq!(selected(&shell), sel);
@@ -539,8 +539,8 @@ fn escape_cancels_every_shipped_tool_in_every_state() {
     let points = entity_points(shell.canvas().unwrap());
     let empty = empty_point(shell.canvas().unwrap());
     let link = ew_viewmodel::canvas::rect_centre(shell.canvas().unwrap().page().links[0].rect);
-    // Select: pressed on an entity, rubber-band from empty canvas, a press on a link.
-    for (press, state_word) in [(points[0].1, "pressed"), (empty, "rubber-band"), (link, "idle")] {
+    // Select: pressed on an entity, rubber-band from empty canvas, a press on a link's text.
+    for (press, state_word) in [(points[0].1, "pressed"), (empty, "rubber-band"), (link, "pressed")] {
         done(&mut shell, "canvas.press", at(press, json!({})));
         assert_eq!(shell.tool().state(), state_word);
         done(&mut shell, "ui.dismiss", json!({}));

@@ -248,7 +248,8 @@ struct TextPress {
 /// under the point of a symbol or an item that is not one of several selected (a drag at a tag moved its symbol, or
 /// the symbol under it, so the tag under the pointer wins over a symbol's body; a pin's label by its body too), and so
 /// every text that stands outside its symbol's body (a rating, a function text, a box's part number: dragged, it moved
-/// the whole symbol while the tag beside it moved alone); several selected move together.
+/// the whole symbol while the tag beside it moved alone; a cross-reference is one of them, and a click on it still
+/// follows it); several selected move together.
 pub(crate) fn text_under(cx: &ToolCx<'_>, at: (i64, i64)) -> Option<ew_api::output::SlotTextBox> {
     let reps = selected_reps(cx.selection, cx.page);
     let items: Vec<EntityRef> = super::selection_kinds(cx.selection, &cx.page.tables)
@@ -265,10 +266,6 @@ pub(crate) fn text_under(cx: &ToolCx<'_>, at: (i64, i64)) -> Option<ew_api::outp
         && let Some(t) = cx.page.texts.iter().rev().find(|t| t.rep == one.0 && under(t))
     {
         return Some(*t);
-    }
-    // A link under the point (a cross-reference) is followed by a click, as before.
-    if cx.link_at(at).is_some() {
-        return None;
     }
     // A symbol's tag (the text at its tag's anchor) and its pins' labels (`pin`); its other texts inside its body leave
     // a drag to the symbol.
