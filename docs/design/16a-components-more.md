@@ -156,7 +156,7 @@ palette. `color.surface.raised`, `elevation.1`, `radius.md`, `space.2` padding, 
 word in `type.small` `color.text.tertiary`; the active row has the hover overlay (as menus, §6.13, never the accent)
 and, when the candidates are canvas objects, its object shows the hover outline of §7.1 while it is active. It opens
 8 px from the pointer by the placement rule of §7.4 (the HUD and the statistics panel are obstacles) and never covers
-the pointer's 16-px box. Where choosing a row does more than its name says, one **note** line above the key chips, in
+the pointer's 16-px box; it stays where it opened while the pointer moves to its rows. Where choosing a row does more than its name says, one **note** line above the key chips, in
 `type.small` `color.text.secondary`, wrapping inside the list's width, says it before it runs (the join of a placed
 symbol: "-S2 and its part AUX-N become part of the device you choose."). A last line in `type.caption`
 `color.text.tertiary` shows the keys as key chips ("↑ ↓", "Enter", "Esc"). Keys: Up and Down (wrapping), Home, End, type-ahead on the name, Enter picks, Escape closes and leaves

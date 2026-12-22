@@ -258,7 +258,10 @@ pub(crate) fn tube_fields(
     let mut picked = false;
     let combo = crate::components::choice(
         ui,
-        egui::ComboBox::from_id_salt("tube-card-tube").selected_text(&card.tube),
+        // Its tick is set before the pick, so a click in the list leaves it open; a pick closes it.
+        egui::ComboBox::from_id_salt("tube-card-tube")
+            .selected_text(&card.tube)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
         |ui| {
             // The first tube of a project with no default: what the list asks, over its rows.
             if card.first {
@@ -276,6 +279,7 @@ pub(crate) fn tube_fields(
                 ui.end_row();
                 if row.clicked() {
                     picked = true;
+                    ui.close();
                     let mut params = serde_json::json!({ "tube": value });
                     if card.first && tick && value != "default" {
                         params["make_default"] = serde_json::json!(true);
@@ -312,6 +316,7 @@ pub(crate) fn tube_fields(
             );
             if new.clicked() {
                 picked = true;
+                ui.close();
                 events.push(crate::app::Event::Action(
                     "parts.new",
                     serde_json::json!({ "start": "tube" }),

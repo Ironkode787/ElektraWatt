@@ -73,7 +73,7 @@ fn devices(d: &mut Driver) -> Vec<String> {
 }
 
 /// Places the relay of the device browser's Relays (its coil, the part's main function) at `at`, then Escape.
-fn place_relay(d: &mut Driver, at: (i64, i64)) {
+pub(crate) fn place_relay(d: &mut Driver, at: (i64, i64)) {
     d.input(&click(d.find("Device").unwrap()));
     d.settle();
     d.input(&typed("relay"));

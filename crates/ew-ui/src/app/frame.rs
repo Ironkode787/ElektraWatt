@@ -687,7 +687,7 @@ impl App {
             events,
         );
         // The Place tool's Join chooser (doc 16a §6.22).
-        crate::chooser::show(ctx, &self.shell, self.page_pane, &mut self.chooser_typing, events);
+        crate::chooser::show(ctx, &self.shell, self.page_pane, &mut self.chooser, events);
         crate::junction::show(ctx, &self.shell, events);
         crate::text_popup::show(ctx, &self.shell, &mut self.text_buffer, events);
         // The EPLAN report's column mapping card.

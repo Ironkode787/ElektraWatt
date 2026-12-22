@@ -1791,7 +1791,8 @@ fn click_value(h: &mut Harness<'_, App>, label: &str) {
         .find(|n| n.accesskit_node().label().as_deref() == Some(label))
         .unwrap_or_else(|| panic!("the row {label}"))
         .rect();
-    let pos = egui::pos2(rect.right() - 60.0, rect.center().y);
+    // Left of the row's "…" button, which stands before a list's chevron.
+    let pos = egui::pos2(rect.right() - 90.0, rect.center().y);
     h.event(egui::Event::PointerMoved(pos));
     settle(h);
     for pressed in [true, false] {

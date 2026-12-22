@@ -647,7 +647,10 @@ fn form_fields(
                     });
                     w + t.space_2
                 });
+                // Its ID is its own, not its place in the form: a line that comes or goes above it (the line under Part)
+                // must not take the keys from it.
                 let mut line = TextEdit::singleline(&mut text)
+                    .id(egui::Id::unique(("form-text", form.action, &f.name)))
                     .desired_width(ui.available_width() - unit_width)
                     .min_size(egui::vec2(0.0, t.size_control));
                 // An empty field's value in grey: what the program takes while it is empty (Leakage allowance's 10).

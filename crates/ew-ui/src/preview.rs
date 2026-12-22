@@ -776,35 +776,17 @@ fn macro_values(ui: &mut Ui, m: &ew_viewmodel::properties::MacroInsert, events: 
                 )
                 .inner;
             let id = ui.scope_id().with(("macro-value", m.instance, &f.name));
-            let focused = ui.memory(|mem| mem.has_focus(id));
-            let mut text = if focused {
-                ui.data(|d| d.get_temp::<String>(id))
-                    .unwrap_or_else(|| f.value.clone())
-            } else {
-                f.value.clone()
-            };
-            let edit = ui
-                .add(
-                    egui::TextEdit::singleline(&mut text)
-                        .id(id)
-                        .hint_text(
-                            RichText::new(strings::render(&f.placeholder)).color(t.text_tertiary.color32()),
-                        )
-                        .desired_width(field_width)
-                        .min_size(egui::vec2(0.0, t.size_control)),
-                )
-                .labelled_by(label.id);
-            if edit.changed() {
-                ui.data_mut(|d| d.insert_temp(id, text.clone()));
-            }
-            if edit.lost_focus() {
-                ui.data_mut(|d| d.remove::<String>(id));
-                if text.trim() != f.value {
-                    events.push(Event::Action(
-                        "macros.value",
-                        serde_json::json!({ "name": f.name, "value": text.trim() }),
-                    ));
-                }
+            let (edit, left) = crate::components::text_when_left(ui, id, &f.value, |e| {
+                e.hint_text(RichText::new(strings::render(&f.placeholder)).color(t.text_tertiary.color32()))
+                    .desired_width(field_width)
+                    .min_size(egui::vec2(0.0, t.size_control))
+            });
+            edit.labelled_by(label.id);
+            if let Some(value) = left {
+                events.push(Event::Action(
+                    "macros.value",
+                    serde_json::json!({ "name": f.name, "value": value }),
+                ));
             }
         });
         if let Some(error) = f.reason() {

@@ -504,8 +504,8 @@ fn right(ui: &mut Ui, rows: &Rows<'_>, d: &DriveCard, events: &mut Vec<Event>) {
     }
 }
 
-/// A text field of the card setting `name`, `width` wide, named by `label`: it keeps what is typed while it has the
-/// focus and sends it when it loses the focus with another text ([`keys`] sends it on Enter and Ctrl+Enter).
+/// A text field of the card setting `name`, `width` wide, named by `label`: it keeps what is typed and sends it
+/// when it is left ([`crate::components::text_when_left`]; [`keys`] sends it on Enter and Ctrl+Enter).
 fn text_field(
     ui: &mut Ui,
     t: &Tokens,
@@ -515,32 +515,14 @@ fn text_field(
     label: egui::Id,
     events: &mut Vec<Event>,
 ) -> egui::Response {
-    let id = field_id(name);
-    let focused = ui.memory(|m| m.has_focus(id));
-    let mut text = if focused {
-        ui.data(|d| d.get_temp::<String>(id))
-            .unwrap_or_else(|| value.to_owned())
-    } else {
-        value.to_owned()
-    };
-    let edit = ui
-        .add(
-            egui::TextEdit::singleline(&mut text)
-                .id(id)
-                .desired_width(width.max(0.0))
-                .min_size(Vec2::new(0.0, t.size_control)),
-        )
-        .labelled_by(label);
-    if edit.changed() {
-        ui.data_mut(|d| d.insert_temp(id, text.clone()));
+    let (edit, left) = crate::components::text_when_left(ui, field_id(name), value, |e| {
+        e.desired_width(width.max(0.0))
+            .min_size(Vec2::new(0.0, t.size_control))
+    });
+    if let Some(text) = left {
+        events.push(set(name, Value::String(text)));
     }
-    if edit.lost_focus() {
-        ui.data_mut(|d| d.remove::<String>(id));
-        if text.trim() != value {
-            events.push(set(name, Value::String(text.trim().to_owned())));
-        }
-    }
-    edit
+    edit.labelled_by(label)
 }
 
 /// A picture tile of Speed, [`TILE`] with `word` under it: the chosen one with a 2-px `color.accent` border, one with a

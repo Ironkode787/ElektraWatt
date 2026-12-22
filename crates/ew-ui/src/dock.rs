@@ -26,6 +26,11 @@ use serde_json::json;
 
 use crate::app::Event;
 
+/// The id of a pane's contents, wherever the dock shows it.
+fn pane_id(pane: PaneKind) -> egui::Id {
+    egui::Id::unique(("ew-dock-pane", format!("{pane:?}")))
+}
+
 /// The key of what a bottom pane's list reported in the last frame.
 fn content_id(pane: PaneKind) -> egui::Id {
     egui::Id::unique(("ew-dock-content", format!("{pane:?}")))
@@ -988,7 +993,11 @@ impl egui_tiles::Behavior<PaneKind> for DockBehavior<'_> {
             Some(h) => self.header(ui, h).drag_started(),
             None => false,
         };
-        (self.pane_ui)(ui, *pane);
+        // The pane's own ids, not its tile's: the tiles are numbered anew when a dock opens or closes, and with the tile's
+        // ids every list of the other panes lost its place and every field its caret.
+        ui.scope_builder(egui::UiBuilder::new().scope_id(pane_id(*pane)), |ui| {
+            (self.pane_ui)(ui, *pane);
+        });
         if dragged {
             self.heading_drag = Some(tile_id);
             UiResponse::DragStarted

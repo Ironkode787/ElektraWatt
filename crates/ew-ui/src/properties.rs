@@ -681,7 +681,8 @@ impl PropertiesPane {
         // A row with an entry in its actions menu (a row action, Go to source, Mark not used) has the "…" button and the
         // right-click menu.
         let menu = !row.actions.is_empty() || !shell.row_menu(&row.key).is_empty();
-        let reserve = if menu {
+        // Its room is kept in every row with a chip too, so the chips stand in one column.
+        let reserve = if menu || show_chip {
             t.size_control_inline + t.space_1
         } else {
             0.0
@@ -1015,14 +1016,15 @@ impl PropertiesPane {
     fn value_and_actions(child: &mut Ui, shell: &ShellModel, p: &RowParts<'_>, events: &mut Vec<Event>) {
         let (t, row) = (p.t, p.row);
         // The value cell (doc 16a §6.8, the mockup's `.prow`: `96px 1fr`) takes the rest of the row up to its
-        // `space.4` padding. The row's "…" button sits over the cell's right end and only while it shows (the
-        // cursor row, hover, focus) does the cell's text and chip make room for it.
+        // `space.4` padding. The row's "…" button sits over the cell's right end, before a list's chevron, and is painted
+        // only while it shows (the cursor row, hover, focus); its room is kept always, so that no chevron and no chip
+        // moves under the pointer when the row is hovered, and in a row with a chip and no button too: one column.
         let actions_id = p.group_id.with("actions");
         let actions_on = p.menu
             && (p.selected
                 || child.rect_contains_pointer(p.rect)
                 || child.memory(|m| m.has_focus(actions_id)));
-        let reserve = if actions_on {
+        let reserve = if p.menu || p.show_chip {
             t.size_control_inline + t.space_1
         } else {
             0.0
@@ -1032,7 +1034,7 @@ impl PropertiesPane {
             if let (FieldType::Bool, true) = (row.ty.inner(), row.actions.contains(&RowAction::Edit)) {
                 Self::bool_cell(child, p, value_w, reserve, events)
             } else {
-                Self::value_cell(child, shell, p, value_w, reserve, events)
+                Self::value_cell(child, shell, p, value_w, (reserve, actions_on), events)
             };
         if p.menu {
             Self::actions_button(child, shell, p, value_rect, actions_id, actions_on, events);
@@ -1093,7 +1095,7 @@ impl PropertiesPane {
         shell: &ShellModel,
         p: &RowParts<'_>,
         value_w: f32,
-        reserve: f32,
+        (reserve, actions_on): (f32, bool),
         events: &mut Vec<Event>,
     ) -> egui::Rect {
         let (t, row, value, header, prose) = (p.t, p.row, p.value, p.header, p.prose);
@@ -1181,7 +1183,7 @@ impl PropertiesPane {
                 egui::StrokeKind::Inside,
             );
         }
-        let mut text_right = cell.right() - t.space_icon - reserve;
+        let mut text_right = cell.right() - t.space_icon;
         match chooser {
             Some(ValueChooser::List) => {
                 let icon = egui::Rect::from_min_size(
@@ -1195,23 +1197,25 @@ impl PropertiesPane {
                     t.text_secondary.color32(),
                     t.icon_stroke,
                 );
-                text_right = icon.left() - t.space_1;
+                text_right = icon.left() - t.space_1 - reserve;
             }
-            Some(ValueChooser::Picker) if reserve == 0.0 => {
+            Some(ValueChooser::Picker) => {
                 let icon = egui::Rect::from_min_size(
                     egui::pos2(text_right - t.icon_sm, line_y - t.icon_sm / 2.0),
                     Vec2::splat(t.icon_sm),
                 );
-                crate::command_bar::paint_icon(
-                    child,
-                    "dots",
-                    icon,
-                    t.text_secondary.color32(),
-                    t.icon_stroke,
-                );
-                text_right = icon.left() - t.space_1;
+                if !actions_on {
+                    crate::command_bar::paint_icon(
+                        child,
+                        "dots",
+                        icon,
+                        t.text_secondary.color32(),
+                        t.icon_stroke,
+                    );
+                }
+                text_right -= reserve.max(t.icon_sm + t.space_1);
             }
-            _ => {}
+            None => text_right -= reserve,
         }
         let mut on_chip = false;
         // The chip of an overridden or frozen value is a button that resets it (doc 16a §6.8): a Tab stop named by
@@ -1228,7 +1232,10 @@ impl PropertiesPane {
         if p.show_chip {
             // Under a wrapped prose value the chip stands on its own line at the cell's right end.
             let at = match prose {
-                Some(_) => egui::pos2(cell.right() - t.space_icon, cell.bottom() - t.size_chip / 2.0),
+                Some(_) => egui::pos2(
+                    cell.right() - t.space_icon - reserve,
+                    cell.bottom() - t.size_chip / 2.0,
+                ),
                 None => egui::pos2(text_right, line_y),
             };
             let chip_rect = crate::components::paint_provenance_chip(child, t, p.word, p.tone, at);
@@ -1425,7 +1432,7 @@ impl PropertiesPane {
         cell
     }
 
-    /// The actions menu: one "…" button over the value cell's right end, drawn on the cursor row, on hover and on
+    /// The actions menu: one "…" button over the value cell's right end (before the chevron of a list), drawn on the cursor row, on hover and on
     /// focus; a click opens its menu (or closes it), and an open menu is drawn under it.
     fn actions_button(
         child: &Ui,
@@ -1439,8 +1446,16 @@ impl PropertiesPane {
         let (t, row) = (p.t, p.row);
         let props = shell.property_grid();
         let id = actions_id;
+        // A list's chevron keeps the end of the cell: a click on it is a click on it, hovered or not.
+        let chevron = match ew_viewmodel::properties::value_chooser(row) {
+            Some(ValueChooser::List) if !p.header => t.space_icon + t.icon_sm + t.space_1,
+            _ => 0.0,
+        };
         let r = egui::Rect::from_min_size(
-            egui::pos2(value_rect.right() - t.size_control_inline, value_rect.top()),
+            egui::pos2(
+                value_rect.right() - chevron - t.size_control_inline,
+                value_rect.top(),
+            ),
             Vec2::splat(t.size_control_inline),
         );
         let name = strings::format(key!("props-row-menu"), &[p.label]);

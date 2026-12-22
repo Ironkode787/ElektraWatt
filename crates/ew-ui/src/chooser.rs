@@ -26,11 +26,13 @@ use crate::theme;
 /// How long typed characters stay one type-ahead text, seconds.
 const TYPE_AHEAD_S: f64 = 1.0;
 
-/// The type-ahead text the window keeps between frames.
+/// What the window keeps of the open chooser between frames: its type-ahead text and where it stands.
 #[derive(Default, Debug)]
-pub(crate) struct TypeAhead {
+pub(crate) struct ChooserState {
     text: String,
     at: f64,
+    /// The corner it opened at, beside the pointer: it stays there while the pointer moves onto its rows.
+    corner: Option<egui::Pos2>,
 }
 
 /// Paints the Join chooser when it is open, inside the page view `pane` above the HUD band; consumes its keys.
@@ -38,11 +40,11 @@ pub(crate) fn show(
     ctx: &egui::Context,
     shell: &ShellModel,
     pane: Option<Rect>,
-    typing: &mut TypeAhead,
+    state: &mut ChooserState,
     events: &mut Vec<Event>,
 ) {
     let Some(ch) = shell.chooser() else {
-        typing.text.clear();
+        *state = ChooserState::default();
         return;
     };
     let n = ch.rows.len();
@@ -76,12 +78,12 @@ pub(crate) fn show(
         }
     }
     if !typed.is_empty() {
-        if now - typing.at > TYPE_AHEAD_S {
-            typing.text.clear();
+        if now - state.at > TYPE_AHEAD_S {
+            state.text.clear();
         }
-        typing.text.push_str(&typed);
-        typing.at = now;
-        events.push(Event::Action("chooser.type", json!({ "text": typing.text })));
+        state.text.push_str(&typed);
+        state.at = now;
+        events.push(Event::Action("chooser.type", json!({ "text": state.text })));
     }
     if enter {
         events.push(Event::Action("chooser.choose", json!({})));
@@ -95,10 +97,11 @@ pub(crate) fn show(
     let rows = n.min(t.size_chooser_rows as usize);
     let max_height = t.size_row * rows as f32;
     // 8 px from the pointer's 16-px box (doc 16a §6.22), else the page view's centre.
-    let at = ctx
-        .pointer_latest_pos()
-        .filter(|p| bound.contains(*p))
-        .map_or(bound.center(), |p| p + vec2(16.0, 16.0));
+    let at = *state.corner.get_or_insert_with(|| {
+        ctx.pointer_latest_pos()
+            .filter(|p| bound.contains(*p))
+            .map_or(bound.center(), |p| p + vec2(16.0, 16.0))
+    });
     let list_id = Id::unique("join-chooser");
     // A click beside it closes it, as Escape does.
     crate::components::overlay_backdrop(ctx, list_id, false, events);

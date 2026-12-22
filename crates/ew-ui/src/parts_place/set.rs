@@ -270,22 +270,12 @@ fn columns(ui: &mut Ui, map: &ew_viewmodel::shell::parts_map::PartsMap, events: 
             strings::text(key!("parts-set-saved-as-label")),
         ));
         let id = egui::Id::unique("parts-set-source");
-        let focused = ui.memory(|m| m.has_focus(id.with("edit")));
-        let mut text = if focused {
-            ui.data(|d| d.get_temp::<String>(id))
-                .unwrap_or_else(|| map.source.clone())
-        } else {
-            map.source.clone()
-        };
-        let r = ui.add(
-            egui::TextEdit::singleline(&mut text)
-                .id(id.with("edit"))
-                .desired_width(t.size_dialog_label * 1.5),
-        );
-        r.clone().labelled_by(label.id);
-        ui.data_mut(|d| d.insert_temp(id, text.clone()));
-        if r.lost_focus() && text.trim() != map.source {
-            events.push(Event::Action("parts.map", json!({ "source": text.trim() })));
+        let (r, left) = components::text_when_left(ui, id.with("edit"), &map.source, |e| {
+            e.desired_width(t.size_dialog_label * 1.5)
+        });
+        r.labelled_by(label.id);
+        if let Some(source) = left {
+            events.push(Event::Action("parts.map", json!({ "source": source })));
         }
         if map.saved {
             components::caption_badge(ui, strings::text(key!("parts-map-saved")));

@@ -2234,6 +2234,33 @@ pub(crate) fn committed_text(
     commit
 }
 
+/// A text field that keeps what is typed and gives it once, trimmed, when the field is left with another text than
+/// `value`: by Enter, Tab or a click anywhere. `edit` gives the field its width and its look. A click elsewhere has taken
+/// the focus before the field is drawn, so what was typed is read whether the field still has the focus or not. Left with
+/// Escape it gives nothing.
+pub(crate) fn text_when_left(
+    ui: &mut Ui,
+    id: egui::Id,
+    value: &str,
+    edit: impl FnOnce(egui::TextEdit<'_>) -> egui::TextEdit<'_>,
+) -> (Response, Option<String>) {
+    let mut text = ui
+        .data(|d| d.get_temp::<String>(id))
+        .unwrap_or_else(|| value.to_owned());
+    let response = ui.add(edit(egui::TextEdit::singleline(&mut text).id(id)));
+    if response.changed() {
+        ui.data_mut(|d| d.insert_temp(id, text.clone()));
+    }
+    if response.has_focus() {
+        return (response, None);
+    }
+    ui.data_mut(|d| d.remove::<String>(id));
+    let left = response.lost_focus() && !ui.input(|i| i.key_pressed(egui::Key::Escape));
+    let text = text.trim();
+    let sent = (left && text != value).then(|| text.to_owned());
+    (response, sent)
+}
+
 /// Whether the field that lost the focus this frame lost it to Escape, which then is the field's and goes no further
 /// (doc 16a §6.8: Escape cancels).
 pub(crate) fn cancelled(ui: &Ui) -> bool {

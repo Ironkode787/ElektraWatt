@@ -273,8 +273,8 @@ pub struct App {
     /// The keymap the bindings were built for: the preset and the user keymap's version.
     bindings_for: (ew_viewmodel::keymap::Preset, u64),
     title: String,
-    /// The Join chooser's type-ahead text.
-    chooser_typing: crate::chooser::TypeAhead,
+    /// The Join chooser's type-ahead text and its place.
+    chooser: crate::chooser::ChooserState,
     /// The file dialog that is open off the window's thread, with the request it answers.
     pending_pick: Option<(PromptRequest, Receiver<Pick>)>,
     /// The prints running off the window's thread, each with the receiver of its end.
@@ -390,7 +390,7 @@ impl App {
             bindings: Vec::new(),
             bindings_for: (ew_viewmodel::keymap::Preset::Ew, u64::MAX),
             title: String::new(),
-            chooser_typing: crate::chooser::TypeAhead::default(),
+            chooser: crate::chooser::ChooserState::default(),
             pending_pick: None,
             pending_prints: Vec::new(),
             applied_scale: None,

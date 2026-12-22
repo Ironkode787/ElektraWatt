@@ -46,7 +46,17 @@ pub(crate) fn menu_config(t: &crate::theme::Tokens) -> egui::containers::menu::M
 pub(crate) fn row_context_menu(response: &egui::Response, add: impl FnOnce(&mut Ui)) {
     let popup = egui::Popup::context_menu(response);
     let row = response.interact_rect;
-    let x = egui::Popup::position_of_id(&response.ctx, popup.get_id()).map_or(row.left(), |p| p.x);
+    // The menu's own anchor hides the pointer's place from egui, so it is kept here from the click that opens it.
+    let place = popup.get_id().with("opened-at");
+    if response.secondary_clicked()
+        && let Some(p) = response.interact_pointer_pos()
+    {
+        response.ctx.data_mut(|d| d.insert_temp(place, p.x));
+    }
+    let x = response
+        .ctx
+        .data(|d| d.get_temp::<f32>(place))
+        .unwrap_or(row.left());
     let anchor = egui::Rect::from_x_y_ranges(x..=x, row.y_range());
     popup
         .anchor(anchor)

@@ -762,7 +762,9 @@ impl Area<State> {
         if !matches!(self.dialog, Some(crate::shell::Dialog::Form(_))) {
             return;
         }
-        self.tools.terminal_part_note = None;
+        if matches!(changed, "kind" | "levels" | "part") {
+            self.tools.terminal_part_note = None;
+        }
         // A part chosen says how many levels a terminal of it has; without one, Levels offers one or two again.
         if changed == "part"
             && let Some(crate::shell::Dialog::Form(form)) = &mut self.dialog

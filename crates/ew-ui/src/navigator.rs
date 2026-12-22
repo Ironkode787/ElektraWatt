@@ -132,13 +132,11 @@ pub struct NavigatorPane {
     typed: (String, f64),
     /// How many rows the last frame painted (tests: the virtualisation).
     painted: usize,
-    /// The rows the last frame painted: a cursor inside them is not scrolled to (a click does not move the list).
-    view: std::ops::Range<usize>,
+    /// The row the pointer pressed last, until the cursor moves: a click on a row never moves the list, although the row
+    /// is cut at its edge (the second click of a double click would hit another row).
+    pressed: Option<String>,
     /// The list's height on the last frame (a shorter list scrolls its cursor back into view).
     list_height: f32,
-    /// The list's scroll area as last shown, and whether it came new (a dock change rebuilt the pane's ids,
-    /// so the area starts at the top again): the cursor is then scrolled into view as if it had moved.
-    scroll_area: (Option<egui::Id>, bool),
     /// Table mode's widget state.
     table: crate::nav_table::TableUi,
 }
@@ -165,9 +163,8 @@ impl NavigatorPane {
             rebuilds: 0,
             typed: (String::new(), f64::NEG_INFINITY),
             painted: 0,
-            view: 0..0,
+            pressed: None,
             list_height: 0.0,
-            scroll_area: (None, false),
             table: crate::nav_table::TableUi::default(),
         }
     }
@@ -560,7 +557,6 @@ impl NavigatorPane {
             self.painted = self.table.painted;
             // Table mode without rows says why, as the tree does (doc 16a §6.17, CP5).
             if !has_rows {
-                self.view = 0..0;
                 self.empty_state(ui, shell, false, events);
                 // No grid drew the ring: the list's own node shows where the keyboard is.
                 crate::focus::pane(ui, shell, Focus::Navigator(self.kind), &list);
@@ -576,25 +572,20 @@ impl NavigatorPane {
             };
             if built {
                 self.painted = 0;
-                self.view = 0..0;
                 self.empty_state(ui, shell, pages, events);
             }
             return list_rect;
         }
-        // The cursor is scrolled into view when it moved to a row outside the rows on show (the first and last ones may
-        // be cut).
-        let fits = (list_rect.height().max(0.0) / row_height(ui.ctx())).floor() as usize;
-        let shown_end = self.view.end.min(self.view.start + fits);
-        let inside = |i: usize| self.view.start < i && i + 1 < shown_end;
         // A list that got shorter (a dock or the window made smaller) scrolls its cursor back into view, in every navigator.
         let shrunk = list_rect.height() + 0.5 < self.list_height;
         self.list_height = list_rect.height();
-        let scroll_to = cursor
-            .filter(|c| self.scrolled_to.as_deref() != Some(*c) || shrunk || self.scroll_area.1)
-            .and_then(|c| visible.iter().position(|r| r.key == c))
-            .filter(|i| !inside(*i));
+        let moved = self.scrolled_to.as_deref() != cursor;
         self.scrolled_to = cursor.map(str::to_owned);
-        self.scroll_area.1 = false;
+        let pressed = moved.then(|| self.pressed.take()).flatten();
+        // The cursor is scrolled into view by the least way when it moved, never where the pointer moved it.
+        let scroll_to = cursor
+            .filter(|c| shrunk || (moved && pressed.as_deref() != Some(*c)))
+            .and_then(|c| visible.iter().position(|r| r.key == c));
         let row = row_height(ui.ctx());
         // A list with more rows than room ends on a whole row, so its last row is never cut mid-glyph.
         let room = list_rect.height().max(0.0);
@@ -615,28 +606,25 @@ impl NavigatorPane {
         // The row whose label F2 is renaming.
         let renaming = shell.nav_rename().filter(|r| r.kind == kind).cloned();
         let mut painted = 0;
-        let mut view = 0..0;
+        let press = ui.input(|i| {
+            let at = i.pointer.interact_pos()?;
+            (i.pointer.any_pressed() && list_rect.contains(at)).then_some(at.y)
+        });
+        let mut under_press = None;
         // The rows are made in a scope whose AccessKit parent is the list, so they are the Tree's items.
         ui.scope_builder(egui::UiBuilder::new().accessibility_parent(list_id), |ui| {
             // Rows of `size.row`, edge to edge (doc 16a §6.6): the row's widgets take the row's height, no gap.
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.spacing_mut().interact_size.y = row;
-            let shown = area.show_rows(ui, row, visible.len(), |ui, range| {
+            area.show_rows(ui, row, visible.len(), |ui, range| {
                 if let Some(i) = scroll_to {
                     let first = ui.max_rect().top() - range.start as f32 * row;
-                    let lead = 2.min(fits.saturating_sub(1)) as f32;
-                    let top = first + (i as f32 - lead).max(0.0) * row;
                     let target = egui::Rect::from_min_size(
-                        egui::pos2(ui.max_rect().left(), top),
+                        egui::pos2(ui.max_rect().left(), first + i as f32 * row),
                         egui::vec2(1.0, row),
                     );
-                    ui.scroll_to_rect_animation(
-                        target,
-                        Some(egui::Align::TOP),
-                        egui::style::ScrollAnimation::none(),
-                    );
+                    ui.scroll_to_rect_animation(target, None, egui::style::ScrollAnimation::none());
                 }
-                view = range.clone();
                 let tree = Tree {
                     cursor,
                     visible,
@@ -644,6 +632,10 @@ impl NavigatorPane {
                 };
                 for row in &visible[range] {
                     painted += 1;
+                    let top = ui.cursor().top();
+                    if press.is_some_and(|y| (top..top + ui.spacing().interact_size.y).contains(&y)) {
+                        under_press = Some(row.key.clone());
+                    }
                     if let Some(r) = renaming.as_ref().filter(|r| r.key == row.key) {
                         let error = shell.nav_rename_error();
                         rename_ui(ui, kind, row, &r.text, error.is_some(), events);
@@ -656,16 +648,11 @@ impl NavigatorPane {
                     row_ui(ui, kind, pages, row, &tree, events);
                 }
             });
-            if self.scroll_area.0 != Some(shown.id) {
-                // A new area (the pane's ids changed): scroll to the cursor on the next frame.
-                self.scroll_area = (Some(shown.id), self.scroll_area.0.is_some());
-                if self.scroll_area.1 {
-                    ui.ctx().request_repaint();
-                }
-            }
         });
         self.painted = painted;
-        self.view = view;
+        if press.is_some() {
+            self.pressed = under_press;
+        }
         list_rect
     }
 

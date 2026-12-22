@@ -198,7 +198,8 @@ place:** a click or Enter on an editable value turns it into its editor; Enter c
 value shows no editor and its reason as tooltip (a cut one its whole text first, the reason under it), and a click on
 it moves the row cursor there, so what is typed next is refused with that reason. There are no "edit" buttons. The
 row's actions (Reset to computed, Freeze, Why this value?) are in its context menu and in a "…" icon button that
-appears on hover and focus. Two rows never share a label: the field catalogue gives each a distinct name.
+appears on hover and focus, left of a list's chevron; its room is kept always, in a row with a chip and no button too, so
+nothing in the row moves when the pointer reaches it, and the chips not before a chevron stand in one column. Two rows never share a label: the field catalogue gives each a distinct name.
 
 No chip says "part": the model has no part source of its own for a property value. A row of another trade is not
 listed (an empty strip, terminal, cable or assembly aspect, an empty bus port or interruption point, an empty
