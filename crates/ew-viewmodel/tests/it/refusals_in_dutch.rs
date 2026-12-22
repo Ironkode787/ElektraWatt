@@ -131,13 +131,13 @@ fn a_route_off_its_junction_is_refused_with_the_aftakking() {
     assert!(strings::set_locale("nl"));
     assert_eq!(
         refused(&mut shell, "connection.route", route.clone()),
-        "het einde van de draad op x 76.7, y 68.8 mm op pagina 102 sluit niet aan op de aftakking op x 76.7, y \
-         71.4 mm; laat de draad op de aftakking eindigen"
+        "het einde van de draad op x 85.5, y 77.6 mm op pagina 102 sluit niet aan op de aftakking op x 85.5, y \
+         80.2 mm; laat de draad op de aftakking eindigen"
     );
     assert!(strings::set_locale("en"));
     assert_eq!(
         refused(&mut shell, "connection.route", route),
-        "the wire's end at x 76.7, y 68.8 mm on page 102 does not meet the junction at x 76.7, y 71.4 mm; end the \
+        "the wire's end at x 85.5, y 77.6 mm on page 102 does not meet the junction at x 85.5, y 80.2 mm; end the \
          wire at its junction"
     );
     shell.shutdown();

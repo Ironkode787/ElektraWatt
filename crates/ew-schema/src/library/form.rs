@@ -157,6 +157,20 @@ pub struct SheetTransform {
     pub extra: Extra,
 }
 
+impl SheetTransform {
+    /// The page point `p` on the sheet: `offset + round(p × scale_ppb / 10⁹)` per coordinate, ties toward zero.
+    pub fn on_sheet(&self, p: Pt2) -> Pt2 {
+        let along = |v: Nm, offset: Nm| {
+            let scaled = i128::from(v.0) * i128::from(self.scale_ppb);
+            let v = ew_units::arith::div_round_ties_toward_zero(scaled, 1_000_000_000);
+            Nm(offset
+                .0
+                .saturating_add(i64::try_from(v).unwrap_or(if v < 0 { i64::MIN } else { i64::MAX })))
+        };
+        Pt2::new(along(p.x, self.offset.x), along(p.y, self.offset.y))
+    }
+}
+
 /// The column and row grid of a frame (doc 03 §6).
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct FrameGrid {

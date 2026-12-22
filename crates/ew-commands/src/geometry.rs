@@ -1042,7 +1042,7 @@ pub fn require_on_grid(tx: &TxBuilder<'_>, page: Id<Page>, pos: Pt2, field: &str
         return tx.reject(text!(
             "refusal-geometry-out-of-range",
             what_of(field),
-            crate::words::position(pos)
+            crate::words::position(tx, page, pos)
         ));
     }
     if point_on_grid(grid, pos) {
@@ -1151,7 +1151,10 @@ pub fn require_route(
                 continue;
             };
             if v != at {
-                let (here, there) = (crate::words::position(v), crate::words::position(at));
+                let (here, there) = (
+                    crate::words::position(tx, page, v),
+                    crate::words::position(tx, page, at),
+                );
                 let junction = text!("refusal-geometry-junction");
                 let miss = if here == there {
                     text!("refusal-geometry-misses", junction)
@@ -1189,7 +1192,10 @@ pub fn require_route(
                     crate::normalise::channel_instantiation::cp_words(tx, *function, *idx)
                 )
             };
-            let (at, cp_at) = (crate::words::position(v), crate::words::position(cp));
+            let (at, cp_at) = (
+                crate::words::position(tx, page, v),
+                crate::words::position(tx, page, cp),
+            );
             // two positions that print alike in mm are told apart by the gap, not by the same words twice
             let miss = if at == cp_at {
                 text!("refusal-geometry-misses", pin)
@@ -1225,10 +1231,10 @@ pub fn require_route(
         Some(RouteDefect::Overlap(i, j)) => tx.reject(text!(
             "refusal-geometry-overlap",
             crate::words::page(tx, page),
-            crate::words::position(route[j]),
-            crate::words::position(route[j + 1]),
-            crate::words::position(route[i]),
-            crate::words::position(route[i + 1])
+            crate::words::position(tx, page, route[j]),
+            crate::words::position(tx, page, route[j + 1]),
+            crate::words::position(tx, page, route[i]),
+            crate::words::position(tx, page, route[i + 1])
         )),
     }
 }

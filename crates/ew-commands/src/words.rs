@@ -311,8 +311,19 @@ pub fn comma_joined(items: Vec<Text>) -> Option<Text> {
     Some(rest.fold(last, |tail, item| text!("refusal-words-list-comma", item, tail)))
 }
 
-/// A point of a page by its position and page ("x 120, y 45.5 mm on page 3").
+/// The point `p` of a page where its frame prints it: the millimetres of the sheet, which the status bar shows under
+/// the pointer (the frame of a QElectroTech page prints it scaled and set in from the paper's edge).
+fn on_sheet(tx: &TxBuilder<'_>, page: ew_ids::Id<Page>, p: ew_units::Pt2) -> ew_units::Pt2 {
+    tx.get::<Page>(page)
+        .and_then(|page| crate::numbering::frame_form(tx, &page))
+        .and_then(|form| tx.get::<ew_schema::LibCopy<ew_schema::FormDef>>(form))
+        .and_then(|form| form.item.page_to_sheet.as_ref().map(|t| t.on_sheet(p)))
+        .unwrap_or(p)
+}
+
+/// A point of a page by its position on the sheet and its page ("x 120, y 45.5 mm on page 3").
 pub(crate) fn point(tx: &TxBuilder<'_>, page_id: ew_ids::Id<Page>, p: ew_units::Pt2) -> Text {
+    let p = on_sheet(tx, page_id, p);
     text!(
         "refusal-words-point",
         ew_derive::mm_tenth_float(p.x),
@@ -349,8 +360,9 @@ pub(crate) fn interruption_point(tx: &TxBuilder<'_>, id: ew_ids::Id<Function>) -
     }
 }
 
-/// A position of a page without the page ("x 120, y 45.5 mm").
-pub(crate) fn position(p: ew_units::Pt2) -> Text {
+/// A position of `page` on the sheet, without the page ("x 120, y 45.5 mm").
+pub(crate) fn position(tx: &TxBuilder<'_>, page: ew_ids::Id<Page>, p: ew_units::Pt2) -> Text {
+    let p = on_sheet(tx, page, p);
     text!(
         "refusal-words-position",
         ew_derive::mm_tenth_float(p.x),

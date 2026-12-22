@@ -197,3 +197,4 @@ change here.
 - behaviour-change: a door or another face as tall as its sheet stands inside the frame with its caption; its top edge lay on the column band. A page made before takes the new place with Fit the layout to the sheet.
 - behaviour-change: a location contains the locations below it: the door at `+CAB+DOOR` is in the cabinet +CAB, so its wires and tubes are cut in the shop, routed and counted, its devices are asked a place in the layout and no location change is named; a location below another that has a layout of its own is a cabinet by itself.
 - Move to page: a structure box on the page a symbol goes to is a fence. A device lands in a box only where its own location is the box's, and the preview names every device whose location the move changes.
+- behaviour-change: A refusal that names a point of a page gives the millimetres the status bar shows there (on the frame of a QElectroTech page it named another point).
