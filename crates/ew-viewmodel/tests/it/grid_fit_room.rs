@@ -40,12 +40,21 @@ fn the_sample_pages_changed_to_4_mm_route_every_wire() {
     shell.shutdown();
     let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("the saved copy");
     let layout = session.layout_report(Some("104")).expect("104's layout");
-    // -201B1's BU wire aside: Change and fit runs it up along its own symbol.
-    let through: Vec<&str> = layout[0]
+    // Two aside, each with the text it runs through: Change and fit runs -201B1's BU wire up along its own symbol; and
+    // the wires of -104W3 stand more than two steps apart on this grid, so its mark is set on its BN wire alone
+    // (docs/design/06a-routing.md §3.10), between the terminal and the sensor, where its tag has no clear place.
+    let through: Vec<(&str, &str)> = layout[0]
         .through_texts
         .iter()
-        .map(|t| t.connection.as_str())
-        .filter(|c| *c != "-201B1:BU → -X1041:5/b")
+        .map(|t| (t.connection.as_str(), t.symbol.as_str()))
+        .filter(|(wire, text)| {
+            !(*wire == "-201B1:BU → -X1041:5/b" && *text == "+FLD-201B1"
+                || *wire == "-X1041:6/b → -201B2:BN" && text.contains("0.25 BN BU"))
+        })
         .collect();
-    assert_eq!(through, Vec::<&str>::new(), "no wire through a text on 104");
+    assert_eq!(
+        through,
+        Vec::<(&str, &str)>::new(),
+        "no wire through a text on 104"
+    );
 }
