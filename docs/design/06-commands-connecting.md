@@ -263,12 +263,13 @@ installed library's symbol by its key as well as by its address, before its firs
     path nearest to its moved end (the moved pin's old place, unless a pin or a junction stands there), the wire
     shortened to it. **The target point** stands on the new page at the moved pin, joined to it by a wire of length
     zero that takes the old wire's kind and its values.
-  - **A wire with one junction:** the junction stays with the larger part. It stays where it is when at least as
-    many of its wires end at symbols that stay as at moved ones, and each wire from it to a moved pin becomes a pair
+  - **A wire with junctions:** a junction stays with the larger part. It stays where it is when at least as
+    many of its wires end at what stays as at what moves, and each wire from it to a moved pin becomes a pair
     as above; else it moves to the new page with the moved symbols and the wires between them, and each wire from it
-    to a symbol that stays becomes a pair, the target point at the junction.
-  - **Refused**, in words and with nothing written: a wire whose junction is joined to another junction (two
-    junctions or more: move such a net by hand), and a wire whose old path has no free grid point left.
+    to what stays becomes a pair, the target point at the junction. A net of several junctions is settled junction by
+    junction from the moved symbols, one that moves counting as moved for its neighbours: a supply line that runs on
+    past the moved symbols stays whole on its page.
+  - **Refused**, in words and with nothing written: a wire whose old path has no free grid point left.
   Page-less connections (bridges) stay as they are. **Cut and paste** is a move of the devices and follows §3.6: the
   devices the cut left unplaced come back as themselves, and the wires the cut took to outside the selection are not
   pasted.

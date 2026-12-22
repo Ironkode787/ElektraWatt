@@ -3,8 +3,8 @@
 
 //! `rep.move` to another page with `keep` (doc 06 §3.4): a wire whose other end stays behind is kept as a pair of
 //! interruption points, the source where the wire left the page left, the target at the moved pin; a junction stays
-//! with the larger part; a pair's name taken goes on in its series; a junction joined to another, and a wire with no
-//! free grid point on its path, are refused in words; one undo step.
+//! with the larger part, in a net of several junctions too; a pair's name taken goes on in its series; a wire with no
+//! free grid point on its path is refused in words; one undo step.
 // A reader of ew-model's raw API (ADR-0001 amendment 2): the workspace clippy.toml guard does not apply here.
 #![allow(clippy::disallowed_methods)]
 
@@ -323,9 +323,11 @@ fn a_junction_goes_with_the_moved_symbols_when_they_are_more() {
     assert!(!junction.sequence.contains(&id(0x4a3)));
 }
 
-/// A wire through two junctions is refused in words, and nothing is written.
+/// A net of several junctions is settled junction by junction: a line that runs on past the moved symbols stays whole
+/// (a pair for each moved symbol), a junction most of whose wires go goes with them (the wire on to the next junction
+/// is the pair), and a net that goes whole is not cut.
 #[test]
-fn a_net_with_two_junctions_is_refused_in_words() {
+fn a_net_with_two_junctions_is_cut_where_it_parts() {
     let (j1, j2) = (pt(5 * G, 4 * G), pt(5 * G, 8 * G));
     let wires = [
         (0x4a1, cp(FNS[0], 0), at_junction(J1), vec![at(0), j1]),
@@ -334,17 +336,40 @@ fn a_net_with_two_junctions_is_refused_in_words() {
         (0x4a4, at_junction(J2), cp(FNS[2], 0), vec![j2, at(2)]),
         (0x4a5, at_junction(J2), cp(FNS[3], 0), vec![j2, at(3)]),
     ];
-    let mut e = engine(model(
-        &wires,
-        &[
-            (J1, j1, vec![0x4a1, 0x4a2, 0x4a3]),
-            (J2, j2, vec![0x4a3, 0x4a4, 0x4a5]),
-        ],
-    ));
-    let rev = e.model().rev();
-    let why = reason(e.execute(&move_to_101(&[0])));
-    assert!(why.contains("runs through more than one junction"), "{why}");
-    assert_eq!(e.model().rev(), rev, "nothing is written");
+    // Moves `which`: the page of each junction, the sources' places, the wires that are on page 101 as they were.
+    let moved = |which: &[usize]| {
+        let mut e = engine(model(
+            &wires,
+            &[
+                (J1, j1, vec![0x4a1, 0x4a2, 0x4a3]),
+                (J2, j2, vec![0x4a3, 0x4a4, 0x4a5]),
+            ],
+        ));
+        e.execute(&move_to_101(which)).expect("the move");
+        let mut sources: Vec<Pt2> = (ips(&e).into_iter())
+            .filter(|(_, d, page, _)| *d == IpDirection::Source && *page == PAGE_102)
+            .map(|(_, _, _, at)| at)
+            .collect();
+        sources.sort();
+        let went: Vec<u128> = [0x4a1, 0x4a2, 0x4a3, 0x4a4, 0x4a5]
+            .into_iter()
+            .filter(|w| row::<Connection>(&e, id(*w)).page == Some(PAGE_101))
+            .collect();
+        let pages = [J1, J2].map(|j| row::<Junction>(&e, j).page);
+        (pages, sources, went)
+    };
+    assert_eq!(moved(&[0]), ([PAGE_102; 2], vec![at(0)], vec![]));
+    let mut both = vec![at(0), at(2)];
+    both.sort();
+    assert_eq!(moved(&[0, 2]), ([PAGE_102; 2], both, vec![]));
+    assert_eq!(
+        moved(&[0, 1]),
+        ([PAGE_101, PAGE_102], vec![j1], vec![0x4a1, 0x4a2])
+    );
+    assert_eq!(
+        moved(&[0, 1, 2, 3]),
+        ([PAGE_101; 2], vec![], vec![0x4a1, 0x4a2, 0x4a3, 0x4a4, 0x4a5])
+    );
 }
 
 /// The interruption point's symbol and FnDef copies `keep` brings are embedded only when the move cuts a wire: a move

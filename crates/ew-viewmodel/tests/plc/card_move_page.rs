@@ -161,21 +161,24 @@ fn points_on(s: &mut ShellModel, folio: &str) -> usize {
     page.tables.reps.iter().filter(|r| r.ip.is_some()).count()
 }
 
-/// A wired card's Move to page takes the move of the selected symbols: on the sample's PLC page its supply wire runs
-/// through a chain of junctions, which the move refuses in words naming the wire, and the card stays.
+/// A wired card's Move to page takes the move of the selected symbols: on the sample's PLC page its wires run to lines
+/// of several junctions, which stay whole; the preview lists a pair for each wire, and Apply puts the same card there.
 #[test]
-fn a_card_whose_wire_runs_through_two_junctions_is_refused_in_words_and_stays() {
+fn a_card_whose_wire_runs_through_two_junctions_moves_with_a_pair_for_it() {
     let tmp = Tmp::new("card-move-page-wired");
     let mut s = tmp.sample_in(Mode::Headless, true, "104");
     done(&mut s, "plc.rack_editor", json!({"station": "tag:-104A1"}));
     done(&mut s, "plc.rack_select", json!({"slot": 1}));
     let before = slot_one(&s);
-    let out = s.dispatch("plc.module_move", &json!({"folio": "103"}));
-    assert!(
-        matches!(&out, Outcome::Failed { message } if message.contains("runs through more than one junction")),
-        "refused in words: {out:?}"
-    );
-    assert_eq!(slot_one(&s), before, "the card stays where it was");
+    done(&mut s, "plc.module_move", json!({"folio": "103"}));
+    assert!(!pairs(&s).is_empty(), "its wires are kept as pairs");
+    assert_eq!(slot_one(&s), before, "nothing moves before Apply");
+    done(&mut s, "preview.apply", json!({}));
+    done(&mut s, "plc.rack_editor", json!({"station": "tag:-104A1"}));
+    done(&mut s, "plc.rack_select", json!({"slot": 1}));
+    let after = slot_one(&s);
+    assert_eq!((&after.0, &after.2), (&before.0, &before.2), "the same card");
+    assert_eq!(after.1.as_deref(), Some("103"));
     s.shutdown();
 }
 

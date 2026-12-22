@@ -724,7 +724,7 @@ fn zero() -> Pt2 {
 /// connection whose both ends move to the new page. With `keep` each wire whose other end stays behind is kept as a
 /// pair of interruption points (`move_keep`, doc 06 §3.4: a junction stays with the larger part, the wires between a
 /// junction that moves and the moved symbols move with it), each pair named in a notice; refused in words: a
-/// junction joined to another, a wire whose old path has no free grid point. Without `keep` such a wire is refused,
+/// wire whose old path has no free grid point. Without `keep` such a wire is refused,
 /// named. Online numbering
 /// renumbers a main representation's device whose page-based tag collides on the new page (FR-NUM-029). A wire
 /// marker on the old page lets go of the connections that leave it, and a marker left empty is removed (the

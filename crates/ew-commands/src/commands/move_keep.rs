@@ -6,7 +6,7 @@
 //! which junctions go with the moved symbols, before anything is written; [`cut`] makes one pair once the symbols
 //! and the junctions have moved.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
 use ew_mltext::Ident;
@@ -58,9 +58,6 @@ impl Cut {
     }
 }
 
-/// A wire at a junction and its far end.
-type Far = (Id<Connection>, Endpoint);
-
 /// What a cross-page move with `keep` does to the wires that cross: the wires it cuts and the junctions that go to the
 /// new page.
 #[derive(Default)]
@@ -79,71 +76,76 @@ impl Plan {
 }
 
 /// The plan of a move of the symbols drawing the CPs `moved` says (true for a CP a moved symbol draws), from the
-/// wires `crossing` (one end at a moved CP, the other not, on the page left):
-/// a wire between a moved CP and a CP that stays is cut; a junction stays with the larger part (at least as many of its
-/// wires at CPs that stay as at moved ones: it stays, and each wire from it to a moved CP is cut; else it moves, and each
-/// wire from it to a CP that stays is cut). Refused in words: a junction joined to another junction.
+/// wires `crossing` (one end at a moved CP, the other not, on the page left). Every wire between what moves and what
+/// stays is cut. A junction stays with the larger part: it moves when more of its wires end at what moves (a moved CP,
+/// a junction that moves) than at what stays. A net with several junctions is settled junction by junction from its
+/// moved ends, so that a line which runs on past the moved symbols (a supply along the page) stays whole where it is.
 pub(super) fn plan(
     tx: &TxBuilder<'_>,
     crossing: &[Id<Connection>],
     moved: &dyn Fn(&Endpoint) -> bool,
 ) -> Result<Plan, CmdError> {
-    let mut plan = Plan::default();
-    let mut junctions: BTreeSet<Id<Junction>> = BTreeSet::new();
+    let mut cut: BTreeSet<Id<Connection>> = crossing.iter().copied().collect();
+    // The junctions the moved symbols' wires reach, one through another, each with its wires on its page by their far
+    // ends.
+    let mut reached: BTreeMap<Id<Junction>, Vec<Endpoint>> = BTreeMap::new();
+    let mut next: Vec<Id<Junction>> = Vec::new();
     for &cid in crossing {
         let c = tx.require::<Connection>(cid)?;
-        let (stay, moving) = if moved(&c.a) { (&c.b, &c.a) } else { (&c.a, &c.b) };
-        match stay {
-            Endpoint::Junction(j) => {
-                junctions.insert(*j);
-            }
-            _ => plan.cuts.push(Cut {
-                connection: cid,
-                stay: stay.clone(),
-                moving: moving.clone(),
-            }),
-        }
+        next.extend([&c.a, &c.b].into_iter().filter_map(junction_of));
     }
-    for j in junctions {
+    while let Some(j) = next.pop() {
+        if reached.contains_key(&j) {
+            continue;
+        }
         let page = tx.require::<Junction>(j)?.page;
-        let wires = tx.connections_at(EndpointKey::Junction(j));
-        // The junction's wires to CPs that stay and to moved CPs, each with its far end.
-        let (mut stays, mut moves): (Vec<Far>, Vec<Far>) = Default::default();
-        for cid in &wires {
-            let c = tx.require::<Connection>(*cid)?;
+        let mut far = Vec::new();
+        for cid in tx.connections_at(EndpointKey::Junction(j)) {
+            let c = tx.require::<Connection>(cid)?;
             if c.page != Some(page) {
                 continue;
             }
-            let far = if c.a == Endpoint::Junction(j) { &c.b } else { &c.a };
-            if matches!(far, Endpoint::Junction(_)) {
-                return tx.reject(text!(
-                    "refusal-rep-move-keep-junctions",
-                    crate::words::wire(tx, *cid)
-                ));
-            }
-            if moved(far) {
-                moves.push((*cid, far.clone()));
-            } else {
-                stays.push((*cid, far.clone()));
-            }
+            let end = if c.a == Endpoint::Junction(j) { &c.b } else { &c.a };
+            next.extend(junction_of(end));
+            far.push(end.clone());
+            cut.insert(cid);
         }
-        if stays.len() >= moves.len() {
-            plan.cuts.extend(moves.into_iter().map(|(connection, far)| Cut {
-                connection,
-                stay: Endpoint::Junction(j),
-                moving: far,
-            }));
-        } else {
-            plan.junctions.insert(j);
-            plan.cuts.extend(stays.into_iter().map(|(connection, far)| Cut {
-                connection,
-                stay: far,
-                moving: Endpoint::Junction(j),
-            }));
-        }
+        reached.insert(j, far);
     }
-    plan.cuts.sort_by_key(|k| k.connection);
-    Ok(plan)
+    // A junction that moves can take its neighbour with it, never bring one back: round by round until none follows.
+    let mut junctions: BTreeSet<Id<Junction>> = BTreeSet::new();
+    let goes = |junctions: &BTreeSet<Id<Junction>>, e: &Endpoint| {
+        moved(e) || junction_of(e).is_some_and(|j| junctions.contains(&j))
+    };
+    while let Some(j) = reached.iter().find_map(|(j, far)| {
+        let moves = far.iter().filter(|e| goes(&junctions, e)).count();
+        (!junctions.contains(j) && 2 * moves > far.len()).then_some(*j)
+    }) {
+        junctions.insert(j);
+    }
+    let mut cuts = Vec::new();
+    for connection in cut {
+        let c = tx.require::<Connection>(connection)?;
+        let (stay, moving) = match (goes(&junctions, &c.a), goes(&junctions, &c.b)) {
+            (true, false) => (&c.b, &c.a),
+            (false, true) => (&c.a, &c.b),
+            _ => continue,
+        };
+        cuts.push(Cut {
+            connection,
+            stay: stay.clone(),
+            moving: moving.clone(),
+        });
+    }
+    Ok(Plan { cuts, junctions })
+}
+
+/// The junction `e` names.
+fn junction_of(e: &Endpoint) -> Option<Id<Junction>> {
+    match e {
+        Endpoint::Junction(j) => Some(*j),
+        _ => None,
+    }
 }
 
 /// The grid points of `path` from its first vertex toward its last, the last left out: along each horizontal or
