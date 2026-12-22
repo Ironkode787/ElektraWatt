@@ -1164,7 +1164,7 @@ impl Session {
 
     /// Where the symbols of `cmd`, a `rep.move` onto another page without a `delta` of its own, stand there: clear of
     /// what that page draws, as near as can be to where they stood ([`ew_drafting::landing()`],
-    /// docs/design/06a-drafting.md §6.4), with the interruption points, texts and wires the move takes there.
+    /// docs/design/06a-drafting.md §6), with the interruption points, texts and wires the move takes there.
     pub fn landing(&mut self, cmd: &MoveReps) -> Landing {
         let stay = |clear| Landing {
             delta: Pt2::ORIGIN,

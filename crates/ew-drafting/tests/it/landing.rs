@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Where parts from another page land (docs/design/06a-drafting.md §6.4): where they stood when that is free, else the
+//! Where parts from another page land (docs/design/06a-drafting.md §6): where they stood when that is free, else the
 //! nearest place clear of what the page draws, along the row first; nowhere on a page without room.
 
 use crate::kit::{Page, p};

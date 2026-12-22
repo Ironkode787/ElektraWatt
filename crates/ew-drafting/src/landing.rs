@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Where parts that come from another page stand on a page (docs/design/06a-drafting.md §6.4): [`landing`].
+//! Where parts that come from another page stand on a page (docs/design/06a-drafting.md §6): [`landing`].
 
 use crate::consts::TICKS_PER_STEP;
 use crate::labels::settle_labels;
