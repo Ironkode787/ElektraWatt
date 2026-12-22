@@ -1742,6 +1742,7 @@ fn identity_rows(ui: &mut Ui, e: &OpenSheet, just_opened: bool, events: &mut Vec
     use crate::parts_sheet::{Cell, grid, line};
     let d = &e.sheet;
     let editable = e.editable();
+    let listed = e.proposed_words();
     let mut cells: Vec<Cell<'_>> = Vec::new();
     if let Some(symbol) = &d.drawn_with {
         cells.push(Box::new(move |ui, _| {
@@ -1774,9 +1775,7 @@ fn identity_rows(ui: &mut Ui, e: &OpenSheet, just_opened: bool, events: &mut Vec
         }
         let focus = std::mem::take(&mut first);
         // Listed under shows where the part is listed while it names nothing, greyed: a proposal, his to type.
-        let proposed = (f == "category")
-            .then_some(e.proposed_category.as_deref())
-            .flatten();
+        let proposed = (f == "category").then_some(listed.as_deref()).flatten();
         cells.push(identity_cell(
             (d.text(f), proposed),
             Some(e),

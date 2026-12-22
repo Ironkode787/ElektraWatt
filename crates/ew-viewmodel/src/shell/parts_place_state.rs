@@ -118,6 +118,17 @@ pub struct OpenSheet {
 }
 
 impl OpenSheet {
+    /// Where Listed under proposes the part is listed ([`Self::proposed_category`]), as a person reads it: the browser's
+    /// group and the main function in words ("Cylinders · Cylinder, double-acting"), in the window's language.
+    pub fn proposed_words(&self) -> Option<String> {
+        let group = self.proposed_category.as_deref()?.split('/').next()?;
+        let group = crate::tools::category_words(group).unwrap_or(group);
+        Some(match self.sheet.main_function_words() {
+            Some(function) => format!("{group} \u{b7} {}", crate::strings::render(&function)),
+            None => group.to_owned(),
+        })
+    }
+
     /// What the field `path` (a row's, or a cell's as `accessories[2].part`) offers to choose ([`OpenSheet::named`]).
     pub fn offers(&self, path: &str) -> &[(String, String)] {
         let declared = match path.split_once('[').zip(path.split_once("].")) {

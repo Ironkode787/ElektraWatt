@@ -267,6 +267,19 @@ pub(crate) fn symbol_words(name: &ew_mltext::MlText) -> Text {
     Text::bare(ew_l10n::TextArg::Ml(ew_mltext::MlText::from_langs(named)))
 }
 
+impl PartSheet {
+    /// The main function of the part as the sheet last read it, in words: the name of the starter symbol that draws it
+    /// ("Cylinder, double-acting"); `None` for a part without a function and for a function the starter has not.
+    pub fn main_function_words(&self) -> Option<Text> {
+        let template = &self.read.function_template;
+        let entry = template.iter().find(|t| t.main).or(template.first())?;
+        let def = ew_ids::v5::lib_copy_id(entry.fndef.library.as_uuid(), entry.fndef.item.as_uuid());
+        crate::output::starter_function_name(def)
+            .filter(|n| !n.is_empty())
+            .map(|n| symbol_words(&n))
+    }
+}
+
 /// The library address of library copy `c` (`library:<library>:<item>`), as a piece names its symbol.
 pub fn library_address<T>(c: &ew_schema::LibCopy<T>) -> String {
     format!("library:{}:{}", c.library_id.as_uuid(), c.item_id.as_uuid())

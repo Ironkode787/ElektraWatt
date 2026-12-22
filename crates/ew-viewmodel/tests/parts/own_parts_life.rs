@@ -1340,6 +1340,15 @@ fn a_part_of_my_parts_is_found_where_it_is_listed() {
         .and_then(|p| p.sheet.as_ref())
         .and_then(|o| o.proposed_category.clone())
         .expect("its coil's category proposed");
+    // The field shows it in words, in the window's language, never by the category's keys.
+    for (lang, words) in [
+        ("nl", "Relais · Spoel, rechthoekig"),
+        ("en", "Relays · Coil, rectangular"),
+    ] {
+        done(&mut s, "view.language", json!({ "value": lang }));
+        let sheet = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
+        assert_eq!(sheet.proposed_words().as_deref(), Some(words));
+    }
     done(&mut s, "parts.save", json!({}));
     assert_eq!(open(&s).1, Lives::Mine);
     done(&mut s, "parts.back", json!({}));
