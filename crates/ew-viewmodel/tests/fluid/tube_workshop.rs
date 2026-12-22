@@ -547,43 +547,6 @@ fn propose_fittings_sets_every_open_end_in_one_step() {
     assert_eq!(cells(&s, "fitting_a"), [number]);
 }
 
-/// The one mark a click leaves goes along with the cell cursor: the rows a table's commands act on are the marked ones,
-/// so a mark left behind on the first row sent them there after Enter had walked down the column. Several marked rows
-/// stay marked.
-#[test]
-fn the_mark_of_a_click_goes_with_the_cell_cursor() {
-    let tmp = Tmp::new("tube-mark-follows");
-    let mut s = tmp.sample_in(Mode::Headless, true, "201");
-    done(&mut s, "navigator.show", json!({"kind": "tubes"}));
-    done(&mut s, "navigator.table", json!({"kind": "tubes", "on": true}));
-    let keys: Vec<String> = (s.nav(NavKind::Tubes).and_then(|n| n.table()).unwrap().nodes.iter())
-        .map(|n| n.key.clone())
-        .take(4)
-        .collect();
-    let acted = |s: &ShellModel| -> Vec<String> {
-        let nav = s.nav(NavKind::Tubes).unwrap();
-        let table = nav.table().unwrap();
-        (ew_viewmodel::navigators::table::gesture_rows(nav).into_iter())
-            .map(|i| table.nodes[i as usize].key.clone())
-            .collect()
-    };
-    done(&mut s, "navigator.select", json!({"kind": "tubes", "keys": [keys[0]]}));
-    done(&mut s, "table.cell", json!({"kind": "tubes", "column": "length"}));
-    assert_eq!(acted(&s), [keys[0].clone()]);
-    // Typed and Enter: the cursor goes down.
-    done(&mut s, "table.edit", json!({"kind": "tubes"}));
-    done(&mut s, "table.input", json!({"kind": "tubes", "text": "1234"}));
-    done(&mut s, "table.commit", json!({"kind": "tubes", "down": true}));
-    assert_eq!(acted(&s), [keys[1].clone()]);
-    done(&mut s, "table.cell", json!({"kind": "tubes", "step": 1}));
-    assert_eq!(acted(&s), [keys[2].clone()]);
-    let two = json!({"kind": "tubes", "keys": [keys[0], keys[2]]});
-    done(&mut s, "navigator.select", two);
-    done(&mut s, "table.cell", json!({"kind": "tubes", "step": 1}));
-    assert_eq!(acted(&s), [keys[0].clone(), keys[2].clone()], "chosen rows stay");
-    s.shutdown();
-}
-
 /// Doc 11 §8.4 rules 7 to 10 on ports closed before their plug was made: the ports close without a part and the toast
 /// says why; Propose fittings…, with one row marked by a click, takes every closed port, with the plugs that fit first
 /// and a plug of one's own, and sets them in one step; with several tubes marked it takes those alone and says so.

@@ -131,3 +131,21 @@ fn a_function_text_is_edited_without_the_value_under_it() {
     assert_eq!(shown(&s), "Lifting");
     s.shutdown();
 }
+
+/// Rule 11: the window says that the plug goes when a tube is drawn to its port, with Undo.
+#[test]
+fn a_tube_drawn_to_a_closed_port_says_that_its_plug_goes() {
+    let tmp = Tmp::new("closed-port-tube");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    done(&mut s, "tool.wire", json!({}));
+    for pin in ["-201K1-Q3:2", "-201K1-Q4:4"] {
+        done(&mut s, "cursor.set", json!({"pin": pin}));
+        done(&mut s, "canvas.activate", json!({}));
+    }
+    let said = (s.notifications().visible().into_iter())
+        .find(|n| n.text.contains("The plug in port 2 of -201K1-Q3 goes: a tube starts there now."))
+        .expect("the toast");
+    assert!(said.text.contains("The plug in port 4 of -201K1-Q4 goes"), "{}", said.text);
+    assert!(said.actions().contains(&"undo"), "{:?}", said.actions());
+    s.shutdown();
+}

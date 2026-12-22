@@ -1400,7 +1400,8 @@ fn unbound_notice(tx: &TxBuilder<'_>, unbound: &[(Kind, Uuid, End)]) -> Text {
 
 /// Whether `notice` says that work a person did is lost, which the window says first, in the warning tone, and never
 /// cuts away, whatever the command (doc 16 §4): what a paste, a macro or a copy of pages left unbound, and a typed
-/// length, a tube, a line kind or a number of one's own that a tube could not keep (doc 11 §2.4 rule 9).
+/// length, a tube, a line kind or a number of one's own that a tube could not keep (doc 11 §2.4 rule 9), and the plug
+/// or silencer of a port a tube was drawn to (doc 11 §8.4 rule 11).
 pub fn lost_work(notice: &Text) -> bool {
     matches!(
         notice.key(),
@@ -1411,6 +1412,10 @@ pub fn lost_work(notice: &Text) -> bool {
             | "notice-tube-size-off"
             | "notice-tube-kind-off"
             | "notice-tube-number-off"
+            | "notice-port-opened-plug"
+            | "notice-ports-opened-plug"
+            | "notice-port-opened-silencer"
+            | "notice-ports-opened-silencer"
     )
 }
 

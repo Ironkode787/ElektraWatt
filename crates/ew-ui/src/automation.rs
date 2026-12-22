@@ -148,9 +148,9 @@ pub(crate) fn plc_import(
 }
 
 /// Propose fittings…' preview (doc 11 §2.4 rule 8, §7) under its sentence: one row per group of open ends or of closed
-/// ports (§8.4 rule 9), what the ports take, the tube's size or "plug", how many, and the part they get as a choice list (the fits in their order, each with the
-/// library it comes from, then None); a group no part fits says so in its row. Under them the Not proposed part: a
-/// heading, then a line per reason an end gets no fitting.
+/// ports (§8.4 rule 9), what the ports take, the tube's size or "plug", how many, and the part they get as a choice list
+/// (the fits in their order, each with the library it comes from, then None); a group no part fits says so in its row.
+/// Under them the Not proposed part: a heading, then a line per reason an end gets no fitting.
 pub(crate) fn propose_fittings(
     ui: &mut Ui,
     card: &ew_viewmodel::shell::fluid::dialogs::ProposeCard,

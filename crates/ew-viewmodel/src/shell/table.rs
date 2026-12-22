@@ -1201,22 +1201,18 @@ impl Frame {
         }
         Ok(())
     }
-}
 
-impl Whole {
     /// `table.cell {kind?, row?, column?, step?, across?}`: moves the cell cursor (arrows, Tab, Home, End).
     pub(crate) fn act_table_cell(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.table_kind(p));
-        let before = self.nav_cursor(kind);
         match self.move_cell(kind, p) {
-            Ok(()) => {
-                self.mark_follows(kind, before);
-                Outcome::Done
-            }
+            Ok(()) => Outcome::Done,
             Err(e) => e,
         }
     }
+}
 
+impl Whole {
     /// The refusal `out` of an edit of a cell of navigator `kind`, said once in the table's own line (the one a cell's
     /// parse error stands in), not as a banner over the window as well: each key typed on a cell that cannot be edited is
     /// refused again, and a banner each time said "read-only here" far from the cell. A script still gets `out`.
@@ -1381,9 +1377,7 @@ impl Whole {
         {
             self.close_edit(kind);
             if let Some(key) = below {
-                let before = self.nav_cursor(kind);
                 self.set_cursor(kind, &key);
-                self.mark_follows(kind, before);
             }
             return Outcome::Done;
         }
@@ -1405,9 +1399,7 @@ impl Whole {
         if out == Outcome::Done
             && let Some(key) = below
         {
-            let before = self.nav_cursor(kind);
             self.set_cursor(kind, &key);
-            self.mark_follows(kind, before);
         }
         out
     }

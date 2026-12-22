@@ -2049,21 +2049,6 @@ impl Whole {
 }
 
 impl Whole {
-    /// After a table's cell cursor left row `before`: the mark that row alone carries goes along to the cursor's row. A
-    /// click marks the row it lands on, and a gesture, Propose fittings… and the selection take the marked rows, so a
-    /// mark left behind sent them to a row the person was done with. Several marked rows, and a mark elsewhere, stay.
-    pub(super) fn mark_follows(&mut self, kind: NavKind, before: Option<String>) {
-        let (Some(before), Some(now)) = (before, self.nav_cursor(kind)) else {
-            return;
-        };
-        let marks = self.marks(kind);
-        if now == before || marks.len() != 1 || !marks.contains(&before) {
-            return;
-        }
-        self.set_marks(kind, BTreeSet::from([now.clone()]), Some(now));
-        self.apply_marks(kind);
-    }
-
     /// `navigator.select {kind, keys, add?}`: marks the rows (`add`: to the marked ones) and synchronises the selection.
     pub(crate) fn act_navigator_select(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.open_kind(p));

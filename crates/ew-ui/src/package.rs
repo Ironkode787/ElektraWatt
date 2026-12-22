@@ -218,6 +218,8 @@ fn before(ui: &mut Ui, t: &Tokens, d: &PackageDialog, events: &mut Vec<Event>) {
         };
         icon(ui, t, glyph, colour);
         ui.label(components::body(t, &d.ready));
+        // The link goes to the next line whole: a part of it there would be a second node without a name.
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
         if !d.clean
             && components::link(ui, egui::Link::new(strings::text(key!("package-open-messages")))).clicked()
         {
