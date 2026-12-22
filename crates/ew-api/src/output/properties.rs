@@ -531,6 +531,14 @@ fn lookup(q: &Q, id: Uuid) -> Option<(Kind, Value)> {
         }
         return Some((Kind::Project, value));
     }
+    if let Some(medium) = q.table::<ew_schema::Medium>().get(Id::from_uuid(id)) {
+        let mut value = serde_json::to_value(&**medium).ok()?;
+        // As the project's: a pneumatic medium does not write its kind.
+        if let (Value::Object(members), Ok(kind)) = (&mut value, serde_json::to_value(&medium.discipline)) {
+            members.entry("discipline").or_insert(kind);
+        }
+        return Some((Kind::Medium, value));
+    }
     macro_rules! try_kinds {
         ($($kind:ident => $ty:ty),* $(,)?) => {
             $(if let Some(v) = q
@@ -574,7 +582,6 @@ fn lookup(q: &Q, id: Uuid) -> Option<(Kind, Value)> {
         // The bus navigator's nets and the medium table's media: named by their names.
         LogicalNet => ew_schema::LogicalNet,
         PhysicalNet => ew_schema::PhysicalNet,
-        Medium => ew_schema::Medium,
     );
     None
 }

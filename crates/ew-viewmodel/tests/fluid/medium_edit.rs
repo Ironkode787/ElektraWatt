@@ -61,6 +61,7 @@ fn the_pressure_of_a_supplys_medium_is_typed_in_its_properties() {
         crate::common::topic_keys(&s, None).contains(&"medium/p_nom".to_owned()),
         "beside its Medium row"
     );
+    assert_eq!(row(&s, "medium/discipline").as_deref(), Some("Pneumatic"), "no dash");
     done(&mut s, "props.set", json!({"row": "medium/p_nom", "value": "5,5 bar"}));
     assert_eq!(row(&s, "device/derived.medium").as_deref(), Some("Compressed air, 5.5 bar"));
     assert_eq!(cells(&mut s, NavKind::Actuators, "pressure"), ["5.5", "5.5"]);

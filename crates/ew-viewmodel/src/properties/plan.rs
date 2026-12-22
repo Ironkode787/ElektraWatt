@@ -370,6 +370,8 @@ pub static DEVICE: Face = Face {
         Line::summary("potential", At::Only("potential_def/ptype")),
         Line::summary("potential", At::Only("potential_def/voltage")),
         Line::topic("potential", At::Row("potential_def")),
+        Line::topic("medium", At::Only("medium/name")),
+        Line::topic("medium", At::Only("medium/discipline")),
         Line::topic("medium", At::Row("medium")),
     ],
 };
@@ -428,6 +430,8 @@ pub static CONNECTION: Face = Face {
         Line::summary("potential", At::Only("potential_def/voltage")),
         Line::topic("potential", At::Row("potential_def")),
         Line::summary("medium", At::Only("medium/p_nom")),
+        Line::topic("medium", At::Only("medium/name")),
+        Line::topic("medium", At::Only("medium/discipline")),
         Line::topic("medium", At::Row("medium")),
         Line::summary("way", At::Only("connection/derived.way")),
         Line::summary("signal", At::Category(Category::Signal)),
