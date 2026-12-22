@@ -178,12 +178,15 @@ fn a_box_too_small_for_the_texts_still_takes_the_symbol() {
     let rep = lamp(&s).0.as_uuid();
     s.execute(&cmd).expect("the move");
     let draft = s.page_draft("104").expect("the page");
-    let body = (draft.parts.iter().find(|p| p.id.0 == rep)).expect("the lamp").bounds();
+    let body = (draft.parts.iter().find(|p| p.id.0 == rep))
+        .expect("the lamp")
+        .bounds();
     let grid = s.query().pages().get(page(&s, "104")).expect("the page").grid;
     let mm = |v: i64| ew_units::Nm(v * 1_000_000);
     let [x0, y0, x1, y1] = small;
     let corners = [(x0, y0), (x1, y1)].map(|(x, y)| Pt2::new(mm(x), mm(y)));
-    let outline = ew_api::routing::Ticks::of(grid).inward(ew_units::Rect::from_points(corners[0], corners[1]));
+    let outline =
+        ew_api::routing::Ticks::of(grid).inward(ew_units::Rect::from_points(corners[0], corners[1]));
     assert!(outline.holds(body), "{body:?} in {outline:?}");
 }
 
