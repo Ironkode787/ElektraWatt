@@ -22,7 +22,7 @@ fn a2_wire(tmp: &Tmp, feeds: &[(usize, &str, &str)]) -> (Driver, (i64, i64), (i6
     let mut d = new_project(tmp);
     let pixel = two_wires(&mut d);
     let t = tables(&mut d);
-    // The feeds' types, as Define potential… sets them (not under test).
+    // The feeds' types, as Properties sets them (not under test).
     for &(wire, name, ty) in feeds {
         let id = t.connections[wire].id.to_string();
         let shell = d.shell_mut();
@@ -30,8 +30,11 @@ fn a2_wire(tmp: &Tmp, feeds: &[(usize, &str, &str)]) -> (Driver, (i64, i64), (i6
             shell.dispatch("select.set", &json!({ "ids": [id] })),
             Outcome::Done
         );
-        let define = json!({ "name": name, "type": ty });
-        assert_eq!(shell.dispatch("potential.draw", &define), Outcome::Done);
+        let rows: Vec<_> = [("name", name), ("ptype", ty)]
+            .into_iter()
+            .filter(|(_, text)| !text.is_empty())
+            .collect();
+        crate::support::say_potential(shell, &rows);
     }
     d.settle();
     let cp = |label: &str| t.cps.iter().find(|c| c.label == label).expect("the coil's A2").at;
@@ -74,7 +77,7 @@ fn a2_wire(tmp: &Tmp, feeds: &[(usize, &str, &str)]) -> (Driver, (i64, i64), (i6
     (d, on, l1)
 }
 
-/// Both feeds typed by Define potential….
+/// Both feeds with their types.
 const TYPED: &[(usize, &str, &str)] = &[(0, "L1", "l1"), (1, "N", "n")];
 
 /// The card on show, if any: its title and why, as it prints them, while its Accept and Decline buttons show.

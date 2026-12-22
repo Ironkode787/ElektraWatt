@@ -6,7 +6,7 @@
 use super::{SURFACE_ROW, form_choices, grid_choices};
 use crate::key;
 use crate::properties::{
-    ChoiceKind, Choices, EditBuffer, PropRow, RowAction, RowMenuItem, RowValue, SheetSection, is_derived,
+    ChoiceKind, Choices, EditBuffer, PropRow, RowAction, RowValue, SheetSection, is_derived,
 };
 use crate::properties::{GRID_ROW, STYLE_ROW};
 use crate::shell::navigation::{Focus, bump};
@@ -31,10 +31,19 @@ impl Area<State> {
             self.focus = Some(Focus::Properties);
         }
         let key = or_return!(self.props_row_param(p));
-        // The Potential row of a potential no definition names: Enter, F2 or a click is Define potential…, as the
-        // wire's menu offers it.
-        if self.row_menu(&key).contains(&RowMenuItem::DefinePotential) {
-            return run_handler!(self, "potential.draw", &Map::new());
+        // The Potential row of a wire or an interruption point: Enter, F2 or a click types the potential's name on its
+        // own row, where its type and voltage stand too: in this sheet, else in the potential's.
+        if key.ends_with("/derived.potential")
+            && self.props_find(&key).is_some_and(|(_, r)| r.source.is_some())
+        {
+            const NAME: &str = "potential_def/name";
+            if self.props_find(NAME).is_none() {
+                let out = self.props_go_to_source(&key);
+                if out != Outcome::Done {
+                    return out;
+                }
+            }
+            return self.act_props_edit(&Map::from_iter([("row".to_owned(), NAME.into())]));
         }
         // A derived row edits its authored partner: Enter or F2 is its Override.
         let overrides = self.props_find(&key).is_some_and(|(_, r)| {

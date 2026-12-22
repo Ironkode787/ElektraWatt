@@ -293,9 +293,8 @@ action-navigator-rename = Rename
 # G-PP triage row 7: Draw ▸ Bond.
 action-bond-draw = Bond
 submenu-bond = Bond
-# Draw ▸ Define potential…, beside Bond.
-action-potential-draw = Define potential…
-action-potential-draw-row = Define potential…
+# Draw ▸ Potential…, beside Bond: the selection's potential in Properties.
+action-potential-show = Potential…
 # The card of a potential reasoned for the selected wire.
 action-potential-offer = Answer the offered potential
 

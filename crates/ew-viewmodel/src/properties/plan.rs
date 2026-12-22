@@ -318,7 +318,7 @@ pub static DEVICE: Face = Face {
         Line::key(At::Row("device/derived.bridge")),
         // An interruption point's own rows, a marked supply point's place and device, a bus port's address.
         Line::key(At::Row("function/kind.ip")),
-        Line::key(At::Row("function/derived.potential")).or_says(key!("action-potential-draw-row")),
+        Line::key(At::Row("function/derived.potential")),
         Line::key(At::Row("function/derived.supply_place")),
         Line::key(At::Row("function/derived.supply_device")),
         Line::key(At::Row("function/bus_port.address")),
@@ -407,7 +407,7 @@ pub static CONNECTION: Face = Face {
     ],
     lines: &[
         Line::key(At::Only("connection/derived.number")),
-        Line::key(At::Only("connection/derived.potential")).or_says(key!("action-potential-draw-row")),
+        Line::key(At::Only("connection/derived.potential")),
         Line::key(At::Only("connection/derived.csa")),
         Line::key(At::Only("connection/derived.colour")),
         Line::key(At::Only("connection/overrides.show_marker")),
@@ -656,7 +656,7 @@ pub static LAYOUT: Face = Face {
     ],
 };
 
-/// A potential definition.
+/// A potential, defined or not (doc 08 §14.4).
 pub static POTENTIAL: Face = Face {
     id: "potential_def",
     picks: &["potential_def"],
@@ -668,6 +668,8 @@ pub static POTENTIAL: Face = Face {
         Line::key(At::Only("potential_def/name")),
         Line::key(At::Only("potential_def/ptype")),
         Line::key(At::Only("potential_def/voltage")),
+        Line::key(At::Only("potential_def/derived.fed_from")),
+        Line::key(At::Only("potential_def/derived.protected_by")),
         Line::summary("electrical", At::Only("potential_def/env.ac_dc")),
         Line::summary("electrical", At::Only("potential_def/props.csa")),
         Line::summary("electrical", At::Only("potential_def/props.colour")),
@@ -1015,11 +1017,27 @@ fn topics(sheet: &PropertySheet, face: &Face) -> Vec<TopicDef> {
             id: t.id.to_owned(),
             section: None,
             title,
-            open_default: t.open,
+            open_default: t.open
+                || (face.id == CONNECTION.id && t.id == "potential" && potential_unsaid(sheet)),
         });
     }
     out.push(more(None));
     out
+}
+
+/// Whether the potential of a wire's sheet lacks what sizes and colours the wire: its type or, for a conductor that is
+/// no N, PE, PEN or FE, its voltage (doc 08 §14.4 rule 8).
+fn potential_unsaid(sheet: &PropertySheet) -> bool {
+    let value = |key: &str| super::find_row(sheet, key).map(|(_, r)| &r.value);
+    match value("potential_def/ptype") {
+        Some(super::RowValue::Absent) => true,
+        Some(super::RowValue::One { json, .. }) => {
+            let named = |w: &str| ["n", "pe", "pen", "fe"].iter().any(|x| w.eq_ignore_ascii_case(x));
+            !json.as_str().is_some_and(named)
+                && matches!(value("potential_def/voltage"), Some(super::RowValue::Absent))
+        }
+        _ => false,
+    }
 }
 
 /// The tier of a category in the generic face: Identity and Texts are Key, Extra More, every other one a topic of its
@@ -1481,6 +1499,23 @@ pub fn empty_act(sheet: &PropertySheet, row: &PropRow) -> Option<&'static str> {
         .find(|l| l.tier == Tier::Key && key_line_names(l, &key))
         .and_then(|l| l.empty)
         .map(strings::text)
+}
+
+/// An example of what the field of `row` takes, shown under it while it has the focus: a potential's Voltage, between
+/// the phases for L1, L2 and L3 (doc 08 §14.4 rule 6).
+pub fn example(sheet: &PropertySheet, row: &PropRow) -> Option<&'static str> {
+    if row.key != "potential_def/voltage" {
+        return None;
+    }
+    let phase = super::find_row(sheet, "potential_def/ptype").is_some_and(|(_, r)| {
+        matches!(&r.value, super::RowValue::One { json, .. } if json.as_str()
+            .is_some_and(|w| ["l1", "l2", "l3"].iter().any(|x| w.eq_ignore_ascii_case(x))))
+    });
+    Some(strings::text(if phase {
+        key!("props-example-voltage-phases")
+    } else {
+        key!("props-example-voltage")
+    }))
 }
 
 /// Whether the Key line `line` names the row of generic key `key` by its key.

@@ -16,10 +16,9 @@
 //! **Commit.** The card is the host card of the renumber dialogs (`CardOrigin::Bulk`, reason `reason-bond`): Apply
 //! commits the kept preview (`Whole::commit`; headless one command-log line).
 //!
-//! Beside it, Draw ▸ Define potential… (`potential.draw`): `potential.define` at the selection's
-//! one point, with the name, type and voltage of its parameter form.
+//! Beside it, Draw ▸ Potential… (`potential.show`): the potential at the selection's one point, shown in Properties,
+//! where its name, type and voltage are typed (doc 08 §14.4), and the card that offers a name.
 
-use ew_api::AnyCommand;
 use ew_api::commands::{CreateBond, EndpointParam};
 use ew_api::output::table_edit::potential_input;
 use ew_api::output::{Id, InputError, PageTables, TableCp, TableEnd, TableRep, Uuid};
@@ -28,12 +27,13 @@ use serde_json::{Map, Value, json};
 
 use super::State;
 use crate::key;
-use crate::shell::whole::Area;
-use crate::shell::{Outcome, PaletteState, failed, string_param};
+use crate::shell::navigation::Focus;
+use crate::shell::whole::{Area, run_handler};
+use crate::shell::{Outcome, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{EntityKind, selection_kinds};
-use ew_api::commands::DefinePotential;
+use ew_dl::EntityRef;
 
 /// The bond kinds `bond.create` takes, in the order the Bond submenu lists them; the first is the default.
 pub const BOND_KINDS: [&str; 4] = ["pelv_0v_pe", "fe_pe", "equipotential", "shield"];
@@ -160,10 +160,6 @@ impl Area<State> {
     /// connection point, or the one connection point of a symbol that has one. Anything else, a fluid port among them,
     /// is refused in words.
     pub(crate) fn potential_point(&self) -> Result<TableEnd, Key<'static>> {
-        // While the form a Potentials row opened is open, the row's point.
-        if let Some(at) = self.state().potential_at.filter(|_| self.potential_form_open()) {
-            return Ok(at);
-        }
         let reason = key!("reason-potential-point");
         let Some(c) = self.canvas() else {
             return Err(reason);
@@ -187,7 +183,7 @@ impl Area<State> {
             }
             _ => Err(reason),
         }?;
-        // A potential is electrical: a fluid port has none (Define potential… on an air supply).
+        // A potential is electrical: a fluid port has none (Potential… on an air supply).
         let fluid = tables.cps.iter().any(|c| {
             c.fluid
                 && point
@@ -202,82 +198,68 @@ impl Area<State> {
         Ok(point)
     }
 
-    /// `potential.draw {name?, type?, voltage?}` (Draw ▸ Define potential…): without `name` it opens its parameter form
-    /// (the name required, the type and the voltage as printed: `L+`, `24 V DC`); with it, commits `potential.define`
-    /// at [`Self::potential_point`] in one undo step. A text the field does not take fails with the field's
-    /// words, as the form labels it.
-    pub(crate) fn act_potential_draw(&mut self, p: &Map<String, Value>) -> Outcome {
-        let texts = match (
-            string_param(p, "name"),
-            string_param(p, "type"),
-            string_param(p, "voltage"),
-        ) {
-            (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => return e,
-            (Ok(name), Ok(ptype), Ok(voltage)) => [
-                ("name", "name", name),
-                ("type", "ptype", ptype),
-                ("voltage", "voltage", voltage),
-            ],
+    /// `potential.show {at?, potential?}` (Potential… on Draw ▸ Connect and in the menus): picks the potential at the
+    /// connection point `at`, named as the page prints it, or of the ID `potential`, else the one picked, else the one at [`Self::potential_point`], and
+    /// shows it in Properties, defined or not, with the cursor on its Name (doc 08 §14.4 rule 1).
+    pub(crate) fn act_potential_show(&mut self, p: &Map<String, Value>) -> Outcome {
+        let named = or_return!(string_param(p, "potential"));
+        let named = match named.map(str::parse::<Uuid>) {
+            None => self.potential_picked(),
+            Some(Ok(id)) => Some(id),
+            Some(Err(_)) => return failed(key!("error-bad-param"), &["potential"]),
         };
-        // A pin named (a device's right-click menu, pins that touch terminals directly, with no wire to select).
-        let pin = match string_param(p, "at") {
-            Err(e) => return e,
-            Ok(None) => None,
-            Ok(Some(label)) => {
+        let label = or_return!(string_param(p, "at"));
+        let end = match label {
+            Some(label) => {
                 let Some(c) = self.canvas() else {
                     return Outcome::refused(key!("reason-potential-point"));
                 };
-                match cp_by_label(&c.page().tables, label) {
-                    Ok(end) => Some(end),
-                    Err(out) => return out,
-                }
+                Some(or_return!(cp_by_label(&c.page().tables, label)))
             }
+            None if named.is_some() => None,
+            None => match self.potential_point() {
+                Ok(end) => Some(end),
+                Err(reason) => return Outcome::refused(reason),
+            },
         };
-        if texts[0].2.is_none() {
-            let existing_at = pin.or_else(|| self.potential_point().ok());
-            let out = self.open_potential_form_with(existing_at);
-            if pin.is_some() {
-                self.state_mut().potential_at = pin;
-            }
+        let picked = match end {
+            Some(end) => self.project_session().and_then(|s| s.potential_at_end(end)),
+            None => named.filter(|id| self.project_session().is_some_and(|s| s.is_potential(*id))),
+        };
+        let Some(potential) = picked else {
+            return Outcome::refused(key!("reason-potential-point"));
+        };
+        let change = crate::tools::SelectionChange::Replace(vec![EntityRef(potential)]);
+        if self.tools.selection.apply(&change) {
+            self.announce_selection();
+        }
+        self.property_grid.project_mode = None;
+        let out = run_handler!(
+            self,
+            "props.show",
+            &Map::from_iter([("on".to_owned(), json!(true))])
+        );
+        if out != Outcome::Done {
             return out;
         }
-        let at = match pin.map_or_else(|| self.potential_point(), Ok) {
-            Ok(at) => at,
-            Err(reason_key) => {
-                return Outcome::Refused {
-                    reason: reason_key.into(),
-                };
-            }
+        self.sync_properties();
+        self.property_grid.row = Some("potential_def/name".to_owned());
+        self.focus = Some(Focus::Properties);
+        Outcome::Done
+    }
+
+    /// The potential that is the selection: the one item of it, where its ID names a potential.
+    pub(crate) fn potential_picked(&self) -> Option<Uuid> {
+        let [one] = self.tools.selection.items.as_slice() else {
+            return None;
         };
-        let mut params = json!({ "at": end_param(at) });
-        for (param, path, text) in texts {
-            let Some(text) = text.map(str::trim).filter(|t| !t.is_empty()) else {
-                if path == "name" {
-                    return Outcome::refused(key!("table-define-name-first"));
-                }
-                continue;
-            };
-            let (value, ac_dc) = match self.potential_field(param, path, text) {
-                Ok(v) => v,
-                Err(why) => {
-                    return Outcome::Failed {
-                        message: crate::shell::tools::rejected_words(&why),
-                    };
-                }
-            };
-            params[path] = value;
-            if let Some(ac_dc) = ac_dc {
-                params["env"] = json!({ "ac_dc": ac_dc });
-            }
-        }
-        let cmd = AnyCommand::named::<DefinePotential>(params);
-        self.commit_from_host(&cmd)
+        self.project_session()?.is_potential(one.0).then_some(one.0)
     }
 
     /// One field of a potential definition as typed (`name`, `ptype` as printed, `L+`; `voltage` as printed, `24 V
     /// DC`), as the command's value, with the `env.ac_dc` the voltage's current sets; a text the field does not take
     /// fails with the field's words (`param`, as the form labels it), a text worded where it is shown, so the supply
-    /// marks' panel that keeps it follows a language switch. Define potential… and the supply marks' panel.
+    /// marks' panel that keeps it follows a language switch. The supply marks' panel.
     pub(super) fn potential_field(
         &self,
         param: &str,
@@ -331,93 +313,6 @@ impl Area<State> {
             }
         };
         Ok((value, extra.map(|(_, ac_dc)| ac_dc)))
-    }
-
-    /// The parameter form of `potential.draw` in the palette, its name required; pre-fills existing potential
-    /// fields when `at` already belongs to one.
-    fn open_potential_form_with(&mut self, at: Option<TableEnd>) -> Outcome {
-        self.state_mut().potential_at = None;
-        let Some(meta) = crate::actions::find("potential.draw") else {
-            return Outcome::Done;
-        };
-        let Ok(specs) = crate::actions::parse_signature(meta.params) else {
-            return Outcome::Done;
-        };
-        let mut form = crate::palette::PaletteForm::new(meta.id, &specs, &[]);
-        // The pin is the right-click's, kept in `potential_at`: the form asks what the potential is, not where.
-        form.fields.retain(|f| f.name != "at");
-        if let Some(name) = form.fields.first_mut() {
-            name.optional = false;
-        }
-        // The type is a list, the choices Properties offers for a definition's Type, an empty one first
-        // (no type); the window words each as Properties does.
-        if let Some(project) = &self.project {
-            if let Some(ty) = form.fields.iter_mut().find(|f| f.name == "type") {
-                let words: Vec<String> = project
-                    .session
-                    .field_choices("potential_def", "ptype", "")
-                    .into_iter()
-                    .filter_map(|c| c.value.as_str().map(str::to_owned))
-                    .collect();
-                if !words.is_empty() {
-                    ty.ty = format!("enum(|{})", words.join("|"));
-                }
-            }
-            if let Some(end) = at
-                && let Some((name, ptype, voltage)) = project.session.existing_potential_at(end)
-            {
-                for (field_name, value) in [("name", name), ("type", ptype), ("voltage", voltage)] {
-                    if !value.is_empty()
-                        && let Some(f) = form.fields.iter_mut().find(|f| f.name == field_name)
-                    {
-                        f.value = value;
-                    }
-                }
-            }
-        }
-        self.dialog = None;
-        self.palette = Some(PaletteState {
-            query: String::new(),
-            selected: 0,
-            form: Some(form),
-        });
-        Outcome::Done
-    }
-
-    /// Whether Define potential…'s form is open with a Potentials row's point pinned.
-    pub(crate) fn potential_pinned(&self) -> bool {
-        self.state().potential_at.is_some() && self.potential_form_open()
-    }
-
-    /// Whether the palette holds Define potential…'s form.
-    fn potential_form_open(&self) -> bool {
-        self.palette
-            .as_ref()
-            .and_then(|p| p.form.as_ref())
-            .is_some_and(|f| f.action == "potential.draw")
-    }
-
-    /// `potential.draw_row {row}` (a Potentials row's context menu): Define potential…'s form for the row's
-    /// potential at its definition point (`NavNode::define_at`, the row's lowest member connection point), whatever
-    /// the selection or the page on show; a row without one is refused in words.
-    pub(crate) fn act_potential_draw_row(&mut self, p: &Map<String, Value>) -> Outcome {
-        let row = match string_param(p, "row") {
-            Err(e) => return e,
-            Ok(Some(row)) => row.to_owned(),
-            Ok(None) => return failed(key!("error-missing-param"), &["row"]),
-        };
-        let at = self
-            .nav(crate::navigators::NavKind::Potentials)
-            .and_then(|n| n.table())
-            .and_then(|t| t.nodes.iter().find(|n| n.key == row))
-            .and_then(|n| n.define_at);
-        let Some((function, idx)) = at else {
-            return Outcome::refused(key!("reason-potential-row"));
-        };
-        let end = TableEnd::Cp { function, idx };
-        let out = self.open_potential_form_with(Some(end));
-        self.state_mut().potential_at = Some(end);
-        out
     }
 
     /// The potential reasoned for the one selected wire with the Select tool (`Session::potential_offer`)
@@ -478,7 +373,7 @@ impl Area<State> {
     }
 
     /// `potential.offer {accept}` (the card's Accept and Decline): Accept defines the offered potential at the
-    /// selected wire as Define potential… does, in one undo step; Decline keeps it from being offered again for that
+    /// selected wire as a name and a type typed in Properties do, in one undo step; Decline keeps it from being offered again for that
     /// wire in this session. Without an offer it is refused in words.
     pub(crate) fn act_potential_offer(&mut self, p: &Map<String, Value>) -> Outcome {
         let Some(accept) = p.get("accept").and_then(Value::as_bool) else {
@@ -491,10 +386,25 @@ impl Area<State> {
             self.state_mut().declined_offers.insert(wire);
             return Outcome::Done;
         }
-        let mut params = Map::new();
-        params.insert("name".into(), Value::String(offer.name));
-        params.insert("type".into(), Value::String(offer.ptype));
-        self.act_potential_draw(&params)
+        let Some(session) = self.project_session() else {
+            return Outcome::refused(key!("reason-no-project"));
+        };
+        let end = self.canvas().and_then(|c| {
+            c.page()
+                .tables
+                .connections
+                .iter()
+                .find(|c| c.id == wire)
+                .map(|c| c.a)
+        });
+        let Some(potential) = end.and_then(|end| session.potential_at_end(end)) else {
+            return Outcome::refused(key!("reason-no-potential-offer"));
+        };
+        let values = [
+            ("name".to_owned(), Value::String(offer.name)),
+            ("ptype".to_owned(), Value::String(offer.ptype)),
+        ];
+        self.commit_potential(potential, &values)
     }
 }
 
@@ -547,7 +457,7 @@ mod tests {
     }
 
     /// A symbol showing two functions of one connection point each has two points,
-    /// so Define potential takes none of them; one function's one point is the point, a terminal's lowest likewise.
+    /// so Potential… takes none of them; one function's one point is the point, a terminal's lowest likewise.
     #[test]
     fn a_symbol_of_several_functions_counts_every_functions_points() {
         let cps = [cp(1, 0), cp(2, 0), cp(3, 1), cp(3, 0)];

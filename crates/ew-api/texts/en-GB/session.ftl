@@ -286,8 +286,9 @@ find-fixed-merge = the replacement would merge with the text beside what is stor
 table-no-record = no record of this kind
 table-define-alone = a potential without a definition is defined on its own row alone
 
-# Type or Voltage typed on a potential known only at its CPs, without a name.
-table-define-name-first = Name the potential first
+# A potential's name, type or voltage typed on it, in Properties and in the Potentials table (doc 08 §14.4).
+refusal-potential-unnamed = Give this potential a name or a type first, such as 24V or L+.
+refusal-potential-voltage = “{ $p0 }” is not a voltage. Type a number and V, such as 24 V DC.
 
 # The other read-only reasons of a table cell (`cell_reason`, §8.2's precedence).
 table-reason-derived = computed
@@ -1001,6 +1002,18 @@ preview-route-replaced = { $p0 }: its old way gives way to its new one
 via-joined = { $p0 } · { $p1 }
 via-connectivity = connectivity
 via-potential-definition-at = potential definition at { $p0 }
+via-pin-role = the role of pin { $p0 }
+via-pin-name = named by its pin { $p0 }
+via-plc-channel = the address of its PLC channel
+via-source-output = the output voltage of { $p0 }
+via-fed-through = fed through { $p0 }
+via-interruption-point = interruption point
+via-unfed = no supply reaches this potential
+fed-from-nothing = nothing
+fed-from-mark = a supply mark
+fed-from-output = { $p0 }, output { $p1 }
+fed-from-output-unknown = { $p0 }, output
+fed-from-through = { $p0 } through { $p1 }
 via-override = override
 via-override-cdp = override (CDP)
 via-override-on = override on { $p0 }
@@ -1556,6 +1569,7 @@ narrowed-panel-view = a panel page's view is changed in the page's own Propertie
 narrowed-own-page = stays on its page; delete it and place it on the other page
 narrowed-mounted-sensor = a mounted sensor stands where its actuator stands; set it on the actuator
 narrowed-released = released in { $p0 }; edits go to the open revision
+narrowed-potentials = one of these potentials has no definition yet: select it alone to type its name, type or voltage
 human-only-step = its own confirmed step
 clearance-none = none
 clearance-sides = left { $p0 }, right { $p1 }, top { $p2 }, bottom { $p3 }, in front { $p4 } mm
@@ -1685,6 +1699,9 @@ field-word-tube = Tube
 field-word-type = Type
 field-word-wire = Wire
 field-word-potential = Potential
+field-word-voltage = Voltage
+field-word-fed-from = Fed from
+field-word-protected-by = Protected by
 field-word-channel = Channel
 field-word-tag = Tag
 field-word-free-length = Free length

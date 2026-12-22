@@ -34,7 +34,7 @@ pub mod plan;
 
 pub use card::*;
 pub use plan::{
-    Block, Face, FactPart, Place, TopicLine, empty_act, face_of, fact_line, is_advanced, lay_out,
+    Block, Face, FactPart, Place, TopicLine, empty_act, example, face_of, fact_line, is_advanced, lay_out,
     lay_out_open, place_of, rows_on_show,
 };
 
@@ -1912,9 +1912,6 @@ pub enum RowMenuItem {
     /// Go to source on a derived or inherited row whose source is a row of a record or of the project (doc 16 §6.2):
     /// that row, with the cursor on it.
     GoToSource,
-    /// Define potential… on a Potential row of a potential without a definition: `potential.draw`'s form at the
-    /// wire's or the interruption point's point.
-    DefinePotential,
     /// Mark not used (`on`) or Mark used on a device's connection point row: `cp.unused`.
     CpUnused {
         /// Whether the point is to be marked not used.
@@ -1978,7 +1975,6 @@ pub fn menu_label(item: RowMenuItem) -> &'static str {
         RowMenuItem::Placeholder => strings::text(key!("action-part-placeholder")),
         RowMenuItem::EditPart => strings::text(key!("action-part-edit-card")),
         RowMenuItem::GoToSource => strings::text(key!("props-action-go-to-source")),
-        RowMenuItem::DefinePotential => strings::text(key!("action-potential-draw")),
         RowMenuItem::CpUnused { on: true } => strings::text(key!("action-cp-unused")),
         RowMenuItem::CpUnused { on: false } => strings::text(key!("props-action-cp-used")),
         RowMenuItem::FunctionOverPath => strings::text(key!("action-text-function-over-path")),
@@ -2055,7 +2051,9 @@ pub fn chip_word(p: &Provenance) -> &'static str {
         // A size that no protective device's rating sizes says why where it shows: for want of a supply, or of a
         // protective device upstream; a colour that no row of the profile gives because its potential has no type
         // says that.
-        Provenance::Derived { via } if says(via, &["via-no-supply-upstream", "via-no-supply"]) => {
+        Provenance::Derived { via }
+            if says(via, &["via-no-supply-upstream", "via-no-supply", "via-unfed"]) =>
+        {
             strings::text(key!("chip-word-no-supply"))
         }
         Provenance::Derived { via } if says(via, &["via-no-protection"]) => {
@@ -2063,6 +2061,19 @@ pub fn chip_word(p: &Provenance) -> &'static str {
         }
         Provenance::Derived { via } if says(via, &["via-colour-untyped"]) => {
             strings::text(key!("chip-word-no-type"))
+        }
+        // A potential's name, type or voltage names what gives it where no definition does (doc 08 §14.4 rule 2).
+        Provenance::Derived { via } if says(via, &["via-pin-role", "via-pin-name"]) => {
+            strings::text(key!("chip-word-pin"))
+        }
+        Provenance::Derived { via } if says(via, &["via-source-output"]) => {
+            strings::text(key!("chip-word-output"))
+        }
+        Provenance::Derived { via } if says(via, &["via-fed-through"]) => {
+            strings::text(key!("chip-word-supply"))
+        }
+        Provenance::Derived { via } if says(via, &["via-interruption-point"]) => {
+            strings::text(key!("chip-word-point"))
         }
         // A wire property names the level of the chain it comes from.
         Provenance::Derived { via } if says(via, &["prop-via-colour-profile", "prop-via-size-profile"]) => {
@@ -2116,6 +2127,7 @@ pub fn provenance_tone(p: &Provenance) -> ProvenanceTone {
                 &[
                     "via-no-supply-upstream",
                     "via-no-supply",
+                    "via-unfed",
                     "via-colour-untyped",
                     "via-no-protection",
                 ],

@@ -1216,8 +1216,18 @@ impl Frame {
                 bump(&self.calls, |c| c.highlight_members += 1);
             }
         }
-        // The chips belong to the selection and the page they were made for.
         let generation = self.tools.selection.generation;
+        // The wires of the potential picked, once per selection and revision (doc 08 §14.4 rule 1).
+        if self.picked_wires.as_ref().map(|(k, _)| *k) != Some((generation, rev)) {
+            let wires = match (self.tools.selection.items.as_slice(), self.project_session()) {
+                ([one], Some(s)) if s.is_potential(one.0) => {
+                    s.highlight_members(&HighlightTarget::Potential(one.0))
+                }
+                _ => Vec::new(),
+            };
+            self.picked_wires = Some(((generation, rev), wires));
+        }
+        // The chips belong to the selection and the page they were made for.
         let page = self.current_page();
         if self.chips_for != Some((generation, page)) {
             self.chips.clear();
@@ -1388,32 +1398,8 @@ impl Frame {
             // A row selects the records of its own kind (its first stated kind): a channel row lists its module for
             // the edits of the module's cells, and selects the channel alone; an Unplaced devices row of a second part
             // use lists the part it places, and selects the device alone.
-            // A potential without a definition is named by a connection point, no record: its row selects its wires,
-            // which Properties shows (its record stays the potential's identity for the highlight). One the wire list has
-            // no wire of, a bus line's, selects the connections its highlight draws.
-            k => match self.generic(k).and_then(|n| Some((n, n.node_of(key)?))) {
-                Some((n, (at, node)))
-                    if node.role == ew_api::output::NavRole::Potential
-                        && node.kinds.first().is_some_and(|k| k == "cp") =>
-                {
-                    let wires = n.table().map_or_else(Vec::new, |t| {
-                        let mut out = Vec::new();
-                        for c in t.nodes.iter().filter(|c| c.parent == Some(at)) {
-                            for r in &c.records {
-                                if !out.contains(r) {
-                                    out.push(*r);
-                                }
-                            }
-                        }
-                        out
-                    });
-                    let wires = match (wires.is_empty(), row_highlight(node), &self.project) {
-                        (true, Some(target), Some(project)) => project.session.highlight_members(&target),
-                        _ => wires,
-                    };
-                    (wires, node.drawables.clone())
-                }
-                Some((_, (_, node))) => {
+            k => match self.generic(k).and_then(|n| n.node_of(key)) {
+                Some((_, node)) => {
                     let own = |i: usize| node.kinds.get(i).is_none_or(|k| Some(k) == node.kinds.first());
                     let records = (0..node.records.len())
                         .filter(|i| own(*i))
@@ -1492,7 +1478,9 @@ impl Whole {
                 }
             }
         }
-        let items: Vec<EntityRef> = if here.is_empty() { &recs } else { &here }
+        // A potential's row picks the potential, whose wires the canvas marks, and never its wires (doc 08 §14.4 rule 1).
+        let by_record = here.is_empty() || kind == NavKind::Potentials;
+        let items: Vec<EntityRef> = if by_record { &recs } else { &here }
             .iter()
             .map(|u| EntityRef(*u))
             .collect();

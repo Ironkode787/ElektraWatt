@@ -411,7 +411,7 @@ fn tutorial_1_a_first_schematic_page_runs_as_its_page_says() {
     assert_eq!(
         rows,
         [
-            "row level 1 potential \"0VAC\" expanded",
+            "row level 1 potential \"0VAC\" expanded cursor",
             "row level 1 potential \"24VAC\" expanded",
             "row level 2 rule \"EW-CORE-041 Device without part\" badge \"3\" expanded",
             "row level 2 rule \"EW-POT-009 Unconnected CP\" badge \"2\" badge \"fix all\" expanded",

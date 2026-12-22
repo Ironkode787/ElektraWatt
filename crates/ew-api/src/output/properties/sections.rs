@@ -1063,9 +1063,11 @@ impl Session {
             };
         }
         let mut listed: Vec<&str> = Vec::new();
+        // A potential without a definition has the rows below alone.
+        let open_potential = kind == Kind::PotentialDef && jsons.len() < targets.len();
         for spec in catalogue
             .iter()
-            .filter(|s| !s.path.contains('.') && !s.path.contains("[]"))
+            .filter(|s| !open_potential && !s.path.contains('.') && !s.path.contains("[]"))
         {
             if crate::output::fields::FIXED_SETTINGS
                 .iter()
@@ -1096,6 +1098,10 @@ impl Session {
             scx.emit(spec, &spec.path, 0, &mut built);
         }
         scx.emit_unlisted("", &listed, Category::Extra, 0, &mut built);
+        if kind == Kind::PotentialDef {
+            built.retain(|b| !super::potential_rows::OWN_ROWS.contains(&b.row.path.as_str()));
+            built.splice(0..0, super::potential_rows::potential_rows(q, cx, &targets));
+        }
         if kind == Kind::Connection
             && let [c] = targets.as_slice()
         {

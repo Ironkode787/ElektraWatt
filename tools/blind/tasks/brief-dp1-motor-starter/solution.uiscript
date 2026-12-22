@@ -275,12 +275,27 @@
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
 {"action":"page.goto","params":{"folio":"101"}}
-{"action":"potential.draw","params":{"name":"L1","type":"","voltage":"400 V AC","at":"-X1011:L1/a"}}
-{"action":"potential.draw","params":{"name":"L2","type":"","voltage":"400 V AC","at":"-X1011:L2/a"}}
-{"action":"potential.draw","params":{"name":"L3","type":"","voltage":"400 V AC","at":"-X1011:L3/a"}}
-{"action":"potential.draw","params":{"name":"N","type":"N","voltage":"","at":"-X1011:N/a"}}
-{"action":"potential.draw","params":{"name":"PE","type":"PE","voltage":"","at":"-X1011:PE/a"}}
-{"action":"potential.draw","params":{"name":"24V","type":"L+","voltage":"24 V DC","at":"-101G1:+2"}}
-{"action":"potential.draw","params":{"name":"0V","type":"M","voltage":"","at":"-101G1:-1"}}
+{"action":"potential.show","params":{"at":"-X1011:L1/a"}}
+{"action":"props.set","params":{"row":"potential_def/name","value":"L1"}}
+{"action":"props.set","params":{"row":"potential_def/voltage","value":"400 V AC"}}
+{"action":"potential.show","params":{"at":"-X1011:L2/a"}}
+{"action":"props.set","params":{"row":"potential_def/name","value":"L2"}}
+{"action":"props.set","params":{"row":"potential_def/voltage","value":"400 V AC"}}
+{"action":"potential.show","params":{"at":"-X1011:L3/a"}}
+{"action":"props.set","params":{"row":"potential_def/name","value":"L3"}}
+{"action":"props.set","params":{"row":"potential_def/voltage","value":"400 V AC"}}
+{"action":"potential.show","params":{"at":"-X1011:N/a"}}
+{"action":"props.set","params":{"row":"potential_def/name","value":"N"}}
+{"action":"props.set","params":{"row":"potential_def/ptype","value":"N"}}
+{"action":"potential.show","params":{"at":"-X1011:PE/a"}}
+{"action":"props.set","params":{"row":"potential_def/name","value":"PE"}}
+{"action":"props.set","params":{"row":"potential_def/ptype","value":"PE"}}
+{"action":"potential.show","params":{"at":"-101G1:+2"}}
+{"action":"props.set","params":{"row":"potential_def/name","value":"24V"}}
+{"action":"props.set","params":{"row":"potential_def/ptype","value":"L+"}}
+{"action":"props.set","params":{"row":"potential_def/voltage","value":"24 V DC"}}
+{"action":"potential.show","params":{"at":"-101G1:-1"}}
+{"action":"props.set","params":{"row":"potential_def/name","value":"0V"}}
+{"action":"props.set","params":{"row":"potential_def/ptype","value":"M"}}
 {"action":"file.save","params":{}}
 {"action":"file.export_pdf","params":{"path":"project.pdf","wait":true}}

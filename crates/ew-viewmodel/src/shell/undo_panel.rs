@@ -461,7 +461,7 @@ impl Whole {
         let items: Vec<EntityRef> = context
             .selection
             .into_iter()
-            .filter(|e| project.session.resolve_reference(&format!("id:{}", e.0)).is_ok())
+            .filter(|e| project.session.can_be_picked(e.0))
             .collect();
         if items != self.tools.selection.items
             && self

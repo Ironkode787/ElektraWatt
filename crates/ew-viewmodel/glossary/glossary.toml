@@ -258,7 +258,7 @@ nl-NL = "Een gegenereerde tabel (stuklijst, klemmenplan, inhoudsopgave); rapport
 ew = "Potential"
 eplan = ["Potential", "Potential definition point"]
 qet = []
-actions = ["potential.draw"]
+actions = ["potential.show"]
 [term.labels]
 en-GB = "Potential"
 nl-NL = "Potentiaal"
@@ -270,7 +270,7 @@ nl-NL = "Het elektrische net waartoe een verbinding behoort (24VDC-1, PE); het w
 ew = "Supply voltage"
 eplan = []
 qet = []
-actions = ["potential.draw"]
+actions = ["potential.show"]
 [term.labels]
 en-GB = "Supply voltage"
 nl-NL = "Voedingsspanning"

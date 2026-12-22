@@ -6,7 +6,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
-use ew_api::output::{PotentialOffer, TableEnd, Uuid};
+use ew_api::output::{PotentialOffer, Uuid};
 
 use super::supply_potential::SupplyPanel;
 use crate::shell::whole::Area;
@@ -14,8 +14,6 @@ use crate::shell::whole::Area;
 /// The fields of the shell that only the schematic area reads and writes (`Areas::schematic`).
 #[derive(Default)]
 pub(crate) struct State {
-    /// The point a Potentials row's Define potential… pinned for its open form; none otherwise.
-    pub(in crate::shell::schematic) potential_at: Option<TableEnd>,
     /// The supply marks' Potential panel while it is open (H9).
     pub(in crate::shell::schematic) supply_panel: Option<SupplyPanel>,
     /// The reasoned potential of the one selected wire, kept for the revision and the wire it was read for.

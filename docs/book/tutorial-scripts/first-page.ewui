@@ -32,10 +32,15 @@
 {"action":"tool.select"}
 {"action":"canvas.press","params":{"x_mm":167.595,"y_mm":106.343}}
 {"action":"canvas.release","params":{"x_mm":167.595,"y_mm":106.343}}
-{"action":"potential.draw","params":{"name":"24VAC","type":"L","voltage":"24 V AC"}}
+{"action":"potential.show","params":{}}
+{"action":"props.set","params":{"row":"potential_def/name","value":"24VAC"}}
+{"action":"props.set","params":{"row":"potential_def/ptype","value":"L"}}
+{"action":"props.set","params":{"row":"potential_def/voltage","value":"24 V AC"}}
 {"action":"canvas.press","params":{"x_mm":167.595,"y_mm":119.536}}
 {"action":"canvas.release","params":{"x_mm":167.595,"y_mm":119.536}}
-{"action":"potential.draw","params":{"name":"0VAC","type":"N","voltage":"24 V AC"}}
+{"action":"potential.show","params":{}}
+{"action":"props.set","params":{"row":"potential_def/name","value":"0VAC"}}
+{"action":"props.set","params":{"row":"potential_def/ptype","value":"N"}}
 {"action":"navigator.show","params":{"kind":"potentials"}}
 {"action":"messages.show","params":{"on":true}}
 {"action":"file.save"}

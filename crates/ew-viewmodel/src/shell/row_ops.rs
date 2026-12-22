@@ -14,8 +14,8 @@
 //!   `reason-divider-delete`; a group row, an accessory, a channel, an undefined potential and the other rows refuse
 //!   `reason-nav-not-deletable`.
 //! - **Rename**: the authored label of a Pages row (the page title; on a generated page its report block's stored
-//!   title, placeholders included) or a Potentials row (a defined
-//!   potential's name), through the row's editable route (`fields.set`, the text parsed by `parse_field_input`). Without
+//!   title, placeholders included) or a Potentials row (the
+//!   potential's name, which defines one that has no definition), through the row's editable route (`fields.set`, the text parsed by `parse_field_input`). Without
 //!   `text` it opens the row's inline editor on the current label; with `text` it commits; `cancel` closes the editor.
 //!   It also takes a structure node's code (the same `fields.set` route the Properties grid edits it by) and a device's
 //!   tag, whose typed text goes through the Properties Tag field's own path (the Join proposal, the Letter or Counter
@@ -488,6 +488,10 @@ impl Whole {
                 row.and_then(|r| r.block)
             })
             .flatten();
+        let undefined = node
+            .as_ref()
+            .filter(|n| kind == NavKind::Potentials && n.define_at.is_some())
+            .and_then(|n| n.records.first().copied());
         let (targets, label) = if let Some(block) = block {
             (route_kind, path) = ("report_block", "title");
             let stored = self
@@ -529,6 +533,12 @@ impl Whole {
             };
             (targets, label)
         };
+        // A potential no definition names is named here too: its row is its lowest connection point.
+        let targets = if targets.is_empty() && undefined.is_some() {
+            undefined.into_iter().collect()
+        } else {
+            targets
+        };
         if targets.is_empty() {
             return Outcome::refused(key!("reason-nav-not-renamable"));
         }
@@ -564,6 +574,13 @@ impl Whole {
                 };
             }
         };
+        if let Some(potential) = undefined {
+            let outcome = self.commit_potential(potential, &[("name".to_owned(), value)]);
+            if outcome == Outcome::Done {
+                self.rename = None;
+            }
+            return outcome;
+        }
         // A title in several languages keeps the others: the typed text writes the one the field opened on.
         let cmd = project.session.typed_edit(route_kind, path, &targets, &value);
         let outcome = self.commit_from_host(&cmd);

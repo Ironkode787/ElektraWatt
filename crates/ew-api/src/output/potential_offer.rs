@@ -47,8 +47,16 @@ pub struct PotentialOffer {
     pub type_only: bool,
 }
 
+/// The name `word` of a type for a new potential, with `-2`, `-3`… where another potential bears it.
+pub(crate) fn free_name(q: &Q, word: &str) -> String {
+    std::iter::once(word.to_owned())
+        .chain((2..).map(|n| format!("{word}-{n}")))
+        .find(|n| ew_derive::potential_named(q, n).is_none())
+        .unwrap_or_default()
+}
+
 /// The name a new potential of `ptype` takes: the type's printed word, `0V` for M; `None` for a type without one.
-fn new_name(ptype: &PotentialType) -> Option<&'static str> {
+pub(crate) fn new_name(ptype: &PotentialType) -> Option<&'static str> {
     use PotentialType::{Fe, L, L1, L2, L3, LMinus, LPlus, M, N, Pe, Pen};
     Some(match ptype {
         L1 => "L1",
@@ -182,13 +190,7 @@ impl Session {
         let mut names = names.into_iter();
         let (name, new) = match (names.next(), names.next()) {
             (Some(name), None) => (name, false),
-            (None, _) => {
-                let word = new_name(&ptype)?;
-                let name = std::iter::once(word.to_owned())
-                    .chain((2..).map(|n| format!("{word}-{n}")))
-                    .find(|n| ew_derive::potential_named(&q, n).is_none())?;
-                (name, true)
-            }
+            (None, _) => (free_name(&q, new_name(&ptype)?), true),
             _ => return None,
         };
         Some(PotentialOffer {

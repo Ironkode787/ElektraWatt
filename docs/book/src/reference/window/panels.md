@@ -27,8 +27,9 @@ opened or closed. More, last, holds what a rare case needs. A read-only value is
 comes from elsewhere is in italics. The pointer resting on a row's label explains the row. A derived value's chip names
 where it comes from, such as the profile or the potential. A row's menu holds the actions of that member, such as Choose
 part on the Parts row, Go to source on a derived value, and Mark not used on a device's connection point. A wire and an
-interruption point show their potential's definition, where its type and voltage are set, or Define potential… when it
-has none. An edit counts once you leave the field, and Ctrl+Z takes it back; an edit that changes more than its field,
+interruption point show their potential too: its name, type and voltage, typed there, and what feeds and protects it. A
+row of the Potentials navigator, and Potential… on a wire, junction, terminal or pin, shows the potential alone, and the
+page marks its wires. An edit counts once you leave the field, and Ctrl+Z takes it back; an edit that changes more than its field,
 such as a numbering format that renames devices, first shows in Preview what changes and waits for Apply. View ▸ Panels
 ▸ Properties shows it; Edit ▸ Properties of selection moves the focus to it. See [Choose
 parts](../../how-to/choose-parts.md).

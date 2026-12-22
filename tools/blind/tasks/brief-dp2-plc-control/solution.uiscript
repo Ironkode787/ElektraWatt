@@ -295,8 +295,13 @@
 {"action":"cursor.set","params":{"pin":"0V"}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
-{"action":"potential.draw","params":{"name":"24V","type":"L+","voltage":"24 V DC","at":"-X1011:1/a"}}
-{"action":"potential.draw","params":{"name":"0V","type":"M","voltage":"","at":"-X1011:2/a"}}
+{"action":"potential.show","params":{"at":"-X1011:1/a"}}
+{"action":"props.set","params":{"row":"potential_def/name","value":"24V"}}
+{"action":"props.set","params":{"row":"potential_def/ptype","value":"L+"}}
+{"action":"props.set","params":{"row":"potential_def/voltage","value":"24 V DC"}}
+{"action":"potential.show","params":{"at":"-X1011:2/a"}}
+{"action":"props.set","params":{"row":"potential_def/name","value":"0V"}}
+{"action":"props.set","params":{"row":"potential_def/ptype","value":"M"}}
 {"action":"page.goto","params":{"folio":"903"}}
 {"action":"page.goto","params":{"folio":"906"}}
 {"action":"page.goto","params":{"folio":"908"}}

@@ -88,6 +88,15 @@ pub fn supply_marks(q: &Q, p: PotentialId) -> Vec<Id<Function>> {
         .collect()
 }
 
+/// Where the supply mark `f` says it comes from, as it prints ("+Supply / -X0"); empty where it names nothing.
+pub fn supply_origin(q: &Q, f: Id<Function>) -> String {
+    let external = q.functions().get(f).and_then(|f| match &f.kind {
+        FunctionKind::Ip(ip) => ip.external,
+        _ => None,
+    });
+    external.map_or_else(String::new, |x| crate::xref::external_text(q, x))
+}
+
 /// The first output pin of a source on the potential `p`, in CP order.
 pub fn source_output(q: &Q, p: PotentialId) -> Option<CpRef> {
     potential_part(q, p)

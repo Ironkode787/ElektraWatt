@@ -1109,3 +1109,16 @@ fn shards_hold_every_case_once() {
         );
     }
 }
+
+/// What a person types of the selection's potential in Properties: Potential…, then each of `rows` (`name`, `ptype`,
+/// `voltage`) with its text.
+pub fn say_potential(shell: &mut ew_viewmodel::shell::ShellModel, rows: &[(&str, &str)]) {
+    done(shell, "potential.show", serde_json::json!({}));
+    for (row, text) in rows {
+        done(
+            shell,
+            "props.set",
+            serde_json::json!({"row": format!("potential_def/{row}"), "value": text}),
+        );
+    }
+}

@@ -735,6 +735,15 @@ toast-fixings-followed = { $p0 ->
         [one] The fixing holes of the rails and ducts followed: 1 hole now, { $p1 } before
        *[other] The fixing holes of the rails and ducts followed: { $p0 } holes now, { $p1 } before
     }.
+# A potential's name, type or voltage changed the size or the colour of wires (doc 08 §14.4 rule 9).
+toast-potential-wires = { $p1 }: { $p0 ->
+        [one] 1 wire
+       *[other] { $p0 } wires
+    } changed from { $p2 } to { $p3 }.
+toast-potential-wires-more = { $p0 ->
+        [one] 1 more wire
+       *[other] { $p0 } more wires
+    } changed.
 toast-ways-stale = { $p0 ->
         [one] The way of 1 wire no longer holds
        *[other] The ways of { $p0 } wires no longer hold

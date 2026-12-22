@@ -962,7 +962,7 @@ impl Merge<'_> {
                 return Err(key!("table-reason-no-command"));
             };
             let targets = row_targets(node, &kind, &path);
-            if targets.is_empty() || define_point(node, &kind, &path).is_some() {
+            if targets.is_empty() || define_point(node, &kind).is_some() {
                 // A potential's defining cell is defined in the window.
                 return Err(key!("table-reason-window"));
             }
@@ -1156,7 +1156,11 @@ impl Merge<'_> {
                 line.reason = Some(crate::keyed(key, args.iter().map(crate::TextArg::from).collect()));
             }
         }
-        let compiled = compile(&gesture, &mut |k, t, m| self.session.member_base(k, t, m));
+        let compiled = compile(
+            &gesture,
+            &mut |k, t, m| self.session.member_base(k, t, m),
+            &|_, _| None,
+        );
         import.command = compiled.map(|c| {
             if c.command.name == SetFields::NAME {
                 AnyCommand::named::<SetManyFields>(json!({ "edits": [c.command.params] }))

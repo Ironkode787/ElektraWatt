@@ -145,7 +145,6 @@ error-bond-end-ambiguous = Several connection points of the page shown are print
 error-bond-same-end = Both ends of the bond are “{ $p0 }”; name two different connection points
 reason-potential-point = Select one wire, junction or terminal
 reason-no-potential-offer = No potential is offered for the selection
-reason-potential-row = This row has no connection point to define its potential at
 error-potential-type = “{ $p0 }” is not a potential type; type L1, L2, L3, L, N, PE, PEN, FE, L+, L-, M or signal.
 error-potential-voltage = “{ $p0 }” is not a voltage; type it as 24 V DC, 230 V AC or 24.
 error-image-file = Cannot read the image file { $p0 }: { $p1 }.

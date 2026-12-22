@@ -177,7 +177,7 @@ fn menu(s: &mut ShellModel, rep: &TableRep) -> Vec<(String, &'static str, bool)>
         .collect()
 }
 
-/// Item 3 (F9): an air supply's menu offers no Define potential… (its command refuses a fluid port in words) but its
+/// Item 3 (F9): an air supply's menu offers no Potential… (its command refuses a fluid port in words) but its
 /// medium: one entry per medium of the project in words, the current one checked, and New medium…; a valve fed by
 /// nothing says in its menu that its ports carry no medium.
 #[test]
@@ -197,11 +197,11 @@ fn an_air_supplys_menu_offers_its_medium_and_no_potential() {
     );
     let items = menu(&mut s, &air);
     assert!(
-        items.iter().all(|(_, id, _)| *id != "potential.draw"),
+        items.iter().all(|(_, id, _)| *id != "potential.show"),
         "{items:?}"
     );
     assert_eq!(
-        refused(&mut s, "potential.draw", json!({})),
+        refused(&mut s, "potential.show", json!({})),
         "reason-potential-fluid"
     );
     let label = "Medium: Compressed air, 6 bar";

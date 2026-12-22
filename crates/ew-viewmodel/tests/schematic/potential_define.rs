@@ -5,7 +5,8 @@
 //! on a copy of the sample whose 7 potential definitions are deleted (every potential is
 //! then known only at its connection points, as on a freshly drawn folio), the Name cell of a row defines its
 //! potential with the typed name at the row's CP in one undo step, alone or with Type and Voltage typed in the same
-//! gesture; Type or Voltage typed without a name refuses with "Name the potential first" and creates nothing. Once L,
+//! gesture; a Type alone names it by its word, and a Voltage alone refuses where nobody named it. The same potential is
+//! named, typed and given its voltage in Properties, from Potential… or its row (doc 08 §14.4). Once L,
 //! N, +24V and 0V are named and typed, the profile colours them BK, BU, DBU and WH and the wire markers of folios 101
 //! and 102 read "2.5 BK BU" and "0.75 DBU WH WH". The class, colour and cross-section of such a row stay
 //! read-only, a gesture over two such rows is refused per cell, and a defined row's Voltage sets `env.ac_dc` too.
@@ -260,68 +261,89 @@ fn name_and_type_in_one_gesture_are_one_potential_define() {
     shell.shutdown();
 }
 
-/// P1-5: Type or Voltage typed on an undefined row without a name refuses with "Name the potential first"
-/// and creates nothing; on a defined row Type sets as built.
+/// A voltage typed alone on a potential nobody named refuses in the cell, with no card over the table, and creates
+/// nothing; a type alone names it by its word; a voltage alone on a potential that prints an interruption point's name
+/// defines it under that name (doc 08 §14.4 rules 4 and 5).
 #[test]
-fn type_or_voltage_without_a_name_refuses() {
+fn a_type_names_the_potential_and_a_voltage_alone_refuses() {
     let tmp = Tmp::new("potdef-unnamed");
     let mut shell = undefined(&tmp);
     let l = potential_at(&mut shell, "101", "-101G1:L");
+    let feed = potential_at(&mut shell, "102", "-102F1:1");
     done(&mut shell, "navigator.show", json!({"kind": "potentials"}));
     let (key, kind, _) = row(&shell, &l, "Type");
     assert_eq!(kind, "cp");
+    let voltage = col(&shell, "Voltage");
+    let steps = shell.recorded_commands().len();
+    let refusal = "Give this potential a name or a type first, such as 24V or L+.";
+    done(
+        &mut shell,
+        "table.edit",
+        json!({"kind": "potentials", "row": key, "column": voltage}),
+    );
+    done(
+        &mut shell,
+        "table.input",
+        json!({"kind": "potentials", "text": "230 V AC"}),
+    );
+    assert_eq!(
+        failed(&mut shell, "table.commit", json!({"kind": "potentials"})),
+        refusal
+    );
+    assert!(shell.property_grid().card().is_none(), "no card over the table");
+    let mode = shell.nav(NavKind::Potentials).and_then(|n| n.table_mode()).unwrap();
+    assert!(mode.edit().is_some(), "the cell keeps what was typed");
+    assert_eq!(shell.recorded_commands().len(), steps, "nothing commits");
+    done(&mut shell, "ui.dismiss", json!({}));
 
-    for (label, value) in [("Type", "L"), ("Voltage", "230 V AC")] {
-        let steps = shell.recorded_commands().len();
-        let column = col(&shell, label);
-        done(
-            &mut shell,
-            "table.set",
-            json!({"kind": "potentials", "rows": [key], "column": column, "value": value}),
-        );
-        assert_eq!(
-            invalid_lines(&shell, "Name the potential first"),
-            1,
-            "{label}: {}",
-            shell.describe()
-        );
-        failed(&mut shell, "preview.apply", json!({}));
-        done(&mut shell, "preview.cancel", json!({}));
-        assert_eq!(shell.recorded_commands().len(), steps, "{label}: nothing commits");
-        assert_eq!(row(&shell, &l, "Type").1, "cp", "{label}: nothing defined");
-    }
-
-    // Named, the row is defined; Type then sets its definition as built.
-    type_cell(&mut shell, &l, "Potential", "L");
-    type_cell(&mut shell, "L", "Type", "L1");
+    type_cell(&mut shell, &l, "Type", "L");
     let last = shell.recorded_commands().last().unwrap();
-    assert_eq!(last.cmd, "fields.set", "{}", last.params);
-    assert_eq!(row(&shell, "L", "Type").2, "L1");
+    assert_eq!(last.cmd, "potential.define", "{}", last.params);
+    assert_eq!(last.params["name"], "L", "{}", last.params);
+    assert_eq!(row(&shell, "L", "Type").1, "potential_def");
 
+    assert_eq!(feed, "24V", "the page's 24V arrow names it");
+    assert_eq!(row(&shell, &feed, "Type").1, "cp");
+    type_cell(&mut shell, &feed, "Voltage", "48 V DC");
+    let last = shell.recorded_commands().last().unwrap();
+    assert_eq!(last.cmd, "potential.define", "{}", last.params);
+    assert_eq!(last.params["name"], "24V", "{}", last.params);
+    assert_eq!(row(&shell, "24V", "Voltage").2, "48 V DC");
+    // So does a cross-section, the one thing the row's wires may ask for.
+    done(&mut shell, "edit.undo", json!({}));
+    type_cell(&mut shell, &feed, "mm²", "2.5");
+    let last = shell.recorded_commands().last().unwrap();
+    assert_eq!(last.cmd, "potential.define", "{}", last.params);
+    assert_eq!(last.params["name"], "24V", "{}", last.params);
+    assert_eq!(last.params["props"], json!({"csa": "2.5"}), "{}", last.params);
     shell.shutdown();
 }
 
-/// The other definition cells of an undefined row stay read-only; a gesture over two undefined rows is
+/// The other definition cells of a row nobody named ask for its name too; a gesture over two undefined rows is
 /// refused per cell.
 #[test]
-fn the_cells_that_stay_read_only_and_one_row_per_gesture() {
+fn the_other_cells_ask_for_a_name_and_one_row_per_gesture() {
     let tmp = Tmp::new("potdef-rules");
     let mut shell = undefined(&tmp);
     let l = potential_at(&mut shell, "101", "-101G1:L");
     let n = potential_at(&mut shell, "101", "-101G1:N");
     done(&mut shell, "navigator.show", json!({"kind": "potentials"}));
 
-    // The class, colour and cross-section of an undefined potential stay read-only.
     let (key, _, _) = row(&shell, &l, "Type");
-    for label in ["Class", "Colour"] {
+    let steps = shell.recorded_commands().len();
+    for (label, text) in [("Class", "control"), ("Colour", "BK")] {
         let column = col(&shell, label);
-        let m = failed(
+        done(
             &mut shell,
             "table.edit",
             json!({"kind": "potentials", "row": key, "column": column}),
         );
-        assert_eq!(m, format!("{label} is read-only here: no record of this kind."));
+        done(&mut shell, "table.input", json!({"kind": "potentials", "text": text}));
+        let why = failed(&mut shell, "table.commit", json!({"kind": "potentials"}));
+        assert_eq!(why, "Give this potential a name or a type first, such as 24V or L+.");
+        done(&mut shell, "ui.dismiss", json!({}));
     }
+    assert_eq!(shell.recorded_commands().len(), steps);
 
     // Two undefined rows named in one gesture: each defining cell is invalid, nothing commits.
     let (k1, _, _) = row(&shell, &l, "Type");
@@ -354,33 +376,38 @@ fn pick_id(shell: &ShellModel, pick: impl Fn(&PageTables) -> Option<String>) -> 
     pick(&shell.canvas().unwrap().page().tables).expect("the item")
 }
 
-/// Fills the open parameter form of Define potential… with `fields` (name, type, voltage) and runs it.
-fn fill_form(shell: &mut ShellModel, fields: [&str; 3]) {
-    let form = shell.palette().and_then(|p| p.form.clone()).expect("the form");
-    assert_eq!(form.action, "potential.draw");
-    let labels: Vec<String> = form.fields.iter().map(|f| f.label()).collect();
-    assert_eq!(labels, ["Name", "Type", "Voltage"]);
-    for (i, text) in fields.iter().enumerate() {
-        shell.set_palette_field(i, text);
-    }
-    assert_eq!(shell.run_palette_selection(), Outcome::Done);
-    assert!(shell.palette().is_none(), "the form closes");
+/// Types `text` in the potential's row `path` of the sheet on show.
+fn say(shell: &mut ShellModel, path: &str, text: &str) {
+    done(
+        shell,
+        "props.set",
+        json!({"row": format!("potential_def/{path}"), "value": text}),
+    );
 }
 
-/// Define potential… defines a supply potential from each of its surfaces, the Draw menu beside
-/// Bond on a selected wire (at its `from` end), the canvas context menu over a junction and the palette found by
-/// "supply" on a terminal, each in one step through its parameter form; its name is then the Potentials row's. With no
-/// one point selected the action is disabled with its reason, whole; an empty name is refused; the context menu does
-/// not offer it over a symbol with several connection points.
+/// The text of row `key` of the sheet on show, empty for none.
+fn shown(shell: &ShellModel, key: &str) -> String {
+    let sheet = shell.property_grid().sheet().expect("a sheet");
+    let (_, row) = ew_viewmodel::properties::find_row(sheet, key).unwrap_or_else(|| panic!("no row {key}"));
+    match &row.value {
+        ew_api::output::RowValue::One { text, .. } => text.clone(),
+        _ => String::new(),
+    }
+}
+
+/// Potential… shows the potential in Properties from each of its surfaces, defined or not (doc 08 §14.4 rule 1): the
+/// Draw menu beside Bond on a selected wire, the menu over a junction and the palette on a terminal; the canvas marks
+/// its wires, and what is typed there defines it where the person pointed. With no one point selected it is disabled
+/// with its reason; a symbol with several connection points does not offer it.
 #[test]
-fn define_potential_from_the_menu_the_context_menu_and_the_palette() {
+fn potential_from_the_menu_the_context_menu_and_the_palette() {
     let tmp = Tmp::new("potdef-action");
     let mut shell = undefined(&tmp);
     done(&mut shell, "navigator.show", json!({"kind": "potentials"}));
 
     // Nothing selected: disabled with its reason, whole.
     done(&mut shell, "page.goto", json!({"folio": "102"}));
-    let reason = common::refused(&mut shell, "potential.draw", json!({}));
+    let reason = common::refused(&mut shell, "potential.show", json!({}));
     assert_eq!(
         ew_viewmodel::strings::text(ew_viewmodel::strings::Key::run_time(reason)),
         "Select one wire, junction or terminal"
@@ -398,62 +425,62 @@ fn define_potential_from_the_menu_the_context_menu_and_the_palette() {
         .map(|i| i.id)
         .collect();
     let bond = ids.iter().rposition(|i| *i == "bond.draw").expect("Bond");
-    assert_eq!(ids.get(bond + 1), Some(&"potential.draw"), "{ids:?}");
-    let wire = pick_id(&shell, |t| t.connections.first().map(|c| c.id.to_string()));
-    done(&mut shell, "select.set", json!({"ids": [wire]}));
-    done(&mut shell, "potential.draw", json!({}));
-    let steps = shell.recorded_commands().len();
-    shell.set_palette_field(0, " ");
-    assert!(matches!(shell.run_palette_selection(), Outcome::Refused { .. }));
-    assert_eq!(
-        shell
-            .palette()
-            .and_then(|p| p.form.as_ref())
-            .and_then(|f| f.error.as_ref().and_then(ew_viewmodel::strings::Kept::words)),
-        Some("Name the potential first".to_owned())
-    );
-    shell.set_palette_field(0, "FEED-A");
-    // The type is a list, the choices of a definition's Type in Properties, an empty one first.
-    let form = shell.palette().and_then(|p| p.form.clone()).expect("the form");
-    let choices: Vec<String> = form.fields[1].choices().into_iter().map(str::to_owned).collect();
-    assert_eq!(choices.first().map(String::as_str), Some(""), "{choices:?}");
-    for word in ["l1", "l", "n", "pe", "l_plus", "l_minus", "m"] {
-        assert!(choices.iter().any(|c| c == word), "{word}: {choices:?}");
-    }
-    shell.set_palette_field(2, "lots");
-    assert_eq!(
-        shell.run_palette_selection(),
-        Outcome::Failed {
-            message: "“lots” is not a voltage; type it as 24 V DC, 230 V AC or 24.".to_owned()
-        }
-    );
-    assert_eq!(shell.recorded_commands().len(), steps, "nothing commits");
-    fill_form(&mut shell, ["FEED-A", "l_plus", "24 V DC"]);
-    // One undo step, at the wire's `from` end.
-    assert_eq!(shell.recorded_commands().len(), steps + 1, "one step");
-    let from = shell
-        .canvas()
-        .unwrap()
-        .page()
-        .tables
-        .connections
-        .first()
-        .map(|c| c.a)
-        .unwrap();
-    let from = match from {
-        ew_api::output::TableEnd::Cp { function, idx } => {
-            json!({"cp": {"function": function.to_string(), "idx": idx}})
-        }
-        ew_api::output::TableEnd::Junction { id } => {
-            json!({"junction": {"junction": id.to_string()}})
-        }
+    assert_eq!(ids.get(bond + 1), Some(&"potential.show"), "{ids:?}");
+    // A wire between two pins, so that the potential is picked at its first one.
+    let (wire, from) = {
+        let tables = &shell.canvas().unwrap().page().tables;
+        tables
+            .connections
+            .iter()
+            .find_map(|c| match c.a {
+                ew_api::output::TableEnd::Cp { function, idx } if c.kind != "bus" => Some((
+                    c.id,
+                    json!({"cp": {"function": function.to_string(), "idx": idx}}),
+                )),
+                _ => None,
+            })
+            .expect("a wire from a pin")
     };
+    done(&mut shell, "select.set", json!({"ids": [wire.to_string()]}));
+    done(&mut shell, "potential.show", json!({}));
+    assert!(shell.palette().is_none(), "no form");
+    assert_eq!(shell.properties_row().as_deref(), Some("potential_def/name"));
+    let marked = shell.selected_paths(0).len();
+    let on_it = {
+        let tables = &shell.canvas().unwrap().page().tables;
+        let of = |w| {
+            let cp = tables.cps.iter().find(|c| c.connections.contains(&w))?;
+            cp.potential.as_ref().map(|p| p.name.clone())
+        };
+        tables.connections.iter().filter(|c| of(c.id) == of(wire)).count()
+    };
+    assert!(on_it >= 1);
+    assert_eq!(marked, on_it, "the canvas marks its wires");
+
+    let steps = shell.recorded_commands().len();
+    say(&mut shell, "name", "FEED-A");
+    assert_eq!(shell.recorded_commands().len(), steps + 1, "one step");
     let last = shell.recorded_commands().last().unwrap();
-    assert_eq!(last.params["at"], from, "{}", last.params);
     assert_eq!(last.cmd, "potential.define");
-    assert_eq!(last.params["ptype"], "l_plus", "{}", last.params);
-    assert_eq!(last.params["env"]["ac_dc"], "dc", "{}", last.params);
+    assert_eq!(last.params["at"], from, "{}", last.params);
     assert_eq!(row(&shell, "FEED-A", "Type").1, "potential_def");
+    // The same place now changes the definition: nobody is told that there is one.
+    say(&mut shell, "ptype", "L+");
+    say(&mut shell, "voltage", "24 V DC");
+    assert_eq!(shown(&shell, "potential_def/ptype"), "l_plus");
+    assert_eq!(shown(&shell, "potential_def/voltage"), "24 V DC");
+    let why = failed(
+        &mut shell,
+        "props.set",
+        json!({"row": "potential_def/voltage", "value": "lots"}),
+    );
+    assert_eq!(why, "“lots” is not a voltage. Type a number and V, such as 24 V DC.");
+    let why = failed(
+        &mut shell,
+        "props.set",
+        json!({"row": "potential_def/ptype", "value": "warm"}),
+    );
+    assert!(why.contains("L1, L2, L3"), "{why}");
 
     // The canvas context menu over a junction.
     let junction = pick_id(&shell, |t| t.junctions.last().map(|j| j.id.to_string()));
@@ -461,15 +488,15 @@ fn define_potential_from_the_menu_the_context_menu_and_the_palette() {
     let item =
         ew_viewmodel::command_bar::canvas_menu(&shell, ew_viewmodel::command_bar::MenuSpot::Object, None)
             .into_iter()
-            .find(|i| i.id == "potential.draw")
-            .expect("Define potential… over a junction");
-    assert_eq!(item.label, "Define potential…");
+            .find(|i| i.id == "potential.show")
+            .expect("Potential… over a junction");
+    assert_eq!(item.label, "Potential…");
     assert!(item.enabled, "{:?}", item.reason);
     done(&mut shell, item.id, item.params);
-    fill_form(&mut shell, ["FEED-B", "pe", ""]);
+    say(&mut shell, "name", "FEED-B");
     assert_eq!(row(&shell, "FEED-B", "Type").1, "potential_def");
 
-    // The palette, by "supply", on a terminal.
+    // The palette, by "potential", on a terminal.
     done(&mut shell, "page.goto", json!({"folio": "101"}));
     let terminal = pick_id(&shell, |t| {
         t.reps.iter().find(|r| r.terminal).map(|r| r.id.to_string())
@@ -480,11 +507,11 @@ fn define_potential_from_the_menu_the_context_menu_and_the_palette() {
     let at = shell
         .palette_entries()
         .iter()
-        .position(|e| e.id == "potential.draw")
+        .position(|e| e.id == "potential.show")
         .expect("found by supply");
     shell.select_palette_entry(at);
     assert_eq!(shell.run_palette_selection(), Outcome::Done);
-    fill_form(&mut shell, ["FEED-C", "l1", "230 V AC"]);
+    say(&mut shell, "name", "FEED-C");
     assert_eq!(row(&shell, "FEED-C", "Type").1, "potential_def");
 
     // Over a symbol with several connection points, not a terminal, the context menu does not offer it.
@@ -505,7 +532,7 @@ fn define_potential_from_the_menu_the_context_menu_and_the_palette() {
     assert!(
         !ew_viewmodel::command_bar::canvas_menu(&shell, ew_viewmodel::command_bar::MenuSpot::Object, None)
             .iter()
-            .any(|i| i.id == "potential.draw")
+            .any(|i| i.id == "potential.show")
     );
     shell.shutdown();
 }
@@ -520,63 +547,92 @@ fn node(shell: &ShellModel, name: &str) -> ew_viewmodel::navigators::NavNode {
         .unwrap_or_else(|| panic!("no potential {name}"))
 }
 
-/// A Potentials row with a definition point offers Define potential… in its context menu; the
-/// form it opens defines the row's potential at that point in one step, whatever page is on show and whatever is
-/// selected; a row without one offers nothing and is refused in words; a later Define potential… from the menu takes
-/// the selection again.
+/// A row of Potentials shows the potential in Properties, not its wires, whether it has a definition or not and
+/// whatever page is on show; a voltage typed there on one nobody named refuses as in the table, F2 on the row names it,
+/// and the row's menu offers Potential….
 #[test]
-fn define_potential_from_a_potentials_row() {
+fn a_row_of_potentials_shows_the_potential() {
     let tmp = Tmp::new("potdef-row");
     let mut shell = undefined(&tmp);
     let l = potential_at(&mut shell, "101", "-101G1:L");
     done(&mut shell, "navigator.show", json!({"kind": "potentials"}));
-    let row = node(&shell, &l);
-    let (function, idx) = row.define_at.expect("a point to define it at");
-    let menu = ew_viewmodel::command_bar::navigator_row_menu(&shell, NavKind::Potentials, &row);
-    let items: Vec<(&str, String, bool)> = menu.iter().map(|i| (i.id, i.label.clone(), i.enabled)).collect();
-    assert_eq!(
-        items,
-        [("potential.draw_row", "Define potential…".to_owned(), true)]
-    );
-    // Another page on show and nothing selected: the row's point all the same.
-    done(&mut shell, "page.goto", json!({"folio": "103"}));
-    done(&mut shell, "select.set", json!({"ids": []}));
+    done(&mut shell, "props.show", json!({"on": true}));
+    let undefined = node(&shell, &l);
+    for folio in ["101", "103"] {
+        done(&mut shell, "page.goto", json!({ "folio": folio }));
+        done(
+            &mut shell,
+            "navigator.select",
+            json!({"kind": "potentials", "keys": [undefined.key]}),
+        );
+        assert_eq!(shown(&shell, "potential_def/name"), l, "{folio}");
+        assert_eq!(shell.selection().items.len(), 1, "{folio}: the potential");
+    }
     let steps = shell.recorded_commands().len();
-    done(&mut shell, menu[0].id, menu[0].params.clone());
-    fill_form(&mut shell, ["FEED-R", "", ""]);
-    assert_eq!(shell.recorded_commands().len(), steps + 1, "one step");
+    let why = failed(
+        &mut shell,
+        "props.set",
+        json!({"row": "potential_def/voltage", "value": "230 V AC"}),
+    );
+    assert_eq!(why, "Give this potential a name or a type first, such as 24V or L+.");
+    assert_eq!(shell.recorded_commands().len(), steps);
+    let menu = ew_viewmodel::command_bar::navigator_row_menu(&shell, NavKind::Potentials, &undefined);
+    let items: Vec<(&str, String, bool)> = menu.iter().map(|i| (i.id, i.label.clone(), i.enabled)).collect();
+    assert_eq!(items, [("potential.show", "Potential…".to_owned(), true)]);
+
+    say(&mut shell, "name", "FEED-P");
+    assert_eq!(shown(&shell, "potential_def/name"), "FEED-P");
+    done(&mut shell, "edit.undo", json!({}));
+    assert_eq!(shown(&shell, "potential_def/name"), l, "Undo takes the definition back");
+
+    done(
+        &mut shell,
+        "navigator.rename",
+        json!({"kind": "potentials", "text": "FEED-R"}),
+    );
     let last = shell.recorded_commands().last().unwrap();
-    assert_eq!(last.cmd, "potential.define");
-    assert_eq!(
-        last.params["at"],
-        json!({"cp": {"function": function.to_string(), "idx": idx}}),
-        "{}",
-        last.params
-    );
-    // The defined row has no point left to define at: no menu, and the action refuses in words.
+    assert_eq!(last.cmd, "potential.define", "{}", last.params);
+    assert_eq!(shown(&shell, "potential_def/name"), "FEED-R", "the sheet stays on it");
+    say(&mut shell, "voltage", "230 V AC");
     let defined = node(&shell, "FEED-R");
-    assert!(ew_viewmodel::command_bar::navigator_row_menu(&shell, NavKind::Potentials, &defined).is_empty());
-    let reason = common::refused(&mut shell, "potential.draw_row", json!({"row": defined.key}));
-    assert_eq!(
-        ew_viewmodel::strings::text(ew_viewmodel::strings::Key::run_time(reason)),
-        "This row has no connection point to define its potential at"
+    assert_eq!(defined.kinds, ["potential_def"]);
+    shell.shutdown();
+}
+
+/// A change of a potential that changes its wires' colour says so once, with the count (doc 08 §14.4 rule 9): the 0V of
+/// the sample's power supply is white at 24 V DC by the profile, and another colour at a voltage the profile has no row
+/// for; clearing that voltage gives the power supply's 24 V DC back, which says so too.
+#[test]
+fn a_changed_voltage_says_what_the_wires_became() {
+    let tmp = Tmp::new("potdef-wires");
+    let mut shell = undefined(&tmp);
+    let zero = potential_at(&mut shell, "102", "-X1021:5/b");
+    done(&mut shell, "navigator.show", json!({"kind": "potentials"}));
+    let key = node(&shell, &zero).key;
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(
+        &mut shell,
+        "navigator.select",
+        json!({"kind": "potentials", "keys": [key]}),
     );
-    // In Dutch too.
-    done(&mut shell, "view.language", json!({"value": "nl"}));
-    assert_eq!(
-        ew_viewmodel::strings::text(ew_viewmodel::strings::Key::run_time(reason)),
-        "Deze rij heeft geen aansluitpunt om de potentiaal op te definiëren"
-    );
-    done(&mut shell, "view.language", json!({"value": "en"}));
-    // The pin goes with its form: cancelled, a Define potential… from the menu asks for the selection again.
-    let n = potential_at(&mut shell, "101", "-101G1:N");
-    let n_row = node(&shell, &n).key;
-    done(&mut shell, "potential.draw_row", json!({"row": n_row}));
-    done(&mut shell, "ui.dismiss", json!({}));
-    let reason = common::refused(&mut shell, "potential.draw", json!({}));
-    assert_eq!(
-        ew_viewmodel::strings::text(ew_viewmodel::strings::Key::run_time(reason)),
-        "Select one wire, junction or terminal"
-    );
+    say(&mut shell, "name", "0V");
+    let toasts = |shell: &ShellModel| -> Vec<String> {
+        let shown = shell.notifications();
+        shown.visible().iter().map(|n| n.text.clone()).collect()
+    };
+    let before = toasts(&shell);
+    say(&mut shell, "voltage", "230 V AC");
+    let said: Vec<String> = toasts(&shell).into_iter().filter(|t| !before.contains(t)).collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].starts_with("0V: "), "{said:?}");
+    assert!(said[0].contains("wires changed from"), "{said:?}");
+    assert!(said[0].contains("WH"), "{said:?}");
+    say(&mut shell, "voltage", "");
+    let back: Vec<String> = toasts(&shell)
+        .into_iter()
+        .filter(|t| !before.contains(t) && !said.contains(t))
+        .collect();
+    assert_eq!(back.len(), 1, "{back:?}");
+    assert!(back[0].contains("WH."), "{back:?}");
     shell.shutdown();
 }

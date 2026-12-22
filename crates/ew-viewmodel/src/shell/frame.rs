@@ -91,6 +91,10 @@ pub struct Frame {
     pub(in crate::shell) last_page: Option<crate::canvas::PageId>,
     /// The window's potential and net highlights: view state.
     pub(in crate::shell) highlights: crate::highlight::Highlights,
+    /// The wires of the one potential picked, sorted, with the selection and the revision they were read for: the canvas
+    /// marks them as it marks a selected wire.
+    #[allow(clippy::type_complexity)]
+    pub(in crate::shell) picked_wires: Option<((u64, Option<u64>), Vec<ew_api::output::Uuid>)>,
     /// Where the keyboard focus is.
     pub(in crate::shell) focus: Option<Focus>,
     /// The page content of the current revision by folio.

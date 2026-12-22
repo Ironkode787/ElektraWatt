@@ -435,16 +435,13 @@ fn a_wire_of_an_l1_potential_takes_the_phases_cross_section() {
     let tmp = Tmp::new();
     let mut d = new_project(&tmp);
     let pixel = two_wires(&mut d);
-    // The first wire, clicked, then Draw ▸ Define potential…: its form, the name and the type L1.
+    // The first wire, clicked, then Draw ▸ Potential…: its name and the type L1 in Properties.
     let at = on_wire(&mut d, &pixel, 0);
     d.input(&Input::Hover { at });
     d.input(&click(at));
     d.settle();
     let shell = d.shell_mut();
-    assert_eq!(shell.dispatch("potential.draw", &json!({})), Outcome::Done);
-    shell.set_palette_field(0, "L1");
-    shell.set_palette_field(1, "l1");
-    assert_eq!(shell.run_palette_selection(), Outcome::Done);
+    crate::support::say_potential(shell, &[("ptype", "L1")]);
     assert_eq!(shell.recorded_commands().last().unwrap().cmd, "potential.define");
     d.settle();
     d.input(&key("escape"));

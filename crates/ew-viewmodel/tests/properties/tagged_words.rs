@@ -471,11 +471,16 @@ fn no_editor_opens_on_json_text() {
             }
             let outcome = shell.dispatch("props.edit", &json!({ "row": key }));
             if !offered {
-                // Enter on a heading moves to its first member row: no editor opens.
+                // Enter on a heading moves to its first member row, and on a Potential row opens the potential's
+                // Name: no editor opens on the row itself.
+                let edit = shell.property_grid().edit().map(|e| e.row.clone());
                 assert!(
-                    !matches!(outcome, Outcome::Done) || shell.property_grid().edit().is_none(),
+                    !matches!(outcome, Outcome::Done) || edit.as_ref() != Some(&key),
                     "{key} offers no Edit but opens"
                 );
+                if edit.is_some() {
+                    done(shell, "props.cancel", json!({}));
+                }
                 refused += 1;
                 continue;
             }

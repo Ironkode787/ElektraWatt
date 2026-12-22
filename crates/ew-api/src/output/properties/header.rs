@@ -22,7 +22,10 @@ use crate::{Session, checks};
 
 /// A short title of the record `id`: a device's tag, a page's folio and title, a node's path, a name.
 pub(in crate::output) fn record_title(q: &Q, id: Uuid, source: Option<&str>) -> Option<String> {
-    let (kind, json) = lookup(q, id)?;
+    let Some((kind, json)) = lookup(q, id) else {
+        // A potential no definition names, by a connection point of it.
+        return crate::output::potential_edit::potential_title(q, id);
+    };
     Some(match kind {
         Kind::Device => device_tag_text(q, Id::from_uuid(id)),
         Kind::Page => {

@@ -79,10 +79,8 @@ fn every_palette_form_parameter_has_a_label_in_both_locales() {
     let mut wanted = BTreeSet::new();
     let mut fields = Vec::new();
     for meta in actions::ACTIONS {
-        // Define potential… opens its form itself, with the action's parameters.
         let specs = match form_plan(meta) {
             FormPlan::Form(specs) => Some(specs),
-            _ if meta.id == "potential.draw" => actions::parse_signature(meta.params).ok(),
             _ => None,
         };
         if let Some(specs) = specs {
@@ -102,9 +100,9 @@ fn every_palette_form_parameter_has_a_label_in_both_locales() {
     for f in &fields {
         assert_eq!(f.label(), derived(&f.name), "{}", f.name);
     }
-    let voltage = fields.iter().find(|f| f.name == "voltage").unwrap();
+    let name = fields.iter().find(|f| f.name == "name").unwrap();
     assert!(strings::set_locale("nl"));
-    assert_eq!(voltage.label(), "Spanning");
+    assert_eq!(name.label(), "Naam");
     assert!(strings::set_locale("en"));
 }
 

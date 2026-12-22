@@ -442,21 +442,23 @@ fn a_signal_reads_by_its_channel_s_address_in_every_list() {
     let ew_schema::Endpoint::Cp(f, idx) = a else {
         panic!("a pin")
     };
-    // Define potential… offers the address as no name of the person's: its form opens empty, and with the name he gave.
-    let offered = |s: &Session| {
+    // Properties takes the address as no name of the person's: a voltage alone asks for one, until he gave it.
+    let voltage_alone = |s: &Session| {
         let end = ew_api::output::TableEnd::Cp {
             function: f.as_uuid(),
             idx,
         };
-        s.existing_potential_at(end).map(|(name, ..)| name)
+        let potential = s.potential_at_end(end).expect("the signal's potential");
+        let values = s.potential_values("voltage", "24 V DC").expect("a voltage");
+        s.potential_command(potential, &values)
     };
-    assert_eq!(offered(&w.s), None);
+    assert!(voltage_alone(&w.s).is_err());
     run(
         &mut w.s,
         "potential.define",
         json!({"at": cp(f.as_uuid(), idx), "name": "START"}),
     );
-    assert_eq!(offered(&w.s).as_deref(), Some("START"));
+    assert!(voltage_alone(&w.s).is_ok());
     for kind in ["terminal_diagram", "wire_list", "potential_overview"] {
         let mut seen = potentials(&w.s, kind);
         seen.sort();

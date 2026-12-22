@@ -27,11 +27,12 @@ Nothing else: choose **Empty project** in the New project dialog.
    drawn. Draw three more wires the same way: from X1 of -1E1 to X1 of -1E2, from 2U2 to X2 of -1E1, and from X2 of
    -1E1 to X2 of -1E2. Choose **Draw ▸ Select**.
    The two lamps are wired in parallel to the transformer's secondary. Each wire takes a number, such as 1.1.
-5. Click the wire between the two lamps' X1 pins, then choose **Draw ▸ Connect ▸ Define potential…**. Type the name
-   `24VAC`, the type `L` and the voltage `24 V AC`, and confirm the form.
+5. Click the wire between the two lamps' X1 pins, then choose **Draw ▸ Connect ▸ Potential…**. Properties shows the
+   potential of that wire: type the **Name** `24VAC`, choose the **Type** `L` and type the **Voltage** `24 V AC`, each
+   with Enter.
    Every wire of that potential now carries the name 24VAC.
-6. Click the wire between the two lamps' X2 pins, choose **Draw ▸ Connect ▸ Define potential…**, and give it the name
-   `0VAC`, the type `N` and the voltage `24 V AC`.
+6. Click the wire between the two lamps' X2 pins, choose **Draw ▸ Connect ▸ Potential…**, and give it the name `0VAC`
+   and the type `N`. A return needs no voltage.
    The circuit has its two named potentials.
 7. Choose **View ▸ Panels ▸ Navigators ▸ Potentials**.
    The Potentials navigator lists 0VAC and 24VAC, each with its two wires.
@@ -48,6 +49,6 @@ Nothing else: choose **Empty project** in the New project dialog.
 - **File ▸ New project…** makes a project in a folder of its own, empty or from a company standard (see
   [Start a project and use company standards](../how-to/start-a-project.md)).
 - A symbol you place is a function of a device, and the device gets its tag (-1T1, -1E1) from the numbering scheme.
-- Wires join connection points; the wires that touch form a potential, which you name with Define potential….
+- Wires join connection points; the wires that touch form a potential, which you name in Properties.
 - The checks run while you draw. A warning tells you what is still open; the [rule reference](../reference/rules/index.md)
   explains each rule, and `F1` on a finding opens its rule's page.

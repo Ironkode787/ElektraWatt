@@ -62,6 +62,9 @@ props-topic-technical = Technical data
 props-topic-on-page = On page
 # The potential a wire or an interruption point lies on, by its name ("Potential L1").
 props-topic-potential = Potential { $p0 }
+# Under a potential's Voltage while it has the focus: for L1, L2 and L3, and for every other type.
+props-example-voltage-phases = Between the phases, such as 400 V AC.
+props-example-voltage = Such as 230 V AC or 24 V DC.
 props-topic-medium = Medium { $p0 }
 props-topic-ends = Ends
 props-topic-wire-type = Wire type

@@ -163,7 +163,7 @@ More; Advanced's only while it is shown. The rows found stand under their topic'
 and closes it; another face clears it.
 
 **Key rows and topics.** The Key rows follow the header at once, in the plan's order, not indented. A Key row with no
-value shows its act in `color.text.tertiary` ("Assign part…", "Define potential…"); a topic's row shows the em dash.
+value shows its act in `color.text.tertiary` ("Assign part…"); a topic's row shows the em dash.
 A **topic** is one `size.row` line: `space.4` side padding, a 1-px `color.border.subtle` rule above, a chevron, its
 title in `type.small` SemiBold and, while it is closed, its summary in `type.small` and `color.text.secondary`: the
 values of its summary rows in order, empty ones left out, a value that differs over the targets once, joined by " · "
@@ -447,14 +447,14 @@ thing; one that cannot run now is disabled with its reason, as the command row's
 | Under the pointer | First entries |
 |---|---|
 | A connection point | Mark not used, or Mark used |
-| One wire | Route, Wire annotation, Define potential…, Cable… (a core's own cable), Show wire numbers on the pages (checked when on) |
+| One wire | Route, Wire annotation, Potential…, Cable… (a core's own cable), Show wire numbers on the pages (checked when on) |
 | Several selected wires | Make cable from the selection…, Renumber these wires… |
-| A junction | Define potential… |
+| A junction | Potential… |
 | An interruption point | Supply comes in here… (Remove the supply mark on a marked point), Go to partner (its cross-reference's cell; disabled while it has none or the point is external), Direction: Source, Direction: Target (the current one checked), Continue on page… |
 | Several interruption points | Supply comes in here… for them all |
-| A terminal | Add terminal (its strip, its own kind, the next free number, floating at the pointer), Bridge terminals (greyed with "Select two or more terminals of one strip"), Take out of the bridge (a terminal a bridge joins), Swap sides, Edit strip, Define potential… |
+| A terminal | Add terminal (its strip, its own kind, the next free number, floating at the pointer), Bridge terminals (greyed with "Select two or more terminals of one strip"), Take out of the bridge (a terminal a bridge joins), Swap sides, Edit strip, Potential… |
 | Several selected terminals | Bridge terminals (two or more of one strip; the entry says what it will do, "Bridge terminals 1 and 3 (passes 2)"), Take out of the bridge, Choose part… for them all, Swap sides, Spacing… |
-| A symbol of a device | on a coil Add contact per free contact of its device by name (each floats its symbol; disabled with the way round when there is none), on a contact Go to coil; Join device… where another device can take its function (a contact a relay's or a contactor's, a function a device that lists it unplaced; never otherwise); Choose part…; Edit symbol (disabled with the reason a symbol can only be copied), Copy and edit; Define potential… on a symbol of one connection point |
+| A symbol of a device | on a coil Add contact per free contact of its device by name (each floats its symbol; disabled with the way round when there is none), on a contact Go to coil; Join device… where another device can take its function (a contact a relay's or a contactor's, a function a device that lists it unplaced; never otherwise); Choose part…; Edit symbol (disabled with the reason a symbol can only be copied), Copy and edit; Potential… on a symbol of one connection point |
 | A placement of a panel page | Turn, Flip, Lock or Unlock, Delete (and nothing general) |
 | The frame or the title block | Title block fields…, then an empty spot's entries |
 | An empty spot | Paste, Paste in place, Page properties, New page…, Show wire numbers on the pages and Renumber this page's wires… (neither on a panel page) |
@@ -481,7 +481,7 @@ its target runs on it: Rack… on a selected station, Safety data… on a select
 | A cable | Cable… on the cable's wires (shows the page of its first wire, its wires there selected; disabled while no wire is a core), Go to its first wire |
 | A page (Pages tree and table) | Open page in a new tab, Title block fields…, Page properties, New page…, Delete page |
 | A section of the Pages tree | New page…, New section… |
-| A Potentials row with a definition point | Define potential… |
+| A Potentials row | Potential… |
 | A Terminal strips row of a strip | Add terminal, Edit strip |
 
 Not offered: a strip's accessories (the strip editor's), a cable's core rows and a device's function rows.

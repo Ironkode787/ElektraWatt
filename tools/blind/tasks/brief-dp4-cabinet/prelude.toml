@@ -1599,11 +1599,31 @@ action = "ui.dismiss"
 class = "setup"
 
 [[step]]
-action = "potential.draw"
+action = "potential.show"
 class = "setup"
 
 [[step]]
-action = "potential.draw"
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "potential.show"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
 class = "setup"
 
 [[step]]

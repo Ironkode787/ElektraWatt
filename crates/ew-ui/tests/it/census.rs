@@ -855,7 +855,7 @@ fn census_every_context_menu() {
     h.get_by_label(&name).click_secondary();
     h.run_ok();
     assert!(
-        h.query_by_label(strings::text(key!("action-potential-draw-row")))
+        h.query_by_label(strings::text(key!("action-potential-show")))
             .is_some(),
         "the row's menu"
     );

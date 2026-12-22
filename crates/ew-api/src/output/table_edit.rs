@@ -23,7 +23,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::AnyCommand;
-use crate::commands::{DefinePotential, SetFields, SetManyFields};
+use crate::commands::{SetFields, SetManyFields};
 use serde_json::{Value, json};
 
 use super::navigators::{NavKind, NavNode, NavRole, NavTable, Uuid};
@@ -217,35 +217,18 @@ pub fn row_targets(node: &NavNode, route_kind: &str, path: &str) -> Vec<Uuid> {
     picked.into_iter().filter(|u| seen.insert(*u)).collect()
 }
 
-/// Where a cell of a potential known only at connection points defines it (the G-PP triage's row 8, amending):
-/// the CP (`NavNode::define_at`, the row's minimum member CP). The definition's name is the one typed in the row's Name
-/// cell, never the name on show.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct DefineAt {
-    /// The function of the CP.
-    pub function: Uuid,
-    /// The CP index.
-    pub idx: u16,
-}
+pub use super::potential_edit::DefineAt;
 
-/// The paths of a potential definition that a potential without one can be given in table mode: Name, Type and
-/// Voltage (the Name cell defines the row; Type and Voltage only with a name in the same gesture).
-pub const DEFINING_PATHS: [&str; 3] = ["name", "ptype", "voltage"];
-
-/// Where a cell of route (`kind`, `path`) on `node` defines the row's potential: a Potentials row of a potential
-/// known only at connection points (record kind `cp`, with its CP), the `potential_def` route of Name, Type or
-/// Voltage. `None` for every other cell (the other definition cells stay read-only with "no record of this
-/// kind").
-pub fn define_point(node: &NavNode, kind: &str, path: &str) -> Option<DefineAt> {
+/// Where a cell of the kind `kind` on `node` defines the row's potential: a cell of its definition on a Potentials row
+/// of a potential known only at connection points (record kind `cp`, with its CP). `None` for every other cell.
+pub fn define_point(node: &NavNode, kind: &str) -> Option<DefineAt> {
     if kind != "potential_def"
-        || !DEFINING_PATHS.contains(&path)
         || node.role != NavRole::Potential
         || !node.kinds.first().is_some_and(|k| k == "cp")
     {
         return None;
     }
-    let (function, idx) = node.define_at?;
-    Some(DefineAt { function, idx })
+    node.define_at.clone()
 }
 
 /// The typed text of a potential definition cell as the field parser takes it, and the further leaf it sets (the G-PP
@@ -383,7 +366,7 @@ pub fn cell_reason_key(table: &NavTable, node: &NavNode, column: usize) -> Optio
     let Some((kind, path)) = &c.route else {
         return Some(key!("table-reason-no-command"));
     };
-    if row_targets(node, kind, path).is_empty() && define_point(node, kind, path).is_none() {
+    if row_targets(node, kind, path).is_empty() && define_point(node, kind).is_none() {
         return Some(key!("table-no-record"));
     }
     match route_type(kind, path) {
@@ -440,8 +423,7 @@ pub struct GestureCell {
     /// A defining cell in a gesture with cells of another row or of a defined record (one `potential.define` per
     /// gesture).
     pub define_clash: bool,
-    /// A defining Type or Voltage cell whose row gets no name in the gesture ("Name the
-    /// potential first").
+    /// A defining cell whose row nothing names (doc 08 §14.4 rule 4: a voltage alone on a potential nobody named).
     pub define_unnamed: bool,
 }
 
@@ -475,7 +457,7 @@ impl GestureCell {
             return Some(CellText::Key(key!("table-define-alone"), Vec::new()));
         }
         if self.define_unnamed {
-            return Some(CellText::Key(key!("table-define-name-first"), Vec::new()));
+            return Some(CellText::Key(key!("refusal-potential-unnamed"), Vec::new()));
         }
         match &self.value {
             CellValue::Invalid(r) => Some(CellText::Text(r.clone())),
@@ -655,20 +637,25 @@ pub fn mark_conflicts(gesture: &mut Gesture) {
     for cell in &mut gesture.cells {
         cell.define_clash = live(cell) && cell.define.is_some() && (define_rows.len() > 1 || others);
     }
-    // A potential is defined under a name the user types; Type, Voltage or `env.ac_dc` typed on
-    // a row known only at its CPs, without a Name in the same gesture, refuses ("Name the potential first").
+    // The cells of one row define its potential together: by the name or the type among them, or the name a person
+    // gave it.
     let sets = |c: &GestureCell| {
         live(c) && c.define.is_some() && matches!(&c.value, CellValue::Valid(v) if !v.is_null())
     };
-    let named: BTreeSet<String> = gesture
-        .cells
-        .iter()
-        .filter(|c| sets(c) && c.route.as_ref().is_some_and(|(_, p)| p == "name"))
-        .map(|c| c.row.clone())
+    let named: BTreeSet<String> = define_rows
+        .into_iter()
+        .filter(|row| {
+            let cells: Vec<&GestureCell> = gesture
+                .cells
+                .iter()
+                .filter(|c| c.row == *row && sets(c))
+                .collect();
+            let at = cells.first().and_then(|c| c.define.as_ref());
+            at.is_some_and(|at| at.is_named_by(&defining_values(&cells)))
+        })
         .collect();
     for cell in &mut gesture.cells {
-        cell.define_unnamed =
-            sets(cell) && cell.route.as_ref().is_some_and(|(_, p)| p != "name") && !named.contains(&cell.row);
+        cell.define_unnamed = sets(cell) && !named.contains(&cell.row);
     }
     // (target, kind, path) -> the first value set on it and that cell's row number.
     let mut seen: BTreeMap<(Uuid, String, String), (Value, usize)> = BTreeMap::new();
@@ -694,9 +681,17 @@ pub fn mark_conflicts(gesture: &mut Gesture) {
     }
 }
 
+/// The command that defines a potential at a point by the values typed on it (`Session::define_potential`).
+pub type Define<'a> = &'a dyn Fn(&DefineAt, &[(String, Value)]) -> Option<AnyCommand>;
+
 /// Compiles the applicable cells of a gesture (after [`mark_conflicts`]) into one command; `base(kind, target,
-/// member)` reads a target's stored member for a composed leaf or a language object. `None` when no cell applies.
-pub fn compile(gesture: &Gesture, base: &mut dyn FnMut(&str, Uuid, &str) -> MemberBase) -> Option<Compiled> {
+/// member)` reads a target's stored member for a composed leaf or a language object, `define` gives the command of the
+/// cells that define a potential. `None` when no cell applies.
+pub fn compile(
+    gesture: &Gesture,
+    base: &mut dyn FnMut(&str, Uuid, &str) -> MemberBase,
+    define: Define<'_>,
+) -> Option<Compiled> {
     let applicable = |c: &&GestureCell| {
         matches!(c.value, CellValue::Valid(_))
             && c.route.is_some()
@@ -711,8 +706,12 @@ pub fn compile(gesture: &Gesture, base: &mut dyn FnMut(&str, Uuid, &str) -> Memb
         .filter(applicable)
         .filter(|c| c.define.is_some())
         .collect();
-    if !defining.is_empty() {
-        return compile_define(&defining);
+    if let Some(at) = defining.first().and_then(|c| c.define.as_ref()) {
+        return define(at, &defining_values(&defining)).map(|command| Compiled {
+            command,
+            targets: 1,
+            identifier: false,
+        });
     }
     // (kind, member, target) -> composed value, in the order of first appearance; `at_of` indexes it.
     let mut values: Vec<((String, String, Uuid), Value)> = Vec::new();
@@ -820,39 +819,16 @@ pub fn compile(gesture: &Gesture, base: &mut dyn FnMut(&str, Uuid, &str) -> Memb
     })
 }
 
-/// The `potential.define` of the defining cells of one row (the G-PP triage's row 8): at the row's CP,
-/// with the name typed in the row's Name cell and the Type, Voltage and `env.ac_dc` the cells set; `None` when no
-/// cell names it (a clear, or Type and Voltage alone, which [`mark_conflicts`] refuses).
-fn compile_define(cells: &[&GestureCell]) -> Option<Compiled> {
-    let at = cells[0].define.as_ref()?;
-    let mut params = json!({
-        "at": {"cp": {"function": at.function.to_string(), "idx": at.idx}},
-    });
-    let mut named = false;
-    for cell in cells {
-        let (Some((_, path)), CellValue::Valid(v)) = (&cell.route, &cell.value) else {
-            continue;
-        };
-        for (path, v) in std::iter::once((path, v)).chain(cell.extra.iter().map(|(p, x)| (p, x))) {
-            if v.is_null() {
-                continue;
-            }
-            match path.as_str() {
-                "name" => {
-                    params["name"] = v.clone();
-                    named = true;
-                }
-                "ptype" | "voltage" => params[path.as_str()] = v.clone(),
-                "env.ac_dc" => params["env"] = json!({ "ac_dc": v }),
-                _ => continue,
-            }
-        }
-    }
-    named.then_some(Compiled {
-        command: AnyCommand::named::<DefinePotential>(params),
-        targets: 1,
-        identifier: false,
-    })
+/// The values the defining cells of one row set, each leaf with its value.
+fn defining_values(cells: &[&GestureCell]) -> Vec<(String, Value)> {
+    cells
+        .iter()
+        .filter_map(|c| match (&c.route, &c.value) {
+            (Some((_, path)), CellValue::Valid(v)) => Some((c, path, v)),
+            _ => None,
+        })
+        .flat_map(|(c, path, v)| std::iter::once((path.clone(), v.clone())).chain(c.extra.iter().cloned()))
+        .collect()
 }
 /// The text key of the word of a navigator's table rows, singular for one (`terminal`, `structure nodes`).
 pub fn rows_word_key(kind: NavKind, n: usize) -> &'static str {

@@ -48,12 +48,13 @@ mod header;
 mod inputs;
 mod order;
 mod page_rows;
+mod potential_rows;
 mod sections;
 mod selection;
 mod signal_rows;
 use crate::commands::{Command as _, SetProfile};
 pub(crate) use bus_rows::port_words;
-use connection_rows::{ip_ends, potential_defs_at, prop_via};
+use connection_rows::{ip_ends, potential_records, prop_via};
 pub(crate) use context::{SheetCx, aspect_label, cable_length_text};
 pub(crate) use device_rows::{
     base_cp_designation, cable_gland, cp_designation_command, device_cp_entries, duplicate_cp_host,
@@ -1317,9 +1318,14 @@ impl Session {
                 Some((block, title, heading)) => (*block, Some(title.clone()), Some(heading.clone())),
                 None => (*id, None, None),
             };
-            let Some((kind, _)) = lookup(&q, id) else {
-                missing += 1;
-                continue;
+            // A potential no definition names is picked by a connection point of it.
+            let kind = match lookup(&q, id) {
+                Some((kind, _)) => kind,
+                None if self.is_potential(id) => Kind::PotentialDef,
+                None => {
+                    missing += 1;
+                    continue;
+                }
             };
             let mut reach: BTreeMap<Kind, BTreeSet<Uuid>> = BTreeMap::new();
             // A cable's mark stands for its cable: the cable's rows, not the marker's.
@@ -1345,22 +1351,25 @@ impl Session {
                     reach.entry(Kind::Device).or_default().insert(d.as_uuid());
                 }
             }
-            // A wire and an interruption point reach the definitions of their potential: its name, type and voltage
-            // are set there.
+            // A wire and an interruption point reach their potential, defined or not: its name, type and voltage are
+            // typed there too. A bus line and a tube carry none.
             let ends: Vec<EndpointKey> = match kind {
                 Kind::Connection => q
                     .connections()
                     .get(Id::from_uuid(id))
+                    .filter(|c| {
+                        !matches!(
+                            c.kind,
+                            ew_schema::ConnectionKind::Bus(_) | ew_schema::ConnectionKind::Fluid(_)
+                        )
+                    })
                     .map(|c| [&c.a, &c.b].into_iter().filter_map(EndpointKey::of).collect())
                     .unwrap_or_default(),
                 _ => functions.iter().flat_map(|f| ip_ends(&q, *f)).collect(),
             };
-            let defs = potential_defs_at(&q, &ends);
-            if !defs.is_empty() {
-                reach
-                    .entry(Kind::PotentialDef)
-                    .or_default()
-                    .extend(defs.iter().map(|d| d.as_uuid()));
+            let potential = potential_records(&q, &ends);
+            if !potential.is_empty() {
+                reach.entry(Kind::PotentialDef).or_default().extend(potential);
             }
             // A fluid line and an air supply reach the medium they carry: its pressure is typed there (doc 11 §7).
             let devices = reach.get(&Kind::Device).into_iter().flatten();

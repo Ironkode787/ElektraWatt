@@ -27,21 +27,14 @@ impl Session {
     /// connections of its page-local net (the connection alone when it joins no net, a bridge). Empty for an unknown
     /// ID. Reads memoised queries only.
     pub fn highlight_members(&self, target: &HighlightTarget) -> Vec<Uuid> {
-        use ew_derive::{PageLocalNets, PotentialId, PotentialPartition};
+        use ew_derive::{PageLocalNets, PotentialPartition};
         use ew_model::EndpointKey;
         use ew_schema::Connection;
         let q = self.query();
         let mut out: Vec<Uuid> = match target {
             HighlightTarget::Potential(u) => {
                 let partition = q.get::<PotentialPartition>(());
-                let Some(p) = partition
-                    .potentials()
-                    .find(|p| match p.id {
-                        PotentialId::Def(d) => d.as_uuid() == *u,
-                        PotentialId::Cp(c) => c.as_uuid() == *u,
-                    })
-                    .map(|p| p.id)
-                else {
+                let Some(p) = crate::output::potential_edit::potential_of_id(&q, *u) else {
                     return Vec::new();
                 };
                 q.connections()

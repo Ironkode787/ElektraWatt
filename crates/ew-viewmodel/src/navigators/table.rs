@@ -32,8 +32,8 @@ use super::pattern::{RowError, Template};
 use super::{NavKind, NavNode, NavTable, Navigator, Query, SortBy, VisRow};
 use ew_api::output::Uuid;
 pub use ew_api::output::table_edit::{
-    CellText, CellValue, Compiled, DEFINING_PATHS, DefineAt, Gesture, GestureCell, GestureKind, MemberBase,
-    STRIP_ROUTE, accessory_index, compile, compose_leaf, define_point, derived_of, is_scalar, mark_conflicts,
+    CellText, CellValue, Compiled, DefineAt, Gesture, GestureCell, GestureKind, MemberBase, STRIP_ROUTE,
+    accessory_index, compile, compose_leaf, define_point, derived_of, is_scalar, mark_conflicts,
     potential_input, route_identifier, route_member, route_type, row_targets, strip_route,
 };
 
@@ -594,13 +594,17 @@ mod tests {
         }
     }
 
+    fn no_define(_: &DefineAt, _: &[(String, Value)]) -> Option<ew_api::AnyCommand> {
+        None
+    }
+
     #[test]
     fn one_value_on_every_target_is_one_fields_set() {
         let g = gesture(vec![
             cell(1, "state", "state", &[1], json!("spare")),
             cell(2, "state", "state", &[2], json!("spare")),
         ]);
-        let c = compile(&g, &mut no_base).unwrap();
+        let c = compile(&g, &mut no_base, &no_define).unwrap();
         assert_eq!(c.command.name, "fields.set");
         assert_eq!(c.targets, 2);
         assert_eq!(c.command.params["path"], "state");
@@ -614,7 +618,7 @@ mod tests {
             cell(2, "state", "state", &[2], json!("used")),
             cell(3, "state", "state", &[3], json!("spare")),
         ]);
-        let c = compile(&g, &mut no_base).unwrap();
+        let c = compile(&g, &mut no_base, &no_define).unwrap();
         assert_eq!(c.command.name, "fields.set_many");
         let edits = c.command.params["edits"].as_array().unwrap();
         assert_eq!(edits.len(), 2);
@@ -635,7 +639,7 @@ mod tests {
         assert_eq!(g.cells[1].reason().as_deref(), Some("same record as row 1"));
         assert_eq!(g.cells[2].conflict, None, "the same value is merged");
         assert_eq!(g.blocking(), 1);
-        let c = compile(&g, &mut no_base).unwrap();
+        let c = compile(&g, &mut no_base, &no_define).unwrap();
         assert_eq!((c.command.name.as_str(), c.targets), ("fields.set", 1));
         // Dropping the conflicting cell clears it.
         g.cells[1].dropped = true;
@@ -656,7 +660,7 @@ mod tests {
             value: Some(json!({"colour": "RD", "keep": 1})),
             language: "en".to_owned(),
         };
-        let c = compile(&g, &mut base).unwrap();
+        let c = compile(&g, &mut base, &no_define).unwrap();
         assert_eq!(c.command.name, "fields.set");
         assert_eq!(c.command.params["path"], "props");
         assert_eq!(
@@ -730,10 +734,9 @@ mod tests {
         );
     }
 
-    /// Defining cells of one row compile to one
-    /// `potential.define` with the typed name and every value they set; Type or Voltage without a Name refuses with
-    /// "Name the potential first"; with a cell of another row or a defined record each is a clash; a clear defines
-    /// nothing.
+    /// The defining cells of one row go together to the one function that defines a potential, with every value they
+    /// set (doc 08 §14.4 rule 5): a name, a type or the name a person gave it names it, a voltage alone refuses; with a
+    /// cell of another row or a defined record each is a clash; a clear defines nothing.
     #[test]
     fn defining_cells_compile_to_one_potential_define() {
         let define = |row: usize, path: &str, v: Value| {
@@ -742,9 +745,20 @@ mod tests {
             c.define = Some(DefineAt {
                 function: uuid(9),
                 idx: 2,
+                given: None,
             });
             c
         };
+        let compiled = |g: &Gesture| {
+            let seen = std::cell::RefCell::new(None);
+            let command = compile(g, &mut no_base, &|at, values| {
+                *seen.borrow_mut() = Some((at.idx, values.to_vec()));
+                None
+            });
+            assert!(command.is_none());
+            seen.into_inner()
+        };
+        let pair = |path: &str, v: Value| (path.to_owned(), v);
         let mut voltage = define(1, "voltage", json!("230"));
         voltage.extra = vec![("env.ac_dc".to_owned(), json!("ac"))];
         let mut g = gesture(vec![
@@ -754,38 +768,51 @@ mod tests {
         ]);
         mark_conflicts(&mut g);
         assert_eq!(g.blocking(), 0);
-        let c = compile(&g, &mut no_base).unwrap();
-        assert_eq!(c.command.name, "potential.define");
         assert_eq!(
-            c.command.params,
-            json!({"at": {"cp": {"function": uuid(9).to_string(), "idx": 2}}, "name": "P1", "ptype": "l",
-                   "voltage": "230", "env": {"ac_dc": "ac"}})
+            compiled(&g),
+            Some((
+                2,
+                vec![
+                    pair("name", json!("P1")),
+                    pair("ptype", json!("l")),
+                    pair("voltage", json!("230")),
+                    pair("env.ac_dc", json!("ac")),
+                ]
+            ))
         );
 
         // A name alone defines the potential with that name.
         let mut name = gesture(vec![define(1, "name", json!("24V-AUX"))]);
         mark_conflicts(&mut name);
         assert_eq!(name.blocking(), 0);
-        assert_eq!(
-            compile(&name, &mut no_base).unwrap().command.params,
-            json!({"at": {"cp": {"function": uuid(9).to_string(), "idx": 2}}, "name": "24V-AUX"})
-        );
+        assert_eq!(compiled(&name), Some((2, vec![pair("name", json!("24V-AUX"))])));
 
-        // Type or Voltage without a name: refused, nothing compiles; the name typed with them lifts it.
-        let mut unnamed = gesture(vec![define(1, "ptype", json!("l")), voltage]);
+        // A type names it by its word; a voltage alone does not, unless a person gave the potential its name.
+        let mut typed = gesture(vec![define(1, "ptype", json!("n")), voltage.clone()]);
+        mark_conflicts(&mut typed);
+        assert_eq!(typed.blocking(), 0);
+        let mut unnamed = gesture(vec![voltage.clone()]);
         mark_conflicts(&mut unnamed);
-        assert_eq!(unnamed.blocking(), 2);
         assert_eq!(
             unnamed.cells[0].reason().as_deref(),
-            Some("Name the potential first")
+            Some("Give this potential a name or a type first, such as 24V or L+.")
         );
-        assert!(compile(&unnamed, &mut no_base).is_none());
+        assert_eq!(compiled(&unnamed), None);
+        let mut given = voltage;
+        given.define = Some(DefineAt {
+            function: uuid(9),
+            idx: 2,
+            given: Some("24V".to_owned()),
+        });
+        let mut given = gesture(vec![given]);
+        mark_conflicts(&mut given);
+        assert_eq!(given.blocking(), 0);
         let mut cleared_name = gesture(vec![
             define(1, "name", Value::Null),
-            define(1, "ptype", json!("l")),
+            define(1, "ptype", json!("n")),
         ]);
         mark_conflicts(&mut cleared_name);
-        assert!(cleared_name.cells[1].define_unnamed, "a cleared name is no name");
+        assert!(!cleared_name.cells[1].define_unnamed, "the type names it");
 
         let mut two = gesture(vec![
             define(1, "name", json!("P1")),
@@ -793,7 +820,7 @@ mod tests {
         ]);
         mark_conflicts(&mut two);
         assert_eq!(two.blocking(), 2);
-        assert!(compile(&two, &mut no_base).is_none());
+        assert!(compile(&two, &mut no_base, &no_define).is_none());
         two.cells[1].dropped = true;
         mark_conflicts(&mut two);
         assert_eq!(two.blocking(), 0, "dropping the other row clears the clash");
@@ -812,7 +839,7 @@ mod tests {
         let mut cleared = gesture(vec![define(1, "ptype", Value::Null)]);
         mark_conflicts(&mut cleared);
         assert_eq!(cleared.blocking(), 0, "a clear is not refused");
-        assert!(compile(&cleared, &mut no_base).is_none());
+        assert!(compile(&cleared, &mut no_base, &no_define).is_none());
     }
 
     /// The G-PP triage's row 8: a defined row's Voltage with its current is two members of one record.
@@ -826,7 +853,7 @@ mod tests {
             value: Some(json!({"earthing": "pelv"})),
             language: "en".to_owned(),
         };
-        let out = compile(&g, &mut base).unwrap();
+        let out = compile(&g, &mut base, &no_define).unwrap();
         assert_eq!(out.command.name, "fields.set_many");
         assert_eq!(
             out.command.params["edits"],
@@ -844,7 +871,7 @@ mod tests {
             cell(1, "terminal", "terminal.designation", &[1], json!("1")),
             cell(2, "terminal", "terminal.designation", &[2], json!("2")),
         ]);
-        assert!(compile(&g, &mut no_base).unwrap().identifier);
+        assert!(compile(&g, &mut no_base, &no_define).unwrap().identifier);
         let one = gesture(vec![cell(
             1,
             "terminal",
@@ -852,7 +879,7 @@ mod tests {
             &[1],
             json!("1"),
         )]);
-        assert!(!compile(&one, &mut no_base).unwrap().identifier);
+        assert!(!compile(&one, &mut no_base, &no_define).unwrap().identifier);
     }
 
     #[test]
@@ -1051,7 +1078,7 @@ mod tests {
                     language: "en".to_owned(),
                 }
             };
-            let a = compile(&fast, &mut |k, t, m| base(&mut calls_fast, k, t, m));
+            let a = compile(&fast, &mut |k, t, m| base(&mut calls_fast, k, t, m), &no_define);
             let b = reference_compile(&slow, &mut |k, t, m| base(&mut calls_slow, k, t, m));
             assert_eq!(a, b, "compiled, seed {seed}");
             assert_eq!(a.unwrap().command.name, "fields.set_many");

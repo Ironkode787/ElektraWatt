@@ -133,7 +133,6 @@ error-bond-end-ambiguous = Meerdere aansluitpunten van de getoonde pagina zijn b
 error-bond-same-end = Beide einden van de potentiaalverbinding zijn “{ $p0 }”; noem twee verschillende aansluitpunten
 reason-potential-point = Selecteer één draad, aftakking of klem
 reason-no-potential-offer = Voor de selectie wordt geen potentiaal voorgesteld
-reason-potential-row = Deze rij heeft geen aansluitpunt om de potentiaal op te definiëren
 error-potential-type = “{ $p0 }” is geen potentiaaltype; typ L1, L2, L3, L, N, PE, PEN, FE, L+, L-, M of signal.
 error-potential-voltage = “{ $p0 }” is geen spanning; typ die als 24 V DC, 230 V AC of 24.
 error-image-file = Kan het afbeeldingsbestand { $p0 } niet lezen: { $p1 }.

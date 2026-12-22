@@ -677,6 +677,15 @@ toast-fixings-followed = { $p0 ->
         [one] De bevestigingsgaten van de rails en kabelgoten zijn meegegaan: nu 1 gat, eerst { $p1 }
        *[other] De bevestigingsgaten van de rails en kabelgoten zijn meegegaan: nu { $p0 } gaten, eerst { $p1 }
     }.
+# De naam, het type of de spanning van een potentiaal veranderde de doorsnede of de kleur van draden (doc 08 §14.4 regel 9).
+toast-potential-wires = { $p1 }: { $p0 ->
+        [one] 1 draad is
+       *[other] { $p0 } draden zijn
+    } van { $p2 } naar { $p3 } gegaan.
+toast-potential-wires-more = { $p0 ->
+        [one] Nog 1 draad is
+       *[other] Nog { $p0 } draden zijn
+    } ook veranderd.
 toast-ways-stale = { $p0 ->
         [one] De loop van 1 draad klopt niet meer
        *[other] De lopen van { $p0 } draden kloppen niet meer

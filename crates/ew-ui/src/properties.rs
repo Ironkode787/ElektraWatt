@@ -797,16 +797,16 @@ impl PropertiesPane {
         // Below the row: the line that says how its value is made (doc 12-3d §9), under the value cell in the secondary
         // colour, wrapped.
         let mut in_view = rect;
-        if let Some(note) = row.note.as_ref().filter(|_| !header) {
+        let example = (selected || editing)
+            .then(|| ew_viewmodel::properties::example(sheet, row))
+            .flatten();
+        let note = (row.note.as_ref().filter(|_| !header).map(strings::render))
+            .or_else(|| example.map(str::to_owned));
+        if let Some(note) = note {
             let line = ui.horizontal_top(|ui| {
                 ui.add_space(value_left - rect.left() + t.space_icon);
                 ui.add(
-                    egui::Label::new(crate::components::styled(
-                        strings::render(note),
-                        &t.type_small,
-                        t.text_secondary,
-                    ))
-                    .wrap(),
+                    egui::Label::new(crate::components::styled(note, &t.type_small, t.text_secondary)).wrap(),
                 );
             });
             in_view = in_view.union(line.response.rect);
@@ -1107,12 +1107,8 @@ impl PropertiesPane {
         let cable = !header
             && !editable
             && (shell.cable_row(&row.key).is_some() || shell.row_offer(&row.key).is_some());
-        // The Potential row of a potential no definition names: a click opens Define potential….
-        let defines = !header
-            && !editable
-            && shell
-                .row_menu(&row.key)
-                .contains(&ew_viewmodel::properties::RowMenuItem::DefinePotential);
+        // The Potential row of a wire or an interruption point: a click types the potential's name on its own row.
+        let defines = !header && !editable && row.source.is_some() && row.key.ends_with("/derived.potential");
         // A derived value a person may set (a wire's Cross-section): a click types its own value, as Enter does, so the
         // override is the row itself and not only an entry behind "…".
         let overridable = !header && !editable && !link && row.actions.contains(&RowAction::Override);

@@ -341,11 +341,10 @@ fn a_wire_shows_and_sets_its_potential_and_the_source_of_its_colour() {
     h.state_mut().shell_mut().shutdown();
 }
 
-/// The owner's case: an interruption point whose potential no definition names shows its Potential row, and
-/// that row's menu offers Define potential…, which opens its form at the point; the potential defined there shows its
-/// voltage under the point's sheet.
+/// The owner's case: an interruption point whose potential no definition names shows its potential all the same: its
+/// Potential row leads to the potential's Name, and what is typed there and at Voltage shows under the point's sheet.
 #[test]
-fn an_interruption_point_without_a_definition_offers_define_potential() {
+fn an_interruption_point_without_a_definition_shows_its_potential() {
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "101");
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
@@ -382,22 +381,15 @@ fn an_interruption_point_without_a_definition_offers_define_potential() {
     dispatch(&mut h, "select.set", json!({ "ids": [ip] }));
     settle(&mut h);
     let sheet = h.state().shell().property_grid().sheet().unwrap().clone();
-    assert!(sheet.sections.iter().all(|s| s.kind != "potential_def"));
     assert!(find_row(&sheet, "function/derived.potential").is_some());
-    choose_from_row_menu(&mut h, "Potential", "Define potential…");
+    choose_from_row_menu(&mut h, "Potential", "Go to source");
     assert_eq!(
-        h.state()
-            .shell()
-            .palette()
-            .and_then(|p| p.form.as_ref())
-            .map(|f| f.action),
-        Some("potential.draw")
+        h.state().shell().properties_row().as_deref(),
+        Some("potential_def/name")
     );
-    // The form's submission.
-    dispatch(
-        &mut h,
-        "potential.draw",
-        json!({"name": "L", "type": "L", "voltage": "230"}),
+    support::say_potential(
+        h.state_mut().shell_mut(),
+        &[("name", "L"), ("ptype", "L"), ("voltage", "230")],
     );
     dispatch(&mut h, "select.set", json!({ "ids": [ip] }));
     settle(&mut h);

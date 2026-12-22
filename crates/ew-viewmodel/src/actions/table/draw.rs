@@ -1899,23 +1899,24 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         )),
     )),
-    // Draw ▸ Define potential…, beside Bond: `potential.define` at the selection's point, through
-    // its parameter form. A device's menu names the pin a potential is defined at (`at`).
+    // Draw ▸ Potential…, beside Bond: the potential at the selection's point in Properties. A device's menu names the
+    // pin whose potential it is (`at`), a row of Potentials its potential
+    // (`potential`).
     keeps_banner(with_params(
-        "name?:text, type?:text, voltage?:text, at?:text",
+        "at?:text, potential?:text",
         in_canvas(with_icon(
             "ew-potential",
             enabled_when_named(
-                &["at"],
-                |m, _| editable_page(m),
+                &["at", "potential"],
+                |m, _| project_open(m),
                 act(
-                    "potential.draw",
-                    Command,
+                    "potential.show",
+                    View,
                     Menu::Draw,
                     &[],
                     potential_point,
                     grp(Group::Connect),
-                    |s, p| s.lens_mut::<schematic::State>().act_potential_draw(p),
+                    |s, p| s.lens_mut::<schematic::State>().act_potential_show(p),
                 ),
             ),
         )),
@@ -2015,22 +2016,6 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.lens_mut::<schematic::State>().act_bus_cable(p),
         ))),
     ),
-    // Define potential… from a Potentials row's context menu, at the row's point.
-    keeps_banner(with_params(
-        "row:text",
-        hidden(in_navigator(with_icon(
-            "ew-potential",
-            act(
-                "potential.draw_row",
-                Command,
-                Menu::Draw,
-                &[],
-                writable,
-                None,
-                |s, p| s.lens_mut::<schematic::State>().act_potential_draw_row(p),
-            ),
-        ))),
-    )),
     // The supply marks' Potential panel (it opens when marks are placed; Potential… on their right-click menu).
     keeps_banner(with_params(
         "row?:int, kind?:text, voltage?:text",

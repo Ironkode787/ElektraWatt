@@ -117,6 +117,16 @@ impl Area<State> {
         }
         // A word of an enumerated row is read back as its stored word.
         let typed = crate::properties::enum_value_of(&section.kind, &row, text);
+        // A potential's type that is none: the printed forms it takes, not the stored words.
+        if section.kind == "potential_def"
+            && row.path == "ptype"
+            && let Some(Err(InputError::Invalid(_) | InputError::NotOneOf { .. })) = self
+                .project_session()
+                .map(|s| s.potential_values("ptype", &typed))
+        {
+            let why = crate::properties::not_one_of_words("potential_def", "ptype", text.trim(), &[]);
+            return self.failed_under_row(row.key.clone(), why);
+        }
         // A layout row compiles through `Session::layout_edit`.
         if matches!(row.route, crate::properties::EditRoute::Command { .. }) {
             return self.commit_layout_row(&section, &row, &typed);
@@ -812,6 +822,7 @@ impl Area<State> {
         let things = (self.property_grid.sheet())
             .filter(|s| s.header.thing.is_some())
             .map(|s| s.header.title.clone());
+        let looks = (edit.kind == "potential_def").then(|| self.wire_looks());
         let outcome = self.commit(&edit.command, Kept::Card(state, section.as_ref()));
         match &outcome {
             Outcome::Done => {
@@ -843,6 +854,10 @@ impl Area<State> {
                     sentences.push(strings::sentence_start(&sentence).into_owned());
                 }
                 sentences.extend(self.notice_sentences());
+                sentences.extend(looks.and_then(|before| {
+                    let potentials: Vec<_> = edit.targets.iter().filter_map(|t| t.parse().ok()).collect();
+                    self.wires_changed(&before, &potentials)
+                }));
                 // The pressure of a medium several supplies give: whose circuits changed, and New medium for the supply
                 // on show, which takes the pressure typed for itself alone.
                 let shared = self.shared_pressure(&edit.command);
@@ -1258,7 +1273,6 @@ impl Area<State> {
                 RowMenuItem::EditPart => run_handler!(self, "parts.open", &Map::new()),
                 RowMenuItem::Placeholder => run_handler!(self, "part.placeholder", &Map::new()),
                 RowMenuItem::GoToSource => self.props_go_to_source(&row),
-                RowMenuItem::DefinePotential => run_handler!(self, "potential.draw", &Map::new()),
                 RowMenuItem::CpUnused { on } => {
                     let point = match self.props_find(&row).map(|(_, r)| r.value) {
                         Some(RowValue::One { json, .. }) => json,

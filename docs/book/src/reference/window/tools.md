@@ -19,7 +19,7 @@ come the general ones (Rotate, Mirror, Renumber devices… and Move to page… o
 Properties of selection). A right click selects the thing first; Shift+F10 or the menu key opens the same menu for the
 selection.
 
-- On a wire: Route, Wire annotation, Define potential…, Cable… and Show wire numbers on the pages; a wire does not turn, so
+- On a wire: Route, Wire annotation, Potential…, Cable… and Show wire numbers on the pages; a wire does not turn, so
   there is no Rotate or Mirror. On several selected wires: Make cable from the selection….
 - On a terminal: Add terminal (the strip's next number, of the terminal's kind and part, floating at the pointer),
   Choose part… and Edit strip, which opens the strip editor. On several selected terminals: Choose part…, for them

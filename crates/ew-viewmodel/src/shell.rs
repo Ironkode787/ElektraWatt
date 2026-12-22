@@ -99,6 +99,8 @@ mod table_file;
 pub(crate) mod tools;
 // Where the outcome of an act of the window is said.
 mod said;
+// What a change of a potential did to its wires.
+mod potentials;
 // The typed readers of the selection.
 mod selected;
 // The entries a cylinder sensor's menus and rows offer.
@@ -1198,6 +1200,7 @@ impl ShellModel {
                 chips_for: None,
                 last_page: None,
                 highlights: crate::highlight::Highlights::default(),
+                picked_wires: None,
                 focus: None,
                 cache: navigation::PageCache::default(),
                 calls: Cell::new(SessionCalls::default()),

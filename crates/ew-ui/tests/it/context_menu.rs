@@ -174,7 +174,7 @@ fn a_terminals_menu_is_as_wide_as_its_widest_entry() {
     assert!(rows[0].width() < 360.0, "no wider than its entries: {rows:?}");
 }
 
-/// A right click on a wire offers Route, Wire marker, Define potential…, Cable… and Show wire numbers on the pages
+/// A right click on a wire offers Route, Wire marker, Potential…, Cable… and Show wire numbers on the pages
 /// (which prints them); two wires selected offer Make cable from the selection…, which opens the cable's form.
 #[test]
 fn a_wires_menu_and_two_wires_make_a_cable() {
@@ -218,7 +218,7 @@ fn a_wires_menu_and_two_wires_make_a_cable() {
         &[
             "Route",
             "Wire annotation",
-            "Define potential",
+            "Potential…",
             "Cable…",
             "Show wire numbers on the pages",
             "Cut",

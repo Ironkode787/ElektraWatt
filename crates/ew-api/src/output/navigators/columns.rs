@@ -79,9 +79,8 @@ pub(super) const EDITABLE_COLUMNS: [(NavKind, &str, &str, &str); 48] = [
     (NavKind::Cables, "pair", "conductor", "pair"),
     (NavKind::Cables, "length", "device", "cable.length"),
     (NavKind::Potentials, "potential", "potential_def", "name"),
-    // The G-PP triage's row 8: Type and Voltage set a definition's `ptype` and `voltage`; on a potential without one
-    // the Name defines it, with Type and Voltage typed in the same gesture (the view model compiles
-    // `potential.define` at `NavNode::define_at`).
+    // Each cell sets a member of the definition; on a potential without one it defines it (`NavNode::define_at`, doc 08
+    // §14.4).
     (NavKind::Potentials, "kind", "potential_def", "ptype"),
     (NavKind::Potentials, "voltage", "potential_def", "voltage"),
     (NavKind::Potentials, "class", "potential_def", "circuit_class"),

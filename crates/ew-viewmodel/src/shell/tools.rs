@@ -255,17 +255,22 @@ impl Whole {
 impl Frame {
     /// The drawn polylines (sheet nm) of the selected connections on group `group`'s page: a wire or a fluid line is
     /// selected as a band along its path ([`Self::selected_rects`] leaves it out). The wires the last Route changed
-    /// are drawn so too while its toast is up.
+    /// are drawn so too while its toast is up, and so are the wires of the potential picked.
     pub fn selected_paths(&self, group: usize) -> Vec<Vec<(i64, i64)>> {
         let Some(c) = self.canvas_of(group) else {
             return Vec::new();
         };
         let page = c.page();
         let last_routed = self.last_routed_wires();
+        let picked = self.picked_wires.as_ref().map_or(&[][..], |(_, wires)| wires);
         page.tables
             .connections
             .iter()
-            .filter(|t| self.tools.selection.contains(EntityRef(t.id)) || last_routed.contains(&t.id))
+            .filter(|t| {
+                self.tools.selection.contains(EntityRef(t.id))
+                    || last_routed.contains(&t.id)
+                    || picked.binary_search(&t.id).is_ok()
+            })
             .map(|t| {
                 t.polyline
                     .iter()

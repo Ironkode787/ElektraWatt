@@ -934,7 +934,7 @@ impl Area<State> {
             .copied()
             .filter(|e| {
                 entity_kind(&now, *e).is_some()
-                    || (entity_kind(&before, *e).is_none() && session.is_none_or(|s| s.record_exists(e.0)))
+                    || (entity_kind(&before, *e).is_none() && session.is_none_or(|s| s.can_be_picked(e.0)))
             })
             .collect();
         if kept != self.tools.selection.items && self.tools.selection.apply(&SelectionChange::Replace(kept)) {

@@ -1,33 +1,39 @@
-# Define a supply potential
+# Give a potential its name, type and voltage
 
-This guide gives a drawn potential its name, its type and its voltage in the application window, so that its wires
-take the colours of the project's profile and the reports print its name. A potential that you have only drawn is
-known by its connection points and has a fallback name until you define it.
+This guide gives a potential its name, its type and its voltage in the application window, so that its wires take the
+colours of the project's profile and the reports print its name. A potential that you have only drawn is known by its
+connection points and prints a name made from them until you give it one.
 
 ## What you need
 
 - A project open for writing, with a schematic page shown.
-- A wire, a junction or a terminal on the potential.
+- A wire, a junction or a terminal on the potential, or its row in the **Potentials** navigator.
 
 ## Steps
 
-1. Select one item on the potential:
-   - a wire: the potential is defined at its start, a connection point or a junction;
-   - a junction;
-   - a terminal: the potential is defined at its first connection point.
-2. Open **Define potential…** in one of these ways:
-   - the **Draw** menu, under **Connect**, beside **Bond**;
-   - a right-click on the item, then **Define potential…**;
-   - the command palette (`Ctrl+K`): type `potential`, `supply` or `voltage`, then press Enter.
-3. In the form, type the **Name** (`24VDC-1`). The **Type** and the **Voltage** may stay empty; choose the type from
-   its list, the words Properties shows (`L+`, `L-`, `L1`, `N`, `PE`, …), and type the voltage as the pages print it:
-   `24 V DC` or `230 V AC`. `DC` or `AC` in the voltage also sets the current.
-4. Press Enter. The potential is defined in one step: **Undo** takes it back.
+1. Show the potential in **Properties** in one of these ways:
+   - right-click a wire, a junction, a terminal, a pin or an interruption point and choose **Potential…**;
+   - select one of them and choose **Draw ▸ Connect ▸ Potential…**;
+   - click its row in the **Potentials** navigator;
+   - press `Ctrl+K`, type `potential`, `supply` or `voltage`, and press Enter.
 
-When nothing, or more than one item, is selected, **Define potential…** is greyed out and its tooltip says what to
-select. A potential is electrical: on a fluid port (an air supply's) it is greyed out too, and the air supply's own menu
-and its **Medium** row in Properties set the medium instead. A name left empty is refused with "Name the potential
-first".
+   The page marks every wire of the potential, and Properties shows its **Name**, **Type**, **Voltage**, **Fed from**
+   and **Protected by**.
+2. Type the **Name** (`24VDC-1`) and press Enter.
+3. Choose the **Type** from its list: `L+`, `L-`, `L1`, `N`, `PE` and so on. A type typed first names the potential by
+   its own word where it has no name yet.
+4. Type the **Voltage** as the pages print it: `24 V DC` or `230 V AC`. The field shows an example. The voltage of L1,
+   L2 and L3 is the one between the phases, such as `400 V AC`.
+
+Each field is one undo step. When a change gives wires another colour or size, a message says how many, with **Undo**.
+
+A value in italics comes from elsewhere, and its chip says where from: a pin of a power supply, the potential that feeds
+this one, or a part. Type over it to set your own. A return (`0V`, `N`, `PE`) needs no voltage.
+
+When nothing, or more than one item, is selected, **Potential…** is greyed out and its tooltip says what to select. A
+potential is electrical: on a fluid port (an air supply's) it is greyed out too, and the air supply's own menu and its
+**Medium** row in Properties set the medium instead. A voltage typed on a potential that nobody named is refused with
+"Give this potential a name or a type first, such as 24V or L+."
 
 ## The supply that comes in
 
@@ -43,12 +49,12 @@ A selected wire whose potential has no name yet may show a small card beside it:
 such as "-K1:A2 returns a coil fed from 24VDC". The window offers a name only where it is safe to reason: a pin whose
 part or function definition gives its role (the − of a DC supply, an N or PE pin), or the A2 of a coil whose A1 is on
 L+ (then A2 is the 0 V) or on one phase (then A2 is the N). The name is the project's named potential of that type;
-where there is none, the card offers a new one ("New potential 0V?"). **Accept** defines it, as Define potential… would, in one step; **Decline** hides the card for that wire
-until the project is opened again. Nothing is set without your Accept.
+where there is none, the card offers a new one ("New potential 0V?"). **Accept** gives it the name in one step;
+**Decline** hides the card for that wire until the project is opened again. Nothing is set without your Accept.
 
 ## Check the result
 
-Open the **Potentials** navigator: the potential's row now carries the name you typed, with its type and voltage. In
-the navigator's table view you can also change them later in the **Potential**, **Type** and **Voltage** cells.
+Open the **Potentials** navigator: the potential's row carries the name you typed, with its type and voltage. In the
+navigator's table view you can change them in the **Potential**, **Type** and **Voltage** cells too.
 
-The command behind the form is [`potential.define`](../reference/commands/potential.define.md).
+The command behind it is [`potential.define`](../reference/commands/potential.define.md).

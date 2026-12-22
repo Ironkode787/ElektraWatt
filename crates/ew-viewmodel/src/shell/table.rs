@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use ew_api::commands::{Command as _, DefinePotential, SetFields, SetManyFields};
 use ew_api::output::table_edit::{channel_text_cell, tube_end_cell, wire_end_cell};
-use ew_api::output::{Id, InputError, NavKind, NavNode, NavTable, StripEdit, StripEditError, Uuid};
+use ew_api::output::{Id, InputError, NavKind, NavNode, NavTable, StripEdit, StripEditError, TableEnd, Uuid};
 use ew_api::{AnyCommand, Exposure, Submit};
 use serde_json::{Map, Value};
 
@@ -31,12 +31,12 @@ use crate::key;
 use crate::navigators::Navigator;
 use crate::navigators::paste::{parse_tsv, write_tsv};
 use crate::navigators::pattern::Template;
-use crate::navigators::table::TableGesture;
 use crate::navigators::table::{
     CellEdit, CellValue, Compiled, Gesture, GestureCell, GestureKind, MemberBase, STRIP_ROUTE, TableMode,
-    cell_text, compile, define_point, gesture_rows, mark_conflicts, pattern_texts, potential_input,
-    route_type, row_targets, row_terminal, rows_word, strip_route, strip_targets,
+    cell_text, compile, define_point, gesture_rows, mark_conflicts, pattern_texts, route_type, row_targets,
+    row_terminal, rows_word, strip_route, strip_targets,
 };
+use crate::navigators::table::{GestureCellText as _, TableGesture};
 use crate::properties::{Card, Decision, PendingEdit, policy};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
@@ -323,7 +323,7 @@ impl Frame {
     /// A cell of node `i`, column `col`, with `text` parsed for the column's route; a read-only cell is
     /// invalid with its reason.
     fn text_cell(&self, view: &TableView, i: u32, col: usize, text: &str) -> GestureCell {
-        let mut extra = None;
+        let mut extra = Vec::new();
         let value = match self.cell_route(view, i, col) {
             Err(reason) => CellValue::Invalid(reason),
             Ok((kind, path)) if kind == STRIP_ROUTE => self.strip_cell_value(view, i, &path, text),
@@ -332,18 +332,29 @@ impl Frame {
             Ok((kind, path)) => match &self.project {
                 None => CellValue::Invalid(strings::keyed(key!("reason-no-project"), Vec::new())),
                 Some(project) => {
-                    // The G-PP triage's row 8: a potential's Type and Voltage take their printed forms.
-                    let (input, leaf) = potential_input(&kind, &path, text);
-                    extra = leaf;
                     // A word of an enumerated field, as its choices show it, is read back as its code.
                     let input = match ew_api::output::field_catalogue(&kind)
                         .and_then(|c| c.iter().find(|s| s.path == path).map(|s| s.ty.clone()))
                     {
-                        Some(ty) => crate::properties::enum_word_of(&kind, &path, &ty, &input).into_owned(),
-                        None => input,
+                        Some(ty) => crate::properties::enum_word_of(&kind, &path, &ty, text).into_owned(),
+                        None => text.to_owned(),
                     };
-                    match project.session.parse_field_input(&kind, &path, &input) {
-                        Ok(parsed) => CellValue::Valid(parsed.value),
+                    // A potential's cells read as its rows in Properties do.
+                    let read = if kind == "potential_def" {
+                        project.session.potential_values(&path, &input).map(|values| {
+                            let mut values = values.into_iter();
+                            let own = values.next().map_or(Value::Null, |(_, v)| v);
+                            extra = values.collect();
+                            own
+                        })
+                    } else {
+                        project
+                            .session
+                            .parse_field_input(&kind, &path, &input)
+                            .map(|parsed| parsed.value)
+                    };
+                    match read {
+                        Ok(value) => CellValue::Valid(value),
                         Err(InputError::Invalid(why)) => CellValue::Invalid(why),
                         Err(InputError::UnknownPart(typed)) => CellValue::Invalid(strings::keyed(
                             key!("error-no-part"),
@@ -360,7 +371,7 @@ impl Frame {
         };
         let mut cell = self.cell(view, i, col, text, value);
         if cell.route.is_some() {
-            cell.extra = extra.into_iter().collect();
+            cell.extra = extra;
         }
         cell
     }
@@ -370,7 +381,7 @@ impl Frame {
     fn defines(&self, view: &TableView, i: u32, col: usize) -> bool {
         let node = &view.table.nodes[i as usize];
         self.cell_route(view, i, col)
-            .is_ok_and(|(k, p)| row_targets(node, &k, &p).is_empty() && define_point(node, &k, &p).is_some())
+            .is_ok_and(|(k, p)| row_targets(node, &k, &p).is_empty() && define_point(node, &k).is_some())
     }
 
     /// The route of an editable cell, or why it is read-only.
@@ -580,7 +591,7 @@ impl Frame {
         let define = route
             .as_ref()
             .filter(|_| targets.is_empty())
-            .and_then(|(k, p)| define_point(node, k, p));
+            .and_then(|(k, _)| define_point(node, k));
         GestureCell {
             row: node.key.clone(),
             row_label: node.label.clone(),
@@ -626,7 +637,11 @@ impl Whole {
             return Outcome::Done;
         };
         mark_conflicts(&mut gesture);
-        let compiled = compile(&gesture, &mut |k, t, m| self.member_base(k, t, m));
+        let compiled = compile(
+            &gesture,
+            &mut |k, t, m| self.member_base(k, t, m),
+            &|at, values| self.project_session()?.define_potential(at, values),
+        );
         // The strip-editor cells compile through `Session::strip_edits`, into the same one command.
         let compiled = match self.strip_compiled(&gesture) {
             Ok(strip) => merge_compiled(compiled, strip).map(|c| self.with_part_copies(c)),
@@ -638,6 +653,15 @@ impl Whole {
                 // Nothing applies (every cell dropped): the gesture ends.
                 self.close_edit(gesture.nav);
                 return Outcome::Done;
+            }
+            // A potential nobody named refuses in the cell: no card moves the rows under the pointer.
+            if let Some(cell) = gesture.cells.iter().find(|c| c.define_unnamed)
+                && let Some(message) = cell.reason()
+            {
+                if let Some(m) = self.mode_mut(gesture.nav) {
+                    m.error = Some(strings::Kept::said(message.clone()));
+                }
+                return Outcome::Failed { message };
             }
             self.show_table_card(
                 gesture,
@@ -782,6 +806,23 @@ impl Frame {
 impl Whole {
     /// Commits a kept, fresh preview of a gesture's command and shows the toast.
     fn commit_gesture(&mut self, state: PreviewState, c: &Compiled, gesture: &Gesture) -> Outcome {
+        // The potentials the gesture changes: what that does to the wires is said with it.
+        let potentials: Vec<Uuid> = (gesture.cells.iter())
+            .filter(|c| c.route.as_ref().is_some_and(|(k, _)| k == "potential_def"))
+            .flat_map(|c| match &c.define {
+                Some(at) => (self.project_session())
+                    .and_then(|s| {
+                        s.potential_at_end(TableEnd::Cp {
+                            function: at.function,
+                            idx: at.idx,
+                        })
+                    })
+                    .into_iter()
+                    .collect(),
+                None => c.targets.clone(),
+            })
+            .collect();
+        let looks = (!potentials.is_empty()).then(|| self.wire_looks());
         let out = self.commit(&c.command, Kept::Card(state, None));
         match &out {
             Outcome::Done => {
@@ -804,6 +845,7 @@ impl Whole {
                 // A capital where a language puts the columns first ("Functietekst ingesteld op 2 klemmen.").
                 let mut said = vec![strings::sentence_start(&set).into_owned()];
                 said.extend(self.shared_pressure(&c.command));
+                said.extend(looks.and_then(|before| self.wires_changed(&before, &potentials)));
                 self.notify(said.join(" "), true);
             }
             Outcome::Failed { message } if gesture.kind == GestureKind::Edit => {
@@ -947,7 +989,7 @@ impl Frame {
                     };
                     // A potential defined meanwhile is set like any definition; one still without defines it.
                     cell.define = if cell.targets.is_empty() {
-                        define_point(node, &kind, &path)
+                        define_point(node, &kind)
                     } else {
                         None
                     };

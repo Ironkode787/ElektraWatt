@@ -141,8 +141,8 @@ its pages are always current. **In the window:** **View ▸ Panels ▸ Navigator
 
 **The same:** a potential is a connected electrical node with a name, a type and a voltage, set by a definition on
 one of its connections. **What differs:** potentials are checked: two definitions that disagree, a protective
-conductor with the wrong colour or a switched neutral are findings. **In the window:** **Draw ▸ Connect ▸ Define
-potential…**. See [Define a supply potential](../how-to/define-supply-potential.md).
+conductor with the wrong colour or a switched neutral are findings. **In the window:** **Draw ▸ Connect ▸
+Potential…**. See [Give a potential its name, type and voltage](../how-to/define-supply-potential.md).
 
 ## Cross-reference, Contact image
 

@@ -593,6 +593,17 @@ impl Session {
         };
         let typed = |cmd: &dyn DynCommand| AnyCommand::of(cmd).map_err(LayoutEditError::Command);
         match (edit.kind.as_str(), name) {
+            // A potential's name, type or voltage: it is defined where it has no definition yet.
+            ("potential_def", path) => {
+                let values = self
+                    .potential_values(path, text)
+                    .map_err(|e| LayoutEditError::Refused(e.why(text)))?;
+                let potentials: Vec<Uuid> = std::iter::once(edit.target)
+                    .chain(edit.others.iter().copied())
+                    .collect();
+                self.potentials_command(&potentials, &values)
+                    .map_err(LayoutEditError::Refused)
+            }
             ("function", cp) if cp.starts_with("cp[") && cp.ends_with(']') => {
                 let Some(idx) = cp[3..cp.len() - 1].parse::<u16>().ok() else {
                     return invalid(text!("refusal-cp-missing"));

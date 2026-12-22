@@ -426,11 +426,9 @@ pub struct NavNode<W = String> {
     /// The records' kinds for edit routing, aligned with `records`; empty where the builder does not state them (not
     /// printed).
     pub kinds: Vec<String>,
-    /// For a Potentials row of a potential known only at connection points (`kinds` is `cp`): the CP its record names
-    /// (the function and the CP index), where a Name typed in table mode, with Type and Voltage if typed with it,
-    /// defines it with `potential.define` (the G-PP triage's row 8, amending); `None` elsewhere
-    /// (not printed). It carries no name: the definition takes the typed one.
-    pub define_at: Option<(Uuid, u16)>,
+    /// For a Potentials row of a potential known only at connection points (`kinds` is `cp`): where a Name, a Type or a
+    /// Voltage typed in its row defines it (doc 08 §14.4 rule 5); `None` elsewhere (not printed).
+    pub define_at: Option<super::DefineAt>,
     /// What draws them, main first, then page order, cell row, cell column, ID.
     pub drawables: Vec<Drawable>,
     /// What Enter opens.

@@ -788,17 +788,14 @@ pub(super) fn bond_ends(m: &Whole) -> Result<(), Text> {
     }
 }
 
-/// An editable page whose selection names one point a potential is defined at (Draw ▸ Define potential…).
+/// A potential picked, or a page whose selection names one point of a potential (Draw ▸ Potential…). A read-only
+/// project shows it too.
 pub(super) fn potential_point(m: &Whole) -> Result<(), Text> {
-    // A Potentials row's form defines at the row's point, whatever page is on show.
-    if m.lens::<schematic::State>().potential_pinned() {
-        return writable(m);
+    let schematic = m.lens::<schematic::State>();
+    if schematic.potential_picked().is_some() {
+        return Ok(());
     }
-    editable_page(m)?;
-    m.lens::<schematic::State>()
-        .potential_point()
-        .map(|_| ())
-        .map_err(Into::into)
+    schematic.potential_point().map(|_| ()).map_err(Into::into)
 }
 
 /// Whether the action `meta` can run now with the parameters `p`: its `enabled`, or its `enabled_when_named` where the

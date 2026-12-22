@@ -15,7 +15,7 @@ use ew_derive::{
 };
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
-use ew_schema::{Connection, Function, Kind, PotentialDef};
+use ew_schema::{Connection, Function, Kind};
 use serde_json::Value;
 
 use super::DerivedRow;
@@ -73,10 +73,10 @@ pub(super) fn potential_of(q: &Q, conn: &Connection) -> Option<ew_derive::Potent
 pub(super) fn potential_row(q: &Q, cx: &SheetCx<'_>, kind: &str, ends: &[Vec<EndpointKey>]) -> Built {
     let partition = q.get::<PotentialPartition>(());
     let mut per = Vec::new();
-    let mut defs = BTreeSet::new();
+    let mut found = BTreeSet::new();
     for ends in ends {
         let Some(p) = ends.iter().find_map(|at| partition.potential_at(*at)) else {
-            defs.insert(None);
+            found.insert(None);
             per.push((
                 None,
                 Provenance::Derived {
@@ -85,10 +85,10 @@ pub(super) fn potential_row(q: &Q, cx: &SheetCx<'_>, kind: &str, ends: &[Vec<End
             ));
             continue;
         };
+        found.insert(Some(crate::output::potential_edit::id_of_potential(p.id)));
         let names = q.get::<PotentialNameOf>(p.id);
         let via = match names.name.source {
             NameSource::Def(def) => {
-                defs.insert(Some(def));
                 let at = q
                     .potential_defs()
                     .get(def)
@@ -98,10 +98,7 @@ pub(super) fn potential_row(q: &Q, cx: &SheetCx<'_>, kind: &str, ends: &[Vec<End
                     .unwrap_or_default();
                 text!("via-potential-definition-at", at)
             }
-            _ => {
-                defs.insert(None);
-                text!("via-connectivity")
-            }
+            _ => text!("via-connectivity"),
         };
         per.push((
             Some(Value::String(names.name.text.clone())),
@@ -120,9 +117,9 @@ pub(super) fn potential_row(q: &Q, cx: &SheetCx<'_>, kind: &str, ends: &[Vec<End
         provenance,
         actions: Vec::new(),
     });
-    if let [Some(def)] = defs.into_iter().collect::<Vec<_>>().as_slice() {
+    if let [Some(potential)] = found.into_iter().collect::<Vec<_>>().as_slice() {
         built.row.source = Some(SourceLink::Record {
-            id: def.as_uuid(),
+            id: *potential,
             row: "potential_def/name".into(),
         });
     }
@@ -144,13 +141,28 @@ pub(super) fn ip_ends(q: &Q, f: Id<Function>) -> Vec<EndpointKey> {
         .collect()
 }
 
-/// The definitions of the potential at the first of `ends` that lies on one, in ID order.
-pub(super) fn potential_defs_at(q: &Q, ends: &[EndpointKey]) -> Vec<Id<PotentialDef>> {
+/// The records of the potential at the first of `ends` that lies on one: its definitions in ID order, else the ID it is
+/// picked by there. None at a fluid port: a potential is electrical.
+pub(super) fn potential_records(q: &Q, ends: &[EndpointKey]) -> Vec<Uuid> {
+    let fluid = |at: &EndpointKey| {
+        matches!(at, EndpointKey::Cp(f, idx) if q.get::<ew_derive::FunctionCps>(*f).iter()
+            .any(|c| c.idx == *idx && ew_derive::is_fluid(&c.discipline)))
+    };
     let partition = q.get::<PotentialPartition>(());
-    ends.iter()
-        .find_map(|at| partition.potential_at(*at))
-        .map(|p| p.defs.clone())
-        .unwrap_or_default()
+    let Some((at, p)) = ends
+        .iter()
+        .filter(|at| !fluid(at))
+        .find_map(|at| Some((*at, partition.potential_at(*at)?)))
+    else {
+        return Vec::new();
+    };
+    if p.defs.is_empty() {
+        crate::output::potential_edit::potential_at(q, at)
+            .into_iter()
+            .collect()
+    } else {
+        p.defs.iter().map(|d| d.as_uuid()).collect()
+    }
 }
 
 impl Session {

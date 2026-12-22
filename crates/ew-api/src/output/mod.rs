@@ -67,6 +67,8 @@ mod navigation;
 mod natures;
 // A potential reasoned for an unnamed wire.
 pub(crate) mod navigators;
+// A potential changed by what a person types of it, defined where it is not yet.
+pub(crate) mod potential_edit;
 mod potential_offer;
 // The surface view of a panel-layout page.
 pub(crate) mod panel;
@@ -219,6 +221,7 @@ pub use panel::{
     LEGEND_COLUMNS, LegendOffer, PanelAxis, PanelBlock, PanelCarrier, PanelFeature, PanelPlacement,
     PanelTables, UnplacedDevice, surface_of_page, thing_uuid,
 };
+pub use potential_edit::{DefineAt, WireLook};
 pub use potential_offer::PotentialOffer;
 pub(crate) use potential_offer::said_type;
 pub use preview::PreviewEntity;

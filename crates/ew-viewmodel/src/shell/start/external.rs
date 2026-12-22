@@ -473,7 +473,7 @@ impl Area<State> {
     fn reloaded(&mut self) {
         // The session's model moved on by one revision: the canvases replace their pages and keep their views, and the
         // page rows and their folios are read again (`refresh_rows`).
-        let exists = |s: &ew_api::Session, e: &ew_dl::EntityRef| s.record_exists(e.0);
+        let exists = |s: &ew_api::Session, e: &ew_dl::EntityRef| s.can_be_picked(e.0);
         let frame: &mut Frame = self;
         if let Some(p) = frame.project.as_ref() {
             frame.tools.selection.items.retain(|e| exists(&p.session, e));

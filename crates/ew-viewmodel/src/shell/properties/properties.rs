@@ -418,7 +418,15 @@ impl Area<State> {
         // A selection the page on show counts (the HUD's and the status bar's count, [`Whole::canvas_selected`]) is
         // shown however it came there: moved to it (Move to page, Move to a new page, the PLC card's Move to page) or
         // selected again after it was made on another page. One resolver, so the count and the pane never disagree.
-        if !self.tools.selection.is_empty() && (made_here || self.canvas_selected() > 0) {
+        // A potential lies on no page: it stays shown on each.
+        if !self.tools.selection.is_empty()
+            && (made_here
+                || self.canvas_selected() > 0
+                || self
+                    .lens::<crate::shell::schematic::State>()
+                    .potential_picked()
+                    .is_some())
+        {
             return self.tools.selection.items.clone();
         }
         match self.current_page().map(|id| id.0) {
@@ -836,11 +844,15 @@ impl Area<State> {
                     };
                     match project.session.resolve_reference(&format!("id:{text}")) {
                         Ok(u) => items.push(EntityRef(u)),
-                        Err(why) => {
-                            return Outcome::Failed {
-                                message: crate::shell::tools::rejected_words(&why),
-                            };
-                        }
+                        // A potential no definition names is picked by a connection point of it, no record.
+                        Err(why) => match text.parse().ok().filter(|u| project.session.is_potential(*u)) {
+                            Some(u) => items.push(EntityRef(u)),
+                            None => {
+                                return Outcome::Failed {
+                                    message: crate::shell::tools::rejected_words(&why),
+                                };
+                            }
+                        },
                     }
                 }
             }

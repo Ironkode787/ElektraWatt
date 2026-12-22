@@ -1189,8 +1189,8 @@ pub fn pages_tree_menu(model: &Whole, row: &crate::shell::ShownRow) -> Vec<Actio
     items
 }
 
-/// A navigator row's context menu, what the same thing offers on the page: on a Potentials row with a definition
-/// point (`NavNode::define_at`), Define potential… at it (`potential.draw_row`); on a Terminal strips row of a strip,
+/// A navigator row's context menu, what the same thing offers on the page: on a potential's row
+/// Potential… (`potential.show`); on a Terminal strips row of a strip,
 /// Add terminal, Choose part for its terminals without one and Edit strip; on a device's, a PLC channel's, a
 /// cable's and a page's row their entries (`Whole::row_fits`). Each disabled with its reason where it
 /// cannot run. Empty when the row offers nothing: the window then opens no menu.
@@ -1211,10 +1211,10 @@ pub fn navigator_row_menu(
             })
     };
     match (kind, node.role, node.records.first()) {
-        (NavKind::Potentials, _, _) if node.define_at.is_some() => item(
-            "potential.draw_row",
-            serde_json::json!({ "row": node.key }),
-            key!("action-potential-draw-row"),
+        (NavKind::Potentials, NavRole::Potential, Some(potential)) => item(
+            "potential.show",
+            serde_json::json!({ "potential": potential.to_string() }),
+            key!("action-potential-show"),
         )
         .into_iter()
         .collect(),

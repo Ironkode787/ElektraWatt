@@ -1536,10 +1536,10 @@ fn a_refused_grip_drag_leaves_no_band_on_the_next_hover() {
 }
 
 /// A potential could not be named where a device's pins touch terminals and no
-/// wire is there to select. A device's right-click at a pin offers Define potential at that pin…: it opens the form for
-/// that pin, and the name typed defines the potential there.
+/// wire is there to select. A device's right-click at a pin offers Potential at that pin…: it shows the
+/// pin's potential, and the name typed defines it there.
 #[test]
-fn a_pin_is_offered_define_potential_on_its_devices_right_click() {
+fn a_pins_potential_is_offered_on_its_devices_right_click() {
     let tmp = Tmp::new("pin-potential");
     let mut s = actual_size(&tmp, "101");
     let g = g1(&tables(&s));
@@ -1555,7 +1555,7 @@ fn a_pin_is_offered_define_potential_on_its_devices_right_click() {
         ew_viewmodel::command_bar::canvas_menu(&s, ew_viewmodel::command_bar::MenuSpot::Object, Some(at));
     let item = menu
         .iter()
-        .find(|i| i.label == format!("Define potential at {}…", cp.label))
+        .find(|i| i.label == format!("Potential at {}…", cp.label))
         .unwrap_or_else(|| panic!("{:?}", menu.iter().map(|i| &i.label).collect::<Vec<_>>()));
     assert!(item.enabled, "{:?}", item.reason);
     assert_eq!(item.params, json!({ "at": cp.label }));
@@ -1565,13 +1565,12 @@ fn a_pin_is_offered_define_potential_on_its_devices_right_click() {
         ew_viewmodel::command_bar::MenuSpot::Object,
         Some((at.0 + 50_000_000, at.1 + 50_000_000)),
     );
-    assert!(!far.iter().any(|i| i.label.starts_with("Define potential at ")));
-    // The form opens for the pin; its name defines the potential there.
-    done(&mut s, "potential.draw", item.params.clone());
+    assert!(!far.iter().any(|i| i.label.starts_with("Potential at ")));
+    done(&mut s, item.id, item.params.clone());
     done(
         &mut s,
-        "potential.draw",
-        json!({ "name": "PIN-POT", "at": cp.label }),
+        "props.set",
+        json!({ "row": "potential_def/name", "value": "PIN-POT" }),
     );
     let last = s.recorded_commands().last().expect("a command").clone();
     assert_eq!(last.cmd, "potential.define");

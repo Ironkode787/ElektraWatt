@@ -286,7 +286,9 @@ pub use structure::{
     ResolvedStructure, SlotSource, StructureOf, StructurePath, list_display_structure, page_assignment,
     structure_order, structure_parent, structure_without_mount, would_print_location,
 };
-pub use supply::{FedFrom, UnfedDevice, UnfedDevices, fed_from, is_return, source_output, supply_marks};
+pub use supply::{
+    FedFrom, UnfedDevice, UnfedDevices, fed_from, is_return, source_output, supply_marks, supply_origin,
+};
 pub use tag::{
     DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource,
     cable_core_page, format_issue, level_short_tag, main_rep_with, numbering_format, part_levels, rep_level,

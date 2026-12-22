@@ -13,6 +13,7 @@ use ew_ids::Id;
 use super::connections::{push_wire_row, wire_list_rows};
 use super::{Builder, NavOpen, NavRole, cell_of, folio_pages, row_entity, row_segment};
 use super::{plain, plains};
+use crate::output::potential_edit::{DefineAt, id_of_potential};
 
 /// Potentials: the potential overview's rows, each with the physical-wire rows of the wire list whose potential
 /// cell names it (a bond wire's `A ⇄ B` names both). When multiple potentials share one name (for example on opposite
@@ -98,8 +99,9 @@ pub(super) fn potentials_table(q: &Q, b: &mut Builder) {
         } else {
             None
         };
-        if let Some(cp) = cp {
-            b.nodes[n as usize].define_at = Some((cp.function.as_uuid(), cp.idx));
+        if cp.is_some() {
+            b.nodes[n as usize].define_at =
+                potential_id.and_then(|id| DefineAt::of(q, id, id_of_potential(id)));
         }
         if !bond && name_counts.get(&name).copied().unwrap_or(0) > 1 {
             let def_ep = (kind == "potential_def")

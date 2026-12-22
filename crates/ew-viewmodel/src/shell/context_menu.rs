@@ -5,16 +5,16 @@
 //! what it is. The right-click selected the thing first, so the entries read the selection; each calls an action
 //! that exists, with the parameters that aim it at the thing, and an entry that cannot run now carries its reason.
 //!
-//! - **One wire:** Route, Wire marker, Define potential…, Cable… (its cable where it is a core), Print wire
+//! - **One wire:** Route, Wire marker, Potential…, Cable… (its cable where it is a core), Print wire
 //!   numbers. **Several wires:** Make cable from the selection….
-//! - **A junction:** Define potential….
+//! - **A junction:** Potential….
 //! - **An interruption point:** Supply comes in here… (Remove the supply mark on a marked point; several points
 //!   selected offer it alone, for them all), Go to its partner, Direction: Source and Direction: Target, Continue on page….
 //! - **A terminal:** Add terminal (its strip's next free number, of its own kind and part, floating at the pointer),
-//!   Choose part…, Edit strip, Define potential…. **Several terminals:** Choose part… for them all.
+//!   Choose part…, Edit strip, Potential…. **Several terminals:** Choose part… for them all.
 //! - **A symbol of a device:** on a coil Add contact per free contact of its device (each floats its symbol), on a
 //!   contact Go to coil; Join device… where another device can take it; Choose part…; Arrange its box… on a box of a
-//!   part, else Draw a symbol like this one…; Define potential… on a symbol of one electrical connection point; then its device's fluid actions (a source's
+//!   part, else Draw a symbol like this one…; Potential… on a symbol of one electrical connection point; then its device's fluid actions (a source's
 //!   Medium: entries and New medium…, the medium another fluid device's ports carry, Add valve, Generate overview…, Plug
 //!   port).
 //!
@@ -64,7 +64,7 @@ struct DeviceThing<'a> {
     function: Option<Uuid>,
     /// The symbol copy Draw a symbol like this one… starts from; none for a device not placed.
     symbol: Option<Uuid>,
-    /// The symbol on the page shown, in the page's menu: Go to coil, Join device… and Define potential… read it.
+    /// The symbol on the page shown, in the page's menu: Go to coil, Join device… and Potential… read it.
     here: Option<&'a TableRep>,
 }
 
@@ -117,7 +117,7 @@ impl Whole {
                 for id in [
                     "layout.route",
                     "tool.marker",
-                    "potential.draw",
+                    "potential.show",
                     "cable.from_wires",
                     "project.wire_numbers",
                 ] {
@@ -181,7 +181,7 @@ impl Whole {
             return out;
         };
         match kind {
-            EntityKind::Junction => out.extend(self.menu_item("potential.draw")),
+            EntityKind::Junction => out.extend(self.menu_item("potential.show")),
             EntityKind::Rep => {
                 if let Some(rep) = tables.reps.iter().find(|r| r.id == e.0) {
                     if rep.ip.is_some() {
@@ -428,7 +428,7 @@ impl Whole {
         let label = strings::text(key!("canvas-edit-strip")).to_owned();
         out.extend(self.aimed("strip.edit", json!({}), label));
         if self.lens::<schematic::State>().potential_point().is_ok() {
-            out.extend(self.menu_item("potential.draw"));
+            out.extend(self.menu_item("potential.show"));
         }
     }
 }
@@ -455,7 +455,7 @@ impl Whole {
 impl Whole {
     /// What fits `thing`: the one builder of a thing's entries, wherever it is met (the module documentation).
     ///
-    /// - **A device:** [`Self::device_entries`]; on its symbol, Define potential at the pin under the pointer; its PLC
+    /// - **A device:** [`Self::device_entries`]; on its symbol, Potential at the pin under the pointer; its PLC
     ///   entries (Rack… on a station that is no network switch, its PLC or Add to PLC); a station's own and a module's
     ///   ([`Self::plc_role_entries`]); on a valve terminal's box its positions; its fluid actions.
     /// - **A configuration project:** its addressing commands, Symbol policy…, Unlock `<group>`, Import instrument
@@ -513,13 +513,13 @@ impl Whole {
     /// and the positions of a valve terminal's box as well.
     fn device_fits(&self, thing: &DeviceThing<'_>, at: Option<(i64, i64)>, out: &mut Vec<ActionItem>) {
         self.device_entries(thing, out);
-        // The pin under the pointer, where no wire is there to select (pins that touch a terminal directly): Define
+        // The pin under the pointer, where no wire is there to select (pins that touch a terminal directly): the
         // potential at it.
         if let Some(rep) = thing.here
             && let Some(pin) = at.and_then(|at| self.pin_at(rep, at))
         {
-            let label = strings::format(key!("canvas-define-potential-pin"), &[&pin]);
-            out.extend(self.aimed("potential.draw", json!({ "at": pin }), label));
+            let label = strings::format(key!("canvas-potential-pin"), &[&pin]);
+            out.extend(self.aimed("potential.show", json!({ "at": pin }), label));
         }
         self.lens::<plc::State>().plc_entries(thing.device, out);
         self.plc_role_entries(thing.device, out);
@@ -703,7 +703,7 @@ impl Whole {
     /// What a device offers, on the page and on a navigator's row alike: on a coil Add contact per free
     /// contact; on the page's contact Go to coil; on the page's symbol Join device… where another device can take it;
     /// Choose part…; on the page's box of a part Arrange its box…, on another of its symbols Draw a symbol like this one…; on the
-    /// page's symbol of one connection point Define potential….
+    /// page's symbol of one connection point Potential….
     fn device_entries(&self, thing: &DeviceThing<'_>, out: &mut Vec<ActionItem>) {
         let session = self.project.as_ref().map(|p| &p.session);
         let role = session
@@ -813,7 +813,7 @@ impl Whole {
             ));
         }
         if thing.here.is_some() && self.lens::<schematic::State>().potential_point().is_ok() {
-            out.extend(self.menu_item("potential.draw"));
+            out.extend(self.menu_item("potential.show"));
         }
     }
 }

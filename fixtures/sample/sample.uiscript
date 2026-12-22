@@ -220,13 +220,13 @@
 {"action":"junction.open","params":{}}
 {"action":"junction.member","params":{"from":1,"to":0}}
 {"action":"ui.dismiss","params":{}}
-{"action":"potential.draw","params":{"name":"L1","type":"L1","voltage":"400 V AC","at":"-X1011:L1/a"}}
-{"action":"potential.draw","params":{"name":"L2","type":"L2","voltage":"400 V AC","at":"-X1011:L2/b"}}
-{"action":"potential.draw","params":{"name":"L3","type":"L3","voltage":"400 V AC","at":"-X1011:L3/b"}}
-{"action":"potential.draw","params":{"name":"N","type":"N","voltage":"","at":"-X1011:N/b"}}
-{"action":"potential.draw","params":{"name":"PE","type":"PE","voltage":"","at":"-X1011:PE/b"}}
-{"action":"potential.draw","params":{"name":"24V","type":"L+","voltage":"24 V DC","at":"-101G1:+1"}}
-{"action":"potential.draw","params":{"name":"0V","type":"M","voltage":"","at":"-101G1:-1"}}
+{"action":"command.run","params":{"cmd":"potential.define","params":{"at":{"cp":["019b76da-a817-7000-8000-000000000017",0]},"name":"L1","ptype":"l1","voltage":"400","env":{"ac_dc":"ac"}}}}
+{"action":"command.run","params":{"cmd":"potential.define","params":{"at":{"cp":["019b76da-a81a-7000-8000-00000000001a",1]},"name":"L2","ptype":"l2","voltage":"400","env":{"ac_dc":"ac"}}}}
+{"action":"command.run","params":{"cmd":"potential.define","params":{"at":{"cp":["019b76da-a81d-7000-8000-00000000001d",1]},"name":"L3","ptype":"l3","voltage":"400","env":{"ac_dc":"ac"}}}}
+{"action":"command.run","params":{"cmd":"potential.define","params":{"at":{"cp":["019b76da-a820-7000-8000-000000000020",1]},"name":"N","ptype":"n"}}}
+{"action":"command.run","params":{"cmd":"potential.define","params":{"at":{"cp":["019b76da-a823-7000-8000-000000000023",1]},"name":"PE","ptype":"pe"}}}
+{"action":"command.run","params":{"cmd":"potential.define","params":{"at":{"cp":["019b76da-a82c-7000-8000-00000000002c",3]},"name":"24V","ptype":"l_plus","voltage":"24","env":{"ac_dc":"dc"}}}}
+{"action":"command.run","params":{"cmd":"potential.define","params":{"at":{"cp":["019b76da-a82c-7000-8000-00000000002c",5]},"name":"0V","ptype":"m"}}}
 {"action":"select.set","params":{"refs":["wire:L1 -> -X1011:L1/b","wire:L2 -> -X1011:L2/b","wire:L3 -> -X1011:L3/b","wire:N -> -X1011:N/b","wire:PE -> -X1011:PE/b"]}}
 {"action":"cable.new","params":{"part":"EW-GEN-CBL-17"}}
 {"action":"cable.from_wires","params":{"tag":"-W1","type":"5G2.5","cores":"BN BK GY BU GNYE"}}
@@ -933,9 +933,9 @@
 {"action":"navigator.show","params":{"kind":"connections"}}
 {"action":"navigator.table","params":{"kind":"connections","on":true}}
 {"action":"page.goto","params":{"folio":"101"}}
-{"action":"potential.draw","params":{"name":"1L1","at":"-101Q1:2"}}
-{"action":"potential.draw","params":{"name":"1L2","at":"-101Q1:4"}}
-{"action":"potential.draw","params":{"name":"1L3","at":"-101Q1:6"}}
+{"action":"command.run","params":{"cmd":"potential.define","params":{"at":{"cp":["019b76da-a826-7000-8000-000000000026",1]},"name":"1L1"}}}
+{"action":"command.run","params":{"cmd":"potential.define","params":{"at":{"cp":["019b76da-a826-7000-8000-000000000026",3]},"name":"1L2"}}}
+{"action":"command.run","params":{"cmd":"potential.define","params":{"at":{"cp":["019b76da-a826-7000-8000-000000000026",5]},"name":"1L3"}}}
 {"action":"navigator.show","params":{"kind":"potentials"}}
 {"action":"navigator.table","params":{"kind":"potentials","on":true}}
 {"action":"table.set","params":{"kind":"potentials","column":"cross_section","value":"2.5","rows":["L1","L2","L3","N","1L1","1L2","1L3"]}}

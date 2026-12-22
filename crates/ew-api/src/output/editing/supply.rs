@@ -12,6 +12,7 @@ use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
 
 use crate::Session;
+use crate::output::potential_edit::voltage_text;
 
 /// A supply mark as the window's Potential panel shows it (H9): see [`Session::supply_point`].
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -59,12 +60,9 @@ impl Session {
                 .unwrap_or_default()
         };
         let voltage = |d: &ew_schema::PotentialDef| {
-            let current = match d.env.ac_dc {
-                Some(ew_schema::AcDc::Ac) => " AC",
-                Some(ew_schema::AcDc::Dc) => " DC",
-                _ => "",
-            };
-            d.voltage.map(|v| format!("{v} V{current}")).unwrap_or_default()
+            d.voltage
+                .map(|v| voltage_text(v, Some(&d.env)))
+                .unwrap_or_default()
         };
         Some(SupplyPoint {
             name: ip.name.to_string(),
@@ -77,67 +75,6 @@ impl Session {
             voltage: def.as_ref().map(|(_, d)| voltage(d)).unwrap_or_default(),
             typed,
         })
-    }
-
-    /// The existing potential's `(name, type, voltage)` at `end` when `end` already belongs to a potential that has a name of
-    /// its own, for pre-filling Define potential…: neither the fallback nor a PLC channel's address is one.
-    pub fn existing_potential_at(&self, end: crate::output::TableEnd) -> Option<(String, String, String)> {
-        let q = self.query();
-        let ep = match end {
-            crate::output::TableEnd::Cp { function, idx } => EndpointKey::Cp(Id::from_uuid(function), idx),
-            crate::output::TableEnd::Junction { id } => EndpointKey::Junction(Id::from_uuid(id)),
-        };
-        let pid = ew_derive::potential_id_at(&q, ep)?;
-        let names = q.get::<ew_derive::PotentialNameOf>(pid);
-        if matches!(
-            names.name.source,
-            ew_derive::NameSource::Fallback(_) | ew_derive::NameSource::Channel(_)
-        ) {
-            return None;
-        }
-        let name = names.name.text.clone();
-        let attrs = q.get::<ew_derive::PotentialAttrsOf>(pid);
-        let flow = q.get::<ew_derive::PotentialFlow>(pid);
-        let ptype = flow
-            .as_ref()
-            .as_ref()
-            .and_then(|f| f.ptype.as_ref().map(|a| &a.value))
-            .or_else(|| attrs.ptype.as_ref().map(|a| &a.value))
-            .and_then(|t| serde_json::to_value(t).ok())
-            .and_then(|v| v.as_str().map(str::to_owned))
-            .unwrap_or_default();
-        let def_at = q
-            .potential_defs()
-            .iter()
-            .filter(|(_, d)| EndpointKey::of(&d.at) == Some(ep))
-            .min_by_key(|(id, _)| *id)
-            .map(|(_, d)| d);
-        let voltage = if let Some(d) = def_at {
-            let current = match d.env.ac_dc {
-                Some(ew_schema::AcDc::Ac) => " AC",
-                Some(ew_schema::AcDc::Dc) => " DC",
-                _ => "",
-            };
-            d.voltage.map(|v| format!("{v} V{current}")).unwrap_or_default()
-        } else {
-            let v = flow
-                .as_ref()
-                .as_ref()
-                .and_then(|f| f.voltage.as_ref().map(|a| a.value))
-                .or_else(|| attrs.voltage.as_ref().map(|a| a.value));
-            let ac_dc = flow
-                .as_ref()
-                .as_ref()
-                .and_then(|f| f.env.as_ref().and_then(|a| a.value.ac_dc.as_ref()))
-                .or_else(|| attrs.env.as_ref().and_then(|a| a.value.ac_dc.as_ref()));
-            let current = match ac_dc {
-                Some(ew_schema::AcDc::Ac) => " AC",
-                Some(ew_schema::AcDc::Dc) => " DC",
-                _ => "",
-            };
-            v.map(|v| format!("{v} V{current}")).unwrap_or_default()
-        };
-        Some((name, ptype, voltage))
     }
 
     /// The cable device UUID of a connection `conn` (whether `Core` or `Bus` carrying a cable), if any.

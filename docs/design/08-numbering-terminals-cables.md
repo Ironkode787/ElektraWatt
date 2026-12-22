@@ -546,7 +546,7 @@ The interaction design is in [16](16-ux-ui.md), canvas tools in [06](06-schemati
 
 | Touchpoint | Content | Req. |
 |---|---|---|
-| Potential navigator | potential → signals → nets → CPs, each with canonical name, aliases, type, voltage, class, switched, protected by, colour, size, pages and member count; "define potential", "trace" (all CPs, devices, pages, IPs), "highlight" with pattern plus colour | FR-CON-027, FR-UI-005, FR-UI-018 |
+| Potential navigator | potential → signals → nets → CPs, each with canonical name, aliases, type, voltage, class, switched, protected by, colour, size, pages and member count; the potential in Properties (§14.4), "trace" (all CPs, devices, pages, IPs), "highlight" with pattern plus colour | FR-CON-027, FR-UI-005, FR-UI-018 |
 | Property grid for a wire | effective csa, colour and part with provenance, override marker, "reset to derived", wire ID, number, From/To, constituents, carrier | FR-CON-025, FR-UI-010 |
 | "Why this value?" | the full 7-level trail of §4.1 | FR-UI-011 (1.0) |
 | Junction page | sequence as a reorderable list with the resulting physical wires | FR-CON-005 |

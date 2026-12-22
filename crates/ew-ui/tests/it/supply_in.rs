@@ -324,10 +324,7 @@ fn supply_marks_placed_in_one_go_ask_their_potential() {
         shell.dispatch("select.set", &json!({ "ids": [reps[1].1] })),
         Outcome::Done
     );
-    assert_eq!(
-        shell.dispatch("potential.draw", &json!({"name": "N", "type": "N"})),
-        Outcome::Done
-    );
+    crate::support::say_potential(shell, &[("name", "N"), ("ptype", "N")]);
     let ids: Vec<&String> = reps.iter().map(|(_, id)| id).collect();
     assert_eq!(
         shell.dispatch("select.set", &json!({ "ids": ids })),
