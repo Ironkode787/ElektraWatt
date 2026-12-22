@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::sync::Arc;
 
-pub use ew_derive::text::writes_comma;
+use ew_derive::text::writes_comma;
 use ew_derive::{DeviceTag, DisplayedTag, DrawnPageOrder, PageOrder, PageRef, Policy, Q, Query, folio_label};
 use ew_ids::Id;
 use ew_mltext::{LangTag, MlText, NaturalKey, natural_key};

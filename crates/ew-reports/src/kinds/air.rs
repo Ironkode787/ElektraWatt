@@ -290,7 +290,7 @@ fn supply_head(q: &Q, name: &ew_mltext::MlText, p: Dec3, s: &Supply, sources: &s
     let catalogue = crate::catalogue();
     ew_mltext::MlText::from_langs(catalogue.tags().into_iter().filter_map(|tag| {
         let lang: ew_mltext::LangTag = tag.parse().ok()?;
-        let comma = crate::render::writes_comma(q, Some(&lang));
+        let comma = ew_derive::text::writes_comma(q, Some(&lang));
         let total = crate::render::fixed(litres(s.total, 1), 1, comma);
         let total = match (s.counted, s.approx) {
             (0, _) => "—".to_owned(),

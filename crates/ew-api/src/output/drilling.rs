@@ -256,7 +256,7 @@ impl Session {
         // Every word of the drawings in the project's language, as a page prints it; a template's measures with the
         // decimal sign its lists print, a DXF's with the point a machine reads.
         let words = |t: &Text| super::print::in_print_language(t, lang.as_ref());
-        let comma = ew_reports::render::writes_comma(&q, lang.as_ref());
+        let comma = ew_derive::text::writes_comma(&q, lang.as_ref());
         let measured = |t: &Text| {
             let s = words(t);
             if comma {
