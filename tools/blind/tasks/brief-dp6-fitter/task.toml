@@ -1,5 +1,5 @@
 # A persona brief of M5's deep round (plan section 7, step 4a, job 6): persona `fitter`, picture-only. The prelude
-# draws the station, a small one like that of `brief-dp3-pneumatic-station` with its cabinet, so the job depends on no
+# draws the station, a small one like that of `brief-dp3-pneumatic-station`, so the job depends on no
 # other run. The harness hands the tester no document outside the window, so he reads the pages in the program, and the
 # reviewer decides his answers from the hand-back. `check-brief brief-dp6-fitter` proves it runnable.
 kind = "brief"

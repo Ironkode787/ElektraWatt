@@ -7,10 +7,9 @@
 # lead -101W1, 2.5 m, ready made: it comes with the sensor, and neither the cut list nor the parts list names it.
 #
 # Notes for the reviewer. The 4 bar stand in the tube list (page 930) and in the air consumption (page 932), the 6 bar
-# in the air consumption alone; the pneumatics page 201 prints neither. The prelude draws the cabinet with its plate
-# (page 902) for the cut list: with an enclosure at the location, the list (page 934) leaves out what is cut on site and
-# says so; without one it lists the tubes to the cylinders among the workshop's cuts. A project of job 3 has no cabinet
-# drawn, so its cut list reads otherwise.
+# in the air consumption alone; the pneumatics page 201 prints neither. The cut list (page 934) holds the two tubes in
+# the cabinet and says that tubes with an end outside it are cut on site: the cylinders stand at another location than
+# the valve terminal. No cabinet is drawn, as in job 3.
 
 [[item]]
 id = "A1"

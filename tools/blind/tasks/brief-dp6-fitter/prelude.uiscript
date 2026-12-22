@@ -168,31 +168,5 @@
 {"action":"page.goto","params":{"folio":"931"}}
 {"action":"page.goto","params":{"folio":"201"}}
 {"action":"report_block.new","params":{"kind":"cut_list","folio":"934"}}
-{"action":"page.new","params":{"folio":"902","title":"Mounting plate of the cabinet","type":"panel_layout","section":"9"}}
-{"action":"page.goto","params":{"folio":"902"}}
-{"action":"select.set","params":{"refs":["folio:902"]}}
-{"action":"props.set","params":{"row":"page/structure.location","value":"+CAB"}}
-{"action":"layout.enclosure_new","params":{"location":"+CAB","part":"EW-GEN-ENC-1"}}
-{"action":"tool.rail_draw","params":{}}
-{"action":"cursor.set","params":{"x_mm":101.276,"y_mm":54.975}}
-{"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"x_mm":195.176,"y_mm":54.975}}
-{"action":"canvas.activate","params":{}}
-{"action":"ui.dismiss","params":{}}
-{"action":"tool.rail_draw","params":{}}
-{"action":"cursor.set","params":{"x_mm":101.276,"y_mm":117.575}}
-{"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"x_mm":195.176,"y_mm":117.575}}
-{"action":"canvas.activate","params":{}}
-{"action":"ui.dismiss","params":{}}
-{"action":"tool.place_layout","params":{"device":"tag:-X1011"}}
-{"action":"canvas.pointer","params":{"x_mm":108.0,"y_mm":117.575}}
-{"action":"canvas.release","params":{"x_mm":108.0,"y_mm":117.575}}
-{"action":"ui.dismiss","params":{}}
-{"action":"tool.place_layout","params":{"device":"tag:-201R1"}}
-{"action":"canvas.pointer","params":{"x_mm":135.0,"y_mm":95.0}}
-{"action":"canvas.release","params":{"x_mm":135.0,"y_mm":95.0}}
-{"action":"ui.dismiss","params":{}}
-{"action":"layout.auto_fill_rail","params":{"order":"schematic","rail":"rail 1"}}
 {"action":"file.save","params":{}}
 {"action":"page.goto","params":{"folio":"201"}}
