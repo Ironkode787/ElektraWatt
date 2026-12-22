@@ -184,6 +184,7 @@ messages-detail-fix-options = Fix options
 messages-detail-no-fix = No automatic quick fix for this rule.
 messages-detail-how-to-fix = How to resolve
 messages-detail-fix-preview-note = Previews changes before applying.
+messages-detail-fix-opens-note = Opens the place where you finish it.
 messages-detail-select-hint = Select a finding to inspect details and fix options, or double-click to jump to its page.
 messages-detail-rule-count = { $p0 ->
         [one] 1 finding in this rule

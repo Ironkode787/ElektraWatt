@@ -145,6 +145,7 @@ fn the_finding_detail_names_kind_and_severity_in_words() {
         severity: "error".to_owned(),
         message: String::new(),
         fix: None,
+        fix_opens: false,
         fingerprint: String::new(),
         waived: false,
         waiver: None,

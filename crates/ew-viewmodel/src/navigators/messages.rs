@@ -83,6 +83,8 @@ pub(crate) struct OnlineFacts {
     pub(crate) at: (u64, u64),
     /// The waiver record ID of each waived finding, by the finding's fingerprint.
     pub(crate) waivers: BTreeMap<String, String>,
+    /// The fingerprints of the findings whose fix opens a form or a place instead of a preview.
+    pub(crate) fix_opens: BTreeSet<String>,
     /// The connections of the potentials of the open EW-POT-001 findings, sorted (the canvas's conflict overlay).
     pub(crate) conflict: Vec<ew_api::output::Uuid>,
     /// The connection points the open EW-POT-001 findings name, as (function, CP index), sorted:
@@ -130,6 +132,9 @@ pub struct FindingDetail {
     pub message: String,
     /// The quick fix's label, when the finding has one.
     pub fix: Option<String>,
+    /// Whether the fix opens a form or a place where the person finishes it, instead of a preview; the shell fills it
+    /// from the online report ([`detail`] leaves it `false`).
+    pub fix_opens: bool,
     /// The finding's fingerprint (32 hex digits), what `check.waive` names it by.
     pub fingerprint: String,
     /// Whether the finding is waived (its state cell).
@@ -468,6 +473,7 @@ pub fn detail(node: &NavNode) -> Option<FindingDetail> {
         severity: cell(SEVERITY),
         message: cell(MESSAGE),
         fix: (!fix.is_empty()).then_some(fix),
+        fix_opens: false,
         fingerprint: fingerprint_of(&node.key).unwrap_or_default().to_owned(),
         waived: cell(STATE) == "waived",
         waiver: None,

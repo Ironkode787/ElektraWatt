@@ -174,6 +174,7 @@ messages-detail-fix-options = Oplossingen
 messages-detail-no-fix = Geen automatische snelle oplossing voor deze regel.
 messages-detail-how-to-fix = Oplossen
 messages-detail-fix-preview-note = Toont eerst een voorbeeld vóór toepassen.
+messages-detail-fix-opens-note = Opent de plek waar u het afmaakt.
 messages-detail-select-hint = Selecteer een bevinding voor details en oplossingen, of dubbelklik om naar de pagina te gaan.
 messages-detail-rule-count = { $p0 ->
         [one] 1 bevinding bij deze regel

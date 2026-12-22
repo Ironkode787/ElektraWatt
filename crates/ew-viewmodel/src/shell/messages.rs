@@ -136,6 +136,9 @@ impl Frame {
         }
         // The message stands on its own line, so it starts with a capital.
         d.message = strings::sentence_start(&d.message).into_owned();
+        d.fix_opens = self
+            .with_online(|o| o.fix_opens.contains(&d.fingerprint))
+            .unwrap_or_default();
         if d.waived {
             d.waiver = self
                 .with_online(|o| o.waivers.get(&d.fingerprint).cloned())
@@ -260,6 +263,13 @@ impl Frame {
                 ..OnlineFacts::default()
             };
             for finding in &report.findings {
+                let opens = match &finding.fix {
+                    Some(fix) => is_window_action(&project.session, fix),
+                    None => finding.part_lack.is_some(),
+                };
+                if opens {
+                    facts.fix_opens.insert(finding.fingerprint.to_string());
+                }
                 match &finding.state {
                     FindingState::Waived { waiver } => {
                         facts
@@ -908,11 +918,8 @@ impl Whole {
             return Outcome::refused(key!("reason-no-fix"));
         };
         let project = or_return!(crate::shell::gated(&self.project));
-        // A fix that is a window action (Edit part…, Choose part…, Place on the bottom) runs on the finding's records,
-        // selected and shown in Properties, without a card.
-        if project.session.registry().get(&fix.command).is_none()
-            && crate::actions::find(&fix.command).is_some()
-        {
+        // A window action runs on the finding's records, selected and shown in Properties, without a card.
+        if is_window_action(&project.session, &fix) {
             let ids: Vec<Value> = finding
                 .targets
                 .iter()
@@ -933,6 +940,12 @@ impl Whole {
         let params = fix_params(&project.session, &fix);
         self.preview_fix(&fix_command(&fix, params), rule, targets)
     }
+}
+
+/// Whether `fix` is a window action (Choose part…, Make a cable of them…, Place on the bottom), which opens the form or
+/// the place where the person finishes it, and not a command, which previews as a card.
+fn is_window_action(session: &ew_api::Session, fix: &ew_api::checks::QuickFix) -> bool {
+    session.registry().get(&fix.command).is_none() && crate::actions::find(&fix.command).is_some()
 }
 
 impl Frame {

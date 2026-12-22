@@ -1062,8 +1062,13 @@ fn inspector_contents(ui: &mut Ui, t: &Tokens, shell: &ShellModel, events: &mut 
                     } else if d.fix.is_some() || offer.is_some() {
                         if let Some(fix) = &d.fix {
                             ui.add(egui::Label::new(components::small_secondary(t, fix)).wrap());
+                            let note = if d.fix_opens {
+                                key!("messages-detail-fix-opens-note")
+                            } else {
+                                key!("messages-detail-fix-preview-note")
+                            };
                             ui.label(components::styled(
-                                strings::text(key!("messages-detail-fix-preview-note")),
+                                strings::text(note),
                                 &t.type_caption,
                                 t.text_tertiary,
                             ));

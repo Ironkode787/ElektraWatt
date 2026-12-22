@@ -249,6 +249,9 @@ A quick fix is a command proposal that always runs as a preview on a fork and co
   templates over the finding (`$target`, `$arg.*`), so a pack cannot run code through a fix.
 - **No fix where a person must decide.** Some rules deliberately have no fix, because the correct answer is a human
   decision. EW-POT-013 is the example: the correct wiring of T55 is unknown (▲U-11).
+- **A fix a person finishes.** A fix that names a window action instead of a command (Make a cable of them…, Choose
+  part…, Place on the bottom) opens the form or the place where the person finishes it, without a preview; the Messages
+  card says so under the fix.
 - **A part's missing datum is no fix.** A finding that comes from a part's missing datum (EW-LAY-017's holes, EW-LAY-018's
   outer diameter) carries the part and the field it lacks (`Finding.part_lack`, which a rule asks of the declaration
   of a part's fields, `ew_derive::part_fields::PartLack::of`); the window offers Edit part… for it, as for a command's

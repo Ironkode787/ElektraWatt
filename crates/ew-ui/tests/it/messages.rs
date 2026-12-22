@@ -933,6 +933,51 @@ fn the_quick_fix_card_counts_in_words_in_english_and_dutch() {
     }
 }
 
+/// Under a fix the card says what it does: Drop override shows a preview, Make a cable of them… opens the Cable form.
+#[test]
+fn the_card_says_whether_a_fix_previews_or_opens_a_form() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, Scripted::default());
+    an_overridden_description(&mut h);
+    // A sensor's lead taken away: its wires are loose (EW-CORE-034).
+    dispatch(
+        &mut h,
+        "command.run",
+        json!({"cmd": "cable.delete", "params": {"cable": {"ref": "tag:-104W2"}}}),
+    );
+    dispatch(&mut h, "messages.show", json!({"on": true}));
+    settle(&mut h);
+    for (lang, preview, opens) in [
+        (
+            "en",
+            "Previews changes before applying.",
+            "Opens the place where you finish it.",
+        ),
+        (
+            "nl",
+            "Toont eerst een voorbeeld vóór toepassen.",
+            "Opent de plek waar u het afmaakt.",
+        ),
+    ] {
+        dispatch(&mut h, "view.language", json!({ "value": lang }));
+        settle(&mut h);
+        for (rule, said, unsaid) in [("EW-CORE-023", preview, opens), ("EW-CORE-034", opens, preview)] {
+            let row = finding(&h, rule, "");
+            dispatch(
+                &mut h,
+                "navigator.row",
+                json!({"kind": "messages", "key": row.key}),
+            );
+            settle(&mut h);
+            settle(&mut h);
+            let painted = painted_texts(&h);
+            let shows = |text: &str| painted.iter().any(|(t, _, _)| t == text);
+            assert!(shows(said) && !shows(unsaid), "{lang}, {rule}: {said:?}");
+        }
+    }
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// In nl-NL a finding row with a quick fix still paints its Fix status badge (`badge-fix`, "Oplossen"):
 /// the window paints the badge from its code, the row's text carries the Dutch word.
 #[test]
