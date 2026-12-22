@@ -25,9 +25,9 @@
 {"action":"select.set","params":{"refs":["tag:-103W1"]}}
 {"action":"props.set","params":{"row":"device/cable.length","value":"10"}}
 {"action":"select.set","params":{"refs":["wire:-X1031:1/a -> -103B1:BN","wire:-X1031:2/a -> -103B1:BK","wire:-X1031:3/a -> -103B1:BU"]}}
-{"action":"cable.from_wires","params":{"type":"EW-GEN-CBL-29","length":"2","pre_assembled":false}}
+{"action":"cable.from_wires","params":{"type":"EW-GEN-CBL-29","length":"2"}}
 {"action":"select.set","params":{"refs":["wire:-X1031:4/a -> -103B2:BN","wire:-X1031:5/a -> -103B2:BK","wire:-X1031:6/a -> -103B2:BU"]}}
-{"action":"cable.from_wires","params":{"type":"EW-GEN-CBL-29","length":"2","pre_assembled":false}}
+{"action":"cable.from_wires","params":{"type":"EW-GEN-CBL-29","length":"2"}}
 {"action":"page.new","params":{"folio":"902","title":"Mounting plate of the cabinet","type":"panel_layout","section":"9"}}
 {"action":"page.goto","params":{"folio":"902"}}
 {"action":"select.set","params":{"refs":["folio:902"]}}

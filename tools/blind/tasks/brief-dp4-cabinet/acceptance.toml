@@ -60,8 +60,9 @@ how = "connections"
 query = "SELECT c.id FROM api_v1_cable c WHERE c.part_number IS NOT NULL AND c.length_nm > 0 AND (SELECT COUNT(*) FROM api_v1_wire w JOIN api_v1_device s ON s.tag IN (w.from_tag, w.to_tag) AND s.letter = 'B' WHERE w.cable_id = c.id) >= 3"
 expect = ">= 2"
 
-# The check alone does not decide this one: it asks no gland for a cable that is ticked Pre-assembled, which the Cable
-# form proposes for a sensor's three wires. The job asks for one at each cable, so the parts list must hold them.
+# The check alone does not decide this one: it asks no gland for a cable that is ticked Pre-assembled. The Cable form
+# leaves the tick off for a cable sold by the metre, but a tester may set it. The job asks for a gland at each cable,
+# so the parts list must hold them.
 [[item]]
 id = "A8"
 kind = "hard"
