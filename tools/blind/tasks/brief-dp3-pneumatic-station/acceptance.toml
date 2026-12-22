@@ -1,0 +1,127 @@
+# The acceptance list of the deep round's pneumatic station. `check-brief` decides each item on the reference solution,
+# `stop` on the tester's saved project and exports. The hard items are the circuit, the own part, the sensors, the
+# tubes, the check and the deliveries; the soft items are how the drawing reads and what the tester makes of the
+# figures, which the reviewer judges from the pictures and the hand-back as well.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "A valve terminal carries three valves, and two of them each drive a cylinder of their own."
+how = "connections"
+query = "SELECT module_tag FROM api_v1_valve_position WHERE valve_tag IS NOT NULL AND occupancy <> 'blank' GROUP BY module_tag HAVING COUNT(*) >= 3 AND COUNT(DISTINCT target_tag) >= 2"
+expect = ">= 1"
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "No position of the terminal is left open: it holds a valve or a blanking plate."
+how = "connections"
+query = "SELECT position FROM api_v1_valve_position WHERE valve_tag IS NULL AND occupancy <> 'blank'"
+expect = "== 0"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "The clamp is a cylinder part of the tester's own, and its two tubes end at ports called 1 and 2."
+how = "connections"
+query = "SELECT DISTINCT f.to_port FROM (SELECT to_tag, to_port FROM api_v1_fluid_line UNION ALL SELECT from_tag, from_port FROM api_v1_fluid_line) f JOIN api_v1_device d ON d.tag = f.to_tag AND d.letter = 'M' WHERE d.has_part = 1 AND d.part_number NOT LIKE 'EW-GEN-%' AND f.to_port IN ('1', '2')"
+expect = ">= 2"
+
+[[item]]
+id = "A4"
+kind = "hard"
+what = "The air goes from its supply through a pressure regulator to the terminal."
+how = "connections"
+query = "WITH t AS (SELECT from_tag a, to_tag b FROM api_v1_fluid_line UNION ALL SELECT to_tag, from_tag FROM api_v1_fluid_line) SELECT DISTINCT r.device_tag FROM api_v1_function r JOIN t s ON s.a = r.device_tag JOIN api_v1_function q ON q.device_tag = s.b AND q.fndef = 'ew.fn.air-supply' JOIN t v ON v.a = r.device_tag AND v.b IN (SELECT module_tag FROM api_v1_valve_position) WHERE r.fndef LIKE 'ew.fn.regulator%'"
+expect = ">= 1"
+
+[[item]]
+id = "A5"
+kind = "hard"
+what = "The regulator is set to 4 bar: the tubes to the cylinders carry the customer's 6 bar brought down to 4."
+how = "connections"
+query = "SELECT id FROM api_v1_fluid_line WHERE to_tag IN (SELECT target_tag FROM api_v1_valve_position) AND medium LIKE '%4 bar%'"
+expect = ">= 4"
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "The pusher's or the clamp's sensor is wired to three terminals of a strip."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag FROM api_v1_wire) SELECT w.a FROM w JOIN api_v1_function s ON s.device_tag = w.a AND s.fndef = 'ew.fn.cylinder-sensor' JOIN api_v1_device t ON t.tag = w.b AND t.kind = 'terminal' GROUP BY w.a HAVING COUNT(DISTINCT w.ap) >= 3"
+expect = ">= 1"
+
+[[item]]
+id = "A7"
+kind = "hard"
+what = "The other sensor is plugged into an input of the valve terminal."
+how = "connections"
+query = "SELECT c.target FROM api_v1_plc_channel c JOIN api_v1_function s ON s.device_tag = c.target AND s.fndef = 'ew.fn.cylinder-sensor' WHERE c.kind = 'DI' AND c.station IN (SELECT module_tag FROM api_v1_valve_position)"
+expect = ">= 1"
+
+[[item]]
+id = "A8"
+kind = "hard"
+what = "Every tube has its number, its tube and a typed length: 2.5 m to a cylinder, 0.4 m at the regulator."
+how = "connections"
+query = "WITH reg AS (SELECT device_tag AS tag FROM api_v1_function WHERE fndef LIKE 'ew.fn.regulator%'), cyl AS (SELECT target_tag AS tag FROM api_v1_valve_position WHERE target_tag IS NOT NULL) SELECT id FROM api_v1_fluid_line WHERE tag IS NULL OR tag = '' OR tube_part IS NULL OR COALESCE(length_source, '') <> 'manual' OR ((from_tag IN (SELECT tag FROM cyl) OR to_tag IN (SELECT tag FROM cyl)) AND length_nm <> 2500000000) OR ((from_tag IN (SELECT tag FROM reg) OR to_tag IN (SELECT tag FROM reg)) AND length_nm <> 400000000)"
+expect = "== 0"
+
+[[item]]
+id = "A9"
+kind = "hard"
+what = "Every device and terminal has a part."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE has_part = 0 AND aspects NOT LIKE '%strip%' AND COALESCE(kind, '') <> 'blanking_plate' AND letter IN ('B', 'K', 'M', 'Q', 'R', 'X')"
+expect = "== 0"
+
+[[item]]
+id = "A10"
+kind = "hard"
+what = "The tube list and the air consumption are pages of the project."
+how = "pages"
+query = "SELECT folio FROM api_v1_page WHERE generated = 1 AND (title LIKE 'Tube list%' OR title LIKE 'Air consumption%')"
+expect = ">= 2"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A11"
+kind = "hard"
+what = "The check report has no error, and every warning left is explained in the tester's hand-back."
+how = "check, handback"
+
+[[item]]
+id = "A12"
+kind = "hard"
+what = "The tester exported the tube list as a file."
+how = "outcomes"
+actions = ["lists.export or navigator.export_table"]
+
+[[item]]
+id = "A13"
+kind = "hard"
+what = "Delivered: the tester saved the project and exported the PDF itself."
+how = "pdf, work, outcomes"
+
+[[item]]
+id = "A14"
+kind = "soft"
+what = "The cylinders and their sensors are drawn as standing on the press table: another location than the terminal's."
+how = "pages"
+query = "SELECT d.tag FROM api_v1_device d WHERE d.letter IN ('M', 'B') AND COALESCE(d.structure_location, '') IN (SELECT COALESCE(k.structure_location, '') FROM api_v1_device k WHERE k.tag IN (SELECT module_tag FROM api_v1_valve_position))"
+expect = "== 0"
+
+[[item]]
+id = "A15"
+kind = "soft"
+what = "Every end of a tube to a cylinder or in the cabinet that needs a fitting has one."
+how = "connections"
+query = "SELECT id FROM api_v1_fluid_line WHERE to_tag IN (SELECT target_tag FROM api_v1_valve_position) AND fitting_a IS NULL AND fitting_b IS NULL"
+expect = "== 0"
+
+[[item]]
+id = "A16"
+kind = "soft"
+what = "The hand-back gives the air in litres a minute and the force of each cylinder at 4 bar as the project shows them, says that both are enough, and names what the figures leave out."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back: no api_v1 view holds the tester's answer. The reference solution's figures at 4 bar are 44 Nl/min with 10 % leakage (the Air consumption page), 322 N for the pusher and 785 N for the clamp, both advancing (their properties; no page prints a force)"

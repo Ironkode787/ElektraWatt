@@ -1,0 +1,28 @@
+# A persona brief of M5's deep round (plan section 7, step 4a, job 3): persona `eplan-designer`, picture-only, from an
+# empty project. `check-brief brief-dp3-pneumatic-station` proves it runnable by replaying `solution.uiscript` and
+# deciding `acceptance.toml` on its exports.
+kind = "brief"
+grade = 3
+version = 1
+turn_budget = 200
+senses = ["text", "visual"]
+requires = [
+    "part: EW-GEN-VTM-1",
+    "part: EW-GEN-VTI-1",
+    "part: EW-GEN-VLV-3",
+    "part: EW-GEN-AIR-1",
+    "part: EW-GEN-REG-1",
+    "part: EW-GEN-SIL-1",
+    "part: EW-GEN-TUB-6",
+    "action: fluid.drive",
+    "action: parts.new",
+    "action: fluid.plug_sensor",
+    "action: fluid.draw_sensor",
+    "action: fluid.propose_fittings",
+    "action: report_block.new",
+    "action: lists.export",
+    "action: file.export_pdf",
+]
+areas = ["pneumatics", "own part", "valve terminal", "sensors", "tubes", "air and force", "check", "lists", "save and export"]
+task_id = "DP3"
+rounds = ["M5"]

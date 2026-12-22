@@ -1,0 +1,10 @@
+# The hints, from where to look to what to do, in the user's words; `hint` gives them one at a time.
+
+[[hint]]
+text = "Pneumatics are drawn on a page of the type Fluid; the Fluid tab has a button for each part of the job. Put the valve terminal down first; then Drive a cylinder… on one of its positions brings the valve, the cylinder, its sensor and its two tubes in one step."
+
+[[hint]]
+text = "Your own cylinder is made in Parts, from the card Cylinder. What its ports are called is said where the part says how it is drawn: its pins, one name after the other, with a comma between them."
+
+[[hint]]
+text = "The air supply says what flows: its medium is a row in its properties. The tube table holds the lengths and proposes the fittings, and the Output menu puts the tube list and the air consumption on pages of the project."
