@@ -612,6 +612,79 @@ fn a_pair_that_feeds_another_place_stays_when_the_valve_goes_back() {
     assert_eq!(net(valve, cp(&c.s, c.valve8, "4")), net(c.cylinder, 1));
 }
 
+/// On the sample's pages (a 10 px grid, whose steps are a third of a nanometre off a whole number) a valve and the target
+/// point at its port move by differences that part by 1 nm: the point stands at the port's own grid point again, on the
+/// first part's page and on a third, and the terminal is drawn whole. Once with a second target on the pair, once with
+/// the valve on a page of its own first.
+#[test]
+fn a_kept_pair_goes_along_on_a_10_px_page() {
+    for third_page in [false, true] {
+        let mut s = crate::common::sample();
+        let t = s.resolve_reference("tag:-201K1").expect("the sample's terminal");
+        let p201 = page_of(&s, "201");
+        let targets = |s: &Session| -> Vec<(Uuid, String)> {
+            let q = s.query();
+            let mut points: Vec<(Uuid, String)> = q
+                .functions()
+                .iter()
+                .filter_map(|(id, f)| match &f.kind {
+                    ew_schema::FunctionKind::Ip(i) if i.direction == ew_schema::IpDirection::Target => {
+                        Some((id.as_uuid(), i.name.to_string()))
+                    }
+                    _ => None,
+                })
+                .collect();
+            points.sort();
+            points
+        };
+        let before = targets(&s);
+        draw_parts(&mut s, t, &[(1, Some(p201)), (2, None)]).expect("cut at 2");
+        let p202 = page_of(&s, "202");
+        let at_valve: Vec<(Uuid, String)> = targets(&s).into_iter().filter(|p| !before.contains(p)).collect();
+        assert!(!at_valve.is_empty(), "the cut keeps the tubes through pairs");
+        let whole = if third_page {
+            draw_parts(&mut s, t, &[(1, Some(p201)), (2, None), (3, Some(p202))]).expect("position 2 on its own page");
+            p202
+        } else {
+            let symbol = s
+                .starter_symbol_copy("ew.iso.ip-target@qet10")
+                .expect("the target");
+            for (n, (_, name)) in at_valve.iter().enumerate() {
+                let x = (24 + 4 * i64::try_from(n).expect("few")) * STEP;
+                run(
+                    &mut s,
+                    "ip.place",
+                    json!({"page": p202.to_string(), "symbol": symbol.to_string(), "pos": [x, 6 * STEP],
+                        "name": name, "direction": "target"}),
+                )
+                .expect("a second target");
+            }
+            p201
+        };
+        draw_parts(&mut s, t, &[(1, Some(whole))]).expect("drawn whole");
+        // Every point that went along stands where its tube's other end, the valve's port, is drawn.
+        let q = s.query();
+        let mut along = 0;
+        for (id, name) in &at_valve {
+            let point = ew_schema::Endpoint::Cp(Id::from_uuid(*id), 0);
+            for (_, line) in q.connections().iter() {
+                if line.a != point && line.b != point {
+                    continue;
+                }
+                let page = line.page.expect("drawn");
+                let at = |e: &ew_schema::Endpoint| match e {
+                    ew_schema::Endpoint::Cp(f, i) => ew_derive::cp_point(&q, *f, *i, page),
+                    _ => None,
+                };
+                assert_eq!(page.as_uuid(), whole, "{name}");
+                assert_eq!(at(&line.a), at(&line.b), "{name}: at the port");
+                along += 1;
+            }
+        }
+        assert!(along > 0, "a pair is kept");
+    }
+}
+
 /// Rule 11: a count raised past the last part's room flows on onto the new page given, the parts before keeping
 /// their beginnings; lowered again, the part that then holds no position goes with its page.
 #[test]

@@ -735,7 +735,8 @@ fn zero() -> Pt2 {
 /// `7_937_500/3` nm). A symbol fitted to a grid its pin spacing does not fit (its position between grid points, its
 /// first connection point on one) steps by that pin instead, its position moving by the same displacement
 /// (`geometry::grid_anchor`). A representation with neither on the grid cannot be moved by steps (rejected, named);
-/// a move by `delta` checks the same.
+/// a move by `delta` checks the same. A cross-page move of several puts each but the first on the grid point its
+/// position comes within 1 nm of: on that grid no one `delta` takes them all from grid point to grid point.
 /// Routes follow: a connection with an end drawn by a moved representation has that end follow its CP's own
 /// displacement (`follow_end`); a connection with both ends moved keeps its shape vertex by vertex: an end vertex
 /// becomes its CP's new position, an interior coordinate equal to the old coordinate of an end CP moves with that
@@ -1380,6 +1381,10 @@ impl MoveReps {
             if let (Some(p), Some(page)) = (self.page, &target_page) {
                 next.page = p;
                 check_rep_type(tx, page, &rep.rep_type)?;
+                // `delta` is the first one's difference between two grid points; another's can part from it by 1 nm.
+                if Some(id) != self.reps.first() {
+                    next.pos = page.grid.settle_point(next.pos);
+                }
             }
             crate::geometry::require_rep_on_grid(tx, next.page, &next, "/delta")?;
             if rep_cps_checked(tx, &next).is_err() {
