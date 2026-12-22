@@ -417,8 +417,8 @@ fn through(s: &Session, sensor: Id<Device>) -> [String; 2] {
     both(&cell.through)
 }
 
-/// Rule 3 of doc 08 §7.3: a lead without a part comes with its sensor, in the cable overview, the device list and the
-/// Cables panel, and EW-CORE-041 asks no part of it; one from the reel is asked for one, and so is a pre-assembled
+/// Rule 3 of doc 08 §7.3: a lead without a part comes with its sensor, in the cable overview, the device list, the
+/// structure overview and the Cables panel, and EW-CORE-041 asks no part of it; one from the reel is asked for one, and so is a pre-assembled
 /// cable that belongs to no device.
 #[test]
 fn a_lead_without_a_part_comes_with_its_sensor() {
@@ -430,9 +430,15 @@ fn a_lead_without_a_part_comes_with_its_sensor() {
     assert!(lines(&s, "cable_overview_diagrams", words).is_empty());
     set(&mut s, cable, "cable.pre_assembled", json!(true));
     assert_eq!(findings(&s, "EW-CORE-041", &name), Vec::<String>::new());
-    for list in ["cable_overview_diagrams", "device_list"] {
-        assert_eq!(lines(&s, list, words).len(), 1, "{list}");
-    }
+    // The cable overview says it in the cable's row and in the heading over its cores.
+    let named = |list: &str| lines(&s, list, words);
+    let overview = named("cable_overview_diagrams");
+    assert_eq!(overview.len(), 2, "{overview:?}");
+    assert!(overview[1].starts_with(&format!("heading,{name} {words},")), "{overview:?}");
+    assert_eq!(named("device_list").len(), 1);
+    let structure = named("structure_overview");
+    assert_eq!(structure.len(), 1, "{structure:?}");
+    assert!(structure[0].contains(&name), "{structure:?}");
     assert_eq!(
         both(&ew_derive::text::comes_with("-201B1")),
         [words, "hoort bij -201B1"]

@@ -86,16 +86,19 @@ impl ReportKindDef for CableOverview {
             set.rows.push(cable_row(q, *cable, &by_core));
         }
         for (_, cable) in &cables {
+            let tag = short_tag(q, *cable);
             let part = part_number(q, *cable);
-            let title = if part.is_empty() {
-                short_tag(q, *cable)
-            } else {
-                format!("{} {part}", short_tag(q, *cable))
+            let title = match comes_with(q, *cable) {
+                Some(words) => MlText::from_langs(
+                    (words.languages()).map(|l| (l.clone(), format!("{tag} {}", words.text_in(Some(l))))),
+                ),
+                None if part.is_empty() => MlText::neutral(&tag),
+                None => MlText::neutral(&format!("{tag} {part}")),
             };
             set.rows.push(heading(
                 set.columns.len(),
                 &format!("cable/{}", cable.as_uuid()),
-                MlText::neutral(&title),
+                title,
             ));
             let mut cores: Vec<(bool, Option<u8>, NaturalKey, Id<Conductor>)> = q
                 .idx()

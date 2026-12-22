@@ -73,12 +73,13 @@ impl ReportKindDef for StructureOverview {
             } else {
                 Cell::Text(dev.function_text.clone())
             };
-            let part = q
-                .get::<DevicePartLines>(id)
-                .iter()
-                .find(|l| l.is_own())
-                .and_then(|l| l.part_number(q))
-                .map_or(Cell::Empty, Cell::Ident);
+            let part = match super::cable_overview::comes_with(q, id) {
+                Some(words) => Cell::Text(words),
+                None => (q.get::<DevicePartLines>(id).iter())
+                    .find(|l| l.is_own())
+                    .and_then(|l| l.part_number(q))
+                    .map_or(Cell::Empty, Cell::Ident),
+            };
             let location = q
                 .get::<StructureOf>(id)
                 .designation(|a| a.as_str() == "location")
