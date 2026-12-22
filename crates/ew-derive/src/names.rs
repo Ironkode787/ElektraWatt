@@ -557,7 +557,8 @@ pub(crate) fn member_roles(q: &Q, p: &Potential) -> Vec<(CpRef, PotentialType)> 
 }
 
 /// Whether a member CP `role` may meet the type `defined` (a definition's, or the member role of a lower
-/// [`role_rank`]) on one potential (doc 08 §3.6, the pairs of EW-POT-001). Either order of the two:
+/// [`role_rank`]) on one potential, or on the two sides of a pass-through ([`crate::FlowBfs`]), which a closed contact
+/// makes one (doc 08 §3.6, the pairs of EW-POT-001). Either order of the two:
 ///
 /// - **Nothing to report:** equal values; an FE role on a PE or PEN potential (a separate check, EW-POT-003); PE or N
 ///   on PEN; L on one phase, L1, L2 or L3 (a single-phase input fed from one phase); M with L− (two names
@@ -568,7 +569,7 @@ pub(crate) fn member_roles(q: &Q, p: &Potential) -> Vec<(CpRef, PotentialType)> 
 /// - **A bond:** 0 V (M or L−) on PE. A wire drawn straight from a 0 V point to a protective-earth point is the
 ///   bond itself and never joins the two (`EarthWire`, the drawn bond); 0 V and PE that still meet here are joined
 ///   some other way, and the bond is declared on the wire that joins them (Draw ▸ Connect ▸ Bond).
-fn role_compatible(defined: &PotentialType, role: &PotentialType) -> bool {
+pub(crate) fn role_compatible(defined: &PotentialType, role: &PotentialType) -> bool {
     use PotentialType::{Fe, L, L1, L2, L3, LMinus, M, N, Pe, Pen, Signal, Undefined, Unknown};
     let pair = |a: &PotentialType, b: &PotentialType| {
         matches!(

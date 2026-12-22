@@ -75,7 +75,7 @@ pub struct FlowEntry {
     pub loads: Vec<Load>,
 }
 
-/// A pass-through pair whose two sides carry different types of their own (doc 08 §3.6).
+/// A pass-through pair whose two sides carry types of their own that may not meet on one potential (doc 08 §3.6).
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub struct FlowConflict {
     /// The function of the pair.
@@ -387,12 +387,13 @@ fn run_flow(q: &Q) -> Flow {
         );
     }
 
-    // Conflicts: a pair whose two sides carry different types of their own (doc 08 §3.6).
+    // Conflicts: a pair whose two sides carry types of their own that may not meet (doc 08 §3.6): closed, it makes the
+    // two one, so the pairs that may meet on one potential may meet here (L1 through a breaker to an L pin).
     let mut conflicts: Vec<FlowConflict> = Vec::new();
     for pair in &pairs {
         let (a, b) = (&attrs[pair.pa], &attrs[pair.pb]);
         if let (Some(ta), Some(tb)) = (&a.ptype, &b.ptype)
-            && ta.value != tb.value
+            && !crate::names::role_compatible(&ta.value, &tb.value)
         {
             conflicts.push(FlowConflict {
                 function: pair.function,

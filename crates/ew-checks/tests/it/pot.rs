@@ -402,6 +402,46 @@ fn pot001_flow_reports_a_pass_through_between_different_types() {
     assert!(findings_of(&fx.build(), "EW-POT-001").is_empty());
 }
 
+/// What may meet on one potential may meet through a breaker or a contact too: a phase named L1 feeds the L pin of a
+/// single-phase power supply through a breaker, as it does by a plain wire. What may not meet by a wire may not here.
+#[test]
+fn pot001_reads_a_pass_through_by_the_pairs_that_may_meet_on_a_wire() {
+    let found = |through: bool, from: &str, to: &str| {
+        const LOAD_DEF: u128 = 0x5C0;
+        const LOAD_SYM: u128 = 0x5C1;
+        let mut fx = Fx::base();
+        fx.fndef_with(
+            LOAD_DEF,
+            LOAD_SYM,
+            &[(0, "1", json!({"potential_role": to}))],
+            &json!([]),
+            &json!({}),
+        );
+        fx.func(0x1001, P1);
+        fx.func_of(0x1002, LOAD_DEF, LOAD_SYM, P1);
+        if through {
+            fx.pass(0x1003, P1);
+            fx.conn(0x2001, P1, cp(0x1001), Ep::Cp(0x1003, 0), &none());
+            fx.conn(0x2002, P1, Ep::Cp(0x1003, 1), cp(0x1002), &none());
+        } else {
+            fx.conn(0x2001, P1, cp(0x1001), cp(0x1002), &none());
+        }
+        fx.def(0x5001, cp(0x1001), &json!({"ptype": from}));
+        findings_of(&fx.build(), "EW-POT-001").len()
+    };
+    for (from, to, faults) in [
+        ("l1", "l", 0),
+        ("l3", "l", 0),
+        ("l_minus", "m", 0),
+        ("l1", "l2", 1),
+        ("l1", "n", 1),
+        ("l_plus", "l", 1),
+    ] {
+        assert_eq!(found(false, from, to), faults, "{from} wired to {to}");
+        assert_eq!(found(true, from, to), faults, "{from} through to {to}");
+    }
+}
+
 #[test]
 fn pot001_fingerprint_ignores_the_potential_name() {
     let fingerprint = |name: &str| {
