@@ -74,6 +74,13 @@ fn fixed(owner: &str, rect: Rect) -> FixedText {
     FixedText { owner: id(owner), rect }
 }
 
+/// The tag of a cable whose mark is so small that the tag stands at `at`.
+fn cable_tag(b: &mut Page, at: Rect) -> LabelId {
+    let end = Pt::new(at.x0 - 2, at.centre().y);
+    let m = b.mark("W1", Rect::new(end, end), true, &[]);
+    b.label(Owner::Mark(m), 0, LabelKind::CableTag, TAG, Places::At(Vec::new()))
+}
+
 /// The boxes of the texts of the parts `of`.
 fn texts(settled: &[Settled], of: &[&str]) -> BTreeMap<LabelId, Rect> {
     (settled.iter())
@@ -384,6 +391,26 @@ fn what_covered_a_text_before_moves_nothing() {
     assert!(h.stepped.is_empty());
 }
 
+/// Rule 5: a wire over a text that the edit draws over it another way is set on it anew, whatever stood there before.
+#[test]
+fn a_wire_drawn_over_a_text_another_way_covers_it_anew() {
+    let mut b = Page::new(40, 30);
+    b.device("K1", p(20, 10));
+    let was = find(&settle_labels(&b.page), name("K1", 0)).rect;
+    b.page.labels[0].kept = Some(was.moved(Pt::default().minus(p(20, 10))));
+    down(&mut b, "w", was.centre().x, (2, 28));
+    let before = b.page.clone();
+    let y = was.centre().y;
+    let mut after = Page { page: before.clone() };
+    after.page.wires.clear();
+    let (from, to) = (Pt::new(s(4), y), Pt::new(was.x1 + 4, y));
+    let (a, c) = (after.junction("left", from), after.junction("right", to));
+    after.wire("w", a, c, &[from, to]);
+    let h = held(&before, &after.page);
+    assert_ne!(find(&h.settled, name("K1", 0)).rect, was);
+    assert_eq!(h.stepped.iter().map(|x| x.0).collect::<Vec<_>>(), [id("K1")]);
+}
+
 /// Rule 6: when what stood at a symbol's own place goes, its text goes back there and is free again; a text whose own
 /// place was clear already is not sent there, and no second text moves.
 #[test]
@@ -509,6 +536,60 @@ fn a_covered_text_goes_onto_no_other_text() {
     let (k1, q1) = (find(&h.settled, name("K1", 0)).rect, find(&h.settled, name("Q1", 0)).rect);
     assert_eq!(q1, next);
     assert!(k1 != was && !k1.grown(LABEL_CLEAR).overlaps(q1), "{k1:?}");
+}
+
+/// Rule 5, the same with a text that keeps no place of its own: a cable's tag stands on the one place the captions
+/// leave of the list, so the covered text stays where it stood, and the cable's tag does not move for it.
+#[test]
+fn a_covered_text_goes_onto_no_cables_tag() {
+    let mut b = Page::new(60, 30);
+    b.device("K1", p(20, 10));
+    let was = find(&settle_labels(&b.page), name("K1", 0)).rect;
+    let ring = [
+        Rect::new(p(12, 6), Pt::new(s(30), s(10) - 4)),
+        Rect::new(Pt::new(s(21), s(11)), p(30, 20)),
+        Rect::new(Pt::new(s(12), was.y1 + 4), p(20, 20)),
+    ];
+    for (i, r) in ring.into_iter().enumerate() {
+        b.page.fixed_texts.push(fixed(&format!("c{i}"), r));
+    }
+    let alone = b.page.clone();
+    down(&mut b, "w", was.centre().x, (2, 28));
+    let next = find(&held(&alone, &b.page).settled, name("K1", 0)).rect;
+    assert_ne!(next, was);
+    let mut b = Page { page: alone };
+    let tag = cable_tag(&mut b, next);
+    let before = b.page.clone();
+    assert_eq!(find(&settle_labels(&before), tag).rect, next);
+    down(&mut b, "w", was.centre().x, (2, 28));
+    let h = held(&before, &b.page);
+    assert_eq!(find(&h.settled, tag).rect, next);
+    assert_eq!(find(&h.settled, name("K1", 0)).rect, was);
+}
+
+/// Rule 6, the same for a text that could go back: a cable's tag stands on a part of its symbol's own place, and keeps
+/// standing there when the wire that crossed the rest of it goes.
+#[test]
+fn a_text_goes_back_onto_no_cables_tag() {
+    let mut b = Page::new(60, 30);
+    let k1 = b.device("K1", p(20, 10));
+    b.tag(k1, (60, TAG.1));
+    let own = find(&settle_labels(&b.page), name("K1", 0)).rect;
+    let away = Rect::sized(p(23, 10), own.size());
+    b.page.labels[0].kept = Some(away.moved(Pt::default().minus(p(20, 10))));
+    let free = b.page.clone();
+    let part = Rect::new(Pt::new(own.x1 - TAG.0, own.y0), Pt::new(own.x1, own.y1));
+    let tag = cable_tag(&mut b, part);
+    let after = b.page.clone();
+    down(&mut b, "w", own.x0 + 8, (2, 28));
+    assert_eq!(find(&settle_labels(&b.page), tag).rect, part);
+    let h = held(&b.page, &after);
+    assert_eq!(find(&h.settled, name("K1", 0)).rect, away);
+    assert_eq!(find(&h.settled, tag).rect, part);
+    // Without the cable's tag it goes back.
+    let mut b = Page { page: free.clone() };
+    down(&mut b, "w", own.x0 + 8, (2, 28));
+    assert_eq!(find(&held(&b.page, &free).settled, name("K1", 0)).rect, own);
 }
 
 /// Rule 10: a kept text at its symbol's own place counts as standing there.

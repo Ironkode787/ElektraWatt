@@ -168,7 +168,8 @@ impl Pages<'_> {
     }
 
     /// Whether something of the page after lies on `line` at its place that did not lie on it before.
-    /// A wire is the same one by its ID, or by where it runs (a wire a node splits is two wires on its old line).
+    /// Where the text did not move, a wire is the same one where it runs along an old line (a wire a node splits is two
+    /// wires on its old line; a wire drawn over the text another way is set on it anew); else by its ID.
     fn on_line(&self, block: &Block, line: &Line) -> bool {
         let home = line.given && line.at == line.own;
         let m = mode(line.kind, home);
@@ -186,15 +187,22 @@ impl Pages<'_> {
         now.any(|t| match t {
             Thing::Wire(i) => {
                 let (w, s, _) = self.now.segs[i];
-                let same = |j: usize| {
-                    let (old, o, _) = self.was.segs[j];
-                    let reach = line.at.grown(LABEL_CLEAR);
-                    old == w
-                        || (stood == line.at
-                            && geom::stretch_inside(s, reach)
-                                .is_some_and(|x| geom::on(x.0, o) && geom::on(x.1, o)))
+                let old = || {
+                    was.iter().filter_map(|b| match b {
+                        Thing::Wire(j) => Some(self.was.segs[*j]),
+                        _ => None,
+                    })
                 };
-                !was.iter().any(|b| matches!(b, Thing::Wire(j) if same(*j)))
+                match geom::stretch_inside(s, line.at.grown(LABEL_CLEAR)) {
+                    Some((a, b)) if stood == line.at => {
+                        let mid = Pt {
+                            x: (a.x + b.x) / 2,
+                            y: (a.y + b.y) / 2,
+                        };
+                        ![a, mid, b].iter().all(|p| old().any(|o| geom::on(*p, o.1)))
+                    }
+                    _ => !old().any(|o| o.0 == w),
+                }
             }
             Thing::Fixed(i) => {
                 let owner = fixed(&self.now, i);
@@ -383,13 +391,21 @@ pub fn hold(after: &DraftPage, stood: &Stood) -> Held {
             })
             .collect()
     };
+    // The texts of cable marks and strips, which keep no place, where they stood: no text goes onto one either. (A
+    // wire's number slides along its wire.)
+    let marks: Vec<Text> = (before.labels.iter())
+        .filter(|l| labels_now.contains_key(&l.id))
+        .filter(|l| matches!(l.owner, Owner::Mark(_)) || l.kind == LabelKind::StripTag)
+        .filter_map(|l| Some((l.id, l.kind, settled.get(&l.id)?.rect, false)))
+        .collect();
     for k in 0..held.len() {
         let block = &held[k];
         let covered = pages.covered(block) || (block.rights > 0 && on_a_text(&held, k, &texts_was));
         if !covered {
             continue;
         }
-        let others = texts(&held, k);
+        let mut others = texts(&held, k);
+        others.extend(&marks);
         if let Some(to) = first_clear(&pages, &free, &held, k, &others) {
             let block = &mut held[k];
             for (l, r) in block.lines.iter_mut().zip(to) {
@@ -409,7 +425,8 @@ pub fn hold(after: &DraftPage, stood: &Stood) -> Held {
         if block.stepped || block.at_home() || !pages.left(block, &texts_was, &|id| stays.contains(&id)) {
             continue;
         }
-        let others = texts(&held, k);
+        let mut others = texts(&held, k);
+        others.extend(&marks);
         if pages.home_clear(block, &others) {
             for l in &mut held[k].lines {
                 l.at = l.own;
