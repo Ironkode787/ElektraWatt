@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 
 use ew_api::Session;
 use ew_api::commands::{DriveValve, SpeedParam};
-use ew_api::output::{RowExport, row_export};
+use ew_api::output::{NavKind, RowExport, row_export};
 use ew_derive::layout::{Elsewhere, fitted_elsewhere};
 use ew_derive::{Q, StructureOf, TubePlace};
 use ew_ids::Id;
@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 
 use crate::common::{self, run_cmd};
 use crate::drive_cylinder::{drive, own_part, own_part_with};
+use crate::regulator::{cell, like, ports_named};
 
 /// The spare valve of the sample's terminal these tests drive a column from, and the sample's wired sensor on its
 /// cylinder.
@@ -942,4 +943,55 @@ fn a_sensor_that_takes_a_mount_stores_no_location() {
 /// The structure `d` stores itself.
 fn own_slots(s: &Session, d: Id<Device>) -> StructureAssignment {
     s.query().devices().get(d).expect("the device").structure.clone()
+}
+
+/// A cylinder of a person's own whose maker names its ports 1 and 2, driven in the cabinet's location, stands on the
+/// machine as the starter's does, and has the forces and the air that the starter's has.
+#[test]
+fn a_cylinder_with_ports_1_and_2_stands_on_the_machine_with_its_force_and_its_air() {
+    let driven = |own: bool| {
+        let mut s = common::sample();
+        let part = if own {
+            Id::from_uuid(like(
+                &mut s,
+                "EW-GEN-CYL-1",
+                "OWN-CYL-12",
+                &[("pieces[0].pins", "1, 2")],
+            ))
+        } else {
+            own_part(&mut s, "EW-GEN-CYL-1", "OWN-CYL-AB", 0)
+        };
+        let cmd = DriveValve {
+            location: Some(location(&s, "+CAB")),
+            cycles: Some(json!("12")),
+            ..drive(device(&s, SPARE), Some(part))
+        };
+        let any = s.drive_command(cmd).expect("composed");
+        let r = s.execute(&any).unwrap_or_else(|e| panic!("{e}"));
+        let q = s.query();
+        let cylinder: Id<Device> = Id::from_uuid(common::made(&r));
+        assert_eq!(fitted_elsewhere(&q, cylinder), Some(Elsewhere::OnMachine));
+        let tubes = tubes_at(&q, cylinder);
+        assert!(
+            tubes.len() == 2 && tubes.iter().all(|(site, _)| *site),
+            "{tubes:?}"
+        );
+        let tag = ew_derive::short_tag(&q, cylinder);
+        drop(q);
+        assert_eq!(asked(&s, &[cylinder]), Vec::<String>::new());
+        let read = ["pressure", "force_adv", "force_retr", "air_cycle", "air_min"]
+            .map(|c| cell(&s, NavKind::Actuators, &tag, c));
+        (ports_named(&s, &tag), read)
+    };
+    let ((ab, starter), (own, figures)) = (driven(false), driven(true));
+    assert_eq!(
+        (ab, own),
+        (vec!["A".into(), "B".into()], vec!["1".to_owned(), "2".to_owned()])
+    );
+    assert_eq!(starter[0], "6");
+    assert!(
+        starter.iter().all(|c| c.contains(|c: char| c.is_ascii_digit())),
+        "{starter:?}"
+    );
+    assert_eq!(figures, starter);
 }

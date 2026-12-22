@@ -7,6 +7,7 @@
 //! interruption points on two pages of a new project.
 
 use ew_api::Session;
+use ew_api::output::RowValue;
 use ew_derive::TubeLength;
 use ew_ids::{Id, Uuid};
 use ew_schema::{Function, Kind};
@@ -67,15 +68,45 @@ impl Kit {
 
     /// A cylinder of its own on page `page`, in column `x` and row `y`: its function.
     fn cylinder(&mut self, page: usize, x: i64, y: i64) -> Uuid {
-        let (symbol, copies) = self.copies("ew.iso.cylinder-double-acting@qet10");
+        self.device(page, "ew.iso.cylinder-double-acting@qet10", x, y).1
+    }
+
+    /// The symbol `key` as a device of its own: the device and its function.
+    fn device(&mut self, page: usize, key: &str, x: i64, y: i64) -> (Uuid, Uuid) {
+        let (symbol, copies) = self.copies(key);
         let r = run(
             &mut self.s,
             "device.place",
             json!({"page": self.pages[page].to_string(), "symbol": symbol.to_string(), "pos": [x * STEP, y * STEP],
                 "target": {"new_device": {"letter": "M"}}, "copies": copies}),
         )
-        .expect("the cylinder");
-        created(&r, Kind::Function)
+        .expect("the device");
+        (created(&r, Kind::Device), created(&r, Kind::Function))
+    }
+
+    /// An air supply on page `page` that gives "Compressed air" at 6 bar: its function.
+    fn supply(&mut self, page: usize, x: i64, y: i64) -> Uuid {
+        let f = self.device(page, "ew.iso.air-supply@qet10", x, y).1;
+        let set = json!({"name": "Compressed air", "p_nom": "6"});
+        let at = json!([{"function": f.to_string(), "idx": 0}]);
+        run(&mut self.s, "fluid.medium.edit", json!({"set": set, "at": at})).expect("its medium");
+        f
+    }
+
+    /// What Properties say that each of `lines` carries.
+    fn carried<const N: usize>(&self, lines: [Uuid; N]) -> [String; N] {
+        lines.map(|l| {
+            let sheet = self.s.property_sheet(&[l]);
+            let mut rows = sheet.sections.iter().flat_map(|s| &s.rows);
+            let row = rows
+                .find(|r| r.key == "connection/derived.medium")
+                .expect("the row Medium");
+            match &row.value {
+                RowValue::One { text, .. } => text.clone(),
+                RowValue::Absent => String::new(),
+                other => panic!("{other:?}"),
+            }
+        })
     }
 
     /// The interruption point `name` on page `page`: the source, or a target.
@@ -917,4 +948,71 @@ fn the_two_lines_of_a_tube_may_show_one_number() {
 
 fn ew_model_end(f: Uuid) -> ew_schema::Endpoint {
     ew_schema::Endpoint::Cp(Id::from_uuid(f), 0)
+}
+
+/// An air supply cut with its half of a tube and pasted back: its medium comes back with its port, once, and the tube
+/// that takes its length and its tube again carries it on both pages.
+#[test]
+fn a_supply_cut_and_pasted_with_its_half_of_a_tube_feeds_the_whole_tube() {
+    let mut k = Kit::new(2607);
+    let (supply, cylinder) = (k.supply(0, 10, 10), k.cylinder(1, 10, 10));
+    let (source, target) = (k.point(0, "IP", true, 20, 20), k.point(1, "IP", false, 20, 20));
+    k.tube(0, (supply, 0), (source, 0));
+    let near = k.tube(1, (target, 0), (cylinder, 0)).0;
+    k.set(near, "tube_length", json!(7 * M));
+    let tube = k.part("EW-GEN-TUB-8");
+    k.set(near, "tube_part", tube);
+    let label = k.label(cylinder, 0);
+    let read = |k: &Kit| {
+        let mut row = k.row(&label);
+        row.ends.sort();
+        row
+    };
+    let was = read(&k);
+    assert_eq!((was.lines, was.typed, was.od), (2, Some(7 * M), Some(8_000_000)));
+
+    let (reps, fragment) = k.copied(0);
+    k.erase_reps(&reps);
+    assert_eq!(k.carried([near]), [""], "nothing feeds the half left");
+    k.paste(0, &fragment, 0);
+    assert_eq!(read(&k), was);
+    let lines: Vec<Uuid> = k.s.query().connections().ids().map(|c| c.as_uuid()).collect();
+    let lines: [Uuid; 2] = lines.try_into().expect("the tube's two lines");
+    assert_eq!(k.carried(lines), ["Compressed air, 6 bar"; 2]);
+    let q = k.s.query();
+    assert_eq!(q.table::<ew_schema::MediumDef>().iter().count(), 1);
+    assert_eq!(q.table::<ew_schema::Medium>().iter().count(), 1);
+}
+
+/// A tube through a pair of interruption points behind a regulator has one pressure: Properties of its line on either
+/// page, the tube the lists read and the cylinder at its end say the same, whatever the regulator is set to.
+#[test]
+fn a_tube_through_a_pair_has_one_pressure_on_both_pages() {
+    let mut k = Kit::new(2608);
+    let (supply, cylinder) = (k.supply(0, 10, 10), k.cylinder(1, 10, 10));
+    let (device, regulator) = k.device(0, "ew.iso.regulator@qet10", 10, 25);
+    let (source, target) = (k.point(0, "IP", true, 20, 20), k.point(1, "IP", false, 20, 20));
+    k.tube(0, (supply, 0), (regulator, 0));
+    let far = k.tube(0, (regulator, 1), (source, 0)).0;
+    let near = k.tube(1, (target, 0), (cylinder, 0)).0;
+    for (set, says) in [
+        (json!("4"), "Compressed air, 6 bar \u{2192} 4 bar"),
+        (json!("3"), "Compressed air, 6 bar \u{2192} 3 bar"),
+        (Value::Null, "Compressed air, 6 bar"),
+    ] {
+        let params = json!({"kind": "device", "targets": [device.to_string()], "path": "duty.set_pressure", "value": set});
+        run(&mut k.s, "fields.set", params).expect("typed");
+        assert_eq!(k.carried([far, near]), [says; 2]);
+        let q = k.s.query();
+        let of = |l: Uuid| q.get::<ew_derive::TubePropsOf>(Id::from_uuid(l)).medium.clone();
+        assert_eq!(of(far), of(near));
+        let at = |f: Uuid| ew_derive::effective_at(&q, ew_model::EndpointKey::Cp(Id::from_uuid(f), 0));
+        assert_eq!(at(cylinder), at(source));
+        let rows = q.get::<ew_derive::TubeRows>(());
+        let row = rows
+            .iter()
+            .find(|r| r.constituents.len() == 2)
+            .expect("the tube over the pair");
+        assert_eq!(row.props.medium, of(near));
+    }
 }
