@@ -165,11 +165,11 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   the air supply its medium (its Properties, Medium)", for one whose medium gives none, "-201M1's medium is no
   compressed air above 0 bar: no force or air". With several actuators selected the typed rows take one value for
   all, as Function text does.
-- **Air consumption** ("Luchtverbruik", `NavKind::Air`, word `air`) is a tab of the bottom dock after the Medium
+- **Air consumption and force** ("Luchtverbruik en kracht", `NavKind::Air`, word `air`) is a tab of the bottom dock after the Medium
   table and before the Actuator table, in the Fluid workspace, and an entry of Fluid ▸ Lists after Actuator table,
   which the arrow of the Fluid tab's Actuators button offers as well (Actuators is a split button: a button of its own
   does not fit the Fluid tab at 1920 in the pseudo-locale, [16a](16a-layout.md) §5.2). Its columns are Consumer (the
-  key), Part, Pressure bar, Cycles/min, Air/cycle Nl, Air/min Nl/min, Nominal flow l/min and Note; the report's
+  key), Part, Pressure bar, Force adv. N, Force retr. N, Cycles/min, Air/cycle Nl, Air/min Nl/min, Nominal flow l/min and Note; the report's
   Function, Cylinder, Cylinder Nl and Tubes Nl stand in its Columns menu, off. Its rows are the report's
   (`air_consumption`, [11](11-algorithms-outputs.md) §8.2) in the report's order: per supply a **supply row** (the
   medium's name in the key column, in SemiBold on the sunken surface, its pressure, its total in Air/min and "from
@@ -202,10 +202,10 @@ Compressed air, 6 bar, and sets it as the Medium of the air supply -201X1 in its
    Air/min reads 17.8 and 18.7 Nl/min.
 3. He types the loads he knows: 250 N on -201M1 (52 %), 400 N on -201M2, whose Load share reads 83 % in the warning
    colour; Messages: "-201M2 moves 400 N, 83 % of its 483 N advancing at 6 bar, above the project's 70 %…".
-4. The Air consumption tab: "Compressed air · 6 bar · 40.1 Nl/min · from -201X1:1"; -201M1 17.8, -201M2 18.7,
+4. The Air consumption and force tab: "Compressed air · 6 bar · 40.1 Nl/min · from -201X1:1"; -201M1 17.8, -201M2 18.7,
    Leakage 10 % 3.6, -201X1 EW-GEN-AIR-1, nominal flow 1 500 l/min, passes 40.1 Nl/min, 3 %. The Medium table's
    Consumption reads 40.1.
-5. Output ▸ Report… Air consumption prints it for the plant engineer, its notes on the last page.
+5. Output ▸ Report… Air consumption and force prints it for the plant engineer, its notes on the last page.
 
 *His own parts.* Station 2 on page 202 has its own drop: the medium "Compressed air, station 2", 6 bar, at the air
 supply -202X1 (EW-GEN-AIR-1), then -202A1, a service unit he made in Parts with a Standard nominal flow rate of

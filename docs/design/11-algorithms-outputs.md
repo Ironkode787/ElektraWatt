@@ -461,7 +461,8 @@ overview… (§5.5); a valve module's Add valve at position *n* for each blank o
 with the part of the module's first valve, else of another module's; disabled with its reason without one) and Blank
 position *n* for each empty one; a valve's
 Set spare or Set used and Blank position *n*, a blanking plate's Add valve; Plug port *p* for each open working port
-(EW-FL-001's, `ew_derive::open_working_ports`; `fluid.port.close` with a plug). Each is one undo step. **The line
+(EW-FL-001's, `ew_derive::open_working_ports`; `fluid.port.close` with the plug that fits) and Open port *p* for each
+closed one ([11](11-printed.md) §8.4 rules 7 and 10). Each is one undo step. **The line
 tool**: Fluid ▸ Tube on a fluid page starts the Wire tool at once, drawing lines of the kind and the tube used last
 (Working and Default at first; `connection.draw` with `{"fluid": {"line_kind", "tube": {"part"}}}`, the tube only
 for a tube part chosen). Its choices are the fields of the **tool options card** at the page view's top left, as the
@@ -583,7 +584,8 @@ and the pressure just typed, which is taken back at the other supplies, one undo
 made first and its Pressure opens.
 
 **One word.** The window calls a drawn fluid line a **tube** (Dutch *slang*): Draw ▸
-Connect ▸ Tube, a tube's Properties headed "Tube (Working)", the refusals, the medium's count ("3 tubes"), the layout
+Connect ▸ Tube, a tube's Properties headed "Tube (Working)" (the line to a fitting screwed into its port: "Screwed
+in", [11](11-printed.md) §8.4 rule 23), the refusals, the medium's count ("3 tubes"), the layout
 findings; "line kind" stays the attribute (Working, Pilot, Exhaust, Drain, Flexible), "fluid line" stays this document's
 and the format's term. **The Fluid panel's table** lists the tubes drawn: `NavKind::Fluid`'s columns are the tube
 table's (`NavKind::source`), and each tube's first row in the tree carries the tube list's cells.
@@ -595,7 +597,7 @@ table's (`NavKind::source`), and each tube's first row in the tree carries the t
 ### 8.1 Pages
 
 - **Fluid pages** (203–206) render from `page_display_list` like every page. They show the derived texts of §3.1,
-  the port designations and the line styles of §2.4. Tube colour is printed as a code text only when the arrangement
+  the port designations, the line styles of §2.4, and the values, closed ports, modules and sockets of [11](11-printed.md) §8.4. Tube colour is printed as a code text only when the arrangement
   asks for it. The house PDF stays monochrome.
 - **Assembly-overview pages** (201, 202) follow §5.5.
 - **Generated report pages** are added for the fluid row sources below, as report blocks
@@ -609,14 +611,14 @@ alike (ADR-0018, FR-EXP-002).
 
 | Row source | Columns |
 |---|---|
-| Tube list (FR-FLU-012, 1.0) | tag, from DT:port (role), to DT:port (role), medium, line kind, od×id, material, colour, tube part, length + source (typed, estimate, missing), fittings A/B, location change, page/cell |
+| Tube list (FR-FLU-012, 1.0) | tag, from DT:port (role), to DT:port (role), medium with the pressure in the tube, line kind, od×id, material, colour, tube part, length + source (typed, estimate, missing), fittings A/B, location change, page/cell; then the notes: the closed ports and the screwed-in fittings ([11](11-printed.md) §8.4 rules 21 and 22) |
 | Tube cut list (FR-FLU-013, 1.0) | the Tubes group of the cut list ([13](13-workshop-lists.md) §9.3): one row per tube, by its name, the tubes of one tube part (else material, od×id and colour) and piece length together: the cut length (length and the allowance at both ends) rounded up to the cut increment, total, an estimate after "≈"; after each part's pieces its order row: pieces, total, order length |
 | Tube labels (FR-FLU-013, 1.0) | per tube end: text by marking scheme (tag, or destination "-203Q1:A" / "-201U3-Q1:2"), marker part (the stock's first marker that marks tubes) |
-| Valve-terminal configuration (FR-FLU-015, 1.0) | position, module DT, module part, order code, valve DT, valve part, solenoids, channel and address, function text / process tag, occupancy and state (what is on the position, with a state other than the default: "valve", "valve, spare"; never that a valve is used, which a function text "Spare" would contradict), drawn at |
+| Valve-terminal configuration (FR-FLU-015, 1.0) | position, module DT, module part, order code, valve DT, valve part, solenoids, channel and address, function text / process tag, occupancy and state (what is on the position, with a state other than the default: "valve", "valve, spare"; never that a valve is used, which a typed function text "Spare" would contradict), drawn at |
 | Medium overview (FR-FLU-016, 1.0) | medium, sources (DT:port), p_nom, quality, consumers (devices whose port 1 lies in the zone, and the actuators it reaches), default tube, consumption (the supply's total in Nl/min, [§5.7](11-air-force.md#57-air-consumption-and-force) rule 9) |
 | Fluid BOM lines (FR-FLU-014, 1.0) | Tubes as consumables in m per tube part, each tube its cut length, after "≈" where one is an estimate; fittings per end; plugs and silencers from closures and devices; blanking plates; configured assemblies in assembly mode (FR-REP-005); field devices supplied by others excluded |
 | Actuator list (FR-FLU-036, 1.0) | one row per actuator ([11](11-actuators-sensors.md) §3.4): tag, function text, part, valve (the valves whose tracked target it is), outputs by solenoid ("14 Q0.0 / 12 Q0.1"), retracted sensor and its input, extended sensor and its input, intermediate sensors with inputs ("-201B5 I4.4"), the tubes at its ports with their size ("A 201.3 6×4"), cycles per minute, load, speed, pressure, force advancing and retracting, load share, air per cycle and per minute, flow needed, valve flow ([§5.7](11-air-force.md#57-air-consumption-and-force)), page/cell |
-| Air consumption (FR-FLU-044, 0.5.0) | per supply (§5.7 rule 9): the medium with its pressure, definition points and total; its actuators: tag, function text, part, cylinder ("32/12 × 100 mm, double-acting"), pressure, cycles per minute, cylinder Nl, tubes Nl, per cycle Nl, per minute Nl/min, note (why not counted); its leakage allowance; the air its units pass that another supply counts, by that supply's medium; its units: tag, part, nominal flow, the flow passed and its share; then No medium and All supplies; the notes |
+| Air consumption (FR-FLU-044, 0.5.0) | per supply (§5.7 rule 9): the medium with its pressure, definition points and total; its actuators: tag, function text, part, cylinder ("32/12 × 100 mm, double-acting"), pressure, force advancing and retracting, cycles per minute, cylinder Nl, tubes Nl, per cycle Nl, per minute Nl/min, note (why not counted); its leakage allowance; the air its units pass that another supply counts, by that supply's medium; its units: tag, part, nominal flow, the flow passed and its share; then No medium and All supplies; the notes |
 
 The row sources are `tube_rows()`, `valve_terminal_rows()` and `medium_rows()` of
 `ew-derive`, shared by the report kinds and the SQL views. A terminal that is its own valve module (EW-GEN-VTM-1:
@@ -629,8 +631,8 @@ lists a terminal's positions up to its count (§3.2 of [11](11-concepts-rules.md
 stands after Occupancy, so that a sheet read by column keeps its columns: **Drawn at** ("Getekend op") is the first,
 a position's place the cell's that holds it on a terminal drawn as its positions ("202-D2", on the part that holds
 it where the terminal is drawn in parts), else its valve's symbol's, else empty, and a terminal's row and a module's
-the place of its main representation (a module of inputs: its card). A valve's **Function text** is its own ("Spare"),
-else the text of the actuator it drives, as the I/O list prints it at the valve's output ([10](10-plc-behaviour.md)
+the place of its main representation (a module of inputs: its card). A valve's **Function text** is its own,
+else "Spare" where it is set spare, else the text of the actuator it drives, as the I/O list prints it at the valve's output ([10](10-plc-behaviour.md)
 §3.4); the process tag has a column of its own. The tube
 list prints lengths in metres, an estimate after "≈" with the source "estimate" ("schatting"), a typed one with
 "typed", none as "—" with "missing". The cut list's Tubes group counts the pieces of each tube part and cut length;
@@ -657,8 +659,8 @@ The actuator list is `actuator_rows()` of `ew-derive`, the report kind `actuator
 "Actuatorenlijst"), a report block like the tube list's, and the Actuator table's rows. An input cell prints the
 address alone ("I0.3"); a sensor without one prints "not connected". How the signal gets there is a column of its
 own per end, **Retracted connected through** and **Extended connected through** ("In aangesloten via", "Uit
-aangesloten via"): "plugged into -201K1" ("ingestoken in -201K1") for a plugged sensor, with its connecting cable
-where the sensor's part names one ("plugged into -201K1 with SC-M8-5", "ingestoken in -201K1 met SC-M8-5"), the
+aangesloten via"): "plugged into -201K1-K1:X2" ("ingestoken in -201K1-K1:X2") for a plugged sensor, with its connecting cable
+where the sensor's part names one ("plugged into -201K1-K1:X2 with SC-M8-5", "ingestoken in -201K1-K1:X2 met SC-M8-5"), the
 terminals its electrical symbol's wires land on, strip by strip in drawn order, for a wired one ("through
 -X1041:3,4,5", "via -X1041:3,4,5"), its lead before them once it is a cable ("by -104W2 through -X1041:3,4,5", "met
 -104W2 via -X1041:3,4,5"),
@@ -671,7 +673,7 @@ the kind that a block prints only where List columns… ticks them ([09](09-repo
 carry every column.
 
 The air consumption is `air_rows()` of `ew-derive` ([§5.7](11-air-force.md#57-air-consumption-and-force)), the report
-kind `air_consumption` ("Air consumption" / "Luchtverbruik"), a report block like the medium overview's and the Air
+kind `air_consumption` ("Air consumption and force" / "Luchtverbruik en kracht"), a report block like the medium overview's and the Air
 consumption tab's rows. Its supplies stand in natural order of the medium's name, each a group: its header the
 medium, its pressure, its total and its definition points, a heading row that prints across the table ("Compressed
 air · 6 bar · 40.1 Nl/min · from -201X1:1", the figures in their own cells too for the CSV and the tab); its rows the
@@ -680,11 +682,11 @@ allowance in Nl/min), one row per other supply that counts air its units pass ("
 10) and one row per unit in natural tag order ("-201X1 · EW-GEN-AIR-1 · nominal flow 1 500 l/min · passes
 40.1 Nl/min · 3 %"). Then the group No medium (its header a heading row as well), with any supply the row All
 supplies (the last row of the table), and the **notes**, rows after the last group that print on the last page and
-in the CSV and XLSX. **The page prints nine columns**: Consumer, Part, Cylinder, Pressure bar, Cycles/min, Air/cycle Nl, Air/min
+in the CSV and XLSX. **The page prints eleven columns**: Consumer, Part, Cylinder, Pressure bar, Force adv. N, Force retr. N, Cycles/min, Air/cycle Nl, Air/min
 Nl/min, Nominal flow l/min and Note, the tab's own; Function text, Cylinder Nl and Tubes Nl are offered in List
-columns…, as twelve columns do not fit the house table with every heading at one size. A number column is as wide as
+columns…, as fourteen columns do not fit the house table with every heading at one size. A number column is as wide as
 its heading at the full size in the wider of English and Dutch, and the texts share the rest, so the headings print
-at one size; the CSV and XLSX carry all twelve. The notes:
+at one size; the CSV and XLSX carry all fourteen. The notes:
 
 1. "Average demand at the cycles per minute typed for each actuator, in litres of free air at 1.013 bar (Nl), at the
    working pressure that reaches each port." ("Gemiddelde vraag bij de cycli per minuut die voor elke actuator zijn
@@ -835,7 +837,7 @@ valve terminal with two used and two spare valves.
 
 **One value, one place.** A used valve carries no function text: the process tag is stored once, on the field
 device, and prints on the valve through the `FunctionText` slot's `ProcessTag` fallback, as in the module typical of
-[07](07-symbols-parts-macros.md) §9.3. A spare valve keeps the manual function text "Spare". Reports keep function
+[07](07-symbols-parts-macros.md) §9.3. A spare valve is set spare and prints "Spare" by itself. Reports keep function
 text and process tag as separate columns ([10](10-plc-and-bus.md) §3.4). Changing a module's start re-renders its
 valves' address texts in the same commit (FR-FLU-005); renumbering leaves process tags untouched (FR-DEV-012).
 

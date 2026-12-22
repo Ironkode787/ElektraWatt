@@ -256,7 +256,8 @@ made for tubes marks it; and fittings are proposed from the ports' threads, as a
    the open ends by thread and outer diameter, smaller tubes first, each group with the fitting that wins, which the
    person changes there (an elbow for that group); a group no part fits is listed with its thread and size and "no
    fitting part fits: make one in Parts". **Apply** sets every fitting of the preview in one undo step, each on its
-   line's end (`fitting_a` or `fitting_b`); a fitting already on an end stays.
+   line's end (`fitting_a` or `fitting_b`); a fitting already on an end stays. The preview also holds the closed ports
+   without a part, each group with the plug that fits ([11](11-printed.md) §8.4 rule 9).
 
 The preview reads "22 tube ends get a fitting: 4 × M5 for 4 mm, 18 × G1/8 for 6 mm." ("22 slanguiteinden krijgen
 een koppeling: 4 × M5 voor 4 mm, 18 × G1/8 voor 6 mm."). Under its rows a **Not proposed** part gives a line per
@@ -584,7 +585,8 @@ per declared solenoid (FR-FLU-003). Assigning the part creates both through the 
 - **`FunctionText` with fallback to `ProcessTag`.** The slot prints the automatic function text (FR-DEV-011). If that
   is empty, it prints the tracked process tag (§3.3). Both are slot kinds of [07](07-symbols-parts-macros.md) §2.3; the
   fallback is a slot option `fallback: ProcessTag`, so reports keep the two values in separate columns (Open
-  question 5). Used valves carry no function text of their own; "Spare" stays a manual function text.
+  question 5). Used valves carry no function text of their own; a valve
+  set spare prints "Spare" by itself ([11](11-printed.md) §8.4 rule 14).
 - **`CpDesignation(idx)`** prints the port designations.
 - **`Xref`** prints where the valve's coils are drawn ("∞ 105-C4", the main representation's list,
   [03](03-connectivity.md) §10): every shipped valve moved by a solenoid has the slot one line under its function
@@ -760,7 +762,7 @@ that the tubes drawn before get their counters in that step (§2.4 rule 4).
 | `valve.set_positions{terminal, rows, copies?}` | Sets several positions: the positions table's range commands and paste ([10](10-plc-behaviour.md) §3.7) | 1 step, previewed |
 | `valve_terminal.set_count{terminal, count, copies?}` | A terminal's own count of positions, within its part's range (§3.2) | 1 step, previewed |
 | `valve_terminal.generate_overview{station, pages?}` (1.0, FR-FLU-033) | Creates or refreshes the assembly-overview pages, segments and PART DATA blocks | 1 step, previewed |
-| `fluid.port.close{cp, closure}` | Plug, silencer or blanked | 1 step |
+| `fluid.port.close{cp, closure}` | Plug, silencer or blanked, the plug with the part that fits ([11](11-printed.md) §8.4 rule 7) | 1 step |
 | `device.link{from, to, Drives}` | Manual driven-device link | 1 step |
 | `sensor.add{actuators, at, part}`, `sensor.connect{sensors, undraw?}`, `device.link{from, to, Senses, at}` | Mounts sensors on actuators; plugs or unplugs them (§3.4) | 1 step |
 | `fluid.length.set{lines, length: Nm}`; `RouteTubes` (1.x) | Manual length; committed routing | 1 step |
@@ -787,7 +789,8 @@ is built (§5.5); `RouteTubes` is 1.x.
 (`{"valve": {state, part?}}`, `{"blank": {part?}}` or `"empty"`, one undo step; a blank removes the valve with its
 delete plan and makes a `blanking_plate` child with the position's tag; a new valve of a part with a PLC section is
 refused as `valve.add` refuses it) and `fluid.port.close {function, idx,
-closure?}` (refused on a port that is no fluid port or has a fluid line) are built; `valve.add` with a part whose
+closure?, copies?}` (refused on a port that is no fluid port or has a fluid line; a line drawn to a closed port takes
+the closure off, [11](11-printed.md) §8.4 rule 11) are built; `valve.add` with a part whose
 template has a valve entry ignores `fndef` and lets N-FL-1 make the functions; `fields.set` sets a fluid line's
 `line_kind`. `valve.set_occupancy` is the one-row form of `valve.set_positions {terminal, rows: [{module?, position,
 holds}], copies?}`, whose rows and refusals are [10](10-plc-behaviour.md) §3.7's; `valve_terminal.set_count` is §3.2's

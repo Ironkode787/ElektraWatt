@@ -65,8 +65,8 @@ the QET 10 px grid draw the same column.
    down a stretch (rule 4) to the throttle's port 1; each throttle's port 2 stays open, the exhaust (EW-FL-008 asks for no silencer
    unless the project turns it on). The working lines run as without speed control.
 8. **One working line.** A single-acting actuator has port A alone: its line runs by rule 5, and on a valve with two
-   working ports the other is closed with a blanking plug in the same step, as Plug ports closes it
-   ([11](11-concepts-rules.md) §4.3, `fluid.port.close`). On a valve with one working port that port is the extend
+   working ports the other is closed with the plug that fits in the same step, as Plug ports closes it
+   ([11](11-printed.md) §8.4 rule 7). On a valve with one working port that port is the extend
    port, and the card asks no Extends with.
 9. **Texts and marks.** A column's place and its texts depend on the column alone, never on whether a neighbour
    exists: making a neighbour never moves or re-letters a column that stands. Its texts keep inside its **span**, 4½

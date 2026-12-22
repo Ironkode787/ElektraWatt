@@ -131,8 +131,8 @@ electrical page and wired through terminals to an input) or **plugged** (into an
    `sensor.connect` sets that channel's manual `target` to the sensor's main function. Nothing is drawn, so the lead to
    the station's socket has no core on a page and is no cable of the project: a moulded lead comes with the sensor, and
    a connecting cable is an accessory of the sensor's part (Goes with it, per piece: [07](07-concepts.md) §2.5), which
-   the parts list counts for each sensor and the actuator list names ("plugged into -201K1 with SC-M8-5",
-   [11](11-algorithms-outputs.md) §8.2). **Plug all sensors of the valve terminal…**, offered beside it where a terminal
+   the parts list counts for each sensor and the actuator list names ("plugged into
+   -201K1-K1:X2 with SC-M8-5", [11](11-algorithms-outputs.md) §8.2). **Plug all sensors of the valve terminal…**, offered beside it where a terminal
    drives the cylinder, plugs every sensor of the terminal's cylinders that is neither plugged nor wired into the
    terminal's free inputs, in the order of the valve positions and on each cylinder retracted, intermediate, extended; a
    Bulk card previews it (a sensor drawn and not wired loses its drawing with it), and it is refused whole when the free
@@ -149,8 +149,8 @@ electrical page and wired through terminals to an input) or **plugged** (into an
    (below); **Plug into an input…** is an undrawn sensor's.
 10. **Texts and cross-references.** The mark prints the sensor's tag, its input's address (`PlcAddress`, by
     `channels_by_target`, both ways) and its cross-reference: wired, the main list to the electrical symbol
-    ("∞ 105-C4"); plugged, the place of the drawn cell or box that holds the input ("∞ 104-F12"), none while the
-    station is drawn nowhere. The electrical symbol prints the tag and "(201-C4)", the mark's place. A drawn card cell
+    ("∞ 105-C4"); plugged, the place of the drawn cell or box that holds the input ("∞ 104-F12"), and while
+    that is drawn nowhere the socket ("-201K1-K1:X1", [11](11-printed.md) §8.4 rule 16). The electrical symbol prints the tag and "(201-C4)", the mark's place. A drawn card cell
     of a plugged input prints the sensor's tag and the mark's place ([10](10-plc-behaviour.md) §3.6). A mounted sensor
     without a function text of its own takes "the actuator's automatic function text, else its tag, and the
     position" ("Clamp 1 retracted", "Klem 1 ingetrokken"), before the path's (FR-DEV-011); the I/O list, the cells and
@@ -255,7 +255,7 @@ electrical page and wired through terminals to an input) or **plugged** (into an
    clicks on page 105 under the terminal strip and wires BK through -X1051:3 to I0.3 of the input card. The row
    reads "-201B1 · I0.3 (105-C4)"; the mark prints "I0.3" and "∞ 105-C4", the symbol "(201-C4)".
 5. On the Extended row he chooses **Plug into an input…**: the list shows -201K1's free inputs first, I4.0 chosen;
-   he takes I4.1. The row reads "-201B2 · I4.1 (plugged into -201K1)"; the mark prints "I4.1".
+   he takes I4.1. The row reads "-201B2 · I4.1 (plugged into -201K1-K1:X2)"; the mark prints "I4.1".
 6. The check reads no EW-FL-017; the I/O list shows I0.3 "Clamp 1 retracted" -201B1 and I4.1 "Clamp 1 extended"
    -201B2.
 
@@ -267,13 +267,13 @@ the same words when chosen.
 
 **Properties.** An actuator's Key rows gain **Driven by** (the valves whose tracked target it is, with their outputs:
 "-201K1-Q1 · Q0.0 / Q0.1"; "—" without), and the topic **Sensors**, open on an actuator: a row per position held and
-the rows Retracted and Extended always, each "-201B1 · I0.3 (105-C4)", "-201B2 · I4.1 (plugged into -201K1)",
+the rows Retracted and Extended always, each "-201B1 · I0.3 (105-C4)", "-201B2 · I4.1 (plugged into -201K1-K1:X2)",
 "-201B1 · not connected" (no tone of its own: a property row has none, EW-FL-017 warns) or "— add…" (Add sensors…
 with that position ticked: the topic's way to add, so no further link closes it); a row's "⋯" holds the sensor's
 input actions, Select sensor and Delete sensor. A sensor's Key rows gain **Mounted on** ("-201M1 · retracted", a
 link), while it is not connected **Electrical symbol** ("not drawn" with the link Draw on an electrical page…, or
 where it is drawn with a link there; "its part has none" without a link), and **Input** ("I0.3 (105-C4), wired",
-"I4.1 (plugged into -201K1)" as the Sensors rows read it, or "not connected" with the link Plug into an input…, Plug
+"I4.1 (plugged into -201K1-K1:X2)" as the Sensors rows read it, or "not connected" with the link Plug into an input…, Plug
 in instead… where it is drawn): the two ways in the order of the sensor's menu, each on its own row, because a
 property row carries one link. Input's
 "⋯" holds by its state Go to input,
@@ -285,7 +285,7 @@ mark, its electrical symbol and its rows offers the same. A mounted sensor's str
 bottom dock after the Medium table, in the Fluid workspace and on the Fluid tab beside Tube table; its rows are
 `actuator_rows` (§8.2). Columns: Tag (frozen), Function (the function text, typed), Part, Valve, Outputs, Retracted,
 Retracted input, Extended, Extended input (each input its address alone, "I0.3"), Retracted connected through and
-Extended connected through ("plugged into -201K1", "through -X1041:3,4,5": §8.2), Intermediate (the others,
+Extended connected through ("plugged into -201K1-K1:X2", "through -X1041:3,4,5": §8.2), Intermediate (the others,
 "-201B5 · I4.4"), Sensor part (typed or chosen: the row's sensors take it as Replace part… gives it, refused when not
 mountable), then the duty, force and air columns of [§5.7](11-air-force.md#57-air-consumption-and-force), and Page
 last. It opens with Tag, Function, Part, Valve, the sensors and their inputs, and §5.7's Cycles/min, Load N, Force adv.
