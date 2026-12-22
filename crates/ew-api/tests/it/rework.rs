@@ -111,14 +111,23 @@ fn the_rework_list_compares_with_a_project_archive() {
             .map_err(|e| ew_api::output::rework_refusal(&e).key())
     };
     let since = list(file.clone()).expect("the project archive opens");
-    assert_eq!(since, list(archive_of(&dir)).expect("the release's archive opens"));
+    assert_eq!(
+        since,
+        list(archive_of(&dir)).expect("the release's archive opens")
+    );
     assert!(since.contains("data,Remove device,-104E2,"), "{since}");
     // It is no release: the label files of the change go by the file's name, not by the last release in it.
     let labels = now
-        .label_files(&ew_api::LabelScope::Changes(ReworkBase::File(file.clone())), None, None)
+        .label_files(
+            &ew_api::LabelScope::Changes(ReworkBase::File(file.clone())),
+            None,
+            None,
+        )
         .expect("the label files");
     assert!(
-        labels.iter().all(|f| f.name.contains("before") && !f.name.contains("V1.0")),
+        labels
+            .iter()
+            .all(|f| f.name.contains("before") && !f.name.contains("V1.0")),
         "{:?}",
         labels.iter().map(|f| &f.name).collect::<Vec<_>>()
     );

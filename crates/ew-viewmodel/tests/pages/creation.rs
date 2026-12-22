@@ -626,8 +626,7 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
         json!({"kind": "location", "designation": "Y", "parent": "+B+X"}),
     );
     // Another aspect's sign is refused naming both, in the designation, the parent and the location.
-    let wrong =
-        "“=P01” starts with =, the sign of Function; Location starts with +.";
+    let wrong = "“=P01” starts with =, the sign of Function; Location starts with +.";
     for (action, params) in [
         (
             "structure.new",
@@ -663,7 +662,10 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
         "structure.new",
         json!({"kind": "location", "designation": "Y", "parent": "Q"}),
     );
-    assert_eq!(m, "Location “Q” is not in the project. One below another is written after it, such as +A1+B2.");
+    assert_eq!(
+        m,
+        "Location “Q” is not in the project. One below another is written after it, such as +A1+B2."
+    );
     // A node of another aspect is no parent, and a location is the only place of an external reference.
     done(
         &mut shell,
@@ -675,13 +677,19 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
         "structure.new",
         json!({"kind": "location", "designation": "Y", "parent": "P01"}),
     );
-    assert_eq!(m, "Location “P01” is not in the project. One below another is written after it, such as +A1+B2.");
+    assert_eq!(
+        m,
+        "Location “P01” is not in the project. One below another is written after it, such as +A1+B2."
+    );
     let m = failed(
         &mut shell,
         "external_ref.new",
         json!({"location": "P01", "device": "d"}),
     );
-    assert_eq!(m, "Location “P01” is not in the project. One below another is written after it, such as +A1+B2.");
+    assert_eq!(
+        m,
+        "Location “P01” is not in the project. One below another is written after it, such as +A1+B2."
+    );
     let m = failed(
         &mut shell,
         "structure.new",

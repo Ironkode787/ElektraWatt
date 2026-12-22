@@ -1001,7 +1001,7 @@ fn a_cylinder_with_ports_1_and_2_stands_on_the_machine_with_its_force_and_its_ai
 /// ends counts every end until a cabinet says which end is its own.
 #[test]
 fn without_a_drawn_cabinet_the_locations_say_what_is_made_on_site() {
-        let on_site = |s: &Session| {
+    let on_site = |s: &Session| {
         let q = s.query();
         let mut out: Vec<String> = (q.get::<ew_derive::WireRecordSet>(()).iter())
             .filter(|r| r.flags.field)

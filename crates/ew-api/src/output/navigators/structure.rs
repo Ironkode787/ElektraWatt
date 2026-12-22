@@ -87,7 +87,7 @@ pub(crate) fn named_node<'n>(
         };
         let whole = of(&|c| same(c) || same(&c.replace(sign, ".")));
         if whole.is_empty() {
-            of(&|c| c.rsplit(sign).next().is_some_and(|own| same(own)))
+            of(&|c| c.rsplit(sign).next().is_some_and(same))
         } else {
             whole
         }

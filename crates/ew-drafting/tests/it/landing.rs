@@ -27,7 +27,12 @@ fn parts_from_another_page_land_clear_of_what_stands_there() {
     let mut on = page("k", (30, 20));
     on.mark_in("in", p(2, 12));
     on.mark_out("out", p(38, 12));
-    on.wire("rail", on.pin("in", "1"), on.pin("out", "1"), &[p(2, 12), p(38, 12)]);
+    on.wire(
+        "rail",
+        on.pin("in", "1"),
+        on.pin("out", "1"),
+        &[p(2, 12), p(38, 12)],
+    );
     let by = landing(&on.page, &group.page).expect("a place");
     assert!(by.x == 0 && by.y != 0, "off the line: {by:?}");
 }

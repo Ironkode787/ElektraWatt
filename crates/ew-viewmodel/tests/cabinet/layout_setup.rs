@@ -1750,7 +1750,11 @@ fn a_nested_location_is_typed_alike_in_a_form_and_in_a_row() {
                 json!({"row": "device/derived.structure.location", "value": value}),
             );
         }
-        done(&mut s, "page.new", json!({"folio": folio, "title": "Box", "location": text}));
+        done(
+            &mut s,
+            "page.new",
+            json!({"folio": folio, "title": "Box", "location": text}),
+        );
         done(&mut s, "select.set", json!({"refs": ["tag:-104B1"]}));
     }
     // The enclosure's form reads the location before the part.
@@ -1760,7 +1764,10 @@ fn a_nested_location_is_typed_alike_in_a_form_and_in_a_row() {
     ) else {
         panic!("no such part")
     };
-    assert!(message.contains("no such part"), "the location is read: {message}");
+    assert!(
+        message.contains("no such part"),
+        "the location is read: {message}"
+    );
     let missing = s.dispatch(
         "props.set",
         &json!({"row": "device/derived.structure.location", "value": "+MA/JB1"}),
