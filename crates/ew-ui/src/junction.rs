@@ -85,10 +85,7 @@ pub fn show(ctx: &egui::Context, shell: &ShellModel, events: &mut Vec<Event>) {
                     }
                 }
                 if editor.style == "bevel" {
-                    ui.weak(strings::format(
-                        key!("junction-orient"),
-                        &[&ew_viewmodel::ew_api::geometry::variant_letter(editor.bevel_orient).to_string()],
-                    ));
+                    ui.weak(strings::format(key!("junction-orient"), &[&editor.turn()]));
                 }
             });
             ui.horizontal(|ui| {

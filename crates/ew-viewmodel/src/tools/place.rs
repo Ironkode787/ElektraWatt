@@ -195,6 +195,17 @@ fn area2(poly: &[(i64, i64)]) -> i128 {
     s.abs()
 }
 
+/// What orientation `o` does to a symbol or a bevel, in words: "Turned 90°", "Mirrored", "Mirrored, turned 90°"; an
+/// upright one is "Turned 0°".
+pub(super) fn turn_words(o: u8) -> String {
+    let (mirrored, degrees) = orient_turn(o);
+    match (mirrored, degrees) {
+        (false, d) => strings::format(key!("place-turned"), &[&d.to_string()]),
+        (true, 0) => strings::text(key!("place-mirrored")).to_owned(),
+        (true, d) => strings::format(key!("place-mirrored-turned"), &[&d.to_string()]),
+    }
+}
+
 /// The next designation after `d` when it is decimal digits (`9` → `10`), else `None`.
 pub fn next_designation(d: &str) -> Option<String> {
     if d.is_empty() || !d.bytes().all(|b| b.is_ascii_digit()) {
@@ -683,13 +694,9 @@ impl PlaceTool {
     /// `target` after the turn R and M gave the ghost, which stands apart from the sentence ("Turned 90° · …"); an
     /// upright ghost's target alone. V gives the next turn or mirroring too; "Variant" names the part's variant only.
     fn with_turn(&self, target: &str) -> String {
-        let (mirrored, degrees) = orient_turn(self.orient);
-        let turned = (degrees != 0).then(|| degrees.to_string());
-        match (mirrored, turned) {
-            (false, None) => target.to_owned(),
-            (false, Some(d)) => strings::format(key!("place-turned"), &[&d, target]),
-            (true, None) => strings::format(key!("place-mirrored"), &[target]),
-            (true, Some(d)) => strings::format(key!("place-mirrored-turned"), &[&d, target]),
+        match self.orient {
+            0 => target.to_owned(),
+            o => format!("{} \u{b7} {target}", turn_words(o)),
         }
     }
 

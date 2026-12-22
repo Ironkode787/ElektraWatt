@@ -10,6 +10,7 @@ use crate::support;
 
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 use ew_ui::app::App;
 use ew_viewmodel::ew_api::output::TableEnd;
 use serde_json::json;
@@ -154,6 +155,35 @@ fn the_junction_editor_popup_reorders_with_alt_down_and_closes_with_escape() {
     press(&mut h, Key::Escape);
     assert!(h.state().shell().junction_editor().is_none());
     assert_eq!(h.state().shell().selection().items.len(), 1);
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// The way a bevel points reads as a turn, as the ghost of a symbol says it, not as a letter; R turns it on.
+#[test]
+fn the_junction_editor_says_a_bevels_turn_as_a_turn() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "102");
+    let j = h.state().shell().canvas().unwrap().page().tables.junctions[0].clone();
+    dispatch(&mut h, "select.set", json!({"ids": [j.id.to_string()]}));
+    dispatch(&mut h, "junction.open", json!({}));
+    for (orient, turn) in [
+        (0, "Turned 0° (R)"),
+        (3, "Turned 270° (R)"),
+        (4, "Mirrored (R)"),
+        (5, "Mirrored, turned 90° (R)"),
+    ] {
+        dispatch(
+            &mut h,
+            "junction.style",
+            json!({"style": "bevel", "orient": orient}),
+        );
+        settle(&mut h);
+        settle(&mut h);
+        assert!(h.query_by_label(turn).is_some(), "{turn}");
+    }
+    press(&mut h, Key::R);
+    settle(&mut h);
+    assert!(h.query_by_label("Mirrored, turned 180° (R)").is_some());
     h.state_mut().shell_mut().shutdown();
 }
 

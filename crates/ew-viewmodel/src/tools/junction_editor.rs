@@ -145,6 +145,11 @@ impl JunctionEditor {
         Some(seq)
     }
 
+    /// The way the bevel points as the turn R gives it, in the words of a symbol's ghost ("Turned 90°").
+    pub fn turn(&self) -> String {
+        super::place::turn_words(self.bevel_orient)
+    }
+
     /// The labels of the members, in wiring order.
     pub fn sequence_labels(&self) -> Vec<String> {
         self.members.iter().map(|m| m.label.clone()).collect()
