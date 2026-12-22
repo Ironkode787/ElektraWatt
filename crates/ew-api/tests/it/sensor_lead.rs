@@ -434,7 +434,10 @@ fn a_lead_without_a_part_comes_with_its_sensor() {
     let named = |list: &str| lines(&s, list, words);
     let overview = named("cable_overview_diagrams");
     assert_eq!(overview.len(), 2, "{overview:?}");
-    assert!(overview[1].starts_with(&format!("heading,{name} {words},")), "{overview:?}");
+    assert!(
+        overview[1].starts_with(&format!("heading,{name} {words},")),
+        "{overview:?}"
+    );
     assert_eq!(named("device_list").len(), 1);
     let structure = named("structure_overview");
     assert_eq!(structure.len(), 1, "{structure:?}");
@@ -821,7 +824,11 @@ fn a_cable_marked_in_two_places_names_every_core_on_its_page() {
     let printed = |s: &Session| -> Vec<String> {
         let mut t: Vec<String> = page_texts(s, "103", &Layer::ALL)
             .into_iter()
-            .filter(|t| ["BN", "BK", "GY", "GNYE", "SHIELD", "4G2.5"].iter().any(|w| t.contains(w)))
+            .filter(|t| {
+                ["BN", "BK", "GY", "GNYE", "SHIELD", "4G2.5"]
+                    .iter()
+                    .any(|w| t.contains(w))
+            })
             .collect();
         t.sort();
         t
