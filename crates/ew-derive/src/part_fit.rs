@@ -9,7 +9,10 @@
 use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_model::EndpointKey;
-use ew_schema::{Connection, Csa, Device, Enclosure, LibRef, MountingSurface, Part, PartKind, SurfaceKind};
+use ew_schema::{
+    Connection, Csa, Device, Enclosure, FnRole, Function, LibRef, MountingSurface, Part, PartKind,
+    SurfaceKind,
+};
 use ew_units::Dec3;
 
 use crate::Q;
@@ -48,7 +51,8 @@ pub enum Misfit {
 /// function (`function_fits` false), a pin the device has wired that the part's pattern lacks (designations compared
 /// natural-normalised), a clamp of the pattern with a cross-section range that a wire on it lies outside of (its
 /// effective cross-section, doc 08 §4). A part without a CP pattern has its pins from its functions and is not judged
-/// by pins; a clamp without a range takes any wire.
+/// by pins; a clamp without a range takes any wire. A function whose pins no pattern describes is not judged
+/// ([`beside_the_pattern`]).
 pub fn part_fit(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -> Option<Misfit> {
     fit_report(q, device, part, function_fits).0
 }
@@ -83,6 +87,17 @@ pub fn kind_misfit(q: &Q, device: Id<Device>, part: &Part) -> Option<ew_l10n::Te
     })
 }
 
+/// Whether the CPs of function `f` stand in no part's CP pattern: a bus port's, which the part's bus section describes
+/// (a station's DP port with its pins A and B), and those of the supply drawn with a valve terminal, which are the
+/// supply plate's (its ports 1, 3 and 5; doc 11 §3.2).
+fn beside_the_pattern(q: &Q, f: Id<Function>) -> bool {
+    let Some(f) = q.functions().get(f) else {
+        return false;
+    };
+    f.bus_port.is_some()
+        || f.role != FnRole::Main && (q.fndefs().get(f.def)).is_some_and(|d| crate::is_supply_def(&d.item))
+}
+
 /// [`part_fit`], and whether a clamp the device has wired has no cross-section range in the part (doc 07 §4.3: such a
 /// clamp takes any wire, and the offer says that its clamp sizes are not given).
 pub fn fit_report(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -> (Option<Misfit>, bool) {
@@ -104,7 +119,9 @@ pub fn fit_report(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -
     }
     let mut no_size = false;
     let partition = q.get::<PotentialPartition>(());
-    let mut functions: Vec<_> = q.idx().functions_of_device(device).collect();
+    let mut functions: Vec<_> = (q.idx().functions_of_device(device))
+        .filter(|f| !beside_the_pattern(q, *f))
+        .collect();
     functions.sort();
     for f in functions {
         let cps = q.get::<FunctionCps>(f);

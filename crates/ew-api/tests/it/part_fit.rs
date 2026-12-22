@@ -141,3 +141,51 @@ fn an_offer_for_several_devices_is_judged_on_each() {
         "a contactor fits neither"
     );
 }
+
+/// The part a device uses stands there: over every device of the sample, none of its wired pins or ports is said to be
+/// missing from its own part. A valve terminal's supply ports 1, 3 and 5 stand on the supply plate drawn with it (doc 11
+/// §3.2) and a station's bus pins A and B on its bus port, which no part's pins describe: they are no pins it lacks.
+#[test]
+fn the_part_in_use_fits_its_own_device() {
+    let s = common::sample();
+    let q = s.query();
+    let misfits: Vec<String> = (q.devices().iter())
+        .filter_map(|(id, _)| Some((id, ew_derive::main_part(&q, id)?)))
+        .filter_map(|(id, part)| {
+            let m = part_fit(&q, id, &part.item, true)?;
+            Some(s.misfit_text(id.as_uuid(), &m).english())
+        })
+        .collect();
+    assert!(misfits.is_empty(), "{misfits:#?}");
+}
+
+/// Choosing the part a device uses again changes nothing, so the plan names no other drawing: over every part of the
+/// sample, on the first device that uses it. A valve terminal is drawn as its positions whichever terminal part it
+/// uses (doc 11 §3.2), never with a symbol to place again.
+#[test]
+fn choosing_the_part_in_use_names_no_other_drawing() {
+    use ew_api::{AssignMode, PartPick, PartTarget};
+    let s = common::sample();
+    let q = s.query();
+    let mut first = std::collections::BTreeMap::new();
+    for (id, d) in q.devices().iter() {
+        if let Some(used) = d.parts.iter().find(|u| u.added.is_none()) {
+            first.entry(used.part.copy).or_insert(id);
+        }
+    }
+    let mut said = Vec::new();
+    for (copy, device) in first {
+        let target = PartTarget::Devices {
+            devices: vec![device.as_uuid()],
+            mode: AssignMode::Replace {
+                from: copy.as_uuid(),
+                added: None,
+            },
+        };
+        let plan = s.replace_plan(&target, &PartPick::Held(copy.as_uuid()), false, &Default::default());
+        if let Some(d) = plan.and_then(|p| p.drawn) {
+            said.push(format!("{device}: {} / {}", d.now.english(), d.then.english()));
+        }
+    }
+    assert!(said.is_empty(), "{said:#?}");
+}

@@ -560,8 +560,9 @@ impl Session {
     /// What `device` is drawn as before (`q`) and after a change of its part (`after`), where it differs: the symbol its
     /// main function is drawn with, by its name as Parts shows it ([`crate::part_pieces::symbol_words`]), as the pages
     /// draw it after the change, else, where the pages still draw it as before, the symbol its new part is drawn with
-    /// ([`Session::drawn_with`]); `None` where both draw it alike. A function no named symbol draws is named by its
-    /// definition in words.
+    /// ([`Session::drawn_with`]); `None` where both draw it alike, and for a valve terminal drawn as its positions,
+    /// which its box draws whichever terminal part it uses (doc 11 §3.2). A function no named symbol draws is named by
+    /// its definition in words.
     pub(crate) fn drawn_change(
         &self,
         q: &ew_derive::Q,
@@ -605,6 +606,9 @@ impl Session {
                 then,
                 anew: true,
             });
+        }
+        if !ew_derive::terminal_parts(after, device).is_empty() {
+            return None;
         }
         let part = ew_derive::main_part(after, device)?;
         let then = self.drawn_with(after, &part.item)?;
