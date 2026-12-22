@@ -1506,6 +1506,50 @@ fn a_deleted_part_gives_its_cells_and_its_frame_to_the_part_before() {
     }
 }
 
+/// Rules 5 and 9 where they meet: a part goes while two tubes run to its first valve through pairs, one with a typed
+/// length. Its box alone: the valves and the tubes stay as they are. With its page: the valves stand in their cells on
+/// 201, each tube is its half left there, and the lost length is said once. Undone, the parts and the tubes are back.
+#[test]
+fn a_deleted_part_is_redrawn_and_its_tubes_say_what_they_lose() {
+    for with_page in [false, true] {
+        let mut c = Cut::new(2320);
+        let length = json!({"lines": [c.lines[0]], "length": 400_000_000});
+        run(&mut c.s, "fluid.length.set", length).expect("400 mm");
+        c.cut_at(8);
+        let (t, [_, p202]) = (c.terminal, c.pages);
+        let whole = (tubes(&c.s), parts(&c.s, t));
+        let r = if with_page {
+            run(
+                &mut c.s,
+                "page.delete",
+                json!({"pages": [p202.to_string()]}),
+            )
+        } else {
+            let part = (ew_derive::terminal_parts(&c.s.query(), Id::from_uuid(t)).into_iter())
+                .find(|p| p.page.as_uuid() == p202)
+                .expect("the part on 202");
+            let target = json!({"kind": "representation", "id": part.rep.to_string()});
+            run(&mut c.s, "edit.delete", json!({"targets": [target]}))
+        };
+        let said = notices(&r.expect("the part goes"));
+        let off = said.iter().filter(|n| n.contains("0.4 m, holds no longer"));
+        assert_eq!(off.count(), usize::from(with_page), "{said:?}");
+        let (frame, cells) = frame_and_cells(&c.s, t, "201");
+        assert_eq!(frame, cells, "with its page: {with_page}");
+        let on = if with_page { "201" } else { "202" };
+        for p in 8..=12 {
+            assert_eq!(drawn_on(&c.s, valve_at(&c.s, t, p).0), [on], "position {p}");
+        }
+        if with_page {
+            assert_eq!(tubes(&c.s), [(None, 0, 1), (None, 0, 1)]);
+        } else {
+            assert_eq!(tubes(&c.s), whole.0);
+        }
+        c.s.undo(&ew_api::Origin::Gui).expect("undone");
+        assert_eq!((tubes(&c.s), parts(&c.s, t)), whole);
+    }
+}
+
 /// Rule 13 and the fault of the base, on a terminal drawn in parts: his own 5/3 valve put on position 3 of the first of
 /// VT-32's four full parts through the positions table stands in its cell, which widens the part past the drawing
 /// area of 201. The table refuses nothing; EW-FL-021 names the part's positions and how many fit, and Continue the
