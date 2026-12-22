@@ -513,6 +513,10 @@ fn propose_fittings_sets_every_open_end_in_one_step() {
         card.sentence,
         "Every tube end has its fitting, or its port takes the tube itself."
     );
+    // Nothing to apply, so nothing to cancel.
+    let spec = ew_viewmodel::dialogs::spec(s.dialog().expect("the preview"), &s);
+    assert_eq!(spec.primary.label, "Close");
+    assert!(spec.secondary.is_empty());
     assert!(matches!(
         s.dispatch("fluid.propose_fittings", &json!({"apply": true})),
         Outcome::Refused { .. }

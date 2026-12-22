@@ -8,7 +8,7 @@ use serde_json::json;
 
 use super::State;
 use crate::describe::user;
-use crate::dialogs::{DialogAnswer, DialogButton, DialogSpec, cancel, small};
+use crate::dialogs::{DialogAnswer, DialogButton, DialogSpec, cancel, close, small};
 use crate::key;
 use crate::shell::whole::Area;
 use crate::strings;
@@ -85,7 +85,7 @@ impl Area<State> {
             FluidDialog::ProposeFittings(card) => {
                 let title = strings::text(key!("propose-fittings-title")).to_owned();
                 if card.proposal.groups.is_empty() {
-                    return small(title, vec![card.sentence.clone()], cancel());
+                    return small(title, vec![card.sentence.clone()], close());
                 }
                 DialogSpec {
                     secondary: vec![cancel()],
