@@ -245,7 +245,8 @@ fn field_fx(wires: &[(u128, Value)]) -> Fx {
     }
     fx.push(json!({"$k": "layout_space", "id": us(0x910), "location": us(CAB)}));
     fx.strip(STRIP, 1).with("structure", json!({"location": us(CAB)}));
-    fx.device(SENSOR, "B", Some(1)).with("structure", json!({"location": us(FLD)}));
+    fx.device(SENSOR, "B", Some(1))
+        .with("structure", json!({"location": us(FLD)}));
     for (i, (page, extra)) in (1..).zip(wires) {
         let at = [20_000_000 * i as i64, 40_000_000];
         fx.drawn_terminal(STRIP + i, STRIP, &i.to_string(), 0x1000 + i, *page, at);
@@ -275,10 +276,19 @@ fn core034_names_the_field_wires_of_a_pair_across_pages_once() {
     assert_eq!(f.len(), 1, "{f:#?}");
     assert_eq!(f[0].subject_english(), "-1X1 → +FLD-2B1");
     let said = f[0].message();
-    assert!(said.starts_with("the wires from -1X1 to +FLD-2B1 are in no cable: "), "{said}");
-    assert!(said.contains(" and ") && said.ends_with("; make them the cores of one"), "{said}");
+    assert!(
+        said.starts_with("the wires from -1X1 to +FLD-2B1 are in no cable: "),
+        "{said}"
+    );
+    assert!(
+        said.contains(" and ") && said.ends_with("; make them the cores of one"),
+        "{said}"
+    );
     let nl = &dutch(&m, "EW-CORE-034")[0];
-    assert!(nl.starts_with("de draden van -1X1 naar +FLD-2B1 zitten in geen kabel: "), "{nl}");
+    assert!(
+        nl.starts_with("de draden van -1X1 naar +FLD-2B1 zitten in geen kabel: "),
+        "{nl}"
+    );
     assert!(nl.ends_with("; maak er de aders van een kabel van"), "{nl}");
     assert_eq!(f[0].severity, Severity::Warning);
     assert_eq!(f[0].page, Some(uid(P1).cast()));
@@ -288,7 +298,11 @@ fn core034_names_the_field_wires_of_a_pair_across_pages_once() {
         .chain([0x2001, 0x2002, 0x2003].map(|c| (Kind::Connection, uid(c))))
         .collect();
     about.sort();
-    assert_eq!(targets(&f[0]), about, "the terminals at the wires, not the whole strip");
+    assert_eq!(
+        targets(&f[0]),
+        about,
+        "the terminals at the wires, not the whole strip"
+    );
     let mut wires = fixed_wires(&f[0]);
     wires.sort();
     assert_eq!(wires, [us(0x2001), us(0x2002), us(0x2003)]);
@@ -310,7 +324,10 @@ fn core034_leaves_cores_and_the_wires_of_one_cabinet_alone() {
     conductor(&mut fx, 0x6001, 0x6000, "1", &json!({}));
     let f = findings_of(&fx.build(), "EW-CORE-034");
     assert_eq!(f.len(), 1, "{f:#?}");
-    assert!(f[0].message().starts_with("the wire from -1X1 to +FLD-1B1 is in no cable: "));
+    assert!(
+        f[0].message()
+            .starts_with("the wire from -1X1 to +FLD-1B1 is in no cable: ")
+    );
     assert!(f[0].message().ends_with("; make it a core of one"));
     assert_eq!(fixed_wires(&f[0]), [us(0x2002)]);
     for place in [json!({"location": us(CAB)}), json!({})] {
@@ -321,7 +338,10 @@ fn core034_leaves_cores_and_the_wires_of_one_cabinet_alone() {
     let mut fx = field_fx(&[(P1, none()), (P1, none())]);
     fx.rec_mut(&us(0x910))["location"] = json!(us(FLD));
     fx.rec_mut(&us(SENSOR))["structure"] = json!({"location": us(CAB)});
-    assert!(findings_of(&fx.build(), "EW-CORE-034").is_empty(), "both outside the cabinet laid out");
+    assert!(
+        findings_of(&fx.build(), "EW-CORE-034").is_empty(),
+        "both outside the cabinet laid out"
+    );
 }
 
 /// A pair joined by one protective conductor alone is not named; with another wire beside it both are.
@@ -329,7 +349,11 @@ fn core034_leaves_cores_and_the_wires_of_one_cabinet_alone() {
 fn core034_leaves_a_protective_conductor_on_its_own_alone() {
     let earth = |fx: &mut Fx| fx.def(0x5001, cp(0x1001), &json!({"ptype": "pe"}));
     let mut fx = field_fx(&[(P1, none())]);
-    assert_eq!(findings_of(&fx.build(), "EW-CORE-034").len(), 1, "a wire of another potential");
+    assert_eq!(
+        findings_of(&fx.build(), "EW-CORE-034").len(),
+        1,
+        "a wire of another potential"
+    );
     earth(&mut fx);
     assert!(findings_of(&fx.build(), "EW-CORE-034").is_empty());
     let mut fx = field_fx(&[(P1, none()), (P2, none())]);

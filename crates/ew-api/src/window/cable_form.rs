@@ -249,8 +249,10 @@ impl Session {
     /// The lead the wires `wires` are (module documentation): the one device, no terminal, at which every one of them
     /// ends, each at its own pin named by a colour. `None` without a wire, and where two devices are one.
     fn lead_of(&self, wires: &[Uuid]) -> Option<Lead> {
+        /// A pin's index, the wire at it, its name and the colour it names.
+        type Pin = (u16, Uuid, String, ColourSpec);
         let q = self.query();
-        let mut at: BTreeMap<Id<Device>, Vec<(u16, Uuid, String, ColourSpec)>> = BTreeMap::new();
+        let mut at: BTreeMap<Id<Device>, Vec<Pin>> = BTreeMap::new();
         for w in wires {
             let c = q.connections().get(Id::<Connection>::from_uuid(*w))?;
             for end in [&c.a, &c.b] {

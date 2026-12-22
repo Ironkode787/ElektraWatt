@@ -796,8 +796,11 @@ pub struct CableMark {
     pub kind: String,
     /// Each live connection with its core's designation (`BN`, `1`, `GNYE`; empty for a bus line and in a further
     /// mark), in list order.
-    pub cores: Vec<(Id<Connection>, String)>,
+    pub cores: CrossedCores,
 }
+
+/// The connections a cable mark crosses, each with its core's name.
+pub type CrossedCores = Vec<(Id<Connection>, String)>;
 
 /// The size of `cable` in writing: its cores (shields left out) as [`cores_text`](crate::cores_text) words them
 /// (`3G1.5`, `2X AWG20`, `5G` for mixed or unknown cross-sections); empty for a cable without cores.
@@ -818,7 +821,7 @@ pub fn cable_size_text(q: &Q, cable: Id<Device>) -> String {
 /// The cable whose mark a wire-marker item is, with what it crosses ([`CableMark::cores`], each core named): `None` for
 /// another item, a marker without live connections, or one that lists a connection which is neither a core nor a bus line
 /// of the same cable as the others. A bus line is listed with no core name: the cable carries the whole line.
-fn marked_cable(q: &Q, item: &PageItem) -> Option<(Id<Device>, Vec<(Id<Connection>, String)>)> {
+fn marked_cable(q: &Q, item: &PageItem) -> Option<(Id<Device>, CrossedCores)> {
     item.kind.wire_marker()?;
     let conductors = q.conductors();
     let mut cable: Option<Id<Device>> = None;

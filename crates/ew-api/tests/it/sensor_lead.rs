@@ -5,8 +5,8 @@
 //! reading `pre_assembled` through every list, check, form and drawing. On the sample's two wired sensors, given a
 //! part of one's own, their wires taken out of any cable first.
 
-use ew_api::output::{RowExport, row_export};
 use ew_api::Session;
+use ew_api::output::{RowExport, row_export};
 use ew_derive::{EndTreatment, MarkerText, Q, TreatedBy, WireRecordSet};
 use ew_ids::Id;
 use ew_schema::{Connection, ConnectionKind, Device, Endpoint, Function};
@@ -74,9 +74,7 @@ fn wires(s: &Session, sensor: Id<Device>) -> Vec<Id<Connection>> {
 /// The wires of `sensor` made the cores BN, BK and BU of a new cable of `length` nanometres; the cable.
 fn cable_of(s: &mut Session, sensor: Id<Device>, length: i64) -> Id<Device> {
     let cores: Vec<Value> = (["BN", "BK", "BU"].into_iter().zip(wires(s, sensor)))
-        .map(|(c, w)| {
-            json!({"core": c, "colour": [c], "csa": "0.25", "wires": [w.to_string()]})
-        })
+        .map(|(c, w)| json!({"core": c, "colour": [c], "csa": "0.25", "wires": [w.to_string()]}))
         .collect();
     let r = run_cmd(
         s,
@@ -126,7 +124,10 @@ fn ends(q: &Q, cable: Id<Device>, device: Id<Device>) -> Vec<(bool, EndTreatment
         .flat_map(|r| {
             (0..2).map(|i| {
                 let e = &r.ends[i];
-                let at = q.functions().get(r.wire.ends[i].cp.function).and_then(|f| f.device);
+                let at = q
+                    .functions()
+                    .get(r.wire.ends[i].cp.function)
+                    .and_then(|f| f.device);
                 (
                     at == Some(device),
                     e.treatment,
@@ -153,7 +154,11 @@ fn a_ticked_lead_is_not_cut_and_its_end_at_the_sensor_is_the_makers() {
     let name = tag(&s, cable);
     let reel = |s: &Session| {
         assert_eq!(ew_derive::lead_device(&s.query(), cable), None);
-        assert_eq!(lines(s, "cut_list", &name).len(), 1, "a cable from the reel is cut");
+        assert_eq!(
+            lines(s, "cut_list", &name).len(),
+            1,
+            "a cable from the reel is cut"
+        );
         let all = ends(&s.query(), cable, b1);
         assert_eq!(all.len(), 6);
         assert!(
@@ -167,7 +172,10 @@ fn a_ticked_lead_is_not_cut_and_its_end_at_the_sensor_is_the_makers() {
         assert_eq!(lines(s, "cut_list", &name), Vec::<String>::new());
         for (at_sensor, treatment, by, marked) in ends(&s.query(), cable, b1) {
             if at_sensor {
-                assert_eq!((treatment, by, marked), (EndTreatment::External, TreatedBy::Maker, false));
+                assert_eq!(
+                    (treatment, by, marked),
+                    (EndTreatment::External, TreatedBy::Maker, false)
+                );
             } else {
                 assert!(matches!(treatment, EndTreatment::Ferrule { .. }), "{treatment:?}");
                 assert!(marked, "the shop marks the end at the strip");
@@ -227,7 +235,9 @@ fn lead_straight_to_a_card(base: Session) {
     let (mut s, [b1, _]) = sample_with(base, |_| {});
     let q = s.query();
     let f = ew_derive::electrical_function(&q, b1).expect("an electrical function");
-    let pins: Vec<u16> = (q.get::<ew_derive::FunctionCps>(f).iter()).map(|c| c.idx).collect();
+    let pins: Vec<u16> = (q.get::<ew_derive::FunctionCps>(f).iter())
+        .map(|c| c.idx)
+        .collect();
     let page = q
         .connections()
         .get(wires(&s, b1)[0])
@@ -235,17 +245,23 @@ fn lead_straight_to_a_card(base: Session) {
         .expect("drawn on a page");
     let inputs: Vec<(Id<Function>, u16)> = ew_derive::free_inputs(&q, None)
         .into_iter()
-        .filter_map(|i| match q.table::<ew_schema::Channel>().get(i.channel)?.binding.clone()? {
-            Endpoint::Cp(f, idx) => Some((f, idx)),
-            _ => None,
-        })
+        .filter_map(
+            |i| match q.table::<ew_schema::Channel>().get(i.channel)?.binding.clone()? {
+                Endpoint::Cp(f, idx) => Some((f, idx)),
+                _ => None,
+            },
+        )
         .filter(|(f, idx)| ew_derive::cp_rep(&q, *f, *idx).is_some())
         .take(3)
         .collect();
     let cards: std::collections::BTreeSet<_> = (inputs.iter())
         .map(|(f, _)| q.functions().get(*f).and_then(|f| f.device))
         .collect();
-    assert_eq!((pins.len(), inputs.len(), cards.len()), (3, 3, 1), "three inputs of one card");
+    assert_eq!(
+        (pins.len(), inputs.len(), cards.len()),
+        (3, 3, 1),
+        "three inputs of one card"
+    );
     drop(q);
     let old: Vec<Value> = (wires(&s, b1).iter())
         .map(|w| json!({"kind": "connection", "id": w.to_string()}))
@@ -292,11 +308,18 @@ fn no_gland_is_asked_for_a_lead_unless_one_is_chosen() {
     let cable = cable_of(&mut s, b1, 2_000_000_000);
     let name = tag(&s, cable);
     let bottom = surface(&s, ew_schema::SurfaceKind::Bottom);
-    assert_eq!(findings(&s, "EW-LAY-018", &name).len(), 1, "a cable from the reel");
+    assert_eq!(
+        findings(&s, "EW-LAY-018", &name).len(),
+        1,
+        "a cable from the reel"
+    );
     set(&mut s, cable, "cable.pre_assembled", json!(true));
     assert_eq!(findings(&s, "EW-LAY-018", &name), Vec::<String>::new());
     let diag = s.gland_diagnostics(bottom);
-    assert_eq!((diag.pre_assembled, diag.no_diameter), (vec![cable.as_uuid()], Vec::new()));
+    assert_eq!(
+        (diag.pre_assembled, diag.no_diameter),
+        (vec![cable.as_uuid()], Vec::new())
+    );
     assert_eq!(diag.cabinet, "+CAB");
     let why = s.cable_no_gland_why(cable.as_uuid()).expect("why it has none");
     assert_eq!(
@@ -353,7 +376,8 @@ fn connecting_cable(s: &mut Session) -> (Id<ew_schema::Part>, impl FnOnce(&mut V
     let cable = cable_part(s);
     let q = s.query();
     let copy = q.parts().get(cable).expect("held");
-    let part = json!({"library": copy.library_id.to_string(), "item": copy.item_id.to_string(), "version_req": "*"});
+    let part =
+        json!({"library": copy.library_id.to_string(), "item": copy.item_id.to_string(), "version_req": "*"});
     (cable, move |p| {
         p["accessories"] = json!([{"part": part, "qty": "1", "per": "unit"}]);
     })
@@ -363,7 +387,12 @@ fn connecting_cable(s: &mut Session) -> (Id<ew_schema::Part>, impl FnOnce(&mut V
 fn pieces(s: &Session, devices: &[Id<Device>], number: &str) -> i64 {
     let q = s.query();
     (devices.iter())
-        .flat_map(|d| q.get::<ew_derive::DevicePartLines>(*d).iter().cloned().collect::<Vec<_>>())
+        .flat_map(|d| {
+            q.get::<ew_derive::DevicePartLines>(*d)
+                .iter()
+                .cloned()
+                .collect::<Vec<_>>()
+        })
         .filter(|l| l.part_number(&q).as_deref() == Some(number))
         .map(|l| l.qty.to_string().parse::<i64>().expect("whole pieces"))
         .sum()
@@ -436,7 +465,12 @@ fn a_connecting_cable_is_counted_once_and_named_on_the_way_to_the_input() {
     let b3 = device(&s, "-201B3");
     let own = {
         let q = s.query();
-        q.devices().get(b1).and_then(|d| d.own_part()).expect("a part").part.copy
+        q.devices()
+            .get(b1)
+            .and_then(|d| d.own_part())
+            .expect("a part")
+            .part
+            .copy
     };
     assert_eq!(through(&s, b3), ["plugged into -201K1", "ingestoken in -201K1"]);
     run_cmd(
@@ -453,7 +487,10 @@ fn a_connecting_cable_is_counted_once_and_named_on_the_way_to_the_input() {
         ]
     );
     let [strip, _] = through(&s, b1);
-    let strip = strip.strip_prefix("through ").expect("through its strip").to_owned();
+    let strip = strip
+        .strip_prefix("through ")
+        .expect("through its strip")
+        .to_owned();
     let lead = lead_of(&mut s, b1);
     let name = tag(&s, lead);
     assert_eq!(
@@ -464,13 +501,19 @@ fn a_connecting_cable_is_counted_once_and_named_on_the_way_to_the_input() {
         ]
     );
     // The lead without a part is the accessory: ordered with the sensor.
-    assert_eq!((pieces(&s, &[b1], "OWN-CBL-M8"), pieces(&s, &[lead], "OWN-CBL-M8")), (1, 0));
+    assert_eq!(
+        (pieces(&s, &[b1], "OWN-CBL-M8"), pieces(&s, &[lead], "OWN-CBL-M8")),
+        (1, 0)
+    );
     run_cmd(
         &mut s,
         "part.assign",
         json!({"devices": [lead.to_string()], "part": cable.to_string(), "mode": "replace"}),
     );
-    assert_eq!((pieces(&s, &[b1], "OWN-CBL-M8"), pieces(&s, &[lead], "OWN-CBL-M8")), (0, 1));
+    assert_eq!(
+        (pieces(&s, &[b1], "OWN-CBL-M8"), pieces(&s, &[lead], "OWN-CBL-M8")),
+        (0, 1)
+    );
     // The other sensor has no cable of the project, so its accessory still counts; a cable from the reel changes none.
     assert_eq!(pieces(&s, &[b2], "OWN-CBL-M8"), 1);
     set(&mut s, lead, "cable.pre_assembled", json!(false));
@@ -532,7 +575,10 @@ fn the_cable_form_knows_a_sensors_lead_and_the_next_one_is_apply_alone() {
     let [bn, bk, bu]: [ew_ids::Uuid; 3] = uuids(&wires(&s, b1)).try_into().unwrap();
     let mixed = [bu, bn, bk];
     let form = s.cable_form(&mixed);
-    assert_eq!((form.cable, form.pre_assembled, form.length.as_str()), (None, true, ""));
+    assert_eq!(
+        (form.cable, form.pre_assembled, form.length.as_str()),
+        (None, true, "")
+    );
     assert!(form.type_text.starts_with("3X"), "{}", form.type_text);
     let named = |s: &Session, t: &str| {
         let (cores, _) = s.cable_type(None, &mixed, t).expect(t);
@@ -550,7 +596,10 @@ fn the_cable_form_knows_a_sensors_lead_and_the_next_one_is_apply_alone() {
     let q = s.query();
     let held = q.devices().get(first).unwrap().aspects.cable.clone().unwrap();
     assert!(held.pre_assembled);
-    assert_eq!(held.length, ew_schema::LengthSource::Manual(ew_units::Nm(2_000_000_000)));
+    assert_eq!(
+        held.length,
+        ew_schema::LengthSource::Manual(ew_units::Nm(2_000_000_000))
+    );
     drop(q);
     assert_eq!(
         s.cable_wires(first.as_uuid()),
@@ -565,11 +614,17 @@ fn the_cable_form_knows_a_sensors_lead_and_the_next_one_is_apply_alone() {
     let second = apply_form(&mut s, &next, None);
     assert_eq!(ew_derive::lead_device(&s.query(), second), Some(b2));
     let name = tag(&s, second);
-    let said: Vec<String> = ["EW-CORE-033", "EW-CORE-034", "EW-CORE-041", "EW-LAY-018", "EW-POT-005"]
-        .iter()
-        .flat_map(|r| findings(&s, r, ""))
-        .filter(|t| t.contains(&name) || t.contains("-201B2"))
-        .collect();
+    let said: Vec<String> = [
+        "EW-CORE-033",
+        "EW-CORE-034",
+        "EW-CORE-041",
+        "EW-LAY-018",
+        "EW-POT-005",
+    ]
+    .iter()
+    .flat_map(|r| findings(&s, r, ""))
+    .filter(|t| t.contains(&name) || t.contains("-201B2"))
+    .collect();
     assert_eq!(said, Vec::<String>::new());
     // Undone, the whole Apply goes; a lead whose length is its part's proposes those words.
     s.undo(&ew_api::Origin::Gui).expect("undo");
@@ -601,7 +656,8 @@ fn the_loose_wires_of_a_sensor_are_named_until_they_are_its_lead() {
         ["en-GB", "nl-NL"].map(|l| ew_checks::messages::fix_label(&fix, l)),
         ["Make a cable of them…", "Maak er een kabel van…"]
     );
-    let mut named: Vec<ew_ids::Uuid> = serde_json::from_value(fix.params["wires"].clone()).expect("the wires");
+    let mut named: Vec<ew_ids::Uuid> =
+        serde_json::from_value(fix.params["wires"].clone()).expect("the wires");
     named.sort();
     let mut own = uuids(&wires(&s, b1));
     own.sort();
@@ -624,7 +680,10 @@ fn a_lead_is_proposed_the_connecting_cable_of_its_part_and_other_wires_nothing()
     let (mut s, [b1, _]) = sample_with(s, accessory);
     let own = uuids(&wires(&s, b1));
     let form = s.cable_form(&own);
-    assert_eq!((form.type_text.as_str(), form.pre_assembled), ("OWN-CBL-M8", true));
+    assert_eq!(
+        (form.type_text.as_str(), form.pre_assembled),
+        ("OWN-CBL-M8", true)
+    );
     assert_eq!(
         form.rows.iter().map(|r| r.1.as_str()).collect::<Vec<_>>(),
         ["BN", "BK", "BU"]
@@ -653,14 +712,7 @@ fn a_lead_is_proposed_the_connecting_cable_of_its_part_and_other_wires_nothing()
             .expect("applies");
         assert!(unchanged.is_none());
         let other = s
-            .cable_apply(
-                form.cable,
-                None,
-                &form.type_text,
-                &form.rows,
-                None,
-                Some(!tick),
-            )
+            .cable_apply(form.cable, None, &form.type_text, &form.rows, None, Some(!tick))
             .expect("applies")
             .expect("the tick alone");
         assert_eq!(
@@ -679,7 +731,12 @@ fn a_further_mark_prints_the_tag_alone() {
     let [bn, bk, bu]: [Id<Connection>; 3] = wires(&s, b1).try_into().unwrap();
     let cable = lead_of(&mut s, b1);
     let name = tag(&s, cable);
-    let page = s.query().connections().get(bn).and_then(|c| c.page).expect("a page");
+    let page = s
+        .query()
+        .connections()
+        .get(bn)
+        .and_then(|c| c.page)
+        .expect("a page");
     let marks = |s: &Session| -> Vec<(ew_ids::Uuid, ew_derive::CableMark)> {
         ew_api::output::page_items(&s.query(), page, true)
             .into_iter()
@@ -697,11 +754,19 @@ fn a_further_mark_prints_the_tag_alone() {
     assert_eq!(crossed, lead, "each core once: {all:?}");
     // The further mark as a person deletes and draws marks: the lead's mark split in two.
     for (id, _) in &all {
-        run_cmd(&mut s, "edit.delete", json!({"targets": [{"kind": "page_item", "id": id.to_string()}]}));
+        run_cmd(
+            &mut s,
+            "edit.delete",
+            json!({"targets": [{"kind": "page_item", "id": id.to_string()}]}),
+        );
     }
     let at = |s: &Session, w: Id<Connection>| {
         let r = s.query().connections().get(w).unwrap().route.clone();
-        let (a, b) = r.windows(2).map(|p| (p[0], p[1])).find(|(a, b)| a.x == b.x).expect("upright");
+        let (a, b) = r
+            .windows(2)
+            .map(|p| (p[0], p[1]))
+            .find(|(a, b)| a.x == b.x)
+            .expect("upright");
         json!([a.x.0, (a.y.0 + b.y.0) / 2])
     };
     for group in [vec![bk], vec![bn, bu]] {
@@ -723,6 +788,10 @@ fn a_further_mark_prints_the_tag_alone() {
         ]
     );
     let first = marks(&s)[1].0;
-    run_cmd(&mut s, "edit.delete", json!({"targets": [{"kind": "page_item", "id": first.to_string()}]}));
+    run_cmd(
+        &mut s,
+        "edit.delete",
+        json!({"targets": [{"kind": "page_item", "id": first.to_string()}]}),
+    );
     assert_eq!(printed(&s), [("3X0.25".to_owned(), words(&["BK"]))]);
 }

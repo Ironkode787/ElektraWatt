@@ -125,7 +125,10 @@ fn the_fix_of_a_sensors_loose_wires_opens_the_form_on_them() {
     let finding = |s: &mut ShellModel| {
         done(s, "file.save", json!({}));
         let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("the saved copy");
-        let report = session.check(session.online_scheme(), ew_viewmodel::ew_api::checks::CheckMode::Online);
+        let report = session.check(
+            session.online_scheme(),
+            ew_viewmodel::ew_api::checks::CheckMode::Online,
+        );
         (report.findings.iter())
             .find(|f| f.rule == "EW-CORE-034" && f.message().contains("-201B1"))
             .map(|f| f.fingerprint.to_string())

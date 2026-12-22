@@ -339,7 +339,9 @@ fn the_cable_form_reads_back_the_type_it_writes() {
     let form = s.cable_form(&wires);
     assert!(form.type_text.ends_with(" AWG20"), "{}", form.type_text);
     assert_eq!(form.type_text, s.cable_type_text(cable));
-    let (cores, _) = s.cable_type(Some(cable), &wires, &form.type_text).expect("its own type");
+    let (cores, _) = s
+        .cable_type(Some(cable), &wires, &form.type_text)
+        .expect("its own type");
     assert_eq!(words(&cores), form.type_text);
     assert!(
         cores.iter().any(|c| c.colour.as_ref() == Some(&foreign)),
