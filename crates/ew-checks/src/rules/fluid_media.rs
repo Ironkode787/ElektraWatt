@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
-    CpRef, FluidNets, FunctionCps, Galleries, MediumKey, MediumOrigin, MediumZones, NetId, PotentialAttrsOf,
+    CpRef, FluidNets, FunctionCps, Galleries, MediumKey, MediumOrigin, MediumZones, NetId, PotentialFlow,
     PotentialPartition, Q, TubeLength, TubePlace, TubeRow, TubeRows, cp_label, is_fluid, is_fluid_terminal,
     node_net, parent_chain, solenoid_coil, valve_functions, valve_solenoids,
 };
@@ -19,7 +19,7 @@ use ew_mltext::natural_key;
 use ew_model::EndpointKey;
 use ew_schema::{
     AcDc, ContactKind, CpOverride, Device, DeviceState, FluidPortRole, Function, Kind, LineTagScheme,
-    MountingSurface, NumberSpec, Placement, SupplyKind, SurfaceKind,
+    MountingSurface, NumberSpec, Placement, PotentialType, SupplyKind, SurfaceKind,
 };
 use ew_units::Dec3;
 
@@ -634,22 +634,80 @@ fn volts(v: Dec3, env: Option<&AcDc>) -> String {
     }
 }
 
-/// The voltages of the potentials at the CPs of a function, with their AC or DC where the potential names it and their
-/// CP texts.
-fn voltages_at(q: &Q, cps: impl IntoIterator<Item = CpRef>) -> Vec<(String, Dec3, Option<AcDc>)> {
-    let partition = q.get::<PotentialPartition>(());
-    let mut out = Vec::new();
-    for cp in cps {
-        let Some(p) = partition.potential_at(EndpointKey::Cp(cp.function, cp.idx)) else {
-            continue;
-        };
-        let attrs = q.get::<PotentialAttrsOf>(p.id);
-        if let Some(v) = attrs.voltage.as_ref() {
-            let env = attrs.env.as_ref().and_then(|e| e.value.ac_dc.clone());
-            out.push((cp_label(q, cp), v.value, env));
-        }
+/// A pin of a coil or of the module that switches it, and the potential there as the flow brings it (doc 08 §14.6): a
+/// coil behind a contact or a breaker is fed with what comes in upstream.
+struct Feed {
+    at: CpRef,
+    ptype: Option<PotentialType>,
+    voltage: Option<Dec3>,
+    env: Option<AcDc>,
+}
+
+impl Feed {
+    fn is_phase(&self) -> bool {
+        matches!(
+            self.ptype,
+            Some(PotentialType::L1 | PotentialType::L2 | PotentialType::L3)
+        )
     }
-    out
+}
+
+/// The potentials at `cps` as the flow brings them.
+fn feeds_at(q: &Q, cps: impl IntoIterator<Item = CpRef>) -> Vec<Feed> {
+    let partition = q.get::<PotentialPartition>(());
+    cps.into_iter()
+        .filter_map(|at| {
+            let p = partition.potential_at(at.key())?;
+            let flow = q.get::<PotentialFlow>(p.id);
+            let flow = flow.as_ref().as_ref()?;
+            Some(Feed {
+                at,
+                ptype: flow.ptype.as_ref().map(|a| a.value.clone()),
+                voltage: flow.voltage.as_ref().map(|a| a.value),
+                env: flow.env.as_ref().and_then(|a| a.value.ac_dc.clone()),
+            })
+        })
+        .collect()
+}
+
+/// Whether `volts` is `other` times √3 to the power `root3` (−1, 0, 1), within 5 %.
+fn is_near(volts: Dec3, other: Dec3, root3: i32) -> bool {
+    let (up, down) = match root3 {
+        0 => (1_000, 1_000),
+        r if r > 0 => (1_732, 1_000),
+        _ => (1_000, 1_732),
+    };
+    let (a, b) = (i128::from(volts.0) * down, i128::from(other.0) * up);
+    (a - b).abs() * 20 <= b
+}
+
+/// The feeding pins of one coil, or of the module that switches it, that do not fit the coil's voltage (doc 08 §14.6
+/// rules 3 to 6): a return is never compared, whatever voltage it states; the voltage of a phase is by convention the
+/// one between the phases, so a coil from a phase to a return fits it or it over √3 and a coil between two phases it or
+/// it times √3, since people type either; every other feed must state the coil's voltage. AC against DC is a mismatch
+/// only where the coil and the potential both name one.
+fn misfits(q: &Q, pins: &[Feed], voltage: Dec3, env: Option<&AcDc>) -> Vec<String> {
+    let known = |e: Option<&AcDc>| matches!(e, Some(AcDc::Ac | AcDc::Dc));
+    let between = pins
+        .iter()
+        .filter(|p| p.is_phase())
+        .map(|p| format!("{:?}", p.ptype))
+        .collect::<BTreeSet<_>>()
+        .len()
+        > 1;
+    pins.iter()
+        .filter(|p| !p.ptype.as_ref().is_some_and(ew_derive::is_return))
+        .filter_map(|p| {
+            let v = p.voltage?;
+            let fits = if p.is_phase() {
+                is_near(voltage, v, 0) || is_near(voltage, v, if between { 1 } else { -1 })
+            } else {
+                v == voltage
+            };
+            let current = known(p.env.as_ref()) && known(env) && p.env.as_ref() != env;
+            (!fits || current).then(|| format!("{} ({})", cp_label(q, p.at), volts(v, p.env.as_ref())))
+        })
+        .collect()
 }
 
 /// The load supply pins (`L+` of a supply group of kind `load`) of the first device of the module's parent chain whose
@@ -685,11 +743,10 @@ fn load_supply(q: &Q, module: Id<Device>) -> Vec<CpRef> {
     Vec::new()
 }
 
-/// EW-FL-009 (FR-FLU-019): a valve whose part's coil voltage differs from the voltage of a potential that feeds a
-/// coil, or whose coil's AC or DC differs from the potential's where both name one: at a physical coil, the potentials
-/// at its CPs; at an internal coil, the potential at the load supply pin of the module of the channel bound to it (or
-/// the first device above that module with one, the valve terminal's valve supply; doc 11 §6). One
-/// finding per valve listing the feeding points; target the valve.
+/// EW-FL-009 (FR-FLU-019): a device whose part's coil voltage does not fit the potential that feeds the coil
+/// ([`misfits`]): at a physical coil, the potentials at its CPs; at a valve's internal coil, the potential at the load
+/// supply pin of the module of the channel bound to it (or the first device above that module with one, the valve
+/// terminal's valve supply; doc 11 §6). One finding per device listing the feeding points; target the device.
 #[derive(Clone, Copy, Debug)]
 pub struct CoilVoltage;
 
@@ -722,7 +779,7 @@ impl Rule for CoilVoltage {
         }) else {
             return Vec::new();
         };
-        let mut feeds: Vec<(String, Dec3, Option<AcDc>)> = Vec::new();
+        let mut wrong: BTreeSet<String> = BTreeSet::new();
         let functions = q.functions();
         let fndefs = q.fndefs();
         let mut own: Vec<Id<Function>> = q.idx().functions_of_device(d).collect();
@@ -741,7 +798,7 @@ impl Rule for CoilVoltage {
                 .filter(|c| c.physical && !is_fluid(&c.discipline))
                 .map(|c| CpRef::new(f, c.idx))
                 .collect();
-            feeds.extend(voltages_at(q, physical));
+            wrong.extend(misfits(q, &feeds_at(q, physical), voltage, env.as_ref()));
         }
         let bound = q.get::<ew_derive::ChannelsByCp>(());
         for s in &solenoids {
@@ -750,24 +807,17 @@ impl Rule for CoilVoltage {
             };
             for ch in bound.at_cp(cp.function, cp.idx) {
                 if let Some(module) = q.table::<ew_schema::Channel>().get(ch).map(|c| c.module) {
-                    feeds.extend(voltages_at(q, load_supply(q, module)));
+                    for pin in feeds_at(q, load_supply(q, module)) {
+                        wrong.extend(misfits(q, &[pin], voltage, env.as_ref()));
+                    }
                 }
             }
         }
-        // AC against DC is a mismatch only where the coil and the potential both name one.
-        let known = |e: &Option<AcDc>| matches!(e, Some(AcDc::Ac | AcDc::Dc));
-        let mut wrong: Vec<String> = feeds
-            .into_iter()
-            .filter(|(_, v, e)| *v != voltage || (known(e) && known(&env) && *e != env))
-            .map(|(at, v, e)| format!("{at} ({})", volts(v, e.as_ref())))
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect();
+        let mut wrong: Vec<String> = wrong.into_iter().collect();
         if wrong.is_empty() {
             return Vec::new();
         }
         wrong.sort_by_key(|s| natural_key(s));
-        let valve = device_tag(q, d);
         let takes = volts(voltage, env.as_ref());
         vec![
             Finding::new(
@@ -776,7 +826,7 @@ impl Rule for CoilVoltage {
                 "voltage",
                 full_tag(q, d, ew_derive::text::record_name(ew_schema::Kind::Device)),
             )
-            .arg("valve", valve)
+            .arg("device", device_tag(q, d))
             .arg("voltage", takes)
             .arg("feeds", and_listed(wrong)),
         ]

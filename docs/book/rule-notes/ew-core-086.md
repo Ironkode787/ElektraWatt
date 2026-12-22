@@ -7,7 +7,8 @@ judge and what to do:
   those devices, and each other device without a location. A terminal takes its strip's location and a device of a
   parent its parent's, so neither is named for itself; a cable, an earth connection and a device with neither a symbol
   nor a part are not named.
-- **A voltage**: a project that draws wires and none of whose potentials has a voltage, once for the project.
+- **A voltage**: the potentials that come in at a supply point or are made by a power supply and have no voltage, in one
+  finding for the project that names the first three. A return (N, 0 V, PE) needs none.
 
 ## Why
 
@@ -26,8 +27,8 @@ In a copy of the sample project, make a new page without a location, place a bre
 ## How to fix
 
 Give the page a location in its Properties; a device takes its page's. Give a device a location of its own in its
-Properties, or many at once with Location… in the Devices list. Give the supply's potentials their voltage with Draw ▸
-Connect ▸ Define potential…. There is no quick fix.
+Properties, or many at once with Location… in the Devices list. Type the voltage of a potential at
+Voltage in its Properties: Show opens the first one. There is no quick fix.
 
 ## Waiving
 

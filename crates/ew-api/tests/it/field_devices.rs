@@ -1070,7 +1070,9 @@ fn counted(s: &Session) -> ([usize; 3], Option<String>) {
         .sum();
     let cut = lines(s, "cut_list")
         .iter()
-        .filter(|l| l.contains("Single-core wire") && !l.contains("Order length"))
+        // A wire no part of the stock matches is named by its size and colour.
+        .filter(|l| l.contains("Single-core wire") || l.starts_with("data,,0.75 mm² WH,"))
+        .filter(|l| !l.contains("Order length"))
         .count();
     // The order list orders the metres the consumables sum.
     let metres = |all: &[String]| -> Vec<Option<f64>> {

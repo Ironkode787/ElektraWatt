@@ -116,6 +116,11 @@ impl Fx {
             .expect("the record")
     }
 
+    /// Whether a record has the ID `id` (the ID text, see [`us`]).
+    pub fn has(&self, id: &str) -> bool {
+        self.records.iter().any(|r| r["id"] == json!(id))
+    }
+
     /// A terminal strip `-X<counter>` with ID `n`.
     pub fn strip(&mut self, n: u128, counter: u32) -> &mut Fx {
         self.push(

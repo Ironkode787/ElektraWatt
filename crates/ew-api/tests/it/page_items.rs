@@ -584,7 +584,7 @@ fn a_group_marker_prints_once_for_its_connections() {
     assert_eq!(after[&w7], before[&w7], "101.3 keeps its marker");
     drop(q);
 
-    // Four connections on 102: two 24 V (DBU, 2.5 mm² behind the 16 A breaker -102F1) and two 0 V (BU, 0.75 mm²)
+    // Four connections on 102: two 24 V (DBU, 2.5 mm² behind the 16 A breaker -102F1) and two 0 V (WH, 0.75 mm²)
     // wires, in that printed order.
     let p102 = page_id(&s, "102");
     let (dbu, wh) = {
@@ -598,9 +598,9 @@ fn a_group_marker_prints_once_for_its_connections() {
                 .take(2)
                 .collect()
         };
-        (of("DBU"), of("BU"))
+        (of("DBU"), of("WH"))
     };
-    assert_eq!((dbu.len(), wh.len()), (2, 2), "two DBU and two BU wires on 102");
+    assert_eq!((dbu.len(), wh.len()), (2, 2), "two DBU and two WH wires on 102");
     let group: Vec<String> = dbu.iter().chain(&wh).map(ToString::to_string).collect();
     run(
         &mut s,
@@ -608,7 +608,7 @@ fn a_group_marker_prints_once_for_its_connections() {
         json!({"page": p102.to_string(), "connections": group, "at": [60_000_000, 40_000_000], "angle": 90_000}),
     );
     let labels = texts(&s.query(), p102, Layer::Labels);
-    assert!(labels.iter().any(|t| t == "2.5/0.75 DBU DBU BU BU"), "{labels:?}");
+    assert!(labels.iter().any(|t| t == "2.5/0.75 DBU DBU WH WH"), "{labels:?}");
 }
 
 // ---------------------------------------------------------------------------------------------------------

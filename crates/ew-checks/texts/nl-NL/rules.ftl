@@ -449,7 +449,13 @@ rule-ew-core-086 = { $form ->
             [none] {""}
            *[other] {" "}en nog { $more }
         }. Ze staan in de layout van geen enkele kast, en de controle beoordeelt ze niet op { $rules }. Geef de pagina een locatie in haar Eigenschappen.
-        [voltage] Geen potentiaal van het project heeft een spanning, dus de controle beoordeelt het niet op { $rules }. Zet de spanning van de potentialen van de voeding met Tekenen ▸ Verbinden ▸ Potentiaal definiëren… op elk ervan.
+        [voltage] { $potentials }{ $more ->
+            [none] {""}
+           *[other] {" "}en nog { $more }
+        } { $count ->
+            [one] heeft
+           *[many] hebben
+        } geen spanning, dus de controle beoordeelt het project niet op { $rules }. Vul die in bij Spanning in de Eigenschappen van de potentiaal.
        *[device] { $device } heeft geen locatie: het staat in de layout van geen enkele kast, en de controle beoordeelt het niet op { $rules }. Geef het er een in zijn Eigenschappen, of met Locatie… in de lijst Apparaten.
     }
     .title = Niet beoordeeld
@@ -504,9 +510,9 @@ rule-ew-fl-008 = { $form ->
     .title = Afvoer open
     .hint = Plaats een geluiddemper, teken een verzamelleiding of sluit de afvoer af.
 
-rule-ew-fl-009 = { $valve }: de spoel neemt { $voltage }, maar { $feeds } voeden haar
+rule-ew-fl-009 = { $device }: de spoel is voor { $voltage }, maar { $feeds } voeden hem.
     .title = Spoelspanning
-    .hint = Kies een ventiel waarvan de spoel de spanning van zijn voeding neemt, of voed haar uit een potentiaal van die spanning.
+    .hint = Kies een artikel waarvan de spoel voor de spanning is die hem voedt, of voed hem uit een potentiaal met de spanning van de spoel.
 
 rule-ew-fl-010 = { $form ->
         [valve] { $device }: er komt geen perslucht op poort { $port }. Teken de voedingsleiding erheen, of kies daar Medium aan poort definiëren.
@@ -1238,6 +1244,19 @@ rule-ew-pot-021 = { $cp_shared ->
 rule-ew-pot-022 = Draad { $wire } heeft zijn doorsnede { DECIMAL($size) } met de hand ingesteld, kleiner dan de { DECIMAL($needed) } die de nominale stroom van { DECIMAL($current) } A van { $device } volgens de stroomtabel vraagt (IEC 60204-1 tabel 6, methode B2). Neem de voorgestelde doorsnede.
     .title = Doorsnede kleiner dan de beveiliging vraagt
     .hint = Neem de voorgestelde doorsnede of een grotere, of beveilig de draad met een apparaat van een lagere nominale stroom.
+
+rule-ew-pot-023 = Geen voeding bereikt { $devices }{ $more ->
+        [none] {""}
+       *[other] {" "}en nog { $more }
+    }. { $count ->
+        [one] De nominale stroom ervan
+       *[many] Hun nominale stroom
+    } bepaalt geen draaddoorsnede en de spanning daar wordt niet beoordeeld. Geef op wat er binnenkomt met Voeding komt hier binnen… op de klemmen die { $count ->
+        [one] het
+       *[many] ze
+    } voeden.
+    .title = Geen voeding
+    .hint = Geef op wat er binnenkomt: klik met rechts op de klemmen die het apparaat voeden en kies Voeding komt hier binnen…, of plaats de voeding met Tekenen ▸ Voeding….
 
 rule-ew-rds-001 = { $device } is geen geldige IEC 81346-aanduiding: { $reason ->
         [empty] lege referentieaanduiding

@@ -249,6 +249,7 @@ pub fn sweep(memo: &Q, cold: Option<&Q>) -> Sweep {
     check::<PageOrder>(memo, cold, [()], o);
     check::<PhysicalWiresOf>(memo, cold, keys.potentials.iter().copied(), o);
     check::<FlowBfs>(memo, cold, [()], o);
+    check::<ew_derive::UnfedDevices>(memo, cold, [()], o);
     check::<ew_derive::CpFlowDistanceOf>(memo, cold, keys.potentials.iter().copied(), o);
     check::<PotentialPartition>(memo, cold, [()], o);
     check::<ProfileRowFor>(memo, cold, keys.profile_keys.iter().cloned(), o);

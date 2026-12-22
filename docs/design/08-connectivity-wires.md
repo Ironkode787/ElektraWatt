@@ -338,6 +338,7 @@ potential_flow(potential):                              // memo per potential; t
      CPs whose CpDef sets source_output (PSU +/−, transformer secondary, battery; 07 §2.4);
      input CPs of a source (PSU L, N, PE) are ordinary members, so L-1 is reached through -101F1, not a root
   type(P) := PotentialDef.ptype, else the potential_role of member CPs ("+" → L+, "−" → M, PE pin → PE), else Undefined
+  voltage, env(P) := those of its PotentialDef, else the output voltage of the device whose source_output is in P (§14.6)
   BFS over PassThrough pairs in (distance, function ID, pair index) order:
      pair (u, d, opens) of function f, P_u reached, P_d not yet reached:
         distance(P_d) = distance(P_u) + 1;   upstream(P_d) = (f, pair)

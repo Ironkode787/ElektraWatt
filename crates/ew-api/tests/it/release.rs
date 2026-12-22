@@ -365,8 +365,8 @@ fn approved_copy(tag: &str) -> (ew_testdir::Tmp, PathBuf, Session, Vec<checks::I
     (base, dir, s, integrity)
 }
 
-/// The gate of the approved fixture passes (the fixture: no finding besides those the approval settles, and the info
-/// EW-CORE-086 that its potentials have no voltage).
+/// The gate of the approved fixture passes (the fixture: no finding besides those the approval settles, and the warning
+/// EW-POT-023 that no supply reaches its breaker).
 #[test]
 fn the_approved_fixture_passes_the_gate() {
     let (_base, _, s, integrity) = approved_copy("gate");
@@ -376,7 +376,7 @@ fn the_approved_fixture_passes_the_gate() {
         .report
         .findings
         .iter()
-        .filter(|f| f.rule != "EW-CORE-086")
+        .filter(|f| f.rule != "EW-POT-023")
         .collect();
     assert!(others.is_empty(), "{others:#?}");
     s.close();

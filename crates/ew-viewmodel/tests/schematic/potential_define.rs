@@ -184,7 +184,8 @@ fn named_and_typed_drawn_potentials_colour_their_wires() {
     // The pins' roles type L and N already, and an N of unknown voltage is of the mains class as L is; both
     // are behind the 16 A breaker -101F1, which their class's 1.5 mm² does not carry.
     assert_eq!(before_101, "2.5 BK BU");
-    assert_ne!(before_102, "0.75 DBU WH WH");
+    // The pins of the power supply -101G1 type 24 V and 0 V, and its output voltage is known.
+    assert_eq!(before_102, "0.75 DBU WH WH");
     done(&mut shell, "navigator.show", json!({"kind": "potentials"}));
     for name in [&l, &n, &plus, &zero] {
         assert_eq!(
@@ -195,11 +196,12 @@ fn named_and_typed_drawn_potentials_colour_their_wires() {
     }
 
     for (shown, typed, ptype, voltage) in [
-        (&l, "L", None, "230 V AC"),
+        (&l, "L", None, Some("230 V AC")),
         // The nets of L and N carry their types L and N already.
-        (&n, "N", None, "230 V AC"),
-        (&plus, "24V", None, "24 V DC"),
-        (&zero, "0V", None, "24 V DC"),
+        (&n, "N", None, Some("230 V AC")),
+        // The output voltage of -101G1 is theirs without a word.
+        (&plus, "24V", None, None),
+        (&zero, "0V", None, None),
     ] {
         // The name defines the potential: one step, at the row's CP, with the typed name.
         let steps = shell.recorded_commands().len();
@@ -219,10 +221,14 @@ fn named_and_typed_drawn_potentials_colour_their_wires() {
             assert_eq!(last.cmd, "fields.set", "{typed}: {}", last.params);
             assert_eq!(row(&shell, typed, "Type").2, ptype, "{typed}");
         }
-        type_cell(&mut shell, typed, "Voltage", voltage);
-        let last = shell.recorded_commands().last().unwrap();
-        assert_eq!(last.cmd, "fields.set_many", "{typed}: {}", last.params);
-        assert_eq!(row(&shell, typed, "Voltage").2, voltage, "{typed}");
+        if let Some(voltage) = voltage {
+            type_cell(&mut shell, typed, "Voltage", voltage);
+            let last = shell.recorded_commands().last().unwrap();
+            assert_eq!(last.cmd, "fields.set_many", "{typed}: {}", last.params);
+            assert_eq!(row(&shell, typed, "Voltage").2, voltage, "{typed}");
+        } else {
+            assert_eq!(row(&shell, typed, "Voltage").2, "24 V DC", "{typed}");
+        }
     }
     for (name, colour) in [("L", "BK"), ("N", "BU"), ("24V", "DBU"), ("0V", "WH")] {
         assert_eq!(row(&shell, name, "Colour").2, colour, "{name}");

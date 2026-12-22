@@ -229,3 +229,7 @@ change here.
 - behaviour-change: A bus line's potential selects its line from its row in Potentials; the row selected nothing.
 - behaviour-change: The overview row of a cable that comes from outside the project says where it comes from.
 - behaviour-change: The check names the cells of a title page that print empty (EW-CORE-028, an info while drawing and a warning before a delivery); right-click the finding to open the page's title block fields.
+- behaviour-change: A new check, No supply (EW-POT-023), names the breakers, fuses and power supplies with a wire that no supply reaches, whose ratings therefore size no wire.
+- behaviour-change: A power supply gives its potentials the output voltage of its part, or the device's own, where no definition says another; a part of one's own does so once its Output voltage is filled. The colour of such a wire can change.
+- behaviour-change: Coil voltage (EW-FL-009) judges what feeds the coil, behind a contact or a breaker too, and never its return: a 0V potential with "0 V DC" gives no error. A coil from a phase to N or between two phases is compared with the voltage it gets there.
+- behaviour-change: Not judged (EW-CORE-086) names the potentials that come in without a voltage and opens the first in Properties.

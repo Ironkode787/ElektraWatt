@@ -101,6 +101,8 @@ pub enum AttrSource {
     Def(Id<PotentialDef>),
     /// The `potential_role` of a member CP.
     Role(CpRef),
+    /// The output voltage of the device whose source output this member CP is (doc 08 §14.6).
+    Output(CpRef),
     /// Propagated over a pass-through pair of `function` from the upstream potential (flow).
     Propagated(Id<Function>),
 }
@@ -119,9 +121,9 @@ pub struct Attr<T> {
 pub struct PotentialAttrs {
     /// Type from a definition or a member role.
     pub ptype: Option<Attr<PotentialType>>,
-    /// Voltage from a definition.
+    /// Voltage from a definition or a source output.
     pub voltage: Option<Attr<Dec3>>,
-    /// AC/DC, frequency and earthing from a definition.
+    /// AC/DC, frequency and earthing from a definition, AC or DC else from a source output.
     pub env: Option<Attr<PotentialEnv>>,
     /// Circuit class from a definition.
     pub circuit_class: Option<Attr<CircuitClass>>,

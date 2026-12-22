@@ -255,8 +255,9 @@ fn the_marker_tool_takes_the_two_0v_wires_in_line_order() {
         .find(|i| i.kind == "wire_marker" && i.text.as_deref().is_some_and(|x| x.starts_with("2.5")))
         .expect("the wire marker");
 
-    // The cross-section, then each wire's colour by the colour profile: 0 V is BU.
-    assert_eq!(marker.text.as_deref(), Some("2.5 BU BU"));
+    // The cross-section, then each wire's colour by the colour profile: 0V has the 24 V DC of its power supply, so
+    // it is WH.
+    assert_eq!(marker.text.as_deref(), Some("2.5 WH WH"));
 
     // The same line drawn right to left (a fresh copy) lists the two the other way round; the keyboard commit
     // needs a grid cursor even though the pointer drew the line.

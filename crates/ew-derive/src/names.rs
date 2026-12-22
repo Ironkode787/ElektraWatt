@@ -24,6 +24,8 @@
 //!   in printed order, never by ID; the type else from the member CPs' `potential_role`; roles that disagree are
 //!   ranked by the fixed role order of `role_rank` (PE, PEN, FE, N, L1, L2, L3, L, L+, L−, M, signal,
 //!   undefined), never by the CP order, which follows the random IDs of a new project.
+//!   The voltage else from the output voltage of a device whose source output is on the potential, with DC at a pin of
+//!   role L+, L− or M and AC at one of L, a phase or N (doc 08 §14.6).
 //!   Nothing merges silently (doc 08 §3.6): every later definition whose value differs, and every member role
 //!   that contradicts a defined type (FE on PE or PEN, PE or N on PEN are compatible, doc 08 §3.7), is a
 //!   conflict, which EW-POT-001 reports with the potential's name. A rename does not reach the readers of the
@@ -37,8 +39,9 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
 use ew_schema::{
-    Channel, ChannelKind, Endpoint, Function, IpDirection, PlcConfigProject, PotentialDef, PotentialType,
+    AcDc, Channel, ChannelKind, Endpoint, Function, IpDirection, PlcConfigProject, PotentialDef, PotentialEnv, PotentialType,
 };
+use ew_units::Dec3;
 
 use crate::flow::FlowBfs;
 use crate::ip::{IpFnInfo, IpInfoOf};
@@ -586,6 +589,11 @@ fn attrs_of(q: &Q, p: &Potential) -> PotentialAttrsV {
     let env = def_attr(&def_rows, DefAttr::Environment, &mut conflicts, |r| {
         (!r.env.is_empty()).then(|| r.env.clone())
     });
+    let (out_voltage, out_env) = match (&voltage, &env) {
+        (Some(_), Some(_)) => (None, None),
+        _ => output_attrs(q, p),
+    };
+    let (voltage, env) = (voltage.or(out_voltage), env.or(out_env));
     let circuit_class = def_attr(&def_rows, DefAttr::Class, &mut conflicts, |r| {
         r.circuit_class.clone()
     });
@@ -598,6 +606,58 @@ fn attrs_of(q: &Q, p: &Potential) -> PotentialAttrsV {
         },
         conflicts,
     }
+}
+
+/// The voltage and the AC or DC the source outputs on the potential give it (doc 08 §14.6): the output voltage of the
+/// device of the first such pin, in printed order, that states one, DC at a pin of role L+, L− or M and AC at one of L,
+/// a phase or N.
+fn output_attrs(q: &Q, p: &Potential) -> (Option<Attr<Dec3>>, Option<Attr<PotentialEnv>>) {
+    use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N};
+    let outputs = p.cps.iter().filter(|cp| {
+        q.get::<FunctionLinksOf>(cp.function)
+            .source_outputs
+            .contains(&cp.idx)
+    });
+    let rated: Vec<_> = outputs
+        .filter_map(|cp| {
+            let device = q.functions().get(cp.function)?.device?;
+            Some((*cp, device, crate::supply::output_voltage(q, device)?))
+        })
+        .collect();
+    // Two sources in parallel only are told apart by their tags, so the pins of one do not read it.
+    let several = rated.windows(2).any(|w| w[0].1 != w[1].1);
+    let first = if several {
+        rated.into_iter().min_by(|(a, _, _), (b, _, _)| {
+            let (ta, tb) = (cp_text(q, *a), cp_text(q, *b));
+            natural_cmp(&ta, &tb)
+                .then_with(|| ta.cmp(&tb))
+                .then_with(|| a.cmp(b))
+        })
+    } else {
+        rated.into_iter().next()
+    };
+    let Some((cp, _, value)) = first else {
+        return (None, None);
+    };
+    let source = AttrSource::Output(cp);
+    let role = q
+        .get::<FunctionCps>(cp.function)
+        .iter()
+        .find(|c| c.idx == cp.idx)
+        .and_then(|c| c.potential_role.clone());
+    let ac_dc = match role {
+        Some(LPlus | LMinus | M) => Some(AcDc::Dc),
+        Some(L | L1 | L2 | L3 | N) => Some(AcDc::Ac),
+        _ => None,
+    };
+    let env = ac_dc.map(|ac_dc| Attr {
+        value: PotentialEnv {
+            ac_dc: Some(ac_dc),
+            ..PotentialEnv::default()
+        },
+        source,
+    });
+    (Some(Attr { value, source }), env)
 }
 
 /// The roles of the member CPs that are not interruption points and declare one, in CP order.

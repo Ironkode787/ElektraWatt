@@ -18,8 +18,8 @@ use ew_derive::{
     AttrConflict, BondCarrierQ, ChannelStates, ChannelsByCp, ConnWireProps, CpRef, DefAttr, DeriveNote,
     DeviceTag, DrawnPageOrder, EffectiveState, EndKind, FlowBfs, FunctionCps, FunctionLinksOf, NoteFact,
     PageRef, PhysicalWire, PhysicalWiresOf, PotentialAttrsOf, PotentialFlow, PotentialId, PotentialNameOf,
-    PotentialPartition, Q, RailLocation, RailTerminalOf, WireNumbers, bonds_of_potential, colour_text,
-    cp_label, cp_point, cp_text, csa_short_of, csa_with_unit, device_location, potential_id_at,
+    PotentialPartition, Q, RailLocation, RailTerminalOf, UnfedDevices, WireNumbers, bonds_of_potential,
+    colour_text, cp_label, cp_point, cp_text, csa_short_of, csa_with_unit, device_location, potential_id_at,
     potential_part, ranked_defs, wire_props_below_overrides, wire_rating,
 };
 use ew_ids::Id;
@@ -2190,6 +2190,59 @@ impl Rule for CsaBelowProtection {
             );
         }
         out
+    }
+}
+
+/// EW-POT-023 "No supply" (doc 08 §14.5): completeness, o r, warning, project.
+pub const NO_SUPPLY: RuleMeta = RuleMeta {
+    id: "EW-POT-023",
+    message: key!("rule-ew-pot-023"),
+    code: "005023",
+    kind: RuleKind::Completeness,
+    modes: Modes::letters("or"),
+    severity: Severity::Warning,
+    release_severity: None,
+    scope: ScopeKind::Project,
+    supersedes: &[],
+    release: Release::Mvp,
+};
+
+/// EW-POT-023: the protective devices and the sources (a power supply, a transformer) that have a wire and that no
+/// supply reaches ([`UnfedDevices`]): their ratings size no wire. One finding for the project, its targets the devices,
+/// in drawing order.
+#[derive(Clone, Copy, Debug)]
+pub struct NoSupply;
+
+impl Rule for NoSupply {
+    fn meta(&self) -> &'static RuleMeta {
+        &NO_SUPPLY
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        use super::system::{SHOWN_DEVICES, counted, named, one_or_many};
+        if *scope != Scope::Project {
+            return Vec::new();
+        }
+        let unfed = q.get::<UnfedDevices>(());
+        if unfed.is_empty() {
+            return Vec::new();
+        }
+        let more = unfed.len().saturating_sub(SHOWN_DEVICES);
+        let shown = unfed
+            .iter()
+            .take(SHOWN_DEVICES)
+            .map(|u| full_tag(q, u.device, ew_derive::text::record(Kind::Device)));
+        vec![
+            Finding::new(
+                &NO_SUPPLY,
+                unfed.iter().map(|u| Target::new(Kind::Device, u.device)),
+                "supply",
+                text!("word-the-project"),
+            )
+            .arg("devices", named(shown, more))
+            .arg("more", counted(more))
+            .arg("count", one_or_many(unfed.len())),
+        ]
     }
 }
 

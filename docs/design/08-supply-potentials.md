@@ -100,7 +100,8 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 
 1. **What is judged.** A protective device, or a device with a source output (a power supply, a transformer), is
    *unfed* when it has a wire and no supply reaches any input pin of it. Wires that lead to neither keep the chip and
-   rule 4; a PLC output or a loose wire is never called unfed.
+   rule 4; a PLC output or a loose wire is never called unfed. A protective conductor feeds nothing, so a pin for PE or
+   FE is no input here, and a source without an input (a battery) is never unfed.
 2. **The notice.** While a project has an unfed device, one line stands above the canvas tool bar (S1), with the button
    Supply…. It names the first device in drawing order and counts the others. It goes when a supply reaches them all.
    Its cross hides it for that project until the program closes. It never takes the focus.
@@ -111,13 +112,14 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 5. **The check.** EW-POT-023 "No supply" (pack EW-POT, completeness, warning, online and release, scope project) gives one
    finding with the unfed devices as its targets (S10). Its fix opens the form as rule 3 does.
 6. EW-CORE-086 reads the voltage a potential has by the flow, names the first three potentials that hold a supply mark
-   or a source output, are no return and have none, and its Show opens the first in Properties (S11). It names no menu
-   path.
+   or a source output, carry a wire or a core, are no return and have none, and its Show opens the first in Properties
+   (S11). It names no menu path.
+7. S10 and S11 name at most a few and count the others ("and 4 more"), and have a singular for one device or potential.
 
 ### 14.6 Voltage, type and the coil check
 
 1. A potential with a source output takes that device's output voltage (`output_voltage`, the device's own value over its
-   part's), below a definition. It is DC at a pin of role L+, L− or M and AC at L or N.
+   part's), below a definition. It is DC at a pin of role L+, L− or M and AC at L, L1, L2, L3 or N.
    A part a person made himself does the same once its Output voltage is filled.
 2. A definition without a supply does not make its potential fed. It would hide a return nobody wired and give the
    flow a wrong direction; Fed from offers the act instead.
@@ -142,7 +144,7 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 | S7 | Between the phases, such as 400 V AC. | Tussen de fasen, zoals 400 V AC. |
 | S8 | Such as 230 V AC or 24 V DC. | Zoals 230 V AC of 24 V DC. |
 | S9 | { potential }: { n } wires changed from { old } to { new }. | { potential }: { n } draden zijn van { old } naar { new } gegaan. |
-| S10 | No supply reaches { devices }. Their ratings size no wire and the voltage there is not judged. Say what comes in with Supply comes in here… at the terminals that feed them. | Geen voeding bereikt { devices }. Hun nominale stroom bepaalt geen doorsnede en de spanning daar wordt niet beoordeeld. Geef op wat er binnenkomt met Voeding komt hier binnen… op de klemmen die ze voeden. |
+| S10 | No supply reaches { devices }. Their ratings size no wire and the voltage there is not judged. Say what comes in with Supply comes in here… at the terminals that feed them. | Geen voeding bereikt { devices }. Hun nominale stroom bepaalt geen draaddoorsnede en de spanning daar wordt niet beoordeeld. Geef op wat er binnenkomt met Voeding komt hier binnen… op de klemmen die ze voeden. |
 | S11 | { potentials } have no voltage, so the check does not judge the project for { rules }. Type it at Voltage in the potential's Properties. | { potentials } hebben geen spanning, dus de controle beoordeelt het project niet op { rules }. Vul die in bij Spanning in de Eigenschappen van de potentiaal. |
 | S12 | { device }: the coil is for { voltage }, but { feeds } feed it. | { device }: de spoel is voor { voltage }, maar { feeds } voeden hem. |
 | S13 | Separate the names with commas: L1, N, PE. | Scheid de namen met komma's: L1, N, PE. |

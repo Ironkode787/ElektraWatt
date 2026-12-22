@@ -9,7 +9,7 @@ use crate::common;
 use common::*;
 use ew_checks::Severity;
 use ew_schema::Kind;
-use serde_json::{Value, json};
+use serde_json::json;
 
 const RULE: &str = "EW-CORE-086";
 const LOC: u128 = 0x10;
@@ -100,38 +100,3 @@ fn a_page_given_a_location_and_a_project_without_locations_say_nothing() {
     assert!(findings_of(&fx.build(), RULE).is_empty());
 }
 
-/// Two functions joined by a wire, and a potential definition there with the extra members `def` (none: no definition).
-fn wired(def: Option<Value>) -> Fx {
-    let mut fx = Fx::base();
-    fx.func(0x1001, P1);
-    fx.func(0x1002, P1);
-    fx.conn(0x2001, P1, cp(0x1001), cp(0x1002), &Value::Null);
-    if let Some(def) = def {
-        fx.def(0x3001, cp(0x1001), &def);
-    }
-    fx
-}
-
-/// A project whose potentials have no voltage is told once which checks do not judge it, and where the voltage is set;
-/// a definition that gives a voltage, or a project with nothing drawn, is told nothing.
-#[test]
-fn a_project_without_a_voltage_names_the_checks_that_need_one() {
-    let f = findings_of(&wired(None).build(), RULE);
-    assert_eq!(f.len(), 1, "{f:#?}");
-    assert!(f[0].targets.is_empty(), "the project's finding");
-    let text = f[0].message();
-    assert!(
-        text.starts_with("No potential of the project has a voltage, so the check does not judge it for ")
-            && text.contains("Coil voltage (EW-FL-009)")
-            && text.ends_with(
-                ". Set the voltage of the supply's potentials with Draw ▸ Connect ▸ Define potential… at each."
-            ),
-        "{text}"
-    );
-    assert!(
-        findings_of(&wired(Some(json!({"name": "P"}))).build(), RULE).len() == 1,
-        "a name alone sets no voltage"
-    );
-    assert!(findings_of(&wired(Some(json!({"voltage": "24"}))).build(), RULE).is_empty());
-    assert!(findings_of(&Fx::base().build(), RULE).is_empty());
-}

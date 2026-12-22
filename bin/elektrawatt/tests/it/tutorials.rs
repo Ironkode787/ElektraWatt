@@ -415,12 +415,13 @@ fn tutorial_1_a_first_schematic_page_runs_as_its_page_says() {
             "row level 1 potential \"24VAC\" expanded",
             "row level 2 rule \"EW-CORE-041 Device without part\" badge \"3\" expanded",
             "row level 2 rule \"EW-POT-009 Unconnected CP\" badge \"2\" badge \"fix all\" expanded",
+            "row level 2 rule \"EW-POT-023 No supply\" badge \"1\" expanded",
         ]
     );
-    // Step 8: "the Messages header shows E 0, W 0 and 5 not counted yet".
+    // Step 8: "the Messages header shows E 0, W 0 and 6 not counted yet".
     assert_eq!(
         lines_of(&describe, &["messages scheme"]),
-        ["messages scheme \"Drafting\" errors 0 warnings 0 infos 0 waived 0 pending 5"]
+        ["messages scheme \"Drafting\" errors 0 warnings 0 infos 0 waived 0 pending 6"]
     );
     assert!(
         describe.contains("title: first-page.ew - ElektraWatt"),
@@ -474,7 +475,7 @@ fn tutorial_2_a_terminal_strip_and_a_cable_runs_as_its_page_says() {
             "row level 2 conductor \"BN\"",
             "row level 2 conductor \"BU\"",
             "row level 2 conductor \"GNYE\"",
-            "toast \"Check: 0 errors, 9 warnings, 2 infos.\" show_messages",
+            "toast \"Check: 0 errors, 10 warnings, 2 infos.\" show_messages",
         ]
     );
     let items = items(&tmp);
@@ -627,21 +628,19 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
             "group \"For your information\"",
             "kind \"2 × Label kept as a frozen tag\"",
             "kind \"2 × Tag deviates from the scheme\"",
-            // EW-CORE-086: the imported project's potentials have no voltage.
-            "kind \"1 × Not judged\"",
             "kind \"1 × Font substituted\"",
             "kind \"1 × Default folio-index formula\"",
+            "kind \"1 × Unlabelled element, tag synthesised\"",
         ]
     );
     let report = ["messages scheme", "row level 2 rule"];
     assert_eq!(
         lines_of(&imported, &report),
         [
-            "messages scheme \"Migration report\" errors 0 warnings 7 infos 8 waived 0 pending 0",
+            "messages scheme \"Migration report\" errors 0 warnings 7 infos 7 waived 0 pending 0",
             "row level 2 rule \"EW-CORE-041 Device without part\" badge \"4\" expanded",
             "row level 2 rule \"EW-IMP-119 Element without function semantics\" badge \"1\" expanded",
             "row level 2 rule \"EW-POT-009 Unconnected CP\" badge \"2\" badge \"fix all\" expanded",
-            "row level 2 rule \"EW-CORE-086 Not judged\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-006 Font substituted\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-103 Label kept as a frozen tag\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-117 Default folio-index formula\" badge \"1\" expanded",
@@ -652,14 +651,13 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
     // Step 4: the return wire drawn, the Messages pane on the project's own scheme, and EW-POT-009 gone.
     assert_eq!(
         lines_of(&wired, &["messages scheme", "row level 2 rule \"EW-POT-009"]),
-        ["messages scheme \"Drafting\" errors 0 warnings 1 infos 8 waived 0 pending 4"]
+        ["messages scheme \"Drafting\" errors 0 warnings 1 infos 7 waived 0 pending 4"]
     );
     assert_eq!(
         lines_of(&end, &report),
         [
-            "messages scheme \"Migration report\" errors 0 warnings 1 infos 8 waived 0 pending 0",
+            "messages scheme \"Migration report\" errors 0 warnings 1 infos 7 waived 0 pending 0",
             "row level 2 rule \"EW-IMP-119 Element without function semantics\" badge \"1\" expanded",
-            "row level 2 rule \"EW-CORE-086 Not judged\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-006 Font substituted\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-103 Label kept as a frozen tag\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-117 Default folio-index formula\" badge \"1\" expanded",

@@ -445,7 +445,13 @@ rule-ew-core-086 = { $form ->
             [none] {""}
            *[other] {" "}and { $more } more
         }. They are in no cabinet's layout, and the check does not judge them for { $rules }. Give the page a location in its Properties.
-        [voltage] No potential of the project has a voltage, so the check does not judge it for { $rules }. Set the voltage of the supply's potentials with Draw ▸ Connect ▸ Define potential… at each.
+        [voltage] { $potentials }{ $more ->
+            [none] {""}
+           *[other] {" "}and { $more } more
+        } { $count ->
+            [one] has
+           *[many] have
+        } no voltage, so the check does not judge the project for { $rules }. Type it at Voltage in the potential's Properties.
        *[device] { $device } has no location: it is in no cabinet's layout, and the check does not judge it for { $rules }. Give it one in its Properties, or with Location… in the Devices list.
     }
     .title = Not judged
@@ -502,9 +508,9 @@ rule-ew-fl-008 = { $form ->
     .title = Exhaust open
     .hint = Fit a silencer, draw a collector line or close the exhaust.
 
-rule-ew-fl-009 = { $valve }: the coil takes { $voltage }, but { $feeds } feed it
+rule-ew-fl-009 = { $device }: the coil is for { $voltage }, but { $feeds } feed it.
     .title = Coil voltage
-    .hint = Choose a valve whose coil takes the voltage of its supply, or feed it from a potential of that voltage.
+    .hint = Choose a part whose coil is for the voltage that feeds it, or feed it from a potential of the coil's voltage.
 
 rule-ew-fl-010 = { $form ->
         [valve] { $device }: no compressed air reaches port { $port }. Draw the supply line to it, or use Define medium at port there.
@@ -1252,6 +1258,19 @@ rule-ew-pot-021 = { $cp_shared ->
 rule-ew-pot-022 = Wire { $wire } has its cross-section { DECIMAL($size) } set by hand, below the { DECIMAL($needed) } that the { DECIMAL($current) } A rating of { $device } needs by the current table (IEC 60204-1 Table 6, method B2). Take the proposed size.
     .title = Cross-section below its protection
     .hint = Take the proposed size, or a larger one, or protect the wire by a device of a lower rating.
+
+rule-ew-pot-023 = No supply reaches { $devices }{ $more ->
+        [none] {""}
+       *[other] {" "}and { $more } more
+    }. { $count ->
+        [one] Its rating sizes
+       *[many] Their ratings size
+    } no wire and the voltage there is not judged. Say what comes in with Supply comes in here… at the terminals that feed { $count ->
+        [one] it
+       *[many] them
+    }.
+    .title = No supply
+    .hint = Say what comes in: right-click the terminals that feed the device and choose Supply comes in here…, or place the supply with Draw ▸ Supply….
 
 ## EW-RDS (EW-IEC81346): reference designations
 

@@ -17,10 +17,12 @@
 use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use ew_derive::{MainRep, PotentialNameOf, Q, StructureOf, folio_label};
+use ew_derive::{
+    FlowBfs, MainRep, PotentialId, PotentialNameOf, PotentialPartition, Q, StructureOf, folio_label,
+};
 use ew_ids::Id;
 use ew_rds::Aspect;
-use ew_schema::{Device, Kind, Page, TagScheme};
+use ew_schema::{ConnectionKind, Device, Function, Kind, Page, TagScheme};
 
 use crate::finding::{Finding, Severity, Target};
 use crate::rule::{Modes, Need, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
@@ -85,16 +87,16 @@ pub const NOT_JUDGED: RuleMeta = RuleMeta {
 ///   and one per other device without one (target the device, discriminator `location`). A terminal and a child-tag
 ///   device take their strip's or parent's, a cable runs between locations, an earth connection is nothing to mount,
 ///   and a device with neither a function nor a part is nothing yet: none of them is named for itself.
-/// - **A voltage**: a project that draws wires and none of whose potential definitions gives a voltage, one
-///   finding for the project (no target, discriminator `voltage`); the voltage is set by Draw ▸ Connect ▸ Define
-///   potential….
+/// - **A voltage** (doc 08 §14.5): the potentials that hold a supply mark or a source output, are no return and have no
+///   voltage by the flow, in one finding for the project (discriminator `voltage`) that names the first three in natural
+///   order and targets the first: its definition, else the function of its mark or its source.
 ///
 /// A datum a part lacks is not said here: Parts lists what each part lacks for each feature (`ew_derive::part_fields`).
 #[derive(Clone, Copy, Debug)]
 pub struct NotJudged;
 
-/// How many devices a page's finding names; the rest are counted.
-const SHOWN_DEVICES: usize = 5;
+/// How many devices a finding names; the rest are counted.
+pub(super) const SHOWN_DEVICES: usize = 5;
 
 impl Rule for NotJudged {
     fn meta(&self) -> &'static RuleMeta {
@@ -111,24 +113,91 @@ impl Rule for NotJudged {
     }
 }
 
+/// How many potentials without a voltage a finding names; the rest are counted.
+const SHOWN_POTENTIALS: usize = 3;
+
 /// The voltage finding of [`NotJudged`].
 fn without_voltage(q: &Q) -> Option<Finding> {
-    // A wire or a core joins electrical potentials; a bus line or a tube has no voltage to judge.
-    let drawn = q.connections().iter().any(|(_, c)| {
-        matches!(
-            c.kind,
-            ew_schema::ConnectionKind::Wire | ew_schema::ConnectionKind::Core(_)
-        )
+    let part = q.get::<PotentialPartition>(());
+    let flow = q.get::<FlowBfs>(());
+    let mut lacking: Vec<(String, PotentialId, Id<Function>)> = part
+        .potentials()
+        .filter_map(|p| {
+            let entry = flow.entries.get(&p.id)?;
+            // Only a potential that comes in or is made here: what lies behind it takes its voltage.
+            if entry.distance != Some(0)
+                || entry.voltage.is_some()
+                || entry
+                    .ptype
+                    .as_ref()
+                    .is_some_and(|t| ew_derive::is_return(&t.value))
+            {
+                return None;
+            }
+            let from = match ew_derive::fed_from(q, p.id)? {
+                ew_derive::FedFrom::Marks(marks) => *marks.first()?,
+                ew_derive::FedFrom::Output(cp) => cp.function,
+                ew_derive::FedFrom::Through { .. } => return None,
+            };
+            // A tube's or a bus line's point has no voltage to judge: a wire or a core stands on the potential.
+            let wired = p.cps.iter().any(|cp| {
+                q.idx().connections_at_cp(cp.function, cp.idx).any(|c| {
+                    q.connections()
+                        .get(c)
+                        .is_some_and(|c| matches!(c.kind, ConnectionKind::Wire | ConnectionKind::Core(_)))
+                })
+            });
+            wired.then(|| (super::pot::potential_name(q, p.id), p.id, from))
+        })
+        .collect();
+    lacking.sort_by(|(a, ia, _), (b, ib, _)| {
+        ew_mltext::natural_cmp(a, b)
+            .then_with(|| a.cmp(b))
+            .then_with(|| ia.cmp(ib))
     });
-    let voltage = q
-        .table::<ew_schema::PotentialDef>()
-        .iter()
-        .any(|(_, d)| d.voltage.is_some());
-    (drawn && !voltage).then(|| {
-        Finding::new(&NOT_JUDGED, [], "voltage", text!("word-the-project"))
+    let (_, first, from) = lacking.first()?.clone();
+    let target = match first {
+        PotentialId::Def(d) => Target::new(Kind::PotentialDef, d),
+        PotentialId::Cp(_) => Target::new(Kind::Function, from),
+    };
+    let more = lacking.len().saturating_sub(SHOWN_POTENTIALS);
+    let shown = lacking.iter().take(SHOWN_POTENTIALS).map(|(n, _, _)| n.clone());
+    Some(
+        Finding::new(&NOT_JUDGED, [target], "voltage", text!("word-the-project"))
+            // One finding for the project: a waiver of it does not follow which potential prints first.
+            .keyed_on(&[])
             .arg("form", "voltage")
-            .arg("rules", rules_needing(Need::Voltage))
-    })
+            .arg("potentials", named(shown, more))
+            .arg("count", one_or_many(lacking.len()))
+            .arg("more", counted(more))
+            .arg("rules", rules_needing(Need::Voltage)),
+    )
+}
+
+/// The first items of a list in a sentence: "A, B and C", or "A, B, C" where a count of the rest follows.
+pub(super) fn named(
+    items: impl IntoIterator<Item = impl Into<ew_l10n::TextArg>>,
+    more: usize,
+) -> ew_l10n::TextArg {
+    if more > 0 {
+        crate::rules::listed(items)
+    } else {
+        crate::rules::and_listed(items)
+    }
+}
+
+/// The word a sentence chooses its singular or plural by.
+pub(super) fn one_or_many(n: usize) -> &'static str {
+    if n == 1 { "one" } else { "many" }
+}
+
+/// The count of the items a sentence does not name, the word `none` where it names every one.
+pub(super) fn counted(more: usize) -> String {
+    if more > 0 {
+        more.to_string()
+    } else {
+        "none".to_owned()
+    }
 }
 
 /// The rules that need `need`, each by its title and ID in each language ("Unplaced device (EW-LAY-001)"), in rule-ID
@@ -200,14 +269,7 @@ fn without_location(q: &Q) -> Vec<Finding> {
                 .arg("form", "page")
                 .arg("page", folio)
                 .arg("devices", crate::rules::listed(shown))
-                .arg(
-                    "more",
-                    if more > 0 {
-                        more.to_string()
-                    } else {
-                        "none".to_owned()
-                    },
-                )
+                .arg("more", counted(more))
                 .arg("rules", rules.clone()),
         );
     }
