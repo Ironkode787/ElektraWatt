@@ -998,7 +998,8 @@ fn a_cylinder_with_ports_1_and_2_stands_on_the_machine_with_its_force_and_its_ai
 
 /// Doc 13 §2.1: what is made on site is so whether the cabinet is drawn or not. The sample without its panel layout
 /// leaves the same tubes and wires out of the cut lists as with it, as its locations tell; what the shop fits at the
-/// ends counts every end until a cabinet says which end is its own.
+/// ends counts every end until a cabinet says which end is its own. A lamp of +FLD has single wires to the cabinet: the
+/// sample's own field devices are on cables.
 #[test]
 fn without_a_drawn_cabinet_the_locations_say_what_is_made_on_site() {
     let on_site = |s: &Session| {
@@ -1015,8 +1016,13 @@ fn without_a_drawn_cabinet_the_locations_say_what_is_made_on_site() {
         out.sort();
         out
     };
-    let drawn = on_site(&common::sample());
-    let s = without_a_layout();
+    let with_a_lamp = |mut s: Session| {
+        let lamp = device(&s, "-102E1");
+        move_to(&mut s, &[lamp], "+FLD");
+        s
+    };
+    let drawn = on_site(&with_a_lamp(common::sample()));
+    let s = with_a_lamp(without_a_layout());
     assert!(!drawn.is_empty());
     assert_eq!(on_site(&s), drawn);
     let says = |kind: &str, what: &str| lines(&s, kind).iter().any(|l| l.contains(what));
@@ -1085,7 +1091,13 @@ fn counted(s: &Session) -> ([usize; 3], Option<String>) {
 fn the_shops_lists_tell_one_story_of_two_locations() {
     let lamp = "-102E1";
     for drawn in [true, false] {
-        let fresh = || if drawn { common::sample() } else { without_a_layout() };
+        let fresh = || {
+            if drawn {
+                common::sample()
+            } else {
+                without_a_layout()
+            }
+        };
         // What the lamp is wired to, by the device whose location counts.
         let far = |s: &Session| -> Vec<Id<Device>> {
             let (q, lamp) = (s.query(), device(s, lamp));
@@ -1107,10 +1119,18 @@ fn the_shops_lists_tell_one_story_of_two_locations() {
         let door = nested(&mut s, Some("+CAB"), "DOOR", false);
         let lit = device(&s, lamp);
         move_to(&mut s, &[lit], &door);
-        assert_eq!(["cut_list", "consumables", "order_list"].map(|k| lines(&s, k)), before, "{drawn}");
+        assert_eq!(
+            ["cut_list", "consumables", "order_list"].map(|k| lines(&s, k)),
+            before,
+            "{drawn}"
+        );
         let deeper = nested(&mut s, Some(&door), "LID", false);
         move_to(&mut s, &[lit], &deeper);
-        assert_eq!(["cut_list", "consumables", "order_list"].map(|k| lines(&s, k)), before, "{drawn}");
+        assert_eq!(
+            ["cut_list", "consumables", "order_list"].map(|k| lines(&s, k)),
+            before,
+            "{drawn}"
+        );
 
         // A box below another location, neither with a layout: one place too.
         let mut s = fresh();
@@ -1132,7 +1152,11 @@ fn the_shops_lists_tell_one_story_of_two_locations() {
             [at_machine[0] - 2, at_machine[1] - 2, at_machine[2] - gone],
             "{drawn}"
         );
-        assert_eq!(head.expect("a head").contains("what their ends outside the cabinet take"), drawn);
+        assert_eq!(
+            head.expect("a head")
+                .contains("what their ends outside the cabinet take"),
+            drawn
+        );
 
         // A box in the cabinet's location that has a layout of its own is a cabinet beside it: laid on site, no end of
         // either cabinet counted.
