@@ -545,13 +545,14 @@ fn propose_fittings_sets_every_open_end_in_one_step() {
 
 /// A tube end at a port that takes the tube itself needs no fitting and says so in its Fitting cell, so that nothing
 /// needed does not read as a fitting forgotten (the sample's bulkhead fittings are push-in). An end that wants a
-/// fitting stays empty: the Fitting cell test above.
+/// fitting stays empty: the Fitting cell test above, and the sample's silencers, whose fitting Propose fittings… leaves
+/// to a person.
 #[test]
 fn a_push_in_port_says_in_its_fitting_cell_that_it_needs_none() {
     let tmp = Tmp::new("tube-push-in");
     let mut s = tmp.sample_in(Mode::Headless, true, "201");
     done(&mut s, "navigator.show", json!({"kind": "tubes"}));
-    // The sample's ends: every end at a port has its fitting or the words (the proposal has nothing left to set there).
+    // The sample's ends: every end at a port has its fitting or the words, or the proposal says why it proposes none.
     let ends = |side: &str| cells(&s, side);
     let (from, to) = (ends("from"), ends("to"));
     let (a, b) = (ends("fitting_a"), ends("fitting_b"));
@@ -564,8 +565,18 @@ fn a_push_in_port_says_in_its_fitting_cell_that_it_needs_none() {
         rows.iter().any(|(_, f)| f.starts_with("EW-")),
         "a fitted end keeps its number"
     );
-    let blank: Vec<_> = rows.iter().filter(|(e, f)| f.is_empty() && *e != "tee").collect();
-    assert!(blank.is_empty(), "an end at a port is never blank: {blank:?}");
+    let blank: Vec<&String> = (rows.iter())
+        .filter(|(e, f)| f.is_empty() && *e != "tee")
+        .map(|(e, _)| *e)
+        .collect();
+    done(&mut s, "fluid.propose_fittings", json!({}));
+    let Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) = s.dialog() else {
+        panic!("the preview: {:?}", s.dialog());
+    };
+    let unsaid: Vec<_> = (blank.iter())
+        .filter(|e| !card.not_proposed.iter().any(|line| line.contains(e.as_str())))
+        .collect();
+    assert!(unsaid.is_empty(), "a blank end is never unsaid: {unsaid:?}");
 }
 
 /// The words of a push-in port's Fitting cell are no part number: in a file read back, in any language the table is
