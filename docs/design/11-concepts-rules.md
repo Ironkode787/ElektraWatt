@@ -270,18 +270,21 @@ koppeling."). On a read-only project the action is greyed with the window's read
    whole tube's and replaces what the tube had, and Properties shows it on both. Whatever a command does to the lines,
    the values stay with the tube (N-FL-7, §4.2):
    - a line that goes leaves them to the lines that stay. The typed length stays where the tube still runs between its
-     two ends (the tube drawn whole again). Where a line is deleted with its end, the length typed on it goes with it,
-     so that a half cut and pasted elsewhere brings its length back once;
+     two ends (the tube drawn whole again). Where a line is deleted with its end, whichever half it is, the length is
+     taken off: a shorter tube is not the length that was typed. A half cut and pasted back brings it back, once: a
+     copy of a part of a tube carries the length typed for the whole;
    - tubes that become one (two points that become a pair, a line drawn on from an interruption point, a tee whose
-     branch goes) have the sum of the typed lengths where each part had one. Where a part had none the tube has no
-     typed length: a tube cut to a part of its way is too short. Of two tube parts the one of the line the lists name
+     branch goes) have the sum of the typed lengths where each part had one. Where a part had none (a half that was
+     left has none) the tube has no typed length: a tube cut to a part of its way is too short. Of two tube parts the one of the line the lists name
      it by stays;
-   - a tube cut in two by a tee or a device in it keeps its tube on both parts and its fittings each at its own end, and
-     has no typed length: nobody measured the parts;
-   - a tube whose pair is none any more, because its source got a second target, is a tube at each point (§5.1); each
-     line keeps what stands on it, and the pair back, the tube has its values back.
+   - a tube made into several keeps its tube on every part and its fittings each at its own end, and no part has a typed
+     length: nobody measured the parts. A tee or a device in it does so; so does a second target of its source, which
+     makes a tube at each point (§5.1), and the line in the middle of a tube over three pages deleted, by itself or with
+     its page. The pair back, the tube is one again and its length is the sum of what was typed on its parts since;
+   - a copy of a part of a tube that stands beside the original (pasted, or made with its page) is a second target, and
+     has no typed length either.
 
-   What a tube cannot keep is said when it goes: "the typed length of tube 201.5, 4 m, holds no longer and is taken
+   What a tube before held and no tube holds after is said, whatever the command did: "the typed length of tube 201.5, 4 m, holds no longer and is taken
    off: type its length again" ("de getypte lengte van slang 201.5, 4 m, klopt niet meer en vervalt: typ de lengte
    opnieuw"), and likewise the tube part and the number of one's own that another takes the place of.
 
@@ -684,8 +687,9 @@ cylinder behind a throttle is linked when either of its two lines is drawn last.
 **N-FL-7** is `tube_values`, before `tube_tags`: it compares the tubes (§5.1) before and after the transaction, as
 `own_values` compares the wires ([13](13-manufacturing-outputs.md) §2.3). A tube is made of the tubes before whose
 lines it holds and of those that ended where it ends now with the line there gone. Its typed length stands on the line
-the lists name it by and the others hold a length of 0 mm; its tube stands on all its lines; a line that takes over an
-end takes that end's fitting. A value changed on one line of a tube that is otherwise the same is the tube's. A tube new
+the lists name it by and the others hold a length of 0 mm (every line of the half left of a tube holds 0 mm, so that the
+half pasted back is known); its tube stands on all its lines; a line that takes over an end takes that end's fitting.
+A notice names each tube before that held a typed length no tube after was given. A value changed on one line of a tube that is otherwise the same is the tube's. A tube new
 in the transaction (a paste, a drive drawn) keeps what the command set.
 
 **N-FL-6** is `sensor_marks`, before online numbering (registry row 3a), so that a sensor is numbered on its mark's

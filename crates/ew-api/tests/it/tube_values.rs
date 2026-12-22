@@ -80,6 +80,11 @@ impl Kit {
 
     /// The interruption point `name` on page `page`: the source, or a target.
     fn point(&mut self, page: usize, name: &str, source: bool, x: i64, y: i64) -> Uuid {
+        self.placed(page, name, source, x, y).0
+    }
+
+    /// [`Self::point`], and what the step said.
+    fn placed(&mut self, page: usize, name: &str, source: bool, x: i64, y: i64) -> (Uuid, Vec<String>) {
         let (key, direction) = if source {
             ("ew.iso.ip@qet10", "source")
         } else {
@@ -93,7 +98,7 @@ impl Kit {
                 "name": name, "direction": direction, "copies": copies}),
         )
         .expect("the interruption point");
-        created(&r, Kind::Function)
+        (created(&r, Kind::Function), notices(&r))
     }
 
     /// A tube on page `page` between two connection points: its line and what the step said.
@@ -132,6 +137,72 @@ impl Kit {
         )
         .expect("deleted");
         notices(&r)
+    }
+
+    /// The symbol of function `f` deleted, as Del deletes it.
+    fn erase(&mut self, f: Uuid) -> Vec<String> {
+        let rep = {
+            let q = self.s.query();
+            let mut reps = q.idx().reps_of_function(Id::from_uuid(f));
+            reps.next().expect("a symbol").as_uuid()
+        };
+        self.erase_reps(&[rep])
+    }
+
+    fn erase_reps(&mut self, reps: &[Uuid]) -> Vec<String> {
+        let targets: Vec<Value> = reps
+            .iter()
+            .map(|r| json!({"kind": "representation", "id": r.to_string()}))
+            .collect();
+        let r = run(&mut self.s, "edit.delete", json!({ "targets": targets })).expect("deleted");
+        notices(&r)
+    }
+
+    /// The symbols of page `page` and their copy as the clipboard holds it.
+    fn copied(&self, page: usize) -> (Vec<Uuid>, Value) {
+        let q = self.s.query();
+        let here = q
+            .reps()
+            .iter()
+            .filter(|(_, r)| r.page.as_uuid() == self.pages[page]);
+        let reps: Vec<Uuid> = here.map(|(id, _)| id.as_uuid()).collect();
+        let text = self.s.copy_fragment(&reps).expect("copied").text;
+        let read = ew_api::window::parse_fragment(&text).expect("the copy reads");
+        (reps, read.params)
+    }
+
+    /// `fragment` pasted on page `page`, `right` columns right of where it was copied.
+    fn paste(&mut self, page: usize, fragment: &Value, right: i64) -> Vec<String> {
+        let at = &fragment["anchor"];
+        let at = json!([at[0].as_i64().expect("x") + right * STEP, at[1]]);
+        let r = run(
+            &mut self.s,
+            "edit.paste",
+            json!({"page": self.pages[page].to_string(), "at": at, "fragment": fragment}),
+        )
+        .expect("pasted");
+        notices(&r)
+    }
+
+    /// Two cylinders on 201 and 203 and the tube between them through a pair to 202 and one on to 203: its lines in
+    /// page order, and the two cylinders' ports.
+    fn over_three_pages(&mut self) -> ([Uuid; 3], [Uuid; 2], Uuid) {
+        run(&mut self.s, "page.create", json!({"kind": "fluid", "number": 203})).expect("page 203");
+        let third = self.s.page_tables("203").expect("page 203").page;
+        let (first, middle) = (self.pages[0], self.pages[1]);
+        let m1 = self.cylinder(0, 10, 10);
+        let s1 = self.point(0, "AA", true, 20, 20);
+        let (t1, s2) = (
+            self.point(1, "AA", false, 20, 20),
+            self.point(1, "BB", true, 40, 20),
+        );
+        let a = self.tube(0, (m1, 0), (s1, 0)).0;
+        let b = self.tube(1, (t1, 0), (s2, 0)).0;
+        self.pages = [first, third];
+        let m2 = self.cylinder(1, 10, 10);
+        let t2 = self.point(1, "BB", false, 20, 20);
+        let c = self.tube(1, (t2, 0), (m2, 0)).0;
+        ([a, b, c], [m1, m2], middle)
     }
 
     /// The tubes in the lists' order.
@@ -230,17 +301,7 @@ fn a_source_with_two_targets_is_a_tube_at_each_point() {
     for end in &ends {
         assert!(list.contains(end.as_str()), "{end}: {list}");
     }
-    let rep = {
-        let q = k.s.query();
-        let reps = q.idx().reps_of_function(Id::from_uuid(second)).next();
-        reps.expect("the target's symbol").to_string()
-    };
-    run(
-        &mut k.s,
-        "edit.delete",
-        json!({"targets": [{"kind": "representation", "id": rep}]}),
-    )
-    .expect("the second target deleted");
+    k.erase(second);
     let row = k.row(&ends[0]);
     assert_eq!((row.lines, row.typed), (2, Some(3 * M)), "{row:?}");
     assert_eq!(k.row(&ends[1]), row);
@@ -298,8 +359,8 @@ fn a_value_typed_on_either_line_of_a_tube_is_the_tubes() {
 }
 
 /// A line deleted of a tube over two pages: the line that stays keeps the tube, the number of one's own and the fitting
-/// at its own end, whichever of the two held them. The typed length goes with the line that holds it, which the step
-/// says; cut and pasted, the half brings it back, counted once.
+/// at its own end, whichever of the two held them. The typed length was the whole tube's: it is taken off, which the
+/// step says, whichever half goes.
 #[test]
 fn half_a_tube_deleted_leaves_what_was_set_to_the_other_half() {
     for gone in [0, 1] {
@@ -316,57 +377,172 @@ fn half_a_tube_deleted_leaves_what_was_set_to_the_other_half() {
         assert_eq!(k.row(&label).lines, 2);
         let said = k.delete(lines[gone]);
         let row = k.row(&label);
-        let typed = (gone == 0).then_some(7 * M);
         assert_eq!(
             (row.typed, row.od, row.lines, row.fitted),
-            (typed, Some(8_000_000), 1, vec![label]),
+            (None, Some(8_000_000), 1, vec![label]),
             "line {gone} deleted"
         );
         assert_eq!(row.tag, "A1", "line {gone} deleted");
-        assert_eq!(
-            said.iter()
-                .any(|n| n.contains("the typed length of tube A1, 7 m, holds no longer")),
-            typed.is_none(),
-            "{said:?}"
-        );
+        assert!(taken_off(&said, "A1, 7 m"), "line {gone} deleted: {said:?}");
     }
 }
 
-/// The half of a tube on 202 (its interruption point and its cylinder) cut and pasted back: the tube is one again with
-/// the length, the tube and the number of one's own it had, the length not added to itself.
+/// Whether the step said that the typed length of a tube (`A1, 7 m`) is taken off.
+fn taken_off(said: &[String], tube: &str) -> bool {
+    let words = format!("the typed length of tube {tube}, holds no longer");
+    said.iter().any(|n| n.contains(&words))
+}
+
+/// A tube of three lines, one a page, with a length, a tube and a number of one's own: whichever line goes, by itself or
+/// with its page, the length is taken off every part and said and each part keeps the tube.
+#[test]
+fn a_tube_over_three_pages_loses_nothing_unsaid() {
+    for gone in [0, 1, 2, 3] {
+        let mut k = Kit::new(2609);
+        let (lines, ends, middle) = k.over_three_pages();
+        k.set(lines[2], "tube_length", json!(7 * M));
+        let tube = k.part("EW-GEN-TUB-8");
+        k.set(lines[2], "tube_part", tube);
+        k.set(lines[1], "number", json!({"frozen": "A1"}));
+        assert_eq!(k.rows().len(), 1);
+        assert_eq!(
+            (k.rows()[0].lines, k.rows()[0].typed),
+            (3, Some(7 * M)),
+            "{:?}",
+            k.rows()
+        );
+        let said = match lines.get(gone) {
+            Some(l) => k.delete(*l),
+            None => {
+                let pages = json!({"pages": [middle.to_string()]});
+                notices(&run(&mut k.s, "page.delete", pages).expect("202 deleted"))
+            }
+        };
+        assert!(taken_off(&said, "A1, 7 m"), "{gone}: {said:?}");
+        let rows = k.rows();
+        assert_eq!(rows.len(), if gone == 1 || gone == 3 { 2 } else { 1 });
+        for r in &rows {
+            assert_eq!((r.typed, r.od), (None, Some(8_000_000)), "{gone}: {rows:?}");
+        }
+        if gone == 0 || gone == 2 {
+            k.row(&k.label(ends[usize::from(gone == 0)], 0));
+        }
+    }
+}
+
+/// A second target makes two tubes of one, as a tee does: the length typed for the whole is on neither, which the step
+/// says. What is typed on one of them after is that one's: with the second target gone the whole tube has no length, and
+/// the step says that too.
+#[test]
+fn a_second_target_takes_the_length_of_the_whole_off() {
+    let mut k = Kit::new(2610);
+    let (lines, ends) = k.through_a_pair();
+    k.set(lines[1], "tube_length", json!(7 * M));
+    let (second, said) = k.placed(1, "IP", false, 40, 20);
+    let rows = k.rows();
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    assert!(rows.iter().all(|r| r.typed.is_none()), "{rows:?}");
+    assert!(taken_off(&said, "202.1, 7 m"), "{said:?}");
+
+    k.set(lines[1], "tube_length", json!(2 * M));
+    let said = k.erase(second);
+    let row = k.row(&k.label(ends[0], 0));
+    assert_eq!((row.lines, row.typed), (2, None), "one half was measured: {row:?}");
+    assert!(taken_off(&said, "202.1, 2 m"), "{said:?}");
+}
+
+/// The half left of a tube has no length of its own: joined by its name to another tube of 3 m, the two have none.
+#[test]
+fn a_half_left_is_no_measure_of_the_tube_it_joins() {
+    let mut k = Kit::new(2611);
+    let (lines, ends) = k.through_a_pair();
+    k.set(lines[1], "tube_length", json!(7 * M));
+    k.delete(lines[1]);
+    let old = {
+        let q = k.s.query();
+        let target = q.functions().iter().find(|(_, f)| {
+            matches!(&f.kind, ew_schema::FunctionKind::Ip(i) if i.direction == ew_schema::IpDirection::Target)
+        });
+        target.map(|(id, _)| id.as_uuid())
+    };
+    if let Some(old) = old {
+        k.erase(old);
+    }
+    let (m3, other) = (k.cylinder(1, 40, 10), k.point(1, "ZZ", false, 40, 20));
+    let joined = k.tube(1, (other, 0), (m3, 0)).0;
+    k.set(joined, "tube_length", json!(3 * M));
+    let r = run(
+        &mut k.s,
+        "fields.set",
+        json!({"kind": "function", "targets": [other.to_string()], "path": "kind.ip.name", "value": "IP"}),
+    )
+    .expect("the source's name");
+    let row = k.row(&k.label(ends[0], 0));
+    assert_eq!((row.lines, row.typed), (2, None), "{row:?}");
+    assert!(
+        notices(&r).iter().any(|n| n.contains(", 3 m, holds no longer")),
+        "{:?}",
+        notices(&r)
+    );
+}
+
+/// A copy of half a tube, pasted beside it or made with its page, is a second target: no half and no copy has the whole
+/// tube's length.
+#[test]
+fn a_copy_of_half_a_tube_has_not_the_length_of_the_whole() {
+    for page_copy in [false, true] {
+        let mut k = Kit::new(2612);
+        let (lines, _) = k.through_a_pair();
+        k.set(lines[1], "tube_length", json!(7 * M));
+        let said = if page_copy {
+            let spec = ew_api::PageCopySpec {
+                pages: vec![k.pages[1]],
+                folios: ew_api::CopyFolios::Offset(10),
+                structure: Vec::new(),
+                rename: Vec::new(),
+            };
+            let command = k.s.copy_pages(&spec).expect("composed").command;
+            notices(&run(&mut k.s, &command.name, command.params).expect("copied"))
+        } else {
+            let (_, fragment) = k.copied(1);
+            k.paste(1, &fragment, 24)
+        };
+        assert!(taken_off(&said, "202.1, 7 m"), "{said:?}");
+        let rows = k.rows();
+        assert_eq!(rows.len(), 3, "{rows:?}");
+        assert!(rows.iter().all(|r| r.typed.is_none()), "{rows:?}");
+    }
+}
+
+/// A half of a tube (its interruption point and its cylinder) cut and pasted back, whichever half: the tube is one again
+/// with the length, the tube and the number of one's own it had, the length not added to itself.
 #[test]
 fn half_a_tube_cut_and_pasted_is_the_tube_it_was() {
+    for page in [1, 0] {
+        half_cut_and_pasted(page);
+    }
+}
+
+fn half_cut_and_pasted(page: usize) {
     let mut k = Kit::new(2606);
-    let (lines, [m1, m2]) = k.through_a_pair();
+    let (lines, ends) = k.through_a_pair();
     k.set(lines[1], "tube_length", json!(7 * M));
     let tube = k.part("EW-GEN-TUB-8");
     k.set(lines[1], "tube_part", tube);
     k.set(lines[1], "number", json!({"frozen": "A1"}));
-    let label = k.label(m1, 0);
-    let was = k.row(&label);
-    let reps: Vec<Uuid> = {
-        let q = k.s.query();
-        let on_202 = q.reps().iter().filter(|(_, r)| r.page.as_uuid() == k.pages[1]);
-        on_202.map(|(id, _)| id.as_uuid()).collect()
+    let label = k.label(ends[1 - page], 0);
+    let read = |k: &Kit| {
+        let mut row = k.row(&label);
+        row.ends.sort();
+        row
     };
-    let fragment = ew_api::window::parse_fragment(&k.s.copy_fragment(&reps).expect("copied").text)
-        .expect("the copy reads")
-        .params;
-    let targets: Vec<Value> = reps
-        .iter()
-        .map(|r| json!({"kind": "representation", "id": r.to_string()}))
-        .collect();
-    run(&mut k.s, "edit.delete", json!({ "targets": targets })).expect("cut");
-    assert_eq!(k.row(&label).lines, 1);
-    let at = fragment["anchor"].clone();
-    run(
-        &mut k.s,
-        "edit.paste",
-        json!({"page": k.pages[1].to_string(), "at": at, "fragment": fragment}),
-    )
-    .expect("pasted");
-    let row = k.row(&label);
-    assert_eq!(row, was, "{:?}", k.label(m2, 0));
+    let was = read(&k);
+    let (reps, fragment) = k.copied(page);
+    k.erase_reps(&reps);
+    let left = k.row(&label);
+    assert_eq!((left.lines, left.typed), (1, None), "{left:?}");
+    k.paste(page, &fragment, 0);
+    assert_eq!(read(&k), was, "the half on page {page} cut and pasted");
 }
 
 /// Two tubes that become one through a pair have the sum of their lengths where both were typed; where one was not,

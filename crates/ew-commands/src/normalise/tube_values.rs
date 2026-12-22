@@ -11,21 +11,20 @@
 //! - a value changed on one line of a tube is the tube's: its other lines take it (the length stands on one line, the
 //!   others then hold 0 mm);
 //! - a line that goes leaves the tube's values to the lines that stay; its length only where the tube still runs between
-//!   its two ends (a tube drawn whole again): deleted with an end, the line takes the length typed on it along, so that
-//!   a half cut and pasted elsewhere brings it back, once;
+//!   its two ends (a tube drawn whole again): a half left of it is not as long. A half pasted back brings the length,
+//!   which a copy of it carries, once;
 //! - tubes joined into one, or drawn on: the length is the sum where each had a typed one, else none; the tube set on
 //!   the line the lists name it by, else the other's;
-//! - a tube cut in two by a tee or a device in it: both parts keep its tube, neither its typed length (nobody measured
-//!   the parts), and a fitting stays at its own end;
-//! - a tube parted because its pair is none any more (a second target): its lines keep what stands on them, so that the
-//!   tube is whole again with the pair.
+//! - a tube made into several, by a tee or a device in it, by its pair being none any more (a second target) or by the
+//!   line in its middle going: each part keeps its tube, none its typed length (nobody measured the parts), and a
+//!   fitting stays at its own end.
 //!
-//! What a tube cannot keep is said in a notice. A tube new in the transaction keeps what the command set. A second run
+//! What a tube before held and no tube holds after is said in a notice, whatever the command did. A tube new in the transaction keeps what the command set. A second run
 //! finds every value in place and changes nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ew_derive::{FluidTube, FluidTubes, Q, TubeRows, own_tube_spec, typed_sum};
+use ew_derive::{CpRef, FluidTube, FluidTubes, IpPairingQ, Q, TubeRows, own_tube_spec, typed_sum};
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
 use ew_model::{AnyRow, EndpointKey};
@@ -181,53 +180,30 @@ impl<'q> Tubes<'q> {
         self.into.get(&t).is_some_and(|a| a.len() > 1)
     }
 
-    /// Whether every line of tube `t` before still runs between its two ends.
-    fn lines_stand(&self, t: usize) -> bool {
-        self.before[t].constituents.iter().all(|l| {
-            let at = |q| fluid(q, *l).map(|(c, _)| ends(c));
-            at(self.qb) == at(self.qa)
-        })
-    }
-
     /// Whether a line of tube `t` before is gone.
     fn lost_a_line(&self, t: usize) -> bool {
         let mut lines = self.before[t].constituents.iter();
         lines.any(|l| fluid(self.qa, *l).is_none())
     }
 
-    /// Whether tube `t` before was cut in two.
-    fn cut(&self, t: usize) -> bool {
-        self.several(t) && !self.lines_stand(t)
-    }
-
-    /// The lines of tube `t` before whose values count in tube `a` now: all, but only `a`'s own where the tube was
-    /// parted with its lines standing.
-    fn lines_in(&self, t: usize, a: &FluidTube) -> Vec<Line> {
-        let parted = self.several(t);
-        self.before[t]
-            .constituents
-            .iter()
-            .copied()
-            .filter(|l| !parted || self.cut(t) || a.constituents.contains(l))
-            .collect()
-    }
-
     /// The name of tube `t` before, as the lists named it.
     fn name(&self, t: usize) -> TextArg {
-        self.qb
-            .get::<TubeRows>(())
-            .iter()
-            .find(|r| r.id == self.before[t].id)
-            .map(|r| r.name_arg())
-            .unwrap_or_else(|| String::new().into())
+        name(self.qb, self.before[t].id)
     }
+}
+
+/// The name of the tube whose own line is `own`, as the lists of the state `q` name it.
+fn name(q: &Q, own: Line) -> TextArg {
+    let rows = q.get::<TubeRows>(());
+    let row = rows.iter().find(|r| r.id == own);
+    row.map_or_else(|| String::new().into(), |r| r.name_arg())
 }
 
 /// What the lines of one tube hold: its length on one of them, its tube and, where it was changed, its kind on all.
 #[derive(Default)]
 struct Wanted {
-    /// `Some(None)`: no typed length; `None`: as it stands.
-    length: Option<Option<Nm>>,
+    /// `None`: as it stands. A typed length stands on the own line, 0 mm on the others.
+    length: Option<LengthSource>,
     tube: Option<TubeSpec>,
     kind: Option<LineKind>,
 }
@@ -243,44 +219,104 @@ fn changed<T: PartialEq>(t: &Tubes<'_>, a: &FluidTube, read: impl Fn(&FluidLine)
         .collect()
 }
 
-/// The length tube `a`, made of the tubes `from`, has now (`Some(None)`: none typed): the one typed on it, else what
-/// its tubes before had; `None` where its lines stand as they are.
-fn length(t: &Tubes<'_>, a: &FluidTube, from: &[usize]) -> Option<Option<Nm>> {
-    if from.iter().any(|b| t.cut(*b)) {
-        return Some(None);
+/// What becomes of the typed length of a tube.
+enum Length {
+    /// Its lines stand as they are.
+    Stands,
+    /// This one, on its own line; its other lines hold 0 mm.
+    Is(Nm),
+    /// None.
+    Off,
+    /// None: it is the half left of a tube whose other half went. Its lines hold 0 mm, by which the half pasted back,
+    /// the length on it, is known.
+    Left,
+}
+
+/// The length typed for the tube of the lines `lines`; `None` where it has none (a sum of 0 mm: none of its own).
+fn whole(q: &Q, lines: &[Line]) -> Option<Nm> {
+    typed_sum(q, lines).filter(|n| n.0 > 0)
+}
+
+/// What the lines `lines` hold as typed lengths, whether or not each of them has one.
+fn held(q: &Q, lines: &[Line]) -> Nm {
+    let each = lines.iter().filter_map(|l| typed_sum(q, &[*l]));
+    Nm(each.fold(0i64, |sum, n| sum.saturating_add(n.0)))
+}
+
+/// The lines of tube `a` that are new in the transaction.
+fn new_lines(t: &Tubes<'_>, a: &FluidTube) -> Vec<Line> {
+    let lines = a.constituents.iter().copied();
+    lines.filter(|l| fluid(t.qb, *l).is_none()).collect()
+}
+
+/// The length tube `a`, made of the tubes `from`, has now: the one typed on it, else what its tubes before had; and
+/// whether their lengths went on with it or were typed over (`false`: what they held is lost).
+fn length(t: &Tubes<'_>, a: &FluidTube, from: &[usize]) -> (Length, bool) {
+    let new = new_lines(t, a);
+    let left = new.is_empty() && from.iter().any(|b| t.lost_a_line(*b));
+    let off = if left { Length::Left } else { Length::Off };
+    if from.iter().any(|b| t.several(*b)) {
+        return (off, false);
     }
-    let new: Vec<Line> = a
-        .constituents
-        .iter()
-        .copied()
-        .filter(|l| fluid(t.qb, *l).is_none())
-        .collect();
-    if let [one] = from
-        && !t.several(*one)
-    {
+    if let [one] = from {
         let typed = changed(t, a, |l| l.length.clone());
-        if !typed.is_empty() {
-            return Some(typed.iter().find_map(|l| match l {
+        // Not what this normaliser itself took off a line in a pass before.
+        if new.is_empty() && !left && !typed.is_empty() {
+            let typed = typed.iter().find_map(|l| match l {
                 LengthSource::Manual(n) if n.0 > 0 => Some(*n),
                 _ => None,
-            }));
+            });
+            return (typed.map_or(Length::Off, Length::Is), true);
         }
-        let (mut was, mut is) = (t.before[*one].ends, a.ends);
-        was.sort();
-        is.sort();
-        if was == is {
-            return typed_sum(t.qb, &t.before[*one].constituents).map(Some);
+        let was = &t.before[*one];
+        let (mut before, mut now) = (was.ends, a.ends);
+        before.sort();
+        now.sort();
+        if before == now {
+            return (
+                whole(t.qb, &was.constituents).map_or(Length::Stands, Length::Is),
+                true,
+            );
         }
-        if new.is_empty() && t.lost_a_line(*one) {
-            return None;
+        if left {
+            return (off, false);
         }
     }
-    Some(
-        from.iter()
-            .map(|b| typed_sum(t.qb, &t.lines_in(*b, a)))
-            .chain([typed_sum(t.qa, &new)])
-            .try_fold(Nm(0), |sum, n| sum.0.checked_add(n?.0).map(Nm)),
-    )
+    let brought = (!new.is_empty()).then(|| whole(t.qa, &new));
+    let each = from.iter().map(|b| {
+        let lines = &t.before[*b].constituents;
+        // A half that was left has 0 mm on its lines: the half that comes back brings the length of the whole.
+        let left = matches!(brought, Some(Some(_))) && typed_sum(t.qb, lines) == Some(Nm(0));
+        whole(t.qb, lines).or(left.then_some(Nm(0)))
+    });
+    each.chain(brought)
+        .try_fold(Nm(0), |sum, n| sum.0.checked_add(n?.0).map(Nm))
+        .map_or((Length::Off, false), |n| (Length::Is(n), true))
+}
+
+/// Whether tube `a`, all of whose lines are new, stands at an interruption point that joins no two lines (a source with
+/// several targets): a copy of a part of a tube, on which a length copied is not its own.
+fn copied_part(t: &Tubes<'_>, a: &FluidTube) -> bool {
+    let pairing = t.qa.get::<IpPairingQ>(());
+    a.constituents.iter().all(|l| fluid(t.qb, *l).is_none())
+        && a.ends
+            .into_iter()
+            .filter_map(CpRef::of)
+            .filter_map(|cp| pairing.at(cp))
+            .any(|ip| !pairing.partners(ip).is_empty() && pairing.pair_of(ip).is_none())
+}
+
+/// The fluid lines `lines` of the state `q`, without a typed length.
+fn unmeasured(q: &Q, lines: &[Line]) -> Vec<Connection> {
+    let lines = lines.iter().filter_map(|l| fluid(q, *l));
+    lines
+        .map(|(c, line)| {
+            let (mut row, mut next) = (c.clone(), line.clone());
+            next.length = LengthSource::Missing;
+            row.kind = ConnectionKind::Fluid(Box::new(next));
+            row
+        })
+        .collect()
 }
 
 /// The tube set on tube `a`, made of the tubes `from`, and the others its lines had, which it cannot keep.
@@ -293,12 +329,10 @@ fn tube(t: &Tubes<'_>, a: &FluidTube, from: &[usize]) -> (Option<TubeSpec>, Vec<
     }
     let of_before = from
         .iter()
-        .map(|b| own_tube_spec(t.qb, t.before[*b].id, &t.lines_in(*b, a)));
-    let of_new = a
-        .constituents
-        .iter()
-        .filter(|l| fluid(t.qb, **l).is_none())
-        .map(|l| own_tube_spec(t.qa, *l, &[]));
+        .map(|b| &t.before[*b])
+        .map(|b| own_tube_spec(t.qb, b.id, &b.constituents));
+    let of_new = new_lines(t, a).into_iter();
+    let of_new = of_new.map(|l| own_tube_spec(t.qa, l, &[]));
     let mut held: Vec<TubeSpec> = Vec::new();
     // The tube the lists name this one by comes first: a new line's own where that is the own line.
     let own_is_new = fluid(t.qb, a.id).is_none();
@@ -317,39 +351,34 @@ fn settle(qb: &Q, qa: &Q) -> (Vec<Connection>, Vec<Text>) {
     let t = Tubes::new(qb, qa);
     let mut rows: Vec<Connection> = Vec::new();
     let mut notices: Vec<Text> = Vec::new();
-    let mut unmeasured: BTreeSet<usize> = BTreeSet::new();
+    // The tubes before whose typed length no tube after holds: said once each, below.
+    let mut kept: BTreeSet<usize> = BTreeSet::new();
+    let length_off = |name: TextArg, n: Nm| {
+        let metres = ew_derive::layout::metres_of_nm(n.0.into()).to_string();
+        text!("notice-tube-length-off", name, metres)
+    };
     for (n, from) in &t.made_of {
         let a = &t.after[*n];
         let mut want = Wanted {
             kind: changed(&t, a, |l| l.line_kind.clone()).into_iter().next(),
             ..Wanted::default()
         };
-        let typed: Vec<Nm> = a
-            .constituents
-            .iter()
-            .filter_map(|l| match fluid(qa, *l)?.1.length {
-                LengthSource::Manual(n) => Some(n),
-                _ => None,
-            })
-            .collect();
-        match length(&t, a, from) {
-            Some(Some(n)) if n.0 > 0 && typed_sum(qa, &a.constituents) != Some(n) => {
-                want.length = Some(Some(n));
+        let (typed, goes_on) = length(&t, a, from);
+        if goes_on {
+            kept.extend(from);
+        } else if !from.iter().any(|b| t.several(*b)) {
+            // A line drawn on or pasted with a length of its own.
+            let n = held(qa, &new_lines(&t, a));
+            if n.0 > 0 {
+                notices.push(length_off(name(qa, a.id), n));
             }
-            Some(None) if !typed.is_empty() => {
-                want.length = Some(None);
-                let edited = matches!(from.as_slice(), [one] if !t.several(*one))
-                    && !changed(&t, a, |l| l.length.clone()).is_empty();
-                if !edited && typed.iter().any(|n| n.0 > 0) {
-                    unmeasured.extend(from);
-                }
-            }
-            // The length stood on a line that went with its end.
-            None if typed.iter().all(|n| n.0 == 0) => {
-                unmeasured.extend(from.iter().filter(|b| t.lost_a_line(**b)));
-            }
-            _ => {}
         }
+        want.length = match typed {
+            Length::Stands => None,
+            Length::Is(n) => (typed_sum(qa, &a.constituents) != Some(n)).then_some(LengthSource::Manual(n)),
+            Length::Off => Some(LengthSource::Missing),
+            Length::Left => (held(qa, &a.constituents).0 > 0).then_some(LengthSource::Manual(Nm(0))),
+        };
         let (tube, lost) = tube(&t, a, from);
         if let Some(tube) = &tube {
             for l in &lost {
@@ -397,9 +426,8 @@ fn settle(qb: &Q, qa: &Q) -> (Vec<Connection>, Vec<Text>) {
             let mut next = line.clone();
             if let Some(length) = &want.length {
                 next.length = match length {
-                    Some(n) if *l == a.id => LengthSource::Manual(*n),
-                    Some(_) => LengthSource::Manual(Nm(0)),
-                    None => LengthSource::Missing,
+                    LengthSource::Manual(_) if *l != a.id => LengthSource::Manual(Nm(0)),
+                    length => length.clone(),
                 };
             }
             if let Some(tube) = &want.tube {
@@ -421,7 +449,7 @@ fn settle(qb: &Q, qa: &Q) -> (Vec<Connection>, Vec<Text>) {
                     .find_map(|x| fitting_at(qb, *x, end));
                 let fitting = match handed {
                     Some(f) => f,
-                    None if from.iter().any(|b| t.cut(*b)) => None,
+                    None if from.iter().any(|b| t.several(*b)) => None,
                     None => continue,
                 };
                 if side == 0 {
@@ -441,18 +469,18 @@ fn settle(qb: &Q, qa: &Q) -> (Vec<Connection>, Vec<Text>) {
             }
         }
     }
-    for b in unmeasured {
-        let typed = t.before[b]
-            .constituents
-            .iter()
-            .filter_map(|l| typed_sum(qb, &[*l]));
-        let n = typed.fold(0i64, |sum, n| sum.saturating_add(n.0));
-        if n > 0 {
-            notices.push(text!(
-                "notice-tube-length-off",
-                t.name(b),
-                ew_derive::layout::metres_of_nm(n.into()).to_string()
-            ));
+    for b in t.into.keys().filter(|b| !kept.contains(b)) {
+        let n = held(qb, &t.before[*b].constituents);
+        if n.0 > 0 {
+            notices.push(length_off(t.name(*b), n));
+        }
+    }
+    let of_none = |(n, _): &(usize, &FluidTube)| !t.made_of.contains_key(n);
+    for (_, a) in t.after.iter().enumerate().filter(of_none) {
+        let n = held(qa, &a.constituents);
+        if n.0 > 0 && copied_part(&t, a) {
+            notices.push(length_off(name(qa, a.id), n));
+            rows.extend(unmeasured(qa, &a.constituents));
         }
     }
     (rows, notices)

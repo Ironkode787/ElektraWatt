@@ -756,6 +756,20 @@ fn drawn(r: &Representation) -> impl Iterator<Item = Id<Function>> + '_ {
         .chain(r.pin_map.as_slice().iter().map(|p| p.function))
 }
 
+/// The typed length that fluid line `line` carries in a copy of the connections `copied`, where they are a part of its
+/// tube: that of the whole tube on the first of them, 0 mm on the others; `None` where the copy has the tube's every
+/// line, or no length is typed for it: the line is copied as it stands.
+fn carried_length(q: &Q, line: Id<Connection>, copied: &BTreeSet<Id<Connection>>) -> Option<ew_units::Nm> {
+    let tube = ew_derive::tube_of(q, line)?;
+    let mut with_it = tube.constituents.iter().filter(|c| copied.contains(c));
+    let first = with_it.next() == Some(&line);
+    if tube.constituents.iter().all(|c| copied.contains(c)) {
+        return None;
+    }
+    let length = ew_derive::set_on_tube(q, line).length?;
+    Some(if first { length } else { ew_units::Nm(0) })
+}
+
 impl Session {
     /// The selection `ids` as a fragment: the representations, connections, junctions, page items and
     /// structure boxes it names on one page, closed over what they need; [`CopyError::Empty`] without a
@@ -1076,6 +1090,13 @@ impl Session {
             let mut con = (*ew_derive::read_connection(con, grid)).clone();
             con.source_ref = None;
             match &mut con.kind {
+                // Of a tube through interruption points only a part may be copied: the length typed for the whole goes
+                // with the first line copied, so that the part cut and pasted back brings it (doc 11 §2.4 rule 9).
+                ConnectionKind::Fluid(line) => {
+                    if let Some(length) = carried_length(&q, *c, &connections) {
+                        line.length = ew_schema::LengthSource::Manual(length);
+                    }
+                }
                 ConnectionKind::Core(_) => {
                     con.kind = ConnectionKind::Wire;
                     conductors += 1;
