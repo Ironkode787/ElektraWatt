@@ -620,8 +620,10 @@ each further one stands in a row of its own under it with that cell alone; a ter
 lists a terminal's positions up to its count (§3.2 of [11](11-concepts-rules.md)). A column the list gains later
 stands after Occupancy, so that a sheet read by column keeps its columns: **Drawn at** ("Getekend op") is the first,
 a position's place the cell's that holds it on a terminal drawn as its positions ("202-D2", on the part that holds
-it where the terminal is drawn in parts), else its valve's symbol's, else empty, and a terminal's row the place of
-its main representation. The tube
+it where the terminal is drawn in parts), else its valve's symbol's, else empty, and a terminal's row and a module's
+the place of its main representation (a module of inputs: its card). A valve's **Function text** is its own ("Spare"),
+else the text of the actuator it drives, as the I/O list prints it at the valve's output ([10](10-plc-behaviour.md)
+§3.4); the process tag has a column of its own. The tube
 list prints lengths in metres, an estimate after "≈" with the source "estimate" ("schatting"), a typed one with
 "typed", none as "—" with "missing". The cut list's Tubes group counts the pieces of each tube part and cut length;
 after the pieces of a part (else of a material, size and colour) stands its **order row**: Part number and

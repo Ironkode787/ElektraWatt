@@ -587,12 +587,14 @@ impl Query for ValveTerminalRows {
                         row.solenoids = solenoids;
                         row.channels = channels;
                         row.addresses = addresses;
-                        row.function_text = devices
-                            .get(*device)
-                            .map(|d| d.function_text.clone())
-                            .unwrap_or_default();
                         row.process_tag = tracked_process_tag(q, *device);
                         row.target = tracked_target(q, *device);
+                        // Its own text, else what it drives': a used valve carries none (doc 10 §3.4).
+                        row.function_text = std::iter::once(*device)
+                            .chain(row.target)
+                            .map(|d| crate::auto_function_text(q, d))
+                            .find(|t| !t.is_empty())
+                            .unwrap_or_default();
                         row.state = Some(state.clone());
                     }
                     ValveSlot::Blank { device } => {

@@ -11,7 +11,7 @@ use ew_ids::{Id, Uuid};
 use ew_schema::Device;
 use serde_json::{Value, json};
 
-use crate::common::{library_part, new_project};
+use crate::common::{library_part, new_project, sample};
 
 pub(crate) fn run(s: &mut Session, name: &str, params: Value) -> Result<ew_api::Receipt, String> {
     let cmd = AnyCommand {
@@ -1107,4 +1107,34 @@ fn emptied_order_codes_leave_no_member() {
                 .contains("\"assembly\"")
         });
     assert!(!held, "no device file holds an assembly");
+}
+
+/// The valve-terminal configuration prints at each valve the function text its output has in the I/O list, a used
+/// valve's the text of the cylinder it drives ("Clamp"), and names the place of the terminal's input module, whose card
+/// a page draws.
+#[test]
+fn the_configuration_prints_a_valve_s_text_as_the_io_list_does() {
+    let s = sample();
+    let q = s.query();
+    let rows = |kind: &str| -> Vec<std::collections::BTreeMap<String, String>> {
+        let kind = ew_api::output::RowExport::Kind(kind.into());
+        let csv = ew_api::output::row_export(&q, &kind, None).expect("the list").csv;
+        let mut lines = csv.lines().map(|l| l.split(',').map(str::to_owned));
+        let head: Vec<String> = lines.next().expect("its head").collect();
+        lines.map(|l| head.iter().cloned().zip(l).collect()).collect()
+    };
+    let io = rows("io_list");
+    let mut used = 0;
+    for row in rows("valve_terminal_config") {
+        if row["Valve"].is_empty() {
+            assert!(!row["Drawn at"].is_empty(), "drawn nowhere: {row:?}");
+            continue;
+        }
+        let output = (io.iter())
+            .find(|o| o["Target"] == row["Valve"])
+            .unwrap_or_else(|| panic!("no output drives {}", row["Valve"]));
+        assert_eq!(row["Function text"], output["Function text"], "{}", row["Valve"]);
+        used += usize::from(!["", "Spare"].contains(&row["Function text"].as_str()));
+    }
+    assert!(used > 0, "the sample's terminal drives something");
 }

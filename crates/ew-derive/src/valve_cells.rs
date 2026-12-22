@@ -507,7 +507,8 @@ fn place_name(q: &Q, page: Id<Page>, cell: Option<&impl std::fmt::Display>) -> O
 
 /// Where a row of the valve-terminal configuration is drawn, its Drawn at (doc 11 §8.2): a position the place of the
 /// cell that holds it on a terminal drawn as its positions ([`cell_place`]: on the part that holds it), else of its
-/// valve's main symbol, else none; the terminal's own row the place of its main representation; a module's none.
+/// valve's main symbol, else none; the terminal's own row and a module's the place of the main representation (a
+/// module's of inputs on the terminal: its card), none for a module drawn nowhere.
 pub fn drawn_at(q: &Q, row: &crate::fluid_rows::VtRow) -> Option<String> {
     let rep_place = |device: Id<Device>| {
         let rep = (*q.get::<crate::MainRep>(device))?;
@@ -515,9 +516,7 @@ pub fn drawn_at(q: &Q, row: &crate::fluid_rows::VtRow) -> Option<String> {
         place_name(q, page, q.get::<crate::RepAnchorCell>(rep).as_ref().as_ref())
     };
     let Some(position) = row.position else {
-        return (row.module == row.terminal)
-            .then(|| rep_place(row.terminal))
-            .flatten();
+        return rep_place(row.module);
     };
     let cell = terminal_cells(q, row.terminal)
         .iter()

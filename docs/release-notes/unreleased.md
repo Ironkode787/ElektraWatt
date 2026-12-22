@@ -141,3 +141,4 @@ change here.
 - behaviour-change: The card of Drive a cylinder… lists its actuators, flow controls and valves by their description in the window's language, where a Dutch window on an English project showed the starter parts in English.
 - text-change: Parts' Listed under shows where a part is listed in words ("Cylinders · Cylinder, double-acting"), where it showed the category's keys ("CylinderFluid/DoubleActing/Generic").
 - text-change: Propose fittings… with nothing to propose closes with Close, where its one button read Cancel; Parts says of a valve terminal, a PLC card or a station that its pins come from its channels and supply pins, where it called each a PLC card.
+- behaviour-change: The valve-terminal configuration prints at a valve the function text of the cylinder it drives, as the I/O list does at its output, where it could only print a spare valve's "Spare"; and Drawn at names the place of a module on the terminal, such as an input module's card.
