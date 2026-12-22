@@ -1,0 +1,759 @@
+# The class of every step of `prelude.uiscript`, in order: a brief's prelude is `setup` only (the first-run flow's
+# company-standard wizard with its defaults, the new project, and the small project the job starts from, drawn through
+# the window's own steps); what the job asks for is the tester's work.
+
+[[step]]
+action = "tools.company_standard"
+class = "setup"
+
+[[step]]
+action = "wizard.finish"
+class = "setup"
+
+[[step]]
+action = "wizard.cancel"
+class = "setup"
+
+[[step]]
+action = "file.new"
+class = "setup"
+
+[[step]]
+action = "structure.new"
+class = "setup"
+
+[[step]]
+action = "structure.new"
+class = "setup"
+
+[[step]]
+action = "page.new"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "nav.goto"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tab.close"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "fluid.drive"
+class = "setup"
+
+[[step]]
+action = "fluid.drive_set"
+class = "setup"
+
+[[step]]
+action = "fluid.drive_next"
+class = "setup"
+
+[[step]]
+action = "fluid.drive_part_new"
+class = "setup"
+
+[[step]]
+action = "parts.new"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.save"
+class = "setup"
+
+[[step]]
+action = "fluid.drive_set"
+class = "setup"
+
+[[step]]
+action = "preview.apply"
+class = "setup"
+
+[[step]]
+action = "fluid.valve_add"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "tool.rotate_ccw"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "tool.mirror_y"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "tool.mirror_y"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "tool.mirror_y"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.edit"
+class = "setup"
+
+[[step]]
+action = "props.choose"
+class = "setup"
+
+[[step]]
+action = "props.choose"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "fluid.plug_ports"
+class = "setup"
+
+[[step]]
+action = "plc.rack_editor"
+class = "setup"
+
+[[step]]
+action = "plc.rack_add"
+class = "setup"
+
+[[step]]
+action = "plc.rack_select"
+class = "setup"
+
+[[step]]
+action = "plc.rack_positions"
+class = "setup"
+
+[[step]]
+action = "preview.apply"
+class = "setup"
+
+[[step]]
+action = "tab.close"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "fluid.plug_sensor"
+class = "setup"
+
+[[step]]
+action = "preview.apply"
+class = "setup"
+
+[[step]]
+action = "page.new"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "fluid.draw_sensor"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "strip.new"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "tool.rotate_ccw"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "tool.mirror_y"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "tool.place"
+class = "setup"
+
+[[step]]
+action = "place.pick"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.wire"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "fluid.settings"
+class = "setup"
+
+[[step]]
+action = "navigator.show"
+class = "setup"
+
+[[step]]
+action = "table.set"
+class = "setup"
+
+[[step]]
+action = "table.set"
+class = "setup"
+
+[[step]]
+action = "table.set"
+class = "setup"
+
+[[step]]
+action = "fluid.propose_fittings"
+class = "setup"
+
+[[step]]
+action = "report_block.new"
+class = "setup"
+
+[[step]]
+action = "report_block.new"
+class = "setup"
+
+[[step]]
+action = "report_block.new"
+class = "setup"
+
+[[step]]
+action = "report_block.new"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "report_block.new"
+class = "setup"
+
+[[step]]
+action = "page.new"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"
+
+[[step]]
+action = "select.set"
+class = "setup"
+
+[[step]]
+action = "props.set"
+class = "setup"
+
+[[step]]
+action = "layout.enclosure_new"
+class = "setup"
+
+[[step]]
+action = "tool.rail_draw"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.rail_draw"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "cursor.set"
+class = "setup"
+
+[[step]]
+action = "canvas.activate"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.place_layout"
+class = "setup"
+
+[[step]]
+action = "canvas.pointer"
+class = "setup"
+
+[[step]]
+action = "canvas.release"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "tool.place_layout"
+class = "setup"
+
+[[step]]
+action = "canvas.pointer"
+class = "setup"
+
+[[step]]
+action = "canvas.release"
+class = "setup"
+
+[[step]]
+action = "ui.dismiss"
+class = "setup"
+
+[[step]]
+action = "layout.auto_fill_rail"
+class = "setup"
+
+[[step]]
+action = "file.save"
+class = "setup"
+
+[[step]]
+action = "page.goto"
+class = "setup"

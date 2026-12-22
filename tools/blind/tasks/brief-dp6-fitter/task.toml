@@ -1,0 +1,16 @@
+# A persona brief of M5's deep round (plan section 7, step 4a, job 6): persona `fitter`, picture-only. The prelude
+# draws the station, a small one like that of `brief-dp3-pneumatic-station` with its cabinet, so the job depends on no
+# other run. The harness hands the tester no document outside the window, so he reads the pages in the program, and the
+# reviewer decides his answers from the hand-back. `check-brief brief-dp6-fitter` proves it runnable.
+kind = "brief"
+grade = 1
+version = 1
+turn_budget = 60
+senses = ["text", "visual"]
+requires = [
+    "action: lists.export",
+    "action: file.export_pdf",
+]
+areas = ["pneumatics", "lists", "page navigation", "cross-references", "save and export"]
+task_id = "DP6"
+rounds = ["M5"]

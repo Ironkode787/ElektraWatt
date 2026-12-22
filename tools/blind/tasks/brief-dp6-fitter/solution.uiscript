@@ -1,0 +1,10 @@
+{"$schema":"ew.uiscript/1","label":"brief-dp6-fitter reference solution"}
+{"action":"page.goto","params":{"folio":"101"}}
+{"action":"page.goto","params":{"folio":"930"}}
+{"action":"page.goto","params":{"folio":"931"}}
+{"action":"page.goto","params":{"folio":"932"}}
+{"action":"page.goto","params":{"folio":"933"}}
+{"action":"page.goto","params":{"folio":"934"}}
+{"action":"page.goto","params":{"folio":"930"}}
+{"action":"lists.export","params":{"path":"tube-list.csv"}}
+{"action":"file.export_pdf","params":{"path":"project.pdf","wait":true}}

@@ -1,0 +1,106 @@
+# The acceptance list of the deep round's fitter job. The job is reading, so the hard items say that the drawings were
+# left as they were and that the tester made his two files; what he read is decided by the reviewer from the hand-back
+# (the soft items; no api_v1 view holds a tester's answer). The answers, as the prelude draws them: 201.1 and 201.2 from
+# the first valve to the pusher, 2.5 m each; 201.3 and 201.4 from the second valve to the clamp, 3.2 m each; 201.5
+# and 201.6 in the cabinet, 0.4 m each; 6 bar in and 4 bar behind the regulator; the clamp's sensor on the valve
+# terminal's input I0.0, the pusher's on the terminals 1 (brown), 2 (black) and 3 (blue) of -X1011.
+#
+# Notes for the reviewer. The 4 bar stand in the tube list (page 930) and in the air consumption (page 932), the 6 bar
+# in the air consumption alone; the pneumatics page 201 prints neither. The prelude draws the cabinet with its plate
+# (page 902) for the cut list: with an enclosure at the location, the list (page 934) leaves out what is cut on site and
+# says so; without one it lists the tubes to the cylinders among the workshop's cuts. A project of job 3 has no cabinet
+# drawn, so its cut list reads otherwise.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "The tubes are left as they were: from the two valves to the two cylinders 2.5 m and 3.2 m, in the cabinet 0.4 m."
+how = "connections"
+query = "SELECT tag FROM api_v1_fluid_line WHERE (tag IN ('201.1', '201.2') AND length_nm = 2500000000) OR (tag IN ('201.3', '201.4') AND length_nm = 3200000000) OR (tag IN ('201.5', '201.6') AND length_nm = 400000000)"
+expect = "== 6"
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "The clamp's sensor is still on its input, and the pusher's on its three terminals."
+how = "connections"
+query = "SELECT target FROM api_v1_plc_channel WHERE address = 'I0.0' AND target = '-201B2' UNION ALL SELECT id FROM api_v1_wire WHERE '-201B1' IN (from_tag, to_tag)"
+expect = "== 4"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "The regulator is still set to 4 bar, so that is what the drawings tell the fitter."
+how = "connections"
+query = "SELECT id FROM api_v1_fluid_line WHERE to_tag IN ('-201M1', '-201M2') AND medium LIKE '%4 bar%'"
+expect = "== 4"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A4"
+kind = "hard"
+what = "The check report still has no error."
+how = "check"
+
+[[item]]
+id = "A5"
+kind = "hard"
+what = "The tester exported the list of the tubes as a file."
+how = "outcomes"
+actions = ["lists.export or navigator.export_table"]
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "The tester exported the drawing set as a PDF himself."
+how = "pdf, outcomes"
+actions = ["file.export_pdf"]
+
+[[item]]
+id = "A7"
+kind = "soft"
+what = "The hand-back names every tube with its number, its two ends, its size and its length, as the tube list does."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back against the tube list (page 930): no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A8"
+kind = "soft"
+what = "The hand-back names what goes on each end of each tube: a fitting with its part, or that the tube is pushed in at the valve."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back against the tube list's two fitting columns: no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A9"
+kind = "soft"
+what = "The hand-back says 6 bar into the cabinet and 4 bar behind the regulator, and where that stands."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back against the pages 201 and 930 to 932: no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A10"
+kind = "soft"
+what = "The hand-back says that the clamp's sensor plugs into the valve terminal's input I0.0 and the pusher's goes to three terminals, with its colours."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back against the pages 201, 101 and 933: no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A11"
+kind = "soft"
+what = "The hand-back divides the work: the two tubes in the cabinet in the workshop; the four tubes to the cylinders and the sensors' wires at the machine."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back against the cut list (page 934) and the tube list's change of location: no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A12"
+kind = "soft"
+what = "The hand-back names the two silencers, the plugged spare valve and the blanking plate."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back against the pages 201 and 933: no api_v1 view holds the tester's answer"
+
+[[item]]
+id = "A13"
+kind = "soft"
+what = "The hand-back names what the set leaves open, such as where the pusher's sensor goes behind its terminals, the length of the sensors' leads, where the tubes leave the cabinet, and the terminal's own supply; and it does not pass a guess off as an answer."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back: it is about what the drawings do not hold"
