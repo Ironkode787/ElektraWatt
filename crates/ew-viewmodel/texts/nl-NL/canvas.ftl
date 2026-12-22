@@ -421,7 +421,7 @@ preview-move-lead-new = { $p0 ->
         [one] Verplaatst 1 symbool naar de nieuwe pagina { $p1 }
        *[other] Verplaatst { $p0 } symbolen naar de nieuwe pagina { $p1 }
     }
-preview-move-no-room = Pagina { $p0 } heeft er geen vrije plaats voor: ze komen over wat daar getekend is
+preview-move-no-room = Pagina { $p0 } heeft geen vrije plaats voor ze met hun teksten: kijk na waar ze komen te staan
 preview-move-relocated = { $p0 }: locatie gaat van { $p1 ->
         [none] geen
        *[other] { $p1 }

@@ -483,7 +483,11 @@ fn a_symbol_from_another_page_moves_no_text_there() {
             if landing.clear {
                 landed += 1;
                 assert_eq!(gone, Vec::new(), "{from} to {to}, {rep}");
-                assert!(!stepped_aside(&r), "{from} to {to}, {rep}: {:?}", r.outcome.notices);
+                assert!(
+                    !stepped_aside(&r),
+                    "{from} to {to}, {rep}: {:?}",
+                    r.outcome.notices
+                );
                 assert_eq!(faults(&s, to), was, "{from} to {to}, {rep}");
             } else {
                 assert!(gone.is_empty() || stepped_aside(&r), "{from} to {to}, {rep}");

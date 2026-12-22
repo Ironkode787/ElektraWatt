@@ -337,8 +337,9 @@ wires and the interruption points the move gives them lie inside the drawing are
 mark, junction and wire of the page, its frame and its title block. A structure box is a fence there: nothing lands
 across its outline, a device lands within a box only where the box assigns what the device has already (its location
 above all), and else outside every box. So a device that takes +FLD from a box or its page lands in the +FLD box of a page
-that stands in +CAB. A page without a clear place takes them at the nearest place that keeps this rule, over what is drawn
-there, and the preview says so before Apply; a page that is all another location's box refuses them. Where the page itself
+that stands in +CAB. A page without a clear place takes them at the nearest place that keeps this rule and is clear for the
+symbols and wires alone (their texts then find places by §5), else over what is drawn there, and the preview says that
+there is no free place before Apply; a page that is all another location's box refuses them. Where the page itself
 stands in another location and no box holds theirs, the devices that take their location from their page take the new
 page's, and the preview names them with both locations ("-102E1: location changes from +FLD to +CAB"). The person drags
 them on from there as any part.

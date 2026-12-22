@@ -449,7 +449,11 @@ fn a_move_says_which_device_changes_location() {
         let page = s.canvas().expect("a page").page().tables.page.to_string();
         let params = json!({"page": page, "style": "dotted", "assigns": {"location": node(location).to_string()},
             "outline": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]});
-        done(s, "command.run", json!({"cmd": "box.structure", "params": params}));
+        done(
+            s,
+            "command.run",
+            json!({"cmd": "box.structure", "params": params}),
+        );
     };
     let (rep, (x, y)) = (s.canvas().expect("page 102").page().tables.reps.iter())
         .find(|r| r.device == Some(lamp))

@@ -263,7 +263,10 @@ fn a_lead_to_another_location_is_not_cut() {
         assert_eq!(cores.len(), 3);
         for r in cores {
             assert!(r.flags.field, "laid on site: {drawn}");
-            assert_eq!(r.ends.iter().filter(|e| e.treated_by == TreatedBy::Maker).count(), 1);
+            assert_eq!(
+                r.ends.iter().filter(|e| e.treated_by == TreatedBy::Maker).count(),
+                1
+            );
             assert_eq!(r.ends.iter().filter(|e| e.site).count(), usize::from(drawn));
         }
     }

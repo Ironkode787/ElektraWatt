@@ -1848,8 +1848,14 @@ fn a_new_locations_code_is_free_where_only_a_nested_one_has_it() {
     }
     .expect("New location");
     s.set_form_field("location", &new);
-    let Some(Dialog::Form(f)) = s.dialog() else { panic!() };
-    let code = f.fields.iter().find(|x| x.name == "new_location").map(|x| x.value.clone());
+    let Some(Dialog::Form(f)) = s.dialog() else {
+        panic!()
+    };
+    let code = f
+        .fields
+        .iter()
+        .find(|x| x.name == "new_location")
+        .map(|x| x.value.clone());
     assert_eq!(code.as_deref(), Some("CAB1"), "as proposed");
     assert!(matches!(s.submit_form(), Outcome::Done), "{:?}", s.dialog());
     assert_eq!(panel(&s).location, "+CAB1");

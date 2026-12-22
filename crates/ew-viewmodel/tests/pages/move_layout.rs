@@ -473,6 +473,9 @@ fn a_new_location_is_made_where_only_a_nested_one_has_the_code() {
     let at = space_location(&session, space).expect("a location");
     assert_ne!(at, nested);
     let codes = session.layout_locations();
-    assert_eq!(codes.iter().find(|(l, _)| *l == at).map(|(_, c)| c.as_str()), Some("+JB1"));
+    assert_eq!(
+        codes.iter().find(|(l, _)| *l == at).map(|(_, c)| c.as_str()),
+        Some("+JB1")
+    );
     s.shutdown();
 }

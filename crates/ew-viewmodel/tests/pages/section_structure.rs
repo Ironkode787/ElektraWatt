@@ -441,13 +441,18 @@ fn a_node_typed_without_its_sign_is_found_in_every_aspect() {
         );
     }
     for typed in ["MA+JB1", "jb1", "+ma+jb1"] {
-        done(&mut s, "structure.move_node", json!({"node": typed, "parent": "+FLD"}));
+        done(
+            &mut s,
+            "structure.move_node",
+            json!({"node": typed, "parent": "+FLD"}),
+        );
         done(&mut s, "edit.undo", json!({}));
     }
-    let mut words = |typed: &str| match s.dispatch("structure.move_node", &json!({"node": typed, "parent": ""})) {
-        Outcome::Failed { message } => message,
-        other => panic!("{typed}: {other:?}"),
-    };
+    let mut words =
+        |typed: &str| match s.dispatch("structure.move_node", &json!({"node": typed, "parent": ""})) {
+            Outcome::Failed { message } => message,
+            other => panic!("{typed}: {other:?}"),
+        };
     let twice = words("LID");
     assert!(twice.contains("+MA+LID") && twice.contains("+FLD+LID"), "{twice}");
     assert!(words("fld").contains("write its sign in front"));

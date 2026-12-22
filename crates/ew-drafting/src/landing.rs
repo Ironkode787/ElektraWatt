@@ -7,24 +7,30 @@ use crate::consts::TICKS_PER_STEP;
 use crate::labels::settle_labels;
 use crate::model::{DraftPage, Pt, Rect, Tick};
 
-/// What `page` draws, as boxes: its bodies, its texts where the text placer sets them, its marks, junctions and wires.
-fn drawn(page: &DraftPage) -> Vec<Rect> {
+/// What `page` draws but for its texts, as boxes: its bodies, marks, junctions and wires.
+fn bodies(page: &DraftPage) -> Vec<Rect> {
     let segments = (page.wires.iter()).flat_map(|w| w.route.windows(2).map(|s| Rect::new(s[0], s[1])));
     (page.parts.iter().map(|p| p.bounds()))
-        .chain(settle_labels(page).into_iter().map(|s| s.rect))
-        .chain(page.fixed_texts.iter().map(|t| t.rect))
         .chain(page.marks.iter().map(|m| m.line))
         .chain(page.junctions.iter().map(|j| Rect::new(j.at, j.at)))
         .chain(segments)
         .collect()
 }
 
+/// What `page` draws, as boxes: its [`bodies`] and its texts where the text placer sets them.
+fn drawn(page: &DraftPage) -> Vec<Rect> {
+    let mut out = bodies(page);
+    out.extend(settle_labels(page).into_iter().map(|s| s.rect));
+    out.extend(page.fixed_texts.iter().map(|t| t.rect));
+    out
+}
+
 /// The offset by which `group`, the parts, wires and texts that come onto the page `on` as they stood on the page they
 /// come from, stands clear there: inside the drawing area, a grid step from everything the page draws and off its
 /// frame and title block. The least offset in whole grid steps, along the row before out of it, to the right before to
 /// the left; only a place `fits` allows (what the page says of a place beyond what it draws there: whose location it is),
-/// and whether the group stands clear at it. Where the page has no clear one, the nearest place that fits; `None`
-/// without one.
+/// and whether the group stands clear at it. Where the page has no clear one, the nearest place that is clear of its
+/// bodies and wires, whose texts then find their own places, else the nearest that fits; `None` without one.
 pub fn landing(on: &DraftPage, group: &DraftPage, fits: impl Fn(Pt) -> bool) -> Option<(Pt, bool)> {
     let moving = drawn(group);
     let bounds = moving.iter().copied().reduce(Rect::union)?;
@@ -42,15 +48,17 @@ pub fn landing(on: &DraftPage, group: &DraftPage, fits: impl Fn(Pt) -> bool) -> 
         .map(|(x, y)| Pt::new(x * TICKS_PER_STEP, y * TICKS_PER_STEP))
         .filter(|d| fits(*d))
         .collect();
-    let clear = places.iter().find(|d| {
-        moving.iter().all(|m| {
-            let m = m.moved(**d).grown(TICKS_PER_STEP);
-            !there.iter().any(|t| m.overlaps(*t))
+    let clear = |group: &[Rect]| {
+        places.iter().copied().find(|d| {
+            group.iter().all(|m| {
+                let m = m.moved(*d).grown(TICKS_PER_STEP);
+                !there.iter().any(|t| m.overlaps(*t))
+            })
         })
-    });
+    };
     let stood = Pt::new(0, 0);
-    clear
-        .map(|d| (*d, true))
+    (clear(&moving).map(|d| (d, true)))
+        .or_else(|| clear(&bodies(group)).map(|d| (d, false)))
         .or_else(|| places.first().map(|d| (*d, false)))
         // A group larger than the page's drawing area.
         .or_else(|| fits(stood).then_some((stood, false)))

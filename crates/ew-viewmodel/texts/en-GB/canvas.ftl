@@ -456,7 +456,7 @@ preview-move-lead-new = { $p0 ->
         [one] Moves 1 symbol to the new page { $p1 }
        *[other] Moves { $p0 } symbols to the new page { $p1 }
     }
-preview-move-no-room = Page { $p0 } has no free place for them: they stand over what is drawn there
+preview-move-no-room = Page { $p0 } has no free place for them with their texts: check where they stand
 preview-move-relocated = { $p0 }: location changes from { $p1 ->
         [none] none
        *[other] { $p1 }

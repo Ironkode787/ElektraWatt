@@ -6,9 +6,9 @@
 //! only where its own location is the box's, and what the page itself changes is said ([`Session::relocated`]).
 
 use crate::common::{self, run_cmd};
+use ew_api::Session;
 use ew_api::commands::{KeepAsIps, MoveReps};
 use ew_api::output::{Landing, Relocated};
-use ew_api::Session;
 use ew_ids::Id;
 use ew_schema::{Device, FunctionKind, IpDirection, Page, Representation, StructureNode};
 use ew_units::Pt2;
@@ -133,11 +133,21 @@ fn a_box_of_another_location_is_no_place_for_a_moved_device() {
 fn a_device_of_a_box_lands_in_the_box_of_its_location() {
     let mut s = common::sample();
     let (_, open) = to_104(&mut s).expect("a place");
-    let at = round_it(&s, Landing { delta: Pt2::ORIGIN, clear: true });
+    let at = round_it(
+        &s,
+        Landing {
+            delta: Pt2::ORIGIN,
+            clear: true,
+        },
+    );
     fence(&mut s, "102", "+FLD", at);
     let (cmd, bare) = to_104(&mut s).expect("a place");
     assert!(bare.clear);
-    let said = [Relocated { devices: vec![LAMP.into()], from: "+FLD".into(), to: "+CAB".into() }];
+    let said = [Relocated {
+        devices: vec![LAMP.into()],
+        from: "+FLD".into(),
+        to: "+CAB".into(),
+    }];
     assert_eq!(told(&mut s, &cmd), said);
     // A box beside the nearest free place, and one of another location at it.
     let near = round_it(&s, open);
@@ -149,12 +159,43 @@ fn a_device_of_a_box_lands_in_the_box_of_its_location() {
     assert_eq!(told(&mut s, &cmd), Vec::new());
 }
 
+/// A box of its location too small for the lamp with its texts: the lamp stands in it all the same, across no outline
+/// and off every wire, and the preview says that there was no free place.
+#[test]
+fn a_box_too_small_for_the_texts_still_takes_the_symbol() {
+    let mut s = common::sample();
+    let (_, open) = to_104(&mut s).expect("a place");
+    let stood = Landing {
+        delta: Pt2::ORIGIN,
+        clear: true,
+    };
+    let at = round_it(&s, stood);
+    fence(&mut s, "102", "+FLD", at);
+    let small = round_it(&s, open);
+    fence(&mut s, "104", "+FLD", small);
+    let (cmd, landing) = to_104(&mut s).expect("a place");
+    assert!(!landing.clear, "{landing:?}");
+    let rep = lamp(&s).0.as_uuid();
+    s.execute(&cmd).expect("the move");
+    let draft = s.page_draft("104").expect("the page");
+    let body = (draft.parts.iter().find(|p| p.id.0 == rep)).expect("the lamp").bounds();
+    let grid = s.query().pages().get(page(&s, "104")).expect("the page").grid;
+    let mm = |v: i64| ew_units::Nm(v * 1_000_000);
+    let [x0, y0, x1, y1] = small;
+    let corners = [(x0, y0), (x1, y1)].map(|(x, y)| Pt2::new(mm(x), mm(y)));
+    let outline = ew_api::routing::Ticks::of(grid).inward(ew_units::Rect::from_points(corners[0], corners[1]));
+    assert!(outline.holds(body), "{body:?} in {outline:?}");
+}
+
 /// A page without room outside the box of another location: the lamp stands over what is drawn there, not in the box;
 /// where the box takes the whole page, nowhere.
 #[test]
 fn a_page_whose_room_is_another_locations_has_none() {
     let mut s = common::sample();
-    let [[x0, y0], [x1, y1]] = s.page_area_nm("104").expect("the area").map(|p| p.map(|v| v / 1_000_000));
+    let [[x0, y0], [x1, y1]] = s
+        .page_area_nm("104")
+        .expect("the area")
+        .map(|p| p.map(|v| v / 1_000_000));
     // The lamp stands left of this box.
     let x = lamp(&s).1.x.0 / 1_000_000 + 6;
     let right = [x, y0 - 2, x1 + 2, y1 + 2];
