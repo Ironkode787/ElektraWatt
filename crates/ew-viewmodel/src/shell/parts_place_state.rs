@@ -118,13 +118,22 @@ pub struct OpenSheet {
 }
 
 impl OpenSheet {
-    /// Where Listed under proposes the part is listed ([`Self::proposed_category`]), as a person reads it: the browser's
-    /// group and the main function in words ("Cylinders · Cylinder, double-acting"), in the window's language.
-    pub fn proposed_words(&self) -> Option<String> {
-        let group = self.proposed_category.as_deref()?.split('/').next()?;
+    /// Where the part is listed by its main function, as a person reads it: the browser's group and the function in words
+    /// ("Cylinders · Cylinder, double-acting"), in the window's language. `None` for a part listed elsewhere, whose
+    /// Listed under is the person's own words, and for one without a function.
+    pub fn listed_words(&self) -> Option<String> {
+        let function = self.sheet.main_function();
+        let typed = self.sheet.text("category").trim();
+        let category = match self.proposed_category.as_deref() {
+            Some(proposed) if typed.is_empty() => proposed,
+            _ => (function.as_ref())
+                .map(|(c, _)| c.as_str())
+                .filter(|c| *c == typed)?,
+        };
+        let group = category.split('/').next()?;
         let group = crate::tools::category_words(group).unwrap_or(group);
-        Some(match self.sheet.main_function_words() {
-            Some(function) => format!("{group} \u{b7} {}", crate::strings::render(&function)),
+        Some(match &function {
+            Some((_, words)) => format!("{group} \u{b7} {}", crate::strings::render(words)),
             None => group.to_owned(),
         })
     }

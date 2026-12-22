@@ -286,7 +286,8 @@ the others (a power's W, a current's A, a voltage's V, a mass's g); a number typ
 technical value also with k, M or m before it (7.5 kW is 7500 W), and a value of another unit is refused at its field
 in words that name the unit. **Listed under** is the person's: while it is empty it shows, greyed and in words, where the
 part is listed (its main function's category, where the browser and the part dialog file a part that names none: the
-browser's group and the function, "Cylinders · Cylinder, double-acting"), and Save writes only what he types there. Where a part is listed is one rule (`ew_schema::listed_under`: what was typed, else
+browser's group and the function, "Cylinders · Cylinder, double-acting"), and Save writes only what he types there. A sheet that
+only shows its part, a starter part's, reads its category in the same words. Where a part is listed is one rule (`ew_schema::listed_under`: what was typed, else
 the category of the function definition of its main template entry, the first where none is marked main), read alike
 by the part dialog's category filter for the project's parts and the libraries' (the libraries' index holds each
 part's answer, refreshed whenever a library's items change), the device browser's grouping and search words, and the

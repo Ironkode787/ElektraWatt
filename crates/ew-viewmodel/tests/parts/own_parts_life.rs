@@ -1347,7 +1347,7 @@ fn a_part_of_my_parts_is_found_where_it_is_listed() {
     ] {
         done(&mut s, "view.language", json!({ "value": lang }));
         let sheet = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
-        assert_eq!(sheet.proposed_words().as_deref(), Some(words));
+        assert_eq!(sheet.listed_words().as_deref(), Some(words));
     }
     done(&mut s, "parts.save", json!({}));
     assert_eq!(open(&s).1, Lives::Mine);
@@ -1426,4 +1426,25 @@ fn a_copy_without_its_number_and_maker_lacks_them_in_ready_for() {
     let (state, lacking) = parts_list(&s);
     assert!(matches!(state, Readiness::Ready(_)), "{state:?}");
     assert!(lacking.is_empty(), "{lacking:?}");
+}
+
+/// A starter part names its category itself, by its key; its sheet, which only shows it, says in words where the part
+/// is listed.
+#[test]
+fn a_starter_part_says_in_words_where_it_is_listed() {
+    let tmp = Tmp::new("listed-words");
+    let mut s = tmp.sample_in(Mode::Headless, true, "201");
+    for (part, words) in [
+        (
+            "EW-GEN-CYL-3",
+            Some("Cylinders \u{b7} Cylinder, double-acting, magnetic piston"),
+        ),
+        ("EW-GEN-VLV-3", Some("Directional valves \u{b7} 5/2 valve, solenoid and spring")),
+    ] {
+        done(&mut s, "parts.open", json!({ "part": part }));
+        let sheet = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
+        assert!(!sheet.sheet.text("category").is_empty(), "{part} names a category");
+        assert_eq!(sheet.listed_words().as_deref(), words, "{part}");
+        done(&mut s, "parts.back", json!({}));
+    }
 }

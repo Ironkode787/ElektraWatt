@@ -1742,7 +1742,7 @@ fn identity_rows(ui: &mut Ui, e: &OpenSheet, just_opened: bool, events: &mut Vec
     use crate::parts_sheet::{Cell, grid, line};
     let d = &e.sheet;
     let editable = e.editable();
-    let listed = e.proposed_words();
+    let listed = e.listed_words();
     let mut cells: Vec<Cell<'_>> = Vec::new();
     if let Some(symbol) = &d.drawn_with {
         cells.push(Box::new(move |ui, _| {
@@ -1774,16 +1774,14 @@ fn identity_rows(ui: &mut Ui, e: &OpenSheet, just_opened: bool, events: &mut Vec
             continue;
         }
         let focus = std::mem::take(&mut first);
-        // Listed under shows where the part is listed while it names nothing, greyed: a proposal, his to type.
-        let proposed = (f == "category").then_some(listed.as_deref()).flatten();
-        cells.push(identity_cell(
-            (d.text(f), proposed),
-            Some(e),
-            f,
-            label,
-            editable,
-            focus,
-        ));
+        // Listed under shows where the part is listed in words: greyed while it names nothing, a proposal, his to type;
+        // as the value of a sheet that only shows. In a field to type in, the category typed stands as the field takes it.
+        let shown = match (d.text(f), listed.as_deref()) {
+            ("", words) if f == "category" => ("", words),
+            (_, Some(words)) if f == "category" && !editable => (words, None),
+            (text, _) => (text, None),
+        };
+        cells.push(identity_cell(shown, Some(e), f, label, editable, focus));
     }
     grid(ui, cells, events)
 }

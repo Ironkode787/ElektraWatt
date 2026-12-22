@@ -268,15 +268,17 @@ pub(crate) fn symbol_words(name: &ew_mltext::MlText) -> Text {
 }
 
 impl PartSheet {
-    /// The main function of the part as the sheet last read it, in words: the name of the starter symbol that draws it
-    /// ("Cylinder, double-acting"); `None` for a part without a function and for a function the starter has not.
-    pub fn main_function_words(&self) -> Option<Text> {
+    /// The main function of the part as the sheet last read it: its category as Listed under takes it (`a/b/c`), and its
+    /// words, the name of the starter symbol that draws it ("Cylinder, double-acting"); `None` for a part without a
+    /// function and for a function the starter has not.
+    pub fn main_function(&self) -> Option<(String, Text)> {
         let template = &self.read.function_template;
         let entry = template.iter().find(|t| t.main).or(template.first())?;
         let def = ew_ids::v5::lib_copy_id(entry.fndef.library.as_uuid(), entry.fndef.item.as_uuid());
-        crate::output::starter_function_name(def)
-            .filter(|n| !n.is_empty())
-            .map(|n| symbol_words(&n))
+        let key = crate::output::starter_fndef_key(entry.fndef.item.as_uuid())?;
+        let (a, b, c) = &crate::output::starter_fndef_by_key(key)?.item.category;
+        let name = crate::output::starter_function_name(def).filter(|n| !n.is_empty())?;
+        Some((format!("{a}/{b}/{c}"), symbol_words(&name)))
     }
 }
 
