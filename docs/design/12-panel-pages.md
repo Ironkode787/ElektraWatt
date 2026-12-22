@@ -43,8 +43,9 @@ never leaves an unbound page whose `panel_tables()` is `None` without an immedia
 `x = datum.x + u·num/den`, `y = datum.y − v·num/den` (paper y points down), computed in i128 nm with one
 rounding to the nearest nm. Changing the scale changes no stored pose. **The surface takes the whole sheet**: a new
 view fits the outline it draws (the enclosure's for the plate, the sheet's for any other surface) to the frame's whole
-drawing area at the first ratio of the series that holds it and centres it there; nothing is kept free for a legend,
-which is a list page of its own (§5.4). **Fit the layout to the sheet** (`layout.fit_sheet`, a panel page's context
+drawing area, less the line of the caption under a face, at the first ratio of the series that holds it, and centres it
+in that same room, so that what fits stands inside the frame with its caption; nothing is kept free for a legend, which
+is a list page of its own (§5.4). **Fit the layout to the sheet** (`layout.fit_sheet`, a panel page's context
 menu, Page ▸ Order and Enclosure's split on the Draw tab's layout group beside Rail and Duct) does the same to the
 view a page has: one `page.surface_view.set` with the fitting scale and the centred datum, its labels and label mode
 kept, so it changes the datum and the scale and never a stored pose; on a page drawn so already it is refused in words

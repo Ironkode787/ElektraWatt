@@ -1457,10 +1457,10 @@ pub(super) fn scale_to_send(q: &Q, page: Id<Page>, surface: Id<MountingSurface>)
     page_fitting_scale(q, page, surface).map(Scale::OneTo)
 }
 
-/// The datum that centres the enclosure of `surface` (its outer rectangle, else the usable polygon's bounds) in the
-/// drawing area of `page`'s frame grid at `scale` (the page's, or the one sent with the view; the grid
-/// the page's cells read, the built-in default one on a page without a frame form); `None` without a frame
-/// grid: no centred datum is offered, and a page without a view then keeps the datum (0, 0), one with a view its own.
+/// The datum that centres the outline of `surface` ([`drawn_outline`]) in the room `page` has for it ([`layout_room`])
+/// at `scale` (the page's, or the one sent with the view; the grid the page's cells read, the built-in default one on a
+/// page without a frame form); `None` without a frame grid: no centred datum is offered, and a page without a view then
+/// keeps the datum (0, 0), one with a view its own.
 pub(crate) fn centred_datum(
     q: &Q,
     page: Id<Page>,
@@ -1468,37 +1468,13 @@ pub(crate) fn centred_datum(
     scale: &Scale,
 ) -> Option<(i64, i64)> {
     q.pages().get(page)?;
-    let s = q.table::<MountingSurface>().get(surface)?;
-    // The drawing area's centre on the page: the frame's geometry is in page coordinates already.
-    let (area, map) = drawing_area(q, page)?;
-    let mid = ew_units::Pt2::new(
-        ew_units::Nm((area.min().x.0 + area.max().x.0) / 2),
-        ew_units::Nm((area.min().y.0 + area.max().y.0) / 2),
-    );
-    // The enclosure's rectangle in the surface's frame: its corner at minus the frame's offset (the MVP frames).
-    let enclosure = ew_derive::layout::enclosure_section(q, s.enclosure)
-        .and_then(|sec| Some((i128::from(sec.width?.0), i128::from(sec.height?.0))))
-        .map(|(w, h)| {
-            let [tx, ty, _] = s.frame.t;
-            let (tx, ty) = (i128::from(tx.0), i128::from(ty.0));
-            (-tx, -ty, w - tx, h - ty)
-        });
-    let enclosure = enclosure.filter(|_| s.kind == ew_schema::SurfaceKind::Plate);
-    let bounds = enclosure.or_else(|| {
-        let us = s.usable.iter().map(|p| i128::from(p.x.0));
-        let vs = s.usable.iter().map(|p| i128::from(p.y.0));
-        Some((us.clone().min()?, vs.clone().min()?, us.max()?, vs.max()?))
-    })?;
-    let (uc, vc) = ((bounds.0 + bounds.2) / 2, (bounds.1 + bounds.3) / 2);
+    let outline = drawn_outline(q, surface)?;
+    let (room, map) = layout_room(q, page, surface)?;
+    let mid = |a: ew_units::Nm, b: ew_units::Nm| (i128::from(a.0) + i128::from(b.0)) / 2;
+    let middle = |r: ew_units::Rect| (mid(r.min().x, r.max().x), mid(r.min().y, r.max().y));
+    let ((px, py), (uc, vc)) = (middle(room), middle(outline));
     let projection = Projection::on_sheet(ew_units::Pt2::ORIGIN, scale, map.scale_ppb);
-    // A door, a side, the top and the bottom fill their page: they stand 4 mm higher, so that the caption under them
-    // stays clear of the title block; the plate's page keeps its place, its caption 2 mm under the enclosure.
-    let room = if s.kind == ew_schema::SurfaceKind::Plate {
-        0
-    } else {
-        4_000_000
-    };
-    let x = i128::from(mid.x.0) - projection.length(uc);
-    let y = i128::from(mid.y.0) + projection.length(vc) - room;
+    let x = px - projection.length(uc);
+    let y = py + projection.length(vc);
     Some((i64::try_from(x).ok()?, i64::try_from(y).ok()?))
 }

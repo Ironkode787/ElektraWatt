@@ -1770,3 +1770,37 @@ fn a_nested_location_is_typed_alike_in_a_form_and_in_a_row() {
     };
     assert!(message.contains("+A1+B2"), "it says how to write one: {message}");
 }
+
+/// A door as tall as the sheet nearly is (the starter's enclosure at 1:5 on a new project's frame) stands inside the
+/// frame with its caption: its top edge under the column band, the caption's line over the title block.
+#[test]
+fn a_door_that_fills_its_page_stands_inside_the_frame_with_its_caption() {
+    let tmp = Tmp::new("door-in-frame");
+    let mut s = new_project(&tmp);
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "location", "designation": "CAB1"}),
+    );
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "2", "type": "panel_layout", "title": "Panel"}),
+    );
+    done(&mut s, "layout.enclosure_new", json!({}));
+    assert_eq!(s.submit_form(), Outcome::Done, "the starter's enclosure");
+    done(&mut s, "layout.surface_page", json!({"surface": "door"}));
+    let t = panel(&s);
+    let ys: Vec<i64> = (t.usable.iter())
+        .map(|p| t.to_page((i128::from(p.0), i128::from(p.1))).1)
+        .collect();
+    let (top, foot) = (*ys.iter().min().unwrap(), *ys.iter().max().unwrap());
+    let [_, band, _, title] =
+        ew_viewmodel::tools::area::drawing_area(s.canvas().unwrap().page()).expect("the frame");
+    let caption = 5_000_000;
+    assert!(
+        band < top && foot + caption < title,
+        "the door {top}..{foot} with its caption inside {band}..{title}"
+    );
+    s.shutdown();
+}

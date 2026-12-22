@@ -186,3 +186,4 @@ change here.
 - behaviour-change: EW-POT-001 no longer reports a phase of type L1, L2 or L3 that feeds a single-phase input, an L pin, through a breaker, a fuse or a contact: what may meet on one wire may meet through them.
 - text-change: the cut list says of each rail and duct on which surface it lies ("Rail 1 · Mounting plate, page 902"), so that the rails of two cabinets, or of the plate and the door, are told apart.
 - behaviour-change: a typed function or location reads alike in Properties, the tables, the forms and the cards: `+MA+JB1` as the lists print it, `+MA.JB1`, or `+JB1` where one node alone has that code; a text that names none says how one is written.
+- behaviour-change: a door or another face as tall as its sheet stands inside the frame with its caption; its top edge lay on the column band. A page made before takes the new place with Fit the layout to the sheet.

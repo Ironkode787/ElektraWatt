@@ -38,7 +38,7 @@ use serde_json::{Value, json};
 use super::fields::{Category, EditRoute, FieldReadOnly, FieldType};
 use super::panel::PageSurfaceView;
 use super::properties::{DerivedRow, PropRow, Provenance, RowAction, RowLabel, RowValue};
-use super::scale_fit::{drawing_area, page_fitting_scale};
+use super::scale_fit::{drawn_outline, layout_room, page_fitting_scale};
 use crate::commands::{
     AttachChildren, CarrierParamsParam, CentreThings, ChildSpec, DefineMedium, EditCarrier, EditEnclosure,
     EditFeature, EditLayoutSpace, EditSurface, HintCp, HoleChoiceEdit, KindName, LabelModeParam, LabelsParam,

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The fitting scale of a panel-layout page and a mounting surface: the first 1:n of
-//! [`FIT_SCALES`] at which the bounding box of the surface's usable outline, drawn at 1:n on paper, fits the drawing
-//! area of the page's frame; 1:100 when none fits; none when the surface records no usable outline or the page has
-//! no frame. The list is doc 12's (FR-LAY-010: 1:2 to 1:20) with 1:1 and ISO 5455's 1:50 and 1:100.
+//! [`FIT_SCALES`] at which the outline the page draws ([`drawn_outline`]), at 1:n on paper, fits the room the page has
+//! for it ([`layout_room`]); 1:100 when none fits; none when the surface records no outline or the page has
+//! no frame. The centred datum centres the same outline in the same room, so what fits stands inside the frame. The list is doc 12's (FR-LAY-010: 1:2 to 1:20) with 1:1 and ISO 5455's 1:50 and 1:100.
 //!
 //! The window sends it with a surface view set on a page still drawn not to scale (`page.surface_view.set`'s
 //! `scale`); a scale already chosen is kept.
@@ -12,7 +12,9 @@
 use ew_derive::{PageRef, Q};
 use ew_ids::{Id, Uuid};
 use ew_scene::forms::{FrameGeometry, SheetMap};
-use ew_schema::{Extra, FormDef, FormKind, FrameGrid, ItemMeta, MountingSurface, Page, Scale, SheetSpec};
+use ew_schema::{
+    Extra, FormDef, FormKind, FrameGrid, ItemMeta, MountingSurface, Page, Scale, SheetSpec, SurfaceKind,
+};
 use ew_units::{Nm, Pt2, Rect};
 
 use super::view::PageFrameOf;
@@ -83,12 +85,74 @@ fn grid_form(grid: FrameGrid) -> FormDef {
     }
 }
 
-/// [`fitting_scale`] of `surface` on `page`'s drawing area; `None` for an unknown page or surface, a page without
-/// a frame grid or a surface without a usable outline.
-pub(crate) fn page_fitting_scale(q: &Q, page: Id<Page>, surface: Id<MountingSurface>) -> Option<u32> {
+/// The outline a page of `surface` draws, in the surface's frame: the enclosure's for a plate that has one of a known
+/// size (its corner at minus the frame's offset), else the bounds of the usable outline; `None` for an unknown surface or
+/// one that records neither.
+pub(crate) fn drawn_outline(q: &Q, surface: Id<MountingSurface>) -> Option<Rect> {
     let s = q.table::<MountingSurface>().get(surface)?;
-    let (area, _) = drawing_area(q, page)?;
-    fitting_scale((area.width().0, area.height().0), &s.usable)
+    let at = |x: i128, y: i128| Some(Pt2::new(Nm(i64::try_from(x).ok()?), Nm(i64::try_from(y).ok()?)));
+    let enclosure = (s.kind == SurfaceKind::Plate)
+        .then(|| ew_derive::layout::enclosure_section(q, s.enclosure))
+        .flatten()
+        .and_then(|sec| {
+            let (w, h) = (i128::from(sec.width?.0), i128::from(sec.height?.0));
+            let [tx, ty, _] = s.frame.t;
+            let (tx, ty) = (i128::from(tx.0), i128::from(ty.0));
+            Some(Rect::from_points(at(-tx, -ty)?, at(w - tx, h - ty)?))
+        });
+    enclosure.or_else(|| {
+        let us = s.usable.iter().map(|p| p.x);
+        let vs = s.usable.iter().map(|p| p.y);
+        Some(Rect::from_points(
+            Pt2::new(us.clone().min()?, vs.clone().min()?),
+            Pt2::new(us.max()?, vs.max()?),
+        ))
+    })
+}
+
+/// The room `page` has for the outline of `surface`, in page coordinates, and the frame's page-to-sheet map: the
+/// frame's drawing area, on the page of any surface but a plate less the caption that stands under its outline.
+pub(crate) fn layout_room(q: &Q, page: Id<Page>, surface: Id<MountingSurface>) -> Option<(Rect, SheetMap)> {
+    let s = q.table::<MountingSurface>().get(surface)?;
+    let (area, map) = drawing_area(q, page)?;
+    let caption = if s.kind == SurfaceKind::Plate {
+        0
+    } else {
+        let line = (ew_derive::text_styles(q).iter())
+            .find(|t| t.key.as_str() == ew_scene::panel::FACE_CAPTION_STYLE)
+            .map_or(3_500_000, |t| t.em.0);
+        ew_scene::panel::CAPTION_GAP.0 + line
+    };
+    let foot = (area.max().y.0 - caption).max(area.min().y.0);
+    Some((
+        Rect::from_points(area.min(), Pt2::new(area.max().x, Nm(foot))),
+        map,
+    ))
+}
+
+/// What [`fitting_scale`] and [`fits_at`] judge for `surface` on `page`: the size of its room on the sheet, and the
+/// outline drawn.
+fn to_fit(q: &Q, page: Id<Page>, surface: Id<MountingSurface>) -> Option<((i64, i64), [Pt2; 2])> {
+    let outline = drawn_outline(q, surface)?;
+    let (room, map) = layout_room(q, page, surface)?;
+    let ppb = match map.scale_ppb {
+        0 => i128::from(ew_scene::forms::PPB_ONE),
+        ppb => i128::from(ppb),
+    };
+    let on_sheet = |l: Nm| {
+        i64::try_from(i128::from(l.0) * ppb / i128::from(ew_scene::forms::PPB_ONE)).unwrap_or(i64::MAX)
+    };
+    Some((
+        (on_sheet(room.width()), on_sheet(room.height())),
+        [outline.min(), outline.max()],
+    ))
+}
+
+/// [`fitting_scale`] of `surface` in `page`'s room for it; `None` for an unknown page or surface, a page without
+/// a frame grid or a surface without an outline.
+pub(crate) fn page_fitting_scale(q: &Q, page: Id<Page>, surface: Id<MountingSurface>) -> Option<u32> {
+    let (room, outline) = to_fit(q, page, surface)?;
+    fitting_scale(room, &outline)
 }
 
 impl Session {
@@ -99,7 +163,7 @@ impl Session {
         page_fitting_scale(&self.query(), Id::from_uuid(page), Id::from_uuid(surface))
     }
 
-    /// The panel page `page` drawn at a scale at which its surface's usable outline runs over the frame's drawing area:
+    /// The panel page `page` drawn at a scale at which its surface's outline runs over the room the frame has for it:
     /// its scale's n and the fitting scale's n (Fit the layout to the sheet's); `None` for a page whose layout fits, one
     /// drawn not to scale, without a surface view or without a frame grid.
     pub fn layout_overruns(&self, page: Uuid) -> Option<(u32, u32)> {
@@ -109,13 +173,11 @@ impl Session {
             return None;
         };
         let view = q.get::<super::panel::PageSurfaceView>(id).as_ref().clone()?;
-        let s = q.table::<MountingSurface>().get(view.surface)?;
-        let (area, _) = drawing_area(&q, id)?;
-        let area = (area.width().0, area.height().0);
-        if fits_at(area, &s.usable, k)? {
+        let (room, outline) = to_fit(&q, id, view.surface)?;
+        if fits_at(room, &outline, k)? {
             return None;
         }
-        Some((k, fitting_scale(area, &s.usable)?))
+        Some((k, fitting_scale(room, &outline)?))
     }
 }
 
