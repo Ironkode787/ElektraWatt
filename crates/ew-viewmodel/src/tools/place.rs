@@ -681,7 +681,7 @@ impl PlaceTool {
     }
 
     /// `target` after the turn R and M gave the ghost, which stands apart from the sentence ("Turned 90° · …"); an
-    /// upright ghost's target alone. "Variant" is the part's variant only (V).
+    /// upright ghost's target alone. V gives the next turn or mirroring too; "Variant" names the part's variant only.
     fn with_turn(&self, target: &str) -> String {
         let (mirrored, degrees) = orient_turn(self.orient);
         let turned = (degrees != 0).then(|| degrees.to_string());
