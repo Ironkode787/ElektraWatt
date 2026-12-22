@@ -84,7 +84,7 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     second joins the first: select its symbol, Join device… (J, or the page's right-click menu), and choose the first
     terminal, whose row says "next level" (`rep.join_device {rep, device}`). The second becomes the next level of the
     first (one above the levels it lists, else above the one its CPs carry): its symbols draw that level (each symbol
-    CP by its pin map), its wires, bridges, potential definitions and channels move to the level's CPs, its number
+    CP by its pin map), its wires, bridges, potential and medium definitions and channels move to the level's CPs, its number
     becomes the level's designation (none when it is the block's own number: two terminals of one number, as an import
     of a two-level terminal leaves them, become one block of that number with two levels), and its device goes, with
     what it carries besides, which the outcome names; the block keeps its part, or takes the joined terminal's when it

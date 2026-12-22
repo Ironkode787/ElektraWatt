@@ -13,8 +13,9 @@
 //! structure node and one `{"$name": {"id", "name"}}` line per record outside the copy that a copied record names (a
 //! coil a copied channel is bound to, a parent, a bus network), by the words this project names it with: a paste into
 //! another project, where the ID names nothing, says by them what the copy left unbound. The record kinds a fragment carries are devices, functions, representations, connections,
-//! junctions, PLC channels, potential definitions, device links, page items and structure boxes: a copied module's
-//! channels and the device links between copied devices come with them ([`carried_with`]). Another application sees JSON Lines after one
+//! junctions, PLC channels, potential definitions, medium definitions and the media they name, device links, page items
+//! and structure boxes: a copied module's channels and the device links between copied devices come with them
+//! ([`carried_with`]). Another application sees JSON Lines after one
 //! comment line (FR-UI-040).
 //! Within v1 the `$fragment` header is open (a member this version does not know is ignored, room for later minor
 //! additions such as macros), while a `$node` line's members are closed (`id`, `aspect`, `path`,
@@ -41,15 +42,15 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use ew_commands::commands::{PASTE_KINDS, PASTE_MAX_RECORDS, named_outside};
+use ew_commands::commands::{PASTE_KINDS, PASTE_MAX_RECORDS, named_copies, named_outside};
 use ew_derive::{PageOrder, PageRef, Q};
 use ew_format::{MIGRATIONS, Migration, Migrations, rehash_migrated_copy};
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, ConnectionKind, Device, Endpoint, Function, GraphicShape, Junction, Kind, LibDocument, Page,
-    PageItem, PageItemKind, PotentialDef, Record, Representation, Slot, StructureAssignment, StructureBox,
-    StructureNode,
+    Connection, ConnectionKind, Device, Endpoint, Function, GraphicShape, Junction, Kind, LibDocument,
+    Medium, MediumDef, Page, PageItem, PageItemKind, PotentialDef, Record, Representation, Slot,
+    StructureAssignment, StructureBox, StructureNode,
 };
 use serde_json::{Value, json};
 
@@ -642,54 +643,6 @@ fn key_of(p: PosKey) -> (bool, i64, i64) {
     }
 }
 
-/// The library copies a record names, by (kind, copy ID).
-fn named_copies(record: &Record, out: &mut BTreeSet<(Kind, Uuid)>) {
-    match record {
-        Record::Representation(r) => {
-            out.insert((Kind::Symbol, r.symbol.as_uuid()));
-        }
-        Record::Function(f) => {
-            out.insert((Kind::Fndef, f.def.as_uuid()));
-        }
-        Record::Device(d) => {
-            for p in &d.parts {
-                out.insert((Kind::Part, p.part.copy.as_uuid()));
-            }
-            for c in &d.accessory_choices {
-                out.insert((Kind::Part, c.of.as_uuid()));
-                if let Some(p) = &c.part {
-                    out.insert((Kind::Part, p.copy.as_uuid()));
-                }
-            }
-            if let Some(s) = &d.aspects.strip {
-                for a in &s.accessories {
-                    out.insert((Kind::Part, a.part.copy.as_uuid()));
-                }
-            }
-            if let Some(a) = &d.aspects.assembly {
-                for c in &a.configs {
-                    if let Some(p) = &c.part {
-                        out.insert((Kind::Part, p.copy.as_uuid()));
-                    }
-                }
-            }
-        }
-        Record::Connection(c) => {
-            let ends = [&c.overrides.end_a, &c.overrides.end_b];
-            let end_parts = ends.into_iter().flatten().filter_map(|e| e.part.as_ref());
-            for p in c.overrides.wire_part.iter().chain(end_parts) {
-                out.insert((Kind::Part, p.copy.as_uuid()));
-            }
-        }
-        Record::PotentialDef(p) => {
-            if let Some(w) = &p.props.wire_part {
-                out.insert((Kind::Part, w.copy.as_uuid()));
-            }
-        }
-        _ => {}
-    }
-}
-
 /// The structure nodes a structure assignment names.
 pub(crate) fn named_nodes(s: &StructureAssignment) -> Vec<Id<StructureNode>> {
     [
@@ -962,15 +915,16 @@ impl Session {
             .iter()
             .filter_map(|b| q.structure_boxes().get(*b).map(|b| (**b).clone()))
             .collect();
+        let copied_end = |e: &Endpoint| match e {
+            Endpoint::Cp(f, _) => functions.contains(f),
+            Endpoint::Junction(j) => junctions.contains(j),
+            Endpoint::Unknown(_) => false,
+        };
         // Potential definitions at copied endpoints; bonds there are not copied.
         let mut potentials: Vec<std::sync::Arc<PotentialDef>> = q
             .potential_defs()
             .iter()
-            .filter(|(_, p)| match &p.at {
-                Endpoint::Cp(f, _) => functions.contains(f),
-                Endpoint::Junction(j) => junctions.contains(j),
-                Endpoint::Unknown(_) => false,
-            })
+            .filter(|(_, p)| copied_end(&p.at))
             .map(|(_, p)| p.clone())
             .collect();
         potentials.sort_by_key(|p| p.id);
@@ -1129,6 +1083,21 @@ impl Session {
             );
             lines.push((key, Record::PotentialDef(p)));
         }
+        // Medium definitions at copied ports, and the media they name.
+        let mut media: BTreeSet<Id<Medium>> = BTreeSet::new();
+        for (_, d) in q.table::<MediumDef>().iter().filter(|(_, d)| copied_end(&d.at)) {
+            let mut d = (**d).clone();
+            d.source_ref = None;
+            media.insert(d.medium);
+            let key = (rank(Kind::MediumDef), key_of(pos_of_end(&d.at)), d.id.as_uuid());
+            lines.push((key, Record::MediumDef(d)));
+        }
+        for m in media.into_iter().filter_map(|m| q.table::<Medium>().get(m)) {
+            let mut m = (**m).clone();
+            m.source_ref = None;
+            let key = (rank(Kind::Medium), key_of(None), m.id.as_uuid());
+            lines.push((key, Record::Medium(m)));
+        }
         for item in &items {
             let key = (
                 rank(Kind::PageItem),
@@ -1153,10 +1122,13 @@ impl Session {
         }
         lines.sort_by_key(|l| l.0);
         // 5. Library copies and structure nodes.
-        let mut named: BTreeSet<(Kind, Uuid)> = BTreeSet::new();
+        let values: Vec<Value> = lines
+            .iter()
+            .filter_map(|(_, r)| serde_json::to_value(r).ok())
+            .collect();
+        let mut named = named_copies(&values);
         let mut nodes: BTreeSet<Id<StructureNode>> = BTreeSet::new();
         for (_, r) in &lines {
-            named_copies(r, &mut named);
             match r {
                 Record::Device(d) => nodes.extend(named_nodes(&d.structure)),
                 Record::StructureBox(b) => nodes.extend(named_nodes(&b.assigns)),
@@ -1247,10 +1219,6 @@ impl Session {
         }
         node_lines.sort_by(|a, b| a.0.cmp(&b.0));
         // The records outside the copy that it names, by their words, in the order the record lines first name them.
-        let values: Vec<Value> = lines
-            .iter()
-            .filter_map(|(_, r)| serde_json::to_value(r).ok())
-            .collect();
         let name_lines: Vec<String> = named_outside(&values)
             .into_iter()
             .filter_map(|(kind, id)| {

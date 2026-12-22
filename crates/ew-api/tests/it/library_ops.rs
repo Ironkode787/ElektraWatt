@@ -704,7 +704,21 @@ fn a_declared_patch_that_removes_a_cp_is_major() {
 /// mapping, and the mapping moves the connection endpoints.
 #[test]
 fn a_major_part_update_remaps_connections_through_the_cp_map() {
-    let mut s = sample(None);
+    // A medium definition at pin 3, "+1": it goes with the wires there, as the pin's potential does.
+    let (project, mut records, lib) = common::sample_records();
+    let g1 = {
+        let s = sample(None);
+        let (q, g1) = (s.query(), device(&s, "-101G1"));
+        q.idx().functions_of_device(g1).min().expect("its function")
+    };
+    let medium = records.iter().find_map(|r| match r {
+        ew_schema::Record::Medium(m) => Some(m.id),
+        _ => None,
+    });
+    let def = Uuid::from_u128(0xdef);
+    let line = json!({"$k": "medium_def", "id": def.to_string(), "at": {"cp": [g1, 3]}, "medium": medium});
+    records.push(ew_schema::Record::from_value(line).expect("a definition"));
+    let mut s = Session::from_records(project, records, lib, options(None)).unwrap();
     let old = sample_part("EW-GEN-PSU-1");
     let copy = held_copy("EW-GEN-PSU-1");
     // CPs 3 and 4 ("+1", "+2") swap names with 5 and 6 ("-1", "-2"): by designation, 3 → 5, 4 → 6, 5 → 3 and 6 → 4.
@@ -756,6 +770,9 @@ fn a_major_part_update_remaps_connections_through_the_cp_map() {
     );
     let q = s.query();
     assert_eq!(q.parts().get(Id::from_uuid(copy)).unwrap().version, "9.0.0");
+    let defs = q.table::<ew_schema::MediumDef>();
+    let at = defs.get(Id::from_uuid(def)).map(|d| d.at.clone());
+    assert_eq!(at, Some(ew_schema::Endpoint::Cp(g1, 5)), "\"+1\" is pin 5 now");
 }
 
 /// The sample with its supply held as before its pins had names of their own ("+", "+", "-", "-" at 0.1.3), and the

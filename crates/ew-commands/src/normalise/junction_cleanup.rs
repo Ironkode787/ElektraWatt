@@ -101,6 +101,9 @@ fn remove_junction(tx: &mut TxBuilder<'_>, id: Id<Junction>) {
     for d in tx.potential_defs_at(at) {
         tx.remove_row((Kind::PotentialDef, d.cast()));
     }
+    for d in tx.medium_defs_at(at) {
+        tx.remove_row((Kind::MediumDef, d.cast()));
+    }
     for b in tx.bonds_at(at) {
         tx.remove_row((Kind::Bond, b.cast()));
     }

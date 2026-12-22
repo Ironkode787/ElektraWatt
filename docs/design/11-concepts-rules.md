@@ -362,6 +362,12 @@ a fluid port (FI-04: one per port; a new one replaces the definition of the port
 defined twice). The derived keys carry their root medium only:
 `Regulated(root, p_set)`, `Vacuum(root)`, `Exhaust(root)`; their texts are "… → 4 bar", "vacuum (from …)" and
 "exhaust" in en-GB and nl-NL. A medium defined in a regulator's outlet net replaces the regulated key there.
+
+**A medium definition goes with its port**, as a potential definition does: copy and paste, a macro and a copy of pages
+carry it, and joining two devices, joining a terminal as a level, Update library and a changed part move it with the
+port it stands at. The medium it names goes along: the project it comes into uses its own medium of the same name, kind
+and pressure, else takes the medium over. A cut and its paste keep the one definition.
+
 New medium… (F26, F27) starts from a usual medium (compressed air 6 bar, vacuum -0.9 bar, hydraulic
 oil 160 bar, cooling water 4 bar, lubricant 5 bar, inert gas 10 bar; `fluid.medium_new {preset}`), which fills the name
 and the pressure, and its **Kind**, the discipline it names, all editable: pneumatic for compressed air and the inert

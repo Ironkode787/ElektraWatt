@@ -430,6 +430,7 @@ pub const MACRO_MEMBER_KINDS: &[Kind] = &[
     Kind::Conductor,
     Kind::Channel,
     Kind::PotentialDef,
+    Kind::MediumDef,
     Kind::Bond,
     Kind::DeviceLink,
     Kind::PageItem,

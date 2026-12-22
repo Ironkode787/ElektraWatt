@@ -655,8 +655,9 @@ impl Insertion<'_> {
     /// The devices of the fragment that a cut left unplaced, with their functions, by (kind, source ID) (doc 06 §3.6):
     /// a device the project holds with every function the fragment gives it, some of them drawn by the fragment's
     /// symbols and none of those drawn by a symbol of the project now. The strip of such a terminal comes along with
-    /// its functions, so that a terminal comes back to its own strip, and so do the channels of such a module and the
-    /// device links between such devices that the project holds.
+    /// its functions, so that a terminal comes back to its own strip, and so do the channels of such a module, the
+    /// device links between such devices and the potential and medium definitions at such a device that the project
+    /// holds.
     fn unplaced_devices(&self, tx: &TxBuilder<'_>, keys: &[RecordAt]) -> BTreeSet<(Kind, Uuid)> {
         let typed = |kind: Kind| {
             keys.iter()
@@ -718,16 +719,27 @@ impl Insertion<'_> {
                 );
             }
         }
-        // A kept module's channels and a link between kept devices are the project's records still.
+        // A kept module's channels, a link between kept devices and a definition at a kept device are the project's
+        // records still.
         let device_kept = |d: ew_ids::Id<Device>| kept.contains(&(Kind::Device, d.as_uuid()));
+        let stays =
+            |at: &Endpoint| matches!(at, Endpoint::Cp(f, _) if kept.contains(&(Kind::Function, f.as_uuid())));
         let mut records = BTreeSet::new();
-        for r in typed(Kind::Channel).chain(typed(Kind::DeviceLink)) {
+        let attached = [
+            Kind::Channel,
+            Kind::DeviceLink,
+            Kind::PotentialDef,
+            Kind::MediumDef,
+        ];
+        for r in attached.into_iter().flat_map(&typed) {
             let (key, with) = match &r {
                 Record::Channel(c) => ((Kind::Channel, c.id.as_uuid()), device_kept(c.module)),
                 Record::DeviceLink(l) => (
                     (Kind::DeviceLink, l.id.as_uuid()),
                     device_kept(l.from) && device_kept(l.to),
                 ),
+                Record::PotentialDef(p) => ((Kind::PotentialDef, p.id.as_uuid()), stays(&p.at)),
+                Record::MediumDef(m) => ((Kind::MediumDef, m.id.as_uuid()), stays(&m.at)),
                 _ => continue,
             };
             if with && tx.row(&(key.0, Id::from_uuid(key.1))).is_some() {
@@ -736,6 +748,31 @@ impl Insertion<'_> {
         }
         kept.extend(records);
         kept
+    }
+
+    /// The media of the fragment that the project has, each by the project's own: the same record in its own project, else
+    /// one of the same name, kind and pressure. The others are inserted.
+    fn held_media(
+        &self,
+        tx: &TxBuilder<'_>,
+        keys: &[RecordAt],
+        same_project: bool,
+    ) -> BTreeMap<(Kind, Uuid), Uuid> {
+        let mut out = BTreeMap::new();
+        for &(index, _, old) in keys.iter().filter(|k| k.1 == Kind::Medium) {
+            let Ok(Record::Medium(m)) = Record::from_value(self.record_value(index).clone()) else {
+                continue;
+            };
+            let held = if same_project && tx.get::<Medium>(m.id).is_some() {
+                Some(m.id)
+            } else {
+                let says = |m: &Medium| (m.name.clone(), m.discipline.clone(), m.p_nom);
+                let media = tx.iter::<Medium>().into_iter();
+                media.filter(|h| says(h) == says(&m)).map(|h| h.id).min()
+            };
+            out.extend(held.map(|h| ((Kind::Medium, old), h.as_uuid())));
+        }
+        out
     }
 
     /// The module and the number of the channel record at `index`; `None` where either is missing.
@@ -840,16 +877,21 @@ impl Insertion<'_> {
         } else {
             BTreeSet::new()
         };
+        let media = self.held_media(tx, &keys, same_project);
         // Effect 3: the new IDs, in the order of the records' own IDs.
         let mut order: Vec<usize> = (0..keys.len()).collect();
         order.sort_by_key(|&i| (keys[i].1.rank(), keys[i].0));
         let minted: Vec<usize> = order
             .iter()
             .copied()
-            .filter(|&i| !kept.contains(&(keys[i].1, keys[i].2)))
+            .filter(|&i| {
+                let key = (keys[i].1, keys[i].2);
+                !kept.contains(&key) && !media.contains_key(&key)
+            })
             .collect();
         let mut ids = self.mint_ids(tx, &keys, &minted)?;
         ids.extend(kept.iter().map(|k| (*k, k.1)));
+        ids.extend(media);
         let plan = Plan {
             ids,
             copies,
@@ -1199,6 +1241,13 @@ impl Insertion<'_> {
                 Record::Junction(r) => (Kind::Junction, tx.insert(r)?.cast()),
                 Record::Channel(r) => (Kind::Channel, tx.insert(r)?.cast()),
                 Record::PotentialDef(r) => (Kind::PotentialDef, tx.insert(r)?.cast()),
+                Record::MediumDef(r) => (Kind::MediumDef, tx.insert(r)?.cast()),
+                // A medium is the project's from now on, not a part of what is pasted: a macro's instance does not list
+                // it, so the instance's removal leaves it.
+                Record::Medium(r) => {
+                    tx.insert(r)?;
+                    continue;
+                }
                 Record::DeviceLink(r) => (Kind::DeviceLink, tx.insert(r)?.cast()),
                 Record::PageItem(r) => (Kind::PageItem, tx.insert(r)?.cast()),
                 Record::StructureBox(r) => (Kind::StructureBox, tx.insert(r)?.cast()),

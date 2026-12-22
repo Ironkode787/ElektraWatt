@@ -295,7 +295,7 @@ fn drawn_pins(
     Ok((pins, needed))
 }
 
-/// The CPs of function `from` (of `all`) that a connection, a potential definition, a bond or a channel is at.
+/// The CPs of function `from` (of `all`) that a connection, a potential or medium definition, a bond or a channel is at.
 fn attached_cps(tx: &TxBuilder<'_>, from: Id<Function>, all: &BTreeSet<u16>) -> BTreeSet<u16> {
     let mut needed: BTreeSet<u16> = BTreeSet::new();
     for c in tx.connections_of_function(from) {
@@ -312,6 +312,7 @@ fn attached_cps(tx: &TxBuilder<'_>, from: Id<Function>, all: &BTreeSet<u16>) -> 
     for i in all {
         let at = EndpointKey::Cp(from, *i);
         if !tx.potential_defs_at(at).is_empty()
+            || !tx.medium_defs_at(at).is_empty()
             || !tx.bonds_at(at).is_empty()
             || !tx.channels_at_cp(from, *i).is_empty()
         {

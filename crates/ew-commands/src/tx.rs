@@ -12,7 +12,7 @@ use ew_ids::{EntropyError, Id, IdSource, UnixTime, Uuid, V7Generator};
 use ew_model::{AnyKey, AnyRow, Asset, EndpointKey, Entity, Model, Op, Rev, RowId};
 use ew_schema::{
     AnyId, AssetError, AssetRef, Bond, Channel, Conductor, Connection, Device, Endpoint, Function, Junction,
-    Kind, MacroInstance, Page, PotentialDef, Project, Representation, Section, Sha256,
+    Kind, MacroInstance, MediumDef, Page, PotentialDef, Project, Representation, Section, Sha256,
 };
 use sha2::Digest;
 
@@ -587,6 +587,14 @@ impl<'a> TxBuilder<'a> {
         self.indexed::<PotentialDef>(IndexRead::PotentialDefsAt(at), |d| {
             EndpointKey::of(&d.at) == Some(at)
         })
+    }
+
+    /// The medium definitions at an endpoint: a project holds a few, so a look through them all.
+    pub fn medium_defs_at(&self, at: EndpointKey) -> Vec<Id<MediumDef>> {
+        let defs = self.iter::<MediumDef>().into_iter();
+        defs.filter(|d| EndpointKey::of(&d.at) == Some(at))
+            .map(|d| d.id)
+            .collect()
     }
 
     /// The bonds at an endpoint.

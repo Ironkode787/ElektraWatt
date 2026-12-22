@@ -30,7 +30,7 @@ use ew_l10n::Text;
 
 /// The record kinds the fragment of a copy of pages carries besides its page records: a page macro's, and a cable's
 /// conductors, the bonds between copied ends and the report blocks embedded on copied pages.
-pub const PAGE_COPY_KINDS: [Kind; 13] = [
+pub const PAGE_COPY_KINDS: [Kind; 15] = [
     Kind::Device,
     Kind::Function,
     Kind::Representation,
@@ -39,6 +39,8 @@ pub const PAGE_COPY_KINDS: [Kind; 13] = [
     Kind::Conductor,
     Kind::Channel,
     Kind::PotentialDef,
+    Kind::MediumDef,
+    Kind::Medium,
     Kind::Bond,
     Kind::DeviceLink,
     Kind::PageItem,

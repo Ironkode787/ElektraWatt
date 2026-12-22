@@ -11,7 +11,8 @@ use ew_ids::Id;
 use ew_model::{AnyKey, AnyRow, EndpointKey};
 use ew_schema::{
     AnyId, Bond, Channel, Connection, Device, Endpoint, FnDef, Function, FunctionKind, LibCopy, LibDocument,
-    Page, Part, PotentialDef, Representation, Sha256, SymbolDef, TemplateFn, template_entry_of_function,
+    Medium, MediumDef, Page, Part, PotentialDef, Representation, Sha256, SymbolDef, TemplateFn,
+    template_entry_of_function,
 };
 use ew_units::Pt2;
 use schemars::JsonSchema;
@@ -739,7 +740,7 @@ pub(crate) fn pin_moves(
     Ok(())
 }
 
-/// What is attached at a function CP: connections, potential definitions, bonds and channel bindings, in words.
+/// What is attached at a function CP: connections, potential and medium definitions, bonds and channel bindings, in words.
 pub(crate) fn attached(tx: &TxBuilder<'_>, f: Id<Function>, ep: u16) -> Vec<Text> {
     let at = EndpointKey::Cp(f, ep);
     let mut out = Vec::new();
@@ -753,6 +754,15 @@ pub(crate) fn attached(tx: &TxBuilder<'_>, f: Id<Function>, ep: u16) -> Vec<Text
             .into_iter()
             .filter_map(|p| tx.get::<PotentialDef>(p))
             .map(|p| text!("refusal-library-update-attached-potential", p.name.to_string())),
+    );
+    out.extend(
+        tx.medium_defs_at(at)
+            .into_iter()
+            .filter_map(|d| tx.get::<Medium>(tx.get::<MediumDef>(d)?.medium))
+            .map(|m| {
+                let name = m.name.neutral_or_first().unwrap_or_default();
+                text!("refusal-library-update-attached-medium", name)
+            }),
     );
     out.extend(
         tx.bonds_at(at)
@@ -1077,8 +1087,8 @@ fn held_sha_of(doc: &LibDocument) -> Option<Sha256> {
     doc.copy_meta().map(|c| c.sha256)
 }
 
-/// Rewrites the CP endpoints `(function, old) → new` of connections, potential definitions, bonds and channel
-/// bindings, and the functions' `cp_overrides`, each record once (a swap maps both ends from the state before).
+/// Rewrites the CP endpoints `(function, old) → new` of connections, potential and medium definitions, bonds and
+/// channel bindings, and the functions' `cp_overrides`, each record once (a swap maps both ends from the state before).
 pub(crate) fn apply_remap(
     tx: &mut TxBuilder<'_>,
     remap: &BTreeMap<(Id<Function>, u16), u16>,
@@ -1094,11 +1104,13 @@ pub(crate) fn apply_remap(
     };
     let (mut conns, mut defs, mut bonds, mut chans) =
         (BTreeSet::new(), BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+    let mut media = BTreeSet::new();
     let mut functions = BTreeSet::new();
     for (f, i) in remap.keys() {
         let at = EndpointKey::Cp(*f, *i);
         conns.extend(tx.connections_at(at));
         defs.extend(tx.potential_defs_at(at));
+        media.extend(tx.medium_defs_at(at));
         bonds.extend(tx.bonds_at(at));
         chans.extend(tx.channels_at_cp(*f, *i));
         functions.insert(*f);
@@ -1111,6 +1123,9 @@ pub(crate) fn apply_remap(
     }
     for d in defs {
         tx.update::<PotentialDef>(d, |d| d.at = map_ep(&d.at))?;
+    }
+    for d in media {
+        tx.update::<MediumDef>(d, |d| d.at = map_ep(&d.at))?;
     }
     for b in bonds {
         tx.update::<Bond>(b, |b| {

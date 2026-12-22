@@ -19,7 +19,8 @@ use ew_model::fixture::*;
 use ew_model::{Entity, Model};
 use ew_schema::{
     Connection, ContactKind, CpData, Device, DeviceKind, DeviceLinkKind, Endpoint, Extra, FnDef, FnRole,
-    Function, LibDocument, Part, PartRef, PartUse, Record, Representation, TemplateFn,
+    Function, LibDocument, Medium, MediumDef, Part, PartRef, PartUse, PotentialDef, Record, Representation,
+    TemplateFn,
 };
 
 // ---------------------------------------------------------------------------------------------------------
@@ -274,6 +275,26 @@ fn a_contact_fills_the_first_slot_and_its_wires_follow_cp_for_cp() {
     assert_eq!(get(&e, CON_B).map(|c| c.b), Some(cp(FN_K3_NO1, 1)));
     e.undo(&Origin::Gui).expect("undo");
     assert_eq!(lines(e.model()), before, "one undo step restores the source");
+}
+
+/// What stands at the source's CPs moves to the slot with its wires: a medium definition as a potential definition does,
+/// each at the slot's CP of the same index.
+#[test]
+fn the_definitions_at_the_source_move_to_the_slot() {
+    const MEDIUM: Id<Medium> = id(0x5701);
+    const MEDIUM_DEF: Id<MediumDef> = id(0x5702);
+    const POTENTIAL_DEF: Id<PotentialDef> = id(0x5703);
+    let line = |v: serde_json::Value| Record::from_value(v).expect("a record");
+    let mut e = engine(join_model_with(|records| {
+        records.extend([
+            line(serde_json::json!({"$k": "medium", "id": MEDIUM, "name": "Compressed air", "p_nom": "6"})),
+            line(serde_json::json!({"$k": "medium_def", "id": MEDIUM_DEF, "at": {"cp": [FN_K2, 0]}, "medium": MEDIUM})),
+            line(serde_json::json!({"$k": "potential_def", "id": POTENTIAL_DEF, "at": {"cp": [FN_K2, 1]}, "name": "P"})),
+        ]);
+    }));
+    e.execute(&join(REP_K2, DEV_K3)).expect("rep.join_device");
+    assert_eq!(get(&e, POTENTIAL_DEF).map(|d| d.at), Some(cp(FN_K3_NO1, 1)));
+    assert_eq!(get(&e, MEDIUM_DEF).map(|d| d.at), Some(cp(FN_K3_NO1, 0)));
 }
 
 /// A device whose other functions are neither drawn nor wired (-K4's second contact; a part's unplaced

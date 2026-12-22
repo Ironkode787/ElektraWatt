@@ -872,6 +872,7 @@ pub fn affected_pages(before: &Model, after: &Model, ops: &[Op]) -> Vec<Id<Page>
         for row in [op.before(), op.after()].into_iter().flatten() {
             match row {
                 AnyRow::PotentialDef(d) => endpoint_pages(&d.at, &mut pages),
+                AnyRow::MediumDef(d) => endpoint_pages(&d.at, &mut pages),
                 AnyRow::Bond(b) => {
                     endpoint_pages(&b.a, &mut pages);
                     endpoint_pages(&b.b, &mut pages);

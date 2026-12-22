@@ -194,8 +194,8 @@ default-omitted, every enum keeps `Unknown(Value)` and every object its own `ext
   (deleting the anchor page deletes the instance); `macro` is a forbid link that stores the copy ID, so the macro copy
   cannot be removed while an instance names it; `members[][1]` is an unlink link of a new sort, **kind-erased**
   (`LinkDecl::kind_erased`): a member is a bare ID that may name a record of any kind a fragment creates (page,
-  device, function, representation, connection, junction, conductor, channel, potential definition, bond, device link,
-  page item, structure box, report block), so a deleted member leaves the list and the instance stays, also when the
+  device, function, representation, connection, junction, conductor, channel, potential definition, medium definition, bond,
+  device link, page item, structure box, report block), so a deleted member leaves the list and the instance stays, also when the
   list is left empty. `macro.insert` creates an instance ([07](07-symbols-parts-macros.md) §3.5); the property grid
   lists its fields read-only, and the describe vocabulary has the kind word `macro_instance`.
 - **`Project.basic_project`** is typed as `{id, generation}`: the basic project's project ID and its manifest

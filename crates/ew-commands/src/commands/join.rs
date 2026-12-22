@@ -10,7 +10,8 @@ use ew_ids::Id;
 use ew_model::EndpointKey;
 use ew_schema::{
     Bond, Channel, Connection, ContactKind, Device, DeviceLink, DeviceState, Endpoint, FnDef, FnRole,
-    Function, FunctionKind, Kind, LibCopy, Part, PotentialDef, Representation, TagScheme, TemplateFn,
+    Function, FunctionKind, Kind, LibCopy, MediumDef, Part, PotentialDef, Representation, TagScheme,
+    TemplateFn,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -303,7 +304,7 @@ fn terminal_or_strip(device: &Device) -> bool {
     device.aspects.terminal.is_some() || device.aspects.strip.is_some()
 }
 
-/// Moves every connection, potential definition, bond and channel binding or target at function `from` (whose CPs are
+/// Moves every connection, potential definition, medium definition, bond and channel binding or target at function `from` (whose CPs are
 /// `cps`) to function `to`: CP `i` of `from` becomes CP `idx(i)` of `to`.
 pub(super) fn move_attached(
     tx: &mut TxBuilder<'_>,
@@ -322,14 +323,18 @@ pub(super) fn move_attached(
             c.b = map(&c.b);
         })?;
     }
-    let (mut defs, mut bonds) = (BTreeSet::new(), BTreeSet::new());
+    let (mut defs, mut media, mut bonds) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
     for i in cps {
         let at = EndpointKey::Cp(from, *i);
         defs.extend(tx.potential_defs_at(at));
+        media.extend(tx.medium_defs_at(at));
         bonds.extend(tx.bonds_at(at));
     }
     for d in defs {
         tx.update::<PotentialDef>(d, |d| d.at = map(&d.at))?;
+    }
+    for d in media {
+        tx.update::<MediumDef>(d, |d| d.at = map(&d.at))?;
     }
     for b in bonds {
         tx.update::<Bond>(b, |b| {
@@ -512,6 +517,7 @@ impl JoinDevice {
                         .any(|i| {
                             let at = EndpointKey::Cp(*g, *i);
                             !tx.potential_defs_at(at).is_empty()
+                                || !tx.medium_defs_at(at).is_empty()
                                 || !tx.bonds_at(at).is_empty()
                                 || !tx.channels_at_cp(*g, *i).is_empty()
                         });
@@ -731,6 +737,7 @@ impl JoinDevice {
         for i in &fn_cps {
             let at = EndpointKey::Cp(function, *i);
             if !tx.potential_defs_at(at).is_empty()
+                || !tx.medium_defs_at(at).is_empty()
                 || !tx.bonds_at(at).is_empty()
                 || !tx.channels_at_cp(function, *i).is_empty()
             {

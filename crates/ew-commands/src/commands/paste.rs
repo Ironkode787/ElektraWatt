@@ -12,8 +12,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_ids::{Id, Uuid};
 use ew_model::{LINKS, LinkDecl, Policy};
 use ew_schema::{
-    Connection, Device, Endpoint, GraphicShape, Junction, Kind, LibDocument, LibRef, NumberSpec, Page,
-    PageItemKind, PageType, Record, Representation, StructureNode, TagScheme,
+    Connection, Device, Endpoint, GraphicShape, Junction, Kind, LibDocument, LibRef, Medium, NumberSpec,
+    Page, PageItemKind, PageType, Record, Representation, StructureNode, TagScheme,
 };
 use ew_units::{Angle2, Grid, Nm, Orient2, Pt2};
 use schemars::JsonSchema;
@@ -46,8 +46,9 @@ pub(crate) use paths::{Step, at_path, cleared, occurrences};
 pub const PASTE_MAX_RECORDS: usize = 10_000;
 
 /// The record kinds a fragment may carry, a clipboard's and a macro's alike (ADR-0011 amendment 5): a copied module's
-/// PLC channels and the device links between copied devices come with them.
-pub const PASTE_KINDS: [Kind; 10] = [
+/// PLC channels, the device links between copied devices, and the medium definitions at copied ports with the media
+/// they name come with them.
+pub const PASTE_KINDS: [Kind; 12] = [
     Kind::Device,
     Kind::Function,
     Kind::Representation,
@@ -55,6 +56,8 @@ pub const PASTE_KINDS: [Kind; 10] = [
     Kind::Junction,
     Kind::Channel,
     Kind::PotentialDef,
+    Kind::MediumDef,
+    Kind::Medium,
     Kind::DeviceLink,
     Kind::PageItem,
     Kind::StructureBox,
@@ -121,6 +124,24 @@ pub fn named_outside(records: &[Value]) -> Vec<(Kind, Uuid)> {
     out
 }
 
+/// The library copies the records `records` (their JSON values) name through `ew_model::LINKS`, by kind and copy ID.
+pub fn named_copies(records: &[Value]) -> BTreeSet<(Kind, Uuid)> {
+    let mut out = BTreeSet::new();
+    for v in records {
+        let Some(kind) = v.get("$k").and_then(Value::as_str).and_then(Kind::from_name) else {
+            continue;
+        };
+        for decl in LINKS.iter().filter(|d| d.from == kind && d.to.is_library()) {
+            out.extend(
+                occurrences(v, decl.field)
+                    .into_iter()
+                    .map(|(_, id)| (decl.to, id)),
+            );
+        }
+    }
+    out
+}
+
 /// A project fragment as one JSON object: the `$fragment` header's known members, the records,
 /// the library copies and the structure nodes. The ghost rectangles of the text form are not part of it.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -170,8 +191,7 @@ pub struct Fragment {
 /// fragment's for a macro inserted with an orientation (a paste is fitted, effect 5); `/at` a point that is not a
 /// grid point of the page; `/fragment/anchor` an anchor off the fragment's grid;
 /// `/fragment/records` none or more than 10,000; `/fragment/records/<i>` a record that does not read, of a kind
-/// outside device, function, representation, connection, junction, PLC channel, potential definition, device link, page
-/// item and structure box, of another schema version, a channel whose module is not in the fragment, listed twice, a representation off the grid (neither its position nor its first
+/// outside [`PASTE_KINDS`], of another schema version, a channel whose module is not in the fragment, listed twice, a representation off the grid (neither its position nor its first
 /// connection point a grid point; a fitted symbol steps by its first pin) or of a representation type the page
 /// does not take, or a mandatory reference that resolves to nothing; `/fragment/copies/<i>` a copy that
 /// `library.embed` refuses, listed twice, or one the project holds in another version that `adapt` does not name;
@@ -357,6 +377,13 @@ mod tests {
                 "safety": {"evaluation": "1oo1", "test_pulse": {"junction": C}}}),
             json!({"$k": "device_link", "id": A, "from": B, "to": C, "kind": "linkage",
                 "source_ref": {"lineage": E, "key": "k"}}),
+            json!({"$k": "medium_def", "id": A, "at": {"cp": [B, 0]}, "medium": C,
+                "source_ref": {"lineage": E, "key": "k"}}),
+            json!({"$k": "medium_def", "id": A, "at": {"junction": B}, "medium": C}),
+            json!({"$k": "medium", "id": A, "name": "Compressed air", "p_nom": "6",
+                "default_tube": {"part": {"copy": D}},
+                "line_kind_tubes": [{"line_kind": "pilot", "tube": {"part": {"copy": D}}}],
+                "source_ref": {"lineage": E, "key": "k"}}),
             // last, as the tests above index the samples
             json!({"$k": "function", "id": A, "device": B, "def": D,
                 "bus_port": {"interface": "DP", "bus": "profibus_dp", "role": "slave", "address": "tbd",
@@ -376,7 +403,8 @@ mod tests {
     /// (mandatory: copy brings it), a wire marker's connections (optional: a marker left empty is dropped) and a
     /// structure box's assigns and external (optional, as a device's slots and an external reference), a channel's module
     /// and a device link's ends (mandatory: they stand on them) and a channel's binding, target, pair and test pulse
-    /// (optional: unlinked, as when what they name is deleted).
+    /// (optional: unlinked, as when what they name is deleted), a medium definition's port and medium (mandatory, as a
+    /// potential definition's endpoint) and a medium's tube parts (optional, as a fluid line's).
     const ORACLE: &[(&str, Option<bool>)] = &[
         ("device.parent", Some(false)),
         ("device.parts[].part.copy", Some(true)),
@@ -463,6 +491,13 @@ mod tests {
         ("device_link.from", Some(true)),
         ("device_link.to", Some(true)),
         ("device_link.source_ref.lineage", None),
+        ("medium_def.at.cp[0]", Some(true)),
+        ("medium_def.at.junction", Some(true)),
+        ("medium_def.medium", Some(true)),
+        ("medium_def.source_ref.lineage", None),
+        ("medium.default_tube.part.copy", Some(false)),
+        ("medium.line_kind_tubes[].tube.part.copy", Some(false)),
+        ("medium.source_ref.lineage", None),
     ];
 
     /// CB3: the mechanical rule (the link's policy, then whether the record reads without the reference) agrees
