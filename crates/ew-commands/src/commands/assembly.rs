@@ -792,6 +792,34 @@ pub(crate) fn seat_reps(tx: &mut TxBuilder<'_>, parent: Id<Device>) -> Result<()
     Ok(())
 }
 
+/// Seats every valve terminal one of whose parts this transaction deleted, its drawing or the page it stood on (doc 11
+/// §3.2, *A terminal over several pages*, rule 5): the part before holds the cells of the one that went, so its frame
+/// grows over them. Nothing for a terminal that went itself or whose last drawing went.
+pub(crate) fn seat_after_lost_parts(tx: &mut TxBuilder<'_>) -> Result<(), CmdError> {
+    let mut terminals: BTreeSet<Id<Device>> = BTreeSet::new();
+    for key in tx.changed_of(Kind::Representation) {
+        if tx.row(&key).is_some() {
+            continue;
+        }
+        let Some(was) = tx
+            .base_row(&key)
+            .and_then(|r| r.get::<Representation>().cloned())
+            .filter(|r| first_position(r).is_some())
+        else {
+            continue;
+        };
+        terminals.extend(
+            crate::commands::device::drawn_functions(&was)
+                .into_iter()
+                .filter_map(|f| tx.get::<ew_schema::Function>(f)?.device),
+        );
+    }
+    for terminal in terminals {
+        seat_reps(tx, terminal)?;
+    }
+    Ok(())
+}
+
 /// The `into` of `device.place` and `rep.move` (a valve placed inside a valve terminal's box would stay
 /// a loose device): `device`, drawn by representation `rep` inside the box of the valve terminal `terminal`, joins it as
 /// `assembly.attach` makes it (with its checks), in the same transaction. A valve that fits a terminal

@@ -34,7 +34,9 @@ pub const BULK_ABOVE: usize = 500;
 /// structure node) rejects the whole command (`ModelError::Referenced`). Cost:
 /// `Bulk` when the plan removes or changes more than 500 records (the plan is computed once by
 /// `cost`). A released or withdrawn revision is immutable (FR-REV-009): naming one is refused at
-/// `/targets/<i>`; the open revision may be deleted. A deleted page takes the open revision's note on it along.
+/// `/targets/<i>`; the open revision may be deleted. A deleted page takes the open revision's note on it along. The
+/// part before a deleted part of a valve terminal drawn in parts grows over its cells
+/// (`assembly::seat_after_lost_parts`).
 ///
 /// The layout kinds (`layout_space`, `enclosure`, `mounting_surface`, `carrier`, `placement`)
 /// delete with the model's cascades as `layout.*.delete` do, after four checks on the selection: a plate
@@ -97,6 +99,7 @@ impl Command for DeleteSelection {
         keys.extend(strip_terminals(tx, &keys)?);
         refuse_layout_delete(tx, &keys)?;
         tx.delete_many(&keys)?;
+        crate::commands::assembly::seat_after_lost_parts(tx)?;
         crate::commands::revision::drop_notes_on_removed_pages(tx)?;
         Ok(Outcome::default())
     }

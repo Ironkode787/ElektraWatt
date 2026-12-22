@@ -303,7 +303,9 @@ valve is seated in the part that holds its position.
    split, in the first box as before); the supply drawn on no page is drawn in the supply end. A valve drawn on a
    part's page whose position another part holds stays where it is, and its cell names it with its place, as a valve
    drawn elsewhere is named. The cell widths, `unfit_box` and the page's cells (`page_valve_cells`) read a part's
-   cells alone. A valve standing in its cell, on any box drawn as its positions, prints its tag centred under its
+   cells alone. Where a part is deleted, its box or the page it stood on, the part before holds its cells and is
+   seated in the same step, its frame grown over them; a valve whose symbol stays on the page of the deleted box
+   stays there, named in its cell. A valve standing in its cell, on any box drawn as its positions, prints its tag centred under its
    cell, two grid steps under the box's bottom edge, unless the person has placed the tag; the tubes leave the valve
    upwards, and its tag beside them found no clear place but on the galleries and the cell numbers, which the layout
    reads as a frame alone.

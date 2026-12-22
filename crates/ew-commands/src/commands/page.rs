@@ -428,6 +428,7 @@ impl Command for DeletePages {
                 Err(e) => return Err(e),
             }
         }
+        crate::commands::assembly::seat_after_lost_parts(tx)?;
         crate::commands::revision::drop_notes_on_removed_pages(tx)?;
         Ok(Outcome::default())
     }

@@ -1453,6 +1453,59 @@ fn propose_fittings_after_a_cut_offers_each_open_end_once() {
     );
 }
 
+/// The width of the frame of `terminal`'s box on page `folio` beside the width its cells there need.
+fn frame_and_cells(s: &Session, terminal: Uuid, folio: &str) -> (i64, i64) {
+    let q = s.query();
+    let page = page_of(s, folio);
+    let part = (ew_derive::terminal_parts(&q, Id::from_uuid(terminal)).into_iter())
+        .find(|p| p.page.as_uuid() == page)
+        .expect("a part on the page");
+    let rep = q.reps().get(part.rep).expect("its box").clone();
+    let (frame, held) = ew_derive::box_part_frame(&q, &rep).expect("its frame");
+    let width = |outline: &[ew_units::Pt2]| {
+        let xs = || outline.iter().map(|p| p.x.0);
+        xs().max().unwrap_or(0) - xs().min().unwrap_or(0)
+    };
+    let drawn = rep.box_.as_ref().expect("a box").outline.clone();
+    (width(&drawn), width(&frame.outline(held.len())))
+}
+
+/// Rule 5 and the fault of a deleted part: the sample's -201K1 drawn in two parts, the second deleted by its box or
+/// with its page. The part on 201 holds all four cells again, and its frame is drawn over all four, where it ended at
+/// the cut and left two cells outside it; a valve whose drawing went with the page stands in its cell there.
+#[test]
+fn a_deleted_part_gives_its_cells_and_its_frame_to_the_part_before() {
+    for with_page in [false, true] {
+        let mut s = crate::common::sample();
+        let t = s.resolve_reference("tag:-201K1").expect("-201K1");
+        let p201 = page_of(&s, "201");
+        draw_parts(&mut s, t, &[(1, Some(p201)), (3, None)]).expect("two parts");
+        let (drawn, _) = frame_and_cells(&s, t, "201");
+        let (page, rep) = {
+            let q = s.query();
+            let part = ew_derive::terminal_parts(&q, Id::from_uuid(t))
+                .into_iter()
+                .find(|p| p.first_position == Some(3))
+                .expect("the second part");
+            (part.page, part.rep)
+        };
+        if with_page {
+            run(&mut s, "page.delete", json!({"pages": [page.to_string()]})).expect("the page goes");
+        } else {
+            let target = json!({"kind": "representation", "id": rep.to_string()});
+            run(&mut s, "edit.delete", json!({"targets": [target]})).expect("the box goes");
+        }
+        assert_eq!(parts(&s, t), [("201".to_owned(), Some(1))]);
+        let (frame, cells) = frame_and_cells(&s, t, "201");
+        assert_eq!(frame, cells, "with its page: {with_page}");
+        assert!(frame > drawn, "the frame grew over the two cells");
+        let (valve, _) = valve_at(&s, t, 4);
+        if with_page {
+            assert_eq!(drawn_on(&s, valve), ["201"]);
+        }
+    }
+}
+
 /// Rule 13 and the fault of the base, on a terminal drawn in parts: his own 5/3 valve put on position 3 of the first of
 /// VT-32's four full parts through the positions table stands in its cell, which widens the part past the drawing
 /// area of 201. The table refuses nothing; EW-FL-021 names the part's positions and how many fit, and Continue the
