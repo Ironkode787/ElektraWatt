@@ -1,0 +1,10 @@
+# The hints, from where to look to what to do, in the user's words; `hint` gives them one at a time.
+
+[[hint]]
+text = "Make a page for a schematic first. Device in the Draw tab's Place group lists the parts by what they are: a breaker, a contactor, a button, a power supply unit. Terminals are placed on a terminal strip, one after another."
+
+[[hint]]
+text = "The contactor is one device drawn in several places: its coil in the control circuit, and its contacts from the list under the part you placed: 1-2, 3-4 and 5-6 for the motor, 13-14 to hold it on across the start button."
+
+[[hint]]
+text = "Between two pages 24 V and 0 V go on through interruption points: one of the same name on each page. When all is wired, Check project lists what is still missing; the parts list is a page near the end of the page list, and Export PDF is in the Output menu."

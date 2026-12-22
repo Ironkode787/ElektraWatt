@@ -1,0 +1,121 @@
+# The acceptance list of the deep round's first-timer. `check-brief` decides each item on the reference solution, `stop`
+# on the tester's saved project and exports. The hard items are the circuit as a netlist, the parts, the check and the
+# deliveries; the soft items are how the drawing reads, which the reviewer judges from the pictures as well.
+# In the queries `w` holds every wire in both directions.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "Each of the contactor's three main contacts is wired to the circuit breaker before it."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b, to_cp bp, potential_id p FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag, from_cp, potential_id FROM api_v1_wire) SELECT DISTINCT w.ap FROM w JOIN api_v1_device k ON k.tag = w.a AND k.letter IN ('K', 'Q') JOIN api_v1_device f ON f.tag = w.b AND f.letter IN ('F', 'Q') AND f.tag <> k.tag WHERE w.ap IN ('1', '3', '5') AND k.tag IN (SELECT a FROM w WHERE ap = 'A1')"
+expect = "== 3"
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "The motor's U1, V1 and W1 are fed by the contactor's main contacts 2, 4 and 6, in that order."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b, to_cp bp, potential_id p FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag, from_cp, potential_id FROM api_v1_wire) SELECT DISTINCT m.ap FROM w m JOIN api_v1_device d ON d.tag = m.a AND d.letter = 'M' JOIN w k ON k.p = m.p WHERE k.a IN (SELECT a FROM w WHERE ap = 'A1') AND ((m.ap = 'U1' AND k.ap = '2') OR (m.ap = 'V1' AND k.ap = '4') OR (m.ap = 'W1' AND k.ap = '6'))"
+expect = "== 3"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "The motor's four connections go to terminals of the cabinet."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag FROM api_v1_wire) SELECT DISTINCT w.ap FROM w JOIN api_v1_device d ON d.tag = w.a AND d.letter = 'M' JOIN api_v1_device t ON t.tag = w.b AND t.kind = 'terminal' WHERE w.ap IN ('U1', 'V1', 'W1', 'PE')"
+expect = "== 4"
+
+[[item]]
+id = "A4"
+kind = "hard"
+what = "The five conductors of the mains and the four of the motor have a terminal each, all of them wired."
+how = "connections"
+query = "SELECT DISTINCT d.tag FROM api_v1_device d JOIN api_v1_wire w ON d.tag IN (w.from_tag, w.to_tag) WHERE d.kind = 'terminal'"
+expect = ">= 9"
+
+[[item]]
+id = "A5"
+kind = "hard"
+what = "The motor and the power supply unit are on one protective earth."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, potential_id FROM api_v1_wire) SELECT g.a FROM w g JOIN api_v1_device d ON d.tag = g.a AND d.letter IN ('G', 'T') JOIN w m ON m.p = g.p AND m.ap = 'PE' JOIN api_v1_device n ON n.tag = m.a AND n.letter = 'M' WHERE g.ap = 'PE'"
+expect = ">= 1"
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "The power supply unit is fed through a circuit breaker of its own: its L is on the breaker, and the motor's breaker is another one."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, to_tag b FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, from_tag FROM api_v1_wire) SELECT w.b FROM w JOIN api_v1_device g ON g.tag = w.a AND g.letter IN ('G', 'T') JOIN api_v1_device f ON f.tag = w.b AND f.letter IN ('F', 'Q') WHERE w.ap = 'L' AND w.b NOT IN (SELECT x.b FROM w x WHERE x.ap IN ('1', '3', '5') AND x.a IN (SELECT a FROM w WHERE ap = 'A1'))"
+expect = ">= 1"
+
+[[item]]
+id = "A7"
+kind = "hard"
+what = "The contactor holds itself on: its coil's A1, the start button and one side of one of its own contacts are on one potential."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, potential_id FROM api_v1_wire) SELECT c.a FROM w c WHERE c.ap = 'A1' AND c.p IN (SELECT p FROM w WHERE a = c.a AND ap NOT IN ('A1', 'A2')) AND c.p IN (SELECT w.p FROM w JOIN api_v1_device s ON s.tag = w.a AND s.letter = 'S')"
+expect = ">= 1"
+
+[[item]]
+id = "A8"
+kind = "hard"
+what = "Stop comes first: one side of the stop button is on the potential of the start button's other side and of the holding contact's other side."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, potential_id FROM api_v1_wire) SELECT h.p FROM w h WHERE h.a IN (SELECT a FROM w WHERE ap = 'A1') AND h.ap NOT IN ('A1', 'A2', '1', '2', '3', '4', '5', '6') AND h.p NOT IN (SELECT p FROM w WHERE ap = 'A1') AND (SELECT COUNT(DISTINCT s.a) FROM w s JOIN api_v1_device d ON d.tag = s.a AND d.letter = 'S' WHERE s.p = h.p) >= 2"
+expect = ">= 1"
+
+[[item]]
+id = "A9"
+kind = "hard"
+what = "A lamp is wired at both ends, and its return is the coil's."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION ALL SELECT to_tag, to_cp, potential_id FROM api_v1_wire) SELECT DISTINCT l.device_tag FROM api_v1_function l WHERE l.fndef = 'ew.fn.lamp' AND (SELECT COUNT(DISTINCT w.ap) FROM w WHERE w.a = l.device_tag) >= 2 AND EXISTS (SELECT 1 FROM w x JOIN w c ON c.p = x.p AND c.ap = 'A2' WHERE x.a = l.device_tag)"
+expect = ">= 1"
+
+[[item]]
+id = "A10"
+kind = "hard"
+what = "Every device and every terminal has a part."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE has_part = 0 AND aspects NOT LIKE '%strip%' AND letter IN ('E', 'F', 'G', 'K', 'M', 'P', 'Q', 'S', 'T', 'X')"
+expect = "== 0"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A11"
+kind = "hard"
+what = "The check report has no error, and every warning left is explained in the tester's hand-back."
+how = "check, handback"
+
+[[item]]
+id = "A12"
+kind = "hard"
+what = "Delivered: the tester saved the project and exported the PDF itself."
+how = "pdf, work, outcomes"
+
+[[item]]
+id = "A13"
+kind = "soft"
+what = "The drawing reads well: no wire through a text, a symbol or along another wire, and no wire without a route."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule IN ('EW-CORE-067', 'EW-CORE-068', 'EW-CORE-069', 'EW-CORE-070', 'EW-CORE-072', 'EW-CORE-073', 'EW-CORE-075')"
+expect = "== 0"
+
+[[item]]
+id = "A14"
+kind = "soft"
+what = "Each page the tester drew on has a title that says what it shows."
+how = "pages"
+query = "SELECT p.folio FROM api_v1_page p WHERE p.generated = 0 AND (p.title IS NULL OR p.title = '') AND EXISTS (SELECT 1 FROM api_v1_device d WHERE d.main_folio = p.folio)"
+expect = "== 0"
+
+[[item]]
+id = "A15"
+kind = "soft"
+what = "The 24 V and 0 V of the control circuit are named, and the mains and the 24 V carry their voltage."
+how = "connections"
+query = "SELECT name FROM api_v1_potential WHERE voltage IS NOT NULL"
+expect = ">= 2"

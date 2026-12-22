@@ -1,0 +1,28 @@
+# A persona brief of M5's deep round (plan section 7, step 4a, job 1): persona `first-timer`, picture-only, from an empty
+# project. Beside `brief-rp1-motor-starter`, which has the mains and the main contacts only, it holds the protection,
+# the control circuit, the motor's terminals and the parts. `check-brief brief-dp1-motor-starter` proves it runnable by
+# replaying `solution.uiscript` and deciding `acceptance.toml` on its exports.
+kind = "brief"
+grade = 2
+version = 1
+turn_budget = 160
+senses = ["text", "visual"]
+requires = [
+    "part: EW-GEN-TRM-1",
+    "part: EW-GEN-TRM-2",
+    "part: EW-GEN-MCB-2",
+    "part: EW-GEN-MCB-3",
+    "part: EW-GEN-CON-1",
+    "part: EW-GEN-MOT-1",
+    "part: EW-GEN-PSU-1",
+    "part: EW-GEN-PB-1",
+    "part: EW-GEN-PB-2",
+    "part: EW-GEN-LMP-3",
+    "action: strip.new",
+    "action: tool.ip",
+    "action: tool.wire",
+    "action: file.export_pdf",
+]
+areas = ["new page", "device from part", "terminal strips", "relay contacts", "interruption points", "wiring", "check", "parts list", "save and export"]
+task_id = "DP1"
+rounds = ["M5"]
