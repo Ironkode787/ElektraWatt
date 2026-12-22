@@ -132,6 +132,54 @@ station on PROFIBUS DP", "Valve terminal · multipin, wired"):
    hangs on the pointer: type the count into **Positions** on the tool options card. Later, type a new count into
    **Positions** in its view's header, beside its **Order code 1** and **Order code 2**.
 
+## A valve terminal over several pages
+
+A terminal with more positions than the page holds is drawn in parts, each a run of positions on a fluid page of its
+own. It stays one terminal with one tag, and a break line at the edge names the place where the next part goes on: a
+click on it goes there.
+
+1. Place the terminal as any other. Where it does not fit, the prompt line says in how many parts it comes: the click
+   places the first part, and the others go onto new pages after it, in one step.
+2. Its view (**Positions…**) names the parts. Right-click a position there and choose **Start a part here** to cut the
+   drawing before it, or **Move to the part before** and **Move to the next part** to move a cut. **Move part to page**
+   puts a part on another fluid page or on a new one. Each shows its preview first; the valves and their tubes move
+   along.
+3. To draw it in one box again, right-click the head in its view and choose **Join the drawing**. It is greyed, with
+   the reason, while its positions do not fit one page.
+
+A terminal that grows past its page, by a wider valve for example, is named in Messages (EW-FL-021): **Continue the
+drawing** draws the positions that do not fit on the next page.
+
+## Drive a cylinder
+
+**Drive a cylinder…** draws a whole movement above a valve in one step: the actuator, its speed control, its sensors
+and the tubes.
+
+1. Right-click a valve and choose **Drive a cylinder…**, or right-click an empty position of a valve terminal and
+   choose **Fill and drive a cylinder…**. A card opens under the page, and what it draws stands as a ghost above the
+   valve.
+2. Choose the **Actuator**, or make one with **New part…**. Under **Speed** choose **Flow controls** or **Exhaust
+   throttles**, and under **Sensors** which ends get one. **Function**, **Cycles per minute** and **Load** may wait:
+   they are in the actuator's Properties later.
+3. Press `Enter` to place it. On a valve terminal **Next position** (`Ctrl+Enter`) places it and goes on to the next
+   free position with the same choices.
+
+## Sensors on a cylinder
+
+1. Select a cylinder and choose **Add sensors…** (its menu or the Fluid tab). Tick the positions and choose the sensor
+   part: each sensor stands as a mark beside the cylinder with a tag of its own.
+2. Connect each sensor to an input, in one of two ways:
+   - **Draw on an electrical page…**, where the sensor is wired as any other device: its symbol hangs on the pointer on
+     the page you choose;
+   - **Plug into an input…**, where its lead goes straight into a valve terminal or another station with sockets:
+     choose the input from the list. Nothing is drawn for it. **Plug all sensors of the valve terminal…** does it for
+     every sensor of the cylinders the terminal drives.
+3. Changed your mind? **Wire instead…** unplugs a sensor and gives you its symbol to draw; **Plug in instead…** takes
+   its drawing away and plugs it.
+
+The cylinder's Properties list its sensors with their inputs, and the **Actuator table** does so for the whole machine.
+A sensor that reaches no input is named in Messages (EW-FL-017).
+
 ## Tubes and the tube list
 
 1. Choose **Fluid settings** on the Fluid tab. **Default tube** is the tube part every tube without one of its own

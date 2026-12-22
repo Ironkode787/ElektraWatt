@@ -19,7 +19,11 @@ In a new project, bind two PLC outputs to the one solenoid of a monostable valve
 
 ## How to fix
 
-A binding is changed with `plc.bind_channel`. There is no quick fix.
+A valve with a coil of its own takes its output from the coil's wire: wire each coil to one output on its electrical
+page. An output can also be dragged from the PLC panel onto a coil's pin. A valve on a valve terminal with a bus node
+takes its outputs from its position; a solenoid without one means that the position gives fewer outputs than the
+valve has solenoids: choose another valve there (**Replace at position 2…**) or move it to another position. There is
+no quick fix.
 
 ## Waiving
 

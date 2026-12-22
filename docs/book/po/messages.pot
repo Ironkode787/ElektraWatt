@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-22T01:11:24Z\n"
+"POT-Creation-Date: 2026-12-22T05:26:54+01:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -7109,10 +7109,127 @@ msgid ""
 msgstr ""
 
 #: src/how-to/fluid-workspace.md:135
-msgid "Tubes and the tube list"
+msgid "A valve terminal over several pages"
 msgstr ""
 
 #: src/how-to/fluid-workspace.md:137
+msgid ""
+"A terminal with more positions than the page holds is drawn in parts, each a "
+"run of positions on a fluid page of its own. It stays one terminal with one "
+"tag, and a break line at the edge names the place where the next part goes "
+"on: a click on it goes there."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:141
+msgid ""
+"Place the terminal as any other. Where it does not fit, the prompt line says "
+"in how many parts it comes: the click places the first part, and the others "
+"go onto new pages after it, in one step."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:143
+msgid ""
+"Its view (**Positions…**) names the parts. Right-click a position there and "
+"choose **Start a part here** to cut the drawing before it, or **Move to the "
+"part before** and **Move to the next part** to move a cut. **Move part to "
+"page** puts a part on another fluid page or on a new one. Each shows its "
+"preview first; the valves and their tubes move along."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:147
+msgid ""
+"To draw it in one box again, right-click the head in its view and choose "
+"**Join the drawing**. It is greyed, with the reason, while its positions do "
+"not fit one page."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:150
+msgid ""
+"A terminal that grows past its page, by a wider valve for example, is named "
+"in Messages (EW-FL-021): **Continue the drawing** draws the positions that "
+"do not fit on the next page."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:153
+msgid "Drive a cylinder"
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:155
+msgid ""
+"**Drive a cylinder…** draws a whole movement above a valve in one step: the "
+"actuator, its speed control, its sensors and the tubes."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:158
+msgid ""
+"Right-click a valve and choose **Drive a cylinder…**, or right-click an "
+"empty position of a valve terminal and choose **Fill and drive a "
+"cylinder…**. A card opens under the page, and what it draws stands as a "
+"ghost above the valve."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:161
+msgid ""
+"Choose the **Actuator**, or make one with **New part…**. Under **Speed** "
+"choose **Flow controls** or **Exhaust throttles**, and under **Sensors** "
+"which ends get one. **Function**, **Cycles per minute** and **Load** may "
+"wait: they are in the actuator's Properties later."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:164
+msgid ""
+"Press `Enter` to place it. On a valve terminal **Next position** "
+"(`Ctrl+Enter`) places it and goes on to the next free position with the same "
+"choices."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:167
+msgid "Sensors on a cylinder"
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:169
+msgid ""
+"Select a cylinder and choose **Add sensors…** (its menu or the Fluid tab). "
+"Tick the positions and choose the sensor part: each sensor stands as a mark "
+"beside the cylinder with a tag of its own."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:171
+msgid "Connect each sensor to an input, in one of two ways:"
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:172
+msgid ""
+"**Draw on an electrical page…**, where the sensor is wired as any other "
+"device: its symbol hangs on the pointer on the page you choose;"
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:174
+msgid ""
+"**Plug into an input…**, where its lead goes straight into a valve terminal "
+"or another station with sockets: choose the input from the list. Nothing is "
+"drawn for it. **Plug all sensors of the valve terminal…** does it for every "
+"sensor of the cylinders the terminal drives."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:177
+msgid ""
+"Changed your mind? **Wire instead…** unplugs a sensor and gives you its "
+"symbol to draw; **Plug in instead…** takes its drawing away and plugs it."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:180
+msgid ""
+"The cylinder's Properties list its sensors with their inputs, and the "
+"**Actuator table** does so for the whole machine. A sensor that reaches no "
+"input is named in Messages (EW-FL-017)."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:183
+msgid "Tubes and the tube list"
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:185
 msgid ""
 "Choose **Fluid settings** on the Fluid tab. **Default tube** is the tube "
 "part every tube without one of its own takes, with its size and material; "
@@ -7122,14 +7239,14 @@ msgid ""
 "until one is typed on it."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:141
+#: src/how-to/fluid-workspace.md:189
 msgid ""
 "Choose **Tube table** on the Fluid tab: one row per tube, with the columns "
 "the [Tube table](../reference/window/panels.md#tube-table) opens with. A "
 "length from **Estimated lengths** reads \"≈ 3 m\" in grey."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:144
+#: src/how-to/fluid-workspace.md:192
 msgid ""
 "Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`), and "
 "**Source** says it is typed; type a tube part into **Tube part** the same "
@@ -7139,7 +7256,7 @@ msgid ""
 "port\": it needs none."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:148
+#: src/how-to/fluid-workspace.md:196
 msgid ""
 "**Propose fittings…** in the table's tool line puts a fitting on every open "
 "end of the marked tubes, or of every tube when none is marked. Its preview "
@@ -7147,24 +7264,24 @@ msgid ""
 "**Apply** sets them all in one step."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:151
+#: src/how-to/fluid-workspace.md:199
 msgid ""
 "To print the tube list, choose **Output ▸ Report block…** and the report "
 "**Tube list**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:153
+#: src/how-to/fluid-workspace.md:201
 msgid "Air and force"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:155
+#: src/how-to/fluid-workspace.md:203
 msgid ""
 "A cylinder's force and air come from its part's sizes (piston diameter, rod "
 "diameter, stroke) and the pressure of the medium that reaches its ports, so "
 "give the air supply its medium first (see [The medium](#the-medium))."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:158
+#: src/how-to/fluid-workspace.md:206
 msgid ""
 "Choose **Actuators** on the Fluid tab (the Actuator table). Each cylinder "
 "reads its force advancing; **Columns** adds its pressure and the air of one "
@@ -7173,7 +7290,7 @@ msgid ""
 "Edit part…**, which opens Parts at the size it lacks."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:162
+#: src/how-to/fluid-workspace.md:210
 msgid ""
 "Type the **Cycles/min** and the **Load N** it moves, or type them in the "
 "cylinder's Properties, group **Duty**, with its **Speed**. **Air/min** "
@@ -7182,7 +7299,7 @@ msgid ""
 "icon in the column **Valve flow** (under **Columns**)."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:166
+#: src/how-to/fluid-workspace.md:214
 msgid ""
 "Choose **Fluid ▸ Lists ▸ Air consumption** (or the arrow of **Actuators** on "
 "the Fluid tab): per supply its cylinders, the leakage allowance and each "
@@ -7190,19 +7307,19 @@ msgid ""
 "flow. The checks EW-FL-018 to EW-FL-020 say the same in Messages."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:169
+#: src/how-to/fluid-workspace.md:217
 msgid ""
 "**Fluid ▸ Fluid settings…** sets the **Leakage allowance** (10 % while "
 "empty) and **Warn above load share** (70 %)."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:170
+#: src/how-to/fluid-workspace.md:218
 msgid ""
 "To print it, choose **Output ▸ Report block…** and the report **Air "
 "consumption**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:172
+#: src/how-to/fluid-workspace.md:220
 msgid ""
 "The panels are described in the [panel "
 "reference](../reference/window/panels.md): Fluid, Tube table, Medium table, "

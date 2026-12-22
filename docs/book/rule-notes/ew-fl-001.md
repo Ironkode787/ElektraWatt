@@ -18,7 +18,8 @@ reported.
 
 ## How to fix
 
-The closure is a property of the port. There is no quick fix.
+Draw a tube from the port, or close it. The quick fix **Plug the open ports** plugs every open port of the valve in one
+step; **Plug ports** on the Fluid tab does it for the selected valves, and a port's own menu closes that port alone.
 
 ## Waiving
 

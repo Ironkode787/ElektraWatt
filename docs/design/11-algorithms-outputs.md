@@ -613,7 +613,8 @@ alike (ADR-0018, FR-EXP-002).
 The row sources are `tube_rows()`, `valve_terminal_rows()` and `medium_rows()` of
 `ew-derive`, shared by the report kinds and the SQL views. A terminal that is its own valve module (EW-GEN-VTM-1:
 positions of its own, no child with positions) has a row per position after its own row, and its valves no module
-rows (the sample's -201K1 lists positions 1 to 4 with -201K1-Q1 … -Q4, solenoid 14, Q0.0 … Q0.6). The configuration
+rows (the sample's -201K1 lists positions 1 to 4 with -201K1-Q1 … -Q4, solenoid 14, Q0.0 … Q0.6, then its input
+module -201K1-K1). The configuration
 list's **Order code** column ("Bestelcode") stands after Module part: a terminal's row prints its first order code, and
 each further one stands in a row of its own under it with that cell alone; a terminal without one leaves it empty. It
 lists a terminal's positions up to its count (§3.2 of [11](11-concepts-rules.md)). A column the list gains later

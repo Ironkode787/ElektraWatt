@@ -14,8 +14,8 @@ No standard: a project-hygiene rule.
 
 ## Example
 
-After **Add sensors…** on the sample's cylinder -201M1, its two new sensors are reported until each is plugged into an
-input or drawn on an electrical page and wired to one.
+In a copy of the sample project, choose **Unplug** on the sensor -201B3 of the cylinder -201M2: it is reported until it
+is plugged into an input again, or drawn on an electrical page and wired to one.
 
 ## How to fix
 

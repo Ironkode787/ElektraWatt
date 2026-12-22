@@ -19,7 +19,9 @@ In a new project, place two valves at position 1 of one valve terminal in a file
 
 ## How to fix
 
-Positions are on the valve's row in the property grid. There is no quick fix.
+For an empty position, put a valve on it (**Fill position 2…** on its cell) or a blanking plate: the quick fix
+**Blanking plate on position 2** fits one, and **Fix all** one on every empty position. For a double or an outside
+position, give the valve another **Valve position** in its Properties; the two errors have no quick fix.
 
 ## Waiving
 

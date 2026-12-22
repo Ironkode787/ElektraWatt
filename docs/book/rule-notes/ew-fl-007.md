@@ -18,7 +18,8 @@ nor the project's default tube gives its diameters and material.
 
 ## How to fix
 
-Give the medium or the project a default tube, or set the tube on the lines. There is no quick fix.
+Give the project a **Default tube** in **Fluid settings…**, or type a tube part into the tube's **Tube part** in the
+Tube table. There is no quick fix.
 
 ## Waiving
 

@@ -147,7 +147,7 @@ the valve's `PlcAddress` slot prints it and EW-FL-002 counts the solenoid as dri
 `plc.positions.count`), or is made in a range, `fluid.position_range {min, max}`; a terminal of such a part has a count
 of its own, `valve_terminal.positions`, asked when it is placed and changed in its station view. A terminal without one
 (every terminal of a part of one size, every terminal of a project made before) has its part's count, so the sample's
--201K1 (EW-GEN-VTM-1) reads four positions as before. One function gives the count to every reader
+-201K1 (EX-VTM-8, a part of its own) reads the four positions its part gives. One function gives the count to every reader
 (`ew_derive::position_count`, given the device; `ew_derive::valve_count` reads it from the project): the cells and
 the box, the occupancy and EW-FL-013, the seating, the channels and their addresses, the plug pins, the station view
 and the lists. EW-GEN-VTM-2 is made in 4 to 24 positions, its count 4 ("Valve terminal with PROFINET bus node, 4 to 24
