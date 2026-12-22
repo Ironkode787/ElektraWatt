@@ -240,7 +240,7 @@ fn a_text_that_steps_aside_is_said() {
     let said: Vec<String> = r.outcome.notices.iter().map(ew_api::Text::english).collect();
     assert_eq!(
         said,
-        ["Moved the texts of interruption point 0V to a free place: something now stands where they stood."]
+        ["Moved the texts of interruption point 0V to another place: something now stands where they stood."]
     );
     let of = |m: &ew_model::Model| {
         ew_derive::Q::new(m)

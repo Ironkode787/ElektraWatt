@@ -6,78 +6,60 @@
 //! in a toast and Put the text back gives it back, and an imported project holds its texts as any other.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use crate::common;
 
-use common::{Tmp, at, done};
+use common::{Tmp, at, done, tables};
+use ew_api::Session;
 use ew_api::output::Uuid;
 use ew_units::Rect;
 use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
-use ew_viewmodel::script;
+use ew_viewmodel::script::{self, Step};
 use ew_viewmodel::shell::{Mode, ShellModel};
-use serde_json::json;
+use serde_json::{Value, json};
 
 const MM: i64 = 1_000_000;
 
-/// The first cylinder of the sample's valve terminal with its sensors, and page 104 open.
-const DRIVE: &str = r#"{"$schema":"ew.uiscript/1","label":"a cylinder with its sensors"}
-{"action":"page.goto","params":{"folio":"201"}}
-{"action":"select.set","params":{"refs":["tag:-201K1-Q3"]}}
-{"action":"fluid.drive","params":{}}
-{"action":"fluid.drive_set","params":{"sensors":"both","function":"Lift"}}
-{"action":"preview.apply","params":{}}
-{"action":"page.goto","params":{"folio":"104"}}
-"#;
+/// What a persona task's `file` (its prelude or its reference solution) does, the steps after the drawing (an export,
+/// the end) left out, with every directory it names inside `tmp`.
+fn steps(tmp: &Tmp, task: &str, file: &str) -> Vec<Step> {
+    let path = format!("{}/../../tools/blind/tasks/{task}/{file}", env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(path).expect("the task's script");
+    let mut steps = script::parse(&text).expect("the script parses");
+    steps.retain(|s| !matches!(s.action.as_str(), "file.export_pdf" | "app.quit"));
+    for step in &mut steps {
+        if let Some(Value::String(dir)) = step.params.get_mut("dir") {
+            *dir = tmp.0.join(dir.as_str()).to_string_lossy().into_owned();
+        }
+    }
+    steps
+}
 
-/// One sensor drawn on page 104 and wired through three new terminals, as a person who never saw the program did it.
-const SENSOR: &str = r#"{"$schema":"ew.uiscript/1","label":"a sensor on a full page"}
-{"action":"fluid.draw_sensor","params":{"sensors":["tag:-201B5"]}}
-{"action":"cursor.set","params":{"x_mm":77.638,"y_mm":124.609}}
-{"action":"canvas.activate","params":{}}
-{"action":"ui.dismiss","params":{}}
-{"action":"cursor.set","params":{"x_mm":72.419,"y_mm":116.781}}
-{"action":"tool.place","params":{}}
-{"action":"place.pick","params":{"designation":"9","strip":"-X1041","part":"EW-GEN-TRM-1"}}
-{"action":"tool.rotate_ccw","params":{}}
-{"action":"canvas.activate","params":{"alt":true}}
-{"action":"ui.dismiss","params":{}}
-{"action":"cursor.set","params":{"x_mm":77.638,"y_mm":148.095}}
-{"action":"tool.place","params":{}}
-{"action":"place.pick","params":{"designation":"10","strip":"-X1041","part":"EW-GEN-TRM-1"}}
-{"action":"tool.mirror_y","params":{}}
-{"action":"canvas.activate","params":{"alt":true}}
-{"action":"ui.dismiss","params":{}}
-{"action":"cursor.set","params":{"x_mm":88.076,"y_mm":119.39}}
-{"action":"tool.place","params":{}}
-{"action":"place.pick","params":{"designation":"11","strip":"-X1041","part":"EW-GEN-TRM-1"}}
-{"action":"canvas.activate","params":{"alt":true}}
-{"action":"ui.dismiss","params":{}}
-{"action":"tool.wire","params":{}}
-{"action":"cursor.set","params":{"pin":"-X1041:9/b"}}
-{"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-201B5:BN"}}
-{"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-X1041:9/a"}}
-{"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"x_mm":69.808,"y_mm":108.952}}
-{"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-201B5:BU"}}
-{"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-X1041:11/b"}}
-{"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-X1041:11/a"}}
-{"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"x_mm":88.076,"y_mm":88.076}}
-{"action":"canvas.activate","params":{}}
-{"action":"ui.dismiss","params":{}}
-"#;
+/// The texts of the pages of the project, which it saves in `dir`, that cannot be read: those a wire runs through, those on another text and
+/// those on a symbol, as `ew layout` names them.
+fn unreadable(shell: &mut ShellModel, dir: &Path) -> Vec<String> {
+    done(shell, "file.save", json!({}));
+    let (session, _) = Session::open_read_only(dir, "test").expect("the saved project");
+    let pages = session.layout_report(None).expect("the layout");
+    (pages.iter())
+        .flat_map(|p| {
+            let through = p.through_texts.iter().map(|t| format!("{}: {} through {}", p.folio, t.connection, t.symbol));
+            let on = p.texts_on_texts.iter().chain(&p.texts_on_symbols);
+            through.chain(on.map(|t| format!("{}: {} on {}", p.folio, t.text, t.other))).collect::<Vec<_>>()
+        })
+        .collect()
+}
 
 type Boxes = BTreeMap<(Uuid, u16), Rect>;
 
-/// Every symbol's text of the page shown, where it prints.
+/// Every symbol's text of the page shown, where it prints (a cable's tag is no symbol's: it may move).
 fn texts(shell: &ShellModel) -> Boxes {
     let page = shell.canvas().expect("a page").page();
-    page.texts.iter().map(|t| ((t.rep, t.slot), t.rect)).collect()
+    (page.texts.iter())
+        .filter(|t| page.tables.reps.iter().any(|r| r.id == t.rep))
+        .map(|t| ((t.rep, t.slot), t.rect))
+        .collect()
 }
 
 fn moved(before: &Boxes, after: &Boxes) -> Vec<(Uuid, u16)> {
@@ -116,13 +98,6 @@ fn said(shell: &ShellModel) -> Option<String> {
         .find(|t| t.starts_with("Moved the texts of"))
 }
 
-/// Runs `script` in `shell`, every step done.
-fn play(shell: &mut ShellModel, script: &str) {
-    for step in script::parse(script).expect("the script parses") {
-        done(shell, &step.action, step.params.clone());
-    }
-}
-
 /// The symbol of the page shown whose device reads `tag`.
 fn symbol(shell: &mut ShellModel, tag: &str) -> Uuid {
     done(shell, "select.set", json!({"refs": [format!("tag:{tag}")]}));
@@ -135,32 +110,51 @@ fn symbol(shell: &mut ShellModel, tag: &str) -> Uuid {
         .id
 }
 
-/// The case that asked for it: a sensor set down on a full page and wired through three new terminals moves no text that
-/// stood there, step by step (rule 2), its own four included once it stands. The tag of the contact beside it stays too,
-/// though the sensor covers it: the one place left for it is the cable's tag's (rule 5). Then each text of the sensor is
-/// dragged up: it alone moves (rule 7).
+/// The case that asked for it: a sensor set down on a full page and wired through three new terminals. The one text of
+/// an untouched symbol that moves is the tag the sensor covers, with its block, and that is said; every other stands
+/// where it stood, step by step (rules 2, 5 and 9). The job leaves no more texts that cannot be read than it did when
+/// every text was placed anew. Then each text of the sensor is dragged up: it alone moves (rule 7).
 #[test]
 fn a_sensor_wired_on_a_full_page_moves_no_text() {
     let tmp = Tmp::new("kept-texts-sensor");
     let mut shell = tmp.sample_in(Mode::Headless, true, "201");
-    play(&mut shell, DRIVE);
-    let mut after = texts(&shell);
-    for step in script::parse(SENSOR).expect("the script parses") {
+    let mut job = steps(&tmp, "brief-fl1-cylinder-sensors", "solution.uiscript");
+    // (What follows is the panel page's.)
+    let opens = |job: &[Step], folio: &str| {
+        let at = job.iter().position(|s| s.action == "page.goto" && s.params["folio"] == folio);
+        at.expect("the step that opens the page")
+    };
+    job.truncate(opens(&job, "902"));
+    let drawn = opens(&job, "104");
+    for step in job.drain(..=drawn) {
+        done(&mut shell, &step.action, step.params);
+    }
+    let contact = tables(&shell).cps.iter().find(|c| c.label.ends_with("-104B1:13")).expect("the contact").rep;
+    let before = texts(&shell);
+    let mut after = before.clone();
+    for step in job {
         done(&mut shell, &step.action, step.params.clone());
         let now = texts(&shell);
-        assert_eq!(moved(&after, &now), [], "{} {}", step.action, step.params);
+        let elsewhere: Vec<_> = (moved(&after, &now).into_iter())
+            .filter(|id| id.0 != contact && before.contains_key(id))
+            .collect();
+        assert_eq!(elsewhere, [], "{} {}", step.action, step.params);
+        if moved(&after, &now).iter().any(|id| id.0 == contact) {
+            assert_eq!(
+                said(&shell).as_deref(),
+                Some("Moved the texts of +FLD-104B1 to another place: something now stands where they stood.")
+            );
+        }
         after = now;
     }
+    assert!(moved(&before, &after).iter().any(|id| id.0 == contact));
+    let unread = unreadable(&mut shell, &tmp.sample_copy());
+    assert!(unread.len() <= 7, "{unread:#?}");
+    let on_page: Vec<_> = unread.iter().filter(|t| t.starts_with("104: ") && t.contains(" on ")).collect();
+    // (The cable's tag -104W1, which is placed after every symbol's text, has a terminal under it.)
+    assert!(on_page.iter().all(|t| t.contains("-104W1")), "{on_page:#?}");
     let sensor = symbol(&mut shell, "-201B5");
     let page = shell.canvas().expect("a page").page().clone();
-    let pin = |label: &str| {
-        let cp = page.tables.cps.iter().find(|c| c.label.ends_with(label));
-        cp.expect("the pin").clone()
-    };
-    let tag = after[&(pin("-104B1:13").rep, 0)];
-    let (top, bottom) = (pin("-201B5:BN").at, pin("-201B5:BK").at);
-    let (x, y) = (top.0, (top.1 + bottom.1) / 2);
-    assert!(tag.min().x.0 < x && x < tag.max().x.0 && tag.min().y.0 < y && y < tag.max().y.0);
     let pins = |t: &(Uuid, u16)| (page.texts.iter()).any(|x| (x.rep, x.slot) == *t && x.pin);
     let own: Vec<_> = after
         .iter()
@@ -186,7 +180,7 @@ fn a_sensor_wired_on_a_full_page_moves_no_text() {
     shell.shutdown();
 }
 
-/// Rules 5, 7 and 9: a symbol moved up to another pushes that one's text to a free place, which a toast says; Put the
+/// Rules 5, 7 and 9: a symbol moved up to another pushes that one's text away, which a toast says; Put the
 /// text back is offered for it, since the program keeps that place, and gives it back to the program.
 #[test]
 fn a_text_that_steps_aside_is_said_and_can_be_put_back() {
@@ -207,7 +201,7 @@ fn a_text_that_steps_aside_is_said_and_can_be_put_back() {
     assert_eq!(
         said(&shell).as_deref(),
         Some(
-            "Moved the texts of interruption point 0V to a free place: something now stands where they stood."
+            "Moved the texts of interruption point 0V to another place: something now stands where they stood."
         )
     );
     assert!(kept(&shell) > 0);
@@ -229,5 +223,21 @@ fn a_text_that_steps_aside_is_said_and_can_be_put_back() {
     assert!(back.enabled, "{:?}", back.reason);
     done(&mut shell, "rep.reset_texts", json!({}));
     assert_eq!(kept(&shell), 0);
+    shell.shutdown();
+}
+
+/// Drawing a PLC with its cards and wires from an empty project leaves no more texts that cannot be read than it did
+/// when every text was placed anew: a tag the wires run through steps aside, though no place is clear (rule 5).
+#[test]
+fn a_plc_drawn_from_nothing_is_read_as_before() {
+    let tmp = Tmp::new("kept-texts-plc");
+    let mut shell = tmp.empty_shell(Mode::Headless);
+    for file in ["prelude.uiscript", "solution.uiscript"] {
+        for step in steps(&tmp, "brief-plc-io", file) {
+            done(&mut shell, &step.action, step.params);
+        }
+    }
+    let unread = unreadable(&mut shell, &tmp.0.join("project"));
+    assert!(unread.len() <= 3, "{unread:#?}");
     shell.shutdown();
 }

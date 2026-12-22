@@ -209,8 +209,11 @@ of the place where a text *stood*, so a person never has to know which of the th
    body, a set text or a caption on it, the area's edge past it, a symbol so near that the text reads as that one's),
    the text goes with its block to the first *clear* place of its list, its symbol's own place first, and is kept
    there. It never goes onto another symbol's text, so no second one moves for it; only the texts that stay derived (below:
-   a wire's number, a cable's tag, a strip's designation) are placed after it and make way. A place across a wire is not clear, and the count and cost of §5.3
-   choose none for a held text: with no clear place it stays, and the checks name it (EW-CORE-070, -075, -076).
+   a wire's number, a cable's tag, a strip's designation) are placed after it and make way. With no clear place it takes the one that §5.3 chooses, on the
+   fewest texts and then of the least cost, beside every held text where it stands: none of them moves for it. It
+   chooses before the texts of what the edit set down (the newcomer gives way), and it stays where it stood when its
+   lines lie on fewer texts there than at the place chosen. What it still lies on the checks name (EW-CORE-070, -075,
+   -076). A text a person set (rule 1) moves for nothing.
    What covered a text before the edit is no cause: the page is as the person left it. Over a text that did not move a
    wire is the same one where it runs along its old line, so a wire split by a node covers nothing new, and one drawn
    over the text another way is set on it anew.
@@ -234,7 +237,7 @@ of the place where a text *stood*, so a person never has to know which of the th
    prints then. The sample project is made without the step too ([18](18-tests-ci.md) §3.10). Where a preview has gone
    stale, its command is run again: the kept places are judged on the page as it is then.
 9. **It is said where it is not seen.** When a text of a symbol the edit did not touch steps aside (rule 5), the edit's
-   outcome says so, and the window shows it in a toast whatever the edit was: "Moved the texts of -201B5 to a free
+   outcome says so, and the window shows it in a toast whatever the edit was: "Moved the texts of -201B5 to another
    place: something now stands where they stood." Several symbols are counted after the first in page order ("-201B5 and
    2 more symbols"). For the edit's own symbols nothing is said: those it changes, those of the functions and devices it
    changes, and those at the ends of its wires.

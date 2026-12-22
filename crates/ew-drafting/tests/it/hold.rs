@@ -3,7 +3,7 @@
 
 //! A text stands where it stood (docs/design/06a-texts-window.md §5.5), rule by rule on small pages.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::kit::{Page, SHORT, TAG, find, id, p, s};
 use ew_drafting::consts::LABEL_CLEAR;
@@ -394,9 +394,10 @@ fn a_covered_text_steps_aside_with_its_block() {
     assert_eq!(texts(&h.settled, &["K2"]), texts(&was, &["K2"]));
 }
 
-/// Rule 5: a covered text never goes onto another text, and with no clear place it stays where it stood.
+/// Rule 5: with no clear place a covered text takes the place on the fewest texts and of the least cost, here the one it
+/// stood at, across the wire: it never goes onto another text for a wire's sake.
 #[test]
-fn a_covered_text_without_a_clear_place_stays() {
+fn a_text_a_wire_covers_goes_onto_no_other_text() {
     let mut b = Page::new(40, 30);
     b.device("K1", p(20, 10));
     let was = find(&settle_labels(&b.page), name("K1", 0)).rect;
@@ -415,6 +416,36 @@ fn a_covered_text_without_a_clear_place_stays() {
     let h = held(&before, &b.page);
     assert_eq!(find(&h.settled, name("K1", 0)).rect, was);
     assert!(h.stepped.is_empty());
+}
+
+/// Rule 5, the same where that place is another one: a symbol is set on K1's tag, which has texts on every other place but
+/// one a wire runs through, and goes across the wire. A neighbour's text that could make room for it stays where it is.
+#[test]
+fn a_text_a_symbol_covers_leaves_it_without_a_clear_place() {
+    let mut b = Page::new(40, 30);
+    b.device("K1", p(20, 10));
+    b.device("K2", p(26, 10));
+    let was = find(&settle_labels(&b.page), name("K1", 0)).rect;
+    let beside = find(&settle_labels(&b.page), name("K2", 0)).rect;
+    let next = Rect::sized(Pt::new(s(21) + LABEL_CLEAR, was.y0), was.size());
+    // Captions round the two places; the second one lies across a wire.
+    let ring = [
+        Rect::new(p(12, 6), Pt::new(s(30), next.y0 - LABEL_CLEAR)),
+        Rect::new(Pt::new(s(12), next.y1 + LABEL_CLEAR), p(30, 20)),
+    ];
+    for (i, r) in ring.into_iter().enumerate() {
+        b.page.fixed_texts.push(fixed(&format!("c{i}"), r));
+    }
+    down(&mut b, "w", next.centre().x, (2, 28));
+    let before = b.page.clone();
+    assert_eq!(find(&settle_labels(&before), name("K1", 0)).rect, was);
+    let at = was.centre();
+    b.part("Q1", at, (Pt::new(-4, -4), Pt::new(4, 4)), &[("1", Pt::new(0, -4), Side::Up)]);
+    let h = held(&before, &b.page);
+    let now = find(&h.settled, name("K1", 0)).rect;
+    assert!(now != was && !now.overlaps(Rect::sized(at, (1, 1))), "{now:?}");
+    assert_eq!(find(&h.settled, name("K2", 0)).rect, beside);
+    assert_eq!(h.stepped, BTreeSet::from([PartId(id("K1"))]));
 }
 
 /// Rule 5, the last sentence: what covered a text before the edit is no cause, also where a node splits that wire in

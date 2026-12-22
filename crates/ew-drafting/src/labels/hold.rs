@@ -87,6 +87,8 @@ struct Block {
     /// How far its part moved.
     moved: Pt,
     stepped: bool,
+    /// The edit covered it and no place is clear: the text placer chooses for it, beside every text that is held.
+    loose: bool,
 }
 
 impl Block {
@@ -269,7 +271,8 @@ impl Pages<'_> {
 /// 1. It stands where it stood to its symbol, its box fitted to its present words with its block (rule 3); a line that
 ///    joins a block takes its place in the block's order.
 /// 2. Where the edit set something on it, its block goes to its first clear place, never onto another text; with none
-///    it stays (rule 5). The blocks of the symbols the edit left alone stand before those it moved.
+///    the text placer chooses for it, every held text where it is (rule 5). The blocks of the symbols the edit left
+///    alone stand before those it moved.
 /// 3. Where the edit took away what kept it from its symbol's own place, it goes back there (rule 6).
 ///
 /// Then the text placer is asked, and each block it would set elsewhere is kept, until it would set none elsewhere (rule
@@ -383,7 +386,7 @@ pub fn hold(after: &DraftPage, stood: &Stood) -> Held {
     // Rule 5: what the edit covers steps aside, those the edit left alone first.
     let texts = |held: &[Block], but: usize| -> Vec<Text> {
         (held.iter().enumerate())
-            .filter(|(k, _)| *k != but)
+            .filter(|(k, b)| *k != but && !b.loose)
             .flat_map(|(_, b)| {
                 b.lines
                     .iter()
@@ -397,14 +400,16 @@ pub fn hold(after: &DraftPage, stood: &Stood) -> Held {
         if !covered {
             continue;
         }
-        let others = texts(&held, k);
-        if let Some(to) = first_clear(&pages, &free, &held, k, &others) {
-            let block = &mut held[k];
-            for (l, r) in block.lines.iter_mut().zip(to) {
-                l.at = r;
-            }
-            block.stepped = true;
+        let to = first_clear(&pages, &free, &held, k, &texts(&held, k));
+        let block = &mut held[k];
+        let Some(to) = to else {
+            block.loose = true;
+            continue;
+        };
+        for (l, r) in block.lines.iter_mut().zip(to) {
+            l.at = r;
         }
+        block.stepped = true;
     }
     // Rule 6: what the edit freed goes back.
     let stays: BTreeSet<LabelId> = (held.iter())
@@ -414,16 +419,23 @@ pub fn hold(after: &DraftPage, stood: &Stood) -> Held {
     let mut keep: BTreeMap<LabelId, Option<Rect>> = page.labels.iter().map(|l| (l.id, l.kept)).collect();
     for k in 0..held.len() {
         let block = &held[k];
-        if block.stepped || block.at_home() || !pages.left(block, &texts_was, &|id| stays.contains(&id)) {
+        if block.stepped
+            || block.loose
+            || block.at_home()
+            || !pages.left(block, &texts_was, &|id| stays.contains(&id))
+        {
             continue;
         }
-        let others = texts(&held, k);
-        if pages.home_clear(block, &others) {
+        if pages.home_clear(block, &texts(&held, k)) {
             for l in &mut held[k].lines {
                 l.at = l.own;
                 keep.insert(l.id, None);
             }
         }
+    }
+
+    if held.iter().any(|b| b.loose) {
+        choose(&page, &mut held);
     }
 
     // Rule 2: what the text placer would set elsewhere is kept, with its block.
@@ -491,6 +503,42 @@ pub fn hold(after: &DraftPage, stood: &Stood) -> Held {
     }
 }
 
+/// Where the text placer sets the blocks no place is clear for (rule 5), on `page` with the texts of `held` alone: those
+/// that are held stand where they stand, and what the edit set down has its texts placed after them (rule 2). The place a
+/// block stands at is a choice too: it stays where its lines lie on fewer texts than they would there (a block's box
+/// takes in the empty room beside its short lines, so its list does not say so).
+fn choose(page: &DraftPage, held: &mut [Block]) {
+    let of = |id: LabelId| {
+        held.iter()
+            .find_map(|b| Some((b, b.lines.iter().find(|l| l.id == id)?)))
+    };
+    let at: BTreeMap<PartId, Pt> = page.parts.iter().map(|p| (p.id, p.at)).collect();
+    let mut alone = page.clone();
+    alone.labels.retain_mut(|label| {
+        let Some((b, l)) = of(label.id) else { return false };
+        label.kept = (!b.loose).then(|| l.at.moved(Pt::default().minus(at[&b.part])));
+        true
+    });
+    let chosen: BTreeMap<LabelId, Rect> = settle(&alone).iter().map(|s| (s.id, s.rect)).collect();
+    let on = |b: &Block, at: &dyn Fn(&Line) -> Rect| -> usize {
+        let texts = (chosen.iter().filter(|(id, _)| !b.holds(**id)).map(|(_, r)| *r))
+            .chain(page.fixed_texts.iter().map(|t| t.rect))
+            .collect::<Vec<_>>();
+        let met = |r: Rect| texts.iter().filter(|t| geom::texts_meet(**t, r)).count();
+        b.lines.iter().map(|l| met(at(l))).sum()
+    };
+    let to = |l: &Line| chosen.get(&l.id).copied().unwrap_or(l.at);
+    for b in held.iter_mut().filter(|b| b.loose) {
+        if on(b, &|l| l.at) < on(b, &to) {
+            continue;
+        }
+        for l in &mut b.lines {
+            b.stepped |= to(l) != l.at;
+            l.at = to(l);
+        }
+    }
+}
+
 /// What is known of the labels: their places in the page after's list, their symbols' own places after and before, and
 /// which have a place of their author's.
 type Known<'s> = (
@@ -553,6 +601,7 @@ fn stands(
         },
         moved: step,
         stepped: false,
+        loose: false,
         lines,
     };
     if !gone && !resized {

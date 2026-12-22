@@ -241,9 +241,9 @@ turned by a half turn and a neighbour's tag or body meet, the tag moves off the 
 
 **A text stands where it stood.** An edit elsewhere on the page moves no text of a symbol: a symbol, a wire or a text
 that joins the page gives way to the texts that stand there. A symbol's text changes its place when its symbol is
-turned, mirrored or drawn by another symbol, when something is set on the text (it steps aside to a clear place, with
-its block), when what stood at its symbol's own place for it leaves, or by a person's hand. The rules, and what the
-representation keeps for them (`kept_texts`), are in [06a](06a-texts-window.md) §5.5.
+turned, mirrored or drawn by another symbol, when something is set on the text (it steps aside to a clear place, or
+the best one left, with its block), when what stood at its symbol's own place for it leaves, or by a person's hand. The
+rules, and what the representation keeps for them (`kept_texts`), are in [06a](06a-texts-window.md) §5.5.
 
 With one symbol (or black box) selected, each of its texts can be grabbed (the pointer shows a grab
 hand over it) and dragged alone; the tag of a symbol that is not selected is grabbed the same way, the tag under the
