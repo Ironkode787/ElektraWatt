@@ -188,7 +188,12 @@ impl Kit {
     /// Two cylinders on 201 and 203 and the tube between them through a pair to 202 and one on to 203: its lines in
     /// page order, and the two cylinders' ports.
     fn over_three_pages(&mut self) -> ([Uuid; 3], [Uuid; 2], Uuid) {
-        run(&mut self.s, "page.create", json!({"kind": "fluid", "number": 203})).expect("page 203");
+        run(
+            &mut self.s,
+            "page.create",
+            json!({"kind": "fluid", "number": 203}),
+        )
+        .expect("page 203");
         let third = self.s.page_tables("203").expect("page 203").page;
         let (first, middle) = (self.pages[0], self.pages[1]);
         let m1 = self.cylinder(0, 10, 10);
@@ -452,7 +457,11 @@ fn a_second_target_takes_the_length_of_the_whole_off() {
     let target = json!({"kind": "representation", "id": k.symbol(second).to_string()});
     let r = run(&mut k.s, "edit.delete", json!({ "targets": [target] })).expect("deleted");
     let row = k.row(&k.label(ends[0], 0));
-    assert_eq!((row.lines, row.typed), (2, None), "one half was measured: {row:?}");
+    assert_eq!(
+        (row.lines, row.typed),
+        (2, None),
+        "one half was measured: {row:?}"
+    );
     assert!(taken_off(&notices(&r), "202.1, 2.5 m"), "{:?}", notices(&r));
     // The length as the reader's language writes a decimal.
     let cat = ew_api::catalogue();

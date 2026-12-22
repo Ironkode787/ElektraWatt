@@ -79,7 +79,11 @@ fn typed(s: &mut ShellModel, line: &str, metres: i64) {
 
 /// The lines of the page on show that `before` does not hold.
 fn drawn_since(s: &ShellModel, before: &[String]) -> Vec<String> {
-    let ids = tables(s).connections.iter().map(|c| c.id.to_string()).collect::<Vec<_>>();
+    let ids = tables(s)
+        .connections
+        .iter()
+        .map(|c| c.id.to_string())
+        .collect::<Vec<_>>();
     ids.into_iter().filter(|c| !before.contains(c)).collect()
 }
 
@@ -121,7 +125,10 @@ fn a_typed_length_taken_off_is_said_in_the_window() {
     let middle = {
         let sn = &s.canvas().unwrap().page().snapper;
         let on_grid = |p: i64| sn.page_of_index(sn.grid_index_of(p));
-        (on_grid((run[0].0 + run[1].0) / 2), on_grid((run[0].1 + run[1].1) / 2))
+        (
+            on_grid((run[0].0 + run[1].0) / 2),
+            on_grid((run[0].1 + run[1].1) / 2),
+        )
     };
     done(&mut s, "tool.fluid_line", json!({}));
     click(&mut s, middle);

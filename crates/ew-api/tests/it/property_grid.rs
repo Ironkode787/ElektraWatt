@@ -1348,6 +1348,7 @@ fn a_fluid_line_shows_its_line_kind_row_and_a_wire_none() {
     assert_eq!(
         keys,
         [
+            "connection/derived.number",
             "connection/id",
             "connection/line_kind",
             "connection/derived.medium",

@@ -643,7 +643,8 @@ fn a_kept_pair_goes_along_on_a_10_px_page() {
         let at_valve: Vec<(Uuid, String)> = targets(&s).into_iter().filter(|p| !before.contains(p)).collect();
         assert!(!at_valve.is_empty(), "the cut keeps the tubes through pairs");
         let whole = if third_page {
-            draw_parts(&mut s, t, &[(1, Some(p201)), (2, None), (3, Some(p202))]).expect("position 2 on its own page");
+            draw_parts(&mut s, t, &[(1, Some(p201)), (2, None), (3, Some(p202))])
+                .expect("position 2 on its own page");
             p202
         } else {
             let symbol = s
