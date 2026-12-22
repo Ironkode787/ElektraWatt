@@ -775,3 +775,51 @@ fn neighbouring_columns_fit_on_pages_of_every_folio() {
         }
     }
 }
+
+/// Rule 11: a neighbour's tag is measured as the page prints it. A cylinder left of the spare valve's column whose tag
+/// alone ("-201M3") ends before the column leaves the column its room; in another location than the page's its tag
+/// prints as "+FLD-201M3" and reaches into the column, so that the drive is refused and names the neighbour.
+#[test]
+fn a_neighbour_s_tag_printed_with_its_location_takes_its_room_from_the_column() {
+    let mut s = common::sample();
+    let own = own_parts(&mut s);
+    let field = (s.query().structure_nodes().iter())
+        .find(|(_, n)| n.code.as_str() == "FLD")
+        .map(|(id, _)| id.to_string())
+        .expect("+FLD");
+    let page = s.page_tables("201").expect("page 201").page;
+    let key = "ew.iso.cylinder-double-acting@qet10";
+    let symbol = s.starter_symbol_copy(key).expect("a cylinder's symbol");
+    let copies = s.starter_embed(key).map_or_else(Vec::new, |e| e.copies);
+    let at = s
+        .slot_box(page, (111_458_330, 84_666_667), 1)
+        .expect("a grid point")
+        .0;
+    let start: BTreeSet<_> = s.query().devices().iter().map(|(id, _)| id).collect();
+    run(
+        &mut s,
+        "device.place",
+        json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [at.0, at.1],
+            "target": {"new_device": {"letter": "M"}}, "copies": copies}),
+    );
+    let neighbour = (s.query().devices().iter().map(|(id, _)| id))
+        .find(|d| !start.contains(d))
+        .expect("the neighbour");
+    let any = |s: &mut Session| {
+        let spare = device(s, SPARE);
+        s.drive_command(drive(spare, Some(own.cylinder)))
+            .expect("composed")
+    };
+    let cmd = any(&mut s);
+    s.execute(&cmd).expect("the column has its room");
+    s.undo(&ew_api::Origin::Gui).expect("undone");
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [neighbour.to_string()], "path": "structure.location", "value": field}),
+    );
+    let cmd = any(&mut s);
+    let refusal = s.execute(&cmd).expect_err("refused").to_string();
+    let tag = ew_derive::short_tag(&s.query(), neighbour);
+    assert!(refusal.contains(&format!("would cross {tag}")), "{refusal}");
+}

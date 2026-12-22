@@ -2048,3 +2048,54 @@ fn a_text_lifts_the_marks_only_where_it_runs_along_their_side() {
         foot(&s)
     );
 }
+
+/// Rule 3 over the turns of a cylinder whose location is not its page's: its tag prints with its location
+/// ("+FLD-202M1"), and the marks stand clear of the tag as it is printed, so that the tag keeps its place when the
+/// sensors come. Measured by the tag alone ("-202M1") the marks of a cylinder turned a quarter stood on the printed
+/// tag, and the drawing moved it over the cylinder.
+#[test]
+fn a_cylinder_s_tag_printed_with_its_location_keeps_its_place_beside_the_marks() {
+    let node = |s: &Session, code: &str| {
+        (s.query().structure_nodes().iter())
+            .find(|(_, n)| n.code.as_str() == code)
+            .map(|(id, _)| id.to_string())
+            .expect("the location")
+    };
+    for rotate in 0..4u8 {
+        for mirror in [false, true] {
+            let case = format!("turned {rotate} mirrored {mirror}");
+            let mut s = sample();
+            let (cab, field) = (node(&s, "CAB"), node(&s, "FLD"));
+            let [cylinder, _] = own_cylinders(&mut s, 4 * CELL);
+            let page = s.page_tables("202").expect("page 202").page.to_string();
+            for (kind, target, value) in [("page", page, cab), ("device", cylinder.to_string(), field)] {
+                run(
+                    &mut s,
+                    "fields.set",
+                    json!({"kind": kind, "targets": [target], "path": "structure.location", "value": value}),
+                );
+            }
+            if rotate > 0 || mirror {
+                let rep = main_rep(&s.query(), cylinder).id;
+                run(
+                    &mut s,
+                    "rep.transform",
+                    json!({"reps": [rep.to_string()], "rotate": rotate, "mirror": mirror}),
+                );
+            }
+            let printed = |s: &Session| {
+                let q = s.query();
+                let (rep, short) = (main_rep(&q, cylinder), tag(&q, cylinder));
+                (page_runs(&q, rep.page).into_iter())
+                    .find(|(owner, words, _)| {
+                        *owner == rep.id.as_uuid() && *words == format!("+FLD{short}")
+                    })
+                    .map(|(_, _, b)| b)
+                    .unwrap_or_else(|| panic!("{case}: the tag printed with its location"))
+            };
+            let before = printed(&s);
+            add(&mut s, &[cylinder], json!(["retracted", "extended"]));
+            assert_eq!(printed(&s), before, "{case}: the marks move the tag");
+        }
+    }
+}
