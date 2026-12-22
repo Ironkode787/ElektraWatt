@@ -558,7 +558,7 @@ rule-ew-fl-021 = { $form ->
 
 rule-ew-fl-022 = slangnummer { $number } staat op { $count } slangen: { $tubes }
     .title = Slangnummerconflict
-    .hint = De snelle oplossing laat één slang het nummer houden en geeft elke andere het volgende vrije nummer van haar pagina.
+    .hint = Laat één van de slangen het nummer houden; typ bij elke andere een ander Slangnummer in Eigenschappen, of maak het leeg.
 
 rule-ew-fl-024 = { $form ->
         [itself] { $sensor } is op zichzelf gemonteerd, dus de montage telt niet mee: verwijder die

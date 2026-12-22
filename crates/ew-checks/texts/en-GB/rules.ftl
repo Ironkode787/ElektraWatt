@@ -556,7 +556,7 @@ rule-ew-fl-021 = { $form ->
 
 rule-ew-fl-022 = tube number { $number } is on { $count } tubes: { $tubes }
     .title = Tube-number conflict
-    .hint = The quick fix lets one tube keep the number and gives each other one the next free number of its page.
+    .hint = Let one of the tubes keep the number; on each other one, type another Tube number in Properties, or empty it.
 
 rule-ew-fl-024 = { $form ->
         [itself] { $sensor } is mounted on itself, so the mount counts for nothing: remove it
