@@ -74,6 +74,11 @@ fn corners(s: &Shape, (w, h): (Tick, Tick), (line, tag_top): (Tick, Tick)) -> Ve
         // The upper corners half a step lower: clear of a wire that runs along the level of the upper pins.
         out.push(bx(b.x0 - g - w, b.y0 + HALF, size));
         out.push(bx(s.right + g, b.y0 + HALF, size));
+        // Last, centred above across the wire that leaves upward: where every other place lies on a text, a text goes
+        // across a wire (§5.3), and stands where it stood before the wire came.
+        if s.wire_up {
+            out.push(above);
+        }
         out
     } else {
         vec![
@@ -604,7 +609,8 @@ fn alone_parts(s: Seg, others: &[Seg]) -> Vec<Seg> {
 /// that has none with a side) the corners are: upper left (right of the box against the body's left edge, its top
 /// level with the body's top), upper right (beyond the pins' numbers at their first places), lower left, lower right
 /// (the same), centred above (when no wire leaves upward), centred below, above the upper left and upper right
-/// corners, centred below one line lower, the upper corners half a step lower; for a part whose pins leave sideways: centred above, centred below, above
+/// corners, centred below one line lower, the upper corners half a step lower, centred above (when a wire leaves upward:
+/// across it); for a part whose pins leave sideways: centred above, centred below, above
 /// and below at either end, centred below one line lower, centred above past its tag. Every gap to the owner is
 /// [`LABEL_CLEAR`]. `name` is where the name of a mark whose cross-reference `unit` is stands, where it is placed.
 pub(super) fn candidates(

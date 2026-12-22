@@ -30,7 +30,7 @@ stand over its tag.
 | Label | Places, in order | Priority |
 |---|---|---|
 | Pin number of a symbol (terminal designation) | right of the pin's line at the pin's outer end; left of it | 1 |
-| Tag of a symbol | at the upper left: right-aligned against the symbol's left edge, its baseline level with the upper pin's end; the upper right (left-aligned against the right edge); the lower left; the lower right; centred above, when no wire leaves upward; centred below | 2 |
+| Tag of a symbol | at the upper left: right-aligned against the symbol's left edge, its baseline level with the upper pin's end; the upper right (left-aligned against the right edge); the lower left; the lower right; centred above, when no wire leaves upward; centred below. The corners' last, when a wire leaves upward: centred above, across it | 2 |
 | Cross-reference at a contact | under the tag, in brackets; under the tag's next place | 3 |
 | Make, type and rating of a symbol | under the tag (and its cross-reference), line under line, on the tag's side; the same on the other side | 4 |
 | Tag of a drawn box | above the upper left corner, right-aligned to the box's left edge; above the upper edge, left-aligned at the corner; above the upper right corner; inside the box at the upper left, where no pin text stands. A place in the way out of a pin a wire leaves (over a top pin, beside a pin on a side, within `LABEL_CLEAR` of its line) comes after every place clear of such ways, so the wires into the pins do not go round the caption | 2 |
@@ -86,14 +86,14 @@ text and every label placed before it, and inside the drawing area. A first plac
 tried next moved in to stand `LABEL_CLEAR` inside the area's line, but not where that sets it on its own part's body,
 which its author kept it off: the tag and data of a symbol placed near the area's edge stand at the places of their
 kind beside it, clear of the symbol and its pins' numbers. A label with no clear place
-takes the place of least cost (C4, C5) of those inside the drawing area, and is then counted: a text never stands
-outside the area. Where every place of a label leaves the area, its places moved in, onto
+takes, of those inside the drawing area, its place on the fewest texts and then of least cost (C4, C5), and is then
+counted: a text never stands outside the area. Where every place of a label leaves the area, its places moved in, onto
 its own part's body too, are its places. There the first place of another text of the same symbol (its tag,
 cross-reference, data, contact list) not yet placed costs nothing, as that text moves on, and a neighbour's first place
 costs as a text: a symbol's texts stand by their own symbol before a neighbour's. A sensor mark's block with no clear
 place stays at its first place in the area instead, where the check names it. One repair round follows: for each such label, each label
-it lies on is tried at each of its other clear places in turn, and the label without a clear place then at its first
-clear place; the first change that lowers the labels' cost on the page is kept, and while the label still lies on
+it lies on, and then each on the place it would take by cost alone, whatever stands there (that place may come clear),
+is tried at each of its other clear places in turn, and the label without a clear place then at its first clear place; the first change that leaves fewer texts on texts, or as many at less cost, is kept, and while the label still lies on
 another, the next one it lay on is tried. The result does not depend on the order of the page's lists.
 
 A label leaves its first place only when something stands there. That alone does not keep a page still: a label
@@ -113,8 +113,10 @@ text collisions.
 crossing any wire costs strictly more than stepping down the label's candidate list to a slid clear position: the rank
 penalty `k * LABEL_RANK` is bounded strictly below `TEXT_CROSSED`, so a label never stays across a wire when a clear
 slid candidate exists further down its list. A wire segment leaving a pin (such as `-102K2:A1`) costs half again, so
-that another wire is crossed before it; one wire across a text never costs as much as a text on a text
-(06a-measure-model §1.2, C4 and C5).
+that another wire is crossed before it. Texts on texts (the labels and fixed texts a place lies on) are compared
+before any cost, so no wire, pair of wires or place far down a list is worse than a text on a text (06a-measure-model
+§1.2, C4 and C5). Centred above a part is therefore a place also where a wire leaves it upward, the corners' last: a
+block above a symbol stays there when a wire comes and every other place lies on a text.
 
 **The row rule.** Like parts that stand level (one shape: the same body and pins, their origins on one
 line) take one place for each of their texts: when the first of them comes in the order, the place the same number

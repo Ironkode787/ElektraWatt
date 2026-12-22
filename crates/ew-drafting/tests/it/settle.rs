@@ -6,7 +6,8 @@
 use crate::kit::{Page, TAG, find, id, p, s, tag_of};
 use ew_drafting::consts::LABEL_CLEAR;
 use ew_drafting::{
-    DraftPage, FixedText, LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Settled, settle_labels,
+    DraftPage, FixedText, LabelId, LabelKind, Owner, PartId, PinId, Places, Pt, Rect, Settled, Side,
+    settle_labels,
 };
 
 /// Whether no two settled labels come nearer than [`LABEL_CLEAR`].
@@ -670,4 +671,389 @@ fn a_box_s_data_stand_clear_of_the_pins_on_its_left_edge() {
         }
     }
     assert!(apart(&settled), "{settled:?}");
+}
+
+/// A sensor between two terminals with its wire from above, a second sensor with its four texts beside it (a page a
+/// person drew): the first sensor's four texts cross a wire rather than land on the second's, though the places across a
+/// wire stand far down their list. The geometry is that page's, in ticks.
+#[test]
+fn a_block_of_four_texts_crosses_a_wire_rather_than_stand_on_a_neighbours_text() {
+    let mut b = Page::new(1, 1);
+    b.page.area = Rect::new(Pt::new(32, 32), Pt::new(1664, 1056));
+    let b1 = b.part(
+        "b1",
+        Pt::new(672, 704),
+        (Pt::new(-16, 0), Pt::new(40, 80)),
+        &[
+            ("0", Pt::new(0, 0), Side::Up),
+            ("1", Pt::new(0, 80), Side::Down),
+            ("2", Pt::new(32, 80), Side::Down),
+        ],
+    );
+    let x3 = b.part(
+        "x3",
+        Pt::new(640, 656),
+        (Pt::new(-16, -4), Pt::new(16, 4)),
+        &[
+            ("0", Pt::new(-16, 0), Side::Left),
+            ("1", Pt::new(16, 0), Side::Right),
+        ],
+    );
+    let x4 = b.part(
+        "x4",
+        Pt::new(672, 848),
+        (Pt::new(-4, -16), Pt::new(4, 16)),
+        &[
+            ("0", Pt::new(0, 16), Side::Down),
+            ("1", Pt::new(0, -16), Side::Up),
+        ],
+    );
+    let b5 = b.part(
+        "b5",
+        Pt::new(416, 784),
+        (Pt::new(-16, 0), Pt::new(40, 80)),
+        &[
+            ("0", Pt::new(0, 0), Side::Up),
+            ("1", Pt::new(0, 80), Side::Down),
+            ("2", Pt::new(32, 80), Side::Down),
+        ],
+    );
+    let x9 = b.part(
+        "x9",
+        Pt::new(416, 896),
+        (Pt::new(-4, -16), Pt::new(4, 16)),
+        &[
+            ("0", Pt::new(0, -16), Side::Up),
+            ("1", Pt::new(0, 16), Side::Down),
+        ],
+    );
+    let x10 = b.part(
+        "x10",
+        Pt::new(416, 656),
+        (Pt::new(-4, -16), Pt::new(4, 16)),
+        &[
+            ("0", Pt::new(0, 16), Side::Down),
+            ("1", Pt::new(0, -16), Side::Up),
+        ],
+    );
+    let (a, z) = (
+        b.junction("j0001560", Pt::new(352, 784)),
+        b.junction("j0001561", Pt::new(288, 832)),
+    );
+    b.wire(
+        "w000156",
+        a,
+        z,
+        &[
+            Pt::new(352, 784),
+            Pt::new(352, 816),
+            Pt::new(288, 816),
+            Pt::new(288, 832),
+        ],
+    );
+    let (a, z) = (
+        b.junction("j00015e0", Pt::new(352, 736)),
+        b.junction("j00015e1", Pt::new(288, 688)),
+    );
+    b.wire(
+        "w00015e",
+        a,
+        z,
+        &[
+            Pt::new(352, 736),
+            Pt::new(352, 720),
+            Pt::new(288, 720),
+            Pt::new(288, 688),
+        ],
+    );
+    let (a, z) = (
+        b.junction("j0002090", Pt::new(288, 608)),
+        b.junction("j0002091", Pt::new(624, 608)),
+    );
+    b.wire("w000209", a, z, &[Pt::new(288, 608), Pt::new(624, 608)]);
+    let (a, z) = (b.pin("b1", "1"), b.pin("x4", "1"));
+    let w000229 = b.wire("w000229", a, z, &[Pt::new(672, 784), Pt::new(672, 832)]);
+    let (a, z) = (b.pin("x4", "0"), b.junction("j0002321", Pt::new(672, 912)));
+    let w000232 = b.wire("w000232", a, z, &[Pt::new(672, 864), Pt::new(672, 912)]);
+    let (a, z) = (b.pin("x3", "1"), b.pin("b1", "0"));
+    let w000240 = b.wire(
+        "w000240",
+        a,
+        z,
+        &[Pt::new(656, 656), Pt::new(672, 656), Pt::new(672, 704)],
+    );
+    let (a, z) = (b.pin("x3", "0"), b.junction("j0002411", Pt::new(624, 608)));
+    let w000241 = b.wire(
+        "w000241",
+        a,
+        z,
+        &[
+            Pt::new(624, 656),
+            Pt::new(608, 656),
+            Pt::new(608, 624),
+            Pt::new(624, 624),
+            Pt::new(624, 608),
+        ],
+    );
+    let (a, z) = (
+        b.junction("j0002430", Pt::new(624, 608)),
+        b.junction("j0002431", Pt::new(880, 608)),
+    );
+    b.wire("w000243", a, z, &[Pt::new(624, 608), Pt::new(880, 608)]);
+    let (a, z) = (b.pin("b1", "2"), b.junction("j0002441", Pt::new(736, 688)));
+    let w000244 = b.wire(
+        "w000244",
+        a,
+        z,
+        &[
+            Pt::new(704, 784),
+            Pt::new(704, 800),
+            Pt::new(736, 800),
+            Pt::new(736, 688),
+        ],
+    );
+    let (a, z) = (
+        b.junction("j0002450", Pt::new(736, 656)),
+        b.junction("j0002451", Pt::new(736, 480)),
+    );
+    let w000245 = b.wire("w000245", a, z, &[Pt::new(736, 656), Pt::new(736, 480)]);
+    let (a, z) = (b.pin("b5", "1"), b.pin("x9", "0"));
+    let w2e0241 = b.wire("w2e0241", a, z, &[Pt::new(416, 864), Pt::new(416, 880)]);
+    let (a, z) = (b.pin("x9", "1"), b.junction("j7a3bb71", Pt::new(416, 912)));
+    b.wire("w7a3bb7", a, z, &[Pt::new(416, 912)]);
+    let (a, z) = (b.pin("x10", "0"), b.pin("b5", "0"));
+    let w4cb6bf = b.wire("w4cb6bf", a, z, &[Pt::new(416, 672), Pt::new(416, 784)]);
+    b.label(
+        Owner::Part(b1),
+        0,
+        LabelKind::Tag,
+        (117, 29),
+        Places::At(vec![Pt::new(-141, 3)]),
+    );
+    b.label(
+        Owner::Part(b1),
+        1,
+        LabelKind::Data,
+        (29, 20),
+        Places::At(vec![Pt::new(-53, 60)]),
+    );
+    b.label(
+        Owner::Part(b1),
+        2,
+        LabelKind::PinNumber(PinId(id("b1:0"))),
+        (16, 16),
+        Places::At(vec![Pt::new(4, 0)]),
+    );
+    b.label(
+        Owner::Part(b1),
+        3,
+        LabelKind::PinNumber(PinId(id("b1:1"))),
+        (15, 16),
+        Places::At(vec![Pt::new(4, 64)]),
+    );
+    b.label(
+        Owner::Part(b1),
+        4,
+        LabelKind::PinNumber(PinId(id("b1:2"))),
+        (16, 16),
+        Places::At(vec![Pt::new(36, 64)]),
+    );
+    b.label(
+        Owner::Part(b1),
+        5,
+        LabelKind::Data,
+        (26, 20),
+        Places::At(vec![Pt::new(-50, 36)]),
+    );
+    b.label(
+        Owner::Part(b1),
+        6,
+        LabelKind::PathFunction,
+        (109, 20),
+        Places::At(vec![Pt::new(-133, 84)]),
+    );
+    b.label(
+        Owner::Part(b1),
+        7,
+        LabelKind::Xref,
+        (44, 16),
+        Places::At(vec![Pt::new(-68, 48)]),
+    );
+    b.label(
+        Owner::Wire(w000229),
+        0,
+        LabelKind::WireNumber,
+        (36, 16),
+        Places::AlongWire,
+    );
+    b.label(
+        Owner::Part(x3),
+        0,
+        LabelKind::TerminalName,
+        (10, 21),
+        Places::At(vec![Pt::new(-5, -29)]),
+    );
+    b.label(
+        Owner::Part(x4),
+        0,
+        LabelKind::TerminalName,
+        (9, 21),
+        Places::At(vec![Pt::new(-21, -11)]),
+    );
+    b.label(
+        Owner::Wire(w000232),
+        0,
+        LabelKind::WireNumber,
+        (36, 16),
+        Places::AlongWire,
+    );
+    b.label(
+        Owner::Wire(w000240),
+        0,
+        LabelKind::WireNumber,
+        (30, 16),
+        Places::AlongWire,
+    );
+    b.label(
+        Owner::Wire(w000241),
+        0,
+        LabelKind::WireNumber,
+        (30, 16),
+        Places::AlongWire,
+    );
+    b.label(
+        Owner::Wire(w000244),
+        0,
+        LabelKind::WireNumber,
+        (36, 16),
+        Places::AlongWire,
+    );
+    b.label(
+        Owner::Wire(w000245),
+        0,
+        LabelKind::WireNumber,
+        (36, 16),
+        Places::AlongWire,
+    );
+    b.label(
+        Owner::Part(b5),
+        0,
+        LabelKind::Tag,
+        (68, 29),
+        Places::At(vec![Pt::new(-92, 3)]),
+    );
+    b.label(
+        Owner::Part(b5),
+        1,
+        LabelKind::Data,
+        (29, 20),
+        Places::At(vec![Pt::new(-53, 60)]),
+    );
+    b.label(
+        Owner::Part(b5),
+        2,
+        LabelKind::PinNumber(PinId(id("b5:0"))),
+        (16, 16),
+        Places::At(vec![Pt::new(4, 0)]),
+    );
+    b.label(
+        Owner::Part(b5),
+        3,
+        LabelKind::PinNumber(PinId(id("b5:1"))),
+        (15, 16),
+        Places::At(vec![Pt::new(4, 64)]),
+    );
+    b.label(
+        Owner::Part(b5),
+        4,
+        LabelKind::PinNumber(PinId(id("b5:2"))),
+        (16, 16),
+        Places::At(vec![Pt::new(36, 64)]),
+    );
+    b.label(
+        Owner::Part(b5),
+        5,
+        LabelKind::Data,
+        (26, 20),
+        Places::At(vec![Pt::new(-50, 36)]),
+    );
+    b.label(
+        Owner::Part(b5),
+        6,
+        LabelKind::PathFunction,
+        (87, 20),
+        Places::At(vec![Pt::new(-111, 84)]),
+    );
+    b.label(
+        Owner::Part(b5),
+        7,
+        LabelKind::Xref,
+        (44, 16),
+        Places::At(vec![Pt::new(-68, 48)]),
+    );
+    b.label(
+        Owner::Wire(w2e0241),
+        0,
+        LabelKind::WireNumber,
+        (36, 16),
+        Places::AlongWire,
+    );
+    b.label(
+        Owner::Part(x9),
+        0,
+        LabelKind::TerminalName,
+        (9, 21),
+        Places::At(vec![Pt::new(-21, -11)]),
+    );
+    b.label(
+        Owner::Part(x10),
+        0,
+        LabelKind::TerminalName,
+        (18, 21),
+        Places::At(vec![Pt::new(-30, -11)]),
+    );
+    b.label(
+        Owner::Wire(w4cb6bf),
+        0,
+        LabelKind::WireNumber,
+        (36, 16),
+        Places::AlongWire,
+    );
+    b.page.fixed_texts.push(FixedText {
+        owner: id("f60"),
+        rect: Rect::new(Pt::new(269, 918), Pt::new(307, 938)),
+    });
+    b.page.fixed_texts.push(FixedText {
+        owner: id("f61"),
+        rect: Rect::new(Pt::new(372, 918), Pt::new(460, 958)),
+    });
+    b.page.fixed_texts.push(FixedText {
+        owner: id("f62"),
+        rect: Rect::new(Pt::new(525, 918), Pt::new(563, 938)),
+    });
+    b.page.fixed_texts.push(FixedText {
+        owner: id("f63"),
+        rect: Rect::new(Pt::new(617, 918), Pt::new(727, 958)),
+    });
+    b.page.fixed_texts.push(FixedText {
+        owner: id("f64"),
+        rect: Rect::new(Pt::new(781, 918), Pt::new(819, 938)),
+    });
+    b.page.fixed_texts.push(FixedText {
+        owner: id("f65"),
+        rect: Rect::new(Pt::new(329, 701), Pt::new(345, 717)),
+    });
+    b.page.fixed_texts.push(FixedText {
+        owner: id("f66"),
+        rect: Rect::new(Pt::new(329, 797), Pt::new(344, 813)),
+    });
+    let settled = settle_labels(&b.page);
+    // Its tag, address, voltage and function text.
+    for n in [0, 1, 5, 6] {
+        let mine = find(&settled, LabelId { owner: b5.0, n });
+        let on: Vec<&Settled> = (settled.iter())
+            .filter(|o| o.id != mine.id && o.rect.overlaps(mine.rect))
+            .collect();
+        assert!(on.is_empty(), "text {n} at {mine:?} stands on {on:?}");
+    }
 }

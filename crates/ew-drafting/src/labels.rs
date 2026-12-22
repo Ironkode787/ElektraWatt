@@ -189,6 +189,13 @@ impl<'a> Ground<'a> {
         })
     }
 
+    /// The fixed texts `r` lies on.
+    fn fixed_met(&self, r: Rect) -> i64 {
+        (self.fixed_grid.near(r).into_iter())
+            .filter(|&i| geom::texts_meet(self.fixed[i], r))
+            .count() as i64
+    }
+
     /// What a label of `owner` at `r` costs against the ground: [`LABEL_CLASH`] for each body but its own and each
     /// fixed text it lies on and for leaving the drawing area; [`TEXT_CROSSED`] and [`TEXT_STEP`] per tick inside for
     /// each wire across it. In sixteenths of a step.
@@ -202,16 +209,11 @@ impl<'a> Ground<'a> {
             .into_iter()
             .filter(|&i| Some(self.bodies[i].0) != own && geom::texts_meet(self.bodies[i].1, r))
             .count() as i64;
-        clashes += self
-            .fixed_grid
-            .near(r)
-            .into_iter()
-            .filter(|&i| geom::texts_meet(self.fixed[i], r))
-            .count() as i64;
+        clashes += self.fixed_met(r);
         // A wire nearer than LABEL_CLEAR runs across the text as a reader sees it (§1.3): one along its edge too.
         // A segment incident to a pin costs half again, so that another wire is crossed before it; a wire across never
-        // costs as much as a text on a text (doc 06a-measure-model §1.2: C5 is worse than C4). Sliding clear beats any
-        // wire by the bound of the rank penalty (`unit_cost`).
+        // costs as much as a body under the text. Texts on texts are counted before any of this (`unit_cost`). Sliding
+        // clear beats any wire by the bound of the rank penalty (`unit_cost`).
         let g = r.grown(LABEL_CLEAR);
         let mut across: BTreeMap<WireId, (i64, bool)> = BTreeMap::new();
         for i in self.seg_grid.near(g) {
@@ -300,17 +302,17 @@ impl Shape {
 /// placed is taken only when no other is clear. A text whose author's place lies on a text of its own part placed
 /// before it has the place under that text second.
 ///
-/// A label without a clear place takes its place of least cost ([`LABEL_CLASH`] for each text and body it lies on
-/// and for leaving the drawing area, [`TEXT_CROSSED`] and [`TEXT_STEP`] per tick for each wire across it or nearer
-/// than [`LABEL_CLEAR`],
-/// [`LABEL_RANK`] for each place down its list; ties to the earlier place) of those inside the drawing area: a text
-/// never stands outside it. Where every place leaves the area, its places moved in (onto its own part's body too) are
-/// its places. There a symbol's text does not count the first place of another text of its symbol against itself. A
+/// A label without a clear place takes, of those inside the drawing area (a text never stands outside it), its place on
+/// the fewest texts, then of least cost ([`LABEL_CLASH`] for each text and body it lies on and for leaving the drawing
+/// area, [`TEXT_CROSSED`] and [`TEXT_STEP`] per tick for each wire across it or nearer than [`LABEL_CLEAR`],
+/// [`LABEL_RANK`] for each place down its list; ties to the earlier place). Where every place leaves the area, its
+/// places moved in (onto its own part's body too) are its places. There a symbol's text does not count the first place of another text of its symbol against itself. A
 /// sensor mark's block without a clear place stays at its first place in the area instead. One repair round follows: for each such
-/// label, each label it lies on is tried at each of its other clear places in turn, and that label then at its first
-/// clear place; the first change that lowers the labels' cost on the page is kept, and while the label still lies on
-/// another, the next one it lay on is tried. Every list is read in a fixed order, so the
-/// result does not depend on the order of the page's lists.
+/// label, each label it lies on, then each on its place of least cost whatever stands there, is tried at each of its
+/// other clear places in turn, and that label then at its first clear place; the first change that lowers the labels'
+/// texts on texts, or at the same number their cost, on the page is kept, and while the label still lies on another, the
+/// next one is tried. Every list is read in a fixed order, so the result does not depend on the order of the page's
+/// lists.
 pub fn settle_labels(page: &DraftPage) -> Vec<Settled> {
     let ground = Ground::of(page);
     let mut units = units(&ground);
@@ -344,7 +346,8 @@ pub fn settle_labels(page: &DraftPage) -> Vec<Settled> {
         }
     }
     let mut numbers: Vec<(Rect, bool, Seg)> = Vec::new();
-    let mut clashing: Vec<usize> = Vec::new();
+    // The units without a clear place, each with the place of least cost whatever stands there.
+    let mut clashing: Vec<(usize, Rect)> = Vec::new();
     let rows = like_rows(&ground, &units);
     let mut row_of: BTreeMap<usize, usize> = BTreeMap::new();
     for (i, row) in rows.iter().enumerate() {
@@ -393,24 +396,36 @@ pub fn settle_labels(page: &DraftPage) -> Vec<Settled> {
             .collect();
         // A sensor mark's block without a clear place stays at its first place in the area, beside its mark, where the
         // check names it.
-        let k = clear.unwrap_or_else(|| {
-            if units[u].kind == LabelKind::SensorMark {
-                return pool.first().copied().unwrap_or(0);
+        let (k, wanted) = match clear {
+            Some(k) => (k, None),
+            None if units[u].kind == LabelKind::SensorMark => {
+                let k = pool.first().copied().unwrap_or(0);
+                (k, Some(k))
             }
-            pool.into_iter()
-                .min_by_key(|&k| {
-                    let taken = if authors(&units[u], k) {
-                        0
-                    } else {
-                        reserved_except(&units, &placed, &firsts, &own, list[k].0)
-                    };
-                    let cost = unit_cost(&ground, &units, &placed, &grid, u, list[k].0, k);
-                    (cost + taken as i64 * LABEL_CLASH * i64::from(TICKS_PER_STEP), k)
-                })
-                .unwrap_or(0)
-        });
-        if clear.is_none() {
-            clashing.push(u);
+            None => {
+                let costs: Vec<((i64, i64), usize)> = (pool.iter())
+                    .map(|&k| {
+                        let taken = if authors(&units[u], k) {
+                            0
+                        } else {
+                            reserved_except(&units, &placed, &firsts, &own, list[k].0)
+                        };
+                        let (texts, cost) = unit_cost(&ground, &units, &placed, &grid, u, list[k].0, k);
+                        (
+                            (
+                                texts,
+                                cost + taken as i64 * LABEL_CLASH * i64::from(TICKS_PER_STEP),
+                            ),
+                            k,
+                        )
+                    })
+                    .collect();
+                let k = costs.iter().min().map_or(0, |c| c.1);
+                (k, costs.iter().min_by_key(|c| (c.0.1, c.1)).map(|c| c.1))
+            }
+        };
+        if let Some(wanted) = wanted {
+            clashing.push((u, list[wanted].0));
         }
         let (r, turned) = list[k];
         placed[u] = Some((r, k as u32, turned));
@@ -714,7 +729,9 @@ fn labels_clear(
     })
 }
 
-/// What unit `u` costs at `r`, `k` places down its list, against the ground and the labels placed but itself.
+/// What unit `u` costs at `r`, `k` places down its list, against the ground and the labels placed but itself: the texts
+/// it lies on, which are compared first (two texts on each other cannot be read, doc 06a-measure-model §1.2: no number
+/// of wires across a text is worse), and the cost.
 fn unit_cost(
     ground: &Ground<'_>,
     units: &[Unit],
@@ -723,7 +740,7 @@ fn unit_cost(
     u: usize,
     r: Rect,
     k: usize,
-) -> i64 {
+) -> (i64, i64) {
     let step = i64::from(TICKS_PER_STEP);
     let on_labels = grid
         .near(r)
@@ -742,14 +759,20 @@ fn unit_cost(
     // Bound rank penalty strictly below TEXT_CROSSED so sliding clear along a candidate list always beats
     // crossing any wire (§5.3); ties at the cap still prefer earlier ranks via `min_by_key(..., k)`.
     let rank_cost = (k as i64 * LABEL_RANK * step).min(TEXT_CROSSED * step - 1);
-    ground.cost(units[u].owner, r) + on_labels * LABEL_CLASH * step + rank_cost
+    let cost = ground.cost(units[u].owner, r) + on_labels * LABEL_CLASH * step + rank_cost;
+    (on_labels + ground.fixed_met(r), cost)
 }
 
-/// The labels' cost on the page, every placed unit at its place.
-fn total(ground: &Ground<'_>, units: &[Unit], placed: &[Option<(Rect, u32, bool)>], grid: &Buckets) -> i64 {
+/// The labels' texts on texts and their cost on the page, every placed unit at its place ([`unit_cost`]).
+fn total(
+    ground: &Ground<'_>,
+    units: &[Unit],
+    placed: &[Option<(Rect, u32, bool)>],
+    grid: &Buckets,
+) -> (i64, i64) {
     (0..units.len())
         .filter_map(|u| placed[u].map(|(r, k, _)| unit_cost(ground, units, placed, grid, u, r, k as usize)))
-        .sum()
+        .fold((0, 0), |(texts, cost), (t, c)| (texts + t, cost + c))
 }
 
 /// The one repair round of §5.3.
@@ -757,7 +780,7 @@ fn repair(
     ground: &Ground<'_>,
     units: &[Unit],
     lists: &[Vec<(Rect, bool)>],
-    clashing: &[usize],
+    clashing: &[(usize, Rect)],
     placed: &mut [Option<(Rect, u32, bool)>],
     grid: &mut Buckets,
 ) {
@@ -769,13 +792,18 @@ fn repair(
             (bodies(&units[u], at_first), at_first),
         ) && labels_clear(units, placed, grid, u, (lists[u][k].0, at_first))
     };
-    for &u in clashing {
+    for &(u, wanted) in clashing {
         let Some((ur, _, _)) = placed[u] else { continue };
-        let under: Vec<usize> = grid
-            .near(ur)
-            .into_iter()
-            .filter(|&v| v != u && placed[v].is_some_and(|(o, _, _)| o.overlaps(ur)))
-            .collect();
+        // The labels it stands on, then those on the place of least cost: with one of them moved aside, that place
+        // may be clear.
+        let on = |r: Rect| {
+            (grid.near(r).into_iter())
+                .filter(|&v| v != u && placed[v].is_some_and(|(o, _, _)| o.overlaps(r)))
+                .collect::<Vec<usize>>()
+        };
+        let mut under = on(ur);
+        let aside: Vec<usize> = on(wanted).into_iter().filter(|v| !under.contains(v)).collect();
+        under.extend(aside);
         'under: for v in under {
             let (Some((vr, vk, vt)), Some(uplace)) = (placed[v], placed[u]) else {
                 continue;
