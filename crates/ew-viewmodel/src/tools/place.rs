@@ -21,7 +21,8 @@
 //! device, role: aux}` (doc 06 §2.7), but a valve inside a valve terminal's box stays a new device (the host seats it
 //! on the terminal). A `new_terminal` target advances its designation after each commit when it is
 //! decimal digits, and lands on the next free point two grid steps to the right while a terminal of the same strip
-//! sits on its point (the proposals are then not sent). A join target ([`PlaceTarget::Join`]) sends `existing_function` with the device's
+//! sits on its point (the proposals are then not sent). With a row ([`PlaceTool::with_row`]) every terminal of it floats at
+//! the point it lands on, each with its own proposals, and the click makes them all. A join target ([`PlaceTarget::Join`]) sends `existing_function` with the device's
 //! next unplaced slot of the symbol's FnDef, else `join_device {device, role: aux}`; its label reads `join -K1`.
 //!
 //! **Autoconnect**: on a page whose type autoconnects, every move of the ghost computes the
@@ -44,7 +45,7 @@ use ew_dl::EntityRef;
 use serde_json::{Value, json};
 
 use super::autoconnect::{
-    GhostCp, ProposalTarget, Proposals, is_strip_terminal, on_off_sheet_segment, proposals,
+    GhostCp, Proposal, ProposalTarget, Proposals, is_strip_terminal, on_off_sheet_segment, proposals,
 };
 use super::{
     Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, PreviewInfo, Style, Token, Tool,
@@ -130,10 +131,15 @@ pub struct PlaceTool {
     cycle: usize,
     /// The proposals at the current point.
     proposals: Proposals,
+    /// Where the other terminals of the row one click lays land (page nm), in the order they are laid, each with its
+    /// proposals: what the ghost shows is what the click makes. Empty for a single placement. Set with the overlay.
+    row_rest: Vec<((i64, i64), Proposals)>,
     /// Whether Alt was held at the last move (no proposal is shown or sent, no guide is shown or taken).
     suppressed: bool,
     /// The sheet point the last move gave, before the snap.
     pointer: Option<(i64, i64)>,
+    /// Whether that move was the keyboard cursor's, which names the insertion point itself.
+    by_cursor: bool,
     /// The guides at the current point (docs/design/06a-drafting.md §6), drawn with the overlay.
     guides: Vec<OverlayItem>,
     /// Whether the symbol's FnDef can be an auxiliary function, so that J offers the Join chooser.
@@ -236,8 +242,10 @@ impl PlaceTool {
             autoconnect: false,
             cycle: 0,
             proposals: Proposals::default(),
+            row_rest: Vec::new(),
             suppressed: false,
             pointer: None,
+            by_cursor: false,
             guides: Vec::new(),
             joinable: false,
             base: None,
@@ -409,19 +417,46 @@ impl PlaceTool {
             .collect()
     }
 
-    /// Recomputes the proposals at the current point; none for a terminal that moves off it (its command sends none).
+    /// Recomputes the proposals at the current point, and the row's other terminals with theirs; none for a terminal that
+    /// moves off the point, nor for a row that starts with one (its commands send none).
     fn propose(&mut self, cx: &ToolCx<'_>) {
-        let moved = self.landing.is_some_and(|(_, steps)| steps != 0);
-        self.proposals = match self.at {
-            Some((_, pos)) if self.autoconnect && !self.suppressed && !moved => proposals(
-                &self.ghost_cps(pos, &cx.page.tables),
-                &cx.page.tables,
-                &[],
-                super::wire::drawing_area(cx),
-                self.cycle,
-            ),
-            _ => Proposals::default(),
+        self.proposals = Proposals::default();
+        self.row_rest.clear();
+        let (Some((_, at)), Some((first, _))) = (self.at, self.landing) else {
+            return;
         };
+        let mut laid = vec![first];
+        while laid.len() < self.row as usize {
+            laid.push(self.free_pos(cx, at, &laid));
+        }
+        let connects = self.autoconnect && !self.suppressed && first == at;
+        let mut found: Vec<((i64, i64), Proposals)> = Vec::with_capacity(laid.len());
+        for pos in laid {
+            let mut these = if connects {
+                proposals(
+                    &self.ghost_cps(pos, &cx.page.tables),
+                    &cx.page.tables,
+                    &[],
+                    super::wire::drawing_area(cx),
+                    self.cycle,
+                )
+            } else {
+                Proposals::default()
+            };
+            // A connection point takes the wire of the first terminal that reaches it.
+            let taken = |p: &Proposal| {
+                matches!(p.target, ProposalTarget::Cp { .. })
+                    && found
+                        .iter()
+                        .flat_map(|(_, f)| f.list.iter().chain(&f.far))
+                        .any(|f| f.target == p.target)
+            };
+            these.list.retain(|p| !taken(p));
+            these.far.retain(|p| !taken(p));
+            found.push((pos, these));
+        }
+        self.proposals = found.remove(0).1;
+        self.row_rest = found;
     }
 
     /// The floating symbol's shape.
@@ -591,22 +626,28 @@ impl PlaceTool {
     /// stands side by side, never end to end. A terminal of the same strip is
     /// told by [`is_strip_terminal`] (its connection points print `<strip>:…`; autoconnect tells it the same way); every other target, and a terminal of another strip, stays at `at`.
     fn stacked_pos(&self, cx: &ToolCx<'_>, at: (i64, i64)) -> (i64, i64) {
+        self.free_pos(cx, at, &[])
+    }
+
+    /// [`Self::stacked_pos`] with the terminals at `laid` standing on the page too: the next place of a row.
+    fn free_pos(&self, cx: &ToolCx<'_>, at: (i64, i64), laid: &[(i64, i64)]) -> (i64, i64) {
         let PlaceTarget::Terminal { strip_tag, .. } = &self.target else {
             return at;
         };
         let tables = &cx.page.tables;
         let taken = |p: (i64, i64)| {
-            tables
-                .reps
-                .iter()
-                .any(|r| r.pos == p && is_strip_terminal(tables, r, strip_tag))
+            laid.contains(&p)
+                || tables
+                    .reps
+                    .iter()
+                    .any(|r| r.pos == p && is_strip_terminal(tables, r, strip_tag))
         };
         // By grid index, so that the point stays on a grid of a fractional step (QET's 10 px).
         let grid = super::wire::PageGridMap::new(tables.grid);
         let turned = self.lies_across();
         let mut pos = at;
-        // Bounded by the page's representations: each step passes at most one of them.
-        for _ in 0..=tables.reps.len() {
+        // Bounded by the page's representations and the row: each step passes at most one of them.
+        for _ in 0..=tables.reps.len() + laid.len() {
             if !taken(pos) {
                 break;
             }
@@ -650,11 +691,11 @@ impl PlaceTool {
             "orient": orient2(self.orient),
             "target": target,
         });
-        // The proposals belong to the ghost's point: a terminal moved along its strip connects nothing by them.
-        let hints = if alt || pos != at {
-            Vec::new()
-        } else {
-            self.proposals.hints()
+        // The proposals belong to the ghost's points: a terminal moved along its strip connects nothing by them, one of a
+        // row what its own ghost showed.
+        let hints = match self.landing {
+            Some((landing, _)) if !alt && pos == landing => self.proposals.hints(),
+            _ => Vec::new(),
         };
         if !hints.is_empty() {
             params["connect"] = Value::Array(hints);
@@ -732,19 +773,26 @@ impl PlaceTool {
         };
         // The ghost stands where the placement lands, a terminal moved off a terminal of its strip included.
         let (sheet, pos) = match self.landing {
-            Some((landing, steps)) if steps != 0 => (cx.snapper.page_to_sheet(landing), landing),
+            Some((landing, _)) if landing != pos => (cx.snapper.page_to_sheet(landing), landing),
             _ => (sheet, pos),
         };
-        let mut items = vec![OverlayItem::Paths {
-            paths: Arc::clone(&self.outline),
-            transform: (self.orient, pos),
-        }];
-        for cp in &self.shape.cps {
-            let o = orient_point(self.orient, cp.at);
-            items.push(OverlayItem::Marker {
-                at: cx.snapper.page_to_sheet((pos.0 + o.0, pos.1 + o.1)),
-                kind: MarkerKind::Cp,
+        // Every terminal of the row stands there, so that the click makes what is shown.
+        let row: Vec<((i64, i64), &Proposals)> = std::iter::once((pos, &self.proposals))
+            .chain(self.row_rest.iter().map(|(p, found)| (*p, found)))
+            .collect();
+        let mut items = Vec::new();
+        for (pos, _) in &row {
+            items.push(OverlayItem::Paths {
+                paths: Arc::clone(&self.outline),
+                transform: (self.orient, *pos),
             });
+            for cp in &self.shape.cps {
+                let o = orient_point(self.orient, cp.at);
+                items.push(OverlayItem::Marker {
+                    at: cx.snapper.page_to_sheet((pos.0 + o.0, pos.1 + o.1)),
+                    kind: MarkerKind::Cp,
+                });
+            }
         }
         items.push(OverlayItem::Label {
             at: sheet,
@@ -762,7 +810,7 @@ impl PlaceTool {
                 style: Style::dashed(Token::Ghost),
             }
         };
-        for p in &self.proposals.list {
+        for (pos, p) in (row.iter()).flat_map(|(pos, found)| found.list.iter().map(move |p| (*pos, p))) {
             match &p.target {
                 // A pole partner's stub follows its route.
                 ProposalTarget::Cp { .. } if !p.route.is_empty() => items.push(OverlayItem::Polyline {
@@ -829,11 +877,37 @@ impl PlaceTool {
         self.transient(cx)
     }
 
-    /// Sets the insertion point from the last move: the grid point nearest to the pointer, or with a guide its
-    /// neighbour (docs/design/06a-drafting.md §6), and the guides there; without guides while Alt is held.
+    /// How far (whole grid steps) the insertion point stands from the pointer's for the symbol to keep its place as it is
+    /// turned: a symbol drawn beside its insertion point turns about its own middle, not about a point outside it, which
+    /// swung it away from the pointer. Zero for a symbol drawn around its insertion point, and at the keyboard cursor, which
+    /// names the insertion point itself.
+    fn turned_off(&self, cx: &ToolCx<'_>) -> (i64, i64) {
+        if self.by_cursor {
+            return (0, 0);
+        }
+        let b = self.shape.body;
+        let (mut lo, mut hi) = ((b[0].min(b[2]), b[1].min(b[3])), (b[0].max(b[2]), b[1].max(b[3])));
+        for cp in &self.shape.cps {
+            lo = (lo.0.min(cp.at.0), lo.1.min(cp.at.1));
+            hi = (hi.0.max(cp.at.0), hi.1.max(cp.at.1));
+        }
+        if lo.0 <= 0 && lo.1 <= 0 && hi.0 >= 0 && hi.1 >= 0 {
+            return (0, 0);
+        }
+        let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
+        let middle = (grid.index(lo.0.midpoint(hi.0)), grid.index(lo.1.midpoint(hi.1)));
+        let turned = orient_point(self.orient, middle);
+        (middle.0 - turned.0, middle.1 - turned.1)
+    }
+
+    /// Sets the insertion point from the last move: the grid point nearest to the pointer (for a turned symbol moved by
+    /// [`Self::turned_off`]), or with a guide its neighbour (docs/design/06a-drafting.md §6), and the guides there; without
+    /// guides while Alt is held.
     fn hang(&mut self, cx: &ToolCx<'_>) {
         let Some(at) = self.pointer else { return };
-        let s = cx.snapper.snap_grid(at);
+        let mut s = cx.snapper.snap_grid(at);
+        let off = self.turned_off(cx);
+        s.grid_index = (s.grid_index.0 + off.0, s.grid_index.1 + off.1);
         let part = (!self.suppressed).then(|| {
             let b = self.shape.body;
             let (p, q) = (
@@ -849,7 +923,17 @@ impl PlaceTool {
             super::guides::hanging(cx, s.grid_index, body, pins)
         });
         let (nudge, guides) = match part {
-            Some(part) => super::guides::guide(cx, &part, cx.snapper.sheet_to_page(at)),
+            Some(part) => {
+                let (at, off) = (
+                    cx.snapper.sheet_to_page(at),
+                    (cx.snapper.page_of_index(off.0), cx.snapper.page_of_index(off.1)),
+                );
+                super::guides::guide(
+                    cx,
+                    &part,
+                    (at.0.saturating_add(off.0), at.1.saturating_add(off.1)),
+                )
+            }
             None => ((0, 0), Vec::new()),
         };
         let k = (s.grid_index.0 + nudge.0, s.grid_index.1 + nudge.1);
@@ -964,6 +1048,16 @@ impl PlaceTool {
                 Ok(_) => {}
             }
         }
+        // The next terminal of a row: its own point and its own proposals are the ghost's now, for its command and for
+        // what the placement's toast says.
+        if let Some((_, at)) = self.at {
+            let pos = self.stacked_pos(cx, at);
+            if let Some(i) = self.row_rest.iter().position(|(p, _)| *p == pos) {
+                let (landing, found) = self.row_rest.swap_remove(i);
+                self.proposals = found;
+                self.landing = Some((landing, self.landing.map_or(0, |(_, steps)| steps)));
+            }
+        }
         let Some(cmd) = self.command(cx, alt || self.suppressed) else {
             return ToolOutput::None;
         };
@@ -1020,8 +1114,14 @@ impl Tool for PlaceTool {
 
     fn on_event(&mut self, ev: &CanvasEvent, cx: &ToolCx<'_>) -> ToolOutput {
         match ev {
-            CanvasEvent::PointerMove { at, mods } => self.moved(*at, mods.alt, cx),
-            CanvasEvent::CursorMove { at } => self.moved(*at, false, cx),
+            CanvasEvent::PointerMove { at, mods } => {
+                self.by_cursor = false;
+                self.moved(*at, mods.alt, cx)
+            }
+            CanvasEvent::CursorMove { at } => {
+                self.by_cursor = true;
+                self.moved(*at, false, cx)
+            }
             CanvasEvent::Key(ToolKey::RotateCw) => self.turn(1, false, cx),
             CanvasEvent::Key(ToolKey::RotateCcw) => self.turn(3, false, cx),
             CanvasEvent::Key(ToolKey::MirrorX) => self.turn(0, true, cx),

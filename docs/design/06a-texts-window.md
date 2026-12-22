@@ -441,8 +441,8 @@ draft); when nothing is left to apply the card closes with `toast-arrange-none-l
   after what it placed, "Placed -101K2 at 101-E4 and connected 13 to -101K1:14", two or more by their count and the
   first ("… and connected 3 wires: 13 to -101K1:14 and 2 more"), a terminal's by the terminal, its clamp and, where the strip's sides are told apart, its side ("… and connected BK to
   -X1041:3/b, its field side", [08](08-connections-terminals-cables.md) §6.3), and ends with the way
-  to place without them ("Alt+Click or Ctrl+Enter places without connecting"); a Terminal… row names the wires of
-  all its terminals. That toast has a key of its own, so the next placement's toast leaves it up, and the next
+  to place without them ("Alt+Click or Ctrl+Enter places without connecting"); a Terminal… row shows
+  every terminal it lays with the wires each would get alone, and names the wires of all its terminals. That toast has a key of its own, so the next placement's toast leaves it up, and the next
   placement that made wires adds its sentence to it.
 - **A move by hand** keeps its re-solve at release: wires follow their ends, and those left broken or with more
   bends are routed (§3.2) and stored with the move. It uses `route` with those jobs. A turn, a mirror or a variant
@@ -457,8 +457,8 @@ page-wide Route says how many routed wires it left as the person's (every wire o
 his); where routing them anew would make the page better, the toast offers Route these too…, which opens the preview
 card of §7.2. The Wire
 tool's dot key is `.` (`tool.wire_dot`, with a hint while the end is on a wire); the junction editor (Enter on a
-selected junction) gives the dot to a junction that exists. A move's re-solve keeps every junction where it stands
-(its command moves none). Paste and the grid fit route their wires on the same core and store one `layout.apply`.
+selected junction) gives the dot to a junction that exists. A move's re-solve keeps every junction where its
+command leaves it ([06](06-commands-connecting.md) §3.4). Paste and the grid fit route their wires on the same core and store one `layout.apply`.
 `ew route` stores Route's plan; its JSON keeps the reason key `symbols` for parts. The scene draws the parting of a
 shared run (§3.4): of two wires that turn away from each other there, the one turning right or down takes the bevel;
 of one going on and one turning, the turning one; a run or a way on shorter than a step keeps its corner. A

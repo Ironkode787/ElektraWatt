@@ -1189,19 +1189,18 @@ impl Frame {
             _ => return,
         };
         let (x, y) = (pos.x.0, pos.y.0);
-        let connects = match (self.tools.result_note.take(), connects) {
-            (
-                Some(ResultNote::Placed {
-                    wires: Some((t, mut earlier)),
-                    ..
-                }),
-                now,
-            ) => {
+        // A row offers no far pin: the toast's Connect joins one terminal, not the row.
+        let (wires, far) = match self.tools.result_note.take() {
+            Some(ResultNote::Placed { wires, .. }) => (wires, Vec::new()),
+            _ => (None, far),
+        };
+        let connects = match (wires, connects) {
+            (Some((t, mut earlier)), now) => {
                 let (tubes, list) = now.unwrap_or((t, Vec::new()));
                 earlier.extend(list);
                 Some((tubes && t, earlier))
             }
-            (_, now) => now,
+            (None, now) => now,
         };
         self.tools.result_note = Some(ResultNote::Placed {
             pos: (x, y),
