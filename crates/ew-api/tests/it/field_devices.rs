@@ -14,7 +14,9 @@ use ew_api::output::{RowExport, row_export};
 use ew_derive::layout::{Elsewhere, fitted_elsewhere};
 use ew_derive::{Q, StructureOf, TubePlace};
 use ew_ids::Id;
-use ew_schema::{Device, LayoutSpace, Part, Record, SensorPosition, Slot, StructureAssignment, StructureNode};
+use ew_schema::{
+    Device, LayoutSpace, Part, Record, SensorPosition, Slot, StructureAssignment, StructureNode,
+};
 use serde_json::{Value, json};
 
 use crate::common::{self, run_cmd};
@@ -924,7 +926,10 @@ fn a_sensor_that_takes_a_mount_stores_no_location() {
         "edit.delete",
         json!({"targets": [{"kind": "device_link", "id": mount.link.to_string()}]}),
     );
-    assert!(!own_slots(&s, sensor).is_empty(), "it keeps the place it stood in");
+    assert!(
+        !own_slots(&s, sensor).is_empty(),
+        "it keeps the place it stood in"
+    );
     run_cmd(
         &mut s,
         "device.link",

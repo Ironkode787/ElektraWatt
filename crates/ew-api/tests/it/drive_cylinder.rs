@@ -520,7 +520,11 @@ fn spare_column(s: &mut Session, speed: SpeedParam) -> Vec<(String, String)> {
 /// column beside it, no text lies on another and none on a symbol.
 #[test]
 fn a_field_cylinders_long_tag_and_its_sensors_texts_stand_clear() {
-    for (valves, wired) in [(&[SPARE][..], true), (&[SPARE], false), (&[SPARE, SPARE_2], false)] {
+    for (valves, wired) in [
+        (&[SPARE][..], true),
+        (&[SPARE], false),
+        (&[SPARE, SPARE_2], false),
+    ] {
         let mut s = common::sample();
         let own = own_parts(&mut s);
         let before = drafting(&s);
