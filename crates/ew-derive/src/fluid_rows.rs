@@ -234,11 +234,12 @@ pub fn tube_number_line(q: &Q, line: Id<Connection>) -> Option<&Connection> {
         .map(|c| &**c)
 }
 
-/// The number of the tube fluid line `line` is part of (doc 11 §2.4 rule 4), empty where it has none: one number, which
-/// every page the tube runs over prints and Properties, the lists, the checks and every message show
+/// The number of the tube fluid line `line` is part of (doc 11 §2.4 rule 4), empty where it has none, as a line that is
+/// no tube ([`crate::fluid::port_mounted`]) has none, whatever counter it keeps: one number, which every page the tube runs over prints and Properties, the lists, the checks and every message show
 /// ([`tube_number_line`]).
 pub fn tube_tag(q: &Q, line: Id<Connection>) -> String {
     tube_number_line(q, line)
+        .filter(|c| crate::fluid::port_mounted(q, c).is_none())
         .map(|c| line_tag(q, c))
         .unwrap_or_default()
 }

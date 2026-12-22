@@ -653,6 +653,37 @@ fn a_silencer_behind_an_interruption_point_stays_on_its_tube() {
     assert_eq!(q.get::<TubeRows>(())[0].tag, "A1", "one tube, one number");
 }
 
+/// A tube number that a page prints is a row of the tube list: a silencer's line to its port is no tube, so the counter
+/// the numbering gave it prints nowhere; a number of one's own on it makes it a tube, printed and listed.
+#[test]
+fn a_mounted_fittings_line_prints_no_number_that_no_list_has() {
+    let build = |number: Value| {
+        let mut fx = base();
+        fx.project_set("settings", json!({"fluid": {"line_tags": "page_counter"}}));
+        fx.lib_item(
+            "fndef",
+            SIL_DEF,
+            json!({"meta": {}, "category": ["FluidFitting", "Silencer", "Standard"], "contact_kind": "pole",
+                   "cps": [port(0, "1", "generic")]}),
+        );
+        dev(&mut fx, V, "Q", 1, VALVE);
+        dev(&mut fx, C1, "R", 1, SIL_DEF);
+        line(&mut fx, 0xb10, at(V, 2), at(C1, 0), json!({}));
+        fx.record(0xb10)["number"] = number;
+        fx.build()
+    };
+    let shown = |m: &ew_model::Model| {
+        let q = Q::new(m);
+        let listed: Vec<String> = q.get::<TubeRows>(()).iter().map(|r| r.tag.clone()).collect();
+        (ew_derive::connection_number(&q, id(0xb10)), listed)
+    };
+    assert_eq!(shown(&build(json!({"assigned": {"counter": 7}}))), (None, vec![]));
+    assert_eq!(
+        shown(&build(json!({"frozen": "S1"}))),
+        (Some("S1".to_owned()), vec!["S1".to_owned()])
+    );
+}
+
 const CAB: u128 = 0x60;
 const FLD: u128 = 0x61;
 const FLD_A: u128 = 0x62;

@@ -19,7 +19,8 @@ use ew_ids::Id;
 use ew_model::EndpointKey;
 use ew_schema::{
     Connection, ConnectionKind, ContactKind, Device, DeviceKind, DeviceState, Discipline, FluidPortRole,
-    FnDef, Function, FunctionKind, InternalKind, IpDirection, LengthSource, StationRole, TubeSpec,
+    FnDef, Function, FunctionKind, InternalKind, IpDirection, LengthSource, NumberSpec, StationRole,
+    TubeSpec,
 };
 use ew_units::Nm;
 
@@ -57,7 +58,7 @@ pub fn mounts_in_port(def: &FnDef) -> bool {
 }
 
 /// The end of the fluid line `c` on a fitting that mounts in the port its other end is on ([`mounts_in_port`]), when
-/// the line has no tube of its own (no tube value set on it, no length typed): such a line is the fitting screwed into
+/// the line has no tube of its own (no tube value set on it, no length typed, no number of one's own): such a line is the fitting screwed into
 /// that port, no tube, so it is cut, marked and counted as none. `None` for every other line; a person who wants the
 /// fitting away from the port on a tube gives the line a tube of its own. An interruption point is no port: a fitting
 /// drawn behind one stands at the far end of the tube that continues there.
@@ -65,7 +66,10 @@ pub fn port_mounted(q: &Q, c: &Connection) -> Option<EndpointKey> {
     let ConnectionKind::Fluid(line) = &c.kind else {
         return None;
     };
-    if !line.tube.is_empty() || line.length != LengthSource::Missing {
+    if !line.tube.is_empty()
+        || line.length != LengthSource::Missing
+        || matches!(c.number, NumberSpec::Frozen(_))
+    {
         return None;
     }
     let (a, b) = ends(c)?;

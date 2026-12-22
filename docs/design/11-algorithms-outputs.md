@@ -28,10 +28,11 @@ therefore stable under unrelated edits (as FR-CON-013 is for potentials).
 - **a fitting drawn on a port is screwed into it, no tube** (`port_mounted`): a line whose one end is a fitting that
   mounts in its port, a function whose category is `FluidFitting` with one fluid port (a silencer, a plug, an open
   exhaust: `mounts_in_port`), and whose other end is a port of another device, is no tube while the line has no tube
-  of its own (no tube value set on it, no length typed). It has no cut-list row, no tube markers and no length to be
-  missing; the fitting is on the parts list by its own part and on the assembly list in its port ("in port
+  of its own (no tube value set on it, no length typed, no number of one's own). It has no cut-list row, no tube
+  markers, no length to be missing and no number on the page: what the page prints as a tube's number, the tube list
+  has. The counter the numbering gave the line shows once the line is a tube; the fitting is on the parts list by its own part and on the assembly list in its port ("in port
   -201K1:3"). A person who wants the fitting away from the port, a silencer on a tube, gives the line a tube of its own
-  in Properties (a tube part, a size or a length), and it is a tube again. An interruption point is no port: a fitting
+  in Properties (a tube part, a size, a length or a number), and it is a tube again. An interruption point is no port: a fitting
   drawn behind one stands at the far end of the tube continued through the pair.
 
 

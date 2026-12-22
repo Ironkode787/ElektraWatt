@@ -181,3 +181,4 @@ change here.
 - behaviour-change: Move to page… moves a symbol or a card whose wires run through several junctions: a supply line that runs on stays whole on its page and each moved pin gets its pair of interruption points (it was refused: "runs through more than one junction").
 - behaviour-change: Move to page… puts the symbols (and a PLC card its boxes) on a free place of a page that is there already, the nearest to where they stood, with their interruption points and texts clear of what the page draws; a page without room says so in the preview.
 - api-add: a share of `rep.move_shares` takes `delta`, its displacement on the page it goes to.
+- behaviour-change: the line of a silencer, a plug or an open exhaust that stands in its port is no tube, so the page prints no tube number at it, which no list had; give the line a tube part, a size, a length or a number of your own and it is a tube, in every list.
