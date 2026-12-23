@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The interruption points and the cable marks of a move to another page, chosen on the pages as they will print
-//! (docs/design/06a-texts-window.md §6.1): the engine's hook ([`DrawnPages`]) that draws each page of the move as the
+//! (docs/design/06a-by-hand.md §6.1): the engine's hook ([`DrawnPages`]) that draws each page of the move as the
 //! canvas, the PDF and the checks read it and judges it by the one measure ([`ew_drafting::choose_places`]). Every
 //! session gives it; one that holds its texts draws a page as it will hold them.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ew_commands::{DrawnPages, Made, MarkPlaces, PointPlaces, Worse};
+use ew_commands::{DrawnPages, Made, MarkPlaces, PointPlaces, Worse, with_marks_turned};
 use ew_derive::{PageOrder, PageRef, Q};
 use ew_drafting::{DraftPage, Mark, MarkAt, MarkId, Moved, MovedPoint, PartId, Stood, WireId};
 use ew_ids::Id;
-use ew_model::{AnyRow, Model, Op};
-use ew_schema::{Connection, ConnectionKind, Page, PageItem, PageItemKind, Representation};
+use ew_model::{Model, Op};
+use ew_schema::{Connection, ConnectionKind, Page, Representation};
 use ew_units::Angle2;
 
 use super::WindowTexts;
@@ -139,28 +139,6 @@ fn marked(ticks: Ticks, m: &MarkPlaces, ways: [Option<Mark>; 2]) -> Vec<Mark> {
             mark
         })
         .collect()
-}
-
-/// `now` with each mark of `made` at its first place that lies the other way than where it stands; `None` where no mark
-/// has one.
-fn with_marks_turned(now: &Model, made: &[Made]) -> Option<Model> {
-    let turned = made.iter().filter_map(|m| {
-        let Made::Mark(m) = m else { return None };
-        let (_, stands, _) = m.places.first()?;
-        let (at, angle, _) = m.places.iter().find(|p| p.1 != *stands)?;
-        let row = now.table::<PageItem>().get(&m.mark)?;
-        let mut item = (**row).clone();
-        if let PageItemKind::WireMarker(marker) = &mut item.kind {
-            (marker.at, marker.angle) = (*at, *angle);
-        }
-        Some(Op::Put {
-            key: (ew_schema::Kind::PageItem, m.mark.cast()),
-            before: Some(AnyRow::PageItem(std::sync::Arc::clone(row))),
-            after: Some(AnyRow::PageItem(std::sync::Arc::new(item))),
-        })
-    });
-    let ops: Vec<Op> = turned.collect();
-    (!ops.is_empty()).then(|| now.apply_unchecked(&ops, now.rev().next()).ok())?
 }
 
 /// Each mark of `page` with each wire that crosses it.

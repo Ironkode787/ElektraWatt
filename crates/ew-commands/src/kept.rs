@@ -13,7 +13,7 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_l10n::Text;
 use ew_model::{AnyRow, Model, Op};
-use ew_schema::{Bounds, Connection, Extra, KeptText, Kind, Page, PageItem, Representation};
+use ew_schema::{Bounds, Connection, Extra, KeptText, Kind, Page, PageItem, PageItemKind, Representation};
 use ew_units::{Angle2, Pt2};
 
 /// Says which text places an edit makes the program keep: it draws the pages the edit changed as they printed before
@@ -167,4 +167,26 @@ pub(crate) fn store(
     }
     ops.sort_by_key(Op::key);
     changed
+}
+
+/// `now` with each mark of `made` at its first place that lies the other way than where it stands; `None` where no mark
+/// has one.
+pub fn with_marks_turned(now: &Model, made: &[Made]) -> Option<Model> {
+    let turned = made.iter().filter_map(|m| {
+        let Made::Mark(m) = m else { return None };
+        let (_, stands, _) = m.places.first()?;
+        let (at, angle, _) = m.places.iter().find(|p| p.1 != *stands)?;
+        let row = now.table::<PageItem>().get(&m.mark)?;
+        let mut item = (**row).clone();
+        if let PageItemKind::WireMarker(marker) = &mut item.kind {
+            (marker.at, marker.angle) = (*at, *angle);
+        }
+        Some(Op::Put {
+            key: (Kind::PageItem, m.mark.cast()),
+            before: Some(AnyRow::PageItem(Arc::clone(row))),
+            after: Some(AnyRow::PageItem(Arc::new(item))),
+        })
+    });
+    let ops: Vec<Op> = turned.collect();
+    (!ops.is_empty()).then(|| now.apply_unchecked(&ops, now.rev().next()).ok())?
 }

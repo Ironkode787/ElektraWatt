@@ -422,12 +422,11 @@ pub(crate) fn settle(
 ) -> Result<(), CmdError> {
     let mut points = tx.take_points();
     points.retain(|p| {
-        let stands = p.places.first().is_some_and(|(at, route)| {
+        p.places.first().is_some_and(|(at, route)| {
             let cp = (tx.get::<Representation>(p.rep).filter(|r| r.page == p.page))
                 .and_then(|r| crate::geometry::rep_cps(tx, &r).first().map(|c| c.pos));
             cp == Some(*at) && tx.get::<Connection>(p.wire).is_some_and(|c| c.route == *route)
-        });
-        stands
+        })
     });
     // The marks first: they have the fewest neighbours to look past.
     let made: Vec<Made> = (marks.into_iter().map(Made::Mark))
