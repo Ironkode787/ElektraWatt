@@ -147,7 +147,7 @@ fn kind_of_member(name: &str) -> Option<&'static str> {
         "device" | "devices" | "cpu" | "module" | "station" | "cable" | "terminal" | "terminals"
         | "parent" => "device",
         "function" | "functions" => "function",
-        "connection" | "connections" => "connection",
+        "connection" | "connections" | "line" | "lines" => "connection",
         "junction" | "junctions" => "junction",
         "conductor" | "conductors" => "conductor",
         "section" => "section",

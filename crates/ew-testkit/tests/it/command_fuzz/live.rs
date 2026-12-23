@@ -364,6 +364,11 @@ pub struct Live {
     pub join_blocked: Vec<Value>,
     /// The embedded FnDef copies that are contacts (NO, NC, change-over).
     pub contact_fndefs: Vec<Value>,
+    /// The fluid lines that are joints, and the tubes with one end that goes into the port at the other.
+    pub joints: Vec<Value>,
+    pub screwable: Vec<Value>,
+    /// The representations Turn it round takes.
+    pub turnable: Vec<Value>,
     /// The layout records.
     pub layout: LayoutLive,
     /// Every live record and library copy as `(kind name, ID)`: what the schema-driven default arm
@@ -1291,6 +1296,20 @@ impl Live {
                         ew_schema::ContactKind::No | ew_schema::ContactKind::Nc | ew_schema::ContactKind::Co
                     )
                 })
+                .map(|(id, _)| id_json(id))
+                .collect(),
+            joints: (q.connections().iter())
+                .filter(|(_, c)| ew_derive::port_mounted(q, c).is_some())
+                .map(|(id, _)| id_json(id))
+                .collect(),
+            screwable: (q.connections().iter())
+                .filter(|(_, c)| {
+                    ew_derive::could_be_joint(q, c).is_some() && ew_derive::port_mounted(q, c).is_none()
+                })
+                .map(|(id, _)| id_json(id))
+                .collect(),
+            turnable: (q.reps().iter())
+                .filter(|(_, r)| ew_derive::turnable(q, r).is_ok())
                 .map(|(id, _)| id_json(id))
                 .collect(),
             layout: LayoutLive::read(q),

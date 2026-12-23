@@ -24,6 +24,7 @@ use super::step::{Step, Table, typed};
 
 mod devices;
 mod fields;
+mod fluid;
 mod layout;
 mod library;
 mod pages;
@@ -37,6 +38,7 @@ use devices::*;
 // The law of a placing on an existing device, which the regressions of `command_fuzz` also judge made-up models by.
 pub(crate) use devices::{Placed, placed_and_seated};
 use fields::*;
+use fluid::*;
 pub use layout::*;
 pub use library::*;
 use pages::*;
@@ -182,6 +184,11 @@ pub const ARMS: &[Arm] = &[
         command: "fields.set_many",
         weight: 3,
         build: fields_set_many,
+    },
+    Arm {
+        command: "fluid.tube.screw_in",
+        weight: 2,
+        build: fluid_tube_screw_in,
     },
     Arm {
         command: "ip.arrange",
@@ -334,6 +341,11 @@ pub const ARMS: &[Arm] = &[
         command: "rep.set_anchor_policy",
         weight: 2,
         build: rep_set_anchor_policy,
+    },
+    Arm {
+        command: "rep.turn_round",
+        weight: 2,
+        build: rep_turn_round,
     },
     Arm {
         command: "revision.approve",
@@ -559,6 +571,11 @@ pub const ARMS: &[Arm] = &[
         weight: 1,
         build: layout_glands_place,
     },
+    Arm {
+        command: "valve.drive",
+        weight: 2,
+        build: valve_drive,
+    },
 ];
 
 /// The representation types a page type allows (`allowed_rep_types` of `ew-commands`, in JSON form).
@@ -636,6 +653,8 @@ pub fn setup_chain_of(command: &str) -> Option<&'static [ChainStep]> {
     const UNPLACED: &[ChainStep] = &[setup_unplace_member];
     const STALE: &[ChainStep] = &[setup_stale_ways];
     const GLAND: &[ChainStep] = &[setup_unplace_gland];
+    const COLUMN: &[ChainStep] = &[valve_drive];
+    const TUBE_AT_AN_END: &[ChainStep] = &[valve_drive, setup_tube_at_an_end];
     match command {
         "layout.space.delete" => Some(SPACE),
         "layout.enclosure.create" => Some(ENCLOSURE_PART),
@@ -648,6 +667,9 @@ pub fn setup_chain_of(command: &str) -> Option<&'static [ChainStep]> {
         "layout.route" => Some(STALE),
         // The sample's glands are placed; one hole goes first, so that its gland waits.
         "layout.glands_place" => Some(GLAND),
+        // The sample has no part that says it screws in: a column with flow controls that do comes first.
+        "rep.turn_round" => Some(COLUMN),
+        "fluid.tube.screw_in" => Some(TUBE_AT_AN_END),
         _ => None,
     }
 }
