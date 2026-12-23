@@ -766,14 +766,7 @@ fn the_shipped_library_is_the_generated_one() {
     let _ = std::fs::remove_dir_all(&root);
     let shipped = shipped_dir();
     if ew_testdir::bless() {
-        for (p, _) in files_of(&shipped) {
-            std::fs::remove_file(shipped.join(&p)).unwrap();
-        }
-        for (p, text) in &generated {
-            let path = shipped.join(p);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, text).unwrap();
-        }
+        ew_testdir::write_folder(&shipped, &generated).unwrap();
     }
     assert_eq!(
         files_of(&shipped),

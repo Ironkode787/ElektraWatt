@@ -51,7 +51,7 @@ fn the_profile_files_are_canonical() {
         let mut text = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
         let want = canonical(&text);
         if ew_testdir::bless() {
-            std::fs::write(&path, &want).unwrap();
+            ew_testdir::write_changed(&path, &want).unwrap();
             text.clone_from(&want);
         }
         assert_eq!(
