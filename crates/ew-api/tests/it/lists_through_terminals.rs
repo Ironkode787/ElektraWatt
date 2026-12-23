@@ -350,6 +350,11 @@ fn a_cable_s_cores_run_one_way_in_the_order_of_their_terminals() {
     let (mut against, mut by_terminal) = (0, 0);
     for head in cables.iter().filter(|r| !is_core(r)) {
         let cable = get(head, "Cable");
+        let (from, to) = (get(head, "From"), get(head, "To"));
+        assert!(
+            from.is_empty() || from.split(", ").all(|d| to.split(", ").all(|e| e != d)),
+            "{cable}: {from} at both ends"
+        );
         let cores: Vec<_> = (cables.iter())
             .filter(is_core)
             .filter(|r| get(r, "Cable") == cable && !get(r, "To").is_empty())

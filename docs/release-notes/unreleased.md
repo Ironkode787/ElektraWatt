@@ -214,8 +214,6 @@ change here.
 - behaviour-change: The tube list stays open when "Make this the project's default" is ticked or cleared, until a tube is picked.
 - behaviour-change: A row's right-click menu opens at the pointer; it opened at the row's left end.
 - behaviour-change: A list's chevron in Properties stays at the end of its row when the pointer reaches it, with "…" before it.
-- behaviour-change: Which side of a terminal is the field is read in one way by the hint, the check, Swap sides and the papers: a motor, a sensor or a supply without a location no longer counts as the cabinet's. EW-TERM-007 names a terminal whose wire lies on the other side than the rest of its device's wires.
-- behaviour-change: Swap sides keeps every wire's number, length and end markers; it numbered wires anew and lost what a person had set on them.
 - behaviour-change: Which side of a terminal is the field is read in one way by the hint, the check, Swap sides and the papers: a motor, a sensor or a supply without a location no longer counts as the cabinet's. Without a location, a cable's core or an external point EW-TERM-007 says nothing.
 - behaviour-change: Swap sides keeps every wire's number, length and end markers; it numbered wires anew and lost what a person had set on them. A bond and a potential's definition at a clamp go with the wires; they stayed behind, and the 0 V and the PE lost each other.
 - behaviour-change: The terminal diagram fills Function text from the device its field side serves, where the terminal has no text of its own, and says where a supply from elsewhere comes from.
