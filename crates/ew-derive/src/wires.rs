@@ -586,9 +586,7 @@ impl Drawing<'_> {
 
     /// The junction hubs of the scope (arms: the sequence, then connections missing from it in ID order)
     /// and the star IP hubs. A star group of more than two members in scope whose source has no single
-    /// drawn connection is no hub (its wires end open) and is noted (EW-POT-011). One whose other members have no wire
-    /// drawn yet has nothing to branch to: it is no hub either, and its source's wire ends open there, as the wire to a
-    /// point continued on one page does.
+    /// drawn connection is no hub (its wires end open) and is noted (EW-POT-011).
     fn hub_specs(
         &mut self,
         q: &Q,
@@ -678,9 +676,6 @@ impl Drawing<'_> {
             for m in &members[1..] {
                 starts.extend(self.drawn_at(m.key()).iter().map(|c| (m.key(), *c)));
             }
-            if starts.len() == 1 {
-                continue;
-            }
             let h = specs.len();
             for m in &members {
                 self.hub_of_cp.insert(*m, h);
@@ -697,7 +692,7 @@ impl Drawing<'_> {
     fn build_hubs(&mut self, specs: Vec<HubSpec>) {
         let mut hubs = Vec::with_capacity(specs.len());
         for spec in specs {
-            let arms = spec
+            let mut arms: Vec<Arm> = spec
                 .starts
                 .iter()
                 .map(|(from, c)| {
@@ -705,6 +700,16 @@ impl Drawing<'_> {
                     Arm { path, reached }
                 })
                 .collect();
+            // With nothing wired at the other members yet, the source is the one end beyond the hub, open: the wires
+            // are those the first wire drawn on one of the pages will leave, ended at the link.
+            if let (HubKey::Ip(source), [_feed]) = (spec.key, arms.as_slice())
+                && let Some(cp) = self.ip.ips.get(&source).and_then(|i| i.cp)
+            {
+                arms.push(Arm {
+                    path: Path::default(),
+                    reached: Reached::End(cp, EndKind::Open),
+                });
+            }
             hubs.push(Hub {
                 key: spec.key,
                 star: spec.star,
@@ -917,11 +922,11 @@ impl Drawing<'_> {
             match arm.reached {
                 Reached::End(c, kind) => {
                     // Doc 08 §3.8: "carrier = connection of a that touches c". The arm is walked from the
-                    // hub, so its last connection is the one that touches the end CP `c`; the IP directions
-                    // play no part on a hub arm.
-                    if let Some(&carrier) = arm.path.conns.last() {
-                        let mut full = base.path.clone();
-                        full.append(&arm.path);
+                    // hub, so its last connection is the one that touches the end CP `c` (a link's own point is the
+                    // hub: the connection that reaches it); the IP directions play no part on a hub arm.
+                    let mut full = base.path.clone();
+                    full.append(&arm.path);
+                    if let Some(&carrier) = full.conns.last() {
                         out.push(RawWire {
                             start: (base.cp, base.kind),
                             end: (c, kind),

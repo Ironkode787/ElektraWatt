@@ -242,56 +242,101 @@ fn star_source_without_a_drawn_connection_is_no_hub_and_noted() {
     assert_eq!(found[0], uid(0x1101));
 }
 
-/// A wire to a page link continued on two pages, with nothing wired on either yet, is a wire of the lists that ends open
-/// at the link, as it does continued on one page; so is each wire of a junction whose arm leads to such a link, and no
-/// feed is called ambiguous. Once a wire is drawn on one of the pages, the wire runs on to it.
-#[test]
-fn a_wire_to_a_link_with_nothing_wired_beyond_it_ends_open_there() {
-    let two_pages = |junction: bool, beyond: bool| {
-        let mut fx = base();
-        for (f, page) in [(0x1001, P1), (0x1002, P1), (0x1003, P2)] {
-            func(&mut fx, f, page);
-        }
-        ip(&mut fx, 0x1101, P1, "S", "source");
-        ip(&mut fx, 0x1102, P2, "S", "target");
-        ip(&mut fx, 0x1103, P2, "S", "target");
-        if junction {
-            fx.push(json!({
-                "$k": "junction", "id": uid(0x3001), "page": uid(P1), "at": [0, 0], "style": "dot",
-                "sequence": [uid(0x2003), uid(0x2001), uid(0x2002)],
-            }));
-            wire(&mut fx, 0x2001, P1, cp(0x1001), Ep::J(0x3001));
-            wire(&mut fx, 0x2002, P1, cp(0x1002), Ep::J(0x3001));
-            wire(&mut fx, 0x2003, P1, Ep::J(0x3001), cp(0x1101));
-        } else {
-            wire(&mut fx, 0x2003, P1, cp(0x1001), cp(0x1101));
-        }
-        if beyond {
-            wire(&mut fx, 0x2004, P2, cp(0x1102), cp(0x1003));
-        }
-        fx.build()
-    };
-    for (junction, beyond) in [(false, false), (true, false), (false, true), (true, true)] {
-        let m = two_pages(junction, beyond);
-        let q = Q::new(&m);
-        let part = q.get::<PotentialPartition>(());
-        let at = part
-            .potential_at(EndpointKey::Cp(id(0x1101), 0))
-            .expect("potential");
-        let wires = q.get::<PhysicalWiresOf>(at.id);
-        let through: Vec<_> = (wires.wires.iter())
-            .filter(|w| w.constituents.contains(&id(0x2003)))
-            .collect();
-        assert!(
-            !through.is_empty(),
-            "junction {junction}, beyond {beyond}: {wires:?}"
+/// The wires around a page link `S` on page 1, continued on `pages` places of page 2, each as its two ends, `open` at the
+/// link or at the pin 0x1003 behind it. The link is wired to the pin 0x1001, or with `style` to a junction of the pins
+/// 0x1001 and 0x1002, as wire number `at` of its sequence. `beyond`: the pin 0x1003 is wired to the first continuation.
+fn wires_at_a_link(
+    style: Option<&Value>,
+    at: usize,
+    pages: u128,
+    core: bool,
+    beyond: bool,
+) -> BTreeSet<[String; 2]> {
+    const LINK_WIRE: u128 = 0x2003;
+    let mut fx = base();
+    for (f, page) in [(0x1001, P1), (0x1002, P1), (0x1003, P2)] {
+        func(&mut fx, f, page);
+    }
+    ip(&mut fx, 0x1101, P1, "S", "source");
+    for n in 0..pages {
+        ip(&mut fx, 0x1102 + n, P2, "S", "target");
+    }
+    let mut from = cp(0x1001);
+    if let Some(style) = style {
+        let mut sequence = vec![uid(0x2001), uid(0x2002)];
+        sequence.insert(at, uid(LINK_WIRE));
+        fx.push(json!({
+            "$k": "junction", "id": uid(0x3001), "page": uid(P1), "at": [0, 0], "style": style, "sequence": sequence,
+        }));
+        from = Ep::J(0x3001);
+        wire(&mut fx, 0x2001, P1, cp(0x1001), from);
+        wire(&mut fx, 0x2002, P1, from, cp(0x1002));
+    }
+    if core {
+        fx.push(
+            json!({"$k": "device", "id": uid(0x7000), "tag": {"letter": "W", "counter": 1}, "cable": {}}),
         );
-        for w in &through {
-            let open = w.ends.iter().any(|e| e.kind == EndKind::Open);
-            assert_eq!(open, !beyond, "junction {junction}: {w:?}");
-        }
-        if !beyond {
-            assert!(notes_with(&q, "EW-POT-011").is_empty(), "junction {junction}");
+        fx.push(json!({"$k": "conductor", "id": uid(0x7001), "cable": uid(0x7000), "core": "BN"}));
+        fx.push(json!({
+            "$k": "connection", "id": uid(LINK_WIRE), "a": from.json(), "b": cp(0x1101).json(), "page": uid(P1),
+            "kind": {"core": uid(0x7001)},
+        }));
+    } else {
+        wire(&mut fx, LINK_WIRE, P1, from, cp(0x1101));
+    }
+    if beyond {
+        wire(&mut fx, 0x2004, P2, cp(0x1102), cp(0x1003));
+    }
+    let m = fx.build();
+    let q = Q::new(&m);
+    let of = q
+        .get::<PotentialPartition>(())
+        .potential_at(EndpointKey::Cp(id(0x1101), 0))
+        .expect("potential")
+        .id;
+    q.get::<PhysicalWiresOf>(of)
+        .wires
+        .iter()
+        .map(|w| {
+            let mut ends = w.ends.map(|e| {
+                if e.kind == EndKind::Open || e.cp.function == id(0x1003) {
+                    "open".to_owned()
+                } else {
+                    e.cp.function.to_string()
+                }
+            });
+            ends.sort();
+            ends
+        })
+        .collect()
+}
+
+/// With nothing wired beyond a page link, the wires are those the first wire drawn on one of its pages leaves, ended at
+/// the link: the wire to the link is listed, and the wires beside it keep their two ends. So a wire made before the
+/// other page is drawn is never moved by drawing it. For a junction of every style, the link at every place of its
+/// order, continued on one page or on several, on a wire and on a core.
+#[test]
+fn a_link_with_nothing_wired_beyond_it_leaves_the_wires_it_will_have() {
+    let mut styles = vec![None, Some(json!("dot"))];
+    for orient in ["r0", "r90", "r180", "r270"] {
+        styles.push(Some(json!({"bevel": {"orient": orient}})));
+    }
+    let pins = [uid(0x1001), uid(0x1002)];
+    for style in &styles {
+        for at in 0..if style.is_some() { 3 } else { 1 } {
+            for (pages, core) in [(1, false), (2, false), (3, false), (1, true), (2, true)] {
+                let case = format!("{style:?}, wire {at}, {pages} pages, core {core}");
+                let wired = wires_at_a_link(style.as_ref(), at, pages, core, true);
+                let open = wires_at_a_link(style.as_ref(), at, pages, core, false);
+                assert_eq!(open, wired, "{case}");
+                assert!(open.iter().flatten().any(|e| e == "open"), "{case}: {open:?}");
+                if style.is_some() && pages > 1 {
+                    assert!(
+                        open.contains(&pins),
+                        "the wire between the pins, {case}: {open:?}"
+                    );
+                }
+            }
         }
     }
 }

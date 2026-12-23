@@ -653,6 +653,59 @@ fn a_silencer_behind_an_interruption_point_stays_on_its_tube() {
     assert_eq!(q.get::<TubeRows>(())[0].tag, "A1", "one tube, one number");
 }
 
+/// A tube to a page link with nothing drawn beyond it is a row of the tube list like the tubes beside it, whether the
+/// link goes on to one page or to several, behind a port or a tee of either style.
+#[test]
+fn a_tube_to_a_link_with_nothing_drawn_beyond_it_is_listed() {
+    for (style, pages) in [
+        (json!("dot"), 1),
+        (json!("dot"), 2),
+        (json!({"bevel": {}}), 1),
+        (json!({"bevel": {}}), 2),
+    ] {
+        let mut fx = base();
+        fx.lib_item(
+            "fndef",
+            IP_DEF,
+            json!({"meta": {}, "category": ["InterruptionPoint", "Ip", "Fluid"], "contact_kind": "pole",
+                   "cps": [port(0, "1", "generic")]}),
+        );
+        fx.symbol(IP_SYM, IP_DEF, json!("origin"), &[(0, 0, 0, 0)]);
+        dev(&mut fx, V, "Q", 1, VALVE);
+        dev(&mut fx, C1, "M", 1, CYL);
+        for n in 0..=pages {
+            fx.push(json!({
+                "$k": "function", "id": uid(0xd00 + n), "def": uid(IP_DEF),
+                "kind": {"ip": {"name": "EX", "direction": if n == 0 { "source" } else { "target" }}},
+            }));
+            fx.rep(0xd10 + n, PAGE, IP_SYM, &[0xd00 + n], 0, 0);
+        }
+        let tee = json!({"junction": uid(0xc00)});
+        fx.push(json!({
+            "$k": "junction", "id": uid(0xc00), "page": uid(PAGE), "at": [0, 0], "style": style,
+            "sequence": [uid(0xb10), uid(0xb11), uid(0xb12)],
+        }));
+        line(&mut fx, 0xb10, at(V, 1), tee.clone(), json!({}));
+        line(
+            &mut fx,
+            0xb11,
+            tee.clone(),
+            json!({"cp": [uid(0xd00), 0]}),
+            json!({}),
+        );
+        line(&mut fx, 0xb12, tee, at(C1, 0), json!({}));
+        let m = fx.build();
+        let q = Q::new(&m);
+        let mut listed: Vec<_> = q.get::<TubeRows>(()).iter().map(|r| r.id).collect();
+        listed.sort();
+        assert_eq!(
+            listed,
+            [id(0xb10), id(0xb11), id(0xb12)],
+            "{style}, {pages} pages"
+        );
+    }
+}
+
 /// A tube number that a page prints is a row of the tube list: a silencer's line to its port is no tube, so the counter
 /// the numbering gave it prints nowhere; a number of one's own on it makes it a tube, printed and listed.
 #[test]

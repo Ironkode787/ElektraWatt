@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 
 const PAGE: u128 = 0x203;
 const FNDEF: u128 = 0x500;
+const SYM: u128 = 0x510;
 const PNET: u128 = 0x40;
 const LNET: u128 = 0x41;
 const F1: u128 = 0x301;
@@ -115,6 +116,28 @@ fn a_line_starts_at_its_master_end() {
     assert!(!s[0].branched);
     assert_eq!(s[1].members, [f(F6)]);
     assert_eq!(s[1].ends, [id::<Function>(F6)]);
+}
+
+/// A bus line to a page link with nothing drawn beyond it keeps its cable in the segment, whether the link goes on to
+/// one page or to several.
+#[test]
+fn a_line_to_a_link_with_nothing_drawn_beyond_it_keeps_its_cable() {
+    for pages in 1..=2 {
+        let mut fx = fixture(Some(F4));
+        fx.symbol(SYM, FNDEF, json!("origin"), &[(0, 0, 0, 0), (1, 1, 0, 1_000_000)]);
+        for n in 0..=pages {
+            fx.push(json!({
+                "$k": "function", "id": uid(F5 + 0x100 + n), "def": uid(FNDEF),
+                "kind": {"ip": {"name": "DP", "direction": if n == 0 { "source" } else { "target" }}},
+            }));
+            fx.rep(F5 + 0x200 + n, PAGE, SYM, &[F5 + 0x100 + n], 0, 0);
+        }
+        fx.device(W1 + 0x100, "W", Some(3));
+        bus(&mut fx, 0x505, F1, F5 + 0x100, Some(W1 + 0x100));
+        let s = segments(&fx);
+        assert!(s[0].members.contains(&w(W1 + 0x100)), "{pages} pages: {s:#?}");
+        assert!(s[0].members.contains(&w(W1)), "{pages} pages: {s:#?}");
+    }
 }
 
 /// Without a master the end first in `order_hint` starts, else the smallest ID.
