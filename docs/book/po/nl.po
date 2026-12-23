@@ -8861,12 +8861,16 @@ msgstr ""
 #: src/how-to/own-parts.md:204
 msgid ""
 "**Pneumatics** holds the table **Ports**, a row per port the pieces draw (A "
-"and B of a cylinder, 1 to 5 of a valve), with its thread, the tube its "
-"push-in takes and its flow. A row with nothing but its port is not saved. A "
-"port takes a tube, not a wire: it has no row under Connection points."
+"and B of a cylinder, 1 to 5 of a valve), with what it is (**Connection**), "
+"its thread, the tube its push-in takes and its flow. While **Connection** is "
+"empty it shows greyed what the size gives. A port with an **External "
+"thread** goes into another part's port itself, without a tube and a fitting: "
+"say so for a flow control that screws into a cylinder. A row with nothing "
+"but its port is not saved. A port takes a tube, not a wire: it has no row "
+"under Connection points."
 msgstr ""
 
-#: src/how-to/own-parts.md:207
+#: src/how-to/own-parts.md:209
 msgid ""
 "**A valve's coils follow its function.** Choose the valve function under "
 "**What it is** (its row shows its symbol); a bistable valve gets a second "
@@ -8874,7 +8878,7 @@ msgid ""
 "reads 14, 12."
 msgstr ""
 
-#: src/how-to/own-parts.md:210
+#: src/how-to/own-parts.md:212
 msgid ""
 "**A cylinder's piston and stroke are read from its type.** A type written "
 "series-piston-stroke, such as CY-32-100-PPV-A, fills Piston diameter 32 and "
@@ -8883,14 +8887,14 @@ msgid ""
 "until you choose one."
 msgstr ""
 
-#: src/how-to/own-parts.md:213
+#: src/how-to/own-parts.md:215
 msgid ""
 "**A valve terminal** has its **Kind** (Bus node or Multipin), its "
 "**Positions**, **Fewest positions** and **Most positions**, and **Solenoids "
 "per position**, which writes the outputs or the plug pins of every position."
 msgstr ""
 
-#: src/how-to/own-parts.md:216
+#: src/how-to/own-parts.md:218
 msgid ""
 "After **Save**, the message offers **Use it now** for a part a page places "
 "by itself: Parts closes and the part hangs on the pointer on the fluid page, "
@@ -8899,11 +8903,11 @@ msgid ""
 "position of a terminal, Add sensors… on a cylinder, a tube's end."
 msgstr ""
 
-#: src/how-to/own-parts.md:221
+#: src/how-to/own-parts.md:223
 msgid "A device that is a box with pins"
 msgstr "Een apparaat dat een blok met pennen is"
 
-#: src/how-to/own-parts.md:223
+#: src/how-to/own-parts.md:225
 msgid ""
 "A circuit protector, a power supply, a drive: a device the program has no "
 "symbol for is drawn as a box with its pins on the edges. The part says which "
@@ -8914,7 +8918,7 @@ msgstr ""
 "zijn pennen op de randen. Het artikel zegt welke pennen het heeft en waar ze "
 "staan."
 
-#: src/how-to/own-parts.md:226
+#: src/how-to/own-parts.md:228
 msgid ""
 "Under **On the schematic**, **Pins** lists the part's pins, each with its "
 "name and the potential it carries. **Add pin** adds one, the cross at a "
@@ -8930,7 +8934,7 @@ msgstr ""
 "getekend, neemt de aansluitingen van dat symbool: de groep noemt ze en zegt "
 "dat."
 
-#: src/how-to/own-parts.md:230
+#: src/how-to/own-parts.md:232
 msgid ""
 "Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin "
 "along its edge or onto another edge, drag the box's edges to size it, choose "
@@ -8943,7 +8947,7 @@ msgstr ""
 "artikel ([Het blok van een "
 "artikel](../reference/symbol-editor.md#the-box-of-a-part))."
 
-#: src/how-to/own-parts.md:233
+#: src/how-to/own-parts.md:235
 msgid ""
 "**Draw ▸ Place ▸ Device from part…** then places the part's box with one "
 "click, laid out as you drew it. On the page the box's edges and pins can "
@@ -8966,7 +8970,7 @@ msgstr ""
 "pennamen van de boven- en onderzijde staan een kwartslag gedraaid, van onder "
 "naar boven te lezen; die van de linker- en rechterzijde staan horizontaal."
 
-#: src/how-to/own-parts.md:239
+#: src/how-to/own-parts.md:241
 msgid ""
 "To change the box of a device already drawn, choose **Arrange its box…** in "
 "its menu. Where boxes of the part are drawn already, Save asks first and "
@@ -8977,11 +8981,11 @@ msgstr ""
 "zijn, vraagt Opslaan het eerst en noemt het elk blok dat het opnieuw tekent, "
 "en **Opslaan en wijzigen** tekent ze opnieuw."
 
-#: src/how-to/own-parts.md:242
+#: src/how-to/own-parts.md:244
 msgid "A part drawn with your own symbol"
 msgstr "Een artikel getekend met uw eigen symbool"
 
-#: src/how-to/own-parts.md:244
+#: src/how-to/own-parts.md:246
 msgid ""
 "A piece's **Symbol** cell, under **On the schematic ▸ Drawn as**, offers the "
 "symbols of what the piece is; **Draw a new symbol…** draws one for it, its "
@@ -9000,7 +9004,7 @@ msgstr ""
 "**Nieuw artikel dat ermee getekend wordt…** aan onder zijn naam ([Een "
 "symbool tekenen](../reference/symbol-editor.md))."
 
-#: src/how-to/own-parts.md:249
+#: src/how-to/own-parts.md:251
 msgid ""
 "The PLC exchange with PLC software exports the stations of a configuration "
 "project; a switch or a device without a PLC section is not in the exported "
@@ -9532,38 +9536,41 @@ msgid ""
 "Choose the **Actuator**, or make one with **New part…**. Under **Speed** "
 "choose **Flow controls** or **Exhaust throttles**, and under **Sensors** "
 "which ends get one. **Function**, **Cycles per minute** and **Load** may "
-"wait: they are in the actuator's Properties later."
+"wait: they are in the actuator's Properties later. A flow control whose part "
+"says **External thread** at one port is drawn with that port at the "
+"cylinder, screwed into it, without a tube between them: a cylinder with two "
+"of them takes two tubes."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:205
+#: src/how-to/fluid-workspace.md:207
 msgid ""
 "Press `Enter` to place it. On a valve terminal **Next position** "
 "(`Ctrl+Enter`) places it and goes on to the next free position with the same "
 "choices."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:208
+#: src/how-to/fluid-workspace.md:210
 msgid "Sensors on a cylinder"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:210
+#: src/how-to/fluid-workspace.md:212
 msgid ""
 "Select a cylinder and choose **Add sensors…** (its menu or the Fluid tab). "
 "Tick the positions and choose the sensor part: each sensor stands as a mark "
 "beside the cylinder with a tag of its own."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:212
+#: src/how-to/fluid-workspace.md:214
 msgid "Connect each sensor to an input, in one of two ways:"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:213
+#: src/how-to/fluid-workspace.md:215
 msgid ""
 "**Draw on an electrical page…**, where the sensor is wired as any other "
 "device: its symbol hangs on the pointer on the page you choose;"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:215
+#: src/how-to/fluid-workspace.md:217
 msgid ""
 "**Plug into an input…**, where its lead goes straight into a valve terminal "
 "or another station with sockets: choose the input from the list. Nothing is "
@@ -9571,13 +9578,13 @@ msgid ""
 "sensor of the cylinders the terminal drives."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:218
+#: src/how-to/fluid-workspace.md:220
 msgid ""
 "Changed your mind? **Wire instead…** unplugs a sensor and gives you its "
 "symbol to draw; **Plug in instead…** takes its drawing away and plugs it."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:221
+#: src/how-to/fluid-workspace.md:223
 msgid ""
 "The cylinder's Properties list its sensors with their inputs, and the "
 "**Actuator table** does so for the whole machine. A sensor that reaches no "
@@ -9587,11 +9594,48 @@ msgid ""
 "(EW-FL-028): a magnetic sensor does not switch there."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:226
+#: src/how-to/fluid-workspace.md:228
+msgid "A flow control that screws into the cylinder"
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:230
+msgid ""
+"What a flow control brings depends on its ports, and its symbol does not "
+"show it: with an internal thread at both ports it is a part in the line, "
+"with a tube and a fitting at either side; with an external thread at one "
+"port it stands in the cylinder's port, and only its other port takes a tube."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:234
+msgid ""
+"Open the part in **Parts**. In the table **Ports** under **Pneumatics**, "
+"choose under **Connection** what each port is, as its data sheet gives it."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:236
+msgid ""
+"Everything drawn with the part follows at once: the page, the tube list, the "
+"parts list, the fittings to propose and the air consumption."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:238
+msgid ""
+"Drawn before the part said so, a flow control may stand the wrong way round. "
+"Messages names it (EW-FL-031) and **Turn it round**, there or in the menu of "
+"the symbol, turns it on its place: no line moves. A tube with a part or a "
+"length of its own stays a tube until **Screw it in**."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:242
+msgid ""
+"A gauge, a pressure switch or a part of any other kind says it the same way."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:244
 msgid "Tubes and the tube list"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:228
+#: src/how-to/fluid-workspace.md:246
 msgid ""
 "Choose **Fluid settings** on the Fluid tab. **Default tube** is the tube "
 "part every tube without one of its own takes, with its size and material; "
@@ -9601,14 +9645,14 @@ msgid ""
 "until one is typed on it."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:232
+#: src/how-to/fluid-workspace.md:250
 msgid ""
 "Choose **Tube table** on the Fluid tab: one row per tube, with the columns "
 "the [Tube table](../reference/window/panels.md#tube-table) opens with. A "
 "length from **Estimated lengths** reads \"≈ 3 m\" in grey."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:235
+#: src/how-to/fluid-workspace.md:253
 msgid ""
 "Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`), and "
 "**Source** says it is typed; type a tube part into **Tube part** the same "
@@ -9618,7 +9662,7 @@ msgid ""
 "port\": it needs none."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:239
+#: src/how-to/fluid-workspace.md:257
 msgid ""
 "**Propose fittings…** in the table's tool line puts a fitting on every open "
 "end of the marked tubes, or of every tube when fewer than two are marked, "
@@ -9627,33 +9671,36 @@ msgid ""
 "sets them all in one step."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:242
+#: src/how-to/fluid-workspace.md:260
 msgid ""
-"A fitting screwed into a port, such as a silencer in the exhaust port of a "
-"valve terminal, is no tube: its line reads **Screwed in** in Properties. "
-"Type a tube part or a length on it to make it one."
+"What stands in a port itself is no tube: a silencer in the exhaust port of a "
+"valve terminal, or a flow control whose part says **External thread** at the "
+"port that goes into the cylinder. The page draws its line short and thick "
+"and Properties calls it **Screwed in**. Type a tube part or a length on it "
+"to make it a tube; **Screw it in** in the menu of such a tube makes it no "
+"tube again."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:244
+#: src/how-to/fluid-workspace.md:264
 msgid ""
 "To print the tube list, choose **Output ▸ Report block…** and the report "
 "**Tube list**. It says the pressure in every tube and ends with what is no "
-"tube: the closed ports with their plugs and the fittings screwed into a "
-"port. The Tube table shows the same notes under its rows."
+"tube: the closed ports with their plugs and what is screwed into a port. The "
+"Tube table shows the same notes under its rows."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:248
+#: src/how-to/fluid-workspace.md:268
 msgid "Air and force"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:250
+#: src/how-to/fluid-workspace.md:270
 msgid ""
 "A cylinder's force and air come from its part's sizes (piston diameter, rod "
 "diameter, stroke) and the pressure of the medium that reaches its ports, so "
 "give the air supply its medium first (see [The medium](#the-medium))."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:253
+#: src/how-to/fluid-workspace.md:273
 msgid ""
 "Choose **Actuators** on the Fluid tab (the Actuator table). Each cylinder "
 "reads its force advancing; **Columns** adds its pressure and the air of one "
@@ -9662,7 +9709,7 @@ msgid ""
 "Edit part…**, which opens Parts at the size it lacks."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:257
+#: src/how-to/fluid-workspace.md:277
 msgid ""
 "Type the **Cycles/min** and the **Load N** it moves, or type them in the "
 "cylinder's Properties, group **Duty**, with its **Speed**. **Air/min** "
@@ -9671,7 +9718,7 @@ msgid ""
 "icon in the column **Valve flow** (under **Columns**)."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:261
+#: src/how-to/fluid-workspace.md:281
 msgid ""
 "Choose **Fluid ▸ Lists ▸ Air consumption and force** (or the arrow of "
 "**Actuators** on the Fluid tab): per supply its cylinders with their force, "
@@ -9685,7 +9732,7 @@ msgstr ""
 "doorlaat, in de waarschuwingskleur boven haar nominale debiet. De controles "
 "EW-FL-018 tot en met EW-FL-020 zeggen hetzelfde in Meldingen."
 
-#: src/how-to/fluid-workspace.md:264
+#: src/how-to/fluid-workspace.md:284
 msgid ""
 "**Fluid ▸ Fluid settings…** sets the **Leakage allowance** (10 % while "
 "empty) and **Warn above load share** (70 %)."
@@ -9693,7 +9740,7 @@ msgstr ""
 "**Fluïdum ▸ Instellingen fluïdtechniek…** zet de **Lektoeslag** (10 % zolang "
 "die leeg is) en **Waarschuwen boven belastingsgraad** (70 %)."
 
-#: src/how-to/fluid-workspace.md:265
+#: src/how-to/fluid-workspace.md:285
 msgid ""
 "To print it, choose **Output ▸ Report block…** and the report **Air "
 "consumption and force**."
@@ -9701,7 +9748,7 @@ msgstr ""
 "Om het af te drukken kiest u **Uitvoer ▸ Rapportblok…** en het rapport "
 "**Luchtverbruik en kracht**."
 
-#: src/how-to/fluid-workspace.md:267
+#: src/how-to/fluid-workspace.md:287
 msgid ""
 "The panels are described in the [panel "
 "reference](../reference/window/panels.md): Fluid, Tube table, Medium table, "
@@ -12676,8 +12723,7 @@ msgid ""
 "the marked tubes, after a preview; with fewer than two tubes marked it takes "
 "them all, and puts a plug in every closed port without one too. Under the "
 "grid stands the first of the notes, all of them in its tooltip: the closed "
-"ports with their plugs, and the fittings screwed into a port, which are no "
-"tubes."
+"ports with their plugs, and what is screwed into a port, which are no tubes."
 msgstr ""
 
 #: src/reference/window/panels.md:185

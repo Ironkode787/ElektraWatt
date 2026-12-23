@@ -172,7 +172,7 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
     the window shows the notes under its rows, as the Air consumption and force tab does.
 23. **The line to a screwed-in fitting or part is not called a tube**, and the page draws it short and thick (§2.8 rule 16). Its Properties are headed "Screwed in" / "Ingeschroefd"
     with "-201X2 in port 3 of -201K1" / "-201X2 in poort 3 van -201K1" under it, and the empty Tube number row reads
-    "none: the fitting stands in the port. A tube part or a length makes it a tube." / "geen: de koppeling zit in de
+    "none: the device stands in the port. A tube part or a length makes it a tube." / "geen: het apparaat zit in de
     poort. Met een slangartikel of een lengte wordt het een slang." The rows stay, since typing one of them makes it a
     tube (§5.1).
 

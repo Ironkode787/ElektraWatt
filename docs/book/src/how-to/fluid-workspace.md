@@ -202,6 +202,8 @@ and the tubes.
 2. Choose the **Actuator**, or make one with **New part…**. Under **Speed** choose **Flow controls** or **Exhaust
    throttles**, and under **Sensors** which ends get one. **Function**, **Cycles per minute** and **Load** may wait:
    they are in the actuator's Properties later.
+   A flow control whose part says **External thread** at one port is drawn with that port at the cylinder, screwed into
+   it, without a tube between them: a cylinder with two of them takes two tubes.
 3. Press `Enter` to place it. On a valve terminal **Next position** (`Ctrl+Enter`) places it and goes on to the next
    free position with the same choices.
 
@@ -223,6 +225,22 @@ A sensor that reaches no input is named in Messages (EW-FL-017); one wired to a 
 reads "to" and that terminal in the list. A cylinder drawn without a magnet gets a message when a sensor is put on it
 (EW-FL-028): a magnetic sensor does not switch there.
 
+## A flow control that screws into the cylinder
+
+What a flow control brings depends on its ports, and its symbol does not show it: with an internal thread at both ports
+it is a part in the line, with a tube and a fitting at either side; with an external thread at one port it stands in the
+cylinder's port, and only its other port takes a tube.
+
+1. Open the part in **Parts**. In the table **Ports** under **Pneumatics**, choose under **Connection** what each port
+   is, as its data sheet gives it.
+2. Everything drawn with the part follows at once: the page, the tube list, the parts list, the fittings to propose and
+   the air consumption.
+3. Drawn before the part said so, a flow control may stand the wrong way round. Messages names it (EW-FL-031) and
+   **Turn it round**, there or in the menu of the symbol, turns it on its place: no line moves. A tube with a part or a
+   length of its own stays a tube until **Screw it in**.
+
+A gauge, a pressure switch or a part of any other kind says it the same way.
+
 ## Tubes and the tube list
 
 1. Choose **Fluid settings** on the Fluid tab. **Default tube** is the tube part every tube without one of its own
@@ -239,10 +257,12 @@ reads "to" and that terminal in the list. A cylinder drawn without a magnet gets
 4. **Propose fittings…** in the table's tool line puts a fitting on every open end of the marked tubes, or of every
    tube when fewer than two are marked, and then also a plug in every closed port without one. Its preview says how many ends get
    which fitting; change a group's fitting there, and **Apply** sets them all in one step.
-5. A fitting screwed into a port, such as a silencer in the exhaust port of a valve terminal, is no tube: its line reads
-   **Screwed in** in Properties. Type a tube part or a length on it to make it one.
+5. What stands in a port itself is no tube: a silencer in the exhaust port of a valve terminal, or a flow control whose
+   part says **External thread** at the port that goes into the cylinder. The page draws its line short and thick and
+   Properties calls it **Screwed in**. Type a tube part or a length on it to make it a tube; **Screw it in** in the menu
+   of such a tube makes it no tube again.
 6. To print the tube list, choose **Output ▸ Report block…** and the report **Tube list**. It says the pressure in every
-   tube and ends with what is no tube: the closed ports with their plugs and the fittings screwed into a port. The Tube
+   tube and ends with what is no tube: the closed ports with their plugs and what is screwed into a port. The Tube
    table shows the same notes under its rows.
 
 ## Air and force

@@ -178,7 +178,7 @@ lengths reads "≈ 3 m" in grey. **Fitting at From** and **Fitting at To** list 
 None. **Propose fittings…** in the tool line puts a fitting on every open end of the marked tubes, after a preview; with
 fewer than two tubes marked it takes them all, and puts a plug in every closed port without one too. Under the grid
 stands the first of the notes, all of them in its tooltip: the closed ports with their
-plugs, and the fittings screwed into a port, which are no tubes.
+plugs, and what is screwed into a port, which are no tubes.
 
 ### Medium table
 

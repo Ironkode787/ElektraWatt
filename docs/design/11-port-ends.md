@@ -150,17 +150,19 @@ reading of rule 2 alone, so that a project whose parts say nothing gets no new w
     | size | at a joint the threads differ, compared as EW-FL-006 compares them | Port 2 of -201R1 (G1/8) does not fit port A of -201M4 (G1/4): the threads differ. | Poort 2 van -201R1 (G1/8) past niet in poort A van -201M4 (G1/4): de schroefdraad verschilt. |
     | kind | a stud at a push-in port, or a stem at a threaded one | Port 2 of -201R1 has an external thread and port 4 of -201K1-Q3 is a push-in for a tube: it does not screw in. | Poort 2 van -201R1 heeft een buitendraad en poort 4 van -201K1-Q3 is een insteek voor een slang: hij is er niet in te schroeven. |
     | the wrong way round | a flow control's end that goes in is at a valve's working port, and its other port has a tube to an actuator | -201R1 is screwed into port 4 of -201K1-Q3, away from the cylinder: Turn it round to screw it into port A of -201M1. | -201R1 is in poort 4 van -201K1-Q3 geschroefd, weg van de cilinder: kies Omdraaien om het in poort A van -201M1 te schroeven. |
+    | the wrong way round, with a tube | the same, the line at the valve being a tube with values of its own, as the program draws one from a push-in port | Port 2 of -201R1 screws into a port and stands at port 4 of -201K1-Q3, away from the cylinder: Turn it round to screw it into port A of -201M1. | Poort 2 van -201R1 gaat in een poort en zit aan poort 4 van -201K1-Q3, weg van de cilinder: kies Omdraaien om het in poort A van -201M1 te schroeven. |
     | on a tube | an end that goes in is at the end of a tube, with no fitting at that end | Port 2 of -201R1 screws into a port and tube 201.12 is drawn at it: Screw it in, or give that end a fitting. | Poort 2 van -201R1 gaat in een poort en slang 201.12 is erop getekend: kies Inschroeven of geef dat einde een koppeling. |
     | in the air | an end that goes in has no line and no closure | Port 2 of -201R1 screws into a port and is connected to nothing. | Poort 2 van -201R1 gaat in een poort en is nergens op aangesloten. |
 
-    One line gets one form, "the wrong way round" before "kind" and "size". **Turn it round** (rule 15) is the fix of
-    that form, **Screw it in** of "on a tube" where rule 13 allows it. A joint whose one size is not given
+    One line gets one form, "the wrong way round" before "kind", "size" and "on a tube". **Turn it round** (rule 15) is
+    the fix of that form, **Screw it in** of "on a tube" where rule 13 allows it. A joint whose one size is not given
     says nothing: Ready for in Parts names the size that lacks. The forms on a tube and in the air are silent for a
     silencer or a plug read by rule 2, which today's EW-FL-001 and the note cover.
 23. **EW-FL-032 "Flow control drawn in the line, its part does not say how it connects"** ("Smoorventiel in de leiding
     getekend, zijn artikel zegt niet hoe het aansluit"), completeness, `o r`, information, one finding per part: a
     device of the category `FlowControl` with a tube to an actuator's port or a valve's exhaust port, where the part
-    names a thread for its own port there and no connection: "OWN-FCV-7 (-201R1, -201R2) is counted as a part in the
+    names a thread at one of its ports and no connection (at which of its ports the tube is decides nothing: the
+    program draws a part that says nothing with port 1 there, whichever port has the thread): "OWN-FCV-7 (-201R1, -201R2) is counted as a part in the
     line, with a tube and a fitting at both ports. If it screws into the cylinder, choose External thread for that port
     in Parts; if not, Internal thread." / "OWN-FCV-7 (-201R1, -201R2) telt als een onderdeel in de leiding, met een
     slang en een koppeling aan beide poorten. Gaat het in de cilinder, kies dan in Artikelen Buitendraad voor die
@@ -172,7 +174,7 @@ reading of rule 2 alone, so that a project whose parts say nothing gets no new w
 
 **In Parts** ([07](07-pneumatic-parts.md) §5.14.1).
 
-25. **The column Connection** ("Aansluiting") stands after Port in the table Ports, for every kind with drawn ports, a
+25. **The column Connection** ("Aansluiting") stands after Port (and its position on a valve terminal) in the table Ports, for every kind with drawn ports, a
     list of the words of rule 1. Where the part says nothing the cell shows rule 2's reading in grey, as Mode of
     operation shows its own; choosing it, even the same word, writes it. The column's help names the words of data
     sheets: "Internal thread is also called female, external thread male. Push-in is a QS or quick connector." /

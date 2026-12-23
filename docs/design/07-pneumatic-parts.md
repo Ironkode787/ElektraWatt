@@ -192,6 +192,7 @@ the kind; a column a kind does not show is shown where a row holds a value in it
 | Position of the port / Positie van de poort | `position` | — | — | yes | — | — |
 | Connection / Aansluiting | `connection` | yes | yes | yes | yes | yes |
 | Push-in for a tube of / Insteek voor een slang van (mm) | `push_in_od` | yes | yes | yes | yes | yes |
+| Barb for a tube of (inside) / Slangpilaar voor een slang van (binnen) (mm) | `barb_id` | where a port is a barb | where a port is a barb | where a port is a barb | where a port is a barb | where a port is a barb |
 | Standard nominal flow rate / Nominaal normdebiet (l/min) | `qn` | yes | yes | — | yes | — |
 | Port thread / Poortschroefdraad | `thread` | yes | — | yes | yes | yes |
 

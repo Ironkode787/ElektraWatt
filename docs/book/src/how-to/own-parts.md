@@ -202,7 +202,9 @@ pneumatic device**. The sheet shows what that kind needs, read from the part its
 cylinder, whichever card it began from.
 
 - **Pneumatics** holds the table **Ports**, a row per port the pieces draw (A and B of a cylinder, 1 to 5 of a valve),
-  with its thread, the tube its push-in takes and its flow. A row with nothing but its port is not saved. A port takes
+  with what it is (**Connection**), its thread, the tube its push-in takes and its flow. While **Connection** is empty it
+  shows greyed what the size gives. A port with an **External thread** goes into another part's port itself, without a
+  tube and a fitting: say so for a flow control that screws into a cylinder. A row with nothing but its port is not saved. A port takes
   a tube, not a wire: it has no row under Connection points.
 - **A valve's coils follow its function.** Choose the valve function under **What it is** (its row shows its symbol);
   a bistable valve gets a second coil, with pins B1 and B2 waiting greyed, and **Solenoids** under Pneumatics reads
