@@ -206,6 +206,9 @@ cylinder, whichever card it began from.
   shows greyed what the size gives. A port with an **External thread** goes into another part's port itself, without a
   tube and a fitting: say so for a flow control that screws into a cylinder. A row with nothing but its port is not saved. A port takes
   a tube, not a wire: it has no row under Connection points.
+- **A fitting** says the thread it screws in with, the tube it takes, and under **Thread is** whether that thread is
+  external or internal. Type further tube sizes under **And for tubes of**, with a space between them, for a union
+  (one more) or a T (two more): it needs no thread.
 - **A valve's coils follow its function.** Choose the valve function under **What it is** (its row shows its symbol);
   a bistable valve gets a second coil, with pins B1 and B2 waiting greyed, and **Solenoids** under Pneumatics reads
   14, 12.

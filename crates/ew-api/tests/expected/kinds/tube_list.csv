@@ -8,6 +8,6 @@ data,201.6,-201X6:2,port,-201M2:A,consumer,"Compressed air, 6 bar",working,6×4,
 data,201.7,-201K1-Q2:2,working,-201X7:1,port,"Compressed air, 6 bar",working,6×4,PU,BU,EW-GEN-TUB-6,0.5 m,entered by hand,push-in port,push-in port,,201
 data,201.8,-201X7:2,port,-201M2:B,consumer,"Compressed air, 6 bar",working,6×4,PU,BU,EW-GEN-TUB-6,3 m,entered by hand,push-in port,EW-GEN-FIT-6,+CAB → +FLD,201
 data,201.9,-201X1:1,port,-201K1:1,supply,"Compressed air, 6 bar",working,6×4,PU,BU,EW-GEN-TUB-6,0.4 m,entered by hand,EW-GEN-FIT-G14-6,EW-GEN-FIT-G14-6,,201
-data,201.10,-201K1:3,exhaust,-201X2:1,port,exhaust,working,6×4,PU,BU,EW-GEN-TUB-6,0.1 m,entered by hand,EW-GEN-FIT-G14-6,,,201
-data,201.11,-201K1:5,exhaust,-201X3:1,port,exhaust,working,6×4,PU,BU,EW-GEN-TUB-6,0.1 m,entered by hand,EW-GEN-FIT-G14-6,,,201
+data,201.10,-201K1:3,exhaust,-201X2:1,port,exhaust,working,6×4,PU,BU,EW-GEN-TUB-6,0.1 m,entered by hand,EW-GEN-FIT-G14-6,EW-GEN-FIT-I-G18-6,,201
+data,201.11,-201K1:5,exhaust,-201X3:1,port,exhaust,working,6×4,PU,BU,EW-GEN-TUB-6,0.1 m,entered by hand,EW-GEN-FIT-G14-6,EW-GEN-FIT-I-G18-6,,201
 heading,"Closed with plug EW-GEN-STP-2: -201K1-Q3:2, -201K1-Q3:4, -201K1-Q4:2, -201K1-Q4:4.",,,,,,,,,,,,,,,,

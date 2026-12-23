@@ -623,8 +623,7 @@ fn propose_fittings_gives_the_closed_ports_their_plugs() {
 
 /// A tube end at a port that takes the tube itself needs no fitting and says so in its Fitting cell, so that nothing
 /// needed does not read as a fitting forgotten (the sample's bulkhead fittings are push-in). An end that wants a
-/// fitting stays empty: the Fitting cell test above, and the sample's silencers, whose fitting Propose fittings… leaves
-/// to a person.
+/// fitting stays empty: the Fitting cell test above.
 #[test]
 fn a_push_in_port_says_in_its_fitting_cell_that_it_needs_none() {
     let tmp = Tmp::new("tube-push-in");
@@ -710,21 +709,34 @@ fn a_fitting_cell_reads_the_push_in_words_of_a_file_as_no_fitting() {
 }
 
 /// Rule 8 on the sample, whose ports its starter parts describe: the bulkhead fittings take the tube themselves (push-in
-/// 6 mm), the valve terminal's supply and exhausts are threaded, so their ends are proposed, and Not proposed names the
-/// two silencers alone, which screw into a port themselves: the sample has no fitting at them.
+/// 6 mm), the valve terminal's supply and exhausts are threaded, and the two silencers on a tube take the fitting with
+/// an internal thread (§2.8 rule 21): its script set them all, and with the silencers' taken off again they are what is
+/// proposed.
 #[test]
 fn propose_fittings_on_the_sample_leaves_no_port_without_its_data() {
     let tmp = Tmp::new("tube-propose-sample");
     let mut s = tmp.sample_in(Mode::Headless, true, "201");
-    done(&mut s, "fluid.propose_fittings", json!({}));
-    let Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) = s.dialog() else {
-        panic!("the preview: {:?}", s.dialog());
+    let card = |s: &mut ShellModel| {
+        done(s, "fluid.propose_fittings", json!({}));
+        let Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) = s.dialog() else {
+            panic!("the preview: {:?}", s.dialog());
+        };
+        assert_eq!(card.not_proposed, Vec::<String>::new());
+        let card = card.clone();
+        done(s, "ui.dismiss", json!({}));
+        card
     };
-    assert_eq!(
-        card.not_proposed,
-        [
-            "-201X2:1, -201X3:1: they screw into a port themselves; draw each on its port, or choose their fittings in \
-             the Tube table."
-        ]
+    assert!(card(&mut s).rows.is_empty());
+    done(&mut s, "navigator.show", json!({"kind": "tubes"}));
+    let off = json!({"kind": "tubes", "column": "fitting_b", "value": "", "rows": ["201.10", "201.11"]});
+    done(&mut s, "table.set", off);
+    let card = card(&mut s);
+    let external: Vec<_> = (card.rows.iter())
+        .filter(|r| r.port.starts_with("external "))
+        .map(|r| (r.ends, r.offers[0].words.split(" · ").last().unwrap_or_default().to_owned()))
+        .collect();
+    assert!(
+        matches!(&external[..], [(2, words)] if words.starts_with("internal G")),
+        "{external:?}"
     );
 }

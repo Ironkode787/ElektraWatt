@@ -134,7 +134,8 @@ function answers the question for every reader, and a part that does not say it 
     A fitting with a further tube has no thread to lack. **Propose fittings…** offers at an open end a fitting whose
     side is the counterpart of the port's and which has no further tube: an external one at an internal thread, an
     internal one at an end that goes in and has a tube. At a **tee** it offers the parts with two further tubes whose
-    sizes are those of the three tubes, sets the one chosen as the tee's part (`Junction.fitting`, which the parts
+    sizes are those of the three tubes (a T of 6, 6 and 8 mm at such a tee alone; a tube there without a size is
+    named under Not proposed), sets the one chosen as the tee's part (`Junction.fitting`, which the parts
     list counts already), and the tee's Properties show it in a row **Fitting** ("Koppeling"). A union between two
     tubes is drawn, where a person wants it drawn, as a device with two push-in ports, as EW-GEN-BHF-6 is.
 
@@ -185,10 +186,12 @@ reading of rule 2 alone, so that a project whose parts say nothing gets no new w
 27. **What lacks.** Ready for asks the size the word needs: "Port 2 has an external thread and no Port thread." /
     "Poort 2 heeft een buitendraad en geen Poortschroefdraad." No size is refused, and a size typed first with no
     word stays read by rule 2.
-28. **A fitting's card** gains **Thread is** ("De schroefdraad is": External, Internal; "Buitendraad, Binnendraad") and
-    **And for tubes of (mm)** ("En voor slangen van (mm)"), a list of sizes typed with a comma or a space, empty for
-    a fitting with one tube. A size that is no length above zero is refused in the cell. With a further size filled in,
-    Fitting thread is no longer asked for.
+28. **A fitting's card** gains **Thread is** ("De schroefdraad is": External thread, Internal
+    thread or None, a stem; "Buitendraad", "Binnendraad", "Geen, een steeknippel") and **And for tubes of (mm)** ("En voor slangen van (mm)"), a list of sizes
+    with a space, or a comma and a space, between two; empty for a fitting with one tube. A size that is no length
+    above zero is refused in the cell, and so is "6,8", which is one size or two: the text says to put a space between
+    sizes and a point in one. With a stem the card asks for its diameter, **Stem of** ("Steeknippel van"). With a
+    further size filled in, or a stem, Fitting thread is no longer asked for.
 
 #### What a person sees
 

@@ -104,6 +104,8 @@ fn candidates(ty: &ew_api::output::FieldType, path: &str, k: usize, cell: bool) 
         // A cell's length is small, so a hole lies on the front; a row's is large and its own.
         T::Nm if cell => vec![format!("{}", 2 + k % 9)],
         T::Nm => vec![format!("{}", 200 + k)],
+        // A list of lengths typed as one text.
+        T::List(item) if matches!(item.inner(), T::Nm) => vec![format!("{}, 6", 200 + k)],
         T::Quantity => ["V", "bar", "A", "W", "°C", "l/min"]
             .iter()
             .map(|u| format!("{} {}", 2 + n, ew_api::unit_of(path).unwrap_or(u)))

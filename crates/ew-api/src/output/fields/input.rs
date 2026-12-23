@@ -443,9 +443,9 @@ pub(crate) fn parse_input(
         FieldType::Enum { options } => parse_enum(options, text),
         // A fitting at a tube's end is an accessory (the Fitting start's kind).
         FieldType::Link { kind } if kind == "part" => {
-            let fitting = crate::output::fields::FITTING_PATHS.contains(&member);
-            // The words the Fitting cell shows at a push-in port stand for no fitting.
-            if fitting && ew_reports::words::says_push_in_port(text) {
+            let fitting = crate::output::fields::FITTING_PATHS.contains(&member) || member == TEE_FITTING;
+            // The words the Fitting cell shows at a port that takes the tube itself stand for no fitting.
+            if fitting && ew_reports::words::says_tube_port(text) {
                 return plain(Value::Null);
             }
             resolve_part(cx, text, fitting.then_some(&["accessory"][..])).map(|copy| ParsedInput {
@@ -904,6 +904,12 @@ pub(crate) fn choices(cx: &dyn ParseCx, ty: &FieldType, member: &str, filter: &s
                     .map(|c| c.id)
                     .collect();
                 all.retain(|c| c.value["copy"].as_str().is_some_and(|id| tubes.contains(id)));
+            }
+            // A tee's part is an accessory, as every fitting is.
+            if member == TEE_FITTING {
+                let parts = cx.part_copies().into_iter().chain(cx.library_parts());
+                let kept: BTreeSet<String> = parts.filter(|c| c.kind == "accessory").map(|c| c.id).collect();
+                all.retain(|c| c.value["copy"].as_str().is_some_and(|id| kept.contains(id)));
             }
             // An actuator's sensor part is a mountable part the project holds (doc 11 §3.4).
             if member == SENSOR_PART {

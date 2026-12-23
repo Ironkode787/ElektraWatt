@@ -756,6 +756,7 @@ refusal-join-level-cp = etage { $p1 } van { $p0 } heeft geen aansluitpunt voor a
 # fields.set.
 refusal-fields-ip-star = { $p0 }: { $p1 }
 refusal-fields-not-fluid-line = { $p0 } is geen slang
+refusal-fields-not-tee = Bij deze aftakking komen draden bijeen: alleen een T-stuk van slangen heeft een koppeling.
 refusal-fields-counter-used = teller { $p0 } met letter { $p1 } wordt op { $p2 } al door een ander apparaat gebruikt; gebruik { $p3 }, de volgende vrije teller
 refusal-fields-revision-party = “{ $p0 }” van een revisie wordt hier niet ingesteld: dat gebeurt met Controle ▸ Revisie ▸ Auteur instellen of bij goedkeuring (het vierogenprincipe vraagt één bevestigd pad per rol)
 refusal-fields-link-kind-unknown = { $p0 } is geen soort apparaatkoppeling; geef drives of linkage

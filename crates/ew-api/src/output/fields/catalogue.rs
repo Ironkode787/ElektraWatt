@@ -1057,6 +1057,9 @@ pub(crate) const FLUID_LINE_PATHS: [&str; 3] = [LINE_KIND, TUBE_PART, TUBE_LENGT
 /// Properties.
 pub(crate) const FITTING_PATHS: [&str; 2] = ["fitting_a", "fitting_b"];
 
+/// The `fields.set` path of a tee's part (doc 11 §2.8 rule 21).
+pub(crate) const TEE_FITTING: &str = "fitting";
+
 /// The type of a fluid line's line kind: the five line kinds in schema order.
 pub(crate) fn line_kind_type() -> FieldType {
     FieldType::Enum {

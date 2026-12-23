@@ -6,11 +6,14 @@
 //! open end and in which order ([`fits`], [`fitting_order`]). The proposal's offers come from the project, My parts and
 //! the installed libraries, which the session reads; this module orders what it is given.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, ConnectionKind, Device, FittingData, FittingForm, FluidPortData, Function, FunctionKind,
+    Connection, ConnectionKind, Device, FittingData, FittingForm, FittingSide, FluidPortData, Function,
+    FunctionKind, Junction,
 };
 use ew_units::Nm;
 
@@ -79,7 +82,7 @@ fn names_port(d: &FluidPortData) -> bool {
 }
 
 /// One open end of a tube (doc 11 §2.4 rule 8): an end at a device's port whose line has no fitting there and whose
-/// port names a thread and no push-in size.
+/// port has a thread, internal or, at an end that goes into a port itself, external (§2.8 rule 21).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct OpenEnd {
     /// The tube ([`TubeRow::id`]).
@@ -92,6 +95,8 @@ pub struct OpenEnd {
     pub port: String,
     /// The port's thread as its data writes it (`G1/8`).
     pub thread: String,
+    /// Whether that thread is external: its fitting has the internal one.
+    pub external: bool,
     /// The tube's outer diameter.
     pub od: Nm,
 }
@@ -105,8 +110,8 @@ pub enum NotProposed {
     NoPart,
     /// The tube has no outer diameter.
     NoTubeSize,
-    /// The end goes into a port itself ([`crate::PortEnd::goes_in`]: a silencer's, a flow control's external thread): a
-    /// fitting for a threaded port does not go on it.
+    /// The end goes into a port itself ([`crate::PortEnd::goes_in`]) and no fitting goes on it that a proposal could
+    /// choose: a stem, or a thread without a size.
     ScrewsIn,
 }
 
@@ -147,7 +152,7 @@ pub fn tube_ends(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenEnd>, Vec<ListedEn
             let has_part = |d: Id<Device>| q.devices().get(d).is_some_and(|d| !d.parts.is_empty());
             let module = q.devices().get(device).and_then(|d| d.parent);
             let why = match (&end.what.thread, r.props.od.as_ref()) {
-                _ if end.what.goes_in() => NotProposed::ScrewsIn,
+                (None, _) if end.what.goes_in() => NotProposed::ScrewsIn,
                 _ if !has_part(device) && !module.is_some_and(has_part) => NotProposed::NoPart,
                 (Some(thread), Some(od)) => {
                     open.push(OpenEnd {
@@ -156,6 +161,7 @@ pub fn tube_ends(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenEnd>, Vec<ListedEn
                         at_a,
                         port: end.text.clone(),
                         thread: thread.as_str().to_owned(),
+                        external: end.what.goes_in(),
                         od: od.value,
                     });
                     continue;
@@ -191,13 +197,76 @@ pub fn tube_end_line(q: &Q, r: &TubeRow, end: &TubeEnd) -> Option<(Id<Connection
     })
 }
 
-/// Whether a fitting part's data fits an open end (doc 11 §2.4 rule 8): its port thread is the port's (compared
-/// without case) and its tube size the tube's outer diameter.
-pub fn fits(fitting: &FittingData, thread: &str, od: Nm) -> bool {
-    fitting
-        .port_thread
-        .as_ref()
-        .is_some_and(|t| t.as_str().eq_ignore_ascii_case(thread))
+/// A tee without a part (doc 11 §2.8 rule 21).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct OpenTee {
+    /// The tee.
+    pub junction: Id<Junction>,
+    /// The outer diameters of its tubes, the smallest first.
+    pub ods: Vec<Nm>,
+}
+
+/// The tees without a part that the tubes `tubes` (every tube of the project where empty) end at, by their record, and
+/// the tubes without a size at such a tee, by their names: a tee they end at is not among the first.
+pub fn open_tees(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenTee>, Vec<ew_l10n::TextArg>) {
+    let rows = q.get::<TubeRows>(());
+    let mut at: BTreeMap<Id<Junction>, Vec<usize>> = BTreeMap::new();
+    for (i, r) in rows.iter().enumerate() {
+        for end in [&r.from, &r.to] {
+            if let EndpointKey::Junction(j) = end.at {
+                at.entry(j).or_default().push(i);
+            }
+        }
+    }
+    at.retain(|j, ends| {
+        ends.len() > 2
+            && ends
+                .iter()
+                .any(|i| tubes.is_empty() || tubes.contains(&rows[*i].id))
+            && q.junctions().get(*j).is_some_and(|j| j.fitting.is_none())
+    });
+    let od = |i: usize| rows[i].props.od.as_ref().map(|o| o.value);
+    let unsized_tubes: BTreeSet<usize> = at
+        .values()
+        .flatten()
+        .copied()
+        .filter(|i| od(*i).is_none())
+        .collect();
+    let tees = at.into_iter().filter_map(|(junction, ends)| {
+        let mut ods = ends.into_iter().map(od).collect::<Option<Vec<Nm>>>()?;
+        ods.sort_unstable();
+        Some(OpenTee { junction, ods })
+    });
+    (
+        tees.collect(),
+        unsized_tubes.into_iter().map(|i| rows[i].name_arg()).collect(),
+    )
+}
+
+/// Whether a fitting part's data fits a tee of the tubes `ods`, the smallest first: it takes these tubes and no other.
+pub fn fits_tee(fitting: &FittingData, ods: &[Nm]) -> bool {
+    let mut takes: Vec<Nm> = (fitting.tube_od.into_iter())
+        .chain(fitting.further_tubes.iter().copied())
+        .collect();
+    takes.sort_unstable();
+    takes == ods
+}
+
+/// Whether a fitting part's data fits an open end (doc 11 §2.4 rule 8, §2.8 rule 21): it is for one tube, its port
+/// thread is the port's (compared without case) and the counterpart of it, internal for an `external` one, and its tube
+/// size is the tube's outer diameter.
+pub fn fits(fitting: &FittingData, thread: &str, external: bool, od: Nm) -> bool {
+    let side = match &fitting.connection {
+        None | Some(FittingSide::ExternalThread) => Some(false),
+        Some(FittingSide::InternalThread) => Some(true),
+        Some(FittingSide::Stem | FittingSide::Unknown(_)) => None,
+    };
+    side == Some(external)
+        && fitting.further_tubes.is_empty()
+        && fitting
+            .port_thread
+            .as_ref()
+            .is_some_and(|t| t.as_str().eq_ignore_ascii_case(thread))
         && fitting.tube_od == Some(od)
 }
 

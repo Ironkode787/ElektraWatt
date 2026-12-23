@@ -440,6 +440,10 @@ propose-fittings-screws-in = { $p1 }: { $p0 ->
         [one] it screws into a port itself; draw it on that port, or choose its fitting in the Tube table.
        *[other] they screw into a port themselves; draw each on its port, or choose their fittings in the Tube table.
     }
+propose-fittings-tee-no-size = { $p1 }: { $p0 ->
+        [one] this tube has no size, so its tee gets no fitting; give it a tube part in the Tube table.
+       *[other] these tubes have no size, so their tees get no fitting; give them a tube part in the Tube table.
+    }
 propose-fittings-plug-no-size = { $p1 }: { $p0 ->
         [one] its part names no thread or push-in size for this closed port; give it one in Parts.
        *[other] their parts name no thread or push-in size for these closed ports; give them one in Parts.
@@ -454,4 +458,12 @@ propose-fittings-ends = Number
 propose-fittings-fitting = Fitting
 fitting-offer = { $p0 } · { $p1 } · { $p2 } for { $p3 } mm
 fitting-form-straight = straight
+fitting-offer-tee = { $p0 } · for { $p1 }
+fitting-internal = internal { $p0 }
+propose-fittings-external = external { $p0 }
+propose-fittings-tee = tee
+propose-fittings-tees = { $p0 ->
+        [one] 1 tee gets a fitting
+       *[other] { $p0 } tees get a fitting
+    }: { $p1 }.
 fitting-form-elbow = elbow

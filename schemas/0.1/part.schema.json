@@ -1199,6 +1199,17 @@
       "additionalProperties": true,
       "description": "The data of a fitting part (doc 11 §2.6).",
       "properties": {
+        "connection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FittingSide"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What goes to the port (doc 11 §2.8 rule 21); absent: an external thread."
+        },
         "form": {
           "anyOf": [
             {
@@ -1210,6 +1221,13 @@
           ],
           "description": "Its form; absent: straight (doc 11 §2.4 rule 8)."
         },
+        "further_tubes": {
+          "description": "The outer diameters of the further tubes it takes: one for a union, two for a T.",
+          "items": {
+            "$ref": "#/$defs/Nm"
+          },
+          "type": "array"
+        },
         "port_thread": {
           "anyOf": [
             {
@@ -1220,6 +1238,17 @@
             }
           ],
           "description": "The port thread it screws into."
+        },
+        "stem_od": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The diameter of its stem."
         },
         "tube_od": {
           "anyOf": [
@@ -1246,6 +1275,26 @@
         {
           "const": "elbow",
           "description": "An elbow.",
+          "type": "string"
+        }
+      ]
+    },
+    "FittingSide": {
+      "description": "The side of a fitting that goes to the port (doc 11 §2.8 rule 21), the counterpart of what the port is.",
+      "oneOf": [
+        {
+          "const": "external_thread",
+          "description": "An external thread, for a port with an internal one.",
+          "type": "string"
+        },
+        {
+          "const": "internal_thread",
+          "description": "An internal thread, for a gauge or a silencer on a tube.",
+          "type": "string"
+        },
+        {
+          "const": "stem",
+          "description": "A stem, for a push-in port.",
           "type": "string"
         }
       ]

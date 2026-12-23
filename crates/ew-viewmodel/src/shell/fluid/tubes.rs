@@ -318,8 +318,24 @@ impl Area<State> {
             .collect()
     }
 
-    /// A fitting part's words in a list: "EW-GEN-FIT-6 · straight · G1/8 for 6 mm".
+    /// Tube sizes in words: "6, 6, 4 mm".
+    fn tube_sizes(&self, ods: &[i64]) -> String {
+        let sizes: Vec<String> = ods.iter().map(|od| self.tube_mm(*od)).collect();
+        format!("{} mm", sizes.join(", "))
+    }
+
+    /// A fitting part's words in a list: "EW-GEN-FIT-6 · straight · G1/8 for 6 mm", its thread as "internal G1/8" where
+    /// it is; one for several tubes by their sizes, "EW-GEN-FIT-T-6 · for 6, 6, 6 mm".
     fn fitting_words(&self, o: &FittingOffer) -> String {
+        if o.ods.len() > 1 {
+            return strings::format(key!("fitting-offer-tee"), &[&o.number, &self.tube_sizes(&o.ods)]);
+        }
+        let thread = if o.internal {
+            strings::format(key!("fitting-internal"), &[&o.thread])
+        } else {
+            o.thread.clone()
+        };
+        let od = o.ods.first().copied().unwrap_or_default();
         let form = strings::text(if o.elbow {
             key!("fitting-form-elbow")
         } else {
@@ -327,7 +343,7 @@ impl Area<State> {
         });
         strings::format(
             key!("fitting-offer"),
-            &[&o.number, form, &o.thread, &self.tube_mm(o.od)],
+            &[&o.number, form, &thread, &self.tube_mm(od)],
         )
     }
 
@@ -434,8 +450,24 @@ impl Area<State> {
         }
         let proposal = session.propose_fittings(&marked);
         let ends: usize = proposal.groups.iter().map(|g| g.ends.len()).sum();
+        let tees: usize = proposal.tees.iter().map(|g| g.tees.len()).sum();
+        let external = |g: &ew_api::tubes::FittingGroup| {
+            if g.external {
+                strings::format(key!("propose-fittings-external"), &[&g.thread])
+            } else {
+                g.thread.clone()
+            }
+        };
         let ports: usize = proposal.plugs.iter().map(|g| g.ports.len()).sum();
         let mut not_proposed = not_proposed(&proposal.listed);
+        if !proposal.unsized_tubes.is_empty() {
+            let names: Vec<String> = proposal.unsized_tubes.iter().map(strings::render).collect();
+            not_proposed.push(strings::format_counted(
+                crate::count_key!("propose-fittings-tee-no-size"),
+                names.len(),
+                &[&crate::preview::shortened(&names, NOT_PROPOSED_SHOWN)],
+            ));
+        }
         if !proposal.unsized_plugs.is_empty() {
             not_proposed.push(strings::format_counted(
                 crate::count_key!("propose-fittings-plug-no-size"),
@@ -452,13 +484,23 @@ impl Area<State> {
                 .map(|g| {
                     strings::format(
                         key!("propose-fittings-group"),
-                        &[&g.ends.len().to_string(), &g.thread, &self.tube_mm(g.od)],
+                        &[&g.ends.len().to_string(), &external(g), &self.tube_mm(g.od)],
                     )
                 })
                 .collect();
             said.push(strings::format_counted(
                 crate::count_key!("propose-fittings-sentence"),
                 ends,
+                &[&groups.join(", ")],
+            ));
+        }
+        if tees > 0 {
+            let groups: Vec<String> = (proposal.tees.iter())
+                .map(|g| format!("{} × {}", g.tees.len(), self.tube_sizes(&g.ods)))
+                .collect();
+            said.push(strings::format_counted(
+                crate::count_key!("propose-fittings-tees"),
+                tees,
                 &[&groups.join(", ")],
             ));
         }
@@ -502,9 +544,22 @@ impl Area<State> {
         }
         let library = |l: &Option<ew_api::Text>| l.as_ref().map(strings::render).unwrap_or_default();
         let fittings = proposal.groups.iter().map(|g| ProposeRow {
-            port: g.thread.clone(),
+            port: external(g),
             tube: format!("{} mm", self.tube_mm(g.od)),
             ends: g.ends.len(),
+            plug: false,
+            offers: (g.offers.iter())
+                .map(|o| ProposeOffer {
+                    words: self.fitting_words(o),
+                    library: library(&o.library),
+                    number: o.number.clone(),
+                })
+                .collect(),
+        });
+        let tees = proposal.tees.iter().map(|g| ProposeRow {
+            port: strings::text(key!("propose-fittings-tee")).to_owned(),
+            tube: self.tube_sizes(&g.ods),
+            ends: g.tees.len(),
             plug: false,
             offers: (g.offers.iter())
                 .map(|o| ProposeOffer {
@@ -533,7 +588,7 @@ impl Area<State> {
                 })
                 .collect(),
         });
-        let rows: Vec<ProposeRow> = fittings.chain(plugs).collect();
+        let rows: Vec<ProposeRow> = fittings.chain(tees).chain(plugs).collect();
         Ok(ProposeCard {
             chosen: rows.iter().map(|r| (!r.offers.is_empty()).then_some(0)).collect(),
             proposal,

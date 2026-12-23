@@ -262,6 +262,16 @@ fn elbow(number: &'static str, description: [&'static str; 2], thread: &str, tub
     def
 }
 
+/// A [`fitting`] whose data are `data` more, without a member that `data` gives as null (doc 11 §2.8 rule 21): a union or
+/// a T has no thread and takes further tubes, one for a gauge on a tube has an internal thread.
+fn fitting_as(number: &'static str, description: [&'static str; 2], data: Value) -> Def {
+    let mut def = fitting(number, description, "", "6");
+    if let Some(sections) = def.sections.as_mut() {
+        sections["fluid"]["fitting"] = data;
+    }
+    def
+}
+
 /// A generic fluid part on its symbol's FnDef: one function, no CP pattern (its ports are the FnDef's).
 fn fluid(number: &'static str, description: [&'static str; 2], fndef: &'static str) -> Def {
     Def {
@@ -1253,6 +1263,25 @@ pub(crate) fn defs() -> Vec<Def> {
             ],
             "G1/8",
             "6",
+        ),
+        // Between tubes: a union, a T for a tee, and the one that takes a gauge or a silencer on a tube.
+        fitting_as(
+            "EW-GEN-FIT-U-6",
+            ["Push-in union for tube 6 mm", "Slangverbinder insteek voor slang 6 mm"],
+            json!({"tube_od": mm("6"), "further_tubes": [mm("6")]}),
+        ),
+        fitting_as(
+            "EW-GEN-FIT-T-6",
+            ["Push-in T for tube 6 mm", "T-stuk insteek voor slang 6 mm"],
+            json!({"tube_od": mm("6"), "further_tubes": [mm("6"), mm("6")]}),
+        ),
+        fitting_as(
+            "EW-GEN-FIT-I-G18-6",
+            [
+                "Push-in fitting internal G1/8 for tube 6 mm",
+                "Insteekkoppeling binnendraad G1/8 voor slang 6 mm",
+            ],
+            json!({"port_thread": "G1/8", "tube_od": mm("6"), "connection": "internal_thread"}),
         ),
         // A tube that leaves the cabinet goes through its wall in a bulkhead fitting: an in-line fitting of two ports, in
         // a 12.5 mm hole of a side, the top or the bottom (its M12 thread), its nut 17 mm across in a front of 20 mm.

@@ -107,7 +107,10 @@ const VERSION: &str = "0.1.0";
 /// port takes the plug that fits it, doc 11 §8.4).
 /// 0.33.0 since the strip marker EW-GEN-MRK-6 and the door plate EW-GEN-MRK-7 were added: a strip the program names by
 /// its page fits no terminal marker, and a lamp's function no device label.
-const LIBRARY_VERSION: &str = "0.33.0";
+/// 0.34.0 since the flow and logic valves say what their ports are and the flow control EW-GEN-FCV-2, which screws into
+/// the cylinder, was added, with the union EW-GEN-FIT-U-6, the T EW-GEN-FIT-T-6 and the fitting with an internal thread
+/// EW-GEN-FIT-I-G18-6.
+const LIBRARY_VERSION: &str = "0.34.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a

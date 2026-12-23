@@ -228,6 +228,8 @@ pub const SETTABLE: &[(KindName, &[&str])] = &[
             "overrides.end_b",
         ],
     ),
+    // The part of a tee, a junction of fluid lines (doc 11 §2.8 rule 21); refused on another junction.
+    (KindName::Junction, &["fitting"]),
     (KindName::Conductor, &["core", "colour", "csa", "shield", "pair"]),
     (
         KindName::PotentialDef,
@@ -811,9 +813,22 @@ impl SetFields {
                 let medium = tx.require::<Medium>(t.cast())?;
                 crate::commands::fluid::check_medium(tx, &medium.name, &medium.discipline)?;
             }
-            // Junctions, bonds and the layout kinds have no settable fields: rejected above.
-            KindName::Junction
-            | KindName::Bond
+            KindName::Junction => {
+                let fitting = tube_cell_part(tx, value)?;
+                let fluid = (tx
+                    .connections_at(ew_model::EndpointKey::Junction(t.cast()))
+                    .into_iter())
+                .any(|c| {
+                    tx.get::<Connection>(c)
+                        .is_some_and(|c| matches!(c.kind, ew_schema::ConnectionKind::Fluid(_)))
+                });
+                if !fluid {
+                    return tx.reject(text!("refusal-fields-not-tee"));
+                }
+                tx.update::<ew_schema::Junction>(t.cast(), |j| j.fitting = fitting)?;
+            }
+            // Bonds and the layout kinds have no settable fields: rejected above.
+            KindName::Bond
             | KindName::LayoutSpace
             | KindName::Enclosure
             | KindName::MountingSurface

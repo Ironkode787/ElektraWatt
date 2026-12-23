@@ -383,6 +383,55 @@ fn a_flow_control_of_ones_own_says_port_by_port_what_it_is() {
     );
 }
 
+/// Doc 11 §2.8 rules 21 and 28, on fittings of one's own: a union and a T are typed by their further tubes, with a space
+/// or a comma and a space between two sizes, and lack no thread; a comma alone could be one size or two and is refused
+/// in words, as is a size of zero; a stem has a diameter of its own and no thread to lack.
+#[test]
+fn a_union_and_a_t_lack_no_thread() {
+    const FITTING: &str = "sections.fluid.fitting";
+    let s = crate::common::new_project(16);
+    let start = || {
+        s.start_sheet(ew_api::parts::start_named("fitting").expect("fitting"))
+            .expect("its sheet")
+    };
+    let set = |d: &mut ew_api::PartSheet, field: &str, value: &str| {
+        let done = s.set_draft_field(d, &format!("{FITTING}.{field}"), value);
+        s.reread(d);
+        done
+    };
+    let lacks = |d: &ew_api::PartSheet| -> Vec<&'static str> {
+        (ew_derive::part_fields::lacks(&s.sheet_part(d), &ew_derive::part_fields::Pieces::default()).iter())
+            .filter(|l| l.feature == ew_derive::part_fields::Feature::TubeFit)
+            .flat_map(|l| l.fields.iter().map(|f| f.path))
+            .collect()
+    };
+    let thread = "sections.fluid.fitting.port_thread";
+    let mut d = start();
+    set(&mut d, "tube_od", "6").unwrap();
+    assert_eq!(lacks(&d), [thread]);
+    for (typed, sizes) in [("6", vec![6]), ("6 8", vec![6, 8]), ("6, 8 mm", vec![6, 8]), ("6 mm, 8 mm", vec![6, 8])] {
+        set(&mut d, "further_tubes", typed).unwrap_or_else(|e| panic!("{typed}: {e:?}"));
+        let part = s.sheet_part(&d);
+        let fitting = part.sections.fluid.as_ref().and_then(|f| f.fitting.clone()).expect("its data");
+        let got: Vec<i64> = fitting.further_tubes.iter().map(|n| n.0 / 1_000_000).collect();
+        assert_eq!(got, sizes, "{typed}");
+        assert_eq!(lacks(&d), Vec::<&str>::new());
+    }
+    for (typed, why) in [("6,8", "one size or as two"), ("6 0", "larger than 0"), ("6 x", "x")] {
+        let said = match set(&mut d, "further_tubes", typed) {
+            Err(ew_api::PartDraftError::Field(m)) => m.text.english(),
+            other => panic!("{typed}: {other:?}"),
+        };
+        assert!(said.contains(why), "{typed}: {said}");
+    }
+    let mut d = start();
+    set(&mut d, "tube_od", "6").unwrap();
+    assert!(!d.shows(&format!("{FITTING}.stem_od")));
+    set(&mut d, "connection", "stem").unwrap();
+    assert!(d.shows(&format!("{FITTING}.stem_od")));
+    assert_eq!(lacks(&d), Vec::<&str>::new());
+}
+
 /// Rule 5: while Mode of operation is empty a cylinder shows, greyed, what its piece draws: ports A and B double-acting,
 /// port A alone single-acting; a value typed wins, and nothing is written for the greyed value.
 #[test]

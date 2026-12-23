@@ -945,6 +945,14 @@ pub(super) fn derived(d: DerivedRow<'_>) -> Built {
     }
 }
 
+/// Whether junction `j` is a tee: fluid lines meet at it.
+fn is_tee(q: &Q, j: Id<ew_schema::Junction>) -> bool {
+    let lines = q.idx().connections_at(EndpointKey::Junction(j));
+    (lines.into_iter()).any(|c| {
+        (q.connections().get(c)).is_some_and(|c| matches!(c.kind, ew_schema::ConnectionKind::Fluid(_)))
+    })
+}
+
 /// The merged value and provenance of a derived row over several targets: one value and one provenance
 /// when every target agrees, else `Varies`.
 pub(super) fn merge(
@@ -1084,6 +1092,13 @@ impl Session {
                     || crate::output::fields::FITTING_PATHS.contains(&spec.path.as_str())
                     || spec.path == "number"
                     || (["kind", "overrides"].contains(&spec.path.as_str()) && fluid_lines))
+            {
+                continue;
+            }
+            // A junction of wires has no part.
+            if kind == Kind::Junction
+                && spec.path == crate::output::fields::TEE_FITTING
+                && !targets.iter().all(|t| is_tee(q, Id::from_uuid(*t)))
             {
                 continue;
             }

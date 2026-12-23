@@ -12,7 +12,7 @@
 //! technical value is `tech_data.<key>`: a key of the part's technical data that the program computes with.
 
 use ew_l10n::{Text, TextArg};
-use ew_schema::{MountKind, Part, PartKind, PortConnection};
+use ew_schema::{FittingSide, MountKind, Part, PartKind, PortConnection};
 use serde_json::Value;
 
 mod declared;
@@ -177,6 +177,10 @@ pub enum Has {
     Pneumatic(&'static [PneuKind]),
     /// A part with a port that is a barb for a tube, whose size is the tube's inner diameter (doc 11 §2.8 rule 1).
     Barbed,
+    /// A fitting with a thread: neither one for further tubes, a union or a T, nor one with a stem (doc 11 §2.8 rule 21).
+    ThreadedFitting,
+    /// A fitting with a stem for a push-in port.
+    StemFitting,
     /// A part with solenoids in its pneumatic section: a solenoid valve.
     Solenoids,
     /// A device, whose electrical values a feature reads: a pneumatic one only where a piece has an electrical point (a
@@ -251,6 +255,13 @@ impl Has {
             Has::Barbed => (p.sections.fluid.iter())
                 .flat_map(|f| f.ports.iter())
                 .any(|port| port.connection == Some(PortConnection::Barb)),
+            Has::ThreadedFitting => {
+                let fitting = p.sections.fluid.as_ref().and_then(|f| f.fitting.as_ref());
+                fitting.is_none_or(|f| f.further_tubes.is_empty() && f.connection != Some(FittingSide::Stem))
+            }
+            Has::StemFitting => (p.sections.fluid.as_ref())
+                .and_then(|f| f.fitting.as_ref())
+                .is_some_and(|f| f.connection == Some(FittingSide::Stem)),
             Has::Solenoids => p.sections.fluid.as_ref().is_some_and(|f| !f.solenoids.is_empty()),
             Has::Electric => {
                 p.kind == K::Device && (pneumatic_kind(p, pieces).is_none() || pieces.has_electrical(p))
@@ -1012,7 +1023,14 @@ impl Has {
     /// The sentence that says a reader does not read this part: it is not of the parts the predicate names.
     pub fn not_here(self) -> &'static str {
         match self {
-            Has::Every | Has::Kinds(_) | Has::Pneumatic(_) | Has::Barbed | Has::Electric | Has::Supply => {
+            Has::Every
+            | Has::Kinds(_)
+            | Has::Pneumatic(_)
+            | Has::Barbed
+            | Has::ThreadedFitting
+            | Has::StemFitting
+            | Has::Electric
+            | Has::Supply => {
                 key!("part-not-here-kind")
             }
             Has::Mounted => key!("part-not-here-mounted"),

@@ -360,10 +360,14 @@ fn a_thing_of_its_own_shows_what_is_edited_first() {
     let sheet = s.property_grid().sheet().expect("a sheet");
     assert!(
         matches!(
-            ew_viewmodel::properties::place_of(sheet, "junction/fitting"),
+            ew_viewmodel::properties::place_of(sheet, "junction/at"),
             Some(ew_viewmodel::properties::Place::Topic(_))
         ),
-        "an Other row stands in its topic"
+        "a row of another category stands in its topic"
+    );
+    assert!(
+        ew_viewmodel::properties::find_row(sheet, "junction/fitting").is_none(),
+        "wires meet at it: it is no tee"
     );
     assert!(
         junction

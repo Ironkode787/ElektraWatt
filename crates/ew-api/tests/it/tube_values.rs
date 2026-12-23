@@ -765,6 +765,103 @@ fn a_tee_drawn_into_a_tube_leaves_each_end_its_fitting_and_no_part_the_whole_len
     assert_eq!(fitted, [la, lb], "each end its own fitting");
 }
 
+/// Doc 11 §2.8 rule 21: Propose fittings… gives a tee the T whose tubes are its three, a person's own by its sizes, and
+/// no union; it is the tee's part, counted once in the parts list and shown in the tee's Properties, and Undo takes it
+/// off. A junction of wires has none.
+#[test]
+fn a_tee_takes_the_t_that_fits_its_three_tubes() {
+    let mut k = Kit::new(2611);
+    for part in ["EW-GEN-FIT-U-6", "EW-GEN-FIT-T-6"] {
+        let copies = k.s.module_part_copies(library_part(&k.s, part));
+        run(&mut k.s, "library.embed", json!({ "copies": copies })).expect(part);
+    }
+    let tube = k.part("EW-GEN-TUB-6");
+    let fluid = json!({"line_tags": "page_counter", "default_tube": {"part": tube}});
+    let settings = json!({"member": "fluid", "value": fluid});
+    run(&mut k.s, "project.settings.set", settings).expect("a default tube");
+    let (m1, m2, m3) = (
+        k.cylinder(0, 10, 10),
+        k.cylinder(0, 30, 10),
+        k.cylinder(0, 50, 10),
+    );
+    let line = k.tube(0, (m1, 0), (m2, 0)).0;
+    let (a, b) = {
+        let q = k.s.query();
+        let at = |f: Uuid| ew_derive::cp_point(&q, Id::<Function>::from_uuid(f), 0, Id::from_uuid(k.pages[0]));
+        (at(m1).expect("drawn"), at(m2).expect("drawn"))
+    };
+    let y = a.y.0 + 6 * STEP;
+    let route = json!([[a.x.0, a.y.0], [a.x.0, y], [b.x.0, y], [b.x.0, b.y.0]]);
+    run(
+        &mut k.s,
+        "connection.route",
+        json!({"connection": line.to_string(), "route": route}),
+    )
+    .expect("routed");
+    assert_eq!(k.s.propose_fittings(&[]).tees, []);
+    run(
+        &mut k.s,
+        "connection.draw",
+        json!({"a": {"on_connection": {"connection": line.to_string(), "at": [a.x.0 + 5 * STEP, y]}},
+            "b": {"cp": {"function": m3.to_string(), "idx": 0}}, "page": k.pages[0].to_string(),
+            "kind": {"fluid": {}}}),
+    )
+    .expect("the branch");
+
+    let proposal = k.s.propose_fittings(&[]);
+    let [group] = &proposal.tees[..] else {
+        panic!("one tee: {:?}", proposal.tees);
+    };
+    let numbers: Vec<&str> = group.offers.iter().map(|o| o.number.as_str()).collect();
+    assert_eq!((&group.ods[..], &numbers[..]), (&[6_000_000; 3][..], &["EW-GEN-FIT-T-6"][..]));
+    let tee = group.tees[0];
+    let chosen = [vec![None; proposal.groups.len()], vec![Some(0)]].concat();
+    assert_eq!((proposal.ends_set(&chosen), proposal.plugs_set(&chosen)), (1, 0));
+    let set = proposal.command(&chosen).expect("a command");
+    k.s.execute(&set).expect("set");
+    assert_eq!(k.s.propose_fittings(&[]).tees, []);
+    let row = |k: &Kit, of: Uuid| {
+        let sheet = k.s.property_sheet(&[of]);
+        (sheet.sections.into_iter().flat_map(|s| s.rows)).find(|r| r.key == "junction/fitting")
+    };
+    let shown = row(&k, tee).expect("the row Fitting");
+    assert!(
+        matches!(&shown.value, RowValue::One { text, .. } if text.starts_with("EW-GEN-FIT-T-6")),
+        "{:?}",
+        shown.value
+    );
+    k.s.undo(&ew_api::Origin::Gui).expect("undone");
+    assert_eq!(k.s.propose_fittings(&[]).tees.len(), 1);
+
+    // A tube there without a size is named, and the tee waits for it.
+    let settings = json!({"member": "fluid", "value": {"line_tags": "page_counter"}});
+    run(&mut k.s, "project.settings.set", settings).expect("no default tube");
+    let proposal = k.s.propose_fittings(&[]);
+    assert_eq!((proposal.tees.len(), proposal.unsized_tubes.is_empty()), (0, false));
+    assert_eq!(row(&k, tee).expect("the row Fitting").value, RowValue::Absent);
+
+    let mut s = crate::common::sample();
+    let wires = {
+        let q = s.query();
+        let of = |j: &ew_schema::Junction| {
+            (j.sequence.iter()).all(|c| {
+                (q.connections().get(*c)).is_some_and(|c| !matches!(c.kind, ew_schema::ConnectionKind::Fluid(_)))
+            })
+        };
+        let j = q.junctions().iter().find(|(_, j)| of(j));
+        j.expect("a junction of wires").0.as_uuid()
+    };
+    let sheet = s.property_sheet(&[wires]);
+    assert!((sheet.sections.iter().flat_map(|s| &s.rows)).all(|r| r.key != "junction/fitting"));
+    let why = run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "junction", "targets": [wires.to_string()], "path": "fitting", "value": null}),
+    )
+    .expect_err("no tee");
+    assert!(format!("{why:?}").contains("only a tee of tubes has a fitting"), "{why:?}");
+}
+
 /// The EW-FL-022 findings of a check while drawing.
 fn one_number(s: &Session) -> Vec<ew_api::checks::Finding> {
     s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Online)

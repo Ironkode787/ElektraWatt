@@ -247,10 +247,12 @@ made for tubes marks it; and fittings are proposed from the ports' threads, as a
    fitting's ports; its Fitting cell in the tube table, the tube list and its exports reads "push-in port"
    ("steekaansluiting") where no fitting is set, so that an end that needs none is never read as one forgotten (an
    open end's cell stays empty); typed or read back from a file, the words in either language are an empty cell. A
-   port whose data names neither, a device without a part, an end whose tube has no outer diameter, and a fitting
-   that screws into a port itself (a silencer drawn away from its port on a tube: its thread is the one it is mounted
-   by; any end that goes in, [11](11-port-ends.md) §2.8) are **listed, not guessed**. A fitting part **fits** an open end when its `port_thread` is the port's
-   thread (compared without case) and its `tube_od` the tube's outer diameter (§5.4). Of the parts that fit, a
+   port whose data names neither, a device without a part, an end whose tube has no outer diameter, and an end that
+   goes into a port itself with a stem or with no size given are **listed, not guessed**. An end that screws into a
+   port itself and is drawn on a tube (a silencer away from its port, a gauge) is an open end that takes a fitting with
+   an internal thread; a **tee** without a part takes the one for its tubes ([11](11-port-ends.md) §2.8 rule 21). A
+   fitting part **fits** an open end when its `port_thread` is the port's thread (compared without case), its side the
+   counterpart of the port's, and its `tube_od` the tube's outer diameter (§5.4), and it is for no further tube. Of the parts that fit, a
    straight one (`form` absent or `straight`) wins over an elbow (`form: elbow`), then a part the project holds over
    one of My parts over one of an installed library, then the lower part number in natural order. The preview groups
    the open ends by thread and outer diameter, smaller tubes first, each group with the fitting that wins, which the
@@ -526,7 +528,8 @@ follows its kind ([07](07-pneumatic-parts.md) §5.14).
    that ship: M5 for 4 mm (EW-GEN-FIT-M5-4), G1/8 for 4, 6 and 8 mm (EW-GEN-FIT-G18-4, EW-GEN-FIT-6,
    EW-GEN-FIT-G18-8), G1/4 for 6, 8 and 10 mm (EW-GEN-FIT-G14-6, EW-GEN-FIT-8, EW-GEN-FIT-G14-10), and an elbow
    G1/8 for 6 mm (EW-GEN-FIT-L-G18-6, which gains `form: elbow` with that member, §2.4 rule 8); with the tube
-   EW-GEN-TUB-4. No starter port is G3/8, so no G3/8 fitting ships. A fitting draws no symbol.
+   EW-GEN-TUB-4. Between tubes of 6 mm the union EW-GEN-FIT-U-6 and the T EW-GEN-FIT-T-6; for a gauge or a silencer on
+   a tube EW-GEN-FIT-I-G18-6, with an internal thread G1/8. No starter port is G3/8, so no G3/8 fitting ships. A fitting draws no symbol.
 
 ### 2.7 Schema additions
 

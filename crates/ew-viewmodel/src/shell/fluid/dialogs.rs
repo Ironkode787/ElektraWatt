@@ -31,7 +31,8 @@ pub struct ProposeCard {
     /// The sentences over the rows: how many ends get a fitting and how many closed ports a plug, by group, and which
     /// tubes were looked at where not all were.
     pub sentence: String,
-    /// One row per group of open ends, then one per group of closed ports, in the proposal's order.
+    /// One row per group of open ends, then one per group of tees and one per group of closed ports, in the proposal's
+    /// order.
     pub rows: Vec<ProposeRow>,
     /// The Not proposed part: one line per reason an end gets no fitting, its ports and where it is mended.
     pub not_proposed: Vec<String>,
@@ -40,7 +41,7 @@ pub struct ProposeCard {
 /// One group of Propose fittings…' preview in words.
 #[derive(Clone, PartialEq, Debug)]
 pub struct ProposeRow {
-    /// What the ports take: the thread (`G1/8`), or for a plug the push-in size ("push-in 6 mm").
+    /// What the ports take: the thread (`G1/8`, "external G1/8"), "tee", or for a plug the push-in size ("push-in 6 mm").
     pub port: String,
     /// The tube size ("6 mm"); "plug" for closed ports.
     pub tube: String,

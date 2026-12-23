@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-23T18:04:37+01:00\n"
+"POT-Creation-Date: 2026-12-23T18:47:54+01:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -6810,13 +6810,21 @@ msgstr ""
 
 #: src/how-to/own-parts.md:209
 msgid ""
+"**A fitting** says the thread it screws in with, the tube it takes, and "
+"under **Thread is** whether that thread is external or internal. Type "
+"further tube sizes under **And for tubes of**, with a space between them, "
+"for a union (one more) or a T (two more): it needs no thread."
+msgstr ""
+
+#: src/how-to/own-parts.md:212
+msgid ""
 "**A valve's coils follow its function.** Choose the valve function under "
 "**What it is** (its row shows its symbol); a bistable valve gets a second "
 "coil, with pins B1 and B2 waiting greyed, and **Solenoids** under Pneumatics "
 "reads 14, 12."
 msgstr ""
 
-#: src/how-to/own-parts.md:212
+#: src/how-to/own-parts.md:215
 msgid ""
 "**A cylinder's piston and stroke are read from its type.** A type written "
 "series-piston-stroke, such as CY-32-100-PPV-A, fills Piston diameter 32 and "
@@ -6825,14 +6833,14 @@ msgid ""
 "until you choose one."
 msgstr ""
 
-#: src/how-to/own-parts.md:215
+#: src/how-to/own-parts.md:218
 msgid ""
 "**A valve terminal** has its **Kind** (Bus node or Multipin), its "
 "**Positions**, **Fewest positions** and **Most positions**, and **Solenoids "
 "per position**, which writes the outputs or the plug pins of every position."
 msgstr ""
 
-#: src/how-to/own-parts.md:218
+#: src/how-to/own-parts.md:221
 msgid ""
 "After **Save**, the message offers **Use it now** for a part a page places "
 "by itself: Parts closes and the part hangs on the pointer on the fluid page, "
@@ -6841,18 +6849,18 @@ msgid ""
 "position of a terminal, Add sensors… on a cylinder, a tube's end."
 msgstr ""
 
-#: src/how-to/own-parts.md:223
+#: src/how-to/own-parts.md:226
 msgid "A device that is a box with pins"
 msgstr ""
 
-#: src/how-to/own-parts.md:225
+#: src/how-to/own-parts.md:228
 msgid ""
 "A circuit protector, a power supply, a drive: a device the program has no "
 "symbol for is drawn as a box with its pins on the edges. The part says which "
 "pins it has and where they stand."
 msgstr ""
 
-#: src/how-to/own-parts.md:228
+#: src/how-to/own-parts.md:231
 msgid ""
 "Under **On the schematic**, **Pins** lists the part's pins, each with its "
 "name and the potential it carries. **Add pin** adds one, the cross at a "
@@ -6861,7 +6869,7 @@ msgid ""
 "symbol takes that symbol's connections: the group lists them and says so."
 msgstr ""
 
-#: src/how-to/own-parts.md:232
+#: src/how-to/own-parts.md:235
 msgid ""
 "Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin "
 "along its edge or onto another edge, drag the box's edges to size it, choose "
@@ -6869,7 +6877,7 @@ msgid ""
 "part](../reference/symbol-editor.md#the-box-of-a-part))."
 msgstr ""
 
-#: src/how-to/own-parts.md:235
+#: src/how-to/own-parts.md:238
 msgid ""
 "**Draw ▸ Place ▸ Device from part…** then places the part's box with one "
 "click, laid out as you drew it. On the page the box's edges and pins can "
@@ -6882,18 +6890,18 @@ msgid ""
 "left and right sides are horizontal."
 msgstr ""
 
-#: src/how-to/own-parts.md:241
+#: src/how-to/own-parts.md:244
 msgid ""
 "To change the box of a device already drawn, choose **Arrange its box…** in "
 "its menu. Where boxes of the part are drawn already, Save asks first and "
 "names each box it draws anew, and **Save and change** redraws them."
 msgstr ""
 
-#: src/how-to/own-parts.md:244
+#: src/how-to/own-parts.md:247
 msgid "A part drawn with your own symbol"
 msgstr ""
 
-#: src/how-to/own-parts.md:246
+#: src/how-to/own-parts.md:249
 msgid ""
 "A piece's **Symbol** cell, under **On the schematic ▸ Drawn as**, offers the "
 "symbols of what the piece is; **Draw a new symbol…** draws one for it, its "
@@ -6904,7 +6912,7 @@ msgid ""
 "symbol](../reference/symbol-editor.md))."
 msgstr ""
 
-#: src/how-to/own-parts.md:251
+#: src/how-to/own-parts.md:254
 msgid ""
 "The PLC exchange with PLC software exports the stations of a configuration "
 "project; a switch or a device without a PLC section is not in the exported "
@@ -7542,10 +7550,12 @@ msgid ""
 "end of the marked tubes, or of every tube when fewer than two are marked, "
 "and then also a plug in every closed port without one. Its preview says how "
 "many ends get which fitting; change a group's fitting there, and **Apply** "
-"sets them all in one step."
+"sets them all in one step. A gauge or a silencer on a tube gets a fitting "
+"with an internal thread, and a tee the T for its three tubes; the tee's "
+"Properties show it under **Fitting**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:260
+#: src/how-to/fluid-workspace.md:262
 msgid ""
 "What stands in a port itself is no tube: a silencer in the exhaust port of a "
 "valve terminal, or a flow control whose part says **External thread** at the "
@@ -7555,7 +7565,7 @@ msgid ""
 "tube again."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:264
+#: src/how-to/fluid-workspace.md:266
 msgid ""
 "To print the tube list, choose **Output ▸ Report block…** and the report "
 "**Tube list**. It says the pressure in every tube and ends with what is no "
@@ -7563,18 +7573,18 @@ msgid ""
 "Tube table shows the same notes under its rows."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:268
+#: src/how-to/fluid-workspace.md:270
 msgid "Air and force"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:270
+#: src/how-to/fluid-workspace.md:272
 msgid ""
 "A cylinder's force and air come from its part's sizes (piston diameter, rod "
 "diameter, stroke) and the pressure of the medium that reaches its ports, so "
 "give the air supply its medium first (see [The medium](#the-medium))."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:273
+#: src/how-to/fluid-workspace.md:275
 msgid ""
 "Choose **Actuators** on the Fluid tab (the Actuator table). Each cylinder "
 "reads its force advancing; **Columns** adds its pressure and the air of one "
@@ -7583,7 +7593,7 @@ msgid ""
 "Edit part…**, which opens Parts at the size it lacks."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:277
+#: src/how-to/fluid-workspace.md:279
 msgid ""
 "Type the **Cycles/min** and the **Load N** it moves, or type them in the "
 "cylinder's Properties, group **Duty**, with its **Speed**. **Air/min** "
@@ -7592,7 +7602,7 @@ msgid ""
 "icon in the column **Valve flow** (under **Columns**)."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:281
+#: src/how-to/fluid-workspace.md:283
 msgid ""
 "Choose **Fluid ▸ Lists ▸ Air consumption and force** (or the arrow of "
 "**Actuators** on the Fluid tab): per supply its cylinders with their force, "
@@ -7601,19 +7611,19 @@ msgid ""
 "the same in Messages."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:284
+#: src/how-to/fluid-workspace.md:286
 msgid ""
 "**Fluid ▸ Fluid settings…** sets the **Leakage allowance** (10 % while "
 "empty) and **Warn above load share** (70 %)."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:285
+#: src/how-to/fluid-workspace.md:287
 msgid ""
 "To print it, choose **Output ▸ Report block…** and the report **Air "
 "consumption and force**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:287
+#: src/how-to/fluid-workspace.md:289
 msgid ""
 "The panels are described in the [panel "
 "reference](../reference/window/panels.md): Fluid, Tube table, Medium table, "

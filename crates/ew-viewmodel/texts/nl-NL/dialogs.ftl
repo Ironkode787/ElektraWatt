@@ -434,6 +434,10 @@ propose-fittings-screws-in = { $p1 }: { $p0 ->
         [one] schroeft zelf in een poort; teken het op die poort, of kies zijn koppeling in de Slangentabel.
        *[other] schroeven zelf in een poort; teken elk op zijn poort, of kies hun koppeling in de Slangentabel.
     }
+propose-fittings-tee-no-size = { $p1 }: { $p0 ->
+        [one] deze slang heeft geen maat, dus het T-stuk krijgt geen koppeling; geef die een slangartikel in de Slangentabel.
+       *[other] deze slangen hebben geen maat, dus hun T-stukken krijgen geen koppeling; geef ze een slangartikel in de Slangentabel.
+    }
 propose-fittings-plug-no-size = { $p1 }: { $p0 ->
         [one] het artikel noemt geen schroefdraad of steekmaat voor deze dichte poort; geef die er een in Artikelen.
        *[other] hun artikelen noemen geen schroefdraad of steekmaat voor deze dichte poorten; geef ze er een in Artikelen.
@@ -448,4 +452,12 @@ propose-fittings-ends = Aantal
 propose-fittings-fitting = Koppeling
 fitting-offer = { $p0 } · { $p1 } · { $p2 } voor { $p3 } mm
 fitting-form-straight = recht
+fitting-offer-tee = { $p0 } · voor { $p1 }
+fitting-internal = binnendraad { $p0 }
+propose-fittings-external = buitendraad { $p0 }
+propose-fittings-tee = T-stuk
+propose-fittings-tees = { $p0 ->
+        [one] 1 T-stuk krijgt een koppeling
+       *[other] { $p0 } T-stukken krijgen een koppeling
+    }: { $p1 }.
 fitting-form-elbow = haaks

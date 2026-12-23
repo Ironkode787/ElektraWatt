@@ -211,9 +211,21 @@ pub fn kinds_named(path: &str) -> Option<Vec<String>> {
     )
 }
 
-/// A value's text in a row: a length in millimetres as the layout writes them (`6.2`), anything else as the grid
-/// shows it.
+/// Whether a row holds a list of lengths (the further tubes of a fitting), typed as sizes with spaces between them.
+fn is_lengths(ty: &FieldType) -> bool {
+    matches!(ty.inner(), FieldType::List(item) if matches!(item.inner(), FieldType::Nm))
+}
+
+/// A value's text in a row: a length in millimetres as the layout writes them (`6.2`), a list of them with a comma and
+/// a space between, anything else as the grid shows it.
 fn display(ty: &FieldType, v: &Value) -> String {
+    if let (true, Some(items)) = (is_lengths(ty), v.as_array()) {
+        let sizes = items.iter().filter_map(Value::as_i64);
+        return sizes
+            .map(|n| ew_derive::mm_exact(i128::from(n)))
+            .collect::<Vec<_>>()
+            .join(", ");
+    }
     match (ty.inner(), v.as_i64()) {
         (FieldType::Nm, Some(n)) => ew_derive::mm_exact(i128::from(n)),
         _ => format_field_value(ty, v),
@@ -1117,6 +1129,33 @@ impl Session {
                 None => no_length(),
             });
         }
+        // A list of lengths: each size above zero, a space or a comma and a space between two. A comma inside a size is
+        // refused, since it could stand between two sizes or in one.
+        if is_lengths(ty) {
+            let mut out = Vec::new();
+            for size in t.split_whitespace() {
+                let size = size.trim_matches([',', ';']);
+                let size = size.strip_suffix("mm").unwrap_or(size);
+                if size.is_empty() {
+                    continue;
+                }
+                if size.contains([',', ';']) {
+                    return Err(message(field, key!("error-part-lengths-comma"), &[size]));
+                }
+                let n = crate::output::parse_mm(size).and_then(|n| i64::try_from(n).ok());
+                match n {
+                    Some(n) if n > 0 => out.push(Value::from(n)),
+                    Some(_) => {
+                        return Err(match ew_derive::part_fields::field(field) {
+                            Some(f) => not_above_zero(field, f),
+                            None => message(field, key!("error-part-length"), &[size]),
+                        });
+                    }
+                    None => return Err(message(field, key!("error-part-length"), &[size])),
+                }
+            }
+            return Ok(Value::Array(out));
+        }
         let member = field.rsplit('.').next().unwrap_or(field);
         // The grid's own words, in the window's language.
         let value = self
@@ -1388,7 +1427,7 @@ mod tests {
     use super::*;
 
     /// Every member of a part's schema has its one row in the declaration ([`PART_FIELDS`]), a reference to another
-    /// part one row for its three members, and every row names a member or a named technical value: a member added to
+    /// part one row for its three members, a list of lengths typed as one text one row, and every row names a member or a named technical value: a member added to
     /// the schema fails here until it says where a person enters it and what reads it.
     #[test]
     fn every_member_of_a_part_has_its_row() {
@@ -1411,7 +1450,13 @@ mod tests {
             let parent = f.path.rsplit_once('.').map(|(p, _)| p).filter(|p| part_ref(p));
             let rows = PART_FIELDS
                 .iter()
-                .filter(|r| r.path == f.path || Some(r.path) == parent)
+                .filter(|r| {
+                    let whole = f
+                        .path
+                        .strip_suffix("[]")
+                        .filter(|_| matches!(f.ty.inner(), FieldType::Nm));
+                    r.path == f.path || Some(r.path) == parent || Some(r.path) == whole
+                })
                 .count();
             assert_eq!(rows, 1, "{} has {rows} rows in the declaration", f.path);
         }

@@ -182,9 +182,9 @@ pub use page_item::{
 };
 pub use part_sections::{
     CableCore, CableSection, CoilData, CylinderActing, CylinderData, DoorSpec, DuctSection, EnclosureSection,
-    FerruleSection, FittingData, FittingForm, FluidPortData, FluidSection, FluidTransform, GalleryData,
-    GlandSection, LeadSection, MarkTarget, MarkerSection, PartSections, PlateSection, PortConnection,
-    RailSection, SolenoidPin, TubeData, WireSection,
+    FerruleSection, FittingData, FittingForm, FittingSide, FluidPortData, FluidSection, FluidTransform,
+    GalleryData, GlandSection, LeadSection, MarkTarget, MarkerSection, PartSections, PlateSection,
+    PortConnection, RailSection, SolenoidPin, TubeData, WireSection,
 };
 pub use plc::{
     AddrSpec, Channel, ChannelKind, ChannelSpec, ChannelState, DeviceLink, DeviceLinkKind, Evaluation,

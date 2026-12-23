@@ -360,3 +360,10 @@ change here.
 - api-add: the action `fluid.turn_round` (Turn it round, in the menu of a device with two ports) turns it half round on its place; no line moves.
 - api-add: the commands `fluid.tube.screw_in {lines}` and `rep.turn_round {rep}`.
 - behaviour-change: The starter part EW-GEN-FCV-2 is a one-way flow control that screws into the cylinder; EW-GEN-FCV-1 and the other flow and logic valves say internal thread at both ports.
+- format-variant: part fluid.fitting.connection (`external_thread`, `internal_thread`, `stem`), fluid.fitting.stem_od and fluid.fitting.further_tubes (a union's second tube, a T's second and third); optional, an external thread and one tube where absent. An older project reads unchanged.
+- behaviour-change: A fitting says in Parts whether its thread is external or internal, and which further tubes it takes; a union and a T no longer lack a thread.
+- behaviour-change: Propose fittings… offers a fitting with an internal thread for a gauge or a silencer on a tube, which it listed as not proposed, and a T for each tee whose three tubes it fits.
+- behaviour-change: The Properties of a tee have a row Fitting, where its part is chosen; nothing in the window could set it.
+- behaviour-change: The Fitting cell of a tube's end at a barb reads "barb": no fitting is needed there.
+- behaviour-change: New starter parts: the push-in union EW-GEN-FIT-U-6, the push-in T EW-GEN-FIT-T-6 and the fitting with an internal thread EW-GEN-FIT-I-G18-6.
+- api-add: `fields.set` takes the path `fitting` of a junction, the part of a tee.

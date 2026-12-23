@@ -14,6 +14,7 @@ ports-next = ports { $p0 } of { $p1 }
 ports-next-one = port { $p0 } of { $p1 }
 ports-and = {" and "}
 error-part-length = “{ $p0 }” is not a length: give millimetres, as 45 or 22.5.
+error-part-lengths-comma = “{ $p0 }” can be read as one size or as two: put a space between two sizes, and a point in a size such as 6.35.
 error-part-above-zero = For { $p0 }, give a length larger than 0 mm, such as 32.
 error-part-hole-incomplete = Hole { $p0 } needs { $p1 }.
 part-hole-cell-x = its X

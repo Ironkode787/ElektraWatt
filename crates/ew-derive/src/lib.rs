@@ -214,7 +214,8 @@ pub use fluid::{
     valve_count, valve_functions, valve_positions,
 };
 pub use fluid_fittings::{
-    FittingFrom, ListedEnd, NotProposed, OpenEnd, fits, fitting_order, port_data, tube_end_line, tube_ends,
+    FittingFrom, ListedEnd, NotProposed, OpenEnd, OpenTee, fits, fits_tee, fitting_order, open_tees,
+    port_data, tube_end_line, tube_ends,
 };
 pub use fluid_media::{
     Effective, MediumKey, MediumOrigin, MediumTransform, MediumZones, Overruled, TubePropsOf, TubeSource,

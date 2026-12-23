@@ -759,6 +759,7 @@ refusal-join-level-cp = level { $p1 } of { $p0 } has no connection point for con
 # fields.set.
 refusal-fields-ip-star = { $p0 }: { $p1 }
 refusal-fields-not-fluid-line = { $p0 } is not a tube
+refusal-fields-not-tee = Wires meet at this junction: only a tee of tubes has a fitting.
 refusal-fields-counter-used = counter { $p0 } with letter { $p1 } is already used on { $p2 } by another device; use { $p3 }, the next free counter
 refusal-fields-revision-party = “{ $p0 }” of a revision is not set here: set by Check ▸ Revision ▸ Set author or by approval (four eyes need one confirmed path per role)
 refusal-fields-link-kind-unknown = { $p0 } is not a device link kind; give drives or linkage

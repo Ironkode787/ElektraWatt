@@ -15,6 +15,7 @@ ports-next = poorten { $p0 } van { $p1 }
 ports-next-one = poort { $p0 } van { $p1 }
 ports-and = {" en "}
 error-part-length = “{ $p0 }” is geen lengte: geef millimeters, zoals 45 of 22,5.
+error-part-lengths-comma = “{ $p0 }” is als één maat of als twee te lezen: zet een spatie tussen twee maten en een punt in een maat zoals 6.35.
 error-part-above-zero = Geef bij { $p0 } een lengte groter dan 0 mm, zoals 32.
 error-part-hole-incomplete = Gat { $p0 } heeft { $p1 } nodig.
 part-hole-cell-x = zijn X

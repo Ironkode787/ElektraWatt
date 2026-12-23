@@ -13,10 +13,10 @@ use common::{Fx, LIBRARY, id, uid};
 use ew_derive::{
     CpRef, DevicePartLines, Effective, FittingFrom, FluidNets, FluidTubes, Galleries, LineSource, MediumKey,
     MediumOrigin, MediumZones, NotProposed, Q, TubeLength, TubePropsOf, TubeRows, TubeSource, cp_label, fits,
-    fitting_order, node_net, reached_device, tube_ends,
+    fits_tee, fitting_order, node_net, reached_device, tube_ends,
 };
 use ew_model::EndpointKey;
-use ew_schema::{FittingData, FluidPortRole, Part};
+use ew_schema::{FittingData, FittingSide, FluidPortRole, Part};
 use ew_units::{Dec3, Nm};
 use serde_json::{Value, json};
 
@@ -838,9 +838,23 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
     let (open, listed) = tube_ends(&q, &[]);
     let open: Vec<_> = open
         .iter()
-        .map(|e| (e.line, e.at_a, e.port.clone(), e.thread.as_str(), e.od))
+        .map(|e| {
+            (
+                (e.line, e.at_a),
+                e.port.clone(),
+                (e.thread.as_str(), e.external),
+                e.od,
+            )
+        })
         .collect();
-    assert_eq!(open, [(id(0xc00), false, label(C1, 0), "G1/8", Nm(6_000_000))]);
+    // The silencer on a tube has an external thread, which takes a fitting with an internal one (§2.8 rule 21).
+    assert_eq!(
+        open,
+        [
+            ((id(0xc00), false), label(C1, 0), ("G1/8", false), Nm(6_000_000)),
+            ((id(0xc05), false), label(SILENCER, 0), ("G1/8", true), Nm(6_000_000)),
+        ]
+    );
     let mut listed: Vec<_> = listed.into_iter().map(|l| (l.port, l.why)).collect();
     listed.sort();
     let mut want = vec![
@@ -849,7 +863,6 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
         (label(C2, 0), NotProposed::NoThread),
         (label(C3, 0), NotProposed::NoTubeSize),
         (label(V, 2), NotProposed::NoPart),
-        (label(SILENCER, 0), NotProposed::ScrewsIn),
     ];
     want.sort();
     assert_eq!(listed, want);
@@ -874,9 +887,21 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
         }
         serde_json::from_value(v).expect("fitting data")
     };
-    assert!(fits(&data("g1/8", 6_000_000, None), "G1/8", Nm(6_000_000)));
-    assert!(!fits(&data("G1/8", 8_000_000, None), "G1/8", Nm(6_000_000)));
-    assert!(!fits(&data("M5", 6_000_000, None), "G1/8", Nm(6_000_000)));
+    assert!(fits(&data("g1/8", 6_000_000, None), "G1/8", false, Nm(6_000_000)));
+    assert!(!fits(&data("G1/8", 8_000_000, None), "G1/8", false, Nm(6_000_000)));
+    assert!(!fits(&data("M5", 6_000_000, None), "G1/8", false, Nm(6_000_000)));
+    // The thread's side is the counterpart of the port's; one for several tubes, or with a stem, is for no such end.
+    let mut inner = data("G1/8", 6_000_000, None);
+    inner.connection = Some(FittingSide::InternalThread);
+    assert!(fits(&inner, "G1/8", true, Nm(6_000_000)) && !fits(&inner, "G1/8", false, Nm(6_000_000)));
+    assert!(!fits(&data("G1/8", 6_000_000, None), "G1/8", true, Nm(6_000_000)));
+    let mut tee = data("G1/8", 6_000_000, None);
+    tee.further_tubes = vec![Nm(8_000_000), Nm(6_000_000)];
+    assert!(!fits(&tee, "G1/8", false, Nm(6_000_000)));
+    let sizes = |of: [i64; 3]| of.map(|n| Nm(n * 1_000_000));
+    assert!(fits_tee(&tee, &sizes([6, 6, 8])));
+    assert!(!fits_tee(&tee, &sizes([6, 6, 6])) && !fits_tee(&tee, &sizes([6, 6, 8])[..2]));
+
     let straight = data("G1/8", 6_000_000, Some("straight"));
     let unsaid = data("G1/8", 6_000_000, None);
     let elbow = data("G1/8", 6_000_000, Some("elbow"));

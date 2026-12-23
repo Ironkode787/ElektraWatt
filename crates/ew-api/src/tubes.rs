@@ -70,10 +70,12 @@ pub struct FittingOffer {
     pub number: String,
     /// Whether it is an elbow (`form: elbow`), else straight.
     pub elbow: bool,
-    /// The thread it screws into (`G1/8`).
+    /// The thread it screws into, or takes (`G1/8`); empty for one without a thread.
     pub thread: String,
-    /// The outer diameter of the tube it takes, nm.
-    pub od: i64,
+    /// Whether that thread is internal, for an end that screws in itself.
+    pub internal: bool,
+    /// The outer diameters of the tubes it takes, nm, its own first.
+    pub ods: Vec<i64>,
     /// Where it comes from: the project, My parts or an installed library.
     pub from: FittingFrom,
     /// The name of the library it comes from ("My parts", "Generic"); `None` for a part the project holds.
@@ -90,11 +92,25 @@ pub struct FittingOffer {
 pub struct FittingGroup {
     /// The ports' thread as the first port's data writes it (`G1/8`).
     pub thread: String,
+    /// Whether that thread is external: the ends screw in themselves, and their fitting has the internal one.
+    pub external: bool,
     /// The tubes' outer diameter, nm.
     pub od: i64,
     /// The ends: the line and whether its end a (`fitting_a`), else its end b.
     pub ends: Vec<(Uuid, bool)>,
     /// The fitting parts that fit, in the order of doc 11 §5.4; empty where none does ("make one in Parts").
+    pub offers: Vec<FittingOffer>,
+}
+
+/// The tees of one set of tube sizes in Propose fittings…' preview (doc 11 §2.8 rule 21), with the parts that take these
+/// tubes, the winner first.
+#[derive(Clone, PartialEq, Debug)]
+pub struct TeeGroup {
+    /// The outer diameters of the tubes, nm, the smallest first.
+    pub ods: Vec<i64>,
+    /// The tees.
+    pub tees: Vec<Uuid>,
+    /// The parts that fit; empty where none does.
     pub offers: Vec<FittingOffer>,
 }
 
@@ -116,6 +132,10 @@ pub struct PlugGroup {
 pub struct FittingProposal {
     /// The groups.
     pub groups: Vec<FittingGroup>,
+    /// The groups of tees without a part, after those of the ends.
+    pub tees: Vec<TeeGroup>,
+    /// The tubes without a size at a tee without a part, by their names: that tee is in no group.
+    pub unsized_tubes: Vec<crate::Text>,
     /// The groups of closed ports, threads before push-in ports; empty for a proposal of some tubes.
     pub plugs: Vec<PlugGroup>,
     /// The closed ports without a part whose own part names no size for them, as `DT:port`.
@@ -125,14 +145,19 @@ pub struct FittingProposal {
 }
 
 impl FittingProposal {
-    /// The one command of Apply: on every end of each group, then on every port of each group of closed ports, the part
+    /// How many groups get a fitting, the ends' and the tees': where the closed ports' groups begin.
+    fn fitted(&self) -> usize {
+        self.groups.len() + self.tees.len()
+    }
+
+    /// The one command of Apply: on every end of each group, on every tee, then on every port of each group of closed ports, the part
     /// `chosen` names for it (an index into its offers; `None` for a group left without), with the library documents
     /// they bring: a `fields.set_many`, with plugs in a `check.fix_all` that holds their `fluid.port.close` too; `None`
     /// when it sets nothing.
     pub fn command(&self, chosen: &[Option<usize>]) -> Option<AnyCommand> {
         let fittings = self.set_fittings(chosen);
         let mut fixes: Vec<FixCommand> = Vec::new();
-        for (group, choice) in self.plugs.iter().zip(chosen.iter().skip(self.groups.len())) {
+        for (group, choice) in self.plugs.iter().zip(chosen.iter().skip(self.fitted())) {
             let Some(offer) = choice.and_then(|i| group.offers.get(i)) else {
                 continue;
             };
@@ -160,15 +185,30 @@ impl FittingProposal {
         let mut edits = Vec::new();
         let mut copies = Vec::new();
         let mut seen = BTreeSet::new();
-        for (group, choice) in self.groups.iter().zip(chosen) {
-            let Some(offer) = choice.and_then(|i| group.offers.get(i)) else {
+        // Each group's parts and where they go: the line or tee and its member.
+        let ends = (self.groups.iter()).map(|g| {
+            let at = (g.ends.iter()).map(|(line, at_a)| {
+                (
+                    KindName::Connection,
+                    *line,
+                    if *at_a { "fitting_a" } else { "fitting_b" },
+                )
+            });
+            (&g.offers, at.collect::<Vec<_>>())
+        });
+        let tees = (self.tees.iter()).map(|g| {
+            let at = g.tees.iter().map(|t| (KindName::Junction, *t, "fitting"));
+            (&g.offers, at.collect::<Vec<_>>())
+        });
+        for ((offers, places), choice) in ends.chain(tees).zip(chosen) {
+            let Some(offer) = choice.and_then(|i| offers.get(i)) else {
                 continue;
             };
-            for (line, at_a) in &group.ends {
+            for (kind, record, path) in places {
                 edits.push(SetFields {
-                    kind: KindName::Connection,
-                    targets: vec![Id::from_uuid(*line)],
-                    path: if *at_a { "fitting_a" } else { "fitting_b" }.to_owned(),
+                    kind,
+                    targets: vec![Id::from_uuid(record)],
+                    path: path.to_owned(),
                     value: json!({ "copy": offer.part.to_string() }),
                     copies: Vec::new(),
                 });
@@ -183,13 +223,14 @@ impl FittingProposal {
         (!edits.is_empty()).then_some(SetManyFields { edits, copies })
     }
 
-    /// The ends Apply sets with `chosen`: those of the groups a fitting is chosen for.
+    /// The fittings Apply sets with `chosen`: one at each end and each tee of the groups a part is chosen for.
     pub fn ends_set(&self, chosen: &[Option<usize>]) -> usize {
-        self.groups
-            .iter()
+        let ends = self.groups.iter().map(|g| (g.offers.len(), g.ends.len()));
+        let tees = self.tees.iter().map(|g| (g.offers.len(), g.tees.len()));
+        ends.chain(tees)
             .zip(chosen)
-            .filter(|(g, c)| c.is_some_and(|i| i < g.offers.len()))
-            .map(|(g, _)| g.ends.len())
+            .filter(|((offers, _), c)| c.is_some_and(|i| i < *offers))
+            .map(|((_, n), _)| n)
             .sum()
     }
 
@@ -197,7 +238,7 @@ impl FittingProposal {
     pub fn plugs_set(&self, chosen: &[Option<usize>]) -> usize {
         self.plugs
             .iter()
-            .zip(chosen.iter().skip(self.groups.len()))
+            .zip(chosen.iter().skip(self.fitted()))
             .filter(|(g, c)| c.is_some_and(|i| i < g.offers.len()))
             .map(|(g, _)| g.ports.len())
             .sum()
@@ -310,7 +351,8 @@ impl Session {
                         .as_ref()
                         .map(|t| t.as_str().to_owned())
                         .unwrap_or_default(),
-                    od: f.tube_od.map_or(0, |n| n.0),
+                    internal: f.connection == Some(ew_schema::FittingSide::InternalThread),
+                    ods: (f.tube_od.iter()).chain(&f.further_tubes).map(|n| n.0).collect(),
                     from,
                     library: (!held).then(|| self.library_words(o.library)).flatten(),
                     copies: o.copies,
@@ -320,10 +362,11 @@ impl Session {
             .collect()
     }
 
-    /// The fitting parts that fit an end of `thread` and the tube size `od` (nm), in the order of doc 11 §5.4 (straight
-    /// before elbow, the project's before My parts' before a library's, then the part number).
-    pub fn fitting_offers(&self, thread: &str, od: i64) -> Vec<FittingOffer> {
-        fitting_offers_of(&self.fitting_parts(), thread, od)
+    /// The fitting parts that fit an end of `thread`, an `external` one or an internal, and the tube size `od` (nm), in
+    /// the order of doc 11 §5.4 (straight before elbow, the project's before My parts' before a library's, then the part
+    /// number).
+    pub fn fitting_offers(&self, thread: &str, external: bool, od: i64) -> Vec<FittingOffer> {
+        in_order(&self.fitting_parts(), |f| fits(f, thread, external, Nm(od)))
     }
 
     /// The fitting parts that fit the end `end` (0 the From end, 1 the To end) of tube `tube`, as the tube table's
@@ -337,9 +380,8 @@ impl Session {
         let Some(e) = [&row.from, &row.to].get(end).copied() else {
             return Vec::new();
         };
-        let thread = e.what.thread.as_ref().filter(|_| !e.what.goes_in());
-        match (thread, row.props.od.as_ref()) {
-            (Some(thread), Some(od)) => self.fitting_offers(thread.as_str(), od.value.0),
+        match (&e.what.thread, row.props.od.as_ref()) {
+            (Some(thread), Some(od)) => self.fitting_offers(thread.as_str(), e.what.goes_in(), od.value.0),
             _ => Vec::new(),
         }
     }
@@ -397,20 +439,38 @@ impl Session {
         let mut groups: Vec<FittingGroup> = Vec::new();
         for end in open {
             let at = (end.line.as_uuid(), end.at_a);
-            match groups
-                .iter_mut()
-                .find(|g| g.od == end.od.0 && g.thread.eq_ignore_ascii_case(&end.thread))
-            {
+            match groups.iter_mut().find(|g| {
+                (g.od, g.external) == (end.od.0, end.external) && g.thread.eq_ignore_ascii_case(&end.thread)
+            }) {
                 Some(g) => g.ends.push(at),
                 None => groups.push(FittingGroup {
-                    offers: fitting_offers_of(&parts, &end.thread, end.od.0),
+                    offers: in_order(&parts, |f| fits(f, &end.thread, end.external, end.od)),
                     thread: end.thread,
+                    external: end.external,
                     od: end.od.0,
                     ends: vec![at],
                 }),
             }
         }
-        groups.sort_by(|a, b| a.od.cmp(&b.od).then_with(|| natural_cmp(&a.thread, &b.thread)));
+        groups.sort_by(|a, b| {
+            (a.od.cmp(&b.od))
+                .then_with(|| natural_cmp(&a.thread, &b.thread))
+                .then(a.external.cmp(&b.external))
+        });
+        let mut tees: Vec<TeeGroup> = Vec::new();
+        let (open_tees, unsized_tubes) = ew_derive::open_tees(&q, &tubes);
+        for tee in open_tees {
+            let ods: Vec<i64> = tee.ods.iter().map(|n| n.0).collect();
+            match tees.iter_mut().find(|g| g.ods == ods) {
+                Some(g) => g.tees.push(tee.junction.as_uuid()),
+                None => tees.push(TeeGroup {
+                    offers: in_order(&parts, |f| ew_derive::fits_tee(f, &tee.ods)),
+                    tees: vec![tee.junction.as_uuid()],
+                    ods,
+                }),
+            }
+        }
+        tees.sort_by(|a, b| a.ods.cmp(&b.ods));
         let (mut plugs, mut unsized_plugs): (Vec<PlugGroup>, Vec<String>) = (Vec::new(), Vec::new());
         if tubes.is_empty() {
             let bare = (ew_derive::all_closed_ports(&q).into_iter())
@@ -435,6 +495,8 @@ impl Session {
         }
         FittingProposal {
             groups,
+            tees,
+            unsized_tubes: unsized_tubes.into_iter().map(crate::Text::bare).collect(),
             plugs,
             unsized_plugs,
             listed: listed.into_iter().map(|l| (l.port, l.why)).collect(),
@@ -442,13 +504,9 @@ impl Session {
     }
 }
 
-/// The parts of `parts` that fit an end of `thread` and `od`, in the order of doc 11 §5.4.
-fn fitting_offers_of(parts: &[FittingOffer], thread: &str, od: i64) -> Vec<FittingOffer> {
-    let mut out: Vec<FittingOffer> = parts
-        .iter()
-        .filter(|o| fits(&o.data, thread, Nm(od)))
-        .cloned()
-        .collect();
+/// The parts of `parts` whose data `fit`, in the order of doc 11 §5.4.
+fn in_order(parts: &[FittingOffer], fit: impl Fn(&ew_schema::FittingData) -> bool) -> Vec<FittingOffer> {
+    let mut out: Vec<FittingOffer> = parts.iter().filter(|o| fit(&o.data)).cloned().collect();
     out.sort_by_cached_key(|o| fitting_order(&o.data, o.from, &o.number));
     out
 }

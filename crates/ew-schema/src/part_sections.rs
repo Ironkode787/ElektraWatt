@@ -372,9 +372,37 @@ pub struct FittingData {
     /// Its form; absent: straight (doc 11 §2.4 rule 8).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub form: Option<FittingForm>,
+    /// What goes to the port (doc 11 §2.8 rule 21); absent: an external thread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection: Option<FittingSide>,
+    /// The diameter of its stem.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<NmS>")]
+    pub stem_od: Option<Nm>,
+    /// The outer diameters of the further tubes it takes: one for a union, two for a T.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(with = "Vec<NmS>")]
+    pub further_tubes: Vec<Nm>,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
+}
+
+/// The side of a fitting that goes to the port (doc 11 §2.8 rule 21), the counterpart of what the port is.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[serde(remote = "Self")]
+#[schemars(rename = "FittingSide")]
+pub enum FittingSide {
+    /// An external thread, for a port with an internal one.
+    ExternalThread,
+    /// An internal thread, for a gauge or a silencer on a tube.
+    InternalThread,
+    /// A stem, for a push-in port.
+    Stem,
+    /// A value of a newer format, kept verbatim.
+    #[serde(skip)]
+    Unknown(Value),
 }
 
 /// The form of a fitting part (doc 11 §2.6): a proposal takes a straight one before an elbow.
@@ -671,5 +699,6 @@ open_enum!(
     MarkTarget,
     CylinderActing,
     FittingForm,
+    FittingSide,
     PortConnection
 );

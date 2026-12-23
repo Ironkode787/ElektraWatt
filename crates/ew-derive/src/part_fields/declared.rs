@@ -108,6 +108,16 @@ const ORDER_STEP: &[Reader] = &[r(Ft::PartsList, Printed, key!("part-says-order-
 // A fitting's thread and tube size: the check of a tube's end against its fitting compares them, and Propose fittings…
 // offers the fittings that name both (doc 11 §2.4 rule 8).
 const FITTING: &[Reader] = &[r(Ft::TubeFit, Skipped, key!("part-says-fitting"))];
+/// Its thread: not a union's or a T's, which has none (doc 11 §2.8 rule 21).
+const FITTING_THREAD: &[Reader] = &[r_on(
+    Ft::TubeFit,
+    Skipped,
+    key!("part-says-fitting"),
+    Has::ThreadedFitting,
+)];
+// Absent: an external thread and one tube, never a lack.
+const FITTING_SIDE: &[Reader] = &[r(Ft::TubeFit, Printed, key!("part-says-fitting-side"))];
+const FITTING_FURTHER: &[Reader] = &[r(Ft::TubeFit, Printed, key!("part-says-fitting-further"))];
 // Absent: straight, never a lack.
 const FITTING_FORM: &[Reader] = &[r(Ft::TubeFit, Printed, key!("part-says-fitting-form"))];
 // A cylinder's sizes: air consumption and force pass a cylinder by without them (doc 11 §5.7 rules 3 and 13); the rod
@@ -1146,12 +1156,27 @@ pub static PART_FIELDS: &[PartField] = &[
         FLUID,
     ),
     f(
+        "sections.fluid.fitting.connection",
+        key!("part-field-fluid-fitting-side"),
+        G::Valve,
+        FITTING_KIND,
+        Field,
+        FITTING_SIDE,
+    ),
+    f(
         "sections.fluid.fitting.port_thread",
         key!("part-field-fluid-fitting-thread"),
         G::Valve,
         FITTING_KIND,
         Field,
-        FITTING,
+        FITTING_THREAD,
+    ),
+    size(
+        "sections.fluid.fitting.stem_od",
+        key!("part-field-fluid-fitting-stem"),
+        G::Valve,
+        Has::StemFitting,
+        FITTING_SIDE,
     ),
     size(
         "sections.fluid.fitting.tube_od",
@@ -1160,6 +1185,14 @@ pub static PART_FIELDS: &[PartField] = &[
         FITTING_KIND,
         FITTING,
     ),
+    size(
+        "sections.fluid.fitting.further_tubes",
+        key!("part-field-fluid-fitting-further"),
+        G::Valve,
+        FITTING_KIND,
+        FITTING_FURTHER,
+    )
+    .unit("mm"),
     f(
         "sections.fluid.fitting.form",
         key!("part-field-fluid-fitting-form"),

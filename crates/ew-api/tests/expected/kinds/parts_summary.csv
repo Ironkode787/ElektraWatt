@@ -44,8 +44,9 @@ data,42,8,pc,Generic,EW-GEN-EB-1,End bracket for TS 35,"-X1011, -X1021, -X1031, 
 data,43,4,pc,Generic,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,"-X1011, -X1021, -X1031, -X1041",101–104,,,,"with EW-GEN-TRM-1 and EW-GEN-TRM-2, per strip: 4 strips"
 data,44,4,pc,Generic,EW-GEN-FIT-6,Push-in fitting G1/8 for tube 6 mm,"-201M1, -201M2",201,,,,2 tags
 data,45,4,pc,Generic,EW-GEN-FIT-G14-6,Push-in fitting G1/4 for tube 6 mm,"-201K1, -201X1",201,,,,2 tags
-data,46,1,pc,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",-104W1,905,,,,1 cable that leaves +CAB
-data,47,2,pc,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide","-101W1, -103W1",905,,,,2 cables that leave +CAB
-data,48,1,pc,Generic,EW-GEN-LKN-M16,"Locknut M16, polyamide",-104W1,905,,,,"with EW-GEN-GLD-M16, per piece: 1"
-data,49,2,pc,Generic,EW-GEN-LKN-M20,"Locknut M20, polyamide","-101W1, -103W1",905,,,,"with EW-GEN-GLD-M20, per piece: 2"
-data,50,2,pc,Generic,EW-GEN-PLG-1,"PROFIBUS plug, switchable termination","-104A1, -201K1","104, 201",,,,2 ends of the bus cable -105W1
+data,46,2,pc,Generic,EW-GEN-FIT-I-G18-6,Push-in fitting internal G1/8 for tube 6 mm,"-201X2, -201X3",201,,,,2 tags
+data,47,1,pc,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",-104W1,905,,,,1 cable that leaves +CAB
+data,48,2,pc,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide","-101W1, -103W1",905,,,,2 cables that leave +CAB
+data,49,1,pc,Generic,EW-GEN-LKN-M16,"Locknut M16, polyamide",-104W1,905,,,,"with EW-GEN-GLD-M16, per piece: 1"
+data,50,2,pc,Generic,EW-GEN-LKN-M20,"Locknut M20, polyamide","-101W1, -103W1",905,,,,"with EW-GEN-GLD-M20, per piece: 2"
+data,51,2,pc,Generic,EW-GEN-PLG-1,"PROFIBUS plug, switchable termination","-104A1, -201K1","104, 201",,,,2 ends of the bus cable -105W1

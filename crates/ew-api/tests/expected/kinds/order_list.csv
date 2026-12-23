@@ -47,38 +47,39 @@ data,37,0.47,m,,Generic,EW-GEN-COV-40,"Duct cover, 40 mm wide","with EW-GEN-DUCT
 data,38,4,pc,,Generic,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,"with EW-GEN-TRM-1 and EW-GEN-TRM-2, per strip: 4 strips",Accessories,,,"-X1011, -X1021, -X1031, -X1041",101–104
 data,39,4,pc,,Generic,EW-GEN-FIT-6,Push-in fitting G1/8 for tube 6 mm,2 tags,Accessories,,,"-201M1, -201M2",201
 data,40,4,pc,,Generic,EW-GEN-FIT-G14-6,Push-in fitting G1/4 for tube 6 mm,2 tags,Accessories,,,"-201K1, -201X1",201
-data,41,1,pc,,Generic,EW-GEN-LKN-M16,"Locknut M16, polyamide","with EW-GEN-GLD-M16, per piece: 1",Accessories,,,-104W1,905
-data,42,2,pc,,Generic,EW-GEN-LKN-M20,"Locknut M20, polyamide","with EW-GEN-GLD-M20, per piece: 2",Accessories,,,"-101W1, -103W1",905
-data,43,2,pc,,Generic,EW-GEN-PLG-1,"PROFIBUS plug, switchable termination",2 ends of the bus cable -105W1,Accessories,,,"-104A1, -201K1","104, 201"
+data,41,2,pc,,Generic,EW-GEN-FIT-I-G18-6,Push-in fitting internal G1/8 for tube 6 mm,2 tags,Accessories,,,"-201X2, -201X3",201
+data,42,1,pc,,Generic,EW-GEN-LKN-M16,"Locknut M16, polyamide","with EW-GEN-GLD-M16, per piece: 1",Accessories,,,-104W1,905
+data,43,2,pc,,Generic,EW-GEN-LKN-M20,"Locknut M20, polyamide","with EW-GEN-GLD-M20, per piece: 2",Accessories,,,"-101W1, -103W1",905
+data,44,2,pc,,Generic,EW-GEN-PLG-1,"PROFIBUS plug, switchable termination",2 ends of the bus cable -105W1,Accessories,,,"-104A1, -201K1","104, 201"
 heading,Cables,,,,,,,,,,,,
-data,44,0.8,m,,Generic,EW-GEN-CBL-2,"PROFIBUS cable, 2 cores green and red, shielded",length of -105W1,Cables,,,-105W1,105
-data,45,6,m,,Generic,EW-GEN-CBL-6,"Cable 4G0.75 mm², cores brown, black, grey and green-yellow",length of -104W1,Cables,,,-104W1,104
-data,46,10,m,,Generic,EW-GEN-CBL-17,"Cable 5G2.5 mm², cores brown, black, grey, blue and green-yellow",length of -101W1,Cables,,,-101W1,101
-data,47,5,m,,Generic,EW-GEN-CBL-25,"Cable 4G2.5 mm², cores brown, black, grey and green-yellow, shielded",length of -103W1,Cables,,,-103W1,103
+data,45,0.8,m,,Generic,EW-GEN-CBL-2,"PROFIBUS cable, 2 cores green and red, shielded",length of -105W1,Cables,,,-105W1,105
+data,46,6,m,,Generic,EW-GEN-CBL-6,"Cable 4G0.75 mm², cores brown, black, grey and green-yellow",length of -104W1,Cables,,,-104W1,104
+data,47,10,m,,Generic,EW-GEN-CBL-17,"Cable 5G2.5 mm², cores brown, black, grey, blue and green-yellow",length of -101W1,Cables,,,-101W1,101
+data,48,5,m,,Generic,EW-GEN-CBL-25,"Cable 4G2.5 mm², cores brown, black, grey and green-yellow, shielded",length of -103W1,Cables,,,-103W1,103
 heading,End brackets,,,,,,,,,,,,
-data,48,8,pc,,Generic,EW-GEN-EB-1,End bracket for TS 35,"with EW-GEN-TRM-1, per rail group: 4 strips + 4 groups",End brackets,,,"-X1011, -X1021, -X1031, -X1041",902
+data,49,8,pc,,Generic,EW-GEN-EB-1,End bracket for TS 35,"with EW-GEN-TRM-1, per rail group: 4 strips + 4 groups",End brackets,,,"-X1011, -X1021, -X1031, -X1041",902
 heading,Glands,,,,,,,,,,,,
-data,49,1,pc,,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",1 cable that leaves +CAB,Glands,,,-104W1,905
-data,50,2,pc,,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide",2 cables that leave +CAB,Glands,,,"-101W1, -103W1",905
+data,50,1,pc,,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",1 cable that leaves +CAB,Glands,,,-104W1,905
+data,51,2,pc,,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide",2 cables that leave +CAB,Glands,,,"-101W1, -103W1",905
 heading,Wire,,,,,,,,,,,,
-data,51,2.6,m,,Generic,EW-GEN-WIRE-0.75-BK,"Single-core wire 0.75 mm², fine-stranded, black","2 wires, lengths summed",Wire,,,,
-data,52,4.815,m,,Generic,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue","11 wires, lengths summed",Wire,,,,
-data,53,7.11,m,,Generic,EW-GEN-WIRE-0.75-WH,"Single-core wire 0.75 mm², fine-stranded, white","12 wires, lengths summed",Wire,,,,
-data,54,5.775,m,,Generic,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black","14 wires, lengths summed",Wire,,,,
-data,55,0.77,m,,Generic,EW-GEN-WIRE-2.5-BU,"Single-core wire 2.5 mm², fine-stranded, blue","2 wires, lengths summed",Wire,,,,
-data,56,5.485,m,,Generic,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue","7 wires, lengths summed",Wire,,,,
-data,57,4.52,m,,Generic,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow","6 wires, lengths summed",Wire,,,,
+data,52,2.6,m,,Generic,EW-GEN-WIRE-0.75-BK,"Single-core wire 0.75 mm², fine-stranded, black","2 wires, lengths summed",Wire,,,,
+data,53,4.815,m,,Generic,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue","11 wires, lengths summed",Wire,,,,
+data,54,7.11,m,,Generic,EW-GEN-WIRE-0.75-WH,"Single-core wire 0.75 mm², fine-stranded, white","12 wires, lengths summed",Wire,,,,
+data,55,5.775,m,,Generic,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black","14 wires, lengths summed",Wire,,,,
+data,56,0.77,m,,Generic,EW-GEN-WIRE-2.5-BU,"Single-core wire 2.5 mm², fine-stranded, blue","2 wires, lengths summed",Wire,,,,
+data,57,5.485,m,,Generic,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue","7 wires, lengths summed",Wire,,,,
+data,58,4.52,m,,Generic,EW-GEN-WIRE-2.5-GNYE,"Single-core wire 2.5 mm², fine-stranded, green-yellow","6 wires, lengths summed",Wire,,,,
 heading,Ferrules and lugs,,,,,,,,,,,,
-data,58,6,pc,,Generic,EW-GEN-FER-0.25,"Ferrule 0.25 mm², insulated",6 wire ends,Ferrules and lugs,,,,
-data,59,24,pc,,Generic,EW-GEN-FER-0.75,"Ferrule 0.75 mm², insulated",24 wire ends,Ferrules and lugs,,,,
-data,60,50,pc,,Generic,EW-GEN-FER-2.5,"Ferrule 2.5 mm², insulated",50 wire ends,Ferrules and lugs,,,,
-data,61,14,pc,,Generic,EW-GEN-FER-2X0.75,"Twin ferrule 2 × 0.75 mm², insulated",14 clamps that take two wires,Ferrules and lugs,,,,
-data,62,6,pc,,Generic,EW-GEN-FER-2X2.5,"Twin ferrule 2 × 2.5 mm², insulated",6 clamps that take two wires,Ferrules and lugs,,,,
-data,63,5,pc,,Generic,EW-GEN-LUG-2.5-M6,"Ring lug 1.5 to 2.5 mm², M6, insulated",5 wire ends on a stud,Ferrules and lugs,,,,
+data,59,6,pc,,Generic,EW-GEN-FER-0.25,"Ferrule 0.25 mm², insulated",6 wire ends,Ferrules and lugs,,,,
+data,60,24,pc,,Generic,EW-GEN-FER-0.75,"Ferrule 0.75 mm², insulated",24 wire ends,Ferrules and lugs,,,,
+data,61,50,pc,,Generic,EW-GEN-FER-2.5,"Ferrule 2.5 mm², insulated",50 wire ends,Ferrules and lugs,,,,
+data,62,14,pc,,Generic,EW-GEN-FER-2X0.75,"Twin ferrule 2 × 0.75 mm², insulated",14 clamps that take two wires,Ferrules and lugs,,,,
+data,63,6,pc,,Generic,EW-GEN-FER-2X2.5,"Twin ferrule 2 × 2.5 mm², insulated",6 clamps that take two wires,Ferrules and lugs,,,,
+data,64,5,pc,,Generic,EW-GEN-LUG-2.5-M6,"Ring lug 1.5 to 2.5 mm², M6, insulated",5 wire ends on a stud,Ferrules and lugs,,,,
 heading,Markers,,,,,,,,,,,,
-data,64,102,pc,,Generic,EW-GEN-MRK-1,"Wire marker, 2 lines of 12 characters",Wire markers 102,Markers,,,,
-data,65,26,pc,,Generic,EW-GEN-MRK-2,Terminal marker for 5.2 mm terminals,Terminal markers 26,Markers,,,,
-data,66,4,pc,,Generic,EW-GEN-MRK-6,"Strip marker, 1 line of 12 characters",Strip markers 4,Markers,,,,
-data,67,12,pc,,Generic,EW-GEN-MRK-4,"Cable marker, 1 line of 12 characters",Cable markers 12,Markers,,,,
-data,68,37,pc,,Generic,EW-GEN-MRK-3,"Device label, 1 line of 12 characters",Device labels 37,Markers,,,,
-data,69,22,pc,,Generic,EW-GEN-MRK-5,"Tube marker, 1 line of 12 characters",Tube markers 22,Markers,,,,
+data,65,102,pc,,Generic,EW-GEN-MRK-1,"Wire marker, 2 lines of 12 characters",Wire markers 102,Markers,,,,
+data,66,26,pc,,Generic,EW-GEN-MRK-2,Terminal marker for 5.2 mm terminals,Terminal markers 26,Markers,,,,
+data,67,4,pc,,Generic,EW-GEN-MRK-6,"Strip marker, 1 line of 12 characters",Strip markers 4,Markers,,,,
+data,68,12,pc,,Generic,EW-GEN-MRK-4,"Cable marker, 1 line of 12 characters",Cable markers 12,Markers,,,,
+data,69,37,pc,,Generic,EW-GEN-MRK-3,"Device label, 1 line of 12 characters",Device labels 37,Markers,,,,
+data,70,22,pc,,Generic,EW-GEN-MRK-5,"Tube marker, 1 line of 12 characters",Tube markers 22,Markers,,,,

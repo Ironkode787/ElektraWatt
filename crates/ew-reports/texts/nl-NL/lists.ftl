@@ -414,6 +414,7 @@ cell-valve-not-fitted = ventiel, niet geplaatst
 cell-blanking-plate = blindplaat
 cell-empty = leeg
 cell-push-in-port = steekaansluiting
+cell-barb = slangpilaar
 
 ## A finding's severity, a frozen value against its rule, an order code
 

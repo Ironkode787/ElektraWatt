@@ -256,7 +256,9 @@ A gauge, a pressure switch or a part of any other kind says it the same way.
    the tube itself reads "push-in port": it needs none.
 4. **Propose fittings…** in the table's tool line puts a fitting on every open end of the marked tubes, or of every
    tube when fewer than two are marked, and then also a plug in every closed port without one. Its preview says how many ends get
-   which fitting; change a group's fitting there, and **Apply** sets them all in one step.
+   which fitting; change a group's fitting there, and **Apply** sets them all in one step. A gauge or a silencer on a
+   tube gets a fitting with an internal thread, and a tee the T for its three tubes; the tee's Properties show it under
+   **Fitting**.
 5. What stands in a port itself is no tube: a silencer in the exhaust port of a valve terminal, or a flow control whose
    part says **External thread** at the port that goes into the cylinder. The page draws its line short and thick and
    Properties calls it **Screwed in**. Type a tube part or a length on it to make it a tube; **Screw it in** in the menu

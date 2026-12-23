@@ -134,7 +134,7 @@ features of Ready for (§5.7):
 | Solenoids / Spoelen, not typed (rule 4) | `fluid.solenoids` | a part with solenoids | the coil functions (N-FL-1), Coil check |
 | The table **Ports** (§5.14.1) | `fluid.ports[]` | a drawn kind with a pneumatic port: Valve, Valve for a terminal, Valve terminal, Cylinder, Gripper or drive, a Sensor with a port (a pressure switch), Air preparation, Flow or check valve, Other | Pneumatics (the pages and their lists), Tube check (EW-FL-006), the fittings proposed, air consumption and force |
 | Kind, Positions, Fewest positions, Most positions, Solenoids per position | `fluid.positions`, `fluid.position_range`, the station's outputs or `fluid.pins` | Valve terminal | [11](11-valve-terminals.md) §3.2, "What Parts shows" |
-| Fitting thread / Schroefdraad van de koppeling; Fitting for a tube of / Koppeling voor een slang van; Form / Vorm | `fluid.fitting` | Fitting | Tube check, the parts list, the fittings proposed ([11](11-concepts-rules.md) §2.4) |
+| Thread is / De schroefdraad is; Fitting thread / Schroefdraad van de koppeling; Stem of / Steeknippel van (one with a stem); Fitting for a tube of / Koppeling voor een slang van; And for tubes of / En voor slangen van ([11](11-port-ends.md) §2.8 rule 28); Form / Vorm | `fluid.fitting` | Fitting | Tube check, the parts list, the fittings proposed ([11](11-concepts-rules.md) §2.4) |
 | Piston diameter, Piston rod diameter, Stroke (group Cylinder) | `fluid.cylinder.piston`, `.rod`, `.stroke` | Cylinder | air consumption and force, the actuator list |
 | Mode of operation / Werking (group Cylinder) | `fluid.cylinder.acting` | Cylinder, Gripper or drive | the same |
 | The group Tube | `fluid.tube` | Tube | Tube check, the tube and cut lists |

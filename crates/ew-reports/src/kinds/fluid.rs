@@ -40,11 +40,12 @@ fn copy_number(q: &Q, part: Option<Id<Part>>) -> String {
     .unwrap_or_default()
 }
 
-/// A tube end's Fitting cell: the fitting's part number; "push-in port" where none is set and the port takes the tube
-/// itself (nothing is needed there); else empty, a fitting still to be chosen (doc 11 §2.4 rule 8).
+/// A tube end's Fitting cell: the fitting's part number; "push-in port" or "barb" where none is set and the port takes
+/// the tube itself (nothing is needed there); else empty, a fitting still to be chosen (doc 11 §2.4 rule 8).
 fn fitting_cell(q: &Q, end: &TubeEnd) -> Cell {
-    if end.fitting.is_none() && end.what.push_in().is_some() {
-        Cell::Text(in_languages(&crate::words::push_in_port()))
+    if end.fitting.is_none() && end.what.takes_tube() {
+        let barb = end.what.what == Some(ew_schema::PortConnection::Barb);
+        Cell::Text(in_languages(&crate::words::tube_port(barb)))
     } else {
         Cell::ident(&copy_number(q, end.fitting))
     }
