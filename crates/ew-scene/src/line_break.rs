@@ -6,9 +6,18 @@
 
 /// The lines of `line` in a room `width` wide, `measure` giving the width of a line: broken at its words into the fewest
 /// lines that fit, and among those breaks into the one whose widest line is shortest (of equal ones the one whose first
-/// line holds more). A word wider than the room stands on a line of its own.
+/// line holds more). A line that ends inside brackets counts as an eighth of the room wider, so that of two nearly equal
+/// breaks the one before the bracket is taken. A word wider than the room stands on a line of its own.
 pub(crate) fn broken(line: &str, width: i64, measure: impl Fn(&str) -> i64) -> Vec<String> {
     let words: Vec<&str> = line.split_whitespace().collect();
+    let in_brackets = |next: usize| {
+        let count = |c: char| {
+            (words[..next].iter())
+                .map(|w| w.matches(c).count())
+                .sum::<usize>()
+        };
+        next < words.len() && count('(') > count(')')
+    };
     // From each word on: the lines it takes, the widest of them, the first word of the line after.
     let mut best: Vec<(usize, i64, usize)> = vec![(0, 0, words.len()); words.len() + 1];
     for from in (0..words.len()).rev() {
@@ -19,6 +28,7 @@ pub(crate) fn broken(line: &str, width: i64, measure: impl Fn(&str) -> i64) -> V
                 break;
             }
             let (lines, widest, _) = best[next];
+            let w = if in_brackets(next) { w + width / 8 } else { w };
             let this = (lines + 1, widest.max(w), next);
             if found.is_none_or(|f| (this.0, this.1) <= (f.0, f.1)) {
                 found = Some(this);
@@ -52,6 +62,14 @@ mod tests {
         assert_eq!(lines("a bb ccc dddd", 8), "a bb ccc / dddd");
         assert_eq!(lines("aa bb cc", 5), "aa bb / cc");
         assert_eq!(lines("", 5), "");
+    }
+
+    /// Of two nearly equal breaks the one before the bracket; a clearly evener one inside it stays.
+    #[test]
+    fn a_text_breaks_before_its_brackets() {
+        assert_eq!(lines("Fault (red lamp)", 12), "Fault / (red lamp)");
+        assert_eq!(lines("Part (at infeed, left)", 18), "Part (at / infeed, left)");
+        assert_eq!(lines("aaaa (bbbbb cccccc)", 16), "aaaa (bbbbb / cccccc)");
     }
 
     /// A word wider than the room has a line of its own and is not cut.
