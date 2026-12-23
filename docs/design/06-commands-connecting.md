@@ -273,10 +273,12 @@ installed library's symbol by its key as well as by its address, before its firs
     drawn wire that takes the old wire's kind and its values. Both stand on grid points where no pin or junction
     stands, at the least cost: a wire with too short a stretch for its number, an arrow, its name or its
     cross-reference on a body, a text, a wire or another arrow, and a point on another wire, weigh most, a wire that
-    crosses another one least, and of equals the nearest is taken. A cross-reference keeps the room of the text it
+    crosses another one least, and of equals the nearest is taken. The wire left behind still crosses every cable mark
+    and wire annotation it crossed, so that no core loses its mark. A cross-reference keeps the room of the text it
     prints, by the form the project gives it and the name of the other page. The texts are a symbol's own and the
-    page's free ones; those the text placer sets later, once the points stand (a cable mark's, a strip's tag that passes
-    to its next terminal), are not known. The target points keep clear of all that the new page draws; only while the
+    page's free ones; those the text placer sets once the points stand (a cable mark's, a strip's tag that passes to its
+    next terminal, a wire's number) are judged on the drawn page, which then chooses among each point's places
+    ([06a](06a-texts-window.md) §6.1). The target points keep clear of all that the new page draws; only while the
     symbols still look for their place there are they planned as on an empty page (`KeepAsIps.alone`). Two wires at one
     pin part before the first one's point, so that neither runs through the other's. All points of a move are planned
     together, each chosen again once the others stand, before anything is written (`move_places.rs`).

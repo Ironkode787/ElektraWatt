@@ -278,7 +278,8 @@ page is crossed once. The mark that crosses the most cores (of equal ones the on
 part's type designation with the type its cores make (`3G1.5`, or what stands for it, above) unless it holds that
 already, or that type alone. A
 further one prints the tag and its cores alone. A core added later joins a mark of the cable whose line crosses it, else
-it gets a further one. Marks drawn before stay as they are.
+it gets a further one. Marks drawn before stay as they are. A wire that a move to another page cuts keeps its crossing
+with its cable's mark ([06a](06a-texts-window.md) §6.1).
 
 ### 7.3 Pre-assembled cables
 

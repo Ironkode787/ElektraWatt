@@ -446,7 +446,111 @@ symbols and wires alone (their texts then find places by §5), else over what is
 there is no free place before Apply; a page that is all another location's box refuses them. Where the page itself
 stands in another location and no box holds theirs, the devices that take their location from their page take the new
 page's, and the preview names them with both locations ("-102E1: location changes from +FLD to +CAB"). The person drags
-them on from there as any part.
+them on from there as any part. Its interruption points are chosen on the page as it will print (§6.1).
+
+### 6.1 The points of a move are chosen on the drawn page
+
+**The cause.** A move to another page plans its interruption points from the records, before a text is placed, with a
+length per character for a name (`move_places.rs`). The texts are placed afterwards, by §5.3, and a point's name and
+cross-reference come before a wire's number, a cable's tag and type, and a strip's tag there. So a point can take the
+room of a text the plan never knew, and the text goes where it lies on something. The plan also does not know the
+marks across the wire it cuts: it turned a core away before its cable's mark, whose line then shrank, lost the core's
+name and took the cable's tag along, against "every core is marked on its page"
+([08](08-numbering-terminals-cables.md) §7.2). What is missing is one judge: the plan weighs a page of its own making,
+not the one that is printed.
+
+**The count.** Every symbol of the sample moved alone to every other page that takes it: 260 moves, 247 of them to a
+clear place. 38 of these 247 left a page with more text findings than before, from eight symbols (what stays behind is
+the same whatever page the symbol goes to). In a session that holds its texts (§5.5), as the window does, they are 33.
+
+| What the plan did | Moves | Texts that then lie on something | Findings |
+|---|---|---|---|
+| took the wire off a cable's mark | 20 | the cable's tag (10 moves); the tag and the function text of the symbol beside it (10 moves, 5 of which the window's holding saves) | 40 |
+| set the point on a cable's mark | 5 | the cable's type and a core's name | 15 |
+| took the room of a strip's tag, at its terminal or at the one it passes to | 10 | the strip's tag | 10 |
+| led two wires from one pin along one line | 3 | the second wire's number, on the page reached | 6 |
+
+**The rules.**
+
+1. **A wire keeps its marks.** The place of a source point is one where the wire that stays still crosses the line of
+   every cable mark and of every annotation of several wires that it crossed before (`ew_drafting::marks::crossing`,
+   on the marker's point and angle). This weighs more than all other costs together: a place that takes a wire off a
+   mark is taken only where no other is free. A wire's own marker stands at the middle of its longest stretch and asks
+   nothing.
+2. **The plan gives places, not one place.** The planner of [06](06-commands-connecting.md) §3.4 keeps, for each
+   point, its places in the order of their cost, one for a grid point, the first 40. Its first choice stands until
+   rule 5 finds a better one. A place whose wire is too short for a number is left out where that wire prints a
+   number, and kept where it prints none (a core that shows its name at its mark).
+3. **The page is read as it will print.** Once the pairs are written in the transaction, each page of the move is
+   drawn from it: the page or pages left, and the page reached. In a session that holds its texts it is drawn as that
+   session will hold them (`DraftPage::stood`; a page the move makes holds none). It is judged by `measure` (§1.2 of
+   [06a-measure-model](06a-measure-model.md)), by its **faults**: F2 to F7 and the findings of a wire through a text
+   and of a text on a text, on a symbol or outside the drawing area. No second reading of texts is written for this.
+4. **A page as good as before is done.** The goal is the number of faults the page had before the move, 0 for a page
+   the move makes. A page that reaches it with the planner's first choice is changed no further.
+5. **Else the points try their places on it.** Point by point, in the planner's order, each other point standing: its
+   places are set on the drawn page (the arrow, its wire, the marks its wire crosses, all texts placed anew), and the
+   one with the fewest faults is taken where it has fewer than the page has now; of equals the planner's first. It
+   ends at the first of these: the goal is reached; a round over all points betters nothing; two rounds are done; 300
+   places of this page have been read. So it always ends, and the page is never worse than the planner's first choice
+   made it.
+6. **It is one edit.** The points and their wires are written once more, in the move's own transaction, before its
+   normalisers. The preview shows the page that Apply makes, one Undo takes the whole move back, and the journal and
+   Redo repeat what was stored. The command has no new parameter and the file no new member.
+7. **No clear place: the move is made, and it is said.** Where a page keeps more faults than before, the command's
+   outcome has one line for it, in the preview and after Apply (*page*, *count more than before*):
+   - English: "Page 104 gets 1 new fault in what it draws; Check project names it" / "Page 104 gets 3 new faults in
+     what it draws; Check project names them".
+   - Dutch: "Pagina 104 krijgt 1 nieuwe fout in wat erop getekend is; Project controleren noemt hem" / "Pagina 104
+     krijgt 3 nieuwe fouten in wat erop getekend is; Project controleren noemt ze".
+
+   Each is a finding of the page's own rules, by its text, its symbol and its place (EW-CORE-070, -075, -076, -077 and
+   the rules of wires). Nothing is refused for it. The line "Page 104 has no free place for them with their texts"
+   stays the preview's first where the symbols themselves found no room.
+8. **Every move, every program.** The rules hold for each command that keeps wires as pairs, as all of them run
+   `rep.move` with `keep`: symbols to another page or to a new one, a PLC card's shares, a valve terminal's parts; for
+   a wire and for a tube; for symbols, forms and names a person made, whose sizes the drawn page has. The window, `ew`
+   and a script ask the same judge; where only the window holds texts, a point may stand elsewhere than `ew` sets it,
+   as a text may (§5.5 rule 8). While the symbols still look for their own place (`KeepAsIps.alone`), nothing is read
+   or tried.
+
+**Proof before the build.** Rules 1 to 5 were tried in a prototype on the same moves, and on four projects drawn by
+people-like test runs. Faulty moves of those that found a clear place:
+
+| Moves | Now | Rule 1 alone | Rules 1 to 5 |
+|---|---|---|---|
+| one symbol, texts held (the window) | 33 of 247 | 29 | 0 |
+| one symbol, nothing held (`ew`) | 38 of 247 | 38 | 0 |
+| one symbol, the four projects | 40 of 339 | | 0 |
+| a symbol with its nearest neighbour | 61 of 237 | | 16 |
+| a symbol with its two nearest | 54 of 221 | | 27 |
+| one symbol to a new page | 9 of 60 | | 1 |
+
+The 20 moves that took a core off its mark became none, no wire lost its number, and crossings rose by about one in a
+hundred. Where a page of a single symbol's move could be made as good as before, it took at most 57 readings, half of
+them at most 8; with two and three symbols at most 279. Of the 13 moves without a clear place 11 stay faulty (12 now),
+mostly by the moved symbol's own body: rule 7 says so. The time was not measured.
+
+**Weighed and left.**
+
+- *Reserve the room of the texts before planning*, taken exactly from the text placer on the page without the points
+  (in place of the planner's own reading of texts). Tried in the prototype: 33 stays 33, and 28 with rule 1; without
+  held texts 38 becomes 43. A reserved room is not kept, because the placer still gives a point's texts their first
+  choice before a cable's and a strip's: a point that leaves the known room free sends its cross-reference into it.
+- *Hold a cable's and a strip's texts as §5.5 holds a symbol's.* It would settle this for every edit, not a move
+  alone, but these texts have no slot that could keep a place, so it asks for a new member of the file and changes how
+  every page with a cable prints. Not needed for this cause.
+- *Shift the texts instead of the points.* That is §5.3's work already; it had no better place in these cases.
+
+**What goes.** The planner's rule that the texts set later are not known, and its demand for a number's room on a wire
+that prints none. The planner itself stays: it orders the places, and it is all there is while the symbols look for
+their place.
+
+**The build.** Medium. `ew-drafting`: the search of rule 5 as a function of a `DraftPage`, the goal and each point's
+places, which uses `measure` and draws no record. `ew-commands`: the places kept and rule 1 in `move_places.rs`; in
+`move_keep.rs` the pages asked for and the points written again; a hook beside `HoldTexts` (`kept.rs`), which the
+engine hands to the transaction; the two sentences. `ew-api`: that hook, given by every session, from `drawn_draft`,
+`Stood` and `Ticks`. The tests are row 9 of §9.3.
 
 ---
 
@@ -730,6 +834,7 @@ No test pins the total of a growing set, a generated name or a path; each states
 | 6 | the guides (§6) | A pointer 0.7 step from an In-line guide's line puts the part on it; 0.8 step does not; with Alt neither guide nor nudge |
 | 7 | cards drawn from the station view, and marks (§7.5, §5.3) | An input card drawn from the station view has every channel pin on its upper edge, `CARD_PIN_PITCH` apart. Two marks of the starter library stack two steps apart without their texts meeting |
 | 8 | one number for a grid position (§2.1) | On a page of the QElectroTech grid a pin's point equals `Grid::at` of its position |
+| 9 | the points of a move (§6.1) | On a page built in the test: a point whose first place pushes a strip's tag onto a terminal's name takes the next place where both read; a page that is as good as before is read once and changed nowhere; one with no clear place ends, no worse than it began, and the outcome counts its new faults in both languages. A core cut on the far side of its cable's mark still crosses it and prints its name there, with the arrow off the mark. A second wire of one pin prints its number clear on the page reached. The same for a tube and for a move to a new page. One Undo gives back both pages as they printed; the preview's page is the page Apply makes. A session that holds texts and one that holds none both keep the page's faults where they were |
 
 ### 9.4 A person-like test run
 
@@ -757,6 +862,8 @@ Not measured: no timing test goes into the repository.
 - The search: per remaining wire, the nodes of its area (at most `MAX_NODES`, five states each) times a
   logarithm; areas grow from the ends' box only when no route is found; `PASSES` passes.
 - The occupancy is built once per run and changed per wire, not rebuilt per wire.
+- The points of a move (§6.1): two readings of each page of the move, and at most 300 more of a page that has new
+  faults; each reading is the text placer and `measure` once.
 
 On a full sheet the search has the most work; the straights, trunks and tracks take most wires away from it, so no
 wire is searched against every other.
