@@ -222,3 +222,41 @@ fn what_was_read_says_the_files_notes_on_its_part() {
     );
     s.shutdown();
 }
+
+/// Doc 07 §5.14.5 rule 1: the list for an imported sensor's waiting wires begins with the function that has points of
+/// the wires' names, then the other sensors', then the contacts; a coil comes after them.
+#[test]
+fn the_list_for_a_sensor_s_wires_begins_with_what_fits_a_sensor() {
+    let tmp = Tmp::new("eplan-sensor-wires");
+    let mut s = on_sample(&tmp);
+    let wire = |name: &str| {
+        format!(r#"<functiontemplate connectionDesignation="{name}" functiondefinition="1302.1.1"/>"#)
+    };
+    let file = tmp.0.join("sensor.xml");
+    let xml = format!(
+        r#"<part P_ARTICLE_PARTNR="SNS-1" P_ARTICLE_MANUFACTURER="Acme"><functiontemplate functiondefinition="603.99.1"/>{}{}{}</part>"#,
+        wire("BK"),
+        wire("BN"),
+        wire("BU")
+    );
+    std::fs::write(&file, xml).unwrap();
+    done(&mut s, "parts.import", json!({"path": file.to_string_lossy(), "terms": true}));
+    s.wait_jobs();
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.find", json!({"text": "SNS-1", "scope": "mine"}));
+    s.wait_jobs();
+    let mine = s.parts_place().unwrap().found[0].param();
+    done(&mut s, "parts.open", json!({"part": mine}));
+    done(&mut s, "parts.row", json!({"table": "pieces"}));
+    let open = (s.parts_place().and_then(|p| p.sheet.as_ref())).expect("the sensor's sheet");
+    let keys: Vec<String> = open.piece_choices(1).into_iter().map(|c| c.key).collect();
+    let at = |key: &str| {
+        keys.iter()
+            .position(|k| k == key)
+            .unwrap_or_else(|| panic!("{key}: {keys:?}"))
+    };
+    assert_eq!(at("ew.fn.proximity-sensor-pnp"), 0, "{keys:?}");
+    assert!(at("ew.fn.position-switch-no") < at("ew.fn.contact-no"), "{keys:?}");
+    assert!(at("ew.fn.contact-no") < at("ew.fn.coil"), "{keys:?}");
+    s.shutdown();
+}

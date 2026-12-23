@@ -25,6 +25,7 @@ card-size-beside-rail = Op schaal naast een rail van 35 mm
 # F23: Afmetingen en montage in de onderdeeleditor.
 part-size-hint-dimensions = Gezien van voren als het gemonteerd is: zo groot tekent de layout het artikel.
 part-size-hint-mount = Hoe het vastzit: op een rail, op de montageplaat geschroefd, in een deuruitsparing of niet gemonteerd.
+parts-sheet-words = Op een datablad ook: { $p0 }
 part-size-hint-mass = Het gewicht, voor het totaal van de kast.
 part-size-hint-clearance = De ruimte die de layout rond het artikel vrijhoudt, voor warmte of bedrading; voor, de ruimte die de gesloten deur ervoor vrijhoudt.
 part-size-mount-none = Niet opgegeven

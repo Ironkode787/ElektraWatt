@@ -145,6 +145,8 @@ pub enum Has {
     Every,
     /// The parts of these kinds.
     Kinds(&'static [PartKind]),
+    /// An accessory a terminal strip may take (an end plate, a cover, a marker): an accessory part that is no fitting.
+    StripAccessory,
     /// A part that stands in a cabinet with a size of its own: every kind but those a wire consumes, a cable, a tube,
     /// a cabinet, a plate, a rail and a gland, whose sizes are their own groups'.
     Mounted,
@@ -169,6 +171,9 @@ pub enum Has {
     /// A part drawn with pieces whose wires land on clamps: drawn, with a piece whose pins take wires (not a piece of
     /// ports alone, whose ports take tubes, §5.14.2). A reader of the pieces' pins on it reads those pieces alone.
     Wired,
+    /// A part whose wires a person lands: no pin of it is a wire of a cable moulded on it. Why the readers of the clamps
+    /// read nothing of the others ([`ready_for`]).
+    Landed,
     /// A part with a pneumatic section (a valve, a valve terminal, a regulator).
     Fluid,
     /// A pneumatic part of one of these kinds (doc 07 §5.14 rule 3); a sensor only where a piece has a pneumatic port (a
@@ -207,6 +212,9 @@ impl Has {
         match self {
             Has::Every => true,
             Has::Kinds(kinds) => kinds.contains(&p.kind),
+            Has::StripAccessory => {
+                p.kind == K::Accessory && pneumatic_kind(p, pieces) != Some(PneuKind::Fitting)
+            }
             Has::Mounted => !matches!(
                 p.kind,
                 K::Wire
@@ -238,9 +246,10 @@ impl Has {
                 K::Device | K::Terminal | K::Busbar | K::Accessory | K::Configured
             ),
             // A pin that waits for its piece is not named on one yet (doc 07 §5.14.2 rule 1).
-            Has::Clamps => {
-                (p.cp_pattern.iter()).any(|c| !pieces.is_port(p, c.idx) && !pieces.waits(p, c.idx))
-            }
+            Has::Clamps => p.cp_pattern.iter().any(|c| {
+                !pieces.is_port(p, c.idx) && !pieces.waits(p, c.idx) && !crate::lead::moulded_pin(p, c)
+            }),
+            Has::Landed => !p.cp_pattern.iter().any(|c| crate::lead::moulded_pin(p, c)),
             Has::Coloured => {
                 p.kind == K::Device
                     && (p.cp_pattern.iter())
@@ -250,7 +259,7 @@ impl Has {
             Has::Drawn => matches!(p.kind, K::Device | K::Terminal | K::Configured),
             Has::Wired => {
                 Has::Drawn.holds(p, pieces)
-                    && (0..p.function_template.len()).any(|k| pieces.wired_piece(p, k))
+                    && (0..p.function_template.len()).any(|k| pieces.clamped_piece(p, k))
             }
             Has::Fluid => p.sections.fluid.is_some(),
             Has::Pneumatic(kinds) => pneumatic_kind(p, pieces)
@@ -298,15 +307,15 @@ pub(crate) fn no_layout_places(kind: PneuKind) -> bool {
     matches!(kind, K::Cylinder | K::Gripper | K::Sensor | K::Flow | K::Fitting)
 }
 
-/// Whether a part of pneumatic kind `kind` leaves the fields of `group` out (doc 07 §5.14 rule 8): In the cabinet for
-/// the kinds no layout places ([`no_layout_places`]); On the schematic for a fitting and a tube, which are never drawn;
-/// Connection points where no pin is a clamp (§5.14.2).
-fn leaves_out(kind: PneuKind, group: Group, p: &Part, pieces: &Pieces) -> bool {
+/// Whether a part leaves the fields of `group` out. A part of pneumatic kind `kind` (doc 07 §5.14 rule 8): In the cabinet
+/// for the kinds no layout places ([`no_layout_places`]); On the schematic for a fitting and a tube, which are never
+/// drawn. It and a part with a cable moulded on it: Connection points where no pin is a clamp (§5.14.2).
+fn leaves_out(kind: Option<PneuKind>, group: Group, p: &Part, pieces: &Pieces) -> bool {
     use PneuKind as K;
     match group {
-        Group::Cabinet => no_layout_places(kind),
-        Group::Schematic => matches!(kind, K::Fitting | K::Tube),
-        Group::Connections => !pieces.has_clamp(p),
+        Group::Cabinet => kind.is_some_and(no_layout_places),
+        Group::Schematic => matches!(kind, Some(K::Fitting | K::Tube)),
+        Group::Connections => (kind.is_some() || !Has::Landed.holds(p, pieces)) && !pieces.has_clamp(p),
         _ => false,
     }
 }
@@ -535,6 +544,9 @@ pub struct PartField {
     /// The sentence, by key, that refuses a value [`Limit::AboveZero`] does not allow, where the field has one of its
     /// own (a tube's order increment, doc 11 §2.4); `None`: the one every size is refused with.
     pub refusal: Option<&'static str>,
+    /// The words makers' data sheets have for it where they are others than its own, by key, joined by ", ": its label
+    /// says them under the pointer, and a table's column with one of them as its header is the field's.
+    pub sheet_words: Option<&'static str>,
 }
 
 impl PartField {
@@ -550,6 +562,14 @@ impl PartField {
     const fn refused(self, key: &'static str) -> PartField {
         PartField {
             refusal: Some(key),
+            ..self
+        }
+    }
+
+    /// The field, which data sheets call by the words `key` ([`PartField::sheet_words`]).
+    const fn called(self, key: &'static str) -> PartField {
+        PartField {
+            sheet_words: Some(key),
             ..self
         }
     }
@@ -707,6 +727,7 @@ const fn f(
         readers,
         unit: None,
         refusal: None,
+        sheet_words: None,
     }
 }
 
@@ -728,6 +749,7 @@ const fn size(
         readers,
         unit: None,
         refusal: None,
+        sheet_words: None,
     }
 }
 
@@ -749,6 +771,7 @@ const fn stored(
         readers: &[],
         unit: None,
         refusal: None,
+        sheet_words: None,
     }
 }
 
@@ -783,8 +806,8 @@ pub fn fields_shown(p: &Part, pieces: &Pieces, opened: &Part) -> Vec<&'static Pa
     let mut out: Vec<&'static PartField> = PART_FIELDS
         .iter()
         .filter(|f| {
-            let shown = f.has.holds(p, pieces) && !kind.is_some_and(|k| leaves_out(k, f.group, p, pieces));
-            shown || kind.is_some() && held(f)
+            let out = leaves_out(kind, f.group, p, pieces);
+            (f.has.holds(p, pieces) && !out) || ((kind.is_some() || out) && held(f))
         })
         .collect();
     out.sort_by_key(|f| f.group);
@@ -885,7 +908,9 @@ fn port_sizes_lacking(p: &Part) -> Vec<Lack> {
 pub fn lacks_field(p: &Part, pieces: &Pieces, field: &PartField) -> bool {
     let clamps = field.readers.iter().any(|r| r.on.reads_clamps());
     let on = if clamps { Has::Clamps } else { Has::Every };
-    field.has.holds(p, pieces) && !Read::of(p, pieces).present(on, field.path)
+    field.has.holds(p, pieces)
+        && (!clamps || pieces.has_clamp(p))
+        && !Read::of(p, pieces).present(on, field.path)
 }
 
 /// The fields part `p`, of the pieces `pieces`, lacks that `feature` reads: the gate a query, a rule or a command asks.
@@ -898,7 +923,7 @@ pub fn lacking(p: &Part, pieces: &Pieces, feature: Feature) -> Vec<&'static Part
 }
 
 /// A part's JSON form as its readers read it ([`present`]): whole, and as a reader of the clamps reads it (§5.14.2),
-/// with only the pins that are no ports and only the pieces whose pins take wires.
+/// with only the pins that are clamps (no ports, no wires of a cable moulded on) and only the pieces that have some.
 struct Read {
     /// The part whole.
     whole: Value,
@@ -916,14 +941,15 @@ impl Read {
                     .get("idx")
                     .and_then(Value::as_u64)
                     .and_then(|i| u16::try_from(i).ok());
-                idx.is_none_or(|i| !pieces.is_port(p, i))
+                let moulded = |i| (p.cp_pattern.iter()).any(|c| c.idx == i && crate::lead::moulded_pin(p, c));
+                idx.is_none_or(|i| !pieces.is_port(p, i) && !moulded(i))
             });
         }
         if let Some(entries) = clamps.get_mut("function_template").and_then(Value::as_array_mut) {
             let mut k = 0;
             entries.retain(|_| {
                 k += 1;
-                pieces.wired_piece(p, k - 1)
+                pieces.clamped_piece(p, k - 1)
             });
         }
         Read { whole, clamps }
@@ -1031,15 +1057,14 @@ impl Has {
         match self {
             Has::Every
             | Has::Kinds(_)
+            | Has::StripAccessory
             | Has::Pneumatic(_)
             | Has::Barbed
             | Has::ThreadedFitting
             | Has::StemFitting
             | Has::StemlessFitting
             | Has::Electric
-            | Has::Supply => {
-                key!("part-not-here-kind")
-            }
+            | Has::Supply => key!("part-not-here-kind"),
             Has::Mounted => key!("part-not-here-mounted"),
             Has::Brings => key!("part-not-here-brings"),
             Has::Placed => key!("part-not-here-placed"),
@@ -1050,6 +1075,7 @@ impl Has {
             Has::Clamps => key!("part-not-here-named-clamps"),
             // No piece whose pins take wires: ports alone, a coil inside its valve, a mark.
             Has::Wired => key!("part-not-here-clamps"),
+            Has::Landed => key!("part-not-here-moulded"),
             Has::Coloured => key!("part-not-here-coloured"),
             Has::Drawn => key!("part-not-here-drawn"),
             Has::Fluid => key!("part-not-here-fluid"),
@@ -1108,6 +1134,14 @@ pub fn ready_for_with_empty(p: &Part, pieces: &Pieces, empty: &[&str]) -> Vec<Re
         for r in &mut out {
             if r.state == Readiness::NotHere(Has::Wired) {
                 r.state = Readiness::NotHere(Has::Clamps);
+            }
+        }
+    }
+    // A part whose cable is moulded on has pins that carry a wire, but none a person lands: that is why.
+    if !Has::Landed.holds(p, pieces) {
+        for r in &mut out {
+            if matches!(r.state, Readiness::NotHere(Has::Clamps | Has::Wired)) {
+                r.state = Readiness::NotHere(Has::Landed);
             }
         }
     }
@@ -1293,6 +1327,7 @@ mod tests {
                         serde_json::json!({
                             "path": f.path,
                             "word": word(f.word).english(),
+                            "sheet_words": f.sheet_words.map(|k| word(k).english()),
                             "entry": entry(f.entry),
                             "above_zero": f.limit == Limit::AboveZero,
                             "readers": readers,

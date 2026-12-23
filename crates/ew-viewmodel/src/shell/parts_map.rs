@@ -242,7 +242,8 @@ impl PartsMap {
                 && !m.starts_with("free_props.")
                 && (!m.starts_with("tech_data.") || ew_api::part_fields::field(m).is_some())
         };
-        Self::choices(header).into_iter().filter(named).find(|m| {
+        let choices: Vec<String> = Self::choices(header).into_iter().filter(named).collect();
+        let by_word = choices.iter().find(|m| {
             m.to_lowercase() == h
                 // A cable's cores by their own name ("Cores").
                 || (ew_api::part_fields::cable_word(m).is_some() && m.rsplit('.').next() == Some(h.as_str()))
@@ -250,7 +251,20 @@ impl PartsMap {
                     .iter()
                     .chain(&Self::plain_words(m))
                     .any(|w| w.to_lowercase() == h)
-        })
+        });
+        // Else a data sheet's word for a field ("Weight").
+        let by_sheet = || {
+            choices.iter().find(|m| {
+                (ew_api::part_fields::field(m).and_then(|f| f.sheet_words))
+                    .map(|k| strings::shipped_renders(&ew_api::part_fields::word(k)))
+                    .is_some_and(|said| {
+                        said.iter()
+                            .flat_map(|w| w.split(", "))
+                            .any(|w| w.to_lowercase() == h)
+                    })
+            })
+        };
+        by_word.or_else(by_sheet).cloned()
     }
 
     /// A field's word without its group ("Maker", "Fabrikant", "Part number"), as a header names it, in every shipped

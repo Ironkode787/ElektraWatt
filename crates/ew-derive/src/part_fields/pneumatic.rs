@@ -187,10 +187,22 @@ impl Pieces {
         }
     }
 
-    /// Whether `p` has a clamp: a pin that is no port, or a piece whose pins take wires (named or not yet).
+    /// Whether `p` has a clamp: a pin that is no port and no wire of a cable moulded on it, or a piece whose pins take
+    /// wires (named or not yet).
     pub fn has_clamp(&self, p: &Part) -> bool {
-        p.cp_pattern.iter().any(|c| !self.is_port(p, c.idx))
-            || (0..p.function_template.len()).any(|k| self.wired_piece(p, k))
+        p.cp_pattern
+            .iter()
+            .any(|c| !self.is_port(p, c.idx) && !crate::lead::moulded_pin(p, c))
+            || (0..p.function_template.len()).any(|k| self.clamped_piece(p, k))
+    }
+
+    /// Whether template entry `k` of `p` is a piece a wire is landed on: its pins take wires ([`Self::wired_piece`]) and
+    /// not each of them is a wire of the cable moulded on the part.
+    pub(super) fn clamped_piece(&self, p: &Part, k: usize) -> bool {
+        let takes =
+            |idx: u16| (p.function_template.get(k)).is_some_and(|t| t.cps.is_empty() || t.cps.contains(&idx));
+        let mut pins = p.cp_pattern.iter().filter(|c| takes(c.idx)).peekable();
+        self.wired_piece(p, k) && (pins.peek().is_none() || pins.any(|c| !crate::lead::moulded_pin(p, c)))
     }
 }
 

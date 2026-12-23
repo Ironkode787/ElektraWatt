@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use ew_ids::Id;
 use ew_schema::{
-    ColourCode, ColourSpec, Device, IecColour, LengthSource, LibCopy, OrderUnit, Part, PartKind,
+    ColourCode, ColourSpec, CpData, Device, IecColour, LengthSource, LibCopy, OrderUnit, Part, PartKind,
 };
 
 use crate::layout::{EndPlace, cabinet_of, device_place};
@@ -102,6 +102,13 @@ pub fn core_colour(code: &str) -> Option<ColourSpec> {
         "GNYE" => Some(ColourSpec::two(iec("GN")?, iec("YE")?)),
         _ => iec(code).map(ColourSpec::one),
     }
+}
+
+/// Whether pin `pin` of part `part` is a wire of the cable moulded on it (Cable moulded on in Parts, doc 07 §5.14.2): the
+/// maker landed it, so it is no clamp and nothing asks or checks one of it. The pins of a moulded cable are those named
+/// by a conductor's colour, as the tick is asked of.
+pub(crate) fn moulded_pin(part: &Part, pin: &CpData) -> bool {
+    part.sections.lead.as_ref().is_some_and(|l| l.moulded) && core_colour(pin.designation.as_str()).is_some()
 }
 
 /// The device whose lead `cable` is by its wiring, pre-assembled or not: the one device, no terminal, at which all its

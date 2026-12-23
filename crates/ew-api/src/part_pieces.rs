@@ -296,6 +296,24 @@ pub fn piece_is_for(key: &str, kind: ew_derive::part_fields::PneuKind) -> bool {
         .is_some_and(|d| kind.is_for(d.item.category.0.as_str(), d.item.category.1.as_str()))
 }
 
+/// Where What it is lists the function `key` for the wires `waiting` of a sensor (doc 07 §5.14.5 rule 1), the least
+/// first: the function with the most points named as the wires, then a sensor's or a switch's by its category, then a
+/// contact, then every other (a coil, a motor).
+pub fn wires_piece_order(key: &str, waiting: &[String]) -> (std::cmp::Reverse<usize>, u8) {
+    let Some(def) = crate::output::starter_fndef_by_key(key) else {
+        return (std::cmp::Reverse(0), u8::MAX);
+    };
+    let named = (def.item.cps.iter())
+        .filter(|c| waiting.iter().any(|w| w == c.designation.as_str()))
+        .count();
+    let kind = match (def.item.category.0.as_str(), def.item.category.1.as_str()) {
+        (c, _) if c.starts_with("Sensing") => 0,
+        (_, "Contact") => 1,
+        _ => 2,
+    };
+    (std::cmp::Reverse(named), kind)
+}
+
 /// Whether the starter function of key `key` has electrical pins: a point of the electrical discipline a wire is drawn
 /// to, as a sensor's electrical piece has (doc 07 §5.14.5 rule 1); a mark, a piece of ports alone or a coil inside its
 /// valve has none.

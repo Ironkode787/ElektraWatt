@@ -54,6 +54,65 @@ fn what_it_is_lists_the_card_s_pieces_first() {
     );
 }
 
+/// A fitting's sheet asks no accessory kind, which is a terminal strip's accessory's; an accessory's does.
+#[test]
+fn a_fitting_is_not_asked_which_strip_accessory_it_is() {
+    let tmp = Tmp::new("pneumatic-fitting-kind");
+    let mut s = project(&tmp);
+    for (start, asked) in [("fitting", false), ("accessory", true)] {
+        done(&mut s, "parts.new", json!({"start": start}));
+        let shows = (s.parts_place().and_then(|p| p.sheet.as_ref())).map(|o| o.sheet.shows("accessory_kind"));
+        assert_eq!(shows, Some(asked), "{start}");
+        done(&mut s, "parts.back", json!({}));
+    }
+}
+
+/// A tube's sheet takes what its data sheet says: the colour by its name, in either language, and the order increment in
+/// metres, a length with another unit as that length; what is stored is the code and the length, and the saved sheet
+/// shows them so.
+#[test]
+fn a_tube_takes_its_colour_by_name_and_its_order_increment_in_metres() {
+    let tmp = Tmp::new("pneumatic-tube-data");
+    let mut s = project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "tube"}));
+    field(&mut s, "manufacturer", "Example");
+    field(&mut s, "part_number", "TU-6-BL");
+    field(&mut s, "sections.fluid.tube.od", "6");
+    let increment = "sections.fluid.tube.order_increment";
+    for (colour, length, code, metres) in [
+        ("Blue", "50", "BU", 50),
+        ("zwart", "2500 mm", "BK", 0),
+        ("BU", "50 m", "BU", 50),
+    ] {
+        field(&mut s, "sections.fluid.tube.colour", colour);
+        field(&mut s, increment, length);
+        let open = (s.parts_place().and_then(|p| p.sheet.as_ref())).expect("the sheet");
+        for f in ["sections.fluid.tube.colour", increment] {
+            assert_eq!(open.sheet.message(f).map(|m| m.text.english()), None, "{colour}, {length}");
+        }
+        let tube = (open.sheet.read().sections.fluid.as_ref())
+            .and_then(|f| f.tube.as_ref())
+            .expect("a tube");
+        assert_eq!(json!(tube.colour), json!([code]));
+        let want = if metres == 0 { 2_500_000_000 } else { metres * 1_000_000_000 };
+        assert_eq!(tube.order_increment.map(|n| n.0), Some(want), "{length}");
+    }
+    done(&mut s, "parts.save", json!({}));
+    let shown = (s.parts_place().and_then(|p| p.sheet.as_ref())).expect("the saved part");
+    assert_eq!(
+        (shown.sheet.text(increment), shown.sheet.text("sections.fluid.tube.colour")),
+        ("50", "BU")
+    );
+    field(&mut s, increment, "0");
+    let open = (s.parts_place().and_then(|p| p.sheet.as_ref())).expect("the sheet");
+    assert_eq!(
+        open.sheet.message(increment).map(|m| m.text.english()).as_deref(),
+        Some(
+            "An order increment is a length larger than 0 m, such as 1 for tube sold by the metre or 50 for a coil."
+        )
+    );
+}
+
 /// Rule 12: the toast of a new cylinder's Save offers Use it now, which closes Parts and puts the cylinder on the
 /// pointer, on a fluid page: a click places it, its device of that part.
 #[test]

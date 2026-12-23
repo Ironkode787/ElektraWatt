@@ -23,6 +23,11 @@ fn clamp(clamp: &Value, wires: u128) -> Model {
 
 /// [`clamp`] with the wires' members `wire` (their overrides).
 fn clamp_with(clamp: &Value, wires: u128, wire: &Value) -> Model {
+    clamp_on(clamp, wires, wire, &none())
+}
+
+/// [`clamp_with`], the part of the box with the sections `sections`.
+fn clamp_on(clamp: &Value, wires: u128, wire: &Value, sections: &Value) -> Model {
     let mut fx = Fx::base();
     let mut pin = json!({"idx": 0, "designation": "1"});
     for (k, v) in clamp.as_object().expect("an object") {
@@ -31,7 +36,7 @@ fn clamp_with(clamp: &Value, wires: u128, wire: &Value) -> Model {
     fx.part(
         PART,
         "BOX-1",
-        &json!({"cp_pattern": [pin, {"idx": 1, "designation": "2"}]}),
+        &json!({"cp_pattern": [pin, {"idx": 1, "designation": "2"}], "sections": sections}),
     );
     fx.device(BOX_DEVICE, "A", Some(1))
         .with_parts(BOX_DEVICE, &[PART]);
@@ -97,6 +102,15 @@ fn pot010_reports_more_conductors_than_the_clamp_takes() {
                 clamp(&json!({"clamp_type": "screw", "max_conductors": 1}), 1),
             ),
             Case::silent("capacity not named", clamp(&json!({"clamp_type": "screw"}), 3)),
+            Case::silent(
+                "a wire of a cable moulded on, whatever clamp the part gives",
+                clamp_on(
+                    &json!({"designation": "BN", "clamp_type": "screw", "max_conductors": 1, "csa_max": "1.5"}),
+                    2,
+                    &json!({"overrides": {"csa": "2.5"}}),
+                    &json!({"lead": {"moulded": true}}),
+                ),
+            ),
             Case::reports(
                 "a size outside the range",
                 clamp_with(

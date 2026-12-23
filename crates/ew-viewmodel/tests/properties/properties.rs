@@ -2038,7 +2038,7 @@ fn a_refusal_under_a_row_follows_the_language() {
         "props.action",
         json!({"row": "connection/derived.colour", "action": "override"}),
     );
-    done(&mut shell, "props.input", json!({"text": "pink"}));
+    done(&mut shell, "props.input", json!({"text": "pinkish"}));
     let out = shell.dispatch("props.commit", &Value::Null);
     assert!(matches!(out, Outcome::Failed { .. }), "{out:?}");
     let error = |s: &ShellModel| s.property_grid().error().map(|(_, m)| m);

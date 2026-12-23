@@ -217,6 +217,63 @@ fn way_of_the_wires_waits_for_a_sensor_s_pins_to_be_named() {
     );
 }
 
+/// §5.14.2 rule 4: a sensor with its cable moulded on, pneumatic or not, is asked for no clamp, lacks none and says why;
+/// a clamp given before the tick stays in sight; another pin of the part, landed by a person, is asked as before; and
+/// without the tick the wires are clamps.
+#[test]
+fn a_moulded_cable_asks_for_no_clamp() {
+    use ew_derive::part_fields::{Readiness, field, lacks_field, lacks, ready_for};
+    let cable = json!({"lead": {"moulded": true}});
+    let wires = ["BN", "BK", "BU"].map(|p| (p, "electrical", true));
+    let proximity = def(["SensingPosition", "ProximitySensor", "Pnp"], "pole", &wires);
+    let mark = def(["SensingPosition", "CylinderSensor", "Mark"], "pole", &[]);
+    let clamp = field("cp_pattern[].clamp_type").expect("declared");
+    let asks = |p: &Part, read: &Pieces| {
+        (
+            fields_of(p, read).iter().any(|f| f.group == Group::Connections),
+            lacks_field(p, read, clamp),
+            [Feature::ClampFit, Feature::WireEnds, Feature::WireWay]
+                .iter()
+                .any(|f| !lacking(p, read, *f).is_empty()),
+        )
+    };
+    let with_mark = |extra| part(&[(mark.clone(), &[]), (proximity.clone(), &["BN", "BK", "BU"])], extra);
+    let alone = |extra| part(&[(proximity.clone(), &["BN", "BK", "BU"])], extra);
+    for (p, read) in [with_mark(json!({"sections": cable})), alone(json!({"sections": cable}))] {
+        assert_eq!(asks(&p, &read), (false, false, false));
+        assert!(!lacks(&p, &read).iter().any(|l| l.fields.iter().any(|f| f.group == Group::Connections)));
+        let ready = ready_for(&p, &read);
+        let fit = ready.iter().find(|r| r.feature == Feature::ClampFit).expect("named");
+        assert!(matches!(fit.state, Readiness::NotHere(_)), "{fit:?}");
+        assert_eq!(
+            fit.lines()[0].english(),
+            "Its cable is moulded on: no wire is landed on its pins."
+        );
+    }
+    for (p, read) in [with_mark(json!({})), alone(json!({}))] {
+        assert_eq!(asks(&p, &read), (true, true, true));
+    }
+    let given = json!({"sections": cable, "cp_pattern": [
+        {"idx": 0, "designation": "BN", "clamp_type": "screw"}, {"idx": 1, "designation": "BK"},
+        {"idx": 2, "designation": "BU"}
+    ]});
+    let (p, read) = alone(given);
+    let shown: Vec<&str> = (fields_of(&p, &read).iter())
+        .filter(|f| f.group == Group::Connections)
+        .map(|f| f.path)
+        .collect();
+    assert_eq!(shown, ["cp_pattern[].clamp_type"]);
+    assert!(lacking(&p, &read, Feature::ClampFit).is_empty());
+    // A foot with a screw beside the moulded cable is landed by a person.
+    let mut points = wires.to_vec();
+    points.push(("PE", "electrical", true));
+    let (p, read) = part(
+        &[(def(["SensingPosition", "ProximitySensor", "Pnp"], "pole", &points), &["BN", "BK", "BU", "PE"])],
+        json!({"sections": cable}),
+    );
+    assert_eq!(asks(&p, &read), (true, true, true));
+}
+
 /// §5.14.5 rule 3: a sensor of its mark alone, its wires waiting for its electrical piece (as an EDZ brings it), is
 /// plugged only, which Schematic says as a lack, and its clamps' readers say that no pin that takes a wire is named
 /// yet, not that they do not apply (§5.14.2 rule 1); its electrical piece named, both go.

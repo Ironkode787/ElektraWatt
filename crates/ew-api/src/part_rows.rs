@@ -216,9 +216,10 @@ fn is_lengths(ty: &FieldType) -> bool {
     matches!(ty.inner(), FieldType::List(item) if matches!(item.inner(), FieldType::Nm))
 }
 
-/// A value's text in a row: a length in millimetres as the layout writes them (`6.2`), a list of them with a comma and
-/// a space between, anything else as the grid shows it.
-fn display(ty: &FieldType, v: &Value) -> String {
+/// The text of value `v` of the part member at `path` in a row: a length in millimetres as the layout writes them
+/// (`6.2`), or in metres where its field is given in them ([`in_metres`]: `50`), a list of lengths with a comma and a
+/// space between, anything else as the grid shows it.
+fn display(path: &str, ty: &FieldType, v: &Value) -> String {
     if let (true, Some(items)) = (is_lengths(ty), v.as_array()) {
         let sizes = items.iter().filter_map(Value::as_i64);
         return sizes
@@ -227,9 +228,15 @@ fn display(ty: &FieldType, v: &Value) -> String {
             .join(", ");
     }
     match (ty.inner(), v.as_i64()) {
+        (FieldType::Nm, Some(n)) if in_metres(path) => ew_derive::mm_exact(i128::from(n / 1000)),
         (FieldType::Nm, Some(n)) => ew_derive::mm_exact(i128::from(n)),
         _ => format_field_value(ty, v),
     }
+}
+
+/// Whether the length at `path` is typed and shown in metres (a tube's order increment).
+fn in_metres(path: &str) -> bool {
+    unit_of(path) == Some("m")
 }
 
 /// One declared row of a draft: its path, its group, its value type and its text.
@@ -602,7 +609,7 @@ impl PartSheet {
                         .filter(|v| !v.is_null())
                         .collect();
                 }
-                let texts: Vec<String> = values.into_iter().map(|v| display(&ty, v)).collect();
+                let texts: Vec<String> = values.into_iter().map(|v| display(f.path, &ty, v)).collect();
                 (!texts.is_empty()).then(|| (f.word, texts.join(", ")))
             })
             .collect()
@@ -870,15 +877,16 @@ pub(crate) fn cell(field: &str) -> Option<(&str, usize, &str)> {
 }
 
 impl Session {
-    /// The text of value `v` of type `ty` in a row or a cell: a part's number for a reference to a part.
-    fn value_text(&self, q: &Q, ty: &FieldType, v: &Value) -> String {
+    /// The text of value `v` of the part member at `path`, of type `ty`, in a row or a cell: a part's number for a
+    /// reference to a part.
+    fn value_text(&self, q: &Q, path: &str, ty: &FieldType, v: &Value) -> String {
         if is_part_ref(ty) {
             return serde_json::from_value::<LibRef>(v.clone())
                 .ok()
                 .and_then(|r| self.ref_number(q, &r))
                 .unwrap_or_default();
         }
-        display(ty, v)
+        display(path, ty, v)
     }
 
     /// The text of value `v` of the part member at `path` (`mech.width`, `cp_pattern[].csa_min`, `accessories[].part`)
@@ -897,7 +905,7 @@ impl Session {
             let language = q.project().languages.as_ref().map(|l| l.source.clone());
             ew_derive::text_in(&text, language.as_ref()).to_owned()
         } else {
-            self.value_text(q, &ty, v)
+            self.value_text(q, path, &ty, v)
         }
     }
 
@@ -911,7 +919,7 @@ impl Session {
             };
             let text = value_at(&json, r.path)
                 .filter(|v| !v.is_null())
-                .map(|v| self.value_text(q, &ty, v))
+                .map(|v| self.value_text(q, r.path, &ty, v))
                 .unwrap_or_default();
             rows.push(DraftRow {
                 path: r.path,
@@ -957,7 +965,7 @@ impl Session {
                         .iter()
                         .map(|(m, ty)| match item.get(*m).filter(|v| !v.is_null()) {
                             _ if matches!(*m, HOLE_KIND | HOLE_SIZE) => hole_cell(item, m),
-                            Some(v) => self.value_text(q, ty, v),
+                            Some(v) => self.value_text(q, &format!("{}[].{m}", t.path), ty, v),
                             None => String::new(),
                         })
                         .collect()
@@ -1034,7 +1042,7 @@ impl Session {
     /// choice as the file spells it (the window words it); `None` for a path the part schema does not have.
     pub fn part_value_text(&self, path: &str, v: &Value) -> Option<(String, FieldType)> {
         let ty = field_type(path)?;
-        Some((self.value_text(&self.query(), &ty, v), ty))
+        Some((self.value_text(&self.query(), path, &ty, v), ty))
     }
 
     /// The part number of the part `r` names: the held copy's, else the library's.
@@ -1128,14 +1136,22 @@ impl Session {
         // A length is millimetres as the layout's fields take them (`6,2`, `22.5`), at least zero, above zero where the
         // row asks it, which a length of 0 or less is told in words of its own; anything else is no length.
         if matches!(ty.inner(), FieldType::Nm) {
-            let no_length = || message(field, key!("error-part-length"), &[typed]);
-            let n = crate::output::parse_mm(t)
+            let declared = ew_derive::part_fields::field(field);
+            let no_length = || match declared.filter(|_| in_metres(field)) {
+                Some(f) => not_above_zero(field, f),
+                None => message(field, key!("error-part-length"), &[typed]),
+            };
+            // A field in metres reads a bare number as metres, a length with its unit as that length.
+            let metres = in_metres(field).then(|| crate::output::parse_mm(&format!("{typed} m")));
+            let n = metres
+                .flatten()
+                .or_else(|| crate::output::parse_mm(if in_metres(field) { typed } else { t }))
                 .and_then(|n| i64::try_from(n).ok())
                 .ok_or_else(no_length)?;
             if n > 0 || (!positive && n == 0) {
                 return Ok(Value::from(n));
             }
-            return Err(match ew_derive::part_fields::field(field).filter(|_| positive) {
+            return Err(match declared.filter(|_| positive) {
                 Some(f) => not_above_zero(field, f),
                 None => no_length(),
             });

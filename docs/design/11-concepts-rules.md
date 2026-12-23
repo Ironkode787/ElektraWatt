@@ -304,7 +304,7 @@ koppeling."). On a read-only project the action is greyed with the window's read
 | Fluid settings, Cut allowance per end | a length below 0, or no length | "The cut allowance is a length of 0 mm or more, such as 15." | "De kniptoeslag is een lengte van 0 mm of meer, zoals 15." |
 | Fluid settings, an estimate's Length | a length of 0 or less, or no length | "An estimate is a length larger than 0 mm, such as 500." | "Een schatting is een lengte groter dan 0 mm, zoals 500." |
 | Fluid settings, an estimate's two locations | a pair another row holds (in either order) | "+CAB and +FLD have an estimate already, in row 2: change that one." | "+CAB en +FLD hebben al een schatting, in rij 2: wijzig die." |
-| Parts, a tube part's Order increment | a length of 0 or less | "An order increment is a length larger than 0 mm, such as 1000 for tube sold by the metre." | "Een bestelstap is een lengte groter dan 0 mm, zoals 1000 voor slang per meter." |
+| Parts, a tube part's Order increment | a length of 0 or less, or no length | "An order increment is a length larger than 0 m, such as 1 for tube sold by the metre or 50 for a coil." | "Een bestelstap is een lengte groter dan 0 m, zoals 1 voor slang per meter of 50 voor een rol." |
 
 **What a person sees and does.** *The sample's machine.* He opens Fluid settings… (Fluid ▸ Media) and sets the
 Cut allowance per end to 15 mm and three estimates: +CAB and +CAB 500 mm, +CAB and +FLD 3000 mm, +FLD and +FLD
@@ -315,7 +315,7 @@ for the tubes to the cylinders, "0.5 m" typed where he knows it. Propose fitting
 "8 tube ends get a fitting: 2 × M5 for 4 mm, 6 × G1/8 for 6 mm"; Apply. Report… gives the tube list, the cut list
 with each piece 30 mm longer and an order row per tube part, and the tube labels on EW-GEN-MRK-5. *His own parts.*
 His shop runs a 6 mm blue PA tube sold in 50 m coils, and elbows for the cylinders' G1/8 ports. In Parts he makes
-the tube (outer and inner diameter, material PA, colour BU, Order increment 50000 mm, "Bestelstap") and the elbow, a
+the tube (outer and inner diameter, material PA, colour blue, Order increment 50 m, "Bestelstap") and the elbow, a
 part with Fitting thread G1/8, Fitting for a tube of 6 mm and Form Elbow. On the page the card's Tube list offers his
 tube under Libraries, from My parts, and under In this project once he has used it; Propose fittings… proposes the
 starter straight fitting for the G1/8 ends, and he changes that group's fitting to his elbow; the cut list's order
@@ -412,13 +412,13 @@ This is the fluid entry of `PartCopy.sections` (FR-PRT-010). It is owned by this
 
 | Field | Example | Used by |
 |---|---|---|
-| `ports[]{designation, position?, connection?, thread?, push_in_od?, barb_id?, qn?}` | 533361: ports 2 and 4 per position 1–4, push-in OD ▲ | EW-FL-006; fitting proposals; what each end is and which line is no tube ([11](11-port-ends.md) §2.8). On a manifold the working ports sit physically on the sub-base: an entry with `position = p` on the module part supplies the physical data of port 2 or 4 of the valve at position p and wins over the valve part's own entry datum by datum: its connection (thread or push-in size) where it names one, its `qn` where it gives one, the valve's own entry for what it leaves out |
+| `ports[]{designation, position?, connection?, thread?, push_in_od?, barb_id?, qn?}` | 533361: ports 2 and 4 per position 1–4, push-in OD ▲ | EW-FL-006, EW-FL-029, EW-FL-030; fitting proposals; what each end is and which line is no tube ([11](11-port-ends.md) §2.8). On a manifold the working ports sit physically on the sub-base: an entry with `position = p` on the module part supplies the physical data of port 2 or 4 of the valve at position p and wins over the valve part's own entry datum by datum: its connection (thread or push-in size) where it names one, its `qn` where it gives one, the valve's own entry for what it leaves out |
 | `solenoids[]` | 571334: `[14]` (FR-PLC-011) | Coil functions (§3.1), EW-FL-002 |
 | `coil{voltage, env, power_w}` | 24 V DC ▲, power ▲ | EW-FL-009; load sum EW-PLC-014 ([10](10-plc-and-bus.md)) |
 | `positions`, `position_range{min, max}` | 533361: 4. EW-GEN-VTM-2: 4, range 4 to 24 | The count of a part of one size, else the count a terminal of it is offered first; the range a terminal's own count is chosen in (§3.2). Occupancy invariant FI-02, overview glyph count |
 | `galleries[]{gallery, tap: CpIdx?, separates: bool}` | 533354: taps 1, 3, 5 (▲U-24). 533361: transparent. Separator seal parts: `separates = true` for gallery 1 | §5.2 |
 | `overview{symbol, width}` | 533361: `ew.ovw.module`, four valve pitches | §5.5 |
-| `tube{od, id, material, colour, p_rating, t_range, min_bend_radius, order_increment?}` | tube parts; `order_increment` 1 m for tube sold by the metre (Parts: Order increment, "Bestelstap") | §5.4, EW-FL-006; the cut list's order length (§2.4 rule 6) |
+| `tube{od, id, material, colour, p_rating, t_range, min_bend_radius, order_increment?}` | tube parts; `order_increment` 1 m for tube sold by the metre (Parts: Order increment, "Bestelstap", the one length typed and shown in metres, as it is ordered; a length typed with another unit is read as that) | §5.4, EW-FL-006; the cut list's order length (§2.4 rule 6) |
 | `fitting{port_thread, tube_od, form?, connection?, stem_od?, further_tubes?}` | push-in fittings; `form` `straight` (absent) or `elbow` (Parts: Form, Straight or Elbow; "Vorm", "Recht" of "Haaks") | EW-FL-006, BOM, fitting proposals (§2.4 rule 8); the last three: [11](11-port-ends.md) §2.8 rule 21 |
 | `cylinder{piston?, rod?, stroke?, acting?}` | EW-GEN-CYL-1: 32, 12, 100 mm, `double` | Air consumption and force, the actuator list (rules below) |
 | `transform` | regulator, ejector: the port and the set pressure a maker's part fixes, before the function's own (§2.5) | §5.3 |
@@ -456,7 +456,8 @@ physical coil A1, A2 or B1, B2 per declared solenoid; push button, lever and rol
 flow and logic valves (non-return, one-way flow control, throttle, quick exhaust, shuttle, dual-pressure), cylinders
 (single-acting, double-acting with magnetic piston, cushioned, rodless; rotary actuator, gripper), vacuum (ejector,
 suction cup), fittings (silencer, open exhaust, plug, a distributor block with four outlets). The new symbols are drawn
-on the module of §1 rule 6. Left out: a pilot-operated variant of every valve (the piloted 5/2 only), a 3/2 lever
+on the module of §1 rule 6. The double-acting cylinder that is cushioned and has a magnetic piston has its function and
+its symbol, for a part of one's own, and no starter part. Left out: a pilot-operated variant of every valve (the piloted 5/2 only), a 3/2 lever
 valve with detent beside the shut-off valve, a cushioning adjustment, a hydraulic set.
 
 The k-th `function_template` entry of the part on a FnDef of contact kind `coil` is solenoid k.
@@ -495,7 +496,7 @@ follows its kind ([07](07-pneumatic-parts.md) §5.14).
    §5.14.3).
 5. **A valve's standard nominal flow** (Standard nominal flow rate / Nominaal normdebiet, l/min) is the `qn` of its
    working ports: 2, and 4 where it has one, the two alike. A valve of a valve terminal carries it on its own part,
-   without a thread: its working ports are the terminal's (rule 7). A non-return, flow control, quick exhaust,
+   with a thread only where the port is on the valve itself (rule 7a). A non-return, flow control, quick exhaust,
    shuttle or dual-pressure valve gives its threads only.
 6. **An air-preparation part's nominal flow** (Standard nominal flow rate / Nominaal normdebiet, l/min, the valve's
    word, as the makers' data sheets of service units give it too) is the `qn` of its outlet
@@ -513,6 +514,15 @@ follows its kind ([07](07-pneumatic-parts.md) §5.14).
    rate (`qn`, rules 5 and 6) and Port thread (Poort, Positie van de poort, Insteek voor een slang van, Nominaal
    normdebiet, Poortschroefdraad). Which columns a kind shows, and a terminal's row that holds for every position, are
    [07](07-pneumatic-parts.md) §5.14.1.
+
+   **7a. Which part speaks for a port of a valve on a terminal** (`ew_derive::port_data`, the one reader). A working
+   port is physically on the base (a sub-base with push-in or threaded ports) or on the valve (a manifold rail with
+   in-line valves). The part that has the port names its connection, so **the valve's own part speaks for the
+   connection, thread or push-in size as one datum, where it names one; else the terminal's part does**, its entry for
+   the valve's position before its entry without a position. The nominal flow is the terminal's where it gives one, else
+   the valve's. The tube list, Propose fittings…, the closed ports' plugs and the checks all read a port so. Where both
+   parts name a connection of one port and the two differ, one of the parts is wrong: EW-FL-029 names the valve, its
+   ports and both sizes. A tube at a threaded port without a fitting is EW-FL-030's.
 8. **The starter parts carry them**, consistent with one another: the cylinders and the rotary drive G1/8 at A and B, the gripper M5; the
    stand-alone valves G1/8 at every port (the piloted valve's pilot port 14 M5), 700 l/min at 2 and 4, a 5/3 valve
    600; the terminal's valves 400 (5/2) and 350 (5/3) l/min; the terminals push-in 6 mm at 2 and 4, the supply

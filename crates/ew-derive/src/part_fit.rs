@@ -162,6 +162,9 @@ pub fn fit_report(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -
                     false,
                 );
             };
+            if crate::lead::moulded_pin(part, data) {
+                continue;
+            }
             let (Some(min), Some(max)) = (data.csa_min, data.csa_max) else {
                 no_size = true;
                 continue;

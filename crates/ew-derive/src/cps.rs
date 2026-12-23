@@ -80,14 +80,15 @@ pub struct ClampData {
 }
 
 impl ClampData {
-    /// The clamp data of a pattern entry; `None` where it names none.
-    fn of(c: &CpData) -> Option<ClampData> {
+    /// The clamp data of pattern entry `c` of `part`; `None` where it names none, and for a wire of the cable moulded on
+    /// the part, which is no clamp.
+    fn of(part: &ew_schema::Part, c: &CpData) -> Option<ClampData> {
         let named = c.clamp_type.is_some()
             || c.csa_min.is_some()
             || c.csa_max.is_some()
             || c.max_conductors.is_some()
             || c.twin_ferrule;
-        named.then(|| ClampData {
+        (named && !crate::lead::moulded_pin(part, c)).then(|| ClampData {
             kind: c.clamp_type.clone(),
             csa: (c.csa_min, c.csa_max),
             max_conductors: c.max_conductors,
@@ -447,7 +448,7 @@ fn template_cps(q: &Q, function: &Function) -> Option<Vec<Cp>> {
             physical: def_cp.is_none_or(|f| f.physical),
             port_role: def_cp.and_then(|f| f.port_role.clone()),
             overridden: false,
-            clamp_data: ClampData::of(c),
+            clamp_data: ClampData::of(part, c),
             pin: Some((c.idx, c.face.clone())),
         })
         .collect();
@@ -521,7 +522,7 @@ fn pattern_cps(q: &Q, function: &Function) -> Option<Vec<Cp>> {
                     physical: true,
                     port_role: None,
                     overridden: false,
-                    clamp_data: ClampData::of(c),
+                    clamp_data: ClampData::of(&part.item, c),
                     pin: Some((c.idx, c.face.clone())),
                 })
                 .collect()

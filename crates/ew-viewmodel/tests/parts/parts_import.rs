@@ -566,12 +566,14 @@ fn a_map_that_cannot_be_kept_after_the_parts_were_saved_is_said_beside_them() {
 }
 
 /// A column is pre-filled by its header in either shipped language, whatever the window's language (FT-2545): "Maker"
-/// and "Artikelnummer" in a Dutch window, "Fabrikant" and "Part number" in an English one.
+/// and "Artikelnummer" in a Dutch window, "Fabrikant" and "Part number" in an English one, and by a data sheet's word
+/// for the field ("Part no.").
 #[test]
 fn a_header_names_its_field_in_either_language() {
     for (locale, maker, number) in [
         ("nl", "Maker", "Artikelnummer"),
         ("en", "Fabrikant", "Part number"),
+        ("nl", "Maker", "Part no."),
     ] {
         let tmp = Tmp::new(&format!("parts-set-headers-{locale}"));
         let file = tmp.0.join("headers.csv");

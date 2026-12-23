@@ -159,7 +159,8 @@ impl OpenSheet {
     /// category or its kind of contact, as the part dialog reads what a part is for), or whose starter symbol has a
     /// keyword that starts with it. On a pneumatic part the pieces its card is for come first (doc 07 §5.14 rule 2),
     /// the card of the part's kind, else of the start it began from. The piece chosen for a sensor's waiting wires
-    /// lists the functions with electrical pins alone (doc 07 §5.14.5 rule 1).
+    /// lists the functions with electrical pins alone, those with points of the wires' names first, then the sensors' and
+    /// the contacts (doc 07 §5.14.5 rule 1).
     pub fn piece_choices(&self, piece: usize) -> Vec<PieceChoice> {
         let typed = (self.piece_filter.as_ref())
             .filter(|(p, _)| *p == piece)
@@ -172,6 +173,10 @@ impl OpenSheet {
         let card = (self.sheet.pneumatic_kind()).or_else(|| self.sheet.start.and_then(|s| s.kind));
         if let Some(kind) = card {
             choices.sort_by_key(|c| !ew_api::part_pieces::piece_is_for(&c.key, kind));
+        }
+        if self.sheet.piece_takes_wires(piece) {
+            let waiting = self.sheet.waiting_pins();
+            choices.sort_by_key(|c| ew_api::part_pieces::wires_piece_order(&c.key, &waiting));
         }
         choices
     }
@@ -639,11 +644,11 @@ fn narrowness(has: ew_api::part_fields::Has) -> u8 {
         | H::Plc
         | H::Cylinder
         | H::DoubleActing => 0,
-        H::Coloured => 0,
+        H::Coloured | H::StripAccessory => 0,
         H::Cutout | H::Behind => 1,
         H::Placed | H::Mounted => 2,
         H::Wired | H::Drawn | H::Pinned | H::Clamps | H::Electric | H::Supply | H::Brings => 3,
-        H::Every => 4,
+        H::Every | H::Landed => 4,
     }
 }
 
@@ -922,6 +927,13 @@ pub fn field_words(field: &str) -> String {
         || field.to_owned(),
         |f| strings::render(&ew_api::part_fields::word(f.word)),
     )
+}
+
+/// What a data sheet also calls the field `field` ("On a data sheet also: Weight"): its label's tooltip where it has no
+/// other; `None` where the sheets have the field's own word.
+pub fn sheet_words(field: &str) -> Option<String> {
+    let words = strings::lookup(ew_api::part_fields::field(field)?.sheet_words?)?;
+    Some(strings::format(key!("parts-sheet-words"), &[words]))
 }
 
 /// What New bus cable… and New plug… make: a cable or a plug for a bus, and the form field it returns to.

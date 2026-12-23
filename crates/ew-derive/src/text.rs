@@ -116,6 +116,20 @@ pub fn iec_colour_word(c: ew_schema::IecColour) -> Text {
     }
 }
 
+/// The IEC 60757 colour a person names by its word, in any language the program speaks and in any case ("Blue",
+/// "blauw"); `None` for any other text. What every reader of a typed colour takes beside the codes.
+pub fn iec_colour_named(word: &str) -> Option<ew_schema::IecColour> {
+    let word = word.trim().to_lowercase();
+    let texts = crate::catalogue();
+    ew_schema::IecColour::ALL.iter().copied().find(|c| {
+        let named = iec_colour_word(*c);
+        texts
+            .tags()
+            .iter()
+            .any(|tag| texts.text_or_english(&named, tag) == word)
+    })
+}
+
 /// The localisation key of an IEC 60757 colour code (`"BK"` → `"colour-bk"`), or `None` for any other code.
 pub fn iec_colour_key(code: &str) -> Option<&'static str> {
     let c: ew_schema::IecColour = code.parse().ok()?;

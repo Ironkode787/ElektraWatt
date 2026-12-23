@@ -6,6 +6,7 @@
 
 use egui::{RichText, Ui, vec2};
 use ew_viewmodel::shell::parts::parts_place::table_add_word;
+use ew_viewmodel::shell::parts_place_state::sheet_words;
 use ew_viewmodel::{key, strings};
 use serde_json::json;
 
@@ -273,6 +274,8 @@ pub(super) fn declared_table(
                     let head = ui.label(small_secondary(header(c)));
                     if ports && *c == "connection" {
                         head.tip(strings::text(key!("part-help-connection")));
+                    } else if let Some(said) = sheet_words(&format!("{}[].{c}", table.path)) {
+                        head.on_hover_text(said);
                     }
                 }
                 ui.end_row();

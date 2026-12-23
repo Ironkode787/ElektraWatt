@@ -24,6 +24,7 @@ card-size-beside-rail = Drawn to scale beside a 35 mm rail
 # F23: the part editor's Size and mounting.
 part-size-hint-dimensions = As seen from the front when mounted: the layout draws the part this size.
 part-size-hint-mount = How it is fixed: on a rail, screwed to the plate, in a door cut-out, or not mounted.
+parts-sheet-words = On a data sheet also: { $p0 }
 part-size-hint-mass = Its weight, for the panel's total.
 part-size-hint-clearance = The room the layout keeps free around the part, for heat or wiring; in front, the room the closed door keeps clear of it.
 part-size-mount-none = Not given

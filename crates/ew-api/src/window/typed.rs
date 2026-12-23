@@ -3,8 +3,9 @@
 
 //! Wire colours as a person types them (the Wire marker's Colours field, the cores of the Cable form): a code in
 //! any case (`BK`, `bk`), two codes of one wire joined by `+` or `/` or written together (`GN+YE`, `GNYE`), a company
-//! code the project's colour profile declares, or a colour's name from that profile (`Black`). Several wires take a
-//! list, separated by commas (`BK, BU`) or, without a comma, by spaces (`BK BU`).
+//! code the project's colour profile declares, or a colour's name from that profile (`Black`) or in the program's own
+//! words (`black`, `zwart`). Several wires take a list, separated by commas (`BK, BU`) or, without a comma, by spaces
+//! (`BK BU`).
 
 use std::collections::BTreeSet;
 
@@ -98,13 +99,15 @@ fn colour_names(profile: &Value) -> Vec<(String, Vec<String>)> {
     out
 }
 
-/// One code in its file spelling: an IEC 60757 code or a declared company code, whatever the case typed.
+/// One code in its file spelling: an IEC 60757 code, a declared company code or an IEC colour's word, whatever the case
+/// typed.
 fn code(typed: &str, company: &[String]) -> Option<String> {
     let upper = typed.to_uppercase();
     if upper.parse::<IecColour>().is_ok() {
         return Some(upper);
     }
-    company.iter().find(|c| c.eq_ignore_ascii_case(typed)).cloned()
+    (company.iter().find(|c| c.eq_ignore_ascii_case(typed)).cloned())
+        .or_else(|| ew_derive::text::iec_colour_named(typed).map(|c| c.as_str().to_owned()))
 }
 
 /// The codes of one entry: a colour's name, codes joined by `+` or `/`, one code, or two IEC codes written together.
@@ -147,6 +150,11 @@ mod tests {
         assert_eq!(codes("gn+ye"), Some(vec!["GN".to_owned(), "YE".to_owned()]));
         assert_eq!(codes("GN/YE"), Some(vec!["GN".to_owned(), "YE".to_owned()]));
         assert_eq!(codes("gnye"), Some(vec!["GN".to_owned(), "YE".to_owned()]));
+        assert_eq!(codes("Blauw"), Some(vec!["BU".to_owned()]));
+        assert_eq!(
+            codes("green/yellow"),
+            Some(vec!["GN".to_owned(), "YE".to_owned()])
+        );
         assert_eq!(codes("XX"), None);
         assert_eq!(codes("BK+BU+GN"), None);
         assert_eq!(codes("BK++BU"), None);

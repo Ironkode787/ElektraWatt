@@ -44,10 +44,14 @@ pub(super) fn part_fields_text(sheet: &Value) -> Result<String> {
             } else {
                 ""
             };
+            let word = match f.get("sheet_words").and_then(Value::as_str) {
+                Some(said) => format!("{} (on a data sheet also: {said})", str_of(f, "word")),
+                None => str_of(f, "word").to_owned(),
+            };
             let _ = writeln!(
                 sections,
                 "| {} | {} | {}{above} | {} |",
-                cell(str_of(f, "word")),
+                cell(&word),
                 code(str_of(f, "path")),
                 cell(str_of(f, "entry")),
                 cell(&readers.join("<br>")),

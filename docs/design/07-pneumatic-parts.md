@@ -172,7 +172,7 @@ The commands are new, not the format: `fluid.part_new` and the parameter `group`
 gains fluid rows and rows that name a group ([14](14-eplan-dxf-step.md) §5.2), a data file of the import, not of a
 project.
 
-**Checks and lists.** No rule is new. Ready for lists what a kind's readers lack and no more (the table above);
+**Checks and lists.** Ready for lists what a kind's readers lack and no more (the table above);
 Clamp check counts no port (§5.14.2). The coil check (EW-FL-009) reaches a valve of one's own once its solenoids are
 written. The parts list prints a part as before.
 
@@ -194,7 +194,7 @@ the kind; a column a kind does not show is shown where a row holds a value in it
 | Push-in for a tube of / Insteek voor een slang van (mm) | `push_in_od` | yes | yes | yes | yes | yes |
 | Barb for a tube of (inside) / Slangpilaar voor een slang van (binnen) (mm) | `barb_id` | where a port is a barb | where a port is a barb | where a port is a barb | where a port is a barb | where a port is a barb |
 | Standard nominal flow rate / Nominaal normdebiet (l/min) | `qn` | yes | yes | — | yes | — |
-| Port thread / Poortschroefdraad | `thread` | yes | — | yes | yes | yes |
+| Port thread / Poortschroefdraad | `thread` | yes | yes | yes | yes | yes |
 
 1. **The rows begin as the ports the pieces draw,** in their function definition's order (A, B; 1 to 5; a service
    unit's 1, 2, 3), each named in its Port cell as text: as the piece names that pin, else as its function definition
@@ -228,6 +228,14 @@ fluid discipline (pneumatic, vacuum or hydraulic, `CpDef.discipline`). A port ta
 2. A part's other pins are clamps, as on any device: a stand-alone valve's coil pins A1 and A2 are asked what a wire
    needs, as a relay coil's are, and so are a sensor's and a pressure switch's contact pins.
 3. Where the function definition cannot be read (its library is missing), the pin is a clamp.
+4. **A wire of a cable moulded on is no clamp either**, on any device, pneumatic or not: with **Cable moulded on** ticked
+   under Goes with it, the pins named by a conductor's colour (BN, BK, BU) are the maker's work
+   (`ew_derive::lead::moulded_pin`). Connection points leaves them out (the group goes where the part has no other
+   clamp; a value given before the tick stays in sight), Lacks something and the features that read clamps ask nothing
+   of them (Ready for: "Its cable is moulded on: no wire is landed on its pins." / "De kabel is eraan gespoten: er
+   komt geen draad op de aansluitingen."), and the clamp check (EW-POT-010) and the offer's "clamp sizes not given"
+   pass them by, whatever clamp the part gives. The tick taken off, they are clamps again. A sensor whose cable plugs
+   on (M8, M12) lands no wire on its pins either, and no field says so yet: it is asked for clamps.
 
 The clamp range's reader and the pieces' clamp check both read the pin so, not the part: neither asks a clamp of a
 cylinder's ports A and B, and both ask one of a valve's coil pins. The starter solenoid valves' coil pins carry the
@@ -289,7 +297,8 @@ BN and BU) stand alone under Connection points, as any such pin does.
 
 1. On the schematic shows, under the mark, the row **Its electrical piece: choose…** / **Zijn elektrische deel:
    kiezen…**, which opens What it is on the functions with electrical pins. Its Pins cell names the pins that wait:
-   "its wires BK, BN, BU wait for it" / "zijn draden BK, BN, BU wachten erop", else nothing.
+   "its wires BK, BN, BU wait for it" / "zijn draden BK, BN, BU wachten erop", else nothing. The list begins with the
+   functions whose points have the names that wait, then the sensors, then the contacts, then the others.
 2. The piece chosen there takes the pins that wait, each on the point of its function definition that has its name
    (a three-wire sensor's BN, BK and BU, whatever their order), or, where none has such a point, in their order; never
    more than the piece has points: a pin that finds no point waits on, and the row of rule 1 names it again. Its pin

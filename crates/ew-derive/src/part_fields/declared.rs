@@ -169,27 +169,16 @@ const TERMINAL: Has = Has::Kinds(&[PartKind::Terminal]);
 const DEVICE: Has = Has::Kinds(&[PartKind::Device]);
 const BUS_KINDS: Has = Has::Kinds(&[PartKind::Device, PartKind::Accessory]);
 const CONFIGURED_KIND: Has = Has::Kinds(&[PartKind::Configured]);
-const ACCESSORY_KIND: Has = Has::Kinds(&[PartKind::Accessory]);
 
 // What a pneumatic kind shows (doc 07 §5.14, its table "What a kind shows" and §5.14.1's columns).
 use PneuKind as P;
 /// A part with solenoids: its coil.
 const SOLENOID_VALVE: Has = Has::Pneumatic(&[P::Valve, P::TerminalValve]);
-/// A drawn kind with a pneumatic port: the table Ports and its columns Port and Push-in.
+/// A drawn kind with a pneumatic port: the table Ports and its columns Port, Push-in and Port thread (a valve for a
+/// terminal has its working ports on itself where its terminal is a rail without them).
 const PORTED: Has = Has::Pneumatic(&[
     P::Valve,
     P::TerminalValve,
-    P::ValveTerminal,
-    P::Cylinder,
-    P::Gripper,
-    P::Sensor,
-    P::AirPreparation,
-    P::Flow,
-    P::Other,
-]);
-/// The column Port thread: not a valve for a terminal's, whose ports are the terminal's base.
-const THREADED: Has = Has::Pneumatic(&[
-    P::Valve,
     P::ValveTerminal,
     P::Cylinder,
     P::Gripper,
@@ -223,7 +212,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "accessory_kind",
         key!("part-field-accessory-kind"),
         G::Identity,
-        ACCESSORY_KIND,
+        Has::StripAccessory,
         Field,
         // Absent: Add accessory offers the part after those that say a kind, under Kind not said; never a lack.
         &[r(Ft::PartChoice, Printed, key!("part-says-accessory-kind"))],
@@ -243,7 +232,8 @@ pub static PART_FIELDS: &[PartField] = &[
         Has::Every,
         Field,
         IDENTITY,
-    ),
+    )
+    .called(key!("part-sheet-part-number")),
     f(
         "type_designation",
         key!("part-field-type-designation"),
@@ -507,6 +497,7 @@ pub static PART_FIELDS: &[PartField] = &[
         Field,
         &[r(Ft::PartCard, Printed, key!("part-says-mass"))],
     )
+    .called(key!("part-sheet-mass"))
     .unit("g"),
     f(
         "mech.clearance.top",
@@ -1073,10 +1064,11 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.ports[].thread",
         key!("part-field-fluid-ports-thread"),
         G::Valve,
-        THREADED,
+        PORTED,
         Column("sections.fluid.ports"),
         FLUID,
-    ),
+    )
+    .called(key!("part-sheet-port-thread")),
     f(
         "sections.fluid.solenoids[]",
         key!("part-field-fluid-solenoids"),
@@ -1251,7 +1243,8 @@ pub static PART_FIELDS: &[PartField] = &[
         ACTING,
         Field,
         FLUID,
-    ),
+    )
+    .called(key!("part-sheet-acting")),
     // Tube
     size(
         "sections.fluid.tube.od",
@@ -1268,6 +1261,7 @@ pub static PART_FIELDS: &[PartField] = &[
         Field,
         TUBE,
     )
+    .called(key!("part-sheet-tube-pressure"))
     .unit("bar"),
     size(
         "sections.fluid.tube.id",
@@ -1298,7 +1292,8 @@ pub static PART_FIELDS: &[PartField] = &[
         G::Tube,
         TUBE_KIND,
         TUBE_DATA,
-    ),
+    )
+    .called(key!("part-sheet-tube-bend")),
     size(
         "sections.fluid.tube.order_increment",
         key!("part-field-tube-order-increment"),
@@ -1306,7 +1301,10 @@ pub static PART_FIELDS: &[PartField] = &[
         TUBE_KIND,
         ORDER_STEP,
     )
-    .refused(key!("part-refused-order-increment")),
+    .called(key!("part-sheet-order-increment"))
+    .refused(key!("part-refused-order-increment"))
+    // Tube is ordered by the metre: the one length a data sheet gives in metres (doc 11 §2.6).
+    .unit("m"),
     f(
         "sections.fluid.tube.t_range.min",
         key!("part-field-tube-t-min"),
@@ -1764,6 +1762,7 @@ pub static PART_FIELDS: &[PartField] = &[
         Field,
         &[r(Ft::WireSizing, Printed, key!("part-says-rated-current"))],
     )
+    .called(key!("part-sheet-rated-current"))
     .unit("A"),
     f(
         "tech_data.i_load",

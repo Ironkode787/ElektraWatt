@@ -408,7 +408,10 @@ the window hands each row's texts to the session, which types them into the shee
 parts' part of that maker and number, else the part Like names, else a new part of its kind), so a text is read and
 refused as the sheet reads it. A column without a saved map is pre-filled with the field its header names by the
 field's word in any shipped language or by its member's name, whatever the window's language ("Maker" and
-"Fabrikant" both name the maker): the fields' words are the one table of names. A map is refused when it is made if
+"Fabrikant" both name the maker): the fields' words are the one table of names. A field whose
+data sheets have another common word for it ("Weight" for Mass, "Packaging unit" for Order increment) declares that
+word too (`PartField::sheet_words`): it names the field in a header, and the field's label says it under the pointer
+("On a data sheet also: Weight"); the field keeps the trade's word, not one maker's. A map is refused when it is made if
 it names a field no part has, or one a part has that no column fills, as a value shown and derived
 (`mech.rail_offset`). A map read from its file, saved before such a field was refused, is read without that field: its
 column is not imported, and a toast in the window or a warning on the command line says what was left out. A value of

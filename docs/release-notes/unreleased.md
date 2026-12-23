@@ -398,3 +398,16 @@ change here.
 - behaviour-change: A wire annotation and a cable's mark follow their wires when their symbols move, on the same page and to another page alike: when all listed wires move together the mark moves with them, when some move it stays across the wires it still crosses or moves to a crossing place, a core that leaves its cable mark gets a further mark, and any wire that no longer crosses a mark that names it is said.
 - behaviour-change: Cut and paste keeps a cable's cores, a bus line's cable and wire annotations with their wires, on the same page and on another page; cutting some wires of a wire annotation that stays says so in the cut's message, and a copy of a cable's cores names each core (`<cable>:<core>`) in the unbound message.
 - behaviour-change: Saving a macro drops cable marks and saves cable cores and bus lines as plain wires, so inserting the macro gives plain wires with no unbound notice.
+- behaviour-change: A valve on a valve terminal may have the port on itself: Parts asks what it is, and it counts where the terminal's part says nothing of that port, so its tube ends ask fittings, which Propose fittings… gives and the parts list counts.
+- behaviour-change: New checks: EW-FL-029 names a valve whose part and its terminal's say one port to be another thing (the lists take the terminal's), EW-FL-030 a tube at a threaded port without a fitting (a warning; one per device).
+- behaviour-change: A position of a valve terminal takes no valve whose coil has pins of its own, also through Change part… and an added valve; the refusal says which coil to choose in Parts.
+- behaviour-change: A part with Cable moulded on is asked for no clamps: its Connection points go, Lacks something and the clamp check pass its wires by, and Ready for says why.
+- behaviour-change: The starter library has a double-acting cylinder that is cushioned and has a magnetic piston.
+- behaviour-change: A colour is typed by its code or by its name, in English or Dutch (BU, blue, blauw), in Parts, in Properties and in the cable forms.
+- behaviour-change: A tube's Order increment is typed and shown in metres (50 for a coil of 50 m); it was in millimetres. The parts you have keep their value.
+- behaviour-change: A fitting is no longer asked for its Accessory kind, which is a terminal strip accessory's.
+- behaviour-change: The list for an imported sensor's electrical piece begins with the sensors that have its wires; it began with coils.
+- behaviour-change: A part from an EDZ or an EPLAN parts file has its maker's name and the bare order number ("Acme Fluid", "1001"); it had the maker's short code, before the number too ("ACM", "ACM.1001").
+- behaviour-change: A part imported again, made by hand before, or imported earlier under the short code is one part, in My parts, in a library and in the project's update; it became a second one.
+- behaviour-change: A field of Parts whose data sheets use another common word says it under the pointer ("On a data sheet also: Weight"), and a table's column with that word as its header goes to the field.
+- text-change: A tube's Smallest bend radius reads Minimum bend radius.

@@ -7,7 +7,7 @@
 //! [`crate::parts_place`] is made of them.
 
 use egui::{Align, Layout, RichText, Sense, Ui, vec2};
-use ew_viewmodel::shell::parts_place_state::{Says, SaysKind};
+use ew_viewmodel::shell::parts_place_state::{Says, SaysKind, sheet_words};
 use serde_json::json;
 
 use crate::app::Event;
@@ -130,7 +130,8 @@ pub(crate) fn line(
     let t = theme::current(ui.ctx());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        let label = label(ui, label_text, help);
+        let said = sheet_words(field);
+        let label = label(ui, label_text, help.or(said.as_deref()));
         ui.add_space(t.space_3);
         if !editable {
             let shown = match (value.trim(), unit) {
@@ -401,7 +402,8 @@ pub(crate) fn choice(
     let (id, label_text, value, help, editable) = (v.field, v.label, v.text, v.help, v.editable);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        label(ui, label_text, help);
+        let said = sheet_words(id);
+        label(ui, label_text, help.or(said.as_deref()));
         ui.add_space(t.space_3);
         if !editable {
             ui.add(egui::Label::new(word(value)).wrap());

@@ -797,8 +797,8 @@ mod tests {
     #[test]
     fn a_refusal_quotes_the_text_as_typed_and_names_its_bounds_in_words() {
         let why = |ty: FieldType, text: &str| parse(ty, text).unwrap_err().why(text).english();
-        let pink = why(FieldType::Colour, "pink");
-        assert!(pink.starts_with("“pink” is not a colour code"), "{pink}");
+        let mauve = why(FieldType::Colour, "Mauve");
+        assert!(mauve.starts_with("“Mauve” is not a colour"), "{mauve}");
         assert_eq!(
             why(FieldType::Quantity, "1,5,5 V"),
             "“1,5,5 V” is not a decimal number"

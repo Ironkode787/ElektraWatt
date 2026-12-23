@@ -277,7 +277,8 @@ fn parse_nm(text: &str) -> Result<Value, InputError> {
         .ok_or_else(|| invalid(text!("refusal-input-mm", text.trim())))
 }
 
-/// One or two colour codes separated by space, `/` or nothing (`GNYE`).
+/// One or two colour codes separated by space, `/` or nothing (`GNYE`), or the colours' names
+/// ([`ew_derive::text::iec_colour_named`]: `Blue`, `groen-geel`).
 fn parse_colour(text: &str, company: &[(String, String)]) -> Result<Value, InputError> {
     let t = text.trim();
     // A code in any case; a refusal quotes it as typed.
@@ -309,7 +310,13 @@ fn parse_colour(text: &str, company: &[(String, String)]) -> Result<Value, Input
     let mut tokens: Vec<String> = t
         .split(|c: char| c.is_whitespace() || c == '/')
         .filter(|s| !s.is_empty())
-        .map(str::to_owned)
+        .flat_map(|s| {
+            // Two names may be joined by a hyphen, as the lists write them.
+            let named: Option<Vec<String>> = (s.split('-'))
+                .map(|w| ew_derive::text::iec_colour_named(w).map(|c| c.as_str().to_owned()))
+                .collect();
+            named.unwrap_or_else(|| vec![s.to_owned()])
+        })
         .collect();
     if tokens.is_empty() {
         return Err(invalid(text!("refusal-input-colour-none")));
