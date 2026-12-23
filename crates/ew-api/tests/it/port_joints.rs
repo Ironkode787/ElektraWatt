@@ -242,13 +242,15 @@ fn say_ports(s: &mut Session, ports: Value) {
 fn fittings_set_before_the_part_said_it_hide_nothing_and_go_with_the_command() {
     let mut s = common::sample();
     let cylinder = own_part(&mut s, "EW-GEN-CYL-1", "OWN-CYL-1", 0);
-    let silent = json!([{"designation": "1", "push_in_od": 6_000_000}, {"designation": "2", "thread": "G1/8"}]);
+    let silent =
+        json!([{"designation": "1", "push_in_od": 6_000_000}, {"designation": "2", "thread": "G1/8"}]);
     let flow = flow_control(&mut s, 1, silent);
     driven(&mut s, SPARE, cylinder, flow);
     let mine: Vec<Uuid> = lines(&s.query(), "OWN-FCV-7").into_keys().collect();
     let proposal = s.propose_fittings(&mine);
     let first = vec![Some(0); proposal.groups.len()];
-    s.execute(&proposal.command(&first).expect("a command")).expect("set");
+    s.execute(&proposal.command(&first).expect("a command"))
+        .expect("set");
     let fittings = |s: &Session| {
         let q = s.query();
         let rows = q.get::<TubeRows>(());
@@ -267,8 +269,9 @@ fn fittings_set_before_the_part_said_it_hide_nothing_and_go_with_the_command() {
         let q = s.query();
         (lines(&q, "OWN-FCV-7").into_iter())
             .filter(|(_, (_, c))| {
-                (ew_derive::port_to_port(&q, c).expect("ports").iter())
-                    .any(|(cp, _)| ew_derive::port_device(&q, *cp).is_some_and(|d| ew_derive::is_actuator(&q, d)))
+                (ew_derive::port_to_port(&q, c).expect("ports").iter()).any(|(cp, _)| {
+                    ew_derive::port_device(&q, *cp).is_some_and(|d| ew_derive::is_actuator(&q, d))
+                })
             })
             .map(|(id, _)| id)
             .collect()
@@ -286,8 +289,16 @@ fn fittings_set_before_the_part_said_it_hide_nothing_and_go_with_the_command() {
     say_ports(&mut s, screws_in());
     assert_eq!((fittings(&s), joints(&s)), (set.clone(), 0), "nothing is lost");
     let said = findings(&s, "EW-FL-031");
-    let of = |words: &str| said.iter().filter(|f| f.0.contains(words)).cloned().collect::<Vec<_>>();
-    let (wrong, round) = (of(" does not go on port 2 of "), of(", away from the cylinder: Turn it round"));
+    let of = |words: &str| {
+        said.iter()
+            .filter(|f| f.0.contains(words))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let (wrong, round) = (
+        of(" does not go on port 2 of "),
+        of(", away from the cylinder: Turn it round"),
+    );
     assert_eq!((said.len(), wrong.len(), round.len()), (4, 2, 2), "{said:?}");
     assert!(
         wrong[0].0.starts_with("Fitting EW-GEN-FIT-6 does not go on port 2 of -")
@@ -313,13 +324,20 @@ fn fittings_set_before_the_part_said_it_hide_nothing_and_go_with_the_command() {
         took.push(said.matches("EW-GEN-FIT-6 at -").count());
     }
     took.sort_unstable();
-    assert_eq!(took, [1, 2], "the one at port 1, and with it the one at the joint");
+    assert_eq!(
+        took,
+        [1, 2],
+        "the one at port 1, and with it the one at the joint"
+    );
     assert_eq!((fittings(&s).len(), joints(&s)), (1, 1));
     let said = findings(&s, "EW-FL-031");
     let [(words, Some(fix))] = &said[..] else {
         panic!("the stretch with a tube part: {said:?}");
     };
-    assert!(words.contains(" is drawn at it: Screw it in, or give that end a fitting"), "{words}");
+    assert!(
+        words.contains(" is drawn at it: Screw it in, or give that end a fitting"),
+        "{words}"
+    );
     let said = run(&mut s, &fix.command, fix.params.clone());
     assert!(said.iter().any(|n| n.starts_with(off)), "{said:?}");
     assert_eq!((fittings(&s), joints(&s)), (Vec::new(), 2));
@@ -492,8 +510,15 @@ fn what_a_port_holds_asks_for_no_place_and_the_rework_list_says_where_it_goes() 
                 .iter()
                 .any(|c| c.designation == "4")
         });
-        let d = q.functions().get(Id::from_uuid(gauge)).and_then(|f| f.device).expect("its device");
-        let node = (q.get::<ew_derive::StructureOf>(valve).node(ew_rds::Aspect::Location)).expect("in a cabinet");
+        let d = q
+            .functions()
+            .get(Id::from_uuid(gauge))
+            .and_then(|f| f.device)
+            .expect("its device");
+        let node = (q
+            .get::<ew_derive::StructureOf>(valve)
+            .node(ew_rds::Aspect::Location))
+        .expect("in a cabinet");
         (
             f.expect("its valve function").as_uuid(),
             node.to_string(),
@@ -529,7 +554,11 @@ fn what_a_port_holds_asks_for_no_place_and_the_rework_list_says_where_it_goes() 
             ew_derive::port_to_port(&q, c)
                 .is_some_and(|e| e.iter().any(|(cp, _)| cp.function == Id::from_uuid(gauge)))
         };
-        (q.connections().iter()).find(|(_, c)| on(c)).expect("drawn").0.to_string()
+        (q.connections().iter())
+            .find(|(_, c)| on(c))
+            .expect("drawn")
+            .0
+            .to_string()
     };
     run(&mut s, "fluid.tube.screw_in", json!({"lines": [line]}));
     assert_eq!(asks(&s), 0, "held by the port");

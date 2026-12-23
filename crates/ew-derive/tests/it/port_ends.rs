@@ -9,7 +9,9 @@ use crate::common;
 use common::{Fx, LIBRARY, id, uid};
 use ew_derive::{
     ActuatorRows, AirRows, DevicePartLines, FluidTubes, LineSource, NotProposed, PortEnd, PortSize, Q,
-    TubeRows, joints, layout::{Unplaced, on_parents}, mounted_port, port_mounted, port_name, tube_ends, tube_tag,
+    TubeRows, joints,
+    layout::{Unplaced, on_parents},
+    mounted_port, port_mounted, port_name, tube_ends, tube_tag,
 };
 use ew_schema::{FluidPortData, PortConnection};
 use ew_units::Nm;
@@ -296,12 +298,20 @@ fn what_stands_in_a_port_waits_for_no_place_in_the_cabinet() {
         let identity = json!({"t": [0, 0, 0], "q": [1_000_000_000, 0, 0, 0]});
         fx.device(0x45, "U", Some(1));
         fx.push(json!({"$k": "enclosure", "id": uid(0x44), "space": uid(SPACE), "device": uid(0x45), "pose": identity.clone()}));
-        fx.push(json!({"$k": "mounting_surface", "id": uid(0x42), "enclosure": uid(0x44), "kind": "plate",
-            "frame": identity}));
-        fx.push(json!({"$k": "placement", "id": uid(0x43), "device": uid(P1), "carrier": {"surface": uid(0x42)},
-            "pose": {"t": [mm(100), mm(100), 0], "q": [1_000_000_000, 0, 0, 0]}}));
+        fx.push(
+            json!({"$k": "mounting_surface", "id": uid(0x42), "enclosure": uid(0x44), "kind": "plate",
+            "frame": identity}),
+        );
+        fx.push(
+            json!({"$k": "placement", "id": uid(0x43), "device": uid(P1), "carrier": {"surface": uid(0x42)},
+            "pose": {"t": [mm(100), mm(100), 0], "q": [1_000_000_000, 0, 0, 0]}}),
+        );
     });
-    assert_eq!((waits, on.len()), (vec!["-Q1".to_owned()], 3), "a gauge with a place");
+    assert_eq!(
+        (waits, on.len()),
+        (vec!["-Q1".to_owned()], 3),
+        "a gauge with a place"
+    );
 }
 
 /// Rule 5: what a person sets on the line makes it a tube again, and so does a second end that goes in (rule 7); a line

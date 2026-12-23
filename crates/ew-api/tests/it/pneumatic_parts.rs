@@ -373,7 +373,10 @@ fn a_flow_control_of_ones_own_says_port_by_port_what_it_is() {
     };
     assert_eq!(lacks(&d), Vec::<String>::new());
     set(&mut d, &cell(1, "thread"), "");
-    assert_eq!(lacks(&d), ["Port 2 has an external thread and its Port thread is empty."]);
+    assert_eq!(
+        lacks(&d),
+        ["Port 2 has an external thread and its Port thread is empty."]
+    );
     assert!(!d.shows_column(PORTS, "barb_id"));
     set(&mut d, &cell(0, "connection"), "barb");
     assert!(d.shows_column(PORTS, "barb_id") && !d.port_cell_applies(0, "push_in_od"));

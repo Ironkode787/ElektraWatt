@@ -18,7 +18,9 @@ fn columns() -> &'static [Value] {
         let part = |number: &str| {
             let offers = session.drive_offers("en");
             let offer = offers.iter().find(|o| o.words.ends_with(number));
-            offer.map(|o| ew_ids::Id::from_uuid(o.part)).expect("a starter part")
+            offer
+                .map(|o| ew_ids::Id::from_uuid(o.part))
+                .expect("a starter part")
         };
         let choice = ew_api::commands::DriveValve {
             actuator: Some(part("EW-GEN-CYL-1")),
@@ -27,9 +29,8 @@ fn columns() -> &'static [Value] {
             ..Default::default()
         };
         let mut valves: Vec<ew_ids::Id<ew_schema::Device>> = session.query().devices().ids().collect();
-        valves.retain(|v| {
-            session.is_drive_valve(v.as_uuid()) && session.drive_blocker(v.as_uuid()).is_none()
-        });
+        valves
+            .retain(|v| session.is_drive_valve(v.as_uuid()) && session.drive_blocker(v.as_uuid()).is_none());
         (valves.into_iter())
             .filter_map(|valve| {
                 let cmd = session.drive_command(ew_api::commands::DriveValve {

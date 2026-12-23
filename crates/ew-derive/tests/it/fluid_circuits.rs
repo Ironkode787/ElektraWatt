@@ -11,9 +11,9 @@ use crate::common;
 
 use common::{Fx, LIBRARY, id, uid};
 use ew_derive::{
-    CpRef, DevicePartLines, Effective, FittingFrom, FluidNets, FluidTubes, Galleries, LineSource, MediumKey,
-    JointMisfit, MediumOrigin, MediumZones, NotProposed, PortEnd, Q, TubeLength, TubePropsOf, TubeRows, TubeSource, cp_label, fits,
-    fits_tee, fitting_order, node_net, reached_device, tube_ends,
+    CpRef, DevicePartLines, Effective, FittingFrom, FluidNets, FluidTubes, Galleries, JointMisfit,
+    LineSource, MediumKey, MediumOrigin, MediumZones, NotProposed, PortEnd, Q, TubeLength, TubePropsOf,
+    TubeRows, TubeSource, cp_label, fits, fits_tee, fitting_order, node_net, reached_device, tube_ends,
 };
 use ew_model::EndpointKey;
 use ew_schema::{FittingData, FittingSide, FluidPortRole, Part};
@@ -919,13 +919,9 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
     assert!(!fits_tee(&tee, &sizes([6, 6, 6])) && !fits_tee(&tee, &sizes([6, 6, 8])[..2]));
 
     // One match says what goes on which port, for the proposal and both checks (doc 11 §2.8 rules 21, 22 and 24).
-    let port = |v: Value| {
-        PortEnd::read(
-            Some(&serde_json::from_value(v).expect("a port")),
-            false,
-        )
-    };
-    let kind = |f: &FittingData, p: Value| ew_derive::fitting_misfit(f, &port(p)).map(|m| m == JointMisfit::Kind);
+    let port = |v: Value| PortEnd::read(Some(&serde_json::from_value(v).expect("a port")), false);
+    let kind =
+        |f: &FittingData, p: Value| ew_derive::fitting_misfit(f, &port(p)).map(|m| m == JointMisfit::Kind);
     let internal = || json!({"designation": "1", "thread": "G1/8"});
     let external = || json!({"designation": "1", "connection": "external_thread", "thread": "g1/8"});
     let push_in = |mm: i64| json!({"designation": "1", "push_in_od": mm * 1_000_000});

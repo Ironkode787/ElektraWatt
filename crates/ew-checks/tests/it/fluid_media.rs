@@ -473,7 +473,11 @@ fn ew_fl_006_compares_a_stem_with_the_push_in_that_holds_it() {
         part_of(&mut fx, CYL, "M", 1, (CYL_DEF, CYL_SYM));
         fx.part(0x654, "CYL-1", &json!({"sections": {"fluid": {"ports": [port]}}}));
         fx.with_parts(CYL, &[0x654]);
-        fx.part(0x657, "FIT-1", &json!({"sections": {"fluid": {"fitting": fitting}}}));
+        fx.part(
+            0x657,
+            "FIT-1",
+            &json!({"sections": {"fluid": {"fitting": fitting}}}),
+        );
         let tube = json!({"part": {"copy": us(TUBE_PART)}});
         let kind = json!({"fluid": {"tube": tube, "fitting_b": {"copy": us(0x657)}}});
         fx.conn(0x4001, P1, at(SRC, 0), at(CYL, 0), &json!({ "kind": kind }));
@@ -495,7 +499,10 @@ fn ew_fl_006_compares_a_stem_with_the_push_in_that_holds_it() {
         ["tube -1AS1:1 → -1M1:A: fitting FIT-1 at -1M1:A takes 6 mm, the stem of the port is 8 mm"]
     );
     assert_eq!(
-        circuit(has_stem(), json!({"tube_od": 6_000_000, "further_tubes": [8_000_000]})),
+        circuit(
+            has_stem(),
+            json!({"tube_od": 6_000_000, "further_tubes": [8_000_000]})
+        ),
         Vec::<String>::new()
     );
 }

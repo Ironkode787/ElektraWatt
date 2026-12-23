@@ -40,9 +40,7 @@ fn every_choice_of_the_part_form_has_its_words_in_both_languages() {
     let mut fields: Vec<(String, &FieldType)> =
         sheet.rows.iter().map(|r| (r.path.to_owned(), &r.ty)).collect();
     for t in &sheet.tables {
-        fields.extend(
-            (t.columns.iter()).map(|(member, ty)| (format!("{}[0].{member}", t.path), ty)),
-        );
+        fields.extend((t.columns.iter()).map(|(member, ty)| (format!("{}[0].{member}", t.path), ty)));
     }
     let mut missing = Vec::new();
     let mut read = 0;

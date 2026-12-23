@@ -51,7 +51,8 @@ fn the_details_say_what_is_screwed_in_and_what_does_not_fit() {
     done(&mut s, "view.language", json!({ "value": "nl" }));
     let nl = details(&s);
     assert!(
-        nl[0].contains(" (EW-GEN-FCV-2, in de poorten van -") && nl[0].contains(" geschroefd) en 2 slangen ("),
+        nl[0].contains(" (EW-GEN-FCV-2, in de poorten van -")
+            && nl[0].contains(" geschroefd) en 2 slangen ("),
         "{nl:?}"
     );
     done(&mut s, "view.language", json!({ "value": "en" }));
