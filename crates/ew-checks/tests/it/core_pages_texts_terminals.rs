@@ -732,6 +732,12 @@ fn rds003_reports_a_letter_against_the_function_category() {
         (named("T", "101B1"), named("B", "101T1"), named("T", "1")),
         (0, 1, 1)
     );
+    // A name that starts with more letters than a letter code has is a word: nothing is said of it, whatever letter it
+    // was numbered by. One of three letters is a code.
+    assert_eq!(
+        (named("B", "PUMP1"), named("T", "101PUMP"), named("B", "TXA1")),
+        (0, 0, 1)
+    );
 }
 
 /// EW-RDS-003 judges a device by its part's category where the part has one, as the device browser files and letters
