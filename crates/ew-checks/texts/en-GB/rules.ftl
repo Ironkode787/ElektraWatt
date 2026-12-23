@@ -293,6 +293,13 @@ rule-ew-core-061 = { $name } prints { DECIMAL($height) } mm high, too small to r
     .title = Text below minimum height
     .hint = Open the message: Text styles opens at the style. Make it at least 1.2 mm high there, or press Set to 1.2 mm.
 
+rule-ew-core-062 = The text “{ $text }” of { $device } is too long for its cell { $place ->
+        [off-grid] on folio { $page }
+       *[cell] at { $cell }
+    }: it prints lower than { DECIMAL($minimum) } mm, the smallest height that can be read, or runs out of the cell. Shorten it, or set a space in its long word.
+    .title = Text too long for its cell
+    .hint = Shorten the function text of the device wired to that input or output, or set a space where its long word may break; or give the card's pins more room.
+
 rule-ew-core-063 = a text on folio { $page } has the size { $style }, which no text style binds; give it a text style
     .title = Unstyled text size
     .hint = Give the text one of the project's text styles instead of a free size.

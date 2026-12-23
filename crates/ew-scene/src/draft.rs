@@ -50,7 +50,7 @@ use ew_drafting::{
     Tick, Wire, WireClass, WireId,
 };
 use ew_ids::Id;
-use ew_schema::{Align, ConnectionKind, Dir4, Endpoint, MARKER_STYLE, SlotKind};
+use ew_schema::{Align, ConnectionKind, Dir4, Endpoint, MARKER_STYLE, MIN_CAP_HEIGHT, SlotKind, em_for_cap};
 use ew_text::TextStyle;
 use ew_units::{Angle2, Nm, Orient2, Pt2, Rect};
 
@@ -83,6 +83,8 @@ pub(crate) struct Text {
     overfull: bool,
     /// A person or an import set it where it stands ([`FixedText::set`]).
     pub(crate) set: bool,
+    /// Its cell is too small for it ([`FixedText::cramped`]).
+    cramped: bool,
     /// The text's own size, where it has one (a free text).
     pub(crate) size: Option<Nm>,
     /// A wire marker's text or a cable mark's core name: it stands across its wires by the marker's rule, so no line is
@@ -114,6 +116,7 @@ impl Text {
             lines: LineRule::About,
             overfull: false,
             set: false,
+            cramped: false,
             size: None,
             of_mark: false,
             printer: None,
@@ -217,35 +220,45 @@ struct Gathered {
 
 impl Builder<'_> {
     /// The texts of one card, each with its cell's room, fitted to their cells (doc 10 §3.6): every line wrapped at its
-    /// words where it is wider than its cell, and all of them in one size, the largest from their own down to half of it
-    /// at which each stands within its cell.
+    /// words where it is wider than its cell, and all of them in one size, the largest from their own down to the
+    /// smallest readable one at which each stands within its cell's height. What wrapping does not serve is its cell's
+    /// alone: a text with a word wider than the cell, or still too high at the readable size, gets smaller by itself, down
+    /// to half its size. One that ends below the readable size or out of its cell is a finding ([`FixedText::cramped`]).
     fn fit_cells(&self, texts: &mut [(Text, CellRoom)]) {
         let Some(full) =
             (texts.first()).and_then(|(t, _)| self.styles.resolve(&t.style_key).map(|s| s.size.0))
         else {
             return;
         };
-        let fitted = |eighths: i64| -> (Vec<Text>, bool) {
-            let size = (eighths < 8).then(|| Nm(full * eighths / 8));
-            let mut within = true;
-            let out = (texts.iter())
-                .map(|(t, room)| {
-                    let t = self.wrapped(t.clone().sized(size), room.width);
-                    within &= self
-                        .box_of(&t)
-                        .is_none_or(|b| b.width() <= room.width && b.height() <= room.height);
-                    t
-                })
-                .collect();
-            (out, within)
+        let readable = em_for_cap(MIN_CAP_HEIGHT).0.clamp(full / 2, full);
+        let mut sizes: Vec<i64> = (4..=8).map(|n| full * n / 8).chain([readable]).collect();
+        sizes.sort_unstable_by(|a, b| b.cmp(a));
+        // The text of a cell at `size`, and whether it stands within the cell's width and height.
+        let fitted = |(t, room): &(Text, CellRoom), size: i64| {
+            let t = self.wrapped(t.clone().sized((size < full).then_some(Nm(size))), room.width);
+            let b = self.box_of(&t);
+            let wide = b.is_none_or(|b| b.width() <= room.width);
+            let high = b.is_none_or(|b| b.height() <= room.height);
+            (t, wide, high)
         };
-        let (mut eighths, mut found) = (8, fitted(8));
-        while !found.1 && eighths > 4 {
-            eighths -= 1;
-            found = fitted(eighths);
-        }
-        for ((t, _), fit) in texts.iter_mut().zip(found.0) {
-            *t = fit;
+        let together = (sizes.iter().copied())
+            .filter(|size| *size >= readable)
+            .find(|size| texts.iter().all(|c| fitted(c, *size).2))
+            .unwrap_or(readable);
+        for cell in texts {
+            let mut size = full / 2;
+            for own in sizes.iter().copied().filter(|size| *size <= together) {
+                let (_, wide, high) = fitted(cell, own);
+                if wide && high {
+                    size = own;
+                    break;
+                }
+            }
+            let (t, wide, high) = fitted(cell, size);
+            cell.0 = Text {
+                cramped: size < readable || !wide || !high,
+                ..t
+            };
         }
     }
 
@@ -319,6 +332,7 @@ impl Builder<'_> {
             letters: self.letters(ticks, t, rect),
             overfull: t.overfull,
             set: t.set,
+            cramped: t.cramped,
         })
     }
 
@@ -789,6 +803,7 @@ impl Builder<'_> {
                         letters: self.letters(ticks, &t, r),
                         overfull: false,
                         set: false,
+                        cramped: false,
                     });
                 }
             }
@@ -993,6 +1008,7 @@ impl Builder<'_> {
                     },
                     overfull: value.fit.overfull,
                     set: (moved || turned) && !ov.is_some_and(|o| o.by_program),
+                    cramped: false,
                     size: None,
                     of_mark: false,
                     printer: None,

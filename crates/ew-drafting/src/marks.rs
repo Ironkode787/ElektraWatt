@@ -201,6 +201,7 @@ pub fn draw_marks(page: &mut DraftPage) {
                     letters,
                     overfull: false,
                     set: piece.anchor == Anchor::Point,
+                    cramped: false,
                 });
             } else {
                 line = line.union(r);

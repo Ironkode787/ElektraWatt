@@ -95,6 +95,8 @@ pub struct PageLayout {
     pub texts_on_symbols: Vec<LayoutTexts>,
     /// The texts outside the drawing area.
     pub texts_outside: Vec<String>,
+    /// The texts of a card too long for their cells, `other` the card: they print too small to be read or run out.
+    pub texts_too_long: Vec<LayoutTexts>,
     /// The points where two connections cross.
     pub crossings: Vec<LayoutCrossing>,
     /// The connections with bends.
@@ -976,6 +978,16 @@ fn page_layout(r: &Reader<'_>, m: &Quality) -> PageLayout {
             })
             .collect(),
         texts_outside: f.texts_outside.iter().map(|l| label_text(*l)).collect(),
+        texts_too_long: (f.texts_cramped.iter())
+            .map(|t| {
+                let (owner, rect) = r.text_owner(*t, &m.labels);
+                LayoutTexts {
+                    text: r.text(owner, rect),
+                    other: r.symbol(owner),
+                    cell: r.cell(rect.centre()),
+                }
+            })
+            .collect(),
         crossings: f
             .crossings
             .iter()
@@ -1145,6 +1157,16 @@ fn layout_findings(r: &Reader<'_>, m: &Quality, out: &mut Vec<crate::checks::Fin
             &r.cell(rect.centre()),
         ));
     }
+    for t in &f.texts_cramped {
+        let (owner, rect) = r.text_owner(*t, &m.labels);
+        out.push(rules::text_too_long(
+            page,
+            &tables.folio,
+            Id::from_uuid(owner),
+            (&r.symbol(owner), &r.text(owner, rect)),
+            &r.cell(rect.centre()),
+        ));
+    }
     for c in &tables.connections {
         if !c.stored_route && c.polyline.len() >= 2 && c.polyline.first() != c.polyline.last() {
             out.push(rules::unrouted_wire(page, wire(c.id)));
@@ -1191,6 +1213,7 @@ impl Session {
             &rules::TEXT_ON_TEXT,
             &rules::TEXT_ON_PART,
             &rules::PART_ON_PART,
+            &rules::TEXT_TOO_LONG,
         ];
         let mut found = Vec::new();
         if !layout.iter().any(|l| scheme.enabled(l, mode)) {

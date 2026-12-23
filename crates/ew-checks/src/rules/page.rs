@@ -972,7 +972,7 @@ impl Rule for GraphicLineOnCp {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// EW-CORE-067 to -070 and -072 to -077: the layout rules
+// EW-CORE-062, -067 to -070 and -072 to -077: the layout rules
 
 /// The metadata of a layout rule: pack EW-CORE, scope page, release MVP, modes `o r`.
 const fn layout_rule(
@@ -1057,7 +1057,7 @@ pub const UNROUTED_WIRE: RuleMeta = layout_rule(
     Some(Severity::Error),
 );
 
-/// A layout rule (EW-CORE-067 to -070 and -072 to -077). Its evidence, a page's drawn geometry with the
+/// A layout rule (EW-CORE-062, -067 to -070 and -072 to -077). Its evidence, a page's drawn geometry with the
 /// texts where the scene places them, exists only where the scene runs, so the rule reports nothing over the model:
 /// the session measures each schematic page (`ew_drafting::measure`) and joins the findings, worded by the
 /// functions below, as [`Evidence::layout`](crate::Evidence::layout) of the run, where
@@ -1346,6 +1346,16 @@ pub const PART_ON_PART: RuleMeta = layout_rule(
     None,
 );
 
+/// EW-CORE-062 "Text overflow" (docs/design/06a-drafting.md §1.2): hygiene, o r, warning, page.
+pub const TEXT_TOO_LONG: RuleMeta = layout_rule(
+    "EW-CORE-062",
+    key!("rule-ew-core-062"),
+    "104062",
+    RuleKind::Hygiene,
+    Severity::Warning,
+    None,
+);
+
 /// Whether a finding names the frame cell or, where the point is off the frame grid, the folio: the `place` argument's
 /// word (`cell`, `off-grid`).
 fn place_word(cell: &str) -> &'static str {
@@ -1444,6 +1454,30 @@ pub fn text_on_part(
     .arg("symbol", part_kind)
     .arg("part", part)
     .arg("place", place)
+    .arg("cell", cell)
+    .arg("page", folio)
+}
+
+/// EW-CORE-062: the text `text` of the card `card`, drawn by `rep`, is too long for its cell, in the frame cell `cell` of
+/// the page labelled `folio`. Targets the representation.
+pub fn text_too_long(
+    page: Id<Page>,
+    folio: &str,
+    rep: Id<Representation>,
+    (card, text): (&str, &str),
+    cell: &str,
+) -> Finding {
+    Finding::new(
+        &TEXT_TOO_LONG,
+        [Target::new(Kind::Representation, rep)],
+        text,
+        text,
+    )
+    .on_page(page)
+    .arg("text", text)
+    .arg("device", card)
+    .arg("minimum", ew_derive::mm_exact(ew_schema::MIN_CAP_HEIGHT.0.into()))
+    .arg("place", place_word(cell))
     .arg("cell", cell)
     .arg("page", folio)
 }

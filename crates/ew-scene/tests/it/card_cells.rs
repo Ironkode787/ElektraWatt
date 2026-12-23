@@ -199,6 +199,27 @@ fn the_texts_of_a_card_s_cells_have_one_size() {
     assert!(many[0] < two_lines[0], "{many:?} beside {two_lines:?}");
 }
 
+/// A word wider than its cell gets smaller in its own cell alone: no line break serves it, so the other cells keep the
+/// size they have without it.
+#[test]
+fn a_word_wider_than_its_cell_shrinks_its_own_cell_alone() {
+    let high = |text: &str| -> Vec<(String, i64)> {
+        let mut v = view("r0");
+        v.reps[0].pins[2].cell = Some(text.to_owned());
+        (runs(&v).into_iter())
+            .filter(|t| t.0 != "L+")
+            .map(|t| (t.0, t.2.y.0 - t.1.y.0))
+            .collect()
+    };
+    let word = "Overstroombeveiligingsrelaiscontact";
+    let (short, long) = (high("Fan"), high(word));
+    let of = |all: &[(String, i64)], text: &str| all.iter().find(|t| t.0 == text).expect("printed").1;
+    for other in ["0 Q0.0", "Pump on", "1 Q0.1"] {
+        assert_eq!(of(&long, other), of(&short, other), "{other}: {long:?}");
+    }
+    assert!(of(&long, word) < of(&long, "Pump on"), "{long:?}");
+}
+
 /// The same card's box turned a quarter: its channel pins leave sideways, so it prints no cells, neither their lines
 /// nor their function texts, and each pin keeps its text as any box pin's.
 #[test]

@@ -65,6 +65,8 @@ pub struct Findings {
     pub texts_on_parts: Vec<(LabelId, PartId)>,
     /// A label outside the drawing area.
     pub texts_outside: Vec<LabelId>,
+    /// A fixed text its cell is too small for: no plan of the layout changes it, so it costs nothing.
+    pub texts_cramped: Vec<TextRef>,
     /// Each wire from a mark to a tap that bends on its way.
     pub mark_jogs: Vec<WireId>,
     /// Reported: each wire with turn-backs, and how many.
@@ -538,6 +540,9 @@ fn texts(
     // held (a value the program adds) and lies on another of that symbol's. What the program itself prints where no
     // placer reaches it is compared with every fixed text.
     for (i, a) in page.fixed_texts.iter().enumerate() {
+        if a.cramped {
+            f.texts_cramped.push(TextRef::Fixed(a.owner, a.rect));
+        }
         for b in page.fixed_texts.iter().skip(i + 1) {
             let own_affair = a.set && b.set && !(a.owner == b.owner && (a.overfull || b.overfull));
             if !own_affair && geom::texts_meet(a.rect, b.rect) && geom::letters_meet(a, b) {

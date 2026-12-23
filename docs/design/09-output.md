@@ -583,7 +583,7 @@ blocks, cover and report forms are data files of the program's content.
    A block under `one_page(text)`, such as an open items list for the release, prints one page with that text, so the
    release documentation proves the list was empty.
 5. **Text that does not fit.** Fixed-height cells shrink to the minimum cap height and then ellipsise with a
-   warning (EW-CORE-062 from 1.0); never silent clipping (FR-REP-039). A report table's cell ellipsises at the floor
+   warning (EW-CORE-062, for a form from 1.0); never silent clipping (FR-REP-039). A report table's cell ellipsises at the floor
    (two lines at the floor exceed its 6.52 mm row), so it never prints over its neighbour. A note across the table
    (a footer row: the Air consumption's notes, a profile table's caption) never shrinks: too wide at the full size,
    it wraps at that size, so a list's notes print at one size; a heading shrinks before it wraps, as a cell does.

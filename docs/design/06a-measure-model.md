@@ -120,7 +120,8 @@ wire.
 sees and make a page comparable before and after: the wires drawn **straight** against all wires; the
 **turn-backs** (three segments in a row of which the third runs against the first: the loop round a caption);
 the **detour** (the summed length against the summed city-block distance of the ends, in percent); and the
-**labels moved** off their first place. Their causes are already in the cost.
+**labels moved** off their first place. Their causes are already in the cost. A card's text that is too long for its
+cell ([10](10-plc-behaviour.md) §3.6, EW-CORE-062) is counted too and costs nothing: no plan of the layout changes it.
 
 F2 excepts a pin or junction that stands where one of the wire's own ends stands (the clamps of a terminal drawn at
 one point). F3 excepts the common beginning of two wires of one pin: their routes walked from the

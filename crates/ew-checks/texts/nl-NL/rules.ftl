@@ -294,6 +294,13 @@ rule-ew-core-061 = { $name } drukt { DECIMAL($height) } mm hoog af, te klein om 
     .title = Tekst onder de minimale hoogte
     .hint = Open de melding: Tekststijlen opent bij de stijl. Maak hem daar minstens 1,2 mm hoog, of kies Op 1,2 mm zetten.
 
+rule-ew-core-062 = De tekst “{ $text }” van { $device } is te lang voor zijn cel { $place ->
+        [off-grid] op folio { $page }
+       *[cell] in { $cell }
+    }: hij wordt lager dan { DECIMAL($minimum) } mm afgedrukt, de kleinste hoogte die te lezen is, of loopt buiten de cel. Maak hem korter, of zet een spatie in het lange woord.
+    .title = Tekst te lang voor zijn cel
+    .hint = Kort de functietekst in van het apparaat dat op die in- of uitgang is aangesloten, of zet een spatie waar het lange woord mag breken; of geef de pinnen van de kaart meer ruimte.
+
 rule-ew-core-063 = een tekst op folio { $page } heeft de grootte { $style }, die geen tekststijl vastlegt; geef de tekst een tekststijl
     .title = Tekstgrootte zonder tekststijl
     .hint = Geef de tekst een van de tekststijlen van het project in plaats van een vrije grootte.

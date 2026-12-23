@@ -75,6 +75,7 @@ pub fn fixed(owner: Uuid, rect: Rect) -> FixedText {
         letters: Letters([(0, gap), (0, h - gap), (w, h - gap), (w, gap)].map(|(x, y)| Pt::new(x, y))),
         overfull: false,
         set: false,
+        cramped: false,
     }
 }
 

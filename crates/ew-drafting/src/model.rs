@@ -707,6 +707,9 @@ pub struct FixedText {
     /// prints it there (a card's pin texts, a core's name, the tag under a valve's cell, a caption), and what it lies on is
     /// counted.
     pub set: bool,
+    /// The cell it prints in (a card's) is too small for it: it prints below the smallest readable size or runs out of
+    /// the cell, a finding of its own (§1.2).
+    pub cramped: bool,
 }
 
 /// The outline of a text's letters, its corners relative to the top left corner of its box, in the order its first

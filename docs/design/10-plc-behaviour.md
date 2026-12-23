@@ -334,9 +334,12 @@ says what an input is for before its device is drawn, and the refusal of a funct
 channel says where its text will come from and that the cell prints the symbol name until then. A cell whose channel
 has a plugged sensor (§3.3) prints the sensor's tag and its mark's place ("-201B2 (201-C4)") before the function text,
 since no symbol of it stands at the card. A line wider than its cell is wrapped at its words, and where a text then
-stands higher than its box or a word is wider than its cell, all texts of the card's cells are made smaller together,
-in eighths down to half their size: the cells of a card read alike. Nothing is stored: the view decides from the box and the bindings, and the labels layer draws the
-lines with the texts. Every other box prints its pin texts as above (turned a quarter on its upper and lower edges): a
+stands higher than its box, all texts of the card's cells are made smaller together, in eighths, as far as they stay
+readable (capitals of 1.2 mm on paper, `MIN_CAP_HEIGHT`): the cells of a card read alike. What wrapping cannot serve is
+its own cell's alone: a text with a word wider than the cell, or still too high at the readable size, gets smaller by
+itself, down to half its size. A text that ends below the readable size, or out of its cell even so, is named by
+EW-CORE-062: shortening it, or a space where the long word may break, mends it. Nothing is stored: the view decides
+from the box and the bindings, and the labels layer draws the lines with the texts. Every other box prints its pin texts as above (turned a quarter on its upper and lower edges): a
 card's box with channel pins on two edges, which only a project of an earlier version may still hold, a box whose
 part lays it out with pins on several edges, a box without bound pins, a card's box turned a quarter (its channel pins
 then leave sideways). Not

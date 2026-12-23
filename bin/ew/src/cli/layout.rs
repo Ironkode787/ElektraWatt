@@ -72,7 +72,7 @@ fn text(pages: &[PageLayout]) -> String {
         out.push_str(&format!(
             "{}: faults {} (through points {}, on wires {}, through symbols {}, four-way junctions {}, false joints {}, \
              parts on parts {}); unrouted {}; cost {}; crossings {}, bends {}, straight {} of {}, turn-backs {}, \
-             detour {} %, labels moved {}; texts through {}, on texts {}, on symbols {}, outside {}\n",
+             detour {} %, labels moved {}; texts through {}, on texts {}, on symbols {}, outside {}, too long {}\n",
             p.folio,
             p.faults,
             p.touches.len(),
@@ -94,6 +94,7 @@ fn text(pages: &[PageLayout]) -> String {
             p.texts_on_texts.len(),
             p.texts_on_symbols.len(),
             p.texts_outside.len(),
+            p.texts_too_long.len(),
         ));
         for t in &p.touches {
             out.push_str(&format!(
@@ -171,6 +172,14 @@ fn text(pages: &[PageLayout]) -> String {
         for t in &p.texts_outside {
             out.push_str(&format!(
                 "  text outside: \"{t}\" stands outside the drawing area\n"
+            ));
+        }
+        for t in &p.texts_too_long {
+            out.push_str(&format!(
+                "  text too long: \"{}\" is too long for its cell of {}{}\n",
+                t.text,
+                t.other,
+                place(&t.cell)
             ));
         }
         for c in &p.crossings {
@@ -270,6 +279,11 @@ mod tests {
                 cell: String::new(),
             }],
             texts_outside: vec![s("-K6")],
+            texts_too_long: vec![LayoutTexts {
+                text: s("Overtemperature"),
+                other: s("-A1"),
+                cell: s("C6"),
+            }],
             crossings: vec![LayoutCrossing {
                 connection: wire.clone(),
                 other,
@@ -289,7 +303,7 @@ mod tests {
             text(&[page]),
             "7: faults 6 (through points 1, on wires 1, through symbols 1, four-way junctions 1, false joints 1, parts \
              on parts 2); unrouted 1; cost 120; crossings 1, bends 2, straight 3 of 5, turn-backs 1, detour 130 %, labels \
-             moved 2; texts through 1, on texts 1, on symbols 1, outside 1\n\
+             moved 2; texts through 1, on texts 1, on symbols 1, outside 1, too long 1\n\
              \x20 touch: -K1:13 → -X1:2 touches the junction in A1\n\
              \x20 overlap: -K1:13 → -X1:2 runs along -K2:A1 → -X1:3\n\
              \x20 through a symbol: -K1:13 → -X1:2 runs through -K3 in B2\n\
@@ -301,6 +315,7 @@ mod tests {
              \x20 text on a text: \"-K3\" lies on \"13\" in B4\n\
              \x20 text on a symbol: \"-K4\" lies on -K3\n\
              \x20 text outside: \"-K6\" stands outside the drawing area\n\
+             \x20 text too long: \"Overtemperature\" is too long for its cell of -A1 in C6\n\
              \x20 crossing: -K1:13 → -X1:2 crosses -K2:A1 → -X1:3 in D5\n\
              \x20 bends: -K1:13 → -X1:2: 2\n\
              \x20 turn-backs: -K1:13 → -X1:2: 1\n"

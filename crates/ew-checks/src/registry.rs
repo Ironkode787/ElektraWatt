@@ -51,6 +51,7 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::core::AmbiguousInterruptionPoint,
     &shipped::core::XrefCellInvalid,
     &shipped::page::TextBelowMinimum,
+    &shipped::page::LayoutRule(&shipped::page::TEXT_TOO_LONG),
     &shipped::page::UnstyledTextSize,
     &shipped::core::DescriptionLint,
     &shipped::page::LayoutRule(&shipped::page::WIRE_THROUGH_CP),

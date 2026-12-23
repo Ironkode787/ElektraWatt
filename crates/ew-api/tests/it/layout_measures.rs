@@ -280,6 +280,36 @@ fn the_pin_names_of_a_box_are_measured_the_way_they_read() {
     }
 }
 
+/// A card's text with a word too long for its cell is named (EW-CORE-062), by the measure and by the check alike; the
+/// same words with a space where the long one may break are not, and neither is a text that wraps.
+#[test]
+fn a_text_too_long_for_its_card_s_cell_is_named() {
+    let mut s = common::sample();
+    let device = s.resolve_reference("tag:-201B1").expect("the sensor").to_string();
+    let mut found = |text: &str| {
+        run(
+            &mut s,
+            "fields.set",
+            serde_json::json!({"kind": "device", "targets": [device], "path": "function_text", "value": text}),
+        );
+        let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+        let named: Vec<String> = (check.findings.iter())
+            .filter(|f| f.rule == "EW-CORE-062")
+            .map(|f| ew_checks::render(f, "en-GB"))
+            .collect();
+        let measured: Vec<_> = (s.layout_report(None).expect("measured").into_iter())
+            .flat_map(|p| p.texts_too_long)
+            .collect();
+        assert_eq!(named.len(), measured.len(), "{named:?} {measured:?}");
+        named
+    };
+    let long = found("Overstroombeveiligingsrelais");
+    assert_eq!(long.len(), 1, "{long:?}");
+    assert!(long[0].contains("Overstroombeveiligingsrelais"), "{long:?}");
+    assert_eq!(found("Overstroom beveiligings relais"), [""; 0]);
+    assert_eq!(found("Clamp retracted and the part present"), [""; 0]);
+}
+
 /// The symbols of the valves standing in their cells on page 201.
 fn seated(s: &Session) -> Vec<ew_ids::Uuid> {
     let page = s.page_tables("201").expect("folio 201").page;
