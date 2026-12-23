@@ -342,7 +342,11 @@ fn the_bottom_says_why_no_gland_waits_for_cables_of_his_own_without_a_diameter()
     // His own cable part, made without an outer diameter.
     common::own_open(&mut s, "EW-GEN-CBL-17", "MY-CBL-NO-OD");
     // Shielded, as -103W1 has a wire on its shield.
-    done(&mut s, "parts.field", json!({"field": "cable.shield", "value": "true"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "cable.shield", "value": "true"}),
+    );
     done(
         &mut s,
         "parts.field",
@@ -419,7 +423,11 @@ fn a_cable_without_its_gland_says_why_also_while_others_wait() {
     let mut s = tmp.sample_in(Mode::Gui, true, "905");
     common::own_open(&mut s, "EW-GEN-CBL-17", "MY-CBL-NO-OD");
     // Shielded, as -103W1 has a wire on its shield.
-    done(&mut s, "parts.field", json!({"field": "cable.shield", "value": "true"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "cable.shield", "value": "true"}),
+    );
     done(
         &mut s,
         "parts.field",
@@ -616,7 +624,10 @@ fn a_gland_on_a_full_face_goes_beside_the_last_and_says_so() {
     assert!(said.contains("This face is full"), "{said}");
     let t = s.panel_tables().expect("905's tables");
     let [a, b] = [&t.features[0], &t.features[1]].map(|f| (i128::from(f.at.0), i128::from(f.at.1)));
-    assert!((a.0 - b.0).pow(2) + (a.1 - b.1).pow(2) > (20 * MM).pow(2), "{a:?} {b:?}");
+    assert!(
+        (a.0 - b.0).pow(2) + (a.1 - b.1).pow(2) > (20 * MM).pow(2),
+        "{a:?} {b:?}"
+    );
     // One put on the other by a person: two holes still, and the check says it.
     done(&mut s, "edit.undo", json!({}));
     let measured = |v: i128| (v as f64 / MM as f64).to_string();
@@ -634,7 +645,11 @@ fn a_gland_on_a_full_face_goes_beside_the_last_and_says_so() {
         .nodes
         .iter())
     .filter(|n| n.role == ew_viewmodel::navigators::NavRole::Finding && n.cells[1] == "EW-LAY-012")
-    .any(|n| n.cells.iter().any(|c| c.contains("-101W1") && c.contains("-103W1")));
+    .any(|n| {
+        n.cells
+            .iter()
+            .any(|c| c.contains("-101W1") && c.contains("-103W1"))
+    });
     assert!(close, "the check names both glands");
     s.shutdown();
 }

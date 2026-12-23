@@ -1877,7 +1877,11 @@ fn drawing_an_enclosure_from_another_page_names_the_page_it_makes() {
     let tmp = Tmp::new("enclosure-new-page");
     let mut s = tmp.sample_in(Mode::Gui, true, "101");
     done(&mut s, "layout.enclosure_new", json!({}));
-    let location = common::form(&s).fields.iter().find(|f| f.name == "location").cloned();
+    let location = common::form(&s)
+        .fields
+        .iter()
+        .find(|f| f.name == "location")
+        .cloned();
     let cab = (location.expect("the location").options.into_iter())
         .find(|(_, w)| w == "+CAB")
         .expect("+CAB");
@@ -1889,9 +1893,19 @@ fn drawing_an_enclosure_from_another_page_names_the_page_it_makes() {
         .take_while(char::is_ascii_digit)
         .collect();
     let spec = ew_viewmodel::dialogs::spec(s.dialog().expect("the dialog"), &s);
-    assert!(spec.primary.label.contains("on a new panel layout page"), "{:?}", spec.primary);
+    assert!(
+        spec.primary.label.contains("on a new panel layout page"),
+        "{:?}",
+        spec.primary
+    );
     assert_eq!(spec.primary.disabled, None);
-    let part = common::form(&s).fields.iter().find(|f| f.name == "part").unwrap().value.clone();
+    let part = common::form(&s)
+        .fields
+        .iter()
+        .find(|f| f.name == "part")
+        .unwrap()
+        .value
+        .clone();
     done(
         &mut s,
         "layout.enclosure_new",

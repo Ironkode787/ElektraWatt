@@ -496,7 +496,9 @@ fn a_part_number_in_the_cable_form_replaces_the_cables_part() {
         .expect("a step");
     s.execute(&cmd).expect("applied");
     assert_eq!(part(&s), typed);
-    let findings = s.check(&ew_api::checks::DRAFTING, ew_api::checks::CheckMode::Online).findings;
+    let findings = s
+        .check(&ew_api::checks::DRAFTING, ew_api::checks::CheckMode::Online)
+        .findings;
     let tag = "-101W1";
     let differ: Vec<String> = (findings.iter())
         .filter(|f| f.is_open() && f.rule == "EW-CORE-032" && f.message().contains(tag))

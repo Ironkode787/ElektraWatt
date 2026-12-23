@@ -183,7 +183,10 @@ fn a_cable_with_cores_below_its_breakers_rating_is_one_finding() {
     };
     let message = f.message();
     assert!(message.contains(" of 0.34 mm²"), "{message}");
-    let list = message.split(" has cores ").nth(1).and_then(|m| m.split(" of 0.34").next());
+    let list = message
+        .split(" has cores ")
+        .nth(1)
+        .and_then(|m| m.split(" of 0.34").next());
     let list = list.unwrap_or_else(|| panic!("the cores by name: {message}"));
     for core in names(&s, &of_it) {
         assert!(list.split([',', ' ']).any(|w| w == core), "{core} in {message}");
@@ -199,5 +202,8 @@ fn a_cable_with_cores_below_its_breakers_rating_is_one_finding() {
     );
     let message = found(&s)[0].message();
     let core = names(&s, &one).pop().expect("the core");
-    assert!(message.contains(&format!(" has core {core} of 0.34 mm²")), "{message}");
+    assert!(
+        message.contains(&format!(" has core {core} of 0.34 mm²")),
+        "{message}"
+    );
 }

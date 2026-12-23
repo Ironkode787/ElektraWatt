@@ -270,7 +270,13 @@ fn own_part_of(p: &ew_viewmodel::ew_api::Session, tag: &str) -> (String, Option<
         .find(|(id, _)| p.device_tag(id.as_uuid()).as_deref() == Some(tag))
         .unwrap_or_else(|| panic!("no {tag}"));
     let u = d.own_part().expect("a part of its own");
-    let number = q.parts().get(u.part.copy).expect("the copy").item.part_number.to_string();
+    let number = q
+        .parts()
+        .get(u.part.copy)
+        .expect("the copy")
+        .item
+        .part_number
+        .to_string();
     (number, u.part.variant.as_ref().map(ToString::to_string))
 }
 
@@ -335,18 +341,27 @@ fn his_own_goes_to_the_strips_the_rails_and_the_stock_as_well() {
             found.map(|(id, _)| id.as_uuid())
         };
         let (label, toast) = own_and_use(&mut s, starter, number);
-        assert!(label.starts_with("Save and use for ") && label.ends_with(for_what), "{label}");
+        assert!(
+            label.starts_with("Save and use for ") && label.ends_with(for_what),
+            "{label}"
+        );
         assert!(toast.contains(number) && toast.contains(for_what), "{toast}");
         let p = saved(&tmp, &mut s);
         let uses = |n: &str| copy_of(&p, n).map(|c| p.part_uses(c)).unwrap_or_default();
         assert_eq!(uses(starter), Default::default(), "{starter} is used no more");
         let his = uses(number);
-        assert!(!his.strips.is_empty() || !his.others.is_empty(), "{number}: {his:?}");
+        assert!(
+            !his.strips.is_empty() || !his.others.is_empty(),
+            "{number}: {his:?}"
+        );
         drop(p);
         done(&mut s, "edit.undo", json!({}));
         let p = saved(&tmp, &mut s);
         let back = copy_of(&p, starter).map(|c| p.part_uses(c)).unwrap_or_default();
-        assert_eq!((back.strips.len(), back.others.len()), (his.strips.len(), his.others.len()));
+        assert_eq!(
+            (back.strips.len(), back.others.len()),
+            (his.strips.len(), his.others.len())
+        );
         drop(p);
         done(&mut s, "edit.redo", json!({}));
     }
