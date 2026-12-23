@@ -9,7 +9,8 @@
 //! list reads them (`ew_derive::wire_values`), never how the normaliser stores them:
 //!
 //! - a wire of before and after with the same two clamps (matched by `ew_derive::wire_changes`) that has a connection
-//!   of its own has the same values, each end the one of its clamp;
+//!   of its own has the same values, each end the one of its clamp; so has a wire that keeps its ID and only changed
+//!   clamp on its terminals (Swap sides, doc 08 §6.3), each end the one it had at the terminal's other clamp;
 //! - a wire that is new or whose clamps changed, with a clamp of a function that existed before, has no typed length;
 //!   of the other members only what a wire it was made from had (one that lost a clamp it ends at); with one such
 //!   wire, all of them (what divides); and each end set by hand the one a wire it was made from had at that clamp;
@@ -45,6 +46,20 @@ pub fn clamps(w: &PhysicalWire) -> [ew_derive::CpRef; 2] {
     let mut c = [w.ends[0].cp, w.ends[1].cp];
     c.sort();
     c
+}
+
+/// Whether `a` is the wire `b` still: the same two clamps, or the same ID with each changed end on another clamp of the
+/// same terminal (see the module).
+fn same_wire(before: &Q, b: &PhysicalWire, a: &PhysicalWire) -> bool {
+    let terminal = |f| {
+        (before.functions().get(f))
+            .and_then(|f| before.devices().get(f.device?))
+            .is_some_and(|d| d.aspects.terminal.is_some())
+    };
+    let kept = |(b, a): (ew_derive::CpRef, ew_derive::CpRef)| {
+        b == a || (b.function == a.function && terminal(b.function))
+    };
+    clamps(b) == clamps(a) || (b.id == a.id && clamps(b).into_iter().zip(clamps(a)).all(kept))
 }
 
 /// The ends set by hand of a wire, by clamp.
@@ -106,35 +121,39 @@ pub fn check(before: &Q, after: &Q) -> Result<(), String> {
     let va: Vec<WireValues> = wa.iter().map(|w| wire_values(after, w)).collect();
     let index = |list: &[PhysicalWire], w: &PhysicalWire| list.iter().position(|x| x.id == w.id);
     let pairs = wire_changes(&wb, &wa);
-    let same_clamps: BTreeMap<usize, usize> = pairs
+    let same: BTreeMap<usize, usize> = pairs
         .iter()
         .filter_map(|p| match (p.before, p.after) {
-            (Some(b), Some(a)) if clamps(b) == clamps(a) => Some((index(&wa, a)?, index(&wb, b)?)),
+            (Some(b), Some(a)) if same_wire(before, b, a) => Some((index(&wa, a)?, index(&wb, b)?)),
             _ => None,
         })
         .collect();
-    let kept_before: BTreeSet<usize> = same_clamps.values().copied().collect();
+    let kept_before: BTreeSet<usize> = same.values().copied().collect();
     let name = |w: &PhysicalWire| format!("the wire {} ({:?} to {:?})", w.id, w.ends[0].cp, w.ends[1].cp);
 
     for (ia, a) in wa.iter().enumerate() {
-        if let Some(&ib) = same_clamps.get(&ia) {
+        if let Some(&ib) = same.get(&ia) {
             if a.own.is_empty() {
                 continue;
             }
             let b = &wb[ib];
             if va[ia].members != vb[ib].members {
                 return Err(format!(
-                    "{} kept its clamps but not its values: {:?} before, {:?} after",
+                    "{} is the same wire but did not keep its values: {:?} before, {:?} after",
                     name(a),
                     vb[ib].members,
                     va[ia].members
                 ));
             }
-            if ends_by_clamp(a, &va[ia]) != ends_by_clamp(b, &vb[ib]) {
+            // Each end of before at the clamp it has now.
+            let mut had = ends_by_clamp(b, &vb[ib]);
+            let ends: BTreeMap<_, _> = (clamps(b).iter().zip(clamps(a)))
+                .filter_map(|(was, now)| Some((now, had.remove(was)?)))
+                .collect();
+            if ends_by_clamp(a, &va[ia]) != ends {
                 return Err(format!(
-                    "{} kept its clamps but not its ends set by hand: {:?} before, {:?} after",
+                    "{} is the same wire but did not keep its ends set by hand: {ends:?} before, {:?} after",
                     name(a),
-                    ends_by_clamp(b, &vb[ib]),
                     ends_by_clamp(a, &va[ia])
                 ));
             }

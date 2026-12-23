@@ -2402,6 +2402,30 @@ fn a_zero_volt_at_a_junction_of_the_pe_wiring_keeps_its_wires() {
     }
 }
 
+/// The long run's seeds 1, 2 and 6: `terminal.swap_sides` leaves each wire the wire it is, its typed length with it
+/// (doc 08 §6.3), and oracle (g) knows such a wire again, though its clamp is another one. On every terminal of the
+/// sample the command takes.
+#[test]
+fn swap_sides_keeps_the_typed_lengths_the_oracle_looks_for() {
+    let mut session = open_session(1);
+    let sample = session.query();
+    let mut swapped = 0;
+    for (t, _) in (sample.devices().iter()).filter(|(_, d)| d.aspects.terminal.is_some()) {
+        let before = session.query();
+        let swap = AnyCommand {
+            name: "terminal.swap_sides".to_owned(),
+            params: serde_json::json!({"terminals": [t]}),
+        };
+        if session.execute(&swap).is_err() {
+            continue; // One a strip segment draws, or without a clamp on each side: refused in words.
+        }
+        swapped += 1;
+        wire_values::check(&before, &session.query()).unwrap_or_else(|e| panic!("{t}: {e}"));
+        session.undo(&ew_api::Origin::Gui).expect("the swap undone");
+    }
+    assert!(swapped > 0, "the sample has a terminal whose sides swap");
+}
+
 /// The long run's seed 10 (step 89): a `connection.draw` on one page to a junction drawn on another page makes the
 /// junction a node of both pages' local nets. The memoised partition joined the two nets through it; the cold one
 /// joined the nets of two pages only at a shared CP, so the junction stood in two components and the memo oracle
