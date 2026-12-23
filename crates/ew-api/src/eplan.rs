@@ -740,16 +740,21 @@ impl Session {
                 continue;
             };
             let number = new.item.part_number.as_str().to_owned();
-            let norm = pn_norm(&number);
-            let maker = maker_of(&new.item.manufacturer);
-            let hits: Vec<_> = q
-                .parts()
-                .iter()
-                .filter(|(_, c)| {
-                    pn_norm(c.item.part_number.as_str()) == norm && maker_of(&c.item.manufacturer) == maker
+            // The maker and the number it has here, else those the file writes ([`PartsImport::forms`]).
+            let own = [(maker_of(&new.item.manufacturer), pn_norm(&number))];
+            let forms = import.forms.get(&new.item_id.as_uuid());
+            let hits: Vec<_> = (own.iter().chain(forms.into_iter().flatten()))
+                .map(|(maker, norm)| {
+                    (q.parts().iter())
+                        .filter(|(_, c)| {
+                            pn_norm(c.item.part_number.as_str()) == *norm
+                                && maker_of(&c.item.manufacturer) == *maker
+                        })
+                        .map(|(_, c)| c.clone())
+                        .collect::<Vec<_>>()
                 })
-                .map(|(_, c)| c.clone())
-                .collect();
+                .find(|hits| !hits.is_empty())
+                .unwrap_or_default();
             let [held] = hits.as_slice() else {
                 if hits.is_empty() {
                     unmatched.push(number);

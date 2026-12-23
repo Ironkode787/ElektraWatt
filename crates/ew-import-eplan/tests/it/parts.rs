@@ -573,3 +573,63 @@ fn the_synthetic_edz_fixtures_are_current() {
         );
     }
 }
+
+/// A maker's record beside the parts: EPLAN's short code of the maker and its name.
+fn maker_record(code: &str, name: &str) -> String {
+    format!(
+        r#"<address class="12" P_PART_ADDRESS_SHORTNAME="{code}" P_PART_ADDRESS_LONGNAME="{name}" P_PART_ADDRESS_NAME1="{name} Works Ltd"/>"#
+    )
+}
+
+/// A part has its maker's name where the file has the record of the short code its parts name, and its number without
+/// that code; what the file wrote is kept beside, for a part held under it. Without the record the code is the maker,
+/// and a number whose order number begins alike stays whole.
+#[test]
+fn a_part_has_its_maker_s_name_and_its_number_without_the_code() {
+    let part = |number: &str, order: &str| {
+        format!(r#"<part P_ARTICLE_PARTNR="{number}" P_ARTICLE_MANUFACTURER="ACM" P_ARTICLE_ORDERNR="{order}"/>"#)
+    };
+    let said = |r: &ew_import_eplan::PartsRead| -> Vec<(String, String, Option<(String, String)>)> {
+        let of = |d: &PartDraft| (d.manufacturer.clone(), d.part_number.clone(), d.known_as.clone());
+        r.drafts.iter().map(of).collect()
+    };
+    let row = |maker: &str, number: &str, known: Option<(&str, &str)>| {
+        let known = known.map(|(m, n)| (m.to_owned(), n.to_owned()));
+        (maker.to_owned(), number.to_owned(), known)
+    };
+    let record = format!("<partsmanagement>{}</partsmanagement>", maker_record("acm", "Acme"));
+    let member = part("ACM.10.01", "10.01");
+    let files = [
+        ("items/ACM.10.01.part.xml", member.as_bytes()),
+        ("items/ACM.manufacturer.xml", record.as_bytes()),
+    ];
+    let named = read("a.edz", &seven(&files, false)).unwrap();
+    assert_eq!(said(&named), [row("Acme", "10.01", Some(("ACM", "ACM.10.01")))]);
+    assert!(
+        !codes(&named).contains(&Code::DROPPED_BY_DESIGN),
+        "the maker's record is read"
+    );
+    // A record that does not read costs the name, not the part.
+    let files = [files[0], ("items/ACM.manufacturer.xml", b"<address".as_slice())];
+    let code_only = read("a.edz", &seven(&files, false)).unwrap();
+    assert_eq!(said(&code_only), [row("ACM", "10.01", Some(("ACM", "ACM.10.01")))]);
+    assert!(codes(&code_only).contains(&Code::DROPPED_BY_DESIGN));
+    // A parts XML names its makers after its parts; the code before a number may be another than the maker's.
+    let list = [
+        part("ACM.77", ""),
+        part("AC.P-1.5", "P-1.5"),
+        part("ACM.88", "ACM.88"),
+        part("3.5-X", "4711"),
+    ]
+    .concat();
+    let xml = format!("<partsmanagement>{list}{}</partsmanagement>", maker_record("ACM", "Acme"));
+    assert_eq!(
+        said(&read("a.xml", xml.as_bytes()).unwrap()),
+        [
+            row("Acme", "77", Some(("ACM", "ACM.77"))),
+            row("Acme", "P-1.5", Some(("ACM", "AC.P-1.5"))),
+            row("Acme", "ACM.88", Some(("ACM", "ACM.88"))),
+            row("Acme", "3.5-X", Some(("ACM", "3.5-X"))),
+        ]
+    );
+}

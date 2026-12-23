@@ -5,8 +5,9 @@
 //! FR-IMP-028), under the importer contract of `ew-interop-api`.
 //!
 //! The reader is pure: it reads the bytes it is handed and nothing else. An EDZ (7-Zip or ZIP, told apart by its
-//! content) is read under the archive limits of [`crate::archive`]; only its `*.part.xml` members are opened, the
-//! others (pictures, 3D models) are counted and reported. The XML is streamed with `quick-xml` part by part, under
+//! content) is read under the archive limits of [`crate::archive`]; only its `*.part.xml` members are opened, and its
+//! `*.manufacturer.xml` ones for the makers' names, the others (pictures, 3D models) are counted and reported. The XML
+//! is streamed with `quick-xml` part by part, under
 //! the XML limits of [`Limits`]; a DOCTYPE is refused. Every part becomes one [`PartDraft`] whose body is the
 //! `lib/` JSON of a `Part`; `ew-import-catalog`'s `Placer` places it into a library.
 
@@ -16,7 +17,7 @@ use ew_interop_api::ew_ids::v5;
 use ew_interop_api::ew_schema::starter;
 use ew_interop_api::{
     Code, EplanSay, ImportError, ImportInput, Limits, PartDraft, RefuseSay, ReportEntry, Severity,
-    SourceLocation,
+    SourceLocation, pn_norm,
 };
 use ew_mltext::{Ident, LangTag};
 use quick_xml::events::{BytesStart, Event};
@@ -30,7 +31,7 @@ use crate::archive;
 pub const IMPORTER_ID: &str = "eplan";
 
 /// The importer's version, recorded in the report; bumped on every mapping change.
-pub const IMPORTER_VERSION: &str = "3";
+pub const IMPORTER_VERSION: &str = "4";
 
 /// The most report entries one read lists; the rest are counted (EW-IMP-001 in the stats, doc 14 §11).
 const MAX_ENTRIES: usize = 1_000;
@@ -390,8 +391,38 @@ fn unit_nm(unit: &str) -> Option<i64> {
 enum Item {
     /// The root `partsmanagement` with its `length-unit` (empty when it has none).
     Management(String),
+    /// A maker's record: its short code, which the parts name, and its name.
+    Maker(String, String),
     /// A part, as it ends.
     Part(Article),
+}
+
+/// The maker's name of an `address` record: its long name, else the first line of its address; `None` without either
+/// or without a short code.
+fn maker(a: &BTreeMap<String, String>) -> Option<Item> {
+    let get = |k: &str| a.get(k).map(|v| v.trim()).filter(|v| !v.is_empty());
+    let name = get("P_PART_ADDRESS_LONGNAME").or_else(|| get("P_PART_ADDRESS_NAME1"))?;
+    Some(Item::Maker(
+        get("P_PART_ADDRESS_SHORTNAME")?.to_owned(),
+        name.to_owned(),
+    ))
+}
+
+/// The part number `pn` without the maker's short code EPLAN writes before it (`ABC.1234`): what follows the first
+/// `.`, where that is the order number or what stands before it is the maker's `code`. A number that is the order
+/// number whole keeps its first part.
+fn bare_number<'a>(pn: &'a str, order: &str, code: &str) -> &'a str {
+    let same = |a: &str, b: &str| !b.trim().is_empty() && pn_norm(a) == pn_norm(b);
+    match pn.split_once('.') {
+        Some((before, rest))
+            if !rest.trim().is_empty()
+                && !same(pn, order)
+                && (same(rest, order) || before.trim().eq_ignore_ascii_case(code.trim())) =>
+        {
+            rest.trim()
+        }
+        _ => pn,
+    }
 }
 
 /// Streams the parts of `xml` (a `partsmanagement` or a bare `part`) to `on`, in file order.
@@ -483,6 +514,11 @@ fn stream(
                 on(Item::Management(
                     a.get("length-unit").cloned().unwrap_or_default(),
                 ))?;
+            }
+            b"address" => {
+                if let Some(item) = maker(&attributes(&e, limits, &mut attrs_total)?) {
+                    on(item)?;
+                }
             }
             b"part" => {
                 if open.is_some() {
@@ -1421,10 +1457,13 @@ fn draft(
     let mut meta = Map::new();
     meta.insert("licence".into(), json!("LicenseRef-vendor-terms"));
     meta.insert("foreign_terms".into(), json!(true));
+    let code = article.attr("P_ARTICLE_MANUFACTURER");
+    let number = bare_number(pn, article.attr("P_ARTICLE_ORDERNR"), code);
     PartDraft {
         line: article.line,
-        part_number: pn.to_owned(),
-        manufacturer: article.attr("P_ARTICLE_MANUFACTURER").to_owned(),
+        part_number: number.to_owned(),
+        manufacturer: code.to_owned(),
+        known_as: (number != pn).then(|| (code.to_owned(), pn.to_owned())),
         body,
         meta,
         sources: sources.to_vec(),
@@ -1477,7 +1516,9 @@ pub fn is_edz(bytes: &[u8]) -> bool {
 /// (doc 14 §5.2, §5.3). The format is told by the content: the 7-Zip signature, a ZIP's `PK`, else XML. An EDZ's
 /// `*.part.xml` members are read; the others are counted into one finding (EW-IMP-204 for `.e3d` 3D models). A ZIP
 /// container is EW-IMP-203, a length unit other than mm EW-IMP-205 (every length is converted to nm), a function
-/// definition the table does not map EW-IMP-202.
+/// definition the table does not map EW-IMP-202. A draft has the maker's name where the file has the record of its
+/// short code (an EDZ's `*.manufacturer.xml`, a `partsmanagement`'s `address`) and the number without that code; what
+/// the file wrote is its [`PartDraft::known_as`].
 ///
 /// # Errors
 ///
@@ -1502,19 +1543,36 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
     let sha = hex(input.sha256());
     let zip = bytes.starts_with(b"PK");
     let part_file = |n: &str| n.to_ascii_lowercase().ends_with(".part.xml");
+    let maker_file = |n: &str| n.to_ascii_lowercase().ends_with(".manufacturer.xml");
     let mut macros = Macros::default();
+    // The makers' names by their short codes in small letters.
+    let mut makers: BTreeMap<String, String> = BTreeMap::new();
     // The members a part may name as its schematic macro are kept as long as the member limit allows (rule 3).
     let mut ignored = 0usize;
     let (members, format): (Vec<(String, String)>, &'static str) = if is_edz(bytes) {
         let (files, skipped) = archive::read_matching(bytes, &|n, size| {
-            part_file(n) || (Macros::is_macro(n) && size <= crate::MAX_FILE)
+            part_file(n) || ((Macros::is_macro(n) || maker_file(n)) && size <= crate::MAX_FILE)
         })
         .map_err(|e| match e {
             crate::ReadError::Key(k) => refusal(&k),
             crate::ReadError::Refused(e) => e,
         })?;
         let (files, kept): (Vec<_>, Vec<_>) = files.into_iter().partition(|(n, _)| part_file(n));
+        let (records, kept): (Vec<_>, Vec<_>) = kept.into_iter().partition(|(n, _)| maker_file(n));
         macros.members = kept;
+        for (_, data) in &records {
+            // A record that does not read costs the maker's name, never the parts.
+            let read = crate::text(data).is_ok_and(|text| {
+                let on = |item| {
+                    if let Item::Maker(code, name) = item {
+                        makers.insert(code.to_lowercase(), name);
+                    }
+                    Ok(())
+                };
+                stream(&text, limits, on).is_ok()
+            });
+            ignored += usize::from(!read);
+        }
         macros.over = (skipped.iter())
             .filter(|n| Macros::is_macro(n))
             .cloned()
@@ -1535,7 +1593,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                 None,
             );
         }
-        ignored = skipped.len() - models;
+        ignored += skipped.len() - models;
         if files.is_empty() {
             return Err(ImportError::malformed(RefuseSay::EplanNoPartData, None));
         }
@@ -1588,6 +1646,9 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                         );
                     }
                 }
+                Item::Maker(code, name) => {
+                    makers.insert(code.to_lowercase(), name);
+                }
                 Item::Part(a) => drafts.push(draft(
                     &a,
                     fndefs,
@@ -1610,6 +1671,15 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
                 },
                 None,
             ));
+        }
+    }
+    // A parts XML may name its makers after its parts, so their names go in at the end.
+    for d in &mut drafts {
+        if let Some(name) = makers.get(&d.manufacturer.trim().to_lowercase())
+            && *name != d.manufacturer
+        {
+            let code = std::mem::replace(&mut d.manufacturer, name.clone());
+            d.known_as.get_or_insert_with(|| (code, d.part_number.clone()));
         }
     }
     // The members not read: those never kept and the macros kept that no part named; a macro named but above the

@@ -30,7 +30,8 @@ EPLAN macros (`.ema`, `.ems`, `.emp`) reference EPLAN's own symbol libraries; th
 
 | EDZ / parts XML | EW part field |
 |---|---|
-| `P_ARTICLE_PARTNR`, `P_ARTICLE_MANUFACTURER` | part number (`pn`, `pn_norm`); manufacturer through the master's aliases |
+| `P_ARTICLE_PARTNR`, `P_ARTICLE_MANUFACTURER` | part number (`pn`, `pn_norm`), without the maker's short code; manufacturer by its name, through the master's names and aliases (§5.2.2) |
+| `<address>` (`P_PART_ADDRESS_SHORTNAME`, `P_PART_ADDRESS_LONGNAME`, else `P_PART_ADDRESS_NAME1`), of an EDZ's `*.manufacturer.xml` or a parts XML | the name of the maker the parts name by that short code (§5.2.2) |
 | `P_ARTICLE_ORDERNR`, `P_ARTICLE_TYPENR` | order number, type number |
 | `P_ARTICLE_DESCR1`, `P_ARTICLE_DESCR2` | `MlText`: `de_DE@text;en_US@text;` → {de-DE, en-US} (FR-I18N-008); `;;` inside a string is a literal separator |
 | `P_ARTICLE_PICTUREFILE` | picture asset, user library only |
@@ -239,6 +240,27 @@ file the import's notes on its part, after the row's status and before what it l
 {part}: {the notes, joined by "; "}." / "Rij {line}, {part}: {…}.". No list changes: the parts list prints an imported
 part as any.
 
+#### 5.2.2 One maker, one number
+
+EPLAN names a part's maker by a short code and writes the code before the part number too (`ACM`, `ACM.1001`), so a
+part taken as written stands beside the same part made by hand (Acme Fluid, 1001) and beside the parts list's own.
+
+1. **The maker is stored by its name,** where the file has the record of its short code; the code is the maker only
+   where no name is there. A record of the master that has the code as its key, name, alias or brand is that maker,
+   and a maker the import creates has the code as an alias, but a record an earlier import made of the code alone
+   gives no name and is passed by. A record that does not read costs the name, never the parts.
+2. **The number is stored bare:** what follows the first `.`, where that is the order number or what stands before it
+   is the maker's code. A number that is the order number whole keeps its first part.
+3. **The same part** is maker and normalised number, as for every import ([07](07-symbols-parts-macros.md) §3.6), and
+   a part made by hand is found as an imported one is (`by_maker_and_number`, the one index of My parts, a library
+   and a project). What the file itself wrote goes along (`PartDraft.known_as`), and the placer looks for a held part
+   under the name and under the code, by the bare number and by the written one, in that order. A part an earlier
+   build imported as `ACM`, `ACM.1001` is so found and updated; it keeps the maker and the number it has, and no
+   second maker is made for it. The update of a project's copies looks by the same list (`PartsImport.forms`).
+
+A table's rows (CSV, XLSX) name the maker as the person wrote it, and a report's part column stays as written: neither
+has a record of the code. The QElectroTech import makes no part.
+
 ### 5.3 Parts XML
 
 `<partsmanagement>` (FR-IMP-028) is streamed with quick-xml: `length-unit` (default mm) scales every length to nm
@@ -296,7 +318,8 @@ target_b = "Ziel 2"
     level designation (`LevelSpec.designation`) from a report.
 
 **Parts (§5.2, §5.3).** `ew_import_eplan::read_parts` reads an EDZ (the 7-Zip signature or `PK`;
-only `*.part.xml` members are opened, a 3D model or picture beyond the member limit that nobody reads does not refuse
+only `*.part.xml` members are opened, and `*.manufacturer.xml` ones for the makers' names, a 3D model or picture
+beyond the member limit that nobody reads does not refuse
 the archive; the archive limits are the older reader's, 32 MiB packed, 4 MiB a part file, 64 MiB unpacked, 200 : 1), an
 EPLAN parts XML or a bare part XML, streamed with quick-xml under `Limits` (a DOCTYPE refused), into `PartDraft`s of
 `ew-interop-api`; the crate does not depend on `ew-import-catalog` (an importer depends on permissive crates only), so
@@ -326,7 +349,7 @@ definition of the starter library, else the file is refused in words (a pin woul
 `catalog::import_parts_into_library`; a part the library holds takes what the file knows laid over it, as the
 project's copy does, because the library keeps one version of an item and a replacement would drop the technical data
 a user added); `--project <dir>` writes no library: it previews the update of the project's
-part copies of the same manufacturer and normalised part number (`Session::update_parts_from_import`: the held copy with the file's
+part copies of the same manufacturer and normalised part number (§5.2.2 rule 3; `Session::update_parts_from_import`: the held copy with the file's
 description, numbers, pins, template, free properties, size and provenance laid over it, as its next patch version, what
 the file lacks kept; the plan is `library.update`'s, the card's field diff and devices) and `--apply` commits it
 (AC-38). **Reports (§5.4).** `ew_import_eplan::read_report` takes the table (`ew-import-catalog`'s readers: CSV with

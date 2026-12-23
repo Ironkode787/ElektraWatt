@@ -17,6 +17,10 @@ pub struct PartDraft {
     pub part_number: String,
     /// The manufacturer as the source names it: a master record's key, name, alias or brand, else a new manufacturer.
     pub manufacturer: String,
+    /// The maker and the number in the source's own words, where the two above are not (EPLAN's short code of a maker,
+    /// written before the number too): a part the target holds under them is this part, and a master record that has
+    /// the code is its maker.
+    pub known_as: Option<(String, String)>,
     /// The part's JSON members but `meta`, `manufacturer` and `part_number`.
     pub body: Map<String, Value>,
     /// Members of `meta` beyond `key`, `sources` and `as_of` (`licence`, `foreign_terms`).

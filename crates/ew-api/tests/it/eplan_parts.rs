@@ -1068,3 +1068,121 @@ fn a_note_of_one_coil_or_one_model_says_it_in_the_singular() {
     assert!(said(&models(2), "en-GB").starts_with("2 3D model files (.e3d) are ignored"));
     assert!(said(&models(1), "nl-NL").starts_with("1 3D-modelbestand (.e3d) genegeerd"));
 }
+
+/// A maker's parts file of the made-up valve 1001, as EPLAN writes one: the maker by its short code, which stands
+/// before the number too, and the maker's name in a record of its own.
+fn acme_file(descr: &str) -> ImportInput {
+    let xml = format!(
+        r#"<partsmanagement>
+        <address P_PART_ADDRESS_SHORTNAME="ACM" P_PART_ADDRESS_LONGNAME="Acme Fluid"/>
+        <part P_ARTICLE_PARTNR="ACM.1001" P_ARTICLE_MANUFACTURER="ACM" P_ARTICLE_ORDERNR="1001" P_ARTICLE_DESCR1="{descr}"/>
+        </partsmanagement>"#
+    );
+    ImportInput::new("acme.xml", xml.into_bytes()).unwrap()
+}
+
+/// The parts of library `lib` with 1001 in their number: the key of their maker and the number.
+fn acme_parts(reg: &Registry, lib: Uuid) -> Vec<(String, String)> {
+    (reg.documents(lib, ew_schema::Kind::Part).iter())
+        .filter_map(|d| match d {
+            LibDocument::Part(p) if p.item.part_number.as_str().contains("1001") => {
+                let Ok(LibDocument::Manufacturer(m)) = reg.resolve(&p.item.manufacturer) else {
+                    panic!("a part without its maker");
+                };
+                let name = serde_json::to_value(&m.item.name).unwrap();
+                Some((name.as_str().unwrap().to_owned(), p.item.part_number.to_string()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// One part of a maker is one part of My parts (doc 14 §5.3): imported twice, beside the twin a person made by hand
+/// under the maker's name, and beside the part an earlier build imported under the short code, whose maker and number
+/// it keeps; into a set of Parts as into a library.
+#[test]
+fn a_part_imported_again_or_made_by_hand_or_held_under_the_short_code_is_one_part() {
+    let fndefs = eplan::fndef_map(None).unwrap();
+    for (made, is) in [
+        (None, ("Acme Fluid", "1001")),
+        (Some(("Acme Fluid", "1001")), ("Acme Fluid", "1001")),
+        (Some(("ACM", "ACM.1001")), ("ACM", "ACM.1001")),
+        (Some(("ACM", "1001")), ("ACM", "1001")),
+    ] {
+        let root = Dir(ew_testdir::fresh_dir("eplan-one-part"));
+        let options = || SessionOptions {
+            libraries: Some(common::tiers(&root.0)),
+            ..SessionOptions::default()
+        };
+        let mut s = Session::new_project(
+            ew_api::ProjectTemplate::Builtin,
+            ew_api::NewProjectKind::Schematic,
+            options(),
+        )
+        .unwrap();
+        // Another maker's part, which makes My parts, and the part held before the import.
+        for (maker, number) in [("Other", "9")].into_iter().chain(made) {
+            let mut sheet = s.new_part_draft().unwrap();
+            for (f, v) in [("manufacturer", maker), ("part_number", number)] {
+                s.set_draft_field(&mut sheet, f, v).unwrap();
+            }
+            s.new_part_in_my_parts(&sheet).unwrap();
+        }
+        let lib = eplan::find_user_parts_library(s.libraries()).unwrap();
+        for descr in ["Valve", "Valve, 5/2"] {
+            let set = ew_api::parts_set::SetTarget::of(s.libraries());
+            let set = set.read_eplan(&acme_file(descr), &fndefs).unwrap();
+            assert_eq!(set.counts().new, usize::from(made.is_none() && descr == "Valve"), "{made:?}");
+            let done = eplan::import_into_library(
+                s.libraries_mut(),
+                lib,
+                &acme_file(descr),
+                &fndefs,
+                (None, true, false),
+                false,
+            )
+            .unwrap();
+            assert_eq!(done.import.rows.len(), 1);
+            assert_eq!(
+                acme_parts(s.libraries(), lib),
+                [(is.0.to_owned(), is.1.to_owned())],
+                "{made:?} after {descr}"
+            );
+        }
+        let makers = s.libraries().documents(lib, ew_schema::Kind::Manufacturer);
+        assert_eq!(makers.len(), 2, "no second maker of the part: {makers:?}");
+    }
+}
+
+/// The project's copy of a part imported under the maker's short code takes the file's data again: the update finds it
+/// though the part now has the maker's name and the bare number.
+#[test]
+fn the_update_of_a_project_finds_a_part_held_under_the_short_code() {
+    let (project, records, mut lib) = common::sample_records();
+    let own = project.id.to_string();
+    let zero = format!("sha256:{}", "0".repeat(64));
+    let (maker, part) = (Uuid::from_u128(0xA1), Uuid::from_u128(0xA2));
+    let id = |item: Uuid| {
+        ew_ids::v5::lib_copy_id::<()>(own.parse().unwrap(), item)
+            .as_uuid()
+            .to_string()
+    };
+    lib.push(copy(json!({
+        "$k": "manufacturer", "id": id(maker), "library_id": own, "item_id": maker.to_string(),
+        "version": "1.0.0", "sha256": zero, "key": "ACM", "name": "ACM"
+    })));
+    lib.push(copy(json!({
+        "$k": "part", "id": id(part), "library_id": own, "item_id": part.to_string(),
+        "version": "1.0.0", "sha256": zero, "meta": {"key": "acm.acm1001"},
+        "manufacturer": {"library": own, "item": maker.to_string(), "version_req": "*"},
+        "part_number": "ACM.1001", "description": "Valve"
+    })));
+    let s = common::session_of(project, records, lib);
+    let import = s
+        .eplan_parts(&acme_file("Valve, 5/2"), &eplan::fndef_map(None).unwrap(), None)
+        .unwrap();
+    let update = s.update_parts_from_import(&import).unwrap();
+    assert!(update.unmatched.is_empty(), "{update:?}");
+    assert_eq!(update.matched.len(), 1);
+    assert!(update.plan.is_some(), "its description changes");
+}

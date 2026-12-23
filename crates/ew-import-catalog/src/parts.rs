@@ -245,9 +245,15 @@ pub struct PartsImport {
     pub manufacturers: Vec<LibDocument>,
     /// One outcome per part of a row (two for an "A / B" part number), in row order; empty rows are skipped.
     pub rows: Vec<RowOutcome>,
+    /// The parts a holder may have under the source's own words ([`PartDraft::known_as`]), by item ID: every
+    /// manufacturer key and normalised number that is the part, the one it has here first.
+    pub forms: BTreeMap<Uuid, Vec<Form>>,
     /// The report: unmapped columns, rejected rows, split part numbers, aliases and new manufacturers.
     pub report: ImportReport,
 }
+
+/// What a part is known by: its manufacturer's key and its normalised number.
+pub type Form = (String, String);
 
 impl PartsImport {
     /// The counts by status.
@@ -304,7 +310,14 @@ fn caret(version: &str) -> String {
 /// manufacturer or a description whose accent the file writes as a character of its own is placed as the format stores
 /// it, never refused for its form. The one door of every parts source (a table's rows, EPLAN's articles).
 fn composed(src: &PartDraft) -> PartDraft {
-    let mut v = serde_json::json!([src.part_number, src.manufacturer, src.body, src.meta, src.sources]);
+    let mut v = serde_json::json!([
+        src.part_number,
+        src.manufacturer,
+        src.body,
+        src.meta,
+        src.sources,
+        src.known_as
+    ]);
     if !normalize_nfc(&mut v) {
         return src.clone();
     }
@@ -314,6 +327,7 @@ fn composed(src: &PartDraft) -> PartDraft {
         line: src.line,
         part_number: text(&v[0]),
         manufacturer: text(&v[1]),
+        known_as: (v[5].is_array()).then(|| (text(&v[5][0]), text(&v[5][1]))),
         body: map(&v[2]),
         meta: map(&v[3]),
         sources: v[4]
@@ -454,11 +468,44 @@ impl<'m> Makers<'m> {
         made
     }
 
-    /// Resolves a manufacturer cell: a master record's key or name, then its aliases and brands (EW-IMP-007), then a
-    /// manufacturer this import created, else a new one (EW-IMP-005). Two master records for one text reject the row.
+    /// The records the short code `code` of a maker names: by key, name, alias or brand, but not one an earlier
+    /// import made of the code alone (its name the code, and nothing else), which is no maker's name.
+    fn by_code(&self, code: &str) -> Option<&Vec<usize>> {
+        let f = fold(code);
+        let named = |i: &usize| {
+            let m = &self.master[*i];
+            let names = ml_texts(&serde_json::to_value(&m.item.name).unwrap_or_default());
+            m.library_id.as_uuid() == ew_interop_api::ew_schema::starter::LIBRARY
+                || !m.item.aliases.is_empty()
+                || !m.item.brands.is_empty()
+                || !names.iter().any(|n| fold(n) == f)
+        };
+        (self.direct.get(&f).filter(|hits| hits.iter().any(named))).or_else(|| self.alias.get(&f))
+    }
+
+    /// The keys the maker `text` may have: of every record it names, and the one a record made of it would get.
+    fn keys_of(&self, text: &str) -> Vec<String> {
+        let f = fold(text);
+        let hits = [&self.direct, &self.alias].map(|by| by.get(&f).into_iter().flatten());
+        let mut keys: Vec<String> = Vec::new();
+        for key in (hits.into_iter().flatten())
+            .map(|i| self.master[*i].item.key.to_string())
+            .chain([pn_norm(&clean(text))])
+        {
+            if !key.is_empty() && !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+        keys
+    }
+
+    /// Resolves a manufacturer cell: a master record's key or name, then its aliases and brands (EW-IMP-007), then
+    /// what its short code `code` names, then a manufacturer this import created, else a new one (EW-IMP-005), which
+    /// has the code as an alias. Two master records for one text reject the row.
     fn resolve(
         &mut self,
         text: &str,
+        code: Option<&str>,
         library: Uuid,
         report: &mut ImportReport,
         at: &SourceLocation,
@@ -496,7 +543,7 @@ impl<'m> Makers<'m> {
             let i = pick(hits, self.master)?;
             return Ok(self.maker(i));
         }
-        if let Some(hits) = self.alias.get(&f) {
+        if let Some(hits) = (self.alias.get(&f)).or_else(|| code.and_then(|c| self.by_code(c))) {
             let i = pick(hits, self.master)?;
             let m = self.maker(i);
             if self.reported.insert(format!("alias|{f}"), ()).is_none() {
@@ -546,7 +593,11 @@ impl<'m> Makers<'m> {
             self.created.insert(f, maker.clone());
             return Ok(maker);
         }
-        let doc: Manufacturer = serde_json::from_value(json!({"key": key, "name": name})).map_err(|e| {
+        let mut record = json!({"key": key, "name": name});
+        if let Some(c) = code.filter(|c| fold(c) != f && Ident::from_input(c).is_ok()) {
+            record["aliases"] = json!([c]);
+        }
+        let doc: Manufacturer = serde_json::from_value(record).map_err(|e| {
             RowRefusal::Value(match refused_by_its_type(&e) {
                 // A text a type of ours refused is told by its reason, as the identifiers above are.
                 Some(Cause::Text(why)) => CatalogSay::RejectMakerNotIdent {
@@ -1089,9 +1140,8 @@ pub fn parse_parts_built(
                     line: row.line,
                     part_number: pn,
                     manufacturer: maker_text,
-                    body: Map::new(),
-                    meta: Map::new(),
                     sources: vec![file.clone()],
+                    ..PartDraft::default()
                 },
                 &v,
                 build,
@@ -1110,8 +1160,8 @@ pub fn parse_parts_built(
             part_number: pn,
             manufacturer: maker_text,
             body,
-            meta: Map::new(),
             sources: vec![file.clone()],
+            ..PartDraft::default()
         });
     }
     Ok(placer.finish())
@@ -1128,7 +1178,8 @@ pub struct Placer<'a> {
     rows: Vec<RowOutcome>,
     parts: Vec<LibDocument>,
     /// (manufacturer key, pn_norm) → (line, the part as first read).
-    seen: BTreeMap<(String, String), (u32, Part)>,
+    seen: BTreeMap<Form, (u32, Part)>,
+    forms: BTreeMap<Uuid, Vec<Form>>,
     report: ImportReport,
     /// How a part the target holds takes what the source knows of it: the held part and the source's, the merged
     /// and its notes, which the row's place is given.
@@ -1151,6 +1202,7 @@ impl<'a> Placer<'a> {
             rows: Vec::new(),
             parts: Vec::new(),
             seen: BTreeMap::new(),
+            forms: BTreeMap::new(),
             report,
             merge: None,
         }
@@ -1220,18 +1272,50 @@ impl<'a> Placer<'a> {
         let target = self.target;
         let library = target.library;
         let at_pn = self.at(line, Some(pn));
-        let maker = match self
-            .makers
-            .resolve(&src.manufacturer, library, &mut self.report, &at_pn)
-        {
-            Ok(m) => m,
-            Err(why) => {
-                self.reject(line, pn, false, why);
-                return;
-            }
-        };
         let names = candidates(pn);
         let split = names.len() > 1;
+        // What the part may be held as: under its maker's keys, then under those of the source's own words, by its
+        // number and by the source's. The one place that compares the two.
+        let own_keys = self.makers.keys_of(&src.manufacturer);
+        let forms: Vec<Form> = match &src.known_as {
+            Some((code, number)) if !split => {
+                let mut keys = own_keys.clone();
+                keys.extend(
+                    self.makers
+                        .keys_of(code)
+                        .into_iter()
+                        .filter(|k| !own_keys.contains(k)),
+                );
+                (keys.into_iter())
+                    .flat_map(|k| [pn, number.as_str()].map(|n| (k.clone(), pn_norm(n))))
+                    .collect()
+            }
+            _ => Vec::new(),
+        };
+        let held_as = (forms.iter())
+            .find_map(|(k, n)| (target.existing)(part_item(library, k, n)).map(|h| (k.clone(), h)));
+        let code = src.known_as.as_ref().map(|(code, _)| code.as_str());
+        let (maker_key, manufacturer) = match &held_as {
+            // Held under the source's code alone: it keeps that maker, and no other is made for it.
+            Some((key, h)) if !own_keys.contains(key) => (
+                key.clone(),
+                serde_json::to_value(&h.item.manufacturer).unwrap_or_default(),
+            ),
+            _ => match (self.makers).resolve(&src.manufacturer, code, library, &mut self.report, &at_pn) {
+                Ok(m) => (
+                    m.key,
+                    json!({
+                        "library": m.library.hyphenated().to_string(),
+                        "item": m.item.hyphenated().to_string(),
+                        "version_req": caret(&m.version),
+                    }),
+                ),
+                Err(why) => {
+                    self.reject(line, pn, false, why);
+                    return;
+                }
+            },
+        };
         if split {
             self.report.push(
                 ReportEntry::new(
@@ -1253,23 +1337,19 @@ impl<'a> Placer<'a> {
                 self.reject(line, &name, split, RowRefusal::NumberWithoutLetters(name.clone()));
                 continue;
             }
-            let item = part_item(library, &maker.key, &norm);
-            let manufacturer = json!({
-                "library": maker.library.hyphenated().to_string(),
-                "item": maker.item.hyphenated().to_string(),
-                "version_req": caret(&maker.version),
-            });
+            let item = part_item(library, &maker_key, &norm);
             let mut meta = src.meta.clone();
             meta.insert(
                 "key".into(),
-                json!(format!("{}.{}", maker.key.to_lowercase(), norm.to_lowercase())),
+                json!(format!("{}.{}", maker_key.to_lowercase(), norm.to_lowercase())),
             );
             meta.insert("sources".into(), json!(src.sources));
             if let Some(d) = target.as_of {
                 meta.insert("as_of".into(), json!(d));
             }
             // A built part lays the row over the held part, whose identity (its facts, maker and number) it keeps.
-            let held_first = built.and_then(|_| (target.existing)(item));
+            let find = || (held_as.as_ref().map(|(_, h)| h.clone())).or_else(|| (target.existing)(item));
+            let held_first = built.and_then(|_| find());
             let mut left_out = Vec::new();
             let mut part = match built {
                 Some((texts, build)) => match build(texts, held_first.as_ref()) {
@@ -1303,7 +1383,7 @@ impl<'a> Placer<'a> {
                         continue;
                     }
                     part.insert("meta".into(), Value::Object(meta));
-                    part.insert("manufacturer".into(), manufacturer);
+                    part.insert("manufacturer".into(), manufacturer.clone());
                     part.insert("part_number".into(), json!(name));
                 }
             }
@@ -1317,7 +1397,7 @@ impl<'a> Placer<'a> {
                     continue;
                 }
             };
-            let dedupe = (maker.key.clone(), norm.clone());
+            let dedupe = (maker_key.clone(), norm.clone());
             if let Some((first, earlier)) = self.seen.get(&dedupe) {
                 let first = *first;
                 if *earlier == part {
@@ -1342,7 +1422,7 @@ impl<'a> Placer<'a> {
                 continue;
             }
             self.seen.insert(dedupe, (line, part.clone()));
-            let held = held_first.or_else(|| (target.existing)(item));
+            let held = held_first.or_else(find);
             let part = match (&held, self.merge) {
                 (Some(h), Some(merge)) => {
                     let (merged, notes) = merge(&h.item, &part);
@@ -1381,6 +1461,12 @@ impl<'a> Placer<'a> {
                 }
             };
             let item = doc.item_id.as_uuid();
+            if !forms.is_empty() {
+                let mut forms = forms.clone();
+                // The maker it resolved to first: a master record may have the name under another key.
+                forms.insert(0, (maker_key.clone(), norm));
+                self.forms.insert(item, forms);
+            }
             // What the host left out of the row is said of the row once its part is taken.
             let left_out: Vec<ew_interop_api::Say> = left_out.into_iter().map(Into::into).collect();
             for say in &left_out {
@@ -1407,6 +1493,7 @@ impl<'a> Placer<'a> {
             makers,
             rows,
             parts,
+            forms,
             mut report,
             ..
         } = self;
@@ -1426,6 +1513,7 @@ impl<'a> Placer<'a> {
             parts,
             manufacturers: manufacturers.into_iter().map(LibDocument::Manufacturer).collect(),
             rows,
+            forms,
             report,
         }
     }

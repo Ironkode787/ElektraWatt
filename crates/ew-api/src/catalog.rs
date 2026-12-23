@@ -272,6 +272,42 @@ fn held_part(reg: &library::Registry, library: ew_ids::Uuid, item: ew_ids::Uuid)
     }
 }
 
+/// The key of the manufacturer record `r` names in `reg`.
+pub(crate) fn maker_key(reg: &library::Registry, r: &LibRef) -> Option<String> {
+    match reg.resolve(r).ok()? {
+        LibDocument::Manufacturer(m) => Some(m.item.key.to_string()),
+        _ => None,
+    }
+}
+
+/// `parts` by the item ID an import mints in `library` for their maker (its key, of `key_of`) and number, so that a
+/// part made by hand is found as an imported one is: what every parts import finds the parts of its target by. An
+/// imported part is also found by its own ID, which its maker or number may have left since.
+pub(crate) fn by_maker_and_number(
+    library: ew_ids::Uuid,
+    parts: impl IntoIterator<Item = LibCopy<Part>>,
+    key_of: impl Fn(&LibRef) -> Option<String>,
+) -> std::collections::BTreeMap<ew_ids::Uuid, LibCopy<Part>> {
+    let mut by = std::collections::BTreeMap::new();
+    let mut own = Vec::new();
+    for p in parts {
+        if let Some(key) = key_of(&p.item.manufacturer) {
+            let norm = ew_interop_api::pn_norm(p.item.part_number.as_str());
+            let minted = ew_import_catalog::part_item(library, &key, &norm);
+            if p.item_id.as_uuid() == minted {
+                by.insert(minted, p);
+                continue;
+            }
+            by.entry(minted).or_insert_with(|| p.clone());
+        }
+        own.push(p);
+    }
+    for p in own {
+        by.entry(p.item_id.as_uuid()).or_insert(p);
+    }
+    by
+}
+
 /// A parts import into a library: what was read and, when anything was written, the write's report.
 #[derive(Debug)]
 pub struct LibraryImport {
@@ -351,6 +387,8 @@ pub struct LibraryPart {
     master: Vec<LibCopy<Manufacturer>>,
     shared: Vec<ew_ids::Uuid>,
     held: std::collections::BTreeMap<ew_ids::Uuid, LibCopy<Part>>,
+    /// The same parts as an import finds them ([`by_maker_and_number`]).
+    found: std::collections::BTreeMap<ew_ids::Uuid, LibCopy<Part>>,
 }
 
 impl LibraryPart {
@@ -368,14 +406,16 @@ impl LibraryPart {
         if !info.writable {
             return Err(CatalogError::Library(library::LibraryError::ReadOnly));
         }
+        let held = held_parts(reg, library);
         Ok(LibraryPart {
             library,
+            found: by_maker_and_number(library, held.values().cloned(), |r| maker_key(reg, r)),
             master: manufacturer_master(reg),
             // A part names a manufacturer record of another library only when the target's manifest `depends`
             // names that library; else the import writes a copy of the record into the target, and the part names
             // the copy.
             shared: reg.depends(library),
-            held: held_parts(reg, library),
+            held,
         })
     }
 
@@ -395,7 +435,7 @@ impl LibraryPart {
     ) -> Result<PartsImport, CatalogError> {
         let (as_of, bump) = read;
         let import = {
-            let held = |item| self.held.get(&item).cloned();
+            let held = |item| self.found.get(&item).cloned();
             let target = CatalogTarget {
                 library: self.library,
                 as_of,
@@ -535,13 +575,15 @@ impl Session {
     ) -> Result<(PartsImport, Option<ImportParts>), crate::import::Refusal> {
         let query = self.query();
         let project = query.project().id.as_uuid();
-        let held: std::collections::BTreeMap<_, _> = query
-            .parts()
-            .iter()
-            .filter(|(_, c)| c.library_id.as_uuid() == project)
-            .map(|(_, c)| (c.item_id.as_uuid(), c.clone()))
-            .collect();
-        let existing = |item| held.get(&item).map(|c| (**c).clone());
+        let parts = query.parts().iter().map(|(_, c)| (**c).clone());
+        let held = by_maker_and_number(project, parts, |r| {
+            (query.manufacturers().iter())
+                .find(|(_, m)| {
+                    (m.library_id.as_uuid(), m.item_id.as_uuid()) == (r.library.as_uuid(), r.item.as_uuid())
+                })
+                .map(|(_, m)| m.item.key.to_string())
+        });
+        let existing = |item| held.get(&item).cloned();
         let target = CatalogTarget {
             library: project,
             as_of,

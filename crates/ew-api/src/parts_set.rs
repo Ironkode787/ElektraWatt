@@ -342,20 +342,16 @@ impl SetTarget {
     pub fn of(reg: &library::Registry) -> SetTarget {
         let library = crate::eplan::find_user_parts_library(reg).unwrap_or_else(Uuid::nil);
         let master = manufacturer_master(reg);
-        let mut held = BTreeMap::new();
-        if !library.is_nil() {
-            for doc in reg.documents(library, Kind::Part) {
-                let LibDocument::Part(p) = doc else {
-                    continue;
-                };
-                let key = match reg.resolve(&p.item.manufacturer) {
-                    Ok(LibDocument::Manufacturer(m)) => m.item.key.to_string(),
-                    _ => continue,
-                };
-                let norm = ew_interop_api::pn_norm(p.item.part_number.as_str());
-                held.insert(ew_import_catalog::part_item(library, &key, &norm), p);
-            }
-        }
+        let parts = if library.is_nil() {
+            Vec::new()
+        } else {
+            reg.documents(library, Kind::Part)
+        };
+        let parts = parts.into_iter().filter_map(|d| match d {
+            LibDocument::Part(p) => Some(p),
+            _ => None,
+        });
+        let held = crate::catalog::by_maker_and_number(library, parts, |r| crate::catalog::maker_key(reg, r));
         SetTarget {
             library,
             shared: if library.is_nil() {
