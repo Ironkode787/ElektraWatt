@@ -1272,10 +1272,11 @@ pub(super) fn assembly_attach(live: &Live, rng: &mut SplitMix64) -> Option<Step>
 pub(super) fn valve_add(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
     let module = rng.pick(&live.tree)?;
     let part = part_use(&live.parts, rng)?;
+    // The valve positions held: a module at 1 leaves valve position 1 free (doc 10 §3.7).
     let taken: std::collections::BTreeSet<u32> = live
         .tree
         .iter()
-        .filter(|t| t.parent.as_deref() == Some(module.key.as_str()))
+        .filter(|t| t.parent.as_deref() == Some(module.key.as_str()) && !t.module)
         .filter_map(|t| t.position)
         .collect();
     match rng.below(8) {

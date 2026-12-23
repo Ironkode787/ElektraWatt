@@ -157,6 +157,8 @@ pub struct TreeDev {
     pub key: String,
     pub parent: Option<String>,
     pub position: Option<u32>,
+    /// Its position is one of its parent's row of modules, which never meets the row of valve positions.
+    pub module: bool,
 }
 
 pub struct ChannelInfo {
@@ -742,6 +744,7 @@ impl Live {
                 key: id.to_string(),
                 parent: d.parent.map(|p| p.to_string()),
                 position: d.position,
+                module: ew_derive::in_module_row(d),
             });
             match &d.aspects.terminal {
                 Some(t) => strips

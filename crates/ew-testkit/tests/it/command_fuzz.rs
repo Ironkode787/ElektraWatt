@@ -1798,6 +1798,31 @@ fn valve_add_with_a_valve_part_counts_its_valve_functions() {
     }
 }
 
+/// The long run's seed 50 (step 41): a valve added to a device whose modules hold positions takes the first valve
+/// position, also where a module holds that number: the modules and the valve positions are two rows (doc 10 §3.7), which
+/// the arm's oracle once read as one.
+#[test]
+fn a_valve_beside_modules_takes_the_first_valve_position() {
+    let mut session = open_session_with(50, MemoMode::On);
+    // The command refuses a part with a PLC section as a valve.
+    let plc: BTreeSet<String> = (session.query().parts().iter())
+        .filter(|(_, p)| p.item.sections.plc.is_some())
+        .map(|(id, _)| id.to_string())
+        .collect();
+    // A device with a module at 1 and no valve yet.
+    let committed = commit_picked(&mut session, "valve.add", |live, c| {
+        let mut held = (live.tree.iter()).filter(|t| t.parent.as_deref() == c.params["module"].as_str());
+        c.params.get("position").is_none()
+            && !plc.contains(&live::id_text(&c.params["part"]["part"]["copy"]))
+            && held.clone().any(|t| t.module && t.position == Some(1))
+            && held.all(|t| t.module)
+    });
+    assert!(
+        committed > 0,
+        "the arm adds a valve to a device with a module at 1"
+    );
+}
+
 // The placement and arrangement steps on the sample: the `from_part` and `new_terminal` targets of
 /// `device.place`, the `from_part` target of `box.black`, `rep.move` by grid steps, `rep.exchange_symbol`,
 /// `project.settings.set`, `connection.draw_to_ip`, `ip.arrange` and `box.reshape` are all generated, and each kind
