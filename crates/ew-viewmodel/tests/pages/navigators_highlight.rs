@@ -869,3 +869,23 @@ fn structure_assign_keeps_inheritance_clean_and_finds_nested_groups() {
     assert!(s.is_string(), "{s:?}");
     shell.shutdown();
 }
+
+/// While a station's rack is on show the page list marks no page as the one on show: it said 104, where the rack was
+/// opened from. Back on the page its row is marked again.
+#[test]
+fn a_rack_on_show_marks_no_page_in_the_list() {
+    let tmp = Tmp::new("rack-no-page-marked");
+    let mut s = tmp.sample_in(Mode::Gui, true, "104");
+    let marked = |s: &ShellModel| -> Vec<String> {
+        (s.shown_rows(NavKind::Pages).into_iter())
+            .filter(|r| r.current)
+            .map(|r| r.label)
+            .collect()
+    };
+    assert_eq!(marked(&s), ["104 PLC"]);
+    done(&mut s, "plc.rack_editor", json!({"station": "tag:-104A1"}));
+    assert_eq!(marked(&s), Vec::<String>::new());
+    done(&mut s, "page.goto", json!({"folio": "104"}));
+    assert_eq!(marked(&s), ["104 PLC"]);
+    s.shutdown();
+}

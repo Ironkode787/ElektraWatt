@@ -1165,7 +1165,12 @@ fn row_ui(ui: &mut Ui, kind: NavKind, pages: bool, row: &ShownRow, tree: &Tree<'
                 Some(look) if look.pending => rich.color(t.text_tertiary.color32()),
                 _ => rich,
             };
-            let selected = row.marked || is_cursor;
+            // While a station's rack is on show no page is: the page it was opened from is marked again once the keys
+            // are in the list.
+            let away = pages
+                && shell.page_on_show().is_none()
+                && !matches!(shell.focus(), Some(Focus::Navigator(_)));
+            let selected = !away && (row.marked || is_cursor);
             let button = egui::Button::selectable(selected, rich)
                 .frame(false)
                 .sense(Sense::click_and_drag())
