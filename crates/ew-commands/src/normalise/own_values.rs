@@ -45,8 +45,8 @@ use ew_derive::{
     wire_changes, wire_values, with_members,
 };
 use ew_ids::Id;
-use ew_model::{AnyRow, EndpointKey};
 use ew_ids::v5;
+use ew_model::{AnyRow, EndpointKey};
 use ew_schema::{CommittedRoute, Connection, EndOverride, Function, FunctionKind, Kind};
 use serde_json::Value;
 
@@ -503,20 +503,23 @@ fn ways_follow(tx: &mut TxBuilder<'_>, renamed: &[(Id<Connection>, Id<Connection
     // Every way first: one wire's new carrier can be another's old one.
     let ways: Vec<CommittedRoute> = renamed
         .iter()
-        .filter_map(|(old, new)| match tx.base_row(&(Kind::CommittedRoute, route(*old).cast())) {
-            Some(AnyRow::CommittedRoute(r)) if r.wire == *old => {
-                let mut r = (*r).clone();
-                (r.id, r.wire) = (route(*new), *new);
-                Some(r)
-            }
-            _ => None,
-        })
+        .filter_map(
+            |(old, new)| match tx.base_row(&(Kind::CommittedRoute, route(*old).cast())) {
+                Some(AnyRow::CommittedRoute(r)) if r.wire == *old => {
+                    let mut r = (*r).clone();
+                    (r.id, r.wire) = (route(*new), *new);
+                    Some(r)
+                }
+                _ => None,
+            },
+        )
         .collect();
     let mut changed = false;
     for (old, _) in renamed {
         let key = (Kind::CommittedRoute, route(*old).cast());
         // Only the way of before: one the command stored under this ID is another wire's.
-        if let (Some(AnyRow::CommittedRoute(b)), Some(AnyRow::CommittedRoute(n))) = (tx.base_row(&key), tx.row(&key))
+        if let (Some(AnyRow::CommittedRoute(b)), Some(AnyRow::CommittedRoute(n))) =
+            (tx.base_row(&key), tx.row(&key))
             && b == n
         {
             tx.remove_row(key);

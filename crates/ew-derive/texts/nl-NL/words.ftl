@@ -241,7 +241,7 @@ rework-remove-cable = Kabel verwijderen
 rework-replace-device = Apparaat vervangen
 rework-replace-terminal = Klem vervangen
 rework-replace-cable = Kabel vervangen
-rework-change-parts = Onderdelen wijzigen
+rework-change-parts = Artikelen wijzigen
 rework-pull = Uittrekken
 rework-pull-tube = Slang verwijderen
 rework-replace = Vervangen
@@ -275,7 +275,7 @@ rework-step-numbered = { $p0 }. { $p1 }
 rework-step-heading = { $p0 } ({ $p1 })
 rework-order = De regels staan in de volgorde waarin een monteur werkt, stap voor stap: { $p0 }.
 # What the list does not compare, then what is no work for the fitter.
-rework-not-listed = Niet op deze lijst, kijk dus op de tekeningen: wat in de kast of op een klemmenstrook is verplaatst; kasten, montageplaten, rails, goten en gaten; een instelling of een adres van een apparaat; een nieuw of verwijderd apparaat zonder artikel. Geen werk: een draad die alleen op een pagina verschoof of een andere loop kreeg, en een nieuw draadnummer dat op geen merker staat.
+rework-not-listed = Niet op deze lijst, kijk dus op de tekeningen: wat in de kast of op een klemmenstrook is verplaatst; kasten, montageplaten, rails, kabelgoten en gaten; een instelling of een adres van een apparaat; een nieuw of verwijderd apparaat zonder artikel. Geen werk: een draad die alleen op een pagina verschoof of een andere loop kreeg, en een nieuw draadnummer dat op geen merker staat.
 rework-change-part = artikel { $p0 } → { $p1 }
 rework-change-fit = monteer { $p0 } × { $p1 }
 rework-change-take-off = verwijder { $p0 } × { $p1 }

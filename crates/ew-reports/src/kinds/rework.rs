@@ -101,7 +101,9 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
                 // A device's or a label's row names what it is about in the No. column, its device's tag.
                 ReworkSubject::Label(..) | ReworkSubject::Device(_) => {
                     let (device, level) = match &item.subject {
-                        ReworkSubject::Label(_, ew_derive::LabelTarget::TerminalLevel(d, l)) => (Some(*d), Some(*l)),
+                        ReworkSubject::Label(_, ew_derive::LabelTarget::TerminalLevel(d, l)) => {
+                            (Some(*d), Some(*l))
+                        }
                         ReworkSubject::Label(_, target) => (target.device(), None),
                         ReworkSubject::Device(d) => (Some(*d), None),
                         ReworkSubject::Wire(_) | ReworkSubject::Tube(_) => (None, None),
@@ -185,7 +187,11 @@ fn tube_cell(q: &Q, t: &TubeRow, key: &str) -> Cell {
         "from_cp" => Cell::ident(&t.from.port),
         "to" => end(&t.to),
         "to_cp" => Cell::ident(&t.to.port),
-        "colour" => t.props.colour.as_ref().map_or(Cell::Empty, |c| Cell::Colour(c.value.clone())),
+        "colour" => t
+            .props
+            .colour
+            .as_ref()
+            .map_or(Cell::Empty, |c| Cell::Colour(c.value.clone())),
         "length" => t.length.value().map_or_else(
             || Cell::ident("—"),
             |n| Cell::stale_if(Cell::Qty(Dec3(n.0 / 1_000), QtyUnit::None), !t.length.exact()),

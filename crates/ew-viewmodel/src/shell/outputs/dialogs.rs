@@ -330,6 +330,7 @@ fn rework_dialog_lines(d: &ReworkDialog, lines: &mut Vec<String>) {
                     ));
                 }
             }
+            lines.push(format!("  label \"{}\"", user(&list.not_listed)));
         }
         Err(why) => lines.push(format!("  note \"{}\"", user(why))),
     }

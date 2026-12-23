@@ -240,8 +240,8 @@ rework-count-replace-cable = { $p0 ->
        *[other] { $p0 } kabels vervangen
     }
 rework-count-change-parts = { $p0 ->
-        [one] 1 apparaat met andere onderdelen
-       *[other] { $p0 } apparaten met andere onderdelen
+        [one] 1 apparaat met andere artikelen
+       *[other] { $p0 } apparaten met andere artikelen
     }
 rework-count-pull-tube = { $p0 ->
         [one] 1 slang verwijderen

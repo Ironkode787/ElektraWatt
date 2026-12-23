@@ -62,9 +62,9 @@ impl Rework {
     /// Whether row `i` of the list is the line of what the list does not compare ([`Rework::not_listed`]), which a window
     /// shows under the rows.
     pub fn is_not_listed(&self, i: usize) -> bool {
-        self.set.rows.get(i).is_some_and(|r| {
-            matches!(&r.id.0[..], [ew_reports::RowKey::Name(n)] if n == ew_reports::kinds::NOT_LISTED)
-        })
+        self.set.rows.get(i).is_some_and(
+            |r| matches!(&r.id.0[..], [ew_reports::RowKey::Name(n)] if n == ew_reports::kinds::NOT_LISTED),
+        )
     }
 
     /// What a rework list does not compare, and what it leaves out because it is no work (doc 13 §3.5): said beside a

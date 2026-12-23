@@ -983,7 +983,9 @@ fn the_rework_list_compares_with_the_release() {
     let text = dialog_text(&mut s);
     assert!(
         text.contains("  field \"Compare with\": \"V1.0, released ")
-            && text.contains("  label \"Nothing to change"),
+            && text.contains("  label \"The list has no work: ")
+            // What it does not compare is said without work too.
+            && text.contains("  label \"Not on this list, so see the drawings: "),
         "{text}"
     );
     done(&mut s, "ui.dismiss", json!({}));

@@ -439,8 +439,9 @@ same wire in both states, so the untouched partner of a wire drawn anew at a twi
 **The order of work.** The rows stand in the order a fitter works, each step under a heading with its rows' count, and
 the list's first line says so: 1. Drill and mount (Mount device, Add terminal, Add cable); 2. Pull, take out and
 exchange (Remove and Replace device, terminal and cable, Change parts, Pull, Pull tube); 3. Move and re-make ends (Move
-end, Re-make end, Check length); 4. Add and replace (Replace, Replace tube, Add, Add tube); 5. Mark (Re-mark, Re-label). Within a step the rows follow the table below, then the numbering
-order of the state each row prints. The steps are `ReworkStep`, declared once with the actions they hold.
+end, Re-make end, Check length); 4. Add and replace (Replace, Replace tube, Add, Add tube); 5. Mark (Re-mark,
+Re-label). Within a step the rows follow the table below, then the numbering order of the state each row prints. The
+steps are `ReworkStep`, declared once with the actions they hold.
 
 **What a row says.** One row per thing the fitter does:
 

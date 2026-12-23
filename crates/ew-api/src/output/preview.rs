@@ -224,7 +224,8 @@ pub(crate) fn entities_of(diff: &ModelDiff, current: &Q, candidate: Option<&Q>) 
             let old = (kind == ew_schema::Kind::CommittedRoute && c.change == ChangeKind::Removed)
                 .then(|| current.table::<ew_schema::CommittedRoute>().get(id.cast()))
                 .flatten();
-            !old.zip(candidate).is_some_and(|(old, new)| laid_again(current, new, old))
+            !old.zip(candidate)
+                .is_some_and(|(old, new)| laid_again(current, new, old))
         })
         .map(|c| entity(c, current, candidate))
         .collect();
