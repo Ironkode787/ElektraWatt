@@ -203,6 +203,17 @@ where
     Ok(())
 }
 
+/// Each use of the part copy `copy`, as the link that names it and the record that holds the link: what
+/// `repoint_part_copy` moves, but the placements.
+pub fn part_copy_uses(
+    model: &ew_model::Model,
+    copy: Id<Part>,
+) -> Vec<(&'static ew_model::LinkDecl, ew_model::AnyKey)> {
+    let mut uses = model.referrers(&(Kind::Part, copy.cast()));
+    uses.retain(|(link, _)| !link.lib_ref);
+    uses
+}
+
 /// Re-points every reference to the part copy `from` to the copy `to`: each part-copy link of the link table
 /// (`ew_model::LINKS`: the part uses with their variants, a strip accessory's part, an assembly configuration's part, a
 /// connection's `overrides.wire_part`, a potential definition's `props.wire_part`, a carrier's part) and a placement's
@@ -244,8 +255,7 @@ pub(crate) fn repoint_part_copy(
     repoint_kind::<ew_schema::Placement>(tx, "part.copy", from, to)?;
     // A use at a link's path that does not match its record's form would stay on the old copy: refused in words,
     // never left behind.
-    let key = (Kind::Part, from.cast());
-    if (tx.planning_model()?.referrers(&key).iter()).any(|(link, _)| !link.lib_ref) {
+    if !part_copy_uses(tx.planning_model()?, from).is_empty() {
         return tx.reject(text!("refusal-part-use-unmoved"));
     }
     Ok(())

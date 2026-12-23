@@ -302,13 +302,13 @@ impl Session {
     /// link table that names a part copy, so that a kind of use added later is counted here too.
     pub fn part_uses(&self, copy: Uuid) -> PartUses {
         let strips = self.accessory_strips(copy);
-        let key = (ew_schema::Kind::Part, Id::<Part>::from_uuid(copy).cast());
         let mut counts: Vec<(&'static str, usize)> = Vec::new();
-        for (link, (kind, id)) in self.engine.model().referrers(&key) {
+        for (link, (kind, id)) in
+            ew_commands::commands::part_copy_uses(self.engine.model(), Id::from_uuid(copy))
+        {
             let on_strip =
                 link.field.starts_with("strip.accessories") || link.field.starts_with("accessory_");
             let words = match (kind, link.field) {
-                _ if link.lib_ref => continue,
                 (ew_schema::Kind::Device, "parts[].part.copy") => continue,
                 (ew_schema::Kind::Device, _)
                     if on_strip && strips.iter().any(|(s, _)| *s == id.as_uuid()) =>
