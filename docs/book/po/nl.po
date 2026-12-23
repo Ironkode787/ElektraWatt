@@ -6846,11 +6846,15 @@ msgid ""
 "hole in a door or a side that nothing stands in any more. Mount, Move, "
 "Replace and Take out are a rail or a duct, with its place and the length it "
 "is cut to. Move device says where a device stood and where it goes, and "
-"Slide how far the devices on a rail move along it. Move terminal and Add "
-"terminal name the terminal it comes after. Check length asks whether a wire "
-"at a device that moved still reaches, and Check setting names a value to set "
-"on a device, such as a set pressure or a bus address, before and after. A "
-"hole that only got another number is no work and has no row."
+"Slide how far the devices on a rail move along it; a part with a place of "
+"its own, such as a door handle, is named with its place. A new terminal "
+"strip is one row, Mount device, with its place, its terminals and its end "
+"brackets; Move terminal and Add terminal name the terminal it comes after. "
+"Check length asks whether a wire, a cable or a tube at something that moved "
+"still reaches; where its new length is known and too long, the row is a "
+"Replace. Check setting names a value to set on a device, such as a set "
+"pressure or a bus address, before and after. A hole that only got another "
+"number is no work and has no row."
 msgstr ""
 "Ook de kast zelf heeft rijen. Gaten maken geeft elk nieuw gat met zijn maat "
 "en zijn plaats op de plaat, de deur of de zijwand; Gat afdichten noemt een "
@@ -6858,14 +6862,28 @@ msgstr ""
 "Verplaatsen, Vervangen en Verwijderen gaan over een rail of een kabelgoot, "
 "met de plaats en de lengte waarop hij wordt afgezaagd. Apparaat verplaatsen "
 "zegt waar een apparaat stond en waar het naartoe gaat, en Opschuiven hoe ver "
-"de apparaten op een rail opschuiven. Klem verplaatsen en Klem toevoegen "
-"noemen de klem waar hij na komt. Lengte nakijken vraagt of een draad aan een "
-"verplaatst apparaat nog lang genoeg is, en Instelling nakijken noemt een "
-"waarde die op een apparaat wordt ingesteld, zoals een ingestelde druk of een "
-"busadres, voor en na. Een gat dat alleen een ander nummer kreeg, is geen "
-"werk en heeft geen rij."
+"de apparaten op een rail opschuiven; een artikel met een eigen plaats, zoals "
+"een deurgreep, wordt met zijn plaats genoemd. Een nieuwe klemmenstrook is "
+"één rij, Apparaat monteren, met de plaats, de klemmen en de eindsteunen; "
+"Klem verplaatsen en Klem toevoegen noemen de klem waar hij na komt. Lengte "
+"nakijken vraagt of een draad, een kabel of een slang aan iets wat is "
+"verplaatst nog lang genoeg is; is de nieuwe lengte bekend en te groot, dan "
+"is de rij een Vervangen. Instelling nakijken noemt een waarde die op een "
+"apparaat wordt ingesteld, zoals een ingestelde druk of een busadres, voor en "
+"na. Een gat dat alleen een ander nummer kreeg, is geen werk en heeft geen "
+"rij."
 
-#: src/how-to/workshop-lists.md:86
+#: src/how-to/workshop-lists.md:88
+msgid ""
+"Work the list from top to bottom. Where something still stands on the spot, "
+"**Because** says what to take off first, such as \"-104E2 is still there: "
+"take it off first\"."
+msgstr ""
+"Werk de lijst van boven naar beneden af. Zit er nog iets op de plek, dan "
+"zegt **Reden** wat er eerst weg moet, zoals \"-104E2 zit daar nog: haal dat "
+"eerst weg\"."
+
+#: src/how-to/workshop-lists.md:91
 msgid ""
 "The line under the rows, which the exports have too, says what the list does "
 "not compare: \"Not on this list, so see the drawings: …\". It also names a "
@@ -6877,7 +6895,7 @@ msgstr ""
 "ook een kast of een deur waarvan de vrijgave geen layout heeft: kijk "
 "daarvoor zelf op de pagina."
 
-#: src/how-to/workshop-lists.md:88
+#: src/how-to/workshop-lists.md:93
 msgid ""
 "**Export…** writes the rework list as an Excel file or a CSV; the Excel file "
 "prints landscape, one page wide. **Labels for these changes…** opens Labels… "
@@ -6898,11 +6916,11 @@ msgstr ""
 "geen vrijgegeven revisie: de wijzigingslijst vergelijkt met een vrijgave. "
 "Geef het vrij op het tabblad Controle, of kies een archiefbestand.\""
 
-#: src/how-to/workshop-lists.md:94
+#: src/how-to/workshop-lists.md:99
 msgid "Order what a job takes"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:96
+#: src/how-to/workshop-lists.md:101
 msgid ""
 "Choose **Output ▸ Lists ▸ Open order list** (on the Output tab **Order "
 "list**, beside **Parts list**). A project without one opens **Report "
@@ -6916,14 +6934,14 @@ msgid ""
 "under, so that the rows sort and filter by it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:103
+#: src/how-to/workshop-lists.md:108
 msgid ""
 "**Counted from** says why a quantity is what it is, such as \"with "
 "EW-GEN-TRM-1, per rail group: 4 strips + 4 groups\" for the end brackets or "
 "\"2 rails, lengths summed\", so you need not open a part to trust a number."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:105
+#: src/how-to/workshop-lists.md:110
 msgid ""
 "A part's **Order number** is typed in Parts, under Identity. The generic "
 "starter parts have none: their cell stays empty and they are ordered by "
@@ -6933,7 +6951,7 @@ msgid ""
 "it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:109
+#: src/how-to/workshop-lists.md:114
 msgid ""
 "The parts list and the consumables offer the same columns: open the list's "
 "page, choose **Output ▸ List columns…** and tick Order number, Type, GTIN or "
@@ -6942,11 +6960,11 @@ msgid ""
 "and the lists of a company standard give every new project theirs."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:114
+#: src/how-to/workshop-lists.md:119
 msgid "Print the lists, or hand them over as files"
 msgstr "De lijsten afdrukken, of ze als bestanden overdragen"
 
-#: src/how-to/workshop-lists.md:116
+#: src/how-to/workshop-lists.md:121
 #, fuzzy
 #| msgid ""
 #| "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
@@ -6965,7 +6983,7 @@ msgstr ""
 "`907-907.5`; of open de pagina van de lijst en kies **Huidige pagina**. "
 "**PDF exporteren…** schrijft elke pagina, de lijsten erbij."
 
-#: src/how-to/workshop-lists.md:120
+#: src/how-to/workshop-lists.md:125
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -6990,7 +7008,7 @@ msgstr ""
 "`ew export wires` en `ew export report` één lijst ([De opdrachtregel "
 "gebruiken op het voorbeeldproject](headless-workflow.md))."
 
-#: src/how-to/workshop-lists.md:129
+#: src/how-to/workshop-lists.md:134
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."
