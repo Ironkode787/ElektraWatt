@@ -2342,6 +2342,18 @@ pub(crate) fn defs() -> Vec<Def> {
             1,
             12,
         ),
+        // A strip's name is longer than a terminal's designation: the names the program makes ("-X1011") do not fit the
+        // terminal marker.
+        marker(
+            "EW-GEN-MRK-6",
+            [
+                "Strip marker, 1 line of 12 characters",
+                "Klemmenstrookmerker, 1 regel van 12 tekens",
+            ],
+            "strip",
+            1,
+            12,
+        ),
         // The generic cable glands of the workshop stock (doc 12 §3.9).
         gland(
             "EW-GEN-GLD-M16",
