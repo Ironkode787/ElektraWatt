@@ -75,7 +75,8 @@ the QET 10 px grid draw the same column.
    (`ValveFrame::text_span`). One function, `drive_column::piece_text_places`, decides where the tag of each symbol it
    places and the actuator's function text stand, each taken as rule 11 measures it, a quarter step clear of the body
    and of the span's edges, and the command writes them as the representation's text overrides (a place and an
-   angle), so that the page prints each where the fit measures it and the ghost, made by the same command, shows them
+   angle, marked `by_program`: a text typed longer afterwards that then lies on another is named, as any text of the
+   program's is), so that the page prints each where the fit measures it and the ghost, made by the same command, shows them
    there too:
    - the actuator's tag above its outline and its function text above the tag, level, from the outline's left edge,
      moved left as far as the span's right edge asks;

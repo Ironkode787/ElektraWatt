@@ -51,6 +51,7 @@ fn texts_in_cell(q: &Q, page: Id<Page>, rep: Arc<Representation>, def: &SymbolDe
                 pos: Some(ew_units::Pt2::new(slot.pos.x, step)),
                 angle: None,
                 visible: None,
+                by_program: false,
                 extra: Default::default(),
             });
         }

@@ -965,6 +965,7 @@ pub(crate) fn emit_representations(cx: &mut Cx<'_>, table: Option<&Table>) {
                     pos: Some(pos),
                     angle: None,
                     visible: None,
+                    by_program: false,
                     extra: Default::default(),
                 })
                 .is_some()

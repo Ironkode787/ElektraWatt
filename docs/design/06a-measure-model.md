@@ -130,7 +130,7 @@ each point where two wires meet that is an end of neither, lies on no stretch th
 leaves out an outline drawn round other parts, a part without pins but a cylinder sensor's mark (its role
 `SensorMark`, [11](11-actuators-sensors.md) §3.4 rule 3) and two parts on one pin's point (an interruption point on a
 pin). Two texts meet when they overlap by more than a tick (a text's box is rounded outward
-to ticks); C4 does not count a wire across a text of a cable mark or of the wire itself. The measure counts a wire
+to ticks; two fixed texts by the outlines of their letters, [06a](06a-texts-window.md) §5.4); C4 does not count a wire across a text of a cable mark or of the wire itself. The measure counts a wire
 across a text (C4) only where it runs strictly inside the text's box, while the text placer keeps a label
 `LABEL_CLEAR` (an eighth of a step) clear of any wire when it weighs a place, so a label it settles beside a wire may
 stand nearer to it than the placer would choose without counting against the page. The checks name parts as
@@ -436,16 +436,17 @@ symbol's body while it is selected, painted with the panel pages' lock (`paint_l
 
 ### 2.5 The file format
 
-Three optional members, appended after the released members of their records, the first two written only when true, the
-third only when it holds a text:
+Four optional members, appended after the released members of their records, the ones that say yes or no written only
+when true, `kept_texts` only when it holds a text:
 
 | Member | Meaning | Where it is absent |
 |---|---|---|
 | `Connection.computed: bool` | the stored route was computed by the program and may be computed again | every stored route counts as the person's, so a page-wide Route touches only unrouted and broken wires until wires are routed anew |
 | `Representation.locked: bool` | the placer leaves the part where it stands | nothing is locked |
 | `Representation.kept_texts: [{slot, rect}]` | the box each named text of the symbol stood in when an edit elsewhere would have moved it, relative to the representation's position, along the page's axes; keyed by slot, sorted | every text without a set place is placed by the text placer |
+| `SlotOverride.by_program: bool` | a command of the program (Drive a cylinder) wrote the place and the angle, so the checks count the text as the program's | a person or an import set them: two such texts on each other are no finding |
 
-All three are additive (ADR-0011 amendment 6: an optional member without cascade semantics), so a project without them
+All four are additive (ADR-0011 amendment 6: an optional member without cascade semantics), so a project without them
 opens and saves unchanged. `kept_texts` is the program's: Properties and the field list do not show it, `fields.set`
 does not write it, and only the step of §5.5 rule 2 and the normaliser of its rule 4 change it. A text that belongs to
 no symbol's slot has no member (§5.5), nor have trunks or the kind of a page.

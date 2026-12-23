@@ -1048,6 +1048,10 @@
           ],
           "description": "Rotated text."
         },
+        "by_program": {
+          "description": "A command of the program chose the position and the angle (Drive a cylinder, doc 11 §7.1 rule 9), so what the text\nthen lies on is counted (doc 06a §5.4); absent: a person or an import did. A person who moves the text takes it\naway. An optional member, additive within format 0.1 (ADR-0011 amendment 6): an older build keeps it and places\nthe text alike.",
+          "type": "boolean"
+        },
         "pos": {
           "anyOf": [
             {
@@ -1227,7 +1231,7 @@
       "description": "The record ID."
     },
     "kept_texts": {
-      "description": "The places the program keeps for texts of the symbol that an edit elsewhere would have moved (doc 06a §5.5),\nkeyed by slot; the program's alone, where a slot override ([`Representation::text_slots`]) is a person's or an\nimport's, which wins over a kept place of its slot. Written only when it holds a text; an optional member\nappended after the released ones, additive within format 0.1 (ADR-0011 amendment 6): an older build keeps it and\nplaces the texts itself.",
+      "description": "The places the program keeps for texts of the symbol that an edit elsewhere would have moved (doc 06a §5.5),\nkeyed by slot; the program's alone, where a slot override ([`Representation::text_slots`]) is a person's, an\nimport's or a command's ([`SlotOverride::by_program`]), which wins over a kept place of its slot. Written only\nwhen it holds a text; an optional member appended after the released ones, additive within format 0.1 (ADR-0011\namendment 6): an older build keeps it and places the texts itself.",
       "items": {
         "$ref": "#/$defs/KeptText"
       },

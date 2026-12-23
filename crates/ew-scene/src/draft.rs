@@ -992,7 +992,7 @@ impl Builder<'_> {
                         None => LineRule::About,
                     },
                     overfull: value.fit.overfull,
-                    set: moved || turned,
+                    set: (moved || turned) && !ov.is_some_and(|o| o.by_program),
                     size: None,
                     of_mark: false,
                     printer: None,

@@ -126,6 +126,7 @@ fn shown(slot: u16, pos: Pt2, angle: Angle2) -> SlotOverride {
         pos: Some(pos),
         angle: Some(angle),
         visible: Some(true),
+        by_program: false,
         extra: BTreeMap::new(),
     }
 }
@@ -915,6 +916,7 @@ impl Mx<'_, '_> {
                         pos: Some(local),
                         angle: Some(sheet_angle(e, angle)),
                         visible: Some(true),
+                        by_program: false,
                         extra: BTreeMap::new(),
                     });
                     continue;

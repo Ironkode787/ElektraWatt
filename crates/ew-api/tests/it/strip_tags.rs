@@ -568,6 +568,7 @@ fn a_hidden_function_text_stays_hidden() {
         pos: None,
         angle: None,
         visible: Some(false),
+        by_program: false,
         extra: Default::default(),
     });
     let s = g.session();

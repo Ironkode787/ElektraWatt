@@ -1997,8 +1997,11 @@ impl Command for SetRepText {
                 pos: None,
                 angle: None,
                 visible: None,
+                by_program: false,
                 extra: Extra::new(),
             });
+            // A place or an angle given here is the person's, whoever chose the one before.
+            o.by_program &= pos.is_none() && angle.is_none();
             o.pos = pos.or(o.pos);
             o.angle = angle.or(o.angle);
             o.visible = visible.or(o.visible);
@@ -2061,6 +2064,7 @@ impl Command for ResetRepTexts {
                     .map(|o| SlotOverride {
                         pos: None,
                         angle: None,
+                        by_program: false,
                         ..o
                     })
                     .filter(|o| o.visible.is_some() || !o.extra.is_empty())

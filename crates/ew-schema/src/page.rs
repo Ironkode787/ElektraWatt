@@ -220,10 +220,10 @@ pub struct Representation {
     #[serde(default, skip_serializing_if = "is_false")]
     pub locked: bool,
     /// The places the program keeps for texts of the symbol that an edit elsewhere would have moved (doc 06a §5.5),
-    /// keyed by slot; the program's alone, where a slot override ([`Representation::text_slots`]) is a person's or an
-    /// import's, which wins over a kept place of its slot. Written only when it holds a text; an optional member
-    /// appended after the released ones, additive within format 0.1 (ADR-0011 amendment 6): an older build keeps it and
-    /// places the texts itself.
+    /// keyed by slot; the program's alone, where a slot override ([`Representation::text_slots`]) is a person's, an
+    /// import's or a command's ([`SlotOverride::by_program`]), which wins over a kept place of its slot. Written only
+    /// when it holds a text; an optional member appended after the released ones, additive within format 0.1 (ADR-0011
+    /// amendment 6): an older build keeps it and places the texts itself.
     #[serde(default, skip_serializing_if = "KeyedList::is_empty")]
     pub kept_texts: KeyedList<KeptText>,
     /// Unknown members and plugin keys.
@@ -277,6 +277,12 @@ pub struct SlotOverride {
     /// Shown or hidden against the symbol's default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible: Option<bool>,
+    /// A command of the program chose the position and the angle (Drive a cylinder, doc 11 §7.1 rule 9), so what the text
+    /// then lies on is counted (doc 06a §5.4); absent: a person or an import did. A person who moves the text takes it
+    /// away. An optional member, additive within format 0.1 (ADR-0011 amendment 6): an older build keeps it and places
+    /// the text alike.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub by_program: bool,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

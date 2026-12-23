@@ -515,6 +515,89 @@ fn spare_column(s: &mut Session, speed: SpeedParam) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The texts a column was drawn with stand where the command chose: a function text typed longer afterwards that then
+/// prints on its neighbour's is a finding. Where a person sets the places, and in a project whose places do not say
+/// who chose them (an older one), the overlap is the person's own; the texts put back keep nothing of the command.
+#[test]
+fn a_text_drive_a_cylinder_placed_is_measured_until_a_person_places_it() {
+    let mut s = common::sample();
+    let own = own_parts(&mut s);
+    for valve in [SPARE, SPARE_2] {
+        let cmd = DriveValve {
+            function: Some("Eject".into()),
+            ..drive(device(&s, valve), Some(own.cylinder))
+        };
+        let any = s.drive_command(cmd).expect("composed");
+        s.execute(&any).unwrap_or_else(|e| panic!("{valve}: {e}"));
+    }
+    let long = "Clamp the workpiece at the infeed of the station";
+    let on = |s: &Session| {
+        (s.layout_report(Some("201"))
+            .expect("measured")
+            .iter()
+            .flat_map(|p| &p.texts_on_texts))
+        .filter(|t| t.text == long || t.other == long)
+        .count()
+    };
+    let cylinders = made_of(&s.query(), own.cylinder);
+    let reps: Vec<Representation> = (cylinders.iter())
+        .map(|d| crate::cylinder_sensors::main_rep(&s.query(), *d))
+        .collect();
+    assert_eq!(reps.len(), 2);
+    let left = usize::from(reps[1].pos.x < reps[0].pos.x);
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [cylinders[left].to_string()], "path": "function_text", "value": long}),
+    );
+    assert!(on(&s) > 0, "the long text prints on its neighbour's");
+    // As a file of an earlier version holds the places.
+    let slots = |r: &Representation, older: bool| {
+        let mut v = serde_json::to_value(&r.text_slots).expect("the places");
+        for o in v.as_array_mut().into_iter().flatten().filter(|_| older) {
+            o.as_object_mut().map(|o| o.remove("by_program"));
+        }
+        v
+    };
+    for older in [true, false] {
+        for r in &reps {
+            run(
+                &mut s,
+                "fields.set",
+                json!({"kind": "representation", "targets": [r.id.to_string()], "path": "text_slots", "value": slots(r, older)}),
+            );
+        }
+        assert_eq!(on(&s) == 0, older);
+    }
+    for r in &reps {
+        for o in r.text_slots.iter() {
+            let at = o.pos.expect("a place");
+            run(
+                &mut s,
+                "rep.text_set",
+                json!({"rep": r.id.to_string(), "slot": o.slot, "pos": [at.x.0, at.y.0]}),
+            );
+        }
+    }
+    assert_eq!(on(&s), 0, "a person's own places");
+    for r in &reps {
+        run(
+            &mut s,
+            "fields.set",
+            json!({"kind": "representation", "targets": [r.id.to_string()], "path": "text_slots", "value": slots(r, false)}),
+        );
+        run(&mut s, "rep.texts_reset", json!({"reps": [r.id.to_string()]}));
+        assert!(
+            s.query()
+                .reps()
+                .get(r.id)
+                .expect("the cylinder")
+                .text_slots
+                .is_empty()
+        );
+    }
+}
+
 /// Rule 9 and §3.4 rule 3 for cylinders in the field: a driven cylinder stands in +FLD, so its tag prints the location
 /// before it and starts left of the outline, under the texts of its retracted sensor. With the three lines a connected
 /// sensor prints, whether it is wired (the sample's -201B1, mounted on the new cylinder) or plugged, and with a second

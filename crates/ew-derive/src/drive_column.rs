@@ -1193,6 +1193,7 @@ pub fn piece_text_places(
             pos: Some(pos),
             angle: Some(Angle2(angle)),
             visible: was.and_then(|o| o.visible),
+            by_program: true,
             extra: was.map(|o| o.extra.clone()).unwrap_or_default(),
         });
     }

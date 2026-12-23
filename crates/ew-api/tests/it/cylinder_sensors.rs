@@ -120,7 +120,7 @@ fn unwired_pins(s: &Session, sensor_tag: &str) -> Vec<String> {
 }
 
 /// The main representation of a device.
-fn main_rep(q: &Q, d: Id<Device>) -> Representation {
+pub(crate) fn main_rep(q: &Q, d: Id<Device>) -> Representation {
     let r = (*q.get::<ew_derive::MainRep>(d)).expect("drawn");
     (**q.reps().get(r).expect("the representation")).clone()
 }

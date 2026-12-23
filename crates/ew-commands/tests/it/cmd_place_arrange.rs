@@ -1316,6 +1316,7 @@ fn exchange_model(f: impl FnOnce(&mut Vec<Record>)) -> Model {
                 pos: Some(pt(1, 2)),
                 angle: None,
                 visible: Some(false),
+                by_program: false,
                 extra: Extra::new(),
             },
             SlotOverride {
@@ -1323,6 +1324,7 @@ fn exchange_model(f: impl FnOnce(&mut Vec<Record>)) -> Model {
                 pos: None,
                 angle: None,
                 visible: Some(true),
+                by_program: false,
                 extra: Extra::new(),
             },
         ])

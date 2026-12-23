@@ -151,13 +151,18 @@ it, and so does a name its author set in line already (the starter symbols). The
 **A fixed text on a fixed text.** The measure compares every two fixed texts of a page, and one that lies on another is
 a finding like a label on a text (EW-CORE-075), whichever of the program's texts they are: no pair is named in the
 code. Two texts that a person or an import both set are their own affair (§5.5 rule 1), until the program prints a line
-more of one. Two lines set line under line share the fonts' line gap and lie on nothing.
+more of one. The place a command wrote is the program's, and such a text is counted. Two lines set line under line
+share the fonts' line gap and lie on nothing: each text is judged by the outline of its letters, its box less an eighth
+of a line over and under them, turned as the text is. So the gap lies across the way a text reads, at every turn and
+mirror, two names end to end have none to share, and of two texts that read different ways the outlines themselves are
+compared (`geom::letters_meet`).
 
 **Where the placer may move a text.** The placer places only a text without a stored place: a slot text at
 its symbol's slot (the author's place is its first place, which it leaves only when something stands there, §5.3),
 and the texts the program derives (a strip's tag at its first terminal, a wire's number, a cable mark's tag and type
 line). A text with a set place is never moved: a slot whose place the person set by dragging it, or the import set
-from its drawing (a slot override with a position), and every free text. A text the program keeps (§5.5) stands at its
+from its drawing, a slot Drive a cylinder wrote a place for (a slot override with a position, all three), and every free
+text. A text the program keeps (§5.5) stands at its
 kept place and is not chosen again. The row offered two forms, a switch that
 leaves a text where its symbol has it and the placer only for texts without a place; this is the second, for two
 reasons. The stored place already says, text by text, that a text stands where someone put it, so a switch would say
@@ -186,8 +191,10 @@ of the place where a text *stood*, so a person never has to know which of the th
    program holds it at: the box it stood in, relative to its symbol's position, along the page's axes
    (`Representation.kept_texts`, one box a slot, [06a-measure-model](06a-measure-model.md) §2.5). A *set* text has the
    place or the angle a person or an import gave it (a slot override with `pos` or `angle`), and no edit of anything
-   else moves it. A set place wins over a kept one. The program's places are a list of their own, because a slot
-   override means "a person or an import wrote this" to everything that reads one: the cell a cross-reference prints,
+   else moves it. The places Drive a cylinder writes ([11](11-drive-cylinder.md) §7.1 rule 9) are slot overrides too,
+   marked `by_program`: they stand as still, but the checks count what they lie on. A drag, a typed place or a typed
+   angle takes the mark away. A set place wins over a kept one. The program's places are a list of their own, because a slot
+   override means "this place was chosen for the text" to everything that reads one: the cell a cross-reference prints,
    the fit of a drive drawn from its valve, a valve in its cell, the turn of a symbol.
 2. **An edit elsewhere moves nothing.** After an edit in the window the program compares each page the edit changed as
    it printed before and as it would print after, the whole edit with its normalisers as one. A text that stood before
