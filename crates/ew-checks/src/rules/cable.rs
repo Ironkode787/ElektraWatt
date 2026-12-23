@@ -987,7 +987,7 @@ pub const CORES_BELOW_PROTECTION: RuleMeta = RuleMeta {
 /// core takes its size from the cable a person chose, not from the rating, so nothing else says it is too small. One
 /// finding per cable, on the core that falls furthest short (the first in printed order of equal ones), whatever the
 /// number of its cores and their potentials. A core without a wire, without a cross-section or without a rated device
-/// before it is not judged, nor is the shield. Its fix opens the Cable form on the cable's cores.
+/// before it is not judged, nor is the shield. Its fix opens the choice of the cable's part, whose cores come with it.
 #[derive(Clone, Copy, Debug)]
 pub struct CoresBelowProtection;
 
@@ -1046,11 +1046,13 @@ impl Rule for CoresBelowProtection {
         .arg("size", csa_with_unit(&size).unwrap_or_default())
         .arg("needed", csa_with_unit(&needed).unwrap_or_default())
         .arg("current", current.to_string())
-        .arg("device", device_tag(q, device));
-        vec![match open_cable(q, cable) {
-            Some(fix) => finding.with_fix(fix),
-            None => finding,
-        }]
+        .arg("device", device_tag(q, device))
+        .with_fix(QuickFix {
+            label: text!("fix-choose-part"),
+            command: "part.choose".to_owned(),
+            params: serde_json::json!({ "cable": cable.to_string() }),
+        });
+        vec![finding]
     }
 }
 

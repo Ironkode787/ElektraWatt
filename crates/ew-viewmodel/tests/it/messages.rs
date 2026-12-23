@@ -545,6 +545,42 @@ fn run_checks_ends_pending_and_a_conflict_is_never_pending() {
 // ---------------------------------------------------------------------------------------------------------------
 // MS3: the quick fix
 
+/// The fix of a cable whose cores are too thin for the breaker before them opens the choice of the cable's part, whose
+/// cores come with it: with the cable parts, and no selection asked for.
+#[test]
+fn the_fix_of_a_cable_too_thin_for_its_breaker_opens_its_cable_parts() {
+    use ew_viewmodel::shell::Dialog;
+    use ew_viewmodel::shell::parts::dialogs::PartsDialog;
+    let tmp = Tmp::new("msg-thin-cable");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    let cores: Vec<String> = {
+        // The copy has the sample's records.
+        let (session, _) = ew_api::Session::open_read_only(std::path::Path::new(common::SAMPLE), "test")
+            .expect("the sample opens read-only");
+        let cables = session.cables();
+        let (cable, ..) = (cables.iter().find(|(_, tag, _)| tag.ends_with("-103W1"))).expect("the motor's cable");
+        (session.query().conductors().iter())
+            .filter(|(_, c)| c.cable.as_uuid() == *cable)
+            .map(|(id, _)| id.to_string())
+            .collect()
+    };
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "fields.set", "params": {"kind": "conductor", "targets": cores, "path": "csa", "value": "0.5"}}),
+    );
+    done(&mut shell, "messages.check", json!({}));
+    done(&mut shell, "messages.show", json!({"on": true}));
+    let row = finding(&shell, "EW-POT-024", "102");
+    done(&mut shell, "messages.fix", json!({"key": row.key}));
+    match shell.dialog() {
+        Some(Dialog::Parts(PartsDialog::PartChoose(c))) => {
+            assert!(!c.offers.is_empty() && c.offers.iter().all(|o| o.kind == "cable"));
+        }
+        other => panic!("no choice of a part: {other:?}"),
+    }
+}
+
 #[test]
 fn the_quick_fix_is_previewed_applied_in_one_step_and_undone() {
     let tmp = Tmp::new("msg-ms3");

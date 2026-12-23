@@ -1317,7 +1317,7 @@ rule-ew-pot-023 = Geen voeding bereikt { $devices }{ $more ->
 
 rule-ew-pot-024 = Kabel { $cable } heeft aders van { DECIMAL($size) }, kleiner dan de { DECIMAL($needed) } die de nominale stroom van { DECIMAL($current) } A van { $device } volgens de stroomtabel vraagt (IEC 60204-1 tabel 6, methode B2). Kies een kabel met dikkere aders, of beveilig hem met een apparaat van een lagere nominale stroom.
     .title = Kabeladers kleiner dan de beveiliging vraagt
-    .hint = Kies in Kabel… een kabel met dikkere aders, of zet er een apparaat van een lagere nominale stroom voor.
+    .hint = Kies een ander artikel voor de kabel, of schrijf een grotere doorsnede in Kabel… als hij er geen heeft; of zet er een apparaat van een lagere nominale stroom voor.
 
 rule-ew-rds-001 = { $device } is geen geldige IEC 81346-aanduiding: { $reason ->
         [empty] lege referentieaanduiding

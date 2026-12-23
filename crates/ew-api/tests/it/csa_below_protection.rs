@@ -135,7 +135,9 @@ fn a_cable_with_cores_below_its_breakers_rating_is_one_finding() {
         let mut out = Vec::new();
         for id in behind {
             let c = q.connections().get(id).expect("listed");
-            let ew_schema::ConnectionKind::Core(core) = c.kind else { continue };
+            let ew_schema::ConnectionKind::Core(core) = c.kind else {
+                continue;
+            };
             let Some(p) = [&c.a, &c.b]
                 .into_iter()
                 .find_map(ew_model::EndpointKey::of)
@@ -173,10 +175,6 @@ fn a_cable_with_cores_below_its_breakers_rating_is_one_finding() {
     let f = &short[0];
     assert!(f.targets.iter().any(|t| t.id.as_uuid() == cable), "on the cable");
     assert!(f.message().contains("has cores of 0.34 mm²"), "{}", f.message());
-    assert_eq!(
-        f.fix.as_ref().map(|x| x.command.as_str()),
-        Some("cable.from_wires")
-    );
     set(&mut s, "6");
     assert_eq!(found(&s).len(), 0, "6 mm² carries it");
 }

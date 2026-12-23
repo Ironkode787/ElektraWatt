@@ -22,8 +22,8 @@ the breaker, its 16 A and the 2.5 mm² that rating needs.
 
 ## How to fix
 
-Protect the circuit by a device of a lower rating, or choose a cable with larger cores: the quick fix opens **Cable…**
-on the cable's cores.
+Protect the circuit by a device of a lower rating, or choose a cable with larger cores: the quick fix opens the choice of
+the cable's part. A cable without a part can also get a larger size written in **Cable…**.
 
 ## Waiving
 
