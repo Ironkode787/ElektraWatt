@@ -620,3 +620,42 @@ fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
         "Compressed air · 6 bar · 19.6 Nl/min · from -201X1:1"
     );
 }
+
+/// Doc 11 §5.7: the cushioned cylinder with a magnetic piston counts as the plain double-acting one of the same bore, rod
+/// and stroke: the same rows in the Actuator table and in the air consumption, with cycles typed and a medium that
+/// reaches it.
+#[test]
+fn a_cushioned_magnetic_cylinder_counts_as_the_plain_double_acting_one() {
+    let tables = |key: &str| {
+        let (project, records, mut lib) = common::sample_records();
+        let starter = ew_schema::starter::LIBRARY;
+        let item = ew_ids::v5::library_item_id(starter, key).to_string();
+        let of = json!({"library": starter.to_string(), "item": item, "version_req": "*"});
+        let of = (common::sample().libraries()).resolve(&serde_json::from_value(of).expect("a reference"));
+        let Ok(ew_schema::LibDocument::Fndef(of)) = of else {
+            panic!("{key}: a function definition");
+        };
+        for d in &mut lib {
+            if let ew_schema::LibDocument::Fndef(c) = d
+                && (c.item.meta.key.as_ref())
+                    .is_some_and(|k| k.as_str() == "ew.fn.cylinder-double-acting-magnetic")
+            {
+                c.item = of.item.clone();
+            }
+        }
+        let s = common::session_of(project, records, lib);
+        [NavKind::Actuators, NavKind::Air].map(|k| {
+            let table = s.navigator_table(k);
+            (table.nodes.iter().filter(|n| n.table_row))
+                .map(|n| (n.label.clone(), n.cells.clone()))
+                .collect::<Vec<_>>()
+        })
+    };
+    let plain = tables("ew.fn.cylinder-double-acting");
+    let counted = |label: &str| {
+        let rows = plain[1].iter().find(|(l, _)| l == label);
+        rows.expect("in the air consumption").1.iter().filter(|c| c.parse::<f64>().is_ok_and(|n| n > 0.0)).count()
+    };
+    assert!(counted("-201M1") > 0 && counted("-201M2") > 0, "both use air: {:?}", plain[1]);
+    assert_eq!(tables("ew.fn.cylinder-double-acting-cushioned-magnetic"), plain);
+}
