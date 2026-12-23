@@ -210,7 +210,9 @@ fn a_new_cable_takes_its_parts_cores_and_the_selected_wires_become_its_cores() {
 fn cable_is_grey_without_a_wire() {
     let tmp = Tmp::new("cable-no-wire");
     let mut s = tmp.sample_in(Mode::Gui, true, "103");
-    let device = s.canvas().and_then(|c| c.page().tables.reps.first().map(|r| r.id));
+    let device = s
+        .canvas()
+        .and_then(|c| c.page().tables.reps.first().map(|r| r.id));
     common::select_ids(&mut s, &[device.expect("a symbol on the page").to_string()]);
     assert_eq!(
         common::refused(&mut s, "cable.from_wires", json!({})),

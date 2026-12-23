@@ -60,7 +60,11 @@ fn the_tip_of_a_port_says_its_thread() {
         let cp = page.cps.iter().find(|c| c.label == label).expect("the port");
         ew_viewmodel::canvas::cp_tip(page, cp)
     };
-    assert!(tip("-201K1:3").ends_with("port thread G1/4"), "{}", tip("-201K1:3"));
+    assert!(
+        tip("-201K1:3").ends_with("port thread G1/4"),
+        "{}",
+        tip("-201K1:3")
+    );
     let port = tip("-201K1-Q1:2");
     assert!(port.ends_with("a push-in port of 6 mm"), "{port}");
 }

@@ -242,7 +242,11 @@ fn a_tick_put_on_two_cables_sells_both_by_the_piece() {
     assert_eq!(lines_with(&s, "field unit "), ["field unit \"m\""]);
     let tick = "sections.cable.pre_assembled";
     done(&mut s, "parts.field", json!({"field": tick, "value": "true"}));
-    assert_eq!(lines_with(&s, "field unit "), ["field unit \"piece\""], "shown at once");
+    assert_eq!(
+        lines_with(&s, "field unit "),
+        ["field unit \"piece\""],
+        "shown at once"
+    );
     done(&mut s, "parts.save", json!({}));
     for number in ["CY-3-A", "CY-3-B"] {
         let part = row(&mut s, number);
@@ -299,8 +303,7 @@ fn export_after_the_save_dialog_s_replace_writes_the_file() {
     assert!(
         s.notifications()
             .entries()
-            .any(|n| n.text
-                == "1 part written to family.csv. It replaced what stood there under that name."),
+            .any(|n| n.text == "1 part written to family.csv. It replaced what stood there under that name."),
         "the toast counts one part, and says what stood there"
     );
     s.shutdown();

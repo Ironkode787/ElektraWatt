@@ -71,7 +71,10 @@ fn a_starter_part_nothing_uses_is_removed_from_the_project() {
     done(&mut s, "canvas.activate", json!({}));
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "parts.open", json!({"part": "EW-GEN-RLY-1"}));
-    assert_eq!(refused(&mut s, "parts.remove", json!({})), "reason-part-remove-used");
+    assert_eq!(
+        refused(&mut s, "parts.remove", json!({})),
+        "reason-part-remove-used"
+    );
     done(&mut s, "parts.back", json!({}));
     done(&mut s, "edit.select_all", json!({}));
     done(&mut s, "edit.delete_selection", json!({}));

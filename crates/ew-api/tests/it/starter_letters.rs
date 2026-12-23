@@ -17,7 +17,12 @@ fn no_starter_part_gets_a_letter_the_check_refuses() {
     for part in s.library_parts() {
         let defs = s.part_fndefs(&q, &part.item);
         let own = part.item.category.as_ref();
-        let main = part.item.function_template.iter().position(|t| t.main).unwrap_or(0);
+        let main = part
+            .item
+            .function_template
+            .iter()
+            .position(|t| t.main)
+            .unwrap_or(0);
         if let Some(def) = defs.0.get(main).and_then(Option::as_ref) {
             // A box takes the part's own letter, and `Assembly` says nothing of what a device does.
             let listed = own.unwrap_or(&def.category);

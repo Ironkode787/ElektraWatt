@@ -1187,12 +1187,7 @@ fn a_valve_that_lists_its_ports_is_proposed_where_it_is_offered() {
         },
     )
     .expect("a new project");
-    run(
-        &mut s,
-        "page.create",
-        json!({"kind": "fluid", "number": 201}),
-    )
-    .expect("the fluid page");
+    run(&mut s, "page.create", json!({"kind": "fluid", "number": 201})).expect("the fluid page");
     let (_, terminal) = own_terminal(&s, "OWN-VT", None, 4);
     let terminal = place(&mut s, &terminal, None, (40_000_000, 40_000_000)).expect("placed");
     let own_copy = ew_ids::v5::lib_copy_id::<Part>(lib, item).as_uuid();

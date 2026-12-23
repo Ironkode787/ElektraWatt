@@ -301,10 +301,7 @@ fn a_use_keeps_its_variant_on_his_own_part_or_the_message_names_it() {
         .find(|(_, c)| c.item.part_number.as_str() == "OWN-TRM")
         .expect("his part")
         .1;
-    assert_eq!(
-        own.item.with_variant(Some("BU")).part_number.as_str(),
-        "OWN-TRM"
-    );
+    assert_eq!(own.item.with_variant(Some("BU")).part_number.as_str(), "OWN-TRM");
     drop(q);
     drop(p);
     // Replaced by hand with a part without that variant: said.

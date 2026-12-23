@@ -36,12 +36,20 @@ fn a_row_takes_a_first_name_that_counts_on_or_every_name() {
     let tmp = Tmp::new("terminal-names");
     let mut s = tmp.empty_shell(Mode::Headless);
     common::make_project(&mut s, &tmp.0.join("new.ew"), &[]);
-    done(&mut s, "tool.place_terminal", json!({"strip": "new", "count": "3", "from": "L1"}));
+    done(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "count": "3", "from": "L1"}),
+    );
     let p = point(&s, (20, 10));
     common::click(&mut s, p, json!({"alt": true}));
     assert_eq!(designations(&s), ["L1", "L2", "L3"]);
     done(&mut s, "edit.undo", json!({}));
-    done(&mut s, "tool.place_terminal", json!({"strip": "new", "from": "L1, L2, L3, N, PE"}));
+    done(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "from": "L1, L2, L3, N, PE"}),
+    );
     let p = point(&s, (20, 30));
     common::click(&mut s, p, json!({"alt": true}));
     assert_eq!(designations(&s), ["L1", "L2", "L3", "N", "PE"]);
@@ -49,9 +57,17 @@ fn a_row_takes_a_first_name_that_counts_on_or_every_name() {
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(designations(&s), Vec::<String>::new());
     // Names that do not fill the row, and a name nothing follows, are refused in words.
-    let why = failed(&mut s, "tool.place_terminal", json!({"strip": "new", "count": "3", "from": "L1, L2"}));
+    let why = failed(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "count": "3", "from": "L1, L2"}),
+    );
     assert!(why.contains("2 names for 3 terminals"), "{why}");
-    let why = failed(&mut s, "tool.place_terminal", json!({"strip": "new", "count": "3", "from": "PE"}));
+    let why = failed(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "count": "3", "from": "PE"}),
+    );
     assert!(why.contains("L1, L2, L3, N, PE"), "{why}");
 }
 
@@ -61,7 +77,11 @@ fn a_click_with_a_terminal_without_a_name_opens_the_form_that_takes_it() {
     let tmp = Tmp::new("terminal-names-ask");
     let mut s = tmp.empty_shell(Mode::Gui);
     common::make_project(&mut s, &tmp.0.join("new.ew"), &[]);
-    done(&mut s, "tool.place_terminal", json!({"strip": "new", "from": "PE"}));
+    done(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "from": "PE"}),
+    );
     let p = point(&s, (20, 10));
     common::click(&mut s, p, json!({"alt": true}));
     assert_eq!(designations(&s), ["PE"]);

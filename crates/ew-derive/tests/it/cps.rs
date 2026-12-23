@@ -168,7 +168,11 @@ fn a_definition_s_short_holds_only_on_the_clamps_it_means() {
             .enumerate()
             .map(|(i, d)| json!({"idx": i, "designation": d}))
             .collect();
-        fx.lib_item("part", PART_TERM, part_json("SUPPLY", json!({"cp_pattern": pattern})));
+        fx.lib_item(
+            "part",
+            PART_TERM,
+            part_json("SUPPLY", json!({"cp_pattern": pattern})),
+        );
         fx.device(0x1000, "G", Some(1))
             .with("parts", json!([{"part": {"copy": uid(PART_TERM)}, "qty": "1"}]))
             .function(0x1001, Some(0x1000), FNDEF_OTHER, true)

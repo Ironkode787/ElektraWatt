@@ -728,7 +728,10 @@ fn rds003_reports_a_letter_against_the_function_category() {
         fx.rec_mut(&us(0x111))["tag"]["frozen"] = json!({"text": name});
         findings_of(&fx.build(), "EW-RDS-003").len()
     };
-    assert_eq!((named("T", "101B1"), named("B", "101T1"), named("T", "1")), (0, 1, 1));
+    assert_eq!(
+        (named("T", "101B1"), named("B", "101T1"), named("T", "1")),
+        (0, 1, 1)
+    );
 }
 
 /// EW-RDS-003 judges a device by its part's category where the part has one, as the device browser files and letters

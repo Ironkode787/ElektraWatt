@@ -767,9 +767,18 @@ impl Insertion<'_> {
             let held = if same_project && tx.get::<Medium>(m.id).is_some() {
                 Some(m.id)
             } else {
-                let says = |m: &Medium| (m.name.clone(), m.discipline.clone(), m.p_nom);
+                let says = |m: &Medium| (m.discipline.clone(), m.p_nom);
+                // One name where both read alike in a language: a name typed in one language, and the one New
+                // medium… writes in each.
+                let named = |h: &Medium| {
+                    let mut languages = h.name.languages().chain(m.name.languages());
+                    h.name == m.name || languages.any(|l| h.name.text_in(Some(l)) == m.name.text_in(Some(l)))
+                };
                 let media = tx.iter::<Medium>().into_iter();
-                media.filter(|h| says(h) == says(&m)).map(|h| h.id).min()
+                media
+                    .filter(|h| says(h) == says(&m) && named(h))
+                    .map(|h| h.id)
+                    .min()
             };
             out.extend(held.map(|h| ((Kind::Medium, old), h.as_uuid())));
         }

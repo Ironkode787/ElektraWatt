@@ -61,7 +61,7 @@ pub(crate) fn body(ui: &mut Ui, d: &PackageDialog, events: &mut Vec<Event>) {
         let width = (ui.available_width() - 120.0).max(120.0);
         ui.scope(|ui| {
             ui.set_max_width(width);
-            ui.add(egui::Label::new(components::body(&t, &d.path.display().to_string())).truncate())
+            ui.add(egui::Label::new(components::body(&t, d.path.display().to_string())).truncate())
                 .labelled_by(label.id);
         });
         if ui.button(strings::text(key!("package-choose"))).clicked() {

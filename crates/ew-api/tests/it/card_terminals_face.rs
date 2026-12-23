@@ -115,7 +115,10 @@ fn a_bond_at_the_clamp_goes_with_its_wire() {
     let card = s.resolve_reference("tag:-104A1-A2").expect("the card");
     run(&mut s, "terminal.face_card", json!({ "card": card.to_string() })).expect("faced");
     assert!(faces(&s, terminal));
-    assert!(bonded(&s, upper.idx) && !bonded(&s, lower.idx), "with the card's wire");
+    assert!(
+        bonded(&s, upper.idx) && !bonded(&s, lower.idx),
+        "with the card's wire"
+    );
     s.undo(&Origin::Gui).expect("undone");
     assert!(bonded(&s, lower.idx), "one undo takes the bond back too");
 }

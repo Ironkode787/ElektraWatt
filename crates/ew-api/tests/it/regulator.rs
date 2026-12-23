@@ -458,7 +458,7 @@ fn a_medium_s_words_write_its_pressure_in_the_language_read() {
         text.text_in(Some(&lang.parse().unwrap())).to_owned()
     };
     assert_eq!(listed(&s, "en-GB"), "Compressed air, 2.5 bar");
-    assert_eq!(listed(&s, "nl-NL"), "Compressed air, 2,5 bar");
+    assert_eq!(listed(&s, "nl-NL"), "Perslucht, 2,5 bar");
 
     // A name that ends in its pressure says it once, whichever mark it was typed with.
     let outlet = json!([{"function": function(&s, regulator).to_string(), "idx": 1}]);

@@ -260,12 +260,14 @@ fn sheet_lines(s: &ShellModel) -> Vec<String> {
             **l != "  lacks \"The parts list cannot name the part until it has maker and part number.\""
         })
         // A variant without its number, which stands between its name and its order number.
-        .map(|l| match (l.split_once(" part_number "), l.split_once(" order_number ")) {
-            (Some((variant, _)), Some((_, rest))) if l.starts_with("  variants ") => {
-                format!("{variant} order_number {rest}")
-            }
-            _ => (*l).to_owned(),
-        })
+        .map(
+            |l| match (l.split_once(" part_number "), l.split_once(" order_number ")) {
+                (Some((variant, _)), Some((_, rest))) if l.starts_with("  variants ") => {
+                    format!("{variant} order_number {rest}")
+                }
+                _ => (*l).to_owned(),
+            },
+        )
         .collect()
 }
 
