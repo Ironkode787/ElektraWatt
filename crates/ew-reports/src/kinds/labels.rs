@@ -214,10 +214,14 @@ pub struct LabelFile {
     pub named: Vec<ew_mltext::MlText>,
 }
 
-/// The label files of the labels `keep` keeps, one per label set and marker part, in the order of their first label;
+/// The label files of the labels `copies` gives a number of copies, one per label set and marker part, in the order of their first label;
 /// a profile column whose key the `labels` list does not have stays empty.
-pub fn label_files(q: &Q, profile: &ExportProfile, keep: impl Fn(&LabelRecord) -> bool) -> Vec<LabelFile> {
-    let set = label_set_rows(q, |_| true);
+pub fn label_files(
+    q: &Q,
+    profile: &ExportProfile,
+    copies: impl Fn(&LabelRecord) -> Option<u8>,
+) -> Vec<LabelFile> {
+    let mut set = label_set_rows(q, |_| true);
     let options = RenderOptions {
         lang: ew_derive::print_language(q),
         ..RenderOptions::default()
@@ -230,10 +234,14 @@ pub fn label_files(q: &Q, profile: &ExportProfile, keep: impl Fn(&LabelRecord) -
     let header: Vec<String> = profile.columns.iter().map(|c| c.heading.clone()).collect();
     let column = |key: &str| set.columns.iter().position(|c| c.key == key);
     let (what_for, texts) = (column("for"), ["text_1", "text_2", "text_3"].map(column));
+    let copies_at = column(LabelColumn::Copies.key());
     let mut files: Vec<LabelFile> = Vec::new();
-    for (label, row) in q.get::<LabelRows>(()).iter().zip(&set.rows) {
-        if !keep(label) {
+    for (label, row) in q.get::<LabelRows>(()).iter().zip(&mut set.rows) {
+        let Some(copies) = copies(label) else {
             continue;
+        };
+        if let Some(i) = copies_at {
+            row.cells[i] = Cell::Ident(copies.to_string());
         }
         let cells = at
             .iter()

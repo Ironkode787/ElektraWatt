@@ -45,13 +45,15 @@ pub enum Against {
 /// and markers are the export's, and the change names those that change.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ReworkList {
-    /// The work counted in one line, in the order a fitter does it ("The work, in the order a fitter does it: 3 wires to
-    /// pull, 1 wire to replace."); "nothing to change" without rows.
-    pub work: String,
+    /// The work at a glance: each step in the order a fitter does it with what it counts ("2. Pull, take out and
+    /// exchange", "3 wires to pull · 1 hole to close"), one without work too; empty without rows.
+    pub work: Vec<(String, String)>,
     /// The column headings, Change last.
     pub header: Vec<String>,
     /// The rows.
     pub rows: Vec<ReworkRow>,
+    /// That the list has no work; empty for a list with rows.
+    pub nothing: String,
     /// What the list does not compare, and what it leaves out because it is no work: read on a list without rows too.
     pub not_listed: String,
 }
@@ -63,7 +65,7 @@ pub struct ReworkRow {
     pub cells: Vec<String>,
     /// Why the row is there where nobody changed its wire by name; empty for every other row.
     pub because: String,
-    /// Whether it is a heading: the order of work, or a step of it with its count ("Drill and mount (1)").
+    /// Whether it is a heading: a step of the work with its count ("1. Drill and mount (1)").
     pub heading: bool,
 }
 
@@ -96,8 +98,9 @@ fn dialog_rows(session: &ew_api::Session, rework: &ew_api::Rework) -> (Vec<Strin
     let rows = rows
         .iter()
         .enumerate()
-        // What the list does not compare stands under the rows, with or without them ([`ReworkList::not_listed`]).
-        .filter(|(i, _)| !rework.is_not_listed(*i))
+        // The order of work, the first row, is what [`ReworkList::work`] says; what the list does not compare stands under
+        // the rows, with or without them ([`ReworkList::not_listed`]).
+        .filter(|(i, _)| *i > 0 && !rework.is_not_listed(*i))
         .map(|(i, r)| {
             if rework.is_heading(i) {
                 ReworkRow {
@@ -135,6 +138,14 @@ impl ReworkDialog {
 fn counted(action: ReworkAction, n: usize) -> String {
     use ReworkAction as A;
     let key = match action {
+        A::MakeHoles => crate::count_key!("rework-count-make-holes"),
+        A::Mount => crate::count_key!("rework-count-mount"),
+        A::MoveCarrier => crate::count_key!("rework-count-move"),
+        A::Slide => crate::count_key!("rework-count-slide"),
+        A::TakeOut => crate::count_key!("rework-count-take-out"),
+        A::ReplaceCarrier => crate::count_key!("rework-count-replace-carrier"),
+        A::CloseHole => crate::count_key!("rework-count-close-hole"),
+        A::CheckSetting => crate::count_key!("rework-count-check-setting"),
         A::RemoveDevice => crate::count_key!("rework-count-remove-device"),
         A::RemoveTerminal => crate::count_key!("rework-count-remove-terminal"),
         A::RemoveCable => crate::count_key!("rework-count-remove-cable"),
@@ -301,23 +312,34 @@ impl Area<State> {
                 Some(base) => match project.session.rework(&base) {
                     Ok(rework) => {
                         let (header, rows) = dialog_rows(&project.session, &rework);
-                        let work = if rework.counts.is_empty() {
-                            strings::text(key!("rework-nothing")).to_owned()
-                        } else {
-                            let parts: Vec<String> = (rework.counts.iter())
+                        let nothing = rework.counts.is_empty();
+                        let counts = |of: Vec<(ReworkAction, usize)>| {
+                            let parts: Vec<String> = (of.into_iter())
                                 // What a fitter writes anew is markers, one or two to a row.
                                 .map(|(a, n)| match a {
-                                    ReworkAction::Remark => counted(*a, rework.markers),
-                                    _ => counted(*a, *n),
+                                    ReworkAction::Remark => counted(a, rework.markers),
+                                    _ => counted(a, n),
                                 })
                                 .collect();
-                            strings::format(key!("rework-work"), &[&parts.join(", ")])
+                            if parts.is_empty() {
+                                strings::text(key!("rework-step-nothing")).to_owned()
+                            } else {
+                                parts.join(" · ")
+                            }
                         };
+                        let steps = (!nothing).then(|| rework.by_step()).unwrap_or_default();
                         Ok(ReworkList {
-                            work,
+                            work: (steps.into_iter())
+                                .map(|(step, of)| (strings::render(&step), counts(of)))
+                                .collect(),
+                            nothing: if nothing {
+                                strings::text(key!("rework-nothing")).to_owned()
+                            } else {
+                                String::new()
+                            },
                             header,
                             rows,
-                            not_listed: strings::render(&ew_api::Rework::not_listed()),
+                            not_listed: strings::render(&rework.not_listed),
                         })
                     }
                     Err(e) => Err(reason(&e)),

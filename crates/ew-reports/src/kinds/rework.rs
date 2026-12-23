@@ -4,8 +4,13 @@
 //! The rework list's rows (doc 13 §3.5). No registered kind: it compares two states, the release and now, so it is
 //! made when a person asks for it and is never a page of the set.
 
-use ew_derive::layout::Mountable;
+use std::collections::BTreeMap;
+
+use ew_derive::layout::Owner;
 use ew_derive::{BusCable, Q, ReworkAction, ReworkItem, ReworkSubject, TubeEnd, TubeRow};
+use ew_ids::Id;
+use ew_l10n::Text;
+use ew_schema::{AnyId, Enclosure, MountingSurface, SurfaceFeature};
 use ew_units::Dec3;
 
 use super::conn::Wires;
@@ -16,24 +21,32 @@ use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowK
 /// The name of the heading row that says what the list does not compare (`ew_derive::text::rework_not_listed`).
 pub const NOT_LISTED: &str = "not-listed";
 
+/// The key of the last column a printed list shows, Because: the columns of the wire's ends after it stay in the file.
+pub const LAST_PRINTED: &str = "reason";
+
 /// The rows of the rework list between the release `base` and `now` (`ew_derive::rework`): Action, the wire list's
 /// printed columns but Pages (`ReportKindDef::printed`: a rework row is a wire to pull or lay, not a place in the
-/// drawing set) with their cells (a pulled wire as the release had it, every other row as it is now), Change, the
-/// row's changes in words (for a device that goes in or comes out, where it stands), and Because, why the row is there
-/// where nobody changed its wire by name. The rows stand in the order of the work (`ReworkAction::step`, in which
-/// `ew_derive::rework` gives them): a heading row first that says so, a second one ([`NOT_LISTED`]) that says what the
-/// list does not compare, then each step under a heading row with its rows' count.
+/// drawing set) with their cells (a pulled wire as the release had it, every other row as it is now), and directly after
+/// Length, before the columns of the wire's ends, Change, where a thing that goes in or comes out stands and the row's
+/// changes in words, and Because, why the row is there where nobody changed its wire by name. The rows stand in the
+/// order of the work (`ReworkAction::step`, in which `ew_derive::rework` gives them): a heading row first that says so,
+/// a second one ([`NOT_LISTED`]) that says what the list does not compare, then each step under a heading row with its
+/// rows' count. A list without work has the second one alone.
 pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
     let list = WireList.columns();
     let picked: Vec<usize> = (WireList.printed().unwrap_or_default().iter())
         .filter(|key| **key != "pages")
         .filter_map(|key| list.iter().position(|c| c.key == *key))
         .collect();
+    let of_the_wire = (picked.iter().position(|i| list[*i].key == "length")).map_or(picked.len(), |i| i + 1);
+    let (wire, ends) = picked.split_at(of_the_wire);
     let mut columns = vec![ColumnDef::new("action", CellType::Text, text!("column-action")).weighted(10)];
-    columns.extend(picked.iter().map(|i| list[*i].clone()));
+    columns.extend(wire.iter().map(|i| list[*i].clone()));
     columns.push(ColumnDef::new("change", CellType::Text, text!("column-change")).weighted(30));
-    columns.push(ColumnDef::new("reason", CellType::Text, text!("column-reason")).weighted(20));
+    columns.push(ColumnDef::new(LAST_PRINTED, CellType::Text, text!("column-reason")).weighted(20));
+    columns.extend(ends.iter().map(|i| list[*i].clone()));
     let (base_wires, now_wires) = (Wires::of(base), Wires::of(now));
+    let words = |t: &Text| words(now, t);
     let mut set = RowSet::new(columns);
     let data: Vec<Row> = items
         .iter()
@@ -48,31 +61,21 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
                     | ReworkAction::RemoveDevice
                     | ReworkAction::RemoveTerminal
                     | ReworkAction::RemoveCable
+                    | ReworkAction::TakeOut
+                    | ReworkAction::CloseHole
             );
             let (q, wires) = if gone {
                 (base, &base_wires)
             } else {
                 (now, &now_wires)
             };
-            // A device to mount that the layout gives no place says the lack, as the assembly list does.
-            let unplaced = match (&item.subject, item.action) {
-                (
-                    ReworkSubject::Label(_, ew_derive::LabelTarget::Device(d)) | ReworkSubject::Device(d),
-                    ReworkAction::MountDevice,
-                ) => item.places.is_empty() && q.get::<Mountable>(*d).is_mountable(),
-                _ => false,
-            };
-            let change = if !item.places.is_empty() {
-                Cell::Text(crate::words::in_languages_measured(
-                    q,
-                    &ew_derive::text::device_places(q, &item.places),
-                ))
-            } else if unplaced {
-                words(&text!("cell-not-placed"))
-            } else if item.changes.is_empty() {
-                Cell::Empty
-            } else {
-                words(&ew_derive::text::rework_changes(&item.changes))
+            // Where a thing goes in or comes out, then what else the row says.
+            let places = (!item.places.is_empty()).then(|| ew_derive::text::device_places(q, &item.places));
+            let changes = (!item.changes.is_empty()).then(|| ew_derive::text::rework_changes(&item.changes));
+            let change = match (places, changes) {
+                (Some(p), Some(c)) => words(&text!("cell-place-and-change", p, c)),
+                (Some(t), None) | (None, Some(t)) => words(&t),
+                (None, None) => Cell::Empty,
             };
             let reason = if item.reasons.is_empty() {
                 Cell::Empty
@@ -80,75 +83,78 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
                 words(&ew_derive::text::rework_reasons(now, &item.reasons))
             };
             let action = words(&ew_derive::text::rework_action(item.action));
+            // The row whose cell of the wire list's column `i` is `cell(i)`.
+            let row = |id: RowId, cell: &dyn Fn(usize) -> Cell| {
+                let mut cells = vec![action.clone()];
+                cells.extend(wire.iter().map(|i| cell(*i)));
+                cells.push(change.clone());
+                cells.push(reason.clone());
+                cells.extend(ends.iter().map(|i| cell(*i)));
+                Row::data(id, cells)
+            };
+            // A row of a thing names it in the No. column alone.
+            let named = |no: Cell, source: Option<AnyId>| {
+                let id = RowId(vec![
+                    RowKey::Name("label".to_owned()),
+                    RowKey::Index(u32::try_from(n).unwrap_or(0)),
+                ]);
+                let mut row = row(id, &|i| {
+                    if list[i].key == "no" {
+                        no.clone()
+                    } else {
+                        Cell::Empty
+                    }
+                });
+                row.sources = source.into_iter().collect();
+                row
+            };
             match &item.subject {
                 ReworkSubject::Wire(record) => {
                     let wire = wire_row(q, wires, record);
-                    let mut cells = vec![action];
-                    cells.extend(picked.iter().map(|i| wire.cells[*i].clone()));
-                    cells.push(change);
-                    cells.push(reason);
-                    let mut row = Row::data(RowId::entity(record.wire.id), cells);
+                    let mut row = row(RowId::entity(record.wire.id), &|i| wire.cells[i].clone());
                     row.sources = wire.sources;
                     row
                 }
                 ReworkSubject::Tube(tube) => {
-                    let mut cells = vec![action];
-                    cells.extend(picked.iter().map(|i| tube_cell(q, tube, &list[*i].key)));
-                    cells.push(change);
-                    cells.push(reason);
-                    let mut row = Row::data(RowId::entity(tube.id), cells);
+                    let mut row = row(RowId::entity(tube.id), &|i| tube_cell(q, tube, &list[i].key));
                     row.sources = tube.constituents.iter().map(|c| c.cast()).collect();
                     row
                 }
                 ReworkSubject::Bus(bus) => {
-                    let mut cells = vec![action];
-                    cells.extend(picked.iter().map(|i| bus_cell(q, bus, &list[*i].key)));
-                    cells.push(change);
-                    cells.push(reason);
-                    let mut row = Row::data(RowId::entity(bus.id), cells);
+                    let mut row = row(RowId::entity(bus.id), &|i| bus_cell(q, bus, &list[i].key));
                     row.sources = vec![bus.id.cast()];
                     row
                 }
-                // A device's or a label's row names what it is about in the No. column, its device's tag.
-                ReworkSubject::Label(..) | ReworkSubject::Device(_) => {
-                    let (device, level) = match &item.subject {
-                        ReworkSubject::Label(_, ew_derive::LabelTarget::TerminalLevel(d, l)) => {
-                            (Some(*d), Some(*l))
-                        }
-                        ReworkSubject::Label(_, target) => (target.device(), None),
-                        ReworkSubject::Device(d) => (Some(*d), None),
-                        ReworkSubject::Wire(_) | ReworkSubject::Bus(_) | ReworkSubject::Tube(_) => {
-                            (None, None)
-                        }
-                    };
-                    let mut cells = vec![action];
-                    cells.extend(picked.iter().map(|i| match (list[*i].key.as_str(), device) {
-                        ("no", Some(d)) if level.is_some() => {
-                            Cell::Ident(ew_derive::level_short_tag(q, d, level))
-                        }
-                        ("no", Some(d)) => Cell::Ident(ew_derive::short_tag(q, d)),
-                        _ => Cell::Empty,
-                    }));
-                    cells.push(change);
-                    cells.push(reason);
-                    let id = RowId(vec![
-                        RowKey::Name("label".to_owned()),
-                        RowKey::Index(u32::try_from(n).unwrap_or(0)),
-                    ]);
-                    let mut row = Row::data(id, cells);
-                    if let Some(d) = device {
-                        row.sources = vec![d.cast()];
-                    }
-                    row
+                ReworkSubject::Label(_, ew_derive::LabelTarget::TerminalLevel(d, l)) => named(
+                    Cell::Ident(ew_derive::level_short_tag(q, *d, Some(*l))),
+                    Some(d.cast()),
+                ),
+                ReworkSubject::Label(_, target) => named(
+                    (target.device()).map_or(Cell::Empty, |d| Cell::Ident(ew_derive::short_tag(q, d))),
+                    target.device().map(|d| d.cast()),
+                ),
+                ReworkSubject::Device(d) => named(Cell::Ident(ew_derive::short_tag(q, *d)), Some(d.cast())),
+                ReworkSubject::Carrier(c) => {
+                    let label = ew_derive::layout::carrier_label(q, *c);
+                    let no = label.map_or(Cell::Empty, |l| words(&ew_derive::text::carrier_label(l)));
+                    named(no, Some(c.cast()))
+                }
+                ReworkSubject::Face(s) => named(words(&face(q, *s)), Some(s.cast())),
+                ReworkSubject::Hole(f) => {
+                    let feature = q.table::<SurfaceFeature>().get(*f);
+                    let owner = Owner::ByHand { feature: *f };
+                    let what = feature
+                        .and_then(|x| super::hole_table::owner_words(q, &owner, &BTreeMap::new(), &x.hole));
+                    named(
+                        what.map_or(Cell::Empty, |w| words(&Text::bare(w))),
+                        Some(f.cast()),
+                    )
                 }
             }
         })
         .collect();
-    if items.is_empty() {
-        return set;
-    }
     // The order of work in a heading row first, then each step under its heading.
-    let heading = |name: &str, t: &ew_l10n::Text, width: usize| {
+    let heading = |name: &str, t: &Text, width: usize| {
         let mut cells = vec![Cell::Empty; width];
         cells[0] = words(t);
         Row {
@@ -160,10 +166,16 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
         }
     };
     let width = set.columns.len();
-    set.rows
-        .push(heading("order", &ew_derive::text::rework_order(), width));
-    set.rows
-        .push(heading(NOT_LISTED, &ew_derive::text::rework_not_listed(), width));
+    if !items.is_empty() {
+        set.rows
+            .push(heading("order", &ew_derive::text::rework_order(), width));
+    }
+    // Said of a list without work too: a release without a layout of the cabinet leaves it empty.
+    set.rows.push(heading(
+        NOT_LISTED,
+        &ew_derive::text::rework_not_listed(base, now),
+        width,
+    ));
     let mut step = None;
     for (item, row) in items.iter().zip(data) {
         let now_step = item.action.step();
@@ -238,7 +250,20 @@ fn bus_cell(q: &Q, b: &BusCable, key: &str) -> Cell {
     }
 }
 
-/// Words of `ew-derive` as a cell, in every language of its text files.
-fn words(t: &ew_l10n::Text) -> Cell {
-    Cell::Text(ew_derive::text::in_languages(t))
+/// A face as a row names it: after its cabinet's tag ("-UC1 left door").
+fn face(q: &Q, surface: Id<MountingSurface>) -> Text {
+    let tag = (q.table::<MountingSurface>().get(surface))
+        .and_then(|s| q.table::<Enclosure>().get(s.enclosure))
+        .map(|e| ew_derive::short_tag(q, e.device))
+        .unwrap_or_default();
+    ew_derive::layout::face_of(q, surface).map_or_else(
+        || Text::bare(tag.clone()),
+        |f| ew_derive::text::surface_of(&tag, &f.kind, f.door, f.doors),
+    )
+}
+
+/// Words of `ew-derive` as a cell, in every language of its text files, their measured values as the lists of the project
+/// `q` print a quantity in that language.
+fn words(q: &Q, t: &Text) -> Cell {
+    Cell::Text(crate::words::in_languages_sized(q, t))
 }

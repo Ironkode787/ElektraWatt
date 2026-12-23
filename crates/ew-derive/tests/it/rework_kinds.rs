@@ -3,11 +3,13 @@
 
 //! The rework list decides for every kind of record of the format (doc 13 §3.5, "What it compares"): a row, a name in
 //! its line of what it does not compare, or nothing where nobody sees it in the cabinet. The project is that of
-//! `rework_parts` with a sensor and its input, a bus cable, a cable of three black cores, a strip and two locations.
+//! `rework_parts` with a sensor and its input, a bus cable, a cable of three black cores, a strip and two locations, and the
+//! cabinet of `rework_cabinet`.
 
 use std::collections::BTreeSet;
 
 use crate::common;
+use crate::rework_cabinet::{DUCT, ENCLOSURE, HEATER, PLATE, STUD, cabinet};
 use crate::rework_parts::{
     BREAKER, CYLINDER, FITTING, FNDEF, NEW, OLD, PAGE, SYM, TUBE, VALVE, release, uses, work_on,
 };
@@ -179,6 +181,7 @@ fn full() -> Fx {
             json!({"fluid": {}}),
         );
     }
+    cabinet(&mut fx);
     fx
 }
 
@@ -216,7 +219,13 @@ fn change_of(kind: Kind) -> Option<fn(&mut Fx)> {
         Kind::MediumDef => |fx| fx.record(MEDIUM_DEF)["medium"] = json!(uid(NITROGEN)),
         Kind::DeviceLink => |fx| fx.record(SENSED)["to"] = json!(uid(CYLINDER_2)),
         Kind::Part => |fx| lib(fx, OLD)["part_number"] = json!("OLD-2"),
-        Kind::Manufacturer => |fx| lib(fx, OLD)["manufacturer"]["key"] = json!("Maker C"),
+        Kind::Enclosure => |fx| fx.record(ENCLOSURE)["device"] = json!(uid(HEATER)),
+        Kind::MountingSurface => |fx| fx.record(PLATE)["device"] = json!(uid(HEATER)),
+        Kind::Carrier => |fx| {
+            fx.record(DUCT)["path"] = json!([[50_000_000, 300_000_000], [550_000_000, 300_000_000]]);
+        },
+        Kind::SurfaceFeature => |fx| fx.record(STUD)["at"] = json!([80_000_000, 50_000_000]),
+        Kind::Placement => |fx| fx.record(HEATER + 0x100)["pose"]["t"] = json!([300_000_000, 50_000_000, 0]),
         _ => return None,
     })
 }

@@ -85,7 +85,7 @@ impl Rule for DeviceWithoutPart {
         let Scope::Device(device) = *scope else {
             return Vec::new();
         };
-        if !lacks_part(q, device) {
+        if !ew_derive::lacks_part(q, device) {
             return Vec::new();
         }
         let name = |d| full_tag(q, d, ew_derive::text::record_name(ew_schema::Kind::Device));
@@ -108,23 +108,6 @@ impl Rule for DeviceWithoutPart {
         }
         vec![finding]
     }
-}
-
-/// Whether EW-CORE-041 reports `device`: a device without a part use that is no strip and is a cable (its cable type,
-/// which the window offers to choose on the finding), a valve terminal's blanking plate, or has functions, and is no earth connection (an
-/// earth or ground symbol stands for a connection to earth, nothing to buy: `ew_derive::layout::is_earth_connection`) and
-/// no lead that comes with its device (`ew_derive::comes_with`, doc 08 §7.3).
-/// The parts list leaves it out; the window says how many there are when it shows the list.
-pub fn lacks_part(q: &Q, device: Id<Device>) -> bool {
-    q.devices().get(device).is_some_and(|d| {
-        d.parts.is_empty()
-            && d.aspects.strip.is_none()
-            && (d.aspects.cable.is_some()
-                || ew_derive::is_blanking_plate(q, device)
-                || q.idx().functions_of_device(device).next().is_some())
-            && !ew_derive::layout::is_earth_connection(q, d)
-            && ew_derive::comes_with(q, device).is_none()
-    })
 }
 
 // ---------------------------------------------------------------------------------------------------------

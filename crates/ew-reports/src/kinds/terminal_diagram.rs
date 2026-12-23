@@ -8,7 +8,7 @@ use ew_derive::{
     short_tag,
 };
 use ew_ids::Id;
-use ew_l10n::Text;
+use ew_l10n::{Text, TextArg};
 use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{Device, Endpoint, ReportBlock, ReportKind, Side};
 
@@ -245,15 +245,14 @@ impl SideWires<'_> {
         let size = if sizes.windows(2).all(|w| w[0] == w[1]) {
             csa_cell(sizes.first().copied().flatten())
         } else {
-            Cell::Text(crate::words::in_languages_sized(q, |size| {
-                let texts = sizes.iter().map(|c| match c {
-                    None => "—".to_owned(),
-                    Some(c) => ew_derive::text::csa_gauge(c)
-                        .or_else(|| c.area_mm2().map(size))
-                        .unwrap_or_default(),
-                });
-                Text::bare(texts.collect::<Vec<_>>().join(", "))
-            }))
+            let texts = sizes.iter().map(|c| match c {
+                None => "—".to_owned(),
+                Some(c) => ew_derive::text::csa_gauge(c)
+                    .or_else(|| c.area_mm2().map(|d| d.to_string()))
+                    .unwrap_or_default(),
+            });
+            let texts = TextArg::Measured(texts.collect::<Vec<_>>().join(", "));
+            Cell::Text(crate::words::in_languages_sized(q, &Text::bare(texts)))
         };
         let colour = if colours.windows(2).all(|w| w[0] == w[1]) {
             colour_cell(colours.first().copied().flatten())

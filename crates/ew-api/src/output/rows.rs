@@ -1162,7 +1162,7 @@ pub fn unlisted_devices(q: &Q) -> Vec<Id<Device>> {
     let mut out: Vec<(ew_mltext::NaturalKey, Id<Device>)> = q
         .devices()
         .ids()
-        .filter(|d| ew_checks::rules::device::lacks_part(q, *d))
+        .filter(|d| ew_derive::lacks_part(q, *d))
         .map(|d| {
             let tag = q
                 .get::<DeviceTag>(d)

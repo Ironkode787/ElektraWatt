@@ -254,28 +254,23 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
             .joined_on_site
             .and_then(|w| wires.get(w))
             .and_then(|r| wire_no(q, r));
-        let words = |size: &dyn Fn(Dec3) -> String| {
-            ew_derive::text::end_treatment(
-                &end.treatment,
-                rec.csa.as_ref().map(|c| &c.value),
-                ferrule.and_then(|f| f.colour.as_ref()),
-                ferrule.and_then(|f| f.stud.as_ref()).map(|s| s.as_str()),
-                partner.as_deref(),
-                size,
-            )
-            .map(|t| match &joined {
-                Some(n) => text!("cell-joined-on-site", t, n.clone()),
-                None => t,
-            })
-        };
+        let words = ew_derive::text::end_treatment(
+            &end.treatment,
+            rec.csa.as_ref().map(|c| &c.value),
+            ferrule.and_then(|f| f.colour.as_ref()),
+            ferrule.and_then(|f| f.stud.as_ref()).map(|s| s.as_str()),
+            partner.as_deref(),
+        )
+        .map(|t| match &joined {
+            Some(n) => text!("cell-joined-on-site", t, n.clone()),
+            None => t,
+        });
         set(
             treatment,
-            match words(&|d| d.to_string()) {
-                None => Cell::ident("—"),
-                Some(_) => Cell::Text(crate::words::in_languages_sized(q, |size| {
-                    words(size).unwrap_or_else(|| ew_l10n::Text::bare(""))
-                })),
-            },
+            words.map_or_else(
+                || Cell::ident("—"),
+                |t| Cell::Text(crate::words::in_languages_sized(q, &t)),
+            ),
         );
         set(
             part,

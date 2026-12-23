@@ -159,6 +159,25 @@ pub fn chars_needed(made: &[String], lines: Option<u8>) -> Option<usize> {
         .or_else(|| (made.len() <= lines.map_or(usize::MAX, usize::from)).then_some(whole))
 }
 
+/// The texts a marker says, each whole: `lines`, what [`shorten`] made of `made`, with the pieces of a text it broke over
+/// two lines joined again ("+CAB-101G1:" and "+1" say "+CAB-101G1:+1"). Two lines of a marker are two texts (both ends)
+/// or one text broken, which the lines alone do not tell.
+pub fn said(made: &[String], lines: &[String]) -> Vec<String> {
+    let mut pieces = lines.iter();
+    made.iter()
+        .map(|m| {
+            let mut text = String::new();
+            while text != *m && Some(text.as_str()) != m.strip_prefix('-') {
+                match pieces.next() {
+                    Some(p) => text.push_str(p),
+                    None => break,
+                }
+            }
+            text
+        })
+        .collect()
+}
+
 /// Fills the marker of every end of `records` (doc 13 §5.1): set by hand, else none for an end made outside the
 /// project or by its cable's maker, a core or a jumper the shop does not mark, else the shop's marking, shortened to the wire markers' part.
 pub(crate) fn mark(q: &Q, records: &mut [WireRecord]) {
@@ -209,14 +228,16 @@ pub(crate) fn mark(q: &Q, records: &mut [WireRecord]) {
                     (lines.ok_or(NotMarked::Nothing), MarkedBy::Setting)
                 }
             };
-            let (marker, fits) = match made {
+            let (marker, texts, fits) = match made {
                 Ok(lines_made) => {
                     let (shown, fits) = shorten(&lines_made, lines, chars);
-                    (MarkerText::Lines(shown), fits)
+                    let texts = said(&lines_made, &shown);
+                    (MarkerText::Lines(shown), texts, fits)
                 }
-                Err(why) => (MarkerText::NotMarked(why), true),
+                Err(why) => (MarkerText::NotMarked(why), Vec::new(), true),
             };
             r.ends[i].marker = marker;
+            r.ends[i].marker_said = texts;
             r.ends[i].marked_by = by;
             r.ends[i].marker_fits = fits;
         }
@@ -229,6 +250,29 @@ mod tests {
 
     fn v(lines: &[&str]) -> Vec<String> {
         lines.iter().map(|l| (*l).to_owned()).collect()
+    }
+
+    /// A text broken over two lines is said whole, two texts stay two, also where the first ends in a pin named `-`.
+    #[test]
+    fn a_broken_text_is_said_whole() {
+        let whole = |made: &[&str], lines, chars| {
+            let made = v(made);
+            let shown = shorten(&made, Some(lines), Some(chars)).0;
+            (shown.len(), said(&made, &shown))
+        };
+        assert_eq!(whole(&["+CAB-101G1:+1"], 2, 11), (2, v(&["+CAB-101G1:+1"])));
+        assert_eq!(
+            whole(&["-101G1:-", "-101Q1:1"], 2, 8),
+            (2, v(&["-101G1:-", "-101Q1:1"]))
+        );
+        assert_eq!(
+            whole(&["-101G1:-", "-101Q1:1"], 2, 7),
+            (2, v(&["101G1:-", "101Q1:1"]))
+        );
+        assert_eq!(
+            whole(&["-104A1-A2:L+", "-101Q1:1"], 3, 8),
+            (3, v(&["104A1-A2:L+", "101Q1:1"]))
+        );
     }
 
     /// Each step of the shortening of doc 13 §5.2, and a text that does not fit kept whole.

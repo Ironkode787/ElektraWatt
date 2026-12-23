@@ -19,7 +19,7 @@ use ew_schema::{
 
 use crate::fluid_rows::TubeRows;
 use crate::layout::{CarrierGeometry, PlacementGeometry};
-use crate::marking::{MarkerText, shorten};
+use crate::marking::{MarkerText, said, shorten};
 use crate::q::Q;
 use crate::query::{Policy, Query};
 use crate::tag::short_tag;
@@ -187,6 +187,8 @@ pub struct LabelRecord {
     pub target: LabelTarget,
     /// Its lines, shortened to its marker part where it names lines and characters.
     pub lines: Vec<String>,
+    /// The texts it says, each whole ([`crate::marking::said`]).
+    pub said: Vec<String>,
     /// How many the fitter prints.
     pub copies: u8,
     /// The stock's marker that marks its set.
@@ -230,6 +232,7 @@ impl Query for LabelRows {
             out.push(LabelRecord {
                 set,
                 target,
+                said: said(&made, &lines),
                 lines,
                 copies,
                 marker_part: part.map(|p| p.0),
@@ -239,12 +242,13 @@ impl Query for LabelRows {
         // Wire markers: the wire list's order, the From end before the To end, as `wire_record_set()` marks them.
         for r in q.get::<WireRecordSet>(()).iter() {
             for (i, end) in r.ends.iter().enumerate() {
-                if let MarkerText::Lines(lines) = &end.marker {
+                if let MarkerText::Lines(_) = &end.marker {
                     let i = u8::try_from(i).unwrap_or(0);
                     push(
                         LabelSet::WireMarkers,
                         LabelTarget::WireEnd(r.wire.id, i),
-                        lines.clone(),
+                        // Shortened to the same part, they give the end's lines.
+                        end.marker_said.clone(),
                         1,
                     );
                 }

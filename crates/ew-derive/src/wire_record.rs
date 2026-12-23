@@ -143,6 +143,8 @@ pub struct EndRecord {
     pub hand_at: Option<(Id<Connection>, bool)>,
     /// What its marker says (doc 13 §5.1), shortened to the wire markers' part (§5.2).
     pub marker: MarkerText,
+    /// The texts its marker says, each whole ([`crate::marking::said`]); empty for one not marked.
+    pub marker_said: Vec<String>,
     /// Who decided the marker.
     pub marked_by: MarkedBy,
     /// Whether the marker's text fits its marker part (EW-MFG-004 where not).
@@ -290,6 +292,7 @@ impl Query for WireRecordSet {
                         part_by_hand: false,
                         hand_at: None,
                         marker: MarkerText::NotMarked(NotMarked::Outside),
+                        marker_said: Vec::new(),
                         marked_by: MarkedBy::Setting,
                         marker_fits: true,
                         joined_on_site: None,

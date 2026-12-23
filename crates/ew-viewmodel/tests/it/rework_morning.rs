@@ -208,11 +208,11 @@ fn the_morning_after_a_release_gives_the_fitter_his_sheet() {
         change.contains("-104A1-A1:2 → -104A1-A1:3") && change.contains("-X1041:2"),
         "the end it leaves, where it goes and the end that stays: {change}"
     );
-    assert!(
-        list.work.starts_with("The work, in the order a fitter does it: "),
-        "{}",
-        list.work
-    );
+    // The work at a glance: every step by its number, one without work too.
+    let steps: Vec<&str> = list.work.iter().map(|(s, _)| s.as_str()).collect();
+    assert_eq!(steps.first(), Some(&"1. Drill and mount"), "{steps:?}");
+    assert_eq!(steps.last(), Some(&"5. Mark and set"), "{steps:?}");
+    assert!(list.work.iter().any(|(_, w)| w.contains("1 end to move")), "{:?}", list.work);
     let thicker = rows_of("102.1");
     assert!(
         thicker.iter().any(|(a, _, because)| a == "Replace"

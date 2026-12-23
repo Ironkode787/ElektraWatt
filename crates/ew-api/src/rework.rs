@@ -46,13 +46,30 @@ pub struct ReworkRelease {
 pub struct Rework {
     /// The rows (`ew_reports::kinds::rework_rows`).
     pub set: RowSet,
-    /// The number of rows of each action, in the order of the rows; an action without a row is left out.
+    /// The pieces of work of each action, in the order of the rows: its rows, of Slide the rails; an action without a
+    /// row is left out.
     pub counts: Vec<(ReworkAction, usize)>,
+    /// The rows that are a thing to do.
+    pub rows: usize,
     /// The markers the Re-mark rows write anew: a wire or a tube has one at each end.
     pub markers: usize,
+    /// What the list does not compare, and what it leaves out because it is no work (doc 13 §3.5): said beside a list
+    /// without rows too.
+    pub not_listed: crate::Text,
 }
 
 impl Rework {
+    /// The work counted by the steps of the order of work: each step with its number and name ("1. Drill and mount"),
+    /// one without work too, and its pieces of work by action.
+    pub fn by_step(&self) -> Vec<(crate::Text, Vec<(ReworkAction, usize)>)> {
+        (ew_derive::ReworkStep::ALL.into_iter())
+            .map(|step| {
+                let of = self.counts.iter().filter(|(a, _)| a.step() == step);
+                (ew_derive::text::rework_step_numbered(step), of.copied().collect())
+            })
+            .collect()
+    }
+
     /// Whether row `i` of the list is a heading (the order of work, a step of it), not a thing to do.
     pub fn is_heading(&self, i: usize) -> bool {
         self.set
@@ -61,18 +78,12 @@ impl Rework {
             .is_some_and(|r| r.kind == ew_reports::RowKind::Heading)
     }
 
-    /// Whether row `i` of the list is the line of what the list does not compare ([`Rework::not_listed`]), which a window
+    /// Whether row `i` of the list is the line of what the list does not compare ([`Rework::not_listed`](field@Rework::not_listed)), which a window
     /// shows under the rows.
     pub fn is_not_listed(&self, i: usize) -> bool {
         self.set.rows.get(i).is_some_and(
             |r| matches!(&r.id.0[..], [ew_reports::RowKey::Name(n)] if n == ew_reports::kinds::NOT_LISTED),
         )
-    }
-
-    /// What a rework list does not compare, and what it leaves out because it is no work (doc 13 §3.5): said beside a
-    /// list without rows too.
-    pub fn not_listed() -> crate::Text {
-        ew_derive::text::rework_not_listed()
     }
 }
 
@@ -238,7 +249,12 @@ impl Session {
         let (then, now) = (archived.query(), self.query());
         let items: Vec<ReworkItem> = ew_derive::rework(&then, &now);
         let mut counts: Vec<(ReworkAction, usize)> = Vec::new();
-        for item in &items {
+        for (i, item) in items.iter().enumerate() {
+            // Runs of one rail are one rail to slide on.
+            let counted = |b: &ReworkItem| b.action == item.action && b.subject == item.subject;
+            if item.action == ReworkAction::Slide && items[..i].iter().any(counted) {
+                continue;
+            }
             match counts.last_mut() {
                 Some((action, n)) if *action == item.action => *n += 1,
                 _ => counts.push((item.action, 1)),
@@ -247,6 +263,8 @@ impl Session {
         Ok(Rework {
             set: ew_reports::kinds::rework_rows(&then, &now, &items),
             counts,
+            rows: items.len(),
+            not_listed: ew_derive::text::rework_not_listed(&then, &now),
             markers: (items.iter())
                 .filter(|i| i.action == ReworkAction::Remark)
                 .map(|i| i.remarked.len())
@@ -312,7 +330,8 @@ impl Session {
     }
 
     /// The rework list as a plain XLSX workbook of one sheet `rework`: its headings, then its printed rows, in the
-    /// project's language as a list's Excel file is (decision 26 of the M4 plan), dated `date`, else as the session's
+    /// project's language as a list's Excel file is (decision 26 of the M4 plan), set up to print as the dialog reads: the
+    /// columns to Because, the wire's ends staying in the file ([`ew_reports::xlsx::printed_xlsx`]); dated `date`, else as the session's
     /// workbooks are ([`Session::workbook_meta`]).
     ///
     /// # Errors
@@ -326,7 +345,9 @@ impl Session {
         let lang = ew_derive::print_language(&self.query()).map(|l| l.to_string());
         let (header, rows) = self.rework_texts(rework, lang.as_deref());
         let all: Vec<Vec<String>> = std::iter::once(header).chain(rows).collect();
-        ew_reports::xlsx::plain_xlsx("rework", &all, usize::MAX, self.workbook_meta(date).date)
+        let last = (rework.set.columns.iter()).position(|c| c.key == ew_reports::kinds::LAST_PRINTED);
+        let printed = last.map_or(usize::MAX, |i| i + 1);
+        ew_reports::xlsx::printed_xlsx("rework", &all, printed, self.workbook_meta(date).date)
     }
 
     /// The rework list's headings and printed rows in the language `lang` (a BCP 47 tag; `None`: English), as a window

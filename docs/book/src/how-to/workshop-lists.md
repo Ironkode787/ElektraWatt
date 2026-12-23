@@ -60,8 +60,8 @@ the Output tab.
    list…**. It compares the project as it is now with the newest release whose archive is in the folder beside the
    project; **Compare with** chooses another release, and **Archive file…** an archive
    file: a release's, or the project archive you made with **Export .ewz…** before a change that needs no release.
-10. A line counts the work in the order a fitter does it, then the rows stand under the steps of that order, each with
-    its count: 1. Drill and mount, 2. Pull, take out and exchange, 3. Move and re-make ends, 4. Add and replace, 5. Mark. A row
+10. The first lines count the work of each step in the order a fitter does it, then the rows stand under those steps:
+    1. Drill and mount, 2. Pull, take out and exchange, 3. Move and re-make ends, 4. Add and replace, 5. Mark and set. A row
     is one thing the fitter does (Mount device, Pull, Move end, Re-make end, Check length, Replace, Add, Re-mark and the
     others) with what changes. A wire you deleted and drew to another pin is one row, Move end, that names the end
     that stays, the pin it leaves and the pin it goes to, and whether it keeps its ferrule and its marker; where the
@@ -72,11 +72,21 @@ the Output tab.
     is a row, Replace device, and the tubes have their rows as the wires do: Add tube, Pull tube, Replace tube, and
     Re-mark for a tube with another number. Move device names a device that goes to another location or, for a sensor,
     to another cylinder or another place on its own; Move plug, Plug in and Unplug name the input of a sensor's plug,
-    and Change core the core a wire leaves and the one it goes to. The line under the rows, which the exports have too, says what the list
-    does not compare: "Not on this list, so see the drawings: …". Look there for what moved in the cabinet, for a hole
-    and for a device's setting.
-11. **Export…** writes the rework list as an Excel file or a CSV; **Labels for these changes…** opens Labels… on the
-    labels of the change: those of what goes in new or is replaced, and every label whose text changed. An end
+    and Change core the core a wire leaves and the one it goes to.
+
+    The cabinet itself has its rows too. Make holes gives each new hole with its size and its place on the plate, the
+    door or the side; Close hole names a hole in a door or a side that nothing stands in any more. Mount, Move, Replace
+    and Take out are a rail or a duct, with its place and the length it is cut to. Move device says where a device stood
+    and where it goes, and Slide how far the devices on a rail move along it. Move terminal and Add terminal name the
+    terminal it comes after. Check length asks whether a wire at a device that moved still reaches, and Check setting
+    names a value to set on a device, such as a set pressure or a bus address, before and after. A hole that only got
+    another number is no work and has no row.
+
+    The line under the rows, which the exports have too, says what the list does not compare: "Not on this list, so see
+    the drawings: …". It also names a cabinet or a door that the release has no layout of: look at its page yourself.
+11. **Export…** writes the rework list as an Excel file or a CSV; the Excel file prints landscape, one page wide.
+    **Labels for these changes…** opens Labels… on the labels of the change: those of what goes in new or is replaced,
+    every label whose text changed, and, where your shop sets a label beside each device, the one for its new place. An end
     only re-made or moved keeps its marker. A project without a release says "This project has no released revision
     yet: the rework list compares with a release. Release it on the Check tab, or choose an archive file."
 

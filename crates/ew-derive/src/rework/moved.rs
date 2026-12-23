@@ -15,7 +15,7 @@ use ew_schema::{
     StructureNode,
 };
 
-use super::{PartKey, ReworkAction, ReworkChange, ReworkItem, ReworkSubject, matched, part_key};
+use super::{PartKey, ReworkAction, ReworkChange, ReworkItem, ReworkSubject, matched, part_key, part_name};
 use crate::nets::CpRef;
 use crate::plc::Slot;
 use crate::q::Q;
@@ -196,12 +196,12 @@ pub(super) fn moves(base: &Q, now: &Q, d: Id<Device>) -> impl Iterator<Item = Re
 }
 
 /// The closed ports of `d`, each with how it is closed.
-fn closures(q: &Q, d: Id<Device>) -> BTreeMap<CpRef, (ClosureKind, Option<PartKey>)> {
+fn closures(q: &Q, now: &Q, d: Id<Device>) -> BTreeMap<CpRef, (ClosureKind, Option<PartKey>)> {
     let mut out = BTreeMap::new();
     for f in q.idx().functions_of_device(d) {
         for o in (q.functions().get(f)).iter().flat_map(|x| x.cp_overrides.iter()) {
             if let Some(c) = &o.closure {
-                let part = c.part.as_ref().and_then(|p| part_key(q, p));
+                let part = c.part.as_ref().and_then(|p| part_key(q, now, p));
                 out.insert(CpRef::new(f, o.idx), (c.kind.clone(), part));
             }
         }
@@ -211,7 +211,7 @@ fn closures(q: &Q, d: Id<Device>) -> BTreeMap<CpRef, (ClosureKind, Option<PartKe
 
 /// The ports of the kept device `d` that are closed another way, closed now or opened.
 pub(super) fn closure_changes(base: &Q, now: &Q, d: Id<Device>) -> Vec<ReworkChange> {
-    let (was, is) = (closures(base, d), closures(now, d));
+    let (was, is) = (closures(base, now, d), closures(now, now, d));
     let ports: BTreeSet<&CpRef> = was.keys().chain(is.keys()).collect();
     let words = |c: Option<&(ClosureKind, Option<PartKey>)>| {
         c.map(|(kind, part)| Closed {
@@ -331,7 +331,7 @@ fn bus_cables(q: &Q) -> Vec<BusCable> {
                 .unwrap_or_default(),
         })
     };
-    let plug = |p: &Option<Box<BusPlug>>| part_key(q, &p.as_ref()?.part).map(|k| k.0);
+    let plug = |p: &Option<Box<BusPlug>>| part_name(q, &p.as_ref()?.part);
     let mut out: Vec<(ew_mltext::NaturalKey, BusCable)> = Vec::new();
     for (id, c) in q.connections().iter() {
         let ConnectionKind::Bus(line) = &c.kind else {

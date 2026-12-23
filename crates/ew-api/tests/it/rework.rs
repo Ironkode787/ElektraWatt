@@ -175,7 +175,7 @@ fn another_part_and_another_tube_number_are_on_the_list() {
     let rows = rework.counts.iter().find(|(a, _)| *a == ReworkAction::Remark);
     assert!(rows.is_some_and(|(_, n)| *n < markers), "{rows:?}, {markers}");
     // What it does not compare stands on it.
-    assert!(row("heading,\"Not on this list").contains("a setting, an address or a termination switch"));
+    assert!(row("heading,\"Not on this list").contains("the side a door hinges on; "));
     let labels = now
         .label_files(&ew_api::LabelScope::Changes(against), None, None)
         .expect("the label files");
@@ -508,7 +508,7 @@ fn the_release_is_found_by_its_revision() {
     let v1 = releases[0].revision;
     assert_eq!(s.release_archive(v1).expect("found"), archive_of(&dir));
     let rework = s.rework(&ReworkBase::Release(v1)).expect("compared");
-    assert!(rework.set.rows.is_empty(), "nothing changed since the release");
+    assert_eq!(rework.rows, 0, "nothing changed since the release");
     // Another file under the archive's name is not the release's archive.
     std::fs::write(archive_of(&dir), b"not the archive").expect("written");
     match s.release_archive(v1) {
@@ -685,7 +685,7 @@ fn an_end_made_another_way_is_re_made() {
     let csv = now.rework_csv(&rework);
     assert!(
         csv.lines().any(|l| l.starts_with("data,Re-make end,101.1,")
-            && l.ends_with("at -101Q1:1: ferrule 2.5, blue collar → bare\",")),
+            && l.contains(",\"at -101Q1:1: ferrule 2.5, blue collar → bare\",,")),
         "{csv}"
     );
 }
@@ -795,16 +795,16 @@ fn a_consequence_says_why_it_is_there() {
     let by_hand = row(&csv, &thick);
     assert!(
         by_hand.starts_with(&format!("data,Replace,{thick},"))
-            && by_hand.ends_with(
-                ",\"no wire part of the workshop stock matches 1.5 mm² DBU, so the lists name no part for it\""
+            && by_hand.contains(
+                ",\"no wire part of the workshop stock matches 1.5 mm² DBU, so the lists name no part for it\","
             ),
         "{by_hand}"
     );
     let partner = row(&csv, &jumper);
     assert!(
         partner.starts_with(&format!("data,Re-make end,{jumper},"))
-            && partner.ends_with(&format!(
-                ",its twin ferrule's partner {thick} at -101G1:+1 changed size"
+            && partner.contains(&format!(
+                ",its twin ferrule's partner {thick} at -101G1:+1 changed size,"
             )),
         "{partner}"
     );
@@ -1115,7 +1115,7 @@ fn a_wire_drawn_anew_to_another_pin_is_one_moved_end() {
     assert!(
         unknown.len() == 1
             && unknown[0].starts_with("data,Move end,104.5,")
-            && unknown[0].ends_with(",the new way's length is not known: check that the wire reaches"),
+            && unknown[0].contains(",the new way's length is not known: check that the wire reaches,"),
         "{unknown:?}"
     );
     let now = redrawn(Some(5000));
@@ -1237,7 +1237,7 @@ fn a_change_a_workshop_setting_made_names_it() {
         .collect();
     assert!(!lengths.is_empty(), "{csv}");
     for row in lengths {
-        assert!(row.ends_with(",the workshop's Reserve per end changed"), "{row}");
+        assert!(row.contains(",the workshop's Reserve per end changed,"), "{row}");
     }
     let replaced = csv
         .lines()

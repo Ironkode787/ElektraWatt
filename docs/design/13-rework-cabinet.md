@@ -1,9 +1,8 @@
 # Manufacturing outputs: the cabinet in the rework list
 
 A chapter of [Manufacturing outputs](13-manufacturing-outputs.md) §3.5: how the rework list names what changed on the
-mounting plate, on the other faces of the cabinet, on its rails and in its strips, and what is set on a device.
-**Designed, not built**: until it is, §3.5 says what the list does and its closing line sends the fitter to the
-drawings for all of this.
+mounting plate, on the other faces of the cabinet, on its rails and in its strips, and what is set on a device
+(`ew_derive`, `rework/cabinet.rs` and `rework/settings.rs`).
 
 ---
 
@@ -11,14 +10,14 @@ drawings for all of this.
 
 ### 3.5.1 The cause
 
-`ew_derive::rework` compares four things of the two states: the wires (by ID, else by their two ends), the labels
-(by set and target), the parts of the devices (by device) and the tubes. The layout's records are read for one purpose
-only, to say where a device stands whose label is new or gone (`ReworkItem::places`). So:
+Before this, `ew_derive::rework` compared four things of the two states: the wires (by ID, else by their two ends), the
+labels (by set and target), the parts of the devices (by device) and the tubes. The layout's records were read for one
+purpose only, to say where a device stands whose label is new or gone (`ReworkItem::places`). So:
 
-- **a place is a word on a row, never a thing that is compared.** A device whose label stays has no row, wherever it
-  went; a terminal's row does not say where in the strip it goes; a wire at a device that moved reads as a wire whose
+- **a place was a word on a row, never a thing that is compared.** A device whose label stayed had no row, wherever it
+  went; a terminal's row did not say where in the strip it goes; a wire at a device that moved read as a wire whose
   length is merely stale;
-- **what has no label and is no wire is not seen**: a rail, a duct, a hole, an enclosure, a device without a part;
+- **what has no label and is no wire was not seen**: a rail, a duct, a hole, an enclosure, a device without a part;
 - **the names the drawings give these things are no key.** Holes, rails and ducts are numbered by where they lie
   ([12](12-surface-features.md) §10.4). Move one lamp along a door and H4 is another device's hole; add a duct and
   every hole of the plate has a new number. A comparison by number would report the whole plate.
@@ -32,7 +31,8 @@ and by the place, never by the number.
    placement's ID, else the same function and added-part number, else in order): a device taken off and placed again is
    the same device.
 2. **A face** (the plate, a door, a side, the top, the bottom) is the same by the ID of its surface. Its **metal** is new
-   when the device that bears it (the plate's own, else the enclosure's) is new or has another part of its own.
+   when the device that bears it (the plate's own, else the enclosure's) is new, is another device than in the release
+   or has another part of its own.
 3. **A rail or a duct** is the same by its ID; else one that is gone and a new one on the same face, of the same kind,
    part and length, are one: the pair that lies at the same place first, then in legend order. (A person who deletes a
    rail and draws it again has not changed the cabinet: the rule wires have, §3.5.)
@@ -60,10 +60,10 @@ step is the order of this table, and `ReworkAction::step` stays the one place of
 |---|---|---|---|
 | 1 | Make holes (Gaten maken) | a hole is needed where the metal has none, one row per thing and face, its holes grouped by how they are made | `Door, page 904 · Ø 22.3: H8 X 390 Y 480 mm from its bottom-left corner`; `Deur, pagina 904 · Ø 22,3: H8 X 390 Y 480 mm vanaf de hoek linksonder` |
 | 1 | | the metal of a face is new: one row for the face | `every hole of this face: see page 904 and the hole table`; `elk gat van dit vlak: zie pagina 904 en de gatentabel` |
-| 1 | Mount (Monteren) | a rail or a duct is new | `Mounting plate, page 902 · centre line at Y 130 mm, from X 25 to 495 mm from its bottom-left corner · cut to 470 mm · EW-GEN-DUCT-1, 1 × EW-GEN-COV-40`; `Montageplaat, pagina 902 · hartlijn op Y 130 mm, van X 25 tot 495 mm vanaf de hoek linksonder · afgezaagd op 470 mm · …` |
+| 1 | Mount (Monteren) | a rail or a duct is new | `Mounting plate, page 902 · centre line at Y 130 mm, from X 25 to 495 mm from its bottom-left corner · cut to 470 mm · EW-GEN-DUCT-1, EW-GEN-COV-40` (an accessory by the piece or the set with its count, `2 × …`; one by the metre is cut with the duct); `Montageplaat, pagina 902 · hartlijn op Y 130 mm, van X 25 tot 495 mm vanaf de hoek linksonder · afgezaagd op 470 mm · …` |
 | 1 | Move (Verplaatsen) | a kept rail or duct lies elsewhere with its length and part | both places, `… → …`, then `with everything on it`; `met alles wat erop staat` (a rail that carries something) |
 | 1 | Slide (Opschuiven) | devices of one rail keep their order and stand further along it: one row per run of neighbours that slid the same distance the same way, No. the rail | `Mounting plate, page 902 · 5.2 mm further from its left end: -102Q1 now from 315.2 mm, -103F1 now from 360.2 mm` (`nearer to`); `5,2 mm verder van het linkeruiteinde: -102Q1 nu vanaf 315,2 mm, …` (`dichter bij`) |
-| 1 | Move device (Apparaat verplaatsen) | a kept device stands on another rail or face, elsewhere on its face, past a neighbour on its rail, at another position of its parent, or turned. A device whose location changed has the row §3.5 gives that change, and no second one here | both places; the face once where it is the same: `Door, page 904 · X 240, Y 560 → X 390, Y 480 mm from its bottom-left corner, in hole H8`; a turn alone `turn it 90° on its place`; `draai het 90° op zijn plaats`; now without a place: `… → place missing` |
+| 1 | Move device (Apparaat verplaatsen) | a kept device stands on another rail or face, elsewhere on its face, past a neighbour on its rail, at another position of its parent, or turned. A device whose location changed has the row §3.5 gives that change, and no second one here | both places; the face once where it is the same: `Door, page 904 · X 240, Y 560 → X 390, Y 480 mm from its bottom-left corner, in hole H8`; a turn alone `turn it 90° clockwise on its place` (or `anti-clockwise`; a half turn without a side); `draai het 90° rechtsom op zijn plaats` (`linksom`); now without a place: `… → place missing` |
 | 1 | Move terminal (Klem verplaatsen) | a kept terminal passes a neighbour in its strip or goes to another strip | `after -X1021:4`; `na -X1021:4`; at the start `first on -X1021`; `eerste op -X1021` |
 | 1 | Mount device (exists) | also a new device without a part, an enclosure and a plate | its place as today; outside the cabinet `in +FLD` or `on the machine`; without a part, after it, `no part is chosen for it`; `er is geen artikel voor gekozen` |
 | 1 | Add terminal (exists) | as today | where: `after -X1021:8`, as Move terminal says it |
@@ -96,9 +96,10 @@ Rules of the rows:
    wire's new markers stand in the same row (the first action that applies).
 6. **Bent ducts** (more than one stretch) have no centre line in words: `see its line on page 902`; `zie zijn lijn op
    pagina 902`, with its cut length.
-7. **Counts**, in the dialog's first line: `holes for { n } things to make`, `{ n } rails or ducts to mount` (move,
+7. **Counts**, in the dialog one line per step of the order of work, `nothing`; `niets` for a step without work (one
+   sentence of every kind of work ran over two lines and more, and no kind stood out): `holes for { n } things to make`, `{ n } rails or ducts to mount` (move,
    replace, take out), `devices to slide on { n } rails`, `{ n } devices to move`, `{ n } terminals to move`,
-   `{ n } holes to close`, `{ n } settings to check`; `gaten voor { n } onderdelen maken`, `{ n } rails of kabelgoten
+   `{ n } holes to close`, `{ n } settings to check`; `{ n } keer gaten maken`, `{ n } rails of kabelgoten
    monteren` (verplaatsen, vervangen, verwijderen), `op { n } rails apparaten opschuiven`, `{ n } apparaten verplaatsen`,
    `{ n } klemmen verplaatsen`, `{ n } gaten afdichten`, `{ n } instellingen nakijken`, each with its singular.
 8. **Step 5 is called "Mark and set"** (`Merken en instellen`).
@@ -108,8 +109,9 @@ Rules of the rows:
 1. **CSV and Excel** get the rows as they are. Change and Because stand directly after Length, before the eight columns
    of the wire's ends, so that a file reads in the order of the dialog.
 2. **The Excel file prints as the dialog reads**: landscape, one page wide, the heading row on every page, its print area
-   the columns Action to Because; the long heading rows no longer set the first column's width. The ends' columns stay in
-   the file.
+   the columns Action to Because, a line between the rows; the long heading rows run over those columns and no longer set
+   the first column's width, and each row is as high as its longest text broken between its words. The ends' columns stay
+   in the file.
 3. **Labels for these changes…** adds one kind: where the shop sets a label beside each device too
    (`workshop.device_labels`), a device with a Move device row gets one label for beside its new place, under "What moved:
    the label beside it stays behind"; "Wat verplaatst is: het label ernaast blijft achter". The label on the device goes
@@ -144,14 +146,15 @@ exception of §3.5's table in it, it reads:
   on; the earth bond of a rail or a plate. No work in the cabinet: a PLC address, which the PLC program takes; a wire that
   only moved on a page or took another route; a new wire number that no marker prints."
 - "Niet op deze lijst, kijk dus op de tekeningen: waar een eindplaat of een scheidingsplaat in zijn strook staat; de kant
-  waar een deur scharniert; de aardverbinding van een rail of een montageplaat. Geen werk in de kast: een PLC-adres, dat
+  waar een deur scharniert; de PE-potentiaalverbinding van een rail of een montageplaat. Geen werk in de kast: een PLC-adres, dat
   het PLC-programma overneemt; een draad die alleen op een pagina verschoof of een andere loop kreeg; een nieuw
   draadnummer dat op geen merker staat."
 
 Before it, for each face that 3.5.2 rule 6 leaves out: "The release has no layout of the door of +CAB: what stands there
 is compared by its parts and wires alone, so see page 904."; "De vrijgave heeft geen layout van de deur van +CAB: wat daar
 staat, is alleen op zijn artikelen en draden vergeleken, kijk dus op pagina 904." (a cabinet the release has none of:
-"of +CAB"). A kind of change added later gets its entry in §3.5's table.
+"of +CAB"). A list without work has the line too, in the exports as in the dialog: a release without a layout of the
+cabinet is what may have left it empty. A kind of change added later gets its entry in §3.5's table.
 
 A file is refused as today (§3.5); no new refusal. The project format gains nothing: the list is derived.
 

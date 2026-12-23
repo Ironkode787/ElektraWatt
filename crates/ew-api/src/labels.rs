@@ -11,7 +11,7 @@ use std::io;
 use std::path::Path;
 
 use ew_derive::{LabelRecord, LabelSet, LabelTarget, ReworkAction, ReworkChange, ReworkItem, ReworkSubject};
-use ew_schema::{Delimiter, FileForm};
+use ew_schema::{Delimiter, DeviceLabels, FileForm};
 use ew_store::archive::sanitise;
 
 use crate::output::PdfDate;
@@ -24,7 +24,7 @@ pub enum LabelScope {
     All,
     /// The labels of the change since this base ([`LabelWhy`]): of what the rework list against it adds or mounts
     /// (a new strip's marker with its terminals'), of what it replaces, and every label whose text is new. A wire
-    /// end only re-made or moved keeps its marker.
+    /// end only re-made or moved keeps its marker. Of a device that moved, the label the shop sets beside it.
     Changes(ReworkBase),
 }
 
@@ -39,6 +39,8 @@ pub enum LabelWhy {
     /// Its text is new: the marker of a kept wire's or tube's end, a device's, terminal's, strip's or cable's label, a
     /// plate.
     Text,
+    /// What it marks moved, and the label beside it stays behind.
+    Moved,
 }
 
 impl LabelWhy {
@@ -48,6 +50,7 @@ impl LabelWhy {
             LabelWhy::New => text!("label-why-new"),
             LabelWhy::Replaced => text!("label-why-replaced"),
             LabelWhy::Text => text!("label-why-text"),
+            LabelWhy::Moved => text!("label-why-moved"),
         }
     }
 }
@@ -130,8 +133,9 @@ fn misfit_words(q: &ew_derive::Q, l: &LabelRecord) -> Option<crate::Text> {
 /// Why the label `l` belongs to the change the rework list's `items` give ([`LabelWhy`]), `None` where it does not: a
 /// label of what the list adds, mounts or replaces, both markers of a wire that takes another core, a marker whose
 /// end's text changed ([`ReworkItem::remarked`]), a label the list re-labels, the label of a device that gets its first
-/// part, the plate of a device the list mounts, and a strip's marker where the list adds every terminal of the strip
-/// (a new strip: the list has no row of its own for it).
+/// part, the plate of a device the list mounts, a strip's marker where the list adds every terminal of the strip
+/// (a new strip: the list has no row of its own for it), and the label of a device that moved where the shop sets one
+/// beside each device too. A label with several reasons goes by the first.
 fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<LabelWhy> {
     if l.set == LabelSet::StripMarkers
         && let Some(strip) = l.target.device()
@@ -147,7 +151,7 @@ fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<Lab
             return Some(LabelWhy::New);
         }
     }
-    items.iter().find_map(|item| match (&item.subject, &l.target) {
+    let why = items.iter().filter_map(|item| match (&item.subject, &l.target) {
         (ReworkSubject::Wire(r), LabelTarget::WireEnd(wire, end)) if r.wire.id == *wire => {
             match item.action {
                 ReworkAction::Add => Some(LabelWhy::New),
@@ -176,6 +180,12 @@ fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<Lab
             {
                 Some(LabelWhy::New)
             }
+            ReworkAction::MoveDevice
+                if l.set == LabelSet::DeviceLabels
+                    && q.project().settings.workshop.device_labels == DeviceLabels::OnDeviceAndBeside =>
+            {
+                Some(LabelWhy::Moved)
+            }
             _ => None,
         },
         (ReworkSubject::Label(LabelSet::DeviceLabels, target), _)
@@ -193,7 +203,8 @@ fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<Lab
             _ => None,
         },
         _ => None,
-    })
+    });
+    why.min()
 }
 
 /// The drawing's name a file for the workshop starts with: the drawing number, else the object's, else `project`.
@@ -359,14 +370,21 @@ impl Session {
         let csv = form.or_else(|| profile.file.clone()) == Some(FileForm::Csv);
         let lang = ew_derive::print_language(&q);
         let drawing = drawing_stem(&q);
-        let keep = |l: &LabelRecord| items.as_ref().is_none_or(|items| why_of(&q, items, l).is_some());
+        // How many of each label the files hold; the label on a device that moved goes along with it.
+        let copies = |l: &LabelRecord| match &items {
+            None => Some(l.copies),
+            Some(items) => why_of(&q, items, l).map(|why| match why {
+                LabelWhy::Moved => 1,
+                _ => l.copies,
+            }),
+        };
         // The files of a change are named so ("… changed since V1.0"), so that none is taken for a file of every label.
         let since_words = since.map(|label| {
             crate::output::print::in_print_language(&text!("label-file-changed-since", label), lang.as_ref())
         });
         let labels = q.get::<ew_derive::LabelRows>(());
         let mut out = Vec::new();
-        for file in ew_reports::kinds::label_files(&q, &profile, keep) {
+        for file in ew_reports::kinds::label_files(&q, &profile, copies) {
             // The set's name in the project's language, from its one home (doc 13-package §8.2).
             let set_words =
                 crate::output::print::in_print_language(&ew_derive::text::label_set(file.set), lang.as_ref());
@@ -383,14 +401,14 @@ impl Session {
             let of_file = || {
                 labels
                     .iter()
-                    .filter(|l| l.set == file.set && l.marker_part == file.marker_part && keep(l))
+                    .filter(|l| l.set == file.set && l.marker_part == file.marker_part && copies(l).is_some())
             };
             let misfits = of_file()
                 .filter(|l| !l.fits)
                 .filter_map(|l| misfit_words(&q, l))
                 .collect();
             // The labels to print: each row as many times as its Copies, as the consumables order them.
-            let count = of_file().map(|l| usize::from(l.copies)).sum();
+            let count = of_file().filter_map(copies).map(usize::from).sum();
             let why = match &items {
                 Some(items) => of_file().filter_map(|l| why_of(&q, items, l)).collect(),
                 None => Vec::new(),

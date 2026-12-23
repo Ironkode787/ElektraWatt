@@ -347,6 +347,133 @@ pub fn plain_xlsx(
     package(&workbook, &[sheet], date)
 }
 
+/// The widest column of a printed sheet, in characters: a longer text goes on under itself, so that the page keeps a size
+/// a person reads.
+const PRINTED_WIDTH: usize = 46;
+
+/// The lines `text` takes in a column `width` characters wide, broken between its words.
+fn wrapped_lines(text: &str, width: usize) -> usize {
+    let mut lines = 1;
+    let mut used = 0;
+    for word in text.split_whitespace() {
+        let n = word.chars().count();
+        if used > 0 && used + 1 + n > width {
+            lines += 1;
+            used = 0;
+        }
+        used += n + usize::from(used > 0);
+        // A word longer than the column goes on in the next line.
+        lines += used.saturating_sub(1) / width.max(1);
+        used = if used > width { used % width.max(1) } else { used };
+    }
+    lines
+}
+
+/// A workbook of one sheet named `name` for a person who prints it: the cells `rows` as texts under the bold first row,
+/// on landscape A4 pages one page wide, a line between the rows and the first row on every page. The print holds the first `printed` columns; those
+/// after them stay in the file. A row whose first cell alone holds a text is a heading: bold, over the printed columns,
+/// and no measure of the first column's width. Same container, metadata and text rules as [`xlsx()`]; `name` is written
+/// as it is.
+///
+/// # Errors
+///
+/// As [`plain_xlsx`].
+pub fn printed_xlsx(
+    name: &str,
+    rows: &[Vec<String>],
+    printed: usize,
+    date: DateTime,
+) -> Result<Vec<u8>, XlsxError> {
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    if rows.len() > MAX_SHEET_ROWS {
+        return Err(XlsxError::TooManyRows(name.to_owned(), rows.len()));
+    }
+    if columns > MAX_SHEET_COLUMNS {
+        return Err(XlsxError::TooManyColumns(name.to_owned(), columns));
+    }
+    let printed = printed.clamp(1, columns.max(1));
+    let is_heading = |r: usize, row: &[String]| {
+        r > 0 && printed > 1 && row.iter().enumerate().all(|(i, c)| (i == 0) != c.is_empty())
+    };
+    let widths: Vec<usize> = (0..columns)
+        .map(|i| {
+            let longest = rows.iter().enumerate().filter(|(r, row)| !is_heading(*r, row));
+            let longest = longest
+                .filter_map(|(_, row)| row.get(i))
+                .map(|c| c.chars().count());
+            // A little more than the characters: the bold header and the cell's edges.
+            (longest.max().unwrap_or(0) + 2).clamp(MIN_WIDTH, PRINTED_WIDTH)
+        })
+        .collect();
+    let mut sheet = String::from(XML_DECL);
+    let _ = write!(sheet, "<worksheet xmlns=\"{MAIN_NS}\" xmlns:r=\"{REL_NS}\">");
+    sheet.push_str(
+        "<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr><sheetFormatPr defaultRowHeight=\"15\"/>",
+    );
+    if columns > 0 {
+        sheet.push_str("<cols>");
+        for (n, width) in (1..).zip(&widths) {
+            let _ = write!(
+                sheet,
+                "<col min=\"{n}\" max=\"{n}\" width=\"{width}\" customWidth=\"1\"/>"
+            );
+        }
+        sheet.push_str("</cols>");
+    }
+    sheet.push_str("<sheetData>");
+    let mut merged = Vec::new();
+    for (r, row) in rows.iter().enumerate() {
+        let n = r + 1;
+        let heading = is_heading(r, row);
+        // A spreadsheet does not fit the height of merged cells, so every row says its own.
+        let height = if heading {
+            merged.push(format!("A{n}:{}{n}", column_name(printed - 1)));
+            row.first()
+                .map(|t| wrapped_lines(t, widths[..printed].iter().sum()))
+        } else {
+            row.iter().zip(&widths).map(|(t, w)| wrapped_lines(t, *w)).max()
+        };
+        // Excel's tallest row is 409 points.
+        let height = (height.unwrap_or(1).max(1) * 15).min(405);
+        let _ = write!(sheet, "<row r=\"{n}\" ht=\"{height}\" customHeight=\"1\">");
+        for (i, text) in row.iter().enumerate().filter(|(_, t)| !t.is_empty()) {
+            let style = if r == 0 || heading { BOLD_WRAP } else { WRAP };
+            inline(&mut sheet, &format!("{}{n}", column_name(i)), text, Some(style));
+        }
+        sheet.push_str("</row>");
+    }
+    sheet.push_str("</sheetData>");
+    if !merged.is_empty() {
+        let _ = write!(sheet, "<mergeCells count=\"{}\">", merged.len());
+        for m in &merged {
+            let _ = write!(sheet, "<mergeCell ref=\"{m}\"/>");
+        }
+        sheet.push_str("</mergeCells>");
+    }
+    sheet.push_str(
+        "<printOptions gridLines=\"1\"/><pageMargins left=\"0.4\" right=\"0.4\" top=\"0.5\" bottom=\"0.5\" header=\"0.3\" footer=\"0.3\"/>\
+         <pageSetup paperSize=\"9\" orientation=\"landscape\" fitToWidth=\"1\" fitToHeight=\"0\"/></worksheet>",
+    );
+    let quoted = format!("'{}'", name.replace('\'', "''"));
+    let area = format!(
+        "{quoted}!$A$1:${}${}",
+        column_name(printed - 1),
+        rows.len().max(1)
+    );
+    let mut workbook = String::from(XML_DECL);
+    let _ = write!(
+        workbook,
+        "<workbook xmlns=\"{MAIN_NS}\" xmlns:r=\"{REL_NS}\"><bookViews><workbookView activeTab=\"0\"/></bookViews>\
+         <sheets><sheet name=\"{}\" sheetId=\"1\" r:id=\"rId1\"/></sheets><definedNames>\
+         <definedName name=\"_xlnm.Print_Area\" localSheetId=\"0\">{}</definedName>\
+         <definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">{}</definedName></definedNames></workbook>",
+        escape(name),
+        escape(&area),
+        escape(&format!("{quoted}!$1:$1"))
+    );
+    package(&workbook, &[sheet], date)
+}
+
 const XML_DECL: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 const MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const REL_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -367,7 +494,8 @@ const APP_XML: &str = concat!(
     "<Application>ElektraWatt</Application></Properties>"
 );
 
-/// Three cell formats: 0 the default, 1 bold (the header), 2 the date `yyyy-mm-dd`.
+/// Five cell formats: 0 the default, 1 bold (the header), 2 the date `yyyy-mm-dd`, 3 and 4 the first two with their text
+/// broken over lines from the top of the cell.
 const STYLES_XML: &str = concat!(
     "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n",
     "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">",
@@ -379,10 +507,12 @@ const STYLES_XML: &str = concat!(
     "<fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills>",
     "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>",
     "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>",
-    "<cellXfs count=\"3\">",
+    "<cellXfs count=\"5\">",
     "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>",
     "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>",
     "<xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>",
+    "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment vertical=\"top\" wrapText=\"1\"/></xf>",
+    "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyAlignment=\"1\"><alignment vertical=\"top\" wrapText=\"1\"/></xf>",
     "</cellXfs>",
     "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>",
     "</styleSheet>"
@@ -392,6 +522,10 @@ const STYLES_XML: &str = concat!(
 const BOLD: u8 = 1;
 /// The style of a date cell.
 const DATE: u8 = 2;
+/// The style of a cell of a printed sheet.
+const WRAP: u8 = 3;
+/// The style of the header row and of a heading of a printed sheet.
+const BOLD_WRAP: u8 = 4;
 
 fn content_types(sheets: usize) -> String {
     let mut s = String::from(XML_DECL);
@@ -860,6 +994,51 @@ mod tests {
                 cells: vec![TableCell::Text("x".into())],
             }],
         }
+    }
+
+    /// A row of a printed sheet is as high as its longest text broken between its words.
+    #[test]
+    fn a_text_takes_the_lines_its_words_break_into() {
+        assert_eq!(wrapped_lines("", 10), 1);
+        assert_eq!(wrapped_lines("ten chars.", 10), 1);
+        assert_eq!(wrapped_lines("one three seven", 10), 2);
+        // Twenty characters, whose words need three lines.
+        assert_eq!(wrapped_lines("aaaaaa bbbbbb cccccc", 10), 3);
+        assert_eq!(wrapped_lines("aaaaaaaaaaaaaaaaaaaaaaaaa b", 10), 3);
+    }
+
+    /// A list for a print: landscape, one page wide, its first row on every page, the columns to the last printed one; a
+    /// heading runs over them and does not widen the first column, and the columns after them stay in the file.
+    #[test]
+    fn a_printed_sheet_is_one_page_wide() {
+        let row = |cells: &[&str]| cells.iter().map(|c| (*c).to_owned()).collect::<Vec<_>>();
+        let long = "a heading much longer than any action of the list, and longer than a column of it";
+        let rows = [
+            row(&["Action", "Change", "From end"]),
+            row(&[long, "", ""]),
+            row(&["Pull", "", "ferrule"]),
+        ];
+        let date = DateTime {
+            year: 2026,
+            month: 1,
+            day: 1,
+            hour: 0,
+            minute: 0,
+            second: 0,
+        };
+        let bytes = printed_xlsx("it's", &rows, 2, date).expect("a workbook");
+        let parts = ew_zip::read(&bytes, &ew_zip::ZipLimits::default()).expect("a ZIP");
+        let part = |name: &str| {
+            let entry = parts.iter().find(|e| e.name == name).expect("the part");
+            String::from_utf8(entry.data.clone()).expect("UTF-8")
+        };
+        let (book, sheet) = (part("xl/workbook.xml"), part("xl/worksheets/sheet1.xml"));
+        assert!(book.contains(">'it''s'!$A$1:$B$3</definedName>"), "{book}");
+        assert!(book.contains(">'it''s'!$1:$1</definedName>"), "{book}");
+        assert!(sheet.contains("orientation=\"landscape\" fitToWidth=\"1\" fitToHeight=\"0\""));
+        assert!(sheet.contains("<mergeCell ref=\"A2:B2\"/>"), "{sheet}");
+        assert!(sheet.contains("<col min=\"1\" max=\"1\" width=\"8\""), "{sheet}");
+        assert!(sheet.contains("ferrule"), "{sheet}");
     }
 
     #[test]

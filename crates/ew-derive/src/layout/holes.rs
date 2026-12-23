@@ -367,8 +367,15 @@ pub fn placement_holes(q: &Q, p: Id<Placement>) -> Vec<(Pt2, Hole)> {
         .collect()
 }
 
-/// Two holes meet when their centres lie within this of each other: 0.5 mm (doc 12 §10.4, rule 5).
-const MEET: i128 = 500_000;
+/// Two holes meet when their centres lie within this of each other: 0.5 mm (doc 12 §10.4, rule 5). It is also the least
+/// by which the rework list calls a thing moved (doc 13 §3.5.2).
+pub(crate) const MEET: i128 = 500_000;
+
+/// Whether two places, or two distances, are one ([`MEET`]).
+pub(crate) fn meets(a: (i128, i128), b: (i128, i128)) -> bool {
+    let (dx, dy) = (a.0 - b.0, a.1 - b.1);
+    dx * dx + dy * dy <= MEET * MEET
+}
 
 /// `surface_features(surface)`: every hole of a surface (doc 12 §10.4) with its centre, its hole, how it is made and
 /// its owners, numbered left to right: the holes of the placements on it and on its carriers, the carriers' fixing
@@ -447,11 +454,8 @@ fn surface_features(q: &Q, surface: Id<MountingSurface>) -> Vec<Feature> {
             continue;
         };
         let meets = |f: &Feature| {
-            let (dx, dy) = (
-                i128::from(f.at.x.0) - i128::from(at.x.0),
-                i128::from(f.at.y.0) - i128::from(at.y.0),
-            );
-            f.made == m && dx * dx + dy * dy <= MEET * MEET && !(gland(&owner) && f.owners.iter().any(&gland))
+            let of = |p: Pt2| (i128::from(p.x.0), i128::from(p.y.0));
+            f.made == m && meets(of(f.at), of(at)) && !(gland(&owner) && f.owners.iter().any(&gland))
         };
         match holes.iter_mut().find(|f| meets(f)) {
             Some(f) => f.owners.push(owner),

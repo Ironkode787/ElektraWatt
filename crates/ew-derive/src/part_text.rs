@@ -160,6 +160,25 @@ pub fn part_confidence(copy: &LibCopy<Part>, section: &str) -> Confidence {
         .unwrap_or(Confidence::Verified)
 }
 
+/// Whether EW-CORE-041 reports `device`: a device without a part use that is no strip and is a cable (its cable type,
+/// which the window offers to choose on the finding), a valve terminal's blanking plate, or has functions, and is no
+/// earth connection (an earth or ground symbol stands for a connection to earth, nothing to buy:
+/// [`crate::layout::is_earth_connection`]) and
+/// no lead that comes with its device ([`crate::comes_with`], doc 08 §7.3).
+/// The parts list leaves it out, the window says how many there are when it shows the list, and the rework list says of a
+/// new one that no part is chosen for it.
+pub fn lacks_part(q: &Q, device: Id<Device>) -> bool {
+    q.devices().get(device).is_some_and(|d| {
+        d.parts.is_empty()
+            && d.aspects.strip.is_none()
+            && (d.aspects.cable.is_some()
+                || crate::is_blanking_plate(q, device)
+                || q.idx().functions_of_device(device).next().is_some())
+            && !crate::layout::is_earth_connection(q, d)
+            && crate::comes_with(q, device).is_none()
+    })
+}
+
 /// The text of the technical-data slot of `device` (see the module documentation); empty without data.
 pub fn tech_data_text(q: &Q, device: Id<Device>) -> String {
     values_text(tech_values(q, device))
@@ -298,17 +317,20 @@ fn values_text(mut values: BTreeMap<String, TechVal>) -> String {
         values.remove("characteristic");
         values.remove("rated_current");
     }
-    for value in values.values() {
-        match value {
-            TechVal::Quantity(q) => out.push(match q.unit.symbol() {
-                "" => q.value.to_string(),
-                symbol => format!("{} {symbol}", q.value),
-            }),
-            TechVal::Ident(i) => out.push(i.as_str().to_owned()),
-            TechVal::Unknown(_) => {}
-        }
-    }
+    out.extend(values.values().filter_map(tech_val_text));
     out.join(", ")
+}
+
+/// A technical value in writing: a quantity with its unit ("24 V"), a word as it is; `None` for a value of a newer format.
+pub(crate) fn tech_val_text(value: &TechVal) -> Option<String> {
+    match value {
+        TechVal::Quantity(q) => Some(match q.unit.symbol() {
+            "" => q.value.to_string(),
+            symbol => format!("{} {symbol}", q.value),
+        }),
+        TechVal::Ident(i) => Some(i.as_str().to_owned()),
+        TechVal::Unknown(_) => None,
+    }
 }
 
 /// A part's technical values by key: its technical data, and a solenoid valve's coil voltage, which its pneumatic

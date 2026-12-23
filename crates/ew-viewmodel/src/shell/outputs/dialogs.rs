@@ -313,7 +313,12 @@ fn rework_dialog_lines(d: &ReworkDialog, lines: &mut Vec<String>) {
     ));
     match &d.list {
         Ok(list) => {
-            lines.push(format!("  label \"{}\"", user(&list.work)));
+            if !list.nothing.is_empty() {
+                lines.push(format!("  label \"{}\"", user(&list.nothing)));
+            }
+            for (step, counts) in &list.work {
+                lines.push(format!("  label \"{}\": \"{}\"", user(step), user(counts)));
+            }
             if !list.rows.is_empty() {
                 lines.push(format!("  header \"{}\"", user(&list.header.join("\" \""))));
             }

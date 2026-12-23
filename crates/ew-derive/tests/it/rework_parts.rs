@@ -172,6 +172,29 @@ fn a_part_of_one_number_from_another_maker_is_replaced() {
     );
 }
 
+/// The finding: a maker with another name in the project gave "Replace device" for every device of his. A maker is the
+/// one the library names, whatever the project calls him; one of a release that knew only his key is he as well.
+#[test]
+fn a_maker_with_another_name_is_no_other_maker() {
+    let copy = ew_ids::v5::lib_copy_id::<ew_schema::Manufacturer>(
+        uid(LIBRARY).parse().expect("a UUID"),
+        uid(0x9000).parse().expect("a UUID"),
+    );
+    let named = |fx: &mut Fx, name: &str| {
+        fx.lib(json!({"$k": "manufacturer", "id": copy.to_string(), "library_id": uid(LIBRARY),
+            "item_id": uid(0x9000), "version": "1.0.0", "sha256": common::sha(1), "key": "MA", "name": name}));
+    };
+    let mut base = release();
+    named(&mut base, "Maker A");
+    let (_, rows) = work_on(&base, |fx| {
+        fx.lib.retain(|d| d["$k"] != "manufacturer");
+        named(fx, "Maker A Automation");
+    });
+    assert_eq!(rows, []);
+    let (_, rows) = work_on(&release(), |fx| named(fx, "Maker A Automation"));
+    assert_eq!(rows, []);
+}
+
 /// What stands beside a device's own part is a row too, and the device stays.
 #[test]
 fn an_added_part_is_fitted_and_the_device_stays() {

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Rework list… dialog's own content (doc 13 §3.5, §12; doc 16a §6.12, §6.21): Compare with (the releases whose
-//! archive is found, newest first, and Archive file…), one line that counts the work, the order of work with every step
-//! numbered, the rows under the headings of a table, and the line of what is not listed; or why there is no list.
+//! archive is found, newest first, and Archive file…), the work at a glance, a line for every step in the order of work,
+//! the rows under the headings of a table, and the line of what is not listed; or why there is no list.
 //! Export… and Close are the dialog's buttons.
 
 use egui::Ui;
@@ -89,21 +89,28 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
             return;
         }
     };
-    ui.add(egui::Label::new(components::body(&t, &list.work)).wrap());
     // What the list does not compare: a list without work says it too, so that nobody reads it as "nothing changed".
     let not_listed = |ui: &mut Ui| {
         ui.add_space(t.space_2);
         ui.add(egui::Label::new(components::body(&t, &list.not_listed)).wrap());
     };
     if list.rows.is_empty() {
+        ui.add(egui::Label::new(components::body(&t, &list.nothing)).wrap());
         not_listed(ui);
         return;
     }
-    // The order of work, every step numbered, as the CSV and the Excel file open: a step without rows reads as a gap
-    // in the numbers of the headings below, not as a missing page.
-    if let Some(order) = list.rows.first().filter(|r| r.heading) {
-        ui.add(egui::Label::new(components::body_secondary(&t, order.cells.join(""))).wrap());
-    }
+    // A step without work says so: its missing heading below is no missing page.
+    egui::Grid::new("rework-work")
+        .num_columns(2)
+        .spacing(egui::vec2(t.space_4, t.space_1))
+        .min_row_height(0.0)
+        .show(ui, |ui| {
+            for (step, counts) in &list.work {
+                from_the_top(ui, components::body_secondary(&t, step));
+                ui.add(egui::Label::new(components::body(&t, counts)).wrap());
+                ui.end_row();
+            }
+        });
     ui.add_space(t.space_2);
     let room = ui.ctx().content_rect().height() * ROWS_HEIGHT_SHARE;
     egui::ScrollArea::both()
@@ -119,13 +126,11 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
                         ui.label(components::small_secondary(&t, heading).strong());
                     }
                     ui.end_row();
-                    for (n, row) in list.rows.iter().enumerate() {
-                        // A step of the work with its count heads its rows; the order of work stands above the table.
+                    for row in &list.rows {
+                        // A step of the work with its count heads its rows.
                         if row.heading {
-                            if n > 0 {
-                                row_heading(ui, &t, &row.cells.join(""));
-                                ui.end_row();
-                            }
+                            row_heading(ui, &t, &row.cells.join(""));
+                            ui.end_row();
                             continue;
                         }
                         for (i, cell) in row.cells.iter().enumerate() {
@@ -215,13 +220,10 @@ mod tests {
             releases: Vec::new(),
             against: Against::Nothing,
             list: Ok(ReworkList {
-                work: "The work".to_owned(),
+                work: Vec::new(),
+                nothing: String::new(),
                 header: vec!["Action".to_owned(), "No.".to_owned(), "Change".to_owned()],
-                rows: vec![
-                    row(&["the order"], true),
-                    two("Change core", "core 1 → 2"),
-                    two("Move end", "moved"),
-                ],
+                rows: vec![two("Change core", "core 1 → 2"), two("Move end", "moved")],
                 not_listed: "…".to_owned(),
             }),
         });
@@ -237,20 +239,23 @@ mod tests {
         );
     }
 
-    /// The dialog shows the order of work the exports open with, every step numbered, so that a step without rows
+    /// The dialog shows the work at a glance, every step numbered with what it counts, so that a step without rows
     /// ("1, 4") reads as an empty step; each step that has rows heads them.
     #[test]
     fn the_dialog_shows_the_order_of_work() {
-        let order = "The rows stand in the order a fitter works, step by step: 1. Drill and mount; 2. Pull, take \
-                     out and exchange; 3. Move and re-make ends; 4. Add and replace; 5. Mark.";
+        let step = |name: &str, counts: &str| (name.to_owned(), counts.to_owned());
         let d = ReworkDialog {
             releases: Vec::new(),
             against: Against::Nothing,
             list: Ok(ReworkList {
-                work: "The work, in the order a fitter does it: 1 device to mount, 1 wire to add.".to_owned(),
+                work: vec![
+                    step("1. Drill and mount", "1 device to mount"),
+                    step("2. Pull, take out and exchange", "nothing"),
+                    step("4. Add and replace", "1 wire to add"),
+                ],
+                nothing: String::new(),
                 header: vec!["Action".to_owned(), "No.".to_owned(), "Change".to_owned()],
                 rows: vec![
-                    row(&[order], true),
                     row(&["1. Drill and mount (1)"], true),
                     row(&["Mount device", "-102S3", "place missing"], false),
                     row(&["4. Add and replace (1)"], true),
@@ -260,7 +265,9 @@ mod tests {
             }),
         };
         let h = shown(d);
-        let _ = h.get_by_label(order);
+        let empty = h.get_by_label("2. Pull, take out and exchange").rect();
+        let nothing = h.get_by_label("nothing").rect();
+        assert!((empty.top() - nothing.top()).abs() < 2.0, "{empty} {nothing}");
         let _ = h.get_by_label("4. Add and replace (1)");
         let _ = h.get_by_label("Not on this list, so see the drawings: …");
     }

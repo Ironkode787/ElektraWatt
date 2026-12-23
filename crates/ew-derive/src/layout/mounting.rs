@@ -195,6 +195,43 @@ pub fn rail_assembly(q: &Q, rail: Id<Carrier>) -> Option<RailAssembly> {
     let surface = q.table::<MountingSurface>().get(carrier.surface).cloned()?;
     let m = Measure::of(q, &carrier, &surface)?;
     let (across, (lo, hi)) = lies(q, &carrier, &surface, &m)?;
+    let number = carrier_label(q, rail)
+        .filter(|l| l.kind == CarrierLabelKind::Rail)
+        .map_or(0, |l| l.n);
+    Some(RailAssembly {
+        rail,
+        surface: surface.id,
+        number,
+        part: carrier.part.clone(),
+        with: crate::cut_list::carrier_brings(q, &[rail]),
+        cut: carrier_length(q, rail).map(|l| cut_to(q, l)),
+        length: m.axis.length,
+        start: m.start,
+        across,
+        ends: (lo, hi),
+        items: mounted(q, rail, &m),
+    })
+}
+
+/// What stands on the rail `rail` measured from its end `start` ([`RailAssembly::items`]), whatever corner its surface is
+/// measured from in `q`: how the rework list compares a rail of the release with the rail of now. A rail that runs the
+/// other way has no such end and is measured from its own. Empty for a rail without a straight axis.
+pub(crate) fn mounted_from(q: &Q, rail: Id<Carrier>, start: RailStart) -> Vec<Mounted> {
+    let carriers = q.table::<Carrier>();
+    let surfaces = q.table::<MountingSurface>();
+    let Some(mut m) = (carriers.get(rail)).and_then(|c| Measure::of(q, c, surfaces.get(c.surface)?)) else {
+        return Vec::new();
+    };
+    let across = |s: RailStart| matches!(s, RailStart::Left | RailStart::Right);
+    if across(m.start) == across(start) && m.start != start {
+        m.start = start;
+        m.flipped = !m.flipped;
+    }
+    mounted(q, rail, &m)
+}
+
+/// What stands on the rail `rail` measured by `m`, by where it starts, then its placement.
+fn mounted(q: &Q, rail: Id<Carrier>, m: &Measure) -> Vec<Mounted> {
     let geometry = |p: Id<Placement>| q.get::<PlacementGeometry>(p);
     let mut items: Vec<Mounted> = q
         .get::<RailOccupancy>(rail)
@@ -217,22 +254,7 @@ pub fn rail_assembly(q: &Q, rail: Id<Carrier>) -> Option<RailAssembly> {
         })
         .collect();
     items.sort_by_key(|i| (i.from, i.to, i.placement));
-    let number = carrier_label(q, rail)
-        .filter(|l| l.kind == CarrierLabelKind::Rail)
-        .map_or(0, |l| l.n);
-    Some(RailAssembly {
-        rail,
-        surface: surface.id,
-        number,
-        part: carrier.part.clone(),
-        with: crate::cut_list::carrier_brings(q, &[rail]),
-        cut: carrier_length(q, rail).map(|l| cut_to(q, l)),
-        length: m.axis.length,
-        start: m.start,
-        across,
-        ends: (lo, hi),
-        items,
-    })
+    items
 }
 
 /// What the assembly list prints of one duct (doc 13 §6.1): where it lies, measured as a rail is, how it stands on the
@@ -649,7 +671,7 @@ pub fn fitted_elsewhere(q: &Q, device: Id<Device>) -> Option<Elsewhere> {
 }
 
 /// The place of the placement `p`; `None` for a placement on a duct, on a carrier of a newer kind or without geometry.
-fn place_of(q: &Q, p: Id<Placement>) -> Option<DevicePlace> {
+pub(crate) fn place_of(q: &Q, p: Id<Placement>) -> Option<DevicePlace> {
     match q.table::<Placement>().get(p)?.carrier {
         CarrierRef::Carrier(c) => {
             let rail = rail_assembly(q, c)?;

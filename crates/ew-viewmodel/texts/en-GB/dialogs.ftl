@@ -174,9 +174,41 @@ rework-archive-file = Archive file…
 rework-against = the project as it is now against the archive of { $p0 }
 rework-release = { $p0 }, released { $p1 }
 rework-export = Export…
-rework-work = The work, in the order a fitter does it: { $p0 }.
+rework-step-nothing = nothing
 rework-nothing = The list has no work: what it compares is as it is in the archive.
 rework-because-line = Because: { $p0 }
+rework-count-make-holes = { $p0 ->
+        [one] holes for 1 thing to make
+       *[other] holes for { $p0 } things to make
+    }
+rework-count-mount = { $p0 ->
+        [one] 1 rail or duct to mount
+       *[other] { $p0 } rails or ducts to mount
+    }
+rework-count-move = { $p0 ->
+        [one] 1 rail or duct to move
+       *[other] { $p0 } rails or ducts to move
+    }
+rework-count-slide = { $p0 ->
+        [one] devices to slide on 1 rail
+       *[other] devices to slide on { $p0 } rails
+    }
+rework-count-take-out = { $p0 ->
+        [one] 1 rail or duct to take out
+       *[other] { $p0 } rails or ducts to take out
+    }
+rework-count-replace-carrier = { $p0 ->
+        [one] 1 rail or duct to replace
+       *[other] { $p0 } rails or ducts to replace
+    }
+rework-count-close-hole = { $p0 ->
+        [one] 1 hole to close
+       *[other] { $p0 } holes to close
+    }
+rework-count-check-setting = { $p0 ->
+        [one] 1 setting to check
+       *[other] { $p0 } settings to check
+    }
 rework-count-remove-device = { $p0 ->
         [one] 1 device to remove
        *[other] { $p0 } devices to remove

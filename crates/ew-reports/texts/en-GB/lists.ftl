@@ -560,6 +560,7 @@ cell-in-holes = { $count ->
     }
 cell-unplaced-heading = Not placed in the layout of { $p0 }: no paper gives these a place yet
 cell-not-placed = place missing
+cell-place-and-change = { $p0 }; { $p1 }
 cell-bridges-of = Bridges of { $p0 }
 cell-bridge-label = Bridge { $p0 }
 cell-terminals-from-to = { $p0 } to { $p1 }

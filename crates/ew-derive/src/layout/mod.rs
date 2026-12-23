@@ -92,6 +92,7 @@ pub use holes::{
     chosen, duct_fixing_default, fixings, hole_size, lost_choices, made, part_holes, placement_holes,
     rail_fixing_default,
 };
+pub(crate) use holes::{MEET, meets};
 pub use legend::{
     CarrierLabel, CarrierLabelKind, CarrierOrder, LegendItem, LegendRow, block_folio, cabinet_name,
     carrier_label, carrier_labels, carrier_length, carrier_order, carriers_in_order, layout_legend,
@@ -102,7 +103,7 @@ pub use mounting::{
     RailAssembly, RailStart, device_places, duct_assembly, fitted_elsewhere, label_place, on_parents,
     on_what, plate_in_enclosure, rail_assembly, surface_glands, surface_items,
 };
-pub(crate) use mounting::{from_rail_start, rail_measured_back};
+pub(crate) use mounting::{from_rail_start, mounted_from, place_of, rail_measured_back};
 pub use pins::{PinSpot, PinSpots, PinSpotsV, drawn_face, in_door, pin_face, placement_of_function, reach};
 pub use pose::{PoseError, PoseOn, Quarter, check_pose, clip_offset, plate_frame, rehome_pose};
 pub use queries::{

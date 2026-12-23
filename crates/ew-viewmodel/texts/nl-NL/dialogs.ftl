@@ -168,9 +168,41 @@ rework-archive-file = Archiefbestand…
 rework-against = het project zoals het nu is tegen het archief van { $p0 }
 rework-release = { $p0 }, vrijgegeven { $p1 }
 rework-export = Exporteren…
-rework-work = Het werk, in de volgorde waarin een monteur het doet: { $p0 }.
+rework-step-nothing = niets
 rework-nothing = Geen werk: wat deze lijst vergelijkt, is zoals in het archief.
 rework-because-line = Reden: { $p0 }
+rework-count-make-holes = { $p0 ->
+        [one] 1 keer gaten maken
+       *[other] { $p0 } keer gaten maken
+    }
+rework-count-mount = { $p0 ->
+        [one] 1 rail of kabelgoot monteren
+       *[other] { $p0 } rails of kabelgoten monteren
+    }
+rework-count-move = { $p0 ->
+        [one] 1 rail of kabelgoot verplaatsen
+       *[other] { $p0 } rails of kabelgoten verplaatsen
+    }
+rework-count-slide = { $p0 ->
+        [one] op 1 rail apparaten opschuiven
+       *[other] op { $p0 } rails apparaten opschuiven
+    }
+rework-count-take-out = { $p0 ->
+        [one] 1 rail of kabelgoot verwijderen
+       *[other] { $p0 } rails of kabelgoten verwijderen
+    }
+rework-count-replace-carrier = { $p0 ->
+        [one] 1 rail of kabelgoot vervangen
+       *[other] { $p0 } rails of kabelgoten vervangen
+    }
+rework-count-close-hole = { $p0 ->
+        [one] 1 gat afdichten
+       *[other] { $p0 } gaten afdichten
+    }
+rework-count-check-setting = { $p0 ->
+        [one] 1 instelling nakijken
+       *[other] { $p0 } instellingen nakijken
+    }
 rework-count-remove-device = { $p0 ->
         [one] 1 apparaat verwijderen
        *[other] { $p0 } apparaten verwijderen

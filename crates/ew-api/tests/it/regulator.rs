@@ -53,25 +53,31 @@ fn own_regulator(s: &Session) -> (Uuid, Value) {
 /// The sample with a regulator of a person's own between its air supply -201X1 and what that fed.
 pub(crate) fn regulated_sample() -> (Session, Uuid) {
     let mut s = sample();
+    let regulator = regulate(&mut s);
+    (s, regulator)
+}
+
+/// Puts the regulator of [`regulated_sample`] into `s`, a session over the sample.
+pub(crate) fn regulate(s: &mut Session) -> Uuid {
     let page = s.page_tables("201").expect("the fluid page").page;
     let key = "ew.iso.regulator@qet10";
     let symbol = s.starter_symbol_copy(key).expect("the symbol");
     let mut copies = s.starter_embed(key).map_or_else(Vec::new, |e| e.copies);
-    let (part, doc) = own_regulator(&s);
+    let (part, doc) = own_regulator(s);
     copies.push(doc);
     let at = s
         .slot_box(page, (300_000_000, 200_000_000), 1)
         .expect("a point")
         .0;
     let placed = run(
-        &mut s,
+        s,
         "device.place",
         json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [at.0, at.1],
             "target": {"from_part": {"letter": "Q", "part": part.to_string(), "template": 0}}, "copies": copies}),
     );
     let regulator = (placed.created.iter()).find(|k| k.0 == Kind::Device);
     let regulator = regulator.expect("the regulator").1.as_uuid();
-    let supply = function(&s, device(&s, "-201X1"));
+    let supply = function(s, device(s, "-201X1"));
     let (line, far) = {
         let q = s.query();
         let at_supply = |e: &Endpoint| matches!(e, Endpoint::Cp(f, _) if f.as_uuid() == supply);
@@ -80,17 +86,17 @@ pub(crate) fn regulated_sample() -> (Session, Uuid) {
         let far = if at_supply(&c.a) { &c.b } else { &c.a };
         (id.to_string(), serde_json::to_value(far).unwrap())
     };
-    run(&mut s, "connection.delete", json!({ "connections": [line] }));
+    run(s, "connection.delete", json!({ "connections": [line] }));
     let port = |f: Uuid, idx: u16| json!({"cp": {"function": f.to_string(), "idx": idx}});
-    let reg = function(&s, regulator);
+    let reg = function(s, regulator);
     for (a, b) in [(port(supply, 0), port(reg, 0)), (port(reg, 1), far)] {
         run(
-            &mut s,
+            s,
             "connection.draw",
             json!({"a": a, "b": b, "kind": {"fluid": {}}}),
         );
     }
-    (s, regulator)
+    regulator
 }
 
 pub(crate) fn set_pressure(s: &mut Session, device: Uuid, value: &Value) -> Result<(), String> {

@@ -258,7 +258,7 @@ impl Session {
         let words = |t: &Text| super::print::in_print_language(t, lang.as_ref());
         let comma = ew_derive::text::writes_comma(&q, lang.as_ref());
         let measured = |t: &Text| {
-            let s = words(t);
+            let s = words(&t.with_measured(&|s| s.to_owned()));
             if comma {
                 ew_l10n::render::decimal_with_comma(&s)
             } else {

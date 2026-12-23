@@ -555,6 +555,7 @@ cell-in-holes = { $count ->
     }
 cell-unplaced-heading = Niet geplaatst in de layout van { $p0 }: geen papier geeft deze een plaats
 cell-not-placed = plaats ontbreekt
+cell-place-and-change = { $p0 }; { $p1 }
 cell-bridges-of = Bruggen van { $p0 }
 cell-bridge-label = Brug { $p0 }
 cell-terminals-from-to = { $p0 } t/m { $p1 }

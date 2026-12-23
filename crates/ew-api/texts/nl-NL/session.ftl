@@ -1215,6 +1215,7 @@ label-misfit = { $set } op { $part }, { $lines ->
         }
     } nodig
 label-why-text = Hun tekst is gewijzigd
+label-why-moved = Wat verplaatst is: het label ernaast blijft achter
 
 ## The package for the workshop (doc 13-package §8). A `$count` is `one` or `many`, `$n` its number; `$count2` and `$m`
 ## a second count.

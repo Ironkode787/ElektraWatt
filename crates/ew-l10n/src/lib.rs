@@ -55,6 +55,10 @@ pub enum TextArg {
     Size(u64),
     /// A count of things (elements, rows), written by [`render::count_words`] ("20 000").
     Count(u64),
+    /// A measured value (`1.5 mm²`), written with the decimal separator of the reader's language ([`render::decimal`]), or
+    /// of the project where a list says so ([`Text::with_measured`]): the points of a number, a code or a folio beside it
+    /// in the same text stay.
+    Measured(String),
     /// A ratio of `n` to one (an archive entry's expansion), written by [`render::ratio_words`] ("200 : 1").
     Ratio(u64),
     /// Arguments joined by the joining rule of the reader's language.
@@ -172,6 +176,28 @@ impl Text {
 }
 
 impl Text {
+    /// The same text with each measured value ([`TextArg::Measured`]) as `write` writes it, in the texts and lists among
+    /// its arguments too: what prints a list whose decimal separator is not the reader's language's.
+    #[must_use]
+    pub fn with_measured(&self, write: &dyn Fn(&str) -> String) -> Text {
+        fn arg(a: &TextArg, write: &dyn Fn(&str) -> String) -> TextArg {
+            match a {
+                TextArg::Measured(s) => TextArg::Plain(write(s)),
+                TextArg::Text(t) => TextArg::Text(t.with_measured(write)),
+                TextArg::List(l) => TextArg::List(List {
+                    items: l.items.iter().map(|i| arg(i, write)).collect(),
+                    ..l.clone()
+                }),
+                other => other.clone(),
+            }
+        }
+        let mut out = self.clone();
+        for a in out.args.iter_mut().chain(out.named.iter_mut().map(|(_, a)| a)) {
+            *a = arg(a, write);
+        }
+        out
+    }
+
     /// The text in English, as its key's source says it with its arguments in English too: what the command line says
     /// and a log keeps. A window words a text in its reader's language ([`render`]), never by this; a `Text` has no
     /// `Display`, so that no `{}` says it in English by mistake.
@@ -235,7 +261,7 @@ impl TextArg {
 
     fn write_english(&self, f: &mut dyn fmt::Write) -> fmt::Result {
         match self {
-            TextArg::Plain(s) => f.write_str(s),
+            TextArg::Plain(s) | TextArg::Measured(s) => f.write_str(s),
             TextArg::Text(t) => t.write_english(f),
             TextArg::Number(n) => write!(f, "{n}"),
             TextArg::Size(n) => f.write_str(&render::size_words(render::DEFAULT_LANGUAGE, *n)),

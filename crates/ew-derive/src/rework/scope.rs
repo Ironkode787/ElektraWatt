@@ -14,36 +14,37 @@ use super::ReworkAction;
 /// Work the list does not name, in the order its line says it ([`crate::text::rework_not_listed`]).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum NotListed {
-    /// A device moved on its plate, rail or door, or a terminal on its strip.
-    Placed,
-    /// The size and the place of an enclosure; another part of it is a row of its device.
-    Enclosure,
-    /// Mounting plates, rails, ducts and holes.
-    Panel,
-    /// A setting, an address or a termination switch.
-    Setting,
-    /// A new or removed device without a part: it has no label, and nothing says what to mount.
-    WithoutPart,
+    /// Where an end plate or a partition stands in its strip.
+    StripParts,
+    /// The side a door hinges on.
+    Hinge,
+    /// The earth bond of a rail or a plate.
+    EarthBond,
+    /// A PLC address: no work in the cabinet.
+    PlcAddress,
 }
 
 impl NotListed {
     /// Every exception, in the line's order.
-    pub const ALL: [NotListed; 5] = [
-        NotListed::Placed,
-        NotListed::Enclosure,
-        NotListed::Panel,
-        NotListed::Setting,
-        NotListed::WithoutPart,
+    pub const ALL: [NotListed; 4] = [
+        NotListed::StripParts,
+        NotListed::Hinge,
+        NotListed::EarthBond,
+        NotListed::PlcAddress,
     ];
+
+    /// Whether it is no work in the cabinet; else the drawings show it.
+    pub fn is_no_work(self) -> bool {
+        matches!(self, NotListed::PlcAddress)
+    }
 
     /// The exception in words.
     pub fn words(self) -> Text {
         match self {
-            NotListed::Placed => text!("rework-not-listed-placed"),
-            NotListed::Enclosure => text!("rework-not-listed-enclosure"),
-            NotListed::Panel => text!("rework-not-listed-panel"),
-            NotListed::Setting => text!("rework-not-listed-setting"),
-            NotListed::WithoutPart => text!("rework-not-listed-without-part"),
+            NotListed::StripParts => text!("rework-not-listed-strip-parts"),
+            NotListed::Hinge => text!("rework-not-listed-hinge"),
+            NotListed::EarthBond => text!("rework-not-listed-earth-bond"),
+            NotListed::PlcAddress => text!("rework-not-listed-plc-address"),
         }
     }
 }
@@ -80,11 +81,12 @@ pub fn rework_scope(kind: Kind) -> Option<ReworkScope> {
                 A::MountDevice,
                 A::AddTerminal,
                 A::AddCable,
+                A::CheckSetting,
             ],
-            &[N::Placed, N::Setting, N::WithoutPart],
+            &[N::StripParts],
         ),
         // A port's closure; a bus port's address and termination are settings.
-        Kind::Function => (&[A::ChangeParts], &[N::Setting]),
+        Kind::Function => (&[A::ChangeParts, A::CheckSetting], &[]),
         // A wire, a core, a bridge, a bus cable, a tube.
         Kind::Connection => (
             &[
@@ -102,13 +104,14 @@ pub fn rework_scope(kind: Kind) -> Option<ReworkScope> {
                 A::Add,
                 A::AddBus,
                 A::AddTube,
+                A::CheckSetting,
             ],
-            &[N::Setting],
+            &[],
         ),
         // Which wires it makes of its connections; a tee's part.
         Kind::Junction => (&[A::RemakeEnd, A::MoveEnd], &[]),
         Kind::Conductor => (&[A::ChangeCore, A::Replace], &[]),
-        Kind::Channel => (&[A::Unplug, A::MovePlug, A::PlugIn], &[N::Setting]),
+        Kind::Channel => (&[A::Unplug, A::MovePlug, A::PlugIn], &[N::PlcAddress]),
         Kind::DeviceLink => (&[A::MoveDevice], &[]),
         // The part a device, a wire's end or a tube names, by what it prints.
         Kind::Part => (
@@ -121,8 +124,8 @@ pub fn rework_scope(kind: Kind) -> Option<ReworkScope> {
             ],
             &[],
         ),
-        // A part of the same number from another maker is another part.
-        Kind::Manufacturer => (&[A::ReplaceDevice], &[]),
+        // A maker's name: which maker a part is of is the part's.
+        Kind::Manufacturer => (&[], &[]),
         // The values a wire or a tube takes from elsewhere.
         Kind::Project => (
             &[A::Replace, A::RemakeEnd, A::CheckLength, A::Remark, A::Relabel],
@@ -137,14 +140,42 @@ pub fn rework_scope(kind: Kind) -> Option<ReworkScope> {
         }
         Kind::Page => (&[A::MoveDevice, A::Relabel, A::Remark], &[]),
         // The cabinet's build.
-        Kind::Enclosure => (&[], &[N::Enclosure]),
-        Kind::LayoutSpace | Kind::MountingSurface | Kind::Carrier | Kind::SurfaceFeature => {
-            (&[], &[N::Panel])
-        }
-        Kind::Placement => (&[], &[N::Placed, N::Panel]),
-        // Addresses and settings of the control and its networks.
+        Kind::Enclosure => (
+            &[A::MakeHoles, A::MountDevice, A::RemoveDevice, A::ReplaceDevice],
+            &[],
+        ),
+        Kind::MountingSurface => (
+            &[A::MakeHoles, A::MountDevice, A::RemoveDevice, A::ReplaceDevice],
+            &[N::Hinge, N::EarthBond],
+        ),
+        Kind::Carrier => (
+            &[
+                A::MakeHoles,
+                A::Mount,
+                A::MoveCarrier,
+                A::TakeOut,
+                A::ReplaceCarrier,
+                A::CloseHole,
+            ],
+            &[N::EarthBond],
+        ),
+        Kind::SurfaceFeature => (&[A::MakeHoles, A::CloseHole], &[]),
+        Kind::Placement => (
+            &[
+                A::MakeHoles,
+                A::Slide,
+                A::MoveDevice,
+                A::MountDevice,
+                A::RemoveDevice,
+                A::CloseHole,
+            ],
+            &[],
+        ),
+        // A cabinet's name.
+        Kind::LayoutSpace => (&[], &[]),
+        // Addresses of the control and its networks.
         Kind::PlcConfigProject | Kind::PlcProfile | Kind::LogicalNet | Kind::PhysicalNet => {
-            (&[], &[N::Setting])
+            (&[], &[N::PlcAddress])
         }
         // The drawing and its records: nothing of them is in the cabinet.
         Kind::ExternalRef

@@ -10,7 +10,8 @@
 //! order he works ([`ReworkStep`]): a wire that only moved on a page or took another route, a new number, a change of
 //! source that keeps the value and a renamed potential are no work and give no item. The parts of the devices, what they
 //! sit on, their plugs, the bus cables and the tubes are compared beside the wires ([`part_work`], [`moved`],
-//! [`tube_work`]). A fitter trusts the list, so [`rework_scope`] decides for every kind of record the format has: a row,
+//! [`tube_work`]), and so are what stands where in the cabinet with its holes, rails and ducts ([`cabinet`]) and what is
+//! set on a device ([`settings`]). A fitter trusts the list, so [`rework_scope`] decides for every kind of record the format has: a row,
 //! or a name in the line of what the list does not compare ([`crate::text::rework_not_listed`]).
 //!
 //! **The same wire for the fitter.** A wire of the release that is gone and a new wire are one wire to the fitter when
@@ -21,21 +22,28 @@
 //! Replace that says by how much it is too short ([`ReworkReason::TooShort`]). The matched pairs are the one home of the
 //! same wire in both states: what compares the two states by wire (a twin ferrule's partner) reads them (`Ids`).
 
+mod cabinet;
 mod moved;
 mod scope;
+mod settings;
+mod words;
 
+pub use cabinet::LeftOut;
 pub use moved::{BusCable, BusEnd, Closed, CoreAt, PlugAt, Seat, SeatAt};
 pub use scope::{NotListed, ReworkScope, rework_scope};
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
+use ew_l10n::{List, Text, TextArg};
 use ew_model::EndpointKey;
 use ew_schema::{
-    ColourSpec, Connection, Csa, Device, DeviceState, LengthSource, OrderUnit, PartRef, TubeSpec,
+    Carrier, ColourSpec, Connection, Csa, Device, DeviceState, LengthSource, MountingSurface, OrderUnit,
+    PartRef, SurfaceFeature, TubeSpec,
 };
 use ew_units::Dec3;
 
+use self::cabinet::Cabinet;
 use crate::bom::{DevicePartLines, LineSource};
 use crate::fluid_rows::{TubeEnd, TubeLength, TubeRow, TubeRows};
 use crate::joins::cp_label;
@@ -143,22 +151,37 @@ fn ends_key<W: AsRef<PhysicalWire>>(r: &W) -> [CpRef; 2] {
 /// stand in the order of [`ReworkAction::step`].
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum ReworkAction {
-    /// A device label of the release is gone: the device comes out.
+    /// The metal of a face has no hole where a thing on it needs one.
+    MakeHoles,
+    /// A rail or a duct is new.
+    Mount,
+    /// A kept rail or duct goes to another place, with everything on it.
+    MoveCarrier,
+    /// Devices of one rail keep their order and stand further along it.
+    Slide,
+    /// A kept device goes to another location, to another device or to another place on it, or stands elsewhere in the
+    /// cabinet or turned.
+    MoveDevice,
+    /// A kept terminal goes to another strip or past a neighbour in its own.
+    MoveTerminal,
+    /// A device of the release is gone: it comes out.
     RemoveDevice,
     /// A terminal marker of the release is gone: the terminal comes off its strip.
     RemoveTerminal,
     /// A cable marker of the release is gone: the cable comes out.
     RemoveCable,
+    /// A rail or a duct is gone.
+    TakeOut,
+    /// A kept rail or duct has another length, part or size.
+    ReplaceCarrier,
     /// A kept device has another part of its own: the old one comes out, the new one goes in its place.
     ReplaceDevice,
     /// A kept terminal has another part of its own.
     ReplaceTerminal,
     /// A kept cable has another part of its own.
     ReplaceCable,
-    /// A kept device goes to another location, to another device or to another place on it.
-    MoveDevice,
-    /// A kept terminal goes to another strip.
-    MoveTerminal,
+    /// Nothing stands in a hole of a door or a wall any more.
+    CloseHole,
     /// A kept device has other parts beside its own (an auxiliary block, an end plate, a bridge), got or lost its own,
     /// or a port of it is closed another way.
     ChangeParts,
@@ -189,7 +212,9 @@ pub enum ReworkAction {
     Remark,
     /// A device, terminal, strip or cable label or a plate says another text.
     Relabel,
-    /// A device label is new: the device goes in.
+    /// A value set on a device is another.
+    CheckSetting,
+    /// A device is new: it goes in.
     MountDevice,
     /// A terminal marker is new: the terminal goes on its strip.
     AddTerminal,
@@ -209,16 +234,16 @@ pub enum ReworkAction {
 /// this order, each step under its heading.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum ReworkStep {
-    /// Drill and mount: devices, terminals and cables that go in.
+    /// Drill and mount: the holes, and the rails, ducts, devices, terminals and cables that go in or to another place.
     Mount,
-    /// Pull, take out and exchange: what comes out, what is replaced in its place or goes to another one, the parts beside
-    /// a device's own, and the plugs, wires, bus cables and tubes that are gone.
+    /// Pull, take out and exchange: what comes out, what is replaced in its place, the holes that are closed, the parts
+    /// beside a device's own, and the plugs, wires, bus cables and tubes that are gone.
     Pull,
     /// Move and re-make ends and plugs of what stays, and check the lengths.
     Ends,
     /// Add and replace: wires, bus cables and tubes laid new, and plugs put in.
     Add,
-    /// Mark: markers and labels that say another text.
+    /// Mark and set: markers and labels that say another text, and values set on a device.
     Mark,
 }
 
@@ -231,6 +256,14 @@ impl ReworkStep {
         ReworkStep::Add,
         ReworkStep::Mark,
     ];
+
+    /// Its number in the order of work, from 1.
+    pub fn number(self) -> usize {
+        ReworkStep::ALL
+            .iter()
+            .position(|s| *s == self)
+            .map_or(0, |i| i + 1)
+    }
 }
 
 impl ReworkAction {
@@ -238,7 +271,15 @@ impl ReworkAction {
     pub fn step(self) -> ReworkStep {
         use ReworkAction as A;
         match self {
-            A::MountDevice | A::AddTerminal | A::AddCable => ReworkStep::Mount,
+            A::MakeHoles
+            | A::Mount
+            | A::MoveCarrier
+            | A::Slide
+            | A::MoveDevice
+            | A::MoveTerminal
+            | A::MountDevice
+            | A::AddTerminal
+            | A::AddCable => ReworkStep::Mount,
             A::Pull
             | A::PullBus
             | A::PullTube
@@ -246,15 +287,16 @@ impl ReworkAction {
             | A::RemoveDevice
             | A::RemoveTerminal
             | A::RemoveCable
+            | A::TakeOut
+            | A::ReplaceCarrier
             | A::ReplaceDevice
             | A::ReplaceTerminal
             | A::ReplaceCable
-            | A::MoveDevice
-            | A::MoveTerminal
+            | A::CloseHole
             | A::ChangeParts => ReworkStep::Pull,
             A::ChangeCore | A::MoveEnd | A::MovePlug | A::RemakeEnd | A::CheckLength => ReworkStep::Ends,
             A::Replace | A::ReplaceTube | A::Add | A::AddBus | A::AddTube | A::PlugIn => ReworkStep::Add,
-            A::Remark | A::Relabel => ReworkStep::Mark,
+            A::Remark | A::Relabel | A::CheckSetting => ReworkStep::Mark,
         }
     }
 }
@@ -292,9 +334,10 @@ pub enum ReworkChange {
     End(MovedEnd),
     /// An end on the same CP made another way: the CP, and the end before and after.
     RemakeEnd(String, EndMade, EndMade),
-    /// A marker on the same CP that says another text: the CP, and its lines before and after (none: not marked).
+    /// A marker on the same CP that says another text: the CP, and its texts before and after ([`texts_of`]; none: not
+    /// marked).
     Remark(String, Vec<String>, Vec<String>),
-    /// A label that says another text: its lines before and after.
+    /// A label that says another text: its texts before and after.
     Relabel(Vec<String>, Vec<String>),
     /// The length of a wire, a cable or a tube, before and after.
     Length(WireLength, WireLength),
@@ -328,7 +371,7 @@ pub enum ReworkChange {
     TakeOffBridge(String, Option<String>),
     /// What a tube is (its material, size, colour and part), before and after; one of them alone on the row of a tube
     /// pulled or added; empty for a tube nothing is said of.
-    Tube(Option<String>, Option<String>),
+    Tube(Option<Text>, Option<Text>),
     /// An end of a tube that goes to another port.
     TubeEnd {
         /// The end it leaves.
@@ -340,6 +383,9 @@ pub enum ReworkChange {
     Fitting(Box<TubeEnd>, Option<String>, Option<String>),
     /// The marker at an end of a tube, before and after.
     TubeRemark(Box<TubeEnd>, Vec<String>, Vec<String>),
+    /// Work in the cabinet or on a device's setting, as the action it asks for, in the words of the state each place of it
+    /// belongs to ([`words`]).
+    Layout(ReworkAction, Text),
 }
 
 /// An end as a Re-make end change prints it: its treatment, the size of its wire, the colour and stud of its part, the
@@ -367,9 +413,15 @@ pub enum ReworkSubject {
     /// The label of a device, terminal, strip or cable, by its label set and target (as the release had it for one that
     /// is gone, as it is now for every other).
     Label(LabelSet, LabelTarget),
-    /// A device in both states whose parts or place changed, or that is fitted now and was not, or the other way round;
-    /// the device of a plug.
+    /// A device in both states whose parts, place or setting changed, or that is fitted now and was not, or the other way
+    /// round; one that goes in or comes out without a label; the device of a plug or of a hole, a gland's cable.
     Device(Id<Device>),
+    /// A rail or a duct (as the release had it for one that is gone, as it is now for every other).
+    Carrier(Id<Carrier>),
+    /// A face whose metal is new.
+    Face(Id<MountingSurface>),
+    /// A hole a person added to a face.
+    Hole(Id<SurfaceFeature>),
     /// A bus cable, as the row prints it (as the release had it for one that is gone, as it is now for every other).
     Bus(Box<BusCable>),
     /// A tube, as the row prints it (as the release had it for one that is gone, as it is now for every other).
@@ -513,6 +565,10 @@ pub enum ReworkReason {
     Rerouted,
     /// Its stored way no longer holds, and why.
     WayStale(crate::layout::StaleWhy),
+    /// The device an end of the wire lands on, its strip or the device that carries it stands elsewhere, by its tag.
+    Moved(String),
+    /// A thing goes where this one of the release stands, which comes out in a later step.
+    Waits(Text),
     /// An end of a tube goes to another port, and its typed lengths do not say that it reaches: the fitter checks it.
     TubeReach,
 }
@@ -531,7 +587,8 @@ pub struct ReworkItem {
     /// Why the row is there where nobody changed its wire by name; empty for every other row.
     pub reasons: Vec<ReworkReason>,
     /// Where a device goes in (Mount device: now) or comes out (Remove device: in the release): its places in the
-    /// layout ([`crate::layout::device_places`]); empty for every other row and a device not placed.
+    /// layout ([`crate::layout::device_places`]), which the row says before its changes; empty for every other row and a
+    /// device not placed.
     pub places: Vec<crate::layout::DevicePlace>,
     /// The ends of the wire or tube as the row prints it (0 From, 1 To) whose marker says another text than in the
     /// release: the markers of a kept wire that the labels of the change print. Empty for one pulled or added and for
@@ -579,6 +636,7 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
         now: State::of(now, &after, &numbers_now),
         ids: Ids::of(&pairs),
     };
+    let cabinet = Cabinet::of(base, now);
     let mut items: Vec<ReworkItem> = pairs
         .into_iter()
         .filter_map(|pair| match (pair.before, pair.after) {
@@ -587,22 +645,35 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
             (Some(b), Some(a)) => {
                 let (mut changes, remarked) =
                     changes((base, &numbers_before), b, (now, &numbers_now), a, &states.ids);
-                let mut action = changes.iter().map(action_of).min()?;
-                let mut reasons = reasons(&states, b, a, &changes);
-                // A moved end the wire no longer reaches: a new wire is cut, and the row says by how much.
-                match too_short(b, a, &changes) {
-                    Some(short) => {
-                        action = ReworkAction::Replace;
+                // An end that lands elsewhere, or on a device that stands elsewhere: the wire must be shown to reach.
+                let stretched = stretched(&cabinet, a, &changes);
+                let mut action = changes.iter().map(action_of).min();
+                let mut reasons: Vec<ReworkReason> = (stretched.iter())
+                    .map(|(tag, _)| ReworkReason::Moved(tag.clone()))
+                    .collect();
+                reasons.extend(self::reasons(&states, b, a, &changes));
+                // It no longer does: a new wire is cut, and the row says by how much.
+                let to = (changes.iter())
+                    .find_map(|c| match c {
+                        ReworkChange::End(m) => Some(m.to.clone()),
+                        _ => None,
+                    })
+                    .or_else(|| stretched.first().map(|(_, cp)| end_label(now, a, *cp)));
+                match to.map(|to| too_short(b, a, to)) {
+                    Some(Reach::Short(short)) => {
+                        action = Some(ReworkAction::Replace);
                         reasons.push(short);
                     }
-                    // A moved end whose new length is not known: the fitter checks that the wire reaches.
-                    None if changes.iter().any(|c| matches!(c, ReworkChange::End(..)))
-                        && known_length(a.length).is_none() =>
-                    {
+                    // The new length is not known: the fitter checks it.
+                    Some(Reach::Unknown) => {
+                        if !changes.iter().any(|c| matches!(c, ReworkChange::End(..))) {
+                            action = action.into_iter().chain([ReworkAction::CheckLength]).min();
+                        }
                         reasons.push(ReworkReason::LengthUnknown);
                     }
-                    None => {}
+                    Some(Reach::Reaches) | None => {}
                 }
+                let action = action?;
                 // A replaced wire is cut new: no end of it stays and nothing goes along, both ends are made and
                 // marked anew (as the labels of the change print both its markers).
                 if action == ReworkAction::Replace {
@@ -625,14 +696,24 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
             (None, None) => None,
         })
         .collect();
-    items.extend(label_work(base, now));
-    part_work(base, now, &mut items);
+    items.extend(label_work(&cabinet, base, now));
+    part_work(&cabinet, base, now, &mut items);
     items.extend(moved::plug_work(base, now));
     moved::bus_work(base, now, &mut items);
     items.extend(tube_work(base, now));
+    items.extend(cabinet.work());
+    items.extend(settings::setting_work(base, now));
+    cabinet.wait(&mut items);
     // Stable: within an action the order of `wire_changes`, each state's numbering order, then the labels' order.
     items.sort_by_key(|i| (i.action.step(), i.action));
     items
+}
+
+/// What the list between `base` and `now` says of each cabinet and face the release has no layout of ([`LeftOut`]).
+pub(crate) fn left_out(base: &Q, now: &Q) -> Vec<Text> {
+    (cabinet::left_out(base, now).iter())
+        .map(|l| words::left_out(now, l))
+        .collect()
 }
 
 /// The pairs of `wire_changes` with each wire gone and each new wire that are the same wire for the fitter joined into
@@ -691,18 +772,65 @@ fn same_wire<'a>(base: &Q, now: &Q, pairs: Vec<WirePair<'a>>) -> Vec<WirePair<'a
     out
 }
 
-/// [`ReworkReason::TooShort`] for a kept wire `b` → `a` whose change moves an end and whose cut length is now longer
-/// than it was; `None` where either length is not known (missing, or after "≈" on a way that no longer holds).
-fn too_short(b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -> Option<ReworkReason> {
-    let to = changes.iter().find_map(|c| match c {
-        ReworkChange::End(m) => Some(m.to.clone()),
-        _ => None,
-    })?;
-    let (was, is) = (known_length(b.length)?, known_length(a.length)?);
-    (is > was).then(|| ReworkReason::TooShort {
-        by: ew_units::Nm(is.0 - was.0),
-        to,
-    })
+/// Whether a kept wire an end of which stands elsewhere still reaches ([`too_short`]).
+enum Reach {
+    /// It does, or its old length is not known.
+    Reaches,
+    /// It is too short ([`ReworkReason::TooShort`]).
+    Short(ReworkReason),
+    /// The new way's length is not known.
+    Unknown,
+}
+
+/// Whether the kept wire `b` → `a` still reaches `to`: its cut length now against the wire's. A length is not known when
+/// it is missing, or after "≈" on a way that no longer holds; one a person typed, and did not type again when the device
+/// went elsewhere, says nothing of the new way.
+fn too_short(b: &WireRecord, a: &WireRecord, to: String) -> Reach {
+    let typed = matches!((b.length, a.length), (WireLength::Typed(x), WireLength::Typed(y)) if x == y);
+    let ends = |r: &WireRecord| {
+        let mut ends = r.wire.ends.map(|e| e.cp);
+        ends.sort();
+        ends
+    };
+    match (known_length(b.length), known_length(a.length)) {
+        (_, None) => Reach::Unknown,
+        (_, Some(_)) if typed && ends(b) == ends(a) => Reach::Unknown,
+        (Some(was), Some(is)) if is > was => Reach::Short(ReworkReason::TooShort {
+            by: ew_units::Nm(is.0 - was.0),
+            to,
+        }),
+        _ => Reach::Reaches,
+    }
+}
+
+/// The ends of the kept wire `a` on a device that stands elsewhere, each with what moved and the end's CP: a device that
+/// moved, or that slid or went along with its rail further than the workshop's Reserve per end. None for a wire whose two
+/// ends went the same way together, and none for an end that lands on another CP, which its change says.
+fn stretched(cabinet: &Cabinet<'_>, a: &WireRecord, changes: &[ReworkChange]) -> Vec<(String, CpRef)> {
+    use cabinet::Shift;
+    let now = cabinet.now();
+    let at = |cp: CpRef| cabinet.shifted(now.functions().get(cp.function)?.device?);
+    let shifts = a.wire.ends.map(|e| at(e.cp));
+    if let [Some((_, Shift::By(x0, y0))), Some((_, Shift::By(x1, y1)))] = shifts
+        && crate::layout::meets((x0, y0), (x1, y1))
+    {
+        return Vec::new();
+    }
+    let reserve = i128::from(crate::layout::reserve(now).0);
+    let landed = |label: &str| (changes.iter()).any(|c| matches!(c, ReworkChange::End(m) if m.to == label));
+    let mut out: Vec<(String, CpRef)> = Vec::new();
+    for (e, shift) in a.wire.ends.iter().zip(shifts) {
+        let Some((d, shift)) = shift else { continue };
+        let far = match shift {
+            Shift::Moved => true,
+            Shift::By(x, y) => x * x + y * y > reserve * reserve,
+        };
+        let tag = crate::short_tag(now, d);
+        if far && !landed(&end_label(now, a, e.cp)) && !out.iter().any(|(t, _)| *t == tag) {
+            out.push((tag, e.cp));
+        }
+    }
+    out
 }
 
 /// A wire's cut length where it is known: typed, or of a way that holds; `None` without one or after "≈".
@@ -759,12 +887,13 @@ impl Ids {
 
 /// The labels of devices, terminals, strips and cables between the two states (doc 13 §3.5): one gone (Remove
 /// device, Remove terminal, Remove cable), one new (Mount device, Add terminal, Add cable) or one that says another text
-/// (Re-label), matched by set and target. A device that stands in both states is neither mounted nor removed when it
+/// (Re-label), matched by set and target. A device without a part, an enclosure and a mounting plate have no label: they
+/// go in and come out by their record ([`unlabelled`]). A device that stands in both states is neither mounted nor removed when it
 /// gets or loses the part its label comes with: its parts changed ([`part_work`]). A plate of the door is a text at its
 /// device: one that is new or gone with the device kept is a Re-label too, and one of a device that goes in or comes out
 /// is that device's row. The markers of
 /// wire and tube ends are the wires' and the tubes' (Re-mark, [`tube_work`]).
-fn label_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
+fn label_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkItem> {
     let (before, after) = (base.get::<LabelRows>(()), now.get::<LabelRows>(()));
     let kept = |l: &&LabelRecord| {
         matches!(
@@ -785,20 +914,18 @@ fn label_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
         let mut item = ReworkItem::new(action, ReworkSubject::Label(l.set, l.target.clone()), changes);
         if let LabelTarget::Device(d) = l.target {
             match action {
-                ReworkAction::MountDevice => {
-                    item.places = crate::layout::device_places(now, d);
-                    if let Some(seat) = moved::seat_words(now, d) {
-                        item.changes.push(ReworkChange::Seat(None, Some(seat)));
-                    }
-                }
+                ReworkAction::MountDevice => cabinet.mount(d, &mut item),
                 ReworkAction::RemoveDevice => {
                     item.places = crate::layout::device_places(base, d);
-                    if let Some(seat) = moved::seat_words(base, d) {
+                    if let Some(seat) = moved::seat_words(base, d).filter(|_| item.places.is_empty()) {
                         item.changes.push(ReworkChange::Seat(Some(seat), None));
                     }
                 }
                 _ => {}
             }
+        }
+        if let (ReworkAction::AddTerminal, Some(d)) = (action, l.target.device()) {
+            item.changes.push(ReworkChange::Layout(action, cabinet.after(d)));
         }
         item
     };
@@ -842,7 +969,7 @@ fn label_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
                 out.push(item(action, a, Vec::new()));
             }
             Some(b) if b.lines != a.lines => {
-                let (was, is) = (b.lines.clone(), a.lines.clone());
+                let (was, is) = texts_of((&b.lines, &b.said), (&a.lines, &a.said));
                 let change = if a.set == LabelSet::Plates {
                     ReworkChange::Plate(was, is)
                 } else {
@@ -853,7 +980,56 @@ fn label_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
             Some(_) => {}
         }
     }
+    for d in unlabelled(base, &before)
+        .into_iter()
+        .filter(|d| now.devices().get(*d).is_none())
+    {
+        let mut item = ReworkItem::new(ReworkAction::RemoveDevice, ReworkSubject::Device(d), Vec::new());
+        item.places = crate::layout::device_places(base, d);
+        out.push(item);
+    }
+    for d in unlabelled(now, &after)
+        .into_iter()
+        .filter(|d| base.devices().get(*d).is_none())
+    {
+        let mut item = ReworkItem::new(ReworkAction::MountDevice, ReworkSubject::Device(d), Vec::new());
+        cabinet.mount(d, &mut item);
+        out.push(item);
+    }
     out
+}
+
+/// The devices of a state that a fitter mounts and that have no label among `labels`: one without a part
+/// ([`crate::lacks_part`]), an enclosure and a mounting plate, in the order of their tags.
+fn unlabelled(q: &Q, labels: &[LabelRecord]) -> Vec<Id<Device>> {
+    let labelled: BTreeSet<Id<Device>> = labels.iter().filter_map(|l| l.target.device()).collect();
+    let mut out: Vec<(ew_mltext::NaturalKey, Id<Device>)> = (q.devices().iter())
+        .filter(|(d, x)| {
+            !labelled.contains(d)
+                && x.state != DeviceState::NotFitted
+                && x.aspects.terminal.is_none()
+                && x.aspects.cable.is_none()
+                && (crate::lacks_part(q, *d) || cabinet::is_metal(q, *d))
+        })
+        .map(|(d, _)| (crate::short_tag(q, d), d))
+        .filter(|(tag, _)| !tag.is_empty())
+        .map(|(tag, d)| (ew_mltext::natural_key(&tag), d))
+        .collect();
+    out.sort();
+    out.into_iter().map(|(_, d)| d).collect()
+}
+
+/// The texts of a marker or a label before and after, each whole, from its printed lines and what they say
+/// ([`crate::marking::said`]); the lines where only their breaks differ.
+fn texts_of(
+    (lines_b, said_b): (&[String], &[String]),
+    (lines_a, said_a): (&[String], &[String]),
+) -> (Vec<String>, Vec<String>) {
+    if said_b == said_a {
+        (lines_b.to_vec(), lines_a.to_vec())
+    } else {
+        (said_b.to_vec(), said_a.to_vec())
+    }
 }
 
 /// The action a change asks for.
@@ -884,6 +1060,7 @@ fn action_of(change: &ReworkChange) -> ReworkAction {
         ReworkChange::TubeEnd { .. } => ReworkAction::MoveEnd,
         ReworkChange::Fitting(..) => ReworkAction::RemakeEnd,
         ReworkChange::TubeRemark(..) => ReworkAction::Remark,
+        ReworkChange::Layout(action, _) => *action,
     }
 }
 
@@ -907,22 +1084,30 @@ type PartKey = (String, String);
 
 /// What the part use `part` is called on a row: its number, else (a placeholder, a part without a number) its type
 /// designation; `None` for a part nothing names.
-fn part_key(q: &Q, part: &PartRef) -> Option<PartKey> {
+fn part_name(q: &Q, part: &PartRef) -> Option<String> {
     let copy = crate::printed_part(q, part)?;
     let number = copy.item.part_number.as_str();
-    let name = if number.is_empty() || copy.item.is_placeholder() {
-        copy.item.type_designation.as_ref()?.as_str()
+    Some(if number.is_empty() || copy.item.is_placeholder() {
+        copy.item.type_designation.as_ref()?.as_str().to_owned()
     } else {
-        number
+        number.to_owned()
+    })
+}
+
+/// The part use `part` of the state `q` as the two states are compared by it. The manufacturer goes by the name the
+/// project gives it now (`now`), so that one with another name is the same manufacturer.
+fn part_key(q: &Q, now: &Q, part: &PartRef) -> Option<PartKey> {
+    let maker = &crate::printed_part(q, part)?.item.manufacturer;
+    let named_by = if crate::manufacturer_copy(now, maker).is_some() {
+        now
+    } else {
+        q
     };
-    Some((
-        name.to_owned(),
-        crate::manufacturer_name(q, &copy.item.manufacturer),
-    ))
+    Some((part_name(q, part)?, crate::manufacturer_name(named_by, maker)))
 }
 
 impl Fitted {
-    fn of(q: &Q, device: Id<Device>) -> Fitted {
+    fn of(q: &Q, now: &Q, device: Id<Device>) -> Fitted {
         let mut out = Fitted::default();
         let own = q
             .devices()
@@ -943,7 +1128,9 @@ impl Fitted {
             }
             let mut part = PartRef::new(l.part);
             part.variant = l.variant.clone();
-            let Some(key) = part_key(q, &part) else { continue };
+            let Some(key) = part_key(q, now, &part) else {
+                continue;
+            };
             let by_metre = (q.parts().get(l.part)).is_some_and(|c| c.item.unit == OrderUnit::Metre);
             let is_own = l.is_own() && own.as_ref().is_some_and(|o| *o == part);
             if by_metre && !is_own {
@@ -957,7 +1144,7 @@ impl Fitted {
             }
         }
         for b in q.get::<StripBridges>(device).iter() {
-            let part = b.part.as_ref().and_then(|p| part_key(q, p));
+            let part = b.part.as_ref().and_then(|p| part_key(q, now, p));
             out.bridges.insert(b.terminals.clone(), part);
         }
         out
@@ -965,11 +1152,11 @@ impl Fitted {
 }
 
 /// The parts of the devices that stand in both states (doc 13 §3.5): another part of the device's own (Replace device,
-/// Replace terminal, Replace cable, with what its label says now), another place (Move device, [`moved::moves`]), a part
+/// Replace terminal, Replace cable, with what its label says now), another place (Move device, [`Cabinet::moves`]), a part
 /// of its own it got or lost, other parts beside it or a port closed another way (Change parts), a device now not fitted
 /// (Remove device) or fitted again (Mount device), and a cable whose typed length changed (Check length). Appended to
 /// `items`, from which a replaced device's Re-label goes into its row.
-fn part_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
+fn part_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
     let mut devices: Vec<(ew_mltext::NaturalKey, Id<Device>)> = now
         .devices()
         .ids()
@@ -986,7 +1173,9 @@ fn part_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
             places,
             ..ReworkItem::new(action, ReworkSubject::Device(d), changes)
         };
-        let fitted = |x: &Device| x.state != DeviceState::NotFitted && !x.parts.is_empty();
+        let fitted = |q: &Q, x: &Device| {
+            x.state != DeviceState::NotFitted && (!x.parts.is_empty() || crate::lacks_part(q, d))
+        };
         let [remove, mount, replace] = if is.aspects.terminal.is_some() {
             [A::RemoveTerminal, A::AddTerminal, A::ReplaceTerminal]
         } else if is.aspects.cable.is_some() {
@@ -996,12 +1185,18 @@ fn part_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
         };
         if was.state != is.state {
             let not_fitted = |x: &Device| x.state == DeviceState::NotFitted;
-            if not_fitted(&is) && fitted(&was) {
+            if not_fitted(&is) && fitted(base, &was) {
                 items.push(row(remove, Vec::new(), crate::layout::device_places(base, d)));
                 continue;
             }
-            if not_fitted(&was) && fitted(&is) {
-                items.push(row(mount, Vec::new(), crate::layout::device_places(now, d)));
+            if not_fitted(&was) && fitted(now, &is) {
+                let mut item = row(mount, Vec::new(), Vec::new());
+                match mount {
+                    A::MountDevice => cabinet.mount(d, &mut item),
+                    A::AddTerminal => item.changes.push(ReworkChange::Layout(mount, cabinet.after(d))),
+                    _ => {}
+                }
+                items.push(item);
                 continue;
             }
         }
@@ -1009,7 +1204,7 @@ fn part_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
         if is.state == DeviceState::NotFitted {
             continue;
         }
-        let (mut b, mut a) = (Fitted::of(base, d), Fitted::of(now, d));
+        let (mut b, mut a) = (Fitted::of(base, now, d), Fitted::of(now, now, d));
         let mut changes = Vec::new();
         let mut replaced = false;
         if b.own != a.own && b.pieces != a.pieces {
@@ -1032,7 +1227,7 @@ fn part_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
             };
             changes.push(ReworkChange::Part(name(&b.own), name(&a.own)));
         }
-        changes.extend(moved::moves(base, now, d));
+        changes.extend(cabinet.moves(d));
         changes.extend(moved::closure_changes(base, now, d));
         let keys: BTreeSet<&PartKey> = b.pieces.keys().chain(a.pieces.keys()).collect();
         for k in keys {
@@ -1084,6 +1279,9 @@ fn part_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
         };
         // A replaced device's new text is a change of its row (the first action that applies lists every change).
         if replaced {
+            if cabinet::bears_things(now, d) {
+                changes.push(ReworkChange::Layout(action, text!("rework-goes-over")));
+            }
             items.retain(|i| {
                 let own = i.action == A::Relabel
                     && matches!(&i.subject, ReworkSubject::Label(set, t)
@@ -1104,11 +1302,11 @@ pub fn tube_end_part(q: &Q, end: &TubeEnd) -> Option<String> {
         EndpointKey::Junction(j) => q.junctions().get(j).and_then(|x| x.fitting.clone()),
         EndpointKey::Cp(..) => end.fitting.map(PartRef::new),
     };
-    part.and_then(|p| part_key(q, &p)).map(|k| k.0)
+    part.and_then(|p| part_name(q, &p))
 }
 
 /// What a tube is, as a row names it: "PU 6×4 BU" with its part's number behind it; `None` where nothing is said of it.
-fn tube_kind(q: &Q, t: &TubeRow) -> Option<String> {
+fn tube_kind(q: &Q, t: &TubeRow) -> Option<Text> {
     let p = &t.props;
     let spec = crate::tube_spec_text(
         q,
@@ -1120,12 +1318,13 @@ fn tube_kind(q: &Q, t: &TubeRow) -> Option<String> {
             ..TubeSpec::default()
         },
     );
-    let part = (p.part.as_ref()).and_then(|v| part_key(q, &PartRef::new(v.value)));
-    let words: Vec<String> = std::iter::once(spec)
-        .chain(part.map(|k| k.0))
-        .filter(|s| !s.is_empty())
+    let part = (p.part.as_ref()).and_then(|v| part_name(q, &PartRef::new(v.value)));
+    let words: Vec<TextArg> = (Some(spec).filter(|s| !s.is_empty()).map(TextArg::Measured))
+        .into_iter()
+        .chain(part.map(TextArg::Plain))
         .collect();
-    (!words.is_empty()).then(|| words.join(", "))
+    let between = || Text::bare(", ");
+    (!words.is_empty()).then(|| Text::bare(List::new(words, between(), between())))
 }
 
 /// The tubes between the two states (doc 13 §3.5), matched as the wires are (by ID, else by their two ends): one gone
@@ -1134,11 +1333,11 @@ fn tube_kind(q: &Q, t: &TubeRow) -> Option<String> {
 /// another text (Re-mark). An estimate of a length is no work: nobody cut the tube to it.
 fn tube_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
     let (before, after) = (base.get::<TubeRows>(()), now.get::<TubeRows>(()));
-    let markers = |q: &Q| -> BTreeMap<(Id<Connection>, u8), Vec<String>> {
+    let markers = |q: &Q| -> BTreeMap<(Id<Connection>, u8), (Vec<String>, Vec<String>)> {
         q.get::<LabelRows>(())
             .iter()
             .filter_map(|l| match l.target {
-                LabelTarget::TubeEnd(t, i) => Some(((t, i), l.lines.clone())),
+                LabelTarget::TubeEnd(t, i) => Some(((t, i), (l.lines.clone(), l.said.clone()))),
                 _ => None,
             })
             .collect()
@@ -1196,11 +1395,12 @@ fn tube_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
                 later.push(ReworkChange::Fitting(Box::new(ea.clone()), fit_b, fit_a));
             }
             let index = |i: usize| u8::try_from(i).unwrap_or(0);
-            let marker = |m: &BTreeMap<(Id<Connection>, u8), Vec<String>>, t: &TubeRow, i: usize| {
+            let marker = |m: &BTreeMap<_, (Vec<String>, Vec<String>)>, t: &TubeRow, i: usize| {
                 m.get(&(t.id, index(i))).cloned().unwrap_or_default()
             };
             let (was, is) = (marker(&markers_before, b, at(i)), marker(&markers_now, a, i));
-            if was != is {
+            if was.0 != is.0 {
+                let (was, is) = texts_of((&was.0, &was.1), (&is.0, &is.1));
                 later.push(ReworkChange::TubeRemark(Box::new(ea.clone()), was, is));
                 remarked.push(index(i));
             }
@@ -1312,11 +1512,8 @@ fn changes(
             ));
         }
         if lines(eb) != lines(ea) {
-            out.push(ReworkChange::Remark(
-                end_label(now, a, end_a),
-                lines(eb),
-                lines(ea),
-            ));
+            let (was, is) = texts_of((&lines(eb), &eb.marker_said), (&lines(ea), &ea.marker_said));
+            out.push(ReworkChange::Remark(end_label(now, a, end_a), was, is));
             remarked.push(u8::try_from(ia).unwrap_or(0));
         }
     }

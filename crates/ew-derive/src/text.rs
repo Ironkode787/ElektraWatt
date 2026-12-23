@@ -325,6 +325,11 @@ pub fn mm_tenth(nm: i128) -> String {
     format!("{sign}{}.{}", tenths / 10, tenths % 10)
 }
 
+/// A length as a text's argument, to the tenth ([`mm_tenth_short`]), its decimal sign the reader's ([`TextArg::Measured`]).
+pub(crate) fn mm(nm: i128) -> TextArg {
+    TextArg::Measured(mm_tenth_short(nm))
+}
+
 /// [`mm_tenth`] without a trailing `.0` (`10`, `2.5`): the bracket checks' lengths.
 pub fn mm_tenth_short(nm: i128) -> String {
     let text = mm_tenth(nm);
@@ -575,6 +580,13 @@ impl LengthFrom {
 /// A rework action in words (doc 13 §3.5): "Pull", "Move end".
 pub fn rework_action(action: ReworkAction) -> Text {
     match action {
+        ReworkAction::MakeHoles => text!("rework-make-holes"),
+        ReworkAction::Mount => text!("rework-mount"),
+        ReworkAction::MoveCarrier => text!("rework-move"),
+        ReworkAction::Slide => text!("rework-slide"),
+        ReworkAction::TakeOut => text!("rework-take-out"),
+        ReworkAction::CloseHole => text!("rework-close-hole"),
+        ReworkAction::CheckSetting => text!("rework-check-setting"),
         ReworkAction::RemoveDevice => text!("rework-remove-device"),
         ReworkAction::RemoveTerminal => text!("rework-remove-terminal"),
         ReworkAction::RemoveCable => text!("rework-remove-cable"),
@@ -589,7 +601,7 @@ pub fn rework_action(action: ReworkAction) -> Text {
         ReworkAction::PullBus => text!("rework-pull-bus"),
         ReworkAction::PullTube => text!("rework-pull-tube"),
         ReworkAction::ChangeCore => text!("rework-change-core"),
-        ReworkAction::Replace => text!("rework-replace"),
+        ReworkAction::Replace | ReworkAction::ReplaceCarrier => text!("rework-replace"),
         ReworkAction::ReplaceTube => text!("rework-replace-tube"),
         ReworkAction::MoveEnd => text!("rework-move-end"),
         ReworkAction::MovePlug => text!("rework-move-plug"),
@@ -616,7 +628,6 @@ fn end_made(e: &crate::rework::EndMade) -> TextArg {
         e.colour.as_ref(),
         e.stud.as_deref(),
         e.partner.as_deref(),
-        &|d| d.to_string(),
     )
     .map_or_else(|| "—".into(), TextArg::from)
 }
@@ -634,11 +645,10 @@ pub fn rework_step(step: crate::rework::ReworkStep) -> Text {
 }
 
 /// A step with its number in the order of work, from 1: "2. Pull, take out and exchange".
-fn rework_step_numbered(step: crate::rework::ReworkStep) -> Text {
-    let at = crate::rework::ReworkStep::ALL.iter().position(|s| *s == step);
+pub fn rework_step_numbered(step: crate::rework::ReworkStep) -> Text {
     text!(
         "rework-step-numbered",
-        at.map_or(0, |i| i + 1).to_string(),
+        step.number().to_string(),
         rework_step(step)
     )
 }
@@ -656,18 +666,25 @@ pub fn rework_order() -> Text {
     )
 }
 
-/// What the rework list does not compare, so that a reader who trusts it knows where else to look, and what it leaves
-/// out because it is no work (doc 13 §3.5, "What it does not report"): the line under the list and the export's second.
-pub fn rework_not_listed() -> Text {
-    let between = || text!("rework-changes-between");
-    let all = crate::rework::NotListed::ALL
-        .into_iter()
-        .map(|n| TextArg::from(n.words()))
-        .collect();
-    text!(
-        "rework-not-listed",
+/// What the rework list between `base` and `now` does not compare, so that a reader who trusts it knows where else to
+/// look, and what it leaves out because it is no work (doc 13 §3.5, "What it does not report"): the line under the list
+/// and the export's second. The cabinets and faces the release has no layout of stand first.
+pub fn rework_not_listed(base: &crate::Q, now: &crate::Q) -> Text {
+    let list = |no_work: bool| {
+        let between = || text!("rework-changes-between");
+        let all = crate::rework::NotListed::ALL
+            .into_iter()
+            .filter(|n| n.is_no_work() == no_work)
+            .map(|n| TextArg::from(n.words()))
+            .collect();
         Text::bare(ew_l10n::List::new(all, between(), between()))
-    )
+    };
+    let mut sentences: Vec<TextArg> = (crate::rework::left_out(base, now).into_iter())
+        .map(TextArg::from)
+        .collect();
+    sentences.push(text!("rework-not-listed", list(false), list(true)).into());
+    let space = || Text::bare(" ");
+    Text::bare(ew_l10n::List::new(sentences, space(), space()))
 }
 
 /// A step's heading with the number of rows under it: "2. Pull, take out and exchange (3)".
@@ -694,8 +711,8 @@ pub fn rework_change(change: &ReworkChange) -> Text {
     match change {
         ReworkChange::Size(b, a) => text!(
             "rework-change-size",
-            or_none(b.as_ref().and_then(csa_text)),
-            or_none(a.as_ref().and_then(csa_with_unit))
+            TextArg::Measured(or_none(b.as_ref().and_then(csa_text))),
+            TextArg::Measured(or_none(a.as_ref().and_then(csa_with_unit)))
         ),
         ReworkChange::Colour(b, a) => text!(
             "rework-change-colour",
@@ -785,8 +802,20 @@ pub fn rework_change(change: &ReworkChange) -> Text {
         ReworkChange::BusBetween(ends) => {
             text!("rework-change-bus-between", bus_end(&ends[0]), bus_end(&ends[1]))
         }
-        ReworkChange::Fit(n, part) => text!("rework-change-fit", n.to_string(), part.clone()),
-        ReworkChange::TakeOff(n, part) => text!("rework-change-take-off", n.to_string(), part.clone()),
+        ReworkChange::Fit(n, part) => {
+            text!(
+                "rework-change-fit",
+                TextArg::Measured(n.to_string()),
+                part.clone()
+            )
+        }
+        ReworkChange::TakeOff(n, part) => {
+            text!(
+                "rework-change-take-off",
+                TextArg::Measured(n.to_string()),
+                part.clone()
+            )
+        }
         ReworkChange::FitBridge(joined, None) => text!("rework-change-fit-bridge", joined.clone()),
         ReworkChange::FitBridge(joined, Some(part)) => {
             text!("rework-change-fit-bridge-part", joined.clone(), part.clone())
@@ -798,11 +827,10 @@ pub fn rework_change(change: &ReworkChange) -> Text {
             text!("rework-change-take-off-bridge-part", joined.clone(), part.clone())
         }
         // Alone on the row of a tube pulled or added: what it is.
-        ReworkChange::Tube(Some(kind), None) | ReworkChange::Tube(None, Some(kind)) => {
-            Text::bare(kind.clone())
-        }
+        ReworkChange::Tube(Some(kind), None) | ReworkChange::Tube(None, Some(kind)) => kind.clone(),
         ReworkChange::Tube(b, a) => {
-            text!("rework-change-tube", or_none(b.clone()), or_none(a.clone()))
+            let side = |k: &Option<Text>| k.clone().unwrap_or_else(|| Text::bare(NONE));
+            text!("rework-change-tube", side(b), side(a))
         }
         ReworkChange::TubeEnd { from, to } => text!("rework-change-end", from.arg(), to.arg()),
         ReworkChange::Fitting(at, b, a) => text!(
@@ -814,6 +842,7 @@ pub fn rework_change(change: &ReworkChange) -> Text {
         ReworkChange::TubeRemark(at, b, a) => {
             text!("rework-change-remark", at.arg(), lines(b), lines(a))
         }
+        ReworkChange::Layout(_, words) => words.clone(),
         ReworkChange::Length(b, a) => {
             let value = |l: &WireLength, unit: bool| -> TextArg {
                 match l {
@@ -826,10 +855,10 @@ pub fn rework_change(change: &ReworkChange) -> Text {
                         } else {
                             mm_exact(n)
                         };
-                        match l {
-                            WireLength::Stale { .. } => format!("≈ {n}").into(),
-                            _ => n.into(),
-                        }
+                        TextArg::Measured(match l {
+                            WireLength::Stale { .. } => format!("≈ {n}"),
+                            _ => n,
+                        })
                     }
                 }
             };
@@ -965,11 +994,12 @@ pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason) -> Text {
             if kind.is_empty() {
                 text!("rework-reason-not-in-stock-bare")
             } else {
-                text!("rework-reason-not-in-stock", kind.join(" "))
+                text!("rework-reason-not-in-stock", TextArg::Measured(kind.join(" ")))
             }
         }
         ReworkReason::TooShort { by, to } => {
-            text!("rework-reason-too-short", mm_exact(i128::from(by.0)), to.clone())
+            let by = TextArg::Measured(mm_exact(i128::from(by.0)));
+            text!("rework-reason-too-short", by, to.clone())
         }
         ReworkReason::LengthUnknown => text!("rework-reason-length-unknown"),
         ReworkReason::WayGone => text!("rework-reason-way-gone"),
@@ -977,6 +1007,11 @@ pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason) -> Text {
         ReworkReason::Rerouted => text!("rework-reason-rerouted"),
         ReworkReason::WayStale(why) => text!("rework-reason-way-stale", stale_why(now, *why)),
         ReworkReason::TubeReach => text!("rework-reason-tube-reach"),
+        ReworkReason::Moved(tag) => text!("rework-reason-moved", tag.clone()),
+        ReworkReason::Waits(what) => {
+            let step = crate::ReworkAction::RemoveDevice.step();
+            text!("rework-reason-waits", what.clone(), step.number().to_string())
+        }
     }
 }
 
@@ -1617,6 +1652,24 @@ pub fn surface_word(kind: &SurfaceKind, door: Option<usize>, doors: usize) -> Te
     }
 }
 
+/// A surface inside a sentence with its article: "the mounting plate", "the left door", "door 3".
+pub fn surface_the(kind: &SurfaceKind, door: Option<usize>, doors: usize) -> Text {
+    match kind {
+        SurfaceKind::Plate => text!("surface-the-plate"),
+        SurfaceKind::Door => match (doors, door.unwrap_or(0)) {
+            (0 | 1, _) => text!("surface-the-door"),
+            (2, 0) => text!("surface-the-door-left"),
+            (2, _) => text!("surface-the-door-right"),
+            (_, i) => text!("surface-the-door-n", (i + 1).to_string()),
+        },
+        SurfaceKind::Left => text!("surface-the-left"),
+        SurfaceKind::Right => text!("surface-the-right"),
+        SurfaceKind::Top => text!("surface-the-top"),
+        SurfaceKind::Bottom => text!("surface-the-bottom"),
+        SurfaceKind::Unknown(_) => text!("surface-the-other"),
+    }
+}
+
 /// A surface after its cabinet's tag, as the page's Surface row and a refusal name it: "-UC1 mounting plate",
 /// "-UC1 door", "-UC1 left door", "-UC1 door 3".
 pub fn surface_of(tag: impl Into<TextArg>, kind: &SurfaceKind, door: Option<usize>, doors: usize) -> Text {
@@ -1861,10 +1914,10 @@ pub fn made(m: &crate::layout::Made) -> Text {
     use crate::layout::Made;
     let d = |n: Nm| format!("\u{d8} {}", mm_tenth(i128::from(n.0)));
     match m {
-        Made::Drill { d: n } | Made::Punch { d: n } => Text::bare(TextArg::Plain(d(*n))),
+        Made::Drill { d: n } | Made::Punch { d: n } => Text::bare(TextArg::Measured(d(*n))),
         Made::Tap { drill, screw } => text!(
             "made-tap",
-            mm_tenth(i128::from(drill.0)),
+            TextArg::Measured(mm_tenth(i128::from(drill.0))),
             screw
                 .mm()
                 .map_or_else(|| format!("{screw:?}"), |n| format!("M{n}"))
@@ -1872,7 +1925,7 @@ pub fn made(m: &crate::layout::Made) -> Text {
         Made::Cut { w, h, r } => {
             let side = |n: Nm| mm_tenth_short(i128::from(n.0));
             let sides = format!("{} \u{d7} {}", side(*w), side(*h));
-            Text::bare(TextArg::Plain(match r {
+            Text::bare(TextArg::Measured(match r {
                 Some(r) => format!("{sides}, R {}", side(*r)),
                 None => sides,
             }))
@@ -2006,8 +2059,8 @@ pub fn device_place(q: &crate::Q, place: &crate::layout::DevicePlace) -> Text {
                 }),
                 word,
                 folio,
-                mm_tenth_short(*from),
-                mm_tenth_short(*to),
+                mm(*from),
+                mm(*to),
                 rail_start(*start)
             )
         }
@@ -2022,8 +2075,8 @@ pub fn device_place(q: &crate::Q, place: &crate::layout::DevicePlace) -> Text {
                 "place-on-surface",
                 word,
                 folio,
-                mm_tenth_short(at.0),
-                mm_tenth_short(at.1),
+                mm(at.0),
+                mm(at.1),
                 corner_in_sentence(&corner),
                 place_holes(holes)
             )
@@ -2086,29 +2139,28 @@ pub fn in_languages(text: &Text) -> MlText {
 /// made outside the project, which prints "—". `wire` is the size of the wire it is made on: a ferrule of the size of a
 /// wire given by its gauge names the gauge with its area, as a list's size column prints it ("ferrule 14 AWG (2.08)",
 /// [`gauge_text`]). `colour` and `stud` are the part's (the colour of its collar, said in words, and the stud of a ring
-/// lug), `partner` the partner wire's number (a core's cable and core); `number` writes the size (with its point, or
-/// the decimal sign a list prints in its language).
+/// lug), `partner` the partner wire's number (a core's cable and core). The size takes the reader's decimal sign
+/// ([`TextArg::Measured`]), the partner's number keeps its point.
 pub fn end_treatment(
     t: &EndTreatment,
     wire: Option<&Csa>,
     colour: Option<&ColourSpec>,
     stud: Option<&str>,
     partner: Option<&str>,
-    number: &dyn Fn(Dec3) -> String,
 ) -> Option<Text> {
     let gauge = wire.and_then(|c| csa_gauge(c).zip(c.area_mm2()));
     let sized = |d: Dec3| match &gauge {
-        Some((g, area)) if *area == d => gauge_text(g, d, number),
-        _ => number(d),
+        Some((g, area)) if *area == d => gauge_text(g, d, &|d| d.to_string()),
+        _ => d.to_string(),
     };
     // The size and the collar in words ("2.5, blue collar"): a collar's code beside the wire's colour code reads as a
     // second wire colour.
     let size = |csa: &Option<Dec3>| -> Option<TextArg> {
         let collar = colour.map(|c| colour_words_by(c, &|_| None));
-        match (csa.map(sized), collar) {
+        match (csa.map(|d| TextArg::Measured(sized(d))), collar) {
             (Some(n), Some(c)) => Some(text!("treatment-size-collar", n, c).into()),
             (None, Some(c)) => Some(text!("treatment-collar", c).into()),
-            (Some(n), None) => Some(n.into()),
+            (Some(n), None) => Some(n),
             (None, None) => None,
         }
     };

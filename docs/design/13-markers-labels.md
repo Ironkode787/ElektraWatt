@@ -144,17 +144,19 @@ published import format, when it is at hand ([13](13-manufacturing-outputs.md) �
 record of an export by profile; a file for a wire machine would be its second kind ([13](13-manufacturing-outputs.md) §7.4).
 
 **Labels for changes.** From the Rework list…, Labels for these changes… writes the same files with only the labels
-of the change: **a label belongs to the change when the thing it marks is new or replaced, or its text is new**
+of the change: **a label belongs to the change when the thing it marks is new or replaced, its text is new, or it stays
+behind where a device moved**
 (`LabelWhy`, read from the rework list's rows in one place, `why_of`). So it holds the markers of a wire or tube added
 or replaced (a new one is cut), the labels of a device mounted (its plate in the door with it) or replaced by another part
 (its plate stays), and of a terminal, strip or cable added (a new strip's marker with its terminals': the rework list adds
 each terminal and has no row for the strip itself), and every marker or label whose text changed (a kept wire's or tube's
 end, `ReworkItem::remarked`; a re-labelled device, terminal, strip or cable, a plate). An end only re-made or moved keeps
-its marker: the fitter takes it along. Each file of a change is named so,
+its marker: the fitter takes it along. So does a device that moved with the label on it; where the shop sets a label
+beside each device too (§5.3), a device with a Move device row gets one label, for beside its new place. Each file of a change is named so,
 "SAMPLE-E Wire markers EW-GEN-MRK-1 changed since V1.0.xlsx", so that it is not taken for a file of every label. So that
 a person reads which labels they are before he prints them, each file names its labels by the rows it holds
 (`LabelFile::named`, one line per label: what it is for and what it says, "102.10 at -X1021:3/a · -102S3:13", in
 every language): `ew export labels --since` and `--archive` print them under each file, and Labels… lists them for
 "Changed since" grouped by why they belong to the change ("What goes in new", "What is replaced: laid or
-mounted anew in place of the old", "Their text changed"), as the rework list says why a row is there. A line of that list has no tick: it is a
+mounted anew in place of the old", "Their text changed", "What moved: the label beside it stays behind"), as the rework list says why a row is there. A line of that list has no tick: it is a
 read-out under its file's tick, and a file is the choice the dialog offers.

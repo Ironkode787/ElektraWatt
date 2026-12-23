@@ -204,6 +204,7 @@ impl Language {
         };
         match arg {
             TextArg::Plain(s) => Some(s.clone()),
+            TextArg::Measured(s) => Some(decimal(&self.tag, s)),
             TextArg::Number(n) => Some(n.to_string()),
             TextArg::Size(n) => Some(size_words(&self.tag, *n)),
             TextArg::Count(n) => Some(count_words(*n)),

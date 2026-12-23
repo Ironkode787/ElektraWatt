@@ -919,7 +919,12 @@ mod tests {
         );
         let csv = std::fs::read_to_string(out.join("rework.csv")).unwrap();
         assert!(csv.starts_with("row,Action,No.,From,"), "{csv}");
-        assert_eq!(csv.lines().count(), 1, "{csv}");
+        // Without work it still says what it does not compare.
+        assert!(
+            csv.contains("heading,\"Not on this list, so see the drawings: "),
+            "{csv}"
+        );
+        assert!(!csv.contains("data,"), "{csv}");
         let (code, _, err) = rework(Some("V1.0"), None, true, "rework.xlsx");
         assert_eq!(code, 0, "{err}");
         assert!(std::fs::read(out.join("rework.xlsx")).unwrap().starts_with(b"PK"));

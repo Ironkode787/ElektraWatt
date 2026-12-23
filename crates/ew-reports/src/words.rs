@@ -135,34 +135,39 @@ pub(crate) fn selecting(key: &'static str) -> Text {
 /// quantity in that language ([`ew_derive::text::writes_comma`]: the project's separator in its own language, else the
 /// language's): the words of a row that hold a measured value ("0.75 mm² BK", "from 0 to 48.2 mm").
 pub(crate) fn in_languages_measured(q: &ew_derive::Q, t: &Text) -> MlText {
-    let catalogue = crate::catalogue();
-    MlText::from_langs(catalogue.tags().into_iter().filter_map(|tag| {
-        let lang: LangTag = tag.parse().ok()?;
-        let text = catalogue.text_or_english(t, tag);
-        let text = if ew_derive::text::writes_comma(q, Some(&lang)) {
+    MlText::from_langs(sized(q, t).map(|(lang, text, comma)| {
+        let text = if comma {
             ew_l10n::render::decimal_with_comma(&text)
         } else {
             text
         };
-        Some((lang, text))
+        (lang, text)
     }))
 }
 
-/// The text `make` gives in every language of this crate's text files, each measured value it writes by the function
-/// it is handed written as the list prints a quantity in that language ([`ew_derive::text::writes_comma`] and
-/// [`crate::render::decimal`]): a text whose other numbers keep their point ("twin 2,5, blue collar · 102.8", the partner's wire
-/// number).
-pub(crate) fn in_languages_sized(
-    q: &ew_derive::Q,
-    make: impl Fn(&dyn Fn(ew_units::Dec3) -> String) -> Text,
-) -> MlText {
+/// `t` in every language of this crate's text files, its measured values ([`ew_l10n::TextArg::Measured`]) written as the
+/// list prints a quantity in that language ([`ew_derive::text::writes_comma`]): a text whose other numbers keep their
+/// point ("twin 2,5, blue collar · 102.8", the partner's wire number).
+pub(crate) fn in_languages_sized(q: &ew_derive::Q, t: &Text) -> MlText {
+    MlText::from_langs(sized(q, t).map(|(lang, text, _)| (lang, text)))
+}
+
+/// `t` in each language of this crate's text files, its measured values as the list prints a quantity in that language,
+/// and whether that is with a decimal comma.
+fn sized(q: &ew_derive::Q, t: &Text) -> impl Iterator<Item = (LangTag, String, bool)> {
     let catalogue = crate::catalogue();
-    MlText::from_langs(catalogue.tags().into_iter().filter_map(|tag| {
+    catalogue.tags().into_iter().filter_map(move |tag| {
         let lang: LangTag = tag.parse().ok()?;
         let comma = ew_derive::text::writes_comma(q, Some(&lang));
-        let text = make(&|d| crate::render::decimal(d, comma));
-        Some((lang, catalogue.text_or_english(&text, tag)))
-    }))
+        let text = t.with_measured(&|s| {
+            if comma {
+                ew_l10n::render::decimal_with_comma(s)
+            } else {
+                s.to_owned()
+            }
+        });
+        Some((lang, catalogue.text_or_english(&text, tag), comma))
+    })
 }
 
 /// `t` in every language of this crate's text files, as a row set carries a word of the program.
