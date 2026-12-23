@@ -402,7 +402,7 @@ wins:
 | `Missing` | none of these | — | missing; `site` for a field wire, whose length the site gives |
 
 A typed length wins and stays as typed. Route still lays a typed wire, so that its duct counts it, and its Properties
-say both: "Typed by hand. Route gives it 180 mm: clear the length to take it." No length is estimated before Route:
+say both: "Entered by hand. Route gives it 180 mm: clear the length to take it." No length is estimated before Route:
 a wire of the cabinet has a length when Route has laid it or when one is typed.
 
 **What a person is told.** Properties of a wire explain its length as one text with its numbers: "Routed: 772.5 mm of way,

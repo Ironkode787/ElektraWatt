@@ -73,7 +73,7 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
     end in this cabinet.
 11. To give a wire a length of your own, type it into its Length cell in the Connections table, or into the Length
     row of its Properties, in millimetres or with its unit ("2 m"). Length from then says "typed". Route still lays
-    the wire, so that its duct counts it, and its Properties say "Typed by hand. Route gives it …: clear the length
+    the wire, so that its duct counts it, and its Properties say "Entered by hand. Route gives it …: clear the length
     to take it." Clear the cell to take Route's length. A wire to a device that mounts on no surface of its own (its
     part's mounting is none) has no way to lay: its length is the one you type.
 

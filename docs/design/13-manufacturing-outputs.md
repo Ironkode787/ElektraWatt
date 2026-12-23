@@ -398,7 +398,7 @@ a door way's loop; nothing is estimated. **Rounding happens once**: a length the
 list, the labels, the cut list and the package read the record and never round a wire's length again.
 
 A length is typed in the Length cell of the Connections table or in the wire's Length row (Properties), in mm or with
-its unit ("2 m"); an empty value clears it. Properties says where a length comes from in words: "Typed by hand", "Cut
+its unit ("2 m"); an empty value clears it. Properties says where a length comes from in words: "Entered by hand", "Cut
 with its cable -103W1", "No length: type it here, or the fitter measures the wire" (a text by key with its arguments,
 [04](04-architecture.md) §18). Where a length is asked for or can be computed, EW-MFG-001 (§4.6) says how many wires
 have none; in a project without a panel layout the wire list prints — and no rule reports it.

@@ -428,7 +428,7 @@ fn a_wires_length_row_says_where_its_length_comes_from() {
     assert_eq!(one(length), "800 mm");
     assert_eq!(
         crate::common::chip(&length.provenance),
-        ("overridden", "typed by hand".into())
+        ("overridden", "entered by hand".into())
     );
     assert_eq!(length.actions, [RowAction::Reset]);
     // Typed through `Session::layout_edit`, on the wire's first own connection, as the Connections table writes it.

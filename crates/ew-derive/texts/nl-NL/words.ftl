@@ -57,7 +57,7 @@ valve-spare = Reserve
 # The value of a pressure regulator: the pressure it is set to, as the page and the device list print it.
 fluid-value-set = ingesteld { $p0 } bar
 # What a port takes, by its thread or for a tube, as a sentence about a plug names it.
-port-size-thread = een poort met schroefdraad { $p0 }
+port-size-thread = schroefdraad { $p0 }
 port-size-push-in = een poort met steekaansluiting van { $p0 } mm
 # How a sensor's signal reaches its input, the actuator list's Connected through: plugged into a socket, through
 # terminals (strip and terminals, "-X1041:3,4,5"), or wired without one.
@@ -184,8 +184,8 @@ length-routed-door = Gerouteerd: { $p0 } draadloop, { $p1 } reserve aan elk eind
 length-stale = Verouderd: { $p0 }. Routeren geeft een nieuwe loop
 length-no-way-yet = Nog geen loop: Routeren op pagina { $p0 } geeft er een, of typ de lengte hier
 length-no-way = Geen loop: { $p0 }
-length-typed-routed = Met de hand getypt. Routeren geeft { $p0 }: maak de lengte leeg om die te nemen.
-length-typed-by-hand = met de hand getypt
+length-typed-routed = Met de hand ingevuld. Routeren geeft { $p0 }: maak de lengte leeg om die te nemen.
+length-typed-by-hand = met de hand ingevuld
 length-with-cable = met de kabel { $p0 } op maat geknipt
 length-none = geen lengte: typ die hier, of de bedrader meet de draad
 way-moved = { $p0 } is verplaatst

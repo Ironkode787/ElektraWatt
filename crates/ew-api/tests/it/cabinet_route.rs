@@ -218,7 +218,7 @@ fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
     assert_eq!(s.ways_at("902", &[w]).len(), 1, "the selected wire's way on 902");
     let (text, chip) = wire_row(&s, "101.1", "length").unwrap();
     assert!(
-        text == "400 mm" && chip.starts_with("Typed by hand. Route gives it "),
+        text == "400 mm" && chip.starts_with("Entered by hand. Route gives it "),
         "{text} · {chip}"
     );
 
