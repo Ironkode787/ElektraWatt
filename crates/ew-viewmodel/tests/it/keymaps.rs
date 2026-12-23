@@ -265,7 +265,14 @@ fn the_editor_records_refuses_shadows_resets_and_round_trips() {
         json!({"path": file.to_string_lossy()}),
     );
     // The toast names the file, and says when one of that name was replaced.
-    let said = |shell: &ShellModel| shell.notifications().newest_visible().cloned().expect("a toast").text;
+    let said = |shell: &ShellModel| {
+        shell
+            .notifications()
+            .newest_visible()
+            .cloned()
+            .expect("a toast")
+            .text
+    };
     assert_eq!(said(&shell), "Wrote the keymap to exported.toml.");
     done(
         &mut shell,

@@ -155,13 +155,21 @@ fn another_page_that_draws_the_terminal_looks_as_before() {
     let (mut s, terminal) = wired_wrong();
     let folio = "103";
     let page = s.page_tables(folio).expect("folio 105").page.to_string();
-    let symbol = s.starter_symbol_copy("ew.iec.terminal@qet10").expect("the terminal");
+    let symbol = s
+        .starter_symbol_copy("ew.iec.terminal@qet10")
+        .expect("the terminal");
     let strip = s.resolve_reference("tag:-X1031").expect("strip -X1031");
     let row = |k: i64| (k * 7_937_500 + 1) / 3;
     let before = s.page_tables(folio).expect("folio 105").cps;
     for (k, target) in [
-        (30, json!({"existing_function": {"function": terminal.to_string()}})),
-        (36, json!({"new_terminal": {"strip": strip.to_string(), "designation": "72"}})),
+        (
+            30,
+            json!({"existing_function": {"function": terminal.to_string()}}),
+        ),
+        (
+            36,
+            json!({"new_terminal": {"strip": strip.to_string(), "designation": "72"}}),
+        ),
     ] {
         run(
             &mut s,

@@ -894,10 +894,16 @@ fn the_update_plan_names_each_pin_change_once_by_its_name() {
 fn the_update_plan_says_which_pins_are_joined() {
     let (project, records, mut lib) = common::sample_records();
     let is_supply = |d: &&LibDocument| match d {
-        LibDocument::Fndef(c) => !c.item.internal.is_empty() && c.item.category.0.as_str() == "PowerSupplyAcDc",
+        LibDocument::Fndef(c) => {
+            !c.item.internal.is_empty() && c.item.category.0.as_str() == "PowerSupplyAcDc"
+        }
         _ => false,
     };
-    let newest = lib.iter().find(is_supply).expect("the supply's definition").clone();
+    let newest = lib
+        .iter()
+        .find(is_supply)
+        .expect("the supply's definition")
+        .clone();
     let without = |doc: &LibDocument, version: &str| {
         let mut v = serde_json::to_value(doc).expect("JSON");
         v.as_object_mut().expect("an object").remove("internal");

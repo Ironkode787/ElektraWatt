@@ -810,7 +810,10 @@ fn connect_without_a_way_says_so() {
     let toast = far_coil(&mut s);
     let run = json!({"entry": toast.serial, "action": "connect"});
     done(&mut s, "notifications.run", run);
-    assert_eq!(new_ends(&before, &s), [["-103K1:A1".to_owned(), "-103S1:14".to_owned()]]);
+    assert_eq!(
+        new_ends(&before, &s),
+        [["-103K1:A1".to_owned(), "-103S1:14".to_owned()]]
+    );
     assert_eq!(routed(&before, &s), [false]);
     let said = s.toast().cloned().expect("a toast");
     assert_eq!(

@@ -840,7 +840,10 @@ fn the_package_dialog_shows_a_finding_whole() {
 fn the_package_dialogs_file_keeps_its_name() {
     let tmp = Tmp::new();
     let mut h = support::on_sample_sized(&tmp, "p.ew", Some("101"), support::MAIN);
-    let path = tmp.0.join("a folder of a very long name ".repeat(6).trim()).join("V1.0.zip");
+    let path = tmp
+        .0
+        .join("a folder of a very long name ".repeat(6).trim())
+        .join("V1.0.zip");
     for (action, params) in [
         ("package.export", json!({})),
         ("package.file", json!({"path": path.to_string_lossy()})),

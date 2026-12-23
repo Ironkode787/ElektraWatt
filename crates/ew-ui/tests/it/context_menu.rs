@@ -405,7 +405,10 @@ fn the_keyboards_menu_is_the_right_clicks() {
     let symbol = rows.reps.iter().find(|r| r.id == pin.rep).expect("its symbol");
     let empty = |p: &(i64, i64)| pick(&page.entities, Some(*p), 10_000_000.0).is_none();
     let paper = (1..30)
-        .map(|k| page.snapper.page_to_sheet((symbol.body[0] + k * 10_000_000, symbol.body[3] + 20_000_000)))
+        .map(|k| {
+            page.snapper
+                .page_to_sheet((symbol.body[0] + k * 10_000_000, symbol.body[3] + 20_000_000))
+        })
         .find(empty)
         .map(|p| screen(&h, p))
         .expect("empty paper");
@@ -433,7 +436,6 @@ fn the_keyboards_menu_is_the_right_clicks() {
     }
     h.state_mut().shell_mut().shutdown();
 }
-
 
 /// What the open menu offers is asked of the point it was opened at: the pointer lies over the menu by then. A right
 /// click on a pole's tag offers Hide text, which hides it; one on the pole's body the pole's entries without it; one on

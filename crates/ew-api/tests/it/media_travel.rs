@@ -190,7 +190,10 @@ fn a_renamed_medium_is_not_taken_for_the_one_it_was() {
         assert_eq!(media_after(air.clone(), older.clone()), 1, "{older}");
     }
     // No language in common: nothing says that they are one.
-    assert_eq!(media_after(json!({"nl-NL": "Perslucht"}), json!({"en-GB": "Compressed air"})), 2);
+    assert_eq!(
+        media_after(json!({"nl-NL": "Perslucht"}), json!({"en-GB": "Compressed air"})),
+        2
+    );
 }
 
 /// A cut and its paste move the supply: it keeps its one definition, never two at its port (FI-04).
