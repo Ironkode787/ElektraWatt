@@ -2,4 +2,4 @@
 {"$k":"plc_config_project","id":"a3f57b1b-6c68-55a7-9d33-85fb58afe289","name":"PLC1","profile":"siemens-tia-intl@2027.1","cpu":"019b76da-a939-7000-8000-000000000139"}
 {"$k":"logical_net","id":"019b76da-a97f-7000-8000-00000000017f","bus":"profibus_dp","name":"PROFIBUS DP","master":{"cp":["019b76da-a978-7000-8000-000000000178",0]}}
 {"$k":"physical_net","id":"019b76da-a97e-7000-8000-00000000017e","name":"PROFIBUS DP","medium":"copper"}
-{"$k":"medium","id":"019b76da-aa10-7000-8000-000000000210","name":"Compressed air","p_nom":"6"}
+{"$k":"medium","id":"019b76da-aa10-7000-8000-000000000210","name":{"en-GB":"Compressed air","nl-NL":"Perslucht"},"p_nom":"6"}
