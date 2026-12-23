@@ -121,8 +121,8 @@ impl ReportKindDef for TubeList {
 
 /// The ports the tube list has no tube for, one sentence each (doc 11 §8.4 rule 22): per plug part the ports it closes
 /// ("Closed with plug EW-GEN-STP-2: -201K1-Q3:2, -201K1-Q3:4."), then the ports closed with a plug without a part; the
-/// same of the silencers; then the devices screwed into a port and those pushed into one (§2.8 rule 9). A sentence with nothing to name is left out. The
-/// window's Tube table shows them under its rows.
+/// same of the silencers; then the devices screwed into a port and those pushed into one (§2.8 rule 9). A sentence with
+/// nothing to name is left out. The window's Tube table shows them under its rows.
 pub fn tube_notes(q: &Q) -> Vec<Text> {
     use ew_schema::ClosureKind;
     // By what closes them: plugs before silencers, a part in natural order before none.

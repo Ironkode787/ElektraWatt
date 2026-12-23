@@ -55,19 +55,26 @@ function answers the question for every reader, and a part that does not say it 
 5. **A joint.** A line is a joint, and no tube, when exactly one of its two ends goes in, its other end is a port of
    another device, and it has no tube of its own: no tube value set on it, no length typed, no number of one's own.
    Behind an interruption point and at a tee there is no port, and the line is a tube. Sizes do not decide: a G1/8
-   stud in a G1/4 port is a joint with a finding (rule 22), not a tube.
+   stud in a G1/4 port is a joint with a finding (rule 22), not a tube. **A fitting set on the line keeps it a tube
+   where the part says its connection**, whether the fitting goes on or not: what a person or Propose fittings… set is
+   counted and named (rule 22), never dropped. Where the part says nothing, the fitting beside a silencer read by rule 2
+   decides nothing, as before.
 6. **It is asked per end**, so a flow control has a joint at one port and a tube at the other.
 7. **Two ends that both go in** fit nowhere: the line stays a tube, and rule 22 says so.
 8. **What a joint is not in.** It has no row in the tube list, the cut list and the tube labels, no number on the
    page, no length to be missing (EW-FL-016), no specification to lack (EW-FL-007), no open end for **Propose
-   fittings…**, and no volume in the air consumption. A fitting set on such a line earlier is not counted. All of
+   fittings…**, and no volume in the air consumption. All of
    these read `TubeRows`, so the one rule corrects them together. The air passes through it as through any line: nets,
    media, the valve's `drives` and the closed ports do not change.
+   **A device that stands in a port asks for no place in the cabinet**: not in Unplaced devices and not by EW-LAY-001,
+   whatever its part says of mounting ([12](12-placement-pages.md) §2.7). One that a person placed keeps its place.
 9. **What a joint is in.** The note under the tube list names it ([11](11-printed.md) §8.4 rule 22): "Screwed into the
    port, no tube: -201R1 in -201M1:A, …". The assembly list's Position cell reads "in port -201M1:A" for a device with
    a joint, before it looks for a tube: a flow control also has a tube, and it is held by the port. The order becomes
    its parent, the port it stands in, the far end of its tube. The actuator list's column Tubes gives a port with a
-   joint the tube behind the device that stands in it: "A 201.12 6×4", the tube the fitter brings to that port.
+   joint the tube behind the device that stands in it: "A 201.12 6×4", the tube the fitter brings to that port. The rework
+   list says where such a device goes, or where it stood, in the assembly list's words: "in port -201M1:A" / "in poort
+   -201M1:A" ([13](13-rework-cabinet.md) §3.5.3).
 10. **Properties** of the line are headed "Screwed in" / "Ingeschroefd" with "-201R1 port 2 in port A of -201M1" /
     "-201R1 poort 2 in poort A van -201M1" (the port of the device that goes in is named where it has more than one);
     of a stem, "Pushed in" / "Ingestoken", and the note then reads "Pushed into the port, no tube: …" / "In de poort
@@ -82,19 +89,21 @@ function answers the question for every reader, and a part that does not say it 
 12. **From a joint to a tube**: type a tube part, a size, a length or a number on it, as today.
 13. **From a tube to a joint: Screw it in** ("Inschroeven"), in the line's menu, beside its head in Properties and as
     the fix of rule 22. It clears the tube's part and sizes, its length, its own number and its fittings, in one
-    undo step. It is shown on a tube with one end that goes in; from a script on another line it is refused: "Neither
+    undo step, and its message names the fittings it took off: "Fitting taken off, as none goes there now: EW-GEN-FIT-6 at
+    -201R1:2." / "Koppeling weggehaald, omdat er daar geen meer op komt: …". It is shown on a tube with one end that goes in; from a script on another line it is refused: "Neither
     end of tube 201.12 screws into a port: say External thread for that port of the part in Parts." / "Geen van beide
     einden van slang 201.12 gaat in een poort: kies in Artikelen Buitendraad voor die poort van het artikel."; with
     two such ends in the words of rule 22; on a tube through an interruption point "Tube 201.12 runs over two pages:
     draw both devices on one page to screw one into the other." / "Slang 201.12 loopt over twee pagina's: teken
     beide apparaten op één pagina om het ene in het andere te schroeven."
 14. **Changing the part changes every use.** Saying External thread on a part used eight times makes eight joints, in
-    the same undo step as the part's change. A line with a tube of its own stays a tube and rule 22 names it. Another
-    part chosen for a device does the same.
+    the same undo step as the part's change. A line with a tube of its own, or with a fitting, stays a tube and rule 22
+    names it. Another part chosen for a device does the same.
 15. **Turn it round** ("Omdraaien"), in the menu of a drawn device with two ports, for the device picked in a list too
     (where one symbol draws its ports), and as a fix of rule 22: the symbol
     turns half round on the middle between its ports and the line at each port goes over to the other, so no line
-    moves; what is set on a tube stays on it. A flow control drawn with port 1 at the cylinder, as the program itself
+    moves; what is set on a tube stays on it, but a fitting that does not go on the end it now has is taken off and
+    named as in rule 13. A flow control drawn with port 1 at the cylinder, as the program itself
     draws one whose part says nothing, is so put right once its part says that port 2 goes in. A device whose two
     ports do not lie opposite one another is refused: "The ports of -201R1 do not lie opposite each other: turn it by
     hand and draw its lines again." / "De poorten van -201R1 liggen niet tegenover elkaar: draai het met de hand en
@@ -111,17 +120,23 @@ function answers the question for every reader, and a part that does not say it 
 
 17. **The end that goes in faces the port it goes into**: a flow control's the actuator, an exhaust throttle's the
     valve's exhaust port. A part with no such end, or with two, stands as today, port 1 up.
-18. **The stretch at a joint has no number to make room for**: it is as long as the names of its two ports and its
-    turn ask. With the shipped parts the column is three grid steps lower.
-19. **The joint takes no tube part.** The Details say what is made: "-203R1 and -203R2 (OWN-FCV-7), screwed into its
-    ports, … and 2 tubes" / "-203R1 en -203R2 (OWN-FCV-7), in zijn poorten geschroefd, … en 2 slangen"; the toast:
-    "Added -203M1, driven by -203K1-Q1, with 2 flow controls screwed into its ports, 2 sensors and 2 tubes." /
-    "-203M1 toegevoegd, aangestuurd door -203K1-Q1, met 2 eenrichtingssmoorventielen in zijn poorten geschroefd, 2
-    sensoren en 2 slangen."; for throttles "screwed into the valve" / "in het ventiel geschroefd". The command draws
+18. **The stretch at a joint has no number to make room for**: it is as long as the name of the port that goes
+    in asks, whichever port that is, and a quarter step more, so that the page prints the name at its port and not on
+    the symbol. The column is lower by the room of a tube's number.
+19. **The joint takes no tube part.** The Details say what is made, how it is held in the brackets behind it, so that
+    it is read with nothing else of the list: "-203R1 and -203R2 (OWN-FCV-7, screwed into the ports of -203M1), … and 2
+    tubes" / "-203R1 en -203R2 (OWN-FCV-7, in de poorten van -203M1 geschroefd), … en 2 slangen"; the toast: "Added
+    -203M1, driven by -203K1-Q1, with 2 flow controls (screwed into its ports), 2 sensors and 2 tubes." / "-203M1
+    toegevoegd, aangestuurd door -203K1-Q1, met 2 eenrichtingssmoorventielen (in de poorten geschroefd), 2 sensoren en 2
+    slangen."; for throttles "(screwed into the valve)" / "(in het ventiel geschroefd)". The command draws
     the tubes before the joints, so that the tubes' numbers follow one another.
-20. **Sizes that differ are said before Apply**, in the Details and as a warning, not a refusal, since the part may be
+20. **What does not fit is said before Apply**, in the Details and as a warning, not a refusal, since the part may be
     corrected afterwards: "The G1/8 thread of OWN-FCV-7 does not fit port A of EW-GEN-CYL-4 (G1/4)." / "De schroefdraad
-    G1/8 van OWN-FCV-7 past niet in poort A van EW-GEN-CYL-4 (G1/4)."
+    G1/8 van OWN-FCV-7 past niet in poort A van EW-GEN-CYL-4 (G1/4)." Two kinds that do not go together: "OWN-FCV-8 has a
+    stem for a push-in port and port A of EW-GEN-CYL-1 has an internal thread: it does not go in." / "OWN-FCV-8 heeft een
+    steeknippel en poort A van EW-GEN-CYL-1 heeft een binnendraad: dat past niet in elkaar." A part that the card's list
+    does not offer is refused (`fluid.drive_set`): "Choose a part that this list of the card offers" / "Kies een artikel
+    dat deze lijst van de kaart aanbiedt".
 
 **A fitting.**
 
@@ -132,10 +147,13 @@ function answers the question for every reader, and a part that does not say it 
       into a push-in port, its diameter in `fitting.stem_od`;
     - `fitting.further_tubes`, a list of tube sizes: one for a union or an elbow union, two for a T.
 
+    **Which fitting goes on which end is one match** (`joint_misfit`): one of the two goes in and the other is its
+    counterpart, of one size. The checks, the proposal and rule 22 read it, and so do the ends of a joint.
+
     A fitting with a further tube has no thread to lack. **Propose fittings…** offers at an open end a fitting whose
     side is the counterpart of the port's and which has no further tube: an external one at an internal thread, an
     internal one at an end that goes in and has a tube. At a **tee** it offers the parts with two further tubes whose
-    sizes are those of the three tubes (a T of 6, 6 and 8 mm at such a tee alone; a tube there without a size is
+    sizes are those of the three tubes and that have no thread (a T of 6, 6 and 8 mm at such a tee alone; a tube there without a size is
     named under Not proposed), sets the one chosen as the tee's part (`Junction.fitting`, which the parts
     list counts already), and the tee's Properties show it in a row **Fitting** ("Koppeling"). A union between two
     tubes is drawn, where a person wants it drawn, as a device with two push-in ports, as EW-GEN-BHF-6 is.
@@ -144,7 +162,7 @@ function answers the question for every reader, and a part that does not say it 
 reading of rule 2 alone, so that a project whose parts say nothing gets no new warning.
 
 22. **EW-FL-031 "An end that does not go together with what it meets"** ("Een einde past niet bij wat ertegenover
-    zit"), conflict, `o r`, warning, one finding per line or port. Which tube end goes in and wants a fitting is
+    zit"), conflict, `o r`, warning, one finding per line or port, and one for each fitting that does not go on. Which tube end goes in and wants a fitting is
     `tube_ends`' answer alone, which Propose fittings… reads too:
 
     | Form | When | en-GB | nl-NL |
@@ -154,11 +172,15 @@ reading of rule 2 alone, so that a project whose parts say nothing gets no new w
     | kind | a stud at a push-in port, or a stem at a threaded one | Port 2 of -201R1 has an external thread and port 4 of -201K1-Q3 is a push-in for a tube: it does not screw in. | Poort 2 van -201R1 heeft een buitendraad en poort 4 van -201K1-Q3 is een insteek voor een slang: hij is er niet in te schroeven. |
     | the wrong way round | a flow control's end that goes in is at a valve's working port, and its other port has a tube to an actuator | -201R1 is screwed into port 4 of -201K1-Q3, away from the cylinder: Turn it round to screw it into port A of -201M1. | -201R1 is in poort 4 van -201K1-Q3 geschroefd, weg van de cilinder: kies Omdraaien om het in poort A van -201M1 te schroeven. |
     | the wrong way round, with a tube | the same, the line at the valve being a tube with values of its own, as the program draws one from a push-in port | Port 2 of -201R1 screws into a port and stands at port 4 of -201K1-Q3, away from the cylinder: Turn it round to screw it into port A of -201M1. | Poort 2 van -201R1 gaat in een poort en zit aan poort 4 van -201K1-Q3, weg van de cilinder: kies Omdraaien om het in poort A van -201M1 te schroeven. |
-    | on a tube | an end that goes in is at the end of a tube, with no fitting at that end | Port 2 of -201R1 screws into a port and tube 201.12 is drawn at it: Screw it in, or give that end a fitting. | Poort 2 van -201R1 gaat in een poort en slang 201.12 is erop getekend: kies Inschroeven of geef dat einde een koppeling. |
+    | on a tube | an end that goes in is at the end of a tube, with no fitting at that end that goes on it | Port 2 of -201R1 screws into a port and tube 201.12 is drawn at it: Screw it in, or give that end a fitting. | Poort 2 van -201R1 gaat in een poort en slang 201.12 is erop getekend: kies Inschroeven of geef dat einde een koppeling. |
+    | a fitting | a fitting set at an end of another kind than it goes on; the second sentence by what the port is | Fitting EW-GEN-FIT-6 does not go on port 2 of -201R1: the fitting has an external thread and the port has an external thread. Take it off; Propose fittings… then offers one with an internal thread. | Koppeling EW-GEN-FIT-6 past niet op poort 2 van -201R1: de koppeling heeft een buitendraad en de poort heeft een buitendraad. Haal de koppeling weg; Koppelingen voorstellen… biedt er dan een met een binnendraad aan. |
     | in the air | an end that goes in has no line and no closure | Port 2 of -201R1 screws into a port and is connected to nothing. | Poort 2 van -201R1 gaat in een poort en is nergens op aangesloten. |
 
     One line gets one form, "the wrong way round" before "kind", "size" and "on a tube". **Turn it round** (rule 15) is
-    the fix of that form, **Screw it in** of "on a tube" where rule 13 allows it. A joint whose one size is not given
+    the fix of that form, **Screw it in** of "on a tube" where rule 13 allows it, **Take the fitting off** ("Koppeling
+    weghalen") of "a fitting". "Two studs" says what Properties says of such a line (`both_go_in`). A fitting that does not
+    go on never silences the finding of its line. "A fitting" speaks at a push-in port and a barb read by rule 2 too,
+    since no fitting goes on either; its size is EW-FL-006's. A joint whose one size is not given
     says nothing: Ready for in Parts names the size that lacks. The forms on a tube and in the air are silent for a
     silencer or a plug read by rule 2, which today's EW-FL-001 and the note cover.
 23. **EW-FL-032 "Flow control drawn in the line, its part does not say how it connects"** ("Smoorventiel in de leiding
@@ -171,8 +193,9 @@ reading of rule 2 alone, so that a project whose parts say nothing gets no new w
     slang en een koppeling aan beide poorten. Gaat het in de cilinder, kies dan in Artikelen Buitendraad voor die
     poort; zo niet, Binnendraad." Either answer ends it. Its fix opens the part at its Ports. Without this rule an
     older project's lists would stay wrong in silence.
-24. **The other rules.** EW-FL-031 and -032 are this section's numbers. EW-FL-006 compares a tube with a push-in port and with a fitting as today and never reads a
-    joint. A check of a threaded tube end without a fitting speaks at an internal thread only: at an end that goes in
+24. **The other rules.** EW-FL-031 and -032 are this section's numbers. EW-FL-006 compares a tube with a push-in port, and
+    a fitting with its tube and with its port: thread with thread, and the diameter of a stem with the push-in that
+    holds it. It never reads a joint. A check of a threaded tube end without a fitting speaks at an internal thread only: at an end that goes in
     the form "on a tube" says what is wrong. A check that a line may not join two fittings does not change.
 
 **In Parts** ([07](07-pneumatic-parts.md) §5.14.1).
@@ -180,20 +203,21 @@ reading of rule 2 alone, so that a project whose parts say nothing gets no new w
 25. **The column Connection** ("Aansluiting") stands after Port (and its position on a valve terminal) in the table Ports, for every kind with drawn ports, a
     list of the words of rule 1. Where the part says nothing the cell shows rule 2's reading in grey, as Mode of
     operation shows its own; choosing it, even the same word, writes it. The column's help names the words of data
-    sheets: "Internal thread is also called female, external thread male. Push-in is a QS or quick connector." /
-    "Binnendraad heet ook female of inwendig, buitendraad male of uitwendig. Insteek heet ook QS of snelkoppeling."
+    sheets: "Internal thread is also called female, external thread male. Push-in is also called push-to-connect." /
+    "Binnendraad heet ook female of inwendig, buitendraad male of uitwendig. Insteek heet ook push-in."
 26. **Under the table** one line says what a part with an end that goes in does: "Port 2 screws into another part's
     port itself: no tube and no fitting is listed for it." / "Poort 2 gaat zelf in de poort van een ander onderdeel:
     er komt geen slang en geen koppeling voor in de lijsten."
-27. **What lacks.** Ready for asks the size the word needs: "Port 2 has an external thread and no Port thread." /
-    "Poort 2 heeft een buitendraad en geen Poortschroefdraad." No size is refused, and a size typed first with no
+27. **What lacks.** Ready for asks the size the word needs: "Port 2 has an external thread and its Port thread is
+    empty." / "Poort 2 heeft een buitendraad en zijn Poortschroefdraad is leeg." No size is refused, and a size typed first with no
     word stays read by rule 2.
 28. **A fitting's card** gains **Thread is** ("De schroefdraad is": External thread, Internal
     thread or None, a stem; "Buitendraad", "Binnendraad", "Geen, een steeknippel") and **And for tubes of (mm)** ("En voor slangen van (mm)"), a list of sizes
     with a space, or a comma and a space, between two; empty for a fitting with one tube. A size that is no length
     above zero is refused in the cell, and so is "6,8", which is one size or two: the text says to put a space between
     sizes and a point in one. With a stem the card asks for its diameter, **Stem of** ("Steeknippel van"). With a
-    further size filled in, or a stem, Fitting thread is no longer asked for.
+    further size filled in, or a stem, Fitting thread is no longer asked for, and with a stem it is shown only while it
+    still holds a value. A stem without its diameter lacks it under Ready for.
 
 #### What a person sees
 
@@ -205,7 +229,7 @@ flow control: "Port 1: push-in connector for tube 6 mm. Port 2: external thread 
    into another part's port. Save.
 2. **Drive a cylinder…** on position 1, his flow control, Both sensors, "Clamp 1". The ghost shows the flow controls
    with port 2 up, close under the cylinder, joined to A and B by a thick line. Details: "… -203R1 and -203R2
-   (OWN-FCV-7), screwed into its ports, … and 2 tubes".
+   (OWN-FCV-7, screwed into the ports of -203M1), … and 2 tubes".
 3. The tube list has 203.1 and 203.2, from the valve to port 1 of each, and ends with "Screwed into the port, no tube:
    -203R1 in -203M1:A, -203R2 in -203M1:B." Propose fittings asks nothing at the cylinder. The assembly list says
    "in port -203M1:A".
@@ -217,7 +241,9 @@ part from the finding and chooses External thread at port 2. The program had dra
 the cylinder, so now port 2 is said to be screwed into the valve, and EW-FL-031 names each: "… away from the cylinder:
 Turn it round …". He applies the fix to all of them. The thin lines at the cylinders become thick, their numbers go,
 and the tube list, the parts list and the air consumption are right. At one cylinder he had typed 0.3 m on the tube:
-that line stays a tube, EW-FL-031 names it, and **Screw it in** mends it.
+that line stays a tube, EW-FL-031 names it, and **Screw it in** mends it. Had he applied Propose fittings… before,
+each flow control would carry fittings that no longer go on: they stay in the parts list, EW-FL-031 names each, and
+**Take the fitting off**, Turn it round or Screw it in takes it away.
 
 #### Two ways, and the choice
 
@@ -283,8 +309,9 @@ Both are built for 0.5.0, the first whole before the second. Everything a list c
 **What a test proves.** One project with a flow control whose port 2 is an external thread at a cylinder: two tube
 rows, no open end at the cylinder, the parts list without fittings there, the air volume of two tubes; the same part
 without the word: four rows, as before. A gauge of one's own with an external thread is a joint: no category is
-asked. Each form of EW-FL-031 fires, and none fires on a project whose parts say nothing. Screw it in and
-Undo. Turn it round keeps each line's place and its tube's values. The
+asked. Each form of EW-FL-031 fires, and none fires on a project whose parts say nothing. The same with
+fittings proposed before the part says what it is: nothing leaves a list in silence, and each command that turns the end
+takes its fitting off in its own undo step. Screw it in and Undo. Turn it round keeps each line's place and its tube's values. The
 column of a part with port 2, with port 1 and with neither as the end that goes in, on both grids. The sample's
 silencers keep their typed tubes. In the second part: a union lacks nothing, and a T is proposed at a tee.
 

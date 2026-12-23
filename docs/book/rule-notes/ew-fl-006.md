@@ -2,7 +2,8 @@
 
 A tube whose pressure rating is below the highest nominal pressure its net carries, or whose outer diameter differs
 from the push-in size of the port at either end. At an end with a fitting, the fitting is compared instead: its port
-thread with the port's thread, and the tube size it takes with the tube's outer diameter. A value the port, the
+thread with the port's thread, the diameter of a stem with the push-in it goes into, and the tube size it takes with the
+tube's outer diameter. A value the port, the
 fitting or the tube does not name is not compared. One finding per misfit.
 
 ## Why

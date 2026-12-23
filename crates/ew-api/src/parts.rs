@@ -1347,9 +1347,9 @@ pub static STARTS: &[Start] = &[
         ),
         &["ew.fn.flow-control-one-way"],
     ),
-    // A fitting a tube's end takes in a port: an accessory with its pneumatic section, whose Pneumatics group asks its
-    // thread, the tube it takes and its form (doc 11 §2.4 rule 8); never drawn, never in a cabinet (its kind's groups,
-    // doc 07 §5.14 rule 8).
+    // A fitting a tube's end takes in a port: an accessory with its pneumatic section, whose Pneumatics group asks what
+    // it is at the port (a thread or a stem) with its size, the tubes it takes and its form (doc 11 §2.4 rule 8, §2.8
+    // rule 21); never drawn, never in a cabinet (its kind's groups, doc 07 §5.14 rule 8).
     Start {
         section: Some(StartSection::Fluid),
         kind: Some(PneuKind::Fitting),

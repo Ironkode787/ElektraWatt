@@ -102,8 +102,8 @@ pub struct FittingGroup {
     pub offers: Vec<FittingOffer>,
 }
 
-/// The tees of one set of tube sizes in Propose fittings…' preview (doc 11 §2.8 rule 21), with the parts that take these
-/// tubes, the winner first.
+/// The tees of one set of tube sizes in Propose fittings…' preview (doc 11 §2.8 rule 21), with the parts that take
+/// these tubes, the winner first.
 #[derive(Clone, PartialEq, Debug)]
 pub struct TeeGroup {
     /// The outer diameters of the tubes, nm, the smallest first.
@@ -150,10 +150,10 @@ impl FittingProposal {
         self.groups.len() + self.tees.len()
     }
 
-    /// The one command of Apply: on every end of each group, on every tee, then on every port of each group of closed ports, the part
-    /// `chosen` names for it (an index into its offers; `None` for a group left without), with the library documents
-    /// they bring: a `fields.set_many`, with plugs in a `check.fix_all` that holds their `fluid.port.close` too; `None`
-    /// when it sets nothing.
+    /// The one command of Apply: on every end of each group, on every tee, then on every port of each group of closed
+    /// ports, the part `chosen` names for it (an index into its offers; `None` for a group left without), with the
+    /// library documents they bring: a `fields.set_many`, with plugs in a `check.fix_all` that holds their
+    /// `fluid.port.close` too; `None` when it sets nothing.
     pub fn command(&self, chosen: &[Option<usize>]) -> Option<AnyCommand> {
         let fittings = self.set_fittings(chosen);
         let mut fixes: Vec<FixCommand> = Vec::new();
@@ -363,8 +363,8 @@ impl Session {
     }
 
     /// The fitting parts that fit an end of `thread`, an `external` one or an internal, and the tube size `od` (nm), in
-    /// the order of doc 11 §5.4 (straight before elbow, the project's before My parts' before a library's, then the part
-    /// number).
+    /// the order of doc 11 §5.4 (straight before elbow, the project's before My parts' before a library's, then the
+    /// part number).
     pub fn fitting_offers(&self, thread: &str, external: bool, od: i64) -> Vec<FittingOffer> {
         in_order(&self.fitting_parts(), |f| fits(f, thread, external, Nm(od)))
     }
@@ -401,8 +401,8 @@ impl Session {
         ))
     }
 
-    /// Whether Screw it in applies to line `line` (doc 11 §2.8 rule 13): a tube from port to port with one end that goes
-    /// into the other.
+    /// Whether Screw it in applies to line `line` (doc 11 §2.8 rule 13): a tube from port to port with one end that
+    /// goes into the other.
     pub fn screws_in(&self, line: Uuid) -> bool {
         let q = self.query();
         (q.connections().get(Id::from_uuid(line)))

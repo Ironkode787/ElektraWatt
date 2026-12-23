@@ -75,14 +75,14 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
    EW-GEN-STP-2."
 8. **Without a plug that fits the port is closed all the same**, without a part, and the toast says so: "Plugged ports
    2 and 4 of -201K1-Q3. No plug part fits a push-in port of 6 mm: make one in Parts, then Propose fittings… gives it
-   to them." / "Poorten 2 en 4 van -201K1-Q3 dicht gezet. Geen blindstop past in een poort met steekaansluiting van
-   6 mm: maak er een in Artikelen, daarna geeft Koppelingen voorstellen… hem aan deze poorten." A port whose
+   to them." / "Poorten 2 en 4 van -201K1-Q3 dicht gezet. Geen blindstop past in een insteek voor een slang
+   van 6 mm: maak er een in Artikelen, daarna geeft Koppelingen voorstellen… hem aan deze poorten." A port whose
    data names neither a thread nor a push-in size reads "… Its part names no thread or push-in size for these ports: give them one in
    Parts." / "… Het artikel van het ventiel noemt geen schroefdraad of steekmaat voor deze poorten: geef ze er een in
    Artikelen." A size with a thread reads "port thread M5" / "een poort met schroefdraad M5". Dutch has one word for a
    fluid port, "poort", in every message, menu and row.
 9. **Propose fittings…** takes every closed port without a part beside the open tube ends, in groups of their own
-   ("2 × plug for a 6 mm push-in port" / "2 × blindstop voor een poort met steekaansluiting van 6 mm"), each with its list
+   ("2 × plug for a 6 mm push-in port" / "2 × blindstop voor een insteek voor een slang van 6 mm"), each with its list
    of the plugs that fit and None; Apply is one undo step for fittings and plugs together. So a project made before gets its
    plugs with one action.
 10. **Properties say it.** The row of a closed port reads "closed with plug EW-GEN-STP-2 · behind it Compressed air,
@@ -106,7 +106,7 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
     "-201K1-Q3: de blindstoppen in poorten 2 en 4 hebben geen artikel en staan op geen stuklijst; Koppelingen
     voorstellen… geeft ze er een".
 13. **Starter content.** EW-GEN-STP-1, "Blanking plug G1/8", gains its port's thread, G1/8, which its description
-    names already; EW-GEN-STP-2, "Blanking plug for a 6 mm push-in port" / "Blindstop voor een steekaansluiting van
+    names already; EW-GEN-STP-2, "Blanking plug for a 6 mm push-in port" / "Blindstop voor een insteek van
     6 mm", serves the starter valve terminals. A plug of one's own is made in Parts as any fitting: What it is Plug,
     its port with a thread or a push-in size.
 

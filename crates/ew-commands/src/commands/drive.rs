@@ -566,8 +566,8 @@ impl Command for DriveValve {
                     .map_err(|text| CmdError::invalid_params(Self::NAME, format!("/{m}"), text))
             })
             .collect::<Result<_, _>>()?;
-        // Doc 11 §2.8 rule 18: the speed control's port stands in the port it faces, a flow control's in the actuator's, a
-        // throttle's in the valve's exhaust port.
+        // Doc 11 §2.8 rule 18: the speed control's port stands in the port it faces, a flow control's in the
+        // actuator's, a throttle's in the valve's exhaust port.
         let faced = || match self.speed {
             SpeedParam::ExhaustThrottles => (q.get::<ew_derive::FunctionCps>(f).iter())
                 .filter(|c| {
@@ -738,8 +738,8 @@ impl Command for DriveValve {
             joints.push(joint);
         }
         // Rule 10: a push-in port whose size the default tube does not fit takes a tube part of its size, and the other
-        // stretch of its line takes it too: behind a flow control the tube to the actuator runs between threaded ports. A
-        // joint takes none.
+        // stretch of its line takes it too: behind a flow control the tube to the actuator runs between threaded ports.
+        // A joint takes none.
         let model = planned(tx)?;
         let q = Q::new(&model);
         let asked: Vec<Option<Id<Part>>> = (tubes.iter().zip(&joints))

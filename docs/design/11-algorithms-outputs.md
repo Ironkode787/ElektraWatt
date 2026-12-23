@@ -279,7 +279,7 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-003 | Slot occupancy contradicts the configurator order code (decoder plugin) | FR-FLU-022 | f r | warning | 1.x |
 | EW-FL-004 | Spare and blank positions, listed | FR-FLU-017 | o | info | MVP |
 | EW-FL-005 | Two different direct media in one fluid net | FR-FLU-019 | o r | error | 1.0 |
-| EW-FL-006 | Tube `p_rating` below the highest `p_nom` in its net; at an end without a fitting, tube od ≠ port `push_in_od`; at an end with a fitting, the fitting's `port_thread` ≠ the port's `thread`, or its `tube_od` ≠ the tube's od | FR-FLU-020, FR-FLU-046 | o r | warning | 1.0 |
+| EW-FL-006 | Tube `p_rating` below the highest `p_nom` in its net; at an end without a fitting, tube od ≠ port `push_in_od`; at an end with a fitting, the fitting's `port_thread` ≠ the port's `thread`, or its `tube_od` ≠ the tube's od; a stem ≠ its push-in | FR-FLU-020, FR-FLU-046 | o r | warning | 1.0 |
 | EW-FL-007 | Line without effective tube specification (§5.4) | FR-FLU-020 | o r | warning | 1.0 |
 | EW-FL-008 | Fluid net whose ports all have exhaust roles (3, 5, 82, 84), or that carries an `Exhaust` key, with no silencer, collector line or closure; off by default | FR-FLU-021 | o | info | 1.0 |
 | EW-FL-009 | Coil `voltage` that does not fit the voltage of the potential feeding the coil or its module's valve-supply pin; a return is not compared ([08](08-supply-potentials.md) §14.6) | FR-FLU-019 | o r | error | 1.0 |
@@ -342,7 +342,7 @@ released set prints no estimate. A tube that is no tube (a fitting screwed into 
 "Type the length in the Tube table or in the tube's Properties. An estimate from Fluid settings… serves while
 drawing; a release asks for the typed length." No quick fix: the length is a person's to type.
 
-**EW-FL-006** reports at a tube end with a fitting what the fitting does not fit, in two more forms beside `od` and
+**EW-FL-006** reports at a tube end with a fitting what size of the fitting does not fit, in more forms beside `od` and
 `rating`, each naming the tube, the end and the part: `thread`, "tube 201.3: fitting EW-GEN-FIT-6 at -201M3:A is for
 G1/8, the port is M5" ("slang 201.3: koppeling EW-GEN-FIT-6 bij -201M3:A is voor G1/8, de poort is M5"), and
 `fitting_od`, "tube 201.3: fitting EW-GEN-FIT-6 at -201M3:A takes a tube of 6 mm, the tube is 4 mm" ("slang 201.3:

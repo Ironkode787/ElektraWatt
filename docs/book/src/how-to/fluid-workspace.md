@@ -237,7 +237,8 @@ cylinder's port, and only its other port takes a tube.
    the air consumption.
 3. Drawn before the part said so, a flow control may stand the wrong way round. Messages names it (EW-FL-031) and
    **Turn it round**, there or in the menu of the symbol, turns it on its place: no line moves. A tube with a part or a
-   length of its own stays a tube until **Screw it in**.
+   length of its own stays a tube until **Screw it in**. Fittings you set before stay in the lists until you take them
+   off: Messages names each one that does not go on its port any more, with **Take the fitting off**.
 
 A gauge, a pressure switch or a part of any other kind says it the same way.
 

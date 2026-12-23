@@ -1427,8 +1427,9 @@ mod tests {
     use super::*;
 
     /// Every member of a part's schema has its one row in the declaration ([`PART_FIELDS`]), a reference to another
-    /// part one row for its three members, a list of lengths typed as one text one row, and every row names a member or a named technical value: a member added to
-    /// the schema fails here until it says where a person enters it and what reads it.
+    /// part one row for its three members, a list of lengths typed as one text one row, and every row names a member or
+    /// a named technical value: a member added to the schema fails here until it says where a person enters it and what
+    /// reads it.
     #[test]
     fn every_member_of_a_part_has_its_row() {
         let catalogue = crate::output::library_fields(Kind::Part);

@@ -816,8 +816,7 @@ Consequences:
 
 - **Designation**: pneumatic numeric (1, 2, 3, 4, 5, 12, 14, 82, 84, 10, X), hydraulic letters (P, T, A, B, X, Y,
   L), vendor-specific on cylinders. Store it as a string with a `PortRole` enum for checks.
-- **Physical port data** (part, per port): thread (M5, G1/8, G1/4, NPT), or push-in size (QS-6 for 6 mm OD,
-  unverified Festo naming), and nominal flow. This drives tube selection and the fitting BOM.
+- **Physical port data** (part, per port): thread (M5, G1/8, G1/4, NPT), or push-in size (6 mm for a tube of 6 mm OD), and nominal flow. This drives tube selection and the fitting BOM.
 
 ### 9.4 Fluid connections (tubes, hoses, pipes)
 
@@ -1021,7 +1020,7 @@ pub struct PhysicalNet { pub id: PhysicalNetId, pub name: String, pub segments: 
 
 // --- Fluid -------------------------------------------------------------------------
 pub enum Discipline { Electrical, Pneumatic, Vacuum, Hydraulic, Lubrication, Cooling, Process }
-pub struct FluidPort { pub pin: PinId, pub role: FluidPortRole, pub designation: String, pub size: Option<PortSize> } // "1","2","4","P","A"; G1/8, QS-6
+pub struct FluidPort { pub pin: PinId, pub role: FluidPortRole, pub designation: String, pub size: Option<PortSize> } // "1","2","4","P","A"; G1/8, push-in 6 mm
 pub struct Medium { pub id: MediumId, pub name: String, pub discipline: Discipline, pub p_nom_bar: Option<f32>,
                     pub quality: Option<String>, pub default_tube: Option<TubeSpecId> }
 pub struct FluidLine { pub id: ConnectionId, pub a: PinId, pub b: PinId, pub kind: LineKind /* Working|Pilot|Exhaust|Drain|Flexible */,

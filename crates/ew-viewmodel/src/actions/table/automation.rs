@@ -811,8 +811,8 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ),
     ),
-    // An end that goes into another part's port (doc 11 §2.8 rules 13 and 15): Screw it in on a tube and Turn it round on
-    // a device with two ports, in their menus and, the first, in the head of a tube's Properties.
+    // An end that goes into another part's port (doc 11 §2.8 rules 13 and 15): Screw it in on a tube and Turn it round
+    // on a device with two ports, in their menus and, the first, in the head of a tube's Properties.
     in_canvas(with_icon(
         "plug-connected",
         act(

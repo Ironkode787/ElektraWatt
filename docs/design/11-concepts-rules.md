@@ -245,7 +245,7 @@ made for tubes marks it; and fittings are proposed from the ports' threads, as a
    entry for the valve's position, else the device's part) names a thread and no push-in size. A port whose data
    names a push-in size takes the tube itself and is no open end: a valve terminal's push-in port, a bulkhead
    fitting's ports; its Fitting cell in the tube table, the tube list and its exports reads "push-in port"
-   ("steekaansluiting") where no fitting is set, so that an end that needs none is never read as one forgotten (an
+   ("insteek voor een slang") where no fitting is set, so that an end that needs none is never read as one forgotten (an
    open end's cell stays empty); typed or read back from a file, the words in either language are an empty cell. A
    port whose data names neither, a device without a part, an end whose tube has no outer diameter, and an end that
    goes into a port itself with a stem or with no size given are **listed, not guessed**. An end that screws into a

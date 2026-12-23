@@ -41,7 +41,8 @@ pub struct ProposeCard {
 /// One group of Propose fittings…' preview in words.
 #[derive(Clone, PartialEq, Debug)]
 pub struct ProposeRow {
-    /// What the ports take: the thread (`G1/8`, "external G1/8"), "tee", or for a plug the push-in size ("push-in 6 mm").
+    /// What the ports take: the thread (`G1/8`, "external G1/8"), "tee", or for a plug the push-in size ("push-in 6
+    /// mm").
     pub port: String,
     /// The tube size ("6 mm"); "plug" for closed ports.
     pub tube: String,

@@ -318,10 +318,11 @@ without a ":" suffix. The memo families are in `verify-derived`'s sweep.
 EW-LAY-001 and the unplaced list need one definition of "a device that must appear in the layout of its location".
 `ew_derive::layout::Mountable`, first match wins:
 
-1. A device whose location no cabinet holds (neither it nor a location above it has a layout space) is not considered (the field devices of +FLD: -103M1, -104B1).
+1. A device whose location no cabinet holds (neither it nor a location above it has a layout space) is not considered (the field devices of +FLD).
 2. The device of an enclosure or of a surface is exempt: they are the layout (-UC1, -UC1-U1).
-3. A strip with terminals is mountable as one placement without a part (-X1011, -X1021, -X1031).
-4. A terminal of a strip, a cable and a device without functions are exempt (-X1011:1, -101W1).
+3. A strip with terminals is mountable as one placement without a part (-X1011).
+4. A terminal of a strip, a cable and a device without functions are exempt (-X1011:1, -101W1), and one that stands
+   in another part's port and has no placement ([11](11-port-ends.md) §2.8).
 5. **The primary part is to be placed, each further part use whose part goes in a cut-out, and each added part that
    mounts by itself**: the primary part is the first part use whose mount kind is other than `none` and `on_parent`,
    the uses without an added-part number before the added parts. Where no placement without a part is the device's
@@ -330,7 +331,7 @@ EW-LAY-001 and the unplaced list need one definition of "a device that must appe
    -101Q1 with its switch (TS 35) and its door coupling handle (in a cut-out) is listed twice until both are placed,
    and a main switch with two identical auxiliary blocks on the rail three times, once per block. A further part use
    of the device's own (of another copy: a second use of one copy has a number, §2.3) on a rail or on screws is placed
-   with its device, as projects made before hold it (an accessory listed as a part use of its own).
+   with its device, as older projects hold it.
 6. Part uses that are all `on_parent` or `none` are exempt (-201K1-Q1, mounted on its valve terminal), and so is a
    device of a kind that no layout places, whether it has a part or not: a cylinder, a gripper or a drive, a sensor on
    a cylinder or in a line, a flow or check valve (-201M1, -201B1), which sit on the machine or in its lines. Those

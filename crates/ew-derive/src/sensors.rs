@@ -1152,9 +1152,9 @@ impl Query for ActuatorRows {
     }
 }
 
-/// The devices that stand in the ports of `device` or hold it by a joint, each with the port of `device` it is at and its
-/// own end there, and what stands on in those in turn (a flow control on a nipple): the tube the fitter brings to the
-/// port leaves one of their other ports (doc 11 §2.8 rule 9).
+/// The devices that stand in the ports of `device` or hold it by a joint, each with the port of `device` it is at and
+/// its own end there, and what stands on in those in turn (a flow control on a nipple): the tube the fitter brings to
+/// the port leaves one of their other ports (doc 11 §2.8 rule 9).
 fn behind_joints(
     q: &Q,
     joints: &[crate::Joint],

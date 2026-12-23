@@ -173,9 +173,9 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
     vec![number_row(q, cx, targets), medium, tube]
 }
 
-/// What a joint is called (doc 11 §2.8 rule 10): "Screwed in" or "Pushed in", and "-201X2 in port 3 of -201K1", the port
-/// that goes in named where its device has more than one ("-201R1 port 2 in port A of -201M1"); `None` for a tube and
-/// for every other line.
+/// What a joint is called (doc 11 §2.8 rule 10): "Screwed in" or "Pushed in", and "-201X2 in port 3 of -201K1", the
+/// port that goes in named where its device has more than one ("-201R1 port 2 in port A of -201M1"); `None` for a tube
+/// and for every other line.
 pub(crate) fn mounted_words(q: &Q, c: &Connection) -> Option<(crate::Text, crate::Text)> {
     let j = ew_derive::port_mounted(q, c)?;
     let device = ew_derive::port_device(q, j.end)?;

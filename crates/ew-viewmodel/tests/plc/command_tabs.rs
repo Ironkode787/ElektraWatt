@@ -30,9 +30,10 @@ fn button(s: &ShellModel, tab: Tab, id: &str) -> CommandButton {
 
 /// Every command of the PLC, bus and fluid power that a person starts by hand has a button on the PLC or the Fluid
 /// tab; the settings of one module, one channel or one fluid line, a bus device given to a PLC and Drive a cylinder…
-/// (on a valve, a cell or a range, doc 11 §7.1 rule 14), Screw it in and Turn it round (doc 11 §2.8) stay on that thing's own menu, and Put a station on this page
-/// heads the list of Place port's button. The exchange with PLC software moved from Output to PLC, and each tab ends
-/// with its guide. The two workspaces have no button: the switch at the right of the tab row chooses them.
+/// (on a valve, a cell or a range, doc 11 §7.1 rule 14), Screw it in and Turn it round (doc 11 §2.8) stay on that
+/// thing's own menu, and Put a station on this page heads the list of Place port's button. The exchange with PLC
+/// software moved from Output to PLC, and each tab ends with its guide. The two workspaces have no button: the switch
+/// at the right of the tab row chooses them.
 #[test]
 fn every_plc_and_fluid_command_has_a_button_on_its_tab() {
     const ROW_ONLY: [&str; 10] = [

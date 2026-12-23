@@ -204,7 +204,8 @@ cylinder, whichever card it began from.
 - **Pneumatics** holds the table **Ports**, a row per port the pieces draw (A and B of a cylinder, 1 to 5 of a valve),
   with what it is (**Connection**), its thread, the tube its push-in takes and its flow. While **Connection** is empty it
   shows greyed what the size gives. A port with an **External thread** goes into another part's port itself, without a
-  tube and a fitting: say so for a flow control that screws into a cylinder. A row with nothing but its port is not saved. A port takes
+  tube and a fitting: say so for a flow control that screws into a cylinder. A row with nothing but its port is not
+  saved. A port takes
   a tube, not a wire: it has no row under Connection points.
 - **A fitting** says the thread it screws in with, the tube it takes, and under **Thread is** whether that thread is
   external or internal. Type further tube sizes under **And for tubes of**, with a space between them, for a union
