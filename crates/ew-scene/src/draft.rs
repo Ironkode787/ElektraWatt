@@ -1637,16 +1637,15 @@ fn follow_mark(
 ///   mirrored as the mark is (N-FL-6 sets it away from its cylinder's middle along the side). Beside a right side the
 ///   tag stands above the square's top, beside a left side at the square's middle (so that the blocks of two
 ///   neighbouring columns of Drive a cylinder meeting between them stand at different heights, doc 11 §7.1 rule 9),
-///   and the other lines under it; beside its top or its foot the lines run
-///   away from the actuator (the way from the mark's foot to its top).
+///   and the other lines under it; beside its top or its foot the lines run away from the actuator (the way from the
+///   mark's foot to its top).
 /// - **Beside, lifted** (a left side alone): the tag above the square's top there too, for a block whose last line
 ///   reaches the tag of its cylinder, which starts left of the outline where the location stands before it.
 /// - **Above** the square on the page, one step beyond the first place's top (past the texts beside the neighbouring
 ///   marks, whose tags rise above their squares), starting over the square's edge nearer its cylinder's middle and
 ///   running as beside, so that it reads as this mark's and not a neighbour's; then, over a mark that stands above its
-///   cylinder, up to [`HIGHER`] steps higher, past the texts of a neighbour that stands higher than this mark or whose own
-///   block went above it. A block whose first
-///   place is above the square has no other.
+///   cylinder, up to [`HIGHER`] steps higher, past the texts of a neighbour that stands higher than this mark or whose
+///   own block went above it. A block whose first place is above the square has no other.
 fn sensor_mark_block(labels: &mut [Label], body: ew_drafting::Rect, orient: Orient2) {
     let lines: Vec<usize> = (0..labels.len())
         .filter(|&i| labels[i].kind == LabelKind::SensorMark)

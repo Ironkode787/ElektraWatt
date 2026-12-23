@@ -94,8 +94,10 @@ electrical page and wired through terminals to an input) or **plugged** (into an
      the extended mark of -201M1 and the retracted mark of -201M2 face each other across a gap too narrow for both
      blocks: -201B2's stays beside its mark and -201B3's stands above its own. The other way round is the same picture
      mirrored, so the rule that needs nothing beyond the placer's order is kept. With -201M1 mirrored its retracted
-     mark faces -201M2's across a gap narrower than a block: -201B1's stands above its mark, and -201B3's, whose first
-     place above meets it, higher above its own;
+     mark faces -201M2's, a step higher, across a gap narrower than a block. -201B3's, which the placer comes to first,
+     stands above its mark. Above -201B1's own mark its block would end nearer -201B3's square than its own and read
+     as that sensor's ([06a](06a-texts-window.md) §5.3), so it stays beside its mark, across that square, and
+     EW-CORE-076 names it;
    - the block's place is derived as the mark's is, by the text placer at every drawing, and never stored; a text the
      person moved stays where it was put ([06a](06a-texts-window.md) §5.4), as a dragged mark does, and leaves the
      block: the other two stay together at the block's place, and a block is moved by moving each of its texts;

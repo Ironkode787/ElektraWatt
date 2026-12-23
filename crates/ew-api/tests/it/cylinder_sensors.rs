@@ -1533,15 +1533,14 @@ fn meet(a: Box2, b: Box2) -> bool {
     a.0.x < b.1.x && b.0.x < a.1.x && a.0.y < b.1.y && b.0.y < a.1.y
 }
 
-/// Rule 3 over the turns and mirrors: with plugged sensors on both of two cylinders of its own ([`own_cylinders`]), the first, the second and
-/// both of them mirrored or not and turned by each quarter, every mark prints its three texts as one block at a place
-/// of the rule, worked out here from the mark's square as it stands: beside the square on the side away from its
-/// cylinder's middle (a quarter step off; beside a right side with the tag above the square's top, beside a left side
-/// with it at the square's middle, else above the square's top there too), else
-/// above the square on the page (one step beyond the place beside, over a mark above its cylinder up to five, over the square's edge nearer the
-/// middle). A block
-/// of which a line lies on another block's line, another mark or a symbol has no free place of the rule left, and the
-/// check names it; the empty room beside a block's short lines lies on nothing.
+/// Rule 3 over the turns and mirrors: with plugged sensors on both of two cylinders of its own ([`own_cylinders`]), the
+/// first, the second and both of them mirrored or not and turned by each quarter, every mark prints its three texts as
+/// one block at a place of the rule, worked out here from the mark's square as it stands: beside the square on the side
+/// away from its cylinder's middle (a quarter step off; beside a right side with the tag above the square's top, beside
+/// a left side with it at the square's middle, else above the square's top there too), else above the square on the page
+/// (one step beyond the place beside, over a mark above its cylinder up to five, over the square's edge nearer the
+/// middle). A block of which a line lies on another block's line, another mark or a symbol has no free place of the
+/// rule left, and the check names it; the empty room beside a block's short lines lies on nothing.
 #[test]
 fn a_mark_s_block_keeps_to_its_places_after_any_turn_and_mirror() {
     for which in [&[0usize, 1][..], &[0], &[1]] {

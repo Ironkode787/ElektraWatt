@@ -393,7 +393,8 @@ fn tag_of(view: &PageView, rep: Id<Representation>) -> Option<(&RepView, &ew_sch
 }
 
 /// The end of the tag `tag` of a valve of `v` that names it in its terminal ("-Q1" of "-201K1-Q1"): what follows the
-/// terminal's own tag, which the box prints. The whole tag where it does not begin with that.
+/// terminal's own tag, which the box prints. The whole tag where it does not begin with that, or goes on in the same
+/// name ("-201K10-Q1" at the terminal -201K1): a piece of a name would read as another one.
 pub(crate) fn own_cell_tag<'a>(view: &PageView, v: &ValveCellsView, tag: &'a str) -> &'a str {
     let Some((.., terminal)) = tag_of(view, v.rep).filter(|t| !t.2.is_empty()) else {
         return tag;
@@ -402,7 +403,6 @@ pub(crate) fn own_cell_tag<'a>(view: &PageView, v: &ValveCellsView, tag: &'a str
     let product = terminal.find('-').map_or(terminal, |i| &terminal[i..]);
     [terminal, product]
         .iter()
-        .find_map(|t| tag.strip_prefix(t))
-        .filter(|own| !own.is_empty())
+        .find_map(|t| tag.strip_prefix(t).filter(|own| own.starts_with('-')))
         .unwrap_or(tag)
 }

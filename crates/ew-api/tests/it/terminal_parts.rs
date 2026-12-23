@@ -1234,6 +1234,28 @@ fn the_tags_of_a_terminal_with_a_long_tag_stand_clear_of_each_other() {
     );
 }
 
+/// A valve whose own name only begins like its terminal's (-201K10_… at the terminal -201K1) prints its whole tag under
+/// its cell: the end of it, "0_…", would read as another name.
+#[test]
+fn a_name_that_only_begins_like_the_terminal_s_is_never_cut() {
+    let mut s = crate::common::sample();
+    let device = s
+        .resolve_reference("tag:-201K1-Q1")
+        .expect("the valve")
+        .to_string();
+    let value = json!({"text": "201K10_CLAMP_STATION_VALVE_1"});
+    let params = json!({"kind": "device", "targets": [device], "path": "tag.frozen", "value": value});
+    run(&mut s, "fields.set", params).expect("the tag set");
+    let printed: Vec<String> = (s.page_tables("201").expect("201").reps.iter())
+        .flat_map(|r| words_of(&s, "201", r.id))
+        .filter(|t| t.contains("CLAMP_STATION_VALVE_1"))
+        .collect();
+    assert!(
+        !printed.is_empty() && printed.iter().all(|t| t == "-201K10_CLAMP_STATION_VALVE_1"),
+        "{printed:?}"
+    );
+}
+
 /// VT-32 with 16 positions drawn in three parts, 1–4 on 201, 5–12 on 202 and 13–16 on 203: the terminal.
 fn three_parts(s: &mut Session) -> Uuid {
     let t = place_vt32(s, 16);
