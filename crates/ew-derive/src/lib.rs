@@ -104,10 +104,13 @@ mod potentials;
 mod profile;
 mod q;
 mod query;
+mod rep_row;
 mod rework;
 mod sensors;
 mod settings;
 mod signal_way;
+mod slot_place;
+mod slot_words;
 mod stitch;
 mod strip_assembly;
 mod strip_bridges;
@@ -269,6 +272,7 @@ pub use profile::{
 };
 pub use q::{Cycle, IdxView, Q, TableView};
 pub use query::{Changes, Policy, Query};
+pub use rep_row::{Quiet, QuietSlotsOf, RepRows, RepRowsOf, slot_line, slot_prints, slot_quiet, text_is_set};
 // The rework list between a release and now (doc 13 §3.5).
 pub use rework::{
     BusCable, BusEnd, Closed, CoreAt, FollowedFrom, LeftOut, LengthOf, MovedEnd, NotListed, PlugAt,
@@ -289,6 +293,11 @@ pub use sensors::{
     position_rank, rep_place_text, round_free, sensor_input, sensor_mark_place, sensors_of, socket_text,
 };
 pub use signal_way::{WayStation, signal_ways, ways_of};
+pub use slot_place::{
+    SlotLine, align_parts, centre_radii, placed_align, slot_align, slot_angle, slot_places, transform_dir,
+    turned_with_body, upright_angle,
+};
+pub use slot_words::{bus_part_words, port_box_label, slot_words};
 pub use stitch::{EdgeKind, IpInfo, Level, PairMode, ShortSource, StitchGraph, StitchGraphQ};
 pub use strip_assembly::{AssemblyItem, AssemblyItemKind, OnRail, StripAssembly, assembly_rows};
 pub use strip_bridges::{BridgeGroup, StripBridges, bridge_designations, bridge_groups};

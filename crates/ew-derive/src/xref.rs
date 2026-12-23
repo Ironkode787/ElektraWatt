@@ -22,6 +22,10 @@
 //! | the main function, on another representation | [`XrefKind::AuxToMain`] | the main representation ("same function") |
 //! | an auxiliary function | [`XrefKind::AuxToMain`] | the main representation; [`XrefKind::InOwnBox`] (no text) when its anchor lies inside a black box of its own device on the same page (doc 06 §2.7) |
 //!
+//! A **row** of one device's symbols ([`RepRowsOf`], docs/design/06a-texts-window.md §5.6 rule 3) is one place: the main
+//! representation lists it once, by its first symbol. The other symbols of the main representation's own row are none of
+//! its targets and refer to nothing ([`XrefKind::BesideMain`]). A contact image keeps a row for each contact.
+//!
 //! Strip segments (doc 08 §6.7) neither refer nor are referred to, and never act as the main
 //! representation here (`MainRep` itself, which feeds tags, numbering and the BOM, only skips contact images;
 //! the cross-reference main representation is `xref_main_rep`).
@@ -86,7 +90,7 @@ use crate::xref_format::{
     ItemOptions, ItemValues, Rendered, XrefToken, names_structure, parse_format, render_item,
     render_list_more, render_wrapper,
 };
-use crate::{FunctionCps, Q};
+use crate::{FunctionCps, Q, RepRowsOf};
 
 // ---------------------------------------------------------------------------------------------------------
 // Settings
@@ -261,6 +265,8 @@ pub enum XrefKind {
     ContactImage,
     /// An auxiliary drawn inside its own device's black box prints no cross-reference (doc 06 §2.7).
     InOwnBox,
+    /// A symbol in the row of the main representation prints no cross-reference: it stands beside it.
+    BesideMain,
 }
 
 /// The value of [`XrefRelationOf`].
@@ -413,6 +419,7 @@ fn device_relation(
         }
         if main_rep == Some(rid) {
             let mut targets = aux_targets(q, device, fid, main_rep);
+            one_place_per_row(q, rid, &mut targets);
             // A plugged cylinder sensor's mark lists the drawn cell or box that holds its input (doc 11 §3.4 rule 10).
             if crate::mark_function(q, device) == Some(fid)
                 && let Some(input) = crate::sensor_input(q, device)
@@ -427,6 +434,12 @@ fn device_relation(
             return XrefRelation {
                 kind: XrefKind::MainToAux,
                 targets,
+            };
+        }
+        if main_rep.is_some_and(|m| beside(q, rep, m)) {
+            return XrefRelation {
+                kind: XrefKind::BesideMain,
+                targets: Vec::new(),
             };
         }
         return match main_rep.and_then(|m| target(q, m, TargetRole::SameFunction)) {
@@ -448,6 +461,10 @@ fn device_relation(
         };
     }
     match main_rep {
+        Some(m) if beside(q, rep, m) => XrefRelation {
+            kind: XrefKind::BesideMain,
+            targets: Vec::new(),
+        },
         Some(m) => match target(q, m, TargetRole::Main) {
             Some(t) => XrefRelation {
                 kind: XrefKind::AuxToMain,
@@ -508,6 +525,26 @@ fn aux_targets(
     out
 }
 
+/// Leaves of the `targets` of the main representation `main` one for each row of symbols, its first, and none for the row
+/// `main` stands in itself (docs/design/06a-texts-window.md §5.6 rule 3).
+fn one_place_per_row(q: &Q, main: Id<Representation>, targets: &mut Vec<XrefTarget>) {
+    let all: BTreeSet<Id<Representation>> = targets.iter().map(|t| t.rep).collect();
+    targets.retain(|t| {
+        let rows = q.get::<RepRowsOf>(t.page);
+        let row = rows.row_of(t.rep);
+        !row.contains(&main)
+            && row
+                .iter()
+                .find(|r| all.contains(r))
+                .is_none_or(|first| *first == t.rep)
+    });
+}
+
+/// Whether `rep` stands in the row of `main`, another symbol of its device.
+fn beside(q: &Q, rep: &Representation, main: Id<Representation>) -> bool {
+    q.get::<RepRowsOf>(rep.page).row_of(rep.id).contains(&main)
+}
+
 /// Whether `rep` is a part of a valve terminal drawn in parts: a box drawn as its positions that carries the position
 /// it begins at (`BoxSlots.first_position`).
 fn is_part(rep: &Representation) -> bool {
@@ -537,7 +574,7 @@ fn terminal_drawing(q: &Q, device: Id<Device>) -> Option<(Id<Representation>, Ve
 /// `MainRep` (tags, numbering, BOM) only skips contact images, in step with the command layer's
 /// `numbering::main_rep`; a strip segment of a terminal is how it is drawn in the strip, not the symbol
 /// other representations refer to.
-fn xref_main_rep(q: &Q, device: Id<Device>) -> Option<Id<Representation>> {
+pub(crate) fn xref_main_rep(q: &Q, device: Id<Device>) -> Option<Id<Representation>> {
     let f = (*q.get::<MainFunction>(device))?;
     let reps = q.reps();
     q.idx().reps_of_function(f).find(|r| {
@@ -677,7 +714,7 @@ impl Query for XrefTextOf {
         };
         let targets = &relation.targets;
         let (rendered, shown) = match &relation.kind {
-            XrefKind::None | XrefKind::InOwnBox => (Rendered::default(), Vec::new()),
+            XrefKind::None | XrefKind::InOwnBox | XrefKind::BesideMain => (Rendered::default(), Vec::new()),
             // A group of points prints where it comes from once.
             XrefKind::External(e) => {
                 let at = origin_at(q, *key, *e);

@@ -299,6 +299,8 @@ pub fn sweep(memo: &Q, cold: Option<&Q>) -> Sweep {
     check::<PageFrameOf>(memo, cold, keys.page_refs.iter().copied(), o);
     check::<PageGridOf>(memo, cold, keys.page_refs.iter().copied(), o);
     check::<PageRepsOf>(memo, cold, keys.pages.iter().copied(), o);
+    check::<ew_derive::RepRowsOf>(memo, cold, keys.pages.iter().copied(), o);
+    check::<ew_derive::QuietSlotsOf>(memo, cold, keys.pages.iter().copied(), o);
     check::<PageSlotsOf>(memo, cold, keys.pages.iter().copied(), o);
     check::<PageCpTargetsOf>(memo, cold, keys.pages.iter().copied(), o);
     check::<CpTargetsByPage>(memo, cold, [()], o);

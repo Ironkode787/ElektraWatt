@@ -1422,7 +1422,7 @@ impl Session {
             let content = match &t.source {
                 TextSource::Static(text) => ew_derive::text_in(text, None).to_owned(),
                 TextSource::Slot(ew_schema::SlotKind::Tag) => "-?".to_owned(),
-                TextSource::Slot(ew_schema::SlotKind::PartNumber) => crate::output::bus_part_words(&q, part),
+                TextSource::Slot(ew_schema::SlotKind::PartNumber) => ew_derive::bus_part_words(&q, part),
                 TextSource::Slot(ew_schema::SlotKind::BusAddress) => "TBD".to_owned(),
                 TextSource::Slot(_) => String::new(),
             };

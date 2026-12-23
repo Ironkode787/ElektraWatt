@@ -668,7 +668,7 @@ pub fn sensor_mark_place(
     let function = crate::text_with_value(q, rep, symbol, actuator, &function);
     for (i, slot) in symbol.text_slots.iter().enumerate() {
         let Ok(i) = u16::try_from(i) else { continue };
-        if !slot_shown(rep, symbol, i) {
+        if !slot_shown(rep, symbol, i) || crate::slot_quiet(q, rep, i) {
             continue;
         }
         // The box as the fit of Drive a cylinder takes it.

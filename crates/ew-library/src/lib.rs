@@ -53,8 +53,5 @@ pub fn starter_parts_library() -> ew_ids::Uuid {
     ew_schema::starter::parts_library()
 }
 
-/// The item ID of the manufacturer record "Generic" of `ew-starter-parts`, the maker of every generic starter part
-/// (`v5(starter_parts_library(), "manufacturer:Generic")`). It names no maker: the sheet and print
-/// leave it out of a part's maker slot, where the chooser and the tables keep the word.
-pub const STARTER_GENERIC_MANUFACTURER: ew_ids::Uuid =
-    ew_ids::Uuid::from_u128(0xf4260253_4a2b_5c11_a3d6_b01e2aa5efe6);
+/// The item ID of the manufacturer record "Generic" ([`ew_schema::starter::GENERIC_MANUFACTURER`]).
+pub const STARTER_GENERIC_MANUFACTURER: ew_ids::Uuid = ew_schema::starter::GENERIC_MANUFACTURER;

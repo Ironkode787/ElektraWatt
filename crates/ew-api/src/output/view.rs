@@ -109,9 +109,8 @@ use std::sync::{Arc, OnceLock};
 
 use ew_derive::{
     DisplayedTag, FunctionCps, GeneratedPage, MainRep, PageOrder, PageRef, PlcAddressText, Policy, Q, Query,
-    RepAnchorCell, TbValue, TitleBlockValues, XrefTextOf, box_caption, connection_marker, connection_number,
-    frame_form_of, free_text, group_marker, grouped_connections, main_part, manufacturer_name,
-    order_code_part, order_code_text, tech_data_with_value,
+    TbValue, TitleBlockValues, XrefTextOf, box_caption, connection_marker, connection_number, frame_form_of,
+    free_text, group_marker, grouped_connections,
 };
 use ew_dl::Destination;
 use ew_ids::{self, Id, Uuid};
@@ -127,8 +126,8 @@ use ew_scene::page::{
 };
 use ew_scene::table::{TableColumn, TableLink, TableRow, TableRowKind, TableView};
 use ew_schema::{
-    Device, FormDef, Function, FunctionKind, JunctionStyle, LabelMode, LibCopy, LibDocument, Page, PageType,
-    RepType, ReportBlock, ReportKind, ReportSource, Representation, Side, SlotKind, SymbolDef, TagPrint,
+    Device, FormDef, Function, JunctionStyle, LibCopy, LibDocument, Page, PageType, RepType, ReportBlock,
+    ReportKind, ReportSource, Representation, Side, SlotKind, SymbolDef,
 };
 use ew_units::{Grid, Nm};
 

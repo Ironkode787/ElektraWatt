@@ -145,7 +145,7 @@ fn pin_texts(q: &Q, rep: &Representation, def: &SymbolDef) -> Vec<PinText> {
     }
     // The one socket of an interface's box (an interface that counts no ports, doc 10 §2.7) is named by the
     // interface, as a single-line bus page names it, not by the port function's first pin ("A" of the DP port).
-    if let ([cp], Some(label)) = (b.cps.as_slice(), port_box_label(q, rep, def)) {
+    if let ([cp], Some(label)) = (b.cps.as_slice(), ew_derive::port_box_label(q, rep, def)) {
         return vec![PinText {
             idx: cp.idx,
             text: label,
@@ -209,19 +209,6 @@ pub(crate) fn box_text_room(q: &Q, r: &Representation) -> (i64, i64) {
         steps(ew_schema::Dir4::Left, ew_schema::Dir4::Right),
         steps(ew_schema::Dir4::Up, ew_schema::Dir4::Down),
     )
-}
-
-/// The interface a box of a port function draws, in words ("X1", "X1 P1R"; doc 10 §2.7): a black box (a symbol
-/// without CPs on a representation with a box) whose first function carries a bus port; `None` otherwise.
-fn port_box_label(q: &Q, rep: &Representation, def: &SymbolDef) -> Option<String> {
-    if !def.cps.is_empty() || rep.box_.is_none() {
-        return None;
-    }
-    let port = q.functions().get(*rep.functions.first()?)?.bus_port.clone()?;
-    Some(match &port.port_label {
-        Some(l) => format!("{} {}", port.interface.as_str(), l.as_str()),
-        None => port.interface.as_str().to_owned(),
-    })
 }
 
 /// [`pin_texts`] from the function's CP designations (`designation`, by function CP index) and the printed
@@ -333,195 +320,52 @@ fn card_cells(q: &Q, rep: &Representation, function: Id<Function>, pins: &mut [P
     }
 }
 
+/// The texts of `rep`'s slots that print on `page` (`ew_derive::slot_words`), but those the page says at another symbol
+/// (`ew_derive::QuietSlotsOf`), each with its links and how it stands in its place.
 fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> Vec<SlotValue> {
-    let Some(&function) = rep.functions.first() else {
-        return Vec::new();
-    };
-    let f = q.functions().get(function).cloned();
-    let device = f.as_ref().and_then(|f| f.device);
-    let dev = device.and_then(|d| q.devices().get(d).cloned());
-    let label = dev
-        .as_ref()
-        .filter(|_| rep.rep_type != RepType::StripSegment)
-        .and_then(|d| terminal_label(q, d, rep));
+    let quiet = q.get::<ew_derive::QuietSlotsOf>(page);
+    let bus = ew_derive::is_bus_symbol(def);
     let mut out = Vec::new();
     // The slot whose last line is the device's value.
     let mut valued = None;
-    let bus = ew_derive::is_bus_symbol(def);
     for (i, slot) in def.text_slots.iter().enumerate() {
-        let mut item_links = Vec::new();
-        let mut before_name = false;
-        let text = match &slot.kind {
-            SlotKind::Tag => match (&f, device) {
-                (Some(f), _) if matches!(f.kind, FunctionKind::Ip(_)) => None,
-                // Doc 08 §6.1, §6.7: a terminal's own representation prints its label, never
-                // the full tag.
-                (_, Some(_)) if label.is_some() => label.as_ref().map(|(l, _)| l.clone()),
-                // `tag_print` PerPage prints a strip's tag at its first segment on each page only.
-                (_, Some(d)) if !prints_segment_tag(q, d, rep) => None,
-                (_, Some(d)) => Some((*q.get::<DisplayedTag>((d, page))).clone()),
-                _ => None,
-            },
-            SlotKind::CpDesignation(idx) => {
-                let (fun, fidx) = match rep.pin_map.iter().find(|p| p.symbol_cp == *idx) {
-                    Some(p) => (p.function, p.idx),
-                    None => (
-                        function,
-                        def.cps.iter().find(|c| c.idx == *idx).map_or(*idx, |c| c.fn_cp),
-                    ),
-                };
-                q.get::<FunctionCps>(fun)
-                    .iter()
-                    .find(|c| c.idx == fidx)
-                    .map(|c| c.designation.clone())
-            }
-            // Interruption points have `function_text` and `xref` slots, no `tag`; the former prints the pairing
-            // name.
-            SlotKind::FunctionText => match f.as_ref().map(|f| &f.kind) {
-                Some(FunctionKind::Ip(ip)) => Some(ip.name.as_str().to_owned()),
-                // The box of an interface with several sockets names it in its middle (doc 10 §2.7); a box of one
-                // socket names it at the socket.
-                _ if rep.box_.as_ref().is_some_and(|b| b.cps.len() > 1)
-                    && port_box_label(q, rep, def).is_some() =>
-                {
-                    port_box_label(q, rep, def)
-                }
-                // A terminal labelled by its function text prints it once, in its tag slot.
-                _ if label.as_ref().is_some_and(|(_, by_text)| *by_text) => None,
-                // A slot with the fallback `process_tag` prints, when the function text is empty, the
-                // process tag of the valve's tracked target, else the valve's own.
-                // A mounted cylinder sensor without a text of its own prints the automatic one ("Clamp 1 retracted").
-                _ => {
-                    let own = match (dev.as_ref().map(|d| neutral(&d.function_text)), device) {
-                        (Some(t), Some(d)) if t.is_empty() => {
-                            Some(ew_derive::printed_text(q, &ew_derive::auto_function_text(q, d)).to_owned())
-                        }
-                        (own, _) => own,
-                    };
-                    let text = match (&own, &slot.fallback) {
-                        (Some(t), Some(ew_schema::SlotFallback::ProcessTag)) if t.is_empty() => {
-                            device.and_then(|d| ew_derive::tracked_process_tag(q, d)).or(own)
-                        }
-                        _ => own,
-                    };
-                    // A fluid device's value under it (doc 11 §8.4 rule 3).
-                    match (text, device) {
-                        (Some(t), Some(d)) => {
-                            let field = ew_derive::text_with_value(q, rep, def, d, &t);
-                            valued = field.value.then_some(i);
-                            Some(field.text)
-                        }
-                        (t, _) => t,
-                    }
-                }
-            },
-            SlotKind::ProcessTag => dev
-                .as_ref()
-                .and_then(|d| d.process_tag.as_ref().map(|t| t.as_str().to_owned())),
-            SlotKind::TechData => {
-                device.map(|d| ew_derive::printed_text(q, &tech_data_with_value(q, d)).to_owned())
-            }
-            // Beside an `order_code` slot the manufacturer is the configured part's of that order code (the
-            // DP port of folio 3), else the main part's.
-            SlotKind::Manufacturer => device
-                .and_then(|d| {
-                    def.text_slots
-                        .iter()
-                        .any(|s| matches!(s.kind, SlotKind::OrderCode))
-                        .then(|| order_code_part(q, d))
-                        .flatten()
-                        .or_else(|| main_part(q, d))
-                })
-                // The starter library's "Generic" names no maker, so the slot prints nothing for it
-                // (the chooser and the tables keep the word; `manufacturer_name` is unchanged).
-                .filter(|p| p.item.manufacturer.item.as_uuid() != ew_library::STARTER_GENERIC_MANUFACTURER)
-                .map(|p| manufacturer_name(q, &p.item.manufacturer)),
-            // A bus symbol's part is its maker and its number in one text (doc 10 §2.7), the starter's "Generic" left out.
-            SlotKind::PartNumber if bus => device
-                .and_then(|d| main_part(q, d))
-                .map(|p| bus_part_words(q, &p.item)),
-            // A part of a valve terminal drawn over several pages prints its positions under its part number, in the
-            // language the pages print (doc 11 §3.2, *A terminal over several pages*, rule 3); the box drawn as the
-            // positions that holds the supply names the terminal's modules without positions there (§8.4 rule 15).
-            SlotKind::PartNumber => device
-                .and_then(|d| main_part(q, d).map(|p| (d, p)))
-                .map(|(d, p)| {
-                    let mut lines = vec![p.item.part_number.as_str().to_owned()];
-                    let held = part_held(q, rep);
-                    if let Some(held) = &held {
-                        let words = ew_derive::text::in_languages(&ew_derive::part_positions(held));
-                        lines.push(ew_derive::printed_text(q, &words).to_owned());
-                    }
-                    let as_positions = rep.box_.as_ref().is_some_and(|b| b.slots.is_some());
-                    if as_positions && held.is_none_or(|h| h.start == 0) {
-                        lines.extend(ew_derive::module_lines(q, d));
-                    }
-                    lines.join("\n")
-                }),
-            SlotKind::OrderCode => device.map(|d| order_code_text(q, d)),
-            SlotKind::TypeDesignation => device
-                .and_then(|d| main_part(q, d))
-                .and_then(|p| p.item.type_designation.as_ref().map(|t| t.as_str().to_owned())),
-            SlotKind::Xref => {
-                let x = q.get::<XrefTextOf>(rep.id);
-                // One link per listed item, so the main list "∞ 3-B2, 106-G3" links both targets.
-                item_links = x
-                    .links
-                    .iter()
-                    .map(|l| ItemLink {
-                        range: l.range.clone(),
-                        dest: Destination::Representation(l.rep.as_uuid()),
-                    })
-                    .collect();
-                before_name = x.before_name;
-                Some(x.text.clone())
-            }
-            // A bus symbol's compartment prints its interface's address (doc 10 §2.7).
-            SlotKind::BusAddress if slot.interface.is_some() => rep
-                .functions
-                .iter()
-                .filter_map(|f| q.functions().get(*f)?.bus_port.clone())
-                .find(|p| Some(&p.interface) == slot.interface.as_ref() && p.port_label == slot.port_label)
-                .and_then(|p| ew_derive::compartment_address(&p)),
-            // The drawn function's bus port, its station address and its termination (FR-BUS-004).
-            SlotKind::BusAddress => f
-                .as_ref()
-                .and_then(|f| f.bus_port.as_ref())
-                .and_then(ew_derive::bus_address_text)
-                .map(|t| crate::output::print::in_print_language(&t, ew_derive::print_language(q).as_ref())),
-            SlotKind::BusTermination => f.as_ref().filter(|f| f.bus_port.is_some()).and_then(|_| {
-                ew_derive::bus_termination_text(ew_derive::port_termination(q, function).as_ref())
-            }),
-            // The first drawn function's derived PLC address text; a slot at one solenoid of a valve, that solenoid's
-            // address alone.
-            SlotKind::PlcAddress => rep.functions.iter().find_map(|f| {
-                let texts = q.get::<PlcAddressText>(*f);
-                match &slot.solenoid {
-                    None => texts.text.clone(),
-                    Some(s) => texts
-                        .solenoids
-                        .iter()
-                        .find(|(d, _)| d == s.as_str())
-                        .map(|(_, t)| t.clone()),
-                }
-            }),
-            _ => None,
-        };
-        // A bus symbol's text longer than its slot's room is cut, line by line: its size follows from the part alone.
-        let text = match (text, slot.max_width) {
-            (Some(t), Some(room)) if bus => Some(cut_lines(q, def, slot, &t, room)),
-            (t, _) => t,
-        };
-        if let Some(text) = text.filter(|t| !t.is_empty()) {
-            out.push(SlotValue {
-                slot: u16::try_from(i).unwrap_or(u16::MAX),
-                text,
-                link: None,
-                item_links,
-                before_name,
-                fit: ew_derive::FieldFit::default(),
-            });
+        let index = u16::try_from(i).unwrap_or(u16::MAX);
+        if quiet.contains_key(&(rep.id, index)) {
+            continue;
         }
+        let Some(words) = ew_derive::slot_words(q, page, rep, def, i) else {
+            continue;
+        };
+        if words.value {
+            valued = Some(index);
+        }
+        let (mut item_links, mut before_name) = (Vec::new(), false);
+        if slot.kind == SlotKind::Xref {
+            let x = q.get::<XrefTextOf>(rep.id);
+            // One link per listed item, so the main list "∞ 3-B2, 106-G3" links both targets.
+            item_links = x
+                .links
+                .iter()
+                .map(|l| ItemLink {
+                    range: l.range.clone(),
+                    dest: Destination::Representation(l.rep.as_uuid()),
+                })
+                .collect();
+            before_name = x.before_name;
+        }
+        // A bus symbol's text longer than its slot's room is cut, line by line: its size follows from the part alone.
+        let text = match slot.max_width {
+            Some(room) if bus => cut_lines(q, def, slot, &words.text, room),
+            _ => words.text,
+        };
+        out.push(SlotValue {
+            slot: index,
+            text,
+            link: None,
+            item_links,
+            before_name,
+            fit: ew_derive::FieldFit::default(),
+        });
     }
     // A drawn box is stretched past its symbol's slots, and a tag, a pin's name and a cross-reference have rules of
     // their own for where their lines go.
@@ -538,24 +382,12 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
             }
             let text = ew_derive::FieldText {
                 text: v.text.clone(),
-                value: valued == Some(usize::from(v.slot)),
+                value: valued == Some(v.slot),
             };
             v.fit = ew_derive::field_fit(q, rep, def, v.slot, &text, &tag);
         }
     }
     out
-}
-
-/// The cells box `rep` holds where it is a part of a valve terminal drawn in parts (`ew_derive::terminal_parts`); `None`
-/// for any other representation and a terminal not drawn in parts.
-fn part_held(q: &Q, rep: &Representation) -> Option<std::ops::Range<usize>> {
-    rep.box_.as_ref()?.slots.as_ref()?.first_position?;
-    let terminal = q.functions().get(*rep.functions.first()?)?.device?;
-    ew_derive::terminal_parts(q, terminal)
-        .into_iter()
-        .find(|p| p.rep == rep.id)
-        .map(|p| p.cells)
-        .filter(|cells| !cells.is_empty())
 }
 
 /// Each line of `text`, printed in `slot`'s style, cut with "…" to `room` where it is wider (doc 10 §2.7).
@@ -568,19 +400,6 @@ fn cut_lines(q: &Q, def: &SymbolDef, slot: &ew_schema::TextSlot, text: &str, roo
         text,
         room,
     )
-}
-
-/// A bus symbol's part as its header prints it (doc 10 §2.7): its maker and its number in one text, the starter's
-/// "Generic" left out.
-pub(crate) fn bus_part_words(q: &Q, part: &ew_schema::Part) -> String {
-    let number = part.part_number.as_str();
-    let maker = (part.manufacturer.item.as_uuid() != ew_library::STARTER_GENERIC_MANUFACTURER)
-        .then(|| manufacturer_name(q, &part.manufacturer))
-        .filter(|m| !m.is_empty());
-    match maker {
-        Some(m) => format!("{m} {number}"),
-        None => number.to_owned(),
-    }
 }
 
 /// `text` in the style `style_key`, each line longer than `room` cut with "…" (a bus symbol's rule: its size never
@@ -602,65 +421,6 @@ pub(crate) fn cut_in_style(q: &Q, style_key: &str, text: &str, room: ew_units::N
         })
         .collect::<Vec<_>>()
         .join("\n")
-}
-
-/// The label a terminal's own representation `rep` prints in its tag slot (doc 08 §6.1, FR-TRM-021):
-/// its function text when its strip's `label_mode` is FunctionText and the text is not empty (then `true`: the
-/// function-text slot stays empty), else the designation of the level the representation draws (doc 08 §6.3: the
-/// symbol of a block's second level prints that level's number); `None` for a device that is not a terminal.
-fn terminal_label(q: &Q, dev: &ew_schema::Device, rep: &Representation) -> Option<(String, bool)> {
-    let t = dev.aspects.terminal.as_ref()?;
-    let by_text = q
-        .devices()
-        .get(t.strip)
-        .and_then(|s| s.aspects.strip.as_ref())
-        .is_some_and(|s| s.label_mode == LabelMode::FunctionText);
-    let text = neutral(&dev.function_text);
-    Some(if by_text && !text.is_empty() {
-        (text, true)
-    } else {
-        let level = ew_derive::rep_level(q, rep);
-        (t.level_designation(level).as_str().to_owned(), false)
-    })
-}
-
-/// The (row, column) cell of a representation's anchor, the frame order of doc 08 §6.7; a representation outside
-/// the frame grid sorts last.
-fn cell_key(q: &Q, rep: Id<Representation>) -> (u32, u32) {
-    q.get::<RepAnchorCell>(rep)
-        .as_ref()
-        .as_ref()
-        .map_or((u32::MAX, u32::MAX), |c| (c.row, c.column))
-}
-
-/// Whether strip segment `rep` of device `device` prints the strip's tag (doc 08 §6.7): every segment
-/// with `tag_print` PerSegment; with PerPage only the strip's first segment on its page in (row, column, ID)
-/// order. A representation that is not a strip segment prints its tag.
-fn prints_segment_tag(q: &Q, device: Id<ew_schema::Device>, rep: &Representation) -> bool {
-    if rep.rep_type != RepType::StripSegment {
-        return true;
-    }
-    let per_page = q
-        .devices()
-        .get(device)
-        .and_then(|d| d.aspects.strip.as_ref())
-        .is_some_and(|s| s.tag_print == TagPrint::PerPage);
-    if !per_page {
-        return true;
-    }
-    let reps = q.reps();
-    let first = q
-        .idx()
-        .functions_of_device(device)
-        .collect::<Vec<_>>()
-        .into_iter()
-        .flat_map(|f| q.idx().reps_of_function(f).collect::<Vec<_>>())
-        .filter(|r| {
-            reps.get(*r)
-                .is_some_and(|r| r.rep_type == RepType::StripSegment && r.page == rep.page)
-        })
-        .min_by_key(|r| (cell_key(q, *r), *r));
-    first == Some(rep.id)
 }
 
 /// `page_strip_tags(page)`: the strip tags of the terminals drawn alone on a drawn page (doc 08 §6.7), by

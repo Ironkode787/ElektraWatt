@@ -943,18 +943,13 @@ impl Builder<'_> {
             let origin = ctx.origins.get(&rep.id.as_uuid()).copied().unwrap_or_default();
             let mut values: Vec<_> = rv.slots.iter().collect();
             values.sort_by_key(|v| v.slot);
-            // The slots that print where their symbol puts them: shown, with a value, and no override moving or turning
-            // them (on a symbol turned a quarter only these take a line, `symbol::slot_places`).
-            let printed = |i: usize| {
+            // What each slot prints where its symbol puts it (`ew_derive::slot_places`).
+            let places = symbol::slot_places(def, frame.orient, |i| {
                 let n = u16::try_from(i).unwrap_or(u16::MAX);
-                ew_derive::slot_shown(rep, def, n)
-                    && rv.slots.iter().any(|v| v.slot == n && !v.text.is_empty())
-                    && !rep
-                        .text_slots
-                        .iter()
-                        .any(|o| o.slot == n && (o.pos.is_some() || o.angle.is_some()))
-            };
-            let places = symbol::slot_places(def, frame.orient, printed);
+                let prints = ew_derive::slot_shown(rep, def, n)
+                    && rv.slots.iter().any(|v| v.slot == n && !v.text.is_empty());
+                ew_derive::slot_line(rep, n, prints)
+            });
             let sensor_mark = view
                 .draft
                 .parts
@@ -1172,9 +1167,11 @@ impl Builder<'_> {
             let frame = ew_derive::text_frame(rep, def);
             let ov = rep.text_slots.iter().find(|o| o.slot == i);
             let moved = ov.and_then(|o| o.pos).is_some();
-            let (place, slot_align) =
-                symbol::slot_places(def, frame.orient, |n| n == usize::from(i) && !moved)
-                    .swap_remove(usize::from(i));
+            let (place, slot_align) = symbol::slot_places(def, frame.orient, |n| {
+                let n = u16::try_from(n).unwrap_or(u16::MAX);
+                ew_derive::slot_line(rep, n, n == i && !moved)
+            })
+            .swap_remove(usize::from(i));
             let rot = ov.and_then(|o| o.angle).unwrap_or(slot.rot);
             let angle = symbol::upright_angle(rot);
             let align = match ov.and_then(|o| o.angle) {

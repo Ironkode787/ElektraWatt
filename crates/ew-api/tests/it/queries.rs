@@ -207,9 +207,8 @@ fn every_query_answers_on_the_sample() {
                     "{out}"
                 );
             }
-            // The contactor's coil lists its four contacts: the self-hold contact on 102, the three main contacts on
-            // 103.
-            "xref_text_of" => assert_eq!(out, json!({"text": "∞ 102-D5, 103-D2, 103-D3\n103-D3"})),
+            // The contactor's coil lists the self-hold contact on 102 and the row of its three main contacts on 103.
+            "xref_text_of" => assert_eq!(out, json!({"text": "∞ 102-D5, 103-D2"})),
             // The sample's supply -201X1 gives its port compressed air, which reaches the valves.
             "medium_zones" => {
                 let zones = out["zones"].as_array().expect("zones");

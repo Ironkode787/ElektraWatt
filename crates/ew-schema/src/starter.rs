@@ -21,6 +21,11 @@ pub fn parts_library() -> Uuid {
     ew_ids::v5::imported_id::<()>(LIBRARY, PARTS_KEY).as_uuid()
 }
 
+/// The item ID of the manufacturer record "Generic" of the starter parts, the maker of every generic starter part
+/// (`v5(parts_library(), "manufacturer:Generic")`). It names no maker: the sheet and print leave it out of a part's
+/// maker slot, where the chooser and the tables keep the word.
+pub const GENERIC_MANUFACTURER: Uuid = Uuid::from_u128(0xf4260253_4a2b_5c11_a3d6_b01e2aa5efe6);
+
 /// The `version_req` of a reference to a starter function definition, which are version `0.1`.
 pub const VERSION_REQ: &str = "^0.1";
 

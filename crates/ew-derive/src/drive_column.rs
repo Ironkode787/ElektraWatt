@@ -898,7 +898,7 @@ pub(crate) fn reads_upward(angle: Angle2) -> bool {
 }
 
 /// The angle a text an override turns to `angle` prints at, and whether the turn of 180° that keeps it readable was
-/// applied to reach it: a direction in `(90°, 270°]` is turned half round (`ew_scene::symbol::upright_angle`).
+/// applied to reach it: a direction in `(90°, 270°]` is turned half round ([`crate::upright_angle`]).
 fn readable(angle: Angle2) -> (Angle2, bool) {
     let a = i64::from(angle.normalized().0);
     let turned = a > 90_000 && a <= 270_000;
@@ -907,7 +907,7 @@ fn readable(angle: Angle2) -> (Angle2, bool) {
 }
 
 /// The direction from a text's anchor into its box on the page, per axis, of a slot aligned `align` that an override
-/// turns to `angle`, as the page prints it (`ew_scene::symbol::placed_align` in the representation's own frame): the
+/// turns to `angle`, as the page prints it ([`crate::placed_align`] in the representation's own frame): the
 /// alignment read along the printed text, reversed by the turn that keeps it readable; a text reading upward runs up
 /// the page with the feet of its glyphs to the right.
 fn text_into(align: &Align, angle: Angle2) -> (i64, i64) {
@@ -923,8 +923,8 @@ fn text_into(align: &Align, angle: Angle2) -> (i64, i64) {
 
 /// The box of the text `text` that slot `i` of `symbol` prints on `rep` (rule 11), and whether it reads upward (else
 /// level): an em of its style high (more for a text of several lines, [`text_measure`]) and 0.6 em a character long, at
-/// its point (the representation's override of it, else the slot's), on the side of the point its alignment and the turn put it; a slot an override
-/// turns lies as the page prints it ([`text_into`]), and the tag of a valve standing in its terminal's cell under that
+/// its point (the representation's override of it, else where the page places the slot, [`crate::slot_places`]), on the
+/// side of the point its alignment and the turn put it; a slot an override turns lies as the page prints it ([`text_into`]), and the tag of a valve standing in its terminal's cell under that
 /// cell ([`crate::seated_tag_at`]). The fit of a column and the place of a sensor's mark measure a symbol's texts by it
 /// alone.
 pub(crate) fn slot_box(
@@ -946,13 +946,26 @@ pub(crate) fn slot_box(
     }
     let over = rep.text_slots.iter().find(|o| o.slot == i);
     let frame = crate::text_frame(rep, symbol);
-    let anchor = frame.place(over.and_then(|o| o.pos).unwrap_or(slot.pos))?;
-    let (into, upward) = match over.and_then(|o| o.angle) {
-        Some(a) => (text_into(&slot.align, a), reads_upward(readable(a).0)),
-        None => {
-            let (ix, iy) = into_of(&slot.align);
-            let into = frame.orient.apply(Pt2::new(Nm(ix), Nm(iy)));
-            ((into.x.0, into.y.0), reads_upward(slot.rot))
+    let (moved, turned) = (over.and_then(|o| o.pos), over.and_then(|o| o.angle));
+    let (anchor, into, upward) = match (moved, turned) {
+        (_, Some(a)) => (
+            frame.place(moved.unwrap_or(slot.pos))?,
+            text_into(&slot.align, a),
+            reads_upward(readable(a).0),
+        ),
+        (moved, None) => {
+            // Where the page prints it: the other lines of its column that print, and it.
+            let places = crate::slot_places(symbol, frame.orient, |n| {
+                let n = u16::try_from(n).unwrap_or(u16::MAX);
+                crate::slot_line(rep, n, n == i || crate::slot_prints(q, rep, symbol, n))
+            });
+            let (at, align) = places.get(usize::from(i))?;
+            let angle = crate::slot_angle(symbol, slot.rot, frame.orient);
+            let anchor = match moved {
+                Some(pos) => frame.place(pos)?,
+                None => frame.origin.checked_add(*at)?,
+            };
+            (anchor, text_into(align, angle), reads_upward(angle))
         }
     };
     Some((lined_box(anchor, into, em, text, upward), upward))
@@ -1273,7 +1286,7 @@ pub fn rep_fit_items(
     for (i, slot) in symbol.text_slots.iter().enumerate() {
         let Ok(i) = u16::try_from(i) else { continue };
         let of = |text: &str| {
-            let shown = !text.is_empty() && slot_shown(rep, symbol, i);
+            let shown = !text.is_empty() && slot_shown(rep, symbol, i) && !crate::slot_quiet(q, rep, i);
             shown.then(|| slot_box(q, rep, symbol, i, text)).flatten()
         };
         let found = match slot.kind {

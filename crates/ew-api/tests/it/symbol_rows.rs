@@ -1,0 +1,373 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The texts of symbols that stand together (docs/design/06a-texts-window.md §5.6), as a page prints them: what a row of
+//! one device's symbols says once, what a contact leaves to its device's main symbol, and lines that close up. Each rule
+//! is tried with a starter symbol and with one drawn as a person draws it in the symbol editor.
+
+use crate::common;
+
+use ew_api::output::page_layer;
+use ew_api::symbols::{self, SymbolDraft};
+use ew_api::{Origin, Session};
+use ew_derive::PageRef;
+use ew_dl::{Item, ItemKind, Layer};
+use ew_ids::{Id, Uuid};
+use ew_schema::Representation;
+use ew_units::{Grid, Pt2};
+use serde_json::{Value, json};
+
+/// `quarters` quarter steps of the grid of a new project's pages, in nm.
+fn at(quarters: i64) -> i64 {
+    Grid::QET_10PX.nm_of_tick(quarters, 4).expect("in range").0
+}
+
+/// A new project's page and what the tests draw on it.
+struct Sheet {
+    s: Session,
+    page: Uuid,
+}
+
+/// A printed text: its words, the left end and the top of its box, in nm.
+#[derive(Debug)]
+struct Printed {
+    text: String,
+    left: i64,
+    top: i64,
+}
+
+impl Sheet {
+    fn new(seed: u64) -> Sheet {
+        let s = common::new_project(seed);
+        let page = common::first_page(&s);
+        Sheet { s, page }
+    }
+
+    fn run(&mut self, name: &str, params: Value) -> ew_api::Receipt {
+        common::run_cmd(&mut self.s, name, params)
+    }
+
+    /// Adds a page after the ones there and draws on it from now on.
+    fn next_page(&mut self) {
+        let r = self.run("page.create", json!({"kind": "multi_line", "after": self.page.to_string()}));
+        self.page = common::made(&r);
+    }
+
+    /// Draws the starter symbol `key` at `(x, y)` steps for `target`: its representation.
+    fn draw(&mut self, key: &str, at: (i64, i64), target: &Value) -> Uuid {
+        let copies = self.s.starter_embed(key).map_or_else(Vec::new, |c| c.copies);
+        let symbol = self.s.starter_symbol_copy(key).expect("a starter symbol").to_string();
+        self.draw_copy(&symbol, at, target, copies)
+    }
+
+    /// Draws the symbol copy `symbol`, with `copies` embedded.
+    fn draw_copy(&mut self, symbol: &str, (x, y): (i64, i64), target: &Value, copies: Vec<Value>) -> Uuid {
+        let r = self.run(
+            "device.place",
+            json!({
+                "page": self.page.to_string(), "symbol": symbol, "pos": [at(4 * x), at(4 * y)],
+                "target": target, "copies": copies,
+            }),
+        );
+        common::made(&r)
+    }
+
+    /// The device `rep` draws.
+    fn device(&self, rep: Uuid) -> Uuid {
+        let q = self.s.query();
+        let rep = q.reps().get(Id::<Representation>::from_uuid(rep)).expect("the symbol");
+        let f = q.functions().get(rep.functions[0]).expect("its function");
+        f.device.expect("its device").as_uuid()
+    }
+
+    /// Sets the device field `path` of the device of `rep`.
+    fn set(&mut self, rep: Uuid, path: &str, value: impl Into<Value>) {
+        let device = self.device(rep);
+        self.run(
+            "fields.set",
+            json!({"kind": "device", "targets": [device.to_string()], "path": path, "value": value.into()}),
+        );
+    }
+
+    /// The symbol's slot of `kind`.
+    fn slot(&self, rep: Uuid, kind: &str) -> usize {
+        let q = self.s.query();
+        let rep = q.reps().get(Id::<Representation>::from_uuid(rep)).expect("the symbol");
+        let symbol = &q.symbols().get(rep.symbol).expect("its symbol copy").item;
+        (symbol.text_slots.iter())
+            .position(|s| serde_json::to_value(&s.kind).expect("a kind") == json!(kind))
+            .unwrap_or_else(|| panic!("no {kind} slot"))
+    }
+
+    /// The texts the page prints for `rep`, from the top.
+    fn texts(&self, rep: Uuid) -> Vec<Printed> {
+        let q = self.s.query();
+        let page = q
+            .reps()
+            .get(Id::<Representation>::from_uuid(rep))
+            .map(|r| r.page);
+        let Some(page) = page else { return Vec::new() };
+        let layer = page_layer(&q, PageRef::Drawn(page), Layer::Labels);
+        let mut out: Vec<Printed> = (layer.list.items.iter())
+            .filter(|i| i.entity.is_some_and(|e| e.0 == rep))
+            .filter_map(|i| {
+                let runs = runs(i);
+                Some(Printed {
+                    text: runs.iter().map(|(text, _)| text.as_str()).collect(),
+                    left: runs.iter().flat_map(|(_, q)| q).map(|p| p.x.0).min()?,
+                    top: runs.iter().flat_map(|(_, q)| q).map(|p| p.y.0).min()?,
+                })
+            })
+            .collect();
+        out.sort_by_key(|t| (t.top, t.left));
+        out
+    }
+
+    fn undo(&mut self) {
+        self.s.undo(&Origin::Gui).expect("undone");
+    }
+
+    /// How many of `reps` print `words`.
+    fn count(&self, reps: &[Uuid], words: &str) -> usize {
+        (reps.iter())
+            .filter(|r| self.texts(**r).iter().any(|t| t.text == words))
+            .count()
+    }
+
+    fn tag(&self, rep: Uuid) -> String {
+        self.s.device_tag(self.device(rep)).expect("a tag")
+    }
+}
+
+/// The glyph runs of a printed item, a group's too: the words and the box of each.
+fn runs(item: &Item) -> Vec<(String, [Pt2; 4])> {
+    match &item.kind {
+        ItemKind::Glyphs(run) => vec![(run.text.clone(), run.layout_quad())],
+        ItemKind::Group(g) => g.items.iter().flat_map(runs).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn new_device(letter: &str) -> Value {
+    json!({"new_device": {"letter": letter}})
+}
+
+fn joined(device: Uuid) -> Value {
+    json!({"join_device": {"device": device.to_string()}})
+}
+
+/// A symbol a person draws in the symbol editor: two connection points, up and down, and `slots`; its function a contact
+/// where `contact`.
+fn own_symbol(s: &mut Session, key: &str, contact: bool, slots: &Value) -> String {
+    let mut d = serde_json::to_value(SymbolDraft::new(key, "Own symbol").expect("a draft")).expect("its text");
+    d["symbol"]["graphics"] =
+        json!([{"rect": {"rect": [[at(-2), 0], [at(4), at(12)]], "stroke": {"pen": "p026"}}}]);
+    d["symbol"]["grid"] = json!(Grid::QET_10PX);
+    d["symbol"]["cps"] = json!([
+        {"idx": 1, "fn_cp": 1, "pos": [0, 0], "dir": "up"},
+        {"idx": 2, "fn_cp": 2, "pos": [0, at(12)], "dir": "down"},
+    ]);
+    d["function"]["cps"] = json!([{"idx": 1, "designation": "7"}, {"idx": 2, "designation": "8"}]);
+    if contact {
+        d["function"]["contact_kind"] = json!("no");
+    }
+    d["symbol"]["text_slots"] = slots.clone();
+    let draft = SymbolDraft::parse(&serde_json::to_vec(&d).expect("json")).expect("a draft");
+    assert_eq!(draft.validate(), vec![], "{key}");
+    let docs = draft
+        .documents(symbols::DRAFT_LIBRARY, &mut ew_ids::SystemSource)
+        .expect("its documents");
+    let id = docs
+        .iter()
+        .find_map(|d| match d {
+            symbols::schema::LibDocument::Symbol(s) => Some(s.id.to_string()),
+            _ => None,
+        })
+        .expect("the symbol");
+    common::run_cmd(s, "library.embed", json!({"copies": docs}));
+    id
+}
+
+/// The slots of an own symbol: left of its body the tag, and from the middle down the other kinds, a line apart; its
+/// pins' numbers right of them.
+fn own_slots(kinds: &[&str]) -> Value {
+    let mut out = vec![json!({"kind": "tag", "pos": [at(-3), at(3)], "align": "bottom_right", "visible": true})];
+    for (i, kind) in (0i64..).zip(kinds) {
+        out.push(json!({
+            "kind": kind, "pos": [at(-3), at(4 + 6 * i)], "align": "top_right", "visible": true,
+        }));
+    }
+    for (idx, y) in [(1, 0), (2, 12)] {
+        out.push(json!({
+            "kind": {"cp_designation": idx}, "pos": [at(1), at(y)], "align": "middle_left", "visible": true,
+        }));
+    }
+    json!(out)
+}
+
+/// A coil with a function text and, on the next page, three poles of it three steps apart, drawn with a starter contact or an own one.
+fn coil_and_poles(seed: u64, own: bool) -> (Sheet, Uuid, [Uuid; 3]) {
+    let mut sheet = Sheet::new(seed);
+    let coil = sheet.draw("ew.iec.coil", (20, 40), &new_device("K"));
+    sheet.set(coil, "function_text", "Conveyor drive");
+    let target = joined(sheet.device(coil));
+    sheet.next_page();
+    let symbol = own.then(|| own_symbol(&mut sheet.s, "example.pole", true, &own_slots(&["xref", "function_text"])));
+    let mut pole = |at: (i64, i64)| match &symbol {
+        Some(id) => sheet.draw_copy(id, at, &target, Vec::new()),
+        None => sheet.draw("ew.iec.contact-no", at, &target),
+    };
+    let poles = [pole((20, 15)), pole((23, 15)), pole((26, 15))];
+    (sheet, coil, poles)
+}
+
+/// The reference a pole prints to its coil.
+fn reference(sheet: &Sheet, pole: Uuid) -> String {
+    let tag = sheet.tag(pole);
+    (sheet.texts(pole).into_iter())
+        .map(|t| t.text)
+        .find(|t| *t != tag && t.contains('-'))
+        .unwrap_or_else(|| panic!("no reference among {:?}", sheet.texts(pole)))
+}
+
+/// Rules 1 and 2: three poles in a row print one tag and one reference, the first's, and the coil lists the row once
+/// (rule 3). Each thing that breaks the row brings the third pole's own back, and undone it is quiet again: further away
+/// than four steps, off the line, mirrored, and another device's symbol between.
+#[test]
+fn a_row_of_poles_prints_its_name_and_its_reference_once() {
+    for own in [false, true] {
+        let (mut sheet, coil, poles) = coil_and_poles(41, own);
+        let (tag, refers) = (sheet.tag(poles[0]), reference(&sheet, poles[0]));
+        let said = |sheet: &Sheet| (sheet.count(&poles, &tag), sheet.count(&poles, &refers));
+        assert_eq!(said(&sheet), (1, 1), "own {own}");
+        let numbers = |sheet: &Sheet| poles.map(|p| sheet.texts(p).len());
+        assert!(numbers(&sheet)[1] >= 2, "a pole keeps its own numbers: {:?}", sheet.texts(poles[1]));
+        let listed = (sheet.texts(coil).into_iter()).find(|t| t.text.starts_with('∞')).expect("the coil's list");
+        assert_eq!(listed.text.split(',').count(), 1, "one place, not three: {}", listed.text);
+
+        let third = poles[2].to_string();
+        for (what, name, params) in [
+            ("five steps on", "rep.move", json!({"reps": [third], "steps": [2, 0]})),
+            ("off the line", "rep.move", json!({"reps": [third], "steps": [0, 1]})),
+            ("mirrored", "rep.transform", json!({"reps": [third], "mirror": true})),
+        ] {
+            sheet.run(name, params);
+            assert_eq!(said(&sheet), (2, 2), "own {own}, {what}");
+            sheet.undo();
+            assert_eq!(said(&sheet), (1, 1), "own {own}, {what} undone");
+        }
+        // (Its connection points stand between those of the second and the third pole.)
+        sheet.run("rep.move", json!({"reps": [third], "steps": [1, 0]}));
+        assert_eq!(said(&sheet), (1, 1), "own {own}, four steps are a row");
+        sheet.draw("ew.iec.lamp", (25, 15), &new_device("E"));
+        assert_eq!(said(&sheet), (2, 2), "own {own}, a lamp between");
+    }
+}
+
+/// A pole placed on the left becomes the row's first and carries the name.
+#[test]
+fn the_first_of_a_row_is_its_leftmost_symbol() {
+    let (mut sheet, coil, poles) = coil_and_poles(42, false);
+    let target = joined(sheet.device(coil));
+    let tag = sheet.tag(coil);
+    assert_eq!(sheet.count(&poles[..1], &tag), 1);
+    let left = sheet.draw("ew.iec.contact-no", (17, 15), &target);
+    assert_eq!((sheet.count(&[left], &tag), sheet.count(&poles, &tag)), (1, 0));
+}
+
+/// Rules 2 and 7: a hidden slot leaves its words to the next symbol that shows them, and a text a person set prints and
+/// is the row's only one: moved, or shown again.
+#[test]
+fn a_rows_set_text_is_the_one_that_prints() {
+    let (mut sheet, _, poles) = coil_and_poles(43, false);
+    let tag = sheet.tag(poles[0]);
+    let slot = sheet.slot(poles[0], "tag");
+    let says = |sheet: &Sheet| poles.map(|p| sheet.count(&[p], &tag));
+    assert_eq!(says(&sheet), [1, 0, 0]);
+    let set = |sheet: &mut Sheet, rep: Uuid, what: Value| {
+        let mut params = json!({"rep": rep.to_string(), "slot": slot});
+        for (k, v) in what.as_object().expect("members") {
+            params[k] = v.clone();
+        }
+        sheet.run("rep.text_set", params);
+    };
+    set(&mut sheet, poles[0], json!({"visible": false}));
+    assert_eq!(says(&sheet), [0, 1, 0], "the next one says it");
+    sheet.undo();
+    set(&mut sheet, poles[2], json!({"visible": true}));
+    assert_eq!(says(&sheet), [0, 0, 1], "shown by a person");
+    sheet.undo();
+    set(&mut sheet, poles[1], json!({"pos": [at(-12), at(4)]}));
+    assert_eq!(says(&sheet), [0, 1, 0], "moved by a person");
+}
+
+/// Rule 4: a contact says what its device is for only while the coil that says it is not drawn; a solenoid beside a
+/// main symbol keeps its text.
+#[test]
+fn a_contact_leaves_the_function_text_to_its_coil() {
+    for own in [false, true] {
+        let (mut sheet, coil, poles) = coil_and_poles(44, own);
+        let words = "Conveyor drive";
+        assert_eq!((sheet.count(&[coil], words), sheet.count(&poles, words)), (1, 0), "own {own}");
+        // Its function text hidden at the coil, it is not at the contacts either.
+        let slot = sheet.slot(coil, "function_text");
+        sheet.run("rep.text_set", json!({"rep": coil.to_string(), "slot": slot, "visible": false}));
+        assert_eq!((sheet.count(&[coil], words), sheet.count(&poles, words)), (0, 0), "own {own}");
+        sheet.undo();
+        // Taken off the page, the coil leaves its device to the contacts: the row says it once.
+        sheet.run("edit.delete", json!({"targets": [{"kind": "representation", "id": coil.to_string()}]}));
+        assert_eq!(sheet.count(&poles, words), 1, "own {own}: the coil is not drawn");
+        // A person's own word at a contact prints beside the coil's.
+        sheet.undo();
+        let slot = sheet.slot(poles[1], "function_text");
+        sheet.run("rep.text_set", json!({"rep": poles[1].to_string(), "slot": slot, "visible": true}));
+        assert_eq!((sheet.count(&[coil], words), sheet.count(&poles, words)), (1, 1), "own {own}");
+    }
+    let mut sheet = Sheet::new(45);
+    let coil = sheet.draw("ew.iec.coil", (20, 40), &new_device("K"));
+    sheet.set(coil, "function_text", "Conveyor drive");
+    let target = joined(sheet.device(coil));
+    let lamp = sheet.draw("ew.iec.lamp", (20, 15), &target);
+    assert_eq!(sheet.count(&[coil, lamp], "Conveyor drive"), 2, "a lamp is no contact");
+}
+
+/// Rule 5: a lamp without address and data has its function text on the first line under its tag; data given later comes
+/// above it, and a hidden line gives its place away.
+#[test]
+fn the_lines_of_a_symbol_close_up() {
+    for own in [false, true] {
+        let mut sheet = Sheet::new(46);
+        let lamp = if own {
+            let id = own_symbol(
+                &mut sheet.s,
+                "example.lamp",
+                false,
+                &own_slots(&["plc_address", "tech_data", "function_text"]),
+            );
+            sheet.draw_copy(&id, (20, 15), &new_device("P"), Vec::new())
+        } else {
+            sheet.draw("ew.iec.lamp", (20, 15), &new_device("P"))
+        };
+        sheet.set(lamp, "function_text", "Running");
+        let top = |sheet: &Sheet, words: &str| {
+            (sheet.texts(lamp).iter()).find(|t| t.text == words).map(|t| t.top)
+        };
+        let first = top(&sheet, "Running").expect("the function text");
+        let under = first - top(&sheet, &sheet.tag(lamp)).expect("the tag");
+        assert!(under < at(10), "own {own}: right under the tag, not {under} nm under it");
+        sheet.set(lamp, "tech_data", json!([{"key": "curve", "value": "C"}]));
+        assert_eq!(top(&sheet, "C"), Some(first), "own {own}: the author's order");
+        assert!(top(&sheet, "Running").expect("the function text") > first, "own {own}");
+        let slot = sheet.slot(lamp, "tech_data");
+        sheet.run("rep.text_set", json!({"rep": lamp.to_string(), "slot": slot, "visible": false}));
+        assert_eq!(top(&sheet, "Running"), Some(first), "own {own}: a hidden line leaves no gap");
+        sheet.undo();
+        // A person set one of its lines: the others stand as the symbol's author drew them.
+        let slot = sheet.slot(lamp, "function_text");
+        sheet.run(
+            "rep.text_set",
+            json!({"rep": lamp.to_string(), "slot": slot, "pos": [at(-20), at(40)]}),
+        );
+        assert!(top(&sheet, "C").expect("the data") > first, "own {own}: an open column");
+    }
+}
