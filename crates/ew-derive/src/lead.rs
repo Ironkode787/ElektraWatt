@@ -77,10 +77,20 @@ pub fn maker_made(q: &Q, device: Option<Id<Device>>, cable: Option<&LibCopy<Part
 
 /// The last pre-assembled cable, by its tag, that belongs to another device of the part of `device`.
 pub fn last_lead(q: &Q, device: Id<Device>) -> Option<Id<Device>> {
+    last_wired(q, device, |c| pre_assembled(q, c))
+}
+
+/// The last cable, by its tag, wired as the lead of another device of the part of `device` ([`wired_as_lead_of`]),
+/// pre-assembled or cut from the reel.
+pub fn last_wired_alike(q: &Q, device: Id<Device>) -> Option<Id<Device>> {
+    last_wired(q, device, |_| true)
+}
+
+fn last_wired(q: &Q, device: Id<Device>, takes: impl Fn(Id<Device>) -> bool) -> Option<Id<Device>> {
     let part = |d: Id<Device>| Some(q.devices().get(d)?.own_part()?.part.copy);
     let own = part(device)?;
     (q.get::<LeadDevices>(()).iter())
-        .filter(|(c, d)| **d != device && part(**d) == Some(own) && pre_assembled(q, **c))
+        .filter(|(c, d)| **d != device && part(**d) == Some(own) && takes(**c))
         .map(|(cable, _)| *cable)
         .max_by_key(|c| ew_mltext::natural_key(&crate::short_tag(q, *c)))
 }

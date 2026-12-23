@@ -804,6 +804,56 @@ fn the_loose_wires_of_a_sensor_are_named_until_they_are_its_lead() {
     assert_eq!(said(&bare), Vec::<String>::new());
 }
 
+/// Doc 08 §7.2: a lead cut from the reel is proposed for the next sensor as a pre-assembled one is, without its length,
+/// which is its own way's; for a sensor of another part too, whose pins have the same colours. Before the first one the
+/// cable part of one's own whose cores have the pins' colours is proposed, never one that only has cores enough.
+#[test]
+fn a_lead_from_the_reel_is_proposed_the_cable_of_the_pins_colours_and_the_next_one_the_same() {
+    let (mut s, [b1, b2]) = sample();
+    let own = |s: &mut Session, number: &str, n: u128, csa: &str| {
+        own_part_with(s, "EW-GEN-CBL-29", number, n, |p| {
+            p["sections"]["cable_cores"] = ["BN", "BK", "BU"]
+                .into_iter()
+                .map(|c| json!({"core": c, "colour": [c], "csa": csa}))
+                .collect();
+        });
+    };
+    let first = uuids(&wires(&s, b1));
+    let bare = s.cable_form(&first).type_text;
+    assert!(bare.starts_with("3X"), "no cable part has these colours: {bare}");
+    let size = bare.trim_start_matches("3X").to_owned();
+    own(&mut s, "OWN-SENS-A", 60, &size);
+    own(&mut s, "OWN-SENS-B", 61, &size);
+    assert_eq!(s.cable_form(&first).type_text, "OWN-SENS-A");
+    let of = |s: &mut Session, wires: &[ew_ids::Uuid], number: &str| {
+        let form = s.cable_form(wires);
+        let (cores, _) = s.cable_type(None, wires, number).expect("a type");
+        let rows = s.assign_cores(&cores, &form.rows);
+        let length = Some(json!({"manual": 7_000_000_000_i64}));
+        let cmd = (s.cable_apply(None, None, number, &rows, length, Some(false)))
+            .expect("applies")
+            .expect("a command");
+        s.execute(&cmd).expect("one step");
+    };
+    of(&mut s, &first, "OWN-SENS-B");
+    let next = uuids(&wires(&s, b2));
+    let form = s.cable_form(&next);
+    assert_eq!(
+        (form.type_text.as_str(), form.length.as_str(), form.pre_assembled),
+        ("OWN-SENS-B", "", false)
+    );
+    // Of the parts that fit alike, the one of the cable made last leads the list.
+    let listed = s.cable_parts_for(&next, &bare);
+    assert_eq!(listed[0].0, "OWN-SENS-B", "{listed:?}");
+    let other = own_part_with(&mut s, "EW-GEN-CYS-1", "OWN-CYS-2", 62, |_| {});
+    run_cmd(
+        &mut s,
+        "part.assign",
+        json!({"devices": [b2.to_string()], "part": other.to_string(), "mode": "replace"}),
+    );
+    assert_eq!(s.cable_form(&next).type_text, "OWN-SENS-B");
+}
+
 /// Doc 08 §7.2: with no lead of its part yet, a sensor whose part names a connecting cable (Goes with it) is proposed
 /// that cable, ticked. Wires that are no device's lead, and an existing cable, stand as before: the tick is off, or as
 /// the cable has it, and the form as it opens changes nothing.

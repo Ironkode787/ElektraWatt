@@ -311,8 +311,8 @@ pub use labels::{
     GENERIC_PROFILE, LabelColumn, LabelRecord, LabelRows, LabelSet, LabelTarget, label_profile, set_marker,
 };
 pub use lead::{
-    LeadDevices, comes_with, core_colour, last_lead, lead_device, maker_made, part_by_the_metre,
-    pre_assembled, wired_as_lead_of,
+    LeadDevices, comes_with, core_colour, last_lead, last_wired_alike, lead_device, maker_made,
+    part_by_the_metre, pre_assembled, wired_as_lead_of,
 };
 pub use marking::{
     MarkedBy, MarkerText, NotMarked, chars_needed, marker_end_text, shorten, wire_marker_part,

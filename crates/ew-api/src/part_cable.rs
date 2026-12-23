@@ -156,11 +156,23 @@ impl CableRows {
             "cores" => &self.cores,
             "csa" => &self.csa,
             "pe" => yes(self.pe),
-            "marking" => &self.marking,
+            "marking" => self.shown_marking(),
             "shield" => yes(self.shield),
             "diameter" => &self.diameter,
             _ => "",
         }
+    }
+
+    /// The marking as the form shows it: numbers where the harmonised colours stand for none of so many cores and the
+    /// cores are numbered (`7G0.75`: 1 to 6 and GNYE), whatever was chosen; else the one chosen.
+    fn shown_marking(&self) -> &str {
+        let any = ew_schema::Csa::Mm2(ew_units::Dec3(1_000));
+        let numbered = self.marking == "hd308"
+            && self.count().is_some_and(|n| {
+                crate::window::written_cores(n, self.pe, any.clone())
+                    == crate::window::numbered_cores(n, self.pe, any.clone())
+            });
+        if numbered { "numbers" } else { &self.marking }
     }
 
     /// The number of cores, when it is one the form takes.
@@ -698,6 +710,12 @@ mod tests {
             rows.preview(true, None).as_deref(),
             Some("3G1,5 \u{b7} BN BU GNYE")
         );
+        // Beyond the numbers of cores the harmonised colours stand for the cores are numbered, and the form says so; the
+        // choice stays for when the number goes back.
+        for (cores, shown) in [("5", "hd308"), ("7", "numbers"), ("3", "hd308")] {
+            rows.cores = cores.to_owned();
+            assert_eq!(rows.text("marking"), shown, "{cores} cores");
+        }
         rows.marking = "numbers".to_owned();
         rows.cores = "4".to_owned();
         assert_eq!(

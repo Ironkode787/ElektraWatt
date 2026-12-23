@@ -251,8 +251,14 @@ by a conductor's colour (a sensor's BN, BK and BU), the wires are that device's 
   BN); a written type of as many cores as there are such wires has the pins' colours as its cores, so `3x0.25` is BN BK
   BU here, not BN BK GY;
 - the type and the length are proposed from the first of these there is: the cable that belongs (§7.3) to another
-  device of the same part, the last by tag; the cable among the accessories of the device's part (Goes with it). So the
-  first sensor's lead is typed and every further one is Apply.
+  device of the same part, the last by tag; one cut from the reel at another device of the same part, without its
+  length, which is its own way's; the cable among the accessories of the device's part (Goes with it); the cable made
+  last whose cores have the pins' colours; the cable part that fits best of those whose cores have them. So the first
+  sensor's lead is chosen at the most and every further one is Apply. A part that only has cores enough, in other
+  colours, is listed and never proposed.
+
+**The list of cable parts** that fit the wires puts the closest number of cores first, then the wires' size, and of
+parts alike in both the one of the cable made last, so the next cable of a kind is proposed as the one before it.
 
 **The tick Pre-assembled** ("Voorgemonteerd") stands in the form under Length. For a new cable it is what the parts say
 of the type in the form (§7.3), and follows the type until a person sets it; he may always tick or untick it. On the
