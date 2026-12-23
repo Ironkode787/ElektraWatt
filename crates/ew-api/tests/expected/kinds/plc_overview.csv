@@ -19,9 +19,9 @@ data,-201K1,EX-VTM-8,Q0.0,0,,0,DO,,Clamp,,,-201K1-Q1,used,201-E4
 data,-201K1,EX-VTM-8,Q0.1,1,,1,DO,,,,,,deactivated,
 data,-201K1,EX-VTM-8,Q0.2,2,,2,DO,,Eject,,,-201K1-Q2,used,201-E6
 data,-201K1,EX-VTM-8,Q0.3,3,,3,DO,,,,,,deactivated,
-data,-201K1,EX-VTM-8,Q0.4,4,,4,DO,,Spare,,,-201K1-Q3,used,201-E8
+data,-201K1,EX-VTM-8,Q0.4,4,,4,DO,,Spare,,,-201K1-Q3,spare,201-E8
 data,-201K1,EX-VTM-8,Q0.5,5,,5,DO,,,,,,deactivated,
-data,-201K1,EX-VTM-8,Q0.6,6,,6,DO,,Spare,,,-201K1-Q4,used,201-E9
+data,-201K1,EX-VTM-8,Q0.6,6,,6,DO,,Spare,,,-201K1-Q4,spare,201-E9
 data,-201K1,EX-VTM-8,Q0.7,7,,7,DO,,,,,,deactivated,
 data,-201K1-K1,EW-GEN-VTI-1,I0.0,0,X1,0,DI,,Eject retracted,,,-201B3,used,105.1-H0
 data,-201K1-K1,EW-GEN-VTI-1,I0.1,1,X2,1,DI,,Eject extended,,,-201B4,used,105.1-H0

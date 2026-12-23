@@ -6,6 +6,8 @@ data,-104W1,EW-GEN-CBL-6,4 ×,,0.75,-X1041,-104B1,6
 data,-104W2,comes with -201B1,3 ×,,0.25,-X1041,-201B1,2
 data,-104W3,comes with -201B2,3 ×,,0.25,-X1041,-201B2,2
 data,-105W1,EW-GEN-CBL-2,2 ×,,,-104A1,-201K1,0.8
+data,,"plugged in, its part names no cable",,,,-201B3,-201K1-K1:X1,
+data,,"plugged in, its part names no cable",,,,-201B4,-201K1-K1:X2,
 heading,-101W1 EW-GEN-CBL-17,,,,,,,
 data,-101W1,,BN,BN,2.5,ext. L1,-X1011:L1/b,
 data,-101W1,,BK,BK,2.5,ext. L2,-X1011:L2/b,

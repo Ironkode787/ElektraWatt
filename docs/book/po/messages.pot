@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-23T06:01:25+01:00\n"
+"POT-Creation-Date: 2026-12-23T06:57:55+01:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1846,8 +1846,8 @@ msgstr ""
 msgid ""
 "Choose **Tube table** on the Fluid tab (**Fluid ▸ Lists ▸ Tube table**). The "
 "tube list opens under the page, one row per tube with its two ends, its "
-"medium (Compressed air), its tube part EW-GEN-TUB-6 and its size, 6×4. The "
-"length stays empty until you type it."
+"medium (Compressed air, 6 bar), its tube part EW-GEN-TUB-6 and its size, "
+"6×4. The length stays empty until you type it."
 msgstr ""
 
 #: src/tutorials/pneumatic-circuit.md:119
@@ -3483,25 +3483,25 @@ msgid ""
 "one finding per line:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:53
+#: src/how-to/headless-workflow.md:55
 msgid ""
-"The sample project is clean, so only the counts print. In a project with "
-"findings each one is a line before them, for example a tag that is frozen "
-"and differs from what the numbering scheme would give:"
+"The sample project has no error and no warning, only the information that "
+"its valve terminal has two spare valves. A tag that is frozen and differs "
+"from what the numbering scheme would give reads:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:60
+#: src/how-to/headless-workflow.md:62
 msgid ""
 "Each line gives the severity, the rule ID, the rule's six-digit code, the "
 "thing the finding is about and a message. The last line counts the findings, "
 "and the standard error stream repeats the count with the scheme's name."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:63
+#: src/how-to/headless-workflow.md:65
 msgid "Look at the exit code:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:70
+#: src/how-to/headless-workflow.md:72
 msgid ""
 "`ew` exits with 0 when the project has no unwaived errors, 1 when it has "
 "some and 2 when it could not run the check at all (a project that cannot be "
@@ -3511,7 +3511,7 @@ msgid ""
 "§3.2](https://github.com/Ironkode787/ElektraWatt/blob/main/docs/design/17-extensibility.md#32-exit-codes)."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:75
+#: src/how-to/headless-workflow.md:77
 msgid ""
 "Each rule has a page in the reference: "
 "[`EW-NUM-001`](../reference/rules/ew-num-001.md) is the information that a "
@@ -3520,24 +3520,24 @@ msgid ""
 "without a length, which the sample does not have."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:79
+#: src/how-to/headless-workflow.md:81
 msgid ""
 "`ew check` takes a scheme and a mode. The default is the `pre-delivery` "
 "scheme in `release` mode; `--format json` and `--format md` change the "
 "output, and `--out <file>` writes it to a file."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:82
+#: src/how-to/headless-workflow.md:84
 msgid "Step 2: write the pages as PDF and SVG"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:84
+#: src/how-to/headless-workflow.md:86
 msgid ""
 "`ew export pdf` writes every page of the project into one PDF/A-2b file, "
 "with an outline, page labels and cross-reference links:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:93
+#: src/how-to/headless-workflow.md:95
 msgid ""
 "The second line, on the standard error stream, counts remarks about the "
 "rendering of single pages and says what they are: here, fields of the title "
@@ -3545,13 +3545,13 @@ msgid ""
 "directory of `--out` must exist, which is why you made `out` first."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:97
+#: src/how-to/headless-workflow.md:99
 msgid ""
 "`ew export svg` writes one SVG file per page into a directory. Use `--pages` "
 "to select folios; this writes the drawn pages 101 to 105:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:106
+#: src/how-to/headless-workflow.md:108
 msgid ""
 "The directory now holds `101.svg` to `105.svg`. Both ends of a range are "
 "folio labels of the project. `ew` replaces the directory as a whole, so it "
@@ -3560,7 +3560,7 @@ msgid ""
 "cannot remain in it, and a folder of your own files is refused."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:110
+#: src/how-to/headless-workflow.md:112
 msgid ""
 "The same export always gives the same bytes. The only date in the output "
 "comes from the project, or from the environment variable `SOURCE_DATE_EPOCH` "
@@ -3568,20 +3568,20 @@ msgid ""
 "changes the speed and never the result."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:114
+#: src/how-to/headless-workflow.md:116
 msgid "Step 3: export the cable list and the bill of materials"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:116
+#: src/how-to/headless-workflow.md:118
 msgid "Two more exports write the rows of a report as CSV:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:125
+#: src/how-to/headless-workflow.md:127
 msgid ""
 "Open `out/cables.csv` in a text editor or a spreadsheet. It starts like this:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:136
+#: src/how-to/headless-workflow.md:138
 msgid ""
 "The supply cable `-101W1` comes in from outside the cabinet: its From end is "
 "the supply it comes from, `-Q0` at `+UP`; the motor cable `-103W1` runs from "
@@ -3592,7 +3592,7 @@ msgid ""
 "Properties. Below these rows come the cores of each cable, one row per core."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:141
+#: src/how-to/headless-workflow.md:143
 msgid ""
 "`--mode` of `ew export bom` is `parts` (the default; every component part) "
 "or `assembly`, which replaces the parts a configured product covers by one "
@@ -3603,17 +3603,17 @@ msgid ""
 "--kind cable_overview_diagrams`."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:147
+#: src/how-to/headless-workflow.md:149
 msgid "Step 4: ask the project questions with SQL"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:149
+#: src/how-to/headless-workflow.md:151
 msgid ""
 "`ew sql` runs one read-only `SELECT` over the project's SQL views, which are "
 "named `api_v1_...`:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:151
+#: src/how-to/headless-workflow.md:153
 msgid ""
 "```console\n"
 "$ ew sql fixtures/sample/sample.ew \"SELECT count(*) FROM api_v1_terminal\"\n"
@@ -3623,14 +3623,14 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:158
+#: src/how-to/headless-workflow.md:160
 msgid ""
 "The result is CSV with a header line, on the standard output; the row count "
 "goes to the standard error stream. Ask for the cables and where their "
 "lengths come from:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:161
+#: src/how-to/headless-workflow.md:163
 msgid ""
 "```console\n"
 "$ ew sql fixtures/sample/sample.ew \"SELECT tag, cores, length_source FROM "
@@ -3646,37 +3646,37 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:173
+#: src/how-to/headless-workflow.md:175
 msgid ""
 "`ew sql schema` prints every view with its columns. Only `SELECT`, `WITH` "
 "and `VALUES` statements run; anything else, such as `ATTACH`, is refused and "
 "the exit code is 2."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:176
+#: src/how-to/headless-workflow.md:178
 msgid "Step 5: route the cabinet and export the wire list"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:178
+#: src/how-to/headless-workflow.md:180
 msgid ""
 "`ew route` on the cabinet's panel layout page runs the window's Route on the "
 "cabinet: it lays every wire through the ducts and gives it its length. "
 "`--dry-run` prints the plan and saves nothing:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:186
+#: src/how-to/headless-workflow.md:188
 msgid ""
 "The sample is routed already, so nothing is planned. In a cabinet with wires "
 "to lay, the plan lists them, and without `--dry-run` it is saved. `ew export "
 "wires` writes the wire list with every column:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:194
+#: src/how-to/headless-workflow.md:196
 msgid ""
 "Open `out/wires.csv` in a text editor or a spreadsheet. It starts like this:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:196
+#: src/how-to/headless-workflow.md:198
 msgid ""
 "```text\n"
 "row,No.,From,CP at From,To,CP at To,Potential,Colour,mm²,Source,Via,Wire "
@@ -3691,7 +3691,7 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:202
+#: src/how-to/headless-workflow.md:204
 msgid ""
 "The wires stand page by page in the order of their numbers; the cores of a "
 "cable follow the numbered wires of their page: each core is cut with its "
@@ -3709,11 +3709,11 @@ msgid ""
 "lists](workshop-lists.md)."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:211
+#: src/how-to/headless-workflow.md:213
 msgid "Step 6: export the workshop's lists"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:213
+#: src/how-to/headless-workflow.md:215
 msgid ""
 "The other lists of the workshop are report pages of the project: the "
 "assembly lists from page 912, the cut list from 913, the consumables from "
@@ -3721,11 +3721,11 @@ msgid ""
 "its first folio and writes its rows:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:224
+#: src/how-to/headless-workflow.md:226
 msgid "Open `out/holes.csv` in a text editor. It starts like this:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:226
+#: src/how-to/headless-workflow.md:228
 msgid ""
 "```text\n"
 "row,Surface,No.,X mm,Y mm,Hole,What,For\n"
@@ -3735,7 +3735,7 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:232
+#: src/how-to/headless-workflow.md:234
 msgid ""
 "Each surface starts with a heading row that names its page, the side it is "
 "seen from and the corner its holes are measured from; each hole has its "
@@ -3744,29 +3744,29 @@ msgid ""
 "writes the list's pages as a PDF instead, ready to print."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:237
+#: src/how-to/headless-workflow.md:239
 msgid ""
 "The rework list compares the project with a release. The sample has none "
 "yet, so it is refused:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:246
+#: src/how-to/headless-workflow.md:248
 msgid ""
 "After a release, `--since <revision>` names the release to compare with, and "
 "`--archive <file>` an archive file."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:248
+#: src/how-to/headless-workflow.md:250
 msgid "Step 7: write the label files and the drawings for drilling"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:250
+#: src/how-to/headless-workflow.md:252
 msgid ""
 "`ew export labels` writes one file per label set and marker part into a "
 "folder, which it makes when it is missing:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:256
+#: src/how-to/headless-workflow.md:258
 msgid ""
 "It prints one line per file with the number of labels to print, its copies "
 "counted, such as `SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx`, and then the "
@@ -3776,30 +3776,30 @@ msgid ""
 "labels that changed since a release."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:261
+#: src/how-to/headless-workflow.md:263
 msgid ""
 "`ew export drilling` writes, for each surface with holes, a template to "
 "print at full size and a DXF for a machine:"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:270
+#: src/how-to/headless-workflow.md:272
 msgid ""
 "The door's and the bottom's files follow, and the last line counts the "
 "files. `--surface Door` takes one surface, `--template a3` prints the "
 "templates on A3, and `--no-dxf` or `--no-template` leaves one kind out."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:273
+#: src/how-to/headless-workflow.md:275
 msgid "Step 8: write the package"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:275
+#: src/how-to/headless-workflow.md:277
 msgid ""
 "`ew export package` writes the package for the workshop: one ZIP file with "
 "the drawings, the lists, the label files and the drawings for drilling."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:284
+#: src/how-to/headless-workflow.md:286
 msgid ""
 "It prints each finding of the release check (the sample has none) and then a "
 "line that says it wrote a draft package, with its number of files: the "
@@ -3818,11 +3818,11 @@ msgid ""
 "stands."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:295
+#: src/how-to/headless-workflow.md:297
 msgid "What you have done"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:297
+#: src/how-to/headless-workflow.md:299
 msgid ""
 "You checked a project and read the exit code, wrote its pages as PDF and "
 "SVG, exported a cable list and a bill of materials, queried the project in "
@@ -3832,24 +3832,24 @@ msgid ""
 "locking it and never need a display."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:302
+#: src/how-to/headless-workflow.md:304
 msgid "Where to go next"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:304
+#: src/how-to/headless-workflow.md:306
 msgid ""
 "The [command reference](../reference/commands/index.md) lists the commands "
 "that change a project, and the [rule reference](../reference/rules/index.md) "
 "the rules that `ew check` runs."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:306
+#: src/how-to/headless-workflow.md:308
 msgid ""
 "More [how-to guides](index.md) for single tasks, such as checking a project "
 "in a CI job, will follow this one."
 msgstr ""
 
-#: src/how-to/headless-workflow.md:307
+#: src/how-to/headless-workflow.md:309
 msgid ""
 "The [explanation](../explanation/index.md) section links the design of the "
 "model and of the check engine."
@@ -7147,10 +7147,11 @@ msgid ""
 "Properties moves it too. A valve whose working ports 2 and 4 lead nowhere is "
 "plugged with **Plug ports** on the Fluid tab (the selected valves), with the "
 "check's fix **Plug the open ports**, or one port at a time from its menu; "
-"**Set spare** on a valve's menu plugs its open ports with it."
+"**Set spare** on a valve's menu plugs its open ports with it, and the page "
+"prints \"Spare\" at the valve. See [Closed ports](#closed-ports)."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:125
+#: src/how-to/fluid-workspace.md:126
 msgid ""
 "A valve for a valve terminal dropped onto a cell takes that position on "
 "either kind of terminal, and the toast says which. A stand-alone valve, a "
@@ -7158,7 +7159,7 @@ msgid ""
 "a device of its own, and the toast says so."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:128
+#: src/how-to/fluid-workspace.md:129
 msgid ""
 "On a multipin terminal, right-click it on any page and choose **Draw the "
 "plug of -201K1 on an electrical page…** (or **Draw plug** on the Fluid tab, "
@@ -7170,7 +7171,7 @@ msgid ""
 "that output."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:133
+#: src/how-to/fluid-workspace.md:134
 msgid ""
 "<a id=\"the-positions-of-a-valve-terminal\"></a>The terminal's view "
 "(**Positions…**, a tab beside the page tabs) shows its positions as places "
@@ -7187,7 +7188,7 @@ msgid ""
 "and valves, previewed."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:141
+#: src/how-to/fluid-workspace.md:142
 msgid ""
 "A terminal whose part is made in a range of sizes (EW-GEN-VTM-2: 4 to 24 "
 "positions) asks its count while it hangs on the pointer: type the count into "
@@ -7196,11 +7197,11 @@ msgid ""
 "code 2**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:145
+#: src/how-to/fluid-workspace.md:146
 msgid "A valve terminal over several pages"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:147
+#: src/how-to/fluid-workspace.md:148
 msgid ""
 "A terminal with more positions than the page holds is drawn in parts, each a "
 "run of positions on a fluid page of its own. It stays one terminal with one "
@@ -7208,14 +7209,14 @@ msgid ""
 "on: a click on it goes there."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:151
+#: src/how-to/fluid-workspace.md:152
 msgid ""
 "Place the terminal as any other. Where it does not fit, the prompt line says "
 "in how many parts it comes: the click places the first part, and the others "
 "go onto new pages after it, in one step."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:153
+#: src/how-to/fluid-workspace.md:154
 msgid ""
 "Its view (**Positions…**) names the parts. Right-click a position there and "
 "choose **Start a part here** to cut the drawing before it, or **Move to the "
@@ -7224,31 +7225,103 @@ msgid ""
 "preview first; the valves and their tubes move along."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:157
+#: src/how-to/fluid-workspace.md:158
 msgid ""
 "To draw it in one box again, right-click the head in its view and choose "
 "**Join the drawing**. It is greyed, with the reason, while its positions do "
 "not fit one page."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:160
+#: src/how-to/fluid-workspace.md:161
 msgid ""
 "A terminal that grows past its page, by a wider valve for example, is named "
 "in Messages (EW-FL-021): **Continue the drawing** draws the positions that "
 "do not fit on the next page."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:163
+#: src/how-to/fluid-workspace.md:164
+msgid "What the page prints by itself"
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:166
+msgid ""
+"Under the function text of a fluid symbol the page prints the value the "
+"project knows: at an air supply its medium and pressure (\"Compressed air, 6 "
+"bar\"), at a pressure regulator or a service unit the pressure it is set to "
+"(\"set 4 bar\"), at a cylinder its bore, rod and stroke (\"32/12 × 100 "
+"mm\"). So none of these is typed as a text. The value follows its source: "
+"change the pressure in the medium, the setting in the regulator's "
+"Properties, the sizes in the cylinder's part. **Technical data** in the "
+"device list prints the same. Editing a function text opens your own words "
+"alone; **Hide text** on the field takes both away for that symbol."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:173
+msgid ""
+"A valve set spare prints \"Spare\" where it has no text of its own. A valve "
+"terminal names its modules without valves under its part number, each with "
+"its addresses (\"-201K1-K1: I0.0 … I0.7\"), and a sensor plugged into one "
+"prints its socket, unless the module has a card on an electrical page, whose "
+"place it then prints."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:177
+msgid "Closed ports"
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:179
+msgid ""
+"A port closed with a plug is drawn closed, with the bars of the plug at its "
+"end, and one closed with a silencer with a small silencer."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:182
+msgid ""
+"Close a valve's ports with **Plug ports** on the Fluid tab, with **Plug port "
+"2** on the valve's menu or with **Set spare**. The program chooses the plug "
+"that fits the port's thread or its push-in size, and the message names it."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:184
+msgid ""
+"Where no plug fits, the port is closed without a part and the message says "
+"why. Make the plug in **Parts** (What it is **Plug**, its port with a thread "
+"or a push-in size), then choose **Propose fittings…** on the Fluid tab: it "
+"gives a plug to every closed port without one. Messages names such a device "
+"(EW-FL-027)."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:187
+msgid ""
+"To take another plug, select the valve and choose **Choose plug…** from the "
+"\"⋯\" of the port's row in Properties. The parts that fit stand first; one "
+"that does not says why."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:189
+msgid ""
+"To open a port, choose **Open port 2** on the valve's menu, or **Open the "
+"port** from the \"⋯\" of its row. A tube drawn to a closed port opens it in "
+"the same step, and a message says so."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:192
+msgid ""
+"The parts list counts each plug on its device, and the tube list ends with "
+"every closed port and its plug."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:194
 msgid "Drive a cylinder"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:165
+#: src/how-to/fluid-workspace.md:196
 msgid ""
 "**Drive a cylinder…** draws a whole movement above a valve in one step: the "
 "actuator, its speed control, its sensors and the tubes."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:168
+#: src/how-to/fluid-workspace.md:199
 msgid ""
 "Right-click a valve and choose **Drive a cylinder…**, or right-click an "
 "empty position of a valve terminal and choose **Fill and drive a "
@@ -7256,7 +7329,7 @@ msgid ""
 "ghost above the valve."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:171
+#: src/how-to/fluid-workspace.md:202
 msgid ""
 "Choose the **Actuator**, or make one with **New part…**. Under **Speed** "
 "choose **Flow controls** or **Exhaust throttles**, and under **Sensors** "
@@ -7264,35 +7337,35 @@ msgid ""
 "wait: they are in the actuator's Properties later."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:174
+#: src/how-to/fluid-workspace.md:205
 msgid ""
 "Press `Enter` to place it. On a valve terminal **Next position** "
 "(`Ctrl+Enter`) places it and goes on to the next free position with the same "
 "choices."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:177
+#: src/how-to/fluid-workspace.md:208
 msgid "Sensors on a cylinder"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:179
+#: src/how-to/fluid-workspace.md:210
 msgid ""
 "Select a cylinder and choose **Add sensors…** (its menu or the Fluid tab). "
 "Tick the positions and choose the sensor part: each sensor stands as a mark "
 "beside the cylinder with a tag of its own."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:181
+#: src/how-to/fluid-workspace.md:212
 msgid "Connect each sensor to an input, in one of two ways:"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:182
+#: src/how-to/fluid-workspace.md:213
 msgid ""
 "**Draw on an electrical page…**, where the sensor is wired as any other "
 "device: its symbol hangs on the pointer on the page you choose;"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:184
+#: src/how-to/fluid-workspace.md:215
 msgid ""
 "**Plug into an input…**, where its lead goes straight into a valve terminal "
 "or another station with sockets: choose the input from the list. Nothing is "
@@ -7300,24 +7373,27 @@ msgid ""
 "sensor of the cylinders the terminal drives."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:187
+#: src/how-to/fluid-workspace.md:218
 msgid ""
 "Changed your mind? **Wire instead…** unplugs a sensor and gives you its "
 "symbol to draw; **Plug in instead…** takes its drawing away and plugs it."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:190
+#: src/how-to/fluid-workspace.md:221
 msgid ""
 "The cylinder's Properties list its sensors with their inputs, and the "
 "**Actuator table** does so for the whole machine. A sensor that reaches no "
-"input is named in Messages (EW-FL-017)."
+"input is named in Messages (EW-FL-017); one wired to a terminal that leads "
+"out of the project reads \"to\" and that terminal in the list. A cylinder "
+"drawn without a magnet gets a message when a sensor is put on it "
+"(EW-FL-028): a magnetic sensor does not switch there."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:193
+#: src/how-to/fluid-workspace.md:226
 msgid "Tubes and the tube list"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:195
+#: src/how-to/fluid-workspace.md:228
 msgid ""
 "Choose **Fluid settings** on the Fluid tab. **Default tube** is the tube "
 "part every tube without one of its own takes, with its size and material; "
@@ -7327,49 +7403,59 @@ msgid ""
 "until one is typed on it."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:199
+#: src/how-to/fluid-workspace.md:232
 msgid ""
 "Choose **Tube table** on the Fluid tab: one row per tube, with the columns "
 "the [Tube table](../reference/window/panels.md#tube-table) opens with. A "
 "length from **Estimated lengths** reads \"≈ 3 m\" in grey."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:202
+#: src/how-to/fluid-workspace.md:235
 msgid ""
 "Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`), and "
 "**Source** says it is typed; type a tube part into **Tube part** the same "
-"way. An empty cell goes back to the computed value. **Fitting A** and "
-"**Fitting B** list the fittings that fit the port's thread and the tube, "
+"way. An empty cell goes back to the computed value. **Fitting at From** and "
+"**Fitting at To** list the fittings that fit the port's thread and the tube, "
 "then **None**; an end at a port that takes the tube itself reads \"push-in "
 "port\": it needs none."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:206
+#: src/how-to/fluid-workspace.md:239
 msgid ""
 "**Propose fittings…** in the table's tool line puts a fitting on every open "
-"end of the marked tubes, or of every tube when none is marked. Its preview "
-"says how many ends get which fitting; change a group's fitting there, and "
-"**Apply** sets them all in one step."
+"end of the marked tubes, or of every tube when fewer than two are marked, "
+"and then also a plug in every closed port without one. Its preview says how "
+"many ends get which fitting; change a group's fitting there, and **Apply** "
+"sets them all in one step."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:209
+#: src/how-to/fluid-workspace.md:242
+msgid ""
+"A fitting screwed into a port, such as a silencer in the exhaust port of a "
+"valve terminal, is no tube: its line reads **Screwed in** in Properties. "
+"Type a tube part or a length on it to make it one."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:244
 msgid ""
 "To print the tube list, choose **Output ▸ Report block…** and the report "
-"**Tube list**."
+"**Tube list**. It says the pressure in every tube and ends with what is no "
+"tube: the closed ports with their plugs and the fittings screwed into a "
+"port. The Tube table shows the same notes under its rows."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:211
+#: src/how-to/fluid-workspace.md:248
 msgid "Air and force"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:213
+#: src/how-to/fluid-workspace.md:250
 msgid ""
 "A cylinder's force and air come from its part's sizes (piston diameter, rod "
 "diameter, stroke) and the pressure of the medium that reaches its ports, so "
 "give the air supply its medium first (see [The medium](#the-medium))."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:216
+#: src/how-to/fluid-workspace.md:253
 msgid ""
 "Choose **Actuators** on the Fluid tab (the Actuator table). Each cylinder "
 "reads its force advancing; **Columns** adds its pressure and the air of one "
@@ -7378,7 +7464,7 @@ msgid ""
 "Edit part…**, which opens Parts at the size it lacks."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:220
+#: src/how-to/fluid-workspace.md:257
 msgid ""
 "Type the **Cycles/min** and the **Load N** it moves, or type them in the "
 "cylinder's Properties, group **Duty**, with its **Speed**. **Air/min** "
@@ -7387,31 +7473,32 @@ msgid ""
 "icon in the column **Valve flow** (under **Columns**)."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:224
+#: src/how-to/fluid-workspace.md:261
 msgid ""
-"Choose **Fluid ▸ Lists ▸ Air consumption** (or the arrow of **Actuators** on "
-"the Fluid tab): per supply its cylinders, the leakage allowance and each "
-"service unit with the air it passes, in the warning colour above its nominal "
-"flow. The checks EW-FL-018 to EW-FL-020 say the same in Messages."
+"Choose **Fluid ▸ Lists ▸ Air consumption and force** (or the arrow of "
+"**Actuators** on the Fluid tab): per supply its cylinders with their force, "
+"the leakage allowance and each service unit with the air it passes, in the "
+"warning colour above its nominal flow. The checks EW-FL-018 to EW-FL-020 say "
+"the same in Messages."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:227
+#: src/how-to/fluid-workspace.md:264
 msgid ""
 "**Fluid ▸ Fluid settings…** sets the **Leakage allowance** (10 % while "
 "empty) and **Warn above load share** (70 %)."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:228
+#: src/how-to/fluid-workspace.md:265
 msgid ""
 "To print it, choose **Output ▸ Report block…** and the report **Air "
-"consumption**."
+"consumption and force**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:230
+#: src/how-to/fluid-workspace.md:267
 msgid ""
 "The panels are described in the [panel "
 "reference](../reference/window/panels.md): Fluid, Tube table, Medium table, "
-"Air consumption and Actuator table."
+"Air consumption and force, and Actuator table."
 msgstr ""
 
 #: src/how-to/upgrade-a-project.md:3
@@ -8599,7 +8686,7 @@ msgid ""
 "shows the project. See [Properties](panels.md#properties)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:17 src/reference/window/panels.md:228
+#: src/reference/window/command-bar.md:17 src/reference/window/panels.md:230
 msgid "Project structure"
 msgstr ""
 
@@ -8641,7 +8728,7 @@ msgid ""
 "layout](../../how-to/panel-layout.md#add-the-enclosure)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:36 src/reference/window/panels.md:257
+#: src/reference/window/command-bar.md:36 src/reference/window/panels.md:259
 msgid "Parts"
 msgstr ""
 
@@ -9200,79 +9287,83 @@ msgstr ""
 #: src/reference/window/command-bar.md:305
 msgid ""
 "Plugs the open working ports of the selected valves in one step, so that no "
-"port is left open."
+"port is left open, each with the plug that fits it. See [Closed "
+"ports](../../how-to/fluid-workspace.md#closed-ports)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:307
+#: src/reference/window/command-bar.md:308
 msgid "New medium…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:309
+#: src/reference/window/command-bar.md:310
 msgid ""
 "Defines a medium (compressed air, hydraulic oil) with its colour and "
 "pattern. See [The medium](../../how-to/fluid-workspace.md#the-medium)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:312 src/reference/window/panels.md:181
+#: src/reference/window/command-bar.md:313 src/reference/window/panels.md:183
 msgid "Medium table"
 msgstr ""
 
-#: src/reference/window/command-bar.md:314
+#: src/reference/window/command-bar.md:315
 msgid ""
 "Shows the media of the project and the tube each medium takes. See [Medium "
 "table](panels.md#medium-table)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:316 src/reference/window/panels.md:170
+#: src/reference/window/command-bar.md:317 src/reference/window/panels.md:170
 msgid "Tube table"
 msgstr ""
 
-#: src/reference/window/command-bar.md:318
+#: src/reference/window/command-bar.md:319
 msgid ""
 "Shows the tubes of the project with their medium, size, length and fittings. "
 "See [Tube table](panels.md#tube-table)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:320
+#: src/reference/window/command-bar.md:321
 msgid "Propose fittings…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:322
+#: src/reference/window/command-bar.md:323
 msgid ""
 "Puts a fitting on every open tube end of the marked tubes in the tube table, "
 "or of every tube: the fitting that fits the port's thread and the tube, "
-"after a preview where each group's fitting can be changed. See [Tubes and "
-"the tube list](../../how-to/fluid-workspace.md#tubes-and-the-tube-list)."
+"after a preview where each group's fitting can be changed. With no tube "
+"marked it also gives every closed port without a plug's part the plug that "
+"fits. See [Tubes and the tube "
+"list](../../how-to/fluid-workspace.md#tubes-and-the-tube-list)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:326 src/reference/window/panels.md:204
+#: src/reference/window/command-bar.md:328 src/reference/window/panels.md:206
 msgid "Actuator table"
 msgstr ""
 
-#: src/reference/window/command-bar.md:328
+#: src/reference/window/command-bar.md:330
 msgid ""
 "Shows the cylinders, grippers and drives of the project with their valve, "
 "outputs, sensors, duty, force and air. See [Actuator "
 "table](panels.md#actuator-table). The button reads Actuators; its arrow also "
-"offers Air consumption."
+"offers Air consumption and force."
 msgstr ""
 
-#: src/reference/window/command-bar.md:331 src/reference/window/panels.md:190
-msgid "Air consumption"
-msgstr ""
-
-#: src/reference/window/command-bar.md:333
-msgid ""
-"Shows the air each supply gives: its cylinders, its leakage and its service "
-"units. It is in the arrow of the Actuators button and in the Fluid menu, "
-"under Lists. See [Air consumption](panels.md#air-consumption)."
+#: src/reference/window/command-bar.md:334 src/reference/window/panels.md:192
+msgid "Air consumption and force"
 msgstr ""
 
 #: src/reference/window/command-bar.md:336
+msgid ""
+"Shows the air each supply gives: its cylinders with their force, its leakage "
+"and its service units. It is in the arrow of the Actuators button and in the "
+"Fluid menu, under Lists. See [Air consumption and "
+"force](panels.md#air-consumption-and-force)."
+msgstr ""
+
+#: src/reference/window/command-bar.md:340
 msgid "Fluid settings…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:338
+#: src/reference/window/command-bar.md:342
 msgid ""
 "Sets the fluid defaults of the project: the default tube of every line, how "
 "the tubes are numbered, the cut allowance per end, the leakage allowance "
@@ -9280,25 +9371,25 @@ msgid ""
 "the estimated lengths between locations."
 msgstr ""
 
-#: src/reference/window/command-bar.md:342
+#: src/reference/window/command-bar.md:346
 msgid "Fluid power guide"
 msgstr ""
 
-#: src/reference/window/command-bar.md:344
+#: src/reference/window/command-bar.md:348
 msgid ""
 "Opens the guide to the Fluid workspace: [Work in the Fluid "
 "workspace](../../how-to/fluid-workspace.md)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:346
+#: src/reference/window/command-bar.md:350
 msgid "Check"
 msgstr ""
 
-#: src/reference/window/command-bar.md:348
+#: src/reference/window/command-bar.md:352
 msgid "Check project"
 msgstr ""
 
-#: src/reference/window/command-bar.md:350
+#: src/reference/window/command-bar.md:354
 msgid ""
 "Checks the project now and lists the findings in the Messages panel, with "
 "the change since the last check. Its button is the blue one at the right end "
@@ -9307,48 +9398,48 @@ msgid ""
 "[Messages](panels.md#messages)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:354
+#: src/reference/window/command-bar.md:358
 msgid "Next finding"
 msgstr ""
 
-#: src/reference/window/command-bar.md:356
+#: src/reference/window/command-bar.md:360
 msgid ""
 "Goes to the next finding of the Messages panel and selects its things on the "
 "page."
 msgstr ""
 
-#: src/reference/window/command-bar.md:358
+#: src/reference/window/command-bar.md:362
 msgid "Previous finding"
 msgstr ""
 
-#: src/reference/window/command-bar.md:360
+#: src/reference/window/command-bar.md:364
 msgid "Goes to the previous finding of the Messages panel."
 msgstr ""
 
-#: src/reference/window/command-bar.md:362
+#: src/reference/window/command-bar.md:366
 msgid "Highlight"
 msgstr ""
 
-#: src/reference/window/command-bar.md:364
+#: src/reference/window/command-bar.md:368
 msgid ""
 "Marks the thing of the selected row of a list (a potential, a wire, a "
 "medium) on the pages, in a colour, until **Clear highlights** "
 "(`Ctrl+Shift+H`)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:367
+#: src/reference/window/command-bar.md:371
 msgid "Clear highlights"
 msgstr ""
 
-#: src/reference/window/command-bar.md:369
+#: src/reference/window/command-bar.md:373
 msgid "Removes every highlight from the pages."
 msgstr ""
 
-#: src/reference/window/command-bar.md:371 src/reference/window/dialogs.md:47
+#: src/reference/window/command-bar.md:375 src/reference/window/dialogs.md:47
 msgid "Revisions"
 msgstr ""
 
-#: src/reference/window/command-bar.md:373
+#: src/reference/window/command-bar.md:377
 msgid ""
 "In the Revision group, beside **Set author**, **Approve** and **Release** "
 "([the revision dialogs](dialogs.md#revisions)) and **Rework list** ([Rework "
@@ -9359,15 +9450,15 @@ msgid ""
 "\"V2.0 open · 3 pages changed since V1.0\", and a click on it does the same."
 msgstr ""
 
-#: src/reference/window/command-bar.md:379
+#: src/reference/window/command-bar.md:383
 msgid "Output"
 msgstr ""
 
-#: src/reference/window/command-bar.md:381
+#: src/reference/window/command-bar.md:385
 msgid "Export DXF…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:383
+#: src/reference/window/command-bar.md:387
 msgid ""
 "Writes every page as an AutoCAD 2010 DXF file into a folder you choose, with "
 "the title block's picture as a file beside them: a symbol is a block, and a "
@@ -9376,11 +9467,11 @@ msgid ""
 "files in your CAD program or a converter."
 msgstr ""
 
-#: src/reference/window/command-bar.md:387
+#: src/reference/window/command-bar.md:391
 msgid "Open wire list"
 msgstr ""
 
-#: src/reference/window/command-bar.md:389
+#: src/reference/window/command-bar.md:393
 msgid ""
 "In the Workshop group. Shows the first page of the project's wire list, the "
 "fitter's sheet: how to read it, then per wire its colour, its cross-section, "
@@ -9390,11 +9481,11 @@ msgid ""
 "Report block… on the wire list."
 msgstr ""
 
-#: src/reference/window/command-bar.md:394
+#: src/reference/window/command-bar.md:398
 msgid "Open assembly lists"
 msgstr ""
 
-#: src/reference/window/command-bar.md:396
+#: src/reference/window/command-bar.md:400
 msgid ""
 "In the Workshop group. Shows the first page of the project's assembly lists: "
 "per rail where it lies and everything on it from its start with its width "
@@ -9405,11 +9496,11 @@ msgid ""
 "and holes. A project without assembly lists opens Report block… on them."
 msgstr ""
 
-#: src/reference/window/command-bar.md:402
+#: src/reference/window/command-bar.md:406
 msgid "Open cut list"
 msgstr ""
 
-#: src/reference/window/command-bar.md:404
+#: src/reference/window/command-bar.md:408
 msgid ""
 "In the Workshop group. Shows the first page of the project's cut list: the "
 "rails, the ducts with their covers, the cables, the wires and the tubes to "
@@ -9418,11 +9509,11 @@ msgid ""
 "list opens Report block… on it."
 msgstr ""
 
-#: src/reference/window/command-bar.md:408
+#: src/reference/window/command-bar.md:412
 msgid "Open consumables"
 msgstr ""
 
-#: src/reference/window/command-bar.md:410
+#: src/reference/window/command-bar.md:414
 msgid ""
 "In the Workshop group. Shows the first page of the project's consumables: "
 "the metres of each wire, the ferrules and lugs per part and the markers per "
@@ -9430,11 +9521,11 @@ msgid ""
 "Report block… on it."
 msgstr ""
 
-#: src/reference/window/command-bar.md:414
+#: src/reference/window/command-bar.md:418
 msgid "Export list…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:416
+#: src/reference/window/command-bar.md:420
 msgid ""
 "In the Workshop group, and in the menu of a list's page. Writes the list on "
 "show as a file: an Excel file in the project's language, or, for a name that "
@@ -9442,11 +9533,11 @@ msgid ""
 "report --block` writes. Greyed while no list page is shown."
 msgstr ""
 
-#: src/reference/window/command-bar.md:420
+#: src/reference/window/command-bar.md:424
 msgid "Rework list…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:422
+#: src/reference/window/command-bar.md:426
 msgid ""
 "In the Workshop group. Compares the project as it is with a release and "
 "lists what the fitter changes in the built cabinet, in the order he does it: "
@@ -9460,11 +9551,11 @@ msgid ""
 "these changes… opens Labels… on the labels the list names."
 msgstr ""
 
-#: src/reference/window/command-bar.md:430
+#: src/reference/window/command-bar.md:434
 msgid "Labels…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:432
+#: src/reference/window/command-bar.md:436
 msgid ""
 "In the Workshop group. Lists the label files for your label program, one per "
 "label set (wire markers, terminal markers, device labels…) and marker part, "
@@ -9479,11 +9570,11 @@ msgid ""
 "or `=` is read as a formula, so open an Excel file there."
 msgstr ""
 
-#: src/reference/window/command-bar.md:440
+#: src/reference/window/command-bar.md:444
 msgid "Hole tables"
 msgstr ""
 
-#: src/reference/window/command-bar.md:442
+#: src/reference/window/command-bar.md:446
 msgid ""
 "In the Workshop group. Shows the first page of the project's hole table: "
 "every hole and cut-out of each surface of the cabinet (the mounting plate, a "
@@ -9493,11 +9584,11 @@ msgid ""
 "opens Report block… on the hole table."
 msgstr ""
 
-#: src/reference/window/command-bar.md:447
+#: src/reference/window/command-bar.md:451
 msgid "Drilling…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:449
+#: src/reference/window/command-bar.md:453
 msgid ""
 "In the Workshop group. Exports the drawings for drilling: for each surface "
 "with holes (ticked in a list that names its page, its holes and the sheets "
@@ -9509,11 +9600,11 @@ msgid ""
 "measure its 100 mm bar. Greyed while no surface has holes."
 msgstr ""
 
-#: src/reference/window/command-bar.md:455
+#: src/reference/window/command-bar.md:459
 msgid "Workshop settings"
 msgstr ""
 
-#: src/reference/window/command-bar.md:457
+#: src/reference/window/command-bar.md:461
 msgid ""
 "In the Workshop group. Shows the project's Properties at its Workshop rows: "
 "the stock, the ferrules, two wires in one clamp, the marker text, the "
@@ -9522,11 +9613,11 @@ msgid ""
 "fixings, the web between holes and the corner the holes are measured from."
 msgstr ""
 
-#: src/reference/window/command-bar.md:462
+#: src/reference/window/command-bar.md:466
 msgid "Package…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:464
+#: src/reference/window/command-bar.md:468
 msgid ""
 "In the Workshop group. Writes one ZIP file with what the workshop builds the "
 "cabinet from: the drawings as one PDF, each workshop list as an Excel file, "
@@ -9544,90 +9635,90 @@ msgid ""
 "folder."
 msgstr ""
 
-#: src/reference/window/command-bar.md:474
+#: src/reference/window/command-bar.md:478
 msgid "View"
 msgstr ""
 
-#: src/reference/window/command-bar.md:476
+#: src/reference/window/command-bar.md:480
 msgid "Back"
 msgstr ""
 
-#: src/reference/window/command-bar.md:478
+#: src/reference/window/command-bar.md:482
 msgid ""
 "Goes back to the place shown before the last jump (a cross-reference "
 "followed, a page opened)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:480
+#: src/reference/window/command-bar.md:484
 msgid "Forward"
 msgstr ""
 
-#: src/reference/window/command-bar.md:482
+#: src/reference/window/command-bar.md:486
 msgid "Goes forward again after **Back**."
 msgstr ""
 
-#: src/reference/window/command-bar.md:484
+#: src/reference/window/command-bar.md:488
 msgid "Follow cross-reference"
 msgstr ""
 
-#: src/reference/window/command-bar.md:486
+#: src/reference/window/command-bar.md:490
 msgid ""
 "Goes to the place the cross-reference under the pointer or selected names."
 msgstr ""
 
-#: src/reference/window/command-bar.md:488
+#: src/reference/window/command-bar.md:492
 msgid "Zoom in"
 msgstr ""
 
-#: src/reference/window/command-bar.md:490
+#: src/reference/window/command-bar.md:494
 msgid "Shows the page larger, around the middle of the view."
 msgstr ""
 
-#: src/reference/window/command-bar.md:492
+#: src/reference/window/command-bar.md:496
 msgid "Zoom out"
 msgstr ""
 
-#: src/reference/window/command-bar.md:494
+#: src/reference/window/command-bar.md:498
 msgid "Shows the page smaller."
 msgstr ""
 
-#: src/reference/window/command-bar.md:496
+#: src/reference/window/command-bar.md:500
 msgid "Actual size"
 msgstr ""
 
-#: src/reference/window/command-bar.md:498
+#: src/reference/window/command-bar.md:502
 msgid "Shows the page at its printed size."
 msgstr ""
 
-#: src/reference/window/command-bar.md:500
+#: src/reference/window/command-bar.md:504
 msgid "Fit page"
 msgstr ""
 
-#: src/reference/window/command-bar.md:502
+#: src/reference/window/command-bar.md:506
 msgid "Shows the whole page in the view."
 msgstr ""
 
-#: src/reference/window/command-bar.md:504
+#: src/reference/window/command-bar.md:508
 msgid "Side by side"
 msgstr ""
 
-#: src/reference/window/command-bar.md:506
+#: src/reference/window/command-bar.md:510
 msgid "Shows two pages side by side, each in its own group of tabs."
 msgstr ""
 
-#: src/reference/window/command-bar.md:508
+#: src/reference/window/command-bar.md:512
 msgid "Grid"
 msgstr ""
 
-#: src/reference/window/command-bar.md:510
+#: src/reference/window/command-bar.md:514
 msgid "Shows or hides the drawing grid on the page."
 msgstr ""
 
-#: src/reference/window/command-bar.md:512
+#: src/reference/window/command-bar.md:516
 msgid "Show wire numbers on the pages"
 msgstr ""
 
-#: src/reference/window/command-bar.md:514
+#: src/reference/window/command-bar.md:518
 msgid ""
 "**Wire numbers**, beside Grid: every wire's number on every page of the "
 "project, in the PDF and in print, or on none. It is the project's setting, "
@@ -9636,46 +9727,46 @@ msgid ""
 "on the pages** in Draw ▸ Connect ▸ Wire numbers."
 msgstr ""
 
-#: src/reference/window/command-bar.md:518
+#: src/reference/window/command-bar.md:522
 msgid "Theme"
 msgstr ""
 
-#: src/reference/window/command-bar.md:520
+#: src/reference/window/command-bar.md:524
 msgid ""
 "Chooses the window's colours. See "
 "[Appearance](../../how-to/application-window.md#appearance)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:522
+#: src/reference/window/command-bar.md:526
 msgid "Density"
 msgstr ""
 
-#: src/reference/window/command-bar.md:524
+#: src/reference/window/command-bar.md:528
 msgid "Chooses how close the window's rows and buttons stand."
 msgstr ""
 
-#: src/reference/window/command-bar.md:526
+#: src/reference/window/command-bar.md:530
 msgid "UI scale"
 msgstr ""
 
-#: src/reference/window/command-bar.md:528
+#: src/reference/window/command-bar.md:532
 msgid "Makes the whole window larger or smaller."
 msgstr ""
 
-#: src/reference/window/command-bar.md:530
+#: src/reference/window/command-bar.md:534
 msgid "Show tips"
 msgstr ""
 
-#: src/reference/window/command-bar.md:532
+#: src/reference/window/command-bar.md:536
 msgid ""
 "Shows or hides the tips the window gives on the canvas and in empty panels."
 msgstr ""
 
-#: src/reference/window/command-bar.md:534
+#: src/reference/window/command-bar.md:538
 msgid "Frame statistics"
 msgstr ""
 
-#: src/reference/window/command-bar.md:536
+#: src/reference/window/command-bar.md:540
 msgid ""
 "Shows how long the window takes to draw each frame, for a report of a slow "
 "window."
@@ -10296,17 +10387,21 @@ msgid ""
 "The tube list as a table, in the bottom dock of the [Fluid "
 "workspace](../../how-to/fluid-workspace.md), one row per tube. It opens with "
 "the columns Tag, From, To, Medium, Tube part, OD×ID, Length, Source (where "
-"the length comes from), Fitting A, Fitting B and Location change; "
+"the length comes from), Fitting at From, Fitting at To and Location change; "
 "**Columns** adds the ends' port roles, Line, Material, Colour and Page. Type "
 "a tube part into **Tube part** and a length in millimetres into **Length**; "
 "an empty cell goes back to the computed value. A length from Fluid "
-"settings…' Estimated lengths reads \"≈ 3 m\" in grey. **Fitting A** and "
-"**Fitting B** list the fittings that fit their end, then None. **Propose "
-"fittings…** in the tool line puts a fitting on every open end of the marked "
-"tubes (of all, with none marked), after a preview."
+"settings…' Estimated lengths reads \"≈ 3 m\" in grey. **Fitting at From** "
+"and **Fitting at To** list the fittings that fit their end, then None. "
+"**Propose fittings…** in the tool line puts a fitting on every open end of "
+"the marked tubes, after a preview; with fewer than two tubes marked it takes "
+"them all, and puts a plug in every closed port without one too. Under the "
+"grid stands the first of the notes, all of them in its tooltip: the closed "
+"ports with their plugs, and the fittings screwed into a port, which are no "
+"tubes."
 msgstr ""
 
-#: src/reference/window/panels.md:183
+#: src/reference/window/panels.md:185
 msgid ""
 "The project's media, one row per medium, with the ports that feed it, its "
 "pressure, quality, the devices it reaches, its default tube and "
@@ -10320,28 +10415,29 @@ msgid ""
 "them."
 msgstr ""
 
-#: src/reference/window/panels.md:192
+#: src/reference/window/panels.md:194
 msgid ""
 "The air each supply gives, in the bottom dock of the [Fluid "
 "workspace](../../how-to/fluid-workspace.md), from **Fluid ▸ Lists ▸ Air "
-"consumption** and from the arrow of **Actuators** on the Fluid tab: per "
-"supply its row (the medium, its pressure, its total and the port it comes "
-"from), its cylinders with their part, pressure, cycles per minute and air, "
-"the **Leakage** row (the allowance of Fluid settings…; `Enter` opens it) and "
-"its service units with the air each passes and its share of the unit's "
-"nominal flow, in the warning colour above 100 %. Behind a regulator that has "
-"a medium of its own at its outlet the cylinders stand under that medium: the "
-"supply in front of it says so in a row, such as **Counted in Clamping air**, "
-"with the air it passes on. **No medium** lists the cylinders no medium "
-"reaches; the last row, **All supplies**, is the total of the supplies. A "
-"cylinder its part gives no sizes for is listed, not counted: **Edit part…** "
-"in its Note opens Parts at the size it lacks. The rows keep the order of the "
-"report; nothing is typed here. Under the grid stands the first of the notes, "
-"all of them in its tooltip. **Output ▸ Report block…** prints it as the "
-"report **Air consumption**."
+"consumption and force** and from the arrow of **Actuators** on the Fluid "
+"tab: per supply its row (the medium, its pressure, its total and the port it "
+"comes from), its cylinders with their part, pressure, force advancing and "
+"retracting, cycles per minute and air, the **Leakage** row (the allowance of "
+"Fluid settings…; `Enter` opens it) and its service units with the air each "
+"passes and its share of the unit's nominal flow, in the warning colour above "
+"100 %. Behind a regulator that has a medium of its own at its outlet the "
+"cylinders stand under that medium: the supply in front of it says so in a "
+"row, such as **Counted in Clamping air**, with the air it passes on. **No "
+"medium** lists the cylinders no medium reaches; the last row, **All "
+"supplies**, is the total of the supplies. A cylinder its part gives no sizes "
+"for is listed, not counted: **Edit part…** in its Note opens Parts at the "
+"size it lacks. The rows keep the order of the report; nothing is typed here. "
+"Under the grid stands the first of the notes, all of them in its tooltip. "
+"**Output ▸ Report block…** prints it as the report **Air consumption and "
+"force**."
 msgstr ""
 
-#: src/reference/window/panels.md:206
+#: src/reference/window/panels.md:208
 msgid ""
 "The project's cylinders, grippers and drives, one row per actuator, in the "
 "bottom dock of the [Fluid workspace](../../how-to/fluid-workspace.md): its "
@@ -10364,29 +10460,29 @@ msgid ""
 "pointer) and **Unplug**."
 msgstr ""
 
-#: src/reference/window/panels.md:219
+#: src/reference/window/panels.md:221
 msgid "Potentials"
 msgstr ""
 
-#: src/reference/window/panels.md:221
+#: src/reference/window/panels.md:223
 msgid ""
 "The potentials with their definitions and members. See [Define a supply "
 "potential](../../how-to/define-supply-potential.md)."
 msgstr ""
 
-#: src/reference/window/panels.md:224 src/reference/window/things.md:71
+#: src/reference/window/panels.md:226 src/reference/window/things.md:71
 msgid "Interruption points"
 msgstr ""
 
-#: src/reference/window/panels.md:226
+#: src/reference/window/panels.md:228
 msgid "The interruption points grouped by name, with their partners."
 msgstr ""
 
-#: src/reference/window/panels.md:230
+#: src/reference/window/panels.md:232
 msgid "<a id=\"structure-identifiers\"></a>"
 msgstr ""
 
-#: src/reference/window/panels.md:232
+#: src/reference/window/panels.md:234
 msgid ""
 "The project's functions (`=`) and locations (`+`), and the other aspects of "
 "the structure when they hold something or **More aspects** is on. It is the "
@@ -10399,7 +10495,7 @@ msgid ""
 "another)."
 msgstr ""
 
-#: src/reference/window/panels.md:239
+#: src/reference/window/panels.md:241
 msgid ""
 "**+ Function (=)** and **+ Location (+)** make a node; a new node comes "
 "last. A right click on a node offers New child node…, **Move up** and **Move "
@@ -10412,7 +10508,7 @@ msgid ""
 "another location to move it there."
 msgstr ""
 
-#: src/reference/window/panels.md:246
+#: src/reference/window/panels.md:248
 msgid ""
 "A section gives its pages a function and a location: drag the section onto a "
 "node, or choose them in its form. A page takes its section's unless it has "
@@ -10426,65 +10522,65 @@ msgid ""
 "so when the section changes, its pages follow."
 msgstr ""
 
-#: src/reference/window/panels.md:254
+#: src/reference/window/panels.md:256
 msgid ""
 "A copy of pages keeps the function and location its pages stand in; Copy "
 "pages… offers to replace one of them. See [Copy "
 "pages…](command-bar.md#copy-pages)."
 msgstr ""
 
-#: src/reference/window/panels.md:259
+#: src/reference/window/panels.md:261
 msgid ""
 "The parts the project uses, with their devices. The line at its head says "
 "that parts are made, changed and kept in the Parts place, with **Open "
 "Parts**. See [Choose parts](../../how-to/choose-parts.md)."
 msgstr ""
 
-#: src/reference/window/panels.md:262
+#: src/reference/window/panels.md:264
 msgid "Report blocks"
 msgstr ""
 
-#: src/reference/window/panels.md:264
+#: src/reference/window/panels.md:266
 msgid ""
 "The report blocks: the generated pages such as the terminal diagram, the "
 "cable list and the parts list. See [Reports and "
 "PDF](../../tutorials/reports-and-pdf.md)."
 msgstr ""
 
-#: src/reference/window/panels.md:267
+#: src/reference/window/panels.md:269
 msgid "Unplaced devices"
 msgstr ""
 
-#: src/reference/window/panels.md:269
+#: src/reference/window/panels.md:271
 msgid ""
 "The devices of each layout space that have no place on a rail or the plate "
 "yet."
 msgstr ""
 
-#: src/reference/window/panels.md:271
+#: src/reference/window/panels.md:273
 msgid "Macros"
 msgstr ""
 
-#: src/reference/window/panels.md:273
+#: src/reference/window/panels.md:275
 msgid "The macros of every library tier and of the project."
 msgstr ""
 
-#: src/reference/window/panels.md:275
+#: src/reference/window/panels.md:277
 msgid "Libraries"
 msgstr ""
 
-#: src/reference/window/panels.md:277
+#: src/reference/window/panels.md:279
 msgid ""
 "The installed libraries and the project's library copies with their state. "
 "The line at its head says that parts are made, changed and kept in the Parts "
 "place, with **Open Parts**."
 msgstr ""
 
-#: src/reference/window/panels.md:280
+#: src/reference/window/panels.md:282
 msgid "Messages"
 msgstr ""
 
-#: src/reference/window/panels.md:282
+#: src/reference/window/panels.md:284
 msgid ""
 "The findings of the project's checks, by severity and rule. Check ▸ Next "
 "finding and Check ▸ Previous finding walk them; `F1` on a finding opens its "

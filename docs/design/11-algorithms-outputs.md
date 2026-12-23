@@ -291,7 +291,7 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-013 | Occupancy: duplicate or out-of-range position, `Empty` position (lenient report of FI-02, FI-07) | FR-FLU-027 | p o | error (empty: warning) | MVP |
 | EW-FL-014 | Tube crossing a location boundary without a transition device (bulkhead); off by default | FR-FLU-032 | o | info | 1.0 |
 | EW-FL-016 | Tube without a typed length: missing (no length typed, no estimate), or an estimate | FR-FLU-046 | o r | missing: warning, error at a release; estimate: info, error at a release | 0.5.0 |
-| EW-FL-017 | Mounted sensor whose signal reaches no input: no channel's target, manual or traced, is a function of it | FR-FLU-046 | o r | warning; info where wired out of the project | 1.0 |
+| EW-FL-017 | Mounted sensor whose signal reaches no input: no channel's target, manual or traced, is a function of it | FR-FLU-046 | o r | warning; info where wired out of the project (§3.4 rule 8) | 1.0 |
 | EW-FL-018 | Actuator whose load is above the project's warning share of its advancing force ([§5.7](11-air-force.md#57-air-consumption-and-force) rule 5) | FR-FLU-045, FR-FLU-046 | o r | warning | 0.5.0 |
 | EW-FL-019 | Air-preparation unit that passes more air than its nominal flow, leakage allowance included (§5.7 rule 10) | FR-FLU-044, FR-FLU-046 | o r | warning | 0.5.0 |
 | EW-FL-020 | Driving valve whose nominal flow is below the flow its actuator's speed needs (§5.7 rule 12) | FR-FLU-045, FR-FLU-046 | o | info | 0.5.0 |
@@ -355,8 +355,7 @@ link ([11](11-actuators-sensors.md) §3.4), on in every shipped scheme. Its mess
 actuator: "-201B1 (retracted on -201M1) reaches no input: plug it into an input, or draw it on an electrical page and
 wire it" / "-201B1 (ingetrokken op -201M1) bereikt geen ingang: steek hem in een ingang, of teken hem op een
 elektrische pagina en sluit hem met draden aan" (the terminology's wire is draad). Its quick fix (a QuickFix card) is "Plug into I4.0 of -201K1", the first free input
-in the order of [10](10-plc-behaviour.md) §3.3, one `sensor.connect`; with no free input it offers none. A sensor wired out of
-the project is an information ([11](11-actuators-sensors.md) §3.4 rule 8).
+in the order of [10](10-plc-behaviour.md) §3.3, one `sensor.connect`; with no free input it offers none.
 
 **EW-FL-024** ("Mount that goes round" / "Montage in een kring", code `120024`, conflict, scope device), on in every
 shipped scheme: a `senses` link that closes a round, which only a file changed outside the program or by an older
@@ -587,8 +586,7 @@ and the pressure just typed, which is taken back at the other supplies, one undo
 made first and its Pressure opens.
 
 **One word.** The window calls a drawn fluid line a **tube** (Dutch *slang*): Draw ▸
-Connect ▸ Tube, a tube's Properties headed "Tube (Working)" (or "Screwed in",
-[11](11-printed.md) §8.4), the refusals, the medium's count ("3 tubes"), the layout
+Connect ▸ Tube, a tube's Properties headed "Tube (Working)" (or "Screwed in"), the refusals, the medium's count ("3 tubes"), the layout
 findings; "line kind" stays the attribute (Working, Pilot, Exhaust, Drain, Flexible), "fluid line" stays this document's
 and the format's term. **The Fluid panel's table** lists the tubes drawn: `NavKind::Fluid`'s columns are the tube
 table's (`NavKind::source`), and each tube's first row in the tree carries the tube list's cells.
@@ -600,7 +598,7 @@ table's (`NavKind::source`), and each tube's first row in the tree carries the t
 ### 8.1 Pages
 
 - **Fluid pages** (203–206) render from `page_display_list` like every page. They show the derived texts of §3.1,
-  the port designations, the line styles of §2.4, and the values, closed ports, modules and sockets of [11](11-printed.md) §8.4. Tube colour is printed as a code text only when the arrangement
+  the port designations, the line styles of §2.4 and what [11](11-printed.md) §8.4 adds. Tube colour is printed as a code text only when the arrangement
   asks for it. The house PDF stays monochrome.
 - **Assembly-overview pages** (201, 202) follow §5.5.
 - **Generated report pages** are added for the fluid row sources below, as report blocks
@@ -688,7 +686,7 @@ allowance in Nl/min), one row per other supply that counts air its units pass ("
 supplies (the last row of the table), and the **notes**, rows after the last group that print on the last page and
 in the CSV and XLSX. **The page prints eleven columns**: Consumer, Part, Cylinder, Pressure bar, Force adv. N, Force retr. N, Cycles/min, Air/cycle Nl, Air/min
 Nl/min, Nominal flow l/min and Note, the tab's own; Function text, Cylinder Nl and Tubes Nl are offered in List
-columns…, as fourteen columns do not fit the house table with every heading at one size. A number column is as wide as
+columns…: the house table has no room for fourteen. A number column is as wide as
 its heading at the full size in the wider of English and Dutch, and the texts share the rest, so the headings print
 at one size; the CSV and XLSX carry all fourteen. The notes:
 
