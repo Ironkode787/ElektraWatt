@@ -156,6 +156,43 @@ fn a_supply_pasted_into_another_project_brings_its_medium_once() {
     }
 }
 
+/// A medium renamed in one language keeps its old word in the other, so it is not the project's medium of that word: it
+/// comes along as a second one. A medium whose every shared language reads alike is the project's own, as is one of an
+/// older project, which holds one language alone or a name without any.
+#[test]
+fn a_renamed_medium_is_not_taken_for_the_one_it_was() {
+    let en_nl = |en: &str| json!({"en-GB": en, "nl-NL": "Perslucht"});
+    let media_after = |here: Value, there: Value| {
+        let mut from = common::sample();
+        let medium = from.query().table::<Medium>().ids().next().expect("a medium");
+        let edit = |s: &mut Session, target: Option<String>, name: &Value| {
+            let set = json!({"name": name, "p_nom": "6"});
+            let params = match target {
+                Some(t) => json!({"medium": t, "set": set}),
+                None => json!({ "set": set }),
+            };
+            run(s, "fluid.medium.edit", params);
+        };
+        edit(&mut from, Some(medium.to_string()), &there);
+        let fragment = copied(&from);
+        let mut to = common::new_project(1);
+        let page = fluid_page(&mut to);
+        edit(&mut to, None, &here);
+        paste(&mut to, page, &fragment);
+        media(&to)
+    };
+    let (air, dry) = (en_nl("Compressed air"), en_nl("Dry instrument air"));
+    assert_eq!(media_after(air.clone(), dry.clone()), 2, "renamed");
+    assert_eq!(media_after(dry, air.clone()), 2, "renamed here");
+    assert_eq!(media_after(air.clone(), air.clone()), 1);
+    for older in [json!("Compressed air"), json!({"en-GB": "Compressed air"})] {
+        assert_eq!(media_after(older.clone(), air.clone()), 1, "{older}");
+        assert_eq!(media_after(air.clone(), older.clone()), 1, "{older}");
+    }
+    // No language in common: nothing says that they are one.
+    assert_eq!(media_after(json!({"nl-NL": "Perslucht"}), json!({"en-GB": "Compressed air"})), 2);
+}
+
 /// A cut and its paste move the supply: it keeps its one definition, never two at its port (FI-04).
 #[test]
 fn a_supply_cut_and_pasted_keeps_one_definition() {

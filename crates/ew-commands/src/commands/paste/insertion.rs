@@ -752,7 +752,7 @@ impl Insertion<'_> {
     }
 
     /// The media of the fragment that the project has, each by the project's own: the same record in its own project, else
-    /// one of the same name, kind and pressure. The others are inserted.
+    /// one of the same name ([`one_name`]), kind and pressure. The others are inserted.
     fn held_media(
         &self,
         tx: &TxBuilder<'_>,
@@ -768,15 +768,11 @@ impl Insertion<'_> {
                 Some(m.id)
             } else {
                 let says = |m: &Medium| (m.discipline.clone(), m.p_nom);
-                // One name where both read alike in a language: a name typed in one language, and the one New
-                // medium… writes in each.
-                let named = |h: &Medium| {
-                    let mut languages = h.name.languages().chain(m.name.languages());
-                    h.name == m.name || languages.any(|l| h.name.text_in(Some(l)) == m.name.text_in(Some(l)))
-                };
+                let project = tx.project();
+                let source = project.languages.as_ref().map(|l| &l.source);
                 let media = tx.iter::<Medium>().into_iter();
                 media
-                    .filter(|h| says(h) == says(&m) && named(h))
+                    .filter(|h| says(h) == says(&m) && one_name(&h.name, &m.name, source))
                     .map(|h| h.id)
                     .min()
             };
@@ -1433,6 +1429,23 @@ fn named(tx: &TxBuilder<'_>, kind: Kind, id: Uuid) -> ew_l10n::TextArg {
     } else {
         crate::words::kind_words(kind)
     }
+}
+
+/// Whether the names `a` and `b` of two media are one: they share a language, and read alike in every language both
+/// have. A name renamed in one language keeps its old word in the others, so one that reads alike is no proof. A name
+/// without languages (typed, as the older projects hold it) is read against the other's in the project's language
+/// `source`.
+fn one_name(a: &ew_mltext::MlText, b: &ew_mltext::MlText, source: Option<&ew_mltext::LangTag>) -> bool {
+    if a.is_neutral() || b.is_neutral() {
+        return a.text_in(source) == b.text_in(source);
+    }
+    let mut shared = (a.languages())
+        .filter_map(|l| {
+            let of_b = b.printed_tag(Some(l))?;
+            (of_b.language().eq_ignore_ascii_case(l.language())).then(|| a.get(l) == b.get(of_b))
+        })
+        .peekable();
+    shared.peek().is_some() && shared.all(|alike| alike)
 }
 
 /// The most things a notice names before it counts the rest.

@@ -387,7 +387,9 @@ there. The Medium row's list and the menus mark a medium only where the port car
 **A medium definition goes with its port**, as a potential definition does: copy and paste, a macro and a copy of pages
 carry it, and joining two devices, joining a terminal as a level, Update library and a changed part move it with the
 port it stands at. The medium it names goes along: the project it comes into uses its own medium of the same name, kind
-and pressure, else takes the medium over. A cut and its paste keep the one definition.
+and pressure, else takes the medium over. Two names are the same when they share a language and read alike in every
+language both have, so a medium renamed in one language stays a medium of its own; a name without languages is read in
+the project's language. A cut and its paste keep the one definition.
 
 New medium… (F26, F27) starts from a usual medium (compressed air 6 bar, vacuum -0.9 bar, hydraulic
 oil 160 bar, cooling water 4 bar, lubricant 5 bar, inert gas 10 bar; `fluid.medium_new {preset}`), which fills the name
