@@ -232,7 +232,7 @@ fn point_faults(s: &Session, folio: &str, before: &BTreeSet<ew_ids::Uuid>) -> Ve
         .filter(|(l, _)| made(l.owner))
         .map(|p| format!("{p:?}"));
     let on_texts = (found.texts_on_texts.iter())
-        .filter(|(l, t)| made(l.owner) || text(t))
+        .filter(|(a, b)| text(a) || text(b))
         .map(|p| format!("{p:?}"));
     let under_wires = (found.across_texts.iter())
         .filter(|(_, t, _)| text(t))

@@ -913,3 +913,35 @@ fn devices_that_follow_different_texts_say_that_the_text_varies() {
     // One that follows beside one with a text of its own.
     assert!(texts(&[valve, spare]).contains(&"Clamp".to_owned()));
 }
+
+/// A valve set spare that still has its cylinder prints "Spare", on the page and in the lists: its Properties do not say
+/// that it follows the cylinder's text.
+#[test]
+fn a_spare_valve_does_not_follow_the_text_of_its_cylinder() {
+    let mut s = common::sample();
+    let valve = device(&s, DRIVING);
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [valve.to_string()], "path": "state", "value": "spare"}),
+    );
+    let q = s.query();
+    assert!(
+        ew_derive::tracked_target(&q, valve).is_some(),
+        "it still drives its cylinder"
+    );
+    assert!(
+        !ew_derive::auto_function_text(&q, valve).is_empty(),
+        "it prints Spare"
+    );
+    let sheet = s.property_sheet(&[valve.as_uuid()]);
+    let row = (sheet.sections.iter().flat_map(|x| &x.rows))
+        .find(|r| r.key == "device/function_text")
+        .expect("the row");
+    assert!(
+        !matches!(row.provenance, ew_api::output::Provenance::Inherited { .. }),
+        "{:?} {:?}",
+        row.value,
+        row.provenance
+    );
+}
