@@ -298,3 +298,43 @@ fn a_plc_drawn_from_nothing_is_read_as_before() {
     assert!(unread.len() <= 3, "{unread:#?}");
     shell.shutdown();
 }
+
+/// Doc 06a §6.1 rule 7: a card moved to a page that has no room for it. The preview names the faults the page gets, and
+/// after Apply the toast says the same line, in both languages.
+#[test]
+fn a_page_a_move_leaves_worse_is_said_in_the_preview_and_after_apply() {
+    let tmp = Tmp::new("kept-texts-worse");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "104");
+    let card = symbol(&mut shell, "-104A1-A1");
+    for (language, starts, ends) in [
+        (
+            "en",
+            "Page 102 gets ",
+            " in what it draws; Check project names them",
+        ),
+        (
+            "nl",
+            "Pagina 102 krijgt ",
+            " in wat erop getekend is; Project controleren noemt ze",
+        ),
+    ] {
+        done(&mut shell, "view.language", json!({"value": language}));
+        done(&mut shell, "page.goto", json!({"folio": "104"}));
+        done(&mut shell, "select.set", json!({"ids": [card.to_string()]}));
+        done(&mut shell, "edit.move_to_page", json!({"page": "102"}));
+        let lines = shell.preview_pane().notice_words();
+        let line = (lines.iter())
+            .find(|l| l.starts_with(starts) && l.ends_with(ends))
+            .unwrap_or_else(|| panic!("{language}: {lines:#?}"));
+        done(&mut shell, "preview.apply", json!({}));
+        let toasts: Vec<String> = (shell.notifications().visible().iter())
+            .map(|n| n.text.clone())
+            .collect();
+        assert!(
+            toasts.iter().any(|t| t.contains(&format!("{line}."))),
+            "{language}: {toasts:#?}"
+        );
+        done(&mut shell, "edit.undo", json!({}));
+    }
+    shell.shutdown();
+}

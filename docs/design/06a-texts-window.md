@@ -475,17 +475,21 @@ the same whatever page the symbol goes to). In a session that holds its texts (ย
 1. **A wire keeps its marks.** The place of a source point is one where the wire that stays still crosses the line of
    every cable mark and of every annotation of several wires that it crossed before (`ew_drafting::marks::crossing`,
    on the marker's point and angle). This weighs more than all other costs together: a place that takes a wire off a
-   mark is taken only where no other is free. A wire's own marker stands at the middle of its longest stretch and asks
-   nothing.
+   mark is taken only where no other is free. Where the mark's line crosses the wire the core's name stands: an arrow
+   or its name on that crossing counts as a text on a text. A wire's own marker stands at the middle of its longest
+   stretch and asks nothing.
 2. **The plan gives places, not one place.** The planner of [06](06-commands-connecting.md) ยง3.4 keeps, for each
    point, its places in the order of their cost, one for a grid point, the first 40. Its first choice stands until
    rule 5 finds a better one. A place whose wire is too short for a number is left out where that wire prints a
-   number, and kept where it prints none (a core that shows its name at its mark).
+   number, and kept where it prints none (a core that shows its name at its mark); there a stretch as long as a number
+   needs is worth going four steps farther, as a point close to its wire's turn stands among the texts of the symbols
+   beside it. A point whose wire is not drawn has one place.
 3. **The page is read as it will print.** Once the pairs are written in the transaction, each page of the move is
    drawn from it: the page or pages left, and the page reached. In a session that holds its texts it is drawn as that
    session will hold them (`DraftPage::stood`; a page the move makes holds none). It is judged by `measure` (ยง1.2 of
    [06a-measure-model](06a-measure-model.md)), by its **faults**: F2 to F7 and the findings of a wire through a text
    and of a text on a text, on a symbol or outside the drawing area. No second reading of texts is written for this.
+   All moves of one command (a card's shares, a terminal's parts) are judged together, once, at its end.
 4. **A page as good as before is done.** The goal is the number of faults the page had before the move, 0 for a page
    the move makes. A page that reaches it with the planner's first choice is changed no further.
 5. **Else the points try their places on it.** Point by point, in the planner's order, each other point standing: its
@@ -498,14 +502,18 @@ the same whatever page the symbol goes to). In a session that holds its texts (ย
    normalisers. The preview shows the page that Apply makes, one Undo takes the whole move back, and the journal and
    Redo repeat what was stored. The command has no new parameter and the file no new member.
 7. **No clear place: the move is made, and it is said.** Where a page keeps more faults than before, the command's
-   outcome has one line for it, in the preview and after Apply (*page*, *count more than before*):
+   outcome has one line for it, in the preview and after Apply (*page*, *count more than before*), counted on the page
+   as it is stored, after the normalisers and the held texts. A text outside the drawing area is left out of the count,
+   as no rule names one; a move that keeps wires and cuts none is counted too:
    - English: "Page 104 gets 1 new fault in what it draws; Check project names it" / "Page 104 gets 3 new faults in
      what it draws; Check project names them".
    - Dutch: "Pagina 104 krijgt 1 nieuwe fout in wat erop getekend is; Project controleren noemt hem" / "Pagina 104
      krijgt 3 nieuwe fouten in wat erop getekend is; Project controleren noemt ze".
 
    Each is a finding of the page's own rules, by its text, its symbol and its place (EW-CORE-070, -075, -076, -077 and
-   the rules of wires). Nothing is refused for it. The line "Page 104 has no free place for them with their texts"
+   the rules of wires). A wire that no longer crosses a mark that names it (rule 1) is said by a line of its own: "On
+   page 102 1 wire no longer crosses the mark that names it: lead it across the mark again" / "Op pagina 102 kruist 1
+   draad de markering die hem noemt niet meer: leid hem weer over de markering". Nothing is refused for it. The line "Page 104 has no free place for them with their texts"
    stays the preview's first where the symbols themselves found no room.
 8. **Every move, every program.** The rules hold for each command that keeps wires as pairs, as all of them run
    `rep.move` with `keep`: symbols to another page or to a new one, a PLC card's shares, a valve terminal's parts; for
@@ -517,17 +525,17 @@ the same whatever page the symbol goes to). In a session that holds its texts (ย
 **Proof before the build.** Rules 1 to 5 were tried in a prototype on the same moves, and on four projects drawn by
 people-like test runs. Faulty moves of those that found a clear place:
 
-| Moves | Now | Rule 1 alone | Rules 1 to 5 |
-|---|---|---|---|
-| one symbol, texts held (the window) | 33 of 247 | 29 | 0 |
-| one symbol, nothing held (`ew`) | 38 of 247 | 38 | 0 |
-| one symbol, the four projects | 40 of 339 | | 0 |
-| a symbol with its nearest neighbour | 61 of 237 | | 16 |
-| a symbol with its two nearest | 54 of 221 | | 27 |
-| one symbol to a new page | 9 of 60 | | 1 |
+| Moves | Before | Rule 1 alone | Rules 1 to 5 | As built |
+|---|---|---|---|---|
+| one symbol, texts held (the window) | 33 of 247 | 29 | 0 | 0 |
+| one symbol, nothing held (`ew`) | 38 of 247 | 38 | 0 | 0 |
+| one symbol, the four projects | 40 of 339 | | 0 | 0 |
+| a symbol with its nearest neighbour | 61 of 237 | | 16 | 10 |
+| a symbol with its two nearest | 54 of 221 | | 27 | 27 |
+| one symbol to a new page | 9 of 60 | | 1 | 1 |
 
 The 20 moves that took a core off its mark became none, no wire lost its number, and crossings rose by about one in a
-hundred. Where a page of a single symbol's move could be made as good as before, it took at most 57 readings, half of
+hundred in the prototype; as built they fell by as much. Where a page of a single symbol's move could be made as good as before, it took at most 57 readings, half of
 them at most 8; with two and three symbols at most 279. Of the 13 moves without a clear place 11 stay faulty (12 now),
 mostly by the moved symbol's own body: rule 7 says so. The time was not measured.
 
@@ -543,7 +551,7 @@ mostly by the moved symbol's own body: rule 7 says so. The time was not measured
 - *Shift the texts instead of the points.* That is ยง5.3's work already; it had no better place in these cases.
 
 **What goes.** The planner's rule that the texts set later are not known, and its demand for a number's room on a wire
-that prints none. The planner itself stays: it orders the places, and it is all there is while the symbols look for
+that prints none, now a preference of four steps (rule 2). The planner itself stays: it orders the places, and it is all there is while the symbols look for
 their place.
 
 **The build.** Medium. `ew-drafting`: the search of rule 5 as a function of a `DraftPage`, the goal and each point's
@@ -862,8 +870,9 @@ Not measured: no timing test goes into the repository.
 - The search: per remaining wire, the nodes of its area (at most `MAX_NODES`, five states each) times a
   logarithm; areas grow from the ends' box only when no route is found; `PASSES` passes.
 - The occupancy is built once per run and changed per wire, not rebuilt per wire.
-- The points of a move (ยง6.1): two readings of each page of the move, and at most 300 more of a page that has new
-  faults; each reading is the text placer and `measure` once.
+- The points of a move (ยง6.1): four readings of each page of the move (before it, with the planner's first choice,
+  and once more before and after for the count), and at most 300 more of a page that has new faults; each reading is
+  the text placer and `measure` once.
 
 On a full sheet the search has the most work; the straights, trunks and tracks take most wires away from it, so no
 wire is searched against every other.
