@@ -50,9 +50,10 @@ rules hold here.
   `target/lane.log` and search that.
 - After you change a command, a check rule, a text key, a keymap, an icon or a library symbol: `cargo xtask gen`,
   and commit what it changed.
-- When the code is final, once: `cargo xtask check -p <the crates you changed and the crates that show the change>`.
-  Quote its summary in your report. After a failure, fix it and run the failed part again.
-- Never the whole workspace, and no performance tests.
+- When the code is final and rebased, your last run is the whole workspace, unfiltered, on the build machine and on your
+  exact tip: `cargo xtask check`. It is the gate. Quote its summary and the tree it names in your report. After a
+  failure, fix it, run the failed part, then the whole again.
+- No performance tests.
 
 ## Things to get right
 
