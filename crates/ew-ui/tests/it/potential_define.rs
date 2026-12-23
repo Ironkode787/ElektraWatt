@@ -278,6 +278,10 @@ fn save_takes_the_potentials_name_its_click_left() {
     assert!(!shell.is_dirty(), "saved with what was typed");
     let (saved, _) = ew_viewmodel::ew_api::Session::open_read_only(&dir, "test").expect("the saved project");
     let q = saved.query();
-    assert!(q.potential_defs().iter().any(|(_, d)| d.name.to_string() == "FEED-W"));
+    assert!(
+        q.potential_defs()
+            .iter()
+            .any(|(_, d)| d.name.to_string() == "FEED-W")
+    );
     shell.shutdown();
 }

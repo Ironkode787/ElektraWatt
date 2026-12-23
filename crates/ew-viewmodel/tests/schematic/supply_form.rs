@@ -478,7 +478,11 @@ fn a_colour_and_a_size_set_by_hand_stay_when_the_supply_becomes_known() {
     let tmp = Tmp::new("supply-by-hand");
     // The sample's own colour profile says a 24 V DC return is white.
     let mut s = tmp.sample_in(Mode::Gui, true, "101");
-    done(&mut s, "page.new", json!({"folio": "190", "type": "multi_line", "section": "1"}));
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "190", "type": "multi_line", "section": "1"}),
+    );
     done(&mut s, "page.goto", json!({"folio": "190"}));
     strip_tagged(&mut s, "-X??", &["L+", "M"], (20, 20), (4, 0), 0);
     let supply = terminals(&s);
@@ -510,7 +514,10 @@ fn a_colour_and_a_size_set_by_hand_stay_when_the_supply_becomes_known() {
     done(&mut s, "ip.supply_in", json!({"system": "supply_dc"}));
     assert_eq!(s.submit_form(), Outcome::Done);
     let now = wire_row(&mut s, a, COLOUR);
-    assert!(now.0.starts_with("WH") && now != before, "{before:?} became {now:?}");
+    assert!(
+        now.0.starts_with("WH") && now != before,
+        "{before:?} became {now:?}"
+    );
     assert_eq!([wire_row(&mut s, c, COLOUR), wire_row(&mut s, c, SIZE)], set);
     s.shutdown();
 }
