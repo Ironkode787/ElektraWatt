@@ -285,3 +285,4 @@ change here.
 - behaviour-change: Cable… and New cable… say under the cable part that no gland is proposed for it where it gives no outer diameter.
 - behaviour-change: Enclosure… says on which page it draws. From a layout page that shows a cabinet already it offers a new layout page, as it does from a schematic page; it made the enclosure and drew it nowhere, without a word.
 - text-change: Surface… in the Enclosure menu, on the page and in Unplaced devices reads Door or other surface….
+- behaviour-change: A layout page that prints item numbers prints them at its rails and ducts too, as its legend counts them; the legend numbered them and the drawing did not say which was which.

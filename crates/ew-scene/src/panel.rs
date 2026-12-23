@@ -278,6 +278,9 @@ pub struct CarrierDraw {
     pub outline: Vec<Rect>,
     /// A duct's width and height, printed "W×H" in millimetres; `None` for a rail.
     pub duct: Option<(Nm, Nm)>,
+    /// Its position in the surface's legend (`layout_legend`), its item number, printed in a balloon; `None` on a view
+    /// that shows tags alone.
+    pub item: Option<u32>,
 }
 
 /// One placement as `placement_geometry` gives it.
@@ -394,28 +397,31 @@ struct PlacedOnPage<'p> {
     style: TextStyle,
 }
 
-/// A duct's size as the labels layer prints it (the builder's working form).
-struct DuctSize {
-    /// "W×H" in mm.
+/// A carrier's text as the labels layer prints it (the builder's working form): a duct's item number and size, a
+/// rail's item number.
+struct CarrierText {
+    /// A duct's "W×H" in mm; empty for a rail.
     text: String,
-    /// Its anchor on the page, the middle of the duct's longest segment.
+    /// The size's anchor on the page.
     at: Pt2,
-    /// Its angle: 90° on a vertical duct.
+    /// The size's angle: 90° on a vertical duct.
     angle: Angle2,
-    /// The text shaped.
+    /// The size shaped.
     shaped: Shaped,
+    /// The item number's balloon: its centre and radius on the page, the number and its shaped text.
+    number: Option<(Pt2, Nm, String, Shaped)>,
     /// The label style.
     style: TextStyle,
-    /// The duct.
+    /// The carrier.
     entity: EntityRef,
-    /// Its ground: its padded ink box.
+    /// Its ground: the padded ink box of all it prints.
     ground: Rect,
 }
 
-/// The panel's texts of the labels layer, placed: the ducts' sizes and the labels, whose grounds are drawn before any
+/// The panel's texts of the labels layer, placed: the carriers' texts and the labels, whose grounds are drawn before any
 /// text of the layer ([`Builder::panel_grounds`]) and the texts after them ([`Builder::panel_labels`]).
 pub(crate) struct PanelTexts<'p> {
-    sizes: Vec<DuctSize>,
+    carriers: Vec<CarrierText>,
     labels: Vec<PlacedOnPage<'p>>,
 }
 
@@ -623,8 +629,8 @@ fn outside_box(fp: Rect, side: LabelFit, w: Nm, h: Nm) -> (Rect, (Pt2, Pt2)) {
     }
 }
 
-/// The midpoint of the longest of `rects` (the first of equal ones) and whether it is taller than wide.
-fn longest(rects: &[Rect]) -> Option<(Pt2, bool)> {
+/// The longest of `rects` (the first of equal ones).
+fn longest(rects: &[Rect]) -> Option<Rect> {
     let mut best: Option<(i64, Rect)> = None;
     for r in rects {
         let len = r.width().0.max(r.height().0);
@@ -632,13 +638,36 @@ fn longest(rects: &[Rect]) -> Option<(Pt2, bool)> {
             best = Some((len, *r));
         }
     }
-    best.map(|(_, r)| {
-        let mid = |a: Nm, b: Nm| Nm(a.0 + (b.0 - a.0).div_euclid(2));
-        (
-            Pt2::new(mid(r.min().x, r.max().x), mid(r.min().y, r.max().y)),
-            r.height() > r.width(),
-        )
-    })
+    best.map(|(_, r)| r)
+}
+
+/// Where the item number of the rail `r` stands on the page, a balloon of diameter `d`: in the middle of the longest
+/// stretch of the rail that none of `on_it` (the devices and the holes on it) covers, the first of equal ones; before
+/// the rail's start where no stretch holds it.
+fn rail_number_at(r: Rect, d: Nm, on_it: &[Rect]) -> Pt2 {
+    let vertical = r.height() > r.width();
+    let along = |p: Pt2| if vertical { p.y.0 } else { p.x.0 };
+    let mut covered: Vec<(i64, i64)> = (on_it.iter())
+        .filter(|o| overlap(**o, r))
+        .map(|o| (along(o.min()), along(o.max())))
+        .collect();
+    covered.sort_unstable();
+    let (start, end) = (along(r.min()), along(r.max()));
+    let mut best: Option<(i64, i64)> = None;
+    let mut from = start;
+    for (a, b) in covered.into_iter().chain([(end, end)]) {
+        if a - from >= d.0 + 2 * LABEL_PAD.0 && best.is_none_or(|(l, _)| a - from > l) {
+            best = Some((a - from, from + (a - from) / 2));
+        }
+        from = from.max(b);
+    }
+    let at = best.map_or(start - LEADER_GAP.0 - d.0 / 2, |(_, mid)| mid);
+    let c = centre(r);
+    if vertical {
+        Pt2::new(c.x, Nm(at))
+    } else {
+        Pt2::new(Nm(at), c.y)
+    }
 }
 
 /// The centre of a rectangle (halving toward −∞).
@@ -1202,41 +1231,110 @@ impl Builder<'_> {
         }
     }
 
-    /// The ducts' sizes of `panel` as the labels layer prints them, by carrier ID: each duct's "W×H" in mm, centred on
-    /// its longest segment and turned to read bottom to top on a vertical one, with its ground.
-    fn duct_sizes(&mut self, panel: &PanelView) -> Vec<DuctSize> {
+    /// The carriers' texts of `panel` as the labels layer prints them, by carrier ID, each with its ground: a duct's
+    /// "W×H" in mm, after its item number, the two centred on its longest segment and turned to read bottom to top on a
+    /// vertical one; a rail's item number ([`rail_number_at`]). A rail of a view of tags prints nothing.
+    fn carrier_texts(&mut self, panel: &PanelView) -> Vec<CarrierText> {
         let p = panel.projection;
         let mut carriers: Vec<&CarrierDraw> = panel.carriers.iter().collect();
         carriers.sort_by_key(|c| c.carrier);
+        // What stands on a rail: its devices and its holes.
+        let on_rails: Vec<Rect> = (panel.labels.iter().map(|l| l.footprint))
+            .chain(panel.features.iter().filter_map(|f| {
+                let half = Pt2::new(Nm(f.size.0.0 / 2), Nm(f.size.1.0 / 2));
+                Some(Rect::from_points(f.at - half, f.at.checked_add(half)?))
+            }))
+            .filter_map(|r| p.rect(r))
+            .collect();
         let mut out = Vec::new();
         for c in carriers {
             let outline: Vec<Rect> = c.outline.iter().filter_map(|r| p.rect(*r)).collect();
-            let (Some((w, h)), Some((at, vertical))) = (c.duct, longest(&outline)) else {
+            let Some(r) = longest(&outline).filter(|_| c.duct.is_some() || c.item.is_some()) else {
                 continue;
             };
+            let vertical = r.height() > r.width();
             let entity = EntityRef(c.carrier.as_uuid());
-            let text = format!(
-                "{}\u{d7}{}",
-                ew_derive::mm_truncated(w),
-                ew_derive::mm_truncated(h)
-            );
+            let text = c.duct.map_or_else(String::new, |(w, h)| {
+                format!(
+                    "{}\u{d7}{}",
+                    ew_derive::mm_truncated(w),
+                    ew_derive::mm_truncated(h)
+                )
+            });
             let style = self.style(LAYOUT_LABEL_STYLE, entity);
             let shaped = self.fonts.shape(&text, &style, None);
             let angle = if vertical { Angle2(90_000) } else { Angle2::ZERO };
             let m = self.fonts.vertical_metrics(&style);
             let desc = if has_descender(&text) { m.descent } else { Nm::ZERO };
-            let ground = ink_box(at, 0, angle, shaped.advance(), &m, desc);
-            out.push(DuctSize {
+            let number = c.item.map(|n| {
+                let n = n.to_string();
+                let sh = self.fonts.shape(&n, &style, None);
+                let d = Nm(sh.advance().0.max(m.cap_height.0) + 2 * BALLOON_PAD.0);
+                (d, n, sh)
+            });
+            let middle = centre(r);
+            // A point `by` further along the reading direction than `from`: to the right, or up on a vertical duct.
+            let on = |from: Pt2, by: i64| match vertical {
+                true => Pt2::new(from.x, Nm(from.y.0 - by)),
+                false => Pt2::new(Nm(from.x.0 + by), from.y),
+            };
+            let (at, balloon) = match (&number, c.duct) {
+                (None, _) => (middle, None),
+                (Some((d, ..)), None) => (middle, Some(rail_number_at(r, *d, &on_rails))),
+                (Some((d, ..)), Some(_)) => {
+                    let adv = shaped.advance().0;
+                    let half = (d.0 + BALLOON_GAP.0 + adv) / 2;
+                    let at = on(middle, half - adv / 2);
+                    (at, Some(on(middle, d.0 / 2 - half)))
+                }
+            };
+            let number = number.zip(balloon).map(|((d, n, sh), c)| (c, Nm(d.0 / 2), n, sh));
+            let size = (!text.is_empty()).then(|| ink_box(at, 0, angle, shaped.advance(), &m, desc));
+            let round = number.as_ref().map(|(c, r, ..)| {
+                let r = Nm(r.0 + LABEL_PAD.0);
+                Rect::from_points(Pt2::new(c.x - r, c.y - r), Pt2::new(c.x + r, c.y + r))
+            });
+            let Some(ground) = size.into_iter().chain(round).reduce(|a, b| a.union(b)) else {
+                continue;
+            };
+            out.push(CarrierText {
                 text,
                 at,
                 angle,
                 shaped,
+                number,
                 style,
                 entity,
                 ground,
             });
         }
         out
+    }
+
+    /// An item number in its balloon of radius `r` around `c`, as the labels layer draws it.
+    fn balloon(
+        &mut self,
+        (c, r): (Pt2, Nm),
+        number: &str,
+        shaped: &Shaped,
+        style: &TextStyle,
+        entity: EntityRef,
+    ) {
+        self.push(Item::path(Path::circle(c, r), Some(Stroke::pen(Pen::P018)), None).with_entity(entity));
+        self.text_shaped(
+            &TextSpec {
+                text: number,
+                at: c,
+                angle: Angle2::ZERO,
+                align: &Align::Centre,
+                style_key: LAYOUT_LABEL_STYLE,
+                entity,
+                link: None,
+                items: &[],
+            },
+            style,
+            shaped,
+        );
     }
 
     /// [`Layer::Placements`](ew_dl::Layer::Placements).
@@ -1301,9 +1399,9 @@ impl Builder<'_> {
     /// [`panel_labels`](Self::panel_labels) draws; `None` on a page without a surface view.
     pub(crate) fn panel_grounds<'p>(&mut self, view: &'p PageView) -> Option<PanelTexts<'p>> {
         let panel = view.panel.as_ref()?;
-        let sizes = self.duct_sizes(panel);
+        let carriers = self.carrier_texts(panel);
         let labels = self.placed_labels(panel);
-        let grounds = sizes
+        let grounds = carriers
             .iter()
             .map(|d| d.ground)
             .chain(labels.iter().map(|o| o.placed.knockout));
@@ -1329,14 +1427,17 @@ impl Builder<'_> {
                 ));
             }
         }
-        Some(PanelTexts { sizes, labels })
+        Some(PanelTexts { carriers, labels })
     }
 
     /// The panel's texts of [`Layer::Labels`](ew_dl::Layer::Labels), over the grounds
     /// [`panel_grounds`](Self::panel_grounds) drew (see the module documentation).
     pub(crate) fn panel_labels(&mut self, texts: PanelTexts<'_>) {
-        let PanelTexts { sizes, labels } = texts;
-        for d in &sizes {
+        let PanelTexts { carriers, labels } = texts;
+        for d in &carriers {
+            if let Some((c, r, number, shaped)) = &d.number {
+                self.balloon((*c, *r), number, shaped, &d.style, d.entity);
+            }
             self.text_shaped(
                 &TextSpec {
                     text: &d.text,
@@ -1359,24 +1460,8 @@ impl Builder<'_> {
                     Item::path(Path::line(a, b), Some(Stroke::pen(Pen::P013)), None).with_entity(entity),
                 );
             }
-            if let (Some((c, r)), Some((number, shaped))) = (l.balloon, &o.number) {
-                self.push(
-                    Item::path(Path::circle(c, r), Some(Stroke::pen(Pen::P018)), None).with_entity(entity),
-                );
-                self.text_shaped(
-                    &TextSpec {
-                        text: number,
-                        at: c,
-                        angle: Angle2::ZERO,
-                        align: &Align::Centre,
-                        style_key: LAYOUT_LABEL_STYLE,
-                        entity,
-                        link: None,
-                        items: &[],
-                    },
-                    &o.style,
-                    shaped,
-                );
+            if let (Some(balloon), Some((number, shaped))) = (l.balloon, &o.number) {
+                self.balloon(balloon, number, shaped, &o.style, entity);
             }
             self.text_shaped(
                 &TextSpec {

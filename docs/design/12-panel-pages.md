@@ -133,7 +133,10 @@ At a small scale the tags of one rail would run into each other, so:
 - **What a label shows.** The view's `labels` chooses the tag, the item number or both. The **item number** is the
   placement's position in `layout_legend` (§5.4), read by the labels layer from the same query as the legend, so the
   two cannot disagree; it prints in a **balloon** (a circle in pen 0.18 around the number in the label style, 0.3 mm
-  inside), centred in the footprint when it fits, else outside with its leader as a tag. With both, the balloon
+  inside), centred in the footprint when it fits, else outside with its leader as a tag. **A rail and a duct print
+  theirs as well** on every view that shows numbers, since the legend gives each a row and nothing else on the drawing
+  says which rail or duct a row is: a duct's stands before its size on its longest segment, a rail's in the middle of
+  its longest stretch free of devices and holes, or before its start where no stretch holds it. With both, the balloon
   stands left of the tag in one label. The Properties row Labels sets it, and so does the page's menu (Labels: Tags,
   Item numbers, Both, the current one checked; `layout.labels {show}`); Add legend on a page that shows tags
   answers with a toast whose Show item numbers switches it.

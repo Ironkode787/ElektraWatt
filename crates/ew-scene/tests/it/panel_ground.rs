@@ -70,12 +70,14 @@ fn view(labels: bool) -> PageView {
                     axis: Some((mm(0.0, 0.0), mm(200.0, 0.0))),
                     outline: vec![Rect::from_points(mm(0.0, -5.0), mm(200.0, 5.0))],
                     duct: None,
+                    item: None,
                 },
                 CarrierDraw {
                     carrier: Id::from_uuid(id(DUCT)),
                     axis: None,
                     outline: vec![Rect::from_points(mm(0.0, 100.0), mm(200.0, 140.0))],
                     duct: Some((Nm(40_000_000), Nm(60_000_000))),
+                    item: None,
                 },
             ],
             placements: [(WIDE, wide), (NARROW, narrow)]
@@ -341,5 +343,53 @@ fn end_brackets_draw_after_the_footprints_in_their_pen() {
             (rect(brackets[1]), pen.clone(), wide),
             (rect(brackets[0]), pen, wide),
         ]
+    );
+}
+
+/// On a view that numbers its items a rail and a duct print the number their legend row has, as a small device does:
+/// the duct before its size, the rail in the middle of its longest stretch free of devices and holes; without numbers
+/// a duct prints its size alone and a rail nothing.
+#[test]
+fn rails_and_ducts_print_their_item_number() {
+    // The balloons of the layer: each circle's bounds with the carrier it names.
+    let balloons = |v: &PageView| -> Vec<(u128, Rect)> {
+        layer(v, Layer::Labels)
+            .items
+            .iter()
+            .filter_map(|i| match &i.kind {
+                ItemKind::Path(p) if p.fill.is_none() => Some((i.entity?.0.as_u128(), p.path.bounds()?)),
+                _ => None,
+            })
+            .filter(|(e, _)| [RAIL, DUCT].contains(e))
+            .collect()
+    };
+    let mut v = view(true);
+    assert_eq!(balloons(&v), []);
+    let panel = v.panel.as_mut().expect("a surface view");
+    (panel.carriers[0].item, panel.carriers[1].item) = (Some(3), Some(4));
+    let p = panel.projection;
+    let on_page = |r: Rect| p.rect(r).expect("on the page");
+    let (rail, duct) = (
+        on_page(panel.carriers[0].outline[0]),
+        on_page(panel.carriers[1].outline[0]),
+    );
+    let devices: Vec<Rect> = panel.labels.iter().map(|l| on_page(l.footprint)).collect();
+    let found = balloons(&v);
+    let [(RAIL, three), (DUCT, four)] = found[..] else {
+        panic!("a balloon each: {found:?}");
+    };
+    let middle = |r: Rect| (r.min().y.0 + r.max().y.0) / 2;
+    assert_eq!(middle(three), middle(rail), "on the rail");
+    assert!(three.min().x >= rail.min().x && three.max().x <= rail.max().x);
+    for d in &devices {
+        assert!(
+            three.max().x <= d.min().x || three.min().x >= d.max().x,
+            "3 at {three:?} on the device at {d:?}"
+        );
+    }
+    assert_eq!(middle(four), middle(duct));
+    assert!(
+        four.min().x > duct.min().x && four.max().x < Nm((duct.min().x.0 + duct.max().x.0) / 2),
+        "4 before the size"
     );
 }

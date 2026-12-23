@@ -407,6 +407,15 @@ fn lp2_902_draws_the_enclosure_the_plate_the_carriers_and_the_footprints() {
         .filter(|i| i.entity.is_none() && is_dashed(i))
         .filter_map(item_bounds)
         .collect();
+    // The view numbers its items: each carrier prints the position its row of the surface's legend has.
+    let positions = |id| {
+        let c = q.table::<Carrier>().get(id).expect("a carrier").surface;
+        let legend = ew_derive::layout::layout_legend(&q, c);
+        let row = legend
+            .iter()
+            .find(|r| r.item == ew_derive::layout::LegendItem::Carrier(id));
+        row.expect("a row of the legend").pos.to_string()
+    };
     let mut rails = 0;
     let mut ducts = 0;
     for (id, c) in q.table::<Carrier>().iter() {
@@ -428,7 +437,7 @@ fn lp2_902_draws_the_enclosure_the_plate_the_carriers_and_the_footprints() {
         match c.kind {
             CarrierKind::Rail => {
                 rails += 1;
-                assert_eq!((dashed, labels.len()), (0, 0), "rail {id}: no label");
+                assert_eq!((dashed, labels), (0, vec![positions(id)]), "rail {id}");
                 let path = &c.path;
                 let axis = projection
                     .rect(Rect::from_points(path[0], path[path.len() - 1]))
@@ -442,7 +451,11 @@ fn lp2_902_draws_the_enclosure_the_plate_the_carriers_and_the_footprints() {
             }
             _ => {
                 ducts += 1;
-                assert_eq!((dashed, labels), (0, vec!["40×60".to_owned()]), "duct {id}");
+                assert_eq!(
+                    (dashed, labels),
+                    (0, vec![positions(id), "40×60".to_owned()]),
+                    "duct {id}"
+                );
             }
         }
         assert!(

@@ -268,7 +268,10 @@ fn behind_door(q: &Q, door: &MountingSurface) -> Vec<Rect> {
         ))
     };
     // The plate's rails and ducts, then its devices.
-    let outlines: Vec<Rect> = carriers(q, plate).into_iter().flat_map(|c| c.outline).collect();
+    let outlines: Vec<Rect> = carriers(q, plate, false)
+        .into_iter()
+        .flat_map(|c| c.outline)
+        .collect();
     outlines
         .into_iter()
         .chain(
@@ -280,8 +283,17 @@ fn behind_door(q: &Q, door: &MountingSurface) -> Vec<Rect> {
         .collect()
 }
 
-/// The carriers of a surface with their geometry, by ID.
-fn carriers(q: &Q, surface: Id<MountingSurface>) -> Vec<CarrierDraw> {
+/// The carriers of a surface with their geometry, by ID, each with its item number where `numbers` asks for them.
+fn carriers(q: &Q, surface: Id<MountingSurface>, numbers: bool) -> Vec<CarrierDraw> {
+    let items: std::collections::BTreeMap<_, _> = (numbers
+        .then(|| ew_derive::layout::layout_legend(q, surface)))
+    .into_iter()
+    .flatten()
+    .filter_map(|row| match row.item {
+        ew_derive::layout::LegendItem::Carrier(c) => Some((c, row.pos)),
+        _ => None,
+    })
+    .collect();
     let mut ids: Vec<_> = q.idx().carriers_of_surface(surface).collect();
     ids.sort();
     let table = q.table::<ew_schema::Carrier>();
@@ -302,6 +314,7 @@ fn carriers(q: &Q, surface: Id<MountingSurface>) -> Vec<CarrierDraw> {
                     .and(c.path.first().copied().zip(c.path.get(1).copied())),
                 outline: geom.outline.clone(),
                 duct,
+                item: items.get(&id).copied(),
             })
         })
         .collect()
@@ -485,7 +498,7 @@ pub(crate) fn panel_view(q: &Q, page: Id<Page>, parts: Parts) -> Option<PanelVie
             None
         },
         carriers: if parts.carriers {
-            carriers(q, surface.id)
+            carriers(q, surface.id, parts.labels && view.show != LabelShow::Tags)
         } else {
             Vec::new()
         },
