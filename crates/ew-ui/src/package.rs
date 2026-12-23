@@ -231,6 +231,7 @@ fn before(ui: &mut Ui, t: &Tokens, d: &PackageDialog, events: &mut Vec<Event>) {
         egui::ScrollArea::vertical()
             .id_salt("package-before-findings")
             .max_height(max_h)
+            .min_scrolled_height(max_h)
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
             .auto_shrink([false, true])
             .show(ui, |ui| {

@@ -804,3 +804,27 @@ fn rack_typed_into_the_palette_and_enter_open_the_selected_station_s_rack() {
     );
     h.state_mut().shell_mut().shutdown();
 }
+
+/// Package… shows a finding whole: what its marker holds and what its texts need stand in the dialog without
+/// scrolling, over the note under the findings. The dialog grows with its content, so the list has its own height.
+#[test]
+fn the_package_dialog_shows_a_finding_whole() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample_sized(&tmp, "p.ew", Some("101"), support::MAIN);
+    for (action, params) in [
+        ("parts.open", json!({"part": "EW-GEN-MRK-6"})),
+        ("parts.stock", json!({"op": "remove"})),
+        ("parts.back", json!({})),
+        ("package.export", json!({})),
+    ] {
+        assert_eq!(h.state_mut().shell_mut().dispatch(action, &params), ew_viewmodel::shell::Outcome::Done, "{action}");
+        h.run_ok();
+    }
+    h.run_ok();
+    let finding = (h.get_all_by_label_contains("which holds 1 line of 4 characters"))
+        .find(|n| n.accesskit_node().role() == egui::Role::Label)
+        .expect("the finding's words")
+        .rect();
+    let note = h.get_by_label_contains("The release check, which the release runs too").rect();
+    assert!(finding.bottom() < note.top(), "{finding:?} over {note:?}");
+}
