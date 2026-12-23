@@ -193,6 +193,10 @@ impl Whole {
     pub(in crate::shell) fn remove_part_use(&mut self, index: usize) -> Outcome {
         self.lens_mut::<parts::State>().remove_part_use(index)
     }
+    /// parts' `settle_sheet_at_quit`.
+    pub(in crate::shell) fn settle_sheet_at_quit(&mut self, p: &Map<String, Value>) -> Option<Outcome> {
+        self.lens_mut::<parts::State>().settle_sheet_at_quit(p)
+    }
     /// parts' `stock_offers`.
     pub fn stock_offers(&self, kind: &str) -> Vec<PartFound> {
         self.lens::<parts::State>().stock_offers(kind)

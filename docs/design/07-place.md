@@ -87,7 +87,8 @@ to Messages. Back on the bar returns to where he was, with the page, the selecti
 them. Coming from a chooser, Save reads **Save and use for -102Q1**: the part is saved, given to the device, and he
 is back on the page with the device selected; from the part dialog without saving, Back returns to the dialog with
 the opened part under the cursor. Coming from a page for a new symbol, the next step reads **Save and place on
-102** and Back is Back without it (§5.6). Back with unsaved changes asks: Save, Discard or stay.
+102** and Back is Back without it (§5.6). Back with unsaved changes asks: Save, Discard or stay;
+Quit and the window's close button ask the same.
 
 ### 5.3 Finding a part
 
@@ -506,7 +507,8 @@ rectangle that crosses it), a filled one, a text or a picture by its face: insid
 `keymap::context_takes`): the arrows move it one grid step (the connection grid's with a connection point selected), Delete
 removes it (a connection point with its number's text and its pin), Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D copy, cut, paste
 and duplicate, Escape ends a gesture, then returns to Select, then clears the selection, and Ctrl+Z and Ctrl+Y step the
-drawing's own history. A drag on a thing moves the selection with a ghost of where it lands; the one selected shape's
+drawing's own history. A press on the drawing gives it the keyboard, as a press on a page does; Ctrl+S and Ctrl+Enter save
+from the drawing, its panels and their fields alike. A drag on a thing moves the selection with a ghost of where it lands; the one selected shape's
 handles drag its ends and corners (`symbol.grip`); Line up puts several things on one edge (`symbol.align`). The
 highlight and the handles are the page's (doc 16a §7.1). The tools draw as on a page: a shape by a drag or two clicks,
 a text typed where it was clicked, a connection point on the connection grid with the next number and the text that

@@ -27,12 +27,12 @@ pub enum PartsDialog {
     },
     /// Back of Parts with changes not saved: Save (`parts.back` with `save`), Discard (`parts.back` with `discard`)
     /// or Stay (Escape), which returns to the sheet. With `next`, another part opened (`parts.open`, `parts.new`) while
-    /// values typed into several parts are not saved: Save saves the values and Discard drops them, the action's
-    /// `card`, each then running the action.
+    /// values typed into several parts are not saved, or Quit: Save saves the values and Discard drops them, the
+    /// action's `card`, each then running the action.
     ConfirmLeavePart {
         /// The open part's heading: its number, or New part.
         number: String,
-        /// The action that asked and its parameters, when it was another part's opening.
+        /// The action that asked and its parameters, when it was another part's opening or Quit.
         next: Option<(&'static str, Map<String, Value>)>,
     },
     /// The question of a Save that changes what is drawn or connected in the project (doc 07 §5.4): what changes, in
@@ -147,8 +147,8 @@ fn leave_part_spec(
     number: &str,
     next: Option<&(&'static str, serde_json::Map<String, Value>)>,
 ) -> DialogSpec {
-    // Another part opened while values typed into several parts are not saved: the action again, the values saved or
-    // dropped first.
+    // Another part opened while values typed into several parts are not saved, or Quit: the action again, the values
+    // saved or dropped first.
     let answer = |back: Value, card: &str| match next {
         None => DialogAnswer::Action("parts.back", back),
         Some((action, params)) => {

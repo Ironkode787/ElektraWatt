@@ -1646,6 +1646,12 @@ impl Area<State> {
                 };
             }
         }
+        // So does what is typed in Parts' sheet, which holds it until its Save.
+        if !flag(p, "discard")
+            && let Some(outcome) = self.settle_sheet_at_quit(p)
+        {
+            return outcome;
+        }
         if let Some(outcome) = self.guard_unsaved("app.quit", p) {
             return outcome;
         }

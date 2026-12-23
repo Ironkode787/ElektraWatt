@@ -490,7 +490,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ),
     answers_recovery(in_symbol_editor(with_params(
-        "discard?:bool",
+        "discard?:bool, card?:text",
         act(
             "app.quit",
             Command,

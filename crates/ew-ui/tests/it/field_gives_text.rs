@@ -16,6 +16,7 @@ use ew_ui::headless::{HeadlessArgs, ScriptSource};
 use ew_ui::visual::{Geometry, run_driver};
 use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::Dialog;
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use serde_json::json;
 
 type Window = Harness<'static, App>;
@@ -201,6 +202,32 @@ fn the_close_button_asks_about_a_text_still_in_its_field() {
             "{field}"
         );
         assert!(h.state().shell().is_dirty(), "{field}: the project has the text");
+        h.state_mut().shell_mut().shutdown();
+    }
+}
+
+/// Parts' sheet has each letter as it is typed and keeps it until its Save: Quit dropped them without a question.
+#[test]
+fn quit_asks_about_a_part_typed_and_not_saved() {
+    let tmp = Tmp::new();
+    for (answer, quits) in [("Stay", false), ("Discard", true)] {
+        let mut h = on_sample(&tmp, "102");
+        dispatch(&mut h, "parts.open", json!({}));
+        dispatch(&mut h, "parts.new", json!({"start": "device"}));
+        let typed = json!({"field": "part_number", "value": "OWN-1"});
+        dispatch(&mut h, "parts.field", typed);
+        settle(&mut h);
+        close(&mut h);
+        assert!(!h.state().shell().should_quit(), "it asks first");
+        assert!(matches!(
+            h.state().shell().dialog(),
+            Some(Dialog::Parts(PartsDialog::ConfirmLeavePart { .. }))
+        ));
+        // Over the sheet, whose own Discard stands under it.
+        let button = h.get_all_by_role_and_label(Role::Button, answer).last();
+        button.expect("the answer").click();
+        settle(&mut h);
+        assert_eq!(h.state().shell().should_quit(), quits, "{answer}");
         h.state_mut().shell_mut().shutdown();
     }
 }

@@ -780,6 +780,36 @@ impl Area<State> {
         }
     }
 
+    /// Whether a Save of the sheet that was done asks first, its question open over the sheet, or left a new part unsaved.
+    fn save_waits(&self) -> bool {
+        matches!(self.dialog, Some(Dialog::Parts(PartsDialog::SavePart(_))))
+            || (self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()))
+                .is_some_and(|o| o.changed && o.sheet.new)
+    }
+
+    /// Values typed into the sheet of Parts and not saved, before Quit (`p`, its parameters): the question that Back asks,
+    /// Save, Discard or Stay, each answer Quit again with its `card` (`apply`, `cancel`). `None` where Quit goes on.
+    pub(in crate::shell) fn settle_sheet_at_quit(&mut self, p: &Map<String, Value>) -> Option<Outcome> {
+        let number = unsaved(self.parts_place.as_deref()?)?;
+        match string_param(p, "card") {
+            Err(e) => Some(e),
+            Ok(Some("apply")) => {
+                self.dialog = None;
+                let out = self.act_parts_save(&Map::new());
+                (out != Outcome::Done || self.save_waits()).then_some(out)
+            }
+            Ok(Some("cancel")) => None,
+            Ok(Some(_)) => Some(failed(key!("error-bad-param"), &["card"])),
+            Ok(None) => Some(match self.mode {
+                crate::shell::Mode::Headless => Outcome::refused(key!("reason-parts-unsaved")),
+                crate::shell::Mode::Gui => self.open_dialog(Dialog::Parts(PartsDialog::ConfirmLeavePart {
+                    number,
+                    next: Some(("app.quit", p.clone())),
+                })),
+            }),
+        }
+    }
+
     /// `parts.find {text?, scope?, kind?, maker?, lacking?, shelf?}`: the list's search, scope (`all`, `project`,
     /// `mine`), kind filter (`all` for none), maker, Lacks something (`true`, `false`, or a field's path, as
     /// `order_number`: the parts that lack that one), and the shelf it shows (`parts`, `symbols`).
@@ -1393,6 +1423,18 @@ impl Area<State> {
     }
 }
 
+/// What was typed in Parts and not saved: the open part's heading, or the numbers of the parts selected together.
+fn unsaved(place: &crate::shell::parts_place_state::PartsPlace) -> Option<String> {
+    match (place.sheet.as_ref(), place.many.as_deref()) {
+        (Some(open), _) if open.changed => Some(open.title()),
+        (_, Some(many)) if many.changed => {
+            let numbers: Vec<String> = many.numbers().into_iter().map(|(n, _)| n).collect();
+            Some(numbers.join(", "))
+        }
+        _ => None,
+    }
+}
+
 /// What uses a part, in words, for Save and use for ("-101W1", "3 devices", "-X1 and the workshop stock"): one device or
 /// strip by its tag, several counted; `None` where nothing uses it.
 fn used_words(uses: &ew_api::parts::PartUses) -> Option<String> {
@@ -1428,32 +1470,13 @@ impl Area<State> {
         let Some(place) = self.parts_place.as_deref() else {
             return Outcome::refused(key!("reason-no-parts-place"));
         };
-        // What was typed and not saved: the open part's, or the parts' selected together (named by their numbers).
-        let unsaved = match (place.sheet.as_ref(), place.many.as_deref()) {
-            (Some(open), _) if open.changed => Some(open.title()),
-            (_, Some(many)) if many.changed => Some(
-                many.numbers()
-                    .into_iter()
-                    .map(|(n, _)| n)
-                    .collect::<Vec<_>>()
-                    .join(", "),
-            ),
-            _ => None,
-        };
-        if let Some(number) = unsaved {
+        if let Some(number) = unsaved(place) {
             if flag(p, "save") {
                 // Save, then leave once it saved; a refusal stays on the sheet, said under it.
                 self.dialog = None;
                 let out = self.act_parts_save(&Map::new());
                 // A Save that asks first stays: its question is open over the sheet.
-                if out != Outcome::Done
-                    || matches!(self.dialog, Some(Dialog::Parts(PartsDialog::SavePart(_))))
-                    || self
-                        .parts_place
-                        .as_deref()
-                        .and_then(|p| p.sheet.as_ref())
-                        .is_some_and(|o| o.changed && o.sheet.new)
-                {
+                if out != Outcome::Done || self.save_waits() {
                     return out;
                 }
                 if self.parts_place.is_none() {
