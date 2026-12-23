@@ -262,8 +262,8 @@ fn elbow(number: &'static str, description: [&'static str; 2], thread: &str, tub
     def
 }
 
-/// A [`fitting`] whose data are `data` more, without a member that `data` gives as null (doc 11 §2.8 rule 21): a union or
-/// a T has no thread and takes further tubes, one for a gauge on a tube has an internal thread.
+/// A [`fitting`] whose data are `data` more, without a member that `data` gives as null (doc 11 §2.8 rule 21): a union
+/// or a T has no thread and takes further tubes, one for a gauge on a tube has an internal thread.
 fn fitting_as(number: &'static str, description: [&'static str; 2], data: Value) -> Def {
     let mut def = fitting(number, description, "", "6");
     if let Some(sections) = def.sections.as_mut() {
@@ -1731,7 +1731,7 @@ pub(crate) fn defs() -> Vec<Def> {
             "EW-GEN-STP-2",
             [
                 "Blanking plug for a 6 mm push-in port",
-                "Blindstop voor een steekaansluiting van 6 mm",
+                "Blindstop voor een insteek van 6 mm",
             ],
             "ew.fn.plug-fluid",
         ),

@@ -58,7 +58,7 @@ valve-spare = Reserve
 fluid-value-set = ingesteld { $p0 } bar
 # What a port takes, by its thread or for a tube, as a sentence about a plug names it.
 port-size-thread = schroefdraad { $p0 }
-port-size-push-in = een poort met steekaansluiting van { $p0 } mm
+port-size-push-in = een insteek voor een slang van { $p0 } mm
 port-size-external = een buitendraad { $p0 }
 port-size-stem = een steeknippel van { $p0 } mm
 port-size-barb = een slangpilaar voor een slang van { $p0 } mm binnen

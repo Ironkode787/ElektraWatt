@@ -673,7 +673,7 @@ fn a_fitting_cell_reads_the_push_in_words_of_a_file_as_no_fitting() {
         .key
         .clone();
     let number = "EW-GEN-FIT-6";
-    for words in ["push-in port", "steekaansluiting"] {
+    for words in ["push-in port", "insteek voor een slang"] {
         done(
             &mut s,
             "table.edit",

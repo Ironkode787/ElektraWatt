@@ -4,7 +4,7 @@
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "4416268e-d483-5912-8aa7-8d794b879561",
   "version": "0.1.1",
-  "sha256": "sha256:71a765fa9f2d81b92c6ff814d55d196645563c5bd63be87f1367573f438763ca",
+  "sha256": "sha256:ced094adc2d1fdc990e60b788df71ae58e9434433a7affae62a39fe700b606b0",
   "meta": {"key": "EW-GEN-STP-2", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
@@ -12,7 +12,7 @@
     "version_req": "^0.1"
   },
   "part_number": "EW-GEN-STP-2",
-  "description": {"en": "Blanking plug for a 6 mm push-in port", "nl": "Blindstop voor een steekaansluiting van 6 mm"},
+  "description": {"en": "Blanking plug for a 6 mm push-in port", "nl": "Blindstop voor een insteek van 6 mm"},
   "category": ["FluidFitting", "Plug", "Standard"],
   "function_template": [
     {
