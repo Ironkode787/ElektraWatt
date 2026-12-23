@@ -528,6 +528,43 @@ fn export_svg_writes_the_selected_pages() {
     assert!(!t.0.join("x.pdf").exists());
 }
 
+/// The preview of a renumbering of the air's page names the tube numbers that change, in its text and in its JSON result,
+/// from the one source the window's preview reads.
+#[test]
+fn a_preview_names_the_tube_numbers_that_change() {
+    let t = Tmp::new("ew-cli-test");
+    let project = sample_copy(&t);
+    let log = t.0.join("air.ewcmd");
+    let text = std::fs::read_to_string(renumber_log(&t)).expect("the log");
+    let (from, to) = ("section:1", "section:2");
+    assert!(text.contains(from), "{text}");
+    std::fs::write(&log, text.replace(from, to).replace("111", "211")).expect("written");
+    let preview = |more: &[&str]| {
+        let mut args = vec![
+            "apply".as_ref(),
+            project.as_os_str(),
+            log.as_os_str(),
+            "--preview".as_ref(),
+        ];
+        args.extend(more.iter().map(|a| std::ffi::OsStr::new(*a)));
+        let o = t.ew(&args);
+        assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
+        stdout(&o)
+    };
+    let text = preview(&[]);
+    assert!(text.contains(": 201.1 -> 211.1"), "{text}");
+    let json: serde_json::Value = serde_json::from_str(&preview(&["--json"])).expect("JSON");
+    let tubes = json["preview"]["tubes"].as_array().expect("the tubes");
+    assert!(
+        (tubes.iter()).any(|t| t["before"] == "201.1" && t["after"] == "211.1"),
+        "{json}"
+    );
+    assert_eq!(
+        text.lines().filter(|l| l.starts_with("tube ")).count(),
+        tubes.len()
+    );
+}
+
 /// `ew apply --preview` of a renumbering of section 1 from 111 prints the renumbered tags and changes nothing on disk;
 /// `ew apply` commits and saves it (folio 101 becomes 111, which `ew export svg --pages 111` then finds), leaving no
 /// lock.
@@ -547,7 +584,9 @@ fn apply_of_a_renumbering_previews_then_saves() {
     let out = stdout(&preview);
     assert!(out.starts_with("preview: 1 of 1 lines commit;"), "{out}");
     assert!(out.contains("-101F1 -> -111F1"), "{out}");
-    assert!(out.contains(" cross-references change"), "{out}");
+    assert!(out.contains(" cross-references, "), "{out}");
+    // The wires' numbers follow their page, as the window's preview counts them.
+    assert!(out.contains(": 101.1 -> 111.1"), "{out}");
     assert!(tree(&project) == before, "a preview wrote into the project");
     let svg = |pages: &str| {
         t.ew(&[

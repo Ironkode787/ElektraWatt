@@ -249,6 +249,7 @@ change here.
 - behaviour-change: Labels for these changes… holds the markers of tubes that are new, replaced or renumbered, the label of a device that got another part, and the plate of a new device in the door.
 - behaviour-change: The rework list has a row for a sensor's plug that moves, comes or goes, for a bus cable, for a wire on another core ("core 2 → 3"), for a device that goes to another location, cylinder or place on its cylinder, for a port that gets or loses its plug or silencer, and for a device that loses its only part; it left them out and did not say so.
 - behaviour-change: The rework list's count of markers to re-mark counts markers, two to most wires; it counted rows. In the dialog a row of several lines is one block, its action beside its first line.
+- api-add: `ew apply --preview` names the wire and tube numbers that change, in its text and as `wires` and `tubes` of its JSON result.
 - text-change: The rework list's second step is "Pull, take out and exchange".
 - behaviour-change: A symbol moved to another page keeps the ways and lengths of its wires in the cabinet, where nothing moved; the wire list printed no length for them until Route ran again. So does every other edit of a page that leaves a wire between the same two pins.
 - behaviour-change: Route's preview has one line for a wire, its new way with the length it had, under the wire's own number; it named some wires twice, the second time as unfinished, and some by the number of a wire they share a stretch with.

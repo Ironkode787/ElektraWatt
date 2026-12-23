@@ -280,6 +280,8 @@ pub(super) fn run_apply_preview(dir: &Path, log: &CmdLog, file: &str, json: bool
                     records,
                     tags: diff.derived.tags.iter().map(row).collect(),
                     xrefs: diff.derived.xrefs.iter().map(row).collect(),
+                    wires: diff.derived.wires.iter().map(row).collect(),
+                    tubes: diff.derived.tubes.iter().map(row).collect(),
                 }),
             })
         );
@@ -287,11 +289,14 @@ pub(super) fn run_apply_preview(dir: &Path, log: &CmdLog, file: &str, json: bool
     }
     outln!(
         io,
-        "preview: {committed} of {} lines commit; {} records, {} tags and {} cross-references change; nothing is saved",
+        "preview: {committed} of {} lines commit; {} records, {} tags, {} cross-references, {} wire \
+         numbers and {} tube numbers change; nothing is saved",
         log.len(),
         diff.model.changes.len(),
         diff.derived.tags.len(),
-        diff.derived.xrefs.len()
+        diff.derived.xrefs.len(),
+        diff.derived.wires.len(),
+        diff.derived.tubes.len()
     );
     for c in &diff.model.changes {
         let (kind, id) = c.key;
@@ -307,6 +312,12 @@ pub(super) fn run_apply_preview(dir: &Path, log: &CmdLog, file: &str, json: bool
     }
     for x in &diff.derived.xrefs {
         outln!(io, "xref {}: {} -> {}", x.key, x.before, x.after);
+    }
+    for w in &diff.derived.wires {
+        outln!(io, "wire {}: {} -> {}", w.key, w.before, w.after);
+    }
+    for t in &diff.derived.tubes {
+        outln!(io, "tube {}: {} -> {}", t.key, t.before, t.after);
     }
     code
 }

@@ -1081,6 +1081,12 @@ pub struct ApplyChanges {
     pub tags: Vec<DerivedRowChange>,
     /// The changed cross-references.
     pub xrefs: Vec<DerivedRowChange>,
+    /// The changed wire numbers.
+    #[serde(default)]
+    pub wires: Vec<DerivedRowChange>,
+    /// The changed tube numbers.
+    #[serde(default)]
+    pub tubes: Vec<DerivedRowChange>,
 }
 
 /// One changed record.
@@ -1097,7 +1103,7 @@ pub struct RecordChange {
     pub fields: Vec<String>,
 }
 
-/// One changed derived value (a tag or a cross-reference).
+/// One changed derived value (a tag, a cross-reference, or a wire's or tube's number).
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DerivedRowChange {
