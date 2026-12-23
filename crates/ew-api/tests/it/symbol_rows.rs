@@ -306,6 +306,27 @@ fn a_row_of_poles_prints_its_name_and_its_reference_once() {
     }
 }
 
+/// Rule 1 for lying symbols: poles turned a quarter are a row where they stand one under the other, the topmost first;
+/// side by side they lie on the line of their own wires and each says its name.
+#[test]
+fn lying_poles_are_a_row_one_under_the_other() {
+    let names = |step: (i64, i64)| {
+        let (mut sheet, coil, _) = coil_and_poles(49, false);
+        let target = joined(sheet.device(coil));
+        sheet.next_page();
+        let poles = [0, 1, 2].map(|k| {
+            let at = (20 + k * step.0, 15 + k * step.1);
+            let pole = sheet.draw("ew.iec.contact-no", at, &target);
+            sheet.run("rep.transform", json!({"reps": [pole.to_string()], "rotate": 1}));
+            pole
+        });
+        let tag = sheet.tag(poles[0]);
+        poles.map(|p| sheet.count(&[p], &tag))
+    };
+    assert_eq!(names((0, 3)), [1, 0, 0], "one under the other");
+    assert_eq!(names((3, 0)), [1, 1, 1], "side by side");
+}
+
 /// A pole placed on the left becomes the row's first and carries the name.
 #[test]
 fn the_first_of_a_row_is_its_leftmost_symbol() {
