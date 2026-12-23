@@ -532,8 +532,9 @@ pub(super) fn template_kinds(
 /// The check that the Functions table grew by a new device's functions: the command's own main function
 /// on the FnDef copy `main`, and those normaliser N-FL-1 (`valve_functions`) gives a device with a valve
 /// part (a fluid section with solenoids): its valve entry's unless the main function is of contact kind valve, and
-/// one per coil entry but one on the main function's FnDef. With `from_part` (`valve.add`) a part with an entry
-/// of contact kind valve drops the command's own main function.
+/// one per coil entry. A main function of contact kind coil adds none: it is the function of the coil entry on its
+/// FnDef, or N-FL-1 removes it. With `from_part` (`valve.add`) a part with an entry of contact kind valve drops the
+/// command's own main function.
 pub(super) fn functions_added(
     part: Option<Value>,
     main: Option<Value>,
@@ -556,8 +557,8 @@ pub(super) fn functions_added(
         if copy.is_some_and(|c| ew_derive::valve_solenoids(&c.item).is_some()) {
             let coils = entries.iter().filter(|(_, k)| *k == Some(ContactKind::Coil));
             want += isize::from(valve_entry && main_kind != Some(ContactKind::Valve));
-            want += isize::try_from(coils.clone().count()).unwrap_or(0);
-            want -= isize::from(coils.clone().any(|(d, _)| Some(*d) == main));
+            want += isize::try_from(coils.count()).unwrap_or(0);
+            want -= isize::from(main_kind == Some(ContactKind::Coil));
         }
         let (b, a) = (Table::Functions.count(before), Table::Functions.count(after));
         if isize::try_from(a).unwrap_or(0) - isize::try_from(b).unwrap_or(0) == want {
