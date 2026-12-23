@@ -2135,20 +2135,18 @@ impl Query for ChannelTexts {
                 let device = targets.iter().find(|t| t.channel == c.id).and_then(|t| t.device);
                 let own = device.and_then(|d| devices.get(d));
                 // The device the target drives: its `drives` link, else the one its tubes reach (doc 11 §3.3).
-                let driven = device.and_then(|d| crate::tracked_target(q, d));
-                let driven_tag = driven
+                let driven_tag = device
+                    .and_then(|d| crate::tracked_target(q, d))
                     .and_then(|d| devices.get(d))
                     .and_then(|d| d.process_tag.as_ref().map(|t| t.as_str().to_owned()));
                 let own_tag = own.and_then(|d| d.process_tag.as_ref().map(|t| t.as_str().to_owned()));
-                let process_tag = own_tag.or_else(|| driven_tag.clone());
+                let process_tag = own_tag.or(driven_tag);
                 // The target's automatic function text: its own, a mounted sensor's from its actuator (doc 11 §3.4);
-                // else the driven device's process tag, else its function text (a used valve carries none, doc 10
-                // §3.4).
-                let auto = |d: Id<Device>| Some(crate::auto_function_text(q, d)).filter(|t| !t.is_empty());
+                // else what it says of the device it drives.
                 let function_text = own
-                    .and_then(|d| auto(d.id))
-                    .or_else(|| driven_tag.map(|t| ew_mltext::MlText::neutral(&t)))
-                    .or_else(|| driven.and_then(auto));
+                    .map(|d| crate::auto_function_text(q, d.id))
+                    .filter(|t| !t.is_empty())
+                    .or_else(|| device.and_then(|d| driven_text(q, d)).map(|(text, _)| text));
                 let target = targets.iter().find(|t| t.channel == c.id);
                 let symbol = c.symbol.as_ref().map(|s| s.as_str().to_owned()).or_else(|| {
                     let policy = policy.as_ref()?;
@@ -2194,6 +2192,19 @@ impl Query for ChannelTexts {
             .collect();
         Arc::new(out)
     }
+}
+
+/// The function text a device without one of its own has from the device it drives, and that device (a used valve
+/// carries none, doc 10 §3.4): the driven device's process tag, else its function text; `None` where it drives none or
+/// that one has neither.
+pub fn driven_text(q: &Q, device: Id<Device>) -> Option<(ew_mltext::MlText, Id<Device>)> {
+    let driven = crate::tracked_target(q, device)?;
+    let tag = q.devices().get(driven)?.process_tag.clone();
+    let text = tag.map_or_else(
+        || crate::auto_function_text(q, driven),
+        |t| ew_mltext::MlText::neutral(t.as_str()),
+    );
+    (!text.is_empty()).then_some((text, driven))
 }
 
 // ---------------------------------------------------------------------------------------------------------

@@ -251,3 +251,4 @@ change here.
 - behaviour-change: A symbol moved to another page keeps the ways and lengths of its wires in the cabinet, where nothing moved; the wire list printed no length for them until Route ran again. So does every other edit of a page that leaves a wire between the same two pins.
 - behaviour-change: Route's preview has one line for a wire, its new way with the length it had, under the wire's own number; it named some wires twice, the second time as unfinished, and some by the number of a wire they share a stretch with.
 - behaviour-change: The preview of Renumber pages… counts the wire and tube numbers that change with the page, and lists the tubes' under Tube numbers, each with its two ends; it named neither in its summary, and the tubes' nowhere.
+- behaviour-change: Properties of a valve without a function text of its own shows the text of the cylinder it drives, as inherited from it, where the row was empty; the lists already printed it.

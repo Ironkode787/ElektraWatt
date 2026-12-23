@@ -22,27 +22,27 @@ use crate::Session;
 use crate::commands::{Command as _, DefineMedium, EditMedium, HintCp, MediumParam};
 use crate::output::fields::{Category, EditRoute, FieldType};
 
-/// A fluid line's derived rows (doc 11 §7): **Tube number**, the wire's number row for a tube;
-/// **Medium**, the medium its net carries, with where it is defined, chosen among the project's media (one
-/// `fluid.medium.define` at the line's end through [`Session::layout_edit`]); **Tube**, its effective tube
-/// specification (`6×4 mm PU`) with the source of its values (the project's default tube, its medium's, its tube part's,
-/// its own override; doc 11 §5.4), read-only.
-/// The Function text row of one mounted cylinder sensor without a text of its own shows the automatic one it prints
-/// ("Clamp 1 retracted", doc 11 §3.4 rule 10), inherited from its actuator; typing into it gives the sensor its own.
-pub(super) fn sensor_function_text(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut [Built]) {
-    let [sensor] = targets else {
+/// The Function text row of one device without a text of its own that has one from another device shows it, inherited
+/// from that device; typing into it gives the device its own, and emptying it brings the other's back. A mounted
+/// cylinder sensor has its actuator's text and its position ("Clamp 1 retracted", doc 11 §3.4 rule 10); a valve the
+/// text of the cylinder it drives, which its output prints in the lists (doc 10 §3.4).
+pub(super) fn followed_function_text(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut [Built]) {
+    let [device] = targets else {
         return;
     };
-    let sensor = Id::<Device>::from_uuid(*sensor);
-    let Some(mount) = ew_derive::mount_of(q, sensor) else {
-        return;
-    };
+    let device = Id::<Device>::from_uuid(*device);
     let Some(b) =
         (built.iter_mut()).find(|b| b.row.key == "device/function_text" && b.row.value == RowValue::Absent)
     else {
         return;
     };
-    let auto = ew_derive::auto_function_text(q, sensor);
+    let followed = match ew_derive::mount_of(q, device) {
+        Some(mount) => Some((ew_derive::auto_function_text(q, device), mount.actuator)),
+        None => ew_derive::driven_text(q, device),
+    };
+    let Some((auto, from)) = followed else {
+        return;
+    };
     let json = serde_json::to_value(&auto).unwrap_or(Value::Null);
     let text = super::ml_text(&json, cx.source.as_deref());
     if text.is_empty() {
@@ -50,10 +50,15 @@ pub(super) fn sensor_function_text(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], bu
     }
     b.row.value = RowValue::One { json, text };
     b.row.provenance = Provenance::Inherited {
-        from: crate::Text::bare(ew_derive::short_tag(q, mount.actuator)),
+        from: crate::Text::bare(ew_derive::short_tag(q, from)),
     };
 }
 
+/// A fluid line's derived rows (doc 11 §7): **Tube number**, the wire's number row for a tube;
+/// **Medium**, the medium its net carries, with where it is defined, chosen among the project's media (one
+/// `fluid.medium.define` at the line's end through [`Session::layout_edit`]); **Tube**, its effective tube
+/// specification (`6×4 mm PU`) with the source of its values (the project's default tube, its medium's, its tube part's,
+/// its own override; doc 11 §5.4), read-only.
 pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<Built> {
     use ew_derive::{TubePropsOf, TubeSource};
     use ew_schema::Medium;

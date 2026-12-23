@@ -1120,7 +1120,7 @@ impl Session {
             module_use_in_words(q, &targets, &mut built);
             plc_slot_in_words(q, cx, &targets, &mut built);
             strip_accessories_in_words(q, &targets, &mut built);
-            super::fluid_rows::sensor_function_text(q, cx, &targets, &mut built);
+            super::fluid_rows::followed_function_text(q, cx, &targets, &mut built);
         }
         plc_addresses_in_words(q, cx, kind, &targets, &mut built);
         drop_members_of_typed_rows(cx, kind.name(), &mut built);

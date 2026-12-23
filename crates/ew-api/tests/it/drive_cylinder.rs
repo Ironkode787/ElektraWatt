@@ -831,3 +831,43 @@ fn a_neighbour_s_tag_printed_with_its_location_takes_its_room_from_the_column() 
     let tag = ew_derive::short_tag(&s.query(), neighbour);
     assert!(refusal.contains(&format!("would cross {tag}")), "{refusal}");
 }
+
+/// A valve without a text of its own says in Properties that it follows the cylinder it drives, with that cylinder's
+/// text, as its output prints it; a text typed there is the valve's own, and emptying it brings the cylinder's back. The
+/// row showed "—", as if nothing were printed.
+#[test]
+fn a_valve_without_a_text_shows_the_text_of_its_cylinder() {
+    let mut s = common::sample();
+    let valve = device(&s, "-201K1-Q1");
+    let row = |s: &Session| {
+        let sheet = s.property_sheet(&[valve.as_uuid()]);
+        (sheet.sections.iter().flat_map(|x| &x.rows))
+            .find(|r| r.key == "device/function_text")
+            .map(|r| (r.value.clone(), r.provenance.clone()))
+            .expect("the row")
+    };
+    let follows = |s: &Session| {
+        let (value, from) = row(s);
+        assert!(
+            matches!(&value, ew_api::output::RowValue::One { text, .. } if text == "Clamp"),
+            "{value:?}"
+        );
+        let from_cylinder = ew_api::Text::bare("-201M1".to_owned());
+        assert_eq!(from, ew_api::output::Provenance::Inherited { from: from_cylinder });
+    };
+    follows(&s);
+    let mut set = |text: serde_json::Value| {
+        common::run_cmd(
+            &mut s,
+            "fields.set",
+            json!({"kind": "device", "targets": [valve.to_string()], "path": "function_text", "value": text}),
+        );
+        (row(&s), s.query().devices().get(valve).expect("the valve").function_text.is_empty())
+    };
+    let ((value, from), _) = set(json!("Own"));
+    assert!(matches!(&value, ew_api::output::RowValue::One { text, .. } if text == "Own"));
+    assert!(!matches!(from, ew_api::output::Provenance::Inherited { .. }));
+    let (_, emptied) = set(json!(null));
+    assert!(emptied, "nothing of the cylinder is stored on the valve");
+    follows(&s);
+}
