@@ -65,7 +65,7 @@ report is a lead, not a finding: check its numbers before you build on them.
 
 ## Machine
 
-- At most five agents at once. They build and test on the build machine, where all test runs share one pool of
+- At most six agents at once. They build and test on the build machine, where all test runs share one pool of
   48 slots; no run sets a thread count of its own.
 - On the PC at most three builds at once (8 jobs each); a lone build may use 16.
 - When a lane returns, look at the usage and at when the other lanes last wrote: a lane whose tool call hangs
