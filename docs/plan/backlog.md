@@ -161,6 +161,7 @@ mend.
 - FT-2685 `ew-viewmodel` (deep persona round): The message after a row of terminals is placed names the last terminal alone, and Undo calls the step "Place device".
 - FT-2686 `ew-viewmodel, ew-reports` (deep persona round): One page kind has two names: New project's page title is "Device Tag Overview" and the list is called "Structure overview".
 - FT-2687 `ew-checks` (deep persona round): No check says that a part does not fit the port it is screwed into, such as a G1/8 silencer in a G1/4 port.
+- FT-2688 `ew-viewmodel` (review of the easy batch): The offer of a potential takes its name from the output's role alone. On a supply of one's own with a 24 V and a 12 V output, the wire at "+12V" is offered "Potential 24V?". Wanted: the offered name follows the output's own voltage or name, or the offer is left out where they disagree.
 
 ## M6
 
