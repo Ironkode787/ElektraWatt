@@ -1,0 +1,283 @@
+{
+  "$k": "symbol",
+  "id": "940bd6df-64d3-5ff9-a8eb-65c5a11f686a",
+  "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+  "item_id": "a8c1ae9b-e46c-5011-b2b9-838a37f612f2",
+  "version": "0.1.0",
+  "sha256": "sha256:9d92cca17b6634d36fc4a04fc03b5935dc90d58bdf788d2d5391d44968fc0b69",
+  "meta": {
+    "key": "ew.iso.cylinder-double-acting-cushioned-magnetic",
+    "licence": "CC-BY-SA-4.0",
+    "sources": [
+      "ew.original"
+    ],
+    "status": "draft"
+  },
+  "name": {
+    "en": "Cylinder, double-acting, cushioned, magnetic piston",
+    "nl": "Cilinder, dubbelwerkend, met eindstanddemping, magnetische zuiger"
+  },
+  "keywords": [
+    "cushioned",
+    "cylinder",
+    "double-acting",
+    "magnetic",
+    "pneumatic",
+    "sensor"
+  ],
+  "rep_type": "fluid",
+  "fndef": {
+    "library": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+    "item": "3551985d-1299-580a-b734-b21f6a3e42ce",
+    "version_req": "^0.1",
+    "key": "ew.fn.cylinder-double-acting-cushioned-magnetic"
+  },
+  "grid": {
+    "num": 4000000,
+    "den": 1
+  },
+  "graphics": [
+    {
+      "rect": {
+        "rect": [
+          [
+            2000000,
+            2000000
+          ],
+          [
+            8000000,
+            18000000
+          ]
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          2000000,
+          10000000
+        ],
+        "to": [
+          8000000,
+          10000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          5000000,
+          10000000
+        ],
+        "to": [
+          5000000,
+          24000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "rect": {
+        "rect": [
+          [
+            3500000,
+            2000000
+          ],
+          [
+            6500000,
+            4000000
+          ]
+        ],
+        "stroke": {
+          "pen": "p013"
+        }
+      }
+    },
+    {
+      "rect": {
+        "rect": [
+          [
+            3500000,
+            16000000
+          ],
+          [
+            6500000,
+            18000000
+          ]
+        ],
+        "stroke": {
+          "pen": "p013"
+        }
+      }
+    },
+    {
+      "polygon": {
+        "points": [
+          [
+            2500000,
+            9000000
+          ],
+          [
+            7500000,
+            9000000
+          ],
+          [
+            7500000,
+            11000000
+          ],
+          [
+            2500000,
+            11000000
+          ]
+        ],
+        "closed": true,
+        "stroke": {
+          "pen": "p013"
+        },
+        "fill": "by_layer"
+      }
+    },
+    {
+      "line": {
+        "from": [
+          2000000,
+          4000000
+        ],
+        "to": [
+          0,
+          4000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          2000000,
+          16000000
+        ],
+        "to": [
+          0,
+          16000000
+        ],
+        "stroke": {
+          "pen": "p026"
+        }
+      }
+    }
+  ],
+  "cps": [
+    {
+      "idx": 0,
+      "fn_cp": 0,
+      "pos": [
+        0,
+        4000000
+      ],
+      "dir": "left",
+      "discipline": "pneumatic"
+    },
+    {
+      "idx": 1,
+      "fn_cp": 1,
+      "pos": [
+        0,
+        16000000
+      ],
+      "dir": "left",
+      "discipline": "pneumatic"
+    }
+  ],
+  "text_slots": [
+    {
+      "kind": "tag",
+      "pos": [
+        10000000,
+        7000000
+      ],
+      "align": "middle_left",
+      "visible": true
+    },
+    {
+      "kind": "function_text",
+      "pos": [
+        10000000,
+        13000000
+      ],
+      "align": "middle_left",
+      "visible": true
+    },
+    {
+      "kind": {
+        "cp_designation": 0
+      },
+      "pos": [
+        -1000000,
+        5000000
+      ],
+      "align": "top_right",
+      "visible": true
+    },
+    {
+      "kind": {
+        "cp_designation": 1
+      },
+      "pos": [
+        -1000000,
+        17000000
+      ],
+      "align": "top_right",
+      "visible": true
+    }
+  ],
+  "arrangements": [
+    {
+      "name": "full",
+      "slots": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "tag",
+      "slots": [
+        0
+      ]
+    },
+    {
+      "name": "ports",
+      "slots": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "anchor": {
+    "named": [
+      4000000,
+      12000000
+    ]
+  },
+  "link_points": [
+    {
+      "name": "rod",
+      "pos": [
+        5000000,
+        24000000
+      ]
+    }
+  ]
+}

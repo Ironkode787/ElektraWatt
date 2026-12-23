@@ -1,0 +1,36 @@
+{
+  "$k": "fndef",
+  "id": "06388922-7532-52fb-b8b8-119d77f13e24",
+  "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+  "item_id": "3551985d-1299-580a-b734-b21f6a3e42ce",
+  "version": "0.1.0",
+  "sha256": "sha256:a4bbe01ccedf8e3957370394aa1a06fb60415451173e1228fbf883971b644e3b",
+  "meta": {
+    "key": "ew.fn.cylinder-double-acting-cushioned-magnetic",
+    "licence": "CC-BY-SA-4.0",
+    "sources": [
+      "ew.original"
+    ],
+    "status": "draft"
+  },
+  "category": [
+    "CylinderFluid",
+    "DoubleActing",
+    "CushionedMagnetic"
+  ],
+  "contact_kind": "pole",
+  "cps": [
+    {
+      "idx": 0,
+      "designation": "A",
+      "discipline": "pneumatic",
+      "port_role": "consumer"
+    },
+    {
+      "idx": 1,
+      "designation": "B",
+      "discipline": "pneumatic",
+      "port_role": "consumer"
+    }
+  ]
+}

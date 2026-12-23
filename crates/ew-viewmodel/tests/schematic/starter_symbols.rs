@@ -174,6 +174,10 @@ const PATHS: &[(&str, Path)] = &[
         Path::Part("EW-GEN-CYL-3", 0, FLUID),
     ),
     (
+        "ew.iso.cylinder-double-acting-cushioned-magnetic@qet10",
+        Path::Device("M", FLUID),
+    ),
+    (
         "ew.iso.cylinder-rodless@qet10",
         Path::Part("EW-GEN-CYL-5", 0, FLUID),
     ),

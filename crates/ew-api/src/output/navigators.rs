@@ -1270,6 +1270,8 @@ mod tests {
                 english("ew.fn.cylinder-double-acting-magnetic", &["A", "B"]),
                 dutch("ew.fn.cylinder-double-acting-magnetic", &["A", "B"]),
                 english("ew.fn.cylinder-double-acting-cushioned", &[]),
+                english("ew.fn.cylinder-double-acting-cushioned-magnetic", &[]),
+                dutch("ew.fn.cylinder-double-acting-cushioned-magnetic", &[]),
                 english("ew.fn.ip-fluid", &[]),
                 english("ew.fn.check-valve", &[]),
             ],
@@ -1277,6 +1279,8 @@ mod tests {
                 "Magnetic double-acting cylinder A-B",
                 "Magnetische dubbelwerkende cilinder A-B",
                 "Cushioned double-acting cylinder",
+                "Cushioned magnetic double-acting cylinder",
+                "Gedempte magnetische dubbelwerkende cilinder",
                 "Fluid interruption point",
                 "Standard check valve",
             ]

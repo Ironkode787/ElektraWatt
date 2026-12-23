@@ -464,7 +464,7 @@ def components():
     comp('ew.iso.cylinder-double-acting', [rect(2, 2, 8, 18), line(2, 10, 8, 10), line(5, 10, 5, 24)],
          {0: ((0, 4), 'left'), 1: ((0, 16), 'left')}, tag=((10, 7), 'middle_left'),
          ftext=((10, 13), 'middle_left'), anchor=(4, 12), links={'rod': (5, 24)},
-         extra={('cp', 0): ((-1, 3), 'bottom_right'), ('cp', 1): ((-1, 15), 'bottom_right')})
+         extra={('cp', 0): ((-1, 5), 'top_right'), ('cp', 1): ((-1, 17), 'top_right')})
     # Single-acting, spring return: lying (x 2 to 20, y 5 to 11), the port under the cap end.
     comp('ew.iso.cylinder-single-acting', [rect(2, 5, 20, 11), line(8, 5, 8, 11), line(8, 8, 23, 8),
                                            zigzag_h(9, 8, 6), line(4, 11, 4, 14)],
@@ -641,13 +641,19 @@ def additions():
          'Cylinder, double-acting, cushioned', 'Cilinder, dubbelwerkend, met eindstanddemping',
          ['cushioned', 'cylinder', 'double-acting', 'pneumatic'],
          [rect(3.5, 2, 6.5, 4, 'p013'), rect(3.5, 16, 6.5, 18, 'p013')]),
+        ('cylinder-double-acting-cushioned-magnetic', ['CylinderFluid', 'DoubleActing', 'CushionedMagnetic'],
+         'Cylinder, double-acting, cushioned, magnetic piston',
+         'Cilinder, dubbelwerkend, met eindstanddemping, magnetische zuiger',
+         ['cushioned', 'cylinder', 'double-acting', 'magnetic', 'pneumatic', 'sensor'],
+         [rect(3.5, 2, 6.5, 4, 'p013'), rect(3.5, 16, 6.5, 18, 'p013'),
+          pg([(2.5, 9), (7.5, 9), (7.5, 11), (2.5, 11)], 'p013')]),
     ]:
         fndef_from('ew.fn.cylinder-double-acting', 'ew.fn.' + key, cat)
         d = symbol_from('ew.iso.cylinder-double-acting', 'ew.iso.' + key, 'ew.fn.' + key, en, nl, kw)
         comp('ew.iso.' + key, [rect(2, 2, 8, 18), line(2, 10, 8, 10), line(5, 10, 5, 24)] + extra,
              {0: ((0, 4), 'left'), 1: ((0, 16), 'left')}, tag=((10, 7), 'middle_left'),
              ftext=((10, 13), 'middle_left'), anchor=(4, 12), links={'rod': (5, 24)}, new=d,
-             extra={('cp', 0): ((-1, 3), 'bottom_right'), ('cp', 1): ((-1, 15), 'bottom_right')})
+             extra={('cp', 0): ((-1, 5), 'top_right'), ('cp', 1): ((-1, 17), 'top_right')})
     fndef_from('ew.fn.cylinder-double-acting', 'ew.fn.cylinder-rodless', ['CylinderFluid', 'Rodless', 'DoubleActing'])
     d = symbol_from('ew.iso.cylinder-double-acting', 'ew.iso.cylinder-rodless', 'ew.fn.cylinder-rodless',
                     'Cylinder, rodless, double-acting', 'Cilinder, stangloos, dubbelwerkend',

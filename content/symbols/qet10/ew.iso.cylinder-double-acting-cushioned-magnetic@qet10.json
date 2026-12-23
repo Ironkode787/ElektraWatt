@@ -1,0 +1,299 @@
+{
+  "$k": "symbol",
+  "id": "5ca5cc8c-d825-560b-8ff5-8b2850c6d5c6",
+  "library_id": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+  "item_id": "8b39656d-0b6e-5871-8792-46f99c5d3cc5",
+  "version": "0.1.0",
+  "sha256": "sha256:1fa12dc4ad14f92d3beb716e903413c4eaa83b682b2ebf355d2842408a7e9511",
+  "meta": {
+    "key": "ew.iso.cylinder-double-acting-cushioned-magnetic@qet10",
+    "licence": "CC-BY-SA-4.0",
+    "sources": [
+      "ew.original"
+    ],
+    "status": "draft"
+  },
+  "name": {
+    "en": "Cylinder, double-acting, cushioned, magnetic piston",
+    "nl": "Cilinder, dubbelwerkend, met eindstanddemping, magnetische zuiger"
+  },
+  "keywords": [
+    "cushioned",
+    "cylinder",
+    "double-acting",
+    "magnetic",
+    "pneumatic",
+    "sensor"
+  ],
+  "rep_type": "fluid",
+  "fndef": {
+    "library": "7202fd8b-1024-4bf1-9e99-670772eaa589",
+    "item": "3551985d-1299-580a-b734-b21f6a3e42ce",
+    "version_req": "^0.1",
+    "key": "ew.fn.cylinder-double-acting-cushioned-magnetic"
+  },
+  "grid": {
+    "num": 7937500,
+    "den": 3
+  },
+  "graphics": [
+    {
+      "rect": {
+        "rect": [
+          [
+            1322917,
+            1322917
+          ],
+          [
+            5291667,
+            11906250
+          ]
+        ],
+        "stroke": {
+          "pen": {
+            "width": 264583
+          }
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          1322917,
+          6614583
+        ],
+        "to": [
+          5291667,
+          6614583
+        ],
+        "stroke": {
+          "pen": {
+            "width": 264583
+          }
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          3307292,
+          6614583
+        ],
+        "to": [
+          3307292,
+          15875000
+        ],
+        "stroke": {
+          "pen": {
+            "width": 264583
+          }
+        }
+      }
+    },
+    {
+      "rect": {
+        "rect": [
+          [
+            2315104,
+            1322917
+          ],
+          [
+            4299479,
+            2645833
+          ]
+        ],
+        "stroke": {
+          "pen": {
+            "width": 132292
+          }
+        }
+      }
+    },
+    {
+      "rect": {
+        "rect": [
+          [
+            2315104,
+            10583333
+          ],
+          [
+            4299479,
+            11906250
+          ]
+        ],
+        "stroke": {
+          "pen": {
+            "width": 132292
+          }
+        }
+      }
+    },
+    {
+      "polygon": {
+        "points": [
+          [
+            1653646,
+            5953125
+          ],
+          [
+            4960937,
+            5953125
+          ],
+          [
+            4960937,
+            7276042
+          ],
+          [
+            1653646,
+            7276042
+          ]
+        ],
+        "closed": true,
+        "stroke": {
+          "pen": {
+            "width": 132292
+          }
+        },
+        "fill": "by_layer"
+      }
+    },
+    {
+      "line": {
+        "from": [
+          1322917,
+          2645833
+        ],
+        "to": [
+          0,
+          2645833
+        ],
+        "stroke": {
+          "pen": {
+            "width": 264583
+          }
+        }
+      }
+    },
+    {
+      "line": {
+        "from": [
+          1322917,
+          10583333
+        ],
+        "to": [
+          0,
+          10583333
+        ],
+        "stroke": {
+          "pen": {
+            "width": 264583
+          }
+        }
+      }
+    }
+  ],
+  "cps": [
+    {
+      "idx": 0,
+      "fn_cp": 0,
+      "pos": [
+        0,
+        2645833
+      ],
+      "dir": "left",
+      "discipline": "pneumatic"
+    },
+    {
+      "idx": 1,
+      "fn_cp": 1,
+      "pos": [
+        0,
+        10583333
+      ],
+      "dir": "left",
+      "discipline": "pneumatic"
+    }
+  ],
+  "text_slots": [
+    {
+      "kind": "tag",
+      "pos": [
+        6614583,
+        4630208
+      ],
+      "align": "middle_left",
+      "visible": true
+    },
+    {
+      "kind": "function_text",
+      "pos": [
+        6614583,
+        8598958
+      ],
+      "align": "middle_left",
+      "visible": true
+    },
+    {
+      "kind": {
+        "cp_designation": 0
+      },
+      "pos": [
+        -661458,
+        3307292
+      ],
+      "align": "top_right",
+      "visible": true
+    },
+    {
+      "kind": {
+        "cp_designation": 1
+      },
+      "pos": [
+        -661458,
+        11244792
+      ],
+      "align": "top_right",
+      "visible": true
+    }
+  ],
+  "arrangements": [
+    {
+      "name": "full",
+      "slots": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "tag",
+      "slots": [
+        0
+      ]
+    },
+    {
+      "name": "ports",
+      "slots": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "anchor": {
+    "named": [
+      2645833,
+      7937500
+    ]
+  },
+  "link_points": [
+    {
+      "name": "rod",
+      "pos": [
+        3307292,
+        15875000
+      ]
+    }
+  ]
+}

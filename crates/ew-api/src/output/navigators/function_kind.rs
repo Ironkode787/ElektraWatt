@@ -249,6 +249,12 @@ const KIND_WORDS: &[(&str, &str, &str, bool)] = &[
         true,
     ),
     (
+        "DoubleActing",
+        "CushionedMagnetic",
+        key!("kind-words-cushioned-magnetic-double-acting-cylinder"),
+        true,
+    ),
+    (
         "SingleActing",
         "Cylinder",
         key!("kind-words-single-acting-cylinder"),
