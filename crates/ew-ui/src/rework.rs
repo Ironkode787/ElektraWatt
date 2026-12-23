@@ -33,6 +33,11 @@ fn row_heading(ui: &mut Ui, t: &crate::theme::Tokens, words: &str) {
     ui.painter().galley(rect.min, galley, ui.visuals().text_color());
 }
 
+/// A cell of one line that hangs from its row's top; a lone label the grid centres.
+fn from_the_top(ui: &mut Ui, words: egui::RichText) {
+    ui.vertical(|ui| ui.add(egui::Label::new(words).extend()));
+}
+
 /// The dialog's content.
 pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
     let t = components::tokens(ui);
@@ -107,7 +112,8 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
         .show(ui, |ui| {
             egui::Grid::new("rework-rows")
                 .num_columns(list.header.len())
-                .spacing(egui::vec2(t.space_4, t.space_2))
+                .spacing(egui::vec2(t.space_4, t.space_4))
+                .min_row_height(0.0)
                 .show(ui, |ui| {
                     for heading in &list.header {
                         ui.label(components::small_secondary(&t, heading).strong());
@@ -127,9 +133,10 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
                             // there stands under it, read as the change is (doc 16a §4: primary text for what must be
                             // read).
                             if i == 0 {
-                                ui.label(components::body_strong(&t, cell));
+                                from_the_top(ui, components::body_strong(&t, cell));
                             } else if i + 1 == row.cells.len() {
                                 ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = t.space_1;
                                     ui.add(egui::Label::new(components::body(&t, cell)).wrap());
                                     if !row.because.is_empty() {
                                         let line =
@@ -138,7 +145,7 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
                                     }
                                 });
                             } else {
-                                ui.label(components::body(&t, cell));
+                                from_the_top(ui, components::body(&t, cell));
                             }
                         }
                         ui.end_row();
@@ -176,6 +183,60 @@ mod tests {
         }
     }
 
+    /// The dialog's content, drawn at rest.
+    fn shown(d: ReworkDialog) -> Harness<'static> {
+        let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
+        let mut ready = false;
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1200.0, 600.0))
+            .build_ui(move |ui| {
+                // The fonts apply from the next pass: the first draws nothing.
+                if !ready {
+                    crate::fonts::install(ui.ctx());
+                    crate::theme::install(ui.ctx(), &t);
+                    ready = true;
+                    return;
+                }
+                body(ui, &d, &mut Vec::new());
+            });
+        h.run();
+        h
+    }
+
+    /// A row of several lines hangs from its top, its action beside the first line of its change, and stands further
+    /// from the next row than its own lines stand from each other.
+    #[test]
+    fn a_row_of_several_lines_is_one_block() {
+        let two = |action: &str, change: &str| ReworkRow {
+            because: "its cable gives its colour".to_owned(),
+            ..row(&[action, "", change], false)
+        };
+        let h = shown(ReworkDialog {
+            releases: Vec::new(),
+            against: Against::Nothing,
+            list: Ok(ReworkList {
+                work: "The work".to_owned(),
+                header: vec!["Action".to_owned(), "No.".to_owned(), "Change".to_owned()],
+                rows: vec![
+                    row(&["the order"], true),
+                    two("Change core", "core 1 → 2"),
+                    two("Move end", "moved"),
+                ],
+                not_listed: "…".to_owned(),
+            }),
+        });
+        let action = h.get_by_label("Change core").rect();
+        let change = h.get_by_label("core 1 → 2").rect();
+        assert!((action.top() - change.top()).abs() < 1.0, "{action} {change}");
+        let because = strings::format(key!("rework-because-line"), &["its cable gives its colour"]);
+        let because = (h.get_all_by_label(&because).next()).expect("the reason").rect();
+        let next = h.get_by_label("Move end").rect();
+        assert!(
+            next.top() - because.bottom() > 2.0 * (because.top() - change.bottom()),
+            "{change} {because} {next}"
+        );
+    }
+
     /// The dialog shows the order of work the exports open with, every step numbered, so that a step without rows
     /// ("1, 4") reads as an empty step; each step that has rows heads them.
     #[test]
@@ -198,21 +259,7 @@ mod tests {
                 not_listed: "Not on this list, so see the drawings: …".to_owned(),
             }),
         };
-        let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
-        let mut ready = false;
-        let mut h = Harness::builder()
-            .with_size(egui::vec2(1200.0, 600.0))
-            .build_ui(move |ui| {
-                // The fonts apply from the next pass: the first draws nothing.
-                if !ready {
-                    crate::fonts::install(ui.ctx());
-                    crate::theme::install(ui.ctx(), &t);
-                    ready = true;
-                    return;
-                }
-                body(ui, &d, &mut Vec::new());
-            });
-        h.run();
+        let h = shown(d);
         let _ = h.get_by_label(order);
         let _ = h.get_by_label("4. Add and replace (1)");
         let _ = h.get_by_label("Not on this list, so see the drawings: …");
