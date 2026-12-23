@@ -29,9 +29,10 @@ work itself, which is the default for anything small or anything that needs judg
    session runs the same command there: on the same tree it says that the tree passed already and runs nothing; on
    another tree it runs. What the agent says of its change is still a claim: read the diff.
 4. **Review.** A change to the file format, to saving and loading, to a core crate or to what a release ships gets
-   one independent `reviewer`. The reviewer fixes its own minor findings; a major goes back to the author. A fix
-   is not reviewed again. A package that fails its review with a major for the third time goes to a fresh
-   lane on the next model up for its next mend (owner, 2026-12-08).
+   one independent `reviewer`. The reviewer fixes its own minor findings; a major goes back to the author. The
+   mend of a major goes back to the same reviewer, pass after pass, until no major is left (owner, 2026-12-07 and
+   2026-12-23); the fix of a minor is not reviewed again. A package that fails its review with a major for the
+   third time goes to a fresh lane on the next model up for its next mend (owner, 2026-12-08).
 5. **Merge** onto the working branch. A mend is taken with a test for each other kind of the same thing (every
    kind of part, every form or path that makes it), not for the reported case alone; a built design is compared
    with the pictures that were chosen. The slot goes back to the working branch's tip, detached
