@@ -166,7 +166,7 @@ reading of rule 2 alone, so that a project whose parts say nothing gets no new w
     slang en een koppeling aan beide poorten. Gaat het in de cilinder, kies dan in Artikelen Buitendraad voor die
     poort; zo niet, Binnendraad." Either answer ends it. Its fix opens the part at its Ports. Without this rule an
     older project's lists would stay wrong in silence.
-24. **The other rules.** EW-FL-006 compares a tube with a push-in port and with a fitting as today and never reads a
+24. **The other rules.** EW-FL-031 and -032 are this section's numbers. EW-FL-006 compares a tube with a push-in port and with a fitting as today and never reads a
     joint. A check of a threaded tube end without a fitting speaks at an internal thread only: at an end that goes in
     the form "on a tube" says what is wrong. A check that a line may not join two fittings does not change.
 
@@ -223,12 +223,15 @@ on the cylinder's port, with no line.
 | To keep | nothing stored, every symbol works | every tool that moves, copies or draws a line has a second case |
 | The page | the silencers and flow controls look alike; three steps of height more than B | the two bodies under one cylinder share an edge, since its ports are three steps apart; the names A and 2 stand in 2.6 mm |
 
-**A is the design.** An older page shows it without a change of what was drawn.
+**A is built.** An older page shows it without a change of what was drawn. The joint makes the devices of a column stand
+closer together, so no text of a neighbour may come to stand on another.
 
 **The form.** *A: Connection beside the two size columns* (rule 25). *B: Connection and one column Size*, whose meaning
 follows the word: one column less, and no cell that does not apply. But a form's column is declared as one path of the
 part, which its reading, its refusal, its table import and what it lacks go by; B needs a cell that writes one of
-three members, and a word before a size can be typed. **A is the design.**
+three members, and a word before a size can be typed. **A is built**, with one thing added: in a row whose Connection is
+said, the size cell that does not apply is shown as not applying, dimmed and without an entry. A value already stored
+in such a cell stays shown, so that nothing is dropped in silence.
 
 **Where the word lives.** *On the part's port* (rule 1), or *on each device's port*, a tick at the cylinder. The tick
 would serve a project whose part nobody corrects, but has to be set at every use and lets one part be two things.
@@ -260,7 +263,7 @@ the one in the line; EW-GEN-FCV-2 is new, a push-in for 6 mm at port 1 and an ex
 
 #### The build, in two parts
 
-Everything a list counts is in the first; what makes more kinds of end sayable is in the second.
+Both are built for 0.5.0, the first whole before the second. Everything a list counts is in the first; what makes more kinds of end sayable is in the second.
 
 1. **The end and the joint**: rules 1 to 3 with `internal_thread`, `external_thread` and `push_in` (the stem of a plug
    by rule 2's default only), 4 to 20 without the pushed-in words, 22 to 27 without the stem and the barb; EW-GEN-FCV-2.
