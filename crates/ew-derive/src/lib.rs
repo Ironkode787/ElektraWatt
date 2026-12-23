@@ -367,7 +367,7 @@ pub use wires::{EndKind, PhysicalWire, PhysicalWiresOf, WireEnd};
 pub use own_values::{HandEnd, WireValues, hand_ends, members, wire_values, with_members};
 
 // The report-pages provider hook of `page_order` and the drawn-page order.
-pub use pages::{DrawnPageOrder, ReportPagesProvider};
+pub use pages::{DrawnPageOrder, ReleaseDigests, ReportPagesProvider, release_digests};
 
 // The constituent behind each level-7 wire value.
 

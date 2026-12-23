@@ -97,6 +97,7 @@ pub(crate) mod rows;
 mod sensors;
 pub use sensors::{SensorConnection, SensorFacts, SensorInputChoice};
 // Page digests and the page change status.
+mod release_digests;
 mod revisions;
 // A page's geometry for the router and the layout measures of `ew layout`.
 mod route_measures;
@@ -240,6 +241,7 @@ pub use rack::{
 };
 pub use rack_parts::{PartsChange, RackPart};
 pub use raster::{DEFAULT_DPI, DPI_RANGE, page_png, sheet_image};
+pub(crate) use release_digests::Provider;
 pub use revisions::{PageDigest, changed_now, changed_pages, last_changed_in, page_digest, page_digests};
 pub use route_measures::{
     Landing, LayoutBends, LayoutCrossing, LayoutError, LayoutJunction, LayoutPair, LayoutParts, LayoutTexts,

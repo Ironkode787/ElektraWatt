@@ -8,7 +8,7 @@
 //! ([`ew_derive::rework`]). It reads a file outside the project, so it is made when asked for and never stored.
 
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ew_derive::{ReworkAction, ReworkItem};
 use ew_ids::Id;
@@ -153,6 +153,33 @@ impl fmt::Display for ReworkError {
 
 impl std::error::Error for ReworkError {}
 
+/// The as-built archive of `rev` in the default archive root beside the project directory `project`
+/// ([`Session::release_archive`]).
+pub(crate) fn archive_beside(project: &Path, rev: &Revision) -> Result<PathBuf, ReworkError> {
+    let archive = (rev.release.as_ref())
+        .filter(|_| rev.state == RevisionState::Released)
+        .and_then(|r| r.archive.as_ref());
+    let Some((archive, name)) = archive.and_then(|a| Some((a, a.name.clone()?))) else {
+        return Err(ReworkError::NotReleased(rev.id));
+    };
+    let label = rev.label.as_str().to_owned();
+    if !ew_format::is_plain_file_name(&name) {
+        return Err(ReworkError::NotAFileName { label });
+    }
+    let root = archive::default_root(project).ok_or(ReworkError::NotReleased(rev.id))?;
+    let path = root.join(&name);
+    let bytes = match crate::release_run::read_archive_file(&path) {
+        Ok(bytes) => bytes,
+        Err(e @ ArchiveOpenError::TooLarge { .. }) => return Err(ReworkError::Open(e)),
+        Err(_) => return Err(ReworkError::NoArchive { label, name, root }),
+    };
+    let sha = sha2::Sha256::digest(&bytes);
+    match archive.sha256 {
+        Some(recorded) if recorded.0[..] != sha[..] => Err(ReworkError::OtherArchive { label, path }),
+        _ => Ok(path),
+    }
+}
+
 impl Session {
     /// The released revisions whose as-built archive is found ([`Session::release_archive`]), newest first.
     pub fn rework_releases(&self) -> Vec<ReworkRelease> {
@@ -209,32 +236,9 @@ impl Session {
     /// read), [`ReworkError::OtherArchive`] when it is another file.
     pub fn release_archive(&self, revision: Id<Revision>) -> Result<PathBuf, ReworkError> {
         let q = self.query();
-        let rev = q.table::<Revision>().get(revision).cloned();
-        let archive = rev
-            .as_ref()
-            .filter(|r| r.state == RevisionState::Released)
-            .and_then(|r| r.release.as_ref()?.archive.clone());
-        let (Some(rev), Some(name)) = (rev, archive.as_ref().and_then(|a| a.name.clone())) else {
-            return Err(ReworkError::NotReleased(revision));
-        };
-        let label = rev.label.as_str().to_owned();
-        if !ew_format::is_plain_file_name(&name) {
-            return Err(ReworkError::NotAFileName { label });
-        }
-        let root = self
-            .store()
-            .and_then(|s| archive::default_root(s.root()))
-            .ok_or(ReworkError::NotReleased(revision))?;
-        let path = root.join(&name);
-        let bytes = match crate::release_run::read_archive_file(&path) {
-            Ok(bytes) => bytes,
-            Err(e @ ArchiveOpenError::TooLarge { .. }) => return Err(ReworkError::Open(e)),
-            Err(_) => return Err(ReworkError::NoArchive { label, name, root }),
-        };
-        let sha = sha2::Sha256::digest(&bytes);
-        match archive.and_then(|a| a.sha256) {
-            Some(recorded) if recorded.0[..] != sha[..] => Err(ReworkError::OtherArchive { label, path }),
-            _ => Ok(path),
+        match (q.table::<Revision>().get(revision), self.store()) {
+            (Some(rev), Some(store)) => archive_beside(store.root(), rev),
+            _ => Err(ReworkError::NotReleased(revision)),
         }
     }
 

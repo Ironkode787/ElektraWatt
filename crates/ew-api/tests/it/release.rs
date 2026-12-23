@@ -2298,3 +2298,57 @@ fn the_archive_reproduces_its_pdf_and_its_report_rows() {
         Err(ew_api::ArchiveOpenError::Archive(_))
     ));
 }
+
+/// A release an older version of the program made, which placed the pages' texts otherwise: its record's digests are
+/// not the ones this version gives the same drawing. Its archive, printed by this version, tells that no page changed;
+/// an edit of the page still does, and without the archive the record's digests decide alone.
+#[test]
+fn a_page_an_older_version_printed_otherwise_is_not_called_changed() {
+    let (base, dir, mut s, integrity) = approved_copy("older-version");
+    let done = s
+        .release(&context(), &integrity, &options(&NoGit, None))
+        .expect("released");
+    s.close();
+    let loaded = ew_format::load(None, &project_files(&dir).1, &Limits::default());
+    let mut records = loaded.records;
+    let digests = (records.iter_mut())
+        .find_map(|r| match r {
+            ew_schema::Record::Revision(r) => r.release.as_mut()?.page_digests.as_mut(),
+            _ => None,
+        })
+        .expect("the release's digests");
+    digests.values_mut().for_each(|d| d.0 ^= 1);
+    let older = Session::from_records(
+        loaded.project.expect("the project record"),
+        records,
+        loaded.lib,
+        seeded(41),
+    );
+    let mut older = older.expect("a session");
+    for with_archive in [true, false] {
+        let dir = base.join(if with_archive { "with" } else { "without" }).join("project");
+        older.create(&dir, store_options(&base.join("state"))).expect("written");
+        if with_archive {
+            let beside = archive::default_root(&dir).expect("the archive root");
+            std::fs::create_dir_all(&beside).expect("the archive root");
+            std::fs::copy(&done.archive, beside.join(done.archive.file_name().expect("a name"))).expect("copied");
+        }
+        let (mut s, _) = open(&dir, &base.join("state-2"));
+        run(
+            &mut s,
+            "revision.create",
+            serde_json::json!({"label": "V1.1", "author": "author"}),
+        );
+        let page = s.query().get::<ew_derive::PageOrder>(()).entries[0].page;
+        let changed = |s: &Session| ew_api::output::changed_now(&s.query(), page);
+        assert_eq!(changed(&s), !with_archive, "with the archive: {with_archive}");
+        let rep = s.query().reps().ids().next().expect("a symbol");
+        run(
+            &mut s,
+            "rep.move",
+            serde_json::json!({"reps": [rep.to_string()], "delta": [7_937_500, 0]}),
+        );
+        assert!(changed(&s), "a moved symbol changes its page");
+        s.close();
+    }
+}

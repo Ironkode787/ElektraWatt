@@ -19,7 +19,9 @@ use std::sync::Arc;
 
 use ew_ids::Id;
 use ew_mltext::{LangTag, MlText, NaturalKey, natural_key};
-use ew_schema::{FormDef, Page, PageType, ReportBlock, ReportKind, ReportSource, Section};
+use ew_schema::{
+    Digest128, FormDef, Page, PageType, ReportBlock, ReportKind, ReportSource, Revision, Section,
+};
 
 use crate::Q;
 use crate::query::{Policy, Query};
@@ -349,6 +351,21 @@ pub trait ReportPagesProvider: Send + Sync {
             .map(|k| (k * per).min(n)..((k + 1) * per).min(n))
             .collect()
     }
+
+    /// The page digests of the released revision `release` as this version of the program prints its as-built archive
+    /// (doc 15 §5.6): the same for every call. `None`, the default, where they are not known.
+    fn release_digests(&self, release: &Revision) -> Option<ReleaseDigests> {
+        let _ = release;
+        None
+    }
+}
+
+/// Page digests by page, as a release record keeps them.
+pub type ReleaseDigests = Arc<BTreeMap<Id<Page>, Digest128>>;
+
+/// The [`ReportPagesProvider::release_digests`] of the provider the `Q` carries.
+pub fn release_digests(q: &Q, release: &Revision) -> Option<ReleaseDigests> {
+    q.report_pages.0.as_ref()?.release_digests(release)
 }
 
 /// The provider a [`Q`] carries, if any.

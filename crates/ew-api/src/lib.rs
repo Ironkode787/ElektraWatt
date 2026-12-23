@@ -914,6 +914,8 @@ pub struct Session {
     ids: SessionIds,
     /// The report engine installed on every `Q` the session builds.
     reports: Arc<dyn ReportPagesProvider>,
+    /// The project's directory as `reports` knows it: where it finds a release's archive.
+    archives_beside: Arc<std::sync::OnceLock<std::path::PathBuf>>,
     /// The memo store of [`Session::query`] (`None`: [`MemoMode::Off`]).
     memo: Option<Rc<MemoStore>>,
     /// Whether an edit keeps the texts of its pages where they stood ([`SessionOptions::hold_texts`]).
@@ -968,7 +970,9 @@ impl Session {
             .take_while(char::is_ascii_alphanumeric)
             .collect::<String>()
             .to_ascii_lowercase();
-        let reports = ew_reports::engine();
+        let provider = output::Provider::default();
+        let archives_beside = Arc::clone(&provider.project);
+        let reports: Arc<dyn ReportPagesProvider> = Arc::new(provider);
         let memo = match options.memo {
             MemoMode::Off => None,
             mode => {
@@ -989,6 +993,7 @@ impl Session {
             release_troubles: std::cell::RefCell::new(Vec::new()),
             submit_origin: options.origin.clone(),
             reports,
+            archives_beside,
             memo,
             persistence: None,
             origin,
@@ -1028,7 +1033,11 @@ impl Session {
 
     /// A detached in-memory copy of the current model for read-only report previews.
     pub fn clone_detached(&self) -> Session {
-        Session::new(self.engine.model().clone(), SessionOptions::default())
+        let copy = Session::new(self.engine.model().clone(), SessionOptions::default());
+        if let Some(project) = self.archives_beside.get() {
+            let _ = copy.archives_beside.set(project.clone());
+        }
+        copy
     }
 
     /// A session over records (`Model::from_records`: tables, indexes and the integrity check).
@@ -1665,6 +1674,7 @@ impl Session {
         }
         let (mut session, more) = Session::numbered_over(model, options, libraries);
         numbered.extend(more);
+        let _ = session.archives_beside.set(store.root().to_path_buf());
         let dropped = dropped_copies(&session.query(), &report);
         session.persistence = Some(Persistence {
             beat: store.now(),
@@ -1882,6 +1892,7 @@ impl Session {
     pub fn create(&mut self, dir: &Path, store: StoreOptions) -> Result<(), OpenError> {
         let model = self.engine.model().clone();
         let store = Store::create(dir, &model, store)?;
+        let _ = self.archives_beside.set(store.root().to_path_buf());
         let previous = self.persistence.replace(Persistence {
             beat: store.now(),
             store,

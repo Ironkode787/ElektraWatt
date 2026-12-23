@@ -29,7 +29,8 @@
 //! ([`ew_derive::last_released_revision`]), `o` the open revision ([`ew_derive::open_revision`]):
 //!
 //! - [`changed_now`]: without an open revision, no page; when `r_last` carries page digests (the digest branch), a
-//!   page whose digest differs from `r_last`'s or that `r_last` does not list, every page of a `revision_overview`
+//!   page whose digest differs from `r_last`'s (and from the one this version of the program gives the page in
+//!   `r_last`'s archive, [`ew_derive::release_digests`]) or that `r_last` does not list, every page of a `revision_overview`
 //!   block, and a page `o`'s page notes name (the release's `changed_pages(r)` unions `r.page_notes` into the
 //!   digest-changed pages, so the open revision shows what its release will record); otherwise (the no-digest
 //!   branch: a revision released before the project came to ElektraWatt) a page `o`'s page notes name.
@@ -236,9 +237,16 @@ pub fn changed_now(q: &Q, page: PageRef) -> bool {
     match last_digests(q) {
         // The digest branch takes `o`'s noted pages too, as the release's `changed_pages(r)` will.
         Some(digests) => {
-            open.page_notes.iter().any(|n| n.page == id)
-                || is_revision_overview(q, page)
-                || digests.get(&id).copied() != page_digest(q, page)
+            open.page_notes.iter().any(|n| n.page == id) || is_revision_overview(q, page) || {
+                let now = page_digest(q, page);
+                let of_release = |d: &BTreeMap<Id<Page>, Digest128>| d.get(&id).copied() == now;
+                // Another digest than the release's: the page changed, or an older version of the program placed its
+                // texts otherwise, and the release's archive printed by this one tells which.
+                !of_release(&digests)
+                    && !ew_derive::last_released_revision(q)
+                        .and_then(|r| ew_derive::release_digests(q, &r))
+                        .is_some_and(|d| of_release(&d))
+            }
         }
         None => open.page_notes.iter().any(|n| n.page == id),
     }
