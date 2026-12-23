@@ -571,7 +571,7 @@ fn the_fix_of_a_cable_too_thin_for_its_breaker_opens_its_cable_parts() {
     );
     done(&mut shell, "messages.check", json!({}));
     done(&mut shell, "messages.show", json!({"on": true}));
-    let row = finding(&shell, "EW-POT-024", "102");
+    let row = finding(&shell, "EW-POT-024", "-103W1");
     done(&mut shell, "messages.fix", json!({"key": row.key}));
     match shell.dialog() {
         Some(Dialog::Parts(PartsDialog::PartChoose(c))) => {
