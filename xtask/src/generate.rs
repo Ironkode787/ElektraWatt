@@ -322,7 +322,8 @@ fn rewritten(root: &Path, before: &BTreeMap<String, Option<SystemTime>>) -> Resu
 }
 
 /// Runs `body`, the work of `stage`, unless its inputs and outputs are as its last run left them; says which in one
-/// line, and writes the run down when it succeeded. `built` holds the stages whose tests are built already; `skipped`
+/// line, and writes the run down when it succeeded. A run that wrote a file over with what it held is not written
+/// down, so that the next `gen` runs it again and says it again ([`rewritten`]). `built` holds the stages whose tests are built already; `skipped`
 /// counts the stages skipped, for the last line of `gen`.
 fn staged(
     stages: &mut Stages,
@@ -344,9 +345,12 @@ fn staged(
         stages.absorb(&build_tests(root, &stage.tests, true)?)?;
     }
     let start = stages.start(stage);
+    let before = unchanged_files(root)?;
     let ok = body()?;
     stages.wrote();
-    if ok {
+    if !rewritten(root, &before)?.is_empty() {
+        stages.forget(stage)?;
+    } else if ok {
         stages.done(stage, start)?;
     }
     Ok(ok)

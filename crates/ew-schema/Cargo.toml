@@ -29,7 +29,7 @@ schemars = "1.2.3"
 
 [dev-dependencies]
 automod.workspace = true
-# `write_changed`: how the test writes schemas/ for `cargo xtask gen`.
+# `write_folder`: how the test writes schemas/ for `cargo xtask gen`.
 ew-testdir = { path = "../ew-testdir" }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 regex = { version = "1.13.1", default-features = false, features = ["std"] }

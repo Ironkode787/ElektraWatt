@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::common::{SAMPLE, Tmp, copy_dir, files};
+use crate::common::{SAMPLE, Tmp, files};
 use ew_api::checks::{CheckMode, PRE_DELIVERY};
 use ew_api::{EntropyError, IdSource, Session, UnixTime};
 use ew_viewmodel::script::{self, NoExtension};
@@ -96,32 +96,17 @@ fn make(tmp: &Tmp, hold: bool) -> PathBuf {
     tmp.0.join("sample.ew")
 }
 
-/// Writes the made folder over the committed one, all or nothing: beside it first, then in its place. A committed one
-/// that holds the same stays untouched, or every crate that reads it would be built again.
-fn write_sample(made: &Path) {
-    let target = Path::new(SAMPLE);
-    if target.exists() && files(made) == files(target) {
-        return;
-    }
-    let fresh = target.with_extension("ew-new");
-    let _ = std::fs::remove_dir_all(&fresh);
-    copy_dir(made, &fresh);
-    if target.exists() {
-        std::fs::remove_dir_all(target).expect("the old sample folder goes");
-    }
-    std::fs::rename(&fresh, target).expect("the new sample folder takes its place");
-}
-
 /// The committed sample folder is, file for file and byte for byte, what its script makes. After a change of the
 /// script, or of what the program writes, `cargo xtask gen` writes it again.
 #[test]
 fn the_committed_sample_is_what_its_script_makes() {
     let tmp = Tmp::new("sample-made");
     let made = make(&tmp, false);
+    let made = files(&made);
     if ew_testdir::bless() {
-        write_sample(&made);
+        ew_testdir::write_folder(Path::new(SAMPLE), &made).expect("the sample folder is written");
     }
-    let (made, committed) = (files(&made), files(Path::new(SAMPLE)));
+    let committed = files(Path::new(SAMPLE));
     let names = |m: &BTreeMap<String, Vec<u8>>| m.keys().cloned().collect::<Vec<_>>();
     assert_eq!(
         names(&committed),
@@ -130,7 +115,7 @@ fn the_committed_sample_is_what_its_script_makes() {
     );
     for (name, bytes) in &made {
         assert!(
-            committed[name] == *bytes,
+            ew_testdir::same_for_git(&committed[name], bytes),
             "fixtures/sample/sample.ew/{name} differs from what its script makes; run `cargo xtask gen`"
         );
     }

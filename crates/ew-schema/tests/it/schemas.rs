@@ -28,7 +28,7 @@ fn committed() -> BTreeMap<String, String> {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             let text = std::fs::read_to_string(entry.path()).expect("read schema file");
-            files.insert(name, text);
+            files.insert(name, text.replace("\r\n", "\n"));
         }
     }
     files
@@ -38,16 +38,7 @@ fn committed() -> BTreeMap<String, String> {
 fn committed_schemas_match_the_generated_ones() {
     let generated: BTreeMap<String, String> = schema_files().into_iter().collect();
     if std::env::var_os("EW_SCHEMA_BLESS").is_some() {
-        let dir = schema_dir();
-        std::fs::create_dir_all(&dir).expect("create schema directory");
-        for name in committed().keys() {
-            if !generated.contains_key(name) {
-                std::fs::remove_file(dir.join(name)).expect("remove stale schema");
-            }
-        }
-        for (name, text) in &generated {
-            ew_testdir::write_changed(&dir.join(name), text).expect("write schema");
-        }
+        ew_testdir::write_folder(&schema_dir(), &generated).expect("write the schemas");
         return;
     }
     let committed = committed();

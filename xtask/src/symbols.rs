@@ -660,7 +660,7 @@ fn plan(root: &Path) -> Result<(Vec<Target>, Vec<Target>, Vec<String>)> {
             next_patch(&mut doc)?;
         }
         let sealed = seal(&doc).with_context(|| format!("sealing {rel}"))?;
-        let current = std::fs::read_to_string(&path).ok();
+        let current = crate::docs_gen::read_lf(&path)?;
         if sealed.get("$k").and_then(V::as_str) == Some("symbol") {
             let key = key_of(&sealed)?.to_owned();
             let generated = qet10(&sealed).with_context(|| format!("generating the QET edition of {rel}"))?;
@@ -668,7 +668,7 @@ fn plan(root: &Path) -> Result<(Vec<Target>, Vec<Target>, Vec<String>)> {
             let qet_path = qet_dir.join(&name);
             qet.push(Target {
                 rel: format!("content/symbols/qet10/{name}"),
-                current: std::fs::read_to_string(&qet_path).ok(),
+                current: crate::docs_gen::read_lf(&qet_path)?,
                 wanted: file_text(&generated)?,
             });
         }

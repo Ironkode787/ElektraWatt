@@ -308,6 +308,16 @@ impl<'a> Stages<'a> {
             extra: start.extra,
         };
         self.record.insert(stage.name.clone(), entry);
+        self.save()
+    }
+
+    /// Takes `stage` out of the record: the next `gen` runs it whatever its inputs and outputs are.
+    pub(super) fn forget(&mut self, stage: &Stage) -> Result<()> {
+        self.record.remove(&stage.name);
+        self.save()
+    }
+
+    fn save(&self) -> Result<()> {
         let text = serde_json::to_string_pretty(&self.record).context("writing the record of gen")?;
         crate::repo::write_atomic(&self.root.join(RECORD), &text)
     }
@@ -508,7 +518,7 @@ mod tests {
     }
 
     /// An input edited while the stage's work runs runs the stage again next time: the record keeps the inputs as the
-    /// work started, not as it ended.
+    /// work started, not as it ended. A stage taken out of the record runs again too.
     #[test]
     fn an_input_edited_during_the_work_runs_the_stage_again() {
         let root = std::env::temp_dir().join(format!("ew-xtask-gen-record-{}", std::process::id()));
@@ -546,8 +556,15 @@ mod tests {
         stages.wrote();
         stages.done(&stage, start).unwrap();
         let why = stages.why(&stage);
+        let start = stages.start(&stage);
+        stages.done(&stage, start).unwrap();
+        let recorded = stages.why(&stage);
+        stages.forget(&stage).unwrap();
+        let forgotten = stages.why(&stage);
         std::fs::remove_dir_all(&root).unwrap();
         assert!(matches!(why, Some(Why::InputChanged)));
+        assert!(recorded.is_none());
+        assert!(matches!(forgotten, Some(Why::NoRecord)));
     }
 
     /// A folder holds what is under it and not what only starts with its name.

@@ -337,7 +337,7 @@ pub(crate) fn run(root: &Path, check: bool) -> Result<bool> {
 }
 
 /// The text of a file with LF line ends; `None` when it does not exist.
-fn read_lf(path: &Path) -> Result<Option<String>> {
+pub(crate) fn read_lf(path: &Path) -> Result<Option<String>> {
     match std::fs::read_to_string(path) {
         Ok(text) => Ok(Some(text.replace("\r\n", "\n"))),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),

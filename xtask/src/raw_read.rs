@@ -1642,17 +1642,6 @@ fn reaches(metadata: &cargo_metadata::Metadata, krate: &str) -> BTreeSet<String>
     out
 }
 
-/// The text of `path` below `root`, if the file exists.
-fn read_optional(root: &Path, path: &str) -> Result<Option<String>> {
-    let full = root.join(path);
-    if full.is_file() {
-        let bytes = std::fs::read(&full).with_context(|| format!("reading {}", full.display()))?;
-        Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
-    } else {
-        Ok(None)
-    }
-}
-
 /// The `[raw_read]` section of the policy.
 fn section(policy: &crate::deps::Policy) -> Result<RawReadPolicy> {
     policy
@@ -1693,7 +1682,8 @@ fn load(
         });
     }
     let ws = WorkspaceFiles {
-        clippy_config: read_optional(root, &policy.clippy_config)?,
+        // With LF, as git has it: a copy with CR LF is up to date, and `gen` leaves it alone.
+        clippy_config: crate::docs_gen::read_lf(&root.join(&policy.clippy_config))?,
     };
     Ok((policy, packages, ws))
 }
