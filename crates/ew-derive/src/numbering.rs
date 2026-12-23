@@ -356,16 +356,16 @@ fn number_wires(q: &Q) -> WireNumbersV {
 }
 
 /// The code of the per-potential scheme for a wire whose ends lie on `potentials` (module documentation): the name of
-/// its one potential where a definition, an interruption point or a supply names it, and the potential is no
-/// protective earth.
+/// its one potential on a wire ([`crate::PotentialNames::on_wire`]) where a definition, an interruption point or a
+/// supply names it, and the potential is no protective earth.
 fn potential_code(q: &Q, potentials: &[PotentialId]) -> Option<String> {
     let [p] = potentials else { return None };
     let earth = (*q.get::<PotentialFlow>(*p))
         .as_ref()
         .and_then(|f| f.ptype.as_ref())
         .is_some_and(|t| matches!(t.value, PotentialType::Pe | PotentialType::Pen));
-    let name = q.get::<PotentialNameOf>(*p);
-    (!earth && !matches!(name.name.source, NameSource::Fallback(_))).then(|| name.name.text.clone())
+    let name = &q.get::<PotentialNameOf>(*p).on_wire;
+    (!earth && !matches!(name.source, NameSource::Fallback(_))).then(|| name.text.clone())
 }
 
 fn folio_of(order: &crate::pages::PageOrderV, page: Id<Page>) -> String {

@@ -57,8 +57,12 @@ use crate::{
 /// The value of [`PotentialNameOf`].
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PotentialNames {
-    /// The canonical name.
+    /// The canonical name: what the lists, the window and the checks call the potential.
     pub name: PotentialName,
+    /// What is printed on a wire of the potential, its code under the numbering by potential and its marker under the
+    /// marking by potential: the canonical name without step 2a, so that a PLC channel's address changes no wire
+    /// number and no marker, and neither does a card addressed anew.
+    pub on_wire: PotentialName,
     /// The aliases: the other distinct IP names, natural order.
     pub aliases: Vec<String>,
     /// Every distinct IP name on the potential (bond paths excluded), natural order.
@@ -69,11 +73,13 @@ pub struct PotentialNames {
 
 /// The name of an unknown potential.
 fn unknown() -> PotentialNames {
+    let name = PotentialName {
+        text: "?".to_owned(),
+        source: NameSource::Fallback(CpRef::new(Id::from_uuid(Default::default()), 0)),
+    };
     PotentialNames {
-        name: PotentialName {
-            text: "?".to_owned(),
-            source: NameSource::Fallback(CpRef::new(Id::from_uuid(Default::default()), 0)),
-        },
+        on_wire: name.clone(),
+        name,
         aliases: Vec::new(),
         ip_names: Vec::new(),
         signals: Vec::new(),
@@ -118,7 +124,7 @@ impl Query for PotentialNameOf {
         ip_names.dedup();
 
         let def_rows = ranked_defs(q, p);
-        let name = if let Some((d0, first)) = def_rows.first() {
+        let on_wire = if let Some((d0, first)) = def_rows.first() {
             PotentialName {
                 text: first.name.as_str().to_owned(),
                 source: NameSource::Def(*d0),
@@ -138,8 +144,6 @@ impl Query for PotentialNameOf {
                 text: i.name().to_owned(),
                 source: NameSource::SourceIp(*f),
             }
-        } else if let Some(address) = channel_name(q, p, &ip_names) {
-            address
         } else if let Some(supply) = supply_name(q, *key) {
             supply
         } else if let Some((f, i)) = [false, true].into_iter().find_map(|external| {
@@ -159,6 +163,11 @@ impl Query for PotentialNameOf {
         } else {
             fallback_name(q, p)
         };
+        let address = match on_wire.source {
+            NameSource::Def(_) => None,
+            _ => channel_name(q, p, &ip_names),
+        };
+        let name = address.unwrap_or_else(|| on_wire.clone());
         let aliases: Vec<String> = ip_names.iter().filter(|n| **n != name.text).cloned().collect();
         let signals: Vec<(NetId, Option<String>)> = comp
             .signals
@@ -175,6 +184,7 @@ impl Query for PotentialNameOf {
             .collect();
         Arc::new(PotentialNames {
             name,
+            on_wire,
             aliases,
             ip_names,
             signals,
@@ -226,7 +236,7 @@ fn channel_name(q: &Q, p: &Potential, ip_names: &[String]) -> Option<PotentialNa
 /// Step 2b of doc 08 §3.5: `<root>/<tag without aspect sign>:<designation>` of the pass-through
 /// pair that enters `key` from upstream (its flow entry's `upstream`), the designation the pair's CP on this side.
 /// `<root>` is the name of the nearest upstream potential named by a definition or a source point; potentials
-/// named by this step are walked through. `None` (step 3 applies) when the potential has no upstream, when the
+/// named by this step, those a channel's address names among them, are walked through. `None` (step 3 applies) when the potential has no upstream, when the
 /// walk reaches a potential named by the fallback or a revisit (the flow is a tree; the guard ends a walk that
 /// would not be one).
 fn supply_name(q: &Q, key: PotentialId) -> Option<PotentialName> {
@@ -244,10 +254,10 @@ fn supply_name(q: &Q, key: PotentialId) -> Option<PotentialName> {
             return None;
         }
         let names = q.get::<PotentialNameOf>(at);
-        match names.name.source {
-            NameSource::Def(_) | NameSource::SourceIp(_) => break names.name.text.clone(),
-            NameSource::Supply { .. } | NameSource::Channel(_) => at = entry(at)?.from,
-            NameSource::Fallback(_) => return None,
+        match names.on_wire.source {
+            NameSource::Def(_) | NameSource::SourceIp(_) => break names.on_wire.text.clone(),
+            NameSource::Supply { .. } => at = entry(at)?.from,
+            NameSource::Fallback(_) | NameSource::Channel(_) => return None,
         }
     };
     let text = cp_text(q, CpRef::new(up.function, up.to_idx));

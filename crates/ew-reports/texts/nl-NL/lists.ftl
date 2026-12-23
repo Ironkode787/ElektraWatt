@@ -252,7 +252,7 @@ read-marker-destination-plain = De merker van een draad noemt zijn andere eind.
 read-marker-number = De merker van een draad draagt het draadnummer.
 read-marker-both = De merker van een draad noemt zijn eigen eind en dan het andere; zijn regels staan hier met /.
 read-marker-both-plain = De merker van een draad noemt zijn eigen eind en dan het andere, op twee regels.
-read-marker-potential = De merker van een draad draagt de naam van zijn potentiaal.
+read-marker-potential = De merker van een draad draagt de naam van zijn potentiaal; een PLC-signaal dat niemand een naam gaf, draagt de naam uit zijn voeding en zijn pen, niet zijn adres.
 read-unmarked-cores-jumpers = Kabeladers en draden met beide einden op één apparaat krijgen er geen.
 read-unmarked-cores = Kabeladers krijgen er geen: hun kleur of nummer noemt ze.
 read-unmarked-jumpers = Een draad met beide einden op één apparaat krijgt er geen.
@@ -266,7 +266,7 @@ read-sides = { $form ->
            *[named] Op { $tags }
         } { $form ->
             [sides] is { $first } de bedrading van de kast en { $second } het veld.
-            [shared] is { $first } de bedrading van de kast en { $second } het veld, met ook draden van de kast erop.
+            [shared] is { $first } de bedrading van de kast en { $second } het veld, waarop ook draden van de kast liggen.
             [cabinet] zijn beide zijden de bedrading van de kast.
             [field] gaan beide zijden naar het veld: de kolom Aansluitpunt geeft de aansluiting van elke draad.
             [open-cabinet] is { $first } de bedrading van de kast en heeft { $second } geen draad.

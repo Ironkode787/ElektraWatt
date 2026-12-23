@@ -162,7 +162,7 @@ pub(crate) fn mark(q: &Q, records: &mut [WireRecord]) {
             .wire
             .potentials
             .first()
-            .map(|p| q.get::<crate::PotentialNameOf>(*p).name.text.clone());
+            .map(|p| q.get::<crate::PotentialNameOf>(*p).on_wire.text.clone());
         for i in 0..2 {
             let (here, there) = (r.wire.ends[i], r.wire.ends[1 - i]);
             let by_hand = r.ends[i].hand_at.and_then(|(c, a)| {

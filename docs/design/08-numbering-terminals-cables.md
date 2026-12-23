@@ -40,8 +40,8 @@ The project has one of two schemes, a drawing setting apart ([03](03-domain-mode
 - **By potential** (`drawing.wire_numbering: per_potential`; Draw ▸ Connect ▸ Wire numbers ▸ Number by potential).
   A drawing specification may ask for wire codes by potential: one code per potential (0 V DC `D01`, 24 V DC `D02`),
   a circuit number in front where a set has several circuits (`6A03`), every wire carrying its potential's code. Under
-  this scheme every wire prints the name of its potential by steps 1 to 2c of §3.5 (a definition's name, an
-  interruption point's, a PLC channel's address, a supply's), exactly as written. *What it is:* the person names the potentials as the
+  this scheme every wire prints the name of its potential by steps 1, 2, 2b and 2c of §3.5 (a definition's name, an
+  interruption point's, a supply's), exactly as written; a PLC channel's address (step 2a) is printed on no wire. *What it is:* the person names the potentials as the
   specification codes them, circuit number included, and every wire of the potential prints that code; a number of
   one's own still prints in place of the code; two potentials of one name are one. *What it is not:* it does not make
   the codes nor the circuit number, which the model does not have; it gives no code to a potential named only by its

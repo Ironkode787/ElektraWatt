@@ -272,7 +272,12 @@ an undefined one.
      than one PLC configuration project the tag of the channel's module stands before it (`102A2:I0.3`), since two
      controllers may both have an I0.3. A channel without an address names nothing, and neither does an input that only
      watches a supply: a potential whose own pins give it a supply's or an earth's type, or that a protective device is
-     on, keeps the name of the steps below;
+     on, keeps the name of the steps below. This step names the potential in the lists, the window and the checks. What
+     is **printed on a wire**, its number under the scheme by potential
+     ([08](08-numbering-terminals-cables.md) §5.2) and its marker under the marking by potential
+     ([13](13-markers-labels.md) §5.1), takes the name without this step
+     (`PotentialNames::on_wire`, the one place that says so): a wire that is made and marked keeps its text when a card
+     is addressed or addressed anew;
 
      2b. the supply's name `<root>/<tag>:<designation>` of a potential entered through the pass-through pair of a
      function f (its flow `upstream`, §3.6): `<root>` is the name of the nearest upstream potential named by step 1
@@ -512,6 +517,11 @@ physical_wires_of(potential):                              // memo per potential
 
   Examples: 1X1:1 → S51:2, because the supply
   enters at J-E-206-L; -102G1:+#2 → -102F1:1; E55:PE → -X1032:1/b, by page order.
+
+  The wires over the cores of one cable all run one way, whichever way their signals run (a sensor's output beside its
+  feed): from the ports of the bus line the cable carries, else as the wire of its first core runs, a terminal counted
+  as its strip. `wire_record_set` turns them (`run_one_way`), so the wire list, the cable overview, the window and the
+  SQL view print one direction.
 
   `ew-derive`'s `orient_wire` applies the
   three rules. Rule 2 reads the memo query `cp_flow_distance(potential)`: a breadth-first walk from the entry CPs (a

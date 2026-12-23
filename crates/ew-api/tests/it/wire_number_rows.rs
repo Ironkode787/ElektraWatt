@@ -92,6 +92,78 @@ fn the_number_row_takes_a_typed_number() {
     assert!(s.parse_field_input("connection", "number", "6\tA03").is_err());
 }
 
+/// What is printed on a wire does not follow a PLC channel (doc 08 §3.5 step 2a): under the numbering by potential and
+/// under the marking by potential, the wire of a signal nobody named prints the name built from its supply, or nothing,
+/// while the lists call the signal by its address; a card addressed anew changes no number and no marker.
+#[test]
+fn a_wire_prints_no_channel_s_address() {
+    let mut s = sample_with(|project, _| {
+        (project.settings.extra).insert("drawing".to_owned(), json!({"wire_numbering": "per_potential"}));
+        project.settings.workshop.marking = ew_schema::Marking::Potential;
+    });
+    // Per wire: its number, its two markers, and the address its signal reads by.
+    let printed = |s: &Session| -> Vec<(Option<String>, String, Option<String>)> {
+        let q = s.query();
+        (q.get::<ew_derive::WireRecordSet>(()).iter())
+            .map(|r| {
+                let address = r.wire.potentials.iter().find_map(|p| {
+                    let name = &q.get::<ew_derive::PotentialNameOf>(*p).name;
+                    matches!(name.source, ew_derive::NameSource::Channel(_)).then(|| name.text.clone())
+                });
+                let markers = format!("{:?} {:?}", r.ends[0].marker, r.ends[1].marker);
+                (r.number.clone(), markers, address)
+            })
+            .collect()
+    };
+    let before = printed(&s);
+    let signals: Vec<_> = before.iter().filter(|(.., a)| a.is_some()).collect();
+    for (number, markers, address) in &signals {
+        let address = address.as_deref().expect("a signal of a channel");
+        assert_ne!(number.as_deref(), Some(address));
+        assert!(!markers.contains(&format!("{address:?}")), "{address}: {markers}");
+    }
+    // The sensor's output behind its supply, as the wire was printed before a signal read by its channel.
+    let sensor = (signals.iter())
+        .find(|(n, ..)| n.as_deref() == Some("24V/104B1:14"))
+        .unwrap_or_else(|| panic!("{signals:?}"));
+    assert!(sensor.1.contains("24V/104B1:14"), "{sensor:?}");
+    assert!(
+        signals.iter().any(|(n, ..)| n.is_none()),
+        "a signal without a supply has no number"
+    );
+
+    let q = s.query();
+    let station = (q.devices().iter())
+        .find(|(id, _)| {
+            (q.table::<ew_schema::Channel>().iter())
+                .any(|(_, c)| c.module == *id && c.kind == ew_schema::ChannelKind::Di)
+        })
+        .map(|(id, _)| id)
+        .expect("an input card");
+    drop(q);
+    let spec = (s.parse_field_input("device", "plc_module.start.input", "I80"))
+        .expect("an address")
+        .value;
+    crate::common::run_cmd(
+        &mut s,
+        "plc.set_start",
+        json!({"modules": [station.to_string()], "dir": "input", "spec": spec}),
+    );
+    let after = printed(&s);
+    let of = |rows: &[(Option<String>, String, Option<String>)]| -> Vec<(Option<String>, String)> {
+        rows.iter().map(|(n, m, _)| (n.clone(), m.clone())).collect()
+    };
+    let addresses = |rows: &[(Option<String>, String, Option<String>)]| -> Vec<Option<String>> {
+        rows.iter().map(|(.., a)| a.clone()).collect()
+    };
+    assert_ne!(
+        addresses(&after),
+        addresses(&before),
+        "the card reads by its new addresses"
+    );
+    assert_eq!(of(&after), of(&before));
+}
+
 #[test]
 fn a_wire_without_a_number_is_titled_in_words() {
     let s = sample_with(|project, _| {
