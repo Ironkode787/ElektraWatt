@@ -67,7 +67,10 @@ Opus or Haiku builder keeps the effort its package asks for.
 
 ## Machine
 
-- At most three builds at once (8 jobs each); a lone build may use 16.
+- At most five agents at once (owner, 2026-12-23). They build and test on the build machine, where every test run
+  shares one pool of 48 test slots: a lone run gets them all, several share them test by test, and the first and last
+  line of a run say what it got. No run sets a thread count of its own.
+- On the PC at most three builds at once (8 jobs each); a lone build may use 16.
 - A lane whose tool call hangs sends no notice. While lanes run, the main session keeps a background watch over
   their transcripts that ends when one has not been written for forty minutes.
 - Keep 150 GB free. Delete a worktree's `target` when its work is merged.
@@ -75,6 +78,8 @@ Opus or Haiku builder keeps the effort its package asks for.
   three slots (a plugin outside the repository sets it: the four projects linked, no cargo check, no build scripts,
   no procedural macros, nothing pushed into the conversation). It takes about 6.5 GB and answers some twenty
   seconds to a minute after a session's first call. Every further session runs its own, so close a session that
-  is done. `lane`, `reviewer` and `scout` have the `LSP` tool; a Rust name is looked up with it, not with grep.
+  is done. `lane`, `reviewer` and `scout` have the `LSP` tool; a Rust name is looked up with it, not with grep. A
+  call that fails or gives no answer is not repeated: `cargo xtask where` and `cargo xtask outline` answer from the
+  source.
 - The private notes folder beside the repository holds briefs, reports and archives. Nothing from it enters the
   repository.
