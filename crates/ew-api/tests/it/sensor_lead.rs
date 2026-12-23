@@ -141,6 +141,54 @@ fn ends(q: &Q, cable: Id<Device>, device: Id<Device>) -> Vec<(bool, EndTreatment
         .collect()
 }
 
+/// Doc 07 §5.14.2: a sensor with a cable moulded on it has its ends made: single wires drawn to its BN, BK and BU get no
+/// ferrule, no lug and no marker there, and the wire list says none; their ends at the strip are made as any wire's.
+#[test]
+fn a_loose_wire_at_a_moulded_pin_ends_in_the_maker_s_own_end() {
+    let clamps = |part: &mut Value| {
+        for c in part["cp_pattern"].as_array_mut().expect("pins") {
+            c["clamp_type"] = json!("screw");
+        }
+    };
+    let own = |s: &Session, b: Id<Device>| -> Vec<(bool, EndTreatment, TreatedBy, bool)> {
+        let loose = wires(s, b);
+        let q = s.query();
+        (q.get::<WireRecordSet>(()).iter())
+            .filter(|r| r.wire.constituents.iter().any(|c| loose.contains(c)))
+            .flat_map(|r| {
+                (0..2).map(|i| {
+                    let at = q.functions().get(r.wire.ends[i].cp.function).and_then(|f| f.device);
+                    let e = &r.ends[i];
+                    let marked = matches!(e.marker, MarkerText::Lines(_));
+                    (at == Some(b), e.treatment, e.treated_by, marked)
+                })
+            })
+            .collect()
+    };
+    // The cells of the wire list that name a ferrule, on the lines of the sensor's wires.
+    let ferrules = |s: &Session, b: Id<Device>| -> usize {
+        (lines(s, "wire_list", &tag(s, b)).iter())
+            .map(|l| l.to_lowercase().matches("ferrule").count())
+            .sum()
+    };
+    let (reel, [b, _]) = sample_with(common::sample(), clamps);
+    let landed = own(&reel, b);
+    assert_eq!(landed.len(), 6);
+    assert!(landed.iter().all(|e| matches!(e.1, EndTreatment::Ferrule { .. })), "{landed:?}");
+    let (made, [b, _]) = sample_with(common::sample(), |part| {
+        clamps(part);
+        part["sections"]["lead"] = json!({"moulded": true});
+    });
+    for (at_sensor, treatment, by, marked) in own(&made, b) {
+        if at_sensor {
+            assert_eq!((treatment, by, marked), (EndTreatment::External, TreatedBy::Maker, false));
+        } else {
+            assert!(matches!(treatment, EndTreatment::Ferrule { .. }), "{treatment:?}");
+        }
+    }
+    assert_eq!((ferrules(&reel, b), ferrules(&made, b)), (6, 3), "none at the sensor");
+}
+
 /// Rules 1 and 2 of doc 08 §7.3: the tick alone makes a cable pre-assembled, and so does a length from its part. It is
 /// not cut, its cores' ends at the sensor are the maker's (no treatment, no marker in a shop that marks cores), and at
 /// the strip they are landed as any core's; without either it is a cable from the reel.

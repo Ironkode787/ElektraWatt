@@ -18,6 +18,8 @@ use ew_schema::{
 };
 
 use crate::layout::{EndPlace, cabinet_of, device_place};
+use crate::cps::FunctionCps;
+use crate::nets::CpRef;
 use crate::potentials::PotentialPartition;
 use crate::q::Q;
 use crate::query::{Policy, Query};
@@ -116,6 +118,25 @@ pub(crate) fn moulded_on(part: &Part) -> bool {
     part.sections.lead.as_ref().is_some_and(|l| l.moulded)
 }
 
+/// Whether connection point `cp` is a wire of the cable moulded on its device ([`moulded_pin`]): its end there is the
+/// maker's, whatever wire is drawn to it. Of a piece without named pins, every pin is one, as Parts asks no clamp of it.
+fn moulded_end(q: &Q, cp: CpRef) -> bool {
+    let device = q.functions().get(cp.function).and_then(|f| f.device);
+    let Some(device) = device.and_then(|d| q.devices().get(d)) else {
+        return false;
+    };
+    let cps = q.get::<FunctionCps>(cp.function);
+    let Some(at) = cps.iter().find(|c| c.idx == cp.idx) else {
+        return false;
+    };
+    (device.parts.iter().filter(|u| u.added.is_none()))
+        .filter_map(|u| q.parts().get(u.part.copy))
+        .any(|p| match at.pin {
+            Some((pin, _)) => (p.item.cp_pattern.iter()).any(|c| c.idx == pin && moulded_pin(&p.item, c)),
+            None => moulded_on(&p.item),
+        })
+}
+
 /// The device whose lead `cable` is by its wiring, pre-assembled or not: the one device, no terminal, at which all its
 /// connected cores end; of two such, the one outside the cabinet the other stands in. `None` where there is none.
 pub fn wired_as_lead_of(q: &Q, cable: Id<Device>) -> Option<Id<Device>> {
@@ -148,12 +169,12 @@ pub fn comes_with(q: &Q, cable: Id<Device>) -> Option<Id<Device>> {
         .and_then(|_| lead_device(q, cable))
 }
 
-/// The pre-assembled cable's core end `end` of the cable `cable` that its maker made: the one at the device the cable
-/// belongs to.
-pub(crate) fn makers_end(q: &Q, cable: Id<Device>, end: &WireEnd) -> bool {
+/// Whether a maker made the end `end` of a wire, a core of `cable` where it is one: a pre-assembled cable's at the
+/// device it belongs to, and any wire's at a wire of a cable moulded on its device ([`moulded_end`]).
+pub(crate) fn makers_end(q: &Q, cable: Option<Id<Device>>, end: &WireEnd) -> bool {
+    let device = |d| q.functions().get(end.cp.function).and_then(|f| f.device) == Some(d);
     end.kind == EndKind::Device
-        && lead_device(q, cable)
-            .is_some_and(|d| q.functions().get(end.cp.function).and_then(|f| f.device) == Some(d))
+        && (cable.and_then(|c| lead_device(q, c)).is_some_and(device) || moulded_end(q, end.cp))
 }
 
 /// `lead_devices()`: the device of every cable wired as the lead of one ([`wired_as_lead_of`]).

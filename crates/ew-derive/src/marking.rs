@@ -227,7 +227,7 @@ pub(crate) fn mark(q: &Q, records: &mut [WireRecord]) {
                 Some(EndMarker::Text(t)) => (Ok(vec![t.as_str().to_owned()]), MarkedBy::Hand),
                 Some(EndMarker::None) => (Err(NotMarked::ByHand), MarkedBy::Hand),
                 _ if here.kind != EndKind::Device => (Err(NotMarked::Outside), MarkedBy::Setting),
-                _ if core.is_some_and(|c| crate::lead::makers_end(q, c.cable, &here)) => {
+                _ if crate::lead::makers_end(q, core.map(|c| c.cable), &here) => {
                     (Err(NotMarked::Outside), MarkedBy::Setting)
                 }
                 _ if core.is_some() && !workshop.mark_cores => (Err(NotMarked::Core), MarkedBy::Setting),

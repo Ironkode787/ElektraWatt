@@ -315,7 +315,7 @@ pub(crate) fn treat(q: &Q, records: &mut [WireRecord]) {
             });
             let (treatment, by) = if let Some(t) = by_hand {
                 (t, TreatedBy::Hand)
-            } else if core.is_some_and(|c| crate::lead::makers_end(q, c.cable, end)) {
+            } else if crate::lead::makers_end(q, core.map(|c| c.cable), end) {
                 (EndTreatment::External, TreatedBy::Maker)
             } else if end.kind == EndKind::Device {
                 let clamp = clamps.entry(end.cp).or_insert_with(|| clamp_of(q, end.cp));
