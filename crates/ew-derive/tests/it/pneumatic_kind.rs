@@ -239,7 +239,13 @@ fn a_moulded_cable_asks_for_no_clamp() {
     };
     let with_mark = |extra| part(&[(mark.clone(), &[]), (proximity.clone(), &["BN", "BK", "BU"])], extra);
     let alone = |extra| part(&[(proximity.clone(), &["BN", "BK", "BU"])], extra);
-    for (p, read) in [with_mark(json!({"sections": cable})), alone(json!({"sections": cable}))] {
+    // Its pins named, beside a mark or alone, or not named yet.
+    let unnamed = || part(&[(mark.clone(), &[]), (proximity.clone(), &[])], json!({"sections": cable}));
+    for (p, read) in [
+        with_mark(json!({"sections": cable})),
+        alone(json!({"sections": cable})),
+        unnamed(),
+    ] {
         assert_eq!(asks(&p, &read), (false, false, false));
         assert!(!lacks(&p, &read).iter().any(|l| l.fields.iter().any(|f| f.group == Group::Connections)));
         let ready = ready_for(&p, &read);

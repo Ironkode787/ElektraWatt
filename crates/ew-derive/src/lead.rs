@@ -108,7 +108,12 @@ pub fn core_colour(code: &str) -> Option<ColourSpec> {
 /// maker landed it, so it is no clamp and nothing asks or checks one of it. The pins of a moulded cable are those named
 /// by a conductor's colour, as the tick is asked of.
 pub(crate) fn moulded_pin(part: &Part, pin: &CpData) -> bool {
-    part.sections.lead.as_ref().is_some_and(|l| l.moulded) && core_colour(pin.designation.as_str()).is_some()
+    moulded_on(part) && core_colour(pin.designation.as_str()).is_some()
+}
+
+/// Whether a cable is moulded on `part` (Cable moulded on in Parts).
+pub(crate) fn moulded_on(part: &Part) -> bool {
+    part.sections.lead.as_ref().is_some_and(|l| l.moulded)
 }
 
 /// The device whose lead `cable` is by its wiring, pre-assembled or not: the one device, no terminal, at which all its

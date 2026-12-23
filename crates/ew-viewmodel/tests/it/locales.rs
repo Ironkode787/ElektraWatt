@@ -484,6 +484,11 @@ const OTHER_SENSES: &[(&str, &str, &str)] = &[
         "one of the pieces in a line (onderdeel), no article",
     ),
     (
+        "part-sheet-port-thread",
+        "connection",
+        "a port of a pneumatic part (aansluiting)",
+    ),
+    (
         "drilling-template",
         "template",
         "a template for drilling (boormal)",

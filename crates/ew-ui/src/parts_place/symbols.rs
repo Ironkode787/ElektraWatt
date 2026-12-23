@@ -201,13 +201,12 @@ pub(super) fn pieces_section(
             });
     }
     if !d.pieces.is_empty() {
-        ui.add(
-            egui::Label::new(components::small_secondary(
-                &t,
-                strings::text(key!("parts-pieces-note")),
-            ))
-            .wrap(),
-        );
+        let mut note = strings::text(key!("parts-pieces-note")).to_owned();
+        // Of a part with pins a wire is landed on: only its sheet has Connection points.
+        if d.shows("cp_pattern[].clamp_type") {
+            note = format!("{note} {}", strings::text(key!("parts-pieces-note-clamps")));
+        }
+        ui.add(egui::Label::new(components::small_secondary(&t, note)).wrap());
     }
     if editable {
         ui.add_space(t.space_2);

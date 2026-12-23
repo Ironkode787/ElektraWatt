@@ -1785,7 +1785,7 @@ fn identity_rows(ui: &mut Ui, e: &OpenSheet, just_opened: bool, events: &mut Vec
     // A new part's first text field takes the focus when its sheet opens; a saved part's none.
     let mut first = just_opened && editable && d.new;
     for f in ew_viewmodel::ew_api::identity_fields() {
-        if f == ACCESSORY_KIND && d.text("kind") != "accessory" {
+        if f == ACCESSORY_KIND && !d.shows(f) {
             continue;
         }
         let label = identity_label(e, f);

@@ -667,3 +667,36 @@ fn the_all_row_of_a_valve_writes_its_coils_pins_alone() {
     );
     h.state_mut().shell_mut().shutdown();
 }
+
+/// The sheet of a kind asks what the kind has: a fitting is not asked its Accessory kind, which an accessory of a strip
+/// is; a sensor whose cable is moulded on has no Connection points, and its pieces do not name them.
+#[test]
+fn a_fitting_and_a_sensor_with_its_cable_moulded_on_are_asked_what_they_have() {
+    use crate::support::{Scripted, dispatch, harness, settle};
+    let tmp = Tmp::new();
+    let mut h = harness(&tmp, Scripted::default(), None);
+    settle(&mut h);
+    dispatch(
+        &mut h,
+        "file.new",
+        json!({"dir": tmp.0.join("kinds.ew"), "template": "builtin"}),
+    );
+    dispatch(&mut h, "parts.open", json!({}));
+    for (start, moulded, word, asked) in [
+        ("fitting", false, "Accessory kind", false),
+        ("accessory", false, "Accessory kind", true),
+        ("sensor", true, "Connection points", false),
+        ("sensor", false, "Connection points", true),
+    ] {
+        dispatch(&mut h, "parts.new", json!({"start": start, "discard": true}));
+        if moulded {
+            let set = json!({"field": "sections.lead.moulded", "value": "true"});
+            dispatch(&mut h, "parts.field", set);
+        }
+        settle(&mut h);
+        settle(&mut h);
+        let shown = (crate::support::texts(&h).iter()).any(|t| t.galley.text().contains(word));
+        assert_eq!(shown, asked, "{start}: {word}");
+    }
+    h.state_mut().shell_mut().shutdown();
+}

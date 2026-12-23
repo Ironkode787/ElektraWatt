@@ -249,7 +249,11 @@ impl Has {
             Has::Clamps => p.cp_pattern.iter().any(|c| {
                 !pieces.is_port(p, c.idx) && !pieces.waits(p, c.idx) && !crate::lead::moulded_pin(p, c)
             }),
-            Has::Landed => !p.cp_pattern.iter().any(|c| crate::lead::moulded_pin(p, c)),
+            Has::Landed => {
+                !crate::lead::moulded_on(p)
+                    || !p.cp_pattern.is_empty()
+                        && !p.cp_pattern.iter().any(|c| crate::lead::moulded_pin(p, c))
+            }
             Has::Coloured => {
                 p.kind == K::Device
                     && (p.cp_pattern.iter())

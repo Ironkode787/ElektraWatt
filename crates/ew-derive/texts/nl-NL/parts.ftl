@@ -557,7 +557,7 @@ part-feature-coil-check = Spoelcontrole
 
 part-says-identity = De stuklijst kan het artikel pas noemen als het { $p0 } heeft.
 part-says-printed-list = Afgedrukt in de stuklijst en de bestellijst waar die kolom gekozen is.
-part-sheet-part-number = Art.nr.
+part-sheet-part-number = Artikelnr.
 part-sheet-mass = Gewicht
 part-sheet-port-thread = Pneumatische aansluiting
 part-sheet-acting = Werkingswijze

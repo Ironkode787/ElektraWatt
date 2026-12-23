@@ -197,12 +197,16 @@ impl Pieces {
     }
 
     /// Whether template entry `k` of `p` is a piece a wire is landed on: its pins take wires ([`Self::wired_piece`]) and
-    /// not each of them is a wire of the cable moulded on the part.
+    /// not each of them is a wire of the cable moulded on the part, as those of a piece without named pins are.
     pub(super) fn clamped_piece(&self, p: &Part, k: usize) -> bool {
         let takes =
             |idx: u16| (p.function_template.get(k)).is_some_and(|t| t.cps.is_empty() || t.cps.contains(&idx));
         let mut pins = p.cp_pattern.iter().filter(|c| takes(c.idx)).peekable();
-        self.wired_piece(p, k) && (pins.peek().is_none() || pins.any(|c| !crate::lead::moulded_pin(p, c)))
+        self.wired_piece(p, k)
+            && match pins.peek() {
+                None => !crate::lead::moulded_on(p),
+                Some(_) => pins.any(|c| !crate::lead::moulded_pin(p, c)),
+            }
     }
 }
 
