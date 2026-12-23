@@ -79,8 +79,8 @@ impl Session {
         })
     }
 
-    /// The existing potential's `(name, type, voltage)` at `end` when `end` already belongs to a named potential, for
-    /// pre-filling Define potential….
+    /// The existing potential's `(name, type, voltage)` at `end` when `end` already belongs to a potential that has a name of
+    /// its own, for pre-filling Define potential…: neither the fallback nor a PLC channel's address is one.
     pub fn existing_potential_at(&self, end: crate::output::TableEnd) -> Option<(String, String, String)> {
         let q = self.query();
         let ep = match end {
@@ -89,7 +89,10 @@ impl Session {
         };
         let pid = ew_derive::potential_id_at(&q, ep)?;
         let names = q.get::<ew_derive::PotentialNameOf>(pid);
-        if matches!(names.name.source, ew_derive::NameSource::Fallback(_)) {
+        if matches!(
+            names.name.source,
+            ew_derive::NameSource::Fallback(_) | ew_derive::NameSource::Channel(_)
+        ) {
             return None;
         }
         let name = names.name.text.clone();

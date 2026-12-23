@@ -1389,7 +1389,8 @@ impl Frame {
             // the edits of the module's cells, and selects the channel alone; an Unplaced devices row of a second part
             // use lists the part it places, and selects the device alone.
             // A potential without a definition is named by a connection point, no record: its row selects its wires,
-            // which Properties shows (its record stays the potential's identity for the highlight).
+            // which Properties shows (its record stays the potential's identity for the highlight). One the wire list has
+            // no wire of, a bus line's, selects the connections its highlight draws.
             k => match self.generic(k).and_then(|n| Some((n, n.node_of(key)?))) {
                 Some((n, (at, node)))
                     if node.role == ew_api::output::NavRole::Potential
@@ -1406,6 +1407,10 @@ impl Frame {
                         }
                         out
                     });
+                    let wires = match (wires.is_empty(), row_highlight(node), &self.project) {
+                        (true, Some(target), Some(project)) => project.session.highlight_members(&target),
+                        _ => wires,
+                    };
                     (wires, node.drawables.clone())
                 }
                 Some((_, (_, node))) => {

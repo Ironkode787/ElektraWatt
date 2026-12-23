@@ -28,11 +28,16 @@ fn every_potential_row_shows_something_in_properties() {
         rows.iter().any(|(_, _, by_point)| *by_point),
         "a potential known by its point"
     );
-    for (key, label, _) in &rows {
+    for (key, label, by_point) in &rows {
         done(
             &mut s,
             "navigator.select",
             json!({"kind": "potentials", "keys": [key]}),
+        );
+        // An empty selection shows the page: a potential known by its point selects its wires, a bus line's as well.
+        assert!(
+            !by_point || !s.selection().items.is_empty(),
+            "{label} selects nothing"
         );
         let sheet = s.property_grid().sheet().expect("a sheet");
         assert!(

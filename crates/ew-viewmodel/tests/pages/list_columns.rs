@@ -86,6 +86,18 @@ fn list_columns_and_rows_of_your_own_write_the_list_on_show() {
         refusal.starts_with("The width of Terminal is a whole number"),
         "{refusal}"
     );
+    // A row belongs to the column of its name, wherever it stands; a name the list does not know is refused with the
+    // names it knows.
+    let mut unknown = apply.clone();
+    unknown["columns"][0]["name"] = json!("Terminals");
+    let refusal = common::failed(&mut s, "report_block.columns", unknown);
+    assert!(
+        refusal.starts_with("“Terminals” is no column of this list")
+            && refusal.contains(", Side 1 (clamp a), "),
+        "{refusal}"
+    );
+    let mut apply = apply;
+    apply["columns"].as_array_mut().expect("the rows").reverse();
     done(&mut s, "report_block.columns", apply);
     assert!(s.dialog().is_none(), "{:?}", s.dialog());
     // Opened again, the form shows what the list prints now.

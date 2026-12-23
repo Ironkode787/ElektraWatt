@@ -784,6 +784,7 @@ reason-route-card = Open Route on a panel page first
 reason-route-page = Route works on a page that shows a drawing or a cabinet
 error-list-width = The width of { $p0 } is a whole number of 1 or more, a share of the table's width: “{ $p1 }” is not.
 error-list-order = The order of { $p0 } is a whole number: “{ $p1 }” is not.
+error-list-column = “{ $p0 }” is no column of this list, or it is named twice. Its columns are { $p1 }.
 error-list-no-column = Tick at least one column to print.
 reason-no-list-page = Show a page of a list first
 reason-no-list-or-legend = Show a page of a list, or select a legend on its page, first

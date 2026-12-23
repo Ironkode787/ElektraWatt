@@ -746,6 +746,7 @@ reason-route-card = Open eerst Routeren op een paneelpagina
 reason-route-page = Routeren werkt op een pagina met een tekening of een kast
 error-list-width = De breedte van { $p0 } is een geheel getal van 1 of meer, een deel van de breedte van de tabel: “{ $p1 }” is dat niet.
 error-list-order = De volgorde van { $p0 } is een geheel getal: “{ $p1 }” is dat niet.
+error-list-column = “{ $p0 }” is geen kolom van deze lijst, of staat er twee keer. De kolommen zijn { $p1 }.
 error-list-no-column = Vink ten minste één kolom aan om af te drukken.
 reason-no-list-page = Toon eerst een pagina van een lijst
 reason-no-list-or-legend = Toon eerst een pagina van een lijst, of selecteer een legenda op haar pagina

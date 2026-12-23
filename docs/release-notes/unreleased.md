@@ -216,14 +216,18 @@ change here.
 - behaviour-change: A list's chevron in Properties stays at the end of its row when the pointer reaches it, with "…" before it.
 - behaviour-change: Which side of a terminal is the field is read in one way by the hint, the check, Swap sides and the papers: a motor, a sensor or a supply without a location no longer counts as the cabinet's. EW-TERM-007 names a terminal whose wire lies on the other side than the rest of its device's wires.
 - behaviour-change: Swap sides keeps every wire's number, length and end markers; it numbered wires anew and lost what a person had set on them.
+- behaviour-change: Which side of a terminal is the field is read in one way by the hint, the check, Swap sides and the papers: a motor, a sensor or a supply without a location no longer counts as the cabinet's. Without a location, a cable's core or an external point EW-TERM-007 says nothing.
+- behaviour-change: Swap sides keeps every wire's number, length and end markers; it numbered wires anew and lost what a person had set on them. A bond and a potential's definition at a clamp go with the wires; they stayed behind, and the 0 V and the PE lost each other.
 - behaviour-change: The terminal diagram fills Function text from the device its field side serves, where the terminal has no text of its own, and says where a supply from elsewhere comes from.
-- behaviour-change: The cable list prints all cores of a cable in one direction and in the order of their terminals; a cable's overview row says how many cores it has and their cross-section.
+- behaviour-change: The cable list and the wire list print all cores of a cable in one direction, the cable list in the order of their terminals; a cable's overview row says how many cores it has and their cross-section.
 - behaviour-change: The PLC list prints the module's clamp and the terminals passed; the channel's designation, which repeated its number, waits in List columns.
 - behaviour-change: The title page prints the project's Description under Project Description while no Long description is filled in.
 - text-change: The line under a Position on a rail gives the edges the assembly list prints, a strip's with its end brackets.
 - behaviour-change: A symbol's place in Properties and in the message after placing it is the one its cross-references print; it could name the neighbouring grid cell.
 - behaviour-change: `ew check --mode online` checks as the window does (scheme `drafting` where the project names none), and `ew check` counts in a notice what the window shows and its release scheme leaves out.
-- behaviour-change: A signal nobody named reads by the address of its PLC channel (`I0.3`) in every list, the window and the checks, in place of a name built from pins ("24V1/102B1:BK"); a project that numbers its wires by potential prints the address on them. With two PLC projects the card's tag stands before it.
+- behaviour-change: A signal nobody named reads by the address of its PLC channel (`I0.3`) in every list, the window and the checks, in place of a name built from pins ("24V1/102B1:BK"). With two PLC projects the card's tag stands before it. What is printed on a wire stays as it was: neither a wire number by potential nor a marker by potential takes the address.
 - behaviour-change: The terminal diagram offers the size, the colour and the page of the wires on each side as columns to tick in List columns.
+- behaviour-change: The rows given to `report_block.columns` belong to the columns they name, in any order; a name that is no column of the list is refused with the names it has.
+- behaviour-change: A bus line's potential selects its line from its row in Potentials; the row selected nothing.
 - behaviour-change: The overview row of a cable that comes from outside the project says where it comes from.
 - behaviour-change: The check names the cells of a title page that print empty (EW-CORE-028, an info while drawing and a warning before a delivery); right-click the finding to open the page's title block fields.

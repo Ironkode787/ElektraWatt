@@ -83,7 +83,7 @@ impl ReportKindDef for TerminalDiagram {
                 .weighted(7)
                 .offered(),
             ColumnDef::new("bridge", CellType::Ident, text!("column-bridge")).weighted(6),
-            ColumnDef::new("state", CellType::Text, text!("column-state")).weighted(7),
+            ColumnDef::new("state", CellType::Text, text!("column-state")).weighted(11),
         ]
     }
 

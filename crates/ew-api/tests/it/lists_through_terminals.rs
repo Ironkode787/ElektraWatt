@@ -17,9 +17,9 @@ use crate::common::{first_page, library_part, new_project};
 use crate::plc_window::place as place_box;
 
 /// Three steps of the page's connection grid.
-const STEP: i64 = 7_937_500;
+pub(crate) const STEP: i64 = 7_937_500;
 
-fn run(s: &mut Session, name: &str, params: Value) {
+pub(crate) fn run(s: &mut Session, name: &str, params: Value) {
     s.execute(&AnyCommand {
         name: name.into(),
         params,
@@ -28,7 +28,7 @@ fn run(s: &mut Session, name: &str, params: Value) {
 }
 
 /// The one ID of `after` that `before` lacks.
-fn made(before: Vec<Uuid>, after: Vec<Uuid>) -> Uuid {
+pub(crate) fn made(before: Vec<Uuid>, after: Vec<Uuid>) -> Uuid {
     let new: Vec<Uuid> = after.into_iter().filter(|id| !before.contains(id)).collect();
     let [id] = new.as_slice() else {
         panic!("one new record: {new:?}")
@@ -36,7 +36,7 @@ fn made(before: Vec<Uuid>, after: Vec<Uuid>) -> Uuid {
     *id
 }
 
-fn devices(s: &Session) -> Vec<Uuid> {
+pub(crate) fn devices(s: &Session) -> Vec<Uuid> {
     s.query().devices().iter().map(|(id, _)| id.as_uuid()).collect()
 }
 
@@ -49,7 +49,7 @@ fn connections(s: &Session) -> Vec<Uuid> {
 }
 
 /// The one function of device `d`.
-fn function_of(s: &Session, d: Uuid) -> Uuid {
+pub(crate) fn function_of(s: &Session, d: Uuid) -> Uuid {
     let q = s.query();
     let fs: Vec<Uuid> = q
         .idx()
@@ -71,13 +71,13 @@ fn tag(s: &Session, d: Uuid) -> String {
         .expect("a tag")
 }
 
-fn cp(f: Uuid, idx: u16) -> Value {
+pub(crate) fn cp(f: Uuid, idx: u16) -> Value {
     json!({"cp": {"function": f.to_string(), "idx": idx}})
 }
 
 /// Places starter part `number` drawn by the starter symbol `key` at `x` with `target` (its `part` filled in); the new
 /// device.
-fn place(s: &mut Session, number: &str, key: &str, mut target: Value, x: i64) -> Uuid {
+pub(crate) fn place(s: &mut Session, number: &str, key: &str, mut target: Value, x: i64) -> Uuid {
     let page = first_page(s);
     let part = library_part(s, number);
     let copies = s
@@ -334,42 +334,65 @@ fn a_channel_wired_through_a_terminal_is_used_and_the_terminal_names_both_ends()
 }
 
 /// Every core of a cable prints its ends in the cable's direction, the one of its overview row, whichever way its signal
-/// runs (a sensor's output beside its feed), and the cores come in the order of the terminals they land on.
+/// runs (a sensor's output beside its feed), in the cable overview and in the wire list alike; and the cores come in the
+/// order of the terminals they land on, not of their colours.
 #[test]
 fn a_cable_s_cores_run_one_way_in_the_order_of_their_terminals() {
     let s = crate::common::sample();
-    let q = s.query();
-    let out =
-        row_export(&q, &RowExport::Kind("cable_overview_diagrams".into()), None).expect("the cable list");
-    let rows = rows(&out.csv);
-    let overview =
-        |cable: &str| (rows.iter()).find(|r| get(r, "Cable") == cable && get(r, "Core").contains('×'));
-    let (mut compared, mut last) = (0, None);
-    for r in rows.iter().filter(|r| !get(r, "Core").contains('×')) {
-        let (cable, from) = (get(r, "Cable"), get(r, "From"));
-        // The clamp a core lands on; a cable from elsewhere, a spare core and a shield have none.
-        let Some((strip, clamp)) = from.split_once(':').filter(|(d, _)| d.starts_with("-X")) else {
-            continue;
-        };
-        let head = overview(cable).unwrap_or_else(|| panic!("{cable} has an overview row"));
-        assert!(
-            get(head, "From").contains(strip),
-            "{cable}: {from} is not at its From end"
-        );
-        let place = (
-            strip.to_owned(),
-            clamp.split('/').next().and_then(|n| n.parse::<u32>().ok()),
-        );
-        if let Some((before, at)) = last.replace((cable.to_owned(), place.clone()))
-            && before == cable
-            && let ((s0, Some(n0)), (s1, Some(n1))) = (at, place)
-            && s0 == s1
-        {
-            assert!(n0 < n1, "{cable}: terminal {n1} after {n0}");
-            compared += 1;
+    let cables = list(&s, "cable_overview_diagrams");
+    let wires = list(&s, "wire_list");
+    let is_core = |r: &&Vec<(String, String)>| !get(r, "Core").contains('×');
+    // The place in its strip of the terminal an end names, `None` for another end.
+    let terminal = |end: &str| {
+        let (_, clamp) = end.split_once(':').filter(|(d, _)| d.starts_with("-X"))?;
+        clamp.split('/').next()?.parse::<u32>().ok()
+    };
+    let (mut against, mut by_terminal) = (0, 0);
+    for head in cables.iter().filter(|r| !is_core(r)) {
+        let cable = get(head, "Cable");
+        let cores: Vec<_> = (cables.iter())
+            .filter(is_core)
+            .filter(|r| get(r, "Cable") == cable && !get(r, "To").is_empty())
+            .collect();
+        for core in &cores {
+            for end in ["From", "To"] {
+                let (at, of_cable) = (get(core, end), get(head, end));
+                // An external point stands in the overview by where it comes from.
+                let Some((device, _)) = at.split_once(':').filter(|(d, _)| d.starts_with('-')) else {
+                    continue;
+                };
+                assert!(
+                    of_cable.split(", ").any(|d| d == device),
+                    "{cable} {}: {end} is {at}, the cable's {of_cable}",
+                    get(core, "Core")
+                );
+                let no = format!("{cable} {}", get(core, "Core"));
+                for wire in wires.iter().filter(|w| get(w, "No.") == no) {
+                    assert!(
+                        get(wire, end).contains(device),
+                        "{no}: the wire list's {end} is {}",
+                        get(wire, end)
+                    );
+                    against += 1;
+                }
+            }
+        }
+        let ends: Vec<_> = cores.iter().map(|c| terminal(get(c, "From"))).collect();
+        if let Some(places) = ends.into_iter().collect::<Option<Vec<u32>>>() {
+            let mut sorted: Vec<&str> = cores.iter().map(|c| get(c, "Core")).collect();
+            let printed = sorted.clone();
+            sorted.sort_unstable();
+            if !get(head, "From").contains(',') {
+                assert!(places.is_sorted(), "{cable}: {places:?}");
+                by_terminal += usize::from(printed != sorted);
+            }
         }
     }
-    assert!(compared > 0, "a cable with two cores on numbered terminals");
+    assert!(against > 0, "a core in both lists");
+    assert!(
+        by_terminal > 0,
+        "a cable whose terminals stand in another order than its colours"
+    );
 }
 
 /// The rows of the list `kind`, by column.
@@ -414,11 +437,21 @@ fn a_signal_reads_by_its_channel_s_address_in_every_list() {
     let ew_schema::Endpoint::Cp(f, idx) = a else {
         panic!("a pin")
     };
+    // Define potential… offers the address as no name of the person's: its form opens empty, and with the name he gave.
+    let offered = |s: &Session| {
+        let end = ew_api::output::TableEnd::Cp {
+            function: f.as_uuid(),
+            idx,
+        };
+        s.existing_potential_at(end).map(|(name, ..)| name)
+    };
+    assert_eq!(offered(&w.s), None);
     run(
         &mut w.s,
         "potential.define",
         json!({"at": cp(f.as_uuid(), idx), "name": "START"}),
     );
+    assert_eq!(offered(&w.s).as_deref(), Some("START"));
     for kind in ["terminal_diagram", "wire_list", "potential_overview"] {
         let mut seen = potentials(&w.s, kind);
         seen.sort();

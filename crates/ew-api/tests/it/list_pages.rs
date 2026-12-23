@@ -236,6 +236,42 @@ fn a_dutch_project_prints_its_list_heads_and_title_block_labels_in_dutch() {
     assert!(!texts.iter().any(|t| t.starts_with("Description:")), "{texts:?}");
 }
 
+/// The State column of a Dutch terminal diagram holds its longest everyday word on one line, also where the block prints
+/// every column the kind has.
+#[test]
+fn a_dutch_terminal_diagram_with_every_column_keeps_its_state_on_one_line() {
+    let mut s = common::sample();
+    common::run_cmd(
+        &mut s,
+        "project.settings.set",
+        json!({ "member": "languages", "value": {"source": "nl-NL", "date": "dd_mm_yyyy", "decimal_separator": "comma"} }),
+    );
+    let columns: Vec<Value> = (Registry::builtin().by_name("terminal_diagram").expect("the kind"))
+        .columns()
+        .iter()
+        .map(|c| json!({"key": c.key, "weight": c.weight}))
+        .collect();
+    let block = block_at(&s, 903);
+    set(&mut s, &block, "columns", json!(columns));
+    fn texts(items: &[Item], out: &mut Vec<String>) {
+        for item in items {
+            match &item.kind {
+                ItemKind::Glyphs(run) => out.push(run.text.clone()),
+                ItemKind::Group(g) => texts(&g.items, out),
+                _ => {}
+            }
+        }
+    }
+    let mut seen = Vec::new();
+    texts(
+        &page_layer(&s.query(), pages_of(&s, 903)[0], Layer::Tables)
+            .list
+            .items,
+        &mut seen,
+    );
+    assert!(seen.iter().any(|t| t == "gebruikt"), "{seen:?}");
+}
+
 /// A row of the block's own is listed with the kind's rows, by the block's sorting among them, in the CSV
 /// too, and stays when the model changes: the list is made anew from the model and the block.
 #[test]

@@ -78,10 +78,9 @@ fn printed_headings(look: &ListLook) -> Vec<(String, String)> {
     out
 }
 
-/// The cells of row `i` of a form table's parameter, by column word.
-fn row_cells(rows: &[Value], i: usize) -> Map<String, Value> {
-    rows.get(i)
-        .and_then(|r| r.get("values"))
+/// The cells of a row of a form table's parameter, by column word.
+fn row_cells(row: Option<&Value>) -> Map<String, Value> {
+    row.and_then(|r| r.get("values"))
         .and_then(Value::as_object)
         .cloned()
         .unwrap_or_default()
@@ -298,7 +297,8 @@ impl Area<State> {
     /// window opens the form of the list on show (see the module documentation); its Apply writes the caption, the
     /// legend and the printed columns in one step, a field left empty clearing its member; of a legend selected on its
     /// page, its printed columns only. Refused in words: no list on show and no legend selected, a width that is not a
-    /// whole number of 1 or more, an order that is not a whole number, no column ticked.
+    /// whole number of 1 or more, an order that is not a whole number, a row whose name is no column's (with the names
+    /// of the columns), no column ticked.
     pub(crate) fn act_report_block_columns(&mut self, p: &Map<String, Value>) -> Outcome {
         let block_param = match string_param(p, "block") {
             Ok(b) => b.map(str::to_owned),
@@ -405,13 +405,27 @@ impl Area<State> {
         let Some(table) = p.get("columns").and_then(Value::as_array) else {
             return self.commit_look(COLUMNS, edits, toast);
         };
-        // Each of the kind's columns by its row of the form: printed or not, its heading, width and order. A ticked
+        // Each of the kind's columns by the row of its name: printed or not, its heading, width and order. A ticked
         // column without an order prints after the ticked row above it (the look lists a column it does not print after
         // the column before it in the kind's order).
         let mut chosen: Vec<(u32, usize, Value)> = Vec::new();
         let mut above = 0;
-        for (i, c) in look.columns.iter().enumerate() {
-            let cells = row_cells(table, i);
+        fn name(row: &Value) -> &str {
+            row.get("name").and_then(Value::as_str).unwrap_or_default()
+        }
+        let mut rows: Vec<&Value> = table.iter().collect();
+        let mut row_of = |label: &str| {
+            let n = rows.iter().position(|r| name(r) == label)?;
+            Some(rows.remove(n))
+        };
+        let of_columns: Vec<_> = look.columns.iter().map(|c| (c, row_of(&c.label))).collect();
+        if let Some(left) = rows.first() {
+            let known: Vec<&str> = look.columns.iter().map(|c| c.label.as_str()).collect();
+            let message = strings::format(key!("error-list-column"), &[name(left), &known.join(", ")]);
+            return self.form_failed(COLUMNS, message);
+        }
+        for (i, (c, row)) in of_columns.into_iter().enumerate() {
+            let cells = row_cells(row);
             let cell = |w: &str| {
                 cells
                     .get(w)
@@ -541,7 +555,7 @@ impl Area<State> {
             .unwrap_or_default();
         let mut rows: Vec<Value> = Vec::new();
         for i in 0..table.len() {
-            let cells = row_cells(&table, i);
+            let cells = row_cells(table.get(i));
             // The cells of the columns the list does not print stay as the row holds them.
             let mut out: Map<String, Value> = look
                 .added
