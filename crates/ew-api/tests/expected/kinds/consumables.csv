@@ -2,7 +2,7 @@ row,Part number,Description,For,Quantity,Unit,Manufacturer,Order number,Counted 
 heading,Wire,,,,,,,
 data,EW-GEN-WIRE-0.75-BK,"Single-core wire 0.75 mm², fine-stranded, black",2 wires,2.6,m,Generic,,"2 wires, lengths summed"
 data,EW-GEN-WIRE-0.75-DBU,"Single-core wire 0.75 mm², fine-stranded, dark blue",11 wires,4.815,m,Generic,,"11 wires, lengths summed"
-data,,0.75 mm² WH,12 wires,7.11,m,,,"12 wires, lengths summed"
+data,EW-GEN-WIRE-0.75-WH,"Single-core wire 0.75 mm², fine-stranded, white",12 wires,7.11,m,Generic,,"12 wires, lengths summed"
 data,EW-GEN-WIRE-2.5-BK,"Single-core wire 2.5 mm², fine-stranded, black",14 wires,5.775,m,Generic,,"14 wires, lengths summed"
 data,EW-GEN-WIRE-2.5-BU,"Single-core wire 2.5 mm², fine-stranded, blue",2 wires,0.77,m,Generic,,"2 wires, lengths summed"
 data,EW-GEN-WIRE-2.5-DBU,"Single-core wire 2.5 mm², fine-stranded, dark blue",7 wires,5.485,m,Generic,,"7 wires, lengths summed"

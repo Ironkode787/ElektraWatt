@@ -102,7 +102,8 @@ const VERSION: &str = "0.1.0";
 /// coil check reads), not also as technical data, and the stand-alone ones' coil pins carry the clamp of the plug they
 /// take (doc 07 §5.14.2); the 5/3 valve for a valve terminal EW-GEN-VLV-53 has the 5/2's size on its rail (a 5/3 put in
 /// a 5/2's place overlapped its neighbours in the layout).
-const LIBRARY_VERSION: &str = "0.30.0";
+/// 0.31.0 since the white 0.75 mm² wire EW-GEN-WIRE-0.75-WH was added: the 0 V side of the colour profile "DBU/WH 24 V".
+const LIBRARY_VERSION: &str = "0.31.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a

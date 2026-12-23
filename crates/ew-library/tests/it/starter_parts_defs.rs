@@ -2080,6 +2080,15 @@ pub(crate) fn defs() -> Vec<Def> {
             "DBU",
         ),
         wire(
+            "EW-GEN-WIRE-0.75-WH",
+            [
+                "Single-core wire 0.75 mm², fine-stranded, white",
+                "Montagedraad 0,75 mm², fijndradig, wit",
+            ],
+            "0.75",
+            "WH",
+        ),
+        wire(
             "EW-GEN-WIRE-1.5-BK",
             [
                 "Single-core wire 1.5 mm², fine-stranded, black",

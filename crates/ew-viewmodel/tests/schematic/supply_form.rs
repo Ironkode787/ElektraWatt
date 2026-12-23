@@ -9,6 +9,7 @@ use crate::common;
 
 use common::{Tmp, at, canvas, cursor, done, form, grid_point, refused, select_ids, tables};
 use ew_api::output::{TableConnection, TableRep};
+use ew_viewmodel::properties::{Provenance, RowValue, find_row};
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use ew_viewmodel::tools::{Anchor, OverlayItem};
 use serde_json::{Value, json};
@@ -20,6 +21,18 @@ fn project(tmp: &Tmp) -> ShellModel {
 /// Draws a strip of one terminal per name of `names`, the first at grid index `at`, the next `step` on, each turned
 /// `turns` quarters.
 fn strip(s: &mut ShellModel, names: &[&str], at: (i64, i64), step: (i64, i64), turns: usize) {
+    strip_tagged(s, "-?X?", names, at, step, turns);
+}
+
+/// [`strip`] in a project whose new strip bears the tag `new` until its first terminal stands.
+fn strip_tagged(
+    s: &mut ShellModel,
+    new: &str,
+    names: &[&str],
+    at: (i64, i64),
+    step: (i64, i64),
+    turns: usize,
+) {
     done(s, "strip.new", json!({"letter": "X"}));
     let tag = |s: &ShellModel| {
         let all = tables(s);
@@ -29,7 +42,7 @@ fn strip(s: &mut ShellModel, names: &[&str], at: (i64, i64), step: (i64, i64), t
         });
         tag.unwrap_or_default()
     };
-    let mut strip = "-?X?".to_owned();
+    let mut strip = new.to_owned();
     for (i, name) in names.iter().enumerate() {
         let p = grid_point(s, (at.0 + step.0 * i as i64, at.1 + step.1 * i as i64));
         cursor(s, p);
@@ -437,5 +450,67 @@ fn the_notice_stands_until_a_supply_reaches_the_breaker() {
     assert!(s.supply_notice().is_some());
     done(&mut s, "supply.hide_notice", json!({}));
     assert_eq!(s.supply_notice(), None, "closed for this project");
+    s.shutdown();
+}
+
+/// What the row `path` of the one wire at the pin `pin` shows, and whether it was set by hand.
+fn wire_row(s: &mut ShellModel, pin: &str, path: &str) -> (String, bool) {
+    let wires: Vec<String> = (tables(s).cps.iter())
+        .filter(|c| c.label == pin)
+        .flat_map(|c| c.connections.iter().map(ToString::to_string))
+        .collect();
+    assert_eq!(wires.len(), 1, "one wire at {pin}");
+    select_ids(s, &wires);
+    let (_, row) = find_row(s.property_grid().sheet().expect("the wire"), path).expect("its row");
+    let RowValue::One { text, .. } = &row.value else {
+        panic!("{:?}", row.value);
+    };
+    let by_hand = matches!(row.provenance, Provenance::Overridden { .. });
+    (text.clone(), by_hand)
+}
+
+/// A supply that becomes known gives its wires the colour profile's colours, and leaves a wire's colour and size that a
+/// person set by hand as they were set.
+#[test]
+fn a_colour_and_a_size_set_by_hand_stay_when_the_supply_becomes_known() {
+    const COLOUR: &str = "connection/derived.colour";
+    const SIZE: &str = "connection/derived.csa";
+    let tmp = Tmp::new("supply-by-hand");
+    // The sample's own colour profile says a 24 V DC return is white.
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    done(&mut s, "page.new", json!({"folio": "190", "type": "multi_line", "section": "1"}));
+    done(&mut s, "page.goto", json!({"folio": "190"}));
+    strip_tagged(&mut s, "-X??", &["L+", "M"], (20, 20), (4, 0), 0);
+    let supply = terminals(&s);
+    strip_tagged(&mut s, "-X??", &["1"], (24, 34), (4, 0), 0);
+    strip_tagged(&mut s, "-X??", &["1"], (24, 48), (4, 0), 0);
+    let pins: Vec<String> = {
+        let t = tables(&s);
+        let mut at: Vec<_> = (t.cps.iter())
+            .filter(|c| c.at.0 == grid_point(&s, (24, 0)).0)
+            .map(|c| (c.at.1, c.label.clone()))
+            .collect();
+        at.sort();
+        at.into_iter().map(|(_, label)| label).collect()
+    };
+    let [_, out, a, b, c, _] = pins.as_slice() else {
+        panic!("three terminals, one under the other: {pins:?}");
+    };
+    wire(&mut s, &[out, a]);
+    wire(&mut s, &[b, c]);
+    let before = wire_row(&mut s, a, COLOUR);
+    assert_eq!(wire_row(&mut s, c, COLOUR), before, "both by the same rule");
+    for (row, value) in [(COLOUR, "RD"), (SIZE, "1.5")] {
+        done(&mut s, "props.set", json!({"row": row, "value": value}));
+    }
+    let set = [wire_row(&mut s, c, COLOUR), wire_row(&mut s, c, SIZE)];
+    assert!(set.iter().all(|(_, by_hand)| *by_hand), "{set:?}");
+
+    select(&mut s, &supply);
+    done(&mut s, "ip.supply_in", json!({"system": "supply_dc"}));
+    assert_eq!(s.submit_form(), Outcome::Done);
+    let now = wire_row(&mut s, a, COLOUR);
+    assert!(now.0.starts_with("WH") && now != before, "{before:?} became {now:?}");
+    assert_eq!([wire_row(&mut s, c, COLOUR), wire_row(&mut s, c, SIZE)], set);
     s.shutdown();
 }

@@ -238,7 +238,8 @@ the potential in Properties (§14.4); the form, the marks and the notice (§14.2
    1920 × 1080 and 2560 × 1440.
 
 Expected outputs that hold a 0 V wire fed by a power supply can change from the default blue to the colour profile's row for
-0V; each is looked at before it is accepted.
+0V; each is looked at before it is accepted, and no wire may lose its part by it: the generic stock has the 0.75 mm² wire in
+the colours of both sides, dark blue and white. A colour or a cross-section set by hand stays.
 
 ### 14.11 What it answers
 
