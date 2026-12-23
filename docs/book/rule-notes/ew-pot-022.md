@@ -4,7 +4,8 @@ A wire whose cross-section was set by hand below the size the rating of its prot
 protects the wire's potential (for a PE wire, the highest rating at its two ends), its rated current, and the current
 table's least cross-section that carries it, the size the program proposes for a wire set by nothing. A size below the
 table's first row (0.5 mm²) is reported where the rating is above what that row carries. A cable core takes its
-cable's size and a bond wire no rating, so neither is checked. One finding per wire, online and at release.
+cable's size, which [EW-POT-024](ew-pot-024.md) checks, and a bond wire no rating, so neither is checked here. One
+finding per wire, online and at release.
 
 ## Why
 

@@ -1329,6 +1329,10 @@ rule-ew-pot-023 = No supply reaches { $devices }{ $more ->
     .title = No supply
     .hint = Say what comes in: right-click the terminals that feed the device and choose Supply comes in here…, or place the supply with Draw ▸ Supply….
 
+rule-ew-pot-024 = Cable { $cable } has cores of { DECIMAL($size) }, below the { DECIMAL($needed) } that the { DECIMAL($current) } A rating of { $device } needs by the current table (IEC 60204-1 Table 6, method B2). Choose a cable with larger cores, or protect it by a device of a lower rating.
+    .title = Cable cores below their protection
+    .hint = Choose a cable with larger cores in Cable…, or put a device of a lower rating before it.
+
 ## EW-RDS (EW-IEC81346): reference designations
 
 rule-ew-rds-001 = { $device } does not parse as an IEC 81346 designation: { $reason ->

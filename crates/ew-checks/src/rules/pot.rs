@@ -2195,7 +2195,8 @@ pub const CSA_BELOW_PROTECTION: RuleMeta = RuleMeta {
 /// EW-POT-022: a wire whose cross-section set by hand (level 7, in any unit, by its area) is below what the rating of its protecting
 /// device needs by the current table (doc 08 §4.2, §8.1): the size the derivation proposes for that rating
 /// (`wire_rating`, `csa_short_of`; a size below the table's first row falls short of a rating above that row's
-/// current). A core takes its cable's size and a bond wire no rating, so neither is checked. One finding per wire,
+/// current). A core takes its cable's size (EW-POT-024 checks that) and a bond wire no rating, so neither is checked
+/// here. One finding per wire,
 /// target the connection that carries the override, with the fix "Take the proposed size": the override goes where
 /// the wire's size without it carries the rating, else it is set to the proposed size.
 #[derive(Clone, Copy, Debug)]

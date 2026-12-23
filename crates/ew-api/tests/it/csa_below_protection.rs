@@ -108,3 +108,75 @@ fn a_size_set_by_hand_below_its_breakers_rating_is_pot022_and_its_fix_takes_the_
     common::run_cmd(&mut s, &fix.command, fix.params.clone());
     assert!(findings_on(&s, wire).is_empty(), "after the fix");
 }
+
+/// The size of a cable's cores comes from the cable a person chose, so the check judges it: a cable behind a 16 A breaker
+/// whose cores are too thin is one finding, whatever the number of its cores and their wires, with the way to choose
+/// another cable; cores that carry the rating, and a cable's own size where nothing rated stands before it, are none.
+#[test]
+fn a_cable_with_cores_below_its_breakers_rating_is_one_finding() {
+    let mut s = common::sample();
+    let found = |s: &ew_api::Session| -> Vec<ew_api::checks::Finding> {
+        s.check(&checks::DRAFTING, CheckMode::Online)
+            .findings
+            .into_iter()
+            .filter(|f| f.is_open() && f.rule == "EW-POT-024")
+            .collect()
+    };
+    assert_eq!(found(&s).len(), 0, "the sample's cables carry their ratings");
+    // The cable whose cores the most of its wires stand behind a breaker of 16 A with: its cores one by one thinner.
+    let cores: Vec<(ew_ids::Uuid, ew_ids::Uuid)> = {
+        let q = s.query();
+        let behind: Vec<Id<Connection>> = q
+            .connections()
+            .iter()
+            .filter(|(_, c)| matches!(c.kind, ew_schema::ConnectionKind::Core(_)))
+            .map(|(id, _)| id)
+            .collect();
+        let mut out = Vec::new();
+        for id in behind {
+            let c = q.connections().get(id).expect("listed");
+            let ew_schema::ConnectionKind::Core(core) = c.kind else { continue };
+            let Some(p) = [&c.a, &c.b]
+                .into_iter()
+                .find_map(ew_model::EndpointKey::of)
+                .and_then(|e| ew_derive::potential_id_at(&q, e))
+            else {
+                continue;
+            };
+            let wires = q.get::<ew_derive::PhysicalWiresOf>(p);
+            let rated = (wires.wires.iter().find(|w| w.constituents.contains(&id)))
+                .and_then(|w| ew_derive::wire_rating(&q, p, w))
+                .is_some_and(|(_, a)| a >= ew_units::Dec3(10_000));
+            if rated && let Some(k) = q.conductors().get(core) {
+                out.push((k.cable.as_uuid(), core.as_uuid()));
+            }
+        }
+        out
+    };
+    let cable = cores.first().expect("a cable behind a breaker").0;
+    let of_it: Vec<String> = cores
+        .iter()
+        .filter(|(c, _)| *c == cable)
+        .map(|(_, k)| k.to_string())
+        .collect();
+    assert!(of_it.len() > 1, "several of its cores stand behind it");
+    let set = |s: &mut ew_api::Session, size: &str| {
+        common::run_cmd(
+            s,
+            "fields.set",
+            json!({"kind": "conductor", "targets": of_it, "path": "csa", "value": size}),
+        );
+    };
+    set(&mut s, "0.34");
+    let short = found(&s);
+    assert_eq!(short.len(), 1, "one finding for the cable: {short:?}");
+    let f = &short[0];
+    assert!(f.targets.iter().any(|t| t.id.as_uuid() == cable), "on the cable");
+    assert!(f.message().contains("has cores of 0.34 mm²"), "{}", f.message());
+    assert_eq!(
+        f.fix.as_ref().map(|x| x.command.as_str()),
+        Some("cable.from_wires")
+    );
+    set(&mut s, "6");
+    assert_eq!(found(&s).len(), 0, "6 mm² carries it");
+}

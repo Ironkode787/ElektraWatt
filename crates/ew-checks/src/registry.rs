@@ -153,6 +153,7 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::pot::LoadNotReturned,
     &shipped::pot::CsaBelowProtection,
     &shipped::pot::NoSupply,
+    &shipped::cable::CoresBelowProtection,
     &shipped::process::ProcessTag,
     &shipped::plc_exchange::OpenInstrumentTag,
     &shipped::rds::DesignationDoesNotParse,

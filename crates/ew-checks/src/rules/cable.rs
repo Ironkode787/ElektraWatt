@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! EW-CORE cable rules of the 03x block (doc 15 §4.2; content in doc 08 §8.1): EW-CORE-031,
-//! -032, -034, -036, -037 and -038. EW-CORE-033 is in [`core`](super::core).
+//! -032, -034, -036, -037 and -038, EW-CORE-033 being in [`core`](super::core); and EW-POT-024, a cable's cores against
+//! their protection.
 //!
 //! # Determinism
 //!
@@ -13,15 +14,17 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
     CpRef, DeviceTag, DrawnPageOrder, EndKind, FunctionCps, IpInfoOf, Member, PageRef, PhysicalWire,
-    PhysicalWiresOf, PotentialPartition, Q, SettingsMember, WireNumbers, company_codes, csa_with_unit,
+    PhysicalWiresOf, PotentialPartition, Q, SettingsMember, WireNumbers, company_codes, csa_short_of,
+    csa_with_unit, potential_id_at, wire_rating,
 };
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
 use ew_model::EndpointKey;
 use ew_schema::{
-    CableCore, ColourCode, Conductor, Connection, ConnectionKind, Device, ExternalRef, Function,
+    CableCore, ColourCode, Conductor, Connection, ConnectionKind, Csa, Device, ExternalRef, Function,
     FunctionKind, Kind, LibCopy, Page, Part, PotentialType, StructureNode,
 };
+use ew_units::Dec3;
 
 use crate::engine::touched_ids;
 use crate::finding::{Finding, QuickFix, Severity, Target};
@@ -955,6 +958,95 @@ impl Rule for PreAssembledByTheMetre {
         .arg("part", part.item.part_number.as_str())
         .arg("by", if ticked { "tick" } else { "length" })
         .keyed_on(&[Target::new(Kind::Device, cable)]);
+        vec![match open_cable(q, cable) {
+            Some(fix) => finding.with_fix(fix),
+            None => finding,
+        }]
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-POT-024
+
+/// EW-POT-024 "Cable cores below their protection" (doc 15 §4.3): safety, o r, warning, cable.
+pub const CORES_BELOW_PROTECTION: RuleMeta = RuleMeta {
+    id: "EW-POT-024",
+    message: key!("rule-ew-pot-024"),
+    code: "005024",
+    kind: RuleKind::Safety,
+    modes: Modes::letters("or"),
+    severity: Severity::Warning,
+    release_severity: None,
+    scope: ScopeKind::Cable,
+    supersedes: &[],
+    release: Release::V1_0,
+};
+
+/// EW-POT-024: a cable with a core whose cross-section is below what the rating of the device that protects its wire
+/// needs by the current table, read as EW-POT-022 reads a wire's size set by hand (`wire_rating`, `csa_short_of`): a
+/// core takes its size from the cable a person chose, not from the rating, so nothing else says it is too small. One
+/// finding per cable, on the core that falls furthest short (the first in printed order of equal ones), whatever the
+/// number of its cores and their potentials. A core without a wire, without a cross-section or without a rated device
+/// before it is not judged, nor is the shield. Its fix opens the Cable form on the cable's cores.
+#[derive(Clone, Copy, Debug)]
+pub struct CoresBelowProtection;
+
+impl Rule for CoresBelowProtection {
+    fn meta(&self) -> &'static RuleMeta {
+        &CORES_BELOW_PROTECTION
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Cable(cable) = *scope else {
+            return Vec::new();
+        };
+        let sized: Vec<(Id<Conductor>, Csa, Dec3)> = (conductors_of(q, cable).into_iter())
+            .filter(|(_, c)| !c.shield)
+            .filter_map(|(id, c)| {
+                let area = c.csa.as_ref()?.area_mm2()?;
+                Some((id, c.csa?, area))
+            })
+            .collect();
+        let mut worst: Option<(Csa, Csa, Dec3, Id<Device>)> = None;
+        for (core, csa, area) in sized {
+            for w in wires_of_core(q, core).into_keys() {
+                let potential = (q.connections().get(w))
+                    .and_then(|c| [&c.a, &c.b].into_iter().find_map(EndpointKey::of))
+                    .and_then(|e| potential_id_at(q, e));
+                let Some(p) = potential else { continue };
+                let wires = q.get::<PhysicalWiresOf>(p);
+                let Some(wire) = wires.wires.iter().find(|x| x.id == w) else {
+                    continue;
+                };
+                let Some((device, current)) = wire_rating(q, p, wire) else {
+                    continue;
+                };
+                let Some(needed) = csa_short_of(area, current) else {
+                    continue;
+                };
+                if worst
+                    .as_ref()
+                    .is_none_or(|(_, n, ..)| needed.area_mm2() > n.area_mm2())
+                {
+                    worst = Some((csa.clone(), needed, current, device));
+                }
+            }
+        }
+        let Some((size, needed, current, device)) = worst else {
+            return Vec::new();
+        };
+        let tag = device_tag(q, cable);
+        let finding = Finding::new(
+            &CORES_BELOW_PROTECTION,
+            [Target::new(Kind::Device, cable)],
+            "csa",
+            tag.clone(),
+        )
+        .arg("cable", tag)
+        .arg("size", csa_with_unit(&size).unwrap_or_default())
+        .arg("needed", csa_with_unit(&needed).unwrap_or_default())
+        .arg("current", current.to_string())
+        .arg("device", device_tag(q, device));
         vec![match open_cable(q, cable) {
             Some(fix) => finding.with_fix(fix),
             None => finding,
