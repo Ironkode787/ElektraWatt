@@ -23,10 +23,11 @@ work itself, which is the default for anything small or anything that needs judg
    ignores (as `.claude/worktrees/` is). A work item is not split across agents. Before its final check the lane brings its branch onto the working branch's tip and resolves what meets
    there itself: it knows its change, the main session does not, and the check then runs on the tree as it will be
    merged.
-3. **Check.** The agent runs `cargo xtask check -p <its crates>` and reports the summary; its final check always
-   names the two programs as well (`-p elektrawatt -p ew`), which replay the guide's tutorials and compare the
-   lists and exports with their expected files. Its result is a claim: read the diff, and run the check again on
-   the merged tip, the lane's crates and both programs.
+3. **Check.** While it works the agent runs `cargo xtask check -p <its crates>`. Its last run is the whole
+   workspace, unfiltered (`cargo xtask check`), on the build machine and on its exact tip after the rebase, and
+   that run is the gate (owner, 2026-12-23): `check` writes down the tree it passed on. After the merge the main
+   session runs the same command there: on the same tree it says that the tree passed already and runs nothing; on
+   another tree it runs. What the agent says of its change is still a claim: read the diff.
 4. **Review.** A change to the file format, to saving and loading, to a core crate or to what a release ships gets
    one independent `reviewer`. The reviewer fixes its own minor findings; a major goes back to the author. A fix
    is not reviewed again. A package that fails its review with a major for the third time goes to a fresh
@@ -67,12 +68,12 @@ Opus or Haiku builder keeps the effort its package asks for.
 
 ## Machine
 
-- At most five agents at once (owner, 2026-12-23). They build and test on the build machine, where every test run
-  shares one pool of 48 test slots: a lone run gets them all, several share them test by test, and the first and last
-  line of a run say what it got. No run sets a thread count of its own.
+- At most five agents at once (owner, 2026-12-23). They build and test on the build machine. Where the first line of
+  a test run there names the test pool, all runs share its 48 slots test by test, a lone run gets them all, and no run
+  sets a thread count of its own. Where it names none, a run sets `NEXTEST_TEST_THREADS=12`.
 - On the PC at most three builds at once (8 jobs each); a lone build may use 16.
-- A lane whose tool call hangs sends no notice. While lanes run, the main session keeps a background watch over
-  their transcripts that ends when one has not been written for forty minutes.
+- A lane whose tool call hangs sends no notice. When a lane returns, the main session looks at the usage and at when
+  the lanes still out last wrote. No watch runs in the background and no timer is set (owner, 2026-12-22).
 - Keep 150 GB free. Delete a worktree's `target` when its work is merged.
 - **The language server.** A session started in the main checkout runs one rust-analyzer for the checkout and the
   three slots (a plugin outside the repository sets it: the four projects linked, no cargo check, no build scripts,
