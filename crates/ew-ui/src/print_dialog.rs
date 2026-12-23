@@ -259,10 +259,9 @@ fn sections(ui: &mut Ui, d: &PageChoice, action: &'static str, events: &mut Vec<
     let mut list = |ui: &mut Ui| {
         for s in &d.sections {
             let mut ticked = s.ticked;
-            let mut check = ui.add_enabled(enabled, egui::Checkbox::new(&mut ticked, s.label()));
-            if let Some(why) = reason {
-                check = check.disabled_tip(strings::text(why));
-            }
+            let check = ui
+                .add_enabled(enabled, egui::Checkbox::new(&mut ticked, s.label()))
+                .disabled_tip(reason.map(strings::text));
             if check.changed() {
                 let numbers: Vec<String> = d
                     .sections
@@ -299,10 +298,7 @@ fn pages_field(ui: &mut Ui, d: &PageChoice, action: &'static str, events: &mut V
                 .desired_width(ui.available_width())
                 .min_size(Vec2::new(0.0, t.size_control)),
         );
-        let edit = match d.pages_reason() {
-            Some(why) => edit.disabled_tip(strings::text(why)),
-            None => edit,
-        };
+        let edit = edit.disabled_tip(d.pages_reason().map(strings::text));
         let name = strings::text(key!("print-range-pages")).to_owned();
         edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, enabled, &name));
         if text != d.pages {

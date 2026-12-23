@@ -65,7 +65,7 @@ pub(crate) fn body(ui: &mut Ui, d: &LabelsDialog, events: &mut Vec<Event>) {
                     // Without a release its place says why it cannot be chosen.
                     if let Some(note) = d.since_note.as_ref().and_then(ew_viewmodel::strings::Kept::words) {
                         ui.add_enabled(false, egui::Button::selectable(false, note.as_str()))
-                            .disabled_tip(note.as_str());
+                            .disabled_tip(Some(note.as_str()));
                     }
                 },
             );

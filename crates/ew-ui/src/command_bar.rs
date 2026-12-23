@@ -734,10 +734,7 @@ fn tab_button(
     } else {
         (theme::font(&t.type_body), t.text_disabled)
     };
-    let response = match reason {
-        Some(why) => response.disabled_tip(why),
-        None => response,
-    };
+    let response = response.disabled_tip(reason);
     let galley = ui
         .painter()
         .layout_no_wrap(label.to_owned(), font, colour.color32());

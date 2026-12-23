@@ -241,10 +241,7 @@ fn quiet_row(ui: &mut Ui, icon: IconId, text: &str, refusal: Option<&str>, chevr
         theme::font(&t.type_body),
         if enabled { t.text_primary } else { t.text_disabled },
     );
-    match refusal {
-        Some(why) => response.disabled_tip(why),
-        None => response,
-    }
+    response.disabled_tip(refusal)
 }
 
 /// A group of the side column: its `type.label` heading over its rows.

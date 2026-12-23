@@ -198,11 +198,9 @@ fn style_row(
             height_field(ui, t, row, mark, events);
             bold_toggle(ui, row, events);
         });
-        if !writable {
-            controls
-                .response
-                .disabled_tip(strings::text(key!("reason-read-only")));
-        }
+        controls
+            .response
+            .disabled_tip((!writable).then(|| strings::text(key!("reason-read-only"))));
         // The sample in proportion to its size on paper, capped for the largest styles.
         let em_mm = row.em.0 as f32 / 1_000_000.0;
         let size = (em_mm * PX_PER_MM).clamp(4.0, MAX_SAMPLE);
@@ -250,7 +248,7 @@ fn style_row(
 /// A row's Bold toggle: a face without a bold cut greys it and says why.
 fn bold_toggle(ui: &mut Ui, row: &TextStyleRow, events: &mut Vec<Event>) {
     let bold_reason = row.bold_reason();
-    let mut bold = ui
+    let bold = ui
         .add_enabled(
             bold_reason.is_none(),
             egui::Button::selectable(
@@ -258,10 +256,8 @@ fn bold_toggle(ui: &mut Ui, row: &TextStyleRow, events: &mut Vec<Event>) {
                 RichText::new(strings::text(key!("text-styles-bold-letter"))).strong(),
             ),
         )
-        .tip(strings::text(key!("text-styles-bold")));
-    if let Some(why) = bold_reason {
-        bold = bold.disabled_tip(strings::text(why));
-    }
+        .tip(strings::text(key!("text-styles-bold")))
+        .disabled_tip(bold_reason.map(strings::text));
     if bold.clicked() {
         events.push(Event::Action(
             "text_styles.set",

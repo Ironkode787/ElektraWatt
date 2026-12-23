@@ -267,7 +267,7 @@ fn item_in(ui: &mut Ui, item: &ActionItem, icons: bool, events: &mut Vec<Event>)
     let mut response = response.inner;
     if let Some(reason) = &item.reason {
         // Beside the entry, so that the reason never covers the next entry.
-        response = response.disabled_tip_beside(reason.as_str());
+        response = response.disabled_tip_beside(Some(reason.as_str()));
     } else if item.topic.is_some() {
         response = response.tip(strings::text(key!("tooltip-learn-more")));
     }

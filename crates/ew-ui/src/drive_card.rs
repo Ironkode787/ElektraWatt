@@ -282,7 +282,7 @@ fn position_list(ui: &mut Ui, d: &DriveCard, name: egui::Id, events: &mut Vec<Ev
                     let r = ui
                         .add_enabled_ui(false, |ui| components::choice_row(ui, false, words))
                         .inner;
-                    r.disabled_tip_beside(strings::render(reason));
+                    r.disabled_tip_beside(Some(strings::render(reason)));
                 }
                 _ => {
                     if components::choice_row(ui, on, words).clicked() && !on {
@@ -581,10 +581,7 @@ fn tile(ui: &mut Ui, t: &Tokens, speed: SpeedParam, word: &str, chosen: bool, bl
         theme::font(&t.type_small),
         c(text_colour),
     );
-    if let Some(reason) = blocked {
-        response.clone().disabled_tip(reason);
-    }
-    response.clicked() && !chosen
+    response.disabled_tip(blocked).clicked() && !chosen
 }
 
 /// Speed's picture in `frame`: a cylinder lying above, a valve below and its two working lines between them, plain

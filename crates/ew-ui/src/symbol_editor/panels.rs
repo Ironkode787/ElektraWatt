@@ -377,9 +377,7 @@ fn sheet_row(
         };
         let edited = ui.add_enabled_ui(r.locked.is_none(), editor);
         // A locked row says why where the pointer reads its value.
-        if let Some(why) = &r.locked {
-            drop(edited.response.disabled_tip(why.clone()));
-        }
+        drop(edited.response.disabled_tip(r.locked.clone()));
     });
     out
 }

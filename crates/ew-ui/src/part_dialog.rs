@@ -747,7 +747,7 @@ fn added_rows(
         // Greyed where every device keeps it: the reason is what holds it there, as the lines under it say.
         let r = ui
             .add_enabled(a.can, egui::Checkbox::new(&mut off, label))
-            .disabled_tip(a.held.join(" "));
+            .disabled_tip((!a.can).then(|| a.held.join(" ")));
         r.widget_info(|| {
             egui::WidgetInfo::selected(
                 egui::Role::CheckBox,

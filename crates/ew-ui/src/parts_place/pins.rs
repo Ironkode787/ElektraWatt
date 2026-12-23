@@ -35,7 +35,7 @@ pub(super) fn levels_section(
                     editable,
                     egui::Button::selectable(d.levels.len() == n, n.to_string()),
                 )
-                .disabled_tip(strings::text(key!("reason-part-not-yours")));
+                .disabled_tip((!editable).then(|| strings::text(key!("reason-part-not-yours"))));
             let name = strings::format(key!("parts-levels-n"), &[&n.to_string()]);
             r.widget_info(|| {
                 egui::WidgetInfo::selected(egui::Role::Button, editable, d.levels.len() == n, &name)

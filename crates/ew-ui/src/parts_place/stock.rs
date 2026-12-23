@@ -180,9 +180,7 @@ fn add_picker(
         let r = components::choice(ui, combo, |ui| offers(ui, shell, kind, &mut picked));
         r.response
             .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &name));
-        if let Some(why) = refusal {
-            let _ = r.response.disabled_tip(why);
-        }
+        let _ = r.response.disabled_tip(refusal);
     });
     if let Some(part) = picked {
         events.push(Event::Action("parts.stock", json!({ "op": "add", "part": part })));

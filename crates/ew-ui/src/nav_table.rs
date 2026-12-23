@@ -492,11 +492,9 @@ pub(crate) fn chooser(ui: &mut Ui, nav: &Navigator, events: &mut Vec<Event>) {
             ui.horizontal(|ui| {
                 let mut on = shown.contains(&i);
                 let reason = ew_viewmodel::navigators::table::hide_reason(c);
-                let mut check =
-                    ui.add_enabled(reason.is_none(), egui::Checkbox::new(&mut on, c.label.as_str()));
-                if let Some(why) = &reason {
-                    check = check.disabled_tip(why);
-                }
+                let check = ui
+                    .add_enabled(reason.is_none(), egui::Checkbox::new(&mut on, c.label.as_str()))
+                    .disabled_tip(reason);
                 if check.changed() {
                     let member = if on { "show" } else { "hide" };
                     events.push(Event::Action(

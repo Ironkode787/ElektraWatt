@@ -918,9 +918,7 @@ fn lock_line(open: &OpenSheet) -> Option<&'static str> {
 /// person's.
 fn form<R>(ui: &mut Ui, open: &OpenSheet, body: impl FnOnce(&mut Ui) -> R) -> R {
     let greyed = ui.add_enabled_ui(open.editable(), body);
-    if let Some(why) = lock_line(open) {
-        greyed.response.disabled_tip(why);
-    }
+    greyed.response.disabled_tip(lock_line(open));
     greyed.inner
 }
 
@@ -1187,7 +1185,7 @@ fn part_menu(
     match &menu.unused {
         Some(why) => {
             ui.add_enabled(false, egui::Button::new(label))
-                .disabled_tip(why.as_str());
+                .disabled_tip(Some(why.as_str()));
             ui.add(egui::Label::new(components::small_secondary(&theme::current(ui.ctx()), why)).wrap());
         }
         None => {
@@ -2145,7 +2143,7 @@ fn row_cell<'a>(
                 r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, editable, on, &label));
                 // The tick says what its word says; one that is locked says why.
                 match help {
-                    _ if !editable => r = r.disabled_tip(strings::text(key!("reason-part-not-yours"))),
+                    _ if !editable => r = r.disabled_tip(Some(strings::text(key!("reason-part-not-yours")))),
                     Some(help) => r = r.tip(help),
                     None => {}
                 }

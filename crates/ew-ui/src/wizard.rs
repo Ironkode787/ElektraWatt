@@ -310,13 +310,12 @@ fn review(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<Eve
     ui.add_space(t.space_4);
     let mut on = wizard.use_for_new();
     let reason = wizard.use_for_new_reason();
-    let mut check = ui.add_enabled(
-        reason.is_none(),
-        egui::Checkbox::new(&mut on, strings::text(key!("wizard-use-for-new"))),
-    );
-    if let Some(why) = reason {
-        check = check.disabled_tip(strings::text(why));
-    }
+    let check = ui
+        .add_enabled(
+            reason.is_none(),
+            egui::Checkbox::new(&mut on, strings::text(key!("wizard-use-for-new"))),
+        )
+        .disabled_tip(reason.map(strings::text));
     if check.changed() {
         set(events, USE_FOR_NEW_FIELD, if on { "true" } else { "false" });
     }

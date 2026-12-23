@@ -112,3 +112,52 @@ fn the_start_pages_bar_is_its_tab_row_and_project_shows_its_commands_as_a_popove
     );
     h.state_mut().shell_mut().shutdown();
 }
+
+/// What shows while the pointer rests on the tab `label`: the window's texts of that time.
+fn resting_on(h: &mut egui_kittest::Harness<'_, ew_ui::app::App>, label: &str) -> Vec<String> {
+    let tab = h
+        .get_all_by_role(egui::accesskit::Role::Tab)
+        .find(|n| n.accesskit_node().label().as_deref() == Some(label))
+        .unwrap_or_else(|| panic!("the {label} tab"))
+        .rect();
+    h.hover_at(tab.center());
+    let start = h.ctx.input(|i| i.time);
+    let mut texts = Vec::new();
+    for i in 0..40 {
+        h.input_mut().time = Some(start + f64::from(i) * 0.05);
+        h.step();
+        let labels = h.get_all_by_role(egui::accesskit::Role::Label);
+        texts.extend(labels.filter_map(|n| n.accesskit_node().value()));
+    }
+    texts
+}
+
+/// Doc 16a §5.2: a greyed tab says why as its tooltip, in both languages, though it takes a click; a tab that works
+/// gives no reason. So do Parts' tabs, whose Drawing is greyed while no drawing is in hand.
+#[test]
+fn a_greyed_tab_says_why_under_the_pointer_and_a_working_one_does_not() {
+    use ew_viewmodel::{key, strings};
+    for locale in ["en-GB", "nl-NL"] {
+        assert!(strings::set_locale(locale), "{locale}");
+        let tmp = Tmp::new();
+        let mut h = harness(&tmp, Scripted::default(), None);
+        settle(&mut h);
+        let why = strings::text(key!("reason-tab-needs-project"));
+        for tab in Tab::ALL {
+            let texts = resting_on(&mut h, strings::text(tab.label_key()));
+            assert_eq!(
+                texts.iter().any(|t| t == why),
+                tab.needs_project(),
+                "{locale} {tab:?}: {texts:?}"
+            );
+        }
+        dispatch(&mut h, "parts.open", json!({}));
+        settle(&mut h);
+        let why = strings::text(key!("reason-no-drawing-in-hand"));
+        for (tab, greyed) in [(key!("parts-tab-part"), false), (key!("parts-tab-drawing"), true)] {
+            let texts = resting_on(&mut h, strings::text(tab));
+            assert_eq!(texts.iter().any(|t| t == why), greyed, "{locale}: {texts:?}");
+        }
+        h.state_mut().shell_mut().shutdown();
+    }
+}

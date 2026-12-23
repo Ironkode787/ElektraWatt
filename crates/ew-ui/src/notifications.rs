@@ -75,11 +75,7 @@ fn one_link(
     let link = egui::Button::new(RichText::new(n.label(action)).font(font).color(colour.color32()))
         .frame(false)
         .min_size(Vec2::ZERO);
-    let response = ui.add_enabled(valid, link);
-    let response = match why {
-        Some(why) => response.disabled_tip(strings::text(why)),
-        None => response,
-    };
+    let response = ui.add_enabled(valid, link).disabled_tip(why.map(strings::text));
     if response.clicked() {
         events.push(Event::Action(
             "notifications.run",

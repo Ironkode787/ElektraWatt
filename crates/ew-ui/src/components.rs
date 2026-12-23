@@ -138,11 +138,12 @@ pub(crate) trait Tip: Sized {
     /// The tooltip `text` while the widget is enabled and hovered; like `on_hover_text`, the text is also the
     /// widget's accessible description, and its name when it has none (an icon-only button).
     fn tip(self, text: impl Into<String>) -> Self;
-    /// The tooltip `text` while the widget is disabled and hovered (its reason); nothing on one that takes a click.
-    fn disabled_tip(self, text: impl Into<String>) -> Self;
+    /// The tooltip of a greyed widget while it is hovered: `reason`, why it is greyed; `None` says that it is not greyed
+    /// and shows nothing. The caller says which, since the response cannot: a greyed tab still senses clicks.
+    fn disabled_tip(self, reason: Option<impl Into<String>>) -> Self;
     /// As [`Tip::disabled_tip`], beside the widget (right of it, else left) rather than under it, so that the reason
     /// of a menu entry never covers the next entry.
-    fn disabled_tip_beside(self, text: impl Into<String>) -> Self;
+    fn disabled_tip_beside(self, reason: Option<impl Into<String>>) -> Self;
 }
 
 impl Tip for Response {
@@ -169,42 +170,35 @@ impl Tip for Response {
         self
     }
 
-    fn disabled_tip(self, text: impl Into<String>) -> Response {
-        if under_backdrop(&self) || takes_clicks(&self) {
-            return self;
+    fn disabled_tip(self, reason: Option<impl Into<String>>) -> Response {
+        if let Some(reason) = reason.filter(|_| !under_backdrop(&self)) {
+            show_tip(&self.ctx, greyed_tooltip(&self), &reason.into());
         }
-        show_tip(&self.ctx, greyed_tooltip(&self), &text.into());
         self
     }
 
-    fn disabled_tip_beside(self, text: impl Into<String>) -> Response {
-        if under_backdrop(&self) || takes_clicks(&self) {
-            return self;
+    fn disabled_tip_beside(self, reason: Option<impl Into<String>>) -> Response {
+        if let Some(reason) = reason.filter(|_| !under_backdrop(&self)) {
+            let mut tooltip = greyed_tooltip(&self);
+            tooltip.popup = tooltip
+                .popup
+                .align(egui::RectAlign::RIGHT_START)
+                .align_alternatives(&[egui::RectAlign::LEFT_START]);
+            show_tip(&self.ctx, tooltip, &reason.into());
         }
-        let mut tooltip = greyed_tooltip(&self);
-        tooltip.popup = tooltip
-            .popup
-            .align(egui::RectAlign::RIGHT_START)
-            .align_alternatives(&[egui::RectAlign::LEFT_START]);
-        show_tip(&self.ctx, tooltip, &text.into());
         self
     }
 }
 
 /// The tooltip of a greyed widget's reason: egui's disabled tooltip for a widget of a disabled `Ui`, and the hovered one
-/// for a row greyed by hand (one that senses hover alone in an enabled `Ui`, whose response egui calls enabled), whose
-/// reason egui's disabled tooltip never showed.
+/// for a widget greyed by hand in an enabled `Ui` (a row, a tab), whose response egui calls enabled and whose reason
+/// egui's disabled tooltip never showed.
 fn greyed_tooltip(r: &Response) -> egui::containers::Tooltip<'_> {
     if r.enabled() {
         egui::containers::Tooltip::for_enabled(r)
     } else {
         egui::containers::Tooltip::for_disabled(r)
     }
-}
-
-/// Whether the widget is enabled: it senses clicks in an enabled `Ui`, where a row greyed by hand senses hover alone.
-fn takes_clicks(r: &Response) -> bool {
-    r.enabled() && r.sense.senses_click()
 }
 
 /// Whether a dialog's backdrop covers the widget (a grid cell's tooltip stood above the backdrop of a dialog
@@ -535,10 +529,7 @@ pub(crate) fn button_with_icon(
     // The state overlay (doc 16a §6.1): an explicit fill hides egui's own hover fill; so the keyboard's focus shows as
     // its ring, on every surface (a focused button looked as any other, so Tab moved an unseen focus).
     crate::command_bar::state_overlay(ui, &t, &response, enabled, t.radius_md);
-    match refusal {
-        Some(why) => response.disabled_tip(why),
-        None => response,
-    }
+    response.disabled_tip(refusal)
 }
 
 /// The shared filter field (doc 16a §6.5) of the navigators and Properties: a one-line field filling the width, a
@@ -669,10 +660,7 @@ pub(crate) fn icon_toggle_tip(
     let (rect, response) = ui
         .add_enabled_ui(enabled, |ui| ui.allocate_exact_size(size, Sense::click()))
         .inner;
-    let response = match refusal {
-        Some(why) => response.disabled_tip(why),
-        None => response,
-    };
+    let response = response.disabled_tip(refusal);
     let n = name.to_owned();
     response.widget_info(|| match on {
         Some(on) => egui::WidgetInfo::selected(egui::Role::Button, enabled, on, &n),
@@ -1359,7 +1347,7 @@ pub(crate) fn entry_row(ui: &mut Ui, row: &EntryRow<'_>, actions: impl FnOnce(&m
         response.flags.remove(egui::response::Flags::CLICKED);
     }
     match row.refusal {
-        Some(why) => response.disabled_tip(why),
+        Some(why) => response.disabled_tip(Some(why)),
         None if row.tip.is_empty() => response,
         None => response.tip(&row.tip),
     }
@@ -2041,11 +2029,7 @@ pub(crate) fn card_strip(ui: &mut Ui, shell: &ShellModel, line: &str, events: &m
                 }
                 let blocked = card.preview.refusal_words();
                 let apply = ui.add_enabled_ui(blocked.is_none(), |ui| small(ui, key!("preview-apply"), true));
-                let apply = match blocked {
-                    Some(reason) => apply.inner.disabled_tip(&reason),
-                    None => apply.inner,
-                };
-                if apply.clicked() {
+                if apply.inner.disabled_tip(blocked).clicked() {
                     events.push(Event::Action(apply_action(&card.origin), Value::Null));
                 }
             };

@@ -826,10 +826,7 @@ fn small_action_link(
         ),
     );
     components::focus_ring(ui, &link, t.radius_sm);
-    match reason {
-        Some(r) => link.disabled_tip(r),
-        None => link,
-    }
+    link.disabled_tip(reason)
 }
 
 /// Returns whether a quick-fix preview card is currently staged.
