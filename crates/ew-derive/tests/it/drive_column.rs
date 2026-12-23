@@ -434,6 +434,25 @@ fn rows_make_room_for_the_tube_numbers_and_the_port_names() {
             "{grid:?}: it turns {} nm above port 1",
             up[0].y.0 - up[1].y.0
         );
+        // So does a joint, whichever port goes in, and a quarter step past the name: nearer, the page would print the
+        // name elsewhere (doc 11 §2.8 rule 18).
+        for speed in [Speed::FlowControls, Speed::ExhaustThrottles] {
+            let joints = ColumnChoice {
+                joint: true,
+                ..choice(&c, Extends::With14, speed, Some(&fc))
+            };
+            let made = ew_derive::drive_column::drive_column(&f, &joints, &texts).unwrap();
+            let mut seen = 0;
+            for t in made.tubes.iter().filter(|t| t.joint) {
+                let rise: i64 = (t.route.windows(2)).map(|w| (w[1].y.0 - w[0].y.0).abs()).sum();
+                assert!(
+                    rise >= MM + EM + step / 4,
+                    "{grid:?} {speed:?}: a joint rises {rise} nm"
+                );
+                seen += 1;
+            }
+            assert!(seen > 0, "{grid:?} {speed:?}: the column has joints");
+        }
     }
 }
 

@@ -544,6 +544,14 @@ impl Steps {
             .saturating_add(hi.max(clear).0);
         self.steps(Nm(need))
     }
+
+    /// The rows a joint's stretch rises (doc 11 §2.8 rule 18): past the name `reach` of the port that goes in,
+    /// whichever it is, and the quarter step a page's text keeps from a line and from the name at the stretch's other
+    /// end, so that the page prints the name at its port and not on the symbol.
+    fn joint_rise(&self, reach: Nm) -> i64 {
+        let clear = self.grid.nm_of_tick(1, 4).unwrap_or(Nm::ZERO);
+        self.steps(Nm(reach.0.saturating_add(clear.0))).max(1)
+    }
 }
 
 /// `a + b`, or the overflow misfit.
@@ -623,13 +631,20 @@ pub fn drive_column(
         lines.iter().map(|(v, _)| v.reach).max().unwrap_or_default(),
         TURN_ROW,
     );
-    // A joint prints no number (doc 11 §2.8 rule 18).
-    let at_joint = if choice.joint { Nm::ZERO } else { texts.number };
     // The reach of port `i` of a speed device standing upright in `orient` (rule 4).
     let speed_reach = |sym: &ColumnSymbol<'_>, orient: Orient2, i: usize| {
         sym.cp(i).map_or(Nm::ZERO, |c| {
             placed_reach(sym.symbol, c, Pt2::default(), orient, texts.name)
         })
+    };
+
+    // The rows of the stretch at the speed device's first port, whose name reaches `reach`: a joint prints no number.
+    let first_rise = |reach: Nm| {
+        if choice.joint {
+            s.joint_rise(reach)
+        } else {
+            s.rise(texts.number, reach, Nm::ZERO)
+        }
     };
 
     // Rule 6: the flow controls' rows, before the actuator's height (rule 4): the lower port a rise above the turn, the
@@ -641,7 +656,7 @@ pub fn drive_column(
     let flow_rows = flow.as_ref().map(|(sym, (o, p1, p2))| {
         let port2 = turn_row + s.rise(texts.number, Nm::ZERO, speed_reach(sym, *o, 1));
         let port1 = port2 + s.grid.snap(p2.y - p1.y).max(1);
-        (port2, port1 + s.rise(at_joint, speed_reach(sym, *o, 0), Nm::ZERO))
+        (port2, port1 + first_rise(speed_reach(sym, *o, 0)))
     });
 
     // Rule 2: the actuator's turn.
@@ -759,7 +774,7 @@ pub fn drive_column(
     // and drops a rise to the throttle's upper port.
     if let (Speed::ExhaustThrottles, Some(sym)) = (choice.speed, &choice.speed_symbol) {
         let (to, p1, _) = upright(sym)?;
-        let rise = s.rise(at_joint, Nm::ZERO, speed_reach(sym, to, 0));
+        let rise = first_rise(speed_reach(sym, to, 0));
         let exhausts = [
             (FluidPortRole::Exhaust5, w4, -THROTTLE_OUT),
             (FluidPortRole::Exhaust3, w2, THROTTLE_OUT),
