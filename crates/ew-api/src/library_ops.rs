@@ -352,9 +352,14 @@ fn named_items(doc: &LibDocument) -> Vec<Uuid> {
 }
 
 /// A library document's printed name for the paste choice card: a part's `<part number> (<manufacturer>)` (the
-/// manufacturer as the project holds it, else as `docs` carry it, else left out), else the item's key or name, else
-/// its kind.
+/// manufacturer as the project holds it, else as `docs` carry it, else left out), a function definition's name as its
+/// symbol is named ("Power supply unit, AC to DC"), else the item's key or name, else its kind.
 fn copy_title(q: &Q, doc: &LibDocument, docs: &[LibDocument]) -> String {
+    if let LibDocument::Fndef(c) = doc
+        && let Some(name) = crate::output::starter_function_name(c.id)
+    {
+        return ew_derive::text_in(&name, ew_derive::print_language(q).as_ref()).to_owned();
+    }
     if let LibDocument::Part(c) = doc {
         let mut name = ew_derive::manufacturer_name(q, &c.item.manufacturer);
         if name.is_empty() {
@@ -1403,6 +1408,18 @@ fn named_pins(
     Some((member, pins))
 }
 
+/// The pins of a function definition that it joins inside, as pairs of places; none for another kind.
+fn joined_pins(doc: &LibDocument) -> BTreeSet<(u16, u16)> {
+    let LibDocument::Fndef(c) = doc else {
+        return BTreeSet::new();
+    };
+    let joins = c.item.internal.iter();
+    joins
+        .filter(|l| l.kind == ew_schema::InternalKind::Short)
+        .map(|l| (l.a.min(l.b), l.a.max(l.b)))
+        .collect()
+}
+
 /// A pin as a person named it: its designation, else its place ("3 (no name)").
 fn pin_words(item: &serde_json::Value) -> ew_l10n::Text {
     match item
@@ -1472,10 +1489,10 @@ impl Session {
     /// What changes in one copy, one line per thing, by one rule (doc 07 §4.5, the field diff per copy): each pin by its
     /// name ([`pin_words`]: added, gone, renamed, and each declared value of it that changes), each declared value of a
     /// part by its word in the part fields' declaration and its text as the Parts form shows it, a technical value by
-    /// its word or its key, a list's row by its column's word and its place; then how many other values change ("2
-    /// other values change too"), never by a member's path: a value whose words stay the same while its file's
-    /// differs is no change a person sees and is not listed, one that has no words before nor after is counted with
-    /// them; then why the change is major, but for a pin renamed or gone, which its pin's line says already, and for
+    /// its word or its key, a list's row by its column's word and its place; the pins a function definition joins
+    /// inside; then how many other values change ("2 other values change too"), never by a member's path: a value
+    /// whose words stay the same while its file's differs is no change a person sees and is not listed, one that has
+    /// no words before nor after is counted with them; then why the change is major, but for a pin renamed or gone, which its pin's line says already, and for
     /// a part's pieces, which their rows and the drawing's line say.
     fn copy_changes(
         &self,
@@ -1621,6 +1638,32 @@ impl Session {
                     }
                 }
                 said.push("tech_data".to_owned());
+            }
+        }
+        // The pins a function definition joins inside, or joins no longer: what is wired to them is one point, or two.
+        let (joined, joins) = (joined_pins(held), joined_pins(lib));
+        for (one, new) in [(&joined, false), (&joins, true)] {
+            for pair in one.iter().filter(|p| !(joined.contains(p) && joins.contains(p))) {
+                let Some((_, pins)) = named_pins(if new { lib } else { held }) else {
+                    continue;
+                };
+                let name = |i: u16| pins.get(&u64::from(i)).map(pin_words);
+                if let (Some(a), Some(b)) = (name(pair.0), name(pair.1)) {
+                    out.push(match (new, a == b) {
+                        (true, true) => text!("library-diff-joined-alike", a),
+                        (true, false) => text!("library-diff-joined", a, b),
+                        (false, true) => text!("library-diff-parted-alike", a),
+                        (false, false) => text!("library-diff-parted", a, b),
+                    });
+                }
+            }
+        }
+        for v in [&mut before, &mut after] {
+            if let Some(serde_json::Value::Array(links)) = v.get_mut("internal") {
+                links.retain(|l| l.get("kind").and_then(serde_json::Value::as_str) != Some("short"));
+                if links.is_empty() {
+                    strip(v, "internal");
+                }
             }
         }
         // What else changes, by its members.

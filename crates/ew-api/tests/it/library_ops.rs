@@ -888,6 +888,53 @@ fn the_update_plan_names_each_pin_change_once_by_its_name() {
     );
 }
 
+/// Update library's preview says in words which pins of a function a newer definition joins inside, or joins no longer,
+/// under the name of the function as its symbol is named: what is wired to them becomes one point.
+#[test]
+fn the_update_plan_says_which_pins_are_joined() {
+    let (project, records, mut lib) = common::sample_records();
+    let is_supply = |d: &&LibDocument| match d {
+        LibDocument::Fndef(c) => !c.item.internal.is_empty() && c.item.category.0.as_str() == "PowerSupplyAcDc",
+        _ => false,
+    };
+    let newest = lib.iter().find(is_supply).expect("the supply's definition").clone();
+    let without = |doc: &LibDocument, version: &str| {
+        let mut v = serde_json::to_value(doc).expect("JSON");
+        v.as_object_mut().expect("an object").remove("internal");
+        v["version"] = serde_json::json!(version);
+        LibDocument::from_value(with_hash(v)).expect("a definition")
+    };
+    let said = |lib: Vec<LibDocument>, to: LibDocument| {
+        let s = common::session_of(project.clone(), records.clone(), lib);
+        let plan = s.update_from_documents(&[to], &[]).expect("a plan");
+        let copy = &plan.copies[0];
+        let lines: Vec<String> = copy.summary.iter().map(ew_api::Text::english).collect();
+        (copy.title.clone(), lines)
+    };
+    let (_, later) = said(lib.clone(), without(&newest, "0.2.0"));
+    assert_eq!(
+        later,
+        [
+            "The two pins + are no longer joined inside the device: what is wired to them is two points",
+            "The two pins - are no longer joined inside the device: what is wired to them is two points",
+        ]
+    );
+    for doc in &mut lib {
+        if *doc == newest {
+            *doc = without(&newest, "0.1.0");
+        }
+    }
+    let (title, lines) = said(lib, newest);
+    assert_eq!(
+        lines,
+        [
+            "The two pins + are joined inside the device: what is wired to them is one point",
+            "The two pins - are joined inside the device: what is wired to them is one point",
+        ]
+    );
+    assert!(title.starts_with("Power supply"), "{title}");
+}
+
 /// Update library's preview says each member of a part that changes by one rule, in the window's language: a value by
 /// its word in the part fields' declaration and its text as the Parts form shows it, a pin's value under the pin's name,
 /// a technical value by its word, the members nothing declares counted in one line; never a member's name or its JSON.
