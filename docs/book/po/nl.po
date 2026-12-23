@@ -698,19 +698,21 @@ msgstr ""
 
 #: src/tutorials/first-page.md:39
 msgid ""
-"Choose **Check ▸ Messages**. The Messages header shows E 0, W 0 and 6 not "
-"counted yet: six findings wait on the page you are drawing until you leave "
+"Choose **Check ▸ Messages**. The Messages header shows E 0, W 0 and 7 not "
+"counted yet: seven findings wait on the page you are drawing until you leave "
 "it or run the checks. They are three devices without a part (EW-CORE-041: "
 "-1E1, -1E2 and -1T1), the transformer's two open primary pins (EW-POT-009: "
-"-1T1:1U1 and -1T1:2U1) and the transformer itself, which no supply reaches "
-"yet (EW-POT-023)."
+"-1T1:1U1 and -1T1:2U1), the transformer itself, which no supply reaches yet "
+"(EW-POT-023), and the workshop stock, which has no wire for these wires yet "
+"(EW-MFG-023)."
 msgstr ""
-"Kies **Controle ▸ Meldingen**. De kop van Meldingen toont F 0, W 0 en 6 nog "
-"niet geteld: zes bevindingen wachten op de pagina waarop u tekent tot u haar "
-"verlaat of de controles uitvoert. Het zijn drie apparaten zonder artikel "
-"(EW-CORE-041: -1E1, -1E2 en -1T1), de twee open primaire aansluitpunten van "
-"de transformator (EW-POT-009: -1T1:1U1 en -1T1:2U1) en de transformator "
-"zelf, die nog geen voeding bereikt (EW-POT-023)."
+"Kies **Controle ▸ Meldingen**. De kop van Meldingen toont F 0, W 0 en 7 nog "
+"niet geteld: zeven bevindingen wachten op de pagina waarop u tekent tot u "
+"haar verlaat of de controles uitvoert. Het zijn drie apparaten zonder "
+"artikel (EW-CORE-041: -1E1, -1E2 en -1T1), de twee open primaire "
+"aansluitpunten van de transformator (EW-POT-009: -1T1:1U1 en -1T1:2U1), de "
+"transformator zelf, die nog geen voeding bereikt (EW-POT-023), en de "
+"werkplaatsvoorraad, die nog geen draad voor deze draden heeft (EW-MFG-023)."
 
 #: src/tutorials/first-page.md:44
 msgid ""
@@ -720,7 +722,7 @@ msgstr ""
 "Kies **Bestand ▸ Opslaan** (`Ctrl+S`). De titelbalk markeert het project "
 "niet meer als gewijzigd, en de statusbalk zegt Opgeslagen."
 
-#: src/tutorials/first-page.md:47 src/tutorials/terminal-strip-and-cable.md:57 src/tutorials/reports-and-pdf.md:43 src/tutorials/import-qet.md:56 src/tutorials/symbol-editor.md:43 src/tutorials/plc-station.md:78 src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:125
+#: src/tutorials/first-page.md:47 src/tutorials/terminal-strip-and-cable.md:58 src/tutorials/reports-and-pdf.md:43 src/tutorials/import-qet.md:59 src/tutorials/symbol-editor.md:43 src/tutorials/plc-station.md:78 src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:125
 msgid "What you learnt"
 msgstr "Wat u hebt geleerd"
 
@@ -910,23 +912,23 @@ msgstr ""
 #: src/tutorials/terminal-strip-and-cable.md:49
 msgid ""
 "Choose **Check ▸ Check project** (`F7`). The toast says \"Check: 0 errors, "
-"10 warnings, 2 infos\". The warnings are the devices and the cable that have "
-"no part yet, the transformer's open primary pins and the transformer itself, "
-"which no supply reaches; the infos say that no report covers the strip or "
-"the cable yet. The cable's warning offers **Choose a cable type…**: its part "
-"dialog lists the cable parts that fit first, and the others greyed with the "
-"reason."
+"11 warnings, 2 infos\". The warnings are the devices and the cable that have "
+"no part yet, the transformer's open primary pins, the transformer itself, "
+"which no supply reaches, and the workshop stock, which has no wire for these "
+"wires; the infos say that no report covers the strip or the cable yet. The "
+"cable's warning offers **Choose a cable type…**: its part dialog lists the "
+"cable parts that fit first, and the others greyed with the reason."
 msgstr ""
 "Kies **Controle ▸ Project controleren** (`F7`). De notificatie zegt "
-"\"Controle: 0 fouten, 10 waarschuwingen, 2 info's\". De waarschuwingen zijn "
+"\"Controle: 0 fouten, 11 waarschuwingen, 2 info's\". De waarschuwingen zijn "
 "de apparaten en de kabel die nog geen artikel hebben, de open primaire "
-"aansluitpunten van de transformator en de transformator zelf, die geen "
-"voeding bereikt; de info's zeggen dat nog geen rapport de klemmenstrook of "
-"de kabel dekt. De waarschuwing van de kabel biedt **Kies een kabeltype…**: "
-"het artikelvenster toont eerst de kabelartikelen die passen, en de andere "
-"grijs met de reden."
+"aansluitpunten van de transformator, de transformator zelf, die geen voeding "
+"bereikt, en de werkplaatsvoorraad, die geen draad voor deze draden heeft; de "
+"info's zeggen dat nog geen rapport de klemmenstrook of de kabel dekt. De "
+"waarschuwing van de kabel biedt **Kies een kabeltype…**: het artikelvenster "
+"toont eerst de kabelartikelen die passen, en de andere grijs met de reden."
 
-#: src/tutorials/terminal-strip-and-cable.md:54 src/tutorials/reports-and-pdf.md:40 src/tutorials/import-qet.md:53 src/tutorials/symbol-editor.md:40 src/tutorials/plc-station.md:75 src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:116
+#: src/tutorials/terminal-strip-and-cable.md:55 src/tutorials/reports-and-pdf.md:40 src/tutorials/import-qet.md:56 src/tutorials/symbol-editor.md:40 src/tutorials/plc-station.md:75 src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:116
 msgid ""
 "Choose **File ▸ Save** (`Ctrl+S`). The title bar no longer marks the project "
 "as changed."
@@ -934,7 +936,7 @@ msgstr ""
 "Kies **Bestand ▸ Opslaan** (`Ctrl+S`). De titelbalk markeert het project "
 "niet meer als gewijzigd."
 
-#: src/tutorials/terminal-strip-and-cable.md:59
+#: src/tutorials/terminal-strip-and-cable.md:60
 msgid ""
 "A terminal strip is a device of its own, and each terminal you place from "
 "the strip's list is one of its terminals, with a cabinet side and a field "
@@ -944,7 +946,7 @@ msgstr ""
 "van de klemmenstrook plaatst, is een van haar klemmen, met een kastzijde en "
 "een veldzijde."
 
-#: src/tutorials/terminal-strip-and-cable.md:61
+#: src/tutorials/terminal-strip-and-cable.md:62
 msgid ""
 "**Draw ▸ Connect ▸ Cable…** makes the selected wires a cable's cores in one "
 "form: the cable's type as you write it (`3G1.5`, `4X0.75`, or a cable part's "
@@ -961,7 +963,7 @@ msgstr ""
 "toe te voegen of eruit te halen. Een kabel zonder getekende kabellijn krijgt "
 "zijn paginanummer van zijn eerste ader."
 
-#: src/tutorials/terminal-strip-and-cable.md:65
+#: src/tutorials/terminal-strip-and-cable.md:66
 msgid ""
 "**New cable type…**, the last entry of the form's **Cable type** list, makes "
 "a cable part of your own in Parts: the maker, the type, the part number, the "
@@ -982,7 +984,7 @@ msgstr ""
 "formulier Kabel met het nieuwe type gekozen. Een kabelartikel dat u in "
 "Artikelen opent, toont dezelfde groep."
 
-#: src/tutorials/terminal-strip-and-cable.md:69
+#: src/tutorials/terminal-strip-and-cable.md:70
 msgid ""
 "A cable's mark is drawn as panel builders draw it: one line across the "
 "cable's wires, a stroke on each core with its number or colour beside it, "
@@ -997,7 +999,7 @@ msgstr ""
 "waarvan de draden over meerdere pagina's lopen, krijgt op elke pagina een "
 "markering."
 
-#: src/tutorials/terminal-strip-and-cable.md:72
+#: src/tutorials/terminal-strip-and-cable.md:73
 msgid ""
 "The strip editor and the Cables navigator show what passes through each "
 "terminal and each core, from the drawing."
@@ -1005,7 +1007,7 @@ msgstr ""
 "De klemmenstrookeditor en de navigator Kabels tonen, uit de tekening, wat er "
 "door elke klem en elke ader gaat."
 
-#: src/tutorials/terminal-strip-and-cable.md:73
+#: src/tutorials/terminal-strip-and-cable.md:74
 msgid ""
 "The reports that list them, the terminal diagram and the cable list, are the "
 "subject of [Reports and PDF](reports-and-pdf.md)."
@@ -1237,7 +1239,7 @@ msgid ""
 "project's folder `lamp-circuit.ew`. The import's card says what it will "
 "make: \"Create project makes a new project in the folder lamp-circuit.ew, "
 "with 1 page, 4 devices and 3 connections.\" Its verdict follows: \"The file "
-"was imported. 7 points are worth a look, and none stops you from working.\" "
+"was imported. 8 points are worth a look, and none stops you from working.\" "
 "Under **Worth a look** and **For your information** it lists the kinds of "
 "findings, each with its count. Nothing is written yet."
 msgstr ""
@@ -1245,7 +1247,7 @@ msgstr ""
 "het nieuwe project de naam `lamp-circuit.ew`. De kaart van de import zegt "
 "wat er gemaakt wordt: \"Project maken maakt een nieuw project in de map "
 "lamp-circuit.ew, met 1 pagina, 4 apparaten en 3 verbindingen.\" Daarna volgt "
-"het oordeel: \"Het bestand is geïmporteerd. 7 punten zijn het bekijken "
+"het oordeel: \"Het bestand is geïmporteerd. 8 punten zijn het bekijken "
 "waard; geen ervan houdt u op.\" Onder **Het bekijken waard** en **Ter "
 "informatie** staan de soorten bevindingen, elk met het aantal. Er is nog "
 "niets geschreven."
@@ -1256,13 +1258,13 @@ msgid ""
 "looks as it did in QElectroTech: the frame and the title block, the labels "
 "S1 and G1, and the three conductors where QElectroTech drew them. The "
 "Messages pane shows the **Migration report**, chosen in its header beside "
-"the project's own scheme: no errors, 7 warnings and 8 infos."
+"the project's own scheme: no errors, 8 warnings and 8 infos."
 msgstr ""
 "Kies **Project maken**. EW maakt het project en opent het. Het folio ziet "
 "eruit zoals in QElectroTech: het kader en het titelblok, de labels S1 en G1, "
 "en de drie geleiders waar QElectroTech ze tekende. Het paneel Meldingen "
 "toont het **Migratierapport**, gekozen in de kop van het paneel naast het "
-"eigen schema van het project: geen fouten, 7 waarschuwingen en 8 info's."
+"eigen schema van het project: geen fouten, 8 waarschuwingen en 8 info's."
 
 #: src/tutorials/import-qet.md:28
 msgid ""
@@ -1313,15 +1315,17 @@ msgstr ""
 #: src/tutorials/import-qet.md:37
 msgid ""
 "The others are live checks of the project, and yours to fix: EW-POT-009 says "
-"that the lamp's pin X2 and the supply's pin - are not connected; and "
-"EW-CORE-041 says that none of the four devices has a part."
+"that the lamp's pin X2 and the supply's pin - are not connected; EW-CORE-041 "
+"says that none of the four devices has a part; and EW-MFG-023 says that the "
+"workshop stock has no wire for the project's wires."
 msgstr ""
 "De andere zijn actuele controles van het project, en aan u om op te lossen: "
 "EW-POT-009 zegt dat het aansluitpunt X2 van de lamp en het aansluitpunt - "
-"van de voeding niet verbonden zijn; en EW-CORE-041 zegt dat geen van de vier "
-"apparaten een artikel heeft."
+"van de voeding niet verbonden zijn; EW-CORE-041 zegt dat geen van de vier "
+"apparaten een artikel heeft; en EW-MFG-023 zegt dat de werkplaatsvoorraad "
+"geen draad voor de draden van het project heeft."
 
-#: src/tutorials/import-qet.md:39
+#: src/tutorials/import-qet.md:40
 msgid ""
 "Choose **Draw ▸ Wire** (`W`). Click the lamp's pin X2, at its bottom, then "
 "the supply's pin -, at the bottom of G1: the return wire is drawn. Choose "
@@ -1334,7 +1338,7 @@ msgstr ""
 "waarschuwingen EW-POT-009 zijn weg. Terwijl u bewerkt, toont het paneel "
 "Meldingen het eigen schema van het project."
 
-#: src/tutorials/import-qet.md:42
+#: src/tutorials/import-qet.md:43
 msgid ""
 "Click the lamp and choose **Edit ▸ Choose part…**. Type `lamp`, choose "
 "**EW-GEN-LMP-1**, and confirm with **Choose**. The lamp has its part."
@@ -1342,7 +1346,7 @@ msgstr ""
 "Klik op de lamp en kies **Bewerken ▸ Artikel kiezen…**. Typ `lamp`, kies "
 "**EW-GEN-LMP-1** en bevestig met **Kiezen**. De lamp heeft haar artikel."
 
-#: src/tutorials/import-qet.md:45
+#: src/tutorials/import-qet.md:46
 msgid ""
 "Click the switch S1, choose **Edit ▸ Choose part…**, type `on/off` and "
 "choose **EW-GEN-SW-1**."
@@ -1350,7 +1354,7 @@ msgstr ""
 "Klik op de schakelaar S1, kies **Bewerken ▸ Artikel kiezen…**, typ `on/off` "
 "en kies **EW-GEN-SW-1**."
 
-#: src/tutorials/import-qet.md:46
+#: src/tutorials/import-qet.md:47
 msgid ""
 "Click the supply G1, choose **Edit ▸ Choose part…**, type `power supply` and "
 "choose **EW-GEN-PSU-1**."
@@ -1358,7 +1362,7 @@ msgstr ""
 "Klik op de voeding G1, kies **Bewerken ▸ Artikel kiezen…**, typ `power "
 "supply` en kies **EW-GEN-PSU-1**."
 
-#: src/tutorials/import-qet.md:47
+#: src/tutorials/import-qet.md:48
 msgid ""
 "Click the earth, choose **Edit ▸ Choose part…**, type `earth` and choose "
 "**EW-GEN-TRM-2**. Every device has its part, and EW-CORE-041 is gone."
@@ -1366,7 +1370,15 @@ msgstr ""
 "Klik op de aarde, kies **Bewerken ▸ Artikel kiezen…**, typ `earth` en kies "
 "**EW-GEN-TRM-2**. Elk apparaat heeft zijn artikel, en EW-CORE-041 is weg."
 
-#: src/tutorials/import-qet.md:49
+#: src/tutorials/import-qet.md:50
+msgid ""
+"Choose **Project ▸ Add the generic stock**. The workshop stock has wires of "
+"the usual sizes and colours, and EW-MFG-023 is gone."
+msgstr ""
+"Kies **Project ▸ Algemene voorraad toevoegen**. De werkplaatsvoorraad heeft "
+"draden van de gebruikelijke doorsneden en kleuren, en EW-MFG-023 is weg."
+
+#: src/tutorials/import-qet.md:52
 msgid ""
 "Choose **Check ▸ Check project** (`F7`). The Messages pane shows the "
 "migration report again, with no error, 1 warning (EW-IMP-119) and 8 infos "
@@ -1381,7 +1393,7 @@ msgstr ""
 "heeft een spanning, die een potentiaaldefinitie zou geven): er is niets meer "
 "op te lossen."
 
-#: src/tutorials/import-qet.md:58
+#: src/tutorials/import-qet.md:61
 msgid ""
 "**File ▸ Import…** says what an import will make before it writes anything, "
 "and makes a new EW project of its own; the QElectroTech file is not changed."
@@ -1390,7 +1402,7 @@ msgstr ""
 "geschreven, en maakt een nieuw, eigen EW-project; het QElectroTech-bestand "
 "verandert niet."
 
-#: src/tutorials/import-qet.md:60
+#: src/tutorials/import-qet.md:63
 msgid ""
 "The folios arrive as QElectroTech drew them: the wires on their paths, the "
 "texts, shapes and images, the frame and the title block."
@@ -1398,7 +1410,7 @@ msgstr ""
 "De folio's komen binnen zoals QElectroTech ze tekende: de draden op hun "
 "paden, de teksten, vormen en afbeeldingen, het kader en het titelblok."
 
-#: src/tutorials/import-qet.md:62
+#: src/tutorials/import-qet.md:65
 msgid ""
 "The migration report lists two kinds of finding: the import's own record "
 "(the EW-IMP rules, and the frozen tags), which stays as a note of what "
@@ -1409,7 +1421,7 @@ msgstr ""
 "notitie van wat er veranderde, en de actuele controles van het project, die "
 "verdwijnen als u ze oplost."
 
-#: src/tutorials/import-qet.md:64
+#: src/tutorials/import-qet.md:67
 msgid ""
 "In the Messages pane's header you switch between the migration report and "
 "the project's own scheme."
@@ -1417,7 +1429,7 @@ msgstr ""
 "In de kop van het paneel Meldingen wisselt u tussen het migratierapport en "
 "het eigen schema van het project."
 
-#: src/tutorials/import-qet.md:65
+#: src/tutorials/import-qet.md:68
 msgid ""
 "[QElectroTech and EW](../explanation/qet-and-ew.md) explains how "
 "QElectroTech's elements, labels, conductors and folio reports become EW's "
@@ -1427,11 +1439,11 @@ msgstr ""
 "elementen, labels, geleiders en folioverwijzingen van QElectroTech de "
 "functies, apparaten, draden en onderbrekingspunten van EW worden."
 
-#: src/tutorials/import-qet.md:68
+#: src/tutorials/import-qet.md:71
 msgid "Binding elements with a symbol map"
 msgstr "Elementen koppelen met een symbooltabel"
 
-#: src/tutorials/import-qet.md:70
+#: src/tutorials/import-qet.md:73
 msgid ""
 "Without help, every element comes in with a function EW makes up for it. A "
 "symbol map binds an element to one of EW's own coils, contacts, terminals or "
@@ -1445,7 +1457,7 @@ msgstr ""
 "en teksten houdt, zodat zijn apparaat een artikel kan krijgen en zijn "
 "kenmerk, nummer en kruisverwijzing het project volgen."
 
-#: src/tutorials/import-qet.md:74
+#: src/tutorials/import-qet.md:77
 msgid ""
 "The map is a table `symbol-map.csv` in the folder of the `.qet` file, one "
 "row per element:"
@@ -1453,7 +1465,7 @@ msgstr ""
 "De symbooltabel is een tabel `symbol-map.csv` in de map van het "
 "`.qet`-bestand, één regel per element:"
 
-#: src/tutorials/import-qet.md:83
+#: src/tutorials/import-qet.md:86
 msgid ""
 "`element`: the element's file name, a longer end of its collection path, or "
 "its UUID."
@@ -1461,7 +1473,7 @@ msgstr ""
 "`element`: de bestandsnaam van het element, een langer einde van zijn pad in "
 "de collectie, of zijn UUID."
 
-#: src/tutorials/import-qet.md:84
+#: src/tutorials/import-qet.md:87
 msgid ""
 "`function`: the key of an EW coil, contact, terminal or interruption point, "
 "such as `ew.fn.coil`."
@@ -1469,7 +1481,7 @@ msgstr ""
 "`function`: de sleutel van een spoel, contact, klem of onderbrekingspunt van "
 "EW, zoals `ew.fn.coil`."
 
-#: src/tutorials/import-qet.md:85
+#: src/tutorials/import-qet.md:88
 msgid ""
 "`cps`: the function's connection points, one for each terminal of the "
 "element in its order; empty, in order."
@@ -1477,7 +1489,7 @@ msgstr ""
 "`cps`: de aansluitpunten van de functie, één voor elke aansluiting van het "
 "element in zijn volgorde; leeg, op volgorde."
 
-#: src/tutorials/import-qet.md:86
+#: src/tutorials/import-qet.md:89
 msgid ""
 "`tag`, `number`, `xref`: the element's text that prints the tag, a "
 "terminal's number and an interruption point's cross-reference: `label`, "
@@ -1489,7 +1501,7 @@ msgstr ""
 "`label`, `user` (zijn eerste eigen tekst) of de naam van een "
 "elementinformatie; leeg, de gewone."
 
-#: src/tutorials/import-qet.md:90
+#: src/tutorials/import-qet.md:93
 msgid ""
 "**File ▸ Import…** reads the map when it lies beside the file: the import "
 "card says so, and the migration report says what each row bound. For a "
@@ -5029,10 +5041,11 @@ msgstr ""
 msgid ""
 "A value in italics comes from elsewhere, and its chip says where from: a pin "
 "of a power supply, the potential that feeds this one, or a part. Type over "
-"it to set your own. A return (`0V`, `N`, `PE`) needs no voltage."
+"it to set your own, or press Enter on it to keep it as your own. A return "
+"(`0V`, `N`, `PE`) needs no voltage."
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:33
+#: src/how-to/define-supply-potential.md:34
 msgid ""
 "When nothing, or more than one item, is selected, **Potential…** is greyed "
 "out and its tooltip says what to select. A potential is electrical: on a "
@@ -5042,37 +5055,38 @@ msgid ""
 "a name or a type first, such as 24V or L+.\""
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:38
+#: src/how-to/define-supply-potential.md:39
 msgid "The supply that comes in"
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:40
+#: src/how-to/define-supply-potential.md:41
 msgid ""
 "The supply (L1, N, PE from another drawing) gets its potentials in the form "
 "that places it, **What comes in here**:"
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:42
+#: src/how-to/define-supply-potential.md:43
 msgid ""
 "Select the terminals where it comes in, right-click and choose **Supply "
-"comes in here…**. Without a terminal, choose **Draw ▸ Supply…**."
+"comes in here…**, or choose **Draw ▸ Supply…**. Without a terminal, choose "
+"**Draw ▸ Supply…** with nothing selected."
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:44
+#: src/how-to/define-supply-potential.md:45
 msgid ""
 "Check **What comes in**, the **Voltage** and the row of each conductor. They "
 "are filled in already, from the terminals' names and the project's supply "
-"voltage."
+"voltage. A conductor without a terminal reads \"not placed\"."
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:46
+#: src/how-to/define-supply-potential.md:47
 msgid ""
 "Press Enter. Each terminal gets its mark with a wire, and each mark its "
 "potential, in one step to undo. Without terminals the marks follow the "
 "pointer: click where they come in."
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:49
+#: src/how-to/define-supply-potential.md:50
 msgid ""
 "Until a supply is drawn, a line above the tools under the page says which "
 "breaker or fuse none reaches, since such a device gives its wires no size "
@@ -5081,11 +5095,11 @@ msgid ""
 "comes in here…** again."
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:53
+#: src/how-to/define-supply-potential.md:54
 msgid "Accept a reasoned potential"
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:55
+#: src/how-to/define-supply-potential.md:56
 msgid ""
 "A selected wire whose potential has no name yet may show a small card beside "
 "it: \"Potential 0VDC?\" with the reason, such as \"-K1:A2 returns a coil fed "
@@ -5099,18 +5113,18 @@ msgid ""
 "Nothing is set without your Accept."
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:62
+#: src/how-to/define-supply-potential.md:63
 msgid "Check the result"
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:64
+#: src/how-to/define-supply-potential.md:65
 msgid ""
 "Open the **Potentials** navigator: the potential's row carries the name you "
 "typed, with its type and voltage. In the navigator's table view you can "
 "change them in the **Potential**, **Type** and **Voltage** cells too."
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:67
+#: src/how-to/define-supply-potential.md:68
 msgid ""
 "The command behind it is "
 "[`potential.define`](../reference/commands/potential.define.md)."
@@ -12923,10 +12937,11 @@ msgid ""
 "voltage, and where the supply comes from. **Place** sets a mark at each "
 "terminal, joined by a wire, and gives each its potential, in one step to "
 "undo. A terminal with a wire on both sides has no room for a mark and is "
-"refused."
+"refused. Two marks never join one terminal: with fewer terminals than "
+"conductors the others are not placed, and a message names them."
 msgstr ""
 
-#: src/reference/window/things.md:100
+#: src/reference/window/things.md:101
 msgid ""
 "Or choose **Supply** on the Draw tab, beside Interruption, with nothing "
 "selected: the same form, and the marks follow the pointer as one group until "
@@ -12937,7 +12952,7 @@ msgid ""
 "the form."
 msgstr ""
 
-#: src/reference/window/things.md:105
+#: src/reference/window/things.md:106
 msgid ""
 "The same marks bring in signals from another cabinet: choose **Own names**, "
 "name each mark for its signal, and leave a field empty where it is not "
@@ -12946,7 +12961,7 @@ msgid ""
 "nothing when the far end is not known yet."
 msgstr ""
 
-#: src/reference/window/things.md:109
+#: src/reference/window/things.md:110
 msgid ""
 "While a project has no supply, a line above the tools under the page names "
 "the breakers and fuses that none reaches; its button **Supply…** opens the "
@@ -12954,7 +12969,7 @@ msgid ""
 "the program closes."
 msgstr ""
 
-#: src/reference/window/things.md:113
+#: src/reference/window/things.md:114
 msgid ""
 "To change them: select them and choose **Supply comes in here…** again, "
 "which shows what they say; the place and the device are also rows in "
@@ -12964,11 +12979,11 @@ msgid ""
 "[Function](../properties.md#function)."
 msgstr ""
 
-#: src/reference/window/things.md:117
+#: src/reference/window/things.md:118
 msgid "PLC cards and stations"
 msgstr ""
 
-#: src/reference/window/things.md:119
+#: src/reference/window/things.md:120
 msgid ""
 "A PLC station is a CPU, a head station or another device with a rack; its "
 "cards (modules) sit in the rack's slots, each with its channels. On a page a "
@@ -12976,7 +12991,7 @@ msgid ""
 "its head."
 msgstr ""
 
-#: src/reference/window/things.md:123
+#: src/reference/window/things.md:124
 msgid ""
 "To make one: **New station…** on the PLC tab, then put cards into its rack "
 "in the station's view ([Make a "
@@ -12984,74 +12999,74 @@ msgid ""
 "the view draws a card on a page."
 msgstr ""
 
-#: src/reference/window/things.md:126
+#: src/reference/window/things.md:127
 msgid ""
 "To change one: open the station's view from the PLC navigator, or select the "
 "card and change its rows in Properties ([Read and change a "
 "rack](../../how-to/plc-workspace.md#read-and-change-a-rack))."
 msgstr ""
 
-#: src/reference/window/things.md:129
+#: src/reference/window/things.md:130
 msgid "Valves and cylinders"
 msgstr ""
 
-#: src/reference/window/things.md:131
+#: src/reference/window/things.md:132
 msgid ""
 "A valve, a cylinder and the other parts of a pneumatic or hydraulic circuit "
 "stand on a fluid page with their ports. A valve worked by a solenoid has the "
 "solenoid's coil on an electrical page too."
 msgstr ""
 
-#: src/reference/window/things.md:134
+#: src/reference/window/things.md:135
 msgid ""
 "To make one: open the Fluid tab on a fluid page and choose the valve or the "
 "cylinder ([Draw a circuit](../../how-to/fluid-workspace.md#draw-a-circuit))."
 msgstr ""
 
-#: src/reference/window/things.md:137
+#: src/reference/window/things.md:138
 msgid ""
 "To change one: select it; its medium and its solenoid are rows in Properties "
 "([The solenoid of a "
 "valve](../../how-to/fluid-workspace.md#the-solenoid-of-a-valve))."
 msgstr ""
 
-#: src/reference/window/things.md:140
+#: src/reference/window/things.md:141
 msgid "Tubes"
 msgstr ""
 
-#: src/reference/window/things.md:142
+#: src/reference/window/things.md:143
 msgid ""
 "A tube joins the ports of fluid parts, the way a wire joins connection "
 "points. A pilot or drain tube is dashed, a hose is drawn as an arc."
 msgstr ""
 
-#: src/reference/window/things.md:145
+#: src/reference/window/things.md:146
 msgid "To make one: **Tube** on the Fluid tab ([Tube](tools.md#tube))."
 msgstr ""
 
-#: src/reference/window/things.md:147
+#: src/reference/window/things.md:148
 msgid ""
 "To change one: right-click it for its line kind; its tube and length are its "
 "rows in Properties ([Tubes and the tube "
 "list](../../how-to/fluid-workspace.md#tubes-and-the-tube-list))."
 msgstr ""
 
-#: src/reference/window/things.md:150
+#: src/reference/window/things.md:151
 msgid "Texts"
 msgstr ""
 
-#: src/reference/window/things.md:152
+#: src/reference/window/things.md:153
 msgid ""
 "A free text is a text of its own on the page, such as a note; it can show a "
 "value of the project, such as its title. The texts of a device, its tag and "
 "its function text, belong to its symbol."
 msgstr ""
 
-#: src/reference/window/things.md:155
+#: src/reference/window/things.md:156
 msgid "To make one: **Draw ▸ Annotate ▸ Text** ([Text](tools.md#text))."
 msgstr ""
 
-#: src/reference/window/things.md:157
+#: src/reference/window/things.md:158
 msgid ""
 "To change one: select it and change its rows in Properties (a double click "
 "opens them). Drag a device's tag to move it beside its symbol. How big texts "
@@ -13059,31 +13074,31 @@ msgid ""
 "styles](../../how-to/start-a-project.md#text-styles))."
 msgstr ""
 
-#: src/reference/window/things.md:161
+#: src/reference/window/things.md:162
 msgid "Graphics and images"
 msgstr ""
 
-#: src/reference/window/things.md:163
+#: src/reference/window/things.md:164
 msgid ""
 "A graphic is a line, a rectangle, a circle or another shape without "
 "electrical meaning; an image is a picture file on the page."
 msgstr ""
 
-#: src/reference/window/things.md:166
+#: src/reference/window/things.md:167
 msgid ""
 "To make one: **Draw ▸ Annotate ▸ Graphic** or **Draw ▸ Annotate ▸ Image…** "
 "([Graphic](tools.md#graphic))."
 msgstr ""
 
-#: src/reference/window/things.md:168
+#: src/reference/window/things.md:169
 msgid "To change one: select it and drag it, or change its rows in Properties."
 msgstr ""
 
-#: src/reference/window/things.md:170
+#: src/reference/window/things.md:171
 msgid "Boxes"
 msgstr ""
 
-#: src/reference/window/things.md:172
+#: src/reference/window/things.md:173
 msgid ""
 "A structure box is the dashed frame round devices that belong to one "
 "function or one location of the project, such as one machine part. A black "
@@ -13091,61 +13106,61 @@ msgid ""
 "device the library has no symbol for."
 msgstr ""
 
-#: src/reference/window/things.md:176
+#: src/reference/window/things.md:177
 msgid ""
 "To make one: **Draw ▸ Annotate ▸ Structure box** ([Structure "
 "box](tools.md#structure-box)) or **Draw ▸ Place ▸ Black box…** ([Black "
 "box](tools.md#black-box))."
 msgstr ""
 
-#: src/reference/window/things.md:179
+#: src/reference/window/things.md:180
 msgid ""
 "To change one: select it; a selected black box shows grips on its corners "
 "and connection points."
 msgstr ""
 
-#: src/reference/window/things.md:181
+#: src/reference/window/things.md:182
 msgid "The frame and title block"
 msgstr ""
 
-#: src/reference/window/things.md:183
+#: src/reference/window/things.md:184
 msgid ""
 "The frame round the page, with its column numbers and row letters (the cells "
 "such as 101-B6 that cross-references name) and the title block at the "
 "bottom. The frame comes from the project's company standard."
 msgstr ""
 
-#: src/reference/window/things.md:186
+#: src/reference/window/things.md:187
 msgid ""
 "To change it: right-click the title block and choose **Title block fields…** "
 "for the texts it prints, such as the drawing's title and who drew it; a "
 "page's own texts are its **Page properties**."
 msgstr ""
 
-#: src/reference/window/things.md:189
+#: src/reference/window/things.md:190
 msgid "Lists on a page"
 msgstr ""
 
-#: src/reference/window/things.md:191
+#: src/reference/window/things.md:192
 msgid ""
 "A list is a page the program writes: the parts list, the wire list, the "
 "terminal diagram, the cable list, the list of PLC cards or of tubes. It is "
 "filled from the drawing every time, so you do not type into it."
 msgstr ""
 
-#: src/reference/window/things.md:194
+#: src/reference/window/things.md:195
 msgid ""
 "To make one: **Report** on the Output tab (**Output ▸ Reports ▸ Report "
 "block…**) ([Reports and PDF](../../tutorials/reports-and-pdf.md))."
 msgstr ""
 
-#: src/reference/window/things.md:196
+#: src/reference/window/things.md:197
 msgid ""
 "To change one: change the drawing; the Report blocks navigator lists the "
 "lists ([Report blocks](panels.md#report-blocks))."
 msgstr ""
 
-#: src/reference/window/things.md:198
+#: src/reference/window/things.md:199
 msgid ""
 "What a list prints, on one of its pages: **Output ▸ List columns…** ticks "
 "the columns to print and gives each its order, a heading of its own and its "

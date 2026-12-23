@@ -95,7 +95,8 @@ form **What comes in here** is filled in already: what comes in (three phases wi
 24 V DC; your own names), its voltage, a row per terminal with the conductor's name, its kind (L1, L2, L3, L, N, PE,
 L+, M, …) and its voltage, and where the supply comes from. **Place** sets a mark at each terminal, joined by a wire,
 and gives each its potential, in one step to undo. A terminal with a wire on both sides has no room for a mark and is
-refused.
+refused. Two marks never join one terminal: with fewer terminals than conductors the others are not placed, and a
+message names them.
 
 Or choose **Supply** on the Draw tab, beside Interruption, with nothing selected: the same form, and the marks follow the
 pointer as one group until you click. Point at a free side of a terminal and each mark goes to its own terminal, from

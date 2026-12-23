@@ -595,7 +595,7 @@ A wire's size and colour come from the project's colour and size rules and the o
 ([08](08-connections-terminals-cables.md) §4), never from its part: the part is the stock it is cut from. A wire's
 part is the one the chain names (on the wire, on its potential's definition), else the first
 wire part of the workshop stock whose size and colour are the wire's, else none; a wire without a part is listed by
-its size and colour. A wire part whose size or colour is not the wire's is reported (EW-MFG-022), and every list
+its size and colour and reported (EW-MFG-023). A wire part whose size or colour is not the wire's is reported (EW-MFG-022), and every list
 prints the wire's colour, the one the drawing shows: a shop that cut by the part would cut the wrong one.
 
 **The workshop stock.** `ProjectSettings.workshop: WorkshopSettings{stock: Vec<PartRef>, cut_increment?: Nm}`, a

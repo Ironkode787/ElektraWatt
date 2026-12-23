@@ -49,17 +49,22 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    one of that system (for one phase of a three-phase supply the phase's: 230 V AC of 400 V AC), else 400 V AC for three
    phases, 230 V AC for one and 24 V DC for 24 V DC. It fills the rows of L, L1, L2, L3,
    L+, L− and M whose current it is; the rows of N, PE, PEN and FE stay empty. The row 0V holds the voltage of its
-   circuit, 24 V DC. A Voltage typed later goes to the rows that held the one before; a name typed later brings its
-   conductor and voltage unless the person set them.
+   circuit, 24 V DC. On marks and potentials that stand, Voltage starts as what they hold. A Voltage typed later goes to
+   every row whose current it is and that has no voltage of its own (typed in the row, told by its name, or held by the
+   mark that stands), also after the field was emptied; the form remembers which rows those are. A voltage no row takes
+   is said under the field. A name typed later brings its conductor and voltage unless the person set them.
 5. Own names takes the names separated by commas and says so under the field. Each name gets the conductor its word
    says; a name that is no conductor's word leaves Conductor empty.
 6. Opened on terminals or points, the rows are those terminals or points, in the order of the drawing, each named by
    its designation where that is a conductor's word. What comes in is then the system whose names they are, else Own
-   names. Two of them on one potential give one row.
+   names. Two of them on one potential give one row. A conductor more than there are terminals has a row that says "not
+   placed" at Stands at; it gets no mark, and the message after Place names it.
 7. A row whose potential is defined shows that definition and changes it. A row whose potential already has a supply
    mark changes that mark; a second is never placed on it.
 8. Place makes the marks, their origin (`ip.supply_in`), their group and their potentials (`potential.define`, or the
-   change of an existing definition) in **one** undo step. Nothing is asked after it, so Escape loses nothing.
+   change of an existing definition) in **one** undo step, named Place supply, or Change supply where only marks that
+   stand change. A new terminal turns its field side to its mark's wire, as it does to a wire drawn by hand
+   ([§6.3](08-terminals.md#63-multi-level-and-twin-terminals)), in the same step. Nothing is asked after it, so Escape loses nothing.
 9. Escape before Place changes nothing. Escape while the marks float on the pointer returns to the form with
    what was typed. The button reads Place where a mark is made and Apply where only marks that stand change; the line at
    the form's foot says which.
@@ -81,9 +86,13 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    its own.
 4. The free side is the side without a wire; where both are free, the side that faces up or left. A terminal with a wire on
    both sides is refused (§14.7, S5), before anything is placed.
-5. With Supply… and no terminal selected, the marks float as a column, each name beside its arrow. Pointing at a
-   terminal's free side shows the marks as rule 1 places them, from that terminal on along its strip. The ghost is what
-   the click places.
+5. With terminals or interruption points selected, Supply… is Supply comes in here… on them. With none selected, or with
+   one that has no free side (S5 sends a person here), the marks float as a column, each name beside its arrow. Pointing
+   at a terminal's free side shows the marks as rule 1 places them, from that terminal on along its strip. The ghost is
+   what the click places.
+6. **Two marks never join one terminal**, since that would join their conductors. With fewer terminals than marks those
+   that have one are placed and the message names the others. A column whose marks would stand at both sides of one
+   terminal is refused in words.
 
 ### 14.4 The potential in Properties: the one place
 
@@ -92,7 +101,9 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 2. Its key rows: **Name**, **Type**, **Voltage**, **Fed from**, **Protected by**. The first three are typed in place.
    A value from elsewhere (a pin's role, the flow, a part) is shown in italics with a chip that names its source.
 3. Typing in any of the three defines the potential at the point it was picked at, or changes the definition it has. No
-   one is told that a definition already exists. Several rows at once are typed only where all are defined.
+   one is told that a definition already exists. Several rows at once are typed only where all are defined. A value on
+   show that comes from elsewhere counts as typed when a person confirms it: chosen from the list, typed again, or taken
+   with Enter. A field left as it was by Tab or a click writes nothing, and a name the program made is not confirmed.
 4. Where only a type is typed on a potential without a name, its name is the type's word, as the offered name is
    ([§3.5](08-connectivity-wires.md#35-names-and-aliases)): `0V`, `N`, `L1`, with `-2` where another bears it. Where only a voltage is
    typed, the name is the printed one if a person gave it (a definition or an interruption point, steps 1, 2 and 2c);
@@ -101,7 +112,8 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    in the cell; no card opens above the table, so no row moves under the pointer.
 6. Voltage shows an example under the field while it has the focus: S7 for L1, L2 and L3, else S8.
 7. Fed from reads: "+Supply / -X0"; "-101G1, output 24 V DC"; "L1 through -101F1"; or "nothing" with the chip "no
-   supply" and the link Supply comes in here….
+   supply" and the link Supply comes in here…. A device's pin that no wire reaches says so instead ("nothing yet: no
+   wire reaches this pin"), without the chip and the link: a supply would not help it.
 8. A wire's Properties keeps its topic Potential, now on every wire, open while the potential has no type or, for a
    conductor other than N, PE, PEN and FE, no voltage. It holds the same rows.
 9. A change of a potential that changes the colour or the size of wires says so once, with Undo (S9): the change most
@@ -161,7 +173,7 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 | S9 | { potential }: { n } wires changed from { old } to { new }. | { potential }: { n } draden zijn van { old } naar { new } gegaan. |
 | S10 | No supply reaches { devices }. Their ratings size no wire and the voltage there is not judged. Say what comes in with Supply comes in here… at the terminals that feed them. | Geen voeding bereikt { devices }. Hun nominale stroom bepaalt geen draaddoorsnede en de spanning daar wordt niet beoordeeld. Geef op wat er binnenkomt met Voeding komt hier binnen… op de klemmen die ze voeden. |
 | S11 | { potentials } have no voltage, so the check does not judge the project for { rules }. Type it at Voltage in the potential's Properties. | { potentials } hebben geen spanning, dus de controle beoordeelt het project niet op { rules }. Vul die in bij Spanning in de Eigenschappen van de potentiaal. |
-| S12 | { device }: the coil is for { voltage }, but { feeds } feed it. | { device }: de spoel is voor { voltage }, maar { feeds } voeden hem. |
+| S12 | { device }: the coil is for { voltage }, but { feeds } feeds it. / … feed it. | { device }: de spoel is voor { voltage }, maar { feeds } voedt hem. / … voeden hem. |
 | S13 | Separate the names with commas: L1, N, PE. | Scheid de namen met komma's: L1, N, PE. |
 | S14 | "{ text }" is not a voltage. Type a number and V, such as 24 V DC. | "{ text }" is geen spanning. Typ een getal en V, zoals 24 V DC. |
 
@@ -239,7 +251,8 @@ the potential in Properties (§14.4); the form, the marks and the notice (§14.2
 
 Expected outputs that hold a 0 V wire fed by a power supply can change from the default blue to the colour profile's row for
 0V; each is looked at before it is accepted, and no wire may lose its part by it: the generic stock has the 0.75 mm² wire in
-the colours of both sides, dark blue and white. A colour or a cross-section set by hand stays.
+the colours of both sides, dark blue and white. A project made before that wire was in the stock is told by EW-MFG-023, whose
+fix is Add the generic stock. A colour or a cross-section set by hand stays.
 
 ### 14.11 What it answers
 

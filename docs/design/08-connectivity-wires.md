@@ -315,8 +315,8 @@ an undefined one.
   rank order (§3.6: natural order of the name) wins.
 - On a Potentials row known only at its CPs, the **Name** cell is a
   defining cell: typing a name compiles to one `potential.define {at: the row's CP, name}`, with the Type, Voltage
-  and `env.ac_dc` typed in the same gesture. Type, Voltage or `env.ac_dc` alone on such a row refuse in the cell with
-  "Name the potential first".
+  and `env.ac_dc` typed in the same gesture. What a type or a voltage alone does there is
+  [§14.4](08-supply-potentials.md#144-the-potential-in-properties-the-one-place) rules 4 and 5.
 - Steps 2a and 2b live in `potential_name`, between the source point and the
   fallback; the walk is guarded against a revisit (the flow is a tree). Supply names over a fuse and a switch are
   equal over two runs and under permuted IDs.

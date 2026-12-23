@@ -28,7 +28,8 @@ connection points and prints a name made from them until you give it one.
 Each field is one undo step. When a change gives wires another colour or size, a message says how many, with **Undo**.
 
 A value in italics comes from elsewhere, and its chip says where from: a pin of a power supply, the potential that feeds
-this one, or a part. Type over it to set your own. A return (`0V`, `N`, `PE`) needs no voltage.
+this one, or a part. Type over it to set your own, or press Enter on it to keep it as your own. A return (`0V`, `N`,
+`PE`) needs no voltage.
 
 When nothing, or more than one item, is selected, **Potential…** is greyed out and its tooltip says what to select. A
 potential is electrical: on a fluid port (an air supply's) it is greyed out too, and the air supply's own menu and its
@@ -39,10 +40,10 @@ potential is electrical: on a fluid port (an air supply's) it is greyed out too,
 
 The supply (L1, N, PE from another drawing) gets its potentials in the form that places it, **What comes in here**:
 
-1. Select the terminals where it comes in, right-click and choose **Supply comes in here…**. Without a terminal, choose
-   **Draw ▸ Supply…**.
+1. Select the terminals where it comes in, right-click and choose **Supply comes in here…**, or choose
+   **Draw ▸ Supply…**. Without a terminal, choose **Draw ▸ Supply…** with nothing selected.
 2. Check **What comes in**, the **Voltage** and the row of each conductor. They are filled in already, from the
-   terminals' names and the project's supply voltage.
+   terminals' names and the project's supply voltage. A conductor without a terminal reads "not placed".
 3. Press Enter. Each terminal gets its mark with a wire, and each mark its potential, in one step to undo. Without
    terminals the marks follow the pointer: click where they come in.
 

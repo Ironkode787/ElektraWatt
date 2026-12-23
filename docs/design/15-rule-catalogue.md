@@ -234,6 +234,7 @@ table says so where its value is shown.
 | EW-MFG-020 | Strip without an end plate | A strip whose terminals have parts and after whose last terminal no end plate stands: none of its parts names one, it was left off, none was added | completeness | o r | warning | device | 1.0 | FR-MFG-016 | — | 13 §6.3 |
 | EW-MFG-021 | Bridge without a part | A bridge group whose carrier connection names no part, so the parts list and the assembly list cannot name it | completeness | o r | warning (in release too: a project made before a bridge could have a part releases as it did) | device | 1.0 | FR-MFG-016 | — | 13 §6.3 |
 | EW-MFG-022 | Wire part does not match the wire | A wire part whose section gives another cross-section or colour than the wire's effective one | conflict | o r | warning | potential | 1.0 | FR-PRT-035 | D-08 | 07 §2.5 |
+| EW-MFG-023 | No wire part for a wire | Wires with a size and a colour that name no part and that no wire part of the workshop stock fits, so the lists name nothing to cut them from: one finding for the project, naming the sizes and colours; a core and a field wire are not counted. Its fix is Add the generic stock where that has one of them, else Edit stock… | completeness | o r | warning (in release too: a project made before its stock had the wire releases as it did) | project | 1.0 | FR-PRT-035 | — | 07 §2.5 |
 
 ### 4.6 EW-THM: IEC 61439 thermal (1.0)
 
