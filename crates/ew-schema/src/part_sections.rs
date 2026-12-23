@@ -156,6 +156,10 @@ pub enum MarkTarget {
     Cable,
     /// A tube (doc 11 §2.4 rule 7).
     Tube,
+    /// A terminal strip: its tag, on the end bracket.
+    Strip,
+    /// A device in the door: the plate with its function text.
+    Plate,
     /// A value of a newer format, kept verbatim.
     #[serde(skip)]
     Unknown(Value),

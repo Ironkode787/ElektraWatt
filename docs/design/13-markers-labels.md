@@ -66,14 +66,21 @@ engine serves every **label set**, the tube markers of the fluid lists among the
 |---|---|---|---|---|---|
 | Wire markers | marked wire end | §5.1, §5.2 | 1 | the wire list's order, the From end before the To end | wire |
 | Terminal markers | terminal and level (one for a terminal of one level) | the designation, a level's own; a second line, the function text, where the strip prints function texts ([08](08-connections-terminals-cables.md) §6.1) | 1 | strips in natural tag order, terminals in mounting order | terminal |
-| Strip markers | strip | the strip's tag | 1 | natural tag order | terminal |
+| Strip markers | strip | the strip's tag | 1 | natural tag order | strip, else terminal |
 | Cable markers | cable | the cable's tag | 2 (one per end) | natural tag order | cable |
 | Device labels | device with a part of its own that is no terminal, strip, cable, enclosure, plate, rail or duct | its tag as on the device itself (`-101Q1`) | 1; 2 where the shop sets labels on the device and beside it | placed devices in mounting order (carriers from the top, left to right), then the others in natural tag order | device |
 | Tube markers | tube end | the tube's tag, else the far end as seen from this end ([11](11-fluid-power.md) §8.2) | 1 | the tube list's order | tube |
-| Plates | device placed in the door | its function text in the project's language | 1 | mounting order of the door | device |
+| Plates | device placed in the door | its function text in the project's language | 1 | mounting order of the door | plate, else device |
 
 A label's **marker part** is the first marker of the workshop stock whose `marks` is the set's (the table's last
-column). A label without one is printed by the label program on what the person chooses there.
+column). A strip's name and a door plate have a kind of their own, because their texts are longer than what the
+terminals' and the devices' markers hold; a stock without one prints them on those. A label without a marker part is
+printed by the label program on what the person chooses there.
+
+**A label that does not fit is a finding of the check**, online and at a release, so no package says Ready over one:
+EW-MFG-004 for a wire's end, EW-MFG-024 for the others, one finding per label set. It says what the marker holds and
+how many characters the longest text needs, counted after the shortening of §5.2 (`chars_needed`), and leads to the
+workshop stock, where a person puts a marker of his own first.
 
 The list kind `labels` lists every label with the columns `set`, `for` ("101.1 at -X1011:L1"), `text_1`, `text_2`,
 `text_3`, `copies`, `marker_part` and `note` ("does not fit its marker part"); `tube_labels` lists the tube markers
@@ -125,7 +132,8 @@ says why in the Rework list's words, `Session::why_no_release`: "Changed since a
 released revision", or why the release's archive is not found), lists the files, each
 with its set, its marker part, its count and a tick; on one line the
 profile ("Excel · Text 1, Text 2, Text 3, Copies, For") with Change…; and the line that counts the labels whose text
-does not fit their marker part, with Show. The form of the files is the profile's, so the dialog has no form of its
+does not fit their marker part, with Show, which lists each with what its marker holds and what it needs ("Strip
+markers on EW-GEN-MRK-2, 1 line of 4 characters: -X1011 needs 5 characters"), and Workshop stock…. The form of the files is the profile's, so the dialog has no form of its
 own; `ew export labels --format csv|xlsx` sets it for that one export.
 
 **Presets of named label programs** are left out: a preset that names a program's columns is made from that program's

@@ -63,8 +63,9 @@ pub struct LabelFile {
     pub marker_part: Option<String>,
     /// The number of labels to print: each row's Copies summed, as the consumables count them.
     pub count: usize,
-    /// The texts of the labels that do not fit the marker part, each its lines joined by ` / `, in the file's order.
-    pub misfits: Vec<String>,
+    /// The labels that do not fit the marker part, each in words with what the marker holds and what the label needs
+    /// ("Strip markers on EW-GEN-MRK-2, 1 line of 4 characters: -X1011 needs 5 characters"), in the file's order.
+    pub misfits: Vec<crate::Text>,
     /// Each label the file holds, in its order and in every language: what it is for and what it says ("101.1 at
     /// -X1011:L1 · -101Q1:1"), which `ew export labels --since` prints and Labels… can list before a person prints.
     pub named: Vec<ew_mltext::MlText>,
@@ -105,6 +106,26 @@ impl fmt::Display for LabelError {
 }
 
 impl std::error::Error for LabelError {}
+
+/// A label that does not fit its marker part, in words ([`LabelFile::misfits`]).
+fn misfit_words(q: &ew_derive::Q, l: &LabelRecord) -> Option<crate::Text> {
+    let part = q.parts().get(l.marker_part?)?;
+    let marker = part.item.sections.marker.as_ref()?;
+    let (form, needs) = match ew_derive::chars_needed(&l.lines, marker.lines) {
+        Some(chars) => ("chars", chars),
+        None => ("lines", l.lines.len()),
+    };
+    let number = |n: Option<u8>| ew_l10n::TextArg::Number(i64::from(n.unwrap_or(0)));
+    Some(
+        crate::package::counted(key!("label-misfit"), needs)
+            .with("set", label_set_text(l.set))
+            .with("part", part.item.part_number.as_str().to_owned())
+            .with("lines", number(marker.lines))
+            .with("chars", number(marker.chars))
+            .with("text", l.lines.join(" / "))
+            .with("form", form),
+    )
+}
 
 /// Why the label `l` belongs to the change the rework list's `items` give ([`LabelWhy`]), `None` where it does not: a
 /// label of what the list adds, mounts or replaces, both markers of a wire that takes another core, a marker whose
@@ -366,7 +387,7 @@ impl Session {
             };
             let misfits = of_file()
                 .filter(|l| !l.fits)
-                .map(|l| l.lines.join(" / "))
+                .filter_map(|l| misfit_words(&q, l))
                 .collect();
             // The labels to print: each row as many times as its Copies, as the consumables order them.
             let count = of_file().map(|l| usize::from(l.copies)).sum();

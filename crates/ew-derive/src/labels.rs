@@ -4,7 +4,8 @@
 //! `label_rows()`: every label of the project in the order the fitter applies them (doc 13 §5.3), one engine for every
 //! label set: the wire markers of `wire_record_set()`, the terminal and strip markers, the cable markers, the device
 //! labels, the tube markers of the tube list and the plates of the door. Each label names its marker part, the first
-//! marker of the workshop stock that marks its set, and whether its text fits it.
+//! marker of the workshop stock that marks its set (a strip's and a plate's own, else the terminals' and the devices'),
+//! and whether its text fits it.
 
 use std::cmp::Reverse;
 use std::sync::Arc;
@@ -12,8 +13,8 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_schema::{
-    CarrierRef, Connection, Device, DeviceLabels, LabelMode, MarkTarget, MountKind, MountingSurface, Part,
-    Placement,
+    CarrierRef, Connection, Device, DeviceLabels, LabelMode, MarkTarget, MarkerSection, MountKind,
+    MountingSurface, Part, Placement,
 };
 
 use crate::fluid_rows::TubeRows;
@@ -55,14 +56,17 @@ impl LabelSet {
         LabelSet::Plates,
     ];
 
-    /// What a stock marker that prints this set marks (`sections.marker.marks`).
-    pub fn marks(self) -> MarkTarget {
+    /// What a stock marker that prints this set marks (`sections.marker.marks`), and what the marker marks that prints
+    /// it in a stock without one of its own: a strip's tag goes on the terminals' marker, a door plate on the devices'.
+    pub fn marks(self) -> (MarkTarget, Option<MarkTarget>) {
         match self {
-            LabelSet::WireMarkers => MarkTarget::Wire,
-            LabelSet::TubeMarkers => MarkTarget::Tube,
-            LabelSet::TerminalMarkers | LabelSet::StripMarkers => MarkTarget::Terminal,
-            LabelSet::CableMarkers => MarkTarget::Cable,
-            LabelSet::DeviceLabels | LabelSet::Plates => MarkTarget::Device,
+            LabelSet::WireMarkers => (MarkTarget::Wire, None),
+            LabelSet::TubeMarkers => (MarkTarget::Tube, None),
+            LabelSet::TerminalMarkers => (MarkTarget::Terminal, None),
+            LabelSet::StripMarkers => (MarkTarget::Strip, Some(MarkTarget::Terminal)),
+            LabelSet::CableMarkers => (MarkTarget::Cable, None),
+            LabelSet::DeviceLabels => (MarkTarget::Device, None),
+            LabelSet::Plates => (MarkTarget::Plate, Some(MarkTarget::Device)),
         }
     }
 }
@@ -191,6 +195,20 @@ pub struct LabelRecord {
     pub fits: bool,
 }
 
+/// The marker part the labels of `set` are printed on: the first marker of the workshop stock that marks what the set
+/// labels, else the first of what [`LabelSet::marks`] names in its place.
+pub fn set_marker(q: &Q, set: LabelSet) -> Option<(Id<Part>, MarkerSection)> {
+    let parts = q.parts();
+    let made_for = |target: MarkTarget| {
+        q.project().settings.workshop.stock.iter().find_map(|r| {
+            let m = parts.get(r.copy)?.item.sections.marker.as_ref()?;
+            (m.marks == target).then(|| (r.copy, m.clone()))
+        })
+    };
+    let (own, other) = set.marks();
+    made_for(own).or_else(|| made_for(other?))
+}
+
 /// `label_rows()`: see the module documentation. Policy Cold.
 #[derive(Clone, Copy, Debug)]
 pub struct LabelRows;
@@ -204,16 +222,11 @@ impl Query for LabelRows {
     fn run(q: &Q, _key: &()) -> Arc<Vec<LabelRecord>> {
         let workshop = &q.project().settings.workshop;
         let parts = q.parts();
-        let marker = |set: LabelSet| {
-            workshop.stock.iter().find_map(|r| {
-                let m = parts.get(r.copy)?.item.sections.marker.as_ref()?;
-                (m.marks == set.marks()).then_some((r.copy, m.lines, m.chars))
-            })
-        };
         let mut out = Vec::new();
         let mut push = |set: LabelSet, target: LabelTarget, made: Vec<String>, copies: u8| {
-            let part = marker(set);
-            let (lines, fits) = shorten(&made, part.and_then(|p| p.1), part.and_then(|p| p.2));
+            let part = set_marker(q, set);
+            let size = part.as_ref().map(|(_, m)| (m.lines, m.chars)).unwrap_or_default();
+            let (lines, fits) = shorten(&made, size.0, size.1);
             out.push(LabelRecord {
                 set,
                 target,

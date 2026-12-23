@@ -1008,12 +1008,12 @@ fn contents_says_how_many_labels_do_not_fit_their_marker() {
             .unwrap_or_else(|| panic!("{file}: {contents}"))
             .to_owned()
     };
-    let strips = line("Strip markers");
+    let strips = line("SAMPLE-E Strip markers");
     assert!(
         strips.ends_with(" 4 of its texts do not fit the marker part."),
         "{strips}"
     );
-    let terminals = line("Terminal markers");
+    let terminals = line("SAMPLE-E Terminal markers");
     assert!(!terminals.contains("do not fit"), "{terminals}");
     let q = s.query();
     let rows = ew_reports::project_rows(&q, &ew_schema::ReportKind::Labels, None).expect("the labels list");

@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The rules of a wire's ends for the workshop (doc 13 §4.6), over the treatment of each end that `wire_record_set()`
-//! gives: EW-MFG-004, a marker whose text does not fit its marker part; EW-MFG-008, an end the rule table cannot decide; EW-MFG-009, an end set by hand that does not fit; and
-//! EW-POT-010, a clamp that takes fewer conductors than land on it, which reads the same pairing (a twin ferrule is one
+//! gives: EW-MFG-004, a marker whose text does not fit its marker part; EW-MFG-008, an end the rule table cannot decide; EW-MFG-009, an end set by hand that does not fit;
+//! EW-MFG-024, the labels of every other set that do not fit theirs (doc 13 §5.3); and EW-POT-010, a clamp that takes fewer conductors than land on it, which reads the same pairing (a twin ferrule is one
 //! conductor).
 
 use ew_derive::{
-    CpRef, EndTreatment, FunctionCps, Q, TreatedBy, Undecided, WireRecordSet, clamp_conductors, cp_label,
-    csa_with_unit, stock_part,
+    CpRef, EndTreatment, FunctionCps, LabelRecord, LabelRows, LabelSet, LabelTarget, Q, TreatedBy, Undecided,
+    WireRecordSet, clamp_conductors, cp_label, csa_with_unit, stock_part,
 };
 use ew_l10n::TextArg;
 use ew_schema::{Csa, Kind};
@@ -82,12 +82,114 @@ impl Rule for MarkerDoesNotFit {
                     .arg("text", text.join(" / "))
                     .arg("form", form)
                     .arg("needs", TextArg::Number(i64::try_from(needs).unwrap_or(i64::MAX)))
-                    .arg("limit", TextArg::Number(i64::from(limit))),
+                    .arg("limit", TextArg::Number(i64::from(limit)))
+                    .with_fix(stock_fix()),
                 );
             }
         }
         out
     }
+}
+
+/// The workshop stock as a finding's way (`parts.stock`, a window action): where the marker that prints a label is
+/// chosen.
+fn stock_fix() -> QuickFix {
+    QuickFix {
+        label: text!("fix-workshop-stock"),
+        command: "parts.stock".to_owned(),
+        params: serde_json::json!({}),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-MFG-024
+
+/// EW-MFG-024 "Labels do not fit" (doc 15 §4.5.5): conflict, o r, warning, project.
+pub const LABELS_DO_NOT_FIT: RuleMeta = RuleMeta {
+    id: "EW-MFG-024",
+    message: key!("rule-ew-mfg-024"),
+    code: "140024",
+    kind: RuleKind::Conflict,
+    modes: Modes::letters("or"),
+    severity: Severity::Warning,
+    release_severity: None,
+    scope: ScopeKind::Project,
+    supersedes: &[],
+    release: Release::V1_0,
+};
+
+/// How many of the labels a finding is about it names; the others it counts.
+const LABELS_NAMED: usize = 3;
+
+/// EW-MFG-024: the labels of a set (doc 13 §5.3) whose text does not fit the marker part they are printed on; the wire
+/// markers are EW-MFG-004's, which names the end. One finding per set, since one marker part prints it and one change
+/// of the stock mends it: its targets what the labels mark, its discriminator the set, its fix the workshop stock.
+#[derive(Clone, Copy, Debug)]
+pub struct LabelsDoNotFit;
+
+impl Rule for LabelsDoNotFit {
+    fn meta(&self) -> &'static RuleMeta {
+        &LABELS_DO_NOT_FIT
+    }
+
+    fn run(&self, q: &Q, _scope: &Scope) -> Vec<Finding> {
+        let labels = q.get::<LabelRows>(());
+        LabelSet::ALL
+            .into_iter()
+            .filter(|set| *set != LabelSet::WireMarkers)
+            .filter_map(|set| {
+                let found: Vec<&LabelRecord> = labels.iter().filter(|l| l.set == set && !l.fits).collect();
+                labels_finding(q, set, &found)
+            })
+            .collect()
+    }
+}
+
+/// The finding about the labels `found` of the set `set`, none of which fits its marker part; `None` without one.
+fn labels_finding(q: &Q, set: LabelSet, found: &[&LabelRecord]) -> Option<Finding> {
+    let number = |n: usize| TextArg::Number(i64::try_from(n).unwrap_or(i64::MAX));
+    let part = q.parts().get(found.first()?.marker_part?)?;
+    let marker = part.item.sections.marker.as_ref()?;
+    // The characters the longest of them needs; a text of more lines than the marker has fits on none, however long.
+    let needs: Option<Vec<usize>> = found
+        .iter()
+        .map(|l| ew_derive::chars_needed(&l.lines, marker.lines))
+        .collect();
+    let (form, needs) = match needs {
+        Some(chars) => ("chars", chars.into_iter().max().unwrap_or(0)),
+        None => ("lines", found.iter().map(|l| l.lines.len()).max().unwrap_or(0)),
+    };
+    let targets = found.iter().map(|l| match l.target {
+        LabelTarget::Device(d) | LabelTarget::TerminalLevel(d, _) => Target::new(Kind::Device, d),
+        LabelTarget::WireEnd(c, _) | LabelTarget::TubeEnd(c, _) => Target::new(Kind::Connection, c),
+    });
+    let named: Vec<String> = found
+        .iter()
+        .take(LABELS_NAMED)
+        .map(|l| l.lines.join(" / "))
+        .collect();
+    let words = ew_derive::text::label_set(set);
+    Some(
+        Finding::new(&LABELS_DO_NOT_FIT, targets, format!("{set:?}"), words.clone())
+            .arg("set", words)
+            .arg("labels", named.join(", "))
+            .arg("more", number(found.len() - named.len()))
+            .arg("count", number(found.len()))
+            .arg("part", part.item.part_number.as_str().to_owned())
+            .arg("form", form)
+            .arg("lines", number(marker.lines.map_or(0, usize::from)))
+            .arg("chars", number(marker.chars.map_or(0, usize::from)))
+            .arg("needs", number(needs))
+            .arg(
+                "own",
+                match set {
+                    _ if marker.marks == set.marks().0 => "yes",
+                    LabelSet::StripMarkers => "strips",
+                    _ => "plates",
+                },
+            )
+            .with_fix(stock_fix()),
+    )
 }
 
 // ---------------------------------------------------------------------------------------------------------

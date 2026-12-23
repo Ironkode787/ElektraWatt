@@ -41,7 +41,9 @@ fn labels_lists_the_files_changes_their_columns_and_writes_the_ticked_ones() {
     let d = labels(&s);
     assert!(d.show_misfits);
     assert!(
-        d.misfits.iter().all(|m| m.contains(" on ") && m.contains(": ")),
+        d.misfits
+            .iter()
+            .all(|m| m.contains(", 1 line of 4 characters: ") && m.ends_with(" characters")),
         "{:?}",
         d.misfits
     );
@@ -161,6 +163,50 @@ fn labels_lists_the_files_changes_their_columns_and_writes_the_ticked_ones() {
     done(&mut s, "workshop.settings", json!({}));
     let d = s.describe();
     assert!(d.contains("Excel · Text 1, Text 2, Text 3, Copies, For"), "{d}");
+}
+
+/// A strip marker a person makes in Parts: the strips' names do not fit the terminals' marker, so Labels… and the check
+/// say so; his own, a part that marks strips, first in the stock prints them, and both are silent.
+#[test]
+fn a_strip_marker_of_ones_own_prints_the_strips_names() {
+    let tmp = Tmp::new("labels-strips");
+    let mut s = tmp.sample_in(ew_viewmodel::shell::Mode::Gui, true, "101");
+    let reported = |s: &mut ew_viewmodel::shell::ShellModel| {
+        done(s, "messages.check", json!({}));
+        done(s, "messages.show", json!({"on": true}));
+        s.describe().contains("EW-MFG-024")
+    };
+    assert!(reported(&mut s));
+    done(&mut s, "labels.show", json!({}));
+    assert!(!labels(&s).misfits.is_empty());
+    // Workshop stock… leads away from the dialog, to where the marker is chosen.
+    done(&mut s, "parts.stock", json!({}));
+    assert!(s.dialog().is_none(), "{:?}", s.dialog());
+    done(&mut s, "parts.new", json!({}));
+    done(&mut s, "parts.new", json!({"start": "marker"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "MY-STRIP-12"),
+        ("sections.marker.marks", "strip"),
+        ("sections.marker.lines", "1"),
+        ("sections.marker.chars", "12"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.stock", json!({"op": "add"}));
+    done(&mut s, "parts.back", json!({}));
+    assert!(!reported(&mut s));
+    done(&mut s, "labels.show", json!({}));
+    let d = labels(&s);
+    assert!(d.misfits.is_empty(), "{:?}", d.misfits);
+    let files = d.files.clone().expect("the label files");
+    let on = |set: &str| {
+        let f = files.iter().find(|f| f.set == set).expect("the set's file");
+        f.marker_part.clone()
+    };
+    assert_eq!(on("Strip markers"), "MY-STRIP-12");
+    assert_ne!(on("Terminal markers"), "MY-STRIP-12");
 }
 
 /// Label file… keeps what this build does not know of the export profile (doc 13 §5.4): a delimiter and a form of a

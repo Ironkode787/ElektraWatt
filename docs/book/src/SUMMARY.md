@@ -376,6 +376,7 @@
       - [EW-MFG-021](reference/rules/ew-mfg-021.md)
       - [EW-MFG-022](reference/rules/ew-mfg-022.md)
       - [EW-MFG-023](reference/rules/ew-mfg-023.md)
+      - [EW-MFG-024](reference/rules/ew-mfg-024.md)
     - [EW-PLC](reference/rules/ew-plc.md)
       - [EW-PLC-001](reference/rules/ew-plc-001.md)
       - [EW-PLC-002](reference/rules/ew-plc-002.md)

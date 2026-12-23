@@ -2155,6 +2155,16 @@
           "const": "tube",
           "description": "A tube (doc 11 §2.4 rule 7).",
           "type": "string"
+        },
+        {
+          "const": "strip",
+          "description": "A terminal strip: its tag, on the end bracket.",
+          "type": "string"
+        },
+        {
+          "const": "plate",
+          "description": "A device in the door: the plate with its function text.",
+          "type": "string"
         }
       ]
     },

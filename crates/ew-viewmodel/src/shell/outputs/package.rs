@@ -599,9 +599,17 @@ impl Area<State> {
         }
     }
 
-    /// Whether the package dialog is shown (Parts' Edit part… and Workshop stock… lead away from it).
-    pub(in crate::shell) fn package_dialog_shown(&self) -> bool {
+    /// Whether the package dialog is shown.
+    fn package_dialog_shown(&self) -> bool {
         matches!(self.dialog, Some(Dialog::Outputs(OutputsDialog::Package(_))))
+    }
+
+    /// Closes the package dialog or Labels…, whichever is shown: Parts' Edit part… and Workshop stock… lead away from
+    /// them.
+    pub(in crate::shell) fn leave_for_parts(&mut self) {
+        if let Some(Dialog::Outputs(OutputsDialog::Package(_) | OutputsDialog::Labels(_))) = self.dialog {
+            self.dialog = None;
+        }
     }
 
     /// `package.messages` (the dialog's Open Messages): closes the dialog and opens the Messages pane.

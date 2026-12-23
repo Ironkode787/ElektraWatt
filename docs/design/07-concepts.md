@@ -588,8 +588,8 @@ member has a reader:
 | | `sleeve` | the strip length the wire list prints |
 | | `colour` | the word the wire list and the consumables print for the ferrule the fitter takes |
 | | `stud` | a ring lug for that stud (`M4`), worded Ring lug |
-| `marker` | `marks` | the marker part of a label set |
-| | `lines`, `chars` | whether a marker text fits (EW-MFG-004) |
+| `marker` | `marks` (wire, terminal, device, cable, tube, strip, plate) | the marker part of a label set ([13](13-markers-labels.md) §5.3) |
+| | `lines`, `chars` | whether a label fits (EW-MFG-004, EW-MFG-024) |
 
 A wire's size and colour come from the project's colour and size rules and the overrides
 ([08](08-connections-terminals-cables.md) §4), never from its part: the part is the stock it is cut from. A wire's

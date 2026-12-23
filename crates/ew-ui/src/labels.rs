@@ -162,6 +162,10 @@ pub(crate) fn body(ui: &mut Ui, d: &LabelsDialog, events: &mut Vec<Event>) {
             if ui.button(strings::text(word)).clicked() {
                 events.push(Event::Action("labels.misfits", json!({ "on": !d.show_misfits })));
             }
+            // Where the marker that prints them is chosen, as the package's lines offer it.
+            if ui.button(strings::text(key!("package-workshop-stock"))).clicked() {
+                events.push(Event::Action("parts.stock", json!({})));
+            }
         });
         if d.show_misfits {
             for m in &d.misfits {

@@ -1098,6 +1098,36 @@ rule-ew-mfg-004 = The marker of { $wire } at { $at } does not fit its marker par
     .title = Marker text does not fit
     .hint = Choose a marker part of the stock with longer or more lines, set the end's marker by hand, or mark the wire by its number.
 
+rule-ew-mfg-024 = { $set }: { $labels }{ $more ->
+        [0] {""}
+       *[other] {" "}and { $more } more
+    } { $count ->
+        [one] does
+       *[other] do
+    } not fit { $part }, which holds { $form ->
+        [chars] { $lines ->
+            [0] a line of
+            [one] 1 line of
+           *[other] { $lines } lines of
+        } { $chars ->
+            [one] 1 character
+           *[other] { $chars } characters
+        }: { $count ->
+            [one] it needs { $needs }
+           *[other] the longest needs { $needs }
+        }
+       *[lines] { $lines ->
+            [one] 1 line
+           *[other] { $lines } lines
+        }: { $needs } are needed
+    }{ $own ->
+        [strips] . The stock has no marker for strips, so the terminals' marker prints them
+        [plates] . The stock has no marker for door plates, so the devices' marker prints them
+       *[yes] {""}
+    }
+    .title = Labels do not fit
+    .hint = In the workshop stock, put a marker first that holds these texts: a part of kind Marker, in Parts, with what it marks, its lines and its characters per line. Strips and door plates can have a marker of their own.
+
 rule-ew-mfg-001 = { $count ->
         [one] 1 wire of { $cabinet } has no length: Route gives it one, or type it
        *[other] { $count } wires of { $cabinet } have no length: Route gives them one, or type it
@@ -1597,6 +1627,7 @@ fix-make-cable-one = Make a cable of it…
 fix-take-gland = Take { $p0 }
 fix-remove-hole = Remove the hole
 fix-swap-sides = Swap sides
+fix-workshop-stock = Workshop stock…
 fix-field-side = Set the field side of { $p1 } to side { $p0 }
 fix-drop-lost-choices = Drop the choices that find no hole
 fix-draw-valves = Draw its valves in the valve terminal

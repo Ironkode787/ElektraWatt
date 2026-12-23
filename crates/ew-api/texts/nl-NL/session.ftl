@@ -1177,6 +1177,25 @@ label-file-change = Wijzigen…
 label-file-changed-since = gewijzigd sinds { $p0 }
 label-why-new = Wat nieuw wordt ingebouwd
 label-why-replaced = Wat vervangen wordt: opnieuw gelegd of gemonteerd in plaats van het oude
+
+label-misfit = { $set } op { $part }, { $lines ->
+        [0] een regel
+        [one] 1 regel
+       *[other] { $lines } regels
+    }{ $chars ->
+        [0] {""}
+        [one] {" "}van 1 teken
+       *[other] {" "}van { $chars } tekens
+    }: { $text } heeft { $n } { $form ->
+        [chars] { $count ->
+            [one] teken
+           *[many] tekens
+        }
+       *[lines] { $count ->
+            [one] regel
+           *[many] regels
+        }
+    } nodig
 label-why-text = Hun tekst is gewijzigd
 
 ## The package for the workshop (doc 13-package §8). A `$count` is `one` or `many`, `$n` its number; `$count2` and `$m`

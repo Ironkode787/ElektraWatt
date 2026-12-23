@@ -312,7 +312,6 @@ labels-misfits = { $p0 ->
 labels-export = Exporteren…
 labels-show = Tonen
 labels-hide = Verbergen
-labels-misfit = { $p0 } op { $p1 }: { $p2 }
 labels-profile-title = Labelbestand
 labels-generic = Algemene kolommen
 ## Output ▸ Workshop ▸ Package… (doc 13-package §8.5)

@@ -655,8 +655,8 @@ impl Area<State> {
             _ => None,
         };
         // The package dialog's Edit part… of a lack line leads away from it, as its Workshop stock… does.
-        if sheet.is_some() && self.package_dialog_shown() {
-            self.dialog = None;
+        if sheet.is_some() {
+            self.leave_for_parts();
         }
         self.enter_place();
         let like = self.parts_place.as_deref().and_then(|p| p.asking) == Some(Asking::LikeWhich);

@@ -1203,6 +1203,25 @@ label-file-change = Change…
 label-file-changed-since = changed since { $p0 }
 label-why-new = What goes in new
 label-why-replaced = What is replaced: laid or mounted anew in place of the old
+
+label-misfit = { $set } on { $part }, { $lines ->
+        [0] a line
+        [one] 1 line
+       *[other] { $lines } lines
+    }{ $chars ->
+        [0] {""}
+        [one] {" "}of 1 character
+       *[other] {" "}of { $chars } characters
+    }: { $text } needs { $n } { $form ->
+        [chars] { $count ->
+            [one] character
+           *[many] characters
+        }
+       *[lines] { $count ->
+            [one] line
+           *[many] lines
+        }
+    }
 label-why-text = Their text changed
 
 ## The package for the workshop (doc 13-package §8). A `$count` is `one` or `many`, `$n` its number; `$count2` and `$m`

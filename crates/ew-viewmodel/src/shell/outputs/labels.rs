@@ -310,13 +310,7 @@ impl Area<State> {
             Ok(files) => {
                 d.misfits = files
                     .iter()
-                    .flat_map(|f| {
-                        let set = strings::render(&ew_api::label_set_text(f.set));
-                        let part = f.marker_part.clone().unwrap_or_default();
-                        f.misfits
-                            .iter()
-                            .map(move |t| strings::format(key!("labels-misfit"), &[&set, &part, t]))
-                    })
+                    .flat_map(|f| f.misfits.iter().map(strings::render))
                     .collect();
                 Ok(files
                     .into_iter()

@@ -115,6 +115,7 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::assembly::BridgeWithoutPart,
     &shipped::pot::WirePartMismatch,
     &shipped::pot::NoWirePart,
+    &shipped::mfg::LabelsDoNotFit,
     &shipped::num::TagDeviates,
     &shipped::plc::AddressOverlap,
     &shipped::plc::OutsideModule,

@@ -1094,6 +1094,36 @@ rule-ew-mfg-004 = De merker van { $wire } op { $at } past niet op zijn merkerart
     .title = Merkertekst past niet
     .hint = Kies een merkerartikel uit de voorraad met langere of meer regels, zet de merker van het einde met de hand, of laat de merker het draadnummer dragen.
 
+rule-ew-mfg-024 = { $set }: { $labels }{ $more ->
+        [0] {""}
+       *[other] {" "}en nog { $more }
+    } { $count ->
+        [one] past
+       *[other] passen
+    } niet op { $part }, met plaats voor { $form ->
+        [chars] { $lines ->
+            [0] een regel van
+            [one] 1 regel van
+           *[other] { $lines } regels van
+        } { $chars ->
+            [one] 1 teken
+           *[other] { $chars } tekens
+        }: { $count ->
+            [one] nodig zijn er { $needs }
+           *[other] de langste heeft er { $needs } nodig
+        }
+       *[lines] { $lines ->
+            [one] 1 regel
+           *[other] { $lines } regels
+        }: nodig zijn er { $needs }
+    }{ $own ->
+        [strips] . De voorraad heeft geen merker voor klemmenstroken, dus drukt de klemmerker ze af
+        [plates] . De voorraad heeft geen merker voor frontplaatjes, dus drukt de apparaatmerker ze af
+       *[yes] {""}
+    }
+    .title = Labels passen niet
+    .hint = Zet in de werkplaatsvoorraad een merker vooraan waar deze teksten op passen: een artikel van soort Merker, in Artikelen, met wat hij merkt, zijn regels en zijn tekens per regel. Klemmenstroken en frontplaatjes kunnen een eigen merker hebben.
+
 rule-ew-mfg-001 = { $count ->
         [one] 1 draad van { $cabinet } heeft geen lengte: Routeren geeft er een, of typ die
        *[other] { $count } draden van { $cabinet } hebben geen lengte: Routeren geeft ze een, of typ die
@@ -1577,6 +1607,7 @@ fix-make-cable-one = Maak er een kabel van…
 fix-take-gland = { $p0 } nemen
 fix-remove-hole = Het gat verwijderen
 fix-swap-sides = Zijden wisselen
+fix-workshop-stock = Werkplaatsvoorraad…
 fix-field-side = De veldzijde van { $p1 } op zijde { $p0 } zetten
 fix-drop-lost-choices = De keuzes zonder gat laten vallen
 fix-draw-valves = De ventielen in het ventieleiland tekenen

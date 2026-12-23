@@ -333,6 +333,58 @@ fn mfg004_reports_in_release_mode() {
     assert_eq!(found, 2);
 }
 
+/// A project of its own with the strips -X1 and -X1031 and the terminal 1, whose stock holds the markers `stock`: each
+/// what it marks, its lines and its characters.
+fn strips_on(stock: &[(&str, u32, u32)]) -> Model {
+    let mut fx = Fx::base();
+    let mut copies = Vec::new();
+    for (n, (marks, lines, chars)) in (0u128..).zip(stock) {
+        let marker = json!({"marks": marks, "lines": lines, "chars": chars});
+        fx.part(
+            0x7100 + n,
+            &format!("OWN-{marks}"),
+            &json!({"kind": "marker", "sections": {"marker": marker}}),
+        );
+        copies.push(json!({"copy": us(0x7100 + n)}));
+    }
+    fx.settings = json!({"workshop": {"stock": copies}});
+    fx.strip(0x4001, 1);
+    fx.strip(0x4002, 1031);
+    fx.rail_terminal(1, 0x4001, None, None);
+    fx.build()
+}
+
+/// EW-MFG-024: a strip's name that is too long for the marker it is printed on is a finding of the check, in release
+/// mode too, with what the marker holds, what the name needs and the workshop stock as its way; a marker made for
+/// strips prints it, whatever the terminals' marker holds, and a name that does not fit that one says so of it.
+#[test]
+fn mfg024_names_the_strip_labels_their_marker_is_too_short_for() {
+    let mfg024 = |m: &Model| release_findings_of(m, "EW-MFG-024");
+    let found = mfg024(&strips_on(&[("terminal", 1, 4)]));
+    assert_eq!(found.len(), 1, "{found:#?}");
+    let f = &found[0];
+    assert_eq!(f.severity, ew_checks::Severity::Warning);
+    assert_eq!(f.targets.len(), 1, "-X1 fits: {f:#?}");
+    assert_eq!(
+        f.message(),
+        "Strip markers: -?X1031 does not fit OWN-terminal, which holds 1 line of 4 characters: it needs 6. The stock \
+         has no marker for strips, so the terminals' marker prints them"
+    );
+    assert_eq!(f.fix.as_ref().expect("a way").command, "parts.stock");
+    assert!(mfg024(&strips_on(&[("terminal", 1, 4), ("strip", 1, 12)])).is_empty());
+    let own = mfg024(&strips_on(&[("strip", 1, 5), ("terminal", 1, 12)]));
+    assert_eq!(own.len(), 1, "{own:#?}");
+    assert!(
+        own[0]
+            .message()
+            .ends_with("OWN-strip, which holds 1 line of 5 characters: it needs 6"),
+        "{}",
+        own[0].message()
+    );
+    // The stock has no marker at all: nothing says what holds.
+    assert!(mfg024(&strips_on(&[])).is_empty());
+}
+
 /// EW-MFG-001 asks a length only of a project with a panel layout: wires without one in a project without a layout
 /// are no finding (doc 12 §9).
 #[test]

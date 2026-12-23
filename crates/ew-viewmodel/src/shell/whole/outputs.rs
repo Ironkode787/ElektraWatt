@@ -62,8 +62,8 @@ impl Whole {
     pub(in crate::shell) fn poll_print(&mut self) {
         self.lens_mut::<outputs::State>().poll_print()
     }
-    /// outputs' `package_dialog_shown`.
-    pub(in crate::shell) fn package_dialog_shown(&self) -> bool {
-        self.lens::<outputs::State>().package_dialog_shown()
+    /// outputs' `leave_for_parts`.
+    pub(in crate::shell) fn leave_for_parts(&mut self) {
+        self.lens_mut::<outputs::State>().leave_for_parts()
     }
 }

@@ -318,7 +318,6 @@ labels-misfits = { $p0 ->
 labels-export = Export…
 labels-show = Show
 labels-hide = Hide
-labels-misfit = { $p0 } on { $p1 }: { $p2 }
 labels-profile-title = Label file
 labels-generic = Generic columns
 ## Output ▸ Workshop ▸ Package… (doc 13-package §8.5)

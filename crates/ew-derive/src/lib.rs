@@ -308,13 +308,15 @@ pub use tag::{
 pub use terminal_side::{StripSides, asked_side, field_side, strip_sides, told_side};
 // How a value of the domain is printed.
 pub use labels::{
-    GENERIC_PROFILE, LabelColumn, LabelRecord, LabelRows, LabelSet, LabelTarget, label_profile,
+    GENERIC_PROFILE, LabelColumn, LabelRecord, LabelRows, LabelSet, LabelTarget, label_profile, set_marker,
 };
 pub use lead::{
     LeadDevices, comes_with, core_colour, last_lead, lead_device, maker_made, part_by_the_metre,
     pre_assembled, wired_as_lead_of,
 };
-pub use marking::{MarkedBy, MarkerText, NotMarked, marker_end_text, shorten, wire_marker_part};
+pub use marking::{
+    MarkedBy, MarkerText, NotMarked, chars_needed, marker_end_text, shorten, wire_marker_part,
+};
 pub use text::{
     awg_gauge, bus_address, channel_address, channel_address_words, colour_code_text, colour_text, csa_text,
     csa_with_unit, mm_exact, mm_hundredth, mm_micro, mm_tenth, mm_tenth_float, mm_tenth_short, mm_truncated,

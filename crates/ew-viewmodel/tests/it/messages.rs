@@ -379,7 +379,7 @@ fn the_toast_the_status_bar_and_the_chip_agree() {
     let toast = shell.toast().expect("the check toast").text.clone();
     assert_eq!(
         count_in(
-            &toast.replace(", ", " · ").replace("Check: ", ""),
+            &toast.replace([',', '.'], " ·").replace("Check: ", ""),
             "warning",
             "warnings"
         ),

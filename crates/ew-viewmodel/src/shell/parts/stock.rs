@@ -131,10 +131,8 @@ impl Area<State> {
         };
         let change = match op.as_deref() {
             None => {
-                // The package dialog's Workshop stock… leads away from it.
-                if self.package_dialog_shown() {
-                    self.dialog = None;
-                }
+                // The package dialog's and Labels…'s Workshop stock… leads away from them.
+                self.leave_for_parts();
                 self.enter_place();
                 // The stock is what shows: a part or a selection with nothing typed into it gives way (one with
                 // changes stays, the stock's card beside it).

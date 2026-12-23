@@ -2148,8 +2148,8 @@ pub fn label_set(set: crate::labels::LabelSet) -> Text {
 }
 
 /// Where a label of a set goes and what it says, as the package's Contents says it of a label file (doc 13 §5.3), each
-/// from what decides it: a wire marker by the shop's marking, a device label by its copies, a strip's tag on the
-/// terminals' marker (the stock holds no marker for an end bracket).
+/// from what decides it: a wire marker by the shop's marking, a device label by its copies, a strip's tag by whether
+/// the terminals' marker prints it (the stock holds none for a strip).
 pub fn label_goes(q: &crate::Q, set: crate::labels::LabelSet) -> Text {
     use crate::labels::LabelSet as S;
     use ew_schema::{DeviceLabels, Marking};
@@ -2167,11 +2167,22 @@ pub fn label_goes(q: &crate::Q, set: crate::labels::LabelSet) -> Text {
                 .devices()
                 .iter()
                 .any(|(_, d)| d.aspects.strip.is_some() && crate::strip_bracket(q, d).is_some());
-            if has_bracket {
-                text!("label-goes-strip")
+            let borrowed = match crate::set_marker(q, set) {
+                Some((_, m)) if m.marks != set.marks().0 => "yes",
+                _ => "no",
+            };
+            let key = if has_bracket {
+                "label-goes-strip"
             } else {
-                text!("label-goes-strip-no-bracket")
-            }
+                "label-goes-strip-no-bracket"
+            };
+            Text::checked_by_macro(
+                key,
+                crate::text_english(key).unwrap_or("?"),
+                Some(crate::catalogue),
+                Vec::new(),
+            )
+            .with("borrowed", borrowed)
         }
         S::CableMarkers => text!("label-goes-cable"),
         S::DeviceLabels => match ws.device_labels {

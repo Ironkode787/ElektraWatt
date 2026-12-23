@@ -275,3 +275,6 @@ change here.
 - behaviour-change: The ports 1, 3 and 5 of a valve in a valve terminal have no open-end mark: its galleries join them.
 - api-add: `fluid.port.close` takes `copies`, `valve.drive` takes `plug_part`, `part.choose` takes `port`, and `fluid.plug_ports` takes `valve`, `port` and `spare`.
 - text-change: The starter plug EW-GEN-STP-1 has its thread, G1/8, and EW-GEN-STP-2 is a plug for a 6 mm push-in port.
+- format-variant: part MarkTarget strip and plate (a marker made for the names of terminal strips, one for the plates of the door); an older project opens unchanged.
+- behaviour-change: A strip's name and a door plate are printed on the first marker of the workshop stock made for them, else on the terminals' and the devices' as before; Parts offers Strips and Door plates under Marks.
+- behaviour-change: A label that does not fit its marker part is a finding of the check (EW-MFG-024, a warning), with what the marker holds, what the text needs and Workshop stock…; the package said Ready over it. Labels… says the same per label and opens the stock.

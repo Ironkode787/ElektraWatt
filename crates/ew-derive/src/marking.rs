@@ -53,11 +53,7 @@ pub enum MarkedBy {
 /// The marker part a wire's marker is printed on: the first marker of the workshop stock that marks wires, with the lines
 /// and characters per line it holds (`None` where it names none).
 pub fn wire_marker_part(q: &Q) -> Option<(Option<u8>, Option<u8>)> {
-    let parts = q.parts();
-    q.project().settings.workshop.stock.iter().find_map(|r| {
-        let m = parts.get(r.copy)?.item.sections.marker.as_ref()?;
-        (m.marks == ew_schema::MarkTarget::Wire).then_some((m.lines, m.chars))
-    })
+    crate::labels::set_marker(q, crate::labels::LabelSet::WireMarkers).map(|(_, m)| (m.lines, m.chars))
 }
 
 /// A wire end as a marker names it, seen from the end `from` (doc 13 §5.2): its device or terminal without the
@@ -142,6 +138,16 @@ pub fn shorten(made: &[String], lines: Option<u8>, chars: Option<u8>) -> (Vec<St
     } else {
         (made.to_vec(), false)
     }
+}
+
+/// The fewest characters per line a marker of `lines` lines needs for the text `made` ([`shorten`]), which a text that
+/// does not fit says beside what its marker holds; `None` where no line is long enough: the text has more lines.
+pub fn chars_needed(made: &[String], lines: Option<u8>) -> Option<usize> {
+    let whole = made.iter().map(|l| l.chars().count()).max().unwrap_or(0);
+    (1..=u8::MAX)
+        .find(|c| shorten(made, lines, Some(*c)).1)
+        .map(usize::from)
+        .or_else(|| (made.len() <= lines.map_or(usize::MAX, usize::from)).then_some(whole))
 }
 
 /// Fills the marker of every end of `records` (doc 13 §5.1): set by hand, else none for an end made outside the
@@ -236,5 +242,14 @@ mod tests {
             (v(&["+CAB-104A1-A2:L+"]), false)
         );
         assert_eq!(shorten(&v(&["anything"]), None, None), (v(&["anything"]), true));
+    }
+
+    /// What a text needs counts the shortening: the sign dropped, the line broken where the marker has a second one;
+    /// two lines fit on no single one, however long.
+    #[test]
+    fn the_characters_a_text_needs_are_those_of_its_shortest_form() {
+        assert_eq!(chars_needed(&v(&["-X1011"]), Some(1)), Some(5));
+        assert_eq!(chars_needed(&v(&["-104A1-A2:L+"]), Some(2)), Some(6));
+        assert_eq!(chars_needed(&v(&["1", "Clamp"]), Some(1)), None);
     }
 }

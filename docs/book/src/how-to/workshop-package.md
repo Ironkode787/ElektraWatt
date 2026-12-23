@@ -24,7 +24,9 @@ holes of the cabinet's surfaces ([Place devices in the door, and make holes and 
    Excel or CSV, and a CSV's delimiter; **Generic columns** puts the generic ones back. Your label program imports the
    Excel file and maps its columns once.
 4. A line such as "1 label does not fit its marker part" counts the labels too long for their marker; **Show** lists
-   them.
+   them with what the marker holds and what each needs, and **Workshop stock…** opens the stock, where you put a longer
+   marker first. A strip's name and a door plate can have a marker of their own: a part of kind Marker that marks
+   Strips or Door plates. Check project reports such labels too.
 5. Untick the files you do not need and choose **Export…**, then the folder. The toast says, for example, "Wrote 6
    label files to …". A CSV writes each value as it is, for the label program; opened in a spreadsheet, a value that
    starts with `-`, `+` or `=` is read as a formula, so open the Excel file there.
