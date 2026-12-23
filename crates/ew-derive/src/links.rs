@@ -126,17 +126,22 @@ fn function_links(q: &Q, fid: Id<Function>) -> FunctionLinks {
             .and_then(|d| q.devices().get(d))
             .is_some_and(|d| d.aspects.terminal.is_some());
     let from_part = !terminal && pattern_origin(q, f);
-    // A part's clamps stand on the definition's by position: a definition's short holds for a part only where both are
-    // the clamps it means ("+1" and "+2" on "+" and "+"), never the + and the - of a supply with fewer clamps.
+    // A part's clamps stand on the definition's by position. A short between two outputs of a source joins two voltages
+    // where the part's outputs are others, so it holds only where the part names both exactly as the definition does:
+    // its name, or its name with its number among the outputs of that name ("+1" and "+2" for "+" and "+"). Any other
+    // name ("+24V" and "+12V") stands alone: two potentials too many can be seen, one too few cannot.
+    let outputs = |name: &str| {
+        let cps = def.item.cps.iter();
+        cps.filter(|c| c.source_output && c.designation.as_str() == name)
+            .count()
+    };
     let meant = |i: u16| {
+        let Some(defined) = def.item.cps.iter().find(|c| c.idx == i && c.source_output) else {
+            return true;
+        };
+        let name = defined.designation.as_str();
         let own = cps.iter().find(|c| c.idx == i).map(|c| c.designation.as_str());
-        let defined = def
-            .item
-            .cps
-            .iter()
-            .find(|c| c.idx == i)
-            .map(|c| c.designation.as_str());
-        matches!((own, defined), (Some(own), Some(defined)) if own.starts_with(defined))
+        own.is_some_and(|own| own == name || (1..=outputs(name)).any(|n| own == format!("{name}{n}")))
     };
     let mut has_pass_through = false;
     for link in &def.item.internal {

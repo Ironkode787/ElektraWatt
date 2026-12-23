@@ -145,21 +145,23 @@ fn black_box_takes_the_cps_of_the_first_part_with_a_pattern() {
     assert!(out[2].overridden);
 }
 
-/// A supply's definition joins its two + clamps and its two - clamps. A part that names them "+1", "+2", "-1" and "-2"
-/// keeps the joins; a part of two clamps, "+" and "-" on the same places, never has them joined.
+/// A supply's definition joins its two + outputs and its two - outputs. A part that names them "+1", "+2", "-1" and "-2"
+/// keeps the joins. Any other name stands alone: two voltages ("+24V" and "+12V") are never one point, nor are the + and
+/// the - of a part of two clamps on the same places. What the definition joins that is no output of a source (the two
+/// ends of a bulkhead fitting) stays joined whatever the part calls it.
 #[test]
 fn a_definition_s_short_holds_only_on_the_clamps_it_means() {
-    let short = |designations: &[&str]| {
+    let short_of = |source: bool, designations: &[&str]| {
         let mut fx = base();
         fx.lib_item(
             "fndef",
             FNDEF_OTHER,
             json!({"meta": {}, "category": ["PowerSupplyAcDc", "PowerSupply", "AcDc"], "contact_kind": "black_box",
                 "cps": [
-                    {"idx": 0, "designation": "+"},
-                    {"idx": 1, "designation": "+"},
-                    {"idx": 2, "designation": "-"},
-                    {"idx": 3, "designation": "-"},
+                    {"idx": 0, "designation": "+", "source_output": source},
+                    {"idx": 1, "designation": "+", "source_output": source},
+                    {"idx": 2, "designation": "-", "source_output": source},
+                    {"idx": 3, "designation": "-", "source_output": source},
                 ],
                 "internal": [{"a": 0, "b": 1, "kind": "short"}, {"a": 2, "b": 3, "kind": "short"}]}),
         );
@@ -182,11 +184,18 @@ fn a_definition_s_short_holds_only_on_the_clamps_it_means() {
         q.get::<ew_derive::FunctionLinksOf>(id(0x1001)).declared.clone()
     };
     use ew_derive::DeclaredLink::Short;
-    assert_eq!(
-        short(&["+1", "+2", "-1", "-2"]),
-        [Short { a: 0, b: 1 }, Short { a: 2, b: 3 }]
-    );
-    assert!(short(&["+", "-"]).is_empty());
+    let both = [Short { a: 0, b: 1 }, Short { a: 2, b: 3 }];
+    let short = |designations: &[&str]| short_of(true, designations);
+    assert_eq!(short(&["+1", "+2", "-1", "-2"]), both);
+    for apart in [
+        &["+24V", "+12V", "0V1", "0V2"][..],
+        &["+24", "+12", "-24", "-12"],
+        &["+1A", "+1B", "-1A", "-1B"],
+        &["+", "-"],
+    ] {
+        assert_eq!(short(apart), [], "{apart:?}");
+    }
+    assert_eq!(short_of(false, &["A", "B", "C", "D"]), both);
 }
 
 #[test]

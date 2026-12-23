@@ -44,6 +44,68 @@ fn the_starter_supply_joins_its_equal_outputs() {
     assert_eq!(joined, [pair("+1", "+2"), pair("-1", "-2")]);
 }
 
+/// The potentials at the outputs of the sample's supply when its part calls them `names`, one wire of its + and one of
+/// its - moved to the second output of each. With `joins` off, by a definition that joins nothing, as it was before.
+fn potentials_at_the_outputs(names: [&str; 4], joins: bool) -> Vec<String> {
+    use ew_schema::{Endpoint, LibDocument, Record};
+    let (project, mut records, mut lib) = common::sample_records();
+    for doc in &mut lib {
+        match doc {
+            LibDocument::Part(p) if p.item.part_number.as_str() == "EW-GEN-PSU-1" => {
+                let mut cps: Vec<_> = p.item.cp_pattern.iter().cloned().collect();
+                for (cp, name) in cps.iter_mut().skip(3).zip(names) {
+                    cp.designation = name.parse().expect("a name");
+                }
+                p.item.cp_pattern = ew_schema::KeyedList::from_vec(cps).expect("keyed by their places");
+            }
+            LibDocument::Fndef(d) if d.id.as_uuid().to_string() == PSU_DEF && !joins => {
+                d.item.internal.clear();
+            }
+            _ => {}
+        }
+    }
+    let supply = (records.iter())
+        .find_map(|r| match r {
+            Record::Function(f) if f.def.as_uuid().to_string() == PSU_DEF => Some(f.id),
+            _ => None,
+        })
+        .expect("the sample's power supply");
+    for (first, second) in [(3, 4), (5, 6)] {
+        let end = (records.iter_mut())
+            .find_map(|r| match r {
+                Record::Connection(c) => [&mut c.a, &mut c.b]
+                    .into_iter()
+                    .find(|e| **e == Endpoint::Cp(supply, first)),
+                _ => None,
+            })
+            .expect("a wire at the output");
+        *end = Endpoint::Cp(supply, second);
+    }
+    let s = common::session_of(project, records, lib);
+    let q = s.query();
+    let all = q.get::<ew_derive::PotentialPartition>(());
+    (3..=6)
+        .map(|i| {
+            let at = all.potential_at(ew_model::EndpointKey::Cp(supply, i));
+            format!("{:?}", at.expect("a wire is there").id)
+        })
+        .collect()
+}
+
+/// A supply of one's own with two voltages keeps two potentials, exactly as a definition without joins gives them: the
+/// joins of the starter's definition hold for a part that names its outputs as the starter does, and for no other.
+#[test]
+fn two_voltages_of_ones_own_supply_are_two_potentials() {
+    let one_each = potentials_at_the_outputs(["+1", "+2", "-1", "-2"], true);
+    assert_eq!((&one_each[0], &one_each[2]), (&one_each[1], &one_each[3]));
+    assert_ne!(one_each[0], one_each[2]);
+    let names = ["+24V", "+12V", "0V1", "0V2"];
+    let apart = potentials_at_the_outputs(names, true);
+    assert_ne!(apart[0], apart[1]);
+    assert_ne!(apart[2], apart[3]);
+    assert_eq!(apart, potentials_at_the_outputs(names, false));
+}
+
 #[test]
 fn a_drawn_bond_never_takes_a_declared_bonds_number() {
     let (project, records, lib) = common::sample_records();

@@ -304,7 +304,9 @@ sets it (lowest number wins):
 - **Source outputs.** `CpDef.source_output` marks the output CPs of a source function: PSU + and −, a transformer
   secondary, a battery. Potential flow roots there, so -102G1:L is an ordinary member of L-1 and -101F1 stays its
   protective device ([08](08-connections-terminals-cables.md) §3.6). The starter library sets it on the PSU and
-  transformer FnDefs.
+  transformer FnDefs. Outputs a definition joins inside (the supply's two "+") are joined in a part only where the part
+  calls them by the definition's name or by that name and their running number ("+1", "+2"); under any other name
+  ("+24V", "+12V") each is a point of its own.
 - **Optional CPs.** `CpDef.optional` marks CPs that may stay free by design: the Out entry of a terminating bus
   connector, a parallel duplicate pin. The unconnected-CP rule EW-POT-009 skips them
   ([08](08-connections-terminals-cables.md) §8.2).
