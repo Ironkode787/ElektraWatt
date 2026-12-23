@@ -56,33 +56,24 @@ fn set(name: &str, value: Value) -> Event {
 
 /// The Drive card's keys (rule 15), taken before the keymap, whose Ctrl+Enter is `preview.apply` and the canvas's
 /// `canvas.activate_alt`: Ctrl+Enter is Next position from any focus; Enter is Apply from one of the card's fields, the
-/// page, the Preview tab or no focus, while no choice list is open. The text a field holds and has not sent goes
-/// first, and the field gives the focus up.
+/// page, the Preview tab or no focus, while no choice list is open. The field with the keyboard gives its text first
+/// (`App::field_gives_text`).
 pub(crate) fn keys(ctx: &egui::Context, shell: &ShellModel, events: &mut Vec<Event>) {
     if card(shell).is_none() {
         return;
     }
-    let field = FIELDS
-        .into_iter()
-        .find(|n| ctx.memory(|m| m.has_focus(field_id(n))));
+    let field = FIELDS.iter().any(|n| ctx.memory(|m| m.has_focus(field_id(n))));
     let next = ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter));
     let here = matches!(
         shell.key_focus(),
         None | Some(Focus::Canvas(_) | Focus::Stop(Stop::Preview))
     );
     let apply = !next
-        && (field.is_some() || (here && !ctx.text_edit_focused()))
+        && (field || (here && !ctx.text_edit_focused()))
         && crate::dialog::enter_may_submit(ctx)
         && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
     if !next && !apply {
         return;
-    }
-    if let Some(name) = field {
-        let id = field_id(name);
-        if let Some(text) = ctx.data_mut(|d| d.remove_temp::<String>(id)) {
-            events.push(set(name, Value::String(text)));
-        }
-        ctx.memory_mut(|m| m.surrender_focus(id));
     }
     let action = if next { "fluid.drive_next" } else { "preview.apply" };
     events.push(Event::Action(action, json!({})));

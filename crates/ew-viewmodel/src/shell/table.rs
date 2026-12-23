@@ -1336,9 +1336,10 @@ impl Whole {
 }
 
 impl Whole {
-    /// `table.commit {all?, down?}` (Enter, Ctrl+Enter while editing): the buffer for the cursor row, or (`all`) for
-    /// every marked row; with the pattern dialog open, the pattern fill. With `down` (Enter) the cursor then stands in
-    /// the same column of the next row shown, the one that followed before the commit; a refused text keeps the cell.
+    /// `table.commit {text?, all?, down?}` (Enter, Ctrl+Enter while editing): the buffer, or `text`, which the cell's
+    /// field held as it was left, for the cursor row, or (`all`) for every marked row; with the pattern dialog open, the
+    /// pattern fill. With `down` (Enter) the cursor then stands in the same column of the next row shown, the one that
+    /// followed before the commit; a refused text keeps the cell.
     pub(crate) fn act_table_commit(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.table_kind(p));
         let Some(mode) = self.generic(kind).and_then(|n| n.table_mode.clone()) else {
@@ -1347,9 +1348,15 @@ impl Whole {
         if let Some(pattern) = mode.pattern {
             return self.pattern_fill(kind, &pattern);
         }
-        let Some(edit) = mode.edit else {
+        let Some(mut edit) = mode.edit else {
             return Outcome::refused(key!("reason-table-not-editing"));
         };
+        if let Some(text) = p.get("text").and_then(Value::as_str)
+            && edit.buffer != text
+        {
+            let _ = self.act_table_input(p);
+            text.clone_into(&mut edit.buffer);
+        }
         let Some(view) = self.table_view(kind) else {
             return Outcome::Done;
         };

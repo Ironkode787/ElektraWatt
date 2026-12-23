@@ -1009,6 +1009,7 @@ impl Delegate<'_> {
         );
         let name = name.to_owned();
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &name));
+        let sent = self.events.len();
         if response.changed() {
             self.events.push(Event::Action(
                 "table.input",
@@ -1036,12 +1037,13 @@ impl Delegate<'_> {
             if escape {
                 self.events.push(Event::Action("ui.dismiss", Value::Null));
             } else {
-                // Enter goes on to the row below (a click elsewhere or Tab only commits).
-                let params = if enter {
-                    json!({ "kind": word, "down": true })
-                } else {
-                    json!({ "kind": word })
-                };
+                // Enter goes on to the row below (a click elsewhere or Tab only commits). The commit runs first in its
+                // frame, so it carries the text, and nothing of the field runs after it.
+                self.events.truncate(sent);
+                let mut params = json!({ "kind": word, "text": *self.buffer });
+                if enter {
+                    params["down"] = json!(true);
+                }
                 self.events.push(Event::left("table.commit", params));
             }
         }

@@ -518,12 +518,18 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// `props.commit {step?, confirm?}` (Enter, Tab, focus loss): the buffer is parsed and committed. A value on show
-    /// left as it was writes nothing; with `confirm` (Enter), or typed again, one that is only derived does
-    /// ([`super::commit::confirms_potential`]). With `step` (Tab 1,
-    /// Shift+Tab −1) the editor then opens on the next (the previous) row typed in, so that a sheet's fields are
-    /// filled one after the other (a text typed after Tab replaced the one before in the same field).
+    /// `props.commit {text?, step?, confirm?}` (Enter, Tab, focus loss): the buffer, or `text`, which the field held as
+    /// it was left (`props.input` first where it differs), is parsed and committed. A value on show left as it was
+    /// writes nothing; with `confirm` (Enter), or typed again, one that is only derived does
+    /// ([`super::commit::confirms_potential`]). With `step` (Tab 1, Shift+Tab −1) the editor then opens on the next (the
+    /// previous) row typed in, so that a sheet's fields are filled one after the other (a text typed after Tab replaced
+    /// the one before in the same field).
     pub(crate) fn act_props_commit(&mut self, p: &Map<String, Value>) -> Outcome {
+        if let (Some(edit), Some(text)) = (&self.property_grid.edit, p.get("text").and_then(Value::as_str))
+            && edit.buffer != text
+        {
+            let _ = self.act_props_input(p);
+        }
         let Some(edit) = self.property_grid.edit.clone() else {
             return Outcome::refused(key!("reason-not-editing"));
         };

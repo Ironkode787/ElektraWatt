@@ -15,10 +15,7 @@ impl App {
         // The platform answers the last frame's request for the clipboard in this frame, or not at all.
         let pasting = self.pasting.take();
         // What is typed into the field that holds the keyboard marks it as typed in (`typed_in`).
-        if let Some(field) = ctx
-            .text_edit_focused()
-            .then(|| ctx.memory(|m| m.focused()))
-            .flatten()
+        if let Some(field) = super::frame::typing_field(ctx)
             && ctx.input(|i| i.events.iter().any(edits_text))
         {
             self.typed_in = Some(field);
@@ -117,14 +114,12 @@ impl App {
             }
             return true;
         }
-        // Save from inside a text field (`file.save`'s chord, Ctrl+S): the field's text is taken first, then Save runs
-        // as its button does. A field of Parts' sheet has taken every key as it was typed; a Properties field takes its
-        // text as Enter does.
-        if !overlay && ctx.text_edit_focused() && self.save_chord(ctx) {
-            if self.properties.field_open() {
-                events.push(Event::Action("props.commit", serde_json::json!({})));
-            }
-            events.push(Event::Action("file.save", Value::Null));
+        // Save from inside a text field, as its button does; the field gives its text first ([`App::field_gives_text`]).
+        if !overlay
+            && ctx.text_edit_focused()
+            && let Some(save) = self.save_chord(ctx)
+        {
+            events.push(Event::Action(save, Value::Null));
             return true;
         }
         // F6 and Shift+F6 leave a text field for the next pane: a function key types nothing, and a field is no trap
@@ -150,33 +145,35 @@ impl App {
         let Some(binding) = hit else {
             return false;
         };
-        if let Some(field) = ctx
-            .text_edit_focused()
-            .then(|| ctx.memory(|m| m.focused()))
-            .flatten()
-        {
+        if let Some(field) = super::frame::typing_field(ctx) {
             ctx.memory_mut(|m| m.surrender_focus(field));
         }
         events.push(Event::Action(binding.action, Value::Null));
         true
     }
 
-    /// Whether `file.save`'s chord (Ctrl+S) was pressed, taken from the input when it was.
-    fn save_chord(&self, ctx: &egui::Context) -> bool {
+    /// The save whose chord was pressed, taken from the input: `file.save` (Ctrl+S), and while the symbol editor shows
+    /// its own (Ctrl+Enter, the step its button names).
+    fn save_chord(&self, ctx: &egui::Context) -> Option<&'static str> {
+        let editor = self.shell.symbol_editor().is_some();
         self.bindings
             .iter()
-            .filter(|b| b.action == "file.save" && !b.physical)
-            .any(|b| ctx.input_mut(|i| crate::keys::take_chord(i, &b.shortcut)))
+            .filter(|b| !b.physical)
+            .filter(|b| b.action == "file.save" || (editor && b.context == Context::SymbolEditor))
+            .find(|b| ctx.input_mut(|i| crate::keys::take_chord(i, &b.shortcut)))
+            .map(|b| b.action)
     }
 
     /// Whether a widget of Parts has the keys and a key that moves in it or presses it is pressed (an arrow, Enter,
     /// Space, without a modifier): a choice list's list takes Arrow Down and Enter as its own (doc 16a §6.13), where
     /// the page behind Parts, which keeps the window's focus, moved its cursor. The global shortcuts still run; the
-    /// page's never do on Parts ([`ew_viewmodel::keymap::key_contexts`]).
+    /// page's never do on Parts ([`ew_viewmodel::keymap::key_contexts`]). The drawing's own node is no widget: its arrows
+    /// move the selection.
     fn parts_widget_keys(&self, ctx: &egui::Context) -> bool {
         use egui::Key as K;
+        let drawing = crate::focus::node_id(Focus::Stop(ew_viewmodel::shell::Stop::EditorDrawing));
         self.shell.parts_place().is_some()
-            && ctx.memory(|m| m.focused().is_some())
+            && ctx.memory(|m| m.focused().is_some_and(|id| id != drawing))
             && ctx.input(|i| {
                 i.events.iter().any(|e| {
                     matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. }

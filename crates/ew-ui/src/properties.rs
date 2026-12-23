@@ -1794,6 +1794,7 @@ impl PropertiesPane {
             state.store(ui.ctx(), field_id);
             ui.ctx().request_repaint();
         }
+        let sent = events.len();
         if response.changed() {
             events.push(Event::Action("props.input", json!({ "text": self.buffer })));
         }
@@ -1831,13 +1832,16 @@ impl PropertiesPane {
                 events.push(Event::Action("props.choose", json!({})));
             } else {
                 // Tab takes the value and opens the next row's field, Shift+Tab the one before.
-                let params = match self.tabbed.take() {
+                let mut params = match self.tabbed.take() {
                     Some(false) => json!({"step": 1}),
                     Some(true) => json!({"step": -1}),
                     // Enter says the value is meant, also one on show that nobody typed.
                     None if enter => json!({"confirm": true}),
                     None => json!({}),
                 };
+                // The commit runs first in its frame, so it carries the text, and nothing of the field runs after it.
+                events.truncate(sent);
+                params["text"] = json!(self.buffer);
                 events.push(Event::left("props.commit", params));
             }
         }
