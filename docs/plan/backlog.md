@@ -178,6 +178,11 @@ mend.
 - FT-2748 `ew-commands` (second review pass, texts): A move's count of new faults is the page's net change, so a new fault goes unsaid when an old one leaves with the moved symbol.
 - FT-2749 `ew-checks` (second review pass, texts): Two upward lines of text of one own symbol that stand end on end and overlap up to half are not named (the silent half of FT-2661).
 - FT-2750 `ew-viewmodel` (second review pass, texts): A pin's name inside a box device offers no Hide text.
+- FT-2751 `content` (second review pass, pneumatics): On `ew.iso.cylinder-single-acting` without a function text the value stands on the cylinder's lower edge, and the layout count does not see it.
+- FT-2752 `ew-derive` (second review pass, pneumatics): A rodless cylinder prints its size with a rod of 0, "25/0 × 300 mm".
+- FT-2753 `ew-reports` (second review pass, pneumatics): The parts list counts a closure's part on a port that also has a line (an older or scripted file), while the page and the tube list call the port open.
+- FT-2754 `ew-checks, ew-reports` (second review pass, pneumatics): EW-FL-014 and the tube list's Location change print an empty place for an end without a location ("crosses from  to +FLD").
+- FT-2755 `ew-viewmodel` (second review pass, pneumatics): Undo and Redo of Propose fittings with plugs, of Plug ports and of Set spare read "Fix all of a kind".
 
 ## M6
 
