@@ -188,7 +188,8 @@ pub struct EndOverride {                      // WireOverrides.end_a and .end_b:
   added and each end set by hand stand once, on its own connections, an end with the clamp it was set for. After every
   command that changes the wiring, one normaliser (`own_values`, [06](06-commands-connecting.md) §3.2) restores this
   from the states before and after, whatever the command was:
-  - a wire with the same two clamps as before (matched by `wire_changes`, §3.5) has the same values;
+  - a wire with the same two clamps as before (matched by `wire_changes`, §3.5) has the same values, and so has one
+    whose ends only changed clamp on their terminals (Swap sides, [08](08-terminals.md) §6.3), its length too;
   - a wire whose clamps changed has what divides of the wires it is made from (those that lost a clamp it ends at):
     its colour, size and the other members, each end set by hand from the wire that ended at its clamp, and no typed
     length, which nobody measured. A device placed on a wire cuts it into two such wires; a deleted arm or a junction
