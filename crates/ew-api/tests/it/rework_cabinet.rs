@@ -15,7 +15,7 @@ use crate::common::{copy_dir, placement_of, run_cmd, sample_records, session_of}
 use crate::release::store_options;
 
 /// A copy of the sample in `dir` that `change` changed and saved, open, and its archive to compare with.
-fn archived(dir: &Path, change: impl FnOnce(&mut Session)) -> (Session, ReworkBase) {
+pub(crate) fn archived(dir: &Path, change: impl FnOnce(&mut Session)) -> (Session, ReworkBase) {
     let project = dir.join("sample.ew");
     copy_dir(Path::new(ew_testdir::SAMPLE), &project);
     let state = store_options(&dir.join("state"));

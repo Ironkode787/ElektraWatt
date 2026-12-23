@@ -30,7 +30,7 @@ use crate::q::Q;
 /// The device another one sits on, and where on it, as a Change cell says it ("on -201M1, retracted").
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Seat {
-    /// Its tag.
+    /// Its tag; the port's label where it stands in one ("-201M1:A").
     pub on: String,
     /// Where on it.
     pub at: SeatAt,
@@ -47,6 +47,8 @@ pub enum SeatAt {
     Valve(u32),
     /// A module in a slot of its station.
     Slot(Slot),
+    /// Anything screwed or pushed into one of its ports (doc 11 §2.8 rule 9).
+    Port(CpRef),
 }
 
 /// The input a plug sits in: its address and the station's tag ("I0.3 at -201K1").
@@ -120,26 +122,32 @@ pub(super) fn seat(q: &Q, d: Id<Device>) -> Option<(Id<Device>, SeatAt)> {
     {
         return Some((station, SeatAt::Slot(slot)));
     }
-    let parent = device.parent?;
-    if let Some(position) = device.position
-        && crate::fluid::valve_positions(q, parent).is_some()
-    {
-        return Some((parent, SeatAt::Valve(position)));
+    if let Some(parent) = device.parent {
+        if let Some(position) = device.position
+            && crate::fluid::valve_positions(q, parent).is_some()
+        {
+            return Some((parent, SeatAt::Valve(position)));
+        }
+        let on_parent = matches!(
+            crate::layout::on_what(q, d),
+            Some(crate::layout::OnWhat::Parent(..))
+        );
+        if on_parent {
+            return Some((parent, SeatAt::Device));
+        }
     }
-    let on_parent = matches!(
-        crate::layout::on_what(q, d),
-        Some(crate::layout::OnWhat::Parent(..))
-    );
-    on_parent.then_some((parent, SeatAt::Device))
+    let port = crate::mounted_port(q, d)?;
+    Some((crate::port_device(q, port)?, SeatAt::Port(port)))
 }
 
 /// Where `d` sits on another device, in the words of `q`; `None` for one that does not.
 pub(super) fn seat_words(q: &Q, d: Id<Device>) -> Option<Seat> {
     let (on, at) = seat(q, d)?;
-    Some(Seat {
-        on: crate::short_tag(q, on),
-        at,
-    })
+    let on = match at {
+        SeatAt::Port(port) => crate::cp_label(q, port),
+        _ => crate::short_tag(q, on),
+    };
+    Some(Seat { on, at })
 }
 
 /// The rank of `module` among the modules of its station that both states hold: a module put in before it shifts its

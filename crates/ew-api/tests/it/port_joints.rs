@@ -469,3 +469,87 @@ fn a_gauge_of_ones_own_is_screwed_in_as_it_is_drawn() {
     turn(&mut s, flow).expect("turned back");
     assert_eq!(closed(&s), [true, false]);
 }
+
+/// A gauge of one's own whose part says nothing of its mounting, in the valve's cabinet (rule 9, doc 13 §3.5): on a
+/// tube it asks for a place there; screwed into the valve's port it is held by that port, so the check asks for none,
+/// the assembly list names the port and the rework list says that it goes there. A flow control in a cylinder's port is
+/// named so too.
+#[test]
+fn what_a_port_holds_asks_for_no_place_and_the_rework_list_says_where_it_goes() {
+    let dir = ew_testdir::Tmp::new("ew-port-rework");
+    let (mut s, _) = crate::rework_cabinet::archived(&dir, |_| {});
+    let gauge = own_part_with(&mut s, "EW-GEN-GAU-1", "OWN-GAU-1", 0, |p| {
+        p["sections"]["fluid"]["ports"] =
+            json!([{"designation": "1", "connection": "external_thread", "thread": "G1/8"}]);
+        assert!(p.get("mech").is_none(), "it says nothing of its mounting");
+    });
+    let gauge = placed(&mut s, gauge, ("P", "ew.iso.pressure-gauge@qet10"), [4, 4]);
+    let valve = device(&s, SPARE);
+    let (valve_port, cabinet, tag, device_id) = {
+        let q = s.query();
+        let f = (q.idx().functions_of_device(valve)).find(|f| {
+            q.get::<ew_derive::FunctionCps>(*f)
+                .iter()
+                .any(|c| c.designation == "4")
+        });
+        let d = q.functions().get(Id::from_uuid(gauge)).and_then(|f| f.device).expect("its device");
+        let node = (q.get::<ew_derive::StructureOf>(valve).node(ew_rds::Aspect::Location)).expect("in a cabinet");
+        (
+            f.expect("its valve function").as_uuid(),
+            node.to_string(),
+            ew_derive::short_tag(&q, d),
+            d.to_string(),
+        )
+    };
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [device_id], "path": "structure.location", "value": {"node": cabinet}}),
+    );
+    run(
+        &mut s,
+        "connection.draw",
+        json!({"a": {"cp": {"function": gauge.to_string(), "idx": 0}},
+            "b": {"cp": {"function": valve_port.to_string(), "idx": 1}},
+            "kind": {"fluid": {"length": {"manual": 500_000_000}}}}),
+    );
+    let asks = |s: &Session| {
+        (findings(s, "EW-LAY-001").iter())
+            .filter(|f| f.0.contains(&format!("{tag} ")))
+            .count()
+    };
+    assert_eq!(asks(&s), 1, "on a tube it is a device of the cabinet");
+    s.save().expect("saved");
+    let file = dir.join("with-tube.ewz");
+    std::fs::write(&file, s.export_ewz().expect("exported").bytes).expect("written");
+    let base = ew_api::ReworkBase::File(file);
+    let line = {
+        let q = s.query();
+        let on = |c: &Connection| {
+            ew_derive::port_to_port(&q, c)
+                .is_some_and(|e| e.iter().any(|(cp, _)| cp.function == Id::from_uuid(gauge)))
+        };
+        (q.connections().iter()).find(|(_, c)| on(c)).expect("drawn").0.to_string()
+    };
+    run(&mut s, "fluid.tube.screw_in", json!({"lines": [line]}));
+    assert_eq!(asks(&s), 0, "held by the port");
+    let list = s.rework_csv(&s.rework(&base).expect("the archive opens"));
+    let rows: Vec<&str> = list.lines().filter(|l| l.contains(&tag)).collect();
+    assert!(
+        rows.iter()
+            .any(|l| l.starts_with(&format!("data,Move device,{tag},")) && l.contains("in port -201K1-Q3:2")),
+        "{rows:?}"
+    );
+    assert!(rows.iter().all(|l| !l.contains("place missing")), "{rows:?}");
+
+    // New since that archive, the same parts say in their rows which port they go in.
+    let cylinder = own_part(&mut s, "EW-GEN-CYL-1", "OWN-CYL-1", 2);
+    let flow = flow_control(&mut s, 1, screws_in());
+    driven(&mut s, SPARE_2, cylinder, flow);
+    let list = s.rework_csv(&s.rework(&base).expect("the archive opens"));
+    let new: Vec<&str> = (list.lines())
+        .filter(|l| l.starts_with("data,Mount device,") && l.contains("in port -"))
+        .collect();
+    assert_eq!(new.len(), 2, "{list}");
+    assert!(new[0].contains(":A,") && new[1].contains(":B,"), "{new:?}");
+}

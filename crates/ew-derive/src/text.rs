@@ -878,6 +878,7 @@ fn seat(s: &crate::rework::Seat) -> Text {
             Some(slot) => text!("rework-seat-slot", on, slot),
             None => text!("rework-seat", on),
         },
+        SeatAt::Port(_) => text!("place-in-port", on),
         SeatAt::Sensor(None) | SeatAt::Device => text!("rework-seat", on),
     }
 }

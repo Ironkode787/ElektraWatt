@@ -397,16 +397,19 @@ pub enum OnWhat {
     Unknown,
 }
 
-/// What a device whose every part mounts on its parent stands on (doc 13 §6.1): its parent, else the port it is
-/// screwed or pushed into (which holds it, whatever tube its other port takes), else the far end of its tube; `None` for a device that mounts in its own right or is not in a cabinet's
-/// layout.
+/// What a device that another one holds stands on (doc 13 §6.1). One whose every part mounts on its parent: its parent,
+/// else the port it is screwed or pushed into, else the far end of its tube. Any other that stands in a port and has no
+/// place of its own: that port, whatever tube its other port takes. `None` for a device that mounts in its own right or
+/// is in no cabinet's layout.
 pub fn on_what(q: &Q, device: Id<Device>) -> Option<OnWhat> {
     use super::queries::{Exempt, Mountability, Mountable};
-    if *q.get::<Mountable>(device) != Mountability::Exempt(Exempt::WithParent) {
-        return None;
-    }
+    let with_parent = match *q.get::<Mountable>(device) {
+        Mountability::Exempt(Exempt::WithParent) => true,
+        Mountability::Exempt(Exempt::InPort) => false,
+        _ => return None,
+    };
     let d = q.devices().get(device)?.clone();
-    if let Some(parent) = d.parent {
+    if let Some(parent) = d.parent.filter(|_| with_parent) {
         return Some(OnWhat::Parent(parent, d.position));
     }
     if let Some(port) = crate::mounted_port(q, device) {
@@ -425,7 +428,7 @@ pub fn on_what(q: &Q, device: Id<Device>) -> Option<OnWhat> {
     Some(far.map_or(OnWhat::Unknown, OnWhat::Tube))
 }
 
-/// `on_parents(space)`: the devices of the cabinet `space` whose every part mounts on another device ([`on_what`]), in
+/// `on_parents(space)`: the devices of the cabinet `space` that another device holds ([`on_what`]), in
 /// natural order of their tags.
 pub fn on_parents(q: &Q, space: Id<ew_schema::LayoutSpace>) -> Vec<(Id<Device>, Option<PartRef>, OnWhat)> {
     let Some(location) = q.table::<ew_schema::LayoutSpace>().get(space).map(|s| s.location) else {

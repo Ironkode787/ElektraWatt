@@ -9,7 +9,7 @@ use crate::common;
 use common::{Fx, LIBRARY, id, uid};
 use ew_derive::{
     ActuatorRows, AirRows, DevicePartLines, FluidTubes, LineSource, NotProposed, PortEnd, PortSize, Q,
-    TubeRows, joints, mounted_port, port_mounted, port_name, tube_ends, tube_tag,
+    TubeRows, joints, layout::{Unplaced, on_parents}, mounted_port, port_mounted, port_name, tube_ends, tube_tag,
 };
 use ew_schema::{FluidPortData, PortConnection};
 use ew_units::Nm;
@@ -240,6 +240,68 @@ fn an_external_thread_makes_the_line_to_the_cylinder_a_joint_in_every_list() {
         assert_eq!(ends, ["-?M1:A", "-?M1:B", "-?R1:2", "-?R2:2"], "{word:?}");
         assert!(approx, "{word:?}: two tubes without a length");
     }
+}
+
+/// Rule 9, in a cabinet: what stands in a port of another device is held by it, whatever its part says of its mounting:
+/// a flow control in a cylinder's port and in a valve's, a gauge and a silencer of one's own whose parts say nothing.
+/// None of them waits for a place and each is listed with its port. On a tube, or placed by a person, the same gauge is
+/// a device of the cabinet as before.
+#[test]
+fn what_stands_in_a_port_waits_for_no_place_in_the_cabinet() {
+    const CAB: u128 = 0x40;
+    const SPACE: u128 = 0x41;
+    let held = |change: &dyn Fn(&mut Fx)| {
+        let mut fx = circuit(threads(Some("external_thread")), silencer());
+        fx.node(CAB, "location", "CAB", None);
+        fx.push(json!({"$k": "layout_space", "id": uid(SPACE), "location": uid(CAB)}));
+        for d in [Q1, M1, R1, R2, P1, X1] {
+            fx.record(d)["structure"] = json!({"location": uid(CAB)});
+        }
+        // R2 stands in the valve's port 1, the gauge in the cylinder's port B.
+        fx.record(L2)["a"] = at(R2, 1);
+        fx.record(L2)["b"] = at(Q1, 1);
+        fx.record(L2)["kind"]["fluid"] = json!({});
+        fx.record(LB)["b"] = at(P1, 0);
+        change(&mut fx);
+        let m = fx.build();
+        let q = Q::new(&m);
+        let tag_of = |d| ew_derive::short_tag(&q, d).replace('?', "");
+        let mut waits: Vec<String> = (q.get::<Unplaced>(id(SPACE)).iter())
+            .map(|w| tag_of(w.device))
+            .collect();
+        waits.sort();
+        let on: Vec<String> = (on_parents(&q, id(SPACE)).iter())
+            .map(|(d, _, on)| {
+                let on = ew_derive::text::on_device(&q, on).english();
+                format!("{} {}", tag_of(*d), on.replace('?', ""))
+            })
+            .collect();
+        (waits, on)
+    };
+    let (waits, on) = held(&|_| {});
+    assert_eq!(waits, ["-Q1"], "the valve alone is placed");
+    assert_eq!(
+        on,
+        [
+            "-P1 in port -M1:B",
+            "-R1 in port -M1:A",
+            "-R2 in port -Q1:2",
+            "-X1 in port -Q1:3"
+        ]
+    );
+    let (waits, on) = held(&|fx| fx.record(LB)["kind"]["fluid"] = json!({"length": {"manual": mm(300)}}));
+    assert_eq!(waits, ["-P1", "-Q1"], "a gauge on a tube");
+    assert_eq!(on.len(), 3);
+    let (waits, on) = held(&|fx| {
+        let identity = json!({"t": [0, 0, 0], "q": [1_000_000_000, 0, 0, 0]});
+        fx.device(0x45, "U", Some(1));
+        fx.push(json!({"$k": "enclosure", "id": uid(0x44), "space": uid(SPACE), "device": uid(0x45), "pose": identity.clone()}));
+        fx.push(json!({"$k": "mounting_surface", "id": uid(0x42), "enclosure": uid(0x44), "kind": "plate",
+            "frame": identity}));
+        fx.push(json!({"$k": "placement", "id": uid(0x43), "device": uid(P1), "carrier": {"surface": uid(0x42)},
+            "pose": {"t": [mm(100), mm(100), 0], "q": [1_000_000_000, 0, 0, 0]}}));
+    });
+    assert_eq!((waits, on.len()), (vec!["-Q1".to_owned()], 3), "a gauge with a place");
 }
 
 /// Rule 5: what a person sets on the line makes it a tube again, and so does a second end that goes in (rule 7); a line

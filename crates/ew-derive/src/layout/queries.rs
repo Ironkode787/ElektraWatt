@@ -253,6 +253,10 @@ pub enum Exempt {
     NoFunctions,
     /// Case 6: every part use mounts on its parent or not at all (the valves, the DP plug -3X1).
     WithParent,
+    /// Case 5: it stands in a port of another device ([`crate::mounted_port`]), which holds it, whatever its part says
+    /// of its mounting: a flow control in a cylinder's port, a gauge or a silencer of one's own whose part says
+    /// nothing.
+    InPort,
     /// Case 6: a device of a kind no layout places, with a part or without (a cylinder, a sensor on one, a flow control:
     /// -201M1, -201B1), which sits on the machine or in its lines ([`crate::part_fields`]'s declaration of the kinds).
     OnTheMachine,
@@ -309,9 +313,10 @@ impl Mountability {
 /// 2. the device of an enclosure or of a surface: exempt;
 /// 3. a strip with terminals: mountable, placed as a strip;
 /// 4. a terminal of a strip, a cable, a device without functions (EW-CORE-041's predicates): exempt;
-/// 5. a part use whose part has a mount kind other than `none` and `on_parent`: mountable, the first such use is the
-///    primary part, and every other part use that goes in a cut-out (a door coupling handle) and every added part that
-///    mounts by itself (an auxiliary block on the rail) is to be placed as well;
+/// 5. a device that stands in a port of another one ([`crate::mounted_port`]) and has no place of its own: exempt, held
+///    by that port; else a part use whose part has a mount kind other than `none` and `on_parent`: mountable, the first
+///    such use is the primary part, and every other part use that goes in a cut-out (a door coupling handle) and every
+///    added part that mounts by itself (an auxiliary block on the rail) is to be placed as well;
 /// 6. part uses that are all `on_parent` or `none`: exempt, and so is a device of a kind no layout places (a cylinder, a
 ///    gripper or a drive, a sensor on a cylinder or in a line, a flow or check valve), with a part or without;
 /// 7. part uses without a mount kind: mountable, unknown footprint;
@@ -469,10 +474,17 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
     if functions.is_empty() {
         return Mountability::Exempt(Exempt::NoFunctions);
     }
+    let kinds: Vec<Option<MountKind>> = device.parts.iter().map(|u| mount_kind_of(q, &u.part)).collect();
+    // The primary part where it mounts by itself, the uses without an added-part number first ([`primary_index`]).
+    let primary = primary_index(q, device).filter(|i| kinds[*i].as_ref().is_some_and(mounts));
+    let with_parent = primary.is_none() && !kinds.is_empty() && kinds.iter().all(Option::is_some);
+    // 5: one whose every part mounts on its parent is asked for that parent first (6), which `on_what` names.
+    if !with_parent && device_placement(q, device).is_none() && crate::mounted_port(q, dev).is_some() {
+        return Mountability::Exempt(Exempt::InPort);
+    }
     if !device.parts.is_empty() {
-        let kinds: Vec<Option<MountKind>> = device.parts.iter().map(|u| mount_kind_of(q, &u.part)).collect();
-        // 5: the primary part, the uses without an added-part number first ([`primary_index`]).
-        if let Some(i) = primary_index(q, device).filter(|i| kinds[*i].as_ref().is_some_and(mounts)) {
+        // 5
+        if let Some(i) = primary {
             // The primary part, and beside it each part use that goes in a cut-out (a door coupling handle beside
             // its switch) and each added part that mounts by itself (an auxiliary block on the rail). A further rail
             // or screwed part use of the device's own is not one to place: an existing project with two such parts on
@@ -496,7 +508,7 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
             };
         }
         // 6
-        if kinds.iter().all(Option::is_some) {
+        if with_parent {
             return Mountability::Exempt(Exempt::WithParent);
         }
         if is_kind_no_layout_places(q, dev) {
