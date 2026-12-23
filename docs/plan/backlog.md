@@ -172,6 +172,12 @@ mend.
 - FT-2717 `ew-viewmodel` (second review pass, supply): On a strip drawn as a column, Supply says "not placed: there is no free terminal" with free terminals below.
 - FT-2718 `ew-viewmodel` (second review pass, supply): A terminal just placed stays selected alone, so Supply… opens on that one terminal and not on the row.
 - FT-2719 `ew-viewmodel` (second review pass, supply): The Supply form can open with "No conductor below takes this voltage" before anything is typed.
+- FT-2745 `ew-commands` (second review pass, cabinet): Place cable glands can put a gland on a hole made by hand; only EW-LAY-012 says so afterwards.
+- FT-2746 `ew-derive` (second review pass, cabinet): For new wires of which one goes on the shield, the offered cable parts hold no shielded part.
+- FT-2747 `ew-commands` (second review pass, cabinet): An empty face too small for a gland is refused with "beside those on it".
+- FT-2748 `ew-commands` (second review pass, texts): A move's count of new faults is the page's net change, so a new fault goes unsaid when an old one leaves with the moved symbol.
+- FT-2749 `ew-checks` (second review pass, texts): Two upward lines of text of one own symbol that stand end on end and overlap up to half are not named (the silent half of FT-2661).
+- FT-2750 `ew-viewmodel` (second review pass, texts): A pin's name inside a box device offers no Hide text.
 
 ## M6
 
