@@ -1609,6 +1609,7 @@ impl MoveReps {
         // A wire marker stays on its page (a cross-page move takes no `items`): one on the old page lets go of the
         // connections that leave it, as the marker list's unlink policy does on a delete (EW-INV-023).
         for cid in off_page {
+            tx.wire_moved(cid);
             tx.unlink_markers(cid, None, self.page);
         }
         let moved_ends: Vec<Endpoint> = (moved.iter())

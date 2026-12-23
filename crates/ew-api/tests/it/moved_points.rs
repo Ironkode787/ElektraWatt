@@ -3,18 +3,19 @@
 
 //! The interruption points of a move to another page are chosen on the pages as they print (docs/design/
 //! 06a-texts-window.md §6.1): a move to a clear place adds no fault to what either page draws, a cut wire goes on
-//! crossing its cable's mark, and what no place clears is said, counted as the page's own rules find it.
+//! crossing its cable's mark, a cable's mark follows its cores, and what no place clears is said, counted as the page's
+//! own rules find it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::common::{self, library_part, run_cmd};
 use crate::landing_fences::onto;
 use crate::lists_through_terminals::{STEP, cp, function_of, place};
-use ew_api::commands::{MoveReps, MoveShares, ShareTo};
+use ew_api::commands::{MoveReps, MoveRepsToNewPage, MoveShares, ShareTo};
 use ew_api::{Origin, Receipt, Session, SessionOptions};
 use ew_drafting::{Anchor, DraftPage, MarkId, Piece, WireId};
 use ew_ids::{Id, Uuid};
-use ew_schema::Representation;
+use ew_schema::{Connection, ConnectionKind, Device, Representation};
 use serde_json::{Value, json};
 
 fn sample(hold_texts: bool) -> Session {
@@ -33,10 +34,7 @@ fn draft(s: &Session, folio: &str) -> DraftPage {
 
 /// Every drawn page's faults, as doc 06a §6.1 rule 3 counts them.
 pub(crate) fn faults(s: &Session) -> BTreeMap<String, usize> {
-    let of = |f: &String| {
-        s.page_draft(f)
-            .map(|p| ew_drafting::measure(&p).faults_with_texts())
-    };
+    let of = |f: &String| s.page_draft(f).map(|p| ew_drafting::move_faults(&p));
     (s.schematic_folios().into_iter())
         .filter_map(|f| Some((f.clone(), of(&f)?)))
         .collect()
@@ -52,9 +50,11 @@ fn crossed(s: &Session, folio: &str) -> BTreeSet<(MarkId, WireId)> {
 }
 
 /// What Check project finds on each page by the rules of what a page draws: a wire through a point, a symbol, a text or
-/// along a wire, a joint that is none or of four wires, a text on a text or a symbol, a symbol on a symbol.
+/// along a wire, a joint that is none or of four wires, a text on a text or a symbol, a symbol on a symbol, a wire
+/// through a terminal's pins.
 pub(crate) fn findings(s: &Session) -> BTreeMap<String, usize> {
-    const RULES: [&str; 9] = [
+    const RULES: [&str; 10] = [
+        "EW-TERM-006",
         "EW-CORE-067",
         "EW-CORE-068",
         "EW-CORE-069",
@@ -264,6 +264,7 @@ fn own_button(s: &mut Session, page: &str, across: i64) -> Uuid {
 struct Cable {
     s: Session,
     buttons: Vec<Id<Representation>>,
+    terminals: Vec<Id<Representation>>,
     /// The first page's folio.
     folio: String,
     page: String,
@@ -279,7 +280,7 @@ impl Cable {
             "device.create",
             json!({"letter": "X", "strip": {}}),
         ));
-        let (mut buttons, mut cores) = (Vec::new(), Vec::new());
+        let (mut buttons, mut terminals, mut cores) = (Vec::new(), Vec::new(), Vec::new());
         for n in 1..=3i64 {
             // Two steps of the grid apart, a third of STEP each, to the nearest nanometre.
             let across = 6 * STEP + (2 * n * STEP + 1) / 3;
@@ -295,8 +296,9 @@ impl Cable {
                 (*s.query().get::<ew_derive::MainRep>(Id::from_uuid(d))).expect("drawn")
             };
             // [`place`] sets both on one line below the page: the terminals go high on it, the buttons under them.
-            let rep = drawn(&s, button);
-            for (rep, up) in [(drawn(&s, terminal), 24), (rep, 20)] {
+            terminals.push(drawn(&s, terminal));
+            buttons.push(drawn(&s, button));
+            for (rep, up) in [(terminals[terminals.len() - 1], 24), (buttons[buttons.len() - 1], 20)] {
                 run_cmd(
                     &mut s,
                     "rep.move",
@@ -316,7 +318,6 @@ impl Cable {
                 "connection.draw",
                 json!({"a": cp(a, 1), "b": cp(b, 0), "page": page, "route": route}),
             ));
-            buttons.push(rep);
             cores.push(json!({"core": n.to_string(), "wires": [wire.to_string()]}));
         }
         run_cmd(&mut s, "cable.create", json!({"conductors": cores}));
@@ -324,6 +325,7 @@ impl Cable {
         Cable {
             s,
             buttons,
+            terminals,
             folio,
             page,
         }
@@ -404,4 +406,263 @@ fn a_cut_core_keeps_its_cables_mark() {
         );
         assert!(says_its_new_faults(&c.s, &found, &r).is_empty());
     }
+}
+
+/// The symbols of the devices `tags` on page `folio`.
+fn of_devices(s: &Session, folio: &str, tags: &[&str]) -> Vec<Id<Representation>> {
+    let devices: Vec<Uuid> = (tags.iter())
+        .map(|t| s.resolve_reference(&format!("tag:{t}")).expect("the device"))
+        .collect();
+    (s.page_tables(folio).expect("the page").reps.iter())
+        .filter(|r| r.device.is_some_and(|d| devices.contains(&d)))
+        .map(|r| Id::from_uuid(r.id))
+        .collect()
+}
+
+/// `reps` moved to page `folio`, at the place found for them there, or without one to a new page.
+fn moved(s: &mut Session, reps: &[Id<Representation>], folio: Option<&str>) -> Receipt {
+    let (mut cmd, _) = onto(s, reps[0], folio.unwrap_or("105")).expect("a place");
+    cmd.reps = reps.to_vec();
+    if folio.is_some() {
+        cmd.delta = ew_units::Pt2::ORIGIN;
+        cmd.delta = s.landing(&cmd).expect("a place").delta;
+        return s.execute(&cmd).expect("the move");
+    }
+    let new = MoveRepsToNewPage {
+        reps: cmd.reps,
+        title: Default::default(),
+        number: None,
+        new_section: None,
+        keep: cmd.keep,
+    };
+    s.execute(&new).expect("the move")
+}
+
+/// The cores drawn on some page that no mark of that page names there.
+fn nameless(s: &Session) -> BTreeSet<Uuid> {
+    let q = s.query();
+    let core = |w: &Uuid| {
+        (q.connections().get(Id::from_uuid(*w))).is_some_and(|c| matches!(c.kind, ConnectionKind::Core(_)))
+    };
+    (s.schematic_folios().iter())
+        .flat_map(|f| {
+            let named: BTreeSet<Uuid> = crossed(s, f).into_iter().map(|(_, w)| w.0).collect();
+            let wires = draft(s, f).wires.into_iter().map(|w| w.id.0);
+            wires.filter(|w| core(w) && !named.contains(w)).collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// The pages with a mark of the cable `cable` that prints its type.
+fn marked(s: &Session, cable: Id<Device>) -> BTreeSet<String> {
+    let q = s.query();
+    let of = |c: Id<Connection>| match &q.connections().get(c)?.kind {
+        ConnectionKind::Core(k) => Some(q.conductors().get(*k)?.cable),
+        _ => None,
+    };
+    (q.page_items().iter())
+        .filter_map(|(_, i)| Some((i.page, ew_derive::cable_mark(&q, i)?)))
+        .filter(|(_, m)| !m.kind.is_empty() && m.cores.iter().all(|(c, _)| of(*c) == Some(cable)))
+        .map(|(p, _)| ew_derive::folio_label(q.pages().get(p).expect("the page")))
+        .collect()
+}
+
+/// Doc 08 §7.2, doc 06a §6.1 rule 8: a cable's mark follows its cores. A sensor moved with its terminals takes its
+/// cable's mark along and leaves none; moved alone it leaves the cores marked on both pages; so to a page that is there
+/// and to a new one. No core is left without a name, the page reached is no worse, and one Undo gives all back.
+#[test]
+fn a_cables_mark_follows_its_cores_to_another_page() {
+    let whole = ["-104B1", "-X1041:1", "-X1041:2"];
+    for hold_texts in [false, true] {
+        for (tags, to) in [
+            (&whole[..], Some("102")),
+            (&whole[..], None),
+            (&whole[..2], None),
+            (&whole[..1], Some("102")),
+            (&whole[..1], None),
+        ] {
+            let mut s = sample(hold_texts);
+            let (before, found, bare) = (faults(&s), findings(&s), nameless(&s));
+            let drawn = ["102", "104"].map(|f| draft(&s, f));
+            let cable = Id::from_uuid(s.resolve_reference("tag:-104W1").expect("the cable"));
+            assert_eq!(marked(&s, cable), BTreeSet::from(["104".into()]));
+            let reps = of_devices(&s, "104", tags);
+            assert_eq!(reps.len(), tags.len());
+            let r = moved(&mut s, &reps, to);
+            let new = to.unwrap_or("104.1").to_owned();
+            assert_eq!(nameless(&s), bare, "{tags:?} to {new}");
+            let stays = (tags.len() < 3).then(|| "104".to_owned());
+            let on: BTreeSet<String> = stays.into_iter().chain([new.clone()]).collect();
+            assert_eq!(marked(&s, cable), on, "{tags:?} to {new}");
+            assert_eq!(faults(&s)[&new], before.get(&new).copied().unwrap_or(0), "{tags:?} to {new}");
+            says_its_new_faults(&s, &found, &r);
+            let lost = |t: &ew_api::Text| t.key().starts_with("notice-move-mark");
+            assert!(!r.outcome.notices.iter().any(lost), "{:?}", r.outcome.notices);
+            s.undo(&Origin::Gui).expect("undo");
+            assert_eq!(["102", "104"].map(|f| draft(&s, f)), drawn, "one Undo");
+        }
+    }
+}
+
+/// So does the mark of a cable of one's own, at a strip and symbols one made oneself: moved whole each core crosses a
+/// mark on the page reached and prints its name there, and the page left keeps no mark.
+#[test]
+fn a_cable_of_ones_own_moved_whole_takes_its_mark_along() {
+    for (seed, new) in [(6201, false), (6202, true)] {
+        let mut c = Cable::new(seed);
+        let reps = [c.buttons.clone(), c.terminals.clone()].concat();
+        c.moved(&reps, new);
+        assert!(draft(&c.s, &c.folio).marks.is_empty());
+        let folios = c.s.schematic_folios();
+        let reached = (folios.iter()).find(|f| !draft(&c.s, f).marks.is_empty()).expect("a mark");
+        assert_eq!(crossed(&c.s, reached).len(), 3);
+        assert_eq!(names(&draft(&c.s, reached)), 3);
+        assert_eq!(nameless(&c.s), BTreeSet::new());
+        assert!(faults(&c.s).values().all(|n| *n == 0));
+    }
+}
+
+/// The points of a PLC card moved to a new page stand inside the frame of the page the move makes.
+#[test]
+fn the_points_on_a_new_page_stand_inside_its_frame() {
+    let mut s = sample(true);
+    for card in ["-104A1-A1", "-104A1-A2"] {
+        let rep = of_devices(&s, "104", &[card])[0];
+        moved(&mut s, &[rep], None);
+        let page = draft(&s, "104.1");
+        assert!(page.parts.len() > 1, "its points");
+        for p in &page.parts {
+            assert!(page.area.holds(p.bounds()), "{rep}: {:?} outside {:?}", p.bounds(), page.area);
+        }
+        assert_eq!(faults(&s)["104.1"], 0);
+        s.undo(&Origin::Gui).expect("undo");
+    }
+}
+
+/// The page left is judged with the texts the window holds there (rule 3): the card's neighbour's point goes where the
+/// kept type of the cable's mark leaves it room.
+#[test]
+fn a_page_whose_texts_are_held_is_judged_with_them() {
+    let mut s = sample(true);
+    let before = faults(&s);
+    let reps: Vec<Id<Representation>> = (["-104A1-A1", "-X1041:2"].iter())
+        .map(|t| of_devices(&s, "104", &[t])[0])
+        .collect();
+    moved(&mut s, &reps, None);
+    assert_eq!(faults(&s)["104"], before["104"]);
+}
+
+/// A page that had faults is asked to be no worse than it was (rule 5): with a text over the symbol that moves away its
+/// points keep the places nearest to where the wires left, which without that text they would leave.
+#[test]
+fn a_page_with_faults_is_asked_to_be_no_worse() {
+    let points = |text: bool| {
+        let mut s = sample(true);
+        let rep = of_devices(&s, "102", &["-102F1"])[0];
+        if text {
+            let at = s.query().reps().get(rep).expect("the breaker").pos;
+            let page = s.page_tables("102").expect("the page").page.to_string();
+            let kind = json!({"free_text": {"text": "WWWWWW", "at": [at.x.0, at.y.0]}});
+            run_cmd(&mut s, "item.place", json!({"page": page, "kind": kind}));
+        }
+        let (was, before) = (faults(&s)["102"], draft(&s, "102"));
+        moved(&mut s, &[rep], None);
+        let now = draft(&s, "102");
+        let new = now.parts.into_iter().filter(|p| !before.parts.iter().any(|b| b.id == p.id));
+        (was, faults(&s)["102"], new.map(|p| p.at).collect::<BTreeSet<_>>())
+    };
+    let ((none, clear, far), (some, kept, near)) = (points(false), points(true));
+    assert_eq!((none, clear), (0, 0));
+    assert!(0 < kept && kept <= some, "{kept} of {some}");
+    assert_ne!(near, far);
+}
+
+/// A core that no place gives a mark is said (rule 7): the line of a wire on a coarser grid is not drawn, so no mark
+/// crosses it, and Check project names the wire that has no line. In English and in Dutch, the count first.
+#[test]
+fn a_core_with_no_place_for_a_mark_is_said_and_named() {
+    let mut s = sample(true);
+    let page = s.page_tables("104").expect("the page").page.to_string();
+    run_cmd(&mut s, "page.set_grid", json!({"page": page, "grid": {"num": 5_000_000, "den": 1}}));
+    let bare = nameless(&s);
+    let rep = of_devices(&s, "104", &["-201B1"])[0];
+    let r = moved(&mut s, &[rep], None);
+    let lost: BTreeSet<Uuid> = nameless(&s).difference(&bare).copied().collect();
+    let undrawn: Vec<String> = {
+        let q = s.query();
+        let run = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Online);
+        let of = |f: &ew_api::checks::Finding| (f.rule == "EW-CORE-073").then(|| f.targets.iter().map(|t| t.id.to_string()).collect::<Vec<_>>());
+        let named: Vec<String> = run.findings.iter().filter_map(of).flatten().collect();
+        let route = |w: &Uuid| q.connections().get(Id::from_uuid(*w)).expect("the core").route.len();
+        assert!(!lost.is_empty() && lost.iter().all(|w| route(w) == 0), "{lost:?}");
+        named
+    };
+    for w in &lost {
+        assert!(undrawn.contains(&w.to_string()), "{w} in {undrawn:?}");
+    }
+    let said: Vec<String> = (r.outcome.notices.iter())
+        .filter(|t| t.key().starts_with("notice-move-mark"))
+        .flat_map(|t| [t.english(), ew_api::catalogue().text_or_english(t, "nl-NL")])
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "1 wire on page 104 no longer crosses a mark that names it: lead it across its mark, or draw a mark across it",
+            "1 draad op pagina 104 kruist geen markering meer die hem noemt: leid hem over zijn markering, of teken er een markering overheen",
+            "2 wires on page 104.1 no longer cross a mark that names them: lead them across their mark, or draw a mark across them",
+            "2 draden op pagina 104.1 kruisen geen markering meer die ze noemt: leid ze over hun markering, of teken er een markering overheen",
+        ]
+    );
+    assert_eq!(lost.len(), 3);
+}
+
+/// Rule 1: with a text over the wire between the moved button and its cable's mark, the places clear of it lie past the
+/// mark or beside the wire. The point takes one from which the wire still crosses that mark.
+#[test]
+fn a_point_never_leaves_its_mark_for_a_clearer_place() {
+    let mut c = Cable::new(6301);
+    let page = draft(&c.s, &c.folio);
+    let was = crossed(&c.s, &c.folio);
+    let button = page.parts.iter().find(|p| p.id.0 == c.buttons[0].as_uuid()).expect("drawn").bounds();
+    let mark = page.marks[0].line;
+    let ticks = ew_api::routing::Ticks::of(ew_units::Grid::QET_10PX);
+    let home = c.s.page_tables(&c.folio).expect("the page").page.to_string();
+    // A block of text from the mark's line down to the button, wider than the places beside the wire.
+    let at = [button.x0 - 160, mark.y1 + 30].map(|t| ticks.nm(t));
+    let kind = json!({"free_text": {"text": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW", "at": at}});
+    run_cmd(&mut c.s, "item.place", json!({"page": home, "kind": kind}));
+    let reps = [c.buttons[0]];
+    c.moved(&reps, false);
+    assert_eq!(crossed(&c.s, &c.folio), was);
+}
+
+/// Rule 7 counts what Check project names: a text wider than the page, which stands outside its drawing area wherever it
+/// is set, is none of its findings and is not said.
+#[test]
+fn a_text_outside_the_drawing_area_is_not_said() {
+    let mut s = sample(true);
+    let device = s.resolve_reference("tag:-104B1").expect("the sensor").to_string();
+    let wide = json!({"en": "W".repeat(200)});
+    run_cmd(&mut s, "fields.set", json!({"kind": "device", "targets": [device], "path": "function_text", "value": wide}));
+    let found = findings(&s);
+    let rep = of_devices(&s, "104", &["-104B1"])[0];
+    let r = moved(&mut s, &[rep], Some("102"));
+    let outside = ew_drafting::measure(&draft(&s, "102")).findings.texts_outside;
+    assert!(!outside.is_empty());
+    says_its_new_faults(&s, &found, &r);
+}
+
+/// The count said is Check project's where a page gets a terminal that lies on a wire too, which it names once whatever
+/// pins the wire runs through.
+#[test]
+fn a_terminal_on_a_wire_is_counted_as_check_project_names_it() {
+    let mut s = sample(true);
+    let found = findings(&s);
+    let reps: Vec<Id<Representation>> = (["-103M1", "-X1031:V", "-X1031:U"].iter())
+        .map(|t| of_devices(&s, "103", &[t])[0])
+        .collect();
+    let r = moved(&mut s, &reps, Some("104"));
+    let run = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Online);
+    assert!(run.findings.iter().any(|f| f.rule == "EW-TERM-006"));
+    assert_eq!(says_its_new_faults(&s, &found, &r).len(), 1);
 }

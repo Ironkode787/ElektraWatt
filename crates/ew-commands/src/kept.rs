@@ -13,8 +13,8 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_l10n::Text;
 use ew_model::{AnyRow, Model, Op};
-use ew_schema::{Bounds, Connection, Extra, KeptText, Kind, Page, Representation};
-use ew_units::Pt2;
+use ew_schema::{Bounds, Connection, Extra, KeptText, Kind, Page, PageItem, Representation};
+use ew_units::{Angle2, Pt2};
 
 /// Says which text places an edit makes the program keep: it draws the pages the edit changed as they printed before
 /// and as they would print after it (the hook of `ew-api`), which this crate cannot.
@@ -40,9 +40,9 @@ pub struct HeldTexts {
 }
 
 /// Reads the pages of a move to another page as they print (doc 06a §6.1), which this crate cannot. An engine without
-/// it leaves each interruption point where the planner set it, and counts nothing.
+/// it leaves each interruption point and each cable's mark where the planner set it, and counts nothing.
 pub trait DrawnPages {
-    /// The place each of `points` takes, by its number among its places (rule 5), on the pages of `now`, the model `ops`
+    /// The place each of `made` takes, by its number among its places (rule 5), on the pages of `now`, the model `ops`
     /// make of `base` before the normalisers. The texts of `anew` are placed anew.
     fn choose(
         &self,
@@ -50,11 +50,52 @@ pub trait DrawnPages {
         now: &Model,
         ops: &[Op],
         anew: &BTreeSet<Id<Representation>>,
-        points: &[PointPlaces],
+        made: &[Made],
     ) -> Vec<usize>;
 
     /// Those of `pages`, in page order, that `candidate` draws worse than `base` did.
     fn worse(&self, base: &Model, candidate: &Model, ops: &[Op], pages: &BTreeSet<Id<Page>>) -> Vec<Worse>;
+}
+
+/// What a move made with places to choose from ([`DrawnPages::choose`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Made {
+    /// An interruption point of a wire it cut.
+    Point(PointPlaces),
+    /// A mark of a cable whose cores it moved or cut.
+    Mark(MarkPlaces),
+}
+
+impl Made {
+    /// The page it stands on.
+    pub fn page(&self) -> Id<Page> {
+        match self {
+            Made::Point(p) => p.page,
+            Made::Mark(m) => m.page,
+        }
+    }
+
+    /// How many places it may take.
+    pub fn places(&self) -> usize {
+        match self {
+            Made::Point(p) => p.places.len(),
+            Made::Mark(m) => m.places.len(),
+        }
+    }
+}
+
+/// A place of a cable's mark: its point, its angle and the connections it crosses in the line's order.
+pub type MarkPlace = (Pt2, Angle2, Vec<Id<Connection>>);
+
+/// A mark of a cable, with the places it may take.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct MarkPlaces {
+    /// The page it stands on.
+    pub page: Id<Page>,
+    /// The mark.
+    pub mark: Id<PageItem>,
+    /// Its places, the best first. It stands at the first one.
+    pub places: Vec<MarkPlace>,
 }
 
 /// An interruption point a move made, with the places it may take ([`DrawnPages::choose`]).
@@ -77,7 +118,7 @@ pub struct Worse {
     pub page: Id<Page>,
     /// How many more faults it has than before.
     pub faults: usize,
-    /// How many of its wires no longer cross a mark that names them.
+    /// How many of its wires no longer cross a mark that names them, or came there without one.
     pub unmarked: usize,
 }
 

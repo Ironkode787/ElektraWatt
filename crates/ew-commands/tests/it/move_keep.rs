@@ -14,7 +14,7 @@ use crate::common;
 
 use common::*;
 use ew_commands::commands::{KeepAsIps, MoveReps};
-use ew_commands::{DrawnPages, Origin, PointPlaces, Worse};
+use ew_commands::{DrawnPages, Made, Origin, Worse};
 use ew_ids::{Id, Uuid};
 use ew_model::Model;
 use ew_model::fixture::*;
@@ -599,9 +599,9 @@ impl DrawnPages for Third {
         _: &Model,
         _: &[ew_model::Op],
         _: &BTreeSet<Id<Representation>>,
-        points: &[PointPlaces],
+        made: &[Made],
     ) -> Vec<usize> {
-        points.iter().map(|p| 2.min(p.places.len() - 1)).collect()
+        made.iter().map(|m| 2.min(m.places() - 1)).collect()
     }
 
     fn worse(
@@ -652,7 +652,7 @@ fn a_judge_of_the_drawn_pages_sets_the_points_in_the_moves_own_step() {
     let said: Vec<String> = r.outcome.notices.iter().map(|n| n.english()).collect();
     for line in [
         "page 102 gets 2 new faults in what it draws; Check project names them",
-        "on page 102 1 wire no longer crosses the mark that names it: lead it across the mark again",
+        "1 wire on page 102 no longer crosses a mark that names it: lead it across its mark, or draw a mark across it",
     ] {
         assert!(said.iter().any(|n| n == line), "{line}: {said:?}");
     }

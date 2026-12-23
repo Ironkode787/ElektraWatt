@@ -266,6 +266,8 @@ pub struct TxBuilder<'a> {
     moved_pages: BTreeSet<Id<Page>>,
     /// The interruption points those moves made, in the planner's order ([`TxBuilder::may_stand`]).
     points: Vec<PointPlaces>,
+    /// The connections the moves to another page took there or cut ([`TxBuilder::wire_moved`]).
+    moved_wires: BTreeSet<Id<Connection>>,
 }
 
 impl std::fmt::Debug for TxBuilder<'_> {
@@ -296,6 +298,7 @@ impl<'a> TxBuilder<'a> {
             texts_anew: BTreeSet::new(),
             moved_pages: BTreeSet::new(),
             points: Vec::new(),
+            moved_wires: BTreeSet::new(),
         }
     }
 
@@ -318,6 +321,16 @@ impl<'a> TxBuilder<'a> {
     /// Takes the points of [`Self::may_stand`].
     pub(crate) fn take_points(&mut self) -> Vec<PointPlaces> {
         std::mem::take(&mut self.points)
+    }
+
+    /// Says that a move took `wire` to another page, or is one of the two pieces it cut a wire into.
+    pub(crate) fn wire_moved(&mut self, wire: Id<Connection>) {
+        self.moved_wires.insert(wire);
+    }
+
+    /// Takes the connections of [`Self::wire_moved`].
+    pub(crate) fn take_moved_wires(&mut self) -> BTreeSet<Id<Connection>> {
+        std::mem::take(&mut self.moved_wires)
     }
 
     /// Records that the transaction read the whole project: what a page prints follows from records of every kind.

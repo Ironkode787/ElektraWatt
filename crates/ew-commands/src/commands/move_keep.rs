@@ -14,7 +14,7 @@ use ew_mltext::Ident;
 use ew_model::EndpointKey;
 use ew_schema::{
     Connection, ConnectionKind, Endpoint, Extra, FluidLine, Function, FunctionKind, IpDirection, Junction,
-    LengthSource, NumberSpec, Page, PageItem, Representation, SymbolDef, WireOverrides,
+    LengthSource, NumberSpec, Page, PageItem, PageItemKind, Representation, SymbolDef, WireOverrides,
 };
 use ew_units::{Angle2, Grid, Nm, Pt2};
 use schemars::JsonSchema;
@@ -24,7 +24,7 @@ use serde_json::Value;
 use super::move_places::{Around, CutWire, Place};
 use crate::error::CmdError;
 use crate::geometry::{end_point, nearest_grid_point, on_grid};
-use crate::kept::{DrawnPages, PointPlaces, Worse};
+use crate::kept::{DrawnPages, Made, MarkPlaces, PointPlaces, Worse};
 use crate::normalise::Normaliser as _;
 use crate::proxy::UuidS;
 use crate::tx::TxBuilder;
@@ -348,7 +348,7 @@ pub(super) fn cut_all(
         Around::new(tx, to, came.0, &is_cut, came.1).reading(&q, to, came.0, false)
     } else {
         Around::new(tx, to, &|_| true, &is_cut, &|_| true)
-            .within(tx, to)
+            .within(&q, to)
             .reading(&q, to, &|_| true, true)
     };
     let mut left: BTreeMap<Id<Page>, Around> = BTreeMap::new();
@@ -356,7 +356,7 @@ pub(super) fn cut_all(
     for j in &jobs {
         let there = left.entry(j.from).or_insert_with(|| {
             Around::new(tx, j.from, &|_| true, &is_cut, &|_| true)
-                .within(tx, j.from)
+                .within(&q, j.from)
                 .reading(&q, j.from, &|_| true, true)
         });
         there.expect(j.k.connection, &j.path);
@@ -412,9 +412,14 @@ pub(super) fn cut_all(
     Ok(told)
 }
 
-/// Sets the points the moves of the transaction made where `drawn` says their pages read best (doc 06a §6.1 rules 3 to
-/// 6): each point and its wire are written once more. A point the command has changed since stays as it is.
-pub(crate) fn settle(tx: &mut TxBuilder<'_>, drawn: &dyn DrawnPages) -> Result<(), CmdError> {
+/// Sets the points the moves of the transaction made, and the marks `marks` of the cables whose cores they moved, where
+/// `drawn` says their pages read best (doc 06a §6.1 rules 3 to 6): each point with its wire and each mark are written
+/// once more. A point the command has changed since stays as it is.
+pub(crate) fn settle(
+    tx: &mut TxBuilder<'_>,
+    drawn: &dyn DrawnPages,
+    marks: Vec<MarkPlaces>,
+) -> Result<(), CmdError> {
     let mut points = tx.take_points();
     points.retain(|p| {
         let stands = p.places.first().is_some_and(|(at, route)| {
@@ -422,16 +427,34 @@ pub(crate) fn settle(tx: &mut TxBuilder<'_>, drawn: &dyn DrawnPages) -> Result<(
                 .and_then(|r| crate::geometry::rep_cps(tx, &r).first().map(|c| c.pos));
             cp == Some(*at) && tx.get::<Connection>(p.wire).is_some_and(|c| c.route == *route)
         });
-        stands && p.places.len() > 1
+        stands
     });
-    if points.is_empty() {
+    // The marks first: they have the fewest neighbours to look past.
+    let made: Vec<Made> = (marks.into_iter().map(Made::Mark))
+        .chain(points.into_iter().map(Made::Point))
+        .filter(|m| m.places() > 1)
+        .collect();
+    if made.is_empty() {
         return Ok(());
     }
     // The pages print as the edit leaves them: the texts of a symbol that is new on its page have no kept place there.
     crate::normalise::KeptTexts.run(tx)?;
     let now = tx.planning_model()?.clone();
-    let taken = drawn.choose(tx.base_model(), &now, &tx.ops(), tx.texts_anew(), &points);
-    for (p, k) in points.into_iter().zip(taken).filter(|(_, k)| *k > 0) {
+    let taken = drawn.choose(tx.base_model(), &now, &tx.ops(), tx.texts_anew(), &made);
+    for (made, k) in made.into_iter().zip(taken).filter(|(_, k)| *k > 0) {
+        let p = match made {
+            Made::Point(p) => p,
+            Made::Mark(m) => {
+                if let Some((at, angle, connections)) = m.places.into_iter().nth(k) {
+                    tx.update::<PageItem>(m.mark, |item| {
+                        if let PageItemKind::WireMarker(m) = &mut item.kind {
+                            (m.at, m.angle, m.connections) = (at, angle, connections);
+                        }
+                    })?;
+                }
+                continue;
+            }
+        };
         let (Some((was, _)), Some((at, route))) = (p.places.first(), p.places.get(k)) else {
             continue;
         };
@@ -575,6 +598,8 @@ fn cut(
         computed: false,
         extra: Extra::new(),
     })?;
+    tx.wire_moved(id);
+    tx.wire_moved(joined);
     // A junction that moved keeps its wire order with the new wire in the cut one's place.
     if let Endpoint::Junction(j) = &k.moving {
         tx.update::<Junction>(*j, |j| {

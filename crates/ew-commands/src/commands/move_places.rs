@@ -116,7 +116,7 @@ fn stretches(path: &[Pt2]) -> impl Iterator<Item = (Pt2, Pt2)> + '_ {
 /// What the interruption points of a move keep clear of on one page.
 #[derive(Default)]
 pub(super) struct Around {
-    /// The page's drawing area, where the move keeps to it (the page left).
+    /// The page's drawing area, where the points keep to it: on the page left and on the page reached.
     area: Option<[i64; 4]>,
     /// The bodies of the symbols.
     bodies: Vec<[i64; 4]>,
@@ -237,10 +237,9 @@ impl Around {
         self.reference = self.reference.max(length(text));
     }
 
-    /// Keeps the points inside the drawing area of `page`.
-    pub fn within(mut self, tx: &TxBuilder<'_>, page: Id<Page>) -> Around {
-        let q = ew_derive::Q::new(tx.base_model());
-        self.area = ew_derive::drive_column::drawing_area(&q, page)
+    /// Keeps the points inside the drawing area of `page`, which `q` holds: a page the move makes too.
+    pub fn within(mut self, q: &ew_derive::Q, page: Id<Page>) -> Around {
+        self.area = ew_derive::drive_column::drawing_area(q, page)
             .map(|r| [r.min().x.0, r.min().y.0, r.max().x.0, r.max().y.0]);
         self
     }

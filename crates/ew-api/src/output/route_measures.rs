@@ -1191,6 +1191,21 @@ fn reader<'a>(q: &'a Q, page_ref: PageRef, tables: &'a PageTables) -> Reader<'a>
     }
 }
 
+/// How many faults Check project names in what the drawn page `page` draws (docs/design/06a-texts-window.md §6.1 rule
+/// 7): the layout rules' findings but for a wire without a route and a text its cell is too small for, and those of
+/// EW-TERM-006, which names a wire through a terminal's pins. 0 for a page the project does not hold.
+pub(super) fn page_faults(q: &Q, page: Id<ew_schema::Page>) -> usize {
+    use crate::checks::Rule as _;
+    let tables = (q.pages().get(page)).and_then(|p| PageTables::of(q, &ew_derive::folio_label(p)));
+    let Some(tables) = tables else { return 0 };
+    let (reader, quality) = measured(q, PageRef::Drawn(page), &tables);
+    let mut found = Vec::new();
+    layout_findings(&reader, &quality, &mut found);
+    found.retain(|f| ![rules::UNROUTED_WIRE.id, rules::TEXT_TOO_LONG.id].contains(&f.rule));
+    let at_terminals = crate::checks::rules::term::TerminalOnUnjoinedWire;
+    found.len() + at_terminals.run(q, &crate::checks::Scope::Page(page)).len()
+}
+
 impl Session {
     /// The layout rules' findings of every schematic page (EW-CORE-067 to -070, -072 and -073) for a run of `scheme`
     /// in `mode`, measured only when the run evaluates one of them; the run applies the severities and the waivers as
@@ -1285,14 +1300,25 @@ impl Session {
         let fences = Fences::of(&before, &candidate, page, &cmd.reps);
         let ticks = crate::routing::Ticks::of(before.pages().get(page)?.grid);
         on.keep_out.extend(fences.outlines(ticks));
-        let place = |on_page| {
-            ew_drafting::landing(&on, &group, |by| {
+        let place = |group: &DraftPage, on_page| {
+            ew_drafting::landing(&on, group, |by| {
                 let (x, y) = ticks.move_nm(by);
                 fences.keep(Pt2::new(Nm(x), Nm(y)), on_page)
             })
         };
+        // Where the marks of their cables have room as well; where no place has it, where the symbols have.
+        let mut bare = group.clone();
+        bare.marks.clear();
+        bare.labels
+            .retain(|l| !matches!(l.owner, ew_drafting::Owner::Mark(_)));
+        bare.fixed_texts
+            .retain(|t| !group.marks.iter().any(|m| m.id.0 == t.owner));
+        let marked = (!group.marks.is_empty()).then(|| place(&group, false)).flatten();
         // A page of another location gives its own to what takes it from its page, unless a box on it holds theirs.
-        let (by, clear) = place(false).or_else(|| place(true))?;
+        let (by, clear) = marked
+            .filter(|(_, clear)| *clear)
+            .or_else(|| place(&bare, false))
+            .or_else(|| place(&bare, true))?;
         // The whole steps as a displacement of the first symbol from grid point to grid point: `rep.move` puts the
         // others on the grid points they come nearest to.
         let anchor = || {

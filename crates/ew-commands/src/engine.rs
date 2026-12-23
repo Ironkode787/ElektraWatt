@@ -7,8 +7,8 @@
 //! ```text
 //! resolve   an AnyCommand is validated once against the engine's registry into its typed command
 //! run       Command::run against a TxBuilder on the current snapshot (exposure checked first)
-//! points    the DrawnPages hook, where the session has one: the interruption points a move to another page made take
-//!           their places on the drawn pages (doc 06a §6.1)
+//! points    a cable's mark follows the cores a move took to another page; the DrawnPages hook, where the session has
+//!           one: the interruption points and the marks the move made take their places on the drawn pages (doc 06a §6.1)
 //! normalise the normaliser registry, passes until quiet: at most three productive passes and a
 //!           confirming one
 //! validate  Model::apply_with: structural invariants, the delete-time rule EW-INV-021, the PreventHook
@@ -463,10 +463,11 @@ impl Engine {
         let mut tx = TxBuilder::new(base, &mut *self.ids);
         tx.set_source(meta.name);
         let mut outcome = cmd.run(&mut tx)?;
+        let marks = crate::commands::cable_mark::follow_moves(&mut tx)?;
         let drawn = (self.drawn.as_ref()).filter(|_| !tx.moved_pages().is_empty());
         if let Some(drawn) = drawn {
             tx.read_everything();
-            crate::commands::move_keep::settle(&mut tx, &**drawn)?;
+            crate::commands::move_keep::settle(&mut tx, &**drawn, marks)?;
         }
         // An `Internal` command (an external change) takes a state another build saved as it is: no
         // normaliser rewrites it and no prevent rule judges it; the structural invariants hold.

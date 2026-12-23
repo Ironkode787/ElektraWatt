@@ -119,7 +119,7 @@ pub use error::{
     schema_error_text, serde_error_text,
 };
 pub use history::{History, HistoryEntry, HistoryLimits};
-pub use kept::{DrawnPages, HeldTexts, HoldTexts, PointPlaces, Worse};
+pub use kept::{DrawnPages, HeldTexts, HoldTexts, Made, MarkPlace, MarkPlaces, PointPlaces, Worse};
 pub use limits::{
     LimitViolation, MAX_PARAM_BYTES, MAX_PARAM_DEPTH, MAX_PARAM_ITEMS, MAX_PARAM_STRING, check_limits,
 };
