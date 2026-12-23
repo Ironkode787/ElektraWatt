@@ -30,6 +30,7 @@
 {"action":"part.choose"}
 {"action":"part.search","params":{"text":"earth"}}
 {"action":"part.pick","params":{"part":"EW-GEN-TRM-2"}}
+{"action":"workshop.add_generic"}
 {"action":"messages.check"}
 {"action":"file.save"}
 {"action":"ui.describe"}

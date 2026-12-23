@@ -876,6 +876,91 @@ impl Rule for WirePartMismatch {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// EW-MFG-023
+
+/// EW-MFG-023 "No wire part for a wire" (doc 07 §2.5): completeness, o r, warning (in release too: a project made before
+/// its stock had the colour releases as it did), project.
+pub const NO_WIRE_PART: RuleMeta = RuleMeta {
+    id: "EW-MFG-023",
+    message: key!("rule-ew-mfg-023"),
+    code: "140023",
+    kind: RuleKind::Completeness,
+    modes: Modes::letters("or"),
+    severity: Severity::Warning,
+    release_severity: None,
+    scope: ScopeKind::Project,
+    supersedes: &[],
+    release: Release::V1_0,
+};
+
+/// EW-MFG-023: the wires the shop cuts whose size and colour no wire part of the workshop stock has, and that name no
+/// part of their own ([`ew_derive::wires_without_part`]): the wire, cut and order lists name no part for them. One
+/// finding for the project, its targets the wires; it names their sizes and colours. Its quick fix opens the stock; the
+/// session gives it Add the generic stock where that has one of the wires.
+#[derive(Clone, Copy, Debug)]
+pub struct NoWirePart;
+
+/// The mend of EW-MFG-023 where the generic stock has one of the wires.
+pub fn add_generic_stock() -> QuickFix {
+    QuickFix {
+        label: text!("fix-add-generic-stock"),
+        command: "workshop.add_generic".to_owned(),
+        params: serde_json::json!({}),
+    }
+}
+
+impl Rule for NoWirePart {
+    fn meta(&self) -> &'static RuleMeta {
+        &NO_WIRE_PART
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        use super::system::{SHOWN_DEVICES, counted, one_or_many};
+        if *scope != Scope::Project {
+            return Vec::new();
+        }
+        let wires = ew_derive::wires_without_part(q);
+        let mut kinds: Vec<String> = Vec::new();
+        for (_, csa, colour) in &wires {
+            let words = [csa_with_unit(csa), Some(colour_text(colour))];
+            let kind = words.into_iter().flatten().collect::<Vec<_>>().join(" ");
+            if !kinds.contains(&kind) {
+                kinds.push(kind);
+            }
+        }
+        if kinds.is_empty() {
+            return Vec::new();
+        }
+        kinds.sort_by_key(|k| ew_mltext::natural_key(k));
+        let more = kinds.len().saturating_sub(SHOWN_DEVICES);
+        vec![
+            Finding::new(
+                &NO_WIRE_PART,
+                wires.iter().map(|(w, ..)| Target::new(Kind::Connection, *w)),
+                "wire-part",
+                text!("word-the-project"),
+            )
+            .arg(
+                "kinds",
+                kinds
+                    .into_iter()
+                    .take(SHOWN_DEVICES)
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            )
+            .arg("more", counted(more))
+            .arg("count", one_or_many(wires.len()))
+            .arg("n", wires.len().to_string())
+            .with_fix(QuickFix {
+                label: text!("fix-edit-stock"),
+                command: "parts.stock".to_owned(),
+                params: serde_json::json!({}),
+            }),
+        ]
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
 // EW-POT-004, EW-POT-005: colour codes
 
 /// EW-POT-004 "GNYE on a non-PE potential" (doc 15 §4.3): safety, o r, error, potential.

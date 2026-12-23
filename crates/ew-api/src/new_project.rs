@@ -368,6 +368,45 @@ fn with_stock(model: Model, options: &SessionOptions, ids: &crate::SessionIds) -
     Ok(scratch.engine.model().clone())
 }
 
+/// The generic stock's wire parts: each copy with its size and colour. The starter is the program's own, so they are
+/// read once.
+fn generic_wires() -> &'static [(Id<ew_schema::Part>, ew_schema::WireSection)] {
+    static WIRES: std::sync::OnceLock<Vec<(Id<ew_schema::Part>, ew_schema::WireSection)>> =
+        std::sync::OnceLock::new();
+    WIRES.get_or_init(|| {
+        let reg = crate::library::Registry::starter_only();
+        (reg.documents(crate::library::starter_parts_library(), ew_schema::Kind::Part)
+            .into_iter())
+        .filter_map(|d| match d {
+            ew_schema::LibDocument::Part(c) => Some((c.id, c.item.sections.wire?)),
+            _ => None,
+        })
+        .collect()
+    })
+}
+
+/// The finding of the wires without a part (EW-MFG-023) with Add the generic stock as its mend where that adds the
+/// part of one of them; else its own, the stock to edit, stays.
+pub(crate) fn offer_generic_stock(q: &ew_derive::Q, report: &mut crate::checks::CheckReport) {
+    let rule = crate::checks::rules::pot::NO_WIRE_PART.id;
+    let Some(finding) = report.findings.iter_mut().find(|f| f.rule == rule) else {
+        return;
+    };
+    let stock = &q.project().settings.workshop.stock;
+    let wires = ew_derive::wires_without_part(q);
+    let adds = generic_wires().iter().any(|(copy, part)| {
+        stock.iter().all(|r| r.copy != *copy)
+            && wires.iter().any(|(_, csa, colour)| {
+                let size = csa.area_mm2();
+                size.is_some_and(|a| ew_schema::Csa::same_area(part.csa, a))
+                    && part.colour.as_ref() == Some(colour)
+            })
+    });
+    if adds {
+        finding.fix = Some(crate::checks::rules::pot::add_generic_stock());
+    }
+}
+
 impl Session {
     /// Add the generic stock: the `workshop.stock` command that keeps the project's stock in its order and adds the
     /// starter's generic stock parts it lacks after it ([`generic_stock`]); `None` when it holds them all.

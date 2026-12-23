@@ -508,7 +508,10 @@ rule-ew-fl-008 = { $form ->
     .title = Exhaust open
     .hint = Fit a silencer, draw a collector line or close the exhaust.
 
-rule-ew-fl-009 = { $device }: the coil is for { $voltage }, but { $feeds } feed it.
+rule-ew-fl-009 = { $device }: the coil is for { $voltage }, but { $feeds } { $count ->
+        [one] feeds it
+       *[many] feed it
+    }.
     .title = Coil voltage
     .hint = Choose a part whose coil is for the voltage that feeds it, or feed it from a potential of the coil's voltage.
 
@@ -1121,6 +1124,16 @@ rule-ew-mfg-022 = Wire { $wire } is cut from { $part }, whose { $form ->
     .title = Wire part does not match the wire
     .hint = Give the wire a part of its size and colour, or leave its part empty so that it takes the first one of the workshop stock; the lists print the wire's own size and colour.
 
+rule-ew-mfg-023 = The workshop stock has no wire of { DECIMAL($kinds) }{ $more ->
+        [none] {""}
+       *[other] {" "}and { $more } more
+    }, so the wire, cut and order lists name no part for { $count ->
+        [one] 1 wire
+       *[many] { $n } wires
+    }.
+    .title = No wire part for a wire
+    .hint = Add the generic stock adds the usual sizes and colours after your own. For another size or colour, add a wire part to the stock under Edit stock…, or give the wire a part in its Properties.
+
 rule-ew-pot-004 = Wire { $wire } is green-yellow but carries { $potential }{ $typed ->
         [yes] {" "}({ $type })
        *[no] {""}
@@ -1563,6 +1576,8 @@ fix-place-gland-bottom = Place on the bottom
 fix-choose-gland = Choose gland…
 fix-open-cable = Open the cable…
 fix-say-supply = Say what comes in…
+fix-edit-stock = Edit stock…
+fix-add-generic-stock = Add the generic stock
 fix-make-cable = Make a cable of them…
 fix-make-cable-one = Make a cable of it…
 fix-take-gland = Take { $p0 }

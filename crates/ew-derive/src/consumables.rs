@@ -17,13 +17,13 @@
 
 use ew_ids::Id;
 use ew_mltext::natural_key;
-use ew_schema::{ColourSpec, Csa, Part, PartRef};
+use ew_schema::{ColourSpec, Connection, Csa, Part, PartRef};
 
 use crate::Q;
 use crate::labels::{LabelRows, LabelSet};
 use crate::part_text::printed_number;
 use crate::treatment::EndTreatment;
-use crate::wire_record::{WireLength, WireRecordSet};
+use crate::wire_record::{WireLength, WireRecord, WireRecordSet};
 
 /// One row of the Wire group.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -95,13 +95,34 @@ fn mm2(c: &Csa) -> Option<ew_units::Dec3> {
     c.area_mm2()
 }
 
+/// The wires the shop cuts that have a size and a colour and no part ([`crate::wire_part_of`]): the lists name nothing
+/// to cut them from. In the order of the wires.
+pub fn wires_without_part(q: &Q) -> Vec<(Id<Connection>, Csa, ColourSpec)> {
+    let records = q.get::<WireRecordSet>(());
+    (records.iter())
+        .filter(|r| cut_in_the_shop(r) && r.wire_part.is_none())
+        .filter_map(|r| {
+            Some((
+                r.wire.id,
+                r.csa.as_ref()?.value.clone(),
+                r.colour.as_ref()?.value.clone(),
+            ))
+        })
+        .collect()
+}
+
+/// Whether the shop cuts the wire `r`: not one the fitter makes on site, and no core, which is cut with its cable.
+fn cut_in_the_shop(r: &WireRecord) -> bool {
+    !r.flags.field && !matches!(r.length, WireLength::WithCable(_))
+}
+
 /// `consumable_rows()`: what the wires consume (see the module documentation).
 pub fn consumable_rows(q: &Q) -> Consumables {
     let records = q.get::<WireRecordSet>(());
     let mut out = Consumables::default();
     for r in records.iter() {
         let csa = r.csa.as_ref().map(|c| c.value.clone());
-        if !r.flags.field && !matches!(r.length, WireLength::WithCable(_)) {
+        if cut_in_the_shop(r) {
             let (part, size, colour) = match &r.wire_part {
                 Some(p) => (Some(p.clone()), None, None),
                 None => (None, csa.clone(), r.colour.as_ref().map(|c| c.value.clone())),

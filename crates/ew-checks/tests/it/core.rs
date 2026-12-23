@@ -318,11 +318,11 @@ fn clean_model_has_no_finding_from_any_shipped_rule() {
     let report = run(&Q::new(&m), &FULL, CheckMode::Online);
     // EW-CORE-061 reports the project's text styles below the minimum cap height, and the built-in table has two
     // (`cp.small`, `marker`) in every project until project text styles exist. EW-CORE-086 says that no potential has
-    // a voltage: the model defines none.
+    // a voltage: the model defines none. EW-MFG-023 says that the workshop stock has no wire: the model has no stock.
     let findings: Vec<_> = report
         .findings
         .iter()
-        .filter(|f| f.rule != "EW-CORE-061" && f.rule != "EW-CORE-086")
+        .filter(|f| !["EW-CORE-061", "EW-CORE-086", "EW-MFG-023"].contains(&f.rule))
         .collect();
     assert!(findings.is_empty(), "{findings:#?}");
     assert!(report.rules.len() >= 12, "every online rule ran");

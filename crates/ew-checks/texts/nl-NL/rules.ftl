@@ -510,7 +510,10 @@ rule-ew-fl-008 = { $form ->
     .title = Afvoer open
     .hint = Plaats een geluiddemper, teken een verzamelleiding of sluit de afvoer af.
 
-rule-ew-fl-009 = { $device }: de spoel is voor { $voltage }, maar { $feeds } voeden hem.
+rule-ew-fl-009 = { $device }: de spoel is voor { $voltage }, maar { $feeds } { $count ->
+        [one] voedt
+       *[many] voeden
+    } hem.
     .title = Spoelspanning
     .hint = Kies een artikel waarvan de spoel voor de spanning is die hem voedt, of voed hem uit een potentiaal met de spanning van de spoel.
 
@@ -1117,6 +1120,16 @@ rule-ew-mfg-022 = Draad { $wire } wordt gesneden van { $part }, waarvan { $form 
     .title = Draadartikel past niet bij de draad
     .hint = Geef de draad een artikel van zijn doorsnede en kleur, of laat zijn artikel leeg zodat hij het eerste uit de werkplaatsvoorraad neemt; de lijsten drukken de eigen doorsnede en kleur van de draad af.
 
+rule-ew-mfg-023 = De werkplaatsvoorraad heeft geen draad van { DECIMAL($kinds) }{ $more ->
+        [none] {""}
+       *[other] {" "}en nog { $more }
+    }, dus de draadlijst, de afkortlijst en de bestellijst noemen geen artikel voor { $count ->
+        [one] 1 draad
+       *[many] { $n } draden
+    }.
+    .title = Geen draadartikel voor een draad
+    .hint = Algemene voorraad toevoegen zet de gangbare doorsneden en kleuren achter de uwe. Voeg voor een andere doorsnede of kleur een draadartikel aan de voorraad toe onder Voorraad bewerken…, of geef de draad een artikel in zijn Eigenschappen.
+
 rule-ew-pot-004 = Draad { $wire } is groen-geel maar voert { $potential }{ $typed ->
         [yes] {" "}({ $type })
        *[no] {""}
@@ -1543,6 +1556,8 @@ fix-place-gland-bottom = Op de onderkant plaatsen
 fix-choose-gland = Wartel kiezen…
 fix-open-cable = De kabel openen…
 fix-say-supply = Opgeven wat er binnenkomt…
+fix-edit-stock = Voorraad bewerken…
+fix-add-generic-stock = Algemene voorraad toevoegen
 fix-make-cable = Maak er een kabel van…
 fix-make-cable-one = Maak er een kabel van…
 fix-take-gland = { $p0 } nemen

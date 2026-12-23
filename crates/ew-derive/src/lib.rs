@@ -148,7 +148,9 @@ pub use cell::{
     frame_grid, in_drawing_area, page_frame_form, prints_cells, row_label, starter_form,
 };
 pub use channel_index::{ChannelsByCp, ChannelsByModule, ModuleChannelIds};
-pub use consumables::{Consumables, EndForm, EndUse, MarkerUse, WireUse, consumable_rows};
+pub use consumables::{
+    Consumables, EndForm, EndUse, MarkerUse, WireUse, consumable_rows, wires_without_part,
+};
 pub use cp_point::{
     cp_cell, cp_end, cp_point, cp_rep, rep_cp_end, rep_drawn_cps, rep_point, segment_point, strip_segment_of,
     strip_terminal_end, terminal_drawn_function,

@@ -414,14 +414,15 @@ fn tutorial_1_a_first_schematic_page_runs_as_its_page_says() {
             "row level 1 potential \"0VAC\" expanded cursor",
             "row level 1 potential \"24VAC\" expanded",
             "row level 2 rule \"EW-CORE-041 Device without part\" badge \"3\" expanded",
+            "row level 2 rule \"EW-MFG-023 No wire part for a wire\" badge \"1\" expanded",
             "row level 2 rule \"EW-POT-009 Unconnected CP\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-POT-023 No supply\" badge \"1\" expanded",
         ]
     );
-    // Step 8: "the Messages header shows E 0, W 0 and 6 not counted yet".
+    // Step 8: "the Messages header shows E 0, W 0 and 7 not counted yet".
     assert_eq!(
         lines_of(&describe, &["messages scheme"]),
-        ["messages scheme \"Drafting\" errors 0 warnings 0 infos 0 waived 0 pending 6"]
+        ["messages scheme \"Drafting\" errors 0 warnings 0 infos 0 waived 0 pending 7"]
     );
     assert!(
         describe.contains("title: first-page.ew - ElektraWatt"),
@@ -475,7 +476,7 @@ fn tutorial_2_a_terminal_strip_and_a_cable_runs_as_its_page_says() {
             "row level 2 conductor \"BN\"",
             "row level 2 conductor \"BU\"",
             "row level 2 conductor \"GNYE\"",
-            "toast \"Check: 0 errors, 10 warnings, 2 infos.\" show_messages",
+            "toast \"Check: 0 errors, 11 warnings, 2 infos.\" show_messages",
         ]
     );
     let items = items(&tmp);
@@ -620,11 +621,12 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
         .collect::<Vec<_>>(),
         [
             "label \"Create project makes a new project in the folder lamp-circuit.ew, with 1 page, 4 devices and 3 connections.\"",
-            "label \"The file was imported. 7 points are worth a look, and none stops you from working.\"",
+            "label \"The file was imported. 8 points are worth a look, and none stops you from working.\"",
             "group \"Worth a look\"",
             "kind \"4 × Device without part\"",
             "kind \"2 × Unconnected CP\"",
             "kind \"1 × Element without function semantics\"",
+            "kind \"1 × No wire part for a wire\"",
             "group \"For your information\"",
             "kind \"2 × Label kept as a frozen tag\"",
             "kind \"2 × Tag deviates from the scheme\"",
@@ -637,9 +639,10 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
     assert_eq!(
         lines_of(&imported, &report),
         [
-            "messages scheme \"Migration report\" errors 0 warnings 7 infos 7 waived 0 pending 0",
+            "messages scheme \"Migration report\" errors 0 warnings 8 infos 7 waived 0 pending 0",
             "row level 2 rule \"EW-CORE-041 Device without part\" badge \"4\" expanded",
             "row level 2 rule \"EW-IMP-119 Element without function semantics\" badge \"1\" expanded",
+            "row level 2 rule \"EW-MFG-023 No wire part for a wire\" badge \"1\" expanded",
             "row level 2 rule \"EW-POT-009 Unconnected CP\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-006 Font substituted\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-103 Label kept as a frozen tag\" badge \"2\" badge \"fix all\" expanded",
@@ -651,7 +654,7 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
     // Step 4: the return wire drawn, the Messages pane on the project's own scheme, and EW-POT-009 gone.
     assert_eq!(
         lines_of(&wired, &["messages scheme", "row level 2 rule \"EW-POT-009"]),
-        ["messages scheme \"Drafting\" errors 0 warnings 1 infos 7 waived 0 pending 4"]
+        ["messages scheme \"Drafting\" errors 0 warnings 1 infos 7 waived 0 pending 5"]
     );
     assert_eq!(
         lines_of(&end, &report),

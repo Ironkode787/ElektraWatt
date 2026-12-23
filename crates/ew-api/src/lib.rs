@@ -1805,7 +1805,9 @@ impl Session {
             merged: self.merge_evidence(),
             layout: self.layout_evidence(q, scheme, mode),
         };
-        checks::run_with(q, scheme, mode, evidence)
+        let mut report = checks::run_with(q, scheme, mode, evidence);
+        new_project::offer_generic_stock(q, &mut report);
+        report
     }
 
     /// The project-integrity check of `ew check --integrity` (FR-CHK-012):

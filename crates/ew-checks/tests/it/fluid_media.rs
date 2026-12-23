@@ -483,16 +483,16 @@ fn ew_fl_009_reports_a_coil_fed_at_another_voltage_or_current() {
     };
     assert_eq!(
         messages(&circuit(json!({"voltage": "230"})), "EW-FL-009"),
-        ["-1Q1: the coil is for 24 V DC, but -1Q1:A1 (230 V) feed it."]
+        ["-1Q1: the coil is for 24 V DC, but -1Q1:A1 (230 V) feeds it."]
     );
     let ac = circuit(json!({"voltage": "24", "env": {"ac_dc": "ac"}}));
     assert_eq!(
         messages(&ac, "EW-FL-009"),
-        ["-1Q1: the coil is for 24 V DC, but -1Q1:A1 (24 V AC) feed it."]
+        ["-1Q1: the coil is for 24 V DC, but -1Q1:A1 (24 V AC) feeds it."]
     );
     assert_eq!(
         dutch(&ac.build(), "EW-FL-009"),
-        ["-1Q1: de spoel is voor 24 V DC, maar -1Q1:A1 (24 V AC) voeden hem."]
+        ["-1Q1: de spoel is voor 24 V DC, maar -1Q1:A1 (24 V AC) voedt hem."]
     );
     for silent in [
         json!({"voltage": "24", "env": {"ac_dc": "dc"}}),
@@ -525,7 +525,7 @@ fn ew_fl_009_reads_an_older_copy_s_coil_voltage() {
     fx.def(0x5001, Ep::Cp(0x7401, 0), &json!({"voltage": "230"}));
     assert_eq!(
         messages(&fx, "EW-FL-009"),
-        ["-1Q1: the coil is for 24 V, but -1Q1:A1 (230 V) feed it."]
+        ["-1Q1: the coil is for 24 V, but -1Q1:A1 (230 V) feeds it."]
     );
 }
 

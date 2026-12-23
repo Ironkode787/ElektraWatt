@@ -828,6 +828,7 @@ impl Rule for CoilVoltage {
             )
             .arg("device", device_tag(q, d))
             .arg("voltage", takes)
+            .arg("count", super::system::one_or_many(wrong.len()))
             .arg("feeds", and_listed(wrong)),
         ]
     }

@@ -269,3 +269,75 @@ fn add_the_generic_stock_adds_what_the_stock_lacks_after_its_own() {
     drop(q);
     assert!(s.add_generic_stock_command().is_none());
 }
+
+/// EW-MFG-023: wires of a size and a colour no wire part of the stock has are one finding for the project that names
+/// what is missing and counts the wires, in Dutch with its comma. Add the generic stock mends it where that has the
+/// wire; for a colour it does not have the mend opens the stock.
+#[test]
+fn a_wire_without_a_part_is_said_with_the_mend_that_helps() {
+    let mut s = common::sample();
+    let found = |s: &Session| {
+        let report = s.check(s.online_scheme(), ew_checks::CheckMode::Online);
+        (report.findings.iter()).find(|f| f.rule == "EW-MFG-023").cloned()
+    };
+    assert!(found(&s).is_none(), "every wire of the sample has its part");
+    // The stock of a project from before the white wire was in it.
+    let (white, stock) = {
+        let q = s.query();
+        let white = (q.parts().iter())
+            .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-WIRE-0.75-WH")
+            .map(|(id, _)| id)
+            .expect("the white wire");
+        let stock: Vec<Value> = (q.project().settings.workshop.stock.iter())
+            .filter(|r| r.copy != white)
+            .map(|r| json!({"copy": r.copy.to_string()}))
+            .collect();
+        (white, stock)
+    };
+    run(&mut s, "workshop.stock", json!({ "stock": stock })).expect("a stock without white");
+    let f = found(&s).expect("the finding");
+    let wires = f.targets.len();
+    assert!(wires > 1);
+    assert_eq!(
+        f.message(),
+        format!(
+            "The workshop stock has no wire of 0.75 mm² WH, so the wire, cut and order lists name no part for {wires} \
+             wires."
+        )
+    );
+    let mut dutch = f.clone();
+    dutch.decimal_comma = None;
+    let dutch = ew_checks::messages::render(&dutch, "nl-NL");
+    assert!(dutch.contains("0,75 mm² WH"), "{dutch}");
+    let fix = |f: &ew_checks::Finding| f.fix.as_ref().map(|q| q.command.clone());
+    assert_eq!(fix(&f).as_deref(), Some("workshop.add_generic"));
+    let cmd = AnyCommand::of(&s.add_generic_stock_command().expect("white is missing")).unwrap();
+    run(&mut s, &cmd.name, cmd.params).expect("add the generic stock");
+    assert!(found(&s).is_none(), "its mend mends it");
+    assert!(
+        s.query()
+            .project()
+            .settings
+            .workshop
+            .stock
+            .iter()
+            .any(|r| r.copy == white),
+        "the white wire is back"
+    );
+    // A colour the starter has no wire of.
+    let (_, wire, _, _) = a_wire(&s.query());
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "connection", "targets": [wire.to_string()], "path": "overrides.colour", "value": ["TQ"]}),
+    )
+    .expect("a turquoise wire");
+    let f = found(&s).expect("the finding");
+    assert_eq!(f.targets.len(), 1);
+    assert!(
+        f.message().contains("TQ") && f.message().contains("1 wire."),
+        "{}",
+        f.message()
+    );
+    assert_eq!(fix(&f).as_deref(), Some("parts.stock"));
+}

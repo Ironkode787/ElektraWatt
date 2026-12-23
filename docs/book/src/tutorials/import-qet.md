@@ -18,13 +18,13 @@ symbol wired to the supply's PE terminal. One conductor is missing on purpose: t
 1. Choose **File ▸ Import…**, pick `lamp-circuit.qet`, and name the new project's
    folder `lamp-circuit.ew`.
    The import's card says what it will make: "Create project makes a new project in the folder lamp-circuit.ew, with
-   1 page, 4 devices and 3 connections." Its verdict follows: "The file was imported. 7 points are worth a look, and
+   1 page, 4 devices and 3 connections." Its verdict follows: "The file was imported. 8 points are worth a look, and
    none stops you from working." Under **Worth a look** and **For your information** it lists the kinds of findings,
    each with its count. Nothing is written yet.
 2. Choose **Create project**.
    EW creates the project and opens it. The folio looks as it did in QElectroTech: the frame and the title block,
    the labels S1 and G1, and the three conductors where QElectroTech drew them. The Messages pane shows the
-   **Migration report**, chosen in its header beside the project's own scheme: no errors, 7 warnings and 8 infos.
+   **Migration report**, chosen in its header beside the project's own scheme: no errors, 8 warnings and 8 infos.
 3. Read the report, rule by rule. Some findings are the record of the import, and stay:
    - EW-IMP-119: the supply's element has no meaning EW knows, so G1 came in as a generic black box.
    - EW-IMP-103 and EW-NUM-001: the labels S1 and G1 are kept as frozen tags, because they do not follow the
@@ -35,7 +35,8 @@ symbol wired to the supply's PE terminal. One conductor is missing on purpose: t
    - EW-IMP-006: the file's font, Sans Serif, is printed in Noto Sans.
 
    The others are live checks of the project, and yours to fix: EW-POT-009 says that the lamp's pin X2 and the
-   supply's pin - are not connected; and EW-CORE-041 says that none of the four devices has a part.
+   supply's pin - are not connected; EW-CORE-041 says that none of the four devices has a part; and EW-MFG-023 says
+   that the workshop stock has no wire for the project's wires.
 4. Choose **Draw ▸ Wire** (`W`). Click the lamp's pin X2, at its bottom, then the supply's pin -, at the
    bottom of G1: the return wire is drawn. Choose **Draw ▸ Select**.
    The two EW-POT-009 warnings are gone. While you edit, the Messages pane shows the project's own scheme, drafting.
@@ -46,11 +47,13 @@ symbol wired to the supply's PE terminal. One conductor is missing on purpose: t
 7. Click the supply G1, choose **Edit ▸ Choose part…**, type `power supply` and choose **EW-GEN-PSU-1**.
 8. Click the earth, choose **Edit ▸ Choose part…**, type `earth` and choose **EW-GEN-TRM-2**.
    Every device has its part, and EW-CORE-041 is gone.
-9. Choose **Check ▸ Check project** (`F7`).
-   The Messages pane shows the migration report again, with no error, 1 warning (EW-IMP-119) and 8 infos
-   (EW-IMP-006, EW-IMP-103 twice, EW-IMP-117, EW-IMP-122 and EW-NUM-001 twice: the record of the import; and
-   EW-CORE-086: no potential has a voltage, which a potential definition would give): nothing left to fix.
-10. Choose **File ▸ Save** (`Ctrl+S`).
+9. Choose **Project ▸ Add the generic stock**.
+   The workshop stock has wires of the usual sizes and colours, and EW-MFG-023 is gone.
+10. Choose **Check ▸ Check project** (`F7`).
+    The Messages pane shows the migration report again, with no error, 1 warning (EW-IMP-119) and 8 infos
+    (EW-IMP-006, EW-IMP-103 twice, EW-IMP-117, EW-IMP-122 and EW-NUM-001 twice: the record of the import; and
+    EW-CORE-086: no potential has a voltage, which a potential definition would give): nothing left to fix.
+11. Choose **File ▸ Save** (`Ctrl+S`).
     The title bar no longer marks the project as changed.
 
 ## What you learnt

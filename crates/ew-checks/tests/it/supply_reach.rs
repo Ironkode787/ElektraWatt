@@ -248,7 +248,7 @@ fn a_coil_is_judged_by_what_feeds_it_and_never_by_its_return() {
     assert_eq!(coil("24", dc("l_plus", "24"), dc("m", "0")), none);
     assert_eq!(
         coil("24", ac("l", "230"), ac("n", "230")),
-        ["-1K4097: the coil is for 24 V, but -1K4097:A1 (230 V AC) feed it."]
+        ["-1K4097: the coil is for 24 V, but -1K4097:A1 (230 V AC) feeds it."]
     );
     // A coil to N, the phase's voltage typed between the phases or to N.
     assert_eq!(coil("230", ac("l1", "400"), json!({"ptype": "n"})), none);
