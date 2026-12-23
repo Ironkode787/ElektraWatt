@@ -207,6 +207,9 @@ pub fn wire_stroke(grid: Grid) -> Stroke {
     }
 }
 
+/// The width of a joint's line (doc 11 §2.8 rule 16): wide enough that the two devices read as one piece.
+pub const JOINT_WIDTH: Nm = Nm(650_000);
+
 /// The sheet of a page whose frame form is `form`: its width and height and its page-to-sheet map; without a form
 /// the default sheet ([`DEFAULT_SHEET`]) and the identity.
 pub fn sheet_of(form: Option<&FormDef>) -> (Nm, Nm, SheetMap) {
@@ -346,6 +349,8 @@ pub struct ConnectionView {
     pub marker: Option<String>,
     /// The wire's printed number, when the project prints wire numbers.
     pub number: Option<String>,
+    /// Whether it is a joint, a device's end that stands in the port at the other end and no tube (doc 11 §2.8).
+    pub joint: bool,
 }
 
 /// One junction on the page.

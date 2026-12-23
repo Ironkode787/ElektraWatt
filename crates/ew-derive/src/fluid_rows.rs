@@ -22,6 +22,7 @@ use ew_units::Nm;
 use crate::fluid_media::{Effective, MediumZones, TubeProps, TubePropsOf, node_net};
 use crate::layout::EndPlace;
 use crate::nets::{CpRef, NetId};
+use crate::port_ends::{PortEnd, port_end};
 use crate::query::{Policy, Query};
 use crate::{
     ChannelsByCp, FluidTubes, FunctionCps, PageStructure, PlcAddressText, Q, StructureOf, ValveSlot,
@@ -76,9 +77,8 @@ pub struct TubeEnd {
     pub on_machine: bool,
     /// The fitting part at this end.
     pub fitting: Option<Id<Part>>,
-    /// Whether the port's data names a push-in size: the port takes the tube itself and needs no fitting (doc 11
-    /// §2.4 rule 8); false for a tee and where the port's data names none.
-    pub push_in: bool,
+    /// What the port is (doc 11 §2.8): one that takes the tube itself needs no fitting (§2.4 rule 8). A tee is none.
+    pub what: PortEnd,
 }
 
 /// A tube's length (doc 11 §2.4 rule 5, §5.4), first match wins.
@@ -242,11 +242,11 @@ pub fn tube_number_line(q: &Q, line: Id<Connection>) -> Option<&Connection> {
 }
 
 /// The number of the tube fluid line `line` is part of (doc 11 §2.4 rule 4), empty where it has none, as a line that is
-/// no tube ([`crate::fluid::port_mounted`]) has none, whatever counter it keeps: one number, which every page the tube runs over prints and Properties, the lists, the checks and every message show
+/// no tube ([`crate::port_mounted`]) has none, whatever counter it keeps: one number, which every page the tube runs over prints and Properties, the lists, the checks and every message show
 /// ([`tube_number_line`]).
 pub fn tube_tag(q: &Q, line: Id<Connection>) -> String {
     tube_number_line(q, line)
-        .filter(|c| crate::fluid::port_mounted(q, c).is_none())
+        .filter(|c| crate::port_mounted(q, c).is_none())
         .map(|c| line_tag(q, c))
         .unwrap_or_default()
 }
@@ -288,9 +288,7 @@ pub(crate) fn tube_end(q: &Q, at: EndpointKey, fitting: Option<Id<Part>>) -> Tub
                     )
                 }),
                 fitting,
-                push_in: cp.is_some_and(|c| {
-                    crate::port_data(q, f, &c.designation).is_some_and(|d| d.push_in_od.is_some())
-                }),
+                what: (cp.map(|c| port_end(q, f, &c.designation))).unwrap_or_default(),
             }
         }
         EndpointKey::Junction(j) => TubeEnd {
@@ -306,7 +304,7 @@ pub(crate) fn tube_end(q: &Q, at: EndpointKey, fitting: Option<Id<Part>>) -> Tub
                 .and_then(|j| q.get::<PageStructure>(j.page).node(Aspect::Location)),
             on_machine: false,
             fitting,
-            push_in: false,
+            what: PortEnd::default(),
         },
     }
 }

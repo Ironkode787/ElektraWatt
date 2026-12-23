@@ -859,7 +859,7 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
     let rows = q.get::<TubeRows>(());
     let push_in = |c: u128| {
         let r = rows.iter().find(|r| r.id == id(c)).expect("the tube");
-        (r.from.push_in, r.to.push_in)
+        (r.from.what.push_in().is_some(), r.to.what.push_in().is_some())
     };
     assert_eq!(
         [push_in(0xc00), push_in(0xc01), push_in(0xc02), push_in(0xc03)],

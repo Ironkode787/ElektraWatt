@@ -152,6 +152,7 @@ fn choice<'a>(
         extends,
         speed,
         speed_symbol: fc.map(|s| ColumnSymbol { symbol: s, ports: &A }),
+        joint: false,
     }
 }
 
@@ -322,6 +323,7 @@ fn a_single_acting_actuator_closes_the_other_working_port() {
         extends: Extends::With14,
         speed: Speed::None,
         speed_symbol: None,
+        joint: false,
     };
     let column = drive_column(&f, &c).unwrap();
     assert_eq!(column.tubes.len(), 1);

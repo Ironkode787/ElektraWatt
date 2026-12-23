@@ -217,6 +217,23 @@ pub(super) fn open_ports_selected(m: &Whole) -> Result<(), Text> {
     m.lens::<fluid::State>().selected_open_ports().map_err(Into::into)
 }
 
+/// The project can be written and a selected tube has one end that goes into the port at the other (Screw it in).
+pub(super) fn screw_in_selected(m: &Whole) -> Result<(), Text> {
+    writable(m)?;
+    match m.lens::<fluid::State>().selected_to_screw_in().as_slice() {
+        [] => Err(key!("reason-screw-in-select").into()),
+        _ => Ok(()),
+    }
+}
+
+/// The project can be written and the selection is one device with two fluid ports (Turn it round).
+pub(super) fn turn_round_selected(m: &Whole) -> Result<(), Text> {
+    writable(m)?;
+    (m.lens::<fluid::State>().selected_to_turn_round())
+        .map(|_| ())
+        .ok_or(key!("reason-turn-round-select").into())
+}
+
 /// The project can be written and has an open revision (Approve, Release, Set author).
 pub(super) fn open_revision(m: &Whole) -> Result<(), Text> {
     writable(m)?;

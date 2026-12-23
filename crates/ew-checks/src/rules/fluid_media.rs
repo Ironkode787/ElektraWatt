@@ -171,7 +171,7 @@ meta!(
 );
 
 /// EW-FL-006 (FR-FLU-020, FR-FLU-046): per tube, a pressure rating below the highest nominal pressure its net carries;
-/// at an end without a fitting an outer diameter other than the push-in size of the port ([`ew_derive::port_data`]);
+/// at an end without a fitting an outer diameter other than the push-in size of the port ([`ew_derive::PortEnd`]);
 /// at an end with a fitting the fitting's port thread other than the port's (`thread`) or its tube size other than the
 /// tube's outer diameter (`fitting_od`). A value the port, the fitting or the tube does not name is not compared. One
 /// finding per misfit, target the tube.
@@ -211,8 +211,7 @@ impl Rule for TubeMisfit {
             }
             let od = r.props.od.as_ref().map(|o| o.value);
             for end in [&r.from, &r.to] {
-                let EndpointKey::Cp(f, _) = end.at else { continue };
-                let port = ew_derive::port_data(q, f, &end.port);
+                let EndpointKey::Cp(..) = end.at else { continue };
                 let misfit = |form: &'static str| {
                     Finding::new(
                         &TUBE_MISFIT,
@@ -231,10 +230,8 @@ impl Rule for TubeMisfit {
                         continue;
                     };
                     let part = copy.item.part_number.as_str().to_owned();
-                    if let (Some(at), Some(thread)) = (
-                        &fitting.port_thread,
-                        port.as_ref().and_then(|p| p.thread.as_ref()),
-                    ) && !at.as_str().eq_ignore_ascii_case(thread.as_str())
+                    if let (Some(at), Some(thread)) = (&fitting.port_thread, end.what.thread.as_ref())
+                        && !at.as_str().eq_ignore_ascii_case(thread.as_str())
                     {
                         out.push(
                             misfit("thread")
@@ -255,7 +252,7 @@ impl Rule for TubeMisfit {
                     }
                     continue;
                 }
-                if let (Some(od), Some(port_od)) = (od, port.and_then(|p| p.push_in_od))
+                if let (Some(od), Some(port_od)) = (od, end.what.push_in())
                     && port_od != od
                 {
                     out.push(

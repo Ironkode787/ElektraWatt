@@ -610,7 +610,7 @@ fn hint_wire(
     } else {
         ConnectionKind::Wire
     };
-    tx.insert(Connection {
+    let line = Connection {
         id,
         v: 1,
         a,
@@ -623,7 +623,12 @@ fn hint_wire(
         source_ref: None,
         computed: false,
         extra: Extra::new(),
-    })?;
+    };
+    let (_, joint) = super::port_ends::drawn_kind(tx, &line)?;
+    tx.insert(line)?;
+    if let Some(joint) = joint {
+        super::port_ends::say_joint(tx, joint)?;
+    }
     match (to, joins_sequence) {
         (Endpoint::Junction(j), true) => {
             tx.update::<Junction>(j, |j| j.sequence.push(id))?;
@@ -1777,44 +1782,8 @@ impl Command for TransformReps {
                     }
                 }
             }
-            // A text the person placed keeps its point on the page: its override's position is written in the new
-            // text frame, so the symbol turns under it about its middle and a turn and its reverse give its position
-            // back. A black box turned by a half turn places its texts as on the same box unturned
-            // (`ew_derive::text_frame`): its frame does not change, and nothing is written.
-            let frames = crate::geometry::drawn(tx, &old).map(|(symbol, _)| {
-                let frames = (
-                    ew_derive::text_frame(&old, &symbol),
-                    ew_derive::text_frame(&new, &symbol),
-                );
-                (symbol, frames)
-            });
-            if let Some((symbol, (from, to))) = frames
-                && from != to
-            {
-                let placed: Vec<_> = new
-                    .text_slots
-                    .iter()
-                    .filter(|o| o.pos.is_some())
-                    .cloned()
-                    .collect();
-                for mut o in placed {
-                    let Some(local) = o.pos else { continue };
-                    let kept = from
-                        .place(local)
-                        .and_then(|p| p.checked_sub(to.origin))
-                        .and_then(|d| to.orient.inverse().checked_apply(d));
-                    let Some(kept) = kept else {
-                        out_of_range(tx)?;
-                        continue;
-                    };
-                    o.pos = Some(kept);
-                    // Its angle as it prints, stored, so that it keeps its own alignment and does not take the turned
-                    // symbol's (an angle stored is the sheet's, `ew_scene` `slot_texts`).
-                    if o.angle.is_none() {
-                        o.angle = symbol.text_slots.get(usize::from(o.slot)).map(|s| s.rot);
-                    }
-                    new.text_slots.insert(o);
-                }
+            if keep_text_places(tx, &old, &mut new).is_none() {
+                out_of_range(tx)?;
             }
             // The turned body's box on the page, which a wire's end goes round.
             let turned_box = body
@@ -1893,6 +1862,46 @@ impl Command for TransformReps {
         }
         Ok(Outcome::default())
     }
+}
+
+/// Keeps a text the person placed at its point on the page while its symbol turns from `old` to `new`: the override's
+/// position is written in the new text frame, so the symbol turns under it and a turn and its reverse give its position
+/// back. A black box turned by a half turn places its texts as on the same box unturned (`ew_derive::text_frame`): its
+/// frame does not change, and nothing is written. `None` where a position leaves the drawable range.
+pub(super) fn keep_text_places(
+    tx: &TxBuilder<'_>,
+    old: &Representation,
+    new: &mut Representation,
+) -> Option<()> {
+    let Some((symbol, _)) = crate::geometry::drawn(tx, old) else {
+        return Some(());
+    };
+    let (from, to) = (
+        ew_derive::text_frame(old, &symbol),
+        ew_derive::text_frame(new, &symbol),
+    );
+    if from == to {
+        return Some(());
+    }
+    let placed: Vec<_> = (new.text_slots.iter())
+        .filter(|o| o.pos.is_some())
+        .cloned()
+        .collect();
+    for mut o in placed {
+        let Some(local) = o.pos else { continue };
+        let kept = from
+            .place(local)
+            .and_then(|p| p.checked_sub(to.origin))
+            .and_then(|d| to.orient.inverse().checked_apply(d))?;
+        o.pos = Some(kept);
+        // Its angle as it prints, stored, so that it keeps its own alignment and does not take the turned symbol's (an
+        // angle stored is the sheet's, `ew_scene` `slot_texts`).
+        if o.angle.is_none() {
+            o.angle = symbol.text_slots.get(usize::from(o.slot)).map(|s| s.rot);
+        }
+        new.text_slots.insert(o);
+    }
+    Some(())
 }
 
 /// The insertion point at which a representation whose body has the points `local` (relative to `pos`, unturned)

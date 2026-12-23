@@ -371,6 +371,7 @@ fn tight_pitch_cable_mark_rotates_core_names_emits_knockouts_and_excludes_from_m
             connection: Arc::new(c),
             marker: None,
             number: None,
+            joint: false,
         });
         cores.push((ew_ids::Id::from_uuid(Uuid::from_u128(cid)), name.to_owned()));
     }
@@ -463,6 +464,7 @@ fn tight_pitch_cable_mark_rotates_core_names_emits_knockouts_and_excludes_from_m
         connection: Arc::new(cross_c),
         marker: None,
         number: None,
+        joint: false,
     });
     let labels_cross = page_display_list(&v_cross, Layer::Labels, bundled(), builtin());
     assert!(

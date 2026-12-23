@@ -6,7 +6,10 @@
 //! from its piece while none is typed (rule 5), and the rows the table Ports begins with (§5.14.1 rule 1).
 
 use ew_derive::part_fields::{PneuKind, is_fluid, pneumatic_kind};
-use ew_schema::{CylinderData, FluidPortRole, Part};
+use ew_derive::{PortEnd, part_closes, port_size_member};
+use ew_schema::{CylinderData, FluidPortData, FluidPortRole, Part, PortConnection};
+use ew_units::Nm;
+use serde_json::json;
 
 use crate::Session;
 use crate::part_editor::PartSheet;
@@ -113,6 +116,62 @@ impl PartSheet {
             ew_schema::CylinderActing::Single => "single",
             _ => "double",
         })
+    }
+
+    /// The text of the cell `member` in row `row` of the table Ports.
+    fn port_text(&self, row: usize, member: &str) -> Option<&str> {
+        self.row_text(&format!("{PORTS}[{row}].{member}")).map(str::trim)
+    }
+
+    /// What row `row` of the table Ports is by its texts (doc 11 §2.8 rules 1 and 2), its size as far as it reads.
+    fn port_row(&self, row: usize) -> Option<PortEnd> {
+        let text = |member: &str| self.port_text(row, member).filter(|t| !t.is_empty());
+        let mm = |member: &str| i64::try_from(crate::output::parse_mm(text(member)?)?).ok();
+        let word = text("connection").and_then(|w| serde_json::from_value(json!(w)).ok());
+        let data = FluidPortData {
+            designation: text("designation").unwrap_or("?").parse().ok()?,
+            connection: word,
+            thread: text("thread").and_then(|t| t.parse().ok()),
+            push_in_od: mm("push_in_od").map(Nm),
+            barb_id: mm("barb_id").map(Nm),
+            position: None,
+            qn: None,
+            extra: Default::default(),
+        };
+        Some(PortEnd::read(Some(&data), part_closes(&self.fndefs)))
+    }
+
+    /// What row `row` of the table Ports is read as while its Connection is empty, as the file spells it (doc 11 §2.8
+    /// rule 25); `None` where it is said, or nothing tells it.
+    pub fn port_read_as(&self, row: usize) -> Option<String> {
+        let end = self.port_row(row).filter(|e| !e.said)?;
+        serde_json::to_value(end.what?).ok()?.as_str().map(str::to_owned)
+    }
+
+    /// Whether the cell `member` in row `row` of the table Ports applies: a size a row's Connection does not read does
+    /// not, and is shown dimmed without an entry, with what it holds.
+    pub fn port_cell_applies(&self, row: usize, member: &str) -> bool {
+        if !matches!(member, "thread" | "push_in_od" | "barb_id") {
+            return true;
+        }
+        let end = self.port_row(row).unwrap_or_default();
+        !end.said || end.what.as_ref().and_then(port_size_member) == Some(member)
+    }
+
+    /// The line under the table Ports for each port that goes into another part's port (doc 11 §2.8 rule 26).
+    pub fn ports_that_go_in(&self) -> Vec<crate::Text> {
+        let rows = self.table(PORTS).map_or(0, |t| t.rows.len());
+        (0..rows)
+            .filter_map(|row| {
+                let end = self.port_row(row).filter(PortEnd::goes_in)?;
+                let name = self.port_text(row, "designation")?;
+                Some(if end.what == Some(PortConnection::Stem) {
+                    text!("part-port-pushes-in", name)
+                } else {
+                    text!("part-port-screws-in", name)
+                })
+            })
+            .collect()
     }
 
     /// Piece `i`, whose ports were `before` ([`fluid_ports`]), has its pins named anew: each row of the table Ports goes

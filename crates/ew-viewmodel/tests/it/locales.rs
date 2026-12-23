@@ -418,6 +418,41 @@ fn rule_messages_nl() -> String {
 /// sense): the terminology table does not ask the row's Dutch term there.
 const OTHER_SENSES: &[(&str, &str, &str)] = &[
     (
+        "part-field-fluid-ports-connection",
+        "connection",
+        "what a port of a part is, a column of the table Ports (Aansluiting)",
+    ),
+    (
+        "part-field-fluid-ports-connection-in",
+        "connection",
+        "what a port of a part is, a column of the table Ports (Aansluiting)",
+    ),
+    (
+        "part-port-screws-in",
+        "part",
+        "the piece whose port it goes into (onderdeel), no article",
+    ),
+    (
+        "part-port-pushes-in",
+        "part",
+        "the piece whose port it goes into (onderdeel), no article",
+    ),
+    (
+        "rule-ew-fl-031",
+        "connection",
+        "what a port of a part is, the column Connection (Aansluiting)",
+    ),
+    (
+        "rule-ew-fl-032",
+        "connection",
+        "what a port of a part is, the column Connection (Aansluiting)",
+    ),
+    (
+        "rule-ew-fl-032",
+        "part",
+        "one of the pieces in a line (onderdeel), no article",
+    ),
+    (
         "drilling-template",
         "template",
         "a template for drilling (boormal)",

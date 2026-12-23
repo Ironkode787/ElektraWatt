@@ -635,6 +635,61 @@ rule-ew-fl-028 = { $sensor } is mounted on { $actuator }, which is drawn without
     .title = Cylinder drawn without a magnet
     .hint = Check the cylinder's data sheet. If its piston is magnetic, choose Magnetic double-acting cylinder for its part in Parts.
 
+rule-ew-fl-031 = { $form ->
+        [two] { $end ->
+            [external] { $other ->
+                [external] Port { $port } of { $device } and port { $other_port } of { $other_device } both have an external thread: neither screws into the other. Turn one round, or choose another part.
+               *[stem] Port { $port } of { $device } has an external thread and port { $other_port } of { $other_device } is a stem: neither goes into the other. Turn one round, or choose another part.
+            }
+           *[stem] { $other ->
+                [external] Port { $port } of { $device } is a stem and port { $other_port } of { $other_device } has an external thread: neither goes into the other. Turn one round, or choose another part.
+               *[stem] Port { $port } of { $device } and port { $other_port } of { $other_device } are both a stem: neither goes into the other. Turn one round, or choose another part.
+            }
+        }
+        [round] { $end ->
+            [stem] { $device } is pushed into port { $other_port } of { $other_device }, away from the cylinder: Turn it round to push it into port { $actuator_port } of { $actuator }.
+           *[external] { $device } is screwed into port { $other_port } of { $other_device }, away from the cylinder: Turn it round to screw it into port { $actuator_port } of { $actuator }.
+        }
+        [back] { $end ->
+            [stem] Port { $port } of { $device } is pushed into a port and stands at port { $other_port } of { $other_device }, away from the cylinder: Turn it round to push it into port { $actuator_port } of { $actuator }.
+           *[external] Port { $port } of { $device } screws into a port and stands at port { $other_port } of { $other_device }, away from the cylinder: Turn it round to screw it into port { $actuator_port } of { $actuator }.
+        }
+        [kind] { $end ->
+            [stem] { $other ->
+                [barb] Port { $port } of { $device } is a stem for a push-in port and port { $other_port } of { $other_device } is a barb for a tube: it does not go in.
+               *[internal] Port { $port } of { $device } is a stem for a push-in port and port { $other_port } of { $other_device } has an internal thread: it does not go in.
+            }
+           *[external] { $other ->
+                [barb] Port { $port } of { $device } has an external thread and port { $other_port } of { $other_device } is a barb for a tube: it does not screw in.
+               *[push_in] Port { $port } of { $device } has an external thread and port { $other_port } of { $other_device } is a push-in for a tube: it does not screw in.
+            }
+        }
+        [size] { $end ->
+            [stem] Port { $port } of { $device } ({ $size } mm) does not fit port { $other_port } of { $other_device } ({ $other_size } mm): the diameters differ.
+           *[external] Port { $port } of { $device } ({ $size }) does not fit port { $other_port } of { $other_device } ({ $other_size }): the threads differ.
+        }
+        [tube] { $tube ->
+            [none] Port { $port } of { $device } { $end ->
+                [stem] is pushed into a port
+               *[external] screws into a port
+            } and a tube is drawn at it: Screw it in, or give that end a fitting.
+           *[other] Port { $port } of { $device } { $end ->
+                [stem] is pushed into a port
+               *[external] screws into a port
+            } and tube { $tube } is drawn at it: Screw it in, or give that end a fitting.
+        }
+       *[air] { $end ->
+            [stem] Port { $port } of { $device } is pushed into a port and is connected to nothing.
+           *[external] Port { $port } of { $device } screws into a port and is connected to nothing.
+        }
+    }
+    .title = An end that does not go together with what it meets
+    .hint = What each port of a part is stands in Parts, in the column Connection of its Ports: an external thread and a stem go into another part's port, the others take a tube or a fitting.
+
+rule-ew-fl-032 = { $part } ({ $uses }) is counted as a part in the line, with a tube and a fitting at both ports. If it screws into the cylinder, choose External thread for that port in Parts; if not, Internal thread.
+    .title = Flow control drawn in the line, its part does not say how it connects
+    .hint = Edit the part and choose a word under Connection at its Ports: the tube list, the parts list and the fittings then count what is really there. Either answer ends this message.
+
 rule-ew-lay-001 = { $form ->
         [part] { $device } with its part { $part } is not placed in the layout of { $location }; place it in the cabinet layout
         [loose] { $device } is not placed in the layout of { $location }: place it there; where it stands outside the cabinet, give it the location it stands in, or give the cabinet a location of its own, best below { $location }
@@ -1646,6 +1701,8 @@ fix-field-side = Set the field side of { $p1 } to side { $p0 }
 fix-drop-lost-choices = Drop the choices that find no hole
 fix-draw-valves = Draw its valves in the valve terminal
 fix-continue-drawing = Continue the drawing
+fix-turn-round = Turn it round
+fix-screw-in = Screw it in
 fix-number-tubes-anew = Number the others anew
 fix-take-tube-number-off = Take the number off the others
 terminal-parts-no-folio = ; the section has no free page number after { $p0 }

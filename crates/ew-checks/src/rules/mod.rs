@@ -16,6 +16,8 @@ pub mod device;
 pub mod fluid;
 // The EW-FL 1.0 rules
 pub mod fluid_media;
+// What an end of a pneumatic part is, against what it meets: EW-FL-031 and EW-FL-032
+pub mod port_ends;
 // The EW-FL rules of air consumption and force
 pub mod fluid_air;
 pub mod imp;

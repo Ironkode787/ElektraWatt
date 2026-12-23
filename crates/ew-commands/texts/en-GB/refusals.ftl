@@ -851,6 +851,12 @@ refusal-tube-rating-negative = a pressure rating is zero or more, not { $p0 } ba
 refusal-fluid-line-not = { $p0 } is no tube
 refusal-fluid-lines-none = select one or more tubes
 refusal-fluid-length-positive = a tube length is longer than zero, not { $p0 } mm
+refusal-screw-in-neither = Neither end of tube { $p0 } screws into a port: say External thread for that port of the part in Parts.
+refusal-screw-in-two-pages = Tube { $p0 } runs over two pages: draw both devices on one page to screw one into the other.
+refusal-screw-in-not-port-to-port = Tube { $p0 } does not run from a port of one device to a port of another: neither can be screwed into the other.
+refusal-turn-round-ports = { $p0 } is not drawn with two ports: only a device with two ports turns round.
+refusal-turn-round-twice = { $p0 } is drawn at more than one place: turn it by hand and draw its lines again.
+refusal-turn-round-opposite = The ports of { $p0 } do not lie opposite each other: turn it by hand and draw its lines again.
 refusal-words-connection-end = an end of a newer format
 # The panel layout: layout.place, layout.move, layout.place_assembly, layout.auto_fill, the carriers, spaces and enclosures.
 refusal-words-device-gone-start = A device that is not in the project

@@ -58,6 +58,7 @@ fn page(text_x: i64) -> PageView {
             connection: Arc::new(wire),
             marker: None,
             number: None,
+            joint: false,
         }],
         junctions: vec![junction(0x31, 110, 40), junction(0x32, 110, 80)],
         items: vec![ItemView {

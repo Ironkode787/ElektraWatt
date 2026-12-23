@@ -327,7 +327,8 @@ pub fn valve_frame(q: &Q, valve: Id<Device>) -> Result<ValveFrame, FrameMisfit> 
 }
 
 /// A symbol the column places, with the function CPs it draws as its ports, in the order the rules read them: an
-/// actuator's `consumer` ports A and B, a flow control's or a throttle's port 1 and port 2.
+/// actuator's `consumer` ports A and B, a flow control's or a throttle's port that faces the actuator or the valve's
+/// exhaust port and the other ([`facing`]).
 #[derive(Clone, Copy, Debug)]
 pub struct ColumnSymbol<'a> {
     /// The symbol.
@@ -355,6 +356,9 @@ pub struct ColumnChoice<'a> {
     pub speed: Speed,
     /// The flow control's or the throttle's symbol, with `speed` other than none.
     pub speed_symbol: Option<ColumnSymbol<'a>>,
+    /// Whether the first port of `speed_symbol` stands in the port it faces, so that the line there is a joint and no
+    /// tube (doc 11 §2.8 rule 18).
+    pub joint: bool,
 }
 
 /// A piece of a column: its actuator, or its speed control's `i`-th device (the flow control of the line of port A
@@ -396,6 +400,8 @@ pub struct ColumnTube {
     pub b: TubeEnd,
     /// The route, its ends included.
     pub route: Vec<Pt2>,
+    /// Whether it is a joint ([`ColumnChoice::joint`]), no tube.
+    pub joint: bool,
 }
 
 /// A column: the symbols it places, its tubes and the working port it closes (rule 8).
@@ -403,7 +409,7 @@ pub struct ColumnTube {
 pub struct Column {
     /// The symbols, the actuator first.
     pub placed: Vec<Placed>,
-    /// The tubes, port A's line first.
+    /// The tubes, port A's line first, then the joints.
     pub tubes: Vec<ColumnTube>,
     /// The valve CP closed with a blanking plug: the other working port of a single-acting actuator.
     pub plug: Option<u16>,
@@ -550,7 +556,7 @@ fn sub(a: Pt2, b: Pt2) -> Result<Pt2, ColumnMisfit> {
     a.checked_sub(b).ok_or(ColumnMisfit::Overflow)
 }
 
-/// A speed device standing upright (rule 6): turned so that its port 1 points up; its turn and its ports 1 and 2
+/// A speed device standing upright (rule 6): turned so that its first port points up; its turn and its two ports
 /// relative to its insertion point.
 fn upright(s: &ColumnSymbol<'_>) -> Result<(Orient2, Pt2, Pt2), ColumnMisfit> {
     let (p1, p2) = (s.cp(0), s.cp(1));
@@ -617,6 +623,8 @@ pub fn drive_column(
         lines.iter().map(|(v, _)| v.reach).max().unwrap_or_default(),
         TURN_ROW,
     );
+    // A joint prints no number (doc 11 §2.8 rule 18).
+    let at_joint = if choice.joint { Nm::ZERO } else { texts.number };
     // The reach of port `i` of a speed device standing upright in `orient` (rule 4).
     let speed_reach = |sym: &ColumnSymbol<'_>, orient: Orient2, i: usize| {
         sym.cp(i).map_or(Nm::ZERO, |c| {
@@ -624,8 +632,8 @@ pub fn drive_column(
         })
     };
 
-    // Rule 6: the flow controls' rows, before the actuator's height (rule 4): port 2 a rise above the turn, port 1 its
-    // body above port 2, and the turn back to the actuator a rise above port 1.
+    // Rule 6: the flow controls' rows, before the actuator's height (rule 4): the lower port a rise above the turn, the
+    // upper its body above that, and the turn back to the actuator a rise above the upper port.
     let flow = match (choice.speed, &choice.speed_symbol) {
         (Speed::FlowControls, Some(sym)) => Some((sym, upright(sym)?)),
         _ => None,
@@ -633,10 +641,7 @@ pub fn drive_column(
     let flow_rows = flow.as_ref().map(|(sym, (o, p1, p2))| {
         let port2 = turn_row + s.rise(texts.number, Nm::ZERO, speed_reach(sym, *o, 1));
         let port1 = port2 + s.grid.snap(p2.y - p1.y).max(1);
-        (
-            port2,
-            port1 + s.rise(texts.number, speed_reach(sym, *o, 0), Nm::ZERO),
-        )
+        (port2, port1 + s.rise(at_joint, speed_reach(sym, *o, 0), Nm::ZERO))
     });
 
     // Rule 2: the actuator's turn.
@@ -732,26 +737,29 @@ pub fn drive_column(
                         Pt2::new(bottom.x, turn),
                         bottom,
                     ]),
+                    joint: false,
                 });
                 tubes.push(ColumnTube {
                     a: TubeEnd::Piece(piece, sym.ports[0]),
                     b: a_end,
                     route: into(top, s.y(back)?),
+                    joint: choice.joint,
                 });
             }
             _ => tubes.push(ColumnTube {
                 a: TubeEnd::Valve(valve.idx),
                 b: a_end,
                 route: into(valve.at, s.y(turn_row)?),
+                joint: false,
             }),
         }
     }
 
-    // Rule 7: a throttle under each exhaust port, its port 2 open: the line drops past the port's name, turns out and
-    // drops a rise to the throttle's port 1.
+    // Rule 7: a throttle under each exhaust port, its lower port open: the line drops past the port's name, turns out
+    // and drops a rise to the throttle's upper port.
     if let (Speed::ExhaustThrottles, Some(sym)) = (choice.speed, &choice.speed_symbol) {
         let (to, p1, _) = upright(sym)?;
-        let rise = s.rise(texts.number, Nm::ZERO, speed_reach(sym, to, 0));
+        let rise = s.rise(at_joint, Nm::ZERO, speed_reach(sym, to, 0));
         let exhausts = [
             (FluidPortRole::Exhaust5, w4, -THROTTLE_OUT),
             (FluidPortRole::Exhaust3, w2, THROTTLE_OUT),
@@ -778,12 +786,15 @@ pub fn drive_column(
                 a: TubeEnd::Valve(e.idx),
                 b: TubeEnd::Piece(piece, sym.ports[0]),
                 route: tidy(vec![e.at, Pt2::new(e.at.x, turn), Pt2::new(top.x, turn), top]),
+                joint: choice.joint,
             });
         }
     }
 
     // Rule 8: a single-acting actuator's other working port is closed.
     let plug = other.filter(|_| n == 1).map(|o| o.idx);
+    // The tubes first, so that their numbers follow one another.
+    tubes.sort_by_key(|t: &ColumnTube| t.joint);
     Ok(Column { placed, tubes, plug })
 }
 
@@ -1654,7 +1665,7 @@ pub fn push_in_need(q: &Q, line: Id<Connection>) -> Option<Nm> {
             .iter()
             .find(|cp| cp.idx == *idx)
             .map(|cp| cp.designation.clone())?;
-        let port = crate::port_data(q, *f, &designation)?.push_in_od?;
+        let port = crate::port_end(q, *f, &designation).push_in()?;
         (Some(port) != od).then_some(port)
     })
 }
@@ -1669,7 +1680,7 @@ pub fn actuator_ports(def: &ew_schema::FnDef) -> Vec<u16> {
 }
 
 /// The ports of a flow control or a throttle (rules 6 and 7), port 1 first: its CPs designated 1 and 2, else its first
-/// two.
+/// two. The order they stand in is [`facing`]'s.
 pub fn speed_ports(def: &ew_schema::FnDef) -> Vec<u16> {
     let by = |d: &str| {
         def.cps
@@ -1681,4 +1692,18 @@ pub fn speed_ports(def: &ew_schema::FnDef) -> Vec<u16> {
         (Some(a), Some(b)) => vec![a, b],
         _ => def.cps.iter().take(2).map(|c| c.idx).collect(),
     }
+}
+
+/// The ports of a flow control or a throttle in the order they stand in, the one that faces the actuator, or the
+/// valve's exhaust port, first (doc 11 §2.8 rule 17): the only one of the two that goes in, else port 1; each with what
+/// it is.
+pub fn facing(ports: Vec<(u16, crate::PortEnd)>) -> Vec<(u16, crate::PortEnd)> {
+    let mut ports = ports;
+    if let [first, second] = &ports[..]
+        && !first.1.goes_in()
+        && second.1.goes_in()
+    {
+        ports.swap(0, 1);
+    }
+    ports
 }

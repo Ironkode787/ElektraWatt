@@ -53,6 +53,7 @@ impl Query for PageConnectionsOf {
             let number = connection_number(q, cid)
                 .or_else(|| (!grouped.contains(&cid)).then(|| bus_cable_text(q, &c)).flatten());
             out.push(ConnectionView {
+                joint: ew_derive::port_mounted(q, &c).is_some(),
                 connection: c,
                 marker,
                 number,

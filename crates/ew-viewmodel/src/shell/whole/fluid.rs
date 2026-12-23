@@ -7,6 +7,7 @@
 use ew_api::output::Uuid;
 
 use super::Whole;
+use crate::actions::ActionItem;
 use crate::shell::fluid;
 use crate::shell::{FormDialog, Outcome};
 use crate::tools::CellFill;
@@ -27,6 +28,11 @@ impl Whole {
     /// fluid's `tube_card`.
     pub fn tube_card(&self) -> Option<fluid::TubeCard> {
         self.lens::<fluid::State>().tube_card()
+    }
+    /// Screw it in, where a selected tube can be: in the menu of a tube and in the head of its Properties.
+    pub fn screw_in_link(&self) -> Option<ActionItem> {
+        let fluid = self.lens::<fluid::State>();
+        (!fluid.selected_to_screw_in().is_empty()).then(|| self.menu_item("fluid.screw_in"))?
     }
     /// fluid's `table_notes`.
     pub fn table_notes(&self, kind: ew_api::output::NavKind) -> Vec<String> {

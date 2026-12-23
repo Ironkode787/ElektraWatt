@@ -899,7 +899,8 @@ impl Area<State> {
     }
 
     /// The Details of the column `made` (rule 13): "Adds -203M1 (EW-GEN-CYL-1), -203R1 and -203R2 (EW-GEN-FCV-1),
-    /// -203B1 (retracted) and -203B2 (extended) (EW-GEN-CYS-1) and 4 tubes (Default · 6/4 mm PU)", then where they
+    /// -203B1 (retracted) and -203B2 (extended) (EW-GEN-CYS-1) and 4 tubes (Default · 6/4 mm PU)", then
+    /// what does not fit where one stands in a port ("The G1/8 thread of OWN-FCV-7 does not fit …"), then where they
     /// stand ("-203M1, -203R1 and -203R2 stand in +FLD"), then what becomes of its valve ("-203K1-Q3 becomes used; its
     /// function text Spare goes"), each worded where the pane draws it.
     fn drive_details(&self, made: &DriveMade) -> Vec<ew_api::Text> {
@@ -911,8 +912,8 @@ impl Area<State> {
             ))
         };
         let mut adds: Vec<ew_api::TextArg> = (made.parts.iter())
-            .map(|(number, devices)| {
-                let devices = (devices.iter())
+            .map(|part| {
+                let devices = (part.devices.iter())
                     .map(|(tag, at)| match at {
                         Some(at) => {
                             strings::keyed(key!("drive-details-with"), vec![tag.into(), at.clone().into()])
@@ -921,12 +922,27 @@ impl Area<State> {
                         None => tag.into(),
                     })
                     .collect();
-                match number {
+                let words: ew_api::TextArg = match &part.number {
                     Some(n) => {
                         strings::keyed(key!("drive-details-with"), vec![list(devices), n.into()]).into()
                     }
                     None => list(devices),
+                };
+                let Some(m) = part.mounted else {
+                    return words;
+                };
+                let n = part.devices.len();
+                match (m.pushed, m.valve) {
+                    (false, false) => {
+                        strings::counted(crate::count_key!("drive-details-screwed"), n, vec![words])
+                    }
+                    (true, false) => {
+                        strings::counted(crate::count_key!("drive-details-pushed"), n, vec![words])
+                    }
+                    (false, true) => strings::keyed(key!("drive-details-screwed-valve"), vec![words]),
+                    (true, true) => strings::keyed(key!("drive-details-pushed-valve"), vec![words]),
                 }
+                .into()
             })
             .collect();
         let offers = self.tube_offers();
@@ -943,6 +959,7 @@ impl Area<State> {
             adds.push(strings::counted(crate::count_key!("drive-details-tubes"), *n, vec![words]).into());
         }
         let mut details = vec![strings::keyed(key!("drive-details-adds"), vec![list(adds)])];
+        details.extend(made.misfits.iter().cloned());
         // Where the pieces stand and what the valve loses, on one line: the card shows whole at 1920 × 1080.
         let stands = made.stands.as_ref().map(|(tags, location)| {
             let n = tags.len();

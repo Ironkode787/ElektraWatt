@@ -275,11 +275,14 @@ impl PropertiesPane {
                 self.filter_face = Some(face.id);
                 self.filter_open = false;
             }
-            let links: Vec<ew_viewmodel::actions::ActionItem> =
-                [shell.supply_in_link(), shell.text_style_link()]
-                    .into_iter()
-                    .flatten()
-                    .collect();
+            let links: Vec<ew_viewmodel::actions::ActionItem> = [
+                shell.supply_in_link(),
+                shell.text_style_link(),
+                shell.screw_in_link(),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
             self.header(ui, shell, sheet, face, &links, events);
             if sheet.sections.is_empty() {
                 sentence(ui, &ew_viewmodel::properties::empty_sheet_text(sheet));

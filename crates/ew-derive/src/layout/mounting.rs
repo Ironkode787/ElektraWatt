@@ -391,14 +391,14 @@ pub enum OnWhat {
     Parent(Id<Device>, Option<u32>),
     /// The end of its tube: a silencer, a fitting on a tube from that end.
     Tube(crate::TubeEnd),
-    /// The port it is screwed into, a fitting mounted in a port (`port_mounted`): a silencer in a valve's exhaust.
+    /// The port it stands in (`port_mounted`): a silencer in a valve's exhaust, a flow control in a cylinder's port.
     Port(crate::TubeEnd),
     /// Nothing the project says.
     Unknown,
 }
 
-/// What a device whose every part mounts on its parent stands on (doc 13 §6.1): its parent, else the far end of its
-/// tube, else the port it is mounted in; `None` for a device that mounts in its own right or is not in a cabinet's
+/// What a device whose every part mounts on its parent stands on (doc 13 §6.1): its parent, else the port it is
+/// screwed or pushed into (which holds it, whatever tube its other port takes), else the far end of its tube; `None` for a device that mounts in its own right or is not in a cabinet's
 /// layout.
 pub fn on_what(q: &Q, device: Id<Device>) -> Option<OnWhat> {
     use super::queries::{Exempt, Mountability, Mountable};
@@ -408,6 +408,9 @@ pub fn on_what(q: &Q, device: Id<Device>) -> Option<OnWhat> {
     let d = q.devices().get(device)?.clone();
     if let Some(parent) = d.parent {
         return Some(OnWhat::Parent(parent, d.position));
+    }
+    if let Some(port) = crate::mounted_port(q, device) {
+        return Some(OnWhat::Port(crate::fluid_rows::tube_end(q, port.key(), None)));
     }
     let tubes = q.get::<crate::TubeRows>(());
     let far = tubes.iter().find_map(|t| {
@@ -419,8 +422,7 @@ pub fn on_what(q: &Q, device: Id<Device>) -> Option<OnWhat> {
             None
         }
     });
-    let port = || crate::fluid::mounted_port(q, device).map(|at| crate::fluid_rows::tube_end(q, at, None));
-    Some(far.map_or_else(|| port().map_or(OnWhat::Unknown, OnWhat::Port), OnWhat::Tube))
+    Some(far.map_or(OnWhat::Unknown, OnWhat::Tube))
 }
 
 /// `on_parents(space)`: the devices of the cabinet `space` whose every part mounts on another device ([`on_what`]), in

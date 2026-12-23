@@ -173,21 +173,39 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
     vec![number_row(q, cx, targets), medium, tube]
 }
 
-/// What a line to a fitting screwed into a port is called (doc 11 §8.4 rule 23): "Screwed in", and "-201X2 in port 3 of
-/// -201K1"; `None` for a tube and for every other line.
+/// What a joint is called (doc 11 §2.8 rule 10): "Screwed in" or "Pushed in", and "-201X2 in port 3 of -201K1", the port
+/// that goes in named where its device has more than one ("-201R1 port 2 in port A of -201M1"); `None` for a tube and
+/// for every other line.
 pub(crate) fn mounted_words(q: &Q, c: &Connection) -> Option<(crate::Text, crate::Text)> {
-    let (fitting, port) = ew_derive::mounted_fitting(q, c)?;
-    let on = q.functions().get(port.function)?.device;
-    let cps = q.get::<ew_derive::FunctionCps>(port.function);
-    let name = (cps.iter().find(|p| p.idx == port.idx)).map_or_else(String::new, |p| p.designation.clone());
+    let j = ew_derive::port_mounted(q, c)?;
+    let device = ew_derive::port_device(q, j.end)?;
+    let tag = |d: Option<Id<ew_schema::Device>>| d.map_or_else(String::new, |d| ew_derive::short_tag(q, d));
+    let (goes, port) = (tag(Some(device)), ew_derive::port_name(q, j.port));
+    let on = tag(ew_derive::port_device(q, j.port));
+    let ports = (q.idx().functions_of_device(device))
+        .map(|f| {
+            let cps = q.get::<ew_derive::FunctionCps>(f);
+            cps.iter().filter(|c| ew_derive::is_fluid(&c.discipline)).count()
+        })
+        .sum::<usize>();
+    let head = if j.pushed {
+        text!("line-pushed-in")
+    } else {
+        text!("line-screwed-in")
+    };
     Some((
-        text!("line-screwed-in"),
-        text!(
-            "line-screwed-in-where",
-            ew_derive::short_tag(q, fitting),
-            name,
-            on.map_or_else(String::new, |d| ew_derive::short_tag(q, d))
-        ),
+        head,
+        if ports > 1 {
+            text!(
+                "line-joint-port-where",
+                goes,
+                ew_derive::port_name(q, j.end),
+                port,
+                on
+            )
+        } else {
+            text!("line-screwed-in-where", goes, port, on)
+        },
     ))
 }
 
@@ -229,10 +247,10 @@ fn number_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Built {
         actions,
     });
     built.row.note = (own > 0 && own == targets.len()).then(|| text!("note-tube-number-own"));
-    // A fitting screwed into a port has no tube to number: the row says so, and what makes it one.
+    // A joint has no tube to number: the row says so, and what makes it one.
     let lines = q.connections();
     let mounted =
-        |t: &Uuid| (lines.get(Id::from_uuid(*t))).is_some_and(|c| ew_derive::mounted_fitting(q, c).is_some());
+        |t: &Uuid| (lines.get(Id::from_uuid(*t))).is_some_and(|c| ew_derive::port_mounted(q, c).is_some());
     if built.row.value == RowValue::Absent && targets.iter().all(mounted) {
         let words = text!("line-screwed-in-no-number");
         built.row.value = RowValue::One {

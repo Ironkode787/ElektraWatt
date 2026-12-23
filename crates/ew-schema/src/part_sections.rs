@@ -237,14 +237,21 @@ pub struct FluidPortData {
     /// On a valve module: the valve position whose port this entry describes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position: Option<u16>,
+    /// What the port is (doc 11 §2.8); absent: read from the sizes it gives.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection: Option<PortConnection>,
     /// The thread ("G1/8").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<IdentS>")]
     pub thread: Option<Ident>,
-    /// The outer diameter of the tube a push-in port takes.
+    /// The outer diameter of the tube a push-in port takes, or a stem's own diameter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<NmS>")]
     pub push_in_od: Option<Nm>,
+    /// The inner diameter of the tube a barb takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<NmS>")]
+    pub barb_id: Option<Nm>,
     /// The nominal flow (l/min).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<Dec3S>")]
@@ -252,6 +259,28 @@ pub struct FluidPortData {
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
+}
+
+/// What a port of a part is (doc 11 §2.8): what stands at it. An external thread and a stem go into another part's port
+/// themselves, without a tube and without a fitting.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[serde(remote = "Self")]
+#[schemars(rename = "PortConnection")]
+pub enum PortConnection {
+    /// An internal thread: it takes a fitting or an external thread.
+    InternalThread,
+    /// An external thread: it is screwed into a port.
+    ExternalThread,
+    /// A push-in for a tube.
+    PushIn,
+    /// A stem: it is pushed into a push-in port.
+    Stem,
+    /// A barb a tube is pushed over.
+    Barb,
+    /// A value of a newer format, kept verbatim.
+    #[serde(skip)]
+    Unknown(Value),
 }
 
 /// The coil data of a solenoid valve part (doc 11 §2.6).
@@ -637,4 +666,10 @@ pub struct CableCore {
     pub extra: Extra,
 }
 
-open_enum!(FluidTransform, MarkTarget, CylinderActing, FittingForm);
+open_enum!(
+    FluidTransform,
+    MarkTarget,
+    CylinderActing,
+    FittingForm,
+    PortConnection
+);

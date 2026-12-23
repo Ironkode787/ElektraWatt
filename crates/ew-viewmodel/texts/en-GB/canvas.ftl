@@ -1003,6 +1003,16 @@ drive-next-terminal = Next position steps through a valve terminal's positions.
 # The Drive card's Details before Apply (doc 11 §7.1 rule 13): "Adds -203M1 (EW-GEN-CYL-1), … and 4 tubes (Default · 6/4 mm PU)".
 drive-details-adds = Adds { $p0 }
 drive-details-with = { $p0 } ({ $p1 })
+drive-details-screwed = { $p0 ->
+        [one] { $p1 }, screwed into its port
+       *[other] { $p1 }, screwed into its ports
+    }
+drive-details-screwed-valve = { $p0 }, screwed into the valve
+drive-details-pushed = { $p0 ->
+        [one] { $p1 }, pushed into its port
+       *[other] { $p1 }, pushed into its ports
+    }
+drive-details-pushed-valve = { $p0 }, pushed into the valve
 drive-details-tubes = { $p0 ->
         [one] 1 tube ({ $p1 })
        *[other] { $p0 } tubes ({ $p1 })

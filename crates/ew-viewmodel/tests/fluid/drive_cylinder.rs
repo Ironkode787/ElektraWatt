@@ -33,7 +33,7 @@ fn select(s: &mut ShellModel, tag: &str) -> String {
 
 /// The open Drive card.
 #[track_caller]
-fn card(s: &ShellModel) -> DriveCard {
+pub(crate) fn card(s: &ShellModel) -> DriveCard {
     match s.property_grid().card().map(|c| &c.origin) {
         Some(CardOrigin::Fluid(FluidCardOrigin::Drive(d))) => (**d).clone(),
         other => panic!("no Drive card: {other:?}"),

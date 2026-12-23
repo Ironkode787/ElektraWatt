@@ -59,6 +59,14 @@ fluid-value-set = ingesteld { $p0 } bar
 # What a port takes, by its thread or for a tube, as a sentence about a plug names it.
 port-size-thread = schroefdraad { $p0 }
 port-size-push-in = een poort met steekaansluiting van { $p0 } mm
+port-size-external = een buitendraad { $p0 }
+port-size-stem = een steeknippel van { $p0 } mm
+port-size-barb = een slangpilaar voor een slang van { $p0 } mm binnen
+joint-screwed = { $p0 } is in poort { $p1 } van { $p2 } geschroefd: geen slang.
+joint-pushed = { $p0 } is in poort { $p1 } van { $p2 } gestoken: geen slang.
+both-ends-threads = Poort { $p0 } van { $p1 } en poort { $p2 } van { $p3 } hebben allebei een buitendraad: de een gaat niet in de ander. Draai er een om of kies een ander artikel.
+both-ends-stems = Poort { $p0 } van { $p1 } en poort { $p2 } van { $p3 } zijn allebei een steeknippel: de een gaat niet in de ander. Draai er een om of kies een ander artikel.
+both-ends-thread-stem = Poort { $p0 } van { $p1 } heeft een buitendraad en poort { $p2 } van { $p3 } is een steeknippel: de een gaat niet in de ander. Draai er een om of kies een ander artikel.
 # How a sensor's signal reaches its input, the actuator list's Connected through: plugged into a socket, through
 # terminals (strip and terminals, "-X1041:3,4,5"), or wired without one.
 sensor-through-plugged = ingestoken in { $p0 }

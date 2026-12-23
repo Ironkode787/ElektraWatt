@@ -43,7 +43,7 @@ fn copy_number(q: &Q, part: Option<Id<Part>>) -> String {
 /// A tube end's Fitting cell: the fitting's part number; "push-in port" where none is set and the port takes the tube
 /// itself (nothing is needed there); else empty, a fitting still to be chosen (doc 11 §2.4 rule 8).
 fn fitting_cell(q: &Q, end: &TubeEnd) -> Cell {
-    if end.fitting.is_none() && end.push_in {
+    if end.fitting.is_none() && end.what.push_in().is_some() {
         Cell::Text(in_languages(&crate::words::push_in_port()))
     } else {
         Cell::ident(&copy_number(q, end.fitting))
@@ -120,7 +120,7 @@ impl ReportKindDef for TubeList {
 
 /// The ports the tube list has no tube for, one sentence each (doc 11 §8.4 rule 22): per plug part the ports it closes
 /// ("Closed with plug EW-GEN-STP-2: -201K1-Q3:2, -201K1-Q3:4."), then the ports closed with a plug without a part; the
-/// same of the silencers; then the fittings screwed into a port. A sentence with nothing to name is left out. The
+/// same of the silencers; then the devices screwed into a port and those pushed into one (§2.8 rule 9). A sentence with nothing to name is left out. The
 /// window's Tube table shows them under its rows.
 pub fn tube_notes(q: &Q) -> Vec<Text> {
     use ew_schema::ClosureKind;
@@ -149,24 +149,19 @@ pub fn tube_notes(q: &Q) -> Vec<Text> {
             }
         })
         .collect();
-    let mounted: Vec<TextArg> = ew_derive::mounted_fittings(q)
-        .into_iter()
-        .map(|(fitting, port)| {
-            text!(
-                "tube-note-mounted-one",
-                short_tag(q, fitting),
-                ew_derive::cp_label(q, port)
-            )
-            .into()
-        })
-        .collect();
-    if !mounted.is_empty() {
+    let (pushed, screwed): (Vec<_>, Vec<_>) = ew_derive::joints(q).into_iter().partition(|j| j.pushed);
+    let named = |joints: Vec<ew_derive::Joint>| {
+        let words: Vec<TextArg> = (joints.into_iter())
+            .filter_map(|j| {
+                let tag = short_tag(q, ew_derive::port_device(q, j.end)?);
+                Some(text!("tube-note-mounted-one", tag, ew_derive::cp_label(q, j.port)).into())
+            })
+            .collect();
         let between = || Text::bare(", ");
-        out.push(text!(
-            "tube-note-mounted",
-            Text::bare(List::new(mounted, between(), between()))
-        ));
-    }
+        (!words.is_empty()).then(|| Text::bare(List::new(words, between(), between())))
+    };
+    out.extend(named(screwed).map(|w| text!("tube-note-mounted", w)));
+    out.extend(named(pushed).map(|w| text!("tube-note-pushed", w)));
     out
 }
 

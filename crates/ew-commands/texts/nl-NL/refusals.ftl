@@ -848,6 +848,12 @@ refusal-tube-rating-negative = een drukwaarde is nul of meer, niet { $p0 } bar
 refusal-fluid-line-not = { $p0 } is geen slang
 refusal-fluid-lines-none = selecteer een of meer slangen
 refusal-fluid-length-positive = een slanglengte is langer dan nul, niet { $p0 } mm
+refusal-screw-in-neither = Geen van beide einden van slang { $p0 } gaat in een poort: kies in Artikelen Buitendraad voor die poort van het artikel.
+refusal-screw-in-two-pages = Slang { $p0 } loopt over twee pagina's: teken beide apparaten op één pagina om het ene in het andere te schroeven.
+refusal-screw-in-not-port-to-port = Slang { $p0 } loopt niet van een poort van het ene apparaat naar een poort van het andere: het ene is niet in het andere te schroeven.
+refusal-turn-round-ports = { $p0 } is niet met twee poorten getekend: alleen een apparaat met twee poorten is om te draaien.
+refusal-turn-round-twice = { $p0 } is op meer dan één plaats getekend: draai het met de hand en teken zijn leidingen opnieuw.
+refusal-turn-round-opposite = De poorten van { $p0 } liggen niet tegenover elkaar: draai het met de hand en teken zijn leidingen opnieuw.
 refusal-words-connection-end = een uiteinde van een nieuwer formaat
 # The panel layout: layout.place, layout.move, layout.place_assembly, layout.auto_fill, the carriers, spaces and enclosures.
 refusal-words-device-gone-start = Een apparaat dat niet in het project staat

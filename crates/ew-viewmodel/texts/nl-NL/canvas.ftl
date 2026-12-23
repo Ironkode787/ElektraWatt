@@ -950,6 +950,16 @@ drive-next-none = Elke positie van { $p0 } stuurt een actuator aan of heeft een 
 drive-next-terminal = Volgende positie loopt langs de posities van een ventieleiland.
 drive-details-adds = Voegt { $p0 } toe
 drive-details-with = { $p0 } ({ $p1 })
+drive-details-screwed = { $p0 ->
+        [one] { $p1 }, in zijn poort geschroefd
+       *[other] { $p1 }, in zijn poorten geschroefd
+    }
+drive-details-screwed-valve = { $p0 }, in het ventiel geschroefd
+drive-details-pushed = { $p0 ->
+        [one] { $p1 }, in zijn poort gestoken
+       *[other] { $p1 }, in zijn poorten gestoken
+    }
+drive-details-pushed-valve = { $p0 }, in het ventiel gestoken
 drive-details-tubes = { $p0 ->
         [one] 1 slang ({ $p1 })
        *[other] { $p0 } slangen ({ $p1 })

@@ -404,6 +404,7 @@ fn two_level_blocks(terminal: &str, grid: ew_units::Grid, turned: bool) -> [Page
             connection: Arc::new(c),
             marker: None,
             number: None,
+            joint: false,
         });
     }
     let level = |idx: u16| BridgeView {
@@ -576,6 +577,7 @@ fn strip_row_wired(
             connection: Arc::new(c),
             marker: None,
             number: None,
+            joint: false,
         });
     }
     PageView {

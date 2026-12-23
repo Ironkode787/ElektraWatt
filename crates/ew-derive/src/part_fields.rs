@@ -12,7 +12,7 @@
 //! technical value is `tech_data.<key>`: a key of the part's technical data that the program computes with.
 
 use ew_l10n::{Text, TextArg};
-use ew_schema::{MountKind, Part, PartKind};
+use ew_schema::{MountKind, Part, PartKind, PortConnection};
 use serde_json::Value;
 
 mod declared;
@@ -175,6 +175,8 @@ pub enum Has {
     /// pressure switch), as the table Ports asks of it. A field of such a part is also shown where the part holds a
     /// value in it (rule 7).
     Pneumatic(&'static [PneuKind]),
+    /// A part with a port that is a barb for a tube, whose size is the tube's inner diameter (doc 11 §2.8 rule 1).
+    Barbed,
     /// A part with solenoids in its pneumatic section: a solenoid valve.
     Solenoids,
     /// A device, whose electrical values a feature reads: a pneumatic one only where a piece has an electrical point (a
@@ -246,6 +248,9 @@ impl Has {
             Has::Fluid => p.sections.fluid.is_some(),
             Has::Pneumatic(kinds) => pneumatic_kind(p, pieces)
                 .is_some_and(|k| kinds.contains(&k) && (k != PneuKind::Sensor || pieces.has_port(p))),
+            Has::Barbed => (p.sections.fluid.iter())
+                .flat_map(|f| f.ports.iter())
+                .any(|port| port.connection == Some(PortConnection::Barb)),
             Has::Solenoids => p.sections.fluid.as_ref().is_some_and(|f| !f.solenoids.is_empty()),
             Has::Electric => {
                 p.kind == K::Device && (pneumatic_kind(p, pieces).is_none() || pieces.has_electrical(p))
@@ -544,6 +549,9 @@ pub struct Lack {
     pub says: &'static str,
     /// The fields lacking.
     pub fields: Vec<&'static PartField>,
+    /// The port whose size lacks, which the sentence names ("Port 2 has an external thread and no Port thread.", doc 11
+    /// §2.8 rule 27); `None` for a lack of the whole part.
+    pub port: Option<String>,
 }
 
 impl Lack {
@@ -555,6 +563,14 @@ impl Lack {
 
     /// The sentence, the fields lacking joined in the reader's language where it names them.
     pub fn text(&self) -> Text {
+        if let (Some(port), [field]) = (&self.port, &self.fields[..]) {
+            return Text::checked_by_macro(
+                self.says,
+                crate::text_english(self.says).unwrap_or("?"),
+                Some(crate::catalogue),
+                vec![TextArg::Text(word(field.word)), port.into()],
+            );
+        }
         let words = TextArg::List(ew_l10n::List::new(
             self.fields
                 .iter()
@@ -790,10 +806,12 @@ pub fn lacks_with_empty(p: &Part, pieces: &Pieces, empty: &[&str]) -> Vec<Lack> 
                     without: reader.without,
                     says: reader.says,
                     fields: vec![field],
+                    port: None,
                 }),
             }
         }
     }
+    out.extend(port_sizes_lacking(p));
     // A sensor whose wires wait for its electrical piece is plugged only: no wire is drawn to it (doc 07 §5.14.5 rule 3).
     if pneumatic_kind(p, pieces) == Some(PneuKind::Sensor)
         && p.cp_pattern.iter().any(|c| pieces.waits(p, c.idx))
@@ -803,9 +821,45 @@ pub fn lacks_with_empty(p: &Part, pieces: &Pieces, empty: &[&str]) -> Vec<Lack> 
             without: Without::Skipped,
             says: key!("part-says-sensor-plugged-only"),
             fields: Vec::new(),
+            port: None,
         });
     }
     out
+}
+
+/// The size each port of `p` lacks that the word its part says of it needs (doc 11 §2.8 rule 27): the thread of a thread,
+/// the diameter of a push-in, a stem or a barb. A port of no word lacks none.
+fn port_sizes_lacking(p: &Part) -> Vec<Lack> {
+    let ports = p.sections.fluid.iter().flat_map(|f| f.ports.iter());
+    ports
+        .filter_map(|port| {
+            let what = port.connection.as_ref()?;
+            let says = match what {
+                PortConnection::InternalThread => key!("part-says-port-internal"),
+                PortConnection::ExternalThread => key!("part-says-port-external"),
+                PortConnection::PushIn => key!("part-says-port-push-in"),
+                PortConnection::Stem => key!("part-says-port-stem"),
+                PortConnection::Barb => key!("part-says-port-barb"),
+                PortConnection::Unknown(_) => return None,
+            };
+            let end = crate::PortEnd::read(Some(port), false);
+            if end.size().is_some() {
+                return None;
+            }
+            Some(Lack {
+                feature: Feature::Fluid,
+                without: Without::Skipped,
+                says,
+                fields: field(&format!(
+                    "sections.fluid.ports[].{}",
+                    crate::port_size_member(what)?
+                ))
+                .into_iter()
+                .collect(),
+                port: Some(port.designation.as_str().to_owned()),
+            })
+        })
+        .collect()
 }
 
 /// Whether part `p`, of the pieces `pieces`, has the declared field `field` and lacks its value, whatever reads it: what
@@ -958,7 +1012,7 @@ impl Has {
     /// The sentence that says a reader does not read this part: it is not of the parts the predicate names.
     pub fn not_here(self) -> &'static str {
         match self {
-            Has::Every | Has::Kinds(_) | Has::Pneumatic(_) | Has::Electric | Has::Supply => {
+            Has::Every | Has::Kinds(_) | Has::Pneumatic(_) | Has::Barbed | Has::Electric | Has::Supply => {
                 key!("part-not-here-kind")
             }
             Has::Mounted => key!("part-not-here-mounted"),

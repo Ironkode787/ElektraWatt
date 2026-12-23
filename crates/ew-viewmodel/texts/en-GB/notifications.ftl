@@ -245,6 +245,8 @@ toast-placed-connected = { $p0 ->
        *[other] { $p1 } and connected { $p2 }: { $p3 } to { $p4 } and { $p5 } more
     }.
 toast-place-without-wires = Alt+Click or { $p0 } places without connecting.
+toast-screwed-in = { $p0 } tubes screwed in: each device stands in its port, without a tube.
+toast-turned-round = { $p0 } turned round: its ports changed places and no line moved.
 toast-placed = Placed { $p0 } at { $p1 }.
 toast-placed-no-cell = Placed { $p0 }.
 toast-one-symbol = { $p0 } is drawn as one symbol.

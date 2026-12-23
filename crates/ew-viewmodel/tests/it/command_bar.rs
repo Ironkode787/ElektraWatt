@@ -60,6 +60,9 @@ const KEY_ONLY: &[&str] = &[
     "plc.channel_settings",
     // Drive a cylinder…: a valve's, a cell's and a range's menus and the command search (doc 11 rule 14).
     "fluid.drive",
+    // Screw it in and Turn it round, reached through a tube's and a device's menus (doc 11 §2.8).
+    "fluid.screw_in",
+    "fluid.turn_round",
     // A fluid line's medium, reached through its context menu.
     "fluid.set_medium",
     // A bus device given to a PLC, reached through the device's own menus.

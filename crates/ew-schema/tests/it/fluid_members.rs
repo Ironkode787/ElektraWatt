@@ -10,7 +10,7 @@ use crate::common;
 use common::fill;
 use ew_schema::{
     ClosureKind, ConnectionKind, FittingForm, FluidPortRole, LengthSource, LibDocument, LineKind,
-    LineTagScheme, MarkTarget, ProjectSettings, Record, SlotFallback, TubeMaterial,
+    LineTagScheme, MarkTarget, PortConnection, ProjectSettings, Record, SlotFallback, TubeMaterial,
 };
 use ew_units::Nm;
 
@@ -247,6 +247,12 @@ fn the_tube_workshop_members_are_typed_and_an_older_project_reads_none() {
         newer.fluid.unwrap().fitting.unwrap().form,
         Some(FittingForm::Unknown(serde_json::json!("tee")))
     );
+    let ports = |s: &str| part(s).fluid.unwrap().ports;
+    let said = ports(r#"{"fluid":{"ports":[{"designation":"2","connection":"external_thread","thread":"G1/8"}]}}"#);
+    assert_eq!(said[0].connection, Some(PortConnection::ExternalThread));
+    let newer = r#"{"designation":"2","connection":"flange"}"#;
+    let kept = ports(&format!(r#"{{"fluid":{{"ports":[{newer}]}}}}"#));
+    assert_eq!(serde_json::to_string(&kept[0]).unwrap(), newer);
     let marker = part(r#"{"marker":{"marks":"tube","lines":1,"chars":12}}"#);
     assert_eq!(marker.marker.unwrap().marks, MarkTarget::Tube);
 }

@@ -349,3 +349,14 @@ change here.
 - text-change: The parts list a new project gets is titled Parts Summary, as the list and its file are; it was Partlist.
 - text-change: Like this in Parts reads Another like it.
 - text-change: The tube list's typed length reads entered by hand, and its total says that it counts the allowance at each end.
+- format-variant: part fluid.ports[].connection (what a port is: an internal thread, an external thread, a push-in for a tube, a stem or a barb) and fluid.ports[].barb_id; optional, read from the sizes where absent. An older project opens and prints unchanged.
+- behaviour-change: A port of a pneumatic part says what it is, under Connection in the table Ports of Parts. A port with an external thread goes into another part's port itself: a flow control that screws into a cylinder brings one tube and the fittings of one, in the tube list, the cut list, the parts list, the fittings proposed, the assembly list and the air consumption. Until now every flow control counted as a part in the line, with a tube at both ports.
+- behaviour-change: The line between a part and the port it stands in is drawn short and thick, on the page, in a PDF and in a DXF; a silencer's, a plug's and an open exhaust's too. It was drawn as a tube without a number.
+- behaviour-change: Drive a cylinder… draws a flow control or an exhaust throttle that screws in with that port at the cylinder or the valve, without a tube between them; its Details and its message say so, and before Apply they name a thread that does not fit.
+- behaviour-change: The assembly list's Position names the port a device stands in before the far end of its tube, and the actuator list's Tubes gives a cylinder's port the tube behind the flow control screwed into it.
+- behaviour-change: The new check An end that does not go together with what it meets (EW-FL-031) names a thread at a port it does not fit, a flow control the wrong way round, an end that screws in and has a tube without a fitting, or nothing at all. It speaks only of parts that say what their ports are.
+- behaviour-change: The new information Flow control drawn in the line, its part does not say how it connects (EW-FL-032) asks once per part.
+- api-add: the action `fluid.screw_in` (Screw it in, in a tube's menu and the head of its Properties) makes the selected tubes with an end that goes into a port no tubes.
+- api-add: the action `fluid.turn_round` (Turn it round, in the menu of a device with two ports) turns it half round on its place; no line moves.
+- api-add: the commands `fluid.tube.screw_in {lines}` and `rep.turn_round {rep}`.
+- behaviour-change: The starter part EW-GEN-FCV-2 is a one-way flow control that screws into the cylinder; EW-GEN-FCV-1 and the other flow and logic valves say internal thread at both ports.

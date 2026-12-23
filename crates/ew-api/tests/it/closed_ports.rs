@@ -581,12 +581,12 @@ fn a_fitting_screwed_into_a_port_is_called_no_tube() {
     let (line, fitting, port) = {
         let q = s.query();
         let mut lines = q.connections().iter();
-        let found = lines.find_map(|(id, c)| Some((id.as_uuid(), ew_derive::mounted_fitting(&q, c)?)));
-        let (line, (fitting, port)) = found.expect("the sample's silencers");
+        let found = lines.find_map(|(id, c)| Some((id.as_uuid(), ew_derive::port_mounted(&q, c)?)));
+        let (line, joint) = found.expect("the sample's silencers");
         (
             line,
-            ew_derive::short_tag(&q, fitting),
-            ew_derive::cp_label(&q, port),
+            ew_derive::short_tag(&q, ew_derive::port_device(&q, joint.end).expect("a silencer")),
+            ew_derive::cp_label(&q, joint.port),
         )
     };
     let sheet = s.property_sheet(&[line]);
@@ -605,7 +605,7 @@ fn a_fitting_screwed_into_a_port_is_called_no_tube() {
     };
     assert_eq!(
         number(&s).as_deref(),
-        Some("none: the fitting stands in the port. A tube part or a length makes it a tube.")
+        Some("none: the device stands in the port. A tube part or a length makes it a tube.")
     );
     let notes = |s: &Session| -> Vec<String> {
         s.table_notes(NavKind::Tubes)

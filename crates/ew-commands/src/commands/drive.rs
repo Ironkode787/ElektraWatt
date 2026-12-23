@@ -4,11 +4,11 @@
 //! `valve.drive` (`DriveValve`, doc 11 §7.1 rules 12 and 19): a movement drawn in one step above its valve, from the
 //! records a person draws by hand.
 
-use ew_derive::Q;
 use ew_derive::drive_column::{
     AreaSide, ColumnChoice, ColumnFit, ColumnMisfit, ColumnSymbol, ColumnTexts, ColumnTube, Extends,
-    FitOwner, FrameMisfit, Misfit, Piece, Speed, TubeEnd,
+    FitOwner, FrameMisfit, Misfit, Piece, Speed, TubeEnd, facing,
 };
+use ew_derive::{PortEnd, Q};
 use ew_ids::{Id, v5};
 use ew_l10n::{Text, TextArg};
 use ew_mltext::MlText;
@@ -156,6 +156,8 @@ struct Chosen {
     symbol: Id<SymbolDef>,
     item: SymbolDef,
     ports: Vec<u16>,
+    /// What each of `ports` is by the part's data (doc 11 §2.8).
+    ends: Vec<PortEnd>,
 }
 
 /// A part copy's main template entry and its FnDef copy, where the project holds it.
@@ -274,11 +276,14 @@ impl DriveValve {
         let Some((symbol, item)) = page_symbol(tx, def.id, page) else {
             return tx.reject(text!("refusal-drive-no-symbol", words::part(tx, part)));
         };
+        let copy = tx.require::<LibCopy<Part>>(part)?;
+        let end = |idx: &u16| ew_derive::part_port_end(&copy.item, &def.item, *idx);
         Ok(Chosen {
             part,
             template,
             symbol,
             item,
+            ends: ports.iter().map(end).collect(),
             ports,
         })
     }
@@ -312,12 +317,17 @@ impl DriveValve {
         let Some((symbol, item)) = page_symbol(tx, def.id, page) else {
             return tx.reject(text!("refusal-drive-no-symbol", words::part(tx, part)));
         };
+        let copy = tx.require::<LibCopy<Part>>(part)?;
+        let end = |idx: u16| (idx, ew_derive::part_port_end(&copy.item, &def.item, idx));
+        let ports = ew_derive::drive_column::speed_ports(&def.item);
+        let (ports, ends) = facing(ports.into_iter().map(end).collect()).into_iter().unzip();
         Ok(Some(Chosen {
             part,
             template,
             symbol,
             item,
-            ports: ew_derive::drive_column::speed_ports(&def.item),
+            ports,
+            ends,
         }))
     }
 }
@@ -556,7 +566,26 @@ impl Command for DriveValve {
                     .map_err(|text| CmdError::invalid_params(Self::NAME, format!("/{m}"), text))
             })
             .collect::<Result<_, _>>()?;
+        // Doc 11 §2.8 rule 18: the speed control's port stands in the port it faces, a flow control's in the actuator's, a
+        // throttle's in the valve's exhaust port.
+        let faced = || match self.speed {
+            SpeedParam::ExhaustThrottles => (q.get::<ew_derive::FunctionCps>(f).iter())
+                .filter(|c| {
+                    matches!(
+                        c.port_role,
+                        Some(FluidPortRole::Exhaust3 | FluidPortRole::Exhaust5)
+                    )
+                })
+                .map(|c| ew_derive::port_end(&q, f, &c.designation))
+                .collect(),
+            _ => actuator.ends.clone(),
+        };
+        let joint = (speed.as_ref())
+            .and_then(|s| s.ends.first())
+            .is_some_and(PortEnd::goes_in)
+            && !faced().iter().any(PortEnd::goes_in);
         let choice = ColumnChoice {
+            joint,
             actuator: ColumnSymbol {
                 symbol: &actuator.item,
                 ports: &actuator.ports,
@@ -680,7 +709,7 @@ impl Command for DriveValve {
             .run(tx)?;
         }
 
-        // The tubes, as the Tube tool draws a fluid line.
+        // The tubes and then the joints, as the Tube tool draws a fluid line.
         let end = |e: TubeEnd| -> Result<EndpointParam, CmdError> {
             let (function, idx) = match e {
                 TubeEnd::Valve(idx) => (f, idx),
@@ -692,8 +721,9 @@ impl Command for DriveValve {
             Ok(EndpointParam::Cp { function, idx })
         };
         let mut tubes: Vec<Id<Connection>> = Vec::new();
+        let mut joints: Vec<Option<ew_derive::Joint>> = Vec::new();
         for t in &column.tubes {
-            let out = crate::commands::Connect {
+            let (line, joint) = crate::commands::Connect {
                 a: end(t.a)?,
                 b: end(t.b)?,
                 page: Some(page),
@@ -703,14 +733,18 @@ impl Command for DriveValve {
                 dot: false,
                 copies: Vec::new(),
             }
-            .run(tx)?;
-            tubes.extend(out.primary.map(|k| k.1.cast()));
+            .draw(tx)?;
+            tubes.push(line);
+            joints.push(joint);
         }
         // Rule 10: a push-in port whose size the default tube does not fit takes a tube part of its size, and the other
-        // stretch of its line takes it too: behind a flow control the tube to the actuator runs between threaded ports.
+        // stretch of its line takes it too: behind a flow control the tube to the actuator runs between threaded ports. A
+        // joint takes none.
         let model = planned(tx)?;
         let q = Q::new(&model);
-        let asked: Vec<Option<Id<Part>>> = tubes.iter().map(|t| push_in_tube(&q, *t)).collect();
+        let asked: Vec<Option<Id<Part>>> = (tubes.iter().zip(&joints))
+            .map(|(t, joint)| joint.is_none().then(|| push_in_tube(&q, *t)).flatten())
+            .collect();
         let via = |t: &ColumnTube| {
             [t.a, t.b].into_iter().find_map(|e| match e {
                 TubeEnd::Piece(Piece::Speed(i), _) => Some(i),
@@ -722,7 +756,9 @@ impl Command for DriveValve {
             .iter()
             .zip(&tubes)
             .zip(&asked)
-            .filter_map(|((t, id), part)| {
+            .zip(&joints)
+            .filter(|(_, joint)| joint.is_none())
+            .filter_map(|(((t, id), part), _)| {
                 let line = || {
                     let through = via(t)?;
                     (column.tubes.iter().zip(&asked))
@@ -773,16 +809,36 @@ impl Command for DriveValve {
 
         // The toast, before the sensors' own notice.
         let speed_count = made.iter().filter(|m| matches!(m.0, Piece::Speed(_))).count();
-        let (sensors, tube_count, speed) = (self.sensors.len(), tubes.len(), self.speed);
+        let tube_count = joints.iter().filter(|j| j.is_none()).count();
+        // Whether every device of the speed control stands in a port, and whether it is pushed in there.
+        let mounted = (speed_count > 0 && joints.iter().flatten().count() == speed_count)
+            .then(|| joints.iter().flatten().any(|j| j.pushed));
+        let (sensors, speed) = (self.sensors.len(), self.speed);
         tx.notice_named(move |tx| {
             let mut with: Vec<Text> = Vec::new();
             let n = |n: usize| n.to_string();
             match (speed, speed_count) {
                 (_, 0) | (SpeedParam::None, _) => {}
-                (SpeedParam::FlowControls, 1) => with.push(text!("notice-drive-flow-controls-one")),
-                (SpeedParam::FlowControls, c) => with.push(text!("notice-drive-flow-controls-many", n(c))),
-                (SpeedParam::ExhaustThrottles, 1) => with.push(text!("notice-drive-throttles-one")),
-                (SpeedParam::ExhaustThrottles, c) => with.push(text!("notice-drive-throttles-many", n(c))),
+                (SpeedParam::FlowControls, 1) => with.push(match mounted {
+                    None => text!("notice-drive-flow-controls-one"),
+                    Some(false) => text!("notice-drive-flow-controls-screwed-one"),
+                    Some(true) => text!("notice-drive-flow-controls-pushed-one"),
+                }),
+                (SpeedParam::FlowControls, c) => with.push(match mounted {
+                    None => text!("notice-drive-flow-controls-many", n(c)),
+                    Some(false) => text!("notice-drive-flow-controls-screwed-many", n(c)),
+                    Some(true) => text!("notice-drive-flow-controls-pushed-many", n(c)),
+                }),
+                (SpeedParam::ExhaustThrottles, 1) => with.push(match mounted {
+                    None => text!("notice-drive-throttles-one"),
+                    Some(false) => text!("notice-drive-throttles-screwed-one"),
+                    Some(true) => text!("notice-drive-throttles-pushed-one"),
+                }),
+                (SpeedParam::ExhaustThrottles, c) => with.push(match mounted {
+                    None => text!("notice-drive-throttles-many", n(c)),
+                    Some(false) => text!("notice-drive-throttles-screwed-many", n(c)),
+                    Some(true) => text!("notice-drive-throttles-pushed-many", n(c)),
+                }),
             }
             match sensors {
                 0 => {}

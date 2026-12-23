@@ -68,6 +68,7 @@ mod paste;
 mod placeholder;
 mod plc;
 mod plc_exchange;
+mod port_ends;
 mod renumber;
 mod revision;
 mod section_order;
@@ -237,6 +238,9 @@ commands! {
     fluid::DefineMedium,
     fluid::SetTube,
     fluid::SetLength,
+    // An end that goes into another part's port (doc 11 §2.8)
+    port_ends::ScrewIn,
+    port_ends::TurnRound,
     // Cylinder sensors on their actuators (doc 11 §3.4)
     sensor::AddSensors,
     sensor::ConnectSensors,

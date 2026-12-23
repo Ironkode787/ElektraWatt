@@ -20,7 +20,8 @@ use crate::fluid_rows::{TubeEnd, TubeRow, TubeRows};
 /// The physical data of the port `port` of function `f` (doc 11 §2.6 rule 7, §5.4 `port_data`), read per datum: on a
 /// valve, its module's entry for the valve's position, else the module's entry with no position, which holds for every
 /// position without one of its own (doc 07 §5.14.1 rule 2), gives the connection (its thread or push-in size) where it
-/// names one and the nominal flow where it gives one, the device's own part's entry each datum the module's leaves out
+/// says what the port is or
+/// names a size of it, and the nominal flow where it gives one, the device's own part's entry each datum the module's leaves out
 /// (a terminal whose base is push-in still passes the flow of the valve on it); `None` where neither part names the
 /// port. The parts name a port as their own data do: one that the project prints under another name (an override of the
 /// function) is looked up by the name it had.
@@ -59,14 +60,22 @@ pub fn port_data(q: &Q, f: Id<Function>, port: &str) -> Option<FluidPortData> {
         return own;
     };
     if let Some(own) = own {
-        // The connection is one datum (thread or push-in size, §2.6 rule 7): the module's where it names one.
-        if data.thread.is_none() && data.push_in_od.is_none() {
-            data.thread = own.thread;
-            data.push_in_od = own.push_in_od;
+        // What the port is and its size are one datum (§2.6 rule 7): the module's where it names one of them.
+        if !names_port(&data) {
+            data = FluidPortData {
+                position: data.position,
+                qn: data.qn,
+                ..own.clone()
+            };
         }
         data.qn = data.qn.or(own.qn);
     }
     Some(data)
+}
+
+/// Whether a port's data name what it is or a size of it.
+fn names_port(d: &FluidPortData) -> bool {
+    d.connection.is_some() || d.thread.is_some() || d.push_in_od.is_some() || d.barb_id.is_some()
 }
 
 /// One open end of a tube (doc 11 §2.4 rule 8): an end at a device's port whose line has no fitting there and whose
@@ -96,8 +105,8 @@ pub enum NotProposed {
     NoPart,
     /// The tube has no outer diameter.
     NoTubeSize,
-    /// The device is a fitting that screws into a port with its own thread ([`crate::mounts_in_port`]: a silencer, a
-    /// plug): a push-in fitting for its thread does not go on it.
+    /// The end goes into a port itself ([`crate::PortEnd::goes_in`]: a silencer's, a flow control's external thread): a
+    /// fitting for a threaded port does not go on it.
     ScrewsIn,
 }
 
@@ -131,27 +140,16 @@ pub fn tube_ends(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenEnd>, Vec<ListedEn
             let Some((line, at_a)) = tube_end_line(q, r, end) else {
                 continue;
             };
-            // A push-in port takes the tube itself: no fitting is proposed, and the lists say so ([`TubeEnd::push_in`]).
-            if end.fitting.is_some() || end.push_in {
+            // A push-in port takes the tube itself: no fitting is proposed, and the lists say so ([`TubeEnd::what`]).
+            if end.fitting.is_some() || end.what.takes_tube() {
                 continue;
             }
             let has_part = |d: Id<Device>| q.devices().get(d).is_some_and(|d| !d.parts.is_empty());
             let module = q.devices().get(device).and_then(|d| d.parent);
-            let data = port_data(q, f, &end.port);
-            let screws_in = q
-                .functions()
-                .get(f)
-                .and_then(|x| q.fndefs().get(x.def))
-                .is_some_and(|d| crate::mounts_in_port(&d.item));
-            let why = match (&data, r.props.od.as_ref()) {
-                _ if screws_in => NotProposed::ScrewsIn,
-                (None, _) if !has_part(device) && !module.is_some_and(has_part) => NotProposed::NoPart,
-                (
-                    Some(FluidPortData {
-                        thread: Some(thread), ..
-                    }),
-                    Some(od),
-                ) => {
+            let why = match (&end.what.thread, r.props.od.as_ref()) {
+                _ if end.what.goes_in() => NotProposed::ScrewsIn,
+                _ if !has_part(device) && !module.is_some_and(has_part) => NotProposed::NoPart,
+                (Some(thread), Some(od)) => {
                     open.push(OpenEnd {
                         tube: r.id,
                         line,
@@ -162,7 +160,7 @@ pub fn tube_ends(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenEnd>, Vec<ListedEn
                     });
                     continue;
                 }
-                (Some(FluidPortData { thread: Some(_), .. }), None) => NotProposed::NoTubeSize,
+                (Some(_), None) => NotProposed::NoTubeSize,
                 _ => NotProposed::NoThread,
             };
             listed.push(ListedEnd {

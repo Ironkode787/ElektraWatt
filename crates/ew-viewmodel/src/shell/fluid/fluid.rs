@@ -9,8 +9,8 @@
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
 use ew_api::commands::{
-    Command as _, DrawSlots, FixCommand, OccupancyParam, PositionRow, SetPositions, SetValveOccupancy,
-    ValveStateParam,
+    Command as _, DrawSlots, FixCommand, OccupancyParam, PositionRow, ScrewIn, SetPositions,
+    SetValveOccupancy, TurnRound, ValveStateParam,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;
@@ -353,6 +353,64 @@ impl Area<State> {
             .any(|id| !session.fluid_menu(id).open_ports.is_empty())
             .then_some(())
             .ok_or(key!("reason-plug-ports-select"))
+    }
+
+    /// The tubes of the selection that Screw it in applies to (doc 11 §2.8 rule 13).
+    pub(crate) fn selected_to_screw_in(&self) -> Vec<Uuid> {
+        let Some(session) = self.project_session() else {
+            return Vec::new();
+        };
+        let picked = self.tools.selection.items.iter().map(|e| e.0);
+        picked.filter(|l| session.screws_in(*l)).collect()
+    }
+
+    /// `fluid.screw_in` (Screw it in, doc 11 §2.8 rule 13): the selected tubes with one end that goes into the port at
+    /// the other become joints, in one undo step.
+    pub(crate) fn act_fluid_screw_in(&mut self) -> Outcome {
+        let lines = self.selected_to_screw_in();
+        let [first, ..] = lines[..] else {
+            return failed(key!("reason-screw-in-select"), &[]);
+        };
+        let n = lines.len();
+        let out = self.run_commit(&ScrewIn {
+            lines: lines.into_iter().map(Id::from_uuid).collect(),
+        });
+        if out == Outcome::Done {
+            let said = self.project_session().and_then(|s| s.joint_said(first));
+            let text = match said.filter(|_| n == 1) {
+                Some(said) => strings::render(&said),
+                None => strings::format(key!("toast-screwed-in"), &[&n.to_string()]),
+            };
+            self.notify(text, true);
+        }
+        out
+    }
+
+    /// The symbol Turn it round applies to: the one selected, where it draws the two ports of a fluid device.
+    pub(crate) fn selected_to_turn_round(&self) -> Option<Uuid> {
+        let [one] = self.tools.selection.items.as_slice() else {
+            return None;
+        };
+        (self.project_session()?.turns_round(one.0)).then_some(one.0)
+    }
+
+    /// `fluid.turn_round` (Turn it round, doc 11 §2.8 rule 15): the selected device turned half round on its place, the
+    /// line at each port going over to the other; one undo step.
+    pub(crate) fn act_fluid_turn_round(&mut self) -> Outcome {
+        let Some(rep) = self.selected_to_turn_round() else {
+            return failed(key!("reason-turn-round-select"), &[]);
+        };
+        let out = self.run_commit(&TurnRound {
+            rep: Id::from_uuid(rep),
+        });
+        if out == Outcome::Done {
+            let tag = self.selected_devices().first().copied();
+            let tag = tag
+                .and_then(|d| self.project_session()?.device_tag(d))
+                .unwrap_or_default();
+            self.notify(strings::format(key!("toast-turned-round"), &[&tag]), true);
+        }
+        out
     }
 
     /// The multipin valve terminal the selection is; else the reason in words: select one, or the selected device is

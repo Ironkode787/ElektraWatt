@@ -1605,6 +1605,14 @@ pub(crate) fn defs() -> Vec<Def> {
             "ew.fn.flow-control-one-way",
         ),
         fluid(
+            "EW-GEN-FCV-2",
+            [
+                "One-way flow control valve, screws into the cylinder, G1/8, tube 6 mm",
+                "Eenrichtingssmoorventiel, in de cilinder te schroeven, G1/8, slang 6 mm",
+            ],
+            "ew.fn.flow-control-one-way",
+        ),
+        fluid(
             "EW-GEN-THR-1",
             ["Throttle valve", "Smoorventiel"],
             "ew.fn.throttle",

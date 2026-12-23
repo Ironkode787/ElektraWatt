@@ -419,6 +419,7 @@ propose-fittings-plugs = { $p0 ->
     }: { $p1 }.
 propose-fittings-plug-thread = { $p0 } × plug for port thread { $p1 }
 propose-fittings-plug-push-in = { $p0 } × plug for a { $p1 } mm push-in port
+propose-fittings-plug-other = { $p0 } × plug for { $p1 }
 propose-fittings-marked = Only the { $p0 } marked tubes: clear the marks for every tube and every closed port.
 propose-fittings-none = Every tube end has its fitting, or its port takes the tube itself, and every closed port has its plug.
 propose-fittings-none-open = No tube end gets a fitting.

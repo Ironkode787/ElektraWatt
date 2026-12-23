@@ -337,14 +337,42 @@ impl Session {
         let Some(e) = [&row.from, &row.to].get(end).copied() else {
             return Vec::new();
         };
-        let ew_model::EndpointKey::Cp(f, _) = e.at else {
-            return Vec::new();
-        };
-        let thread = ew_derive::port_data(&q, f, &e.port).and_then(|d| d.thread);
+        let thread = e.what.thread.as_ref().filter(|_| !e.what.goes_in());
         match (thread, row.props.od.as_ref()) {
             (Some(thread), Some(od)) => self.fitting_offers(thread.as_str(), od.value.0),
             _ => Vec::new(),
         }
+    }
+
+    /// The joint line `line` is, in words ("-201R1 is screwed into port A of -201M1: no tube.", doc 11 §2.8 rule 11);
+    /// `None` for a tube and for every other line.
+    pub fn joint_said(&self, line: Uuid) -> Option<crate::Text> {
+        let q = self.query();
+        let j = ew_derive::port_mounted(&q, q.connections().get(Id::from_uuid(line))?)?;
+        let tag = |at| Some(ew_derive::short_tag(&q, ew_derive::port_device(&q, at)?));
+        let port = ew_derive::port_name(&q, j.port);
+        Some(ew_derive::joint_words(
+            j.pushed,
+            tag(j.end)?.into(),
+            port,
+            tag(j.port)?.into(),
+        ))
+    }
+
+    /// Whether Screw it in applies to line `line` (doc 11 §2.8 rule 13): a tube from port to port with one end that goes
+    /// into the other.
+    pub fn screws_in(&self, line: Uuid) -> bool {
+        let q = self.query();
+        (q.connections().get(Id::from_uuid(line)))
+            .is_some_and(|c| ew_derive::own_tube(c) && ew_derive::could_be_joint(&q, c).is_some())
+    }
+
+    /// Whether Turn it round is offered on symbol `rep` (doc 11 §2.8 rule 15): it draws the two fluid ports of one
+    /// function. One whose ports do not lie opposite each other is told so when it is asked to turn.
+    pub fn turns_round(&self, rep: Uuid) -> bool {
+        let q = self.query();
+        (q.reps().get(Id::from_uuid(rep)))
+            .is_some_and(|r| ew_derive::turnable(&q, r) != Err(ew_derive::NoTurn::Ports))
     }
 
     /// The line the end `end` (0 the From end, 1 the To end) of tube `tube` is the end of, and whether its end a: where

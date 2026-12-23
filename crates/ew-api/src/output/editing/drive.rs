@@ -124,13 +124,36 @@ pub struct DriveGhost {
 /// A device a column adds, as the Drive card's Details name it: its tag, with the position a sensor is mounted at.
 pub type MadeDevice = (String, Option<crate::Text>);
 
+/// The devices of one part that a column adds.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct MadeDevices {
+    /// The part's number; `None` for devices without a part.
+    pub number: Option<String>,
+    /// The devices, in the order made.
+    pub devices: Vec<MadeDevice>,
+    /// Where they stand in the ports of another device without a tube (doc 11 §2.8 rule 19).
+    pub mounted: Option<MadeJoint>,
+}
+
+/// How the devices of one part stand in the ports of another device.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct MadeJoint {
+    /// Whether they are pushed in, not screwed in.
+    pub pushed: bool,
+    /// Whether the ports are the valve's, not the actuator's.
+    pub valve: bool,
+}
+
 /// What a column makes and changes (rule 13), read from its preview's records: what the Drive card's Details say
 /// before Apply.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct DriveMade {
-    /// The devices it adds in the order made, grouped by their part (its number; `None` for a device without a part).
-    pub parts: Vec<(Option<String>, Vec<MadeDevice>)>,
-    /// The tubes it draws, grouped by their own tube part (its copy and number; `None` for the tube the project's
+    /// The devices it adds in the order made, grouped by their part.
+    pub parts: Vec<MadeDevices>,
+    /// What does not go together where one of them stands in a port ("The G1/8 thread of OWN-FCV-7 does not fit port A
+    /// of EW-GEN-CYL-4 (G1/4)."): said before Apply and no refusal, since the part may be corrected afterwards.
+    pub misfits: Vec<crate::Text>,
+    /// The tubes it draws, a joint being none, grouped by their own tube part (its copy and number; `None` for the tube the project's
     /// default gives), with how many.
     pub tubes: Vec<(Option<(Uuid, String)>, usize)>,
     /// Where its actuator and the pieces that stand with it stand, where that is not the page's location: their tags in
@@ -409,8 +432,12 @@ impl Session {
                     .filter(|k| k.0 == Kind::Connection)
                     .filter_map(|k| {
                         let line: Id<Connection> = k.1.cast();
-                        let held = match &q.connections().get(line)?.kind {
-                            ew_schema::ConnectionKind::Fluid(f) => f.tube.part.is_some(),
+                        let drawn = q.connections().get(line)?;
+                        // A joint takes no tube part (doc 11 §2.8 rule 19).
+                        let held = match &drawn.kind {
+                            ew_schema::ConnectionKind::Fluid(f) => {
+                                f.tube.part.is_some() || ew_derive::port_mounted(&q, drawn).is_some()
+                            }
                             _ => true,
                         };
                         (!held).then(|| drive_column::push_in_need(&q, line)).flatten()
@@ -616,22 +643,39 @@ impl Session {
                     );
                     let copy = part.map(|p| p.copy);
                     match groups.iter().position(|g| *g == copy) {
-                        Some(i) => out.parts[i].1.push(entry),
+                        Some(i) => out.parts[i].devices.push(entry),
                         None => {
                             let number = part
                                 .and_then(|p| ew_derive::printed_part(&after, p))
                                 .map(|c| c.item.part_number.as_str().to_owned());
                             groups.push(copy);
-                            out.parts.push((number, vec![entry]));
+                            out.parts.push(MadeDevices {
+                                number,
+                                devices: vec![entry],
+                                mounted: None,
+                            });
                         }
                     }
                 }
                 Kind::Connection => {
-                    let Some(ConnectionKind::Fluid(line)) =
-                        after.connections().get(k.1.cast::<Connection>()).map(|c| &c.kind)
-                    else {
+                    let Some(drawn) = after.connections().get(k.1.cast::<Connection>()) else {
                         continue;
                     };
+                    let ConnectionKind::Fluid(line) = &drawn.kind else {
+                        continue;
+                    };
+                    if let Some(j) = ew_derive::port_mounted(&after, drawn) {
+                        let goes = ew_derive::port_device(&after, j.end).and_then(|d| after.devices().get(d));
+                        let copy = goes.and_then(|d| Some(d.own_part()?.part.copy));
+                        if let Some(i) = groups.iter().position(|g| *g == copy) {
+                            out.parts[i].mounted = Some(MadeJoint {
+                                pushed: j.pushed,
+                                valve: ew_derive::port_device(&after, j.port) == named_valve(&after, cmd),
+                            });
+                        }
+                        out.misfits.extend(joint_misfit_words(&after, j));
+                        continue;
+                    }
                     let tube = line.tube.part.as_ref().map(|p| {
                         let number = ew_derive::printed_part(&after, p)
                             .map(|c| c.item.part_number.as_str().to_owned())
@@ -676,6 +720,26 @@ impl Session {
         });
         out
     }
+}
+
+/// Why the end and the port of joint `j` do not fit by their sizes, naming both parts (doc 11 §2.8 rule 20).
+fn joint_misfit_words(q: &Q, j: ew_derive::Joint) -> Option<crate::Text> {
+    let end = |at: ew_derive::CpRef| ew_derive::port_end(q, at.function, &ew_derive::port_name(q, at));
+    let ew_derive::JointMisfit::Size(a, b) = ew_derive::joint_misfit(&end(j.end), &end(j.port))? else {
+        return None;
+    };
+    let part = |at: ew_derive::CpRef| {
+        let device = q.devices().get(ew_derive::port_device(q, at)?)?;
+        let part = ew_derive::printed_part(q, &device.own_part()?.part)?;
+        Some(part.item.part_number.as_str().to_owned())
+    };
+    let (goes, on, port) = (part(j.end)?, part(j.port)?, ew_derive::port_name(q, j.port));
+    let (a, b) = (a.measure(), b.measure());
+    Some(if j.pushed {
+        text!("drive-misfit-stem", a, goes, port, on, b)
+    } else {
+        text!("drive-misfit-thread", a, goes, port, on, b)
+    })
 }
 
 /// The ghost of a column the command made in `q` (its `created` records, `primary` the actuator): its new symbols and

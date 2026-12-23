@@ -733,6 +733,7 @@ tube-note-plug-no-part = Closed with a plug, no part: { $p0 }.
 tube-note-silencer = Closed with silencer { $p0 }: { $p1 }.
 tube-note-silencer-no-part = Closed with a silencer, no part: { $p0 }.
 tube-note-mounted = Screwed into the port, no tube: { $p0 }.
+tube-note-pushed = Pushed into the port, no tube: { $p0 }.
 tube-note-mounted-one = { $p0 } in { $p1 }
 air-all-supplies = All supplies
 air-no-medium = No medium

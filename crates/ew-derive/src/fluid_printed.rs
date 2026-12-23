@@ -2,20 +2,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What a pneumatics page and its lists print of a fluid device (doc 11 §8.4): its **value** ([`fluid_value`]), its
-//! **closed ports** ([`closed_ports`]) with the plug that fits one ([`plug_size`], [`port_size`]), the fittings screwed
-//! into a port ([`mounted_fittings`]), and the lines that name a valve terminal's modules ([`module_lines`]).
+//! **closed ports** ([`closed_ports`]) with the plug that fits one ([`plug_size`], [`port_size`]), and the lines that
+//! name a valve terminal's modules ([`module_lines`]).
 
 use ew_ids::Id;
 use ew_mltext::{MlText, natural_key};
 use ew_model::EndpointKey;
 use ew_schema::{
-    Channel, ChannelKind, ClosureKind, Connection, ConnectionKind, Device, FnDef, Function, LibRef, Part,
-    PartRef, Representation, SlotKind, SymbolDef,
+    Channel, ChannelKind, ClosureKind, ConnectionKind, Device, FnDef, Function, LibRef, Part, PartRef,
+    Representation, SlotKind, SymbolDef,
 };
 use ew_units::Nm;
 
-use crate::fluid::{is_fluid, port_mounted};
-use crate::nets::ends;
+use crate::fluid::is_fluid;
+use crate::port_ends::{PortEnd, port_end};
 use crate::{ChannelAddr, ChannelAddresses, CpRef, FunctionCps, MediumTransform, Q, cp_label, short_tag};
 
 /// The value of a fluid device, in every language of the program (doc 11 §8.4 rules 1 and 2): of a source (a function
@@ -166,56 +166,57 @@ pub fn all_closed_ports(q: &Q) -> Vec<ClosedPort> {
     out
 }
 
-/// The fittings screwed into a port ([`crate::fluid::port_mounted`]), each with the port it stands in, in the natural
-/// order of their tags.
-pub fn mounted_fittings(q: &Q) -> Vec<(Id<Device>, CpRef)> {
-    let mut out: Vec<(Id<Device>, CpRef)> = (q.connections().iter())
-        .filter_map(|(_, c)| mounted_fitting(q, c))
-        .collect();
-    out.sort_by_cached_key(|(d, p)| (natural_key(&short_tag(q, *d)), *p));
-    out
-}
-
-/// The fitting whose line to the port it is screwed into `c` is, with that port ([`crate::fluid::port_mounted`]);
-/// `None` for a tube and for every other line.
-pub fn mounted_fitting(q: &Q, c: &Connection) -> Option<(Id<Device>, CpRef)> {
-    let fitting = port_mounted(q, c)?;
-    let (a, b) = ends(c)?;
-    let port = CpRef::of(if a == fitting { b } else { a })?;
-    Some((q.functions().get(CpRef::of(fitting)?.function)?.device?, port))
-}
-
-/// What a port takes (doc 11 §8.4 rule 7): the thread or the tube its data names.
+/// What a port is and its size (doc 11 §2.8 rule 1), as its data names them.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum PortSize {
-    /// A thread, in capitals ("G1/8").
+    /// An internal thread, in capitals ("G1/8").
     Thread(String),
     /// A push-in port for a tube of this outer diameter.
     PushIn(Nm),
+    /// An external thread, in capitals.
+    ExternalThread(String),
+    /// A stem of this diameter.
+    Stem(Nm),
+    /// A barb for a tube of this inner diameter.
+    Barb(Nm),
 }
 
 impl PortSize {
-    /// The size a port's data names; `None` where it names neither.
-    fn of(data: &ew_schema::FluidPortData) -> Option<PortSize> {
-        match (&data.push_in_od, &data.thread) {
-            (Some(od), _) => Some(PortSize::PushIn(*od)),
-            (None, Some(t)) => Some(PortSize::Thread(t.as_str().to_uppercase())),
-            (None, None) => None,
+    /// What goes together with it: the external thread a threaded port takes and the port an external thread goes
+    /// into, the stem a push-in port takes and the port a stem goes into; `None` for a barb, which takes a tube alone.
+    pub fn counterpart(self) -> Option<PortSize> {
+        match self {
+            PortSize::Thread(t) => Some(PortSize::ExternalThread(t)),
+            PortSize::ExternalThread(t) => Some(PortSize::Thread(t)),
+            PortSize::PushIn(od) => Some(PortSize::Stem(od)),
+            PortSize::Stem(od) => Some(PortSize::PushIn(od)),
+            PortSize::Barb(_) => None,
         }
     }
 
-    /// It in words: "a push-in port of 6 mm", "port thread G1/8".
+    /// Its size alone: the thread, or the diameter in mm.
+    pub fn measure(&self) -> ew_l10n::TextArg {
+        match self {
+            PortSize::Thread(t) | PortSize::ExternalThread(t) => t.into(),
+            PortSize::PushIn(d) | PortSize::Stem(d) | PortSize::Barb(d) => crate::mm_micro(*d).into(),
+        }
+    }
+
+    /// It in words: "a push-in port of 6 mm", "port thread G1/8", "external thread G1/8".
     pub fn words(&self) -> ew_l10n::Text {
         match self {
             PortSize::Thread(t) => text!("port-size-thread", t.clone()),
             PortSize::PushIn(od) => text!("port-size-push-in", crate::mm_micro(*od)),
+            PortSize::ExternalThread(t) => text!("port-size-external", t.clone()),
+            PortSize::Stem(od) => text!("port-size-stem", crate::mm_micro(*od)),
+            PortSize::Barb(id) => text!("port-size-barb", crate::mm_micro(*id)),
         }
     }
 }
 
 /// The size of the port `port` of function `f`, by its own part's data and its module's ([`crate::port_data`]).
 pub fn port_size(q: &Q, f: Id<Function>, port: &str) -> Option<PortSize> {
-    PortSize::of(&crate::port_data(q, f, port)?)
+    port_end(q, f, port).size()
 }
 
 /// Whether the FnDef `def` is a plug: a fluid fitting of the category group `Plug`.
@@ -231,11 +232,11 @@ pub fn is_plug_part(part: &Part, is_plug: impl Fn(&LibRef) -> bool) -> bool {
         .is_some_and(|e| is_plug(&e.fndef))
 }
 
-/// The port a plug part of the sections `sections` closes: the size its one port names; `None` for a part whose data
-/// name no size, or more than one port.
+/// The port a plug part of the sections `sections` closes: what its one port goes together with
+/// ([`PortSize::counterpart`]); `None` for a part whose data name no size, or more than one port.
 pub fn plug_size(sections: &ew_schema::PartSections) -> Option<PortSize> {
     match sections.fluid.as_ref()?.ports.as_slice() {
-        [one] => PortSize::of(one),
+        [one] => PortEnd::read(Some(one), true).size()?.counterpart(),
         _ => None,
     }
 }

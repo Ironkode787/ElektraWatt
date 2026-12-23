@@ -85,6 +85,7 @@ impl Whole {
                     .iter()
                     .any(|c| c.id == e.0 && c.kind == "fluid")
             };
+            out.extend(self.screw_in_link());
             if let [(e, _)] = kinds.as_slice()
                 && fluid(e)
             {
@@ -196,6 +197,9 @@ impl Whole {
                             here: Some(rep),
                         };
                         self.thing_fits(&Thing::Device(device, at), &mut out);
+                        if self.lens::<fluid::State>().selected_to_turn_round().is_some() {
+                            out.extend(self.menu_item("fluid.turn_round"));
+                        }
                         // Route its wires, or arrange it and route (docs/design/06a-drafting.md §7.1).
                         out.extend(self.menu_item("layout.route"));
                         out.extend(self.menu_item("layout.arrange"));

@@ -167,6 +167,7 @@ fn view() -> PageView {
                 ),
                 marker: Some("2.5 BU".into()),
                 number: None,
+                joint: false,
             },
             ConnectionView {
                 connection: routed(
@@ -177,6 +178,7 @@ fn view() -> PageView {
                 ),
                 marker: None,
                 number: None,
+                joint: false,
             },
             ConnectionView {
                 connection: routed(
@@ -187,11 +189,13 @@ fn view() -> PageView {
                 ),
                 marker: None,
                 number: None,
+                joint: false,
             },
             ConnectionView {
                 connection: connection(0x24, cp(0xF1, 0), cp(0xF9, 0)),
                 marker: None,
                 number: None,
+                joint: false,
             },
         ],
         junctions: vec![JunctionView {
@@ -296,6 +300,7 @@ fn a_page_stored_by_an_older_build_draws_the_same_and_measures_without_a_fault()
             connection: Arc::clone(&stored),
             marker: None,
             number: None,
+            joint: false,
         }],
         ..blank_page(PAGE)
     };
@@ -795,6 +800,7 @@ fn wire(n: u128, a: serde_json::Value, b: serde_json::Value) -> ConnectionView {
         connection: connection(n, a, b),
         marker: None,
         number: None,
+        joint: false,
     }
 }
 
@@ -1241,6 +1247,7 @@ fn bevel_junction_trims_wire_arms_cleanly_without_protruding_through_junction() 
                     connection: routed(*n, ea, eb, &[*a, *b]),
                     marker: None,
                     number: None,
+                    joint: false,
                 }
             })
             .collect();
@@ -1348,4 +1355,30 @@ fn bevel_junction_trims_wire_arms_cleanly_without_protruding_through_junction() 
             Pt2::new(Nm(down.0), Nm(down.1))
         ]
     );
+}
+
+/// Doc 11 §2.8 rule 16: a joint is one solid line of its own width, whatever kind of line it was drawn as; the lines
+/// beside it keep theirs.
+#[test]
+fn a_joint_is_drawn_as_a_thick_solid_line() {
+    let drawn = |joint: bool| -> Vec<(i64, bool)> {
+        let mut v = view();
+        v.grid = ew_units::Grid::MM4;
+        let c = &mut v.connections[1];
+        let mut pilot = (*c.connection).clone();
+        pilot.kind = serde_json::from_value(json!({"fluid": {"line_kind": "pilot"}})).unwrap();
+        c.connection = Arc::new(pilot);
+        c.joint = joint;
+        let wires = page_display_list(&v, Layer::Wires, bundled(), builtin());
+        let mut out: Vec<(i64, bool)> = (wires.list.items.iter())
+            .filter_map(|i| match &i.kind {
+                ItemKind::Path(p) => p.stroke.as_ref().map(|s| (s.width.0, s.dash.is_some())),
+                _ => None,
+            })
+            .collect();
+        out.sort_unstable();
+        out
+    };
+    assert_eq!(drawn(true), [(260_000, false), (260_000, false), (650_000, false)]);
+    assert_eq!(drawn(false), [(260_000, false), (260_000, false), (260_000, true)]);
 }

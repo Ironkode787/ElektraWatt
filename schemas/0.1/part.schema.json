@@ -1254,6 +1254,28 @@
       "additionalProperties": true,
       "description": "The physical data of one fluid port of a part (doc 11 §2.6).",
       "properties": {
+        "barb_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Nm"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The inner diameter of the tube a barb takes."
+        },
+        "connection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PortConnection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the port is (doc 11 §2.8); absent: read from the sizes it gives."
+        },
         "designation": {
           "$ref": "#/$defs/Ident",
           "description": "The port designation (\"2\")."
@@ -1277,7 +1299,7 @@
               "type": "null"
             }
           ],
-          "description": "The outer diameter of the tube a push-in port takes."
+          "description": "The outer diameter of the tube a push-in port takes, or a stem's own diameter."
         },
         "qn": {
           "anyOf": [
@@ -3221,6 +3243,36 @@
         {
           "const": "b",
           "description": "Class B.",
+          "type": "string"
+        }
+      ]
+    },
+    "PortConnection": {
+      "description": "What a port of a part is (doc 11 §2.8): what stands at it. An external thread and a stem go into another part's port\nthemselves, without a tube and without a fitting.",
+      "oneOf": [
+        {
+          "const": "internal_thread",
+          "description": "An internal thread: it takes a fitting or an external thread.",
+          "type": "string"
+        },
+        {
+          "const": "external_thread",
+          "description": "An external thread: it is screwed into a port.",
+          "type": "string"
+        },
+        {
+          "const": "push_in",
+          "description": "A push-in for a tube.",
+          "type": "string"
+        },
+        {
+          "const": "stem",
+          "description": "A stem: it is pushed into a push-in port.",
+          "type": "string"
+        },
+        {
+          "const": "barb",
+          "description": "A barb a tube is pushed over.",
           "type": "string"
         }
       ]

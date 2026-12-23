@@ -1,0 +1,307 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! An end that goes into another part's port (doc 11 §2.8), on the sample with parts of one's own: a column drawn with a
+//! flow control that screws into the cylinder, and a project whose part said nothing put right by its part, Turn it
+//! round and Screw it in.
+
+use std::collections::BTreeMap;
+
+use ew_api::commands::{DriveValve, SpeedParam};
+use ew_api::{AnyCommand, Session};
+use ew_derive::{Q, TubeRows};
+use ew_ids::{Id, Uuid};
+use ew_schema::{Connection, ConnectionKind, Device, Part};
+use serde_json::{Value, json};
+
+use crate::common;
+use crate::drive_cylinder::{drive, own_part, own_part_with};
+
+/// Two spare valves of the sample's valve terminal.
+const SPARE: &str = "-201K1-Q3";
+const SPARE_2: &str = "-201K1-Q4";
+
+fn run(s: &mut Session, name: &str, params: Value) -> Vec<String> {
+    let r = s
+        .execute(&AnyCommand {
+            name: name.into(),
+            params,
+        })
+        .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+    r.outcome.notices.iter().map(ew_api::Text::english).collect()
+}
+
+fn device(s: &Session, tag: &str) -> Id<Device> {
+    Id::from_uuid(s.resolve_reference(&format!("tag:{tag}")).expect(tag))
+}
+
+/// An own flow control OWN-FCV-7 with the ports `ports`.
+fn flow_control(s: &mut Session, n: u128, ports: Value) -> Id<Part> {
+    own_part_with(s, "EW-GEN-FCV-1", "OWN-FCV-7", n, |p| {
+        p["sections"]["fluid"]["ports"] = ports;
+    })
+}
+
+/// Its ports as its sheet says them: port 1 a push-in for 6 mm, port 2 an external thread.
+fn screws_in() -> Value {
+    json!([
+        {"designation": "1", "push_in_od": 6_000_000},
+        {"designation": "2", "connection": "external_thread", "thread": "G1/8"},
+    ])
+}
+
+/// The column of `valve` with `cylinder` and a flow control `flow` at each port, drawn; its toast.
+fn driven(s: &mut Session, valve: &str, cylinder: Id<Part>, flow: Id<Part>) -> String {
+    let cmd = DriveValve {
+        speed: SpeedParam::FlowControls,
+        speed_part: Some(flow),
+        ..drive(device(s, valve), Some(cylinder))
+    };
+    let any = s.drive_command(cmd).expect("composed");
+    let r = s.execute(&any).unwrap_or_else(|e| panic!("{e}"));
+    r.outcome.notices[0].english()
+}
+
+/// The lines at the devices made from part number `number`: each with whether it is a joint and its route.
+fn lines(q: &Q, number: &str) -> BTreeMap<Uuid, (bool, Connection)> {
+    let of = |f: &ew_derive::CpRef| {
+        let d = ew_derive::port_device(q, *f)?;
+        let part = q.devices().get(d)?.own_part()?.part.copy;
+        Some(q.parts().get(part)?.item.part_number.as_str() == number)
+    };
+    (q.connections().iter())
+        .filter(|(_, c)| {
+            ew_derive::port_to_port(q, c)
+                .is_some_and(|ends| ends.iter().any(|(cp, _)| of(cp) == Some(true)))
+        })
+        .map(|(id, c)| {
+            let joint = ew_derive::port_mounted(q, c).is_some();
+            (id.as_uuid(), (joint, (**c).clone()))
+        })
+        .collect()
+}
+
+/// The findings of `rule`: each message with its fix.
+fn findings(s: &Session, rule: &str) -> Vec<(String, Option<ew_checks::QuickFix>)> {
+    (s.check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online).findings.iter())
+        .filter(|f| f.rule == rule)
+        .map(|f| (f.message(), f.fix.clone()))
+        .collect()
+}
+
+/// Drive a cylinder… with a flow control whose port 2 goes in (rules 17 to 19): the port that goes in at the cylinder,
+/// two tubes and two joints, no tube part at a joint, the toast counting tubes; the lists and the checks ask nothing at
+/// the joints.
+#[test]
+fn a_column_with_a_flow_control_that_screws_in_has_two_tubes() {
+    let mut s = common::sample();
+    let cylinder = own_part(&mut s, "EW-GEN-CYL-1", "OWN-CYL-1", 0);
+    let flow = flow_control(&mut s, 1, screws_in());
+    let rows = |s: &Session| s.query().get::<TubeRows>(()).len();
+    let (before, missing) = (rows(&s), findings(&s, "EW-FL-007").len());
+    let said = driven(&mut s, SPARE, cylinder, flow);
+    assert!(
+        said.ends_with("with 2 flow controls screwed into its ports and 2 tubes."),
+        "{said}"
+    );
+    assert_eq!(rows(&s) - before, 2);
+    let q = s.query();
+    let drawn = lines(&q, "OWN-FCV-7");
+    assert_eq!(drawn.len(), 4);
+    for (joint, c) in drawn.values() {
+        let ConnectionKind::Fluid(line) = &c.kind else {
+            panic!("a fluid line");
+        };
+        assert_eq!(*joint, line.tube.is_empty(), "a joint alone has no tube: {c:?}");
+        let ends = ew_derive::port_to_port(&q, c).expect("port to port");
+        let own = |(cp, _): &&(ew_derive::CpRef, _)| {
+            (q.functions().get(cp.function))
+                .and_then(|f| q.fndefs().get(f.def))
+                .is_some_and(|d| d.item.category.0.as_str() == "FlowControl")
+        };
+        let (cp, _) = ends.iter().find(own).expect("the flow control's end");
+        assert_eq!(ew_derive::port_name(&q, *cp), if *joint { "2" } else { "1" });
+    }
+    drop(q);
+    assert_eq!(findings(&s, "EW-FL-031"), []);
+    assert_eq!(findings(&s, "EW-FL-032"), []);
+    assert_eq!(findings(&s, "EW-FL-007").len(), missing);
+}
+
+/// A project of last month (rules 14, 15, 22 and 23): its part says nothing, so the program drew port 1 at the cylinder
+/// and counts four tubes, and asks once. The part says External thread: port 2 of each is now said to stand at the
+/// valve, and Turn it round puts each right without moving a line; a tube with a part of its own stays a tube until
+/// Screw it in. Undo gives each step back.
+#[test]
+fn a_part_that_says_it_at_last_puts_every_use_right() {
+    let mut s = common::sample();
+    let cylinder = own_part(&mut s, "EW-GEN-CYL-1", "OWN-CYL-1", 0);
+    let flow = flow_control(
+        &mut s,
+        1,
+        json!([{"designation": "1", "push_in_od": 6_000_000}, {"designation": "2", "thread": "G1/8"}]),
+    );
+    let joints = |s: &Session| lines(&s.query(), "OWN-FCV-7").values().filter(|l| l.0).count();
+    let said = driven(&mut s, SPARE, cylinder, flow);
+    assert!(said.ends_with("with 2 flow controls and 4 tubes."), "{said}");
+    driven(&mut s, SPARE_2, cylinder, flow);
+    assert_eq!(joints(&s), 0);
+    assert_eq!(lines(&s.query(), "OWN-FCV-7").len(), 8);
+    let asked = findings(&s, "EW-FL-032");
+    assert!(
+        asked.len() == 1 && asked[0].0.starts_with("OWN-FCV-7 (-"),
+        "once for the part: {asked:?}"
+    );
+    assert_eq!(findings(&s, "EW-FL-031"), []);
+
+    // The part's word, in one step for all its uses.
+    let mut item = {
+        let q = s.query();
+        let copy = q.devices().iter().find_map(|(_, d)| {
+            let c = d.own_part()?.part.copy;
+            (q.parts().get(c)?.item.part_number.as_str() == "OWN-FCV-7").then_some(c)
+        });
+        let copy = copy.expect("a flow control");
+        let item = serde_json::to_value(&q.parts().get(copy).expect("held").item).expect("JSON");
+        (copy, item)
+    };
+    item.1["sections"]["fluid"]["ports"] = screws_in();
+    let fork = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0fc7).to_string();
+    common::run_cmd(
+        &mut s,
+        "part.edit_copy",
+        json!({"copy": item.0.to_string(), "part": item.1, "fork": fork}),
+    );
+    assert_eq!(findings(&s, "EW-FL-032"), []);
+    // Port 2 of each is at the valve, on a tube with the part its push-in port asks: each is named with Turn it round,
+    // which moves no line and leaves each tube its part.
+    let asked = findings(&s, "EW-FL-031");
+    assert_eq!(asked.len(), 4, "{asked:?}");
+    let all = |s: &Session| -> BTreeMap<Uuid, Connection> {
+        (lines(&s.query(), "OWN-FCV-7").into_iter())
+            .map(|(id, (_, c))| (id, c))
+            .collect()
+    };
+    let before = all(&s);
+    for (words, fix) in &asked {
+        assert!(
+            words.contains(", away from the cylinder: Turn it round to screw it into port "),
+            "{words}"
+        );
+        let fix = fix.clone().expect("a fix");
+        assert_eq!(fix.command, "rep.turn_round");
+        run(&mut s, &fix.command, fix.params);
+    }
+    let after = all(&s);
+    assert!(before.keys().eq(after.keys()));
+    for (id, was) in &before {
+        let is = &after[id];
+        assert_eq!((&was.route, &was.kind), (&is.route, &is.kind), "no line moves");
+        assert_ne!((&was.a, &was.b), (&is.a, &is.b), "each goes over to the other port");
+    }
+    // The stretch at the cylinder took the tube part of its line too: a tube of its own until Screw it in.
+    let asked = findings(&s, "EW-FL-031");
+    assert_eq!((asked.len(), joints(&s)), (4, 0), "{asked:?}");
+    for (words, fix) in &asked {
+        assert!(words.ends_with(" is drawn at it: Screw it in, or give that end a fitting."), "{words}");
+        let fix = fix.clone().expect("a fix");
+        assert_eq!(fix.command, "fluid.tube.screw_in");
+        run(&mut s, &fix.command, fix.params);
+    }
+    assert_eq!(joints(&s), 4);
+    assert_eq!(findings(&s, "EW-FL-031"), []);
+    for _ in 0..4 {
+        s.undo(&ew_api::Origin::Gui).unwrap();
+    }
+    assert_eq!(all(&s), after);
+    for _ in 0..4 {
+        s.undo(&ew_api::Origin::Gui).unwrap();
+    }
+    assert_eq!(all(&s), before);
+}
+
+/// A device of part `part` placed on page 201 of the sample as the symbol `key`, on the grid at `at` steps: its function.
+fn placed(s: &mut Session, part: Id<Part>, (letter, key): (&str, &str), at: [i64; 2]) -> Uuid {
+    let page = s.page_tables("201").expect("page 201").page;
+    let embed = s.starter_embed_part(part.as_uuid(), key).expect("closure");
+    let copies = embed.map_or_else(Vec::new, |e| e.copies);
+    let symbol = s.starter_symbol_copy(key).expect("its symbol");
+    let r = common::run_cmd(
+        s,
+        "device.place",
+        json!({"page": page.to_string(), "symbol": symbol.to_string(),
+            "pos": [at[0] * 7_937_500, at[1] * 7_937_500],
+            "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": letter}}, "copies": copies}),
+    );
+    let made = r.created.iter().find(|(kind, _)| *kind == ew_schema::Kind::Function);
+    made.expect("its function").1.as_uuid()
+}
+
+/// A gauge of one's own with an external thread, drawn at a port with the Tube tool and its tube part chosen, stands in
+/// that port: the notice says so and no tube part is stored. Turn it round is refused for it in words, since it has one
+/// port; a flow control turned takes what closes its port along, so that it stays where it is on the page.
+#[test]
+fn a_gauge_of_ones_own_is_screwed_in_as_it_is_drawn() {
+    let mut s = common::sample();
+    let gauge = own_part_with(&mut s, "EW-GEN-GAU-1", "OWN-GAU-1", 0, |p| {
+        p["sections"]["fluid"]["ports"] =
+            json!([{"designation": "1", "connection": "external_thread", "thread": "G1/8"}]);
+    });
+    let gauge = placed(&mut s, gauge, ("P", "ew.iso.pressure-gauge@qet10"), [4, 4]);
+    let valve = device(&s, SPARE);
+    let valve = {
+        let q = s.query();
+        let f = (q.idx().functions_of_device(valve))
+            .find(|f| q.get::<ew_derive::FunctionCps>(*f).iter().any(|c| c.designation == "4"));
+        f.expect("its valve function").as_uuid()
+    };
+    run(&mut s, "fluid.port.close", json!({"function": valve.to_string(), "idx": 1}));
+    let tube = {
+        let q = s.query();
+        let t = (q.parts().iter()).find(|(_, p)| p.item.kind == ew_schema::PartKind::Tube);
+        t.expect("a tube part").0.to_string()
+    };
+    let before = s.query().get::<TubeRows>(()).len();
+    let said = run(
+        &mut s,
+        "connection.draw",
+        json!({"a": {"cp": {"function": gauge.to_string(), "idx": 0}},
+            "b": {"cp": {"function": valve.to_string(), "idx": 1}},
+            "kind": {"fluid": {"tube": {"part": {"copy": tube}}}}}),
+    );
+    assert!(
+        said.iter().any(|t| t.ends_with(" is screwed into port 2 of -201K1-Q3: no tube.")),
+        "{said:?}"
+    );
+    assert_eq!(s.query().get::<TubeRows>(()).len(), before);
+    let rep_of = |s: &Session, f: Uuid| {
+        let q = s.query();
+        let r = (q.reps().iter()).find(|(_, r)| r.functions.contains(&Id::from_uuid(f)));
+        r.expect("drawn").0
+    };
+    let turn = |s: &mut Session, f: Uuid| {
+        let rep = rep_of(s, f).to_string();
+        s.execute(&AnyCommand { name: "rep.turn_round".into(), params: json!({"rep": rep}) })
+    };
+    let why = turn(&mut s, gauge).expect_err("one port").to_string();
+    assert!(why.contains("only a device with two ports turns round"), "{why}");
+
+    let flow = flow_control(&mut s, 1, screws_in());
+    let flow = placed(&mut s, flow, ("R", "ew.iso.flow-control-one-way@qet10"), [8, 4]);
+    let name = |s: &Session, idx: u16| {
+        let cps = s.query().get::<ew_derive::FunctionCps>(Id::from_uuid(flow));
+        cps.iter().find(|c| c.idx == idx).map(|c| c.designation.clone())
+    };
+    assert_eq!(name(&s, 0).as_deref(), Some("1"));
+    run(
+        &mut s,
+        "fluid.port.close",
+        json!({"function": flow.to_string(), "idx": 0, "closure": {"kind": "plug"}}),
+    );
+    let closed = |s: &Session| [0, 1].map(|i| s.closed_port(flow, i).is_some());
+    assert_eq!(closed(&s), [true, false]);
+    turn(&mut s, flow).expect("turned");
+    assert_eq!(closed(&s), [false, true]);
+    turn(&mut s, flow).expect("turned back");
+    assert_eq!(closed(&s), [true, false]);
+}

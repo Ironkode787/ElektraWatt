@@ -100,6 +100,7 @@ mod part_text;
 mod pattern;
 mod piece_symbol;
 mod plc;
+mod port_ends;
 mod potentials;
 mod profile;
 mod q;
@@ -156,8 +157,8 @@ pub use consumables::{
     Consumables, EndForm, EndUse, MarkerUse, WireUse, consumable_rows, wires_without_part,
 };
 pub use cp_point::{
-    cp_cell, cp_end, cp_point, cp_rep, rep_cp_end, rep_drawn_cps, rep_point, segment_point, strip_segment_of,
-    strip_terminal_end, terminal_drawn_function,
+    RepDrawnCp, cp_cell, cp_end, cp_point, cp_rep, rep_cp_end, rep_drawn_cps, rep_point, segment_point,
+    strip_segment_of, strip_terminal_end, terminal_drawn_function,
 };
 pub use cps::{
     ClampData, Cp, FunctionCps, actuator_working_ports, base_cp_designation, ports_of_role, terminal_levels,
@@ -208,9 +209,9 @@ pub use flow_distance::{CpFlowDistanceOf, CpFlowDistances};
 pub use fluid::{
     FluidNets, FluidTube, FluidTubes, Galleries, PartPositions, PositionCount, SetOnTube, ValvePort,
     ValveSlot, ValveSlots, divides_over, fluid_reach, gallery_tap, in_module_row, is_fitting, is_fluid,
-    is_valve_terminal, mounts_in_port, open_working_ports, parent_chain, position_count,
-    position_range_refusal, reached_device, scale_to_count, set_on_tube, tracked_process_tag, tracked_target,
-    tube_of, typed_sum, valve_count, valve_functions, valve_positions,
+    is_valve_terminal, open_working_ports, parent_chain, position_count, position_range_refusal,
+    reached_device, scale_to_count, set_on_tube, tracked_process_tag, tracked_target, tube_of, typed_sum,
+    valve_count, valve_functions, valve_positions,
 };
 pub use fluid_fittings::{
     FittingFrom, ListedEnd, NotProposed, OpenEnd, fits, fitting_order, port_data, tube_end_line, tube_ends,
@@ -221,8 +222,7 @@ pub use fluid_media::{
 };
 pub use fluid_printed::{
     ClosedPort, FieldText, PortSize, all_closed_ports, closed_ports, cylinder_sizes, fluid_value,
-    gallery_joined, is_plug_def, is_plug_part, module_lines, mounted_fitting, mounted_fittings, plug_size,
-    port_size, text_with_value,
+    gallery_joined, is_plug_def, is_plug_part, module_lines, plug_size, port_size, text_with_value,
 };
 pub use fluid_rows::{
     MediumRows, TubeEnd, TubeLength, TubePlace, TubeRow, TubeRows, ValveTerminalRows, VtSlot, counter_tag,
@@ -261,6 +261,11 @@ pub use plc::{
     pinned_profile, port_windows, position_outputs, process_tag_parts, process_tag_scheme, profile_of,
     profiles_at_hand, solenoid_channel, solenoid_coil, start_address_example, start_example, station_of,
     station_tree, stations, stored, symbol_template_error, unreadable_profile, valve_solenoids,
+};
+pub use port_ends::{
+    Joint, JointMisfit, NoTurn, PortEnd, both_go_in, could_be_joint, joint_misfit, joint_words, joints,
+    line_port, mounted_port, own_tube, part_closes, part_port_end, port_device, port_end, port_mounted,
+    port_name, port_size_member, port_to_port, turnable,
 };
 pub use potentials::{
     Attr, AttrSource, BondLink, Component, NameSource, Partition, Potential, PotentialId, PotentialPartition,

@@ -14,6 +14,9 @@ use crate::app::Event;
 use crate::components::Tip as _;
 use crate::theme;
 
+/// The table Ports, whose cells depend on what each port is (doc 11 §2.8 rule 25).
+const PORTS: &str = "sections.fluid.ports";
+
 /// The widths of a compact table's cells (Comes with): its part numbers, choices and counts at this share of a sheet
 /// table's, so its columns, its Choose… and New part… and its remove button fit the middle column.
 pub(super) const COMPACT_CELLS: f32 = 0.65;
@@ -75,8 +78,9 @@ pub(super) fn table_cell_scaled(
                     strings::field_choice_text("part", field, w)
                 }
             };
-            let selected = match (mixed, drawn.filter(|d| face && text.is_empty() && !d.is_empty())) {
+            let selected = match (mixed, drawn.filter(|d| text.is_empty() && !d.is_empty())) {
                 (Some(m), _) => RichText::new(m).italics().color(t.text_disabled.color32()),
+                (None, Some(d)) if !face => RichText::new(words(d)).color(t.text_disabled.color32()),
                 (None, Some(d)) => RichText::new(strings::format(key!("part-face-drawn"), &[&words(d)]))
                     .color(t.text_secondary.color32()),
                 (None, None) => RichText::new(words(text)),
@@ -256,6 +260,7 @@ pub(super) fn declared_table(
             Some(_) => scale,
             None => text_width / (t.size_control * TEXT_CONTROLS),
         };
+        let ports = table.path == PORTS;
         egui::Grid::new(("part-table", table.path))
             .num_columns(table.columns.len() + 3)
             .spacing(spacing)
@@ -265,7 +270,10 @@ pub(super) fn declared_table(
                     ui.label(small_secondary(header(k)));
                 }
                 for ((c, _), _) in table.columns.iter().zip(&shown).filter(|(_, s)| **s) {
-                    ui.label(small_secondary(header(c)));
+                    let head = ui.label(small_secondary(header(c)));
+                    if ports && *c == "connection" {
+                        head.tip(strings::text(key!("part-help-connection")));
+                    }
                 }
                 ui.end_row();
                 for (i, cells) in table.rows.iter().enumerate() {
@@ -295,9 +303,14 @@ pub(super) fn declared_table(
                                     events,
                                 );
                             });
-                        } else if editable {
+                        } else if editable && (!ports || open.sheet.port_cell_applies(i, member)) {
+                            // What a port is, while its part does not say it, reads greyed from its sizes.
+                            let read = (ports && *member == "connection")
+                                .then(|| open.sheet.port_read_as(i))
+                                .flatten();
+                            let read = read.as_deref();
                             let r =
-                                table_cell_scaled(ui, &field, &name, ty, (text, None), (scale_of(ty), None), events);
+                                table_cell_scaled(ui, &field, &name, ty, (text, read), (scale_of(ty), None), events);
                             if c == 0 {
                                 super::focus_added_row(&r, table.path, i);
                             }
@@ -307,9 +320,16 @@ pub(super) fn declared_table(
                                 ew_viewmodel::ew_api::output::FieldType::Enum { .. } if !text.is_empty() => {
                                     strings::field_choice_text("part", &field, text)
                                 }
+                                // A size that does not apply to what the port is: a dash, or what it holds.
+                                _ if ports && editable && text.is_empty() => "\u{2014}".to_owned(),
                                 _ => text.clone(),
                             };
-                            ui.label(RichText::new(words).color(t.text_secondary.color32()));
+                            let colour = if editable {
+                                t.text_disabled
+                            } else {
+                                t.text_secondary
+                            };
+                            ui.label(RichText::new(words).color(colour.color32()));
                         }
                     }
                     // A part it comes with made in passing (doc 07 §5.5), as a cabinet's plate is: Save returns to
@@ -335,6 +355,11 @@ pub(super) fn declared_table(
                     ui.end_row();
                 }
             });
+    }
+    if table.path == PORTS {
+        for line in open.sheet.ports_that_go_in() {
+            ui.add(egui::Label::new(small_secondary(strings::render(&line))).wrap());
+        }
     }
     crate::parts_sheet::message_line(ui, open.table_says(table.path).as_ref());
     if editable

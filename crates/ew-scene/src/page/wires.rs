@@ -13,7 +13,8 @@ impl Builder<'_> {
         let page = page_rect(view);
         let stroke = wire_stroke(view.grid);
         // The drawn polylines in connection-ID order (the hop rule of `crate::hops` reads them all first), each with
-        // its stroke: a fluid pilot or drain line is dashed 4:2 in the page's wire pen. An unrouted
+        // its stroke: a joint is one thick line, whatever kind of line it was drawn as, and a fluid pilot or drain
+        // line is dashed 4:2 in the page's wire pen. An unrouted
         // connection is the dashed right-angled line between its ends in the thinnest pen, and no wire: it
         // takes and makes no hop.
         let mut drawn: Vec<(Id<Connection>, Vec<Pt2>)> = Vec::new();
@@ -37,8 +38,10 @@ impl Builder<'_> {
                 continue;
             }
             drawn.push((c.id, pts));
-            flexible.push(matches!(&c.kind, ConnectionKind::Fluid(f) if f.line_kind == LineKind::Flexible));
+            let hose = matches!(&c.kind, ConnectionKind::Fluid(f) if f.line_kind == LineKind::Flexible);
+            flexible.push(hose && !cv.joint);
             strokes.push(match &c.kind {
+                _ if cv.joint => Stroke::solid(JOINT_WIDTH),
                 ConnectionKind::Fluid(f) if matches!(f.line_kind, LineKind::Pilot | LineKind::Drain) => {
                     stroke.clone().dashed(DashPattern::Dash42)
                 }

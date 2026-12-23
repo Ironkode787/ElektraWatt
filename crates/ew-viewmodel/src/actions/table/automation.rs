@@ -811,6 +811,32 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ),
     ),
+    // An end that goes into another part's port (doc 11 §2.8 rules 13 and 15): Screw it in on a tube and Turn it round on
+    // a device with two ports, in their menus and, the first, in the head of a tube's Properties.
+    in_canvas(with_icon(
+        "plug-connected",
+        act(
+            "fluid.screw_in",
+            Command,
+            Menu::Fluid,
+            &[],
+            screw_in_selected,
+            None,
+            |s, _| s.lens_mut::<fluid::State>().act_fluid_screw_in(),
+        ),
+    )),
+    in_canvas(with_icon(
+        "rotate-clockwise",
+        act(
+            "fluid.turn_round",
+            Command,
+            Menu::Fluid,
+            &[],
+            turn_round_selected,
+            None,
+            |s, _| s.lens_mut::<fluid::State>().act_fluid_turn_round(),
+        ),
+    )),
     // Go to a thing by its drawing: a valve's solenoid and the coil's valve, the symbol selected and named.
     with_params(
         "record:text, words?:text",

@@ -212,6 +212,8 @@ toast-placed-connected = { $p0 ->
        *[other] { $p1 } en { $p2 } verbonden: { $p3 } met { $p4 } en nog { $p5 }
     }.
 toast-place-without-wires = Alt+klik of { $p0 } plaatst zonder te verbinden.
+toast-screwed-in = { $p0 } slangen ingeschroefd: elk apparaat staat in zijn poort, zonder slang.
+toast-turned-round = { $p0 } omgedraaid: zijn poorten zijn verwisseld en geen leiding is verplaatst.
 toast-placed = { $p0 } geplaatst op { $p1 }.
 toast-placed-no-cell = { $p0 } geplaatst.
 toast-one-symbol = { $p0 } is als één symbool getekend.

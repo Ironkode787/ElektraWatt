@@ -200,12 +200,12 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-VLV-53", "0.1.3"),
     ("EW-GEN-VTP-1", "0.1.4"),
     ("EW-GEN-VTS-1", "0.1.2"),
-    ("EW-GEN-CHK-1", "0.1.2"),
-    ("EW-GEN-FCV-1", "0.1.2"),
-    ("EW-GEN-THR-1", "0.1.2"),
-    ("EW-GEN-SHV-1", "0.1.2"),
-    ("EW-GEN-DPV-1", "0.1.2"),
-    ("EW-GEN-QEV-1", "0.1.2"),
+    ("EW-GEN-CHK-1", "0.1.3"),
+    ("EW-GEN-FCV-1", "0.1.3"),
+    ("EW-GEN-THR-1", "0.1.3"),
+    ("EW-GEN-SHV-1", "0.1.3"),
+    ("EW-GEN-DPV-1", "0.1.3"),
+    ("EW-GEN-QEV-1", "0.1.3"),
     ("EW-GEN-FIL-1", "0.1.2"),
     ("EW-GEN-FIL-2", "0.1.2"),
     ("EW-GEN-FIL-3", "0.1.2"),
@@ -398,6 +398,13 @@ fn fluid_data(number: &str) -> Option<Value> {
         json!(list)
     };
     let threads = |designations: &[&str], thread: &str| ports(designations, Some(thread), "", &[]);
+    let internal = |designations: &[&str], thread: &str| {
+        let mut list = threads(designations, thread);
+        for p in list.as_array_mut().unwrap() {
+            p["connection"] = json!("internal_thread");
+        }
+        list
+    };
     let cylinder = |sizes: Option<(&str, &str, &str)>, acting: &str| {
         let mut c = json!({"acting": acting});
         if let Some((piston, rod, stroke)) = sizes {
@@ -463,11 +470,16 @@ fn fluid_data(number: &str) -> Option<Value> {
         "EW-GEN-VTM-2" => json!({"ports": terminal(24)}),
         "EW-GEN-VTP-1" => json!({"ports": terminal(8)}),
         "EW-GEN-VTS-1" => json!({"ports": threads(&["1", "3", "5"], "G1/4")}),
-        // The flow and logic valves: their threads only.
+        // The flow and logic valves: internal threads, so that they stand in the line (doc 11 §2.8).
         "EW-GEN-CHK-1" | "EW-GEN-FCV-1" | "EW-GEN-THR-1" | "EW-GEN-SHV-1" | "EW-GEN-DPV-1" => {
-            json!({"ports": threads(&["1", "2"], "G1/8")})
+            json!({"ports": internal(&["1", "2"], "G1/8")})
         }
-        "EW-GEN-QEV-1" => json!({"ports": threads(&VALVE_32, "G1/8")}),
+        "EW-GEN-QEV-1" => json!({"ports": internal(&VALVE_32, "G1/8")}),
+        // The flow control that screws into the cylinder, the tube in its other port.
+        "EW-GEN-FCV-2" => json!({"ports": [
+            {"designation": "1", "connection": "push_in", "push_in_od": mm("6")},
+            {"designation": "2", "connection": "external_thread", "thread": "G1/8"},
+        ]}),
         // The air preparation: G1/4, the nominal flow at the outlet 2.
         "EW-GEN-FIL-1" | "EW-GEN-FIL-2" | "EW-GEN-FIL-3" | "EW-GEN-REG-1" | "EW-GEN-REG-2"
         | "EW-GEN-LUB-1" | "EW-GEN-FRL-1" | "EW-GEN-FRL-2" | "EW-GEN-SOV-1" | "EW-GEN-SSV-1" => {

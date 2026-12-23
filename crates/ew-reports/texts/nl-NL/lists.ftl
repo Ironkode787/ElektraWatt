@@ -724,6 +724,7 @@ tube-note-plug-no-part = Dicht met een blindstop, geen artikel: { $p0 }.
 tube-note-silencer = Dicht met geluiddemper { $p0 }: { $p1 }.
 tube-note-silencer-no-part = Dicht met een geluiddemper, geen artikel: { $p0 }.
 tube-note-mounted = In de poort geschroefd, geen slang: { $p0 }.
+tube-note-pushed = In de poort gestoken, geen slang: { $p0 }.
 tube-note-mounted-one = { $p0 } in { $p1 }
 air-all-supplies = Alle voedingen
 air-no-medium = Geen medium

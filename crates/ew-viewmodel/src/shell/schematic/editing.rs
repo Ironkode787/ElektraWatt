@@ -422,7 +422,7 @@ impl Area<State> {
         // Another symbol's pin is named as the page prints it now, by the wire the placement drew to `to`
         // ("-102K1:1"): the ghost knew the symbol's own designation only, which the device's pin map renames (a main
         // contact of a contactor read "13", its auxiliary contact's).
-        let printed = |to: &str| {
+        let drawn = |to: &str| {
             let cp = |e: &ew_api::output::TableEnd| match e {
                 ew_api::output::TableEnd::Cp { function, idx } => {
                     now.cps.iter().find(|c| c.function == *function && c.idx == *idx)
@@ -436,22 +436,31 @@ impl Area<State> {
                     let (a, b) = (cp(&c.a)?, cp(&c.b)?);
                     let (own, other) = if a.rep == rep.id { (a, b) } else { (b, a) };
                     (own.rep == rep.id && crate::describe::pin_in_sentence(&other.label) == to)
-                        .then(|| crate::describe::pin_in_sentence(&own.label))
+                        .then(|| (c, crate::describe::pin_in_sentence(&own.label)))
                 })
         };
+        // What it stands in the port of, or takes into its own port, without a tube is said apart: a sentence that
+        // counts tubes counts tubes (doc 11 §2.8 rule 11).
+        let mut joints: Vec<String> = Vec::new();
         let wires = wires.map(|(tubes, list)| {
             let own = |o: String, to: &str| match (&strip, o.rsplit_once(':')) {
                 (Some(strip), Some((_, number))) => {
                     crate::describe::terminal_in_sentence(&format!("{strip}:{number}"))
                 }
-                _ => printed(to).unwrap_or(o),
+                _ => drawn(to).map_or(o, |(_, own)| own),
             };
-            (
-                tubes,
-                list.into_iter()
-                    .map(|(o, to)| (own(o, &to), to))
-                    .collect::<Vec<_>>(),
-            )
+            let joint = |to: &str| {
+                let (line, _) = drawn(to).filter(|(c, _)| c.screwed_in.is_some())?;
+                self.project_session()?.joint_said(line.id)
+            };
+            let list = list.into_iter().filter(|(_, to)| match joint(to) {
+                Some(said) => {
+                    joints.push(strings::render(&said));
+                    false
+                }
+                None => true,
+            });
+            (tubes, list.map(|(o, to)| (own(o, &to), to)).collect::<Vec<_>>())
         });
         // A sentence names a terminal "-X1011 terminal 3", never "-X1011:3".
         let tag = if rep.terminal {
@@ -475,7 +484,7 @@ impl Area<State> {
         // first; then the way to place without them, its key from the keymap as the interruption point's
         // toast takes it.
         let wires = wires.filter(|(_, list)| !list.is_empty());
-        let without = wires.is_some().then(|| {
+        let without = (wires.is_some() || !joints.is_empty()).then(|| {
             strings::format(
                 key!("toast-place-without-wires"),
                 &[&crate::command_bar::key_name(self, "canvas.activate_alt")],
@@ -501,7 +510,7 @@ impl Area<State> {
                     &[placed, &count, own, to, &more],
                 )
             }
-            None if in_wire => {
+            None if in_wire && joints.is_empty() => {
                 strings::format(key!("toast-placed-in-wire"), &[strings::without_stop(&placed)])
             }
             None => placed,
@@ -516,6 +525,7 @@ impl Area<State> {
         };
         // A valve dropped into a valve terminal's box says where it sits now.
         let mut sentences: Vec<String> = std::iter::once(text)
+            .chain(joints)
             .chain(rep.device.filter(|_| into).and_then(|d| self.seat_words(d)))
             .collect();
         if let Some(b) = rep.black_box.as_ref().filter(|b| !b.cells.is_empty()) {

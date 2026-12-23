@@ -279,7 +279,7 @@ fn a_part_for_a_device_starts_from_its_function() {
     assert!(s.new_part_for_function(main("-101F1")).is_none());
 }
 
-/// §5.14.1: the table Ports' columns follow the kind: a cylinder's are its port, its push-in size and its thread; a
+/// §5.14.1: the table Ports' columns follow the kind: a cylinder's are its port, what it is, its push-in size and its thread; a
 /// valve's add the standard nominal flow rate; a valve terminal's the position, and no flow. Rule 6: the sheet's
 /// picture and What it is draw a pneumatic piece by its fluid symbol.
 #[test]
@@ -296,11 +296,17 @@ fn the_ports_columns_follow_the_kind_and_a_cylinder_is_pictured() {
             .filter(|m| d.shows_column(PORTS, m))
             .collect()
     };
-    assert_eq!(columns("cylinder"), ["designation", "push_in_od", "thread"]);
-    assert_eq!(columns("valve"), ["designation", "push_in_od", "qn", "thread"]);
+    assert_eq!(
+        columns("cylinder"),
+        ["designation", "connection", "push_in_od", "thread"]
+    );
+    assert_eq!(
+        columns("valve"),
+        ["designation", "connection", "push_in_od", "qn", "thread"]
+    );
     assert_eq!(
         columns("valve_terminal"),
-        ["designation", "position", "push_in_od", "thread"]
+        ["designation", "position", "connection", "push_in_od", "thread"]
     );
     let cylinder = s
         .start_sheet(ew_api::parts::start_named("cylinder").expect("cylinder"))
@@ -310,6 +316,71 @@ fn the_ports_columns_follow_the_kind_and_a_cylinder_is_pictured() {
     let shape = ew_api::output::pneumatic_piece_shape;
     assert!(shape("ew.fn.valve-5-2-sol-spring").is_some() && shape("ew.fn.cylinder-double-acting").is_some());
     assert!(shape("ew.fn.coil").is_none());
+}
+
+/// Doc 11 §2.8 rules 25 to 27, on a flow control of one's own typed port by port: Connection reads what the sizes say
+/// until it is chosen; a size another word reads does not apply and keeps what it holds; the line under the table names
+/// the port that goes in; a word without its size is what the part lacks; the barb's size has its column once a port is
+/// one; and the part written holds what was typed alone.
+#[test]
+fn a_flow_control_of_ones_own_says_port_by_port_what_it_is() {
+    const PORTS: &str = "sections.fluid.ports";
+    let s = crate::common::new_project(15);
+    let mut d = s
+        .start_sheet(ew_api::parts::start_named("flow").expect("flow"))
+        .expect("its sheet");
+    let set = |d: &mut ew_api::PartSheet, field: &str, value: &str| {
+        s.set_draft_field(d, field, value)
+            .unwrap_or_else(|e| panic!("{field}: {e:?}"));
+        s.reread(d);
+    };
+    set(&mut d, "part_number", "OWN-FCV-7");
+    set(&mut d, "pieces[0].what", "ew.fn.flow-control-one-way");
+    let cell = |row: usize, member: &str| format!("{PORTS}[{row}].{member}");
+    assert_eq!(d.port_read_as(0), None, "nothing tells it");
+    set(&mut d, &cell(0, "push_in_od"), "6");
+    set(&mut d, &cell(1, "thread"), "G1/8");
+    assert_eq!(d.port_read_as(0).as_deref(), Some("push_in"));
+    assert_eq!(d.port_read_as(1).as_deref(), Some("internal_thread"));
+    assert!(d.port_cell_applies(0, "thread"), "a row that says nothing takes any size");
+    assert_eq!(d.ports_that_go_in(), []);
+
+    set(&mut d, &cell(1, "connection"), "external_thread");
+    assert_eq!(d.port_read_as(1), None);
+    assert!(d.port_cell_applies(1, "thread") && !d.port_cell_applies(1, "push_in_od"));
+    let lines: Vec<String> = d.ports_that_go_in().iter().map(ew_api::Text::english).collect();
+    assert_eq!(
+        lines,
+        ["Port 2 screws into another part's port itself: no tube and no fitting is listed for it."]
+    );
+    let part = s.sheet_part(&d);
+    let ports = &part.sections.fluid.as_ref().expect("its ports").ports;
+    assert_eq!(ports[0].connection, None, "the greyed reading is not written");
+    assert_eq!(ports[1].connection, Some(ew_schema::PortConnection::ExternalThread));
+
+    let lacks = |d: &ew_api::PartSheet| -> Vec<String> {
+        ew_derive::part_fields::lacks(&s.sheet_part(d), &ew_derive::part_fields::Pieces::default())
+            .iter()
+            .filter(|l| l.port.is_some())
+            .map(|l| l.text().english())
+            .collect()
+    };
+    assert_eq!(lacks(&d), Vec::<String>::new());
+    set(&mut d, &cell(1, "thread"), "");
+    assert_eq!(lacks(&d), ["Port 2 has an external thread and no Port thread."]);
+    assert!(!d.shows_column(PORTS, "barb_id"));
+    set(&mut d, &cell(0, "connection"), "barb");
+    assert!(d.shows_column(PORTS, "barb_id") && !d.port_cell_applies(0, "push_in_od"));
+    let ports = d.table(PORTS).expect("Ports");
+    let push_in = ports.columns.iter().position(|(m, _)| *m == "push_in_od");
+    assert_eq!(ports.rows[0][push_in.expect("the column")], "6", "kept, though it is not read");
+    assert_eq!(
+        lacks(&d),
+        [
+            "Port 1 is a barb for a tube and has no size under Barb for a tube of (inside).",
+            "Port 2 has an external thread and no Port thread.",
+        ]
+    );
 }
 
 /// Rule 5: while Mode of operation is empty a cylinder shows, greyed, what its piece draws: ports A and B double-acting,

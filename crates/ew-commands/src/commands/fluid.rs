@@ -536,8 +536,20 @@ impl Command for ClosePort {
             }
             None => None,
         };
-        tx.update::<Function>(f, |func| {
-            let mut overrides: Vec<CpOverride> = func.cp_overrides.iter().cloned().collect();
+        set_closures(tx, f, vec![(idx, closure)])?;
+        Ok(Outcome::primary((Kind::Function, f.cast())))
+    }
+}
+
+/// Sets what closes ports of function `f`, `None`: nothing; an override left without a member goes.
+pub(super) fn set_closures(
+    tx: &mut TxBuilder<'_>,
+    f: Id<Function>,
+    closures: Vec<(u16, Option<PortClosure>)>,
+) -> Result<(), CmdError> {
+    tx.update::<Function>(f, |func| {
+        let mut overrides: Vec<CpOverride> = func.cp_overrides.iter().cloned().collect();
+        for (idx, closure) in closures {
             match overrides.iter_mut().find(|o| o.idx == idx) {
                 Some(o) => o.closure = closure,
                 None if closure.is_some() => overrides.push(CpOverride {
@@ -551,22 +563,21 @@ impl Command for ClosePort {
                 }),
                 None => {}
             }
-            overrides.retain(|o| {
-                o.designation.is_some()
-                    || o.alias.is_some()
-                    || o.description.is_some()
-                    || o.unused
-                    || o.closure.is_some()
-                    || !o.extra.is_empty()
-            });
-            func.cp_overrides = ew_schema::KeyedList::from_vec(overrides).expect("one override per CP");
-        })?;
-        Ok(Outcome::primary((Kind::Function, f.cast())))
-    }
+        }
+        overrides.retain(|o| {
+            o.designation.is_some()
+                || o.alias.is_some()
+                || o.description.is_some()
+                || o.unused
+                || o.closure.is_some()
+                || !o.extra.is_empty()
+        });
+        func.cp_overrides = ew_schema::KeyedList::from_vec(overrides).expect("one override per CP");
+    })
 }
 
 /// A fluid line in words: "-201U3-Q1:2 → -203Q1:A" by its ends.
-fn line_words(tx: &TxBuilder<'_>, c: &Connection) -> Text {
+pub(super) fn line_words(tx: &TxBuilder<'_>, c: &Connection) -> Text {
     let end = |e: &Endpoint| -> TextArg {
         match e {
             Endpoint::Cp(f, idx) => crate::words::cp(tx, *f, *idx).into(),
@@ -874,7 +885,10 @@ pub enum TubeField {
 }
 
 /// The fluid lines of a selection, each checked; refused in words for a connection that is no fluid line.
-fn fluid_lines(tx: &TxBuilder<'_>, lines: &[Id<Connection>]) -> Result<Vec<Id<Connection>>, CmdError> {
+pub(super) fn fluid_lines(
+    tx: &TxBuilder<'_>,
+    lines: &[Id<Connection>],
+) -> Result<Vec<Id<Connection>>, CmdError> {
     let mut out = Vec::new();
     for l in lines {
         let c = tx.require::<Connection>(*l)?;

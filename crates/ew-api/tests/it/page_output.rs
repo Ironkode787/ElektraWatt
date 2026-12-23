@@ -280,6 +280,7 @@ fn hostile_view() -> PageView {
             connection: Arc::new(c),
             marker: None,
             number: None,
+            joint: false,
         });
     }
     PageView {

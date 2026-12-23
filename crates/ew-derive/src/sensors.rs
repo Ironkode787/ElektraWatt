@@ -1036,6 +1036,7 @@ impl Query for ActuatorRows {
     fn run(q: &Q, _: &()) -> Arc<Vec<ActuatorRow>> {
         let order = q.get::<DrawnPageOrder>(());
         let tubes = q.get::<crate::TubeRows>(());
+        let joints = crate::joints(q);
         let mut rows: Vec<(usize, ActuatorRow)> = Vec::new();
         for (device, _) in q.devices().iter() {
             if !is_actuator(q, device) {
@@ -1095,11 +1096,21 @@ impl Query for ActuatorRows {
                     }
                 })
                 .collect();
+            let behind = behind_joints(q, &joints, device);
+            // The actuator's port the end `end` brings its tube to.
+            let port_of = |end: &crate::TubeEnd| {
+                if end.device == Some(device) {
+                    return Some(end.port.clone());
+                }
+                let far =
+                    |b: &&(String, Id<Device>, crate::CpRef)| end.device == Some(b.1) && end.at != b.2.key();
+                behind.iter().find(far).map(|b| b.0.clone())
+            };
             let tube_text = tubes
                 .iter()
                 .flat_map(|t| [(&t.from, t), (&t.to, t)])
-                .filter(|(end, _)| end.device == Some(device))
-                .map(|(end, t)| {
+                .filter_map(|(end, t)| Some((port_of(end)?, t)))
+                .map(|(port, t)| {
                     let size = match (&t.props.od, &t.props.id) {
                         (Some(od), Some(id)) => {
                             format!(" {}×{}", crate::mm_micro(od.value), crate::mm_micro(id.value))
@@ -1111,7 +1122,7 @@ impl Query for ActuatorRows {
                     } else {
                         t.tag.clone()
                     };
-                    format!("{} {name}{size}", end.port)
+                    format!("{port} {name}{size}")
                 })
                 .collect::<Vec<_>>()
                 .join(", ");
@@ -1139,6 +1150,39 @@ impl Query for ActuatorRows {
         });
         Arc::new(rows.into_iter().map(|(_, r)| r).collect())
     }
+}
+
+/// The devices that stand in the ports of `device` or hold it by a joint, each with the port of `device` it is at and its
+/// own end there, and what stands on in those in turn (a flow control on a nipple): the tube the fitter brings to the
+/// port leaves one of their other ports (doc 11 §2.8 rule 9).
+fn behind_joints(
+    q: &Q,
+    joints: &[crate::Joint],
+    device: Id<Device>,
+) -> Vec<(String, Id<Device>, crate::CpRef)> {
+    let at = |cp: crate::CpRef| crate::port_device(q, cp);
+    let sides = |d: Id<Device>| {
+        joints
+            .iter()
+            .flat_map(|j| [(j.end, j.port), (j.port, j.end)])
+            .filter(move |(own, _)| at(*own) == Some(d))
+    };
+    let mut out: Vec<(String, Id<Device>, crate::CpRef)> = Vec::new();
+    let mut todo: Vec<(String, crate::CpRef)> = sides(device)
+        .map(|(own, other)| (crate::port_name(q, own), other))
+        .collect();
+    while let Some((port, there)) = todo.pop() {
+        let Some(d) = at(there).filter(|d| *d != device && out.iter().all(|(_, x, _)| x != d)) else {
+            continue;
+        };
+        todo.extend(
+            sides(d)
+                .filter(|(own, _)| *own != there)
+                .map(|(_, other)| (port.clone(), other)),
+        );
+        out.push((port, d, there));
+    }
+    out
 }
 
 fn neg(v: (i64, i64)) -> (i64, i64) {

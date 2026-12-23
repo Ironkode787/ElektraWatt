@@ -473,6 +473,10 @@ impl Area<State> {
                         PortSize::PushIn(od) => {
                             strings::format(key!("propose-fittings-plug-push-in"), &[&n, &self.tube_mm(od.0)])
                         }
+                        other => strings::format(
+                            key!("propose-fittings-plug-other"),
+                            &[&n, &strings::render(&other.words())],
+                        ),
                     }
                 })
                 .collect();
@@ -516,6 +520,7 @@ impl Area<State> {
                 PortSize::PushIn(od) => {
                     strings::format(key!("propose-fittings-push-in"), &[&self.tube_mm(od.0)])
                 }
+                other => strings::render(&other.words()),
             },
             tube: strings::text(key!("propose-fittings-plug")).to_owned(),
             ends: g.ports.len(),

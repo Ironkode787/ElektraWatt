@@ -336,6 +336,8 @@ pub(crate) fn ip_at(
 ///   exactly.
 /// - `copies` as in `device.place`: library documents embedded first, in the same transaction (the Tube tool's tube
 ///   part of a library, embedded with the first tube that takes it; doc 11 §2.4 rule 2).
+/// - A fluid line that is a joint (doc 11 §2.8 rule 11: one end goes into the port at the other) stores no tube part,
+///   and a notice says so.
 /// - Rejected: both ends the same endpoint (CI-01); both ends on the same connection; a named record
 ///   that does not exist (`NotFound`); off-grid geometry. Outcome: the new connection.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -376,6 +378,20 @@ impl Command for Connect {
     }
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
+        let (line, joint) = self.draw(tx)?;
+        if let Some(joint) = joint {
+            super::port_ends::say_joint(tx, joint)?;
+        }
+        Ok(Outcome::primary((Kind::Connection, line.cast())))
+    }
+}
+
+impl Connect {
+    /// Draws the connection, and gives the joint it is where it is one, for the caller to say.
+    pub(super) fn draw(
+        &self,
+        tx: &mut TxBuilder<'_>,
+    ) -> Result<(Id<Connection>, Option<ew_derive::Joint>), CmdError> {
         crate::commands::assign::embed_closure(Self::NAME, tx, &self.copies)?;
         if let Some(page) = self.page {
             tx.require::<Page>(page)?;
@@ -416,8 +432,7 @@ impl Command for Connect {
         if let Some(page) = self.page.or(split_page) {
             require_route(tx, page, &a, &b, &self.route, "/route")?;
         }
-        let key = (Kind::Connection, new_id.cast());
-        tx.insert(Connection {
+        let mut line = Connection {
             id: new_id,
             v: 1,
             a,
@@ -430,9 +445,12 @@ impl Command for Connect {
             source_ref: None,
             computed: self.computed && !self.route.is_empty(),
             extra: Extra::new(),
-        })?;
+        };
+        let (kind, joint) = super::port_ends::drawn_kind(tx, &line)?;
+        line.kind = kind;
+        tx.insert(line)?;
         point_bevels(tx, &made)?;
-        Ok(Outcome::primary(key))
+        Ok((new_id, joint))
     }
 }
 

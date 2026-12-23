@@ -60,6 +60,14 @@ fluid-value-set = set { $p0 } bar
 # What a port takes, by its thread or for a tube, as a sentence about a plug names it.
 port-size-thread = port thread { $p0 }
 port-size-push-in = a push-in port of { $p0 } mm
+port-size-external = external thread { $p0 }
+port-size-stem = a stem of { $p0 } mm
+port-size-barb = a barb for a tube of { $p0 } mm inside
+joint-screwed = { $p0 } is screwed into port { $p1 } of { $p2 }: no tube.
+joint-pushed = { $p0 } is pushed into port { $p1 } of { $p2 }: no tube.
+both-ends-threads = Port { $p0 } of { $p1 } and port { $p2 } of { $p3 } both have an external thread: neither screws into the other. Turn one round, or choose another part.
+both-ends-stems = Port { $p0 } of { $p1 } and port { $p2 } of { $p3 } are both a stem: neither goes into the other. Turn one round, or choose another part.
+both-ends-thread-stem = Port { $p0 } of { $p1 } has an external thread and port { $p2 } of { $p3 } is a stem: neither goes into the other. Turn one round, or choose another part.
 # How a sensor's signal reaches its input, the actuator list's Connected through: plugged into a socket, through
 # terminals (strip and terminals, "-X1041:3,4,5"), or wired without one.
 sensor-through-plugged = plugged into { $p0 }
