@@ -299,7 +299,7 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-026 | Pressure regulator or service unit whose set pressure changes nothing: a lower pressure reaches it, or another medium with another pressure is defined at its outlet | FR-FLU-020 | o r | warning | 0.5.0 |
 | EW-FL-027 | Device with a port closed with a plug that has no part ([11](11-printed.md) §8.4 rule 12) | FR-FLU-028 | o r | warning | 0.5.0 |
 | EW-FL-028 | Sensor on a cylinder drawn without a magnetic piston (§8.4 rule 20) | FR-FLU-046 | o r | info | 0.5.0 |
-| EW-FL-029 | Valve and terminal whose parts name one port differently (§2.6 rule 7a) | FR-FLU-046 | o r | warning | 0.5.0 |
+| EW-FL-029 | Valve and terminal whose parts name a working port differently (§2.6 rule 7a) | FR-FLU-046 | o r | warning | 0.5.0 |
 | EW-FL-030 | Tube end at a threaded port without a fitting | FR-FLU-046 | o r | warning | 0.5.0 |
 | EW-FL-031 | An end that does not go together with what it meets ([11](11-port-ends.md) §2.8 rule 22) | FR-FLU-031 | o r | warning | 0.5.0 |
 | EW-FL-032 | Flow control in the line whose part does not say how it connects (§2.8 rule 23) | FR-FLU-031 | o r | info | 0.5.0 |

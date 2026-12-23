@@ -12,8 +12,8 @@ use ew_ids::Id;
 use ew_mltext::{Ident, NaturalKey, natural_key};
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, ConnectionKind, Device, FittingData, FittingForm, FittingSide, FluidPortData, Function,
-    FunctionKind, Junction, PortConnection,
+    Connection, ConnectionKind, Device, FittingData, FittingForm, FittingSide, FluidPortData, FluidPortRole,
+    Function, FunctionKind, Junction, PortConnection,
 };
 use ew_units::Nm;
 
@@ -87,12 +87,19 @@ fn port_entries(
     Some((entry(dev, None), module))
 }
 
-/// The ports of function `f` that its own part and the terminal it stands on say to be another thing ([`PortEnd`]: what
-/// the port is, its thread or its diameter), each with what the own part says and what the terminal's says (EW-FL-029):
-/// a port is on the valve or on the base, so one of the two is wrong. In the function's port order; empty for a device
-/// on no terminal, and where one of the two says nothing.
+/// The working ports of function `f` that its own part and the terminal it stands on say to be another thing
+/// ([`PortEnd`]: what the port is, its thread or its diameter), each with what the own part says and what the
+/// terminal's says (EW-FL-029): a working port is on the valve or on the base, so one of the two is wrong. A valve's
+/// supply and exhaust ports are not the terminal's own of these numbers, which feed its galleries. In the function's
+/// port order; empty for a device on no terminal, and where one of the two says nothing.
 pub fn port_disagreements(q: &Q, f: Id<Function>) -> Vec<(String, PortEnd, PortEnd)> {
     (q.get::<FunctionCps>(f).iter())
+        .filter(|cp| {
+            matches!(
+                cp.port_role,
+                Some(FluidPortRole::Working2 | FluidPortRole::Working4)
+            )
+        })
         .filter_map(|cp| {
             let (own, module) = port_entries(q, f, &cp.designation)?;
             let read = |d: Option<FluidPortData>| d.filter(names_port).map(|d| PortEnd::read(Some(&d), false));

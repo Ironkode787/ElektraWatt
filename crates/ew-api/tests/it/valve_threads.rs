@@ -9,16 +9,21 @@
 use ew_api::Session;
 use ew_derive::part_fields::solenoids_of;
 use ew_derive::{BomMode, BomRows, TubeRows};
-use ew_schema::LibDocument;
+use ew_schema::{LibDocument, Record};
 use serde_json::json;
 
 use crate::common::{run_cmd as run, sample_records, session_of};
 use crate::regulator::findings;
 
-/// The sample with G1/8 threads on ports 2 and 4 of its valves for a terminal; the terminal's own entries for these
-/// ports (6 mm push-in) kept where `base` says them too.
+/// The sample with G1/8 threads on ports 2 and 4 of its valves for a terminal, and M5 on their ports 1, 3 and 5, which
+/// face the terminal; the terminal's own entries for ports 2 and 4 (6 mm push-in) kept where `base` says them too (its
+/// own supply 1, 3 and 5 are G1/4).
 fn threaded(base: bool) -> Session {
-    let (project, records, mut lib) = sample_records();
+    let (project, records, lib) = sample_records();
+    session_of(project, records, with_threads(lib, base))
+}
+
+fn with_threads(mut lib: Vec<LibDocument>, base: bool) -> Vec<LibDocument> {
     let fndefs: std::collections::BTreeMap<_, _> = (lib.iter())
         .filter_map(|d| match d {
             LibDocument::Fndef(c) => Some((c.item_id, c.item.clone())),
@@ -38,16 +43,16 @@ fn threaded(base: bool) -> Session {
         };
         if valve {
             fluid.ports.retain(|p| !working(p.designation.as_str()));
-            for port in ["2", "4"] {
+            for (port, thread) in [("2", "G1/8"), ("4", "G1/8"), ("1", "M5"), ("3", "M5"), ("5", "M5")] {
                 fluid.ports.push(
-                    serde_json::from_value(json!({"designation": port, "thread": "G1/8"})).expect("a port"),
+                    serde_json::from_value(json!({"designation": port, "thread": thread})).expect("a port"),
                 );
             }
         } else if fluid.positions.is_some() && !base {
             fluid.ports.retain(|p| !working(p.designation.as_str()));
         }
     }
-    session_of(project, records, lib)
+    lib
 }
 
 /// The tubes' ends at the valves' working ports, each as printed: whether the list says "push-in port" there and
@@ -129,4 +134,31 @@ fn a_valve_and_its_terminal_that_disagree_about_a_port_are_named() {
             .any(|m| m.contains("-201K1-Q1") && m.contains("G1/8") && m.contains("6 mm")),
         "{said:?}"
     );
+    // Its supply and exhaust ports are not the terminal's own, and the message names the valve once.
+    assert!(!said.iter().any(|m| m.contains("M5")), "{said:?}");
+    assert!(said.iter().any(|m| m.starts_with("-201K1-Q1: port")), "{said:?}");
+}
+
+/// A tube without a part and a size has EW-FL-007 alone: Propose fittings… has none for it, so EW-FL-030 does not
+/// promise one.
+#[test]
+fn a_tube_without_a_size_is_not_promised_a_fitting() {
+    let (project, mut records, lib) = sample_records();
+    for r in &mut records {
+        if let Record::Connection(c) = r
+            && let ew_schema::ConnectionKind::Fluid(line) = &mut c.kind
+        {
+            line.tube = ew_schema::TubeSpec::default();
+        }
+        if let Record::Medium(m) = r {
+            m.default_tube = ew_schema::TubeSpec::default();
+            m.line_kind_tubes.clear();
+        }
+    }
+    let s = session_of(project, records, with_threads(lib, false));
+    assert!(!valve_ends(&s).is_empty());
+    let proposal = s.propose_fittings(&[]);
+    assert!(proposal.groups.is_empty(), "the command has nothing to give");
+    assert!(!findings(&s, "EW-FL-007").is_empty());
+    assert_eq!(findings(&s, "EW-FL-030"), Vec::<String>::new());
 }
