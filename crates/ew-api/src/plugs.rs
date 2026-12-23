@@ -50,25 +50,21 @@ pub fn as_fix(command: &ClosePort) -> FixCommand {
     }
 }
 
+/// The port the fix `fix` closes; `None` where it does something else.
+fn closed_by_fix(fix: &FixCommand) -> Option<ClosePort> {
+    (fix.cmd == ClosePort::NAME)
+        .then(|| serde_json::from_value::<ClosePort>(fix.params.clone()).ok())
+        .flatten()
+        .filter(|c| c.closure.is_some())
+}
+
 /// The ports `command` closes: a `fluid.port.close`, or those among a `check.fix_all`'s.
 pub fn closes_of(command: &AnyCommand) -> Vec<ClosePort> {
-    let one = |c: &AnyCommand| {
-        c.parse::<ClosePort>()
-            .ok()
-            .flatten()
-            .filter(|c| c.closure.is_some())
-    };
-    match command.parse::<FixAll>() {
-        Ok(Some(all)) => (all.fixes.into_iter())
-            .filter_map(|f| {
-                one(&AnyCommand {
-                    name: f.cmd,
-                    params: f.params,
-                })
-            })
-            .collect(),
-        _ => one(command).into_iter().collect(),
+    if let Ok(Some(all)) = command.parse::<FixAll>() {
+        return all.fixes.iter().filter_map(closed_by_fix).collect();
     }
+    let one = command.parse::<ClosePort>().ok().flatten();
+    one.filter(|c| c.closure.is_some()).into_iter().collect()
 }
 
 /// The command that closes port `idx` of function `function` with the plug `with`, or without a part.
@@ -151,32 +147,20 @@ impl Session {
             return command;
         }
         let plugged = self.close_ports(&ports);
-        let with = |name: &str, params: &Value| {
-            let c = AnyCommand {
-                name: name.to_owned(),
-                params: params.clone(),
-            };
-            let port = c.parse::<ClosePort>().ok().flatten().filter(|c| bare(c))?;
-            (plugged.iter()).find(|p| (p.function, p.idx) == (port.function, port.idx))
-        };
-        if let Some(close) = with(&command.name, &command.params) {
-            return AnyCommand {
-                params: serde_json::json!(close),
-                ..command
-            };
-        }
-        match command.parse::<FixAll>() {
+        let made = match command.parse::<FixAll>() {
             Ok(Some(all)) => {
+                let with = |f: &FixCommand| {
+                    let port = closed_by_fix(f).filter(|c| bare(c))?;
+                    (plugged.iter()).find(|p| (p.function, p.idx) == (port.function, port.idx))
+                };
                 let fixes = (all.fixes.into_iter())
-                    .map(|f| with(&f.cmd, &f.params).map_or(f, as_fix))
+                    .map(|f| with(&f).map_or(f, as_fix))
                     .collect();
-                AnyCommand {
-                    params: serde_json::json!(FixAll { fixes }),
-                    ..command
-                }
+                AnyCommand::of(&FixAll { fixes })
             }
-            _ => command,
-        }
+            _ => AnyCommand::of(&plugged[0]),
+        };
+        made.unwrap_or(command)
     }
 
     /// The ports the previewed command `made` closes that are open now, as the commands that would close them.

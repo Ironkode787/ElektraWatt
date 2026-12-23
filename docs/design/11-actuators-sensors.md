@@ -141,7 +141,12 @@ electrical page and wired through terminals to an input) or **plugged** (into an
    of -201K1**) refuses a drawn sensor, as `sensor.connect` without `undraw` does.
 8. **The sensor's input** is the channel whose target, manual or traced, is a function of the sensor: *plugged* when
    manual, *wired* when traced. A mounted sensor with neither is *not connected* (EW-FL-017), but one whose wires
-   end at terminals and nowhere else in the project is wired to those and leaves it there.
+   end at terminals and nowhere else in the project is wired to those and leaves it there. Of that one EW-FL-017 is
+   an information without a fix: "-201B5 (retracted on -201M3) is wired to -X101:3,4,5 and from there to no input in
+   this project: right where another control reads it, else wire those terminals to an input" / "… is bedraad naar
+   -X101:3,4,5 en van daar naar geen ingang in dit project: goed als een andere besturing hem leest, sluit anders die
+   klemmen op een ingang aan". Its input reads "wired to -X101:3,4,5, from there to no input in this project" in
+   Properties and "to -X101:3,4,5" in the actuator list.
 9. **Changing way.** Plugged to wired: **Wire instead…** unplugs (one step: "Unplugged -201B2 from I4.1 of -201K1 ·
    Undo") and puts the electrical symbol on the pointer as Draw… does. Wired to plugged, and drawn without a wire to
    an input: **Plug in instead…** lists the free inputs, then a Bulk card previews one step that plugs the sensor and

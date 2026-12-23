@@ -141,7 +141,7 @@ impl FittingProposal {
             }
         }
         if fixes.is_empty() {
-            return fittings.map(|f| AnyCommand::named::<SetManyFields>(json!(f)));
+            return fittings.and_then(|f| AnyCommand::of(&f).ok());
         }
         if let Some(f) = fittings {
             fixes.insert(
@@ -152,7 +152,7 @@ impl FittingProposal {
                 },
             );
         }
-        Some(AnyCommand::named::<FixAll>(json!(FixAll { fixes })))
+        AnyCommand::of(&FixAll { fixes }).ok()
     }
 
     /// The fittings of [`Self::command`].
