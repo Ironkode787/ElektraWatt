@@ -5,7 +5,8 @@
 //!
 //! The wire list, the terminal diagrams, the cable and potential overviews, the SQL view and the checks read the
 //! project's wires through this one query: each physical wire of [`PhysicalWiresOf`] once (a bond wire belongs to two
-//! potentials), oriented From/To by [`orient_wire`] (doc 08 §3.8), with its effective cross-section, colour and wire
+//! potentials), oriented From/To by [`orient_wire`] (doc 08 §3.8), the cores of one cable all the same way
+//! ([`run_one_way`]), with its effective cross-section, colour and wire
 //! part ([`WirePropsOf`], doc 08 §4), its printed number ([`WireNumbers`]), its length ([`wire_length`], doc 13 §3.3)
 //! and which of its ends the shop does not make (a site end, doc 13 §2.1), and the treatment and part of each end
 //! ([`crate::treatment`], doc 13 §4), in the numbering order of doc 08 §5.2: the order of `wire_numbers`, a wire it does
@@ -15,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ew_ids::Id;
-use ew_schema::{ColourSpec, Connection, Csa, Device, Part, PartRef, StructureNode};
+use ew_schema::{ColourSpec, Conductor, Connection, Csa, Device, Function, Part, PartRef, StructureNode};
 use ew_units::Nm;
 
 use crate::layout::{RouteStatus, SiteEnds, StaleWhy, route_status, routed_length};
@@ -207,6 +208,51 @@ pub fn leaves_cabinet(q: &Q, wire: &PhysicalWire) -> [bool; 2] {
     leaves
 }
 
+/// Turns the wires over a cable's cores so that all run From the cable's one end To its other, a sensor's signal beside
+/// its feed: from the ports of the bus line the cable carries, else as its first core's wire runs. A terminal counts as
+/// its strip. The one direction of a cable, which the wire list, the cable overview and every other reader print.
+fn run_one_way(q: &Q, records: &mut [WireRecord]) {
+    let mut by_core: BTreeMap<Id<Conductor>, Vec<usize>> = BTreeMap::new();
+    let mut cables: BTreeSet<Id<Device>> = BTreeSet::new();
+    for (n, r) in records.iter().enumerate() {
+        if let Some(core) = r.wire.core {
+            by_core.entry(core).or_default().push(n);
+            cables.extend(q.conductors().get(core).map(|c| c.cable));
+        }
+    }
+    let device_of = |f: Id<Function>| {
+        let d = q.functions().get(f)?.device?;
+        let terminal = q
+            .devices()
+            .get(d)
+            .and_then(|x| Some(x.aspects.terminal.as_ref()?.strip));
+        Some(terminal.unwrap_or(d))
+    };
+    for cable in cables {
+        let mut at: [BTreeSet<Id<Device>>; 2] = Default::default();
+        if let Some(line) = crate::cable_bus_line(q, cable) {
+            for (at, end) in at.iter_mut().zip([&line.a, &line.b]) {
+                at.extend(end.function().and_then(device_of));
+            }
+        }
+        for core in q.idx().conductors_of_cable(cable) {
+            for n in by_core.get(&core).into_iter().flatten() {
+                let r = &mut records[*n];
+                let is_at = |i: usize, e: usize| {
+                    device_of(r.wire.ends[e].cp.function).is_some_and(|d| at[i].contains(&d))
+                };
+                if is_at(0, 1) || is_at(1, 0) {
+                    r.wire.ends.swap(0, 1);
+                    r.ends.swap(0, 1);
+                }
+                for (at, end) in at.iter_mut().zip(&r.wire.ends) {
+                    at.extend(device_of(end.cp.function));
+                }
+            }
+        }
+    }
+}
+
 /// `wire_record_set()`: see the module documentation. Policy Memo: one value for every reader in a state. The checks read
 /// it once per potential and per device they check, and a family of policy Cold is computed again in every memoised
 /// execution that reads it, so every such check computed the whole set again: each wire's treatment and markers once
@@ -267,6 +313,7 @@ impl Query for WireRecordSet {
             .collect();
         keyed.sort_by_key(|e| e.0);
         let mut records: Vec<WireRecord> = keyed.into_iter().map(|(_, r)| r).collect();
+        run_one_way(q, &mut records);
         treat(q, &mut records);
         mark(q, &mut records);
         Arc::new(records)

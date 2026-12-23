@@ -65,12 +65,12 @@ e:<id 62>	104.15	-201K1	M	-X1041:8	a	0V	BU	0.75	rule/built-in	104-D14 chain on -
 e:<id 63>	104.16	-104A1	L+	-201K1	L+	24V	DBU	0.75	rule	104-E13 chain on -104A1:L+, -201K1:L+	EW-GEN-WIRE-0.75-DBU	104	510	routed	twin 0.75, grey collar · 101.17	twin 0.75, grey collar · 104.14	EW-GEN-FER-2X0.75	EW-GEN-FER-2X0.75	8	8	-201K1:L+	-104A1:L+
 e:<id 64>	104.17	-104A1	M	-201K1	M	0V	BU	0.75	rule/built-in	104-D14 chain on -104A1:M, -201K1:M	EW-GEN-WIRE-0.75-BU	104	715	routed	twin 0.75, grey collar · 101.20	twin 0.75, grey collar · 104.15	EW-GEN-FER-2X0.75	EW-GEN-FER-2X0.75	8	8	-201K1:M	-104A1:M
 e:<id 65>	-104W1 BN	+CAB-X1041:1	b	+FLD-104B1	13	24V	BN	0.75	core			104	cable	cable	ferrule 0.75, grey collar	ferrule 0.75, grey collar	EW-GEN-FER-0.75	EW-GEN-FER-0.75	8	8		
-e:<id 66>	-104W1 BK	+FLD-104B1	14	+CAB-X1041:2	b	I1.1	BK	0.75	core			104	cable	cable	ferrule 0.75, grey collar	ferrule 0.75, grey collar	EW-GEN-FER-0.75	EW-GEN-FER-0.75	8	8		
+e:<id 66>	-104W1 BK	+CAB-X1041:2	b	+FLD-104B1	14	I1.1	BK	0.75	core			104	cable	cable	ferrule 0.75, grey collar	ferrule 0.75, grey collar	EW-GEN-FER-0.75	EW-GEN-FER-0.75	8	8		
 e:<id 67>	-104W2 BN	+CAB-X1041:3	b	+FLD-201B1	BN	24V	BN	0.25	core			104	cable	cable	ferrule 0.25, violet collar	—	EW-GEN-FER-0.25		8			
-e:<id 68>	-104W2 BK	+FLD-201B1	BK	+CAB-X1041:4	b	I1.4	BK	0.25	core			104	cable	cable	—	ferrule 0.25, violet collar		EW-GEN-FER-0.25		8		
+e:<id 68>	-104W2 BK	+CAB-X1041:4	b	+FLD-201B1	BK	I1.4	BK	0.25	core			104	cable	cable	ferrule 0.25, violet collar	—	EW-GEN-FER-0.25		8			
 e:<id 69>	-104W2 BU	+CAB-X1041:5	b	+FLD-201B1	BU	0V	BU	0.25	core			104	cable	cable	ferrule 0.25, violet collar	—	EW-GEN-FER-0.25		8			
 e:<id 70>	-104W3 BN	+CAB-X1041:6	b	+FLD-201B2	BN	24V	BN	0.25	core			104	cable	cable	ferrule 0.25, violet collar	—	EW-GEN-FER-0.25		8			
-e:<id 71>	-104W3 BK	+FLD-201B2	BK	+CAB-X1041:7	b	I1.6	BK	0.25	core			104	cable	cable	—	ferrule 0.25, violet collar		EW-GEN-FER-0.25		8		
+e:<id 71>	-104W3 BK	+CAB-X1041:7	b	+FLD-201B2	BK	I1.6	BK	0.25	core			104	cable	cable	ferrule 0.25, violet collar	—	EW-GEN-FER-0.25		8			
 e:<id 72>	-104W3 BU	+CAB-X1041:8	b	+FLD-201B2	BU	0V	BU	0.25	core			104	cable	cable	ferrule 0.25, violet collar	—	EW-GEN-FER-0.25		8			
 	Bridges																					
 e:<id 73>/n:bridge/i:1	BR1	-X1021:1		-X1021:4		24V/102F1:2					EW-GEN-BRG-4				plug-in bridge, terminals 1–4							

@@ -4,12 +4,12 @@
 //! `cable_overview_diagrams`: the cable overview and the per-cable core lists (FR-REP-012, FR-REP-013;
 //! folio 906 of the standard layout).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use ew_derive::{DevicePartLines, Q, WireRecord, short_tag};
 use ew_ids::Id;
 use ew_mltext::{MlText, NaturalKey, natural_key};
-use ew_schema::{Conductor, Connection, Csa, Device, Function, LengthSource, ReportBlock, ReportKind};
+use ew_schema::{Conductor, Csa, Device, Function, LengthSource, ReportBlock, ReportKind};
 
 use super::conn::{Wires, colour_cell, csa_cell, end_mltext, text_cell, text_cell_ml, words_cell};
 use crate::kind::ReportKindDef;
@@ -23,8 +23,8 @@ use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, Row, RowId, RowKey
 ///
 /// The ends of a cable are the devices at the From and To ends of its cores (doc 08 §7.7, a terminal
 /// standing for its strip) and the external points there by where they come from ("+Supply / -X0"), and of a bus
-/// cable the devices of its bus line's ports ([`CableEnds`]): every core prints
-/// its two ends in the cable's direction, whichever way its signal runs; a core row
+/// cable the devices of its bus line's ports ([`CableEnds`]); the wires of its cores all run one way
+/// (`ew_derive::WireRecordSet`), whichever way their signals run; a core row
 /// prints the end of its physical wire (`-X1031:12/b`, `-201U1:1`); a core of a bus cable, over which no wire runs,
 /// the pins the signal maps of its bus line's ports give it (`ew_derive::bus_core_pins`, FR-BUS-023), else the port
 /// itself (`-101A1:DP`): the line uses every core of its cable; a core of no wire and no line prints nothing.
@@ -91,7 +91,7 @@ impl ReportKindDef for CableOverview {
         for ((_, cable), ends) in cables.iter().zip(&ends) {
             set.rows.push(cable_row(q, *cable, ends, &by_core));
         }
-        for ((_, cable), ends) in cables.iter().zip(&ends) {
+        for (_, cable) in &cables {
             let tag = short_tag(q, *cable);
             let part = part_number(q, *cable);
             let title = match comes_with(q, *cable) {
@@ -112,14 +112,14 @@ impl ReportKindDef for CableOverview {
                 .conductors_of_cable(*cable)
                 .filter_map(|id| {
                     let c = q.conductors().get(id)?;
-                    let lands = (by_core.get(&id).into_iter().flatten()).find_map(|w| lands_on(q, w, ends));
+                    let lands = (by_core.get(&id).into_iter().flatten()).find_map(|w| lands_on(q, w));
                     let name = natural_key(c.core.as_str());
                     Some(((c.shield, c.pair, lands.is_none(), lands, name), id))
                 })
                 .collect();
             cores.sort();
             for (_, id) in cores {
-                set.rows.extend(core_rows(q, *cable, id, ends, &by_core));
+                set.rows.extend(core_rows(q, *cable, id, &by_core));
             }
         }
         set
@@ -217,8 +217,8 @@ fn bus_line_ports(q: &Q, cable: Id<Device>) -> [Option<Id<Function>>; 2] {
     ew_derive::cable_bus_line(q, cable).map_or([None, None], |l| [l.a.function(), l.b.function()])
 }
 
-/// The two ends of a cable, From (`a`) and To (`b`): the one direction its overview row and its core rows print. The
-/// first core's wire gives it.
+/// The two ends of a cable, From (`a`) and To (`b`), as its cores' wires run (all one way, `ew_derive::WireRecordSet`):
+/// what its overview row prints.
 struct CableEnds {
     /// The devices at each end, a terminal standing for its strip.
     a: Vec<Id<Device>>,
@@ -226,8 +226,6 @@ struct CableEnds {
     /// What lies at each end that is no device, each once: where an external point comes from, else the end as its core
     /// row names it.
     points: [Vec<MlText>; 2],
-    /// The wires (by their IDs) that run against it: a sensor's signal beside its feed.
-    turned: BTreeSet<Id<Connection>>,
 }
 
 impl CableEnds {
@@ -247,7 +245,6 @@ impl CableEnds {
                     .into_iter()
                     .collect()
             }),
-            turned: BTreeSet::new(),
         };
         for w in (q.idx().conductors_of_cable(cable)).flat_map(|c| by_core.get(&c).into_iter().flatten()) {
             // A terminal end is its strip: end A of -106W1 is `-X1031, -X1032`, not the single terminals.
@@ -259,17 +256,9 @@ impl CableEnds {
                         .unwrap_or(d)
                 })
             };
-            // A core whose wire runs the other way (a switch's return beside its feed) counts at the cable's same ends.
-            let (d0, d1) = (dev(0), dev(1));
-            let turned = d1.is_some_and(|d| out.a.contains(&d)) || d0.is_some_and(|d| out.b.contains(&d));
-            let (x, y) = if turned { (d1, d0) } else { (d0, d1) };
-            out.a.extend(x);
-            out.b.extend(y);
-            if turned {
-                out.turned.insert(w.wire.id);
-            }
-            for i in [0, 1] {
-                let end = &w.wire.ends[out.end(w, i)];
+            out.a.extend(dev(0));
+            out.b.extend(dev(1));
+            for (i, end) in w.wire.ends.iter().enumerate() {
                 if super::conn::device_of(q, end.cp.function).is_none() {
                     let point = super::conn::external_of(q, end.cp.function)
                         .map_or_else(|| end_mltext(q, end), |from| MlText::neutral(&from));
@@ -281,22 +270,13 @@ impl CableEnds {
         }
         out
     }
-
-    /// The index of the wire's end that lies at the cable's end `i` (0 From, 1 To).
-    fn end(&self, w: &WireRecord, i: usize) -> usize {
-        if self.turned.contains(&w.wire.id) {
-            1 - i
-        } else {
-            i
-        }
-    }
 }
 
 /// The terminal the wire `w` of a core lands on, for the order of the cores: at the cable's From end, else at its To
 /// end; the strip in natural order of its tag, then the terminal's place in it.
-fn lands_on(q: &Q, w: &WireRecord, ends: &CableEnds) -> Option<(NaturalKey, u32)> {
-    [0, 1].into_iter().find_map(|i| {
-        let device = super::conn::device_of(q, w.wire.ends[ends.end(w, i)].cp.function)?;
+fn lands_on(q: &Q, w: &WireRecord) -> Option<(NaturalKey, u32)> {
+    w.wire.ends.iter().find_map(|end| {
+        let device = super::conn::device_of(q, end.cp.function)?;
         let terminal = q.devices().get(device)?.aspects.terminal.clone()?;
         Some((natural_key(&short_tag(q, terminal.strip)), terminal.seq))
     })
@@ -374,7 +354,6 @@ fn core_rows(
     q: &Q,
     cable: Id<Device>,
     core: Id<Conductor>,
-    ends: &CableEnds,
     by_core: &BTreeMap<Id<Conductor>, Vec<&WireRecord>>,
 ) -> Vec<Row> {
     let Some(c) = q.conductors().get(core) else {
@@ -382,19 +361,18 @@ fn core_rows(
     };
     let wires = by_core.get(&core).map(Vec::as_slice).unwrap_or(&[]);
     if wires.is_empty() {
-        return vec![one_core_row(q, cable, ends, c, None, 0)];
+        return vec![one_core_row(q, cable, c, None, 0)];
     }
     wires
         .iter()
         .enumerate()
-        .map(|(idx, wire)| one_core_row(q, cable, ends, c, Some(*wire), idx))
+        .map(|(idx, wire)| one_core_row(q, cable, c, Some(*wire), idx))
         .collect()
 }
 
 fn one_core_row(
     q: &Q,
     cable: Id<Device>,
-    ends: &CableEnds,
     c: &Conductor,
     wire: Option<&WireRecord>,
     branch_index: usize,
@@ -411,7 +389,7 @@ fn one_core_row(
         [None, None]
     };
     let end = |i: usize| match wire {
-        Some(w) => Cell::Text(end_mltext(q, &w.wire.ends[ends.end(w, i)])),
+        Some(w) => Cell::Text(end_mltext(q, &w.wire.ends[i])),
         None => text_cell(bus[i].clone().unwrap_or_default()),
     };
     // A core that no wire and no bus line uses is a spare core of the cable: its From cell says so.
