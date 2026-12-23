@@ -158,8 +158,9 @@ struct GroupView {
     last_press: Option<(f64, Pos2)>,
     /// Where the open context menu was opened: over an object, the frame or an empty spot.
     menu_spot: ew_viewmodel::command_bar::MenuSpot,
-    /// Where the open context menu stands when Shift+F10 or the menu key opened it (the pointer on the selection, else
-    /// its middle); `None` when a right-click opened it at the pointer.
+    /// Where the open context menu stands when Shift+F10 or the menu key opened it (the pointer on the selection or,
+    /// with nothing selected, on the page, else the selection's middle); `None` when a right-click opened it at the
+    /// pointer.
     menu_at: Option<Pos2>,
     /// The connection point the open context menu was opened over (its ID): the menu marks it not used or used.
     menu_cp: Option<ew_viewmodel::ew_api::output::Uuid>,
@@ -237,8 +238,8 @@ const POPUP_GROUP: usize = 2;
 
 /// The canvases' state between frames.
 pub struct CanvasHost {
-    /// `ui.context_menu` (Shift+F10 or the menu key) ran in this frame: the focused canvas opens its context menu at
-    /// the selection now, or not at all.
+    /// `ui.context_menu` (Shift+F10 or the menu key) ran in this frame: the focused canvas opens its context menu now,
+    /// or not at all.
     menu_asked: bool,
     pool: Option<TilePool>,
     cache: TileCache<TextureHandle>,
@@ -310,9 +311,9 @@ fn key_of(page: &CanvasPage) -> SceneKey {
 }
 
 impl CanvasHost {
-    /// Whether this frame asks the focused canvas for its context menu at the selection (`ui.context_menu`): asked
-    /// every frame, so a request no canvas could take (nothing selected, another tool, no canvas with the keys) goes
-    /// with its frame and never opens the menu at a later selection.
+    /// Whether this frame asks the focused canvas for its context menu (`ui.context_menu`): asked every frame, so a
+    /// request no canvas could take (nothing selected and the pointer elsewhere, another tool, no canvas with the keys)
+    /// goes with its frame and never opens the menu at a later selection.
     pub(crate) fn ask_context_menu(&mut self, asked: bool) {
         self.menu_asked = asked;
     }

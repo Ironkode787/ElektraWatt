@@ -834,3 +834,22 @@ fn the_package_dialog_shows_a_finding_whole() {
         .rect();
     assert!(finding.bottom() < note.top(), "{finding:?} over {note:?}");
 }
+
+/// The Package dialog's File line, too long for its room, is cut in its middle: the file's name stays readable.
+#[test]
+fn the_package_dialogs_file_keeps_its_name() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample_sized(&tmp, "p.ew", Some("101"), support::MAIN);
+    let path = tmp.0.join("a folder of a very long name ".repeat(6).trim()).join("V1.0.zip");
+    for (action, params) in [
+        ("package.export", json!({})),
+        ("package.file", json!({"path": path.to_string_lossy()})),
+    ] {
+        let done = h.state_mut().shell_mut().dispatch(action, &params);
+        assert_eq!(done, ew_viewmodel::shell::Outcome::Done, "{action}");
+        h.run_ok();
+    }
+    let line = h.get_by_label_contains("V1.0.zip");
+    let said = line.accesskit_node().value().unwrap_or_default();
+    assert!(said.contains('…') && said.ends_with("V1.0.zip"), "{said}");
+}

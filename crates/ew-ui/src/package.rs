@@ -15,7 +15,7 @@ use ew_viewmodel::strings;
 use serde_json::json;
 
 use crate::app::Event;
-use crate::components;
+use crate::components::{self, Tip as _};
 use crate::theme::Tokens;
 
 /// The left pane's share of the panes' width.
@@ -58,12 +58,16 @@ pub(crate) fn body(ui: &mut Ui, d: &PackageDialog, events: &mut Vec<Event>) {
         ));
         ui.add_space(t.space_3);
         // The path is chosen with Choose…, not typed: a text, with no field's frame that asks for typing.
+        // Cut in its middle, so that the file's name stays; whole in its tooltip.
         let width = (ui.available_width() - 120.0).max(120.0);
-        ui.scope(|ui| {
-            ui.set_max_width(width);
-            ui.add(egui::Label::new(components::body(&t, d.path.display().to_string())).truncate())
-                .labelled_by(label.id);
-        });
+        let path = d.path.display().to_string();
+        let shown = components::middle_cut(ui, &path, width, &crate::theme::font(&t.type_body));
+        let line = ui
+            .label(components::body(&t, shown.as_str()))
+            .labelled_by(label.id);
+        if shown != path {
+            line.tip(path);
+        }
         if ui.button(strings::text(key!("package-choose"))).clicked() {
             events.push(Event::Action("package.file", json!({})));
         }

@@ -381,6 +381,60 @@ fn shift_f10(h: &mut Harness<'_, App>) {
     settle(h);
 }
 
+/// The keyboard's menu is a right click's: with the symbol selected and the pointer on one of its pins it offers Rename
+/// pin… and Mark not used, and with nothing selected and the pointer over the page it is the page's.
+#[test]
+fn the_keyboards_menu_is_the_right_clicks() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "104");
+    dispatch(&mut h, "ui.focus", json!({"area": "canvas", "group": 0}));
+    let page = std::sync::Arc::clone(h.state().shell().canvas().unwrap().page());
+    // The menu's entries by their words, without the shortcuts behind them.
+    let entries = |h: &Harness<'_, App>, at: Pos2| -> Vec<String> {
+        h.get_all_by_role(egui::Role::Button)
+            .filter(|n| n.rect().left() >= at.x - 1.0 && n.rect().width() > 100.0)
+            .filter_map(|n| n.accesskit_node().label())
+            .collect()
+    };
+    let has = |l: &[String], what: &str| l.iter().any(|e| e.starts_with(what));
+    let rows = &page.tables;
+    let pin = (rows.cps.iter())
+        .find(|c| c.connections.is_empty() && !c.fluid && !c.closed && c.label.contains(':'))
+        .expect("a free pin");
+    let on_pin = screen(&h, page.snapper.page_to_sheet(pin.at));
+    let symbol = rows.reps.iter().find(|r| r.id == pin.rep).expect("its symbol");
+    let empty = |p: &(i64, i64)| pick(&page.entities, Some(*p), 10_000_000.0).is_none();
+    let paper = (1..30)
+        .map(|k| page.snapper.page_to_sheet((symbol.body[0] + k * 10_000_000, symbol.body[3] + 20_000_000)))
+        .find(empty)
+        .map(|p| screen(&h, p))
+        .expect("empty paper");
+    for (selected, at, wanted) in [
+        (vec![pin.rep.to_string()], on_pin, &["Rename pin", "Mark -"][..]),
+        (Vec::new(), on_pin, &["Rename pin", "Mark -"]),
+        (Vec::new(), paper, &["Paste"]),
+    ] {
+        dispatch(&mut h, "select.set", json!({ "ids": selected }));
+        h.hover_at(at);
+        settle(&mut h);
+        shift_f10(&mut h);
+        let by_key = entries(&h, at);
+        for w in wanted {
+            assert!(has(&by_key, w), "{w} at {at:?} with {selected:?}: {by_key:?}");
+        }
+        h.key_press(egui::Key::Escape);
+        settle(&mut h);
+        dispatch(&mut h, "select.set", json!({ "ids": selected }));
+        right_click(&mut h, at);
+        settle(&mut h);
+        assert_eq!(by_key, entries(&h, at), "a right click's entries");
+        h.key_press(egui::Key::Escape);
+        settle(&mut h);
+    }
+    h.state_mut().shell_mut().shutdown();
+}
+
+
 /// What the open menu offers is asked of the point it was opened at: the pointer lies over the menu by then. A right
 /// click on a pole's tag offers Hide text, which hides it; one on the pole's body the pole's entries without it; one on
 /// empty paper the page's. Shift+F10 with the pole selected offers what a right click on it does: Hide text with the

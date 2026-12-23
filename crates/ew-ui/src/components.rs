@@ -138,7 +138,7 @@ pub(crate) trait Tip: Sized {
     /// The tooltip `text` while the widget is enabled and hovered; like `on_hover_text`, the text is also the
     /// widget's accessible description, and its name when it has none (an icon-only button).
     fn tip(self, text: impl Into<String>) -> Self;
-    /// The tooltip `text` while the widget is disabled and hovered (its reason).
+    /// The tooltip `text` while the widget is disabled and hovered (its reason); nothing on one that takes a click.
     fn disabled_tip(self, text: impl Into<String>) -> Self;
     /// As [`Tip::disabled_tip`], beside the widget (right of it, else left) rather than under it, so that the reason
     /// of a menu entry never covers the next entry.
@@ -170,7 +170,7 @@ impl Tip for Response {
     }
 
     fn disabled_tip(self, text: impl Into<String>) -> Response {
-        if under_backdrop(&self) {
+        if under_backdrop(&self) || takes_clicks(&self) {
             return self;
         }
         show_tip(&self.ctx, greyed_tooltip(&self), &text.into());
@@ -178,7 +178,7 @@ impl Tip for Response {
     }
 
     fn disabled_tip_beside(self, text: impl Into<String>) -> Response {
-        if under_backdrop(&self) {
+        if under_backdrop(&self) || takes_clicks(&self) {
             return self;
         }
         let mut tooltip = greyed_tooltip(&self);
@@ -200,6 +200,11 @@ fn greyed_tooltip(r: &Response) -> egui::containers::Tooltip<'_> {
     } else {
         egui::containers::Tooltip::for_disabled(r)
     }
+}
+
+/// Whether the widget is enabled: it senses clicks in an enabled `Ui`, where a row greyed by hand senses hover alone.
+fn takes_clicks(r: &Response) -> bool {
+    r.enabled() && r.sense.senses_click()
 }
 
 /// Whether a dialog's backdrop covers the widget (a grid cell's tooltip stood above the backdrop of a dialog

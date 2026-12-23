@@ -394,7 +394,7 @@ fn preview(
     let (Some(p), Some(status)) = (shell.preview_state(), shell.preview_status()) else {
         return;
     };
-    // A refusal the HUD line and the toast already say gets no "Preview: … failed" chip.
+    // A refusal the HUD line and the toast already say gets no chip that says there is no preview.
     if p.result.is_err() && shell.preview_refusal_in_hud() {
         return;
     }

@@ -22,6 +22,46 @@ fn on_sample(tmp: &Tmp) -> Harness<'static, App> {
     support::on_sample_first_page(tmp)
 }
 
+/// A tick of the form says what it is for, on the tick itself; that the part is not the person's it says only where it
+/// is locked, on a starter part.
+#[test]
+fn a_ticks_tip_says_what_it_is_for() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp);
+    // High enough for the whole form.
+    h.set_size(egui::vec2(1920.0, 2400.0));
+    dispatch(&mut h, "parts.open", json!({"part": "EW-GEN-CYS-1"}));
+    settle(&mut h);
+    let locked = "The part is not yours: make your own from it.";
+    fn tick<'h>(h: &'h Harness<'_, App>) -> egui_kittest::Node<'h> {
+        h.get_all_by_role(egui::Role::CheckBox)
+            .find(|n| n.accesskit_node().label().as_deref() == Some("Cable moulded on"))
+            .expect("the tick")
+    }
+    let tips = |h: &mut Harness<'static, App>| -> Vec<String> {
+        let tick = tick(h).rect();
+        h.hover_at(tick.center());
+        let mut tips = Vec::new();
+        let start = h.ctx.input(|i| i.time);
+        for i in 0..40 {
+            h.input_mut().time = Some(start + f64::from(i) * 0.05);
+            h.step();
+            let labels = h.get_all_by_role(egui::Role::Label);
+            tips.extend(labels.filter_map(|n| n.accesskit_node().value()));
+        }
+        tips
+    };
+    let starter = tips(&mut h);
+    assert!(starter.iter().any(|t| t == locked), "{starter:?}");
+    dispatch(&mut h, "parts.own", json!({}));
+    settle(&mut h);
+    let own = tips(&mut h);
+    assert!(own.iter().all(|t| t != locked), "{own:?}");
+    let declared = ew_viewmodel::ew_api::part_fields::field("sections.lead.moulded").expect("declared");
+    let says = ew_viewmodel::strings::lookup(declared.readers[0].says).expect("its words");
+    assert_eq!(tick(&h).accesskit_node().description().as_deref(), Some(says));
+}
+
 fn field<'a, 'h>(h: &'h Harness<'a, App>, name: &str) -> egui_kittest::Node<'h> {
     h.get_all_by_role(egui::Role::TextInput)
         .find(|n| n.accesskit_node().label().as_deref() == Some(name))

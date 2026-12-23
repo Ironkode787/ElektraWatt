@@ -2138,13 +2138,17 @@ fn row_cell<'a>(
                 crate::parts_sheet::label(ui, &label, help);
                 ui.add_space(t.space_3);
                 let mut on = says_yes(&row.text);
-                let r = ui
-                    .add_enabled(
-                        editable,
-                        egui::Checkbox::without_text(&mut on).indeterminate(hint.is_some()),
-                    )
-                    .disabled_tip(strings::text(key!("reason-part-not-yours")));
+                let mut r = ui.add_enabled(
+                    editable,
+                    egui::Checkbox::without_text(&mut on).indeterminate(hint.is_some()),
+                );
                 r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, editable, on, &label));
+                // The tick says what its word says; one that is locked says why.
+                match help {
+                    _ if !editable => r = r.disabled_tip(strings::text(key!("reason-part-not-yours"))),
+                    Some(help) => r = r.tip(help),
+                    None => {}
+                }
                 if r.changed() {
                     ev.push(Event::Action(
                         "parts.field",
