@@ -13,6 +13,8 @@
 //! - [`marks`]: a mark drawn from its wires' routes (§3.10): [`marks::draw_marks`].
 //! - `guides`: the guides and the light nudge of a part placed by hand (§6): [`guides()`].
 //! - `landing`: where parts that come from another page stand (§6.4): [`landing()`].
+//! - `points`: the places of the interruption points a move makes, chosen on the drawn page (06a-texts-window §6.1):
+//!   [`choose_places`].
 //! - [`occupancy`] (§3.3), `search` (§3.6), [`nets`] (§3.4), `tracks` (§3.5), `rounds` (§3.5, the rings round a
 //!   body) and `route` (§3.2, §3.7 to §3.10): the router. [`route()`] makes a page's plan, [`route_wire`] the Wire tool's route; [`unrouted_line`] is
 //!   the line of a wire without a route; [`tracks_needed`] counts the tracks of a row's stepping wires for the placer.
@@ -32,6 +34,7 @@ pub(crate) mod model;
 pub mod nets;
 pub mod occupancy;
 pub(crate) mod place;
+mod points;
 mod rounds;
 pub(crate) mod route;
 pub mod rules;
@@ -44,6 +47,7 @@ pub use landing::landing;
 pub use measure::{Counts, Findings, Passed, Quality, TextRef, measure};
 pub use model::*;
 pub use place::{Arranged, InTheWay, StripHeld, arrange, far_move};
+pub use points::{MovedPoint, choose_places};
 pub use route::{
     Jobs, Plan, Reason, Scope, WireEnd, WireRoute, jobs, resolve_move, route, route_wire, unrouted_line,
     wire_clear,

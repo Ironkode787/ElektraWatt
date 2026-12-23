@@ -131,6 +131,12 @@ impl Quality {
         (self.faults, self.unrouted, self.cost)
     }
 
+    /// What a reader takes for wrong on the page, whatever its cost: the faults F2 to F7, and each wire through a text
+    /// and each text on a text, on a symbol or outside the drawing area (C4 and C5).
+    pub fn faults_with_texts(&self) -> usize {
+        self.faults + self.counts.across_texts + self.counts.label_clashes
+    }
+
     /// Whether it is better than `other`.
     pub fn better_than(&self, other: &Quality) -> bool {
         self.key() < other.key()
