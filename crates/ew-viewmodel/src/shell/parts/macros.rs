@@ -811,6 +811,12 @@ impl Area<State> {
         if plan.copies.is_empty() {
             return Outcome::refused(key!("reason-no-updates"));
         }
+        self.show_update_card(&plan)
+    }
+
+    /// The card of an update of the project's copies, from a library or from a file of parts: what `plan` changes, in
+    /// words.
+    pub(super) fn show_update_card(&mut self, plan: &ew_api::UpdatePlan) -> Outcome {
         // One list per copy: its name, then each thing that changes in it under the name.
         let notice = |words: ew_api::Text, under: bool| crate::preview::PreviewNotice {
             under,

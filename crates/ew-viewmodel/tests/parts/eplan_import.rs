@@ -275,6 +275,7 @@ fn the_list_for_a_sensor_s_wires_begins_with_what_fits_a_sensor() {
 #[test]
 fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece() {
     use ew_viewmodel::ew_api::parts_set::SetStatus;
+    use ew_viewmodel::shell::CardOrigin;
     let tmp = Tmp::new("eplan-one-row");
     let mut s = on_sample(&tmp);
     crate::common::import_parts(&mut s, &tmp, "ACM.1001,ACM,ACM.1001,,,Valve,piece,,,,,,,,,,,\n");
@@ -334,6 +335,16 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     assert!(piece.1.contains("3/2") && piece.2.contains("5/2"), "{piece:?}");
     // The project took it when it was saved: the set says that its copy would change, with the maker held in both.
     assert_eq!(s.import_set().and_then(|i| i.project), Some((1, 1)));
+    done(&mut s, "parts.import", json!({"update": true}));
+    let CardOrigin::Bulk { rows: lines, .. } = &s.property_grid().card().expect("the card").origin else {
+        panic!("the update's card");
+    };
+    let lines: Vec<String> = lines.iter().map(|l| l.words()).collect();
+    assert!(
+        lines.iter().any(|l| l.starts_with("What it is: 3/2") && l.contains("5/2")),
+        "{lines:?}"
+    );
+    done(&mut s, "preview.cancel", json!({}));
     let sentence = ew_viewmodel::shell::parts::row_sentence(&row).expect("a sentence");
     assert!(sentence.contains("What it is"), "{sentence}");
     s.shutdown();

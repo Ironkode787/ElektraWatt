@@ -164,7 +164,8 @@ pub enum Has {
     /// A part with a clamp now: a pin that is no port (doc 07 §5.14.2), which a wire lands on. A reader of the pins'
     /// clamps on it reads those pins alone.
     Clamps,
-    /// A device with a pin named by a conductor's colour (a sensor's BN, BK and BU): the parts a cable can be moulded on.
+    /// A device with a pin named by a conductor's colour (a sensor's BN, BK and BU), or with a piece drawn with such pins
+    /// that are not named yet: the parts a cable can be moulded on.
     Coloured,
     /// A part that is drawn on a schematic page: a device, a terminal, a configured product.
     Drawn,
@@ -258,6 +259,7 @@ impl Has {
                 p.kind == K::Device
                     && (p.cp_pattern.iter())
                         .map(|c| c.designation.as_str())
+                        .chain(pieces.unnamed_pins(p))
                         .any(|d| crate::lead::core_colour(d).is_some())
             }
             Has::Drawn => matches!(p.kind, K::Device | K::Terminal | K::Configured),

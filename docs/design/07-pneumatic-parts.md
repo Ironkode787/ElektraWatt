@@ -234,7 +234,8 @@ fluid discipline (pneumatic, vacuum or hydraulic, `CpDef.discipline`). A port ta
    clamp; a value given before the tick stays in sight), Lacks something and the features that read clamps ask nothing
    of them (Ready for: "Its cable is moulded on: no wire is landed on its pins." / "De kabel is aangespoten: er
    komt geen draad op de aansluitingen."), and the clamp check (EW-POT-010) and the offer's "clamp sizes not given"
-   pass them by, whatever clamp the part gives. The tick taken off, they are clamps again. A sensor whose cable plugs
+   pass them by, whatever clamp the part gives. The tick taken off, they are clamps again. The tick stands on
+   the sheet of a device with such a pin, named or still greyed in its cell. A sensor whose cable plugs
    on (M8, M12) lands no wire on its pins either, and no field says so yet: it is asked for clamps.
 
 The clamp range's reader and the pieces' clamp check both read the pin so, not the part: neither asks a clamp of a

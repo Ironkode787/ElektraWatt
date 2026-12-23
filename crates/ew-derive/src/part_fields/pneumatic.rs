@@ -156,6 +156,15 @@ impl Pieces {
         !coils.is_empty() && coils.iter().all(|d| d.cps.iter().all(|c| !c.physical))
     }
 
+    /// The names the functions of the pieces of `p` without named pins give their connection points, which the sheet
+    /// shows greyed in the cells of Pins.
+    pub(super) fn unnamed_pins<'a>(&'a self, p: &'a Part) -> impl Iterator<Item = &'a str> {
+        self.entries(p)
+            .filter(|(t, _)| t.cps.is_empty())
+            .filter_map(|(_, d)| d)
+            .flat_map(|d| d.cps.iter().map(|c| c.designation.as_str()))
+    }
+
     /// Whether pin `idx` of `p` is a port (§5.14.2): the connection point it stands for, of its piece's function
     /// definition, has a fluid discipline. A pin of no piece, or of a piece whose function cannot be read, is a clamp.
     pub fn is_port(&self, p: &Part, idx: u16) -> bool {

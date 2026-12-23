@@ -17,8 +17,8 @@ use ew_schema::{
     ColourCode, ColourSpec, CpData, Device, IecColour, LengthSource, LibCopy, OrderUnit, Part, PartKind,
 };
 
-use crate::layout::{EndPlace, cabinet_of, device_place};
 use crate::cps::FunctionCps;
+use crate::layout::{EndPlace, cabinet_of, device_place};
 use crate::nets::CpRef;
 use crate::potentials::PotentialPartition;
 use crate::q::Q;

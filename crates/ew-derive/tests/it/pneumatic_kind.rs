@@ -245,12 +245,18 @@ fn a_moulded_cable_asks_for_no_clamp() {
     };
     let alone = |extra| part(&[(proximity.clone(), &["BN", "BK", "BU"])], extra);
     // Its pins named, beside a mark or alone, or not named yet.
-    let unnamed = || {
-        part(
-            &[(mark.clone(), &[]), (proximity.clone(), &[])],
-            json!({"sections": cable}),
-        )
-    };
+    let unnamed_with = |extra| part(&[(mark.clone(), &[]), (proximity.clone(), &[])], extra);
+    let unnamed = || unnamed_with(json!({"sections": cable}));
+    // The tick stands on the form of each, on or off: what is taken off can be set again.
+    for sections in [json!({}), cable.clone()] {
+        let extra = || json!({"sections": sections});
+        for (p, read) in [with_mark(extra()), alone(extra()), unnamed_with(extra())] {
+            assert!(
+                fields_of(&p, &read).iter().any(|f| f.path == "sections.lead.moulded"),
+                "{p:?}"
+            );
+        }
+    }
     for (p, read) in [
         with_mark(json!({"sections": cable})),
         alone(json!({"sections": cable})),
