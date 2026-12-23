@@ -817,7 +817,11 @@ fn the_package_dialog_shows_a_finding_whole() {
         ("parts.back", json!({})),
         ("package.export", json!({})),
     ] {
-        assert_eq!(h.state_mut().shell_mut().dispatch(action, &params), ew_viewmodel::shell::Outcome::Done, "{action}");
+        assert_eq!(
+            h.state_mut().shell_mut().dispatch(action, &params),
+            ew_viewmodel::shell::Outcome::Done,
+            "{action}"
+        );
         h.run_ok();
     }
     h.run_ok();
@@ -825,6 +829,8 @@ fn the_package_dialog_shows_a_finding_whole() {
         .find(|n| n.accesskit_node().role() == egui::Role::Label)
         .expect("the finding's words")
         .rect();
-    let note = h.get_by_label_contains("The release check, which the release runs too").rect();
+    let note = h
+        .get_by_label_contains("The release check, which the release runs too")
+        .rect();
     assert!(finding.bottom() < note.top(), "{finding:?} over {note:?}");
 }

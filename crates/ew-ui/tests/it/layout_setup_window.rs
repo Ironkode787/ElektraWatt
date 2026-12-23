@@ -410,7 +410,8 @@ fn the_create_enclosure_dialog_says_under_the_fields_why_it_makes_nothing() {
     );
     // The page draws the enclosure of +CAB: said before the click, and a click on Create sends nothing.
     let rev = h.state().shell().revision();
-    let drawn = (h.query_all_by_label_contains("-UC1")).any(|n| n.accesskit_node().role() == egui::Role::Label);
+    let drawn =
+        (h.query_all_by_label_contains("-UC1")).any(|n| n.accesskit_node().role() == egui::Role::Label);
     assert!(drawn, "what the page draws already, under the fields");
     h.get_by_label("Create").click();
     settle(&mut h);
