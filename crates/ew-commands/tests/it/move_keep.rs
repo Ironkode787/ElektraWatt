@@ -100,6 +100,7 @@ fn keep_new() -> KeepAsIps {
         source: Id::from_uuid(symbol),
         target: Id::from_uuid(symbol),
         copies: vec![fndef, doc],
+        alone: false,
     }
 }
 
@@ -151,6 +152,7 @@ fn keep() -> KeepAsIps {
         source: SYM_IP,
         target: SYM_IP,
         copies: Vec::new(),
+        alone: false,
     }
 }
 

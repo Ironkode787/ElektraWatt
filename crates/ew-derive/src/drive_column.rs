@@ -1189,12 +1189,12 @@ fn number_box(q: &Q, c: &Connection) -> Option<Rect> {
 }
 
 /// The fit items of `page` (rule 11): each representation's graphics and its shown tag, function text and ports'
-/// names, each connection's segments and its number, and each free text, but those of the devices and connections
-/// `leave` names (the valve, its terminal and the column itself).
+/// names, each connection's segments and its number, and each free text, but those of the representations (each with its
+/// device) and connections `leave` names (the valve, its terminal and the column itself).
 pub fn page_fit_items(
     q: &Q,
     page: Id<Page>,
-    leave_device: &BTreeSet<Id<Device>>,
+    leave_rep: &dyn Fn(Id<Representation>, Option<Id<Device>>) -> bool,
     leave_connection: &BTreeSet<Id<Connection>>,
 ) -> Vec<FitItem> {
     let mut out = Vec::new();
@@ -1210,7 +1210,7 @@ pub fn page_fit_items(
             continue;
         };
         let device = device_of(rec);
-        if device.is_some_and(|d| leave_device.contains(&d)) {
+        if leave_rep(rid, device) {
             left_reps.insert(rid);
             continue;
         }
@@ -1470,7 +1470,12 @@ impl ColumnFit {
             row0,
             area: drawing_area(q, frame.page),
             shapes,
-            items: page_fit_items(q, frame.page, &leave, &left),
+            items: page_fit_items(
+                q,
+                frame.page,
+                &|_, device| device.is_some_and(|d| leave.contains(&d)),
+                &left,
+            ),
         })
     }
 

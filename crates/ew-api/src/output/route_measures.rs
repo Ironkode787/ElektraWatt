@@ -1247,8 +1247,12 @@ impl Session {
         let (Some(first), Some(page)) = (cmd.reps.first(), cmd.page) else {
             return Some(stay(true));
         };
+        let mut alone = cmd.clone();
+        if let Some(keep) = &mut alone.keep {
+            keep.alone = true;
+        }
         // A move that is refused has its reason in its own preview.
-        let Ok(preview) = self.preview(cmd) else {
+        let Ok(preview) = self.preview(&alone) else {
             return Some(stay(true));
         };
         let before = self.query();

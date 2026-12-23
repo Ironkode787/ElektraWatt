@@ -354,6 +354,6 @@ pub use pages::{DrawnPageOrder, ReportPagesProvider};
 // Cross-references (relations, formats, texts) and the format token engine.
 pub use xref::{
     TargetRole, XrefKind, XrefRelationOf, XrefSettingsOf, XrefTarget, XrefText, XrefTextOf,
-    
+    page_reference_room,
 };
 pub use xref_format::{ItemOptions, ItemValues, Rendered, XrefToken, parse_format, render_item, render_list};

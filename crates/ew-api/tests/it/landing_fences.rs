@@ -13,6 +13,7 @@ use ew_ids::Id;
 use ew_schema::{Device, FunctionKind, IpDirection, Page, Representation, StructureNode};
 use ew_units::Pt2;
 use serde_json::json;
+use std::collections::BTreeSet;
 
 const LAMP: &str = "-102E1";
 
@@ -65,6 +66,7 @@ pub(crate) fn onto(s: &mut Session, rep: Id<Representation>, folio: &str) -> Opt
             source,
             target,
             copies: Vec::new(),
+            alone: false,
         }),
     };
     let landing = s.landing(&cmd)?;
@@ -210,4 +212,83 @@ fn a_page_whose_room_is_another_locations_has_none() {
     assert_eq!(told(&mut s, &cmd), Vec::new());
     fence(&mut s, "104", "+FLD", [x0 - 3, y0 - 3, x1 + 3, y1 + 3]);
     assert_eq!(to_104(&mut s).map(|(_, l)| l), None);
+}
+
+/// The faults of the texts and arrows of the points a move made, on `folio`: an arrow or one of its texts on a symbol,
+/// and one of its texts on another text or under a wire.
+fn point_faults(s: &Session, folio: &str, before: &BTreeSet<ew_ids::Uuid>) -> Vec<String> {
+    let draft = s.page_draft(folio).expect("the page");
+    let now = drawn(s);
+    let made = |p: ew_ids::Uuid| now.contains(&p) && !before.contains(&p);
+    let found = ew_drafting::measure(&draft).findings;
+    let text = |t: &ew_drafting::TextRef| match t {
+        ew_drafting::TextRef::Label(l) => made(l.owner),
+        ew_drafting::TextRef::Fixed(o, _) => made(*o),
+    };
+    let arrows = (found.parts_on_parts.iter())
+        .filter(|(a, b)| made(a.0) || b.is_some_and(|b| made(b.0)))
+        .map(|p| format!("{p:?}"));
+    let on_symbols = (found.texts_on_parts.iter())
+        .filter(|(l, _)| made(l.owner))
+        .map(|p| format!("{p:?}"));
+    let on_texts = (found.texts_on_texts.iter())
+        .filter(|(l, t)| made(l.owner) || text(t))
+        .map(|p| format!("{p:?}"));
+    let under_wires = (found.across_texts.iter())
+        .filter(|(_, t, _)| text(t))
+        .map(|p| format!("{p:?}"));
+    (arrows.chain(on_symbols).chain(on_texts).chain(under_wires)).collect()
+}
+
+/// The representations of the project.
+fn drawn(s: &Session) -> BTreeSet<ew_ids::Uuid> {
+    s.query().reps().ids().map(|r| r.as_uuid()).collect()
+}
+
+/// The first representation of `tag` on page `folio`.
+fn symbol(s: &Session, tag: &str, folio: &str) -> Id<Representation> {
+    let d = s.resolve_reference(&format!("tag:{tag}")).expect("the device");
+    let tables = s.page_tables(folio).expect("the page");
+    let rep = tables.reps.iter().find(|r| r.device == Some(d));
+    Id::from_uuid(rep.expect("its symbol").id)
+}
+
+/// A symbol moved to a page with no clear place for it stands where its body is clear, and its interruption points
+/// find their places among what that page draws: no arrow and no text of theirs lies on a symbol or a text there. They
+/// were placed as on an empty page, three of them on the PLC card.
+#[test]
+fn the_points_of_a_move_to_a_full_page_keep_off_what_stands_there() {
+    let mut s = common::sample();
+    let before = drawn(&s);
+    let rep = symbol(&s, "-101Q1", "101");
+    let (cmd, landing) = onto(&mut s, rep, "104").expect("a place");
+    assert!(!landing.clear, "page 104 has no clear place for it");
+    s.execute(&cmd).expect("the move");
+    assert_eq!(point_faults(&s, "104", &before), Vec::<String>::new());
+}
+
+/// The points left behind keep off the texts that stand on their page, not off its symbols and wires alone: the
+/// reference of -X1041:5's point stood on a pin's name.
+#[test]
+fn the_points_left_behind_keep_off_the_texts_of_their_page() {
+    let mut s = common::sample();
+    let before = drawn(&s);
+    let rep = symbol(&s, "-X1041:5", "104");
+    let (cmd, _) = onto(&mut s, rep, "102").expect("a place");
+    s.execute(&cmd).expect("the move");
+    assert_eq!(point_faults(&s, "104", &before), Vec::<String>::new());
+}
+
+/// The room kept for a point's page reference is as long as the reference prints: the one to page 105.1, two characters
+/// longer than one to page 102, lay under a wire. And no point stands on another wire to find that room.
+#[test]
+fn the_room_of_a_page_reference_follows_the_name_of_the_page() {
+    let mut s = common::sample();
+    let faults = |s: &Session| s.layout_report(Some("101")).expect("the page")[0].faults;
+    let (before, was) = (drawn(&s), faults(&s));
+    let rep = symbol(&s, "-101F1", "101");
+    let (cmd, _) = onto(&mut s, rep, "105.1").expect("a place");
+    s.execute(&cmd).expect("the move");
+    assert_eq!(point_faults(&s, "101", &before), Vec::<String>::new());
+    assert_eq!(faults(&s), was);
 }

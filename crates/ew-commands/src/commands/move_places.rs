@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use ew_derive::drive_column::{FitOwner, FitShape, page_fit_items};
 use ew_ids::Id;
 use ew_schema::{Connection, Endpoint, Page, Representation};
 use ew_units::{Grid, Nm, Pt2};
@@ -20,8 +21,8 @@ const ARROW: i64 = 3_500_000;
 const CHARACTER: i64 = 1_400_000;
 /// Half the height of the room of an arrow and its name.
 const HALF_HEIGHT: i64 = 2_000_000;
-/// The room of a point's cross-reference: its length and its height.
-const REFERENCE: (i64, i64) = (9_500_000, 3_500_000);
+/// The height of a point's cross-reference.
+const REFERENCE: i64 = 3_500_000;
 /// The room between two arrows one over the other.
 const PITCH: i64 = 5_000_000;
 /// The room of a wire's number, the two steps the text placer keeps beside it left out.
@@ -93,6 +94,11 @@ fn meet((a, b): (Pt2, Pt2), (c, d): (Pt2, Pt2)) -> usize {
     if crossed { 1 } else { 2 * COVERED }
 }
 
+/// The length of a point's name or cross-reference.
+fn length(text: &str) -> i64 {
+    CHARACTER * i64::try_from(text.chars().count()).unwrap_or(0)
+}
+
 fn corners([x0, y0, x1, y1]: [i64; 4]) -> (Pt2, Pt2) {
     (Pt2::new(Nm(x0), Nm(y0)), Pt2::new(Nm(x1), Nm(y1)))
 }
@@ -108,6 +114,10 @@ pub(super) struct Around {
     area: Option<[i64; 4]>,
     /// The bodies of the symbols.
     bodies: Vec<[i64; 4]>,
+    /// The texts of the symbols (tags, function texts, the names of their pins) and the page's free texts.
+    texts: Vec<[i64; 4]>,
+    /// The length of the points' cross-references, the longest of them.
+    reference: i64,
     /// The stretches of the wires.
     wires: Vec<(Pt2, Pt2)>,
     /// The pins and the junctions: no point stands on one.
@@ -172,6 +182,32 @@ impl Around {
         around
     }
 
+    /// Keeps the points off the texts of the symbols on `page` that `of` says, and with `free` off the page's free texts,
+    /// each taken as a column's fit takes it ([`page_fit_items`]).
+    pub fn reading(
+        mut self,
+        q: &ew_derive::Q,
+        page: Id<Page>,
+        of: &dyn Fn(Id<Representation>) -> bool,
+        free: bool,
+    ) -> Around {
+        let items = page_fit_items(q, page, &|r, _| !of(r), &BTreeSet::new());
+        self.texts
+            .extend(items.into_iter().filter_map(|i| match (i.shape, i.owner) {
+                (_, FitOwner::Text) if !free => None,
+                (FitShape::Text(r), FitOwner::Device(_) | FitOwner::Text) => {
+                    Some([r.min().x.0, r.min().y.0, r.max().x.0, r.max().y.0])
+                }
+                _ => None,
+            }));
+        self
+    }
+
+    /// Keeps the room of the cross-reference `text` at each point.
+    pub fn refers(&mut self, text: &str) {
+        self.reference = self.reference.max(length(text));
+    }
+
     /// Keeps the points inside the drawing area of `page`.
     pub fn within(mut self, tx: &TxBuilder<'_>, page: Id<Page>) -> Around {
         let q = ew_derive::Q::new(tx.base_model());
@@ -213,7 +249,9 @@ impl Around {
         let through = |s: &(Pt2, Pt2)| crosses_box(s.0, s.1, lo, hi);
         let outside = (self.area.iter()).filter(|a| x0 < a[0] || y0 < a[1] || x1 > a[2] || y1 > a[3]);
         let fixed = outside.count()
-            + self.bodies.iter().chain(self.arrows()).filter(over).count()
+            + (self.bodies.iter().chain(&self.texts).chain(self.arrows()))
+                .filter(over)
+                .count()
             + self.wires().filter(through).count()
             + stretches(path).filter(through).count();
         COVERED * fixed + TO_COME * self.to_come.values().flatten().filter(|s| through(s)).count()
@@ -235,15 +273,21 @@ impl Around {
             (self.wires.iter().copied()).chain(led.flat_map(|(p, _)| stretches(&p.route)))
         };
         let wire = COVERED * self.arrows().filter(|b| into(b, path)).count()
-            + COVERED * self.bodies.iter().filter(|b| into(b, new)).count()
+            + COVERED
+                * self
+                    .bodies
+                    .iter()
+                    .chain(&self.texts)
+                    .filter(|b| into(b, new))
+                    .count()
             + stretches(new)
                 .map(|s| others().map(|w| meet(s, w)).sum::<usize>())
                 .sum::<usize>();
         // The text placer keeps a name off the first place of another arrow's cross-reference.
-        let slot = slot(at, way);
+        let slot = slot(at, way, self.reference);
         let meets = |a: &[i64; 4], b: &[i64; 4]| a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
         let slots: Vec<[i64; 4]> = (self.placed.values())
-            .map(|(p, _)| self::slot(p.at, way))
+            .map(|(p, _)| self::slot(p.at, way, self.reference))
             .collect();
         // A wire through another's point reads as joined to it: of two at one pin the second parts before the first ends.
         let within = |a: Nm, v: Nm, b: Nm| a.min(b) <= v && v <= a.max(b);
@@ -251,9 +295,11 @@ impl Around {
             stretches(path).any(|(a, b)| within(a.x, p.x, b.x) && within(a.y, p.y, b.y))
         };
         let through = |p: &&(Place, Vec<[i64; 4]>)| holds(new, p.0.at) || mate(p) && holds(&p.0.route, at);
-        let wire = wire + 2 * COVERED * self.placed.values().filter(through).count();
+        // So does a point that stands on another wire.
+        let stands = others().filter(|(a, b)| holds(&[*a, *b], at)).count();
+        let wire = wire + 2 * COVERED * (self.placed.values().filter(through).count() + stands);
         let mut best: Option<(usize, i64, Vec<[i64; 4]>)> = None;
-        for (nth, ([body, words], references)) in (0..).zip(arrows(at, name, way)) {
+        for (nth, ([body, words], references)) in (0..).zip(arrows(at, name, way, self.reference)) {
             let mut faults = wire + self.on(body, path) + self.on(words, path);
             faults += TO_COME * slots.iter().filter(|s| meets(s, &words)).count();
             faults += TO_COME * self.arrows().filter(|b| meets(b, &slot)).count();
@@ -434,26 +480,25 @@ pub(super) fn lead(grid: Grid, pin: Pt2, (dx, dy): (i64, i64)) -> Vec<Pt2> {
 }
 
 /// The place the arrow's symbol gives its cross-reference, under its body and the line on the other side of the
-/// connection point.
-fn slot(at: Pt2, way: i64) -> [i64; 4] {
+/// connection point, `long` its length.
+fn slot(at: Pt2, way: i64, long: i64) -> [i64; 4] {
     let (x, y) = (at.x.0, at.y.0);
-    let [a, b] = [x + way * ARROW, x - way * (REFERENCE.0 - ARROW)];
-    [a.min(b), y, a.max(b), y + REFERENCE.1 + ARROW / 2]
+    let [a, b] = [x + way * ARROW, x - way * (long - ARROW)];
+    [a.min(b), y, a.max(b), y + REFERENCE + ARROW / 2]
 }
 
 /// The room of an arrow named `name` that points right, its body from its connection point `at` along `way` (1: a
 /// source, at its tail; -1: a target, at its tip): its body and its name, in line beyond the body, else before the
 /// connection point, where the text placer sets it when something stands beyond; each with the places its
-/// cross-reference may take: under and over the line on the other side of the body than the name, then under and over
-/// the name.
-fn arrows(at: Pt2, name: &str, way: i64) -> [Drawn; 2] {
+/// cross-reference, `long`, may take: under and over the line on the other side of the body than the name, then under
+/// and over the name.
+fn arrows(at: Pt2, name: &str, way: i64, long: i64) -> [Drawn; 2] {
     let span = |(from, to): (i64, i64), (over, under): (i64, i64)| {
         let (a, b) = (at.x.0 + way * from, at.x.0 + way * to);
         [a.min(b), at.y.0 + over, a.max(b), at.y.0 + under]
     };
     let level = (-HALF_HEIGHT, HALF_HEIGHT);
-    let length = CHARACTER * i64::try_from(name.chars().count()).unwrap_or(0);
-    let (long, high) = REFERENCE;
+    let (length, high) = (length(name), REFERENCE);
     let (before, beyond) = ((-long, 0), (ARROW, ARROW + long));
     [
         ((ARROW, ARROW + length), before, beyond),

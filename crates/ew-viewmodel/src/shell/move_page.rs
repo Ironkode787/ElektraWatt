@@ -83,6 +83,7 @@ impl Whole {
             source: Id::from_uuid(source.copy),
             target: Id::from_uuid(target.copy),
             copies,
+            alone: false,
         })
     }
 }

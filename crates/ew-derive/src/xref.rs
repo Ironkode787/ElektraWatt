@@ -710,6 +710,24 @@ impl Query for XrefTextOf {
     }
 }
 
+/// The page reference a point on page `source` prints to a partner that is to come on page `target`, as wide as its cell
+/// may make it (a column of two digits): the room to keep for it.
+pub fn page_reference_room(q: &Q, source: Id<Page>, target: Id<Page>) -> String {
+    let settings = q.get::<XrefSettingsOf>(());
+    let cx = TextCx {
+        q,
+        settings: &settings,
+        order: q.get::<PageOrder>(()),
+        source,
+        source_structure: crate::items::structure_for(q, None, source),
+    };
+    cx.page_item(
+        &settings.ip,
+        (target, None),
+        Some(("A".to_owned(), "00".to_owned())),
+    )
+}
+
 /// The links of a rendered list: the `i`-th shown item links to the `i`-th shown target.
 fn links(rendered: &Rendered, shown: &[&XrefTarget]) -> Vec<XrefLink> {
     rendered
@@ -780,28 +798,43 @@ impl TextCx<'_> {
 
     /// One item of `tokens` for target `t`.
     fn item(&self, tokens: &[XrefToken], t: &XrefTarget) -> String {
+        let cell = t
+            .cell
+            .as_ref()
+            .map(|c| (c.row_label.clone(), c.column_label.clone()));
+        self.page_item(tokens, (t.page, Some(t.function)), cell)
+    }
+
+    /// One item of `tokens` for a target: its page and function, and the labels of its cell's row and column.
+    fn page_item(
+        &self,
+        tokens: &[XrefToken],
+        (target, function): (Id<Page>, Option<Id<Function>>),
+        cell: Option<(String, String)>,
+    ) -> String {
         let q = self.q;
         let syntax = RdsSyntax::default();
         let page = q
             .pages()
-            .get(t.page)
+            .get(target)
             .map_or_else(|| "?".to_owned(), |p| folio_label(p));
-        let structure = crate::items::structure_for(q, Some(t.function), t.page);
+        let structure = crate::items::structure_for(q, function, target);
+        let (row, column) = cell.unzip();
         let values = ItemValues {
             page,
             page_index: if tokens.contains(&XrefToken::PageIndex) {
-                page_index(&self.order, t.page)
+                page_index(&self.order, target)
             } else {
                 None
             },
-            row: t.cell.as_ref().map(|c| c.row_label.clone()),
-            column: t.cell.as_ref().map(|c| c.column_label.clone()),
+            row,
+            column,
             function: structure.render_aspect(Aspect::Function, &syntax),
             location: structure.render_aspect(Aspect::Location, &syntax),
         };
-        let zone_only = self.settings.same_page == SamePage::ZoneOnly && t.page == self.source;
+        let zone_only = self.settings.same_page == SamePage::ZoneOnly && target == self.source;
         // A page that draws no rulers prints no cell: its target prints the page alone (doc 06 §2.8).
-        let page_only = !prints_cells(q, t.page);
+        let page_only = !prints_cells(q, target);
         let prefix = if names_structure(tokens) {
             None
         } else {

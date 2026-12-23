@@ -55,6 +55,7 @@ pub(in crate::shell) fn fluid_keep(session: &ew_api::Session, folio: &str) -> Op
         source: Id::from_uuid(source),
         target: Id::from_uuid(target),
         copies,
+        alone: false,
     })
 }
 

@@ -42,6 +42,10 @@ pub struct KeepAsIps {
     /// wire; empty when the project holds them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub copies: Vec<Value>,
+    /// Whether the target points are planned as on an empty page: what `Session::landing` asks before the symbols have
+    /// their place there. Never part of a command that is run.
+    #[serde(skip)]
+    pub alone: bool,
 }
 
 /// A wire the move cuts: the connection, its end that stays on the page left and its end that moves (a moved
@@ -306,14 +310,27 @@ pub(super) fn cut_all(
         jobs.push(job(tx, k, to, old, name)?);
     }
     let is_cut = |c: Id<Connection>| plan.cuts(c);
-    // On the new page what came with the move alone: the whole finds a clear place there afterwards.
-    let mut arrived = Around::new(tx, to, came.0, &is_cut, came.1);
+    let now = tx.planning_model()?.clone();
+    let q = ew_derive::Q::new(&now);
+    // On the new page everything, or what came with the move alone while the whole still looks for its place there.
+    let mut arrived = if keep.alone {
+        Around::new(tx, to, came.0, &is_cut, came.1).reading(&q, to, came.0, false)
+    } else {
+        Around::new(tx, to, &|_| true, &is_cut, &|_| true)
+            .within(tx, to)
+            .reading(&q, to, &|_| true, true)
+    };
     let mut left: BTreeMap<Id<Page>, Around> = BTreeMap::new();
     let grid = tx.require::<Page>(to)?.grid;
     for j in &jobs {
-        left.entry(j.from)
-            .or_insert_with(|| Around::new(tx, j.from, &|_| true, &is_cut, &|_| true).within(tx, j.from))
-            .expect(j.k.connection, &j.path);
+        let there = left.entry(j.from).or_insert_with(|| {
+            Around::new(tx, j.from, &|_| true, &is_cut, &|_| true)
+                .within(tx, j.from)
+                .reading(&q, j.from, &|_| true, true)
+        });
+        there.expect(j.k.connection, &j.path);
+        there.refers(&ew_derive::page_reference_room(&q, j.from, to));
+        arrived.refers(&ew_derive::page_reference_room(&q, to, j.from));
         arrived.expect(j.k.connection, &super::move_places::lead(grid, j.arrive, j.out));
     }
     let mut order: Vec<usize> = (0..jobs.len()).collect();
