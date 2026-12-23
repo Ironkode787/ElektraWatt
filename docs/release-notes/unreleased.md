@@ -327,12 +327,15 @@ change here.
 - behaviour-change: Move to page chooses its interruption points on the pages as they will print: a cut core still crosses its cable's mark, no strip tag, cable tag or wire number is pushed onto something else where a clear place exists, and a page that gets new faults is named with their number in the preview and after the move (also for a PLC card's pages, a valve terminal's parts and `ew`).
 - behaviour-change: A row of terminals takes a list of names (L1, L2, L3, N, PE) or a first name that counts on; it took a first number only.
 - behaviour-change: A symbol whose terminal has no name yet asks for the name in a field before it is placed, instead of refusing each click.
-- behaviour-change: Connect says when the wire it made has no route on the page and offers Route.
+- behaviour-change: Connect routes the wire it draws, on the wire's own page. Where the wire finds no way, the message says so and names Route.
 - behaviour-change: The Cable form says where the size it proposes comes from, and Cable is grey with its reason where no wire is selected.
-- behaviour-change: Exports say when they replaced a file. The proposed names of the drawings and of a list, and the lists in the package, carry the revision ("SAMPLE-E V1.0 Parts summary.xlsx").
+- behaviour-change: Exports say when they replaced a file. The proposed names of the drawings and of a list, and the lists and label files, also those in the package, carry the revision ("SAMPLE-E V1.0 Parts summary.xlsx", "SAMPLE-E V1.0 Wire markers EW-GEN-MRK-1.xlsx").
+- behaviour-change: Export keymap says which file it wrote.
 - behaviour-change: Properties shows a page's number as the page prints it (105.1), and its row offers Renumber pages….
-- behaviour-change: The two equal outputs of the starter power supply are joined inside, so what is wired to +1 and +2 is one potential.
-- behaviour-change: The letter K is accepted for a contactor (EW-RDS-003), and a device named by hand is judged by the letter in its name.
+- behaviour-change: The two equal outputs of the starter power supply are joined inside, so what is wired to +1 and +2 is one potential. A part of your own is joined so only where it names its outputs as the starter does; +24V and +12V stay two potentials. Update library says which pins are joined.
+- behaviour-change: A medium that comes with a paste or a macro is the project's own only where kind, pressure and the name in every language both have agree; a renamed medium comes along as a second one.
+- behaviour-change: The menu key and Shift+F10 open the menu a right click opens at the pointer: a pin's entries over a pin, the page's menu with nothing selected.
+- behaviour-change: The letter K is accepted for a contactor (EW-RDS-003), and a device named by hand is judged by the letter in its name; a name that starts with a word of more than three letters (PUMP1) is not judged.
 - behaviour-change: When the terminals of a card turn to face it, a bond or a potential at their clamps goes along, and another page that draws such a terminal looks as before.
 - behaviour-change: Renumbering one page renumbers its sub-pages with it.
 - behaviour-change: The copy of a library's part that nothing in the project uses can be removed from the project.

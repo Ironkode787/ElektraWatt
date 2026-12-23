@@ -153,6 +153,14 @@ mend.
 - FT-2664 `ew-viewmodel` (deep persona round): The Output tab has a button for the wire list, the parts list and others, and none for the PLC list and the tube list: a person finds them in Pages or through Report…. Decide which lists the tab offers at once, with room for them at 1920 × 1080.
 - FT-2665 `ew-viewmodel` (deep persona round): The right-click menus of a device and a wire are long (over twenty entries at 1920 × 1080). Order them by what a person does most and group the rest under submenus; the count of every entry's use in the persona runs says which.
 - FT-2666 `ew-checks, ew-derive` (deep persona round): The check says nothing when a part whose data names a plug (a sensor with an M8 plug) is wired straight to terminals, where its lead or socket is missing in every list. A rule that names the device and offers Choose plug or a part with a moulded lead. It needs a statement of what counts as a socket on the other side, so that a plugged device at a card's port stays silent.
+- FT-2680 `ew-schema, ew-derive, ew-viewmodel, ew-ui` (review of the easy batch): A part of one's own cannot say in Parts which of its clamps are one point. Two outputs are joined only where the part names them as the definition does ("+1", "+2"), so a supply whose equal outputs are called "24V" and "24V'" stays two potentials. Wanted: the joined clamps of a part, shown and set under Connection points.
+- FT-2681 `ew-api, ew-viewmodel` (review of the easy batch): A name typed over one that holds several languages is written in the language read and the others are kept, for every named thing (doc 09 §4.7). A medium renamed in an English window keeps "Perslucht" in Dutch, and nothing says so. Wanted: one rule for all of them, such as the other languages shown where the name is typed, or offered to be cleared.
+- FT-2682 `ew-api` (deep persona round): Properties names a port's medium in the project's language while the tube table names it in the window's.
+- FT-2683 `ew-reports, ew-viewmodel` (deep persona round): The Dutch Cable form shows the name of the wire size table in English.
+- FT-2684 `ew-viewmodel, ew-ui` (deep persona round): The form that asks a terminal without a name for one puts the cursor in How many and not in the name.
+- FT-2685 `ew-viewmodel` (deep persona round): The message after a row of terminals is placed names the last terminal alone, and Undo calls the step "Place device".
+- FT-2686 `ew-viewmodel, ew-reports` (deep persona round): One page kind has two names: New project's page title is "Device Tag Overview" and the list is called "Structure overview".
+- FT-2687 `ew-checks` (deep persona round): No check says that a part does not fit the port it is screwed into, such as a G1/8 silencer in a G1/4 port.
 
 ## M6
 
