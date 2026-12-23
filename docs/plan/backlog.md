@@ -167,6 +167,11 @@ mend.
 - FT-2712 `ew-derive` (second review pass, rework list): A device that only loses its part gives a Slide row, though it does not move.
 - FT-2713 `ew-derive` (second review pass, rework list): A new strip with neither a location nor a place gets a Mount device row that does not say where it goes.
 - FT-2714 `ew-viewmodel` (second review pass, the window): After Undo of a placed row of terminals, Properties still shows the row: "0 elements", and that the object no longer exists.
+- FT-2715 `ew-ui` (second review pass, supply): A refused cell in the Potentials table pushes the rows down under the pointer.
+- FT-2716 `ew-api, ew-reports` (second review pass, supply): The Potentials table and the potential overview leave Type and Voltage empty where Properties shows what the flow brings.
+- FT-2717 `ew-viewmodel` (second review pass, supply): On a strip drawn as a column, Supply says "not placed: there is no free terminal" with free terminals below.
+- FT-2718 `ew-viewmodel` (second review pass, supply): A terminal just placed stays selected alone, so Supply… opens on that one terminal and not on the row.
+- FT-2719 `ew-viewmodel` (second review pass, supply): The Supply form can open with "No conductor below takes this voltage" before anything is typed.
 
 ## M6
 
