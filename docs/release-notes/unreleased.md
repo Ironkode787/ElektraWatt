@@ -315,7 +315,8 @@ change here.
 - behaviour-change: A contact no longer prints its device's function text where the device's main symbol, such as its coil, is drawn; the text stands there.
 - behaviour-change: The texts under a symbol's tag close up where one of them is empty, so a button's function text stands right under its tag.
 - behaviour-change: A function text wider than its row of symbols allows breaks into two or three lines, alike for the whole row; the cells of a PLC card break their texts the same way.
-- behaviour-change: Properties of a symbol lists each text it does not print, with the reason and Show it here, which prints it at this symbol; Hide text over a text of a row hides it at every symbol of the row, in one step.
+- behaviour-change: Properties of a symbol lists each text it does not print, with the reason and Show it here, which prints it at this symbol; Hide text over a text of a row hides it at every symbol of the row whose text the program places, in one step.
+- behaviour-change: A right click on a symbol's text offers Hide text and Put the text back; it opened a menu without them. Undo names the steps Hide text and Show text.
 - behaviour-change: A DXF gives each symbol of a row its device's tag as an attribute, invisible where the page prints none.
 - behaviour-change: A page that another version of the program printed otherwise at the last release is not called changed for that alone, while the release's archive lies beside the project.
 - api-add: the action `rep.show_text {slot}` prints a text at the selected symbol that the page does not print there.

@@ -255,7 +255,7 @@ counter-clockwise while it is dragged (its box turns about its anchor; turned, t
 alignment, so the anchor that snaps is the one that prints that box, and the text lands where its ghost showed it), and the drop commits `rep.text_set {rep, slot, pos?, angle?, visible?}`, the
 representation's `SlotOverride` in symbol coordinates (one undo step). The other texts of the symbol stay where they
 are. Hide text in the menu over a text sets
-`visible: false`, in a row of one device's symbols at each of them ([06a](06a-texts-window.md) §5.6); Properties lists
+`visible: false`, in a row of one device's symbols at each whose text the program places ([06a](06a-texts-window.md) §5.6); Properties lists
 the texts a symbol does not print, each with Show it here (`visible: true`); Put the text back, in the menu over a text (greyed with its reason while no place of the symbol's
 texts is stored) and in the menu of the symbol and of a selection (`rep.texts_reset {reps}`), removes the positions and
 angles of its overrides, a `visible: true` the symbol's own slot does not need and the places the program keeps for it,

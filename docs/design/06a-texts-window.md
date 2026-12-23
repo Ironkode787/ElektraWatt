@@ -352,11 +352,13 @@ gave up. What was missing is one notion: **the row a symbol stands in**.
    body or its pins' numbers at their first places, less `LABEL_CLEAR` at both ends; for a text centred on its symbol it
    is the distance to the next, less the same. The smallest room of the row counts for all of it. A wider line is broken
    at its words into the fewest lines that fit, and among those breaks into the one whose widest line is shortest:
-   "Running / (green lamp)". Further lines grow away from the tag. A text that would need more than three lines, or has
-   a word wider than the room, stays as it is, and §5.3 places it. A card's cells break their texts by the same
-   function. Never broken: tags, addresses, types and data; a text with a value line under it ([11](11-printed.md)
-   §8.4); a text that reads upward; the texts of a drawn box, a bus symbol, an interruption point and a sensor's mark; a
-   text a person or a drive's column placed, which prints on the lines it was typed in.
+   "Running / (green lamp)". A line that ends inside brackets counts as an eighth of the room wider, so of two nearly
+   equal breaks the one before the bracket is taken: "Fault / (red lamp)". Further lines grow away from the tag. A text
+   that would need more than three lines, or has a word wider than the room, stays as it is, and §5.3 places it. A
+   card's cells break their texts by the same function. Never broken: tags, addresses, types and data; a text with a
+   value line under it ([11](11-printed.md) §8.4); a text that reads upward; the texts of a drawn box, a bus symbol, an
+   interruption point and a sensor's mark; a text a person or a drive's column placed, which prints on the lines it was
+   typed in.
 7. **A person's word goes first.** A text a person or an import set (a slot override with a place, an angle or
    `visible: true`) prints whatever rules 2 and 4 say. It is then the row's: the free texts of its kind in the row print
    no second one. An imported page, whose texts are all set, prints as its drawing has it.
@@ -366,12 +368,14 @@ gave up. What was missing is one notion: **the row a symbol stands in**.
 
 **What a person sees and does.** He places the first pole: name and reference. The second and third beside it print
 their pin numbers only; a pole placed on the left becomes the first and carries the name. A pole he moves more than four
-steps away, turns, mirrors, moves off the line, or parts from the row by another device's symbol prints its own name
-and reference again, at the place kept for it where there is one. **Hide text** over a text hides that slot at every
-symbol of the row, in one undo step. **Properties** of a symbol lists, under On page, each text the symbol has a slot
-and words for and does not print, with the reason (the row prints it, the main symbol prints it, it is hidden) and
-**Show it here**, which sets `visible: true` for this symbol. Put the text back takes that word away again where the
-symbol would show the slot anyway, so that the rules decide; a hidden text stays hidden.
+steps away, turns, mirrors, moves off the line, or parts from the row by another device's symbol prints its own name and
+reference again, at the place kept for it where there is one. **Hide text** in the menu of a right click on a text hides
+that slot at the symbol clicked and at each symbol of its row whose text the program places, in one undo step; a text a
+person or an import set at another symbol stays (rule 7) and is hidden by its own click. **Properties** of a symbol
+lists, under On page, the texts it has words for and does not print because the row prints them, the main symbol prints
+them or a person hid them, each with that reason and **Show it here**, which sets `visible: true` for this symbol. A
+text the symbol's author hid is no text of the page and is not listed. Put the text back takes that word away again
+where the symbol would show the slot anyway, so that the rules decide; a hidden text stays hidden.
 
 **Elsewhere.** The checks and the lists say what they said: a text the page cannot place clear is a counted finding
 (EW-CORE-070, -075, -076). The cell a cross-reference names does not move: a symbol whose anchor is a slot is read at
@@ -381,57 +385,14 @@ its author's slot. A DXF gives every symbol of a row its tag attribute, invisibl
 **A project made before it** prints otherwise once, when it is first opened with this version: poles name their device
 once, contacts lose the function text, lower lines move up, and wide function texts of a row wrap. No record changes, a
 set text never moves, and a kept text (§5.5) stays at its place, so a row whose texts were kept at several heights
-stays so until a person takes Put the text back for it. A page's revision status does not change for it
+stays so until a person takes Put the text back for it. (A kept block above its symbol grows upwards where its text
+breaks: its tag rises a line.) A page's revision status does not change for it
 ([15](15-revisions-collaboration.md) §5.6).
 
 **Why not otherwise.** Hiding the tag of a pole when it is placed beside another leaves a stale flag after the first
 move, and old pages keep three names. Setting a row's function texts on one line under the lowest wire puts them eleven
 steps from their lamps, against §1.3's "within one step of what it names". Another order of the starter symbols' slots
 leaves the hole wherever a middle line is empty, and a person's own symbols keep theirs.
-
----|---|---|
-| 2, 3 | A row of poles prints its name and reference once; the coil's list is shorter. | Yes: a set of poles carries one name on a drawing, as the three-pole breaker beside it does. |
-| 4 | The function text goes from the contacts. | Yes: it says what the coil is for; at a contact in another path it reads as that path's. |
-| 5 | On most pages with a symbol without an address, a make or data, its lower lines move up one or two lines. | Yes, once: a name and what it is for are read together, and a text that hangs far under its symbol stands as near the next one. |
-| 6 | Free texts wider than their row's pitch wrap, and the row's blocks come to one height. | Yes: only rows change that had no common height. |
-
-A **set** text never moves. A **kept** text (§5.5) stays at its place: it closes no gap, and it wraps where it stands,
-at the edge that faces its symbol. So a row whose blocks were kept at three heights stays so until a person selects it
-and takes Put the text back.
-
-**The other way (B), choice by choice.** Each choice can be made alone.
-
-| Choice | Way A | Way B | Cost of B, and why not |
-|---|---|---|---|
-| Poles in a row (rules 1 to 3) | worked out from the page | placing a pole beside another of its device hides its tag and reference | Small to build. The hidden flag is stale after the first move: the pole that leaves has no name, and the window has no command that shows a hidden text again. Old pages keep three names, the coil's list its double cells. |
-| The function text (rule 4) | not at a contact | hidden at contacts placed from now on | Small. Old and new contacts of one device differ on one page. |
-| Width (rule 6) | wrapped to the row | the function texts of a row stand on one line under the lowest wire of their paths, every second one a line lower | Medium, and more than A: the line has to be found, kept free, and moved with the wires. The texts keep their words on one line but stand eleven steps from their lamps, against §1.3's "within one step of what it names". One height *at* the symbols without wrapping does not exist: a text wider than the pitch crosses the neighbour's wire at every height. |
-| Gaps (rule 5) | the lines close up | the starter symbols' slots in another order, the function text right under the tag | Small. A gap comes back wherever a middle line is empty; a person's own symbols and every project's copies keep theirs; a wrapped function text pushes the lines under it. |
-
-B's order (name, purpose, data) can also be taken together with rule 5, as a change of the starter symbols alone; no
-finding asks for it.
-
-**What goes.** The sentence "every symbol of the starter IEC and ISO sets has one, shown" of §5.2 no longer says where
-the text prints; the row of the table "Function text of a path" keeps its first place for Function text over its path
-only; [07a](07a-symbol-design-standard.md)'s "prints its device's function text there and nowhere else" gets rule 4;
-[06](06-concepts.md) §2.6's "the main prints '∞ aux locations'" gets rule 3; both languages of the help text above are
-replaced. In the code the greedy line break of a card's cells is replaced by the one of rule 6, used by both.
-
-**The build.** *Rules 1 to 4:* `ew-derive`, one new page query (each symbol's row), read by `XrefRelationOf` and its
-`aux_targets` (which leaves out a valve terminal's later parts the same way) and by `ew-api`'s `slot_values`, where the
-words of a slot are made; the canvas, the PDF and the DXF take them from there. *Rule 5:* `slot_places` in `ew-scene`,
-which does it for turned symbols; `ew-derive`'s `slot_box` reads a slot's place by itself and must ask the same
-function, which therefore moves down to `ew-derive`. *Rule 6:* `Builder::wrapped` and `slot_texts` in `ew-scene`; the
-key of `like_rows` in `ew-drafting` is made public, without the body, and used for both. *Hide text for a row:*
-`ew-viewmodel`. The two distances go into the table of §1.5. No change in `ew-commands` or the format.
-
-*The tests prove:* three poles print one tag and one reference, and three again after each of the four things that break
-a row; a second device's symbol between them breaks it; a row's set text prints and is the only one; the coil lists a
-row once; a contact prints the function text while its coil is not drawn and stops when it is; a solenoid on another
-page keeps it; a button without address and data has its text on the first line, and an address given later comes above
-it; three lamps with texts wider than their pitch stand at one height, each clear; a word wider than the room is not
-broken; the same for a symbol made in the symbol editor; an imported page prints every text at its place. The sample's
-pictures and PDFs change on the pages with a row of poles and with empty lines, and are blessed anew with that reason.
 
 ---
 

@@ -78,8 +78,9 @@ A long function text breaks into lines where the next symbol stands close. Move 
 and it prints its own tag again.
 
 To say otherwise for one symbol, select it: **Properties ▸ On page** lists each **Text not printed here** with the
-reason, and **Show it here** prints it at this symbol. **Hide text** in the menu over a text hides it, for a row of
-poles at all of them. **Put the text back** gives the texts back to the program.
+reason, and **Show it here** prints it at this symbol. **Hide text** in the menu of a right click on a text hides it,
+for a row of poles at all of them but those where you placed or showed it yourself. **Put the text back** gives the
+texts back to the program.
 
 ## Sample project
 
