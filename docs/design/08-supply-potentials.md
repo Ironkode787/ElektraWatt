@@ -85,14 +85,20 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    column under the last mark, as a column of points prints it. Marks more than 30 mm apart are no row, and each prints
    its own.
 4. The free side is the side without a wire; where both are free, the side that faces up or left. A terminal with a wire on
-   both sides is refused (§14.7, S5), before anything is placed.
+   both sides is refused (§14.7, S5), before anything is placed. A symbol stands for the level it draws: on a block of
+   two levels ([§6.3](08-terminals.md#63-multi-level-and-twin-terminals)) each level is an end of its own, with its own
+   free side and its own potential, and a block selected by its record is all its levels. One function answers for a
+   symbol which clamp is free and at which its potential is read (`PageTables::levels`, `TerminalLevel::free` and
+   `reached`); the form, the notice and Potential… ask it.
 5. With terminals or interruption points selected, Supply… is Supply comes in here… on them. With none selected, or with
    one that has no free side (S5 sends a person here), the marks float as a column, each name beside its arrow. Pointing
    at a terminal's free side shows the marks as rule 1 places them, from that terminal on along its strip. The ghost is
    what the click places.
-6. **Two marks never join one terminal**, since that would join their conductors. With fewer terminals than marks those
-   that have one are placed and the message names the others. A column whose marks would stand at both sides of one
-   terminal is refused in words.
+6. **Two marks never join one potential**, since that would join their conductors: not at the two sides of one terminal,
+   and not at two terminals that a bridge or a wire joins already. Along the strip each mark takes the next terminal with
+   a potential of its own and no supply mark on it; with fewer of those than marks the message names the others. A click
+   that would put two marks on one potential, or a mark where a supply comes in already (§14.2 rule 7), is refused in
+   words and places nothing.
 
 ### 14.4 The potential in Properties: the one place
 
@@ -104,7 +110,9 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    one is told that a definition already exists. Several rows at once are typed only where all are defined. A value on
    show that comes from elsewhere counts as typed when a person confirms it: chosen from the list, typed again, or taken
    with Enter. A field left as it was by Tab or a click writes nothing, and a name the program made is not confirmed.
-4. Where only a type is typed on a potential without a name, its name is the type's word, as the offered name is
+   A terminal's potential is read at its wired clamp, on the level its symbol draws; a clamp without a wire shows what the
+   clamp joined with it is on.
+4. Where only a type is typed on a potential without a name, its name is the type's word
    ([§3.5](08-connectivity-wires.md#35-names-and-aliases)): `0V`, `N`, `L1`, with `-2` where another bears it. Where only a voltage is
    typed, the name is the printed one if a person gave it (a definition or an interruption point, steps 1, 2 and 2c);
    otherwise the field refuses (S6).
@@ -132,7 +140,7 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    the project, never per frame.
 3. The button (`supply.unfed`) goes to the page of the first terminal strip in drawing order that feeds an unfed device and
    opens the form on its terminals of the unfed potentials, with those of the same strip and page
-   whose designation is a conductor's word; each has a free side. Without such a terminal the marks float.
+   whose designation is a conductor's word; each has a free side, and of a block it is the levels meant. Without such a terminal the marks float.
 4. **At the wire.** The Cross-section row of a wire no supply reaches says S2 or S3 in words under the value, with the
    link Supply comes in here…, which does as rule 3; where no device is unfed it opens the form on the wire's own
    potential. The same for Colour where the potential has no type (S4). The tooltips go.
@@ -145,9 +153,13 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 
 ### 14.6 Voltage, type and the coil check
 
-1. A potential with a source output takes that device's output voltage (`output_voltage`, the device's own value over its
-   part's), below a definition. It is DC at a pin of role L+, L− or M and AC at L, L1, L2, L3 or N.
-   A part a person made himself does the same once its Output voltage is filled.
+1. A potential with a source output takes that output's voltage, below a definition. An output whose name states a voltage
+   (`+12V`, `24 V DC`) has that voltage, since a supply with several outputs has only one Output voltage to fill; every
+   other output, a 0 V among them, has the device's output voltage (`output_voltage`, the device's own value over its
+   part's). It is DC at a pin of role L+, L− or M and AC at L, L1, L2, L3 or N, else as the name says.
+   A part a person made himself does the same once its outputs are named so or its Output voltage is filled. The name
+   offered for such a potential follows the same value
+   ([§3.5](08-connectivity-wires.md#35-names-and-aliases)): `12V` at `+12V`, and never a potential of another voltage.
 2. A definition without a supply does not make its potential fed. It would hide a return nobody wired and give the
    flow a wrong direction; Fed from offers the act instead.
 3. EW-FL-009 compares the coil's voltage with that of the **feeding** side only. A pin on a potential of type N, M, L−,

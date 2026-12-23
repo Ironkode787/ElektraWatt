@@ -186,7 +186,7 @@ pub use items::{
 pub use joins::{JoinWiring, cp_label, cp_pin, cp_tag_from, wire_join};
 pub use links::{
     BondPathsQ, DeclaredLink, FunctionLinksOf, RailBondsQ, RailLocation, RailTerminalOf, device_location,
-    own_locations,
+    joined_points, own_locations,
 };
 pub use memo_keys::{MemoInput, PartKey};
 pub use memo_store::MemoStore;
@@ -313,8 +313,8 @@ pub use structure::{
     structure_order, structure_parent, structure_without_mount, would_print_location,
 };
 pub use supply::{
-    FedFrom, UnfedDevice, UnfedDevices, fed_from, is_return, output_at, source_output, supply_marks,
-    supply_origin,
+    FedFrom, UnfedDevice, UnfedDevices, fed_from, is_return, output_at, source_output, stated_voltage,
+    supply_marks, supply_origin,
 };
 pub use tag::{
     DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource,

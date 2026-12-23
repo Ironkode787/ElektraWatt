@@ -44,7 +44,8 @@ pub(crate) use catalogue::{
 pub use drive::{DriveGhost, DriveKind, DriveMade, DriveOffer, DrivePosition, GhostSymbol, crossed_outlines};
 pub(crate) use shape::dir_of;
 pub use shape::{ShapeCp, SymbolShape, exchange_map, pneumatic_piece_shape};
-pub use supply::{SupplyPoint, conductor_of_name};
+pub use supply::{SupplyPoint, TerminalLevel, conductor_of_name};
+pub(crate) use tables::wires_of;
 pub use tables::{
     PageTables, SlotCell, TableBox, TableConnection, TableCp, TableEnd, TableItem, TableJunction,
     TablePotential, TableRep, TableStructureBox,

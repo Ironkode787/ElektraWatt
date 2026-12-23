@@ -301,7 +301,8 @@ an undefined one.
   (A2 is then N); every such CP must agree. The project's one potential of that type named by steps 1 to 2b gives
   the name; where it has none, the offer is a new potential of that type named by the type's printed word (`0V` for
   M, `N`, `PE`, `L+`, with `-2`, `-3` where another potential bears it); two or more offer nothing
-  (`Session::potential_offer`). A part's coil voltage (`coil_voltage`, 24 V) does not say AC or DC, so a coil whose
+  (`Session::potential_offer`). Where the potential has the voltage of a source's output ([§14.6](08-supply-potentials.md#146-voltage-type-and-the-coil-check)
+  rule 1), a potential of another voltage gives no name, and the new one of L+ or L is named by it (`12V`, `24VAC`). A part's coil voltage (`coil_voltage`, 24 V) does not say AC or DC, so a coil whose
   A1 has no type gives no reason. A potential without a type whose name (steps 1 to 2b) is a type's own word (`N`,
   `PE`, `L1`, `L2`, `L3`, `L`, `L+`, `L-`, `M`, `0V`) counts as that type, for a coil's feed ("fed from L1") and for
   the project's potentials of a type; such a potential, its wire selected, is itself offered the type ("Type L1?"),

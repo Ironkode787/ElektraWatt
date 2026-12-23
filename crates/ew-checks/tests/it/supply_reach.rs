@@ -19,6 +19,7 @@ const MCB: (u128, u128) = (0x560, 0x561);
 const PSU: (u128, u128) = (0x562, 0x563);
 const CARD: (u128, u128) = (0x564, 0x565);
 const COIL: (u128, u128) = (0x566, 0x567);
+const TWO_VOLTS: (u128, u128) = (0x568, 0x569);
 const OWN_PSU: u128 = 0x670;
 const RELAY: u128 = 0x671;
 
@@ -44,6 +45,18 @@ fn base(coil: &str) -> Fx {
             (2, "PE", role("pe", false)),
             (3, "+", role("l_plus", true)),
             (4, "-", role("m", true)),
+        ],
+        &json!([]),
+        &json!({"contact_kind": "black_box"}),
+    );
+    fx.fndef_with(
+        TWO_VOLTS.0,
+        TWO_VOLTS.1,
+        &[
+            (0, "+24V", role("l_plus", true)),
+            (1, "+12V", role("l_plus", true)),
+            (2, "0V", role("m", true)),
+            (3, "AUX", role("l_plus", true)),
         ],
         &json!([]),
         &json!({"contact_kind": "black_box"}),
@@ -216,6 +229,34 @@ fn a_power_supply_s_output_voltage_reaches_its_potentials_below_a_definition() {
     let m = fx.build();
     assert_eq!(voltage(&m, 0x1001, 3), dc("48"));
     assert_eq!(voltage(&m, 0x1001, 4), dc("12"));
+}
+
+/// An output whose name states a voltage has that one, whatever the supply's one Output voltage says: a 12 V coil on
+/// "+12V" is right and a 24 V coil there is not. An output whose name states none takes the supply's, and so does its
+/// 0 V.
+#[test]
+fn an_output_named_by_its_voltage_has_that_voltage() {
+    let on = |coil: &str, output: u16| {
+        let mut fx = base(coil);
+        fx.func_of(0x1001, TWO_VOLTS.0, TWO_VOLTS.1, P1);
+        fx.with_parts(0x2_1001, &[OWN_PSU]);
+        fx.func_of(0x1002, COIL.0, COIL.1, P1);
+        fx.with_parts(0x2_1002, &[RELAY]);
+        wire(&mut fx, 0x2001, Ep::Cp(0x1001, output), Ep::Cp(0x1002, 0));
+        wire(&mut fx, 0x2002, Ep::Cp(0x1001, 2), Ep::Cp(0x1002, 1));
+        let m = fx.build();
+        let said: Vec<String> = findings_of(&m, "EW-FL-009").iter().map(|f| f.message()).collect();
+        (voltage(&m, 0x1001, output), voltage(&m, 0x1001, 2), said)
+    };
+    let dc = |v: &str| (Some(v.to_owned()), Some(AcDc::Dc));
+    let none = Vec::<String>::new();
+    assert_eq!(on("24", 0), (dc("24"), dc("24"), none.clone()));
+    assert_eq!(on("12", 1), (dc("12"), dc("24"), none.clone()));
+    assert_eq!(on("24", 3), (dc("24"), dc("24"), none));
+    assert_eq!(
+        on("24", 1).2,
+        ["-1K4098: the coil is for 24 V, but -1K4098:A1 (12 V DC) feeds it."]
+    );
 }
 
 /// EW-FL-009 of a relay for `coil` V, its A1 on a potential of `feed` through a contact and its A2 on one of `back`.

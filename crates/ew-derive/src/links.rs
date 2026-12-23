@@ -197,6 +197,37 @@ fn function_links(q: &Q, fid: Id<Function>) -> FunctionLinks {
     out
 }
 
+/// The points of its function that are one point with `cp`, itself among them, in CP order: a terminal's clamps of one
+/// level, the two of a `Short`, a duplicated pin. They are on one potential as soon as something reaches one of them.
+pub fn joined_points(q: &Q, cp: CpRef) -> Vec<CpRef> {
+    let links = q.get::<FunctionLinksOf>(cp.function);
+    let mut on = BTreeSet::from([cp.idx]);
+    loop {
+        let before = on.len();
+        for link in &links.declared {
+            if let DeclaredLink::Short { a, b } = link
+                && (on.contains(a) || on.contains(b))
+            {
+                on.extend([*a, *b]);
+            }
+        }
+        let levels = links.level_groups.iter().map(|(_, group)| group);
+        for group in links.dup_groups.iter().chain(levels) {
+            // The two of a pass-through are two points, whatever their names (as the partition reads the group).
+            for pair in group.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                if !links.passes.contains(&(a.min(b), a.max(b))) && (on.contains(&a) || on.contains(&b)) {
+                    on.extend([a, b]);
+                }
+            }
+        }
+        if on.len() == before {
+            break;
+        }
+    }
+    on.into_iter().map(|idx| CpRef::new(cp.function, idx)).collect()
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Rail bonding
 

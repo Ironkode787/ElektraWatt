@@ -13,6 +13,9 @@
 //! `PE`, `L+`, …), with `-2`, `-3`… where another potential bears the word. Several named potentials of the type, or a
 //! type without a printed word (signal), offer nothing.
 //!
+//! A supply's output has a voltage of its own (doc 08 §14.6 rule 1), and what it feeds is offered only a name of that
+//! voltage: a potential of another voltage is another one, and a new one is named by it (`12V`; `24VAC`).
+//!
 //! A potential without a type whose name is a type's own word (`N`, `PE`, `L1`, `L2`, `L3`, `L`, `L+`, `L-`, `M`,
 //! `0V`; [`said_type`]) counts as of that type, for a coil's feed and for the names of the type. Such a potential is
 //! itself offered its type (`Type L1?`), which gives its wires their colour and cross-section.
@@ -179,10 +182,14 @@ impl Session {
         if reasons.iter().any(|(_, t, _)| *t != ptype) {
             return None;
         }
+        // The voltage of the output on it, where it feeds: a return's is never compared (doc 08 §14.6 rule 3).
+        let volts = |id| q.get::<PotentialAttrsOf>(id).voltage.as_ref().map(|v| v.value);
+        let own = volts(p.id).filter(|_| !ew_derive::is_return(&ptype));
         let names: BTreeSet<String> = partition
             .potentials()
             .filter(|o| o.id != p.id)
             .filter(|o| said_type(&q, o.id).as_ref() == Some(&ptype))
+            .filter(|o| own.is_none_or(|own| volts(o.id).is_none_or(|v| v == own)))
             .map(|o| q.get::<PotentialNameOf>(o.id).name.clone())
             .filter(|n| !fallback(&n.source))
             .map(|n| n.text)
@@ -190,7 +197,14 @@ impl Session {
         let mut names = names.into_iter();
         let (name, new) = match (names.next(), names.next()) {
             (Some(name), None) => (name, false),
-            (None, _) => (free_name(&q, new_name(&ptype)?), true),
+            (None, _) => {
+                let word = match (own, &ptype) {
+                    (Some(v), PotentialType::LPlus) => format!("{v}V"),
+                    (Some(v), PotentialType::L) => format!("{v}VAC"),
+                    _ => new_name(&ptype)?.to_owned(),
+                };
+                (free_name(&q, &word), true)
+            }
             _ => return None,
         };
         Some(PotentialOffer {

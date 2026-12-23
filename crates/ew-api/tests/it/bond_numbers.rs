@@ -44,9 +44,13 @@ fn the_starter_supply_joins_its_equal_outputs() {
     assert_eq!(joined, [pair("+1", "+2"), pair("-1", "-2")]);
 }
 
-/// The potentials at the outputs of the sample's supply when its part calls them `names`, one wire of its + and one of
-/// its - moved to the second output of each. With `joins` off, by a definition that joins nothing, as it was before.
-fn potentials_at_the_outputs(names: [&str; 4], joins: bool) -> Vec<String> {
+/// The sample with its supply's outputs called `names` by its part, and that supply. With `joins` off, by a definition
+/// that joins nothing, as it was before; with `moved`, one wire of its + and one of its - is at the second output of each.
+fn supply_with_outputs(
+    names: [&str; 4],
+    joins: bool,
+    moved: bool,
+) -> (ew_api::Session, ew_ids::Id<ew_schema::Function>) {
     use ew_schema::{Endpoint, LibDocument, Record};
     let (project, mut records, mut lib) = common::sample_records();
     for doc in &mut lib {
@@ -70,7 +74,7 @@ fn potentials_at_the_outputs(names: [&str; 4], joins: bool) -> Vec<String> {
             _ => None,
         })
         .expect("the sample's power supply");
-    for (first, second) in [(3, 4), (5, 6)] {
+    for (first, second) in [(3, 4), (5, 6)].into_iter().filter(|_| moved) {
         let end = (records.iter_mut())
             .find_map(|r| match r {
                 Record::Connection(c) => [&mut c.a, &mut c.b]
@@ -81,7 +85,12 @@ fn potentials_at_the_outputs(names: [&str; 4], joins: bool) -> Vec<String> {
             .expect("a wire at the output");
         *end = Endpoint::Cp(supply, second);
     }
-    let s = common::session_of(project, records, lib);
+    (common::session_of(project, records, lib), supply)
+}
+
+/// The potentials at the outputs of [`supply_with_outputs`].
+fn potentials_at_the_outputs(names: [&str; 4], joins: bool) -> Vec<String> {
+    let (s, supply) = supply_with_outputs(names, joins, true);
     let q = s.query();
     let all = q.get::<ew_derive::PotentialPartition>(());
     (3..=6)
@@ -104,6 +113,60 @@ fn two_voltages_of_ones_own_supply_are_two_potentials() {
     assert_ne!(apart[0], apart[1]);
     assert_ne!(apart[2], apart[3]);
     assert_eq!(apart, potentials_at_the_outputs(names, false));
+}
+
+/// The wire at the "+12V" of a supply of one's own is offered a new potential of that voltage, not the project's one 24 V
+/// potential; at an output of 24 V it is offered that one.
+#[test]
+fn an_offered_name_follows_the_output_s_voltage() {
+    let offered = |second: &str| {
+        let names = ["+24V", second, "0V1", "0V2"];
+        let (mut s, supply) = supply_with_outputs(names, true, false);
+        // The wire at its second output replaced by one to a pin that says nothing of its own.
+        let bare = {
+            let q = s.query();
+            let all = q.get::<ew_derive::PotentialPartition>(());
+            let of_device = q.functions().iter().filter(|(_, f)| f.device.is_some());
+            let bare = of_device.map(|(f, _)| f).find_map(|f| {
+                let cps = q.get::<ew_derive::FunctionCps>(f);
+                let free = |i| {
+                    let joined = ew_derive::joined_points(&q, ew_derive::CpRef::new(f, i));
+                    joined.iter().all(|c| all.potential_at(c.key()).is_none())
+                };
+                let cp = cps.iter().find(|c| {
+                    c.potential_role.is_none() && !ew_derive::is_fluid(&c.discipline) && free(c.idx)
+                })?;
+                Some((f, cp.idx))
+            });
+            bare.expect("a pin without a wire")
+        };
+        let end = |(f, idx): (ew_ids::Id<ew_schema::Function>, u16)| json!({"cp": {"function": f.to_string(), "idx": idx}});
+        let wire_at = |s: &ew_api::Session| {
+            s.query()
+                .idx()
+                .connections_at_cp(supply, 4)
+                .next()
+                .expect("a wire")
+        };
+        let own = wire_at(&s).to_string();
+        for (name, params) in [
+            ("connection.delete", json!({ "connections": [own] })),
+            ("connection.draw", json!({"a": end((supply, 4)), "b": end(bare)})),
+        ] {
+            let command = ew_api::AnyCommand {
+                name: name.into(),
+                params,
+            };
+            s.execute(&command).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        }
+        let wire = wire_at(&s);
+        let offer = s.potential_offer(wire.as_uuid()).expect("an offer");
+        (offer.name, offer.ptype, offer.new)
+    };
+    let (name, ptype, new) = offered("+12V");
+    assert_eq!((name.as_str(), ptype.as_str(), new), ("12V", "l_plus", true));
+    let (name, _, new) = offered("+24V'");
+    assert_eq!((name.as_str(), new), ("24V", false));
 }
 
 #[test]

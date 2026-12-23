@@ -316,6 +316,40 @@ fn a_motor_s_earth_turns_beside_its_phases() {
     assert!(s.terminals_to_turn(&[made]).contains(&pe.as_uuid()));
 }
 
+/// A terminal turns when every wire on it is new, on whichever of its sides and levels, and all that tell a side ask for
+/// the other one: with a wire that was there before, or one that lies right, it stays as it is drawn.
+#[test]
+fn a_terminal_turns_when_all_its_wires_are_new() {
+    let mut s = common::sample();
+    let t = terminal(&s, "-X1031:U");
+    // Its wire to the cabinet and its core to the motor.
+    let both = |s: &Session| -> Vec<ew_ids::Uuid> {
+        let q = s.query();
+        let of = |f| {
+            q.idx()
+                .connected_cps_of_function(f)
+                .into_iter()
+                .flat_map(|(_, c)| c)
+        };
+        let on = q.idx().functions_of_device(t).flat_map(of);
+        on.map(|c| c.as_uuid()).collect()
+    };
+    let turns = |s: &Session, new: &[ew_ids::Uuid]| s.terminals_to_turn(new).contains(&t.as_uuid());
+    assert_eq!(both(&s).len(), 2);
+    assert!(!turns(&s, &both(&s)), "both lie right");
+    run_cmd(
+        &mut s,
+        "terminal.swap_sides",
+        json!({"terminals": [t.to_string()]}),
+    );
+    let new = both(&s);
+    assert!(turns(&s, &new));
+    assert!(
+        !turns(&s, &new[..1]) && !turns(&s, &new[1..]),
+        "the other was there before"
+    );
+}
+
 /// The papers say where the field is from the wires, also without a cabinet drawn (a cable's cores go to the field) and
 /// where some terminals of the field's side feed the cabinet; "differs per terminal" is only said of a strip whose
 /// field lies on both sides.

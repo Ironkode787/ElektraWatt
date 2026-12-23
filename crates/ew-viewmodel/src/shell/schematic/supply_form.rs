@@ -23,13 +23,15 @@ use crate::shell::supply_rows::*;
 use crate::shell::whole::Area;
 use crate::shell::{FormDialog, FormField, FormTable, Outcome};
 use crate::strings;
-use crate::tools::supply_place::MarkPlace;
+use crate::tools::supply_place::{MarkPlace, one_potential_words};
 
 /// A terminal or an interruption point the form opened on; two of them on one potential are one.
 #[derive(Clone, Debug)]
 pub(super) struct SupplyEnd {
     /// Where it stands, in words (`-X1:L1`; a point by its name).
     label: String,
+    /// What it is on ([`TableCp::node`]).
+    node: Uuid,
     /// The potential there.
     point: SupplyPoint,
     /// The free side a mark is joined to; none where the potential has a mark already.
@@ -65,14 +67,14 @@ impl Area<State> {
         let tables = std::sync::Arc::clone(&self.canvas().ok_or_else(select)?.page().tables);
         let mut ends: Vec<((i64, i64), SupplyEnd)> = Vec::new();
         for rep in &reps {
-            let function = *rep.functions.first().ok_or_else(select)?;
-            let cps: Vec<&TableCp> = tables.cps.iter().filter(|c| c.function == function).collect();
             if let Some(ip) = &rep.ip {
+                let function = *rep.functions.first().ok_or_else(select)?;
                 let point = session.supply_point(function, 0).ok_or_else(select)?;
                 ends.push((
                     rep.pos,
                     SupplyEnd {
                         label: ip.name.clone(),
+                        node: point.potential,
                         point: SupplyPoint {
                             mark: point.mark.or(Some(function)),
                             ..point
@@ -82,36 +84,36 @@ impl Area<State> {
                 ));
                 continue;
             }
-            let sides = cps
-                .iter()
-                .filter(|c| c.side.is_some() && c.dir.is_some() && !c.fluid);
-            // Where both sides are free, the one that faces up or left (doc 08 §14.3 rule 4).
-            let free = sides
-                .clone()
-                .filter(|c| !session.wire_ends_at(function, c.idx))
-                .min_by_key(|c| (c.dir.map(side_rank), c.idx))
-                .copied();
-            let shown = free
-                .or_else(|| sides.clone().next().copied())
-                .ok_or_else(select)?;
-            // The potential is the wired side's where one is: a side without a wire has none of its own yet.
-            let wired = sides
-                .clone()
-                .copied()
-                .find(|c| session.wire_ends_at(function, c.idx));
-            let point = session
-                .supply_point(function, wired.unwrap_or(shown).idx)
-                .ok_or_else(select)?;
-            // The terminal's own tag, without the clamp ("-X1:L1/a").
-            let label = shown.label.split('/').next().unwrap_or_default().to_owned();
-            let pin = free.filter(|_| point.mark.is_none()).cloned();
-            if pin.is_none() && point.mark.is_none() {
-                return Err(strings::keyed(
-                    key!("reason-supply-both-sides"),
-                    vec![label.into()],
+            // Each level the symbol draws is an end of its own: a block's other level is another symbol's.
+            let levels = tables.levels(rep);
+            if levels.is_empty() || levels.iter().any(|l| l.reached().fluid) {
+                return Err(select());
+            }
+            for level in levels {
+                let (free, reached) = (level.free(), level.reached());
+                let point = session
+                    .supply_point(reached.function, reached.idx)
+                    .ok_or_else(select)?;
+                let shown = free.unwrap_or(reached);
+                // The terminal's own tag, without the clamp ("-X1:L1/a").
+                let label = shown.label.split('/').next().unwrap_or_default().to_owned();
+                let pin = free.filter(|_| point.mark.is_none()).cloned();
+                if pin.is_none() && point.mark.is_none() {
+                    return Err(strings::keyed(
+                        key!("reason-supply-both-sides"),
+                        vec![label.into()],
+                    ));
+                }
+                ends.push((
+                    shown.at,
+                    SupplyEnd {
+                        label,
+                        node: reached.node,
+                        point,
+                        pin,
+                    },
                 ));
             }
-            ends.push((shown.at, SupplyEnd { label, point, pin }));
         }
         let spread = |of: fn((i64, i64)) -> i64| {
             let all = || ends.iter().map(|(at, _)| of(*at));
@@ -126,7 +128,7 @@ impl Area<State> {
         Ok(ends
             .into_iter()
             .map(|(_, end)| end)
-            .filter(|end| seen.insert(end.point.potential))
+            .filter(|end| seen.insert(end.node))
             .collect())
     }
 
@@ -470,6 +472,9 @@ impl Area<State> {
         symbol: &str,
         copies: Vec<Value>,
     ) -> Outcome {
+        if let Some(message) = self.supply_refused(marks) {
+            return Outcome::Failed { message };
+        }
         let mut begun = false;
         let page = self.canvas().map(|c| std::sync::Arc::clone(&c.page().tables));
         let before = self.history_cursor();
@@ -512,6 +517,44 @@ impl Area<State> {
                 out
             }
         }
+    }
+
+    /// Why the Supply tool's click where its marks stand now is refused ([`Self::supply_refused`]), with their ghost, which
+    /// stays; `None` for another tool or where they can stand.
+    pub(super) fn supply_click_refused(&mut self) -> Option<(String, crate::tools::Overlay)> {
+        let (marks, overlay) = self
+            .with_tool(|t, cx| {
+                let tool = t.as_any_mut()?;
+                tool.downcast_mut::<crate::tools::supply_place::SupplyTool>()?
+                    .standing(cx)
+            })
+            .flatten()?;
+        let marks: Vec<NewMark> = marks
+            .into_iter()
+            .map(|(name, place)| NewMark { name, place })
+            .collect();
+        Some((self.supply_refused(&marks)?, overlay))
+    }
+
+    /// Why the marks `marks` cannot stand where they would, in words: two of them on one potential, or one on a potential
+    /// where a supply mark stands already (doc 08 §14.2 rule 7, §14.3 rule 6). One potential is one conductor.
+    fn supply_refused(&self, marks: &[NewMark]) -> Option<String> {
+        let joins = marks
+            .iter()
+            .filter_map(|m| Some((m.name.as_str(), &m.place.join.as_ref()?.0)));
+        let joins: Vec<(&str, &TableCp)> = joins.collect();
+        one_potential_words(&joins).or_else(|| {
+            let session = self.project_session()?;
+            joins.iter().find_map(|(name, pin)| {
+                let there = session.supply_point(pin.function, pin.idx)?;
+                there.mark?;
+                let stands = there.name?;
+                Some(strings::format(
+                    key!("notice-supply-other-mark"),
+                    &[name, &stands, &crate::describe::pin_in_sentence(&pin.label)],
+                ))
+            })
+        })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -671,17 +714,6 @@ impl Area<State> {
             .collect();
         let there = vec![None; marks.len()];
         self.place_supply(form, readings, &there, &[], &marks, symbol, copies)
-    }
-}
-
-/// Up before left before the others.
-fn side_rank(dir: ew_api::geometry::Dir) -> u8 {
-    use ew_api::geometry::Dir;
-    match dir {
-        Dir::Up => 0,
-        Dir::Left => 1,
-        Dir::Down => 2,
-        Dir::Right => 3,
     }
 }
 

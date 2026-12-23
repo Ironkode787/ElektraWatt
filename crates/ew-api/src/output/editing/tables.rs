@@ -16,8 +16,8 @@ use ew_derive::{
 use ew_ids::{Id, Uuid, v5};
 use ew_scene::route::{RouteEnd, connection_polyline};
 use ew_schema::{
-    ConnectionKind, Device, Dir4, Endpoint, Function, FunctionKind, Junction, JunctionStyle, JunctionWiring,
-    Page, Representation, SymbolDef,
+    Connection, ConnectionKind, Device, Dir4, Endpoint, Function, FunctionKind, Junction, JunctionStyle,
+    JunctionWiring, Page, Representation, SymbolDef,
 };
 use ew_units::{Pt2, Rect};
 
@@ -215,6 +215,20 @@ fn box_rows(q: &Q, page: Id<Page>) -> Vec<TableStructureBox> {
     rows
 }
 
+/// The wires and cores on the function `function`, on any page, each with the CP index it ends at. A bridge is none: it
+/// lies in a channel and takes no clamp.
+pub(crate) fn wires_of(q: &Q, function: Id<Function>) -> Vec<(u16, Id<Connection>)> {
+    let wire = |c: &Id<Connection>| {
+        (q.connections().get(*c))
+            .is_some_and(|c| matches!(c.kind, ConnectionKind::Wire | ConnectionKind::Core(_)))
+    };
+    let connected = q.idx().connected_cps_of_function(function).into_iter();
+    connected
+        .flat_map(|(idx, on)| on.into_iter().map(move |c| (idx, c)))
+        .filter(|(_, c)| wire(c))
+        .collect()
+}
+
 /// The side of a terminal CP in the model's words: `field` when the CP's side is its strip's `field_side` (side 2
 /// when the device is no terminal of a strip), `internal` for the other side, `None` for a CP without a side.
 fn terminal_side(q: &Q, function: Id<Function>, idx: u16) -> Option<&'static str> {
@@ -407,14 +421,19 @@ pub struct TableCp {
     pub connections: Vec<Uuid>,
     /// The derived name of its potential, and whether that name is a fallback.
     pub potential: Option<TablePotential>,
+    /// What it is on, the same for every point that is one with it, reached by a wire or not: two points with one node
+    /// can hold one conductor only.
+    pub node: Uuid,
+    /// Whether a wire or a core ends at it, on this page or another.
+    pub taken: bool,
     /// A terminal CP's side in the model's words (doc 08 §2.1): `field` when its side is the strip's
     /// `field_side`, `internal` for the other side; `None` for a CP without a side.
     pub side: Option<&'static str>,
     /// A terminal CP's level (doc 08 §6.3: a block of two levels); `None` for a CP without one.
     pub level: Option<u8>,
-    /// For a terminal CP (one with a `side`): whether a connection ends at a CP of its function anywhere in the project,
-    /// on this page or another, on any of its levels. A terminal with none turns to its first wire (doc 08-terminals
-    /// §6.3). `false` for a CP without a side.
+    /// For a terminal CP (one with a `side`): whether a wire or a core ends at a CP of its function anywhere in the
+    /// project, on this page or another, on any of its levels. A terminal with none, bridged or not, turns to its first
+    /// wire (doc 08-terminals §6.3). `false` for a CP without a side.
     pub wired: bool,
     /// Whether it is a fluid port (a pneumatic, vacuum or hydraulic CP): autoconnect joins a fluid port to a fluid port
     /// only.
@@ -776,8 +795,10 @@ impl PageTables {
                 dir,
                 connections,
                 potential,
+                node: crate::output::potential_edit::node_of(q, CpRef::new(function, idx)),
+                taken: wires_of(q, function).iter().any(|(i, _)| *i == idx),
                 side,
-                wired: side.is_some() && !q.idx().connected_cps_of_function(function).is_empty(),
+                wired: side.is_some() && !wires_of(q, function).is_empty(),
                 level: q
                     .get::<ew_derive::FunctionCps>(function)
                     .iter()

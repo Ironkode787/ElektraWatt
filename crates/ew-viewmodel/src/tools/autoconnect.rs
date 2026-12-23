@@ -662,6 +662,8 @@ mod tests {
             dir: Some(dir),
             connections: Vec::new(),
             potential: None,
+            node: uuid(0x100 + n),
+            taken: false,
             side: None,
             wired: false,
             level: None,

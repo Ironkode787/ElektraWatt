@@ -28,7 +28,8 @@ use crate::tools::{EntityKind, SelectionChange, selection_kinds};
 
 impl Area<State> {
     /// The selected symbols where they are all terminals of a strip or all interruption points; `None` for anything else
-    /// or nothing. A terminal selected by its record, as in Terminal strips, counts by its symbol on the page shown.
+    /// or nothing. A terminal selected by its record, as in Terminal strips, counts by its symbols on the page shown: a
+    /// block has one per level.
     pub(super) fn selected_supply_reps(&self) -> Option<Vec<TableRep>> {
         let t = &self.canvas()?.page().tables;
         let kinds = selection_kinds(&self.tools.selection, t);
@@ -36,12 +37,19 @@ impl Area<State> {
             let terminals = self
                 .selected_terminals()
                 .filter(|n| n.len() == self.tools.selection.items.len())?;
-            let drawn = |f: Uuid| {
-                t.reps
+            let mut reps = Vec::new();
+            for (f, _) in terminals {
+                let drawn = t
+                    .reps
                     .iter()
-                    .find(|r| r.terminal && r.functions.first() == Some(&f))
-            };
-            return terminals.iter().map(|(f, _)| drawn(*f).cloned()).collect();
+                    .filter(|r| r.terminal && r.functions.first() == Some(&f));
+                let before = reps.len();
+                reps.extend(drawn.cloned());
+                if reps.len() == before {
+                    return None;
+                }
+            }
+            return Some(reps);
         }
         let mut reps = Vec::new();
         for (e, kind) in kinds {
@@ -239,12 +247,7 @@ impl Area<State> {
             }
             self.sync_views();
         }
-        let symbols = self.canvas().map(|c| {
-            let t = &c.page().tables;
-            let of = |f: &Uuid| t.reps.iter().find(|r| r.functions.first() == Some(f));
-            terminals.iter().filter_map(of).map(|r| EntityRef(r.id)).collect()
-        });
-        let change = SelectionChange::Replace(symbols.unwrap_or_default());
+        let change = SelectionChange::Replace(terminals.into_iter().map(EntityRef).collect());
         if self.tools.selection.apply(&change) {
             self.announce_selection();
         }

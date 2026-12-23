@@ -7,19 +7,19 @@
 //!
 //! Not here: the place catalogue (`catalogue.rs`); the page tables' interruption points (`tables.rs`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
-    DrawnPageOrder, PageRef, PotentialId, PotentialPartition, UnfedDevices, potential_id_at, supply_marks,
+    CpRef, DrawnPageOrder, PageRef, PotentialId, PotentialPartition, UnfedDevices, supply_marks,
 };
 use ew_ids::{Id, Uuid};
-use ew_model::EndpointKey;
-use ew_schema::{ConnectionKind, Device, Function};
+use ew_schema::{Device, Function};
 
 use crate::Session;
-use crate::output::TableEnd;
-use crate::output::potential_edit::{potential_of_id, voltage_text};
+use crate::geometry::Dir;
+use crate::output::potential_edit::{id_of_potential, lone_point, node_of, potential_of_id, voltage_text};
 use crate::output::properties::device_tag_text;
+use crate::output::{PageTables, TableCp, TableEnd, TableRep};
 
 /// A potential the supply comes in on, at one of its points: see [`Session::supply_point`].
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -78,6 +78,74 @@ pub fn conductor_of_name(name: &str) -> Option<(&'static str, Option<String>)> {
     Some((kind, None))
 }
 
+/// The number a terminal's clamp is printed with: `L1` of `-X1:L1/a`.
+fn terminal_number(label: &str) -> &str {
+    let clamp = label.rsplit(':').next().unwrap_or_default();
+    clamp.split('/').next().unwrap_or_default()
+}
+
+/// One level of a terminal as one symbol draws it: the one place that says which of its clamps a supply joins and at
+/// which its potential is read (doc 08 §14.3 rule 4). A block of two levels has two, each drawn by a symbol of its own.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct TerminalLevel<'a> {
+    /// Its clamps on the page, in index order; at least one.
+    clamps: Vec<&'a TableCp>,
+}
+
+impl<'a> TerminalLevel<'a> {
+    /// The clamp a supply joins: one without a wire or a core on any page; of several the one that faces up, then left.
+    pub fn free(&self) -> Option<&'a TableCp> {
+        let rank = |c: &TableCp| match c.dir {
+            Some(Dir::Up) => 0,
+            Some(Dir::Left) => 1,
+            Some(Dir::Down) => 2,
+            Some(Dir::Right) | None => 3,
+        };
+        (self.clamps.iter())
+            .filter(|c| !c.taken && c.dir.is_some() && !c.fluid)
+            .min_by_key(|c| (rank(c), c.idx))
+            .copied()
+    }
+
+    /// The clamp its potential is read at: the first with a wire, else the first on a potential (a bridge, a definition),
+    /// else the free one.
+    pub fn reached(&self) -> &'a TableCp {
+        let first = |of: fn(&TableCp) -> bool| self.clamps.iter().find(|c| of(c)).copied();
+        first(|c| c.taken)
+            .or_else(|| first(|c| c.potential.is_some()))
+            .or_else(|| self.free())
+            .unwrap_or(self.clamps[0])
+    }
+}
+
+impl PageTables {
+    /// The connection points the symbol `rep` draws; those of its functions where another symbol of the page draws them
+    /// already ([`TableCp::rep`] names one).
+    pub fn drawn_by(&self, rep: &TableRep) -> Vec<&TableCp> {
+        let own: Vec<&TableCp> = self.cps.iter().filter(|c| c.rep == rep.id).collect();
+        if !own.is_empty() {
+            return own;
+        }
+        let of_functions = self.cps.iter().filter(|c| rep.functions.contains(&c.function));
+        of_functions.collect()
+    }
+
+    /// The levels of a terminal the symbol `rep` draws, in order; none for the symbol of anything else.
+    pub fn levels(&self, rep: &TableRep) -> Vec<TerminalLevel<'_>> {
+        let mut levels: BTreeMap<_, Vec<&TableCp>> = BTreeMap::new();
+        for c in self.drawn_by(rep).into_iter().filter(|c| c.side.is_some()) {
+            let at = rep.functions.iter().position(|f| *f == c.function);
+            levels.entry((at, c.level)).or_default().push(c);
+        }
+        (levels.into_values())
+            .map(|mut clamps| {
+                clamps.sort_by_key(|c| c.idx);
+                TerminalLevel { clamps }
+            })
+            .collect()
+    }
+}
+
 impl Session {
     /// The potential at the connection point `idx` of `function` as the supply form shows it; `None` where there is
     /// none (no such point, a fluid port).
@@ -124,16 +192,6 @@ impl Session {
         })
     }
 
-    /// Whether a wire or a core ends at the connection point `idx` of `function`, on any page.
-    pub fn wire_ends_at(&self, function: Uuid, idx: u16) -> bool {
-        let q = self.query();
-        q.idx().connections_at_cp(Id::from_uuid(function), idx).any(|c| {
-            q.connections()
-                .get(c)
-                .is_some_and(|c| matches!(c.kind, ConnectionKind::Wire | ConnectionKind::Core(_)))
-        })
-    }
-
     /// The first device no supply reaches, by its tag, and how many more there are, while the project has no supply mark
     /// yet and one of them protects its wires (doc 08 §14.5 rule 2: what the window says unasked); `None` otherwise.
     pub fn supply_missing(&self) -> Option<(String, usize)> {
@@ -148,72 +206,65 @@ impl Session {
         Some((device_tag_text(&q, first.device), unfed.len() - 1))
     }
 
-    /// The terminals the missing supply would come in at (doc 08 §14.5 rule 3): the page and the terminals' functions.
-    /// They are the terminals of the potential `potential`, or of every device no supply reaches, on the first strip in
-    /// drawing order, with the terminals of that strip and page whose designation is a conductor's word; each has a
-    /// side without a wire. `None` where there is no such terminal.
+    /// The terminals the missing supply would come in at (doc 08 §14.5 rule 3): the page and the terminals' symbols on it,
+    /// each of the level that is meant. They are those on the potential `potential`, or on one of every device no supply
+    /// reaches, on the first strip in drawing order, with those of that strip and page whose designation is a conductor's
+    /// word; each has a side without a wire. `None` where there is no such terminal.
     pub fn unfed_terminals(&self, potential: Option<Uuid>) -> Option<(Uuid, Vec<Uuid>)> {
         let q = self.query();
         let part = q.get::<PotentialPartition>(());
-        let wanted: BTreeSet<PotentialId> = match potential {
+        let wanted: Vec<PotentialId> = match potential {
             Some(id) => potential_of_id(&q, id).into_iter().collect(),
             None => {
                 let unfed = q.get::<UnfedDevices>(());
                 unfed.iter().flat_map(|u| u.inputs.iter().copied()).collect()
             }
         };
-        let strip_of = |f: Id<Function>| {
-            let device: Id<Device> = q.functions().get(f)?.device?;
-            let terminal = q.devices().get(device)?.aspects.terminal.clone()?;
-            Some((terminal.strip, terminal.designation.to_string()))
-        };
-        let free = |f: Id<Function>| {
-            q.get::<ew_derive::FunctionCps>(f)
-                .iter()
-                .any(|cp| cp.physical && !self.wire_ends_at(f.as_uuid(), cp.idx))
-        };
-        // Where a terminal is drawn first: the page's place, the page, then down and across it.
-        let order = q.get::<DrawnPageOrder>(());
-        let drawn = |f: Id<Function>| {
-            q.idx()
-                .reps_of_function(f)
-                .filter_map(|r| {
-                    let r = q.reps().get(r)?;
-                    let page = order.position(PageRef::Drawn(r.page))?;
-                    Some((page, r.page, r.pos.y, r.pos.x))
-                })
-                .min()
-        };
-        let (at, strip) = wanted
-            .iter()
-            .filter_map(|p| part.get(*p))
-            .flat_map(|p| p.cps.iter().map(|cp| cp.function))
-            .filter_map(|f| Some((drawn(f)?, strip_of(f)?.0, f)))
-            .filter(|(_, _, f)| free(*f))
-            .min_by_key(|(at, _, f)| (*at, *f))
-            .map(|(at, strip, _)| (at, strip))?;
-        let on_wanted = |f: Id<Function>| {
-            q.get::<ew_derive::FunctionCps>(f).iter().any(|cp| {
-                potential_id_at(&q, EndpointKey::Cp(f, cp.idx)).is_some_and(|p| wanted.contains(&p))
+        // The points of each; a terminal no wire reaches yet is a potential to be, of one point.
+        let points: Vec<CpRef> = (wanted.iter())
+            .flat_map(|p| match part.get(*p) {
+                Some(p) => p.cps.clone(),
+                None => lone_point(&q, id_of_potential(*p)).into_iter().collect(),
             })
-        };
-        let mut terminals: Vec<_> = q
-            .idx()
-            .reps_by_page(at.1)
-            .filter_map(|r| q.reps().get(r)?.functions.first().copied())
-            .filter(|f| {
-                strip_of(*f).is_some_and(|(s, designation)| {
-                    s == strip && (on_wanted(*f) || conductor_of_name(&designation).is_some())
-                }) && free(*f)
-            })
-            .filter_map(|f| Some((drawn(f)?, f)))
             .collect();
-        terminals.sort();
-        terminals.dedup();
-        Some((
-            at.1.as_uuid(),
-            terminals.into_iter().map(|(_, f)| f.as_uuid()).collect(),
-        ))
+        let nodes: BTreeSet<Uuid> = points.iter().map(|cp| node_of(&q, *cp)).collect();
+        let strip_of = |device: Id<Device>| Some(q.devices().get(device)?.aspects.terminal.as_ref()?.strip);
+        // The pages with a terminal on one of them, in drawing order.
+        let order = q.get::<DrawnPageOrder>(());
+        let pages: BTreeSet<_> = (points.iter())
+            .map(|cp| cp.function)
+            .filter(|f| {
+                let device = q.functions().get(*f).and_then(|f| f.device);
+                device.and_then(strip_of).is_some()
+            })
+            .flat_map(|f| q.idx().reps_of_function(f).collect::<Vec<_>>())
+            .filter_map(|r| {
+                let page = q.reps().get(r)?.page;
+                Some((order.position(PageRef::Drawn(page))?, page))
+            })
+            .collect();
+        pages.into_iter().find_map(|(_, page)| {
+            let tables = self.page_tables(&ew_derive::folio_label(q.pages().get(page)?))?;
+            // The terminals' symbols with a level a supply can come in at: whether that is on a wanted potential, and
+            // whether its number is a conductor's word.
+            let free: Vec<(Uuid, Id<Device>, bool, bool)> = (tables.reps.iter())
+                .filter_map(|rep| {
+                    let strip = strip_of(Id::from_uuid(rep.device?))?;
+                    let levels = tables.levels(rep);
+                    let clamps: Vec<&TableCp> = levels.iter().filter_map(TerminalLevel::free).collect();
+                    let on = clamps.iter().any(|c| nodes.contains(&c.node));
+                    let named =
+                        (clamps.iter()).any(|c| conductor_of_name(terminal_number(&c.label)).is_some());
+                    (!clamps.is_empty()).then_some((rep.id, strip, on, named))
+                })
+                .collect();
+            // By place, down the page and then across it, as the tables list them.
+            let (_, first, ..) = *free.iter().find(|(_, _, on, _)| *on)?;
+            let symbols = (free.iter())
+                .filter(|(_, strip, on, named)| *strip == first && (*on || *named))
+                .map(|(rep, ..)| *rep);
+            Some((tables.page, symbols.collect()))
+        })
     }
 
     /// What the project's supply brings as the form's choice words it (`supply_3p`, `supply_3p_no_n`, `supply_1p`,

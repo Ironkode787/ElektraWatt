@@ -11,7 +11,8 @@
 //!
 //! **At terminals** (doc 08 §14.3): pointing at a terminal's free side stands each mark at a terminal of its own, from
 //! that one on along its strip ([`marks_at_pins`]), as the form does on selected terminals; with fewer terminals than
-//! marks those that have one are placed. Two marks never join one terminal: a column that would is refused.
+//! marks those that have one are placed. Two marks never join one potential, by one terminal or by two that are joined
+//! already: the strip's next terminal with a potential of its own takes the next mark, and a column that would is refused.
 //!
 //! **A mark on a pin joins it**, as a point of the IP tool does: the pointer within the catch distance of a pin
 //! ([`super::snap::Snapper::snap_cp`]) puts the CP of the first mark that comes so near on it, the group on the grid
@@ -21,6 +22,7 @@
 //! in that rule's words ([`SupplyTool::refusal`]); on a box's upper or lower side, off which the IP tool stands its
 //! point with a wire, a mark stands free. Alt places the marks free.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use super::{
@@ -28,7 +30,7 @@ use super::{
 };
 use crate::key;
 use ew_api::geometry::Dir;
-use ew_api::output::{PageTables, SymbolShape, TableCp};
+use ew_api::output::{PageTables, SymbolShape, TableCp, Uuid};
 
 use super::ip::{DropOn, box_side, drop_on_cp};
 use super::overlay::{Style, Token};
@@ -124,27 +126,57 @@ pub fn marks_at_pins(
 }
 
 /// The free sides of at most `n` terminals of one strip from `from` on, in its row or its column (the sides that face
-/// the same way in line with it); none where `from` is no free side of a terminal.
+/// the same way in line with it), one per potential: terminals that are joined already hold one conductor, and one that
+/// has a supply mark has its own. None where `from` is no free side of a terminal.
 fn strip_run(tables: &PageTables, from: &TableCp, n: usize) -> Vec<TableCp> {
     let strip = |c: &TableCp| c.label.split(':').next().map(str::to_owned);
     let along = |c: &TableCp| match from.dir {
         Some(Dir::Up | Dir::Down) => (c.at.0, c.at.1),
         _ => (c.at.1, c.at.0),
     };
-    let free = |c: &TableCp| c.side.is_some() && c.dir.is_some() && !c.fluid && c.connections.is_empty();
+    let free = |c: &TableCp| c.side.is_some() && c.dir.is_some() && !c.fluid && !c.taken;
     if !free(from) {
         return Vec::new();
     }
-    let mut run: Vec<TableCp> = tables
+    let mut run: Vec<&TableCp> = tables
         .cps
         .iter()
         .filter(|c| free(c) && c.dir == from.dir && strip(c) == strip(from))
         .filter(|c| along(c).1 == along(from).1 && along(c).0 >= along(from).0)
-        .cloned()
         .collect();
     run.sort_by_key(|c| along(c).0);
-    run.truncate(n);
-    run
+    let marks = tables
+        .reps
+        .iter()
+        .filter(|r| r.ip.as_ref().is_some_and(|ip| ip.external));
+    let mut held: BTreeSet<Uuid> = marks
+        .filter_map(|r| Some(tables.cps.iter().find(|c| c.rep == r.id)?.node))
+        .filter(|node| *node != from.node)
+        .collect();
+    run.retain(|c| held.insert(c.node));
+    run.into_iter().take(n).cloned().collect()
+}
+
+/// Why the marks `joins`, each with the pin it joins, cannot stand there: two of them on one potential, which would make
+/// their conductors one. `None` where each has a potential of its own.
+pub fn one_potential_words(joins: &[(&str, &TableCp)]) -> Option<String> {
+    let (a, b) = joins.iter().enumerate().find_map(|(i, a)| {
+        let b = joins[i + 1..].iter().find(|b| b.1.node == a.1.node)?;
+        Some((a, b))
+    })?;
+    let terminal = |c: &TableCp| c.label.split('/').next().unwrap_or_default().to_owned();
+    if a.1.side.is_some() && a.1.function == b.1.function && a.1.level == b.1.level {
+        let at = crate::describe::terminal_in_sentence(&terminal(a.1));
+        return Some(crate::strings::format(
+            key!("notice-supply-one-terminal"),
+            &[a.0, b.0, &at],
+        ));
+    }
+    let pin = |c: &TableCp| crate::describe::pin_in_sentence(&c.label);
+    Some(crate::strings::format(
+        key!("notice-supply-one-potential"),
+        &[a.0, b.0, &pin(a.1), &pin(b.1)],
+    ))
 }
 
 /// The Supply tool.
@@ -228,6 +260,13 @@ impl SupplyTool {
             .collect()
     }
 
+    /// The marks as they stand now, each with its name, and the overlay that shows them; `None` before the first move.
+    pub fn standing(&mut self, cx: &ToolCx<'_>) -> Option<(Vec<(String, MarkPlace)>, Overlay)> {
+        let (_, first) = self.at?;
+        let marks = self.marks(first, cx);
+        Some((self.names.iter().cloned().zip(marks).collect(), self.overlay(cx)))
+    }
+
     /// The marks at the terminals pointed at; `None` where none is.
     fn at_terminals(&self, cx: &ToolCx<'_>) -> Option<Result<Vec<MarkPlace>, String>> {
         (!self.pins.is_empty())
@@ -282,21 +321,13 @@ impl SupplyTool {
                 DropOn::Free | DropOn::Pin(_) => None,
             }
         });
-        // Two marks at the two sides of one terminal would join their conductors.
+        // Two marks on one potential would join their conductors.
         let refused = refused.or_else(|| {
-            let joins = self.joins(&positions, &cx.page.tables);
-            let at: Vec<(&String, TableCp)> = (self.names.iter().zip(joins))
-                .filter_map(|(name, pin)| Some((name, pin.filter(|p| p.side.is_some())?)))
+            let pins = self.joins(&positions, &cx.page.tables);
+            let joins: Vec<(&str, &TableCp)> = (self.names.iter().zip(&pins))
+                .filter_map(|(name, pin)| Some((name.as_str(), pin.as_ref()?)))
                 .collect();
-            let (a, b) = at.iter().enumerate().find_map(|(i, a)| {
-                let b = at[i + 1..].iter().find(|b| b.1.function == a.1.function)?;
-                Some((a, b))
-            })?;
-            let terminal = a.1.label.split('/').next().unwrap_or_default();
-            Some(crate::strings::format(
-                key!("notice-supply-one-terminal"),
-                &[a.0, b.0, &crate::describe::terminal_in_sentence(terminal)],
-            ))
+            one_potential_words(&joins)
         });
         // The marks stand inside the page's drawing area, as everything placed by one click.
         let text = match refused {

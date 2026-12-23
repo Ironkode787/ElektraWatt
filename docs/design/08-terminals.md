@@ -156,11 +156,12 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     a motor's earth goes beside its phases. That is a habit followed while placing, never a fault: a relay's coil and
     contacts lie on both sides of a correct strip. Anything else (one of the two has no location, a point to another page) asks for
     nothing.
-  - *The turn.* A terminal drawn alone, with no connection of any kind, whose facing end is the other side turns
+  - *The turn.* A terminal drawn alone whose wires are all new in this step, and whose facing end is the other side, turns
     in the same undo step (`terminal.swap_sides`), and with it the terminals of its strip that stand in its row on the
-    page and have no connection either, so that a row faces one way. Its symbol draws each clamp at its partner's pin
+    page and have no wire either, so that a row faces one way. A bridge is no wire. A step can wire both levels of a
+    block (a supply does); it turns whole, and where one of its wires lies right it stays. Its symbol draws each clamp at its partner's pin
     (the representation's pin map): the symbol and its texts stay where they stand; only the clamps change places.
-  - *No turn.* A terminal that has a connection keeps its turn; a strip segment has side 1 above always (§6.7); a wire
+  - *No turn.* A terminal that had a wire before the step keeps its turn; a strip segment has side 1 above always (§6.7); a wire
     whose other end asks for nothing turns nothing; a terminal whose sides Swap sides refuses to exchange (one without a
     clamp on each side) stays, the others of its row turning without it, and nothing is said of it. A symbol turns
     whatever the places of its clamps: each pin draws its partner's clamp, so no wire moves. The wire then lands where it faces, and what it landed on is

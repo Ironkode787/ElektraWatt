@@ -610,7 +610,7 @@ fn attrs_of(q: &Q, p: &Potential) -> PotentialAttrsV {
 }
 
 /// The voltage and the AC or DC the source outputs on the potential give it (doc 08 §14.6): those of the first such pin,
-/// in printed order, whose device states one ([`crate::supply::output_at`]).
+/// in printed order, that states one or whose device does ([`crate::supply::output_at`]).
 fn output_attrs(q: &Q, p: &Potential) -> (Option<Attr<Dec3>>, Option<Attr<PotentialEnv>>) {
     let outputs = p.cps.iter().filter(|cp| {
         q.get::<FunctionLinksOf>(cp.function)

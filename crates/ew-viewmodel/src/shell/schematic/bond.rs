@@ -20,7 +20,7 @@
 //! where its name, type and voltage are typed (doc 08 §14.4), and the card that offers a name.
 
 use ew_api::commands::{CreateBond, EndpointParam};
-use ew_api::output::{Id, PageTables, TableCp, TableEnd, TableRep, Uuid};
+use ew_api::output::{Id, PageTables, TableEnd, TableRep, Uuid};
 use ew_api::symbols::schema::BondKind;
 use serde_json::{Map, Value, json};
 
@@ -50,26 +50,21 @@ fn end_param(e: TableEnd) -> EndpointParam {
     }
 }
 
-/// The one point a potential is defined at on representation `rep`: over the connection points of every
-/// function it shows, its one point, or a terminal's lowest; `None` for any other symbol.
-fn rep_point(rep: &TableRep, cps: &[TableCp]) -> Option<TableEnd> {
-    let mut cps: Vec<(u16, TableEnd)> = cps
-        .iter()
-        .filter(|c| rep.functions.contains(&c.function))
-        .map(|c| {
-            let end = TableEnd::Cp {
-                function: c.function,
-                idx: c.idx,
-            };
-            (c.idx, end)
-        })
-        .collect();
-    cps.sort_by_key(|(idx, _)| *idx);
-    match cps.as_slice() {
-        [(_, one)] => Some(*one),
-        [(_, lowest), ..] if rep.terminal => Some(*lowest),
-        _ => None,
-    }
+/// The one point a potential is defined at on representation `rep`: a terminal's clamp its level is reached at
+/// ([`PageTables::levels`]), of the first level where the symbol draws several; of another symbol the one connection
+/// point it draws, over every function it shows. `None` for a symbol of more.
+fn rep_point(rep: &TableRep, tables: &PageTables) -> Option<TableEnd> {
+    let point = match tables.levels(rep).first() {
+        Some(level) => level.reached(),
+        None => match tables.drawn_by(rep).as_slice() {
+            [one] => one,
+            _ => return None,
+        },
+    };
+    Some(TableEnd::Cp {
+        function: point.function,
+        idx: point.idx,
+    })
 }
 
 /// The connection point of the page that the page text prints as `label` (quotes optional).
@@ -155,9 +150,9 @@ impl Area<State> {
     }
 
     /// The point of the selection a potential is defined at: a selected junction; a selected wire's
-    /// `from` end (a connection point or a junction, on the wire's potential as its other end is); a terminal's lowest
-    /// connection point, or the one connection point of a symbol that has one. Anything else, a fluid port among them,
-    /// is refused in words.
+    /// `from` end (a connection point or a junction, on the wire's potential as its other end is); the wired clamp of the
+    /// level a terminal's symbol draws, or the one connection point of a symbol that has one. Anything else, a fluid port
+    /// among them, is refused in words.
     pub(crate) fn potential_point(&self) -> Result<TableEnd, Key<'static>> {
         let reason = key!("reason-potential-point");
         let Some(c) = self.canvas() else {
@@ -178,7 +173,7 @@ impl Area<State> {
                 .ok_or(reason),
             EntityKind::Rep => {
                 let rep = tables.reps.iter().find(|r| r.id == e.0).ok_or(reason)?;
-                rep_point(rep, &tables.cps).ok_or(reason)
+                rep_point(rep, tables).ok_or(reason)
             }
             _ => Err(reason),
         }?;
@@ -351,6 +346,7 @@ impl Area<State> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ew_api::output::TableCp;
 
     /// A symbol of the page tables showing `functions`, a terminal's or not.
     fn rep(functions: &[u128], terminal: bool) -> TableRep {
@@ -385,6 +381,8 @@ mod tests {
             dir: None,
             connections: Vec::new(),
             potential: None,
+            node: Uuid::from_u128(1000 + function * 10 + u128::from(idx)),
+            taken: false,
             side: None,
             wired: false,
             level: None,
@@ -398,26 +396,40 @@ mod tests {
         }
     }
 
-    /// A symbol showing two functions of one connection point each has two points,
-    /// so Potential… takes none of them; one function's one point is the point, a terminal's lowest likewise.
+    /// The point of `rep` on a page with the connection points `cps`.
+    fn point(rep: &TableRep, cps: Vec<TableCp>) -> Option<(Uuid, u16)> {
+        let tables = PageTables {
+            folio: String::new(),
+            page: Uuid::from_u128(300),
+            grid: (1, 1),
+            reps: Vec::new(),
+            cps,
+            connections: Vec::new(),
+            junctions: Vec::new(),
+            items: Vec::new(),
+            structure_boxes: Vec::new(),
+        };
+        match rep_point(rep, &tables)? {
+            TableEnd::Cp { function, idx } => Some((function, idx)),
+            TableEnd::Junction { .. } => None,
+        }
+    }
+
+    /// A symbol showing two functions of one connection point each has two points, so Potential… takes none of them; one
+    /// function's one point is the point. Of a terminal it is the wired clamp, its first where none is.
     #[test]
-    fn a_symbol_of_several_functions_counts_every_functions_points() {
-        let cps = [cp(1, 0), cp(2, 0), cp(3, 1), cp(3, 0)];
-        assert_eq!(rep_point(&rep(&[1, 2], false), &cps), None);
-        assert_eq!(
-            rep_point(&rep(&[1], false), &cps),
-            Some(TableEnd::Cp {
-                function: Uuid::from_u128(1),
-                idx: 0
-            })
-        );
-        assert_eq!(rep_point(&rep(&[3], false), &cps), None);
-        assert_eq!(
-            rep_point(&rep(&[3], true), &cps),
-            Some(TableEnd::Cp {
-                function: Uuid::from_u128(3),
-                idx: 0
-            })
-        );
+    fn a_symbol_has_one_point_and_a_terminal_its_wired_clamp() {
+        let at = |function: u128, idx| Some((Uuid::from_u128(function), idx));
+        assert_eq!(point(&rep(&[1, 2], false), vec![cp(1, 0), cp(2, 0)]), None);
+        assert_eq!(point(&rep(&[1], false), vec![cp(1, 0)]), at(1, 0));
+        assert_eq!(point(&rep(&[3], false), vec![cp(3, 1), cp(3, 0)]), None);
+        let clamp = |idx, taken| TableCp {
+            side: Some(if idx == 0 { "internal" } else { "field" }),
+            taken,
+            ..cp(3, idx)
+        };
+        let terminal = rep(&[3], true);
+        assert_eq!(point(&terminal, vec![clamp(1, false), clamp(0, false)]), at(3, 0));
+        assert_eq!(point(&terminal, vec![clamp(1, true), clamp(0, false)]), at(3, 1));
     }
 }

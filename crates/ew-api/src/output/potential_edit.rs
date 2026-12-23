@@ -121,6 +121,30 @@ pub(crate) fn lone_point(q: &Q, id: Uuid) -> Option<CpRef> {
     })
 }
 
+/// The point the potential of `cp` is read at: `cp` itself, or, where nothing reaches it, the point its function makes
+/// one with it that something does reach (a terminal wired on its other clamp). `None` where nothing reaches any.
+fn reached_point(q: &Q, cp: CpRef) -> Option<CpRef> {
+    let part = q.get::<PotentialPartition>(());
+    let on = |c: &CpRef| part.potential_at(c.key()).is_some();
+    if on(&cp) {
+        return Some(cp);
+    }
+    ew_derive::joined_points(q, cp).into_iter().find(on)
+}
+
+/// What the point `cp` is on, the same for every point that is one with it: its potential's ID, else, where nothing
+/// reaches it, the first of the points its function makes one with it.
+pub(crate) fn node_of(q: &Q, cp: CpRef) -> Uuid {
+    let part = q.get::<PotentialPartition>(());
+    match reached_point(q, cp).and_then(|c| part.potential_at(c.key())) {
+        Some(p) => id_of_potential(p.id),
+        None => {
+            let joined = ew_derive::joined_points(q, cp);
+            joined.first().unwrap_or(&cp).id().as_uuid()
+        }
+    }
+}
+
 /// The name a person gave the interruption point `cp` is of.
 pub(crate) fn point_name(q: &Q, cp: CpRef) -> Option<String> {
     match &q.functions().get(cp.function)?.kind {
@@ -143,13 +167,25 @@ pub(crate) fn potential_of_id(q: &Q, id: Uuid) -> Option<PotentialId> {
     part.potentials()
         .find(|p| p.cps.iter().any(|c| c.id().as_uuid() == id))
         .map(|p| p.id)
-        .or_else(|| lone_point(q, id).map(|_| lowest))
+        .or_else(|| {
+            let reached = reached_point(q, lone_point(q, id)?);
+            Some(
+                reached
+                    .and_then(|c| part.potential_at(c.key()))
+                    .map_or(lowest, |p| p.id),
+            )
+        })
 }
 
 /// The ID the potential at `end` is picked by: its definition's, else the connection point's itself, so that a
-/// definition typed there stands where the person pointed; at a junction the potential's lowest connection point's.
+/// definition typed there stands where the person pointed (at a terminal's bare clamp, that of the clamp that is reached:
+/// [`reached_point`]); at a junction the potential's lowest connection point's.
 pub(crate) fn potential_at(q: &Q, end: EndpointKey) -> Option<Uuid> {
     let part = q.get::<PotentialPartition>(());
+    let end = match end {
+        EndpointKey::Cp(function, idx) => reached_point(q, CpRef { function, idx }).map_or(end, |c| c.key()),
+        EndpointKey::Junction(_) => end,
+    };
     let Some(p) = part.potential_at(end) else {
         let EndpointKey::Cp(function, idx) = end else {
             return None;

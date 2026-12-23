@@ -40,20 +40,46 @@ pub(crate) fn output_voltage(q: &Q, device: Id<Device>) -> Option<Dec3> {
     }
 }
 
-/// The voltage in V at the source output `cp`, its device's output voltage, and whether it is AC or DC: DC at a pin of
-/// role L+, L− or M, AC at one of L, a phase or N. `None` where the device states no output voltage.
+/// The voltage the name of an output states, in V, and its current where the name says it: `+12V`, `24 V`, `5VDC`,
+/// `-12 V DC`, `24V'`. A sign says DC. `None` for a name without a voltage and for a 0 V, which is the return of its
+/// circuit.
+pub fn stated_voltage(name: &str) -> Option<(Dec3, Option<AcDc>)> {
+    let name = name.trim();
+    let bare = name.strip_prefix(['+', '-', '\u{2212}']);
+    let digits_of = bare.unwrap_or(name).trim_start();
+    let end = digits_of
+        .find(|c: char| !c.is_ascii_digit() && c != '.' && c != ',')
+        .unwrap_or(digits_of.len());
+    let (digits, unit) = digits_of.split_at(end);
+    let value: Dec3 = digits.replace(',', ".").parse().ok()?;
+    let after = unit.trim_start().strip_prefix(['V', 'v'])?.trim_start();
+    let word: String = after.chars().take_while(|c| c.is_alphabetic()).collect();
+    let current = match word.to_uppercase().as_str() {
+        "" => bare.map(|_| AcDc::Dc),
+        "DC" => Some(AcDc::Dc),
+        "AC" => Some(AcDc::Ac),
+        // Another unit or word (`24VA`).
+        _ => return None,
+    };
+    (value > Dec3::ZERO).then_some((value, current))
+}
+
+/// The voltage in V at the source output `cp`, and whether it is AC or DC (doc 08 §14.6 rule 1): the voltage its own
+/// name states ([`stated_voltage`]), since a supply with several outputs has one output voltage only, else its device's
+/// output voltage. DC at a pin of role L+, L− or M, AC at one of L, a phase or N, else as the name says. `None` where
+/// neither states a voltage.
 pub fn output_at(q: &Q, cp: CpRef) -> Option<(Dec3, Option<AcDc>)> {
     use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N};
-    let value = output_voltage(q, q.functions().get(cp.function)?.device?)?;
     let cps = q.get::<FunctionCps>(cp.function);
-    let role = cps
-        .iter()
-        .find(|c| c.idx == cp.idx)
-        .and_then(|c| c.potential_role.as_ref());
-    let ac_dc = match role {
+    let point = cps.iter().find(|c| c.idx == cp.idx);
+    let (value, said) = match point.and_then(|c| stated_voltage(&c.designation)) {
+        Some(stated) => stated,
+        None => (output_voltage(q, q.functions().get(cp.function)?.device?)?, None),
+    };
+    let ac_dc = match point.and_then(|c| c.potential_role.as_ref()) {
         Some(LPlus | LMinus | M) => Some(AcDc::Dc),
         Some(L | L1 | L2 | L3 | N) => Some(AcDc::Ac),
-        _ => None,
+        _ => said,
     };
     Some((value, ac_dc))
 }
@@ -272,4 +298,34 @@ fn place(q: &Q, device: Id<Device>, functions: &BTreeSet<Id<Function>>) -> Place
         .map(|t| t.short())
         .unwrap_or_default();
     (page, row, column, tag)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_states_its_voltage() {
+        let v = |n: i64| Dec3(n * 1000);
+        for (name, stated) in [
+            ("+12V", Some((v(12), Some(AcDc::Dc)))),
+            ("-12 V", Some((v(12), Some(AcDc::Dc)))),
+            ("+24V1", Some((v(24), Some(AcDc::Dc)))),
+            ("24V'", Some((v(24), None))),
+            ("24 V DC", Some((v(24), Some(AcDc::Dc)))),
+            ("230VAC", Some((v(230), Some(AcDc::Ac)))),
+            ("3,3V", Some((Dec3(3300), None))),
+            // The return of its circuit, and names that state no voltage.
+            ("0V", None),
+            ("+", None),
+            ("+1", None),
+            ("L+", None),
+            ("24", None),
+            ("24VA", None),
+            ("V1", None),
+            ("", None),
+        ] {
+            assert_eq!(stated_voltage(name), stated, "{name}");
+        }
+    }
 }

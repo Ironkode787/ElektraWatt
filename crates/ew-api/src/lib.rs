@@ -1309,12 +1309,7 @@ impl Session {
                     .min()
             })
         };
-        let wired = functions.iter().any(|f| {
-            q.idx()
-                .connected_cps_of_function(*f)
-                .iter()
-                .any(|(_, c)| !c.is_empty())
-        });
+        let wired = functions.iter().any(|f| !output::wires_of(&q, *f).is_empty());
         let alone = functions.iter().all(|f| {
             let reps: Vec<_> = q
                 .idx()
@@ -1332,27 +1327,26 @@ impl Session {
         })
     }
 
-    /// The terminals the wires `connections` just made turn (doc 08 §6.3): a terminal that had no connection before
-    /// them, drawn by a symbol of its own, whose wire lands on the side it does not want (`ew_derive::asked_side`, read
-    /// from the wire's far end: a device it reaches without a point, or an external point where a supply comes in),
-    /// with the unwired terminals of its strip drawn in its row (the same height on its page). In ID order, each once.
+    /// The terminals the wires `connections` just made turn (doc 08 §6.3): a terminal that had no wire before them on any
+    /// of its levels (a bridge is no wire), drawn by symbols of its own, whose wires land on the side they do not want
+    /// (`ew_derive::asked_side`, read from the wire's far end: a device it reaches without a point, or an external point
+    /// where a supply comes in), with the unwired terminals of its strip drawn in its row (the same height on its page).
+    /// A block turns whole, so one wire of it that lies right keeps it as it is drawn. In ID order, each once.
     pub fn terminals_to_turn(&self, connections: &[ew_ids::Uuid]) -> Vec<ew_ids::Uuid> {
         use ew_schema::{ConnectionKind, Endpoint};
         let q = self.query();
         let partition = q.get::<ew_derive::PotentialPartition>(());
-        let mut out = std::collections::BTreeSet::new();
-        let wired = |d: ew_ids::Id<ew_schema::Device>| {
-            q.idx()
-                .functions_of_device(d)
-                .flat_map(|f| {
-                    q.idx()
-                        .connected_cps_of_function(f)
-                        .iter()
-                        .map(|(_, c)| c.len())
-                        .collect::<Vec<_>>()
-                })
-                .sum::<usize>()
+        let new = |c: &ew_ids::Id<ew_schema::Connection>| connections.contains(&c.as_uuid());
+        // The wires on a terminal, whatever its level.
+        let wires = |d: ew_ids::Id<ew_schema::Device>| -> Vec<ew_ids::Id<ew_schema::Connection>> {
+            (q.idx().functions_of_device(d))
+                .flat_map(|f| output::wires_of(&q, f))
+                .map(|(_, c)| c)
+                .collect()
         };
+        // The terminals with a wire that lies wrong, with their strip and their row, and those with one that lies right.
+        let mut wrong = std::collections::BTreeMap::new();
+        let mut right = std::collections::BTreeSet::new();
         for id in connections {
             let Some(c) = q.connections().get(ew_ids::Id::from_uuid(*id)) else {
                 continue;
@@ -1372,13 +1366,14 @@ impl Session {
                 else {
                     continue;
                 };
-                // Only a terminal this wire is the first of, drawn alone.
+                // Only a terminal whose wires are all among the new ones, drawn alone.
                 let reps: Vec<_> = q
                     .idx()
                     .reps_of_function(*f)
                     .filter_map(|r| q.reps().get(r))
                     .collect();
-                if wired(t) != 1 || reps.is_empty() || reps.iter().any(|r| r.functions.len() != 1) {
+                if !wires(t).iter().all(new) || reps.is_empty() || reps.iter().any(|r| r.functions.len() != 1)
+                {
                     continue;
                 }
                 // The side the wire asks for, read from its far end.
@@ -1408,27 +1403,31 @@ impl Session {
                     .iter()
                     .find(|p| p.idx == *i)
                     .and_then(|p| p.side.clone());
-                if side.is_none() || side == Some(wanted) {
-                    continue;
+                if side == Some(wanted) {
+                    right.insert(t);
+                } else if side.is_some() {
+                    wrong.insert(t, (strip, reps[0].page, reps[0].pos.y));
                 }
-                out.insert(t.as_uuid());
-                // The unwired terminals of its strip in its row.
-                let (page, y) = (reps[0].page, reps[0].pos.y);
-                for other_t in q.idx().terminals_of_strip(strip) {
-                    let alone = q.idx().functions_of_device(other_t).all(|g| {
-                        let rs: Vec<_> = q
-                            .idx()
-                            .reps_of_function(g)
-                            .filter_map(|r| q.reps().get(r))
-                            .collect();
-                        !rs.is_empty()
-                            && rs
-                                .iter()
-                                .all(|r| r.functions.len() == 1 && r.page == page && r.pos.y == y)
-                    });
-                    if alone && wired(other_t) == 0 {
-                        out.insert(other_t.as_uuid());
-                    }
+            }
+        }
+        let mut out = std::collections::BTreeSet::new();
+        for (t, (strip, page, y)) in wrong.into_iter().filter(|(t, _)| !right.contains(t)) {
+            out.insert(t.as_uuid());
+            // The unwired terminals of its strip in its row.
+            for other_t in q.idx().terminals_of_strip(strip) {
+                let alone = q.idx().functions_of_device(other_t).all(|g| {
+                    let rs: Vec<_> = q
+                        .idx()
+                        .reps_of_function(g)
+                        .filter_map(|r| q.reps().get(r))
+                        .collect();
+                    !rs.is_empty()
+                        && rs
+                            .iter()
+                            .all(|r| r.functions.len() == 1 && r.page == page && r.pos.y == y)
+                });
+                if alone && wires(other_t).is_empty() {
+                    out.insert(other_t.as_uuid());
                 }
             }
         }

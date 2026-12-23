@@ -588,7 +588,8 @@ impl Area<State> {
                 any.downcast_mut::<crate::tools::supply_place::SupplyTool>()?
                     .refusal(at, cx)
             })
-            .flatten()?;
+            .flatten()
+            .or_else(|| self.supply_click_refused())?;
         self.tools.overlay = overlay;
         self.tools.notice = Some(crate::strings::Kept::said(text.clone()));
         self.tools.notice_sticky = true;
