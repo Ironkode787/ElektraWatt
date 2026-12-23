@@ -201,7 +201,7 @@ impl Builder<'_> {
                         Orient2::R0,
                     );
                     let style = t.style.as_ref().map_or(DEFAULT_STYLE_KEY, |s| s.as_str());
-                    let text = Text::plain(
+                    let mut text = Text::plain(
                         &iv.text,
                         t.at,
                         symbol::upright_angle(t.angle),
@@ -209,6 +209,7 @@ impl Builder<'_> {
                         style,
                         entity,
                     );
+                    text.set = true;
                     // The text's own height, where it has one the text styles allow: its style in that size.
                     let size = t
                         .height

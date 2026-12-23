@@ -80,6 +80,7 @@ fn down(b: &mut Page, n: &str, x: Tick, (y0, y1): (Tick, Tick)) {
 fn fixed(owner: &str, rect: Rect) -> FixedText {
     FixedText {
         overfull: false,
+        set: false,
         owner: id(owner),
         rect,
     }
@@ -902,6 +903,7 @@ fn a_kept_text_makes_no_room_for_another() {
     {
         b.page.fixed_texts.push(FixedText {
             overfull: false,
+            set: false,
             owner: id(&format!("f{i}")),
             rect: Rect::new(from, to),
         });

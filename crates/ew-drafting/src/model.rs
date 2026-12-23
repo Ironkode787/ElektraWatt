@@ -701,6 +701,10 @@ pub struct FixedText {
     /// It prints more than the place it was set in held (a value the program adds): a text of its own part it then lies
     /// on is counted (§1.2 C5).
     pub overfull: bool,
+    /// A person or an import set it where it stands (§5.5 rule 1): two such texts are their own affair. Else the program
+    /// prints it there (a card's pin texts, a core's name, the tag under a valve's cell, a caption), and what it lies on is
+    /// counted.
+    pub set: bool,
 }
 
 /// A cable mark or wire marker across wires.

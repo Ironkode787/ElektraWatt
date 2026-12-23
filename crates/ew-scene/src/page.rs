@@ -493,7 +493,7 @@ pub struct ValveCellsView {
 }
 
 /// The mark at a cut edge of a part of a valve terminal drawn over several pages (doc 11 §3.2, *A terminal over several
-/// pages*, rule 4): the place of the other part's nearest cell, under the box's bottom edge ([`cell_texts`]).
+/// pages*, rule 4): the place of the other part's nearest cell, under the box's bottom edge ([`Builder::cell_texts`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct CutMark {
     /// Whether it stands at the right edge ("→ 202-D2", ending at it), else at the left ("201-D15 →", starting at it).

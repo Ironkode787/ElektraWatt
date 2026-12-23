@@ -145,6 +145,13 @@ it, and so does a name its author set in line already (the starter symbols). The
   neither place nor angle.
 - Free texts, captions of structure boxes and plug pin notes. A text of a symbol ([06](06-schematic-editor.md) §3.8)
   is the symbol's to the layout: a plan that moves the symbol moves it along.
+- The texts a valve terminal prints with its cells: their numbers, the tags under them and in them, the marks at a cut
+  edge ([11](11-valve-terminals.md) §3.2).
+
+**A fixed text on a fixed text.** The measure compares every two fixed texts of a page, and one that lies on another is
+a finding like a label on a text (EW-CORE-075), whichever of the program's texts they are: no pair is named in the
+code. Two texts that a person or an import both set are their own affair (§5.5 rule 1), until the program prints a line
+more of one. Two lines set line under line share the fonts' line gap and lie on nothing.
 
 **Where the placer may move a text.** The placer places only a text without a stored place: a slot text at
 its symbol's slot (the author's place is its first place, which it leaves only when something stands there, §5.3),

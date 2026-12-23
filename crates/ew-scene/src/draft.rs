@@ -81,6 +81,8 @@ pub(crate) struct Text {
     lines: LineRule,
     /// It prints more than its place was made for (`ew_derive::FieldFit::overfull`).
     overfull: bool,
+    /// A person or an import set it where it stands ([`FixedText::set`]).
+    pub(crate) set: bool,
     /// The text's own size, where it has one (a free text).
     pub(crate) size: Option<Nm>,
     /// A wire marker's text or a cable mark's core name: it stands across its wires by the marker's rule, so no line is
@@ -111,6 +113,7 @@ impl Text {
             items: Vec::new(),
             lines: LineRule::About,
             overfull: false,
+            set: false,
             size: None,
             of_mark: false,
             printer: None,
@@ -729,15 +732,16 @@ impl Builder<'_> {
                         owner: n.rep.as_uuid(),
                         rect: r,
                         overfull: false,
+                        set: false,
                     });
                 }
             }
         }
-        // The marks under a valve terminal's part print with its cells: fixed texts.
+        // The texts of a valve terminal's part print with its cells: fixed texts.
         for v in &view.valve_cells {
-            for c in crate::page::cell_texts(v) {
+            for c in self.cell_texts(view, v) {
                 let t = Text::plain(
-                    c.text,
+                    &c.text,
                     c.at,
                     Angle2(0),
                     c.align,
@@ -749,6 +753,7 @@ impl Builder<'_> {
                         owner: c.entity.0,
                         rect: ticks.outward(b),
                         overfull: false,
+                        set: false,
                     });
                 }
             }
@@ -779,6 +784,7 @@ impl Builder<'_> {
                 owner,
                 rect: ctx.ticks.outward(b),
                 overfull: text.overfull,
+                set: text.set,
             });
         }
         ctx.ops.push(Op::Text {
@@ -943,6 +949,7 @@ impl Builder<'_> {
                         None => LineRule::About,
                     },
                     overfull: value.fit.overfull,
+                    set: moved || turned,
                     size: None,
                     of_mark: false,
                     printer: None,
@@ -983,11 +990,17 @@ impl Builder<'_> {
                     self.fixed(ctx, text, Some(record));
                     continue;
                 }
-                // A valve standing in its cell prints its tag under the box (doc 11 §3.2): a fixed text.
-                if let (SlotKind::Tag, Some(at)) =
+                // A valve standing in its cell prints its tag under the box (doc 11 §3.2): a fixed text, the end of the tag
+                // alone where the whole tag is wider than the cell.
+                if let (SlotKind::Tag, Some((v, at))) =
                     (&slot.kind, crate::page::seated_tag_at(&view.valve_cells, rep.id))
                 {
+                    let own = match self.short_cell_tags(view, v) {
+                        true => crate::page::own_cell_tag(view, v, &text.text).to_owned(),
+                        false => text.text.clone(),
+                    };
                     let text = Text {
+                        text: own,
                         at,
                         align: Align::BottomCentre,
                         ..text
@@ -1450,7 +1463,7 @@ impl Builder<'_> {
         });
         if let Some(at) = moved {
             // Where the person put it: the tag there and its type line under it.
-            let tag = Text { at, ..tag };
+            let tag = Text { at, set: true, ..tag };
             let Some(tag_box) = self.box_of(&tag) else { return };
             let kind = Text::plain(
                 &mark.kind,
@@ -1460,6 +1473,7 @@ impl Builder<'_> {
                 CABLE_KIND_STYLE,
                 entity,
             );
+            let kind = Text { set: true, ..kind };
             // They stay with the marker's point.
             for b in [Some(tag_box), self.box_of(&kind)].into_iter().flatten() {
                 pieces.push((Anchor::Point, b, true));

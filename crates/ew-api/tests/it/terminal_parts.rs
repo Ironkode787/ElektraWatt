@@ -1165,6 +1165,72 @@ fn a_valve_in_its_cell_prints_its_tag_under_the_box() {
     assert_eq!(on_texts, Vec::<String>::new());
 }
 
+/// The runs the page `folio` prints whose owner is `rep`, by where they start from the left.
+fn words_of(s: &Session, folio: &str, rep: Uuid) -> Vec<String> {
+    let q = s.query();
+    let order = q.get::<ew_derive::PageOrder>(());
+    let entry = order.entries.iter().find(|e| e.folio == folio).expect("the page");
+    let scene = ew_api::output::page_scene(&q, entry);
+    let mut runs = Vec::new();
+    for (_, list) in &scene.layers {
+        crate::cylinder_sensors::glyph_runs(&list.items, &[], None, &mut runs);
+    }
+    runs.retain(|r| r.0 == rep);
+    runs.sort_by_key(|r| r.2[0].x);
+    runs.into_iter().map(|r| r.1).collect()
+}
+
+/// The valves of a terminal whose tags are wider than its cells print the end of the tag alone under them, all alike,
+/// the box the terminal's own; a valve drawn on another page is named so in its cell too. Nothing then lies on a text.
+/// A name that is too wide by itself does, and EW-CORE-075 says so.
+#[test]
+fn the_tags_of_a_terminal_with_a_long_tag_stand_clear_of_each_other() {
+    let mut s = crate::common::sample();
+    let freeze = |s: &mut Session, tag: &str, text: &str| {
+        let device = s.resolve_reference(&format!("tag:{tag}")).expect(tag).to_string();
+        let value = json!({"text": text});
+        let params = json!({"kind": "device", "targets": [device], "path": "tag.frozen", "value": value});
+        run(s, "fields.set", params).expect("the tag set");
+        Uuid::parse_str(&device).expect("an id")
+    };
+    let on_texts = |s: &Session| -> Vec<String> {
+        (s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
+            .findings
+            .iter())
+        .filter(|f| f.rule == "EW-CORE-075")
+        .map(|f| ew_checks::render(f, "en-GB"))
+        .collect()
+    };
+    let symbols = |s: &Session| -> Vec<Uuid> {
+        let q = s.query();
+        let views = ew_api::output::page_valve_cells(&q, Id::from_uuid(page_of(s, "201")));
+        (views.iter().flat_map(|v| &v.cells))
+            .filter_map(|(_, c)| match c {
+                ew_scene::page::CellView::Valve { seated, .. } => seated.map(|r| r.as_uuid()),
+                _ => None,
+            })
+            .collect()
+    };
+    let printed = |s: &Session| -> Vec<bool> {
+        (symbols(s).into_iter().enumerate())
+            .map(|(i, rep)| words_of(s, "201", rep).contains(&format!("-Q{}", i + 1)))
+            .collect()
+    };
+    assert_eq!(printed(&s), [false; 4], "the whole tags fit");
+    freeze(&mut s, "-201K1", "VT_CLAMP_STATION_201");
+    assert_eq!(printed(&s), [true; 4], "the end of each tag");
+    assert_eq!(on_texts(&s), [""; 0]);
+    // Two valves with names of their own that no cell holds.
+    for (valve, name) in [("Q1", "VALVE_OF_THE_CLAMP_AT_THE_INFEED"), ("Q2", "VALVE_OF_THE_EJECTOR_AT_THE_INFEED")] {
+        freeze(&mut s, &format!("-VT_CLAMP_STATION_201-{valve}"), name);
+    }
+    let found = on_texts(&s);
+    assert!(
+        (found.iter()).any(|f| f.contains("VALVE_OF_THE_CLAMP") && f.contains("VALVE_OF_THE_EJECTOR")),
+        "{found:?}"
+    );
+}
+
 /// VT-32 with 16 positions drawn in three parts, 1–4 on 201, 5–12 on 202 and 13–16 on 203: the terminal.
 fn three_parts(s: &mut Session) -> Uuid {
     let t = place_vt32(s, 16);

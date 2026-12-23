@@ -38,6 +38,7 @@ fn two_rows(b: &mut Page, name: &str, at: Pt, (w, h): (Tick, Tick), top: &[Tick]
         let y0 = if *up { at.y + 6 } else { at.y + p(0, h).y - 44 };
         b.page.fixed_texts.push(FixedText {
             overfull: false,
+            set: false,
             owner: part.0,
             rect: Rect::new(Pt::new(x - 10, y0), Pt::new(x + 11, y0 + 38)),
         });

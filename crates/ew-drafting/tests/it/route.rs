@@ -669,6 +669,7 @@ fn a_mark_spans_wires_far_apart_unless_something_else_lies_between() {
     };
     let text = |owner, y0, y1| FixedText {
         overfull: false,
+        set: false,
         owner,
         rect: Rect::new(p(14, y0), p(16, y1)),
     };
@@ -730,6 +731,7 @@ fn a_plan_whose_mark_would_put_its_tag_on_a_text_is_not_offered() {
             // Right of the mark's line where it follows the shallow U, over both places of its tag on that side.
             b.page.fixed_texts.push(FixedText {
                 overfull: false,
+                set: false,
                 owner: crate::kit::id("note"),
                 rect: Rect::new(Pt::new(s(3), s(6) + 3), Pt::new(s(5) + 2, s(7) + 7)),
             });
@@ -755,6 +757,7 @@ fn the_direct_route_through_a_terminal_left_out_is_clear() {
     let t = b.terminal("T", p(10, 10));
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: t.0,
         rect: Rect::new(Pt::new(s(10) - 4, s(10) - 4), Pt::new(s(10) + 4, s(10) + 4)),
     });
@@ -816,6 +819,7 @@ fn a_job_goes_round_a_text_that_cannot_move() {
     let note = b.part("N", p(4, 8), (p(0, 0), p(0, 0)), &[]);
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: note.0,
         rect: Rect::new(p(3, 7), p(5, 9)),
     });

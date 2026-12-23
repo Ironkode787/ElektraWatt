@@ -259,7 +259,7 @@ impl Builder<'_> {
     /// blanking plate, a dashed outline for an empty position. The box's outline is the black box's own. A part of a
     /// terminal drawn over several pages (*A terminal over several pages*, rule 3) draws its cells alone, the supply end
     /// on the first part only; at a cut edge no line closes the sub-base, its galleries run to the edge. Under the box
-    /// stand the marks of its cut edges ([`cell_texts`]); the labels layer prints its valves' tags there
+    /// stand the marks of its cut edges ([`Builder::cell_texts`]); the labels layer prints its valves' tags there
     /// ([`seated_tag_at`]).
     fn valve_cells(&mut self, view: &PageView) {
         let stroke = wire_stroke(view.grid);
@@ -351,9 +351,7 @@ impl Builder<'_> {
             }
             // A quarter of a grid step: the margin of a plate or an empty outline inside its cell.
             let margin = Nm((band.0 - top.0) / 16);
-            // The numbers stand under the last gallery.
-            let last = f.gallery_y(ew_derive::GALLERY_PORTS.len() - 1);
-            for (i, (number, cell)) in v.cells.iter().enumerate() {
+            for (i, (_, cell)) in v.cells.iter().enumerate() {
                 let (l, r) = f.cell_x(i);
                 if i > 0 {
                     self.push(
@@ -365,53 +363,12 @@ impl Builder<'_> {
                         .with_entity(e),
                     );
                 }
-                let cx = Nm(l.0 + (r.0 - l.0) / 2);
-                let number = number.to_string();
-                self.text(&TextSpec {
-                    text: &number,
-                    at: Pt2::new(cx, Nm(last.0 + (bottom.0 - last.0) / 2)),
-                    angle: Angle2(0),
-                    align: &Align::Centre,
-                    style_key: VALVE_GLYPH_STYLE,
-                    entity: e,
-                    link: None,
-                    items: &[],
-                });
                 let inner = Rect::from_points(
                     Pt2::new(l + margin, top + Nm(margin.0 * 4)),
                     Pt2::new(r - margin, band - margin),
                 );
                 match cell {
-                    CellView::Valve { elsewhere: None, .. } => {}
-                    CellView::Valve {
-                        elsewhere: Some(tag),
-                        drawn_at,
-                        ..
-                    } => {
-                        let mid = inner.min().y.0 + (inner.max().y.0 - inner.min().y.0) / 2;
-                        self.text(&TextSpec {
-                            text: tag,
-                            at: Pt2::new(cx, Nm(mid)),
-                            angle: Angle2(0),
-                            align: &Align::BottomCentre,
-                            style_key: VALVE_GLYPH_STYLE,
-                            entity: e,
-                            link: None,
-                            items: &[],
-                        });
-                        if let Some((place, rep)) = drawn_at {
-                            self.text(&TextSpec {
-                                text: &format!("({place})"),
-                                at: Pt2::new(cx, Nm(mid)),
-                                angle: Angle2(0),
-                                align: &Align::TopCentre,
-                                style_key: VALVE_GLYPH_STYLE,
-                                entity: e,
-                                link: Some(Link::Source(Destination::Representation(rep.as_uuid()))),
-                                items: &[],
-                            });
-                        }
-                    }
+                    CellView::Valve { .. } => {}
                     CellView::Blank => {
                         self.push(Item::path(Path::rect(inner), Some(stroke.clone()), None).with_entity(e));
                         for (a, c) in [
@@ -433,9 +390,9 @@ impl Builder<'_> {
                     }
                 }
             }
-            for t in cell_texts(v) {
+            for t in self.cell_texts(view, v) {
                 self.text(&TextSpec {
-                    text: t.text,
+                    text: &t.text,
                     at: t.at,
                     angle: Angle2(0),
                     align: &t.align,

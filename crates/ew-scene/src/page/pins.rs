@@ -245,51 +245,151 @@ pub(crate) fn plug_note_place(n: &PlugNoteView) -> (Pt2, Angle2, Align) {
 
 /// Where the tag of valve symbol `rep` standing in a cell of one of `cells` prints ([`ew_derive::SlotFrame::tag_at`],
 /// which the fit of a column of Drive a cylinder measures too): the layout, which reads the box as a frame, put its
-/// symbol's tag slot on the galleries. `None` for a symbol standing in no cell (or whose tag a person placed).
-pub(crate) fn seated_tag_at(cells: &[ValveCellsView], rep: Id<Representation>) -> Option<Pt2> {
+/// symbol's tag slot on the galleries; with the part the cell is of. `None` for a symbol standing in no cell (or whose
+/// tag a person placed).
+pub(crate) fn seated_tag_at(
+    cells: &[ValveCellsView],
+    rep: Id<Representation>,
+) -> Option<(&ValveCellsView, Pt2)> {
     cells.iter().find_map(|v| {
         let i = v
             .cells
             .iter()
             .position(|(_, c)| matches!(c, CellView::Valve { seated: Some(r), .. } if *r == rep))?;
-        Some(v.frame.tag_at(i))
+        Some((v, v.frame.tag_at(i)))
     })
 }
 
-/// One mark a valve terminal's part prints under its bottom edge ([`cell_texts`]).
-pub(crate) struct CellText<'a> {
-    pub(crate) text: &'a str,
+/// One text a valve terminal's part prints with its cells ([`Builder::cell_texts`]).
+pub(crate) struct CellText {
+    pub(crate) text: String,
     pub(crate) at: Pt2,
     pub(crate) align: Align,
     pub(crate) entity: EntityRef,
     pub(crate) link: Option<Link>,
 }
 
-/// The marks at the cut edges of a valve terminal's part `v` (doc 11 §3.2, *A terminal over several pages*, rule 4),
-/// which the page draws with its cells and the layout keeps the other texts clear of: under the box, a text line below
-/// its valves' tags ([`seated_tag_at`]), ending at a right edge and starting at a left one, each a link to the other
-/// part.
-pub(crate) fn cell_texts(v: &ValveCellsView) -> Vec<CellText<'_>> {
-    let f = &v.frame;
-    let (_, _, bottom) = f.rows();
-    let step = f.step();
-    let mut out = Vec::new();
-    let Some(last) = v.cells.len().checked_sub(1) else {
-        return out;
-    };
-    for m in &v.marks {
-        let (x, align) = if m.right {
-            (f.cell_x(last).1, Align::TopRight)
-        } else {
-            (f.end_x(), Align::TopLeft)
+impl Builder<'_> {
+    /// The texts a valve terminal's part `v` prints with its cells, which the page draws and the layout keeps the other
+    /// texts clear of: each cell's number under the galleries; the tag of a valve drawn on no page or on another page,
+    /// with the place it is drawn at under it, a link to it; and the marks at its cut edges (doc 11 §3.2, *A terminal
+    /// over several pages*, rule 4): under the box, a text line below its valves' tags ([`seated_tag_at`]), ending at a
+    /// right edge and starting at a left one, each a link to the other part.
+    pub(crate) fn cell_texts(&self, view: &PageView, v: &ValveCellsView) -> Vec<CellText> {
+        let f = &v.frame;
+        let (top, band, bottom) = f.rows();
+        let step = f.step();
+        let mut out = Vec::new();
+        let Some(end) = v.cells.len().checked_sub(1) else {
+            return out;
         };
-        out.push(CellText {
-            text: &m.text,
-            at: Pt2::new(x, bottom + Nm(step.0 * 5 / 2)),
-            align,
-            entity: EntityRef(v.rep.as_uuid()),
-            link: Some(Link::Source(Destination::Representation(m.target.as_uuid()))),
-        });
+        let last = f.gallery_y(ew_derive::GALLERY_PORTS.len() - 1);
+        let mut push = |text: String, at: Pt2, align: Align, link: Option<Link>| {
+            out.push(CellText {
+                text,
+                at,
+                align,
+                entity: EntityRef(v.rep.as_uuid()),
+                link,
+            });
+        };
+        let short = self.short_cell_tags(view, v);
+        let to = |rep: Id<Representation>| Some(Link::Source(Destination::Representation(rep.as_uuid())));
+        for (i, (number, cell)) in v.cells.iter().enumerate() {
+            let (l, r) = f.cell_x(i);
+            let cx = Nm(l.0 + (r.0 - l.0) / 2);
+            let under = Nm(last.0 + (bottom.0 - last.0) / 2);
+            push(number.to_string(), Pt2::new(cx, under), Align::Centre, None);
+            let CellView::Valve {
+                elsewhere: Some(tag),
+                drawn_at,
+                ..
+            } = cell
+            else {
+                continue;
+            };
+            // The middle of the cell above the sub-base, a quarter step inside its lines, half a step more at its top.
+            let mid = Pt2::new(cx, Nm(top.0 + (band.0 - top.0) * 19 / 32));
+            let tag = if short { own_cell_tag(view, v, tag) } else { tag };
+            push(tag.to_owned(), mid, Align::BottomCentre, None);
+            if let Some((place, rep)) = drawn_at {
+                push(format!("({place})"), mid, Align::TopCentre, to(*rep));
+            }
+        }
+        for m in &v.marks {
+            let (x, align) = if m.right {
+                (f.cell_x(end).1, Align::TopRight)
+            } else {
+                (f.end_x(), Align::TopLeft)
+            };
+            let at = Pt2::new(x, bottom + Nm(step.0 * 5 / 2));
+            push(m.text.clone(), at, align, to(m.target));
+        }
+        out
     }
-    out
+
+    /// Whether the valves of `v` print the end of their tags alone ([`own_cell_tag`]): the whole tag of one of them is
+    /// wider than its cell, so that it would print over its neighbour's. The cells of a part are alike.
+    pub(crate) fn short_cell_tags(&self, view: &PageView, v: &ValveCellsView) -> bool {
+        let wide = |text: &str, style_key: &str| {
+            self.text_box(
+                &TextSpec {
+                    text,
+                    at: Pt2::new(Nm::ZERO, Nm::ZERO),
+                    angle: Angle2::ZERO,
+                    align: &Align::BottomCentre,
+                    style_key,
+                    entity: EntityRef(v.rep.as_uuid()),
+                    link: None,
+                    items: &[],
+                },
+                LineRule::About,
+            )
+            .map_or(0, |b| b.width().0)
+        };
+        v.cells.iter().enumerate().any(|(i, (_, cell))| {
+            let (l, r) = v.frame.cell_x(i);
+            let CellView::Valve {
+                elsewhere, seated, ..
+            } = cell
+            else {
+                return false;
+            };
+            let width = match (elsewhere, seated) {
+                (Some(tag), _) => wide(tag, VALVE_GLYPH_STYLE),
+                (None, Some(rep)) => {
+                    let Some((rv, slot, tag)) = tag_of(view, *rep) else {
+                        return false;
+                    };
+                    wide(tag, symbol::slot_style_key(rv.terminal, slot, self.styles).0)
+                }
+                (None, None) => 0,
+            };
+            width > r.0 - l.0
+        })
+    }
+}
+
+/// The tag `rep` prints through its tag slot, with that slot.
+fn tag_of(view: &PageView, rep: Id<Representation>) -> Option<(&RepView, &ew_schema::TextSlot, &str)> {
+    let rv = view.reps.iter().find(|r| r.rep.id == rep)?;
+    let i = ew_derive::tag_slot_shown(&rv.rep, rv.symbol.as_ref()?)?;
+    let slot = rv.symbol.as_ref()?.text_slots.get(usize::from(i))?;
+    let value = rv.slots.iter().find(|s| s.slot == i)?;
+    Some((rv, slot, value.text.as_str()))
+}
+
+/// The end of the tag `tag` of a valve of `v` that names it in its terminal ("-Q1" of "-201K1-Q1"): what follows the
+/// terminal's own tag, which the box prints. The whole tag where it does not begin with that.
+pub(crate) fn own_cell_tag<'a>(view: &PageView, v: &ValveCellsView, tag: &'a str) -> &'a str {
+    let Some((.., terminal)) = tag_of(view, v.rep).filter(|t| !t.2.is_empty()) else {
+        return tag;
+    };
+    // The terminal's tag may print its location before it where the valve's does not.
+    let product = terminal.find('-').map_or(terminal, |i| &terminal[i..]);
+    [terminal, product]
+        .iter()
+        .find_map(|t| tag.strip_prefix(t))
+        .filter(|own| !own.is_empty())
+        .unwrap_or(tag)
 }

@@ -95,7 +95,7 @@ be routed without a fault stays unrouted (a dashed line).
 | C2 | A bend | 4 | a wire takes four steps more to save a bend |
 | C3 | A crossing of two wires | 6 | crossings cost a reader most (R-1); a wire detours up to six steps, but takes no two bends, to avoid one |
 | C4 | A wire across a text | 12, and 1 for each step on it | a way round with a bend or two and a few steps is taken; a way round a group of parts is not (ADR-0033 amendments 2 and 5) |
-| C5 | A label on another text, on another part's body, or outside the drawing area | 24 each | worse than a wire across a text: two texts on each other cannot be read |
+| C5 | A text on another text (two texts a person set excepted), a label on another part's body, or outside the drawing area | 24 each | worse than a wire across a text: two texts on each other cannot be read |
 | C6 | A label not at its first place | 1 per place down its list | keeps a label at home when nothing is in its way |
 | C7 | A step on the half grid | 1 more per step | the half grid is for the stretch between close pins only (§3.6) |
 | C8 | A mark's wire that jogs to its trunk: a wire from a pin of an interruption point or supply mark to a tap (a junction, or a pin another wire ends at too) that bends, where the net goes on from the tap along the mark's axis, so the trunk runs beside the mark's line, off it | 32 | a wire into a mark stays on the mark's line (owner, 2026-11-22): on the sample's PLC page 104 Route's plan laid the 0 V trunk off its mark's line for some 28 steps less, so the jog costs more than that |

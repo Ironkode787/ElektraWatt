@@ -155,6 +155,66 @@ fn free_texts_and_structure_box_captions_are_fixed_texts() {
     assert!(has(structure), "the structure box's caption");
 }
 
+/// The measure knows every text a page prints but those drawn as part of a symbol: a text it does not know can lie on
+/// another without a finding. On the sample's pages, with one of its valves drawn on no page (named in its cell).
+#[test]
+fn the_measure_knows_every_text_the_program_prints() {
+    let mut s = common::sample();
+    let q = s.query();
+    let valve = q.reps().get(ew_ids::Id::from_uuid(seated(&s)[0])).expect("its symbol").id;
+    drop(q);
+    run(&mut s, "edit.delete", serde_json::json!({"targets": [{"kind": "representation", "id": valve.to_string()}]}));
+    let q = s.query();
+    let order = q.get::<ew_derive::PageOrder>(());
+    let measured: Vec<String> = (s.layout_report(None).expect("measured").into_iter())
+        .map(|p| p.folio)
+        .collect();
+    for entry in (order.entries.iter()).filter(|e| measured.contains(&e.folio)) {
+        let draft = s.page_draft(&entry.folio).expect("a drawn page");
+        let ew_derive::PageRef::Drawn(page) = entry.page else {
+            continue;
+        };
+        let grid = ew_derive::page_grid(&q, page);
+        let tick = |nm: ew_units::Nm| i32::try_from(grid.tick_of(nm, 16).0).expect("on the page");
+        let known: Vec<ew_drafting::Rect> = (ew_drafting::settle_labels(&draft).iter().map(|l| l.rect))
+            .chain(draft.fixed_texts.iter().map(|t| t.rect))
+            .collect();
+        let boxes: Vec<_> = (ew_api::output::page_valve_cells(&q, page).iter())
+            .map(|v| v.rep.as_uuid())
+            .collect();
+        for (layer, list) in &ew_api::output::page_scene(&q, entry).layers {
+            let mut runs = Vec::new();
+            crate::cylinder_sensors::glyph_runs(&list.items, &[], None, &mut runs);
+            for (owner, words, quad) in runs {
+                if *layer != ew_dl::Layer::Labels && !boxes.contains(&owner) {
+                    continue;
+                }
+                let centre = ew_drafting::Pt::new(
+                    (tick(quad[0].x) + tick(quad[2].x)) / 2,
+                    (tick(quad[0].y) + tick(quad[2].y)) / 2,
+                );
+                assert!(
+                    (known.iter()).any(|r| r.holds(ew_drafting::Rect::new(centre, centre))),
+                    "{}: {words:?} at {centre:?}",
+                    entry.folio
+                );
+            }
+        }
+    }
+}
+
+/// The symbols of the valves standing in their cells on page 201.
+fn seated(s: &Session) -> Vec<ew_ids::Uuid> {
+    let page = s.page_tables("201").expect("folio 201").page;
+    (ew_api::output::page_valve_cells(&s.query(), ew_ids::Id::from_uuid(page)).iter())
+        .flat_map(|v| v.cells.iter())
+        .filter_map(|(_, c)| match c {
+            ew_scene::page::CellView::Valve { seated, .. } => seated.map(|r| r.as_uuid()),
+            _ => None,
+        })
+        .collect()
+}
+
 // The layout rules EW-CORE-067 to -070, -072 and -073 on hand-built pages (RK1) and on the sample (RK2).
 
 /// The point of the QET grid at column `c` and row `r` of grid steps (7 937 500 / 3 nm, rounded to the nm).

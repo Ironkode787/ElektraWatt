@@ -305,3 +305,5 @@ change here.
 - behaviour-change: The check warns of a cable whose cores are too thin for the breaker before them (EW-POT-024), by the table that sizes the wires, and names the cores; a 0.34 mm² sensor cable behind a 16 A breaker passed without a word.
 - format-variant: part MarkTarget plate (a marker made for door plates)
 - format-variant: part MarkTarget strip (a marker made for a terminal strip's name)
+- behaviour-change: The valves of a valve terminal with a long tag print the end of their tags under their cells ("-Q1" of "-VT_CLAMP_201-Q1"), where the whole tags printed over each other.
+- behaviour-change: The check names every text of the program that lies on another text (EW-CORE-075), also one in a card, on a cable's core or in a valve terminal's cell, which it did not compare.

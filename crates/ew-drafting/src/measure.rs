@@ -58,8 +58,8 @@ pub struct Findings {
     pub bends: Vec<(WireId, usize)>,
     /// A wire, a text it runs through and the stretches inside.
     pub across_texts: Vec<(WireId, TextRef, Vec<Seg>)>,
-    /// A text and the text it lies on: a label on any text, or two set texts of one part of which one prints more than
-    /// its place held.
+    /// A text and the text it lies on: a label on any text, a fixed text the program prints on another fixed text, or
+    /// two set texts of one part of which one prints more than its place held.
     pub texts_on_texts: Vec<(TextRef, TextRef)>,
     /// A label and the body of another part it lies on.
     pub texts_on_parts: Vec<(LabelId, PartId)>,
@@ -534,14 +534,13 @@ fn texts(
         }
         TextRef::Fixed(..) => false,
     };
-    // Two texts set where they stand are the person's own affair, until one of a symbol's prints more than its place
-    // held (a value the program adds) and lies on another of that symbol's.
+    // Two texts a person set where they stand are his own affair, until one of a symbol's prints more than its place
+    // held (a value the program adds) and lies on another of that symbol's. What the program itself prints where no
+    // placer reaches it is compared with every fixed text.
     for (i, a) in page.fixed_texts.iter().enumerate() {
-        for b in (page.fixed_texts.iter().skip(i + 1)).filter(|b| b.owner == a.owner) {
-            if (a.overfull || b.overfull)
-                && geom::texts_meet(a.rect, b.rect)
-                && !geom::line_gaps_only(a.rect, b.rect)
-            {
+        for b in page.fixed_texts.iter().skip(i + 1) {
+            let own_affair = a.set && b.set && !(a.owner == b.owner && (a.overfull || b.overfull));
+            if !own_affair && geom::texts_meet(a.rect, b.rect) && !geom::line_gaps_only(a.rect, b.rect) {
                 let text = |t: &crate::model::FixedText| TextRef::Fixed(t.owner, t.rect);
                 f.texts_on_texts.push((text(a), text(b)));
             }

@@ -161,6 +161,7 @@ fn the_texts_of_one_side_move_as_a_block() {
     // Something on the left of the symbol sends the whole block away.
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: id("note"),
         rect: Rect::new(p(6, 9), p(8, 11)),
     });
@@ -203,6 +204,7 @@ fn a_block_of_two_lines_stays_within_one_line_of_its_part() {
     // Everything round the symbol down to a step under it is taken.
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: id("note"),
         rect: Rect::new(p(4, 4), p(16, 15)),
     });
@@ -368,6 +370,7 @@ fn a_marks_tag_without_a_type_stands_under_the_bar_too() {
         for (i, rect) in taken.into_iter().enumerate() {
             b.page.fixed_texts.push(FixedText {
                 overfull: false,
+                set: false,
                 owner: id(&format!("t{i}")),
                 rect,
             });
@@ -420,6 +423,7 @@ fn a_marks_type_stands_past_the_last_cores_name() {
         for (i, rect) in taken.into_iter().enumerate() {
             b.page.fixed_texts.push(FixedText {
                 overfull: false,
+                set: false,
                 owner: id(&format!("t{i}")),
                 rect,
             });
@@ -554,6 +558,7 @@ fn wire_label_slides_on_short_segment_and_tries_secondary_stretch() {
     // Block the entire horizontal stretch (both above and below) while leaving the shorter vertical stretch clear.
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: id("blk"),
         rect: Rect::new(p(9, 8), p(15, 12)),
     });
@@ -583,6 +588,7 @@ fn a_tag_without_a_clear_place_crosses_a_pins_wire_rather_than_a_text() {
         probe.device("K1", p(10, 10));
         probe.page.fixed_texts.push(FixedText {
             overfull: false,
+            set: false,
             owner: id("blk"),
             rect: first.rect,
         });
@@ -609,6 +615,7 @@ fn a_tag_without_a_clear_place_crosses_a_pins_wire_rather_than_a_text() {
         .enumerate()
         .map(|(i, rect)| FixedText {
             overfull: false,
+            set: false,
             owner: id(&format!("blk{i}")),
             rect,
         }),
@@ -706,11 +713,13 @@ fn draw_marks_excludes_text_pieces_from_line_and_mark_places_has_fallbacks() {
     // Block left and right ends of the bar (clear of the bar itself): mark_places must fall back above or below!
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: id("blk_l"),
         rect: Rect::new(Pt::new(s(12), s(19)), Pt::new(s(17) - 1, s(21))),
     });
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: id("blk_r"),
         rect: Rect::new(Pt::new(s(25) + 1, s(19)), Pt::new(s(30), s(21))),
     });
@@ -779,6 +788,7 @@ fn a_mark_s_tag_stands_past_the_last_core_s_name() {
             owner,
             rect,
             overfull: false,
+            set: false,
         });
     }
     let settled = settle_labels(&b.page);
@@ -1189,36 +1199,43 @@ fn a_block_of_four_texts_crosses_a_wire_rather_than_stand_on_a_neighbours_text()
     );
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: id("f60"),
         rect: Rect::new(Pt::new(269, 918), Pt::new(307, 938)),
     });
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: id("f61"),
         rect: Rect::new(Pt::new(372, 918), Pt::new(460, 958)),
     });
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: id("f62"),
         rect: Rect::new(Pt::new(525, 918), Pt::new(563, 938)),
     });
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: id("f63"),
         rect: Rect::new(Pt::new(617, 918), Pt::new(727, 958)),
     });
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: id("f64"),
         rect: Rect::new(Pt::new(781, 918), Pt::new(819, 938)),
     });
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: id("f65"),
         rect: Rect::new(Pt::new(329, 701), Pt::new(345, 717)),
     });
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: id("f66"),
         rect: Rect::new(Pt::new(329, 797), Pt::new(344, 813)),
     });
@@ -1270,6 +1287,7 @@ fn a_set_text_with_a_line_more_that_lies_on_its_tag_is_a_finding() {
     for y in [s(5), s(5) + TAG.1 / 2] {
         b.page.fixed_texts.push(FixedText {
             overfull: false,
+            set: true,
             owner: k.0,
             rect: Rect::sized(Pt::new(s(5), y), TAG),
         });
@@ -1278,6 +1296,31 @@ fn a_set_text_with_a_line_more_that_lies_on_its_tag_is_a_finding() {
     assert_eq!(on(&b), 0);
     b.page.fixed_texts[1].overfull = true;
     assert_eq!(on(&b), 1);
+}
+
+/// A text the program prints where no placer reaches it (a card's, a core's name, a caption) that lies on another such
+/// text or on one a person set is a finding, whoever prints the other; line under line, sharing the fonts' line gap, it
+/// is none.
+#[test]
+fn a_fixed_text_of_the_program_on_another_fixed_text_is_a_finding() {
+    let found = |other: &str, set: bool, down: ew_drafting::Tick| {
+        let mut b = Page::new(40, 30);
+        for (owner, set, y) in [("card", false, s(5)), (other, set, s(5) + down)] {
+            b.page.fixed_texts.push(FixedText {
+                overfull: false,
+                set,
+                owner: id(owner),
+                rect: Rect::sized(Pt::new(s(5), y), TAG),
+            });
+        }
+        ew_drafting::measure(&b.page).findings.texts_on_texts.len()
+    };
+    for other in ["card", "caption"] {
+        for set in [false, true] {
+            assert_eq!(found(other, set, TAG.1 / 2), 1, "{other}, set {set}");
+            assert_eq!(found(other, set, TAG.1 * 7 / 8), 0, "{other}, set {set}: line under line");
+        }
+    }
 }
 
 /// The name of a mark whose pin leaves up, with a wire over it and something under it, stands beside its body.
@@ -1296,6 +1339,7 @@ fn a_marks_name_with_no_place_over_or_under_it_stands_beside_its_body() {
     for y in [s(9), s(17) + 1] {
         b.page.fixed_texts.push(FixedText {
             overfull: false,
+            set: false,
             owner: id("note"),
             rect: Rect::new(Pt::new(s(10), y), Pt::new(s(30), y + s(6))),
         });

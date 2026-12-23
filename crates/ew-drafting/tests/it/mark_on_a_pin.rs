@@ -33,6 +33,7 @@ fn a_marks_cross_reference_stands_past_the_number_of_the_pin_it_is_set_on() {
     let texts = Rect::new(Pt::new(238, 160), Pt::new(287, 226));
     b.page.fixed_texts.push(FixedText {
         overfull: false,
+        set: false,
         owner: s2.0,
         rect: texts,
     });
@@ -124,6 +125,7 @@ fn a_marks_name_stands_before_its_pin_where_a_text_stands_beyond_the_arrow() {
     ] {
         b.page.fixed_texts.push(FixedText {
             overfull: false,
+            set: false,
             owner: id("K1"),
             rect: Rect::new(from, to),
         });

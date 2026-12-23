@@ -1424,7 +1424,7 @@ fn printed_lines(q: &Q, page: Id<ew_schema::Page>, rep: Uuid) -> Vec<(String, (P
 }
 
 /// The glyph runs of `items`, each with the entity it belongs to (its own, else its group's) and its quad on the page.
-fn glyph_runs(
+pub(crate) fn glyph_runs(
     items: &[ew_dl::Item],
     groups: &[ew_dl::Transform],
     owner: Option<Uuid>,
@@ -1539,7 +1539,8 @@ fn meet(a: Box2, b: Box2) -> bool {
 /// cylinder's middle (a quarter step off; beside a right side with the tag above the square's top, beside a left side
 /// with it at the square's middle, else above the square's top there too), else
 /// above the square on the page (one step beyond the place beside, over the square's edge nearer the middle). A block
-/// that lies on another block, another mark or a symbol has no free place of the rule left, and the check names it.
+/// of which a line lies on another block's line, another mark or a symbol has no free place of the rule left, and the
+/// check names it; the empty room beside a block's short lines lies on nothing.
 #[test]
 fn a_mark_s_block_keeps_to_its_places_after_any_turn_and_mirror() {
     for which in [&[0usize, 1][..], &[0], &[1]] {
@@ -1550,9 +1551,7 @@ fn a_mark_s_block_keeps_to_its_places_after_any_turn_and_mirror() {
                 }
                 let case = format!("cylinders {which:?} turned {rotate} mirrored {mirror}");
                 let mut s = sample();
-                // Two cells apart, so that neither cylinder's blocks reach the other's: the test reads a block's places
-                // under its own cylinder's turn and mirror, not two neighbours meeting.
-                let (cylinders, sensors) = plugged_on_both(&mut s, 2 * CELL);
+                let (cylinders, sensors) = plugged_on_both(&mut s, CELL);
                 let q = s.query();
                 let reps: Vec<String> = (which.iter())
                     .map(|&i| main_rep(&q, cylinders[i]).id.to_string())
@@ -1669,10 +1668,15 @@ fn blocks_keep_to_the_rule(s: &Session, cylinders: &[Id<Device>; 2], sensors: &[
                 && lines.windows(2).all(|p| p[0].1.0.y < p[1].1.0.y),
             "{who}: {lines:?}"
         );
-        let others = |b: Box2| -> bool {
-            (blocks.iter().enumerate()).any(|(n, (_, o))| n != m && meet(b, *o))
-                || squares.iter().enumerate().any(|(n, o)| n != m && meet(b, *o))
-                || bodies.iter().chain(&texts).any(|o| meet(b, *o))
+        // Whether a line of the block, set with the block at `to`, lies on something.
+        let others = |to: Box2| -> bool {
+            let by = Pt2::new(to.0.x - block.0.x, to.0.y - block.0.y);
+            lines.iter().map(|l| (l.1.0 + by, l.1.1 + by)).any(|b| {
+                (blocks.iter().enumerate())
+                    .any(|(n, (ls, _))| n != m && ls.iter().any(|(_, o)| meet(b, *o)))
+                    || squares.iter().enumerate().any(|(n, o)| n != m && meet(b, *o))
+                    || bodies.iter().chain(&texts).any(|o| meet(b, *o))
+            })
         };
         if others(*block) {
             let free: Vec<&Box2> = (places.iter().enumerate())
