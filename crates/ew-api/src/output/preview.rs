@@ -98,10 +98,35 @@ fn entity(change: &EntityChange, current: &Q, candidate: Option<&Q>) -> PreviewE
     }
 }
 
+/// The stored ways of `q` between the two pins of `route`, whatever wire they name.
+fn same_pins(q: &Q, route: &ew_schema::CommittedRoute) -> Vec<std::sync::Arc<ew_schema::CommittedRoute>> {
+    let pins = |r: &ew_schema::CommittedRoute| {
+        let mut pins = [r.ends[0].cp, r.ends[1].cp];
+        pins.sort();
+        pins
+    };
+    let wanted = pins(route);
+    q.table::<ew_schema::CommittedRoute>()
+        .iter()
+        .filter(|(_, r)| pins(r) == wanted)
+        .map(|(_, r)| r.clone())
+        .collect()
+}
+
+/// Whether the stored way `old` of `current`, which `candidate` no longer has, is laid again there under another ID: a
+/// wire's way is named by its carrier connection, and an edit can give the wire between the same two pins another
+/// carrier. The new way's line then says the old length, and the old one is no line and no way that is gone.
+pub(crate) fn laid_again(current: &Q, candidate: &Q, old: &ew_schema::CommittedRoute) -> bool {
+    let table = |q: &Q, id| q.table::<ew_schema::CommittedRoute>().get(id).cloned();
+    table(candidate, old.id).is_none()
+        && (same_pins(candidate, old).iter()).any(|new| table(current, new.id).as_ref() != Some(new))
+}
+
 /// A wire's way (`committed_route` `id`) in words, by its wire: an added one "101.4: a way through duct 1, 595 mm", a
-/// changed one its new way with the old length "… 610 mm (was 595 mm)", both read from `candidate`, the result; a
-/// removed one "103.2: its way is removed, the wire is unfinished" where the result has no way for the wire, else "…:
-/// its old way gives way to its new one".
+/// changed one its new way with the old length "… 610 mm (was 595 mm)", both read from `candidate`, the result (a way
+/// that takes the place of one under another ID, [`laid_again`], is a changed one); a removed one "103.2: its way is
+/// removed, the wire is unfinished" where the result has no way between the same two pins, else "…: its old way gives
+/// way to its new one".
 fn route_words(change: ChangeKind, id: Uuid, current: &Q, candidate: Option<&Q>) -> Option<crate::Text> {
     use ew_schema::{CommittedRoute, WayStep};
     let route_id = ew_ids::Id::<CommittedRoute>::from_uuid(id);
@@ -110,13 +135,15 @@ fn route_words(change: ChangeKind, id: Uuid, current: &Q, candidate: Option<&Q>)
         (_, Some(c)) => c,
     };
     let route = q.table::<CommittedRoute>().get(route_id)?.clone();
-    let wire = record_title(q, route.wire.as_uuid(), None)?;
+    // The wire by its own number: its carrier can be a stretch it shares, whose title is another wire's.
+    let wire = q
+        .get::<ew_derive::WireRecordSet>(())
+        .iter()
+        .find(|r| r.wire.id == route.wire)
+        .and_then(|r| r.number.clone())
+        .or_else(|| record_title(q, route.wire.as_uuid(), None))?;
     if change == ChangeKind::Removed {
-        let kept = candidate.is_some_and(|c| {
-            c.table::<CommittedRoute>()
-                .iter()
-                .any(|(_, r)| r.wire == route.wire)
-        });
+        let kept = candidate.is_some_and(|c| !same_pins(c, &route).is_empty());
         return Some(if kept {
             text!("preview-route-replaced", wire)
         } else {
@@ -126,9 +153,17 @@ fn route_words(change: ChangeKind, id: Uuid, current: &Q, candidate: Option<&Q>)
     let comma = super::layout_edit::comma(q);
     let run = ew_derive::text::mm_with_unit(i128::from(route.run.0), comma);
     // A changed way says the length it had, where that changed.
-    let was = (change == ChangeKind::Changed)
-        .then(|| current.table::<CommittedRoute>().get(route_id).map(|r| r.run))
-        .flatten()
+    let was = current
+        .table::<CommittedRoute>()
+        .get(route_id)
+        .map(|r| r.run)
+        .or_else(|| {
+            let new = candidate?;
+            same_pins(current, &route)
+                .iter()
+                .find(|old| laid_again(current, new, old))
+                .map(|r| r.run)
+        })
         .filter(|old| *old != route.run)
         .map(|old| ew_derive::text::mm_with_unit(i128::from(old.0), comma));
     let mut ducts = Vec::new();
@@ -178,11 +213,19 @@ pub(super) fn library_name(q: &Q, kind: ew_schema::Kind, id: Uuid, source: Optio
 }
 
 /// The lines of `diff` in the order of [`entity_order`]: labels from `current`, anadded record's from `candidate` (else from
-/// `current`, where it has none and its label is empty).
+/// `current`, where it has none and its label is empty). A way that is laid again under another ID ([`laid_again`]) is
+/// one line, its new way's.
 pub(crate) fn entities_of(diff: &ModelDiff, current: &Q, candidate: Option<&Q>) -> Vec<PreviewEntity> {
     let mut out: Vec<PreviewEntity> = diff
         .changes
         .iter()
+        .filter(|c| {
+            let (kind, id) = c.key();
+            let old = (kind == ew_schema::Kind::CommittedRoute && c.change == ChangeKind::Removed)
+                .then(|| current.table::<ew_schema::CommittedRoute>().get(id.cast()))
+                .flatten();
+            !old.zip(candidate).is_some_and(|(old, new)| laid_again(current, new, old))
+        })
         .map(|c| entity(c, current, candidate))
         .collect();
     out.sort_by(entity_order);
@@ -200,7 +243,8 @@ fn entity_order(a: &PreviewEntity, b: &PreviewEntity) -> Ordering {
 }
 
 impl Session {
-    /// The records `preview` changes, one per `EntityChange` of [`Preview::diff`], labelled by the
+    /// The records `preview` changes, one per `EntityChange` of [`Preview::diff`] (a wire's way laid again under another
+    /// ID once), labelled by the
     /// property grid's rule (an added record by the candidate model's), in the order change (`added`, `changed`,
     /// `removed`), kind, label in natural order, ID. One call per card. The candidate model is read where a record is
     /// added, or where a wire's way changes (its line says the new way) or goes (whether the wire keeps one).

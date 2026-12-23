@@ -1212,3 +1212,38 @@ fn a_part_added_to_a_routed_device_moves_none_of_its_pins() {
     .expect("Add part…");
     assert_eq!(status_at_switch(&s), before, "every way still holds");
 }
+
+/// A wire whose way is stored under a connection that is no longer its carrier (a project moved to another page before
+/// the way followed its wire): Route lays it again, and its preview has one line for the wire, its new way. It named the
+/// wire twice, the second time as unfinished. The card counts no way as gone.
+#[test]
+fn a_wire_laid_again_under_another_carrier_is_one_line_of_the_preview() {
+    let (project, mut records, lib) = common::sample_records();
+    // A wire of two connections or more with a way: the way named by the one that is not its carrier, 5 mm longer.
+    let s = common::sample();
+    let (number, carrier, other) = (s.query().get::<ew_derive::WireRecordSet>(()).iter())
+        .find_map(|r| {
+            let other = r.wire.own.iter().find(|c| **c != r.wire.id)?;
+            let way: ew_ids::Id<ew_schema::CommittedRoute> = ew_ids::v5::route_id(r.wire.id);
+            s.query().table::<ew_schema::CommittedRoute>().get(way)?;
+            Some((r.number.clone()?, r.wire.id, *other))
+        })
+        .expect("a wire of two connections with a way");
+    for r in &mut records {
+        if let ew_schema::Record::CommittedRoute(r) = r
+            && r.wire == carrier
+        {
+            (r.id, r.wire) = (ew_ids::v5::route_id(other), other);
+            r.run = ew_units::Nm(r.run.0 + 5_000_000);
+        }
+    }
+    let mut s = common::session_of(project, records, lib);
+    let (card, preview) = s.cabinet_route("902", false).unwrap().expect("a plan");
+    assert_eq!((card.gone, card.lengths.len()), (0, 1), "{:?}", card.gone_wires);
+    let lines: Vec<String> = (s.preview_entities(&preview).iter())
+        .filter_map(|e| e.words.as_ref().map(|w| w.english()))
+        .collect();
+    let [line] = &lines[..] else { panic!("{lines:?}") };
+    assert!(line.starts_with(&format!("{number}: a way ")), "{number} / {line}");
+    assert!(line.contains("(was "), "{line}");
+}

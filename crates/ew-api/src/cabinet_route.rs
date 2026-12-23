@@ -552,11 +552,15 @@ fn card(
         gone: 0,
         gone_wires: Vec::new(),
     };
-    // The stored ways the plan removes, and the wires they were laid for.
+    // The stored ways the plan removes, and the wires they were laid for; one laid again under another ID is not gone.
     let gone: std::collections::BTreeSet<Id<ew_schema::Connection>> = now
         .table::<ew_schema::CommittedRoute>()
         .iter()
-        .filter(|(id, c)| c.space == space && !after.table::<ew_schema::CommittedRoute>().contains(*id))
+        .filter(|(id, c)| {
+            c.space == space
+                && !after.table::<ew_schema::CommittedRoute>().contains(*id)
+                && !crate::output::preview::laid_again(now, after, c)
+        })
         .map(|(_, c)| c.wire)
         .collect();
     out.gone = gone.len();

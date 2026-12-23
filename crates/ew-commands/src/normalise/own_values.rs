@@ -32,6 +32,11 @@
 //! it runs through only where every wire through that connection has the same value (a wire drawn into a chain between
 //! two of its members keeps the colour of the wire it was made from, which runs on through the new connection). A
 //! second run finds every value in place and changes nothing.
+//!
+//! The way the layout stored for a wire (`committed_route`, doc 12-3d §8.5) follows it too: its record is named by the
+//! wire's carrier connection, and an edit on a page (a move to another page, which cuts the wire at a pair of
+//! interruption points; a junction gone) can make another connection the carrier while the wire runs between the same
+//! two clamps in the cabinet as before ([`renamed`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -41,7 +46,8 @@ use ew_derive::{
 };
 use ew_ids::Id;
 use ew_model::{AnyRow, EndpointKey};
-use ew_schema::{Connection, EndOverride, Function, FunctionKind, Kind};
+use ew_ids::v5;
+use ew_schema::{CommittedRoute, Connection, EndOverride, Function, FunctionKind, Kind};
 use serde_json::Value;
 
 use crate::error::CmdError;
@@ -478,6 +484,54 @@ pub(super) fn wiring_change<R>(
     Ok(Some(f(&qb, &before, &qa, &after)))
 }
 
+/// The wires with the same two clamps before and after whose carrier connection is another one now: its ID before and
+/// after.
+fn renamed(before: &[PhysicalWire], after: &[PhysicalWire]) -> Vec<(Id<Connection>, Id<Connection>)> {
+    wire_changes(before, after)
+        .into_iter()
+        .filter_map(|pair| {
+            let (b, a) = (pair.before?, pair.after?);
+            (b.id != a.id && clamps(b) == clamps(a)).then_some((b.id, a.id))
+        })
+        .collect()
+}
+
+/// Names the stored ways of the wires `renamed` by their carriers now. A way the command itself stored for such a wire
+/// stays. Whether any changed.
+fn ways_follow(tx: &mut TxBuilder<'_>, renamed: &[(Id<Connection>, Id<Connection>)]) -> bool {
+    let route = |wire: Id<Connection>| -> Id<CommittedRoute> { v5::route_id(wire) };
+    // Every way first: one wire's new carrier can be another's old one.
+    let ways: Vec<CommittedRoute> = renamed
+        .iter()
+        .filter_map(|(old, new)| match tx.base_row(&(Kind::CommittedRoute, route(*old).cast())) {
+            Some(AnyRow::CommittedRoute(r)) if r.wire == *old => {
+                let mut r = (*r).clone();
+                (r.id, r.wire) = (route(*new), *new);
+                Some(r)
+            }
+            _ => None,
+        })
+        .collect();
+    let mut changed = false;
+    for (old, _) in renamed {
+        let key = (Kind::CommittedRoute, route(*old).cast());
+        // Only the way of before: one the command stored under this ID is another wire's.
+        if let (Some(AnyRow::CommittedRoute(b)), Some(AnyRow::CommittedRoute(n))) = (tx.base_row(&key), tx.row(&key))
+            && b == n
+        {
+            tx.remove_row(key);
+            changed = true;
+        }
+    }
+    for r in ways {
+        if !tx.exists::<CommittedRoute>(r.id) {
+            tx.put(r);
+            changed = true;
+        }
+    }
+    changed
+}
+
 impl Normaliser for OwnValues {
     fn id(&self) -> &'static str {
         "own_values"
@@ -486,13 +540,13 @@ impl Normaliser for OwnValues {
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
         let changes = wiring_change(tx, BTreeSet::new(), |qb, before, qa, after| {
             let wants = want(qb, before, qa, after);
-            store(qa, after, &wants)
+            (store(qa, after, &wants), renamed(before, after))
         })?;
-        let Some(changes) = changes else {
+        let Some((changes, renamed)) = changes else {
             return Ok(false);
         };
         let changes = changes?;
-        let changed = !changes.is_empty();
+        let changed = ways_follow(tx, &renamed) || !changes.is_empty();
         for (c, row) in changes {
             let Some(current) = tx.get::<Connection>(c) else {
                 continue;

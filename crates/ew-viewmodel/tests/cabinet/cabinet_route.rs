@@ -416,6 +416,52 @@ fn routes_preview_names_the_wire_on_every_row() {
     shell.shutdown();
 }
 
+/// The lamp of page 102 moved to page 104: nothing moved in the cabinet, so each of its wires keeps the length and the
+/// way Route gave it (the move lost both, and the wire list printed no length); one Undo brings back what was.
+#[test]
+fn a_move_to_another_page_keeps_the_ways_of_the_wires() {
+    let tmp = Tmp::new("vm-cabinet-route-move-page");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "902");
+    let lengths = || {
+        let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("the sample");
+        session
+            .wire_numbers()
+            .into_iter()
+            .filter_map(|(id, number)| {
+                let sheet = session.property_sheet(&[id]);
+                let row = (sheet.sections.iter().flat_map(|x| &x.rows))
+                    .find(|r| r.key == "connection/derived.length")?;
+                let ew_api::output::RowValue::One { text, .. } = &row.value else {
+                    return None;
+                };
+                Some((number, text.clone()))
+            })
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let before = lengths();
+    assert!(before["102.8"].ends_with("mm"), "{before:?}");
+    done(&mut shell, "page.goto", json!({"folio": "102"}));
+    let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("the sample");
+    let lamp = session.resolve_reference("tag:-102E1").expect("-102E1");
+    drop(session);
+    let symbols: Vec<String> = (shell.canvas().expect("a page").page().tables.reps.iter())
+        .filter(|r| r.device == Some(lamp))
+        .map(|r| r.id.to_string())
+        .collect();
+    common::select_ids(&mut shell, &symbols);
+    done(&mut shell, "edit.move_to_page", json!({"page": "104"}));
+    done(&mut shell, "preview.apply", json!({}));
+    done(&mut shell, "file.save", json!({}));
+    assert_eq!(lengths(), before);
+    done(&mut shell, "page.goto", json!({"folio": "902"}));
+    done(&mut shell, "layout.route", json!({}));
+    let ways = (shell.preview_pane().entities().iter())
+        .filter(|e| e.kind == "committed_route")
+        .count();
+    assert_eq!(ways, 0, "Route has nothing to lay");
+    shell.shutdown();
+}
+
 /// A way Route changes reads its new way and the length it had: -X1031 50 mm along its rail, Route's preview names each
 /// changed wire with its new length and "(was … mm)", never the way before the change as if it stayed.
 #[test]

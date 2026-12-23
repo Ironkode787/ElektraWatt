@@ -248,3 +248,5 @@ change here.
 - behaviour-change: The rework list says what it does not compare, in its exports too and where it has no work: "Not on this list, so see the drawings: …". Without work it no longer says that the project is unchanged.
 - behaviour-change: Labels for these changes… holds the markers of tubes that are new, replaced or renumbered, the label of a device that got another part, and the plate of a new device in the door.
 - text-change: The rework list's second step is "Pull, take out and exchange".
+- behaviour-change: A symbol moved to another page keeps the ways and lengths of its wires in the cabinet, where nothing moved; the wire list printed no length for them until Route ran again. So does every other edit of a page that leaves a wire between the same two pins.
+- behaviour-change: Route's preview has one line for a wire, its new way with the length it had, under the wire's own number; it named some wires twice, the second time as unfinished, and some by the number of a wire they share a stretch with.
