@@ -648,7 +648,8 @@ The command reference lists every `layout.*` command with its parameters; what t
 
 ### 3.8 A device in the door
 
-**Opening a surface.** **Surface…** (`layout.surface_page`) stands visibly in four places: as a direct button in the
+**Opening a surface.** **Door or other surface…** (`layout.surface_page`, Surface… below; the door is what most look
+for, so the entry names it) stands visibly in four places: as a direct button in the
 Draw tab's `PanelLayout` group (beside Enclosure…, Rail, Duct and Place cable glands, as well as inside the Enclosure
 split menu), in a panel page's right-click context menu (`Surfaces` submenu and `Surface…`), in the **Unplaced devices**
 navigator's header toolbar, and on the panel page HUD while cut-out devices or glands wait for another face ("5 devices

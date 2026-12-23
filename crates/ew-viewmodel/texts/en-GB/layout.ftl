@@ -201,8 +201,12 @@ enclosure-change-part = Change its cabinet…
 enclosure-part-card-title = { $p0 } becomes { $p1 }
 enclosure-part-kept-from = What stands on each surface keeps its place measured from its datum: { $p0 }.
 enclosure-part-kept-datum = What stands on each surface keeps its place measured from that surface's datum corner.
-enclosure-not-layout = This page is not a panel layout page. The enclosure is drawn on a new panel layout page, page { $p0 } in section { $p1 }; Create only makes the enclosure without drawing it.
-enclosure-not-layout-front = This page is not a panel layout page. The enclosure is drawn on a new panel layout page, page { $p0 }; Create only makes the enclosure without drawing it.
+enclosure-on-this-page = The enclosure is drawn on this page, which shows its mounting plate.
+enclosure-not-layout = This page is not a panel layout page.
+# $p0: the surface the page shows with its cabinet.
+enclosure-page-taken = This page shows { $p0 } already.
+enclosure-new-page = The enclosure is drawn on a new panel layout page, page { $p0 } in section { $p1 }; Create only makes the enclosure without drawing it.
+enclosure-new-page-front = The enclosure is drawn on a new panel layout page, page { $p0 }; Create only makes the enclosure without drawing it.
 enclosure-has-one = { $p1 } has the enclosure { $p0 } already, part { $p2 }: the button draws it as it is.
 enclosure-layout-title = Cabinet layout
 auto-fill-devices = { $p0 ->

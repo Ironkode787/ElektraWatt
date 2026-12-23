@@ -13,8 +13,8 @@ The sample project has its mounting plate on page 902, its door on page 904 and 
    button **Door**. A pushbutton or a lamp dropped on the plate is refused with "-102S1 goes in a cut-out of a door or
    a wall: place it on the door's page.", and the toast offers **Open the door**.
 2. Choose **Door** or **Open the door**. The door's page opens; a door on no page yet gets one, after the plate's
-   page and with its legend page, in one step of Undo. For any surface, choose **Surface…** in the menu of
-   Enclosure's arrow on the Draw tab, or the surface in the page's right-click menu (**Surface: Door**). Surface…
+   page and with its legend page, in one step of Undo. For any surface, choose **Door or other surface…** in the menu of
+   Enclosure's arrow on the Draw tab, or the surface in the page's right-click menu (**Surface: Door**). The dialog
    asks "Which surface of -UC1?" and lists each surface with its size and its page, such as "Door · 600 × 800 mm ·
    hinged left · page 904"; its button reads **Go to page 904**, or **Draw on a new page** for a surface on no page
    yet.

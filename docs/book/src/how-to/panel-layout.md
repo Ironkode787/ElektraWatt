@@ -24,6 +24,11 @@ the parts list and the enclosure legend read it from there.
    plate goes on the page through the page's **Surface** row in Properties, or **Mounting plate…** in the menu of
    Enclosure's arrow or the command search, which opens that row whatever Properties showed.
 
+   The dialog says on which page the enclosure is drawn. A page that shows a surface of a cabinet already keeps it:
+   there, as on a page that is not a panel layout page, the button reads **Create and draw on a new panel layout page**
+   (or **Draw … on a new panel layout page**) and makes the panel layout page the dialog names. **Create only** beside
+   it makes the enclosure without drawing it.
+
    A location that has its enclosure already (made from another page) is not made twice: with that location
    chosen, the dialog says which part the enclosure has and offers no other, and its button reads **Draw -UC1 of
    +CAB1 on this page** and puts its mounting plate on the page as it is. To give it another cabinet, such as one of
@@ -32,9 +37,6 @@ the parts list and the enclosure legend read it from there.
    a door the new cabinet has none for (it keeps its size and place) and a mounting plate it does not replace (it
    keeps its size and place, and the card says how far it then stands past a side of the new cabinet), and **Apply**
    changes the cabinet, its mounting plate and its surfaces in one step.
-   On a page that is not a panel layout page, the button reads **Create and draw on a new panel layout page** (or
-   **Draw … on a new panel layout page**): it makes the panel layout page after the page shown and draws the
-   enclosure there. **Create only** beside it makes the enclosure without drawing it.
 
    A cabinet keeps the size it was set with: saving its part in Parts with other sizes leaves it as it is, and the
    **Cabinet** row of -UC1 in Properties then says that its part gives other sizes now. Its **Change its cabinet…**

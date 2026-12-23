@@ -119,7 +119,7 @@ count of 0 (the printed pages) and the badge `no rows yet`, and opens its place.
 **Unplaced devices (`NavKind::Unplaced`) — unified tree and table mode.** Lists every mountable unplaced part use of
 each cabinet location (`NavRole::Device`, including secondary cut-out part uses such as a door-coupling handle) and
 every waiting cable gland under a **Glands** group (`NavRole::Cable`, showing the cable tag, proposed or chosen gland
-part and thread, or its blocking diagnostic when none can be proposed). Its header toolbar carries **Surface…**
+part and thread, or its blocking diagnostic when none can be proposed). Its header toolbar carries **Door or other surface…**
 (`layout.surface_page`) and **Place cable glands** (`layout.glands_place`) beside the tree/table toggle and filter bar,
 each disabled with its specific reason when inapplicable ([12](12-placement-pages.md) §3.8, §3.9). A secondary part
 use's row lists the device and then the part it places, with the record kinds `device` and `part`, so selecting the

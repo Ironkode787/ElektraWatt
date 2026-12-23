@@ -12,7 +12,7 @@ use crate::common;
 use common::{Tmp, at, done};
 use ew_api::output::PanelTables;
 use ew_viewmodel::dialogs::{DialogAnswer, spec};
-use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
+use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
 use serde_json::json;
 
 /// A new project with the multi-line page 101 and a breaker and a switch on it, at no location.
@@ -163,4 +163,64 @@ fn off_a_layout_page_the_enclosure_is_drawn_on_a_new_layout_page() {
     assert_eq!(s.current_folio(), Some("103"));
     assert_eq!(panel(&s).location, "+CAB1");
     s.shutdown();
+}
+
+/// A second cabinet, started from the page that shows the first: that page keeps what it shows, so the dialog offers a
+/// new page as off a layout page and says why; the enclosure was made and drawn nowhere without a word. On a layout
+/// page that shows nothing yet the dialog says that the enclosure is drawn there.
+#[test]
+fn the_enclosure_dialog_says_on_which_page_it_draws() {
+    let tmp = Tmp::new("cabinet-where");
+    let mut s = project(&tmp);
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "301", "type": "panel_layout", "title": "Cabinet layout"}),
+    );
+    done(&mut s, "layout.enclosure_new", json!({}));
+    assert_eq!(buttons(&s), ["Create", "Cancel"]);
+    assert_eq!(
+        spec(s.dialog().unwrap(), &s).body,
+        ["The enclosure is drawn on this page, which shows its mounting plate."]
+    );
+    assert_eq!(s.submit_form(), Outcome::Done);
+    let first = panel(&s).surface;
+    // The page is taken: a second cabinet gets a page of its own.
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "location", "designation": "FB"}),
+    );
+    let location = |s: &ShellModel, code: &str| {
+        let Some(Dialog::Form(f)) = s.dialog() else {
+            panic!("the dialog");
+        };
+        let options = &f.fields[0].options;
+        options.iter().find(|(_, c)| c == code).expect(code).0.clone()
+    };
+    done(&mut s, "layout.enclosure_new", json!({}));
+    let fb = location(&s, "+FB");
+    s.set_form_field("location", &fb);
+    assert_eq!(
+        buttons(&s),
+        [
+            "Create and draw on a new panel layout page",
+            "Create only",
+            "Cancel"
+        ]
+    );
+    let d = spec(s.dialog().unwrap(), &s);
+    assert!(
+        d.body[0].starts_with("This page shows ") && d.body[0].contains("-UC1"),
+        "{:?}",
+        d.body
+    );
+    let DialogAnswer::Action(action, params) = d.primary.answer else {
+        panic!("the button draws on a new page");
+    };
+    done(&mut s, action, params);
+    assert_ne!(s.current_folio(), Some("301"));
+    assert_eq!(panel(&s).location, "+FB");
+    done(&mut s, "page.goto", json!({"folio": "301"}));
+    assert_eq!(panel(&s).surface, first, "301 shows what it showed");
 }

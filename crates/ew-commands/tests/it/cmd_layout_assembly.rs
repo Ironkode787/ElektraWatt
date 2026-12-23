@@ -1309,7 +1309,7 @@ fn a_surface_is_made_from_the_part_and_refused_in_words() {
     assert_eq!(d.frame.t[2], Nm(420 * MM), "at the front");
     assert_eq!(
         reason(f.e.execute(&face(f.enclosure, FaceParam::Plate, None))),
-        "-UC1's mounting plate is made with the enclosure; open its page with Surface\u{2026} instead"
+        "-UC1's mounting plate is made with the enclosure; open its page with Door or other surface\u{2026} instead"
     );
     assert_eq!(
         reason(f.e.execute(&face(f.enclosure, FaceParam::Door, None))),

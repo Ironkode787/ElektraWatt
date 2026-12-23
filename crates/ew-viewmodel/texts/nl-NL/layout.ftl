@@ -200,8 +200,12 @@ enclosure-change-part = Kast wijzigen…
 enclosure-part-card-title = { $p0 } wordt { $p1 }
 enclosure-part-kept-from = Wat op elk vlak staat, houdt zijn plaats gemeten vanaf het nulpunt: { $p0 }.
 enclosure-part-kept-datum = Wat op elk vlak staat, houdt zijn plaats gemeten vanaf de nulpunthoek van dat vlak.
-enclosure-not-layout = Deze pagina is geen paneellayoutpagina. De kast wordt getekend op een nieuwe paneellayoutpagina, pagina { $p0 } in sectie { $p1 }; Alleen maken maakt de kast zonder haar te tekenen.
-enclosure-not-layout-front = Deze pagina is geen paneellayoutpagina. De kast wordt getekend op een nieuwe paneellayoutpagina, pagina { $p0 }; Alleen maken maakt de kast zonder haar te tekenen.
+enclosure-on-this-page = De kast wordt op deze pagina getekend, die haar montageplaat toont.
+enclosure-not-layout = Deze pagina is geen paneellayoutpagina.
+# $p0: the surface the page shows with its cabinet.
+enclosure-page-taken = Deze pagina toont al { $p0 }.
+enclosure-new-page = De kast wordt getekend op een nieuwe paneellayoutpagina, pagina { $p0 } in sectie { $p1 }; Alleen maken maakt de kast zonder haar te tekenen.
+enclosure-new-page-front = De kast wordt getekend op een nieuwe paneellayoutpagina, pagina { $p0 }; Alleen maken maakt de kast zonder haar te tekenen.
 enclosure-has-one = { $p1 } heeft de kast { $p0 } al, artikel { $p2 }: de knop tekent haar zoals ze is.
 enclosure-layout-title = Paneellayout
 auto-fill-devices = { $p0 ->

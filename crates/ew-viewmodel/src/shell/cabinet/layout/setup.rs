@@ -891,10 +891,10 @@ impl Area<State> {
 
     /// What the Create enclosure dialog's Primary does where it does not just create: `(label, new_page,
     /// create_only, line)`. A location with an enclosure that the page does not show draws it: "Draw -UC1 of +CAB1 on
-    /// this page", or off a panel layout page "… on a new panel layout page" (`new_page`). Off a panel layout page a
-    /// location without one is made and drawn on a new panel layout page, with Create only beside it
-    /// (`create_only`). `line` says so. `None` while the Primary is Create: on a panel layout page for a location
-    /// without an enclosure, or one the page shows already (Create then says why not).
+    /// this page" on a panel layout page that shows nothing yet, else "… on a new panel layout page" (`new_page`), so
+    /// that no page loses what it shows. A location without one is made and drawn there likewise: Create on a page
+    /// free for it, else on a new page, with Create only beside it (`create_only`). `line` says which page. `None` for
+    /// an enclosure the page shows already (Create then says why not).
     pub fn enclosure_choice(&self) -> Option<(String, bool, bool, Option<String>)> {
         let Some(crate::shell::Dialog::Form(f)) = &self.dialog else {
             return None;
@@ -903,7 +903,8 @@ impl Area<State> {
             return None;
         }
         let location = f.fields.iter().find(|x| x.name == "location")?.value.clone();
-        let on_panel = self.on_panel_page();
+        let shown = self.panel_tables().map(|t| t.surface);
+        let free = self.on_panel_page() && shown.is_none();
         let project = self.project.as_ref()?;
         let code = project
             .session
@@ -918,27 +919,42 @@ impl Area<State> {
             .find(|(l, ..)| l.to_string() == location);
         match (existing, code) {
             (Some((_, tag, surface, _)), Some(code)) => {
-                if on_panel && self.panel_tables().is_some_and(|t| t.surface == surface) {
+                if shown == Some(surface) {
                     return None;
                 }
-                let key = if on_panel {
+                let key = if free {
                     key!("enclosure-draw-here")
                 } else {
                     key!("enclosure-draw-new-page")
                 };
                 let number = self.enclosure_part(&location).map(|(_, n)| n).unwrap_or_default();
                 let line = strings::format(key!("enclosure-has-one"), &[&tag, &code, &number]);
-                Some((strings::format(key, &[&tag, &code]), !on_panel, false, Some(line)))
+                Some((strings::format(key, &[&tag, &code]), !free, false, Some(line)))
             }
-            _ if on_panel => None,
+            _ if free => Some((
+                strings::text(key!("enclosure-new-ok")).to_owned(),
+                false,
+                false,
+                Some(strings::text(key!("enclosure-on-this-page")).to_owned()),
+            )),
             _ => {
+                // Why not on the page shown: what it shows already, or that it is no layout page.
+                let why = (shown.and_then(|s| {
+                    let mut choices = project.session.surface_choices().into_iter();
+                    choices.find(|(id, _)| *id == s)
+                }))
+                .map_or_else(
+                    || strings::text(key!("enclosure-not-layout")).to_owned(),
+                    |(_, words)| strings::format(key!("enclosure-page-taken"), &[&strings::render(&words)]),
+                );
                 // The line names the folio and the section the new page takes.
                 let (folio, section) = self.new_layout_place();
-                let line = if section.is_empty() {
-                    strings::format(key!("enclosure-not-layout-front"), &[&folio])
+                let place = if section.is_empty() {
+                    strings::format(key!("enclosure-new-page-front"), &[&folio])
                 } else {
-                    strings::format(key!("enclosure-not-layout"), &[&folio, &section])
+                    strings::format(key!("enclosure-new-page"), &[&folio, &section])
                 };
+                let line = format!("{why} {place}");
                 Some((
                     strings::text(key!("enclosure-create-new-page")).to_owned(),
                     true,

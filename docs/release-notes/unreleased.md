@@ -283,3 +283,5 @@ change here.
 - behaviour-change: A label that does not fit its marker part is a finding of the check (EW-MFG-024, a warning), with what the marker holds, what the text needs and Workshop stock…; the package said Ready over it. Labels… says the same per label and opens the stock.
 - behaviour-change: Edit part… on a starter part says over its sheet, wherever it opens, that it cannot be changed, and greys its forms; your own made from it is given to the devices that use the starter part with one button, Save and use for, and you are back on the page.
 - behaviour-change: Cable… and New cable… say under the cable part that no gland is proposed for it where it gives no outer diameter.
+- behaviour-change: Enclosure… says on which page it draws. From a layout page that shows a cabinet already it offers a new layout page, as it does from a schematic page; it made the enclosure and drew it nowhere, without a word.
+- text-change: Surface… in the Enclosure menu, on the page and in Unplaced devices reads Door or other surface….

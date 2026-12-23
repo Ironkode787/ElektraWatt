@@ -28,10 +28,11 @@ structure. See [Project structure](panels.md#project-structure).
 
 ### Enclosure…
 
-Makes a cabinet's enclosure from an enclosure part, with its mounting plate, at a location. On a panel layout page the
-page shows the plate; a location that has its enclosure already gets it drawn on the page instead (**Draw -UC1 of
-+CAB1 on this page**). On another page the button makes a panel layout page after it and draws the enclosure there;
-**Create only** makes it without drawing it. See [Draw a panel layout](../../how-to/panel-layout.md#add-the-enclosure).
+Makes a cabinet's enclosure from an enclosure part, with its mounting plate, at a location. A panel layout page that
+shows no cabinet yet shows the plate; a location that has its enclosure already gets it drawn on the page instead
+(**Draw -UC1 of +CAB1 on this page**). On any other page the button makes a panel layout page and draws the enclosure
+there; **Create only** makes it without drawing it. See
+[Draw a panel layout](../../how-to/panel-layout.md#add-the-enclosure).
 
 ### Parts
 
