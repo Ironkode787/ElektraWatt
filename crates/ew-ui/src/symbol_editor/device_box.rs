@@ -301,6 +301,7 @@ impl EditorView {
         &mut self,
         ui: &mut Ui,
         rect: Rect,
+        shell: &ShellModel,
         editor: &SymbolEditor,
         b: &DeviceBox,
         events: &mut Vec<Event>,
@@ -336,6 +337,7 @@ impl EditorView {
         let response = ui.interact(canvas, ui.scope_id().with("box-canvas"), Sense::click_and_drag());
         let name = strings::format(key!("box-canvas"), &[&b.title()]);
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Canvas, true, &name));
+        Self::take_keys(shell, &response, events);
         let painter = ui.painter_at(canvas);
         painter.rect_filled(canvas, 0.0, t.canvas_sheet.color32());
 

@@ -720,3 +720,88 @@ fn every_edge_of_the_box_sizes_it_and_the_pins_stay_where_they_stand() {
     assert_eq!(places(&higher), places(&narrow), "the pins keep their places");
     d.shell_mut().shutdown();
 }
+
+/// The symbol editor on a new drawing with one square, "Window" typed in its Name and the field not left.
+fn named(tmp: &Tmp) -> Driver {
+    let mut d = Driver::in_folder(tmp.config(), None, tmp.0.clone()).unwrap();
+    d.enable_accesskit();
+    done(&mut d, "parts.open", json!({}));
+    done(&mut d, "parts.new_symbol", json!({}));
+    done(&mut d, "symbol.select", json!({"items": "all"}));
+    done(&mut d, "symbol.delete", json!({}));
+    let square = json!({"tool": "rectangle", "x": -2, "y": -2, "x2": 2, "y2": 2});
+    done(&mut d, "symbol.draw", square);
+    done(&mut d, "symbol.select", json!({"items": []}));
+    d.settle();
+    let name = d
+        .find("Name of New symbol")
+        .unwrap_or_else(|| panic!("the Name field: {:?}", d.labels()));
+    d.input(&click(name));
+    d.input(&key("ctrl+a"));
+    d.input(&Input::Type {
+        text: "Window".into(),
+    });
+    d
+}
+
+/// After its Name was typed, the drawing took no Delete and no tool's letter: a press on it left the keyboard with the
+/// panel.
+#[test]
+fn a_press_on_the_symbol_s_drawing_gives_it_the_keys() {
+    let tmp = Tmp::new();
+    let mut d = named(&tmp);
+    let labels = d.labels();
+    let drawing = labels.iter().find(|(l, _)| l.starts_with("Drawing of"));
+    let (x, y) = drawing.expect("the drawing").1;
+    d.input(&click((x + 150, y + 150)));
+    d.input(&key("l"));
+    let tool = d.shell_mut().symbol_editor().unwrap().tool;
+    assert_eq!(tool, "line", "a tool's letter");
+    d.input(&key("Escape"));
+    done(&mut d, "symbol.select", json!({"items": ["graphic:0"]}));
+    d.input(&key("Delete"));
+    let symbol = &d.shell_mut().symbol_editor().unwrap().draft.symbol;
+    assert!(symbol.graphics.is_empty(), "Delete");
+    d.shell_mut().shutdown();
+}
+
+/// The editor's save keys from its Name field: Ctrl+S saved the old name, Ctrl+Enter was refused as another screen's,
+/// from the panel beside the drawing too.
+#[test]
+fn both_save_keys_take_the_symbol_s_name_from_its_field() {
+    use ew_viewmodel::shell::{Focus, Stop};
+    for (chord, panel) in [("ctrl+s", false), ("ctrl+enter", false), ("ctrl+enter", true)] {
+        let tmp = Tmp::new();
+        let mut d = named(&tmp);
+        if panel {
+            d.input(&key("Enter"));
+            let properties = Focus::Stop(Stop::EditorProperties).params();
+            done(&mut d, "ui.focus", properties);
+            d.settle();
+        }
+        d.input(&key(chord));
+        d.settle();
+        if let Some(e) = d.shell_mut().symbol_editor() {
+            assert!(!e.dirty(), "{chord}: saved, {:?}", e.error);
+        }
+        let files: Vec<String> = walk(&tmp.0)
+            .into_iter()
+            .filter(|f| f.contains("\"Window\""))
+            .collect();
+        assert!(!files.is_empty(), "{chord}: the symbol is saved as Window");
+        d.shell_mut().shutdown();
+    }
+}
+
+/// The text of every file under `dir`.
+fn walk(dir: &std::path::Path) -> Vec<String> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        if e.path().is_dir() {
+            out.extend(walk(&e.path()));
+        } else {
+            out.extend(std::fs::read_to_string(e.path()));
+        }
+    }
+    out
+}

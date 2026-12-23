@@ -310,7 +310,8 @@ pub fn key_contexts(shell: &crate::shell::Whole) -> Vec<Context> {
     let mut out = Vec::new();
     if shell.symbol_editor().is_some() {
         // The drawing's keys are the drawing's: with the keyboard on its panels, its command bar or the status bar
-        // (F6), a letter does not choose a tool.
+        // (F6), a letter does not choose a tool. The editor's own (its save) go from each of them.
+        out.push(Context::SymbolEditor);
         use crate::shell::Stop;
         let elsewhere = matches!(
             shell.focus(),
@@ -321,7 +322,7 @@ pub fn key_contexts(shell: &crate::shell::Whole) -> Vec<Context> {
             )
         );
         if !elsewhere {
-            out.extend([Context::SymbolEditor, Context::Canvas]);
+            out.push(Context::Canvas);
         }
     } else if shell.screen() == Screen::Project {
         match shell.key_focus() {

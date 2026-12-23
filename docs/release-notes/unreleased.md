@@ -215,6 +215,7 @@ change here.
 - behaviour-change: Quit asks about a part typed in Parts and not saved: Save, Discard or Stay.
 - api-add: `app.quit` takes `card` (`apply` saves the part typed in Parts, `cancel` drops it), and `table.commit` and `props.commit` take `text`, the text of the field left; without `card` or `discard`, `app.quit` in a script is refused while a part typed in Parts is not saved.
 - behaviour-change: The last characters typed together with Enter stay in their table cell or Properties row; they went to the row below or were lost.
+- behaviour-change: In the symbol editor a click on the drawing gives it the keys back after a field was typed in (Delete, the arrows, a tool's letter), and Ctrl+Enter saves from its panels and fields too.
 - behaviour-change: The tube list stays open when "Make this the project's default" is ticked or cleared, until a tube is picked.
 - behaviour-change: A row's right-click menu opens at the pointer; it opened at the row's left end.
 - behaviour-change: A list's chevron in Properties stays at the end of its row when the pointer reaches it, with "…" before it.

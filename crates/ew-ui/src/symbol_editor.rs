@@ -516,13 +516,22 @@ impl EditorView {
         }
         // The two panels and the drawing are three stops of F6: each its own node, then its controls.
         let stop = |ui: &Ui, stop: ew_viewmodel::shell::Stop, rect: Rect, name: strings::Key<'_>| {
-            crate::focus::node_in(
+            let node = crate::focus::node_in(
                 ui,
                 shell,
                 ew_viewmodel::shell::Focus::Stop(stop),
                 rect,
                 strings::text(name),
             );
+            // The arrows are the drawing's, as the page's are.
+            if stop == ew_viewmodel::shell::Stop::EditorDrawing && node.has_focus() {
+                let arrows = egui::EventFilter {
+                    horizontal_arrows: true,
+                    vertical_arrows: true,
+                    ..Default::default()
+                };
+                ui.memory_mut(|m| m.set_focus_lock_filter(node.id, arrows));
+            }
         };
         use ew_viewmodel::shell::Stop;
         // A part's device box takes the screen while it is edited.
@@ -535,7 +544,7 @@ impl EditorView {
             ui.scope_builder(UiBuilder::new().max_rect(centre), |ui| {
                 ui.set_clip_rect(centre.intersect(ui.clip_rect()));
                 stop(ui, Stop::EditorDrawing, centre, key!("pane-editor-drawing"));
-                self.box_drawing(ui, centre, editor, b, events);
+                self.box_drawing(ui, centre, shell, editor, b, events);
             });
             ui.scope_builder(UiBuilder::new().max_rect(right), |ui| {
                 ui.set_clip_rect(right.intersect(ui.clip_rect()));
@@ -590,6 +599,18 @@ impl EditorView {
     /// frame and never opens the menu at a later selection.
     pub(crate) fn ask_context_menu(&mut self, asked: bool) {
         self.menu_asked = asked;
+    }
+
+    /// A press on the drawing (`canvas`, a symbol's or a part's box) gives it the keyboard, as a press on a page gives the
+    /// page: its tools' letters, Delete and the arrows.
+    fn take_keys(shell: &ShellModel, canvas: &egui::Response, events: &mut Vec<Event>) {
+        let drawing = ew_viewmodel::shell::Focus::Stop(ew_viewmodel::shell::Stop::EditorDrawing);
+        if canvas.is_pointer_button_down_on()
+            && canvas.ctx.input(|i| i.pointer.any_pressed())
+            && shell.focus() != Some(drawing)
+        {
+            events.push(Event::Action("ui.focus", drawing.params()));
+        }
     }
 
     /// The middle column: why the last action did nothing, the drawing with the tool's options on it, and under it

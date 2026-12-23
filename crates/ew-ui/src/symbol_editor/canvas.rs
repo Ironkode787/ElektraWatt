@@ -242,6 +242,7 @@ impl EditorView {
             &[&ew_viewmodel::shell::symbol_document::display_name(draft)],
         );
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Canvas, true, &name));
+        Self::take_keys(shell, &response, events);
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, t.radius_none, t.canvas_sheet.color32());
 
