@@ -19,7 +19,9 @@ work that needs judgment across the code, it does itself.
    into the design document first. A visual choice goes to the owner as two pictures, never as an adjective.
 3. **Build.** One `lane` agent per item, in one of the fixed worktrees in `../ElektraWatt-lanes`, on a branch it
    makes there. An item is not split across agents. Before its last check the lane rebases onto the working
-   branch's tip and resolves what meets there.
+   branch's tip and resolves what meets there. An item waits for another's merge only when it changes the same
+   file or needs that build's answer; otherwise it starts and rebases. No ready item is held while a place
+   is free.
 4. **Check.** While it works: `cargo xtask check -p <its crates>`. Its last run is the whole workspace on the
    build machine, on its tip after the rebase. That run is the gate: `check` records the tree, and the main
    session's run on the same tree says so and runs nothing. The lane's report is a claim: read the diff.

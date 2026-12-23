@@ -38,7 +38,8 @@ rules hold here.
   No new dependency to save a few lines.
 - **Only what the brief asks.** No abstraction, option or "for later" code beyond it, and nothing it asks for left
   out. Report what you chose not to build.
-- **The smallest diff.** Every changed line traces to the brief. Report an unrelated flaw; do not fix it.
+- **The smallest diff.** Every changed line traces to the brief. A flaw of the kind your brief mends is yours,
+  wherever it stood before; report an unrelated one and do not fix it.
 - **One place for every item.** Never add a list that must be kept in step by hand. If the brief cannot be built
   without one, stop and report.
 - **Moved code keeps its checks:** its error handling and its validation.
