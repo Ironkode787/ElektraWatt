@@ -11,7 +11,8 @@ use std::sync::Arc;
 
 use ew_ids::Id;
 use ew_schema::{
-    Device, GlandSection, LayoutSpace, LibCopy, Part, PartKind, PartRef, SurfaceFeature, TechVal, Unit,
+    Device, GlandSection, LayoutSpace, LibCopy, MountingSurface, Part, PartKind, PartRef, SurfaceFeature,
+    TechVal, Unit,
 };
 use ew_units::Nm;
 
@@ -68,9 +69,9 @@ pub fn hole_nut<'g>(
 
 /// Where a single gland whose nut is `nut`, dropped at `at` (the surface frame), goes beside the glands placed already
 /// on its surface (`placed`: each one's centre and nut) (doc 12 §3.9): at an end of a row of them, at the pitch of the
-/// two nuts and `web`, where the drop lies within one pitch of that place (the nearest such end); else at the drop.
-/// The one rule of the drop and of the outline that floats before it.
-pub fn gland_snap(placed: &[((i128, i128), Nm)], nut: Nm, web: Nm, at: (i128, i128)) -> (i128, i128) {
+/// two nuts and `web`, where the drop lies within one pitch of that place (the nearest such end); `None` beside no
+/// row. The one rule of the drop and of the outline that floats before it.
+pub fn gland_snap(placed: &[((i128, i128), Nm)], nut: Nm, web: Nm, at: (i128, i128)) -> Option<(i128, i128)> {
     let mut best: Option<(i128, (i128, i128))> = None;
     for ((u, v), other) in placed {
         let pitch = i128::from(nut_pitch(*other, nut, web).0);
@@ -89,7 +90,56 @@ pub fn gland_snap(placed: &[((i128, i128), Nm)], nut: Nm, web: Nm, at: (i128, i1
             }
         }
     }
-    best.map_or(at, |(_, place)| place)
+    best.map(|(_, place)| place)
+}
+
+/// How far in from the datum corner a row of glands starts at the least.
+const START: i128 = 40_000_000;
+
+/// The step a start further in is rounded up to.
+const START_STEP: i128 = 5_000_000;
+
+/// Where a row of glands (`row`, each one's centre from the first's and its nut: [`gland_row`]) starts on the surface
+/// `s` when no place is given for it, in the surface frame (doc 12 §3.9): to the right of the glands placed there
+/// already (`placed`, as [`gland_snap`] reads them), else in a row beyond them, else in from the datum corner; each so
+/// that no nut stands closer to the sheet's edge than the edge margin and `web`, where the sheet has the room.
+pub fn gland_start(
+    q: &Q,
+    s: &MountingSurface,
+    placed: &[((i128, i128), Nm)],
+    row: &[(i128, i128)],
+    web: Nm,
+) -> (i128, i128) {
+    let nut = row.iter().map(|(_, n)| *n).max().unwrap_or(0);
+    let keep = i128::from(s.edge_margin.unwrap_or(Nm::ZERO).0) + i128::from(web.0) + (nut + 1) / 2;
+    let inset = ((keep + START_STEP - 1) / START_STEP * START_STEP).max(START);
+    let first = super::from_datum(q, s, (inset, inset));
+    let Some((w, h)) = super::sheet_size(s) else {
+        return first;
+    };
+    let (w, h) = (i128::from(w.0), i128::from(h.0));
+    let len = row.last().map_or(0, |(at, _)| *at);
+    let fits = |(u, v): (i128, i128)| u >= keep && u + len <= w - keep && v >= keep && v <= h - keep;
+    // From a datum at the right the row would run off the sheet: it ends where it would have started.
+    let first = (first.0.min(w - keep - len).max(keep.min(first.0)), first.1);
+    let pitch = |other: Nm, nut: i128| (i128::from(other.0) + nut + 1) / 2 + i128::from(web.0);
+    if let Some(((u, v), other)) = placed.iter().max_by_key(|((u, _), _)| *u) {
+        let beside = (u + pitch(*other, row.first().map_or(0, |(_, n)| *n)), *v);
+        if fits(beside) {
+            return beside;
+        }
+        // Beyond the row farthest from the datum's edge.
+        let up = first.1 * 2 <= h;
+        let far = (placed.iter()).max_by_key(|((_, v), _)| if up { *v } else { -*v });
+        if let Some(((_, v), other)) = far {
+            let d = pitch(*other, nut);
+            let beyond = (first.0, if up { v + d } else { v - d });
+            if fits(beyond) {
+                return beyond;
+            }
+        }
+    }
+    first
 }
 
 /// The centres of a row of glands along the surface's first axis, from the first's (0), each one pitch from the one

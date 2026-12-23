@@ -719,9 +719,13 @@ no function and no schematic symbol.
   bottom, top or a side. Several dropped together stand in a row from the drop to the right, in the list's order, each
   **at the pitch the program proposes so that the nuts clear each other**: half of each neighbour's nut and the
   workshop's web between holes (`nut` absent: 1.4 × the thread). A single gland snaps to the row of the glands placed
-  already at that pitch. While the row is dragged over the page, the outline of each gland's nut, in that row, floats
+  already at that pitch; any other drop goes to the layout grid measured from the face's datum, so the drill reads
+  whole millimetres. While the row is dragged over the page, the outline of each gland's nut, in that row, floats
   under the pointer, as a device dragged from Unplaced floats its footprint. One drop is one undo step
-  (`layout.glands_place {surface, at, cables}`).
+  (`layout.glands_place {surface, at, cables}`). Without a drop (the button, Place next) the row starts to the right of
+  the glands placed on the face already, else in a row beyond them, else 40 mm in from the datum or as much more as the
+  nut needs to keep the edge margin and the web between holes (`gland_start`): what the program places by itself makes no
+  EW-LAY-012 of its own where the sheet has the room.
 - **Per-reason gland diagnostics.** Whenever `layout.glands_place` or `tool.place_glands` is disabled or refused, the
   reason names the exact cause and remedy rather than a generic "no glands" message:
   - *Wrong surface kind* (plate or door): `"A gland goes through a wall of the cabinet: place it on the bottom, the top or a side."`

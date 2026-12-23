@@ -1667,12 +1667,23 @@ impl Session {
             .collect()
     }
 
-    /// Where the gland of `cable` dropped alone at `at` (the surface frame) goes on `surface` (doc 12 §3.9): at an end
-    /// of a row of glands placed there already, at the pitch of the two nuts and the workshop's web between holes,
-    /// where the drop lies within one pitch of that place (the nearest such end); else at the drop
-    /// ([`Session::gland_snap_of`]).
-    pub fn gland_snap(&self, surface: Uuid, cable: Uuid, at: (i128, i128)) -> (i128, i128) {
-        self.gland_snap_of(surface, cable).map_or(at, |s| s.snap(at))
+    /// Where the row of the glands of `cables` starts on `surface` when no place is given for it, in the surface frame
+    /// ([`ew_derive::layout::gland_start`]).
+    pub fn gland_start(&self, surface: Uuid, cables: &[Uuid]) -> (i128, i128) {
+        let row = self.gland_row(surface, cables);
+        let snap = cables.first().and_then(|c| self.gland_snap_of(surface, *c));
+        let q = self.query();
+        let Some(s) = q.table::<MountingSurface>().get(Id::from_uuid(surface)) else {
+            return (0, 0);
+        };
+        let web = q
+            .project()
+            .settings
+            .workshop
+            .min_web
+            .unwrap_or(crate::checks::rules::holes::DEFAULT_WEB);
+        let placed = snap.map(|s| s.placed).unwrap_or_default();
+        ew_derive::layout::gland_start(&q, s, &placed, &row, web)
     }
 
     /// What a single gland of `cable` snaps to on `surface` ([`GlandSnap`]): the glands placed there already, each with
@@ -1996,8 +2007,9 @@ pub struct GlandSnap {
 }
 
 impl GlandSnap {
-    /// Where the gland dropped at `at` (the surface frame) goes ([`ew_derive::layout::gland_snap`]).
-    pub fn snap(&self, at: (i128, i128)) -> (i128, i128) {
+    /// Where the gland dropped at `at` (the surface frame) goes beside a row placed already, at an end of it at the
+    /// pitch of the two nuts and the web; `None` where the drop is beside none ([`ew_derive::layout::gland_snap`]).
+    pub fn snap(&self, at: (i128, i128)) -> Option<(i128, i128)> {
         ew_derive::layout::gland_snap(&self.placed, self.nut, self.web, at)
     }
 }

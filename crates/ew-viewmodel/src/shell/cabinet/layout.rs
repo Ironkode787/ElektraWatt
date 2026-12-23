@@ -552,15 +552,10 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// Where a cable's gland armed by a key floats first, as a sheet point: beside the glands of its face placed
-    /// already, as its drop there snaps (`Session::gland_snap`), else 40 mm in from the datum corner.
+    /// Where a cable's gland armed by a key floats first, as a sheet point: where Place cable glands puts it
+    /// (`Session::gland_start`).
     fn gland_start(&self, panel: &PanelTables, cable: Uuid) -> Option<(i64, i64)> {
-        let session = self.project_session()?;
-        let at = session.gland_snap(
-            panel.surface,
-            cable,
-            panel.from_measured((40_000_000, 40_000_000)),
-        );
+        let at = self.project_session()?.gland_start(panel.surface, &[cable]);
         Some(self.canvas()?.page().snapper.page_to_sheet(panel.to_page(at)))
     }
 

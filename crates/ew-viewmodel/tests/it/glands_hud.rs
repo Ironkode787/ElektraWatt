@@ -545,3 +545,83 @@ fn the_hud_says_that_pre_assembled_cables_are_asked_no_gland() {
     assert!(h.buttons.is_empty(), "{:?}", h.buttons);
     s.shutdown();
 }
+
+/// Place cable glands without a place puts them where they make no finding of their own (doc 12 §3.9): on a bottom with
+/// a wide edge margin the first keeps it, a second call goes on beside it, and the check has no hole too close. The
+/// row started 40 mm in from the corner, whatever the margin, and the second call on the first gland.
+#[test]
+fn glands_placed_without_a_place_keep_the_edge_margin_and_go_on_beside_each_other() {
+    let tmp = Tmp::new("glands-margin");
+    let mut s = tmp.sample_in(Mode::Gui, true, "905");
+    let holes: Vec<String> = (s.panel_tables().expect("905's tables").features.iter())
+        .map(|f| f.id.to_string())
+        .collect();
+    done(&mut s, "select.set", json!({"ids": holes}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    let bottom = s.panel_tables().expect("905's tables").surface;
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "layout.surface.edit", "params": {"surface": bottom.to_string(), "edge_margin": 45 * MM}}),
+    );
+    for tag in ["-101W1", "-103W1"] {
+        done(
+            &mut s,
+            "layout.glands_place",
+            json!({"cables": format!("tag:{tag}")}),
+        );
+    }
+    done(&mut s, "messages.check", json!({}));
+    done(&mut s, "messages.show", json!({"on": true}));
+    let findings: Vec<Vec<String>> = s
+        .nav(ew_viewmodel::navigators::NavKind::Messages)
+        .and_then(|n| n.table())
+        .expect("the Messages table")
+        .nodes
+        .iter()
+        .filter(|n| n.role == ew_viewmodel::navigators::NavRole::Finding)
+        .map(|n| n.cells.clone())
+        .collect();
+    assert!(!findings.is_empty(), "the check ran");
+    let close: Vec<_> = findings.iter().filter(|c| c[1] == "EW-LAY-012").collect();
+    assert!(close.is_empty(), "{close:?}");
+    s.shutdown();
+}
+
+/// A gland dropped on a face goes to whole millimetres of the layout grid from the face's datum, which the drill reads;
+/// its outline floats there before the drop.
+#[test]
+fn a_gland_dropped_goes_to_the_layout_grid() {
+    let tmp = Tmp::new("gland-grid");
+    let mut s = tmp.sample_in(Mode::Gui, true, "905");
+    let t = s.panel_tables().expect("905's tables");
+    let own = t
+        .features
+        .iter()
+        .find(|f| (i128::from(f.at.0), i128::from(f.at.1)) == (112 * MM, 125 * MM))
+        .expect("-103W1's gland hole")
+        .id;
+    done(&mut s, "select.set", json!({"ids": [own.to_string()]}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    let drop = s
+        .canvas()
+        .expect("the page")
+        .page()
+        .snapper
+        .page_to_sheet(t.to_page((300_400_000, 59_600_000)));
+    done(&mut s, "tool.place_glands", json!({"cables": "tag:-103W1"}));
+    done(&mut s, "canvas.pointer", at(drop, json!({})));
+    let card = s.layout_place_card().expect("the card's place");
+    assert_eq!((card.fields[0].2.as_str(), card.fields[1].2.as_str()), ("300", "60"));
+    done(&mut s, "canvas.release", at(drop, json!({})));
+    let placed = s.panel_tables().expect("905's tables");
+    assert!(
+        placed
+            .features
+            .iter()
+            .any(|f| (i128::from(f.at.0), i128::from(f.at.1)) == (300 * MM, 60 * MM)),
+        "{:?}",
+        placed.features.iter().map(|f| f.at).collect::<Vec<_>>()
+    );
+    s.shutdown();
+}

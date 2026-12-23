@@ -113,9 +113,9 @@ impl Area<State> {
     /// `layout.glands_place {cables?, x?, y?, x_mm?, y_mm?}` (doc 12 §3.9): the glands of `cables` (references
     /// separated by commas, `tag:-101W1`; absent: every gland that waits in the cabinet) as one `layout.glands_place` on
     /// the focused panel page's surface, a row to the right from `x`, `y` mm measured from the surface's datum (absent:
-    /// 40 mm in from it), or from the sheet point `x_mm`, `y_mm` where Unplaced devices drops them; a single gland
-    /// dropped near a row of glands placed already snaps to its end (`Session::gland_snap`). Refused in words as the
-    /// command refuses.
+    /// where `Session::gland_start` starts it, clear of the edge and of the glands placed), or from the sheet point
+    /// `x_mm`, `y_mm` where Unplaced devices drops them (`gland_place::drop_at`). Refused in words as the command
+    /// refuses.
     pub(crate) fn act_layout_glands_place(&mut self, p: &Map<String, Value>) -> Outcome {
         let text = |name: &str| {
             p.get(name)
@@ -274,9 +274,8 @@ impl Area<State> {
     }
 
     /// The glands of the cables of `list` ([`Self::gland_cables`]) as one `layout.glands_place` on the focused
-    /// panel page's surface: from the sheet point `dropped` (a single gland near a row of glands placed already snaps
-    /// to its end, `Session::gland_snap`), else from `measured`, millimetres from the surface's datum (absent: 40 mm
-    /// in from it).
+    /// panel page's surface: from the sheet point `dropped` (`gland_place::drop_at`), else from `measured`, millimetres
+    /// from the surface's datum (absent: as `Session::gland_start` starts them).
     pub(in crate::shell) fn glands_place(
         &mut self,
         list: Option<&str>,
@@ -295,11 +294,19 @@ impl Area<State> {
         };
         let dropped =
             dropped.and_then(|s| Some(tables.to_surface(self.canvas()?.page().snapper.sheet_to_page(s))));
-        let (u, v) = match (dropped, cables.as_slice()) {
-            (Some(at), [one]) => session.gland_snap(tables.surface, *one, at),
-            (Some(at), _) => at,
-            (None, _) => {
-                let at = (measured.0.unwrap_or(40_000_000), measured.1.unwrap_or(40_000_000));
+        let (u, v) = match dropped {
+            Some(at) => {
+                let snap = match cables.as_slice() {
+                    [one] => session.gland_snap_of(tables.surface, *one),
+                    _ => None,
+                };
+                let grid = self.tools.layout_options.grid();
+                crate::tools::gland_place::drop_at(&tables, snap.as_ref(), grid, at)
+            }
+            None => {
+                let start = session.gland_start(tables.surface, &cables);
+                let start = session.surface_measured(tables.surface, start);
+                let at = (measured.0.unwrap_or(start.0), measured.1.unwrap_or(start.1));
                 session.surface_measured(tables.surface, at)
             }
         };

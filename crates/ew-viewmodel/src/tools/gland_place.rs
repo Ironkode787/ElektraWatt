@@ -12,6 +12,21 @@ use super::{
     Button, CanvasEvent, Hint, HostStep, Overlay, OverlayItem, Style, Token, Tool, ToolCx, ToolOutput,
 };
 
+/// Where glands dropped at `at` (the surface frame) go (doc 12 §3.9): a single gland at the end of a row placed already
+/// (`snap`), else on the layout grid measured from the face's datum, so that the drill reads whole millimetres. The one
+/// rule of the outline that floats, of its drop and of `layout.glands_place` at a sheet point.
+pub fn drop_at(
+    panel: &ew_api::output::PanelTables,
+    snap: Option<&ew_api::output::GlandSnap>,
+    grid: i128,
+    at: (i128, i128),
+) -> (i128, i128) {
+    snap.and_then(|s| s.snap(at)).unwrap_or_else(|| {
+        let (x, y) = panel.measured(at);
+        panel.from_measured((super::layout::round_to(x, grid), super::layout::round_to(y, grid)))
+    })
+}
+
 /// The corners of a nut's outline: a hexagon.
 const CORNERS: usize = 6;
 
@@ -59,8 +74,8 @@ impl GlandPlaceTool {
         }
     }
 
-    /// The outline of the glands with the first centred at `at` (sheet nm), a single gland where its drop snaps to
-    /// (`typed`: where it is, unsnapped): each nut a dashed hexagon in the ghost's colour.
+    /// The outline of the glands with the first centred where its drop puts it ([`drop_at`]; `typed`: at `at` itself,
+    /// sheet nm, unsnapped): each nut a dashed hexagon in the ghost's colour.
     fn track(&mut self, at: (i64, i64), typed: bool, cx: &ToolCx<'_>) -> ToolOutput {
         self.last = Some(at);
         self.typed = typed;
@@ -68,9 +83,10 @@ impl GlandPlaceTool {
             return ToolOutput::None;
         };
         let at = super::layout::surface_of_sheet(cx, panel, at);
-        let (u, v) = match &self.snap {
-            Some(s) if !typed => s.snap(at),
-            _ => at,
+        let (u, v) = if typed {
+            at
+        } else {
+            drop_at(panel, self.snap.as_ref(), cx.layout.grid(), at)
         };
         // A typed place is the measure as typed: the way through the sheet's nanometres is undone to 0.01 mm.
         let (x, y) = panel.measured((u, v));
