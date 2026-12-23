@@ -579,22 +579,45 @@ impl Session {
     }
 
     /// Why the part `pick` does not fit the cable `cable` (the cable's part dialog shows it greyed with this):
-    /// fewer cores (shields left out) than the cable has wires (`part-misfit-cores`: the part's cores, the wires), or no
-    /// green-yellow core where a wire's potential says PE (`part-misfit-pe`); `None` when it fits, for a part that is
-    /// no cable part with cores, and for a record that is no cable.
+    /// fewer cores than the cable has wires on cores (`part-misfit-cores`: the part's cores, the wires), a shield being
+    /// no core on either side; fewer shields than it has wires on shields (`part-misfit-shield`); or no green-yellow
+    /// core where a wire's potential says PE (`part-misfit-pe`); `None` when it fits, for a part that is no cable part
+    /// with cores, and for a record that is no cable. The counts are those `part.assign` refuses by
+    /// ([`ew_derive::cable_room`]).
     pub fn cable_part_misfit(&self, cable: Uuid, pick: &crate::PartPick) -> Option<CableRefused> {
         let part = self.offer_part(pick)?;
         let cores: Vec<_> = part.sections.cable_cores.iter().filter(|c| !c.shield).collect();
         if cores.is_empty() {
             return None;
         }
-        let wires: Vec<Uuid> = self.cable_wires(cable).into_iter().map(|(w, _)| w).collect();
-        if cores.len() < wires.len() {
+        let used: Vec<(String, bool)> = {
+            let q = self.query();
+            let on: BTreeSet<Id<Conductor>> = (q.connections().iter())
+                .filter_map(|(_, w)| match w.kind {
+                    ConnectionKind::Core(c) => Some(c),
+                    _ => None,
+                })
+                .collect();
+            (self.conductors_of(cable).into_iter())
+                .filter(|c| on.contains(&c.id))
+                .map(|c| (c.core.as_str().to_owned(), c.shield))
+                .collect()
+        };
+        let used: Vec<(&str, bool)> = used.iter().map(|(c, shield)| (c.as_str(), *shield)).collect();
+        let room = ew_derive::cable_room(&part.sections.cable_cores, &used);
+        if room.cores.0 > room.cores.1 {
             return Some(CableRefused {
                 key: key!("part-misfit-cores"),
-                args: vec![cores.len().to_string(), wires.len().to_string()],
+                args: vec![room.cores.1.to_string(), room.cores.0.to_string()],
             });
         }
+        if room.shields.0 > room.shields.1 {
+            return Some(CableRefused {
+                key: key!("part-misfit-shield"),
+                args: Vec::new(),
+            });
+        }
+        let wires: Vec<Uuid> = self.cable_wires(cable).into_iter().map(|(w, _)| w).collect();
         let green_yellow = cores
             .iter()
             .any(|c| serde_json::to_value(&c.colour).ok() == Some(json!(["GN", "YE"])));

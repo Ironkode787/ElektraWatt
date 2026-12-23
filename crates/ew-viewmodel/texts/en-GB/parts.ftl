@@ -175,6 +175,7 @@ part-choose-target-bridge = the bridge { $p0 }
 part-choose-target-port = port { $p0 } of { $p1 }
 part-choose-target-accessory = the { $p0 } of { $p1 }
 part-choose-target-devices = { $p0 } devices
+part-choose-target-strips = { $p0 } strips
 part-none = none
 part-form-message = { $p0 }: { $p1 }
 # What the sheet says at a table or a form, short, on its one line (doc 07 §5.4): who needs what is empty.

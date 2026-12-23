@@ -212,6 +212,54 @@ pub fn part_name(part: &Part) -> Option<&str> {
         .or_else(|| (!part.is_placeholder()).then(|| part.part_number.as_str()))
 }
 
+/// How the cores of a cable part take the conductors of a cable that carry wires ([`cable_room`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CableRoom {
+    /// The part's core each conductor takes, by its index; `None` where none is left for it.
+    pub given: Vec<Option<usize>>,
+    /// The conductors that need a core, and the part's cores.
+    pub cores: (usize, usize),
+    /// The conductors that need a shield, and the part's shields.
+    pub shields: (usize, usize),
+}
+
+/// How the cores `cores` of a cable part take the conductors `used` of a cable that carry wires, each its core's
+/// designation and whether it is a shield (doc 08 §7): a conductor whose core the part names keeps it, the others take
+/// the part's other cores in order. A shield is no core: a conductor on a core takes a core and one on a shield a
+/// shield, so each kind is counted by itself.
+pub fn cable_room(cores: &[ew_schema::CableCore], used: &[(&str, bool)]) -> CableRoom {
+    let mut taken = vec![false; cores.len()];
+    let mut given: Vec<Option<usize>> = Vec::with_capacity(used.len());
+    for (core, _) in used {
+        let named = (0..cores.len()).find(|&i| !taken[i] && cores[i].core.as_str() == *core);
+        if let Some(i) = named {
+            taken[i] = true;
+        }
+        given.push(named);
+    }
+    let has = |shield: bool| cores.iter().filter(|k| k.shield == shield).count();
+    let mut needs = (0, 0);
+    for ((_, shield), at) in used.iter().zip(given.iter_mut()) {
+        let shield = at.map_or(*shield, |i| cores[i].shield);
+        if at.is_none() {
+            *at = (0..cores.len()).find(|&i| !taken[i] && cores[i].shield == shield);
+            if let Some(i) = *at {
+                taken[i] = true;
+            }
+        }
+        if shield {
+            needs.1 += 1;
+        } else {
+            needs.0 += 1;
+        }
+    }
+    CableRoom {
+        given,
+        cores: (needs.0, has(false)),
+        shields: (needs.1, has(true)),
+    }
+}
+
 /// A cable's type in writing, the one wording of every place that shows it (the Cable form's type and its list of parts,
 /// a cable's mark, the part dialog's Data column and its now and then, the part editor's preview): the count of its
 /// `cores` (shields left out), `G` with a green-yellow core else `X`, and the cross-section they share, in mm² as a bare

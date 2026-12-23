@@ -237,3 +237,113 @@ fn his_own_of_a_starter_part_goes_to_the_devices_that_use_it() {
     );
     s.shutdown();
 }
+
+/// His own of the starter part `starter`, numbered `number`, saved and given to all that uses it: the button's label
+/// and the toast's words.
+fn own_and_use(s: &mut ShellModel, starter: &str, number: &str) -> (String, String) {
+    done(s, "parts.open", json!({"part": starter}));
+    done(s, "parts.own", json!({}));
+    for (f, v) in [("manufacturer", "Example"), ("part_number", number)] {
+        done(s, "parts.field", json!({"field": f, "value": v}));
+    }
+    let label = s.parts_place().expect("Parts").save_label();
+    done(s, "parts.save", json!({"use": true}));
+    assert!(s.parts_place().is_none(), "back on the page");
+    let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+    (label, toast)
+}
+
+/// The project as saved, read on its own.
+fn saved(tmp: &Tmp, s: &mut ShellModel) -> ew_viewmodel::ew_api::Session {
+    done(s, "file.save", json!({}));
+    ew_viewmodel::ew_api::Session::open_read_only(&tmp.sample_copy(), "test")
+        .expect("the saved project")
+        .0
+}
+
+/// The number and the variant of the own part of the device `tag`, and how many conductors with a shield it has.
+fn own_part_of(p: &ew_viewmodel::ew_api::Session, tag: &str) -> (String, Option<String>) {
+    let q = p.query();
+    let (_, d) = q
+        .devices()
+        .iter()
+        .find(|(id, _)| p.device_tag(id.as_uuid()).as_deref() == Some(tag))
+        .unwrap_or_else(|| panic!("no {tag}"));
+    let u = d.own_part().expect("a part of its own");
+    let number = q.parts().get(u.part.copy).expect("the copy").item.part_number.to_string();
+    (number, u.part.variant.as_ref().map(ToString::to_string))
+}
+
+/// Save and use for keeps the variant each use chose: the blue terminal -X1011:N stays blue on his own copy of the
+/// terminal's part, which has that variant; where his has it not, the message names the terminal that lost it.
+#[test]
+fn a_use_keeps_its_variant_on_his_own_part_or_the_message_names_it() {
+    let tmp = Tmp::new("own-variant");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    let (_, toast) = own_and_use(&mut s, "EW-GEN-TRM-1", "OWN-TRM");
+    assert!(!toast.contains("variant"), "{toast}");
+    let blue = ("OWN-TRM".to_owned(), Some("BU".to_owned()));
+    assert_eq!(own_part_of(&saved(&tmp, &mut s), "-X1011:N"), blue);
+    // Replaced by hand with a part without that variant: said.
+    done(&mut s, "parts.open", json!({"part": "OWN-TRM"}));
+    done(&mut s, "part.replace", json!({}));
+    done(&mut s, "part.pick", json!({"part": "EW-GEN-TRM-2"}));
+    let said = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(said.contains("The variant BU went from -X1011:N"), "{said}");
+}
+
+/// His own copy of a shielded cable's part takes the cable with a wire on its shield: a shield is no core on either
+/// side. A part without a shield is refused with a sentence of its own, in the chooser as in the command.
+#[test]
+fn his_own_of_a_shielded_cable_takes_the_wire_on_the_shield() {
+    let tmp = Tmp::new("own-shielded");
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    let (label, _) = own_and_use(&mut s, "EW-GEN-CBL-25", "OWN-CBL-SH");
+    assert_eq!(label, "Save and use for -103W1");
+    assert_eq!(own_part_of(&saved(&tmp, &mut s), "-103W1").0, "OWN-CBL-SH");
+    done(&mut s, "select.set", json!({"refs": ["tag:-103W1"]}));
+    done(&mut s, "part.choose", json!({"use": 0}));
+    // Four cores and a green-yellow one, as many as its wires need, but no shield.
+    let refused = s.dispatch("part.pick", &json!({"part": "EW-GEN-CBL-9"}));
+    let ew_viewmodel::shell::Outcome::Failed { message } = &refused else {
+        panic!("{refused:?}");
+    };
+    assert!(
+        message.contains("has a wire on its shield, but the part") && message.contains("has no shield"),
+        "{message}"
+    );
+}
+
+/// Save and use for reaches every kind of use a part has, not a device's alone: the end brackets of the strips, a rail
+/// of the cabinet, a marker of the workshop stock; nothing uses the starter part any more, and one Undo gives it back.
+#[test]
+fn his_own_goes_to_the_strips_the_rails_and_the_stock_as_well() {
+    let tmp = Tmp::new("own-every-use");
+    let mut s = tmp.sample_in(Mode::Gui, true, "902");
+    for (starter, number, for_what) in [
+        ("EW-GEN-EB-1", "OWN-EB", "strips"),
+        ("EW-GEN-RAIL-1", "OWN-RAIL", "rails and ducts"),
+        ("EW-GEN-MRK-2", "OWN-MRK", "the workshop stock"),
+    ] {
+        let copy_of = |p: &ew_viewmodel::ew_api::Session, n: &str| {
+            let q = p.query();
+            let found = q.parts().iter().find(|(_, c)| c.item.part_number.as_str() == n);
+            found.map(|(id, _)| id.as_uuid())
+        };
+        let (label, toast) = own_and_use(&mut s, starter, number);
+        assert!(label.starts_with("Save and use for ") && label.ends_with(for_what), "{label}");
+        assert!(toast.contains(number) && toast.contains(for_what), "{toast}");
+        let p = saved(&tmp, &mut s);
+        let uses = |n: &str| copy_of(&p, n).map(|c| p.part_uses(c)).unwrap_or_default();
+        assert_eq!(uses(starter), Default::default(), "{starter} is used no more");
+        let his = uses(number);
+        assert!(!his.strips.is_empty() || !his.others.is_empty(), "{number}: {his:?}");
+        drop(p);
+        done(&mut s, "edit.undo", json!({}));
+        let p = saved(&tmp, &mut s);
+        let back = copy_of(&p, starter).map(|c| p.part_uses(c)).unwrap_or_default();
+        assert_eq!((back.strips.len(), back.others.len()), (his.strips.len(), his.others.len()));
+        drop(p);
+        done(&mut s, "edit.redo", json!({}));
+    }
+}

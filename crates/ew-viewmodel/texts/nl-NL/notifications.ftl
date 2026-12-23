@@ -453,6 +453,7 @@ toast-part-kept-with = { $p0 } is bewaard in Mijn artikelen, samen met { $p1 }.
 toast-part-chosen = { $p0 } heeft nu { $p1 }.
 toast-accessory-part-chosen = { $p0 } vervangen door { $p1 }.
 toast-part-chosen-many = { $p0 } hebben nu { $p1 }.
+toast-part-used-for = { $p0 } wordt nu gebruikt voor { $p1 }.
 toast-part-taken-off = { $p0 } is eraf gehaald.
 toast-part-taken-off-many = { $p0 } zijn eraf gehaald.
 toast-place-contact = Contact plaatsen

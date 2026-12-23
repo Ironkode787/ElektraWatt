@@ -166,6 +166,7 @@ part-choose-target-bridge = de brug { $p0 }
 part-choose-target-port = poort { $p0 } van { $p1 }
 part-choose-target-accessory = de { $p0 } van { $p1 }
 part-choose-target-devices = { $p0 } apparaten
+part-choose-target-strips = { $p0 } klemmenstroken
 part-none = geen
 part-form-message = { $p0 }: { $p1 }
 # Wat het blad bij een tabel of formulier zegt, kort, op zijn ene regel (doc 07 §5.4): wie nodig heeft wat leeg is.

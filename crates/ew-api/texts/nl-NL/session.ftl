@@ -626,6 +626,24 @@ error-cable-section-core = Ader { $p0 } heeft een eigen naam nodig (“{ $p1 }�
 error-cable-section-colour = Ader { $p0 }: “{ $p1 }” is geen kleurcode; typ er een zoals BK, BN of GNYE, of laat het leeg
 part-misfit-cores = { $p0 } aders, te weinig voor zijn { $p1 } draden
 part-misfit-pe = geen beschermingsleiding voor zijn PE-draad
+part-misfit-shield = geen afscherming voor de draad op zijn afscherming
+part-use-glands = { $count ->
+        [one] 1 kabelwartel
+       *[many] { $n } kabelwartels
+    }
+part-use-stock = de werkplaatsvoorraad
+part-use-carriers = { $count ->
+        [one] 1 rail of kabelgoot
+       *[many] { $n } rails en kabelgoten
+    }
+part-use-connections = { $count ->
+        [one] 1 draad of slang
+       *[many] { $n } draden en slangen
+    }
+part-use-places = { $count ->
+        [one] 1 andere plek
+       *[many] { $n } andere plekken
+    }
 part-misfit-own-twice = { $p0 } heeft het al als eigen artikel; een apparaat heeft een artikel maar één keer als eigen artikel
 part-misfit-plug = Het is een blindstop voor { $p0 }; dit is { $p1 }.
 part-misfit-plug-no-size = Zijn gegevens noemen geen schroefdraad of steekmaat.

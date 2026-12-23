@@ -1278,9 +1278,10 @@ impl Area<State> {
     }
 
     /// `parts.own` (Make my own from it): a new part's sheet with everything the open part has but its number and
-    /// maker, which are his to give; Save makes it a part of My parts, and Save and use for gives it to the devices of
-    /// the project that use the part it was made from. Opened for another purpose (a chooser, a form, a part made in
-    /// passing) it goes where that purpose says.
+    /// maker, which are his to give; Save makes it a part of My parts, and Save and use for gives it to everything of
+    /// the project that uses the part it was made from (`Session::part_uses`): its devices, the strips it stands in, a
+    /// rail, the workshop stock. Opened for another purpose (a chooser, a form, a part made in passing) it goes where
+    /// that purpose says.
     pub(crate) fn act_parts_own(&mut self) -> Outcome {
         if self.symbol_editor().is_some() {
             return self.own_drawing();
@@ -1294,15 +1295,10 @@ impl Area<State> {
         };
         let to_the_project =
             place.under.is_empty() && matches!(place.origin, Origin::Project | Origin::Finding { .. });
-        let instead = match open.used_by.as_slice() {
-            _ if !to_the_project || open.read_only => None,
-            [] => None,
-            [(_, tag)] => Some((open.sheet.copy, tag.clone())),
-            many => Some((
-                open.sheet.copy,
-                strings::format(key!("part-choose-target-devices"), &[&many.len().to_string()]),
-            )),
-        };
+        let instead = (to_the_project && !open.read_only)
+            .then(|| used_words(&session.part_uses(open.sheet.copy)))
+            .flatten()
+            .map(|words| (open.sheet.copy, words));
         let mut sheet = match session.new_part_draft_copying(&open.sheet) {
             Ok(s) => s,
             Err(e) => return draft_refusal(e),
@@ -1390,6 +1386,22 @@ impl Area<State> {
             let _ = self.act_parts_back(&Map::new());
         }
     }
+}
+
+/// What uses a part, in words, for Save and use for ("-101W1", "3 devices", "-X1 and the workshop stock"): one device or
+/// strip by its tag, several counted; `None` where nothing uses it.
+fn used_words(uses: &ew_api::parts::PartUses) -> Option<String> {
+    let counted = |of: &[(Uuid, String)], key: strings::Key<'static>| match of {
+        [] => None,
+        [(_, tag)] => Some(tag.clone()),
+        many => Some(strings::format(key, &[&many.len().to_string()])),
+    };
+    let words: Vec<String> = counted(&uses.devices, key!("part-choose-target-devices"))
+        .into_iter()
+        .chain(counted(&uses.strips, key!("part-choose-target-strips")))
+        .chain(uses.others.iter().map(strings::render))
+        .collect();
+    (!words.is_empty()).then(|| strings::and_list(&words))
 }
 
 /// Whether the action `id` is one of the Parts place's own, by its namespace: the place's (`parts.*`) and its card's
@@ -1866,10 +1878,16 @@ impl Area<State> {
                 )
             })
             .flatten();
-        // Made from a part that devices use and saved by itself: they can still be given it, in Replace, which says what
-        // follows.
+        // Made from a part that devices or strips use and saved by itself: they can still be given it, in Replace, which
+        // says what follows; it reaches no other use.
+        let replaces = |from: &Uuid| {
+            (self.parts_session()).is_some_and(|s| {
+                let uses = s.part_uses(*from);
+                uses.others.is_empty() && uses.devices.is_empty() != uses.strips.is_empty()
+            })
+        };
         let use_for = (open.instead.as_ref())
-            .filter(|_| !for_devices && !another)
+            .filter(|(from, _)| !for_devices && !another && replaces(from))
             .and_then(|(from, devices)| {
                 let offer = self.session_offer(
                     "use_for",
@@ -1948,16 +1966,12 @@ impl Area<State> {
                 Outcome::Done
             }
             Origin::Project | Origin::Finding { .. } if for_devices && open.instead.is_some() => {
-                // Save and use for: the devices of the part it was made from get it, as Replace gives it.
+                // Save and use for: what uses the part it was made from gets it.
                 self.parts_place = None;
-                let from = open.instead.map(|(from, _)| from.to_string()).unwrap_or_default();
-                let replace = Map::from_iter([("part".to_owned(), Value::String(from))]);
-                let out = self.act_part_replace(&replace);
-                if out != Outcome::Done {
-                    return out;
+                match (open.instead, self.saved_copy(item)) {
+                    (Some((from, words)), Some(to)) => self.use_instead(from, to, &words, &number),
+                    _ => Outcome::Done,
                 }
-                let part = self.saved_copy(item).map_or(number, |c| c.to_string());
-                self.act_part_pick(&Map::from_iter([("part".to_owned(), Value::String(part))]))
             }
             Origin::Project | Origin::Finding { .. } => {
                 let saved = match mine {
@@ -1973,6 +1987,60 @@ impl Area<State> {
                 Outcome::Done
             }
         }
+    }
+
+    /// The held part `to`, numbered `number`, given to everything that uses the held part `from` (`words`), in one step
+    /// of the history: its devices as Replace gives it (a part they cannot take is refused as there), each place it
+    /// stands on a strip, then its other uses (a rail, a wire, the workshop stock).
+    fn use_instead(&mut self, from: Uuid, to: Uuid, words: &str, number: &str) -> Outcome {
+        let Some(uses) = self.project_session().map(|s| s.part_uses(from)) else {
+            return Outcome::Done;
+        };
+        if !uses.devices.is_empty() {
+            let part = |copy: Uuid| Map::from_iter([("part".to_owned(), Value::String(copy.to_string()))]);
+            let mut out = self.act_part_replace(&part(from));
+            if out == Outcome::Done {
+                out = self.act_part_pick(&part(to));
+            }
+            if out != Outcome::Done {
+                return out;
+            }
+        }
+        let Some(session) = self.project_session() else {
+            return Outcome::Done;
+        };
+        let mut commands = Vec::new();
+        if !uses.strips.is_empty() {
+            let every = ew_api::PartTarget::StripAccessories { from };
+            commands.push(session.part_pick_command(&every, &ew_api::PartPick::Held(to)));
+        }
+        if !uses.others.is_empty() {
+            commands.push(session.move_uses_command(from, to));
+        }
+        let mut first = uses.devices.is_empty();
+        let several = !commands.is_empty();
+        for cmd in commands {
+            let cmd = match cmd {
+                Ok(cmd) => cmd,
+                Err(e) => return crate::shell::refusals::api_refusal(e),
+            };
+            let (mark, before) = (self.step_mark(), self.history_cursor());
+            let out = self.run_commit(&cmd);
+            if out != Outcome::Done {
+                return out;
+            }
+            if first {
+                self.name_step(before, Some(key!("action-part-replace")));
+            } else {
+                self.fold_since(&mark);
+            }
+            first = false;
+        }
+        if several {
+            let said = strings::format(key!("toast-part-used-for"), &[number, words]);
+            self.notify(said, true);
+        }
+        Outcome::Done
     }
 
     /// The project's copy of the part item `item` just saved, by its ID: another maker's part of the same number is not

@@ -115,6 +115,7 @@ notice-join-part-gone-one = { $p0 } is verdwenen met zijn artikel { $p1 }
 notice-join-part-gone-many = { $p0 } is verdwenen met zijn artikelen { $p1 }
 notice-join-accessory-choice = de keuze van { $p0 } voor het toebehoren { $p1 } is vervallen: { $p2 } houdt zijn eigen keuze
 notice-part-added = artikel { $p0 } hoort nu bij { $p1 }
+notice-part-variant-lost = De variant { $p1 } is vervallen bij { $p0 }: { $p2 } heeft geen variant { $p1 }
 notice-pins-named-one = pin { $p0 } heet { $p1 } op { $p2 }: { $p3 }
 notice-pins-named-many = pinnen { $p0 } heten { $p1 } op { $p2 }: { $p3 }
 notice-pins-taken-one = { $p0 } is daar al in gebruik

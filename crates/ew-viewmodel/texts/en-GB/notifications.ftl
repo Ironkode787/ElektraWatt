@@ -510,6 +510,7 @@ toast-part-kept-with = { $p0 } is kept in My parts with { $p1 }.
 toast-part-chosen = { $p0 } has { $p1 } now.
 toast-accessory-part-chosen = Replaced { $p0 } with { $p1 }.
 toast-part-chosen-many = { $p0 } have { $p1 } now.
+toast-part-used-for = { $p0 } is used now for { $p1 }.
 toast-part-taken-off = { $p0 } is taken off.
 toast-part-taken-off-many = { $p0 } are taken off.
 toast-place-contact = Place contact

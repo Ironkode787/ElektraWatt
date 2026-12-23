@@ -115,6 +115,7 @@ notice-join-part-gone-one = { $p0 } went with its part { $p1 }
 notice-join-part-gone-many = { $p0 } went with its parts { $p1 }
 notice-join-accessory-choice = { $p0 }'s choice for the accessory { $p1 } went: { $p2 } keeps its own
 notice-part-added = { $p0 } is now a part of { $p1 }
+notice-part-variant-lost = The variant { $p1 } went from { $p0 }: { $p2 } has no variant { $p1 }
 notice-pins-named-one = pin { $p0 } is named { $p1 } on { $p2 }: { $p3 }
 notice-pins-named-many = pins { $p0 } are named { $p1 } on { $p2 }: { $p3 }
 notice-pins-taken-one = { $p0 } is taken there

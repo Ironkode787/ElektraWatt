@@ -90,7 +90,7 @@ pub struct TakeOff {
 ///   that leave go with them where neither drawn nor wired (else the step is refused);
 /// - `replace`: one part use, named whole by its part and its number (doc 12 §2.3): the use of the copy `from` with
 ///   the added-part number `added` (without `added`, the device's own use of `from`, the one without a number)
-///   becomes `{part, qty}` (without `qty`: the replaced use's quantity), keeping its number; the variant is dropped.
+///   becomes `{part, qty}` (without `qty`: the replaced use's quantity), keeping its number and its variant (below).
 ///   The device's other uses of `from` stay. A device without that use is refused. Without `from` it is the device's
 ///   own part (Choose part…, doc 07 §5.11): its own part use (`Device::own_part`) becomes `{part, qty}` in its place,
 ///   and a device without one takes the part as its own, a use without a number; its added parts stay, and its
@@ -118,7 +118,9 @@ pub struct TakeOff {
 /// take is unplaced whatever `on_rail` says. A placed strip whose terminal the change widened pushes the items after
 /// it on its rail, as a growing strip does, in every mode.
 ///
-/// `variant` names a variant the part holds (doc 07 §3.3 rule 7): the new part uses reference it. Replacing a part drops
+/// `variant` names a variant the part holds (doc 07 §3.3 rule 7): the new part uses reference it. Without it a use
+/// replaced by another part keeps its variant where that part holds one of the same key (the blue terminal stays blue on
+/// a person's own copy of its part); where it holds none, a notice names the uses that lost theirs. Replacing a part drops
 /// the accessory choices that the parts left on the device no longer name (rule 8, the normaliser `stale_choices`, which
 /// every way of changing a device's parts passes).
 ///
@@ -449,6 +451,26 @@ impl Command for AssignPart {
             added,
             extra: ew_schema::Extra::new(),
         };
+        // The variant a use keeps on the new part, and the uses of a variant the new part has not, by its key.
+        let holds: BTreeSet<String> = (tx.require::<LibCopy<Part>>(self.part)?.item.variants.iter())
+            .map(|v| v.key.as_str().to_owned())
+            .collect();
+        let mut variants_lost: std::collections::BTreeMap<String, Vec<Id<Device>>> =
+            std::collections::BTreeMap::new();
+        let mut replaced = |d: Id<Device>, u: &PartUse| {
+            let mut new = new_use(self.qty.unwrap_or(u.qty), u.added);
+            if self.variant.is_none()
+                && u.part.copy != self.part
+                && let Some(v) = &u.part.variant
+            {
+                if holds.contains(v.as_str()) {
+                    new.part.variant = Some(v.clone());
+                } else {
+                    variants_lost.entry(v.as_str().to_owned()).or_default().push(d);
+                }
+            }
+            new
+        };
         let mut notices = Vec::new();
         for d in &self.devices {
             let own_before = tx.require::<Device>(*d)?.own_part().map(|u| u.part.copy);
@@ -486,12 +508,12 @@ impl Command for AssignPart {
                     match self.from {
                         Some(from) => {
                             for u in parts.iter_mut().filter(|u| u.part.copy == from && named(u)) {
-                                *u = new_use(self.qty.unwrap_or(u.qty), u.added);
+                                *u = replaced(*d, u);
                             }
                         }
                         // The device's own part: its own use replaced in its place, or one given; its added parts stay.
                         None => match parts.iter_mut().find(|u| u.added.is_none()) {
-                            Some(u) => *u = new_use(self.qty.unwrap_or(u.qty), None),
+                            Some(u) => *u = replaced(*d, u),
                             None => parts.push(new_use(qty, None)),
                         },
                     }
@@ -554,6 +576,21 @@ impl Command for AssignPart {
         let lost = crate::commands::box_follow::follow_bus_symbols_of(tx, &self.devices)?.lost;
         let mut outcome = Outcome::primary((Kind::Device, self.devices[0].cast()));
         outcome.notices = notices;
+        for (variant, devices) in variants_lost {
+            let more = devices.len().saturating_sub(NAMED_WIRES);
+            let mut named: Vec<ew_l10n::TextArg> = (devices.into_iter().take(NAMED_WIRES))
+                .map(|d| crate::words::device(tx, d))
+                .collect();
+            if more > 0 {
+                named.push(text!("notice-part-wires-more", more.to_string()).into());
+            }
+            outcome.notices.push(text!(
+                "notice-part-variant-lost",
+                crate::words::and_list(named),
+                variant,
+                crate::words::part(tx, self.part)
+            ));
+        }
         if !lost.is_empty() {
             let ends: Vec<ew_l10n::TextArg> = lost
                 .iter()
@@ -569,7 +606,8 @@ impl Command for AssignPart {
     }
 }
 
-/// How many wires a notice of [`restyled_wires`] names; the rest are counted.
+/// How many wires a notice of [`restyled_wires`] names, and how many devices one of a variant lost; the rest are
+/// counted.
 const NAMED_WIRES: usize = 6;
 
 /// The wires whose derived size or colour the transaction changed, one notice per change ("With the new part, 2.5 mm²

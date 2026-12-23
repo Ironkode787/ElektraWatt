@@ -37,6 +37,17 @@ pub enum Lives {
     New,
 }
 
+/// Everything of a project that uses a part ([`Session::part_uses`]).
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct PartUses {
+    /// The devices that have it as a part (a cable, a terminal and a cabinet among them), each with its tag.
+    pub devices: Vec<(Uuid, String)>,
+    /// The strips that carry it: as an accessory of their own, one their terminals' parts bring, or their end brackets.
+    pub strips: Vec<(Uuid, String)>,
+    /// Its other uses in words, counted by kind: "2 rails and ducts", "the workshop stock".
+    pub others: Vec<crate::Text>,
+}
+
 /// What Lacks something narrows the list to (doc 07 §5.7): nothing, the parts that lack something a feature needs, or
 /// the parts that lack one field (the order list's toast: the order number), whatever reads it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -285,6 +296,55 @@ impl Session {
             .collect();
         out.sort_by(|a, b| ew_mltext::natural_cmp(&a.1, &b.1));
         out
+    }
+
+    /// Everything of the project that uses the held copy `copy`, by the kind of the use ([`PartUses`]): each link of the
+    /// link table that names a part copy, so that a kind of use added later is counted here too.
+    pub fn part_uses(&self, copy: Uuid) -> PartUses {
+        let strips = self.accessory_strips(copy);
+        let key = (ew_schema::Kind::Part, Id::<Part>::from_uuid(copy).cast());
+        let mut counts: Vec<(&'static str, usize)> = Vec::new();
+        for (link, (kind, id)) in self.engine.model().referrers(&key) {
+            let on_strip =
+                link.field.starts_with("strip.accessories") || link.field.starts_with("accessory_");
+            let words = match (kind, link.field) {
+                _ if link.lib_ref => continue,
+                (ew_schema::Kind::Device, "parts[].part.copy") => continue,
+                (ew_schema::Kind::Device, _)
+                    if on_strip && strips.iter().any(|(s, _)| *s == id.as_uuid()) =>
+                {
+                    continue;
+                }
+                (ew_schema::Kind::Device, "gland.copy") => key!("part-use-glands"),
+                (ew_schema::Kind::Project, f) if f.starts_with("settings.workshop.stock") => {
+                    key!("part-use-stock")
+                }
+                (ew_schema::Kind::Carrier, _) => key!("part-use-carriers"),
+                (ew_schema::Kind::Connection, _) => key!("part-use-connections"),
+                _ => key!("part-use-places"),
+            };
+            match counts.iter_mut().find(|(k, _)| *k == words) {
+                Some((_, n)) => *n += 1,
+                None => counts.push((words, 1)),
+            }
+        }
+        PartUses {
+            devices: self.part_users(copy),
+            strips,
+            others: (counts.into_iter())
+                .map(|(k, n)| crate::package::counted(k, n))
+                .collect(),
+        }
+    }
+
+    /// The command that gives the uses of the held copy `from` that are no device's part and no strip's accessory
+    /// ([`PartUses::others`]) the held copy `to`, each with everything it chose: `part.keep`, which moves every use.
+    ///
+    /// # Errors
+    ///
+    /// [`ApiError::Cmd`] where the command cannot be written.
+    pub fn move_uses_command(&self, from: Uuid, to: Uuid) -> Result<AnyCommand, crate::ApiError> {
+        AnyCommand::of(&keep_command((from, to), &[], Vec::new())).map_err(crate::ApiError::Cmd)
     }
 
     /// Ready for of the open sheet's part: every feature that reads it, one entry each.

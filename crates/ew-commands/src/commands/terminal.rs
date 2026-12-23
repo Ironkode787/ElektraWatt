@@ -941,8 +941,8 @@ impl Command for AddConductors {
 
 /// A cable given a cable part takes its cores from the part: their number, designations, cross-sections and
 /// colours. A conductor whose core the part names keeps it; the other conductors that carry wires take the part's
-/// other cores in core order (cores before shields); the conductors left without a core of the part and without
-/// wires go, and the part's cores no conductor took are added. Nothing happens for a device without a cable aspect or
+/// other cores in core order, a shield a shield ([`ew_derive::cable_room`]); the conductors left without a core of the
+/// part and without wires go, and the part's cores no conductor took are added. Nothing happens for a device without a cable aspect or
 /// a part that is no cable part with cores. Rejected: more conductors carry wires than the part has cores.
 pub(crate) fn cores_from_part(
     tx: &mut TxBuilder<'_>,
@@ -973,33 +973,35 @@ pub(crate) fn cores_from_part(
             _ => None,
         })
         .collect();
-    let in_use = conductors.iter().filter(|c| wired.contains(&c.id)).count();
-    let room = cores.iter().filter(|k| !k.shield).count();
-    if in_use > room {
+    let (in_use, spare): (Vec<_>, Vec<_>) = conductors.iter().partition(|c| wired.contains(&c.id));
+    let used: Vec<(&str, bool)> = in_use.iter().map(|c| (c.core.as_str(), c.shield)).collect();
+    let room = ew_derive::cable_room(cores, &used);
+    if room.cores.0 > room.cores.1 {
         return tx.reject(text!(
             "refusal-cable-part-cores",
             crate::words::device(tx, cable),
-            in_use.to_string(),
+            room.cores.0.to_string(),
             copy.item.part_number.as_str(),
-            room.to_string()
+            room.cores.1.to_string()
+        ));
+    }
+    if room.shields.0 > room.shields.1 {
+        return tx.reject(text!(
+            "refusal-cable-part-shield",
+            crate::words::device(tx, cable),
+            copy.item.part_number.as_str()
         ));
     }
     let mut taken = vec![false; cores.len()];
     let mut given: Vec<(Id<Conductor>, usize)> = Vec::new();
-    for c in &conductors {
-        if let Some(i) = (0..cores.len()).find(|&i| !taken[i] && cores[i].core == c.core) {
+    for (c, i) in in_use.iter().zip(&room.given) {
+        if let Some(i) = *i {
             taken[i] = true;
             given.push((c.id, i));
         }
     }
-    for c in conductors.iter().filter(|c| wired.contains(&c.id)) {
-        if given.iter().any(|(g, _)| *g == c.id) {
-            continue;
-        }
-        let next = (0..cores.len())
-            .find(|&i| !taken[i] && !cores[i].shield)
-            .or_else(|| (0..cores.len()).find(|&i| !taken[i]));
-        if let Some(i) = next {
+    for c in spare {
+        if let Some(i) = (0..cores.len()).find(|&i| !taken[i] && cores[i].core == c.core) {
             taken[i] = true;
             given.push((c.id, i));
         }

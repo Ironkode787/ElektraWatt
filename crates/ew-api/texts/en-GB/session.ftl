@@ -645,6 +645,24 @@ error-cable-section-core = Core { $p0 } needs a name of its own (“{ $p1 }”),
 error-cable-section-colour = Core { $p0 }: “{ $p1 }” is no colour code; type one such as BK, BN or GNYE, or leave it empty
 part-misfit-cores = { $p0 } cores, too few for its { $p1 } wires
 part-misfit-pe = no protective conductor for its PE wire
+part-misfit-shield = no shield for the wire on its shield
+part-use-glands = { $count ->
+        [one] 1 cable gland
+       *[many] { $n } cable glands
+    }
+part-use-stock = the workshop stock
+part-use-carriers = { $count ->
+        [one] 1 rail or duct
+       *[many] { $n } rails and ducts
+    }
+part-use-connections = { $count ->
+        [one] 1 wire or tube
+       *[many] { $n } wires and tubes
+    }
+part-use-places = { $count ->
+        [one] 1 other place
+       *[many] { $n } other places
+    }
 part-misfit-own-twice = { $p0 } has it as its own part already; a device has a part as its own only once
 part-misfit-plug = It is a plug for { $p0 }; this is { $p1 }.
 part-misfit-plug-no-size = Its data name no thread or push-in size.

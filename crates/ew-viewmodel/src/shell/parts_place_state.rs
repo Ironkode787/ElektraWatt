@@ -79,8 +79,8 @@ pub struct OpenSheet {
     pub ready: Vec<ew_api::part_fields::Ready>,
     /// The project's devices that use the part, each with its tag (the heading's chip "-102Q1 uses it").
     pub used_by: Vec<(Uuid, String)>,
-    /// A new part made from one that devices of the project use (Make my own from it): that part's copy and its devices
-    /// in words, which Save and use for gives the new one.
+    /// A new part made from one the project uses (Make my own from it): that part's copy and what uses it in words (its
+    /// devices, its strips, its other uses: `Session::part_uses`), which Save and use for gives the new one.
     pub instead: Option<(Uuid, String)>,
     /// The makers the Maker field offers.
     pub manufacturers: Vec<String>,
