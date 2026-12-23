@@ -558,7 +558,8 @@ fn the_fix_of_a_cable_too_thin_for_its_breaker_opens_its_cable_parts() {
         let (session, _) = ew_api::Session::open_read_only(std::path::Path::new(common::SAMPLE), "test")
             .expect("the sample opens read-only");
         let cables = session.cables();
-        let (cable, ..) = (cables.iter().find(|(_, tag, _)| tag.ends_with("-103W1"))).expect("the motor's cable");
+        let (cable, ..) =
+            (cables.iter().find(|(_, tag, _)| tag.ends_with("-103W1"))).expect("the motor's cable");
         (session.query().conductors().iter())
             .filter(|(_, c)| c.cable.as_uuid() == *cable)
             .map(|(id, _)| id.to_string())
