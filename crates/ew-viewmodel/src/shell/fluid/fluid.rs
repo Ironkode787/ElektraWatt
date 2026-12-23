@@ -386,12 +386,12 @@ impl Area<State> {
         out
     }
 
-    /// The symbol Turn it round applies to: the one selected, where it draws the two ports of a fluid device.
+    /// The symbol Turn it round applies to: the one selected, or the selected device's, where it draws its two ports.
     pub(crate) fn selected_to_turn_round(&self) -> Option<Uuid> {
         let [one] = self.tools.selection.items.as_slice() else {
             return None;
         };
-        (self.project_session()?.turns_round(one.0)).then_some(one.0)
+        self.project_session()?.turns_round(one.0)
     }
 
     /// `fluid.turn_round` (Turn it round, doc 11 §2.8 rule 15): the selected device turned half round on its place, the

@@ -129,4 +129,8 @@ fn a_tube_offers_screw_it_in_and_a_device_with_two_ports_turn_it_round() {
         "{}",
         toast(&s)
     );
+    // Picked as a device, as the Devices list picks it, it turns too.
+    let tag = toast(&s).split(' ').next().expect("its tag").to_owned();
+    done(&mut s, "select.set", json!({ "refs": [format!("tag:{tag}")] }));
+    done(&mut s, "fluid.turn_round", json!({}));
 }

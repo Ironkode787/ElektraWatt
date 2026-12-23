@@ -187,10 +187,25 @@ fn joint_misfit(q: &Q, tubes: &[TubeRow], line: &Connection, j: Joint) -> Option
     }
 }
 
-/// The findings of tube `r`: two ends that both go in, else each end that goes in without a fitting there: a flow
-/// control's at the valve is to be turned round first, any other to be screwed in.
-fn tube_misfits(q: &Q, tubes: &[TubeRow], r: &TubeRow, out: &mut Vec<Finding>) {
-    let bare = |e: &TubeEnd| e.fitting.is_none() && e.what.goes_in();
+/// The tube ends that go into a port themselves and want a fitting, each as its line and whether at its end a
+/// ([`ew_derive::tube_ends`], the one place that says which end wants one).
+fn bare_ends(q: &Q) -> BTreeSet<(Id<Connection>, bool)> {
+    let (open, listed) = ew_derive::tube_ends(q, &[]);
+    let open = open.into_iter().filter(|e| e.external).map(|e| (e.line, e.at_a));
+    let listed = listed.into_iter().filter(|e| e.goes_in).map(|e| (e.line, e.at_a));
+    open.chain(listed).collect()
+}
+
+/// The findings of tube `r`: two ends that both go in, else each end that goes in without a fitting there
+/// ([`bare_ends`]): a flow control's at the valve is to be turned round first, any other to be screwed in.
+fn tube_misfits(
+    q: &Q,
+    tubes: &[TubeRow],
+    bare: &BTreeSet<(Id<Connection>, bool)>,
+    r: &TubeRow,
+    out: &mut Vec<Finding>,
+) {
+    let bare = |e: &TubeEnd| ew_derive::tube_end_line(q, r, e).is_some_and(|at| bare.contains(&at));
     let line =
         |e: &TubeEnd| ew_derive::tube_end_line(q, r, e).and_then(|(l, _)| q.connections().get(l).cloned());
     let (from, to) = (CpRef::of(r.from.at), CpRef::of(r.to.at));
@@ -317,8 +332,9 @@ impl Rule for EndMisfit {
                 out.extend(joint_misfit(q, &tubes, line, j));
             }
         }
+        let bare = bare_ends(q);
         for r in tubes.iter() {
-            tube_misfits(q, &tubes, r, &mut out);
+            tube_misfits(q, &tubes, &bare, r, &mut out);
         }
         in_the_air(q, &mut out);
         out

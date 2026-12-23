@@ -91,7 +91,8 @@ function answers the question for every reader, and a part that does not say it 
 14. **Changing the part changes every use.** Saying External thread on a part used eight times makes eight joints, in
     the same undo step as the part's change. A line with a tube of its own stays a tube and rule 22 names it. Another
     part chosen for a device does the same.
-15. **Turn it round** ("Omdraaien"), in the menu of a drawn device with two ports and as a fix of rule 22: the symbol
+15. **Turn it round** ("Omdraaien"), in the menu of a drawn device with two ports, for the device picked in a list too
+    (where one symbol draws its ports), and as a fix of rule 22: the symbol
     turns half round on the middle between its ports and the line at each port goes over to the other, so no line
     moves; what is set on a tube stays on it. A flow control drawn with port 1 at the cylinder, as the program itself
     draws one whose part says nothing, is so put right once its part says that port 2 goes in. A device whose two
@@ -143,7 +144,8 @@ function answers the question for every reader, and a part that does not say it 
 reading of rule 2 alone, so that a project whose parts say nothing gets no new warning.
 
 22. **EW-FL-031 "An end that does not go together with what it meets"** ("Een einde past niet bij wat ertegenover
-    zit"), conflict, `o r`, warning, one finding per line or port:
+    zit"), conflict, `o r`, warning, one finding per line or port. Which tube end goes in and wants a fitting is
+    `tube_ends`' answer alone, which Propose fittings… reads too:
 
     | Form | When | en-GB | nl-NL |
     |---|---|---|---|

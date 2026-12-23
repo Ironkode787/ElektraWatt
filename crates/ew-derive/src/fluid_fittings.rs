@@ -118,6 +118,12 @@ pub enum NotProposed {
 /// A tube end listed instead of proposed.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ListedEnd {
+    /// The line whose end it is.
+    pub line: Id<Connection>,
+    /// Whether it is the line's end a.
+    pub at_a: bool,
+    /// Whether it goes into a port itself, as [`OpenEnd::external`] says of an open one.
+    pub goes_in: bool,
     /// The port as `DT:port`.
     pub port: String,
     /// Why.
@@ -170,6 +176,9 @@ pub fn tube_ends(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenEnd>, Vec<ListedEn
                 _ => NotProposed::NoThread,
             };
             listed.push(ListedEnd {
+                line,
+                at_a,
+                goes_in: end.what.goes_in(),
                 port: end.text.clone(),
                 why,
             });

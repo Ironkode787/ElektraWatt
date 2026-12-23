@@ -274,6 +274,31 @@ fn a_gauge_of_ones_own_is_screwed_in_as_it_is_drawn() {
         "{said:?}"
     );
     assert_eq!(s.query().get::<TubeRows>(()).len(), before);
+
+    // On a tube of its own it wants the fitting with an internal thread: the check says so, Propose fittings… has it, and
+    // set, nothing is left to say. Undo gives the joint back.
+    let line = {
+        let q = s.query();
+        let l = (q.connections().iter()).find(|(_, c)| ew_derive::port_mounted(&q, c).is_some_and(|j| {
+            j.end.function == Id::from_uuid(gauge)
+        }));
+        l.expect("the joint").0.as_uuid()
+    };
+    run(&mut s, "fluid.length.set", json!({"lines": [line.to_string()], "length": 500_000_000}));
+    let tube = json!({"lines": [line.to_string()], "set": {"part": {"copy": tube}}});
+    run(&mut s, "fluid.tube.set", tube);
+    assert_eq!(findings(&s, "EW-FL-031").len(), 1);
+    let proposal = s.propose_fittings(&[line]);
+    let [group] = &proposal.groups[..] else {
+        panic!("one end: {:?}", proposal.groups);
+    };
+    assert_eq!((group.external, group.offers[0].number.as_str()), (true, "EW-GEN-FIT-I-G18-6"));
+    s.execute(&proposal.command(&[Some(0)]).expect("a command")).expect("set");
+    assert_eq!(findings(&s, "EW-FL-031"), []);
+    for _ in 0..3 {
+        s.undo(&ew_api::Origin::Gui).expect("undone");
+    }
+    assert_eq!(s.query().get::<TubeRows>(()).len(), before);
     let rep_of = |s: &Session, f: Uuid| {
         let q = s.query();
         let r = (q.reps().iter()).find(|(_, r)| r.functions.contains(&Id::from_uuid(f)));

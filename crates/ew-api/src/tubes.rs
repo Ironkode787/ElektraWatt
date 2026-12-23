@@ -409,12 +409,24 @@ impl Session {
             .is_some_and(|c| ew_derive::own_tube(c) && ew_derive::could_be_joint(&q, c).is_some())
     }
 
-    /// Whether Turn it round is offered on symbol `rep` (doc 11 §2.8 rule 15): it draws the two fluid ports of one
-    /// function. One whose ports do not lie opposite each other is told so when it is asked to turn.
-    pub fn turns_round(&self, rep: Uuid) -> bool {
+    /// The symbol Turn it round is offered on for the symbol or the device `picked` (doc 11 §2.8 rule 15): it draws the
+    /// two fluid ports of one function, and for a device it is the only one that does. One whose ports do not lie
+    /// opposite each other is told so when it is asked to turn.
+    pub fn turns_round(&self, picked: Uuid) -> Option<Uuid> {
         let q = self.query();
-        (q.reps().get(Id::from_uuid(rep)))
-            .is_some_and(|r| ew_derive::turnable(&q, r) != Err(ew_derive::NoTurn::Ports))
+        let of = |r: &ew_schema::Representation| {
+            let drawn = |f: &Id<_>| {
+                q.functions()
+                    .get(*f)
+                    .is_some_and(|f| f.device == Some(Id::from_uuid(picked)))
+            };
+            r.functions.iter().any(drawn)
+        };
+        let mut offered = (q.reps().iter())
+            .filter(|(id, r)| id.as_uuid() == picked || of(r))
+            .filter(|(_, r)| ew_derive::turnable(&q, r) != Err(ew_derive::NoTurn::Ports))
+            .map(|(id, _)| id.as_uuid());
+        offered.next().filter(|_| offered.next().is_none())
     }
 
     /// The line the end `end` (0 the From end, 1 the To end) of tube `tube` is the end of, and whether its end a: where
