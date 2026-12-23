@@ -451,9 +451,7 @@ fn surface_features(q: &Q, surface: Id<MountingSurface>) -> Vec<Feature> {
                 i128::from(f.at.x.0) - i128::from(at.x.0),
                 i128::from(f.at.y.0) - i128::from(at.y.0),
             );
-            f.made == m
-                && dx * dx + dy * dy <= MEET * MEET
-                && !(gland(&owner) && f.owners.iter().any(&gland))
+            f.made == m && dx * dx + dy * dy <= MEET * MEET && !(gland(&owner) && f.owners.iter().any(&gland))
         };
         match holes.iter_mut().find(|f| meets(f)) {
             Some(f) => f.owners.push(owner),

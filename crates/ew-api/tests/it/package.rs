@@ -993,12 +993,25 @@ fn contents_says_each_markers_size_from_its_part() {
 }
 
 /// Contents says of a label file how many of its texts do not fit their marker part, from the labels' own fit, which
-/// the labels list's Note reads (doc 13-package §8.2): the sample's four strip tags ("-X1011", six characters) on the
-/// terminal marker of 4 characters, so that its sentence that the tag is printed on that marker is not contradicted by
-/// the rows; the terminal markers, which fit, say nothing of it.
+/// the labels list's Note reads (doc 13-package §8.2): the sample's four strip tags ("-X1011", six characters), in a
+/// stock without a marker for strips, on the terminal marker of 4 characters, so that its sentence that the tag is
+/// printed on that marker is not contradicted by the rows; the terminal markers, which fit, say nothing of it.
 #[test]
 fn contents_says_how_many_labels_do_not_fit_their_marker() {
-    let s = common::sample();
+    let (mut project, records, lib) = common::sample_records();
+    let strips = (lib.iter())
+        .find_map(|d| match d {
+            ew_schema::LibDocument::Part(c)
+                if (c.item.sections.marker.as_ref())
+                    .is_some_and(|m| m.marks == ew_schema::MarkTarget::Strip) =>
+            {
+                Some(c.id)
+            }
+            _ => None,
+        })
+        .expect("the sample's strip marker");
+    project.settings.workshop.stock.retain(|r| r.copy != strips);
+    let s = common::session_of(project, records, lib);
     let (_, entries) = package(&s, &ask());
     let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
     let line = |file: &str| {

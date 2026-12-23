@@ -313,6 +313,12 @@ fn a_marker_s_finding_keeps_its_fingerprint_when_the_wire_turns_round() {
             assert_eq!(f.len(), 2, "counter {counter}: {f:#?}");
             let at_k2: Vec<_> = f.iter().filter(|x| x.message().contains(" at -1K2")).collect();
             assert_eq!(at_k2.len(), 1, "counter {counter}: {f:#?}");
+            // What the text needs is counted after the shortening, as Labels… counts it: "1K1:1" of "-1K1:1".
+            assert!(
+                at_k2[0].message().contains("needs 5 characters"),
+                "{}",
+                at_k2[0].message()
+            );
             at_k2[0].fingerprint
         })
         .collect();
@@ -367,8 +373,8 @@ fn mfg024_names_the_strip_labels_their_marker_is_too_short_for() {
     assert_eq!(f.targets.len(), 1, "-X1 fits: {f:#?}");
     assert_eq!(
         f.message(),
-        "Strip markers: -?X1031 does not fit OWN-terminal, which holds 1 line of 4 characters: it needs 6. The stock \
-         has no marker for strips, so the terminals' marker prints them"
+        "-?X1031 does not fit OWN-terminal, which holds 1 line of 4 characters: it needs 6. The stock has no marker \
+         for strips, so the terminals' marker prints them"
     );
     assert_eq!(f.fix.as_ref().expect("a way").command, "parts.stock");
     assert!(mfg024(&strips_on(&[("terminal", 1, 4), ("strip", 1, 12)])).is_empty());
@@ -383,6 +389,29 @@ fn mfg024_names_the_strip_labels_their_marker_is_too_short_for() {
     );
     // The stock has no marker at all: nothing says what holds.
     assert!(mfg024(&strips_on(&[])).is_empty());
+}
+
+/// EW-MFG-024 names a text once, however many labels print it: a terminal L1234 on each of two strips.
+#[test]
+fn mfg024_names_each_text_once() {
+    let mut fx = Fx::base();
+    fx.part(
+        0x7100,
+        "OWN-terminal",
+        &json!({"kind": "marker", "sections": {"marker": {"marks": "terminal", "lines": 1, "chars": 4}}}),
+    );
+    fx.settings = json!({"workshop": {"stock": [{"copy": us(0x7100)}]}});
+    for (n, strip) in [(1, 0x4001), (2, 0x4002)] {
+        fx.strip(strip, u32::try_from(n).expect("a counter"));
+        fx.drawn_terminal(n, strip, "L1234", 0x1000 + n, P1, [40 * i64::try_from(n).expect("a place"), 40]);
+    }
+    let found = release_findings_of(&fx.build(), "EW-MFG-024");
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert_eq!(found[0].targets.len(), 2, "both terminals");
+    assert_eq!(
+        found[0].message(),
+        "L1234 does not fit OWN-terminal, which holds 1 line of 4 characters: it needs 5"
+    );
 }
 
 /// EW-MFG-001 asks a length only of a project with a panel layout: wires without one in a project without a layout

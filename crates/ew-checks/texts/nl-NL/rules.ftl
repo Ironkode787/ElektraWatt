@@ -1094,7 +1094,7 @@ rule-ew-mfg-004 = De merker van { $wire } op { $at } past niet op zijn merkerart
     .title = Merkertekst past niet
     .hint = Kies een merkerartikel uit de voorraad met langere of meer regels, zet de merker van het einde met de hand, of laat de merker het draadnummer dragen.
 
-rule-ew-mfg-024 = { $set }: { $labels }{ $more ->
+rule-ew-mfg-024 = { $labels }{ $more ->
         [0] {""}
        *[other] {" "}en nog { $more }
     } { $count ->

@@ -21,9 +21,10 @@ needs five or more.
 
 ## How to fix
 
-Open **Workshop stock…** from the finding and give the labels a marker part that holds the text. A strip's name and a
-door plate have a marker of their own; without one they are printed on the terminals' and the devices'. There is no
-quick fix.
+The finding's button **Workshop stock…** opens the stock: give the labels a marker part that holds the text. A strip's
+name and a door plate have a marker of their own; without one they are printed on the terminals' and the devices'. A
+stock without any marker for a set of labels gives no finding: nothing says what the label must hold. The package says
+that no marker part marks them.
 
 ## Waiving
 

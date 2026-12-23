@@ -142,14 +142,14 @@ pub fn gland_start(
     let right = |((u, v), n): &((i128, i128), Nm)| (u + pitch(*n, nut_at(row.first())), *v);
     let left = |((u, v), n): &((i128, i128), Nm)| (u - pitch(*n, nut_at(row.last())) - len, *v);
     let mut places: Vec<(i128, i128)> = by_u.first().map(|g| right(g)).into_iter().collect();
-    places.extend(by_v.first().map(|((_, v), n)| (first.0, v + side * pitch(*n, nut))));
+    places.extend(
+        by_v.first()
+            .map(|((_, v), n)| (first.0, v + side * pitch(*n, nut))),
+    );
     places.extend(by_u.iter().map(|g| right(g)));
     places.extend(by_u.iter().map(|g| left(g)));
     for ((u, v), n) in by_v {
-        places.extend([
-            (*u, v + side * pitch(*n, nut)),
-            (*u, v - side * pitch(*n, nut)),
-        ]);
+        places.extend([(*u, v + side * pitch(*n, nut)), (*u, v - side * pitch(*n, nut))]);
     }
     places.push(first);
     let clear = |(u, v): (i128, i128)| {

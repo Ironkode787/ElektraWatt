@@ -16,7 +16,8 @@ data,EW-GEN-FER-2X2.5,"Twin ferrule 2 × 2.5 mm², insulated",2 × 2.5 mm²,6,pc
 data,EW-GEN-LUG-2.5-M6,"Ring lug 1.5 to 2.5 mm², M6, insulated",2.5 mm²,5,pc,Generic,,5 wire ends on a stud
 heading,Markers,,,,,,,
 data,EW-GEN-MRK-1,"Wire marker, 2 lines of 12 characters",Wire markers,102,pc,Generic,,Wire markers 102
-data,EW-GEN-MRK-2,Terminal marker for 5.2 mm terminals,"Terminal markers 26, Strip markers 4",30,pc,Generic,,"Terminal markers 26, Strip markers 4"
+data,EW-GEN-MRK-2,Terminal marker for 5.2 mm terminals,Terminal markers,26,pc,Generic,,Terminal markers 26
+data,EW-GEN-MRK-6,"Strip marker, 1 line of 12 characters",Strip markers,4,pc,Generic,,Strip markers 4
 data,EW-GEN-MRK-4,"Cable marker, 1 line of 12 characters",Cable markers,12,pc,Generic,,Cable markers 12
 data,EW-GEN-MRK-3,"Device label, 1 line of 12 characters",Device labels,37,pc,Generic,,Device labels 37
 data,EW-GEN-MRK-5,"Tube marker, 1 line of 12 characters",Tube markers,22,pc,Generic,,Tube markers 22

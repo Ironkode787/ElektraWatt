@@ -63,9 +63,8 @@ impl Rule for MarkerDoesNotFit {
                 let Some((connection, _)) = ew_derive::end_connection(q, &r.wire, i) else {
                     continue;
                 };
-                let longest = text.iter().map(|l| l.chars().count()).max().unwrap_or(0);
-                let (form, needs, limit) = match chars {
-                    Some(c) if longest > usize::from(c) => ("chars", longest, c),
+                let (form, needs, limit) = match (ew_derive::chars_needed(text, lines), chars) {
+                    (Some(needs), Some(c)) => ("chars", needs, c),
                     _ => ("lines", text.len(), lines.unwrap_or(0)),
                 };
                 let wire = wire_text(q, &r.wire);
@@ -163,18 +162,21 @@ fn labels_finding(q: &Q, set: LabelSet, found: &[&LabelRecord]) -> Option<Findin
         LabelTarget::Device(d) | LabelTarget::TerminalLevel(d, _) => Target::new(Kind::Device, d),
         LabelTarget::WireEnd(c, _) | LabelTarget::TubeEnd(c, _) => Target::new(Kind::Connection, c),
     });
-    let named: Vec<String> = found
-        .iter()
-        .take(LABELS_NAMED)
-        .map(|l| l.lines.join(" / "))
-        .collect();
+    // Each text once: a tube's two ends say the same.
+    let mut texts: Vec<String> = Vec::new();
+    for l in found {
+        let text = l.lines.join(" / ");
+        if !texts.contains(&text) {
+            texts.push(text);
+        }
+    }
+    let named = &texts[..texts.len().min(LABELS_NAMED)];
     let words = ew_derive::text::label_set(set);
     Some(
-        Finding::new(&LABELS_DO_NOT_FIT, targets, format!("{set:?}"), words.clone())
-            .arg("set", words)
+        Finding::new(&LABELS_DO_NOT_FIT, targets, format!("{set:?}"), words)
             .arg("labels", named.join(", "))
-            .arg("more", number(found.len() - named.len()))
-            .arg("count", number(found.len()))
+            .arg("more", number(texts.len() - named.len()))
+            .arg("count", number(texts.len()))
             .arg("part", part.item.part_number.as_str().to_owned())
             .arg("form", form)
             .arg("lines", number(marker.lines.map_or(0, usize::from)))

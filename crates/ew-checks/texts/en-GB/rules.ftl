@@ -1098,7 +1098,7 @@ rule-ew-mfg-004 = The marker of { $wire } at { $at } does not fit its marker par
     .title = Marker text does not fit
     .hint = Choose a marker part of the stock with longer or more lines, set the end's marker by hand, or mark the wire by its number.
 
-rule-ew-mfg-024 = { $set }: { $labels }{ $more ->
+rule-ew-mfg-024 = { $labels }{ $more ->
         [0] {""}
        *[other] {" "}and { $more } more
     } { $count ->

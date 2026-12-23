@@ -90,9 +90,9 @@ pub fn marker_end_text(q: &Q, end: CpRef, kind: EndKind, from: CpRef) -> String 
 }
 
 /// The rule that shortens a marker's lines to a marker part of `lines` lines of `chars` characters (doc 13 §5.2): as
-/// made; a line beginning with the product sign `-` without it; a line too long broken after its last `:`, else its
-/// last `-` or `+`, that leaves the first part within the line. What still does not fit keeps its text whole, and
-/// the second value says so: a character is never cut.
+/// made; a line beginning with the product sign `-` without it; a line too long broken at its last space, which goes,
+/// else after its last `:`, else its last `-` or `+`, that leaves the first part within the line. What still does not
+/// fit keeps its text whole, and the second value says so: a character is never cut.
 pub fn shorten(made: &[String], lines: Option<u8>, chars: Option<u8>) -> (Vec<String>, bool) {
     let max_lines = lines.map_or(usize::MAX, usize::from);
     let max_chars = chars.map_or(usize::MAX, usize::from);
@@ -111,6 +111,15 @@ pub fn shorten(made: &[String], lines: Option<u8>, chars: Option<u8>) -> (Vec<St
     for line in &unsigned {
         let mut rest = line.clone();
         while rest.chars().count() > max_chars {
+            let space = (rest.char_indices())
+                .filter(|(i, c)| *c == ' ' && *i > 0 && rest[..*i].chars().count() <= max_chars)
+                .map(|(i, _)| i)
+                .next_back();
+            if let Some(at) = space {
+                broken.push(rest[..at].to_owned());
+                rest = rest[at + 1..].to_owned();
+                continue;
+            }
             let at = {
                 let within = |c: char| {
                     rest.char_indices()
@@ -242,6 +251,11 @@ mod tests {
             (v(&["+CAB-104A1-A2:L+"]), false)
         );
         assert_eq!(shorten(&v(&["anything"]), None, None), (v(&["anything"]), true));
+        // A text of words breaks between them: a door plate's function text on two lines.
+        assert_eq!(
+            shorten(&v(&["Running (green lamp)"]), Some(2), Some(14)),
+            (v(&["Running (green", "lamp)"]), true)
+        );
     }
 
     /// What a text needs counts the shortening: the sign dropped, the line broken where the marker has a second one;
@@ -251,5 +265,6 @@ mod tests {
         assert_eq!(chars_needed(&v(&["-X1011"]), Some(1)), Some(5));
         assert_eq!(chars_needed(&v(&["-104A1-A2:L+"]), Some(2)), Some(6));
         assert_eq!(chars_needed(&v(&["1", "Clamp"]), Some(1)), None);
+        assert_eq!(chars_needed(&v(&["Running (green lamp)"]), Some(2)), Some(12));
     }
 }

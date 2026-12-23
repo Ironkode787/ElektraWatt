@@ -556,7 +556,12 @@ impl Area<State> {
     /// (`Session::gland_start`).
     fn gland_start(&self, panel: &PanelTables, cable: Uuid) -> Option<(i64, i64)> {
         let start = self.project_session()?.gland_start(panel.surface, &[cable])?;
-        Some(self.canvas()?.page().snapper.page_to_sheet(panel.to_page(start.at)))
+        Some(
+            self.canvas()?
+                .page()
+                .snapper
+                .page_to_sheet(panel.to_page(start.at)),
+        )
     }
 
     /// `layout.measure {field, text}` (doc 12-3d §12.7 item 5): a measure typed for the floating ghost: `x` or `y`, its

@@ -26,6 +26,9 @@ fn labels_lists_the_files_changes_their_columns_and_writes_the_ticked_ones() {
     let tmp = Tmp::new("labels");
     let mut s = tmp.sample_in(ew_viewmodel::shell::Mode::Gui, true, "101");
     done(&mut s, "labels.show", json!({}));
+    assert!(labels(&s).misfits.is_empty(), "the generic stock's markers hold the sample's labels");
+    done(&mut s, "parts.stock", json!({"op": "remove", "part": "EW-GEN-MRK-6"}));
+    done(&mut s, "labels.show", json!({}));
     let d = labels(&s);
     let files = d.files.clone().expect("the label files");
     let wires = files
@@ -165,8 +168,8 @@ fn labels_lists_the_files_changes_their_columns_and_writes_the_ticked_ones() {
     assert!(d.contains("Excel · Text 1, Text 2, Text 3, Copies, For"), "{d}");
 }
 
-/// A strip marker a person makes in Parts: the strips' names do not fit the terminals' marker, so Labels… and the check
-/// say so; his own, a part that marks strips, first in the stock prints them, and both are silent.
+/// A strip marker a person makes in Parts, in a stock without one: the strips' names do not fit the terminals' marker,
+/// so Labels… and the check say so; his own, a part that marks strips, prints them, and both are silent.
 #[test]
 fn a_strip_marker_of_ones_own_prints_the_strips_names() {
     let tmp = Tmp::new("labels-strips");
@@ -176,6 +179,8 @@ fn a_strip_marker_of_ones_own_prints_the_strips_names() {
         done(s, "messages.show", json!({"on": true}));
         s.describe().contains("EW-MFG-024")
     };
+    assert!(!reported(&mut s), "the generic strip marker holds the strips' names");
+    done(&mut s, "parts.stock", json!({"op": "remove", "part": "EW-GEN-MRK-6"}));
     assert!(reported(&mut s));
     done(&mut s, "labels.show", json!({}));
     assert!(!labels(&s).misfits.is_empty());

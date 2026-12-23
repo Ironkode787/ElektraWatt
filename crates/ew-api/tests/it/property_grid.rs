@@ -413,11 +413,8 @@ fn frozen_tags_wire_chips_and_the_page_description() {
         ("inherited", "project description".into())
     );
     assert_eq!(d.path, "description_override");
-    // The sample is clean under the checks but for its strips' names (EW-MFG-024): page 101's header counts no other.
-    let other: Vec<_> = (sheet.header.findings.iter())
-        .filter(|f| f.rule != "EW-MFG-024")
-        .collect();
-    assert!(other.is_empty(), "{other:?}");
+    // The sample is clean under the checks: page 101's header counts no finding.
+    assert!(sheet.header.findings.is_empty(), "{:?}", sheet.header.findings);
 }
 
 /// A wire's Length row (doc 13 §3.3) says where its length comes from: 103.8's typed length (to its earth stud) in

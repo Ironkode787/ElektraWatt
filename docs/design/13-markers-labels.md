@@ -50,8 +50,9 @@ level of a block prints its own number; its clamp letter and side are never prin
 1. The text as made, one line (two for Both ends).
 2. A line that begins with the product sign `-` loses it: `-104A1-A2:L+` becomes `104A1-A2:L+`. A structure sign
    (`+`, `=`) is never dropped: it says where the far end is.
-3. A line too long is broken after its last `:` that leaves the first part within the line, else after its last `-` or
-   `+` that does, into the marker's further lines: `+CAB-104A1-A2:L+` on two lines of 12 is `+CAB-104A1-` and `A2:L+`.
+3. A line too long is broken into the marker's further lines at its last space that leaves the first part within the
+   line ("Running (green" and "lamp)" on two lines of 14), else after its last `:` that does, else after its last `-` or
+   `+`: `+CAB-104A1-A2:L+` on two lines of 12 is `+CAB-104A1-` and `A2:L+`.
 4. What still does not fit keeps its text whole: the label is marked "does not fit" and EW-MFG-004 names it. A
    character is never cut, because a cut marker names a wrong place.
 
@@ -74,8 +75,10 @@ engine serves every **label set**, the tube markers of the fluid lists among the
 
 A label's **marker part** is the first marker of the workshop stock whose `marks` is the set's (the table's last
 column). A strip's name and a door plate have a kind of their own, because their texts are longer than what the
-terminals' and the devices' markers hold; a stock without one prints them on those. A label without a marker part is
-printed by the label program on what the person chooses there.
+terminals' and the devices' markers hold; a stock without one prints them on those, and the check reports a text they
+do not hold. A label without a marker part is printed by the label program on what the person chooses there: the check is
+silent, since nothing says what it must hold, and the package says once per set that no marker part of the stock marks
+it, with Workshop stock….
 
 **A label that does not fit is a finding of the check**, online and at a release, so no package says Ready over one:
 EW-MFG-004 for a wire's end, EW-MFG-024 for the others, one finding per label set. It says what the marker holds and

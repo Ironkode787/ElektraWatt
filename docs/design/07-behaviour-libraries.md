@@ -648,8 +648,8 @@ Seven further symbols join the starter set for the pilot corpus (§2.3).
   black, blue, dark blue and green-yellow (a wire without a part is listed and ordered by its size and colour);
   generic ferrules `EW-GEN-FER-0.5` … `-6` (insulated, single) and `EW-GEN-FER-2X0.5` … `-2X2.5` (twin), their
   colours those of DIN 46228-4 and flagged unverified; the ring lug `EW-GEN-LUG-2.5-M6`; the markers `EW-GEN-MRK-1`
-  (wire), `EW-GEN-MRK-2` (terminal, 5.2 mm), `EW-GEN-MRK-3` (device), `EW-GEN-MRK-4` (cable) and `EW-GEN-MRK-5`
-  (tube, 1 line of 12 characters). Cable glands
+  (wire), `EW-GEN-MRK-2` (terminal, 5.2 mm), `EW-GEN-MRK-3` (device), `EW-GEN-MRK-4` (cable), `EW-GEN-MRK-5`
+  (tube) and `EW-GEN-MRK-6` (strip), the last two 1 line of 12 characters. Cable glands
   `EW-GEN-GLD-M16` … `-M40`, clamping ranges unverified. A new project takes the wires, ferrules, lugs, markers and
   glands as its stock (§2.5); a project made before keeps its own.
 - **The cabinet.** Pushbuttons and lamps go in a 22 mm cut-out; `EW-GEN-HDL-1` is a door coupling handle; the
