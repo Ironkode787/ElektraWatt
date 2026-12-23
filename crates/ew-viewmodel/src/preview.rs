@@ -200,7 +200,7 @@ pub struct XrefChange {
     pub after: String,
 }
 
-/// One wire whose printed number a card changes: the number before and after, and the wire's two ends.
+/// One wire or tube whose printed number a card changes: the number before and after, and its two ends.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub struct WireChange {
     /// The number before.
@@ -295,6 +295,8 @@ pub struct PreviewPane {
     pub(crate) xrefs: Vec<XrefChange>,
     /// The wire numbers that change, old → new, with their wires' ends, in natural order of the new number.
     pub(crate) wires: Vec<WireChange>,
+    /// The tube numbers that change, as the wires'.
+    pub(crate) tubes: Vec<WireChange>,
     pub(crate) pages: Vec<(String, Option<String>)>,
     /// What the command says it changes beyond its records (`Outcome::notices`): the re-address preview's old to new
     /// address per channel (`channel 3 of -201U5: Q10.3 → Q2.3`), a freeze's count.
@@ -324,6 +326,11 @@ impl PreviewPane {
     /// §7.6).
     pub fn wires(&self) -> &[WireChange] {
         &self.wires
+    }
+
+    /// The tube numbers that change, each with its tube's ends, by the new number in natural order.
+    pub fn tubes(&self) -> &[WireChange] {
+        &self.tubes
     }
 
     /// The folios of the pages whose content changes, in page order, each with the folio the card gives it when that

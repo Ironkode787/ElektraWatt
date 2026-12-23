@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The derived consequences of a transaction (doc 03 §8.6 "diff_query", doc 17 §3.5 `--preview`), v0
-//! subset: the printed device tags and the cross-reference texts. A preview shows them next to its
-//! [`ModelDiff`](crate::ModelDiff): a settings edit or a renumber changes one record and many derived values
-//! (the tags, the cross-references).
+//! subset: the printed device tags, the cross-reference texts and the numbers of the wires and tubes. A preview
+//! shows them next to its [`ModelDiff`](crate::ModelDiff): a settings edit or a renumber changes one record and many
+//! derived values (the tags, the cross-references).
 //!
 //! Values are read through two tracked-read contexts, one over the snapshot before and one over the
-//! candidate, so the diff never reads rows directly (ARCH §3 rule 1). The BOM, wire and TOC rows of
+//! candidate, so the diff never reads rows directly (ARCH §3 rule 1). The BOM and TOC rows of
 //! doc 03 §8.6 follow with the full `diff_query`.
 
 use std::collections::BTreeSet;
@@ -40,12 +40,14 @@ pub struct DerivedDiff {
     /// Wire numbers, one per wire of both states (matched by `ew_derive::wire_changes`, the one matcher of wires of two
     /// states) whose printed number changes: a frozen number keeps its own and is not listed.
     pub wires: Vec<DerivedChange<Id<Connection>>>,
+    /// Tube numbers, one per tube of both states (matched by `ew_derive::tube_changes`) whose printed number changes.
+    pub tubes: Vec<DerivedChange<Id<Connection>>>,
 }
 
 impl DerivedDiff {
     /// Whether no derived value changed.
     pub fn is_empty(&self) -> bool {
-        self.tags.is_empty() && self.xrefs.is_empty() && self.wires.is_empty()
+        self.tags.is_empty() && self.xrefs.is_empty() && self.wires.is_empty() && self.tubes.is_empty()
     }
 }
 
@@ -99,5 +101,25 @@ pub fn derived_diff(before: &Q, after: &Q) -> DerivedDiff {
             })
         })
         .collect();
-    DerivedDiff { tags, xrefs, wires }
+    let (tubes_before, tubes_after) = (
+        before.get::<ew_derive::TubeRows>(()),
+        after.get::<ew_derive::TubeRows>(()),
+    );
+    let tubes = ew_derive::tube_changes(&tubes_before, &tubes_after)
+        .into_iter()
+        .filter_map(|pair| {
+            let (b, a) = (pair.before?, pair.after?);
+            (b.tag != a.tag && !b.tag.is_empty() && !a.tag.is_empty()).then(|| DerivedChange {
+                key: a.id,
+                before: b.tag.clone(),
+                after: a.tag.clone(),
+            })
+        })
+        .collect();
+    DerivedDiff {
+        tags,
+        xrefs,
+        wires,
+        tubes,
+    }
 }

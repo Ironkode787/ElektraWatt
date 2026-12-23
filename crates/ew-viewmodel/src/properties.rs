@@ -51,7 +51,7 @@ pub enum Decision {
 
 /// The edit policy (FR-UI-044, §6.6): `targets` the command's targets, `identifier` whether the row is an outgoing
 /// identifier, `tags` how many tags the preview's derived diff changes, `cost` the command's cost, `alone` whether
-/// the preview changes the edited records only, no derived text (no tag, cross-reference text or wire number) and its
+/// the preview changes the edited records only, no derived text (no tag, cross-reference text, wire or tube number) and its
 /// command says nothing besides (no notice), `ok` whether the preview succeeded. Above [`ew_api::BULK_ABOVE`] targets an edit always goes through the card
 /// (FR-UI-044 rule 1); a `Bulk` command's edit whose whole effect is the field itself commits as any other.
 pub fn policy(targets: usize, identifier: bool, tags: usize, cost: Cost, alone: bool, ok: bool) -> Decision {
@@ -1363,13 +1363,21 @@ pub fn fix_line(card: &Card) -> String {
     change_counts(card, Some(card.changes))
 }
 
-/// A card's changes (when given), tags and cross-reference texts, counted and joined by commas; a count of none is
+/// A card's changes (when given), tags, wire and tube numbers and cross-reference texts, counted and joined by commas; a count of none is
 /// left out (a card read "0 tags, 0 cross-reference texts"), the changes always said.
 fn change_counts(card: &Card, changes: Option<usize>) -> String {
     let counts = [
         (
             crate::count_key!("preview-tags-count"),
             card.preview.derived.tags.len(),
+        ),
+        (
+            crate::count_key!("preview-wires-count"),
+            card.preview.derived.wires.len(),
+        ),
+        (
+            crate::count_key!("preview-tubes-count"),
+            card.preview.derived.tubes.len(),
         ),
         (
             crate::count_key!("preview-xrefs-count"),

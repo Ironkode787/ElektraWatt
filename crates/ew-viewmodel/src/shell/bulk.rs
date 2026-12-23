@@ -25,7 +25,7 @@ use ew_api::commands::{
     RenumberPages, RenumberWires, SetPositions, UpdateLibraryCopies, WireScope,
 };
 use ew_api::output::{Id, Uuid};
-use ew_api::{DynCommand, PurgeError, Submit};
+use ew_api::{DerivedChange, DynCommand, PurgeError, Submit};
 use serde_json::{Map, Value, json};
 
 use super::forms::{FormDialog, FormField};
@@ -147,12 +147,37 @@ impl Whole {
             &[
                 (crate::preview::item_words(&card.preview.name), records),
                 (count_key!("preview-tags-count"), self.preview.tags().len()),
+                (count_key!("preview-wires-count"), self.preview.wires().len()),
+                (count_key!("preview-tubes-count"), self.preview.tubes().len()),
                 (count_key!("preview-xrefs-count"), self.preview.xrefs().len()),
                 (count_key!("preview-pages-count"), self.preview.pages().len()),
             ],
             " \u{b7} ",
         ))
     }
+}
+
+/// The numbers `changes` (of wires or of tubes) as the Preview tab lists them, each with its two ends as `ends` says
+/// them, in the order of the new numbers (doc 08 §5.4).
+fn number_changes<T>(
+    changes: &[DerivedChange<Id<T>>],
+    ends: impl Fn(&[Uuid]) -> Vec<Option<[String; 2]>>,
+) -> Vec<WireChange> {
+    if changes.is_empty() {
+        return Vec::new();
+    }
+    let keys: Vec<Uuid> = changes.iter().map(|w| w.key.as_uuid()).collect();
+    let mut out: Vec<WireChange> = changes
+        .iter()
+        .zip(ends(&keys))
+        .map(|(w, ends)| WireChange {
+            before: w.before.clone(),
+            after: w.after.clone(),
+            ends,
+        })
+        .collect();
+    out.sort_by(|a, b| crate::shell::natural::natural_cmp(&a.after, &b.after).then_with(|| a.cmp(b)));
+    out
 }
 
 impl Frame {
@@ -330,25 +355,9 @@ impl Frame {
         });
         self.preview.xrefs = xrefs.into_iter().map(|(_, x)| x).collect();
         // Each with the wire's two ends, so that a person knows which wire a number is on (doc 08 §5.4).
-        let changes = &card.preview.derived.wires;
-        let keys: Vec<Uuid> = changes.iter().map(|w| w.key.as_uuid()).collect();
-        let ends = if keys.is_empty() {
-            Vec::new()
-        } else {
-            project.session.preview_wire_ends(preview, &keys)
-        };
-        let mut wires: Vec<WireChange> = changes
-            .iter()
-            .zip(ends)
-            .map(|(w, ends)| WireChange {
-                before: w.before.clone(),
-                after: w.after.clone(),
-                ends,
-            })
-            .collect();
-        // In the order of the new numbers (doc 08 §5.4).
-        wires.sort_by(|a, b| crate::shell::natural::natural_cmp(&a.after, &b.after).then_with(|| a.cmp(b)));
-        self.preview.wires = wires;
+        let ends = |keys: &[Uuid]| project.session.preview_wire_ends(preview, keys);
+        self.preview.wires = number_changes(&card.preview.derived.wires, ends);
+        self.preview.tubes = number_changes(&card.preview.derived.tubes, ends);
     }
 
     /// `preview.show {on?}`: shows or closes the Preview tab; closing it with a card pending cancels the card.

@@ -467,6 +467,14 @@ preview-tags-count = { $p0 ->
         [one] 1 kenmerk
        *[other] { $p0 } kenmerken
     }
+preview-wires-count = { $p0 ->
+        [one] 1 draadnummer
+       *[other] { $p0 } draadnummers
+    }
+preview-tubes-count = { $p0 ->
+        [one] 1 slangnummer
+       *[other] { $p0 } slangnummers
+    }
 preview-xrefs-count = { $p0 ->
         [one] 1 kruisverwijzingstekst
        *[other] { $p0 } kruisverwijzingsteksten
@@ -485,6 +493,7 @@ preview-notices = Details
 preview-tags = Kenmerken
 preview-xrefs = Kruisverwijzingen
 preview-wires = Draadnummers
+preview-tubes = Slangnummers
 preview-wire-ends = van { $p0 } naar { $p1 }
 preview-pages = Pagina's
 preview-open-chip = Voorbeeld open: { $p0 }

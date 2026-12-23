@@ -86,7 +86,7 @@ Wire tool, a wire made on placing or on a move, a paste, a macro, an import, a s
 | It is cut in two by a device placed on it | The part that keeps the wire's From end keeps the number ([06](06-schematic-editor.md) §5.3); the other part is a new wire |
 | Two wires become one: the device between them is deleted, a junction dissolves | A number of one's own if one of the two has one, else the lower of the two numbers; the other number is free |
 | It comes to another page: Move to page, cut and paste, a copied page, a change of the page of its From end | Its counter where that is free on the page it comes to, else the next free number there. A wire that stayed where it was never changes for one that arrives |
-| Its page gets another number | The counter stays and the printed number follows the page (`102.9` becomes `103.9`), as a device's tag does; the renumber's preview lists the wire numbers that change with the page |
+| Its page gets another number | The counter stays and the printed number follows the page (`102.9` becomes `103.9`), as a device's tag does; the renumber's preview counts and lists the wire and tube numbers that change with the page |
 | It is deleted | Its number is free |
 
 "In use" counts what prints: a number of one's own in the page's form (`102.20` on page 102) holds its counter, so the

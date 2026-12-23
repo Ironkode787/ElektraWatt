@@ -246,11 +246,11 @@ pub use plc::{
     PlcAddressTexts, PlcRow, PlcRows, Slot, SolenoidPositions, SolenoidSlot, Start, address_example,
     address_profile, address_profile_named, auto_address, builtin_profiles, canonical, channel_area,
     channel_data_type, channel_kind_word, channel_pin, coil_cp, coil_host, default_profile, driven_device,
-    iec_ident, iolink_device, is_iec_ident, module_io, module_part, module_slot, module_start_text,
-    not_a_module, outputs_text, parse_plc_address, parse_plc_start, pin_pattern_error, pinned_profile,
-    port_windows, position_outputs, process_tag_parts, process_tag_scheme, profile_of, profiles_at_hand,
-    solenoid_channel, solenoid_coil, start_address_example, start_example, station_of, station_tree,
-    stations, stored, symbol_template_error, unreadable_profile, valve_solenoids,
+    iec_ident, iolink_device, is_iec_ident, module_io, module_part, module_slot,
+    module_start_text, not_a_module, outputs_text, parse_plc_address, parse_plc_start, pin_pattern_error,
+    pinned_profile, port_windows, position_outputs, process_tag_parts, process_tag_scheme, profile_of,
+    profiles_at_hand, solenoid_channel, solenoid_coil, start_address_example, start_example, station_of,
+    station_tree, stations, stored, symbol_template_error, unreadable_profile, valve_solenoids,
 };
 pub use potentials::{
     Attr, AttrSource, BondLink, Component, NameSource, Partition, Potential, PotentialId, PotentialPartition,
@@ -265,7 +265,7 @@ pub use query::{Changes, Policy, Query};
 // The rework list between a release and now (doc 13 §3.5).
 pub use rework::{
     FollowedFrom, MovedEnd, ReworkAction, ReworkChange, ReworkItem, ReworkReason, ReworkStep, ReworkSubject,
-    WirePair, WorkshopSetting, end_label, rework, tube_end_part, wire_changes,
+    WirePair, WorkshopSetting, end_label, rework, tube_changes, tube_end_part, wire_changes,
 };
 pub use settings::{
     DrawingSettingsQ, Member, SettingsIssue, SettingsMember, TextStyles,
@@ -352,5 +352,8 @@ pub use pages::{DrawnPageOrder, ReportPagesProvider};
 // The constituent behind each level-7 wire value.
 
 // Cross-references (relations, formats, texts) and the format token engine.
-pub use xref::{TargetRole, XrefKind, XrefRelationOf, XrefSettingsOf, XrefTarget, XrefText, XrefTextOf};
+pub use xref::{
+    TargetRole, XrefKind, XrefRelationOf, XrefSettingsOf, XrefTarget, XrefText, XrefTextOf,
+    
+};
 pub use xref_format::{ItemOptions, ItemValues, Rendered, XrefToken, parse_format, render_item, render_list};

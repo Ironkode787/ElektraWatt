@@ -502,6 +502,14 @@ preview-tags-count = { $p0 ->
         [one] 1 tag
        *[other] { $p0 } tags
     }
+preview-wires-count = { $p0 ->
+        [one] 1 wire number
+       *[other] { $p0 } wire numbers
+    }
+preview-tubes-count = { $p0 ->
+        [one] 1 tube number
+       *[other] { $p0 } tube numbers
+    }
 preview-xrefs-count = { $p0 ->
         [one] 1 cross-reference text
        *[other] { $p0 } cross-reference texts
@@ -520,6 +528,7 @@ preview-notices = Details
 preview-tags = Tags
 preview-xrefs = Cross-references
 preview-wires = Wire numbers
+preview-tubes = Tube numbers
 preview-wire-ends = from { $p0 } to { $p1 }
 preview-pages = Pages
 preview-open-chip = Preview open: { $p0 }

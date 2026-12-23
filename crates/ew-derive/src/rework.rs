@@ -57,6 +57,20 @@ pub fn wire_changes<'a, W: AsRef<PhysicalWire>>(before: &'a [W], after: &'a [W])
     matched(before, after, |w| w.as_ref().id, ends_key)
 }
 
+/// The tubes of the two states, each pair once, matched as the wires are ([`wire_changes`]): by ID, else by the two ends.
+pub fn tube_changes<'a>(before: &'a [TubeRow], after: &'a [TubeRow]) -> Vec<WirePair<'a, TubeRow>> {
+    matched(
+        before,
+        after,
+        |t| t.id,
+        |t| {
+            let mut ends = [t.from.at, t.to.at];
+            ends.sort();
+            ends
+        },
+    )
+}
+
 /// The things of two states matched as [`wire_changes`] says, a thing by its ID (`id`), else by its two ends (`ends`).
 fn matched<'a, T, K: Ord>(
     before: &'a [T],
@@ -1060,17 +1074,12 @@ fn tube_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
         places: Vec::new(),
         remarked: Vec::new(),
     };
-    let ends = |t: &TubeRow| {
-        let mut ends = [t.from.at, t.to.at];
-        ends.sort();
-        ends
-    };
     let typed = |t: &TubeRow| match t.length {
         TubeLength::Typed(n) => Some(n),
         _ => None,
     };
     let mut out = Vec::new();
-    for pair in matched(&before, &after, |t| t.id, ends) {
+    for pair in tube_changes(&before, &after) {
         let (b, a) = match (pair.before, pair.after) {
             (Some(b), Some(a)) => (b, a),
             (Some(b), None) => {

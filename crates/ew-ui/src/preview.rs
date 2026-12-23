@@ -248,8 +248,8 @@ fn list_notice(ui: &mut Ui, t: &Tokens, id: egui::Id, n: &PreviewNotice) {
         .accesskit_node_builder(response.id, |b| b.set_expanded(open));
 }
 
-/// The rows of the five lists: entities, tags, cross-reference texts, wire numbers, pages.
-fn rows(t: &Tokens, shell: &ShellModel) -> [Vec<Row>; 5] {
+/// The rows of the six lists: entities, tags, cross-reference texts, wire numbers, tube numbers, pages.
+fn rows(t: &Tokens, shell: &ShellModel) -> [Vec<Row>; 6] {
     let pane = shell.preview_pane();
     let arrow = |before: &str, after: &str| -> Row {
         vec![
@@ -290,19 +290,21 @@ fn rows(t: &Tokens, shell: &ShellModel) -> [Vec<Row>; 5] {
             r
         })
         .collect();
-    // A wire's number as it changes, then the wire's two ends.
-    let wires = pane
-        .wires()
-        .iter()
-        .map(|w| {
-            let mut r = arrow(&w.before, &w.after);
-            let ends = w.ends_words();
-            if !ends.is_empty() {
-                r.push((format!("  {ends}"), t.text_tertiary));
-            }
-            r
-        })
-        .collect();
+    // A wire's or tube's number as it changes, then its two ends.
+    let numbers = |changes: &[ew_viewmodel::preview::WireChange]| -> Vec<Row> {
+        changes
+            .iter()
+            .map(|w| {
+                let mut r = arrow(&w.before, &w.after);
+                let ends = w.ends_words();
+                if !ends.is_empty() {
+                    r.push((format!("  {ends}"), t.text_tertiary));
+                }
+                r
+            })
+            .collect()
+    };
+    let (wires, tubes) = (numbers(pane.wires()), numbers(pane.tubes()));
     // A page whose folio changes as "106 → 104".
     let pages = pane
         .pages()
@@ -312,7 +314,7 @@ fn rows(t: &Tokens, shell: &ShellModel) -> [Vec<Row>; 5] {
             None => vec![(p.clone(), t.text_primary)],
         })
         .collect();
-    [entities, tags, xrefs, wires, pages]
+    [entities, tags, xrefs, wires, tubes, pages]
 }
 
 /// A part card's field diff ("Description: old → new"), the devices that use the copy, the
@@ -1082,7 +1084,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
             inset(ui, &mut |ui| crate::drive_card::block(ui, d, events));
         }
         ui.add_space(t.space_2);
-        let [entities, tags, xrefs, wires, pages] = rows(&t, shell);
+        let [entities, tags, xrefs, wires, tubes, pages] = rows(&t, shell);
         // The command's notices (a re-address's old and new addresses), first and open where it gives any.
         let said = shell.preview_pane().notices();
         let shown = egui::ScrollArea::vertical()
@@ -1145,6 +1147,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                 if !wires_first {
                     closed += list(ui, strings::text(key!("preview-wires")), &wires, false);
                 }
+                closed += list(ui, strings::text(key!("preview-tubes")), &tubes, false);
                 closed += list(ui, strings::text(key!("preview-pages")), &pages, false);
                 closed
             });
