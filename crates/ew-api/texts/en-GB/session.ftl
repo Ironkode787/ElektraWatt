@@ -1192,7 +1192,7 @@ label-file-change = Change…
 # The name a label file of a change ends with (doc 13 §5.4), and why a label belongs to the change, as Labels… groups them.
 label-file-changed-since = changed since { $p0 }
 label-why-new = What goes in new
-label-why-replaced = Wires laid anew in place of the old ones
+label-why-replaced = What is replaced: laid or mounted anew in place of the old
 label-why-text = Their text changed
 
 ## The package for the workshop (doc 13-package §8). A `$count` is `one` or `many`, `$n` its number; `$count2` and `$m`
@@ -1285,7 +1285,7 @@ package-no-holes = No surface of this project has holes yet
 package-no-rows = Nothing to list yet
 package-no-labels = The project has no labels yet
 package-no-rework = The archive of the release behind the project is not found beside it, so the rework list is not made: Output ▸ Workshop ▸ Rework list… says why
-package-rework-nothing = Nothing to change since { $p0 }
+package-rework-nothing = The rework list since { $p0 } has no work
 package-rework-failed = the archive of the release behind the project cannot be read, so the rework list is not made: Output ▸ Workshop ▸ Rework list… says why
 package-holds-rework = the work since { $since }: { $count ->
         [one] 1 row

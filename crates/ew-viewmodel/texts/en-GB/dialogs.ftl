@@ -175,8 +175,7 @@ rework-against = the project as it is now against the archive of { $p0 }
 rework-release = { $p0 }, released { $p1 }
 rework-export = Export…
 rework-work = The work, in the order a fitter does it: { $p0 }.
-rework-nothing = Nothing to change: the project is as it is in the archive.
-rework-not-listed = Not listed: wires that only moved on a page or took another route, and a new wire number.
+rework-nothing = The list has no work: what it compares is as it is in the archive.
 rework-because-line = Because: { $p0 }
 rework-count-remove-device = { $p0 ->
         [one] 1 device to remove
@@ -233,6 +232,34 @@ rework-count-check-length = { $p0 ->
 rework-count-add = { $p0 ->
         [one] 1 wire to add
        *[other] { $p0 } wires to add
+    }
+rework-count-replace-device = { $p0 ->
+        [one] 1 device to replace
+       *[other] { $p0 } devices to replace
+    }
+rework-count-replace-terminal = { $p0 ->
+        [one] 1 terminal to replace
+       *[other] { $p0 } terminals to replace
+    }
+rework-count-replace-cable = { $p0 ->
+        [one] 1 cable to replace
+       *[other] { $p0 } cables to replace
+    }
+rework-count-change-parts = { $p0 ->
+        [one] 1 device whose parts change
+       *[other] { $p0 } devices whose parts change
+    }
+rework-count-pull-tube = { $p0 ->
+        [one] 1 tube to pull
+       *[other] { $p0 } tubes to pull
+    }
+rework-count-replace-tube = { $p0 ->
+        [one] 1 tube to replace
+       *[other] { $p0 } tubes to replace
+    }
+rework-count-add-tube = { $p0 ->
+        [one] 1 tube to add
+       *[other] { $p0 } tubes to add
     }
 rework-labels = Labels for these changes…
 

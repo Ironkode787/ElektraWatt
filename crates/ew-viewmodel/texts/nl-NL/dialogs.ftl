@@ -169,8 +169,7 @@ rework-against = het project zoals het nu is tegen het archief van { $p0 }
 rework-release = { $p0 }, vrijgegeven { $p1 }
 rework-export = Exporteren…
 rework-work = Het werk, in de volgorde waarin een monteur het doet: { $p0 }.
-rework-nothing = Niets te veranderen: het project is zoals het in het archief staat.
-rework-not-listed = Niet vermeld: draden die alleen op een pagina verschoven of een andere route kregen, en een nieuw draadnummer.
+rework-nothing = De lijst heeft geen werk: wat zij vergelijkt, is zoals het in het archief staat.
 rework-because-line = Reden: { $p0 }
 rework-count-remove-device = { $p0 ->
         [one] 1 apparaat verwijderen
@@ -227,6 +226,34 @@ rework-count-check-length = { $p0 ->
 rework-count-add = { $p0 ->
         [one] 1 draad toevoegen
        *[other] { $p0 } draden toevoegen
+    }
+rework-count-replace-device = { $p0 ->
+        [one] 1 apparaat vervangen
+       *[other] { $p0 } apparaten vervangen
+    }
+rework-count-replace-terminal = { $p0 ->
+        [one] 1 klem vervangen
+       *[other] { $p0 } klemmen vervangen
+    }
+rework-count-replace-cable = { $p0 ->
+        [one] 1 kabel vervangen
+       *[other] { $p0 } kabels vervangen
+    }
+rework-count-change-parts = { $p0 ->
+        [one] 1 apparaat met andere onderdelen
+       *[other] { $p0 } apparaten met andere onderdelen
+    }
+rework-count-pull-tube = { $p0 ->
+        [one] 1 slang verwijderen
+       *[other] { $p0 } slangen verwijderen
+    }
+rework-count-replace-tube = { $p0 ->
+        [one] 1 slang vervangen
+       *[other] { $p0 } slangen vervangen
+    }
+rework-count-add-tube = { $p0 ->
+        [one] 1 slang toevoegen
+       *[other] { $p0 } slangen toevoegen
     }
 rework-labels = Labels voor deze wijzigingen…
 

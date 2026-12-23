@@ -52,6 +52,8 @@ pub struct ReworkList {
     pub header: Vec<String>,
     /// The rows.
     pub rows: Vec<ReworkRow>,
+    /// What the list does not compare, and what it leaves out because it is no work: read on a list without rows too.
+    pub not_listed: String,
 }
 
 /// One row of the Rework list… dialog.
@@ -94,6 +96,8 @@ fn dialog_rows(session: &ew_api::Session, rework: &ew_api::Rework) -> (Vec<Strin
     let rows = rows
         .iter()
         .enumerate()
+        // What the list does not compare stands under the rows, with or without them ([`ReworkList::not_listed`]).
+        .filter(|(i, _)| !rework.is_not_listed(*i))
         .map(|(i, r)| {
             if rework.is_heading(i) {
                 ReworkRow {
@@ -134,8 +138,14 @@ fn counted(action: ReworkAction, n: usize) -> String {
         A::RemoveDevice => crate::count_key!("rework-count-remove-device"),
         A::RemoveTerminal => crate::count_key!("rework-count-remove-terminal"),
         A::RemoveCable => crate::count_key!("rework-count-remove-cable"),
+        A::ReplaceDevice => crate::count_key!("rework-count-replace-device"),
+        A::ReplaceTerminal => crate::count_key!("rework-count-replace-terminal"),
+        A::ReplaceCable => crate::count_key!("rework-count-replace-cable"),
+        A::ChangeParts => crate::count_key!("rework-count-change-parts"),
         A::Pull => crate::count_key!("rework-count-pull"),
+        A::PullTube => crate::count_key!("rework-count-pull-tube"),
         A::Replace => crate::count_key!("rework-count-replace"),
+        A::ReplaceTube => crate::count_key!("rework-count-replace-tube"),
         A::MoveEnd => crate::count_key!("rework-count-move-end"),
         A::RemakeEnd => crate::count_key!("rework-count-remake-end"),
         A::CheckLength => crate::count_key!("rework-count-check-length"),
@@ -145,6 +155,7 @@ fn counted(action: ReworkAction, n: usize) -> String {
         A::AddTerminal => crate::count_key!("rework-count-add-terminal"),
         A::AddCable => crate::count_key!("rework-count-add-cable"),
         A::Add => crate::count_key!("rework-count-add"),
+        A::AddTube => crate::count_key!("rework-count-add-tube"),
     };
     strings::format_count(key, n)
 }
@@ -289,7 +300,12 @@ impl Area<State> {
                                 rework.counts.iter().map(|(a, n)| counted(*a, *n)).collect();
                             strings::format(key!("rework-work"), &[&parts.join(", ")])
                         };
-                        Ok(ReworkList { work, header, rows })
+                        Ok(ReworkList {
+                            work,
+                            header,
+                            rows,
+                            not_listed: strings::render(&ew_api::Rework::not_listed()),
+                        })
                     }
                     Err(e) => Err(reason(&e)),
                 },

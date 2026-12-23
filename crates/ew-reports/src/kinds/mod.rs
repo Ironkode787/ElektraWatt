@@ -63,7 +63,7 @@ pub use plc_overview::PlcOverview;
 pub use potential_overview::PotentialOverview;
 pub use profile_tables::{GROUPS as PROFILE_TABLE_GROUPS, ProfileTables};
 pub use revision_overview::{RevisionOverview, revision_rows};
-pub use rework::rework_rows;
+pub use rework::{NOT_LISTED, rework_rows};
 pub use structure_overview::StructureOverview;
 pub use terminal_diagram::TerminalDiagram;
 pub use terminal_overview::TerminalOverview;

@@ -1,8 +1,9 @@
 row,Action,No.,From,CP at From,To,CP at To,Colour,mm²,Length mm,From end,From part,From strip length mm,From marker,To end,To part,To strip length mm,To marker,Change,Because
-heading,"The rows stand in the order a fitter works, step by step: 1. Drill and mount; 2. Pull and take out; 3. Move and re-make ends; 4. Add and replace; 5. Mark.",,,,,,,,,,,,,,,,,,
+heading,"The rows stand in the order a fitter works, step by step: 1. Drill and mount; 2. Pull, take out and exchange; 3. Move and re-make ends; 4. Add and replace; 5. Mark.",,,,,,,,,,,,,,,,,,
+heading,"Not on this list, so see the drawings: what moved in the cabinet or on a strip; enclosures, mounting plates, rails, ducts and holes; a setting or an address of a device; a new or removed device without a part. No work: a wire that only moved on a page or took another route, and a new wire number that no marker prints.",,,,,,,,,,,,,,,,,,
 heading,1. Drill and mount (1),,,,,,,,,,,,,,,,,,
 data,Mount device,-102S3,,,,,,,,,,,,,,,,place missing,
-heading,2. Pull and take out (3),,,,,,,,,,,,,,,,,,
+heading,"2. Pull, take out and exchange (3)",,,,,,,,,,,,,,,,,,
 data,Remove device,-104E2,,,,,,,,,,,,,,,,"Door, page 904 · X 360, Y 560 mm from its bottom-left corner, in hole H8",
 data,Pull,104.6,-104A1-A2,3,-104E2 (door),X1,BK,0.75,1330,"ferrule 0.75, grey collar",EW-GEN-FER-0.75,8,-104E2:X1,"ferrule 0.75, grey collar",EW-GEN-FER-0.75,8,-104A1-A2:3,,
 data,Pull,104.10,-X1041:5,a,-104E2 (door),X2,WH,0.75,1465,"twin 0.75, grey collar · 104.13",EW-GEN-FER-2X0.75,8,-104E2:X2,"twin 0.75, grey collar · 104.7",EW-GEN-FER-2X0.75,8,-X1041:5,,

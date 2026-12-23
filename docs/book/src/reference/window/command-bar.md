@@ -420,8 +420,9 @@ report --block` writes. Greyed while no list page is shown.
 ### Rework list…
 
 In the Workshop group. Compares the project as it is with a release and lists what the fitter changes in the built
-cabinet, in the order he does it: the wires to pull, to replace, the ends to move, the lengths to check and the wires
-to add. It compares with the newest release whose archive is in the folder beside the project, or with another
+cabinet, in the order he does it: the devices to mount, to take out and to exchange for another part, the wires and
+tubes to pull, to replace and to add, the ends to move, the lengths to check, the markers and labels to renew. A line
+says what it does not compare. It compares with the newest release whose archive is in the folder beside the project, or with another
 release or an archive file you choose; Export… writes the list as XLSX or CSV. A wire that only moved on a page, or
 only got another number, is not listed. Labels for these changes… opens Labels… on the labels the list names.
 

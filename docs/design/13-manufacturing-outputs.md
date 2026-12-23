@@ -414,11 +414,13 @@ number, a row without a number after the numbered of its page. A block may group
 **Between which states.** The project as it is now and a release: by default the last released revision, whose archive
 the program finds where the project keeps its archives ([05](05-project-format-and-persistence.md) §14.2), or an
 archive file the person chooses: a release's archive, or the project's own archive (`.ewz`), exported before a change
-that needs no release. The archive opens read-only; `wire_record_set()` and `label_rows()` run on both states.
+that needs no release. The archive opens read-only; `wire_record_set()`, `tube_rows()`, `label_rows()` and the part
+lines of every device run on both states.
 
 **Which wire is which.** A wire of now is the wire of the release with the same ID; a wire whose carrier changed (a
 junction edit) is matched by its two end CPs, so it is not pulled and added again. The same matching gives the wire
-numbers before and after a change that a preview lists ([16](16-ux-ui.md) §7.6): one function of `ew-derive`.
+numbers before and after a change that a preview lists ([16](16-ux-ui.md) §7.6): one function of `ew-derive`. A tube
+is matched the same way, and a device by its ID.
 
 **The same wire for the fitter.** A wire of the release that is gone and a new wire are one wire to the fitter when
 both are numbered and they have the same cross-section, colour and wire part and exactly one end on the same CP: a
@@ -435,29 +437,34 @@ plain matching. Everything that compares the two states by wire reads these pair
 same wire in both states, so the untouched partner of a wire drawn anew at a twin clamp has no row.
 
 **The order of work.** The rows stand in the order a fitter works, each step under a heading with its rows' count, and
-the list's first line says so: 1. Drill and mount (Mount device, Add terminal, Add cable); 2. Pull and take out (Remove
-device, Remove terminal, Remove cable, Pull); 3. Move and re-make ends (Move end, Re-make end, Check length); 4. Add and
-replace (Replace, Add); 5. Mark (Re-mark, Re-label). Within a step the rows follow the table below, then the numbering
+the list's first line says so: 1. Drill and mount (Mount device, Add terminal, Add cable); 2. Pull, take out and
+exchange (Remove and Replace device, terminal and cable, Change parts, Pull, Pull tube); 3. Move and re-make ends (Move
+end, Re-make end, Check length); 4. Add and replace (Replace, Replace tube, Add, Add tube); 5. Mark (Re-mark, Re-label). Within a step the rows follow the table below, then the numbering
 order of the state each row prints. The steps are `ReworkStep`, declared once with the actions they hold.
 
 **What a row says.** One row per thing the fitter does:
 
 | Action | When | The Change cell |
 |---|---|---|
-| Remove device, Remove terminal, Remove cable | a device label, terminal marker or cable marker of the release is gone | a device: where it stood in the release (below); else — |
-| Pull | a wire of the release is gone | — |
+| Remove device, Remove terminal, Remove cable | a device label, terminal marker or cable marker of the release is gone, or the device is now not fitted | a device: where it stood in the release (below); else — |
+| Replace device, Replace terminal, Replace cable | a kept device has another part of its own (another number, or another manufacturer's part of the same number) | `part EW-GEN-MCB-1 → OWN-MCB-C16`, every other part that comes or goes, and its label's new text |
+| Change parts | a kept device has other parts beside its own (a second part, an accessory, a bridge of a strip), or got or lost its own | `fit 2 × BLOCK-1; take off the bridge 1, 2, EW-GEN-BRG-2` |
+| Pull, Pull tube | a wire or a tube of the release is gone | a wire: —; a tube: what it is, `PU 6×4 BU, EW-GEN-TUB-6` |
 | Replace | a kept wire changed its cross-section, colour or wire part, or is too short for its moved end | `size 1.5 → 2.5 mm²` and every other change; a moved end of a replaced wire as `end -104A1-A1:2 → -104A1-A1:4: a new wire is cut, both its ends made and marked anew`, as the labels of the change print both its markers |
-| Move end | an end of a kept wire lands on another CP | `end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/a stays; it keeps its ferrule 0.75, grey collar and its marker`, then how the moved end is made anew and the markers that follow (a Re-make end and a Re-mark change at its new CP) |
-| Re-make end | an end's treatment or part changed | `at -104E1:X2: twin 0.75 · 104.7 → ferrule 0.75` |
-| Check length | the length changed | `length 600 → 650 mm` |
-| Re-mark | a marker's text changed | `marker at -101Q1:1: -X1011:L1 → -X1012:L1` |
-| Re-label | a device, terminal, strip or cable label's text changed | the old and the new text |
+| Replace tube | a kept tube changed its size, material, colour or part | `tube PU 6×4 BU, EW-GEN-TUB-6 → PU 8×6 BU, EW-GEN-TUB-8` and every other change |
+| Move end | an end of a kept wire or tube lands on another CP | `end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/a stays; it keeps its ferrule 0.75, grey collar and its marker`, then how the moved end is made anew and the markers that follow (a Re-make end and a Re-mark change at its new CP) |
+| Re-make end | an end's treatment or part changed; a tube's end: its fitting or tee | `at -104E1:X2: twin 0.75 · 104.7 → ferrule 0.75`; `fitting at -201M1:1: — → EW-GEN-FIT-6` |
+| Check length | the length changed; of a tube or a cable only a length a person typed (nobody cuts to an estimate) | `length 600 → 650 mm` |
+| Re-mark | the text of a marker at an end of a wire or tube changed | `marker at -101Q1:1: -X1011:L1 → -X1012:L1` |
+| Re-label | a device, terminal, strip or cable label's text changed, or a plate in the door has another text, is new or is gone at a kept device | the old and the new text |
 | Mount device, Add terminal, Add cable | a device label, terminal marker or cable marker is new | a device: where it goes (below), "place missing" where the layout gives a device it holds none; else — |
-| Add | a wire is new | — |
+| Add, Add tube | a wire or a tube is new | a wire: —; a tube: what it is |
 
 A row with several changes takes the first action of the table that applies and lists every change. The columns are
 Action, the wire list's printed columns but Pages (§3.1: No., From, CP at From, To, CP at To, Colour, mm², Length, From end,
-To end, From marker, To marker), Change and Because; a pulled wire prints as the release had it, every other row as it is now.
+To end, From marker, To marker), Change and Because; a pulled wire or tube prints as the release had it, every other row as
+it is now. A tube prints its number, its ports, colour, length, fittings and markers in the same columns; its size stands
+under Change, since the mm² column holds a cross-section.
 
 **Where a device goes or stood** is said in the words of the assembly list ([the workshop
 lists](13-workshop-lists.md) §6.1), from `device_places` in the state the row prints: "Rail 2 · Mounting plate, page
@@ -476,6 +483,7 @@ partner that is a cable's core, which has no number to name it by) gets none rat
 | Replace | a wire part not named on the wire | "its wire part is set on a connection it shares with 104.4", "its potential 24V sets its wire part", "the project's wiring rules give its wire part", "the workshop's Stock gives its wire part by its size and colour"; where the stock has none of the wire's size and colour, "no wire part of the workshop stock matches 4 mm² DBU, so the lists name no part for it", the fact the package's line of the wire list names (13-package §8.5); a wire with neither a size nor a colour, "it has neither a size nor a colour, by which the workshop stock gives a wire part, so the lists name no part for it" |
 | Replace | a moved end the wire no longer reaches | "it is 15 mm too short to reach -104A1-A1:3: a new wire is cut" |
 | Move end | a moved end whose new length is not known | "the new way's length is not known: check that the wire reaches" |
+| Move end | a moved end of a tube, unless both its lengths are typed and the new one is no longer | "check that the tube reaches" |
 | Re-make end (the end on the same clamp, not set by hand; the wire's own size and wire part kept, which re-make it in the row itself; its colour does not) | its twin partner of the release pulled, moved off the clamp or of another size | "its twin ferrule's partner 104.9 at -104A1:M is pulled", "… changed size", "… no longer lands on -104A1:M" |
 | | its twin partner of the release still on the clamp, one of the two now made on site and the other in the shop (§4.3 rule 3) | "its twin ferrule's partner 104.8 at -104A1:L+ is made on site, this wire in the shop", "this wire is made on site, its twin ferrule's partner … in the shop" |
 | | a new partner that did not land on the clamp in the release | "104.7 now lands on -104A1:M as well" |
@@ -488,7 +496,14 @@ partner that is a cable's core, which has no number to name it by) gets none rat
 **What it does not report**: a wire that only moved on a page or took another route, a new number while no marker
 changes (with destination marking a renumber needs no work; a twin ferrule is compared by its partner wire, not by the
 partner's number), a change of source that keeps the value (a size that
-moves from the wire to the profile), a potential renamed while no marker names it. Tubes are the fluid lists'.
+moves from the wire to the profile), a potential renamed while no marker names it. These are no work.
+
+**What it does not compare** is work it cannot name, so the list says where else to look: a device moved in the cabinet
+or a terminal on its strip; an enclosure, a mounting plate, a rail, a duct or a hole; a setting or an address of a
+device; a new or removed device without a part (it has no label). A fitter trusts the list, so both kinds stand on it in
+one line (`rework_not_listed`): under the dialog's rows, as the second heading row of the exports, and also where the list
+has no row, which therefore says that it has no work and not that nothing changed. Whoever adds a kind of change to the
+project adds it to the comparison or to this line.
 
 **Where it goes.** The Rework list… dialog counts the work in one line in the order of work ("The work, in the order a
 fitter does it: 1 device to mount, 1 wire to pull, …") and the order of work with every step numbered, as the exports

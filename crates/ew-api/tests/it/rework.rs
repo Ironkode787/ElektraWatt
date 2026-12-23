@@ -7,6 +7,7 @@
 //!   sample changed afterwards (-104E2 removed with its wires, 104.5 moved from the DI module's input 2 to 4, 101.7
 //!   made 2.5 mm², 103.2's length typed 900 mm, longer than its way, a pushbutton -102S3 added with two wires): the rows are
 //!   `tests/expected/rework.csv` (`EW_BLESS=1` writes it). 104.8, which takes 104.6's number, is no row.
+//! - `another_part_and_another_tube_number_are_on_the_list`: the parts and the tubes, with the labels they ask for.
 //! - `the_release_is_found_by_its_revision`: the released copy finds V1.0's archive beside it, and a file of that name
 //!   that is another archive is refused in words.
 
@@ -134,6 +135,87 @@ fn the_rework_list_compares_with_a_project_archive() {
     std::fs::write(&file, b"no archive").expect("written");
     assert_eq!(list(file), Err("rework-not-an-archive"));
     assert_eq!(list(base.join("missing.ewz")), Err("rework-not-opened"));
+}
+
+/// A breaker that keeps its tag and gets a part a person made himself is on the list, and so is a tube that a new page
+/// number marks anew; the labels of the change hold the breaker's and both markers of the tube. The list says what it
+/// does not compare, and says it too where it has no work.
+#[test]
+fn another_part_and_another_tube_number_are_on_the_list() {
+    let base = ew_testdir::Tmp::new("ew-rework-parts");
+    let file = base.join("before.ewz");
+    let sample = common::sample();
+    std::fs::write(&file, sample.export_ewz().expect("exported").bytes).expect("written");
+    let (breaker, (own, part)) = (device(&sample, "-102F1"), common::own_breaker(&sample, "16"));
+    let (project, mut records, mut lib) = common::sample_records();
+    lib.push(ew_schema::LibDocument::from_value(part).expect("a part document"));
+    for r in &mut records {
+        match r {
+            Record::Device(d) if d.id == breaker => d.parts[0].part.copy = own.parse().expect("an ID"),
+            Record::Page(p) if p.folio.number == 201 => p.folio.number = 210,
+            _ => {}
+        }
+    }
+    let now = common::session_of(project, records, lib);
+    let against = ReworkBase::File(file);
+    let list = now.rework_csv(&now.rework(&against).expect("the archive opens"));
+    let row = |start: &str| {
+        (list.lines().find(|l| l.starts_with(start))).unwrap_or_else(|| panic!("no {start}: {list}"))
+    };
+    let replaced = row("data,Replace device,-102F1,");
+    assert!(replaced.contains("part EW-GEN-MCB-1 → OWN-MCB-C16"), "{replaced}");
+    let tube = row("data,Re-mark,210.1,");
+    assert_eq!(tube.matches("201.1 → 210.1").count(), 2, "{tube}");
+    // What it does not compare stands on it.
+    assert!(row("heading,\"Not on this list").contains("a setting or an address of a device"));
+    let labels = now
+        .label_files(&ew_api::LabelScope::Changes(against), None, None)
+        .expect("the label files");
+    let of = |set: ew_derive::LabelSet| {
+        (labels.iter().filter(|f| f.set == set))
+            .flat_map(|f| f.names(None).into_iter().zip(f.why.clone()))
+            .collect::<Vec<_>>()
+    };
+    let breaker = of(ew_derive::LabelSet::DeviceLabels)
+        .into_iter()
+        .find(|(n, _)| n.contains("-102F1"))
+        .expect("the breaker's label");
+    assert_eq!(breaker.1, ew_api::LabelWhy::Replaced);
+    let tubes = of(ew_derive::LabelSet::TubeMarkers);
+    assert_eq!(
+        tubes.iter().filter(|(n, _)| n.ends_with(" 210.1")).count(),
+        2,
+        "{tubes:?}"
+    );
+}
+
+/// A bridge that is gone comes off its strip: the row names the strip and the terminals the bridge joined.
+#[test]
+fn a_bridge_that_is_gone_comes_off_its_strip() {
+    let base = ew_testdir::Tmp::new("ew-rework-bridge");
+    let file = base.join("before.ewz");
+    let sample = common::sample();
+    std::fs::write(&file, sample.export_ewz().expect("exported").bytes).expect("written");
+    let q = sample.query();
+    let (strip, bridge) = q
+        .devices()
+        .ids()
+        .find_map(|d| Some((d, q.get::<ew_derive::StripBridges>(d).first()?.clone())))
+        .expect("a strip with a bridge");
+    let (tag, terminals) = (
+        ew_derive::short_tag(&q, strip),
+        ew_derive::bridge_designations(&q, &bridge.terminals, &[]),
+    );
+    drop(q);
+    let (project, mut records, lib) = common::sample_records();
+    records.retain(|r| !matches!(r, Record::Connection(c) if bridge.connections.contains(&c.id)));
+    let now = common::session_of(project, records, lib);
+    let list = now.rework_csv(&now.rework(&ReworkBase::File(file)).expect("the archive opens"));
+    let row = (list.lines())
+        .find(|l| l.starts_with(&format!("data,Change parts,{tag},")))
+        .unwrap_or_else(|| panic!("{list}"));
+    let said = format!("take off the bridge {}, {}", terminals.0, terminals.1);
+    assert!(row.contains(&said), "{said}: {row}");
 }
 
 /// The device tagged `tag` of the sample.

@@ -85,7 +85,13 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
         }
     };
     ui.add(egui::Label::new(components::body(&t, &list.work)).wrap());
+    // What the list does not compare: a list without work says it too, so that nobody reads it as "nothing changed".
+    let not_listed = |ui: &mut Ui| {
+        ui.add_space(t.space_2);
+        ui.add(egui::Label::new(components::body(&t, &list.not_listed)).wrap());
+    };
     if list.rows.is_empty() {
+        not_listed(ui);
         return;
     }
     // The order of work, every step numbered, as the CSV and the Excel file open: a step without rows reads as a gap
@@ -139,14 +145,7 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
                     }
                 });
         });
-    ui.add_space(t.space_2);
-    ui.add(
-        egui::Label::new(components::small_secondary(
-            &t,
-            strings::text(key!("rework-not-listed")),
-        ))
-        .wrap(),
-    );
+    not_listed(ui);
     // The label files of these changes (doc 13 §5.4): Labels… on what the list compares with.
     let against = match &d.against {
         Against::Release(i) => d.releases.get(*i).map(|(r, _)| json!({ "since": r.label })),
@@ -181,8 +180,8 @@ mod tests {
     /// ("1, 4") reads as an empty step; each step that has rows heads them.
     #[test]
     fn the_dialog_shows_the_order_of_work() {
-        let order = "The rows stand in the order a fitter works, step by step: 1. Drill and mount; 2. Pull and take \
-                     out; 3. Move and re-make ends; 4. Add and replace; 5. Mark.";
+        let order = "The rows stand in the order a fitter works, step by step: 1. Drill and mount; 2. Pull, take \
+                     out and exchange; 3. Move and re-make ends; 4. Add and replace; 5. Mark.";
         let d = ReworkDialog {
             releases: Vec::new(),
             against: Against::Nothing,
@@ -196,6 +195,7 @@ mod tests {
                     row(&["4. Add and replace (1)"], true),
                     row(&["Add", "102.10", ""], false),
                 ],
+                not_listed: "Not on this list, so see the drawings: …".to_owned(),
             }),
         };
         let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
@@ -215,5 +215,6 @@ mod tests {
         h.run();
         let _ = h.get_by_label(order);
         let _ = h.get_by_label("4. Add and replace (1)");
+        let _ = h.get_by_label("Not on this list, so see the drawings: …");
     }
 }

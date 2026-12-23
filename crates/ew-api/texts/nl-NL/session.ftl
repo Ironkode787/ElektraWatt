@@ -1166,7 +1166,7 @@ label-file-change = Wijzigen…
 # The name a label file of a change ends with (doc 13 §5.4), and why a label belongs to the change, as Labels… groups them.
 label-file-changed-since = gewijzigd sinds { $p0 }
 label-why-new = Wat nieuw wordt ingebouwd
-label-why-replaced = Draden die opnieuw worden gelegd in plaats van de oude
+label-why-replaced = Wat vervangen wordt: opnieuw gelegd of gemonteerd in plaats van het oude
 label-why-text = Hun tekst is gewijzigd
 
 ## The package for the workshop (doc 13-package §8). A `$count` is `one` or `many`, `$n` its number; `$count2` and `$m`
@@ -1251,7 +1251,7 @@ package-no-holes = Nog geen vlak van dit project heeft gaten
 package-no-rows = Nog niets te vermelden
 package-no-labels = Het project heeft nog geen labels
 package-no-rework = Het archief van de vrijgave achter het project staat er niet naast, dus de wijzigingslijst wordt niet gemaakt: Uitvoer ▸ Werkplaats ▸ Wijzigingslijst… zegt waarom
-package-rework-nothing = Niets te wijzigen sinds { $p0 }
+package-rework-nothing = De wijzigingslijst sinds { $p0 } heeft geen werk
 package-rework-failed = het archief van de vrijgave achter het project is niet te lezen, dus de wijzigingslijst wordt niet gemaakt: Uitvoer ▸ Werkplaats ▸ Wijzigingslijst… zegt waarom
 package-holds-rework = het werk sinds { $since }: { $count ->
         [one] 1 regel

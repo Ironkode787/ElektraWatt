@@ -23,7 +23,7 @@ pub enum LabelScope {
     /// Every label of the project.
     All,
     /// The labels of the change since this base ([`LabelWhy`]): of what the rework list against it adds or mounts
-    /// (a new strip's marker with its terminals'), of the wires it replaces, and every label whose text is new. A wire
+    /// (a new strip's marker with its terminals'), of what it replaces, and every label whose text is new. A wire
     /// end only re-made or moved keeps its marker.
     Changes(ReworkBase),
 }
@@ -31,11 +31,13 @@ pub enum LabelScope {
 /// Why a label belongs to the change (doc 13 §5.4), in the order the Labels… dialog groups them.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum LabelWhy {
-    /// What it marks is new: a wire added, a device mounted, a terminal, strip or cable added.
+    /// What it marks is new: a wire or tube added, a device mounted, a terminal, strip or cable added.
     New,
-    /// What it marks is replaced: a wire laid anew in place of the old one.
+    /// What it marks is replaced: a wire or tube laid anew in place of the old one, a device, terminal or cable
+    /// exchanged for another part.
     Replaced,
-    /// Its text is new: the marker of a kept wire's end, a device's, terminal's, strip's or cable's label.
+    /// Its text is new: the marker of a kept wire's or tube's end, a device's, terminal's, strip's or cable's label, a
+    /// plate.
     Text,
 }
 
@@ -106,8 +108,8 @@ impl std::error::Error for LabelError {}
 
 /// Why the label `l` belongs to the change the rework list's `items` give ([`LabelWhy`]), `None` where it does not: a
 /// label of what the list adds, mounts or replaces, a marker whose end's text changed ([`ReworkItem::remarked`]), a
-/// label the list re-labels, and a strip's marker where the list adds every terminal of the strip (a new strip: the
-/// list has no row of its own for it).
+/// label the list re-labels, the plate of a device the list mounts, and a strip's marker where the list adds every
+/// terminal of the strip (a new strip: the list has no row of its own for it).
 fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<LabelWhy> {
     if l.set == LabelSet::StripMarkers
         && let Some(strip) = l.target.device()
@@ -130,6 +132,30 @@ fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<Lab
                 ReworkAction::Replace => Some(LabelWhy::Replaced),
                 _ => item.remarked.contains(end).then_some(LabelWhy::Text),
             }
+        }
+        (ReworkSubject::Tube(t), LabelTarget::TubeEnd(tube, end)) if t.id == *tube => match item.action {
+            ReworkAction::AddTube => Some(LabelWhy::New),
+            ReworkAction::ReplaceTube => Some(LabelWhy::Replaced),
+            _ => item.remarked.contains(end).then_some(LabelWhy::Text),
+        },
+        // Its plate stays in the door where only the device is replaced.
+        (ReworkSubject::Device(d), target) if target.device() == Some(*d) => match item.action {
+            ReworkAction::MountDevice | ReworkAction::AddTerminal | ReworkAction::AddCable => {
+                Some(LabelWhy::New)
+            }
+            ReworkAction::ReplaceDevice | ReworkAction::ReplaceTerminal | ReworkAction::ReplaceCable
+                if l.set != LabelSet::Plates =>
+            {
+                Some(LabelWhy::Replaced)
+            }
+            _ => None,
+        },
+        (ReworkSubject::Label(LabelSet::DeviceLabels, target), _)
+            if l.set == LabelSet::Plates
+                && *target == l.target
+                && item.action == ReworkAction::MountDevice =>
+        {
+            Some(LabelWhy::New)
         }
         (ReworkSubject::Label(set, target), _) if *set == l.set && *target == l.target => match item.action {
             ReworkAction::MountDevice | ReworkAction::AddTerminal | ReworkAction::AddCable => {

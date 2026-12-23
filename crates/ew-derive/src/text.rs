@@ -578,8 +578,14 @@ pub fn rework_action(action: ReworkAction) -> Text {
         ReworkAction::RemoveDevice => text!("rework-remove-device"),
         ReworkAction::RemoveTerminal => text!("rework-remove-terminal"),
         ReworkAction::RemoveCable => text!("rework-remove-cable"),
+        ReworkAction::ReplaceDevice => text!("rework-replace-device"),
+        ReworkAction::ReplaceTerminal => text!("rework-replace-terminal"),
+        ReworkAction::ReplaceCable => text!("rework-replace-cable"),
+        ReworkAction::ChangeParts => text!("rework-change-parts"),
         ReworkAction::Pull => text!("rework-pull"),
+        ReworkAction::PullTube => text!("rework-pull-tube"),
         ReworkAction::Replace => text!("rework-replace"),
+        ReworkAction::ReplaceTube => text!("rework-replace-tube"),
         ReworkAction::MoveEnd => text!("rework-move-end"),
         ReworkAction::RemakeEnd => text!("rework-remake-end"),
         ReworkAction::CheckLength => text!("rework-check-length"),
@@ -589,6 +595,7 @@ pub fn rework_action(action: ReworkAction) -> Text {
         ReworkAction::AddTerminal => text!("rework-add-terminal"),
         ReworkAction::AddCable => text!("rework-add-cable"),
         ReworkAction::Add => text!("rework-add"),
+        ReworkAction::AddTube => text!("rework-add-tube"),
     }
 }
 
@@ -618,7 +625,7 @@ pub fn rework_step(step: crate::rework::ReworkStep) -> Text {
     }
 }
 
-/// A step with its number in the order of work, from 1: "2. Pull and take out".
+/// A step with its number in the order of work, from 1: "2. Pull, take out and exchange".
 fn rework_step_numbered(step: crate::rework::ReworkStep) -> Text {
     let at = crate::rework::ReworkStep::ALL.iter().position(|s| *s == step);
     text!(
@@ -641,7 +648,13 @@ pub fn rework_order() -> Text {
     )
 }
 
-/// A step's heading with the number of rows under it: "2. Pull and take out (3)".
+/// What the rework list does not compare, so that a reader who trusts it knows where else to look, and what it leaves
+/// out because it is no work (doc 13 §3.5, "What it does not report"): the line under the list and the export's second.
+pub fn rework_not_listed() -> Text {
+    text!("rework-not-listed")
+}
+
+/// A step's heading with the number of rows under it: "2. Pull, take out and exchange (3)".
 pub fn rework_step_heading(step: crate::rework::ReworkStep, rows: usize) -> Text {
     text!(
         "rework-step-heading",
@@ -655,6 +668,13 @@ pub fn rework_step_heading(step: crate::rework::ReworkStep, rows: usize) -> Text
 pub fn rework_change(change: &ReworkChange) -> Text {
     const NONE: &str = "—";
     let or_none = |s: Option<String>| s.unwrap_or_else(|| NONE.to_owned());
+    let lines = |l: &[String]| {
+        if l.is_empty() {
+            NONE.to_owned()
+        } else {
+            l.join(" / ")
+        }
+    };
     match change {
         ReworkChange::Size(b, a) => text!(
             "rework-change-size",
@@ -697,24 +717,41 @@ pub fn rework_change(change: &ReworkChange) -> Text {
             text!("rework-change-remake", at.clone(), end_made(b), end_made(a))
         }
         ReworkChange::Remark(at, b, a) => {
-            let lines = |l: &[String]| {
-                if l.is_empty() {
-                    NONE.to_owned()
-                } else {
-                    l.join(" / ")
-                }
-            };
             text!("rework-change-remark", at.clone(), lines(b), lines(a))
         }
-        ReworkChange::Relabel(b, a) => {
-            let lines = |l: &[String]| {
-                if l.is_empty() {
-                    NONE.to_owned()
-                } else {
-                    l.join(" / ")
-                }
-            };
-            text!("rework-change-relabel", lines(b), lines(a))
+        ReworkChange::Relabel(b, a) => text!("rework-change-relabel", lines(b), lines(a)),
+        ReworkChange::Plate(b, a) => text!("rework-change-plate", lines(b), lines(a)),
+        ReworkChange::Part(b, a) => {
+            text!("rework-change-part", or_none(b.clone()), or_none(a.clone()))
+        }
+        ReworkChange::Fit(n, part) => text!("rework-change-fit", n.to_string(), part.clone()),
+        ReworkChange::TakeOff(n, part) => text!("rework-change-take-off", n.to_string(), part.clone()),
+        ReworkChange::FitBridge(joined, None) => text!("rework-change-fit-bridge", joined.clone()),
+        ReworkChange::FitBridge(joined, Some(part)) => {
+            text!("rework-change-fit-bridge-part", joined.clone(), part.clone())
+        }
+        ReworkChange::TakeOffBridge(joined, None) => {
+            text!("rework-change-take-off-bridge", joined.clone())
+        }
+        ReworkChange::TakeOffBridge(joined, Some(part)) => {
+            text!("rework-change-take-off-bridge-part", joined.clone(), part.clone())
+        }
+        // Alone on the row of a tube pulled or added: what it is.
+        ReworkChange::Tube(Some(kind), None) | ReworkChange::Tube(None, Some(kind)) => {
+            Text::bare(kind.clone())
+        }
+        ReworkChange::Tube(b, a) => {
+            text!("rework-change-tube", or_none(b.clone()), or_none(a.clone()))
+        }
+        ReworkChange::TubeEnd { from, to } => text!("rework-change-end", from.arg(), to.arg()),
+        ReworkChange::Fitting(at, b, a) => text!(
+            "rework-change-fitting",
+            at.arg(),
+            or_none(b.clone()),
+            or_none(a.clone())
+        ),
+        ReworkChange::TubeRemark(at, b, a) => {
+            text!("rework-change-remark", at.arg(), lines(b), lines(a))
         }
         ReworkChange::Length(b, a) => {
             let value = |l: &WireLength, unit: bool| -> TextArg {
@@ -835,6 +872,7 @@ pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason) -> Text {
         ReworkReason::Laid => text!("rework-reason-laid"),
         ReworkReason::Rerouted => text!("rework-reason-rerouted"),
         ReworkReason::WayStale(why) => text!("rework-reason-way-stale", stale_why(now, *why)),
+        ReworkReason::TubeReach => text!("rework-reason-tube-reach"),
     }
 }
 

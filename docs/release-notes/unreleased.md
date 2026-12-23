@@ -244,3 +244,7 @@ change here.
 - behaviour-change: Interruption points with one external origin that stand in a row print it once, left of the first name; each printed it.
 - api-break: the window actions `ip.supply_potential` and `ip.supply_apply` and the keymap context `supply_panel` are gone; `supply.place` and `ip.supply_in` take `system`, `names`, `voltage` and `conductors` (`[{name, conductor?, voltage?}]`), and `supply.unfed` and `supply.hide_notice` are new.
 - api-break: the window actions `potential.draw` and `potential.draw_row` are gone; `potential.show {at?, potential?}` shows the potential, and `props.set` with the rows `potential_def/name`, `potential_def/ptype` and `potential_def/voltage` gives it its values.
+- behaviour-change: The rework list names a device, terminal or cable that got another part (Replace device), parts that come or go beside it, a bridge, a device now not fitted, a plate in the door, and the tubes: added, pulled, replaced, moved, with another fitting or another number. It left them out and did not say so.
+- behaviour-change: The rework list says what it does not compare, in its exports too and where it has no work: "Not on this list, so see the drawings: …". Without work it no longer says that the project is unchanged.
+- behaviour-change: Labels for these changes… holds the markers of tubes that are new, replaced or renumbered, the label of a device that got another part, and the plate of a new device in the door.
+- text-change: The rework list's second step is "Pull, take out and exchange".
