@@ -442,19 +442,63 @@ fn overlap(a: Rect, b: Rect) -> bool {
     a.min().x < b.max().x && b.min().x < a.max().x && a.min().y < b.max().y && b.min().y < a.max().y
 }
 
-/// `l` moved by `dy` on the page: its anchor, its box, its balloon and the near end of its leader (the far end stays on
-/// the footprint).
-fn moved_by(l: &PlacedLabel, dy: i64) -> PlacedLabel {
-    let down = |p: Pt2| Pt2::new(p.x, Nm(p.y.0.saturating_add(dy)));
+/// `l` moved by `(dx, dy)` on the page: its anchor, its box, its balloon and the near end of its leader (the far end
+/// stays on the footprint).
+fn moved_by(l: &PlacedLabel, (dx, dy): (i64, i64)) -> PlacedLabel {
+    let to = |p: Pt2| Pt2::new(Nm(p.x.0.saturating_add(dx)), Nm(p.y.0.saturating_add(dy)));
     PlacedLabel {
         fit: l.fit,
-        at: down(l.at),
+        at: to(l.at),
         angle: l.angle,
         align: l.align.clone(),
-        leader: l.leader.map(|(a, b)| (down(a), b)),
-        knockout: Rect::from_points(down(l.knockout.min()), down(l.knockout.max())),
-        balloon: l.balloon.map(|(c, r)| (down(c), r)),
+        leader: l.leader.map(|(a, b)| (to(a), b)),
+        knockout: Rect::from_points(to(l.knockout.min()), to(l.knockout.max())),
+        balloon: l.balloon.map(|(c, r)| (to(c), r)),
     }
+}
+
+/// The least move `(dx, dy)` along or across that keeps the text box `bx`, which stands inside the rectangle `fp` (a
+/// footprint, a duct), off the `holes` its ground would cut, still inside `fp`; none where it is clear, and where
+/// nothing clears it: it then stays, over the hole.
+fn clear_of_holes(bx: Rect, fp: Rect, holes: &[Rect]) -> (i64, i64) {
+    let clear = |b: Rect| !holes.iter().any(|h| overlap(*h, b));
+    let Some(u) = (holes.iter().copied())
+        .filter(|h| overlap(*h, bx))
+        .reduce(|a, b| a.union(b))
+    else {
+        return (0, 0);
+    };
+    let mut ways = [
+        (0, u.min().y.0 - bx.max().y.0),
+        (0, u.max().y.0 - bx.min().y.0),
+        (u.min().x.0 - bx.max().x.0, 0),
+        (u.max().x.0 - bx.min().x.0, 0),
+    ];
+    ways.sort_by_key(|(dx, dy)| dx.abs() + dy.abs());
+    let moved = |(dx, dy): (i64, i64)| {
+        let to = |p: Pt2| Pt2::new(Nm(p.x.0.saturating_add(dx)), Nm(p.y.0.saturating_add(dy)));
+        Rect::from_points(to(bx.min()), to(bx.max()))
+    };
+    (ways.into_iter())
+        .find(|by| fp.holds(moved(*by)) && clear(moved(*by)))
+        .unwrap_or_default()
+}
+
+/// The holes of `panel` on the page, each with the room two labels keep, so that a hole beside a tag does not read as a
+/// letter of it.
+fn holes_on_page(panel: &PanelView) -> Vec<Rect> {
+    let p = panel.projection;
+    (panel.features.iter())
+        .filter_map(|f| {
+            let c = p.point(f.at)?;
+            let half = |l: Nm| {
+                let l = i64::try_from(p.length(i128::from(l.0))).ok()?;
+                Some(Nm(l / 2 + LABEL_STACK_GAP.0))
+            };
+            let half = Pt2::new(half(f.size.0)?, half(f.size.1)?);
+            Some(Rect::from_points(c - half, c.checked_add(half)?))
+        })
+        .collect()
 }
 
 /// The point of `r` nearest to `p`.
@@ -1018,6 +1062,7 @@ impl Builder<'_> {
         // Per label: its footprint on the page and, for one placed outside it by the rules, its first place on
         // either side (above, below).
         let mut outside: Vec<(Rect, Option<[PlacedLabel; 2]>)> = Vec::with_capacity(labels.len());
+        let holes = holes_on_page(panel);
         for l in labels {
             let mut text: &str = if show_tag { &l.text } else { "" };
             let mut item = l.item.filter(|_| show_number);
@@ -1113,6 +1158,12 @@ impl Builder<'_> {
                 }
                 placed
             };
+            // The rules' place inside the footprint keeps off the holes; a place a person chose stays his.
+            let placed = if moved.is_none() && sides.is_none() {
+                moved_by(&placed, clear_of_holes(placed.knockout, fp, &holes))
+            } else {
+                placed
+            };
             outside.push((fp, sides));
             out.push(PlacedOnPage {
                 text,
@@ -1185,7 +1236,7 @@ impl Builder<'_> {
             'search: for k in 0..STACK_LEVELS {
                 for (n, c) in [&first, &other].into_iter().enumerate() {
                     let dir = if c.fit == LabelFit::Above { -1 } else { 1 };
-                    let cand = moved_by(c, dir * k * step);
+                    let cand = moved_by(c, (0, dir * k * step));
                     let base = k == 0 && n == 0;
                     if !base && bounds.is_some_and(|bd| !bd.holds(cand.knockout)) {
                         continue;
@@ -1238,13 +1289,10 @@ impl Builder<'_> {
         let p = panel.projection;
         let mut carriers: Vec<&CarrierDraw> = panel.carriers.iter().collect();
         carriers.sort_by_key(|c| c.carrier);
+        let holes = holes_on_page(panel);
         // What stands on a rail: its devices and its holes.
-        let on_rails: Vec<Rect> = (panel.labels.iter().map(|l| l.footprint))
-            .chain(panel.features.iter().filter_map(|f| {
-                let half = Pt2::new(Nm(f.size.0.0 / 2), Nm(f.size.1.0 / 2));
-                Some(Rect::from_points(f.at - half, f.at.checked_add(half)?))
-            }))
-            .filter_map(|r| p.rect(r))
+        let on_rails: Vec<Rect> = (panel.labels.iter().filter_map(|l| p.rect(l.footprint)))
+            .chain(holes.iter().copied())
             .collect();
         let mut out = Vec::new();
         for c in carriers {
@@ -1297,6 +1345,14 @@ impl Builder<'_> {
             let Some(ground) = size.into_iter().chain(round).reduce(|a, b| a.union(b)) else {
                 continue;
             };
+            // A duct's text keeps off the duct's holes; a rail's number stands off them already.
+            let (dx, dy) = match c.duct {
+                Some(_) => clear_of_holes(ground, r, &holes),
+                None => (0, 0),
+            };
+            let to = |p: Pt2| Pt2::new(Nm(p.x.0 + dx), Nm(p.y.0 + dy));
+            let (at, number) = (to(at), number.map(|(c, r, n, sh)| (to(c), r, n, sh)));
+            let ground = Rect::from_points(to(ground.min()), to(ground.max()));
             out.push(CarrierText {
                 text,
                 at,

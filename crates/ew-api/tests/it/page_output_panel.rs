@@ -544,7 +544,8 @@ fn lp2_902_draws_the_enclosure_the_plate_the_carriers_and_the_footprints() {
 }
 
 /// On 902 with the tags as labels every label, the turned ones of -102F1 and -X1031 among them, stands on a ground of
-/// the paper's colour that holds its knockout box; the carriers and the footprints are drawn whole.
+/// the paper's colour as large as its knockout box, and no ground hides a hole of the plate (-102F1 stands over the
+/// middle one of its rail, its tag beside it); the carriers and the footprints are drawn whole.
 #[test]
 fn the_labels_of_902_stand_on_their_grounds_over_whole_carriers() {
     let mut s = common::sample();
@@ -555,7 +556,7 @@ fn the_labels_of_902_stand_on_their_grounds_over_whole_carriers() {
         .resolve("xref.device")
         .expect("the device style");
     let labels = layer(&q, "902", Layer::Labels);
-    let mut boxes: Vec<(String, Rect)> = Vec::new();
+    let mut boxes: Vec<(String, Rect, ew_units::Pt2)> = Vec::new();
     for (id, _) in q.table::<Placement>().iter() {
         let Some((_, run)) = runs(&labels).into_iter().find(|(e, _)| *e == Some(entity(id))) else {
             continue;
@@ -566,13 +567,18 @@ fn the_labels_of_902_stand_on_their_grounds_over_whole_carriers() {
             .expect("in range");
         let shaped = ew_text::bundled().shape(&run.text, &style, None);
         let placed = place_label(ew_text::bundled(), &style, &run.text, &shaped, fp, None);
-        boxes.push((run.text.clone(), placed.knockout));
+        let (a, b) = (
+            run.to_parent(run.layout_box.min()),
+            run.to_parent(run.layout_box.max()),
+        );
+        let middle = ew_units::Pt2::new(Nm((a.x.0 + b.x.0) / 2), Nm((a.y.0 + b.y.0) / 2));
+        boxes.push((run.text.clone(), placed.knockout, middle));
     }
     let box_of = |tag: &str| {
         boxes
             .iter()
-            .find(|(t, _)| t == tag)
-            .map(|(_, b)| *b)
+            .find(|(t, ..)| t == tag)
+            .map(|(_, b, _)| *b)
             .unwrap_or_else(|| panic!("{tag}'s label"))
     };
     for tag in ["-102F1", "-X1031"] {
@@ -591,8 +597,30 @@ fn the_labels_of_902_stand_on_their_grounds_over_whole_carriers() {
     let holds = |g: &Rect, r: &Rect| {
         g.min().x <= r.min().x && g.min().y <= r.min().y && g.max().x >= r.max().x && g.max().y >= r.max().y
     };
-    for (tag, r) in &boxes {
-        assert!(grounds.iter().any(|g| holds(g, r)), "{tag}'s label on its ground");
+    for (tag, r, middle) in &boxes {
+        assert!(
+            grounds.iter().any(|g| holds(g, &Rect::from_point(*middle))
+                && g.width() >= r.width()
+                && g.height() >= r.height()),
+            "{tag}'s label on its ground"
+        );
+    }
+    // Each hole's middle, by its outline: a tag keeps off it.
+    let holes: Vec<Rect> = layer(&q, "902", Layer::Features)
+        .items
+        .iter()
+        .filter_map(item_bounds)
+        .filter(|b| b.width() == b.height())
+        .map(|b| {
+            Rect::from_point(ew_units::Pt2::new(
+                Nm((b.min().x.0 + b.max().x.0) / 2),
+                Nm((b.min().y.0 + b.max().y.0) / 2),
+            ))
+        })
+        .collect();
+    assert!(!holes.is_empty());
+    for h in &holes {
+        assert!(!grounds.iter().any(|g| holds(g, h)), "a text over the hole at {h:?}");
     }
     let carriers = layer(&q, "902", Layer::Carriers);
     for item in &carriers.items {

@@ -286,3 +286,4 @@ change here.
 - behaviour-change: Enclosure… says on which page it draws. From a layout page that shows a cabinet already it offers a new layout page, as it does from a schematic page; it made the enclosure and drew it nowhere, without a word.
 - text-change: Surface… in the Enclosure menu, on the page and in Unplaced devices reads Door or other surface….
 - behaviour-change: A layout page that prints item numbers prints them at its rails and ducts too, as its legend counts them; the legend numbered them and the drawing did not say which was which.
+- behaviour-change: A tag, an item number or a duct's size on a layout page keeps off the fixing holes; it stood over them, so a hole was hidden or read as a letter of the tag. The frame and the handle of a selected device's label stand off its text.

@@ -485,28 +485,46 @@ pub fn grabbed_label(cx: &ToolCx<'_>, at: (i64, i64)) -> Option<(ew_api::output:
             || bx.max().y.0 <= a.1.min(b.1)
             || bx.min().y.0 >= a.1.max(b.1);
         let selected = cx.selection.items.contains(&EntityRef(p.id));
-        (hit && (off || selected)).then_some((p.id, bx))
+        let on_handle = cx.selection.items.as_slice() == [EntityRef(p.id)] && {
+            let h = label_frame(cx, bx).1;
+            (h.min().x.0..=h.max().x.0).contains(&at.0) && (h.min().y.0..=h.max().y.0).contains(&at.1)
+        };
+        (on_handle || hit && (off || selected)).then_some((p.id, bx))
     })
 }
 
-/// The handle of the one selected placement's label on a panel page: a dashed square at the label's top right
-/// corner, 3 points across each half, saying the label can be dragged on its own; `None` unless exactly one placement
-/// with a label is selected.
+/// The frame of a selected placement's label whose box on the page is `bx`, and its handle, on the sheet: the frame 2
+/// points off the text, the handle a square of 6 points outside the frame's top right corner, so that neither covers
+/// the tag.
+fn label_frame(cx: &ToolCx<'_>, bx: Rect) -> (Rect, Rect) {
+    let r = sheet_rect_of(cx, bx);
+    let gap = cx.nm_of_points(2.0).round() as i64;
+    let side = cx.nm_of_points(6.0).round() as i64;
+    let (left, top) = (r.min().x.0 - gap, r.min().y.0 - gap);
+    let (right, bottom) = (r.max().x.0 + gap, r.max().y.0 + gap);
+    (
+        super::rect_of((left, top), (right, bottom)),
+        super::rect_of((right, top - side), (right + side, top)),
+    )
+}
+
+/// The handle of the one selected placement's label on a panel page: a dashed frame round the label and a square
+/// outside its top right corner ([`label_frame`]), saying the label can be dragged on its own; `None` unless exactly
+/// one placement with a label is selected.
 pub fn label_grip(cx: &ToolCx<'_>) -> Option<super::Overlay> {
     let panel = cx.page.panel.as_deref()?;
     let [e] = cx.selection.items.as_slice() else {
         return None;
     };
     let bx = panel.placement(e.0)?.label_box?;
-    let r = cx.nm_of_points(3.0).round() as i64;
-    let s = cx.snapper.page_to_sheet((bx.max().x.0, bx.min().y.0));
+    let (frame, handle) = label_frame(cx, bx);
     Some(super::Overlay::new(vec![
         super::OverlayItem::Rect {
-            r: sheet_rect_of(cx, bx),
+            r: frame,
             style: super::Style::dashed(Token::Ghost),
         },
         super::OverlayItem::Rect {
-            r: super::rect_of((s.0 - r, s.1 - r), (s.0 + r, s.1 + r)),
+            r: handle,
             style: super::Style::solid(Token::Ghost),
         },
     ]))

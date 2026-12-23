@@ -120,7 +120,9 @@ list) hold these butt-jointed dimensions. (Typed datum-relative placement of rai
   strip.
 - **Fitting policy.** The label keeps its style's paper height. The fit test compares the label's ink box plus 0.1 mm
   per side with the footprint's paper rectangle. If it does not fit, the label is turned by 90°; if it still does not
-  fit, it is placed outside with a leader; it is never shrunk. At 1:5 the sample's 18 mm breaker -102F1 is 3.6 mm wide
+  fit, it is placed outside with a leader; it is never shrunk. **A text keeps off the holes**: a tag, a balloon or a
+  duct's size whose ground would cut a hole inside its footprint moves by the least that clears it, along or across, and
+  stays where nothing inside the footprint is clear; a place a person gave a label stays his. At 1:5 the sample's 18 mm breaker -102F1 is 3.6 mm wide
   on paper: its tag fits turned. On a door's or a wall's page every tag stands outside its front, above it first: across
   the front it would cross the centre mark of the cut-out.
 
@@ -162,7 +164,8 @@ At a small scale the tags of one rail would run into each other, so:
   page's own slots only.
 - **A label can be moved.** A drag of a label (or balloon) that stands off its footprint moves it alone; one inside
   its footprint moves alone once its placement is selected, else it goes with its device's drag. With one placement
-  selected its label shows a dashed box with a handle, and the pointer over a label that drags alone is the grab hand
+  selected its label shows a dashed box 2 points off the text with a handle outside its top right corner, so that the
+  tag stays readable, and the pointer over a label that drags alone, or over the handle, is the grab hand
   (`layout.label_move {placement, at?}`); `Placement.label_at` stores the label's centre as an offset from the
   footprint's centre in the surface's frame, so it moves with the placement; a label off its footprint gets a leader
   to the footprint's nearest point. Reset label position in the placement's menu removes it (greyed with its reason

@@ -135,8 +135,9 @@ fn placed(text: &str, fp: Rect) -> PlacedLabel {
 
 /// Every text of the page stands on a ground of the paper's colour drawn after the lines and holes under it: the
 /// carriers are drawn whole (a rail's outline one closed rectangle, its axis one line), the labels layer, painted after
-/// the holes, draws every ground first and each text over a ground that holds it whole, the tags' grounds holding
-/// their knockout boxes, the duct's size among them; the turned tag's ground holds its hole's centre, the duct's size's its.
+/// the holes, draws every ground first and each text over a ground that holds it whole, the duct's size among them. The
+/// duct's size stands beside the hole in the duct's middle, never over it; the turned tag fills its narrow footprint
+/// and has no place clear of the hole there, so it keeps its own.
 #[test]
 fn every_text_stands_on_a_paper_ground_over_the_lines_and_holes() {
     let mut v = view(true);
@@ -248,10 +249,13 @@ fn every_text_stands_on_a_paper_ground_over_the_lines_and_holes() {
         let c = p.point(mm(x, y)).expect("in range");
         Rect::from_points(c, c)
     };
-    assert!(holds(narrow.knockout, hole(129.0, 0.0)), "the hole under -101F1");
     assert!(
-        ground_rects.iter().any(|g| holds(*g, hole(100.0, 120.0))),
-        "the hole under the duct's size"
+        holds(narrow.knockout, hole(129.0, 0.0)),
+        "a hole in the middle of -101F1"
+    );
+    assert!(
+        !ground_rects.iter().any(|g| holds(*g, hole(100.0, 120.0))),
+        "the duct's size over the hole"
     );
     // A ground names no entity: a click and a band select by the texts and lines, as without it.
     assert!(grounds.iter().all(|(k, _)| labels.items[*k].entity.is_none()));
@@ -387,9 +391,14 @@ fn rails_and_ducts_print_their_item_number() {
             "3 at {three:?} on the device at {d:?}"
         );
     }
-    assert_eq!(middle(four), middle(duct));
-    assert!(
-        four.min().x > duct.min().x && four.max().x < Nm((duct.min().x.0 + duct.max().x.0) / 2),
-        "4 before the size"
-    );
+    let size = layer(&v, Layer::Labels)
+        .items
+        .iter()
+        .find_map(|i| match &i.kind {
+            ItemKind::Glyphs(r) if r.text == "40\u{d7}60" => Some(r.to_parent(r.layout_box.min())),
+            _ => None,
+        })
+        .expect("the size");
+    assert!(duct.holds(four), "in the duct");
+    assert!(four.max().x < size.x, "4 before the size");
 }

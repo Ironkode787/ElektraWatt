@@ -182,7 +182,34 @@ fn a_selected_placements_balloon_drags_alone_and_the_pages_menu_puts_labels_back
             Some("The label stands where the label rules put it".to_owned())
         ))
     );
-    assert_eq!(shell.tool_overlay().len(), 2, "the label's box and its handle");
+    // The label's frame and its handle stand off its text, and the handle grabs the label as the text does.
+    let marks: Vec<Rect> = shell
+        .tool_overlay()
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            ew_viewmodel::tools::OverlayItem::Rect { r, .. } => Some(*r),
+            _ => None,
+        })
+        .collect();
+    let [frame, handle] = marks[..] else {
+        panic!("the label's frame and its handle: {marks:?}");
+    };
+    let (a, b) = (
+        sheet(&shell, (bx.min().x.0, bx.min().y.0)),
+        sheet(&shell, (bx.max().x.0, bx.max().y.0)),
+    );
+    assert!(frame.min().x.0 < a.0 && frame.min().y.0 < a.1 && frame.max().x.0 > b.0 && frame.max().y.0 > b.1);
+    assert!(
+        handle.min().x.0 > b.0 && handle.max().y.0 < a.1,
+        "the handle {handle:?} on the text {a:?} to {b:?}"
+    );
+    let on_handle = (
+        (handle.min().x.0 + handle.max().x.0) / 2,
+        (handle.min().y.0 + handle.max().y.0) / 2,
+    );
+    done(&mut shell, "canvas.pointer", at(on_handle, json!({})));
+    assert!(shell.label_under_pointer(), "the grab pointer over the handle");
     // A drag that starts on the balloon moves the balloon alone.
     let to = (grab.0 + 20 * MM, grab.1 - 15 * MM);
     done(&mut shell, "canvas.pointer", at(grab, json!({})));
