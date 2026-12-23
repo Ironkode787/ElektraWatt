@@ -909,15 +909,26 @@ fn undo_of_a_page_made_after_a_change_goes_back_to_where_it_was_made() {
 fn a_page_renumbered_counts_its_tube_and_wire_numbers() {
     let tmp = Tmp::new("vm-preview-tube-numbers");
     let mut shell = tmp.sample_in(Mode::Headless, true, "201");
-    done(&mut shell, "pages.renumber", json!({"section": "2", "start": 210}));
+    done(
+        &mut shell,
+        "pages.renumber",
+        json!({"section": "2", "start": 210}),
+    );
     let tubes = shell.preview_pane().tubes();
     let first = (tubes.iter().find(|t| t.before == "201.1")).expect("the first tube's number");
     assert_eq!(first.after, "210.1");
     assert!(first.ends_words().starts_with("from -"), "{first:?}");
     let said = shell.preview_summary().expect("a summary");
-    assert!(said.contains(&format!(" {} tube numbers ", tubes.len())), "{said}");
+    assert!(
+        said.contains(&format!(" {} tube numbers ", tubes.len())),
+        "{said}"
+    );
     done(&mut shell, "preview.cancel", json!({}));
-    done(&mut shell, "pages.renumber", json!({"section": "1", "start": 111}));
+    done(
+        &mut shell,
+        "pages.renumber",
+        json!({"section": "1", "start": 111}),
+    );
     let wires = shell.preview_pane().wires().len();
     let said = shell.preview_summary().expect("a summary");
     assert!(

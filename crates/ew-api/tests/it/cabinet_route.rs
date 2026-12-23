@@ -1244,6 +1244,9 @@ fn a_wire_laid_again_under_another_carrier_is_one_line_of_the_preview() {
         .filter_map(|e| e.words.as_ref().map(|w| w.english()))
         .collect();
     let [line] = &lines[..] else { panic!("{lines:?}") };
-    assert!(line.starts_with(&format!("{number}: a way ")), "{number} / {line}");
+    assert!(
+        line.starts_with(&format!("{number}: a way ")),
+        "{number} / {line}"
+    );
     assert!(line.contains("(was "), "{line}");
 }

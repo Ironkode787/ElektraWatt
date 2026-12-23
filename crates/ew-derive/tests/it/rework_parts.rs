@@ -45,14 +45,20 @@ fn part(fx: &mut Fx, n: u128, number: &str, maker: &str, unit: &str, sections: V
 fn release() -> Fx {
     let mut fx = Fx::new();
     fx.project_set("settings", json!({"fluid": {"line_tags": "page_counter"}}));
-    let port = |idx: u16| json!({"idx": idx, "designation": (idx + 1).to_string(), "discipline": "pneumatic"});
+    let port =
+        |idx: u16| json!({"idx": idx, "designation": (idx + 1).to_string(), "discipline": "pneumatic"});
     fx.lib_item(
         "fndef",
         FNDEF,
         json!({"meta": {}, "category": ["Fluid", "Fluid", "Test"], "contact_kind": "pole",
             "cps": [port(0), port(1), port(2)]}),
     );
-    fx.symbol(SYM, FNDEF, json!("origin"), &[(0, 0, 0, 0), (1, 1, 0, 1_000_000), (2, 2, 0, 2_000_000)]);
+    fx.symbol(
+        SYM,
+        FNDEF,
+        json!("origin"),
+        &[(0, 0, 0, 0), (1, 1, 0, 1_000_000), (2, 2, 0, 2_000_000)],
+    );
     part(&mut fx, OLD, "OLD-1", "Maker A", "piece", json!({}));
     part(&mut fx, NEW, "NEW-1", "Maker B", "piece", json!({}));
     part(&mut fx, BLOCK, "BLOCK-1", "Maker A", "piece", json!({}));
@@ -60,19 +66,43 @@ fn release() -> Fx {
     part(&mut fx, FITTING, "FIT-1", "Maker A", "piece", json!({}));
     part(&mut fx, LEAD, "LEAD-1", "Maker A", "metre", json!({}));
     let tube = |od: i64, id: i64| json!({"fluid": {"tube": {"od": od, "id": id, "material": "pu"}}});
-    part(&mut fx, TUBE_6, "TUBE-6", "Maker A", "metre", tube(6_000_000, 4_000_000));
-    part(&mut fx, TUBE_8, "TUBE-8", "Maker A", "metre", tube(8_000_000, 6_000_000));
+    part(
+        &mut fx,
+        TUBE_6,
+        "TUBE-6",
+        "Maker A",
+        "metre",
+        tube(6_000_000, 4_000_000),
+    );
+    part(
+        &mut fx,
+        TUBE_8,
+        "TUBE-8",
+        "Maker A",
+        "metre",
+        tube(8_000_000, 6_000_000),
+    );
     fx.page(PAGE, 201, None, "fluid", &[], "fluid");
     for (n, letter, counter) in [(VALVE, "Q", 1), (CYLINDER, "M", 1), (BREAKER, "F", 1)] {
         fx.device(n, letter, Some(counter));
         fx.function(n + 0x1000, Some(n), FNDEF, true);
         fx.rep(n + 0x2000, PAGE, SYM, &[n + 0x1000], 0, n as i64 * 1_000_000);
     }
-    uses(&mut fx, BREAKER, json!([{"part": {"copy": uid(OLD)}, "qty": "1"}]));
+    uses(
+        &mut fx,
+        BREAKER,
+        json!([{"part": {"copy": uid(OLD)}, "qty": "1"}]),
+    );
     fx.device(CABLE, "W", Some(1));
     fx.record(CABLE)["cable"] = json!({"length": {"manual": 5_000_000_000_i64}});
     uses(&mut fx, CABLE, json!([{"part": {"copy": uid(LEAD)}, "qty": "1"}]));
-    tube_between(&mut fx, TUBE, 0, 0, json!({"tube": {"part": {"copy": uid(TUBE_6)}}}));
+    tube_between(
+        &mut fx,
+        TUBE,
+        0,
+        0,
+        json!({"tube": {"part": {"copy": uid(TUBE_6)}}}),
+    );
     fx
 }
 
@@ -119,7 +149,13 @@ fn a_device_with_another_part_is_replaced() {
 /// Two makers' parts of one number are two parts, and the row says whose.
 #[test]
 fn a_part_of_one_number_from_another_maker_is_replaced() {
-    let (_, rows) = work(|fx| uses(fx, BREAKER, json!([{"part": {"copy": uid(NAMESAKE)}, "qty": "1"}])));
+    let (_, rows) = work(|fx| {
+        uses(
+            fx,
+            BREAKER,
+            json!([{"part": {"copy": uid(NAMESAKE)}, "qty": "1"}]),
+        )
+    });
     assert_eq!(
         rows,
         [(
@@ -134,10 +170,7 @@ fn a_part_of_one_number_from_another_maker_is_replaced() {
 fn an_added_part_is_fitted_and_the_device_stays() {
     let both = json!([{"part": {"copy": uid(OLD)}, "qty": "1"}, {"part": {"copy": uid(BLOCK)}, "qty": "2", "added": 1}]);
     let (_, rows) = work(|fx| uses(fx, BREAKER, both));
-    assert_eq!(
-        rows,
-        [(ReworkAction::ChangeParts, "fit 2 × BLOCK-1".to_owned())]
-    );
+    assert_eq!(rows, [(ReworkAction::ChangeParts, "fit 2 × BLOCK-1".to_owned())]);
 }
 
 /// A device set to "not fitted" keeps its label and its symbol, and comes out of the cabinet.
@@ -164,17 +197,17 @@ fn a_cable_of_another_length_is_checked() {
 #[test]
 fn a_tube_added_and_a_tube_gone_have_a_row_each() {
     let (_, rows) = work(|fx| {
-        tube_between(fx, TUBE + 1, 1, 1, json!({"tube": {"part": {"copy": uid(TUBE_8)}}}));
+        tube_between(
+            fx,
+            TUBE + 1,
+            1,
+            1,
+            json!({"tube": {"part": {"copy": uid(TUBE_8)}}}),
+        );
     });
-    assert_eq!(
-        rows,
-        [(ReworkAction::AddTube, "PU 8×6, TUBE-8".to_owned())]
-    );
+    assert_eq!(rows, [(ReworkAction::AddTube, "PU 8×6, TUBE-8".to_owned())]);
     let (_, rows) = work(|fx| fx.records.retain(|r| r["id"] != json!(uid(TUBE))));
-    assert_eq!(
-        rows,
-        [(ReworkAction::PullTube, "PU 6×4, TUBE-6".to_owned())]
-    );
+    assert_eq!(rows, [(ReworkAction::PullTube, "PU 6×4, TUBE-6".to_owned())]);
 }
 
 /// The finding: a page renumbered gives its tubes new numbers, and both markers of each are written anew.
@@ -185,7 +218,12 @@ fn a_tube_with_another_number_is_marked_anew_at_both_ends() {
         .position(|i| matches!(i.subject, ReworkSubject::Tube(_)))
         .expect("a row of the tube");
     assert_eq!(rows[tube].0, ReworkAction::Remark);
-    assert_eq!(rows[tube].1.matches("201.1 → 210.1").count(), 2, "{}", rows[tube].1);
+    assert_eq!(
+        rows[tube].1.matches("201.1 → 210.1").count(),
+        2,
+        "{}",
+        rows[tube].1
+    );
     assert_eq!(items[tube].remarked, [0, 1]);
 }
 
@@ -206,14 +244,20 @@ fn a_changed_tube_says_what_changed() {
     let (items, rows) = work(|fx| {
         fx.record(TUBE)["b"] = json!({"cp": [uid(CYLINDER + 0x1000), 2]});
     });
-    assert_eq!(rows, [(ReworkAction::MoveEnd, "end -201M1:1 → -201M1:3".to_owned())]);
+    assert_eq!(
+        rows,
+        [(ReworkAction::MoveEnd, "end -201M1:1 → -201M1:3".to_owned())]
+    );
     assert_eq!(items[0].reasons, [ReworkReason::TubeReach]);
     let (_, rows) = work(|fx| {
         fx.record(TUBE)["kind"]["fluid"]["fitting_b"] = json!({"copy": uid(FITTING)});
     });
     assert_eq!(
         rows,
-        [(ReworkAction::RemakeEnd, "fitting at -201M1:1: — → FIT-1".to_owned())]
+        [(
+            ReworkAction::RemakeEnd,
+            "fitting at -201M1:1: — → FIT-1".to_owned()
+        )]
     );
 }
 

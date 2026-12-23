@@ -853,7 +853,10 @@ fn a_valve_without_a_text_shows_the_text_of_its_cylinder() {
             "{value:?}"
         );
         let from_cylinder = ew_api::Text::bare("-201M1".to_owned());
-        assert_eq!(from, ew_api::output::Provenance::Inherited { from: from_cylinder });
+        assert_eq!(
+            from,
+            ew_api::output::Provenance::Inherited { from: from_cylinder }
+        );
     };
     follows(&s);
     let mut set = |text: serde_json::Value| {
@@ -862,7 +865,15 @@ fn a_valve_without_a_text_shows_the_text_of_its_cylinder() {
             "fields.set",
             json!({"kind": "device", "targets": [valve.to_string()], "path": "function_text", "value": text}),
         );
-        (row(&s), s.query().devices().get(valve).expect("the valve").function_text.is_empty())
+        (
+            row(&s),
+            s.query()
+                .devices()
+                .get(valve)
+                .expect("the valve")
+                .function_text
+                .is_empty(),
+        )
     };
     let ((value, from), _) = set(json!("Own"));
     assert!(matches!(&value, ew_api::output::RowValue::One { text, .. } if text == "Own"));
