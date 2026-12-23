@@ -299,12 +299,14 @@ an undefined one.
   shows a card at the selected wire, and Accept is an ordinary `potential.define`. It reasons only from a member CP's
   own `potential_role`, or from the A2 of a coil whose A1 is on a potential of type L+ (A2 is then M) or of one phase
   (A2 is then N); every such CP must agree. The project's one potential of that type named by steps 1 to 2b gives
-  the name; where it has none, the offer is a new potential of that type named by the type's printed word (`0V` for
-  M, `N`, `PE`, `L+`, with `-2`, `-3` where another potential bears it); two or more offer nothing
-  (`Session::potential_offer`). Where the potential has the voltage of a source's output ([§14.6](08-supply-potentials.md#146-voltage-type-and-the-coil-check)
-  rule 1), a potential of another voltage gives no name, and the new one of L+ or L is named by it (`12V`, `24VAC`). A part's coil voltage (`coil_voltage`, 24 V) does not say AC or DC, so a coil whose
-  A1 has no type gives no reason. A potential without a type whose name (steps 1 to 2b) is a type's own word (`N`,
-  `PE`, `L1`, `L2`, `L3`, `L`, `L+`, `L-`, `M`, `0V`) counts as that type, for a coil's feed ("fed from L1") and for
+  the name; where it has none, the offer is a new potential of that type, named as the program names a conductor
+  ([§14.6](08-supply-potentials.md#146-voltage-type-and-the-coil-check) rule 7: `0V` for M, `N`, `PE`, `24V` for L+ on
+  24 V DC, `L+` where no voltage is known, with `-2`, `-3` where another potential bears it); two or more offer nothing
+  (`Session::potential_offer`). Where the potential has the voltage of a source's output (§14.6 rule 1), a potential of
+  another voltage gives no name. A part's coil voltage (`coil_voltage`, 24 V) does not say AC or DC, so a coil whose
+  A1 has no type gives no reason. A potential without a type whose name (steps 1 to 2b) reads as a conductor
+  (`conductor_of_name`, the one reader of such a name: `N`, `PE`, `L1`, `L+`, `0V`, `24V`, and each with a tail after a
+  dash, `L1-EXT`) counts as that type, for a coil's feed ("fed from L1") and for
   the project's potentials of a type; such a potential, its wire selected, is itself offered the type ("Type L1?"),
   since the type gives its wires their colour and cross-section, and Accept defines it with its name and that type.
   A declined offer is not shown again for that wire in the session.
@@ -335,11 +337,12 @@ partition, which reruns only when the partition or a pass-through pair changes.
 ```text
 potential_flow(potential):                              // memo per potential; the BFS below runs once per partition
   roots (distance 0): potentials that contain a supply source:
-     external connection points (IpSpec.external) of the incoming supply;
-     CPs whose CpDef sets source_output (PSU +/−, transformer secondary, battery; 07 §2.4);
+     external connection points (IpSpec.external), the infeeds of a supply that comes in: any number per potential (§14.1);
+     output CPs: a part's pin that says what it gives, else a CpDef that sets source_output (PSU +/−, transformer
+     secondary, battery; 07 §2.4; §14.6 rule 1);
      input CPs of a source (PSU L, N, PE) are ordinary members, so L-1 is reached through -101F1, not a root
   type(P) := PotentialDef.ptype, else the potential_role of member CPs ("+" → L+, "−" → M, PE pin → PE), else Undefined
-  voltage, env(P) := those of its PotentialDef, else the output voltage of the device whose source_output is in P (§14.6)
+  voltage, env(P) := those of its PotentialDef, else what the output in P gives (output_at, §14.6 rule 1)
   BFS over PassThrough pairs in (distance, function ID, pair index) order:
      pair (u, d, opens) of function f, P_u reached, P_d not yet reached:
         distance(P_d) = distance(P_u) + 1;   upstream(P_d) = (f, pair)
@@ -369,7 +372,9 @@ potential_flow(potential):                              // memo per potential; t
 - **Conflicts.** Two types or voltages meeting in one potential produce EW-POT-001 (FR-CHK-028). So do a defined
   type that contradicts a member CP role (compatible roles excepted: FE on PE or PEN, PE or N on PEN, L on any one
   phase L1, L2 or L3, as a single-phase input fed from one phase), definitions that disagree on voltage,
-  environment or class, and a
+  environment or class, two outputs that give different voltages
+  ([§14.6](08-supply-potentials.md#146-voltage-type-and-the-coil-check) rule 1; returns are never held against each
+  other), and a
   pass-through pair (a contact, a breaker, a fuse) whose two sides have types that may not meet on one potential: a
   closed contact makes the two one, so one list of pairs, below, judges a wire and a pass-through, and L1 feeds a
   single-phase power supply's L pin through its breaker as it does by a wire. They are errors; the
