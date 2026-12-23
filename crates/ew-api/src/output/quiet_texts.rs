@@ -15,8 +15,8 @@ use super::properties::{DerivedRow, PropRow, Provenance, RowLink, RowValue};
 use crate::{Q, Session};
 
 impl Session {
-    /// The symbols Hide text hides slot `slot` at, for the symbol `rep`: the row of its device it stands in, each that
-    /// shows the slot; `rep` alone where it stands in none.
+    /// The symbols Hide text hides slot `slot` at, for the symbol `rep`: itself, and the others of the row of its device
+    /// it stands in that show the slot where the program sets it. A text a person or an import set there stays.
     pub fn row_symbols_with_text(&self, rep: Uuid, slot: u16) -> Vec<Uuid> {
         let q = self.query();
         let id = Id::<Representation>::from_uuid(rep);
@@ -24,21 +24,20 @@ impl Session {
             return vec![rep];
         };
         let rows = q.get::<ew_derive::RepRowsOf>(page);
-        let shows = |r: &Id<Representation>| {
+        let follows = |r: &Id<Representation>| {
             q.reps().get(*r).is_some_and(|rep| {
-                (q.symbols().get(rep.symbol)).is_some_and(|s| ew_derive::slot_shown(rep, &s.item, slot))
+                !ew_derive::text_is_set(rep, slot)
+                    && (q.symbols().get(rep.symbol))
+                        .is_some_and(|s| ew_derive::slot_shown(rep, &s.item, slot))
             })
         };
-        let row: Vec<Uuid> = (rows.row_of(id).iter())
-            .filter(|r| shows(r))
-            .map(|r| r.as_uuid())
-            .collect();
-        if row.is_empty() { vec![rep] } else { row }
+        let others = (rows.row_of(id).iter()).filter(|r| **r != id && follows(r));
+        std::iter::once(rep).chain(others.map(|r| r.as_uuid())).collect()
     }
 }
 
 /// A row for each text of symbol `rep` that has words and does not print there: hidden by a person, or printed at another
-/// symbol. Its link shows it.
+/// symbol. One the symbol's author hid is no text of the page and has none. Its link shows it.
 pub(in crate::output) fn rows(q: &Q, rep: Uuid) -> Vec<PropRow> {
     let Some(stored) = q.reps().get(Id::<Representation>::from_uuid(rep)) else {
         return Vec::new();

@@ -439,3 +439,72 @@ fn a_row_hides_a_text_as_one_and_properties_shows_it_again() {
     assert!(slot(&shell, name.slot).is_none(), "back to the first pole");
     shell.shutdown();
 }
+
+/// Hide text takes a text away where it was clicked and where the program places it; a text a person showed or placed at
+/// another symbol of the row stays and is hidden by its own click (doc 06a §5.6 rules 2 and 7). Hide text and Show it here
+/// are steps of their own names.
+#[test]
+fn hiding_a_text_of_a_row_leaves_the_ones_a_person_set() {
+    let tmp = Tmp::new("symbol-text-row-set");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "103");
+    let page = shell.canvas().unwrap().page().clone();
+    let [first, second, third] = (page.tables.reps.iter())
+        .find_map(|r| {
+            let mut row: Vec<_> = (page.tables.reps.iter())
+                .filter(|o| o.device.is_some() && o.device == r.device && o.symbol == r.symbol)
+                .collect();
+            row.sort_by_key(|o| o.pos.0);
+            <[Uuid; 3]>::try_from(row.iter().map(|o| o.id).collect::<Vec<_>>()).ok()
+        })
+        .expect("three poles of one device");
+    let select =
+        |shell: &mut ShellModel, id: Uuid| done(shell, "select.set", json!({"ids": [id.to_string()]}));
+    select(&mut shell, first);
+    let tag = texts(&shell).iter().find(|t| !t.pin).expect("its tag").slot;
+    let prints = |shell: &mut ShellModel| {
+        [first, second, third].map(|pole| {
+            select(shell, pole);
+            slot(shell, tag).is_some()
+        })
+    };
+    let undo = |shell: &mut ShellModel, step: &str| {
+        done(shell, "edit.undo", json!({}));
+        let said = common::toast(shell);
+        assert!(said.starts_with(&format!("Undone: {step}")), "{said}");
+    };
+    // Shown by hand at the second and the third pole.
+    for pole in [second, third] {
+        select(&mut shell, pole);
+        done(&mut shell, "rep.show_text", json!({"slot": tag}));
+    }
+    assert_eq!(prints(&mut shell), [false, true, true]);
+    select(&mut shell, second);
+    done(&mut shell, "rep.hide_text", json!({"slot": tag}));
+    assert_eq!(
+        prints(&mut shell),
+        [false, false, true],
+        "the third keeps its own"
+    );
+    undo(&mut shell, "Hide text");
+    assert_eq!(prints(&mut shell), [false, true, true], "one step back");
+    undo(&mut shell, "Show text");
+    undo(&mut shell, "Show text");
+    // As an import places them: each at a place of its own.
+    let at = json!([-6 * MM, -2 * MM]);
+    for pole in [first, second, third] {
+        done(
+            &mut shell,
+            "command.run",
+            json!({"cmd": "rep.text_set", "params": {"rep": pole.to_string(), "slot": tag, "pos": at}}),
+        );
+    }
+    assert_eq!(prints(&mut shell), [true; 3]);
+    select(&mut shell, second);
+    done(&mut shell, "rep.hide_text", json!({"slot": tag}));
+    assert_eq!(
+        prints(&mut shell),
+        [true, false, true],
+        "one double name hidden alone"
+    );
+    shell.shutdown();
+}
