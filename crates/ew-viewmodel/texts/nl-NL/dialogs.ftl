@@ -169,7 +169,7 @@ rework-against = het project zoals het nu is tegen het archief van { $p0 }
 rework-release = { $p0 }, vrijgegeven { $p1 }
 rework-export = Exporteren…
 rework-work = Het werk, in de volgorde waarin een monteur het doet: { $p0 }.
-rework-nothing = De lijst heeft geen werk: wat zij vergelijkt, is zoals het in het archief staat.
+rework-nothing = Geen werk: wat deze lijst vergelijkt, is zoals in het archief.
 rework-because-line = Reden: { $p0 }
 rework-count-remove-device = { $p0 ->
         [one] 1 apparaat verwijderen
@@ -254,6 +254,38 @@ rework-count-replace-tube = { $p0 ->
 rework-count-add-tube = { $p0 ->
         [one] 1 slang toevoegen
        *[other] { $p0 } slangen toevoegen
+    }
+rework-count-move-device = { $p0 ->
+        [one] 1 apparaat verplaatsen
+       *[other] { $p0 } apparaten verplaatsen
+    }
+rework-count-move-terminal = { $p0 ->
+        [one] 1 klem verplaatsen
+       *[other] { $p0 } klemmen verplaatsen
+    }
+rework-count-unplug = { $p0 ->
+        [one] 1 stekker losnemen
+       *[other] { $p0 } stekkers losnemen
+    }
+rework-count-pull-bus = { $p0 ->
+        [one] 1 buskabel verwijderen
+       *[other] { $p0 } buskabels verwijderen
+    }
+rework-count-change-core = { $p0 ->
+        [one] 1 draad op een andere ader zetten
+       *[other] { $p0 } draden op een andere ader zetten
+    }
+rework-count-move-plug = { $p0 ->
+        [one] 1 stekker omsteken
+       *[other] { $p0 } stekkers omsteken
+    }
+rework-count-add-bus = { $p0 ->
+        [one] 1 buskabel toevoegen
+       *[other] { $p0 } buskabels toevoegen
+    }
+rework-count-plug-in = { $p0 ->
+        [one] 1 stekker insteken
+       *[other] { $p0 } stekkers insteken
     }
 rework-labels = Labels voor deze wijzigingen…
 

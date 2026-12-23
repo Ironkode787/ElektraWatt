@@ -581,12 +581,18 @@ pub fn rework_action(action: ReworkAction) -> Text {
         ReworkAction::ReplaceDevice => text!("rework-replace-device"),
         ReworkAction::ReplaceTerminal => text!("rework-replace-terminal"),
         ReworkAction::ReplaceCable => text!("rework-replace-cable"),
+        ReworkAction::MoveDevice => text!("rework-move-device"),
+        ReworkAction::MoveTerminal => text!("rework-move-terminal"),
         ReworkAction::ChangeParts => text!("rework-change-parts"),
+        ReworkAction::Unplug => text!("rework-unplug"),
         ReworkAction::Pull => text!("rework-pull"),
+        ReworkAction::PullBus => text!("rework-pull-bus"),
         ReworkAction::PullTube => text!("rework-pull-tube"),
+        ReworkAction::ChangeCore => text!("rework-change-core"),
         ReworkAction::Replace => text!("rework-replace"),
         ReworkAction::ReplaceTube => text!("rework-replace-tube"),
         ReworkAction::MoveEnd => text!("rework-move-end"),
+        ReworkAction::MovePlug => text!("rework-move-plug"),
         ReworkAction::RemakeEnd => text!("rework-remake-end"),
         ReworkAction::CheckLength => text!("rework-check-length"),
         ReworkAction::Remark => text!("rework-remark"),
@@ -595,7 +601,9 @@ pub fn rework_action(action: ReworkAction) -> Text {
         ReworkAction::AddTerminal => text!("rework-add-terminal"),
         ReworkAction::AddCable => text!("rework-add-cable"),
         ReworkAction::Add => text!("rework-add"),
+        ReworkAction::AddBus => text!("rework-add-bus"),
         ReworkAction::AddTube => text!("rework-add-tube"),
+        ReworkAction::PlugIn => text!("rework-plug-in"),
     }
 }
 
@@ -651,7 +659,15 @@ pub fn rework_order() -> Text {
 /// What the rework list does not compare, so that a reader who trusts it knows where else to look, and what it leaves
 /// out because it is no work (doc 13 §3.5, "What it does not report"): the line under the list and the export's second.
 pub fn rework_not_listed() -> Text {
-    text!("rework-not-listed")
+    let between = || text!("rework-changes-between");
+    let all = crate::rework::NotListed::ALL
+        .into_iter()
+        .map(|n| TextArg::from(n.words()))
+        .collect();
+    text!(
+        "rework-not-listed",
+        Text::bare(ew_l10n::List::new(all, between(), between()))
+    )
 }
 
 /// A step's heading with the number of rows under it: "2. Pull, take out and exchange (3)".
@@ -721,8 +737,53 @@ pub fn rework_change(change: &ReworkChange) -> Text {
         }
         ReworkChange::Relabel(b, a) => text!("rework-change-relabel", lines(b), lines(a)),
         ReworkChange::Plate(b, a) => text!("rework-change-plate", lines(b), lines(a)),
+        ReworkChange::Part(Some(b), None) => text!("rework-change-part-lost", b.clone()),
+        ReworkChange::Part(None, Some(a)) => text!("rework-change-part-new", a.clone()),
         ReworkChange::Part(b, a) => {
             text!("rework-change-part", or_none(b.clone()), or_none(a.clone()))
+        }
+        ReworkChange::Location(b, a) => {
+            text!("rework-change-location", or_none(b.clone()), or_none(a.clone()))
+        }
+        // Alone on the row of a device that goes in: where it goes.
+        ReworkChange::Seat(None, Some(a)) => seat(a),
+        ReworkChange::Seat(b, a) => {
+            let side = |s: &Option<crate::rework::Seat>| -> TextArg {
+                s.as_ref().map_or_else(|| NONE.into(), |s| seat(s).into())
+            };
+            text!("rework-change-seat", side(b), side(a))
+        }
+        ReworkChange::Closure(at, b, a) => {
+            let side = |c: &Option<crate::rework::Closed>| -> TextArg {
+                c.as_ref().map_or_else(|| NONE.into(), |c| closed(c).into())
+            };
+            text!("rework-change-remake", at.clone(), side(b), side(a))
+        }
+        ReworkChange::Plug(b, a) => match (b.as_ref().map(plug_at), a.as_ref().map(plug_at)) {
+            (Some(b), Some(a)) => text!("rework-change-plug", b, a),
+            (Some(b), None) => text!("rework-change-plug-out", b),
+            (None, Some(a)) => text!("rework-change-plug-in", a),
+            (None, None) => Text::bare(NONE),
+        },
+        ReworkChange::Core(Some(b), Some(a)) if b.cable == a.cable => {
+            text!("rework-change-core-same", b.core.clone(), a.core.clone())
+        }
+        ReworkChange::Core(b, a) => {
+            let side = |c: &Option<crate::rework::CoreAt>| match c {
+                Some(c) => text!("rework-core-of", c.core.clone(), c.cable.clone()),
+                None => text!("rework-core-none"),
+            };
+            text!("rework-change-seat", side(b), side(a))
+        }
+        ReworkChange::BusEnd(ends) => text!("rework-change-end", bus_end(&ends[0]), bus_end(&ends[1])),
+        ReworkChange::BusPlug(at, b, a) => text!(
+            "rework-change-bus-plug",
+            bus_end(at),
+            or_none(b.clone()),
+            or_none(a.clone())
+        ),
+        ReworkChange::BusBetween(ends) => {
+            text!("rework-change-bus-between", bus_end(&ends[0]), bus_end(&ends[1]))
         }
         ReworkChange::Fit(n, part) => text!("rework-change-fit", n.to_string(), part.clone()),
         ReworkChange::TakeOff(n, part) => text!("rework-change-take-off", n.to_string(), part.clone()),
@@ -774,6 +835,49 @@ pub fn rework_change(change: &ReworkChange) -> Text {
             };
             text!("rework-change-length", value(b, false), value(a, true))
         }
+    }
+}
+
+/// The device another one sits on and where on it, in words: "on -201M1, retracted", "in -101K1, slot 3".
+fn seat(s: &crate::rework::Seat) -> Text {
+    use crate::rework::SeatAt;
+    let on = s.on.clone();
+    match &s.at {
+        SeatAt::Sensor(Some(at)) => text!("rework-seat-sensor", on, sensor_position(at)),
+        SeatAt::Valve(position) => text!("rework-seat-position", on, position.to_string()),
+        SeatAt::Slot(slot) => match slot_text(*slot) {
+            Some(slot) => text!("rework-seat-slot", on, slot),
+            None => text!("rework-seat", on),
+        },
+        SeatAt::Sensor(None) | SeatAt::Device => text!("rework-seat", on),
+    }
+}
+
+/// How a port is closed, in words: "plug", "silencer EW-GEN-SIL-8".
+fn closed(c: &crate::rework::Closed) -> Text {
+    use ew_schema::ClosureKind;
+    let kind = match c.kind {
+        ClosureKind::Plug => text!("rework-closure-plug"),
+        ClosureKind::Silencer => text!("rework-closure-silencer"),
+        ClosureKind::Blanked => text!("rework-closure-blanked"),
+        ClosureKind::Unknown(_) => text!("rework-closure-other"),
+    };
+    match &c.part {
+        Some(part) => text!("rework-closure-part", kind, part.clone()),
+        None => kind,
+    }
+}
+
+/// The input a plug sits in, in words: "I0.3 at -201K1".
+fn plug_at(p: &crate::rework::PlugAt) -> Text {
+    text!("rework-plug-at", p.input.clone(), p.station.clone())
+}
+
+/// An end of a bus cable as a text's argument: as the bus lists name it, a branch by its word.
+fn bus_end(e: &crate::rework::BusEnd) -> TextArg {
+    match e.at {
+        ew_model::EndpointKey::Junction(_) => text!("rework-bus-branch").into(),
+        ew_model::EndpointKey::Cp(..) => e.text.clone().into(),
     }
 }
 

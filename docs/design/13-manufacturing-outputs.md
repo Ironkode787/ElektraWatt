@@ -414,13 +414,13 @@ number, a row without a number after the numbered of its page. A block may group
 **Between which states.** The project as it is now and a release: by default the last released revision, whose archive
 the program finds where the project keeps its archives ([05](05-project-format-and-persistence.md) §14.2), or an
 archive file the person chooses: a release's archive, or the project's own archive (`.ewz`), exported before a change
-that needs no release. The archive opens read-only; `wire_record_set()`, `tube_rows()`, `label_rows()` and the part
-lines of every device run on both states.
+that needs no release. The archive opens read-only; `wire_record_set()`, `tube_rows()`, `label_rows()`, the part
+lines of every device, what each sits on, the plugs and the bus lines run on both states.
 
 **Which wire is which.** A wire of now is the wire of the release with the same ID; a wire whose carrier changed (a
 junction edit) is matched by its two end CPs, so it is not pulled and added again. The same matching gives the wire
 numbers before and after a change that a preview lists ([16](16-ux-ui.md) §7.6): one function of `ew-derive`. A tube
-is matched the same way, and a device by its ID.
+and a bus cable are matched the same way, a bus cable also by the cable that carries it, and a device by its ID.
 
 **The same wire for the fitter.** A wire of the release that is gone and a new wire are one wire to the fitter when
 both are numbered and they have the same cross-section, colour and wire part and exactly one end on the same CP: a
@@ -438,9 +438,9 @@ same wire in both states, so the untouched partner of a wire drawn anew at a twi
 
 **The order of work.** The rows stand in the order a fitter works, each step under a heading with its rows' count, and
 the list's first line says so: 1. Drill and mount (Mount device, Add terminal, Add cable); 2. Pull, take out and
-exchange (Remove and Replace device, terminal and cable, Change parts, Pull, Pull tube); 3. Move and re-make ends (Move
-end, Re-make end, Check length); 4. Add and replace (Replace, Replace tube, Add, Add tube); 5. Mark (Re-mark,
-Re-label). Within a step the rows follow the table below, then the numbering order of the state each row prints. The
+exchange (Remove and Replace device, terminal and cable, Move device, Move terminal, Change parts, Unplug, Pull, Pull bus
+cable, Pull tube); 3. Move and re-make ends (Change core, Move end, Move plug, Re-make end, Check length); 4. Add and
+replace (Replace, Replace tube, Add, Add bus cable, Add tube, Plug in); 5. Mark (Re-mark, Re-label). Within a step the rows follow the table below, then the numbering order of the state each row prints. The
 steps are `ReworkStep`, declared once with the actions they hold.
 
 **What a row says.** One row per thing the fitter does:
@@ -449,17 +449,30 @@ steps are `ReworkStep`, declared once with the actions they hold.
 |---|---|---|
 | Remove device, Remove terminal, Remove cable | a device label, terminal marker or cable marker of the release is gone, or the device is now not fitted | a device: where it stood in the release (below); else — |
 | Replace device, Replace terminal, Replace cable | a kept device has another part of its own (another number, or another manufacturer's part of the same number) | `part EW-GEN-MCB-1 → OWN-MCB-C16`, every other part that comes or goes, and its label's new text |
-| Change parts | a kept device has other parts beside its own (a second part, an accessory, a bridge of a strip), or got or lost its own | `fit 2 × BLOCK-1; take off the bridge 1, 2, EW-GEN-BRG-2` |
-| Pull, Pull tube | a wire or a tube of the release is gone | a wire: —; a tube: what it is, `PU 6×4 BU, EW-GEN-TUB-6` |
-| Replace | a kept wire changed its cross-section, colour or wire part, or is too short for its moved end | `size 1.5 → 2.5 mm²` and every other change; a moved end of a replaced wire as `end -104A1-A1:2 → -104A1-A1:4: a new wire is cut, both its ends made and marked anew`, as the labels of the change print both its markers |
+| Move device, Move terminal | a kept device is in another location, or sits on another device or at another place of it: a sensor on another cylinder or at another position, a valve at another valve position, a module in another slot, a terminal on another strip | `location +CAB → +FLD`; `on -201M1, retracted → on -201M2, retracted`; `on -201K1, position 2 → on -201K1, position 5` |
+| Change parts | a kept device has other parts beside its own (a second part, an accessory, a bridge of a strip), got or lost its own, or a port of it is closed another way | `fit 2 × BLOCK-1; take off the bridge 1, 2 (EW-GEN-BRG-2)`; `take its part OLD-1 off`; `at -201Q1:3: plug → silencer` |
+| Unplug | the plug of a device comes out of its input and goes into no other | `plug out of I0.3 at -201K1` |
+| Pull, Pull bus cable, Pull tube | a wire, a bus cable or a tube of the release is gone | a wire, a bus cable: —; a tube: what it is, `PU 6×4 BU, EW-GEN-TUB-6` |
+| Change core | a kept wire runs over another core | `core 2 → 3`, with the cable where it is another one; both its markers are printed anew |
+| Replace | a kept wire changed its cross-section, colour or wire part, became a core or was one, or is too short for its moved end | `size 1.5 → 2.5 mm²` and every other change; a moved end of a replaced wire as `end -104A1-A1:2 → -104A1-A1:4: a new wire is cut, both its ends made and marked anew`, as the labels of the change print both its markers |
 | Replace tube | a kept tube changed its size, material, colour or part | `tube PU 6×4 BU, EW-GEN-TUB-6 → PU 8×6 BU, EW-GEN-TUB-8` and every other change |
-| Move end | an end of a kept wire or tube lands on another CP | `end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/a stays; it keeps its ferrule 0.75, grey collar and its marker`, then how the moved end is made anew and the markers that follow (a Re-make end and a Re-mark change at its new CP) |
-| Re-make end | an end's treatment or part changed; a tube's end: its fitting or tee | `at -104E1:X2: twin 0.75 · 104.7 → ferrule 0.75`; `fitting at -201M1:1: — → EW-GEN-FIT-6` |
+| Move end | an end of a kept wire, bus cable or tube lands on another CP | `end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/a stays; it keeps its ferrule 0.75, grey collar and its marker`, then how the moved end is made anew and the markers that follow (a Re-make end and a Re-mark change at its new CP) |
+| Move plug | the plug of a device goes from one input to another | `plug I0.3 at -201K1 → I0.5 at -201K1` |
+| Re-make end | an end's treatment or part changed; a tube's end: its fitting or tee; a bus cable's end: its plug | `at -104E1:X2: twin 0.75 · 104.7 → ferrule 0.75`; `fitting at -201M1:1: — → EW-GEN-FIT-6` |
 | Check length | the length changed; of a tube or a cable only a length a person typed (nobody cuts to an estimate) | `length 600 → 650 mm` |
 | Re-mark | the text of a marker at an end of a wire or tube changed | `marker at -101Q1:1: -X1011:L1 → -X1012:L1` |
 | Re-label | a device, terminal, strip or cable label's text changed, or a plate in the door has another text, is new or is gone at a kept device | the old and the new text |
 | Mount device, Add terminal, Add cable | a device label, terminal marker or cable marker is new | a device: where it goes (below), "place missing" where the layout gives a device it holds none; else — |
-| Add, Add tube | a wire or a tube is new | a wire: —; a tube: what it is |
+| Add, Add bus cable, Add tube | a wire, a bus cable or a tube is new | a wire: —; a bus cable: its plugs; a tube: what it is |
+| Plug in | a plug goes into an input and came out of none, also that of a new device | `plug into I0.5 at -201K1` |
+
+A device stands when it is in both states: one that gets its first part or loses its last is not mounted or removed, its
+parts changed. A **plug** is a channel whose target a person named and at whose pin no wire lands (a sensor plugged into a
+valve terminal); a wired channel's target is a statement about the wiring, whose wires have their rows. A bus line whose
+cable goes in or comes out with it is that cable's row, which says between which ports. What hangs on a device that moved
+to another location goes along with it, and a cable's ends say where it lies: neither has a row of its own. A location with
+another name is the same location. A module put in before others shifts their slots; only one whose order among the kept
+modules changed is moved.
 
 A row with several changes takes the first action of the table that applies and lists every change. The columns are
 Action, the wire list's printed columns but Pages (§3.1: No., From, CP at From, To, CP at To, Colour, mm², Length, From end,
@@ -499,15 +512,38 @@ changes (with destination marking a renumber needs no work; a twin ferrule is co
 partner's number), a change of source that keeps the value (a size that
 moves from the wire to the profile), a potential renamed while no marker names it. These are no work.
 
-**What it does not compare** is work it cannot name, so the list says where else to look: a device moved in the cabinet
-or a terminal on its strip; an enclosure, a mounting plate, a rail, a duct or a hole; a setting or an address of a
-device; a new or removed device without a part (it has no label). A fitter trusts the list, so both kinds stand on it in
-one line (`rework_not_listed`): under the dialog's rows, as the second heading row of the exports, and also where the list
-has no row, which therefore says that it has no work and not that nothing changed. Whoever adds a kind of change to the
-project adds it to the comparison or to this line.
+**What it compares** is decided for every kind of record the format has (`ew_derive::rework_scope`), so that a change
+nobody thought of is not silent: a kind gives rows, or the list names it as not compared, or nothing of it is in the
+cabinet or on the machine. A label or a marker is compared by its text, whatever record changed it. One test walks every
+kind of the format, changes a record of each kind that gives rows and fails for a kind without a decision or without its
+row here.
+
+| Kind of record | What a fitter sees of it | Decision |
+|---|---|---|
+| `device` | the device, its parts, its glands and accessories, its location, what it sits on, a terminal's strip, a cable's typed length, its label | rows: Mount, Remove, Replace, Move, Change parts, Check length, Re-label. Not compared: where it stands on its plate, rail or door and a terminal on its strip; a setting (a set pressure, a start address); a new or removed device without a part |
+| `function` | the closure of a port | rows: Change parts. Not compared: a bus port's address and termination |
+| `connection` | a wire, a core, a bridge, a bus cable with its plugs, a tube with its fittings | rows: Pull, Add, Replace, Change core, Move end, Re-make end, Check length, Re-mark, Change parts (a bridge). Not compared: a plug's termination switch |
+| `junction` | the ends its connections make; a tee's part | rows: Move end, Re-make end |
+| `conductor` | the core: its name, colour and cross-section | rows: Change core, Replace |
+| `channel` | the plug in it | rows: Unplug, Move plug, Plug in. Not compared: its address and mode |
+| `device_link` | the cylinder a sensor sits on, and its position there | rows: Move device. A valve that drives a cylinder does so by its tubes |
+| `part`, `manufacturer` | what a part prints and whose it is | rows: Replace device, Change parts, Replace, Replace tube, Re-make end |
+| `project`, `potential_def`, `medium`, `medium_def` | the size, colour and part a wire or a tube takes from a setting, a potential or a medium; the length allowance | rows: Replace, Replace tube, Re-make end, Check length, Re-mark, Re-label |
+| `committed_route` | the length of the wire | rows: Check length. Another route of the same length is no work |
+| `structure_node`, `section`, `structure_box`, `page`, `representation` | the location a device takes from it; the numbers its page gives | rows: Move device, Re-mark, Re-label |
+| `enclosure` | the cabinet | not compared: its size and place. Another part of it is the row of its device |
+| `placement` | where a device stands, and the holes of its part | not compared |
+| `layout_space`, `mounting_surface`, `carrier`, `surface_feature` | mounting plates, rails, ducts and holes | not compared |
+| `plc_config_project`, `plc_profile`, `logical_net`, `physical_net` | addresses and network settings | not compared |
+| `external_ref`, `bond`, `page_item`, `report_block`, `macro_instance`, `revision`, `waiver`, `import_lineage`, `exchange_record`, `foreign_id`, `import_run`, `conflict`, `symbol`, `fndef`, `form`, `macro` | nothing: the drawing and its records; the wire of a bond is a `connection` | no row |
+| `net_def`, `placeholder_group`, `route_override`, `routing_path`, `comment`, `transmittal`, `machine_profile`, `label_profile` | nothing: reserved, no project holds one | no row |
+
+What is not compared (`NotListed`) and what is no work stand on the list in one line, made of the decisions
+(`rework_not_listed`): under the dialog's rows, as the second heading row of the exports, and also where the list has no
+row, which therefore says that it has no work and not that nothing changed.
 
 **Where it goes.** The Rework list… dialog counts the work in one line in the order of work ("The work, in the order a
-fitter does it: 1 device to mount, 1 wire to pull, …") and the order of work with every step numbered, as the exports
+fitter does it: 1 device to mount, 1 wire to pull, …"; a Re-mark by its markers, one or two to a row) and the order of work with every step numbered, as the exports
 open (so that a step without rows reads as a gap in the numbers), then shows each step's heading and under it each
 row's action and wire (No., From, CP at From, To, CP at To, Colour, mm², Length) and its change, which takes the rest of the dialog's width, with
 "Because: …" under it in the change's own type and colour, since it is read as the change is ([16a](16a-design-language.md)

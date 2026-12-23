@@ -1,0 +1,472 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The rework list decides for every kind of record of the format (doc 13 §3.5, "What it compares"): a row, a name in
+//! its line of what it does not compare, or nothing where nobody sees it in the cabinet. The project is that of
+//! `rework_parts` with a sensor and its input, a bus cable, a cable of three black cores, a strip and two locations.
+
+use std::collections::BTreeSet;
+
+use crate::common;
+use crate::rework_parts::{
+    BREAKER, CYLINDER, FITTING, FNDEF, NEW, OLD, PAGE, SYM, TUBE, VALVE, release, uses, work_on,
+};
+
+use common::{Fx, uid};
+use ew_derive::{NotListed, ReworkAction, ReworkItem, ReworkSubject, rework_scope};
+use ew_schema::Kind;
+use serde_json::{Value, json};
+
+const PAGE_FLD: u128 = 0x101;
+const SECTION: u128 = 0x110;
+const CAB: u128 = 0x900;
+const FLD: u128 = 0x901;
+const HALL: u128 = 0x902;
+const CYLINDER_2: u128 = 0x208;
+const SENSOR: u128 = 0x209;
+const SENSED: u128 = 0x20a;
+const SWITCH: u128 = 0x20b;
+const PINS: u128 = 0x501;
+const PINS_SYM: u128 = 0x511;
+const STATION: u128 = 0x210;
+const MODULE: u128 = 0x211;
+const INPUT: u128 = 0x220;
+const BUS_PORTS: [u128; 3] = [0x230, 0x231, 0x232];
+const BUS_CABLE: u128 = 0x233;
+const BUS: u128 = 0x234;
+const CORES: u128 = 0x240;
+const CORE_CABLE: u128 = 0x243;
+const CORE_WIRE: u128 = 0x250;
+const LOOSE_WIRE: u128 = 0x252;
+const POTENTIAL: u128 = 0x253;
+const STRIP: u128 = 0x260;
+const STRIP_2: u128 = 0x261;
+const TERMINAL: u128 = 0x262;
+const AIR: u128 = 0x270;
+const NITROGEN: u128 = 0x271;
+const MEDIUM_DEF: u128 = 0x272;
+const LINE_TUBE: u128 = 0x303;
+const TEE: u128 = 0x280;
+
+fn at(device: u128, idx: u16) -> Value {
+    json!({"cp": [uid(device + 0x1000), idx]})
+}
+
+fn connection(fx: &mut Fx, n: u128, a: Value, b: Value, kind: Value) {
+    fx.push(
+        json!({"$k": "connection", "id": uid(n), "page": uid(PAGE), "a": a, "b": b, "kind": kind,
+        "number": {"assigned": {"counter": n & 0xff}}}),
+    );
+}
+
+/// The release of `rework_parts` with everything a kind of record needs to show itself.
+fn full() -> Fx {
+    let mut fx = release();
+    fx.node(HALL, "location", "HALL", None);
+    fx.node(CAB, "location", "CAB", None);
+    fx.node(FLD, "location", "FLD", None);
+    fx.section(SECTION, 2, (200, 299), "Air", false)
+        .with("structure", json!({"location": uid(CAB)}));
+    fx.record(PAGE)["folio"]["section"] = json!(uid(SECTION));
+    fx.page(PAGE_FLD, 301, None, "multi_line", &[("location", FLD)], "field");
+    fx.fndef(PINS, ["Misc", "Misc", "Plain"], &[(0, "1"), (1, "2"), (2, "3")]);
+    let pins = [(0, 0, 0, 0), (1, 1, 0, 1_000_000), (2, 2, 0, 2_000_000)];
+    fx.symbol(PINS_SYM, PINS, json!("origin"), &pins);
+    let device = |fx: &mut Fx, n: u128, letter: &str, counter: u32, (def, symbol): (u128, u128)| {
+        fx.device(n, letter, Some(counter));
+        fx.function(n + 0x1000, Some(n), def, true);
+        fx.rep(n + 0x2000, PAGE, symbol, &[n + 0x1000], 0, n as i64 * 1_000_000);
+    };
+    let electrical = (PINS, PINS_SYM);
+    device(&mut fx, CYLINDER_2, "M", 2, (FNDEF, SYM));
+    device(&mut fx, SENSOR, "B", 1, electrical);
+    device(&mut fx, SWITCH, "S", 1, electrical);
+    fx.push(
+        json!({"$k": "device_link", "id": uid(SENSED), "from": uid(SENSOR), "to": uid(CYLINDER),
+        "kind": "senses", "at": "retracted"}),
+    );
+    // A station of one module with three inputs; the sensor's plug sits in the first.
+    fx.push(json!({"$k": "plc_config_project", "id": uid(0x212), "name": "PLC1", "profile": "siemens-tia-intl@2027.1"}));
+    fx.device(STATION, "K", Some(1)).with(
+        "plc_station",
+        json!({"config_project": uid(0x212), "role": "cpu"}),
+    );
+    fx.device(MODULE, "A", Some(1))
+        .with("parent", json!(uid(STATION)))
+        .with("position", json!(1))
+        .with("plc_module", json!({}));
+    fx.function(MODULE + 0x1000, Some(MODULE), PINS, true);
+    for n in 0..3_u16 {
+        fx.push(
+            json!({"$k": "channel", "id": uid(INPUT + u128::from(n)), "module": uid(MODULE), "number": n,
+            "kind": "di", "binding": at(MODULE, n)}),
+        );
+    }
+    fx.record(INPUT)["target"] = json!(uid(SENSOR + 0x1000));
+    // A bus cable between the first two of three ports.
+    for (i, n) in BUS_PORTS.into_iter().enumerate() {
+        device(&mut fx, n, "U", i as u32 + 1, electrical);
+        fx.record(n + 0x1000)["bus_port"] =
+            json!({"interface": "X1", "bus": "profinet", "role": "slave", "address": "tbd"});
+    }
+    fx.device(BUS_CABLE, "W", Some(2)).with("cable", json!({}));
+    connection(
+        &mut fx,
+        BUS,
+        at(BUS_PORTS[0], 0),
+        at(BUS_PORTS[1], 0),
+        json!({"bus": {"cable": uid(BUS_CABLE)}}),
+    );
+    // A cable of three black cores, one of them a wire, and a wire of its own.
+    fx.device(CORE_CABLE, "W", Some(3)).with("cable", json!({}));
+    for n in 0..3_u128 {
+        fx.push(
+            json!({"$k": "conductor", "id": uid(CORES + n), "cable": uid(CORE_CABLE),
+            "core": (n + 1).to_string(), "colour": ["BK"], "csa": "1.5"}),
+        );
+    }
+    connection(
+        &mut fx,
+        CORE_WIRE,
+        at(SWITCH, 0),
+        at(BUS_PORTS[0], 2),
+        json!({"core": uid(CORES)}),
+    );
+    connection(
+        &mut fx,
+        LOOSE_WIRE,
+        at(SWITCH, 1),
+        at(BUS_PORTS[1], 2),
+        json!("wire"),
+    );
+    fx.push(
+        json!({"$k": "potential_def", "id": uid(POTENTIAL), "at": at(SWITCH, 1), "name": "24V",
+        "props": {"csa": "1"}}),
+    );
+    for (n, counter) in [(STRIP, 1), (STRIP_2, 2)] {
+        fx.device(n, "X", Some(counter)).with("strip", json!({}));
+    }
+    fx.device(TERMINAL, "X", None).with(
+        "terminal",
+        json!({"strip": uid(STRIP), "seq": 1, "designation": "1"}),
+    );
+    // A tube that takes its size from its medium.
+    for (n, od) in [(AIR, 6_000_000_i64), (NITROGEN, 8_000_000)] {
+        fx.push(
+            json!({"$k": "medium", "id": uid(n), "name": {"en": "Gas"}, "p_nom": "6",
+            "default_tube": {"od": od, "id": 4_000_000}}),
+        );
+    }
+    fx.push(json!({"$k": "medium_def", "id": uid(MEDIUM_DEF), "at": at(VALVE, 1), "medium": uid(AIR)}));
+    connection(
+        &mut fx,
+        LINE_TUBE,
+        at(VALVE, 1),
+        at(CYLINDER, 1),
+        json!({"fluid": {}}),
+    );
+    // Two tubes that meet in a tee.
+    fx.push(
+        json!({"$k": "junction", "id": uid(TEE), "page": uid(PAGE), "at": [0, 0], "style": "dot",
+        "sequence": [uid(TUBE + 5), uid(TUBE + 6)]}),
+    );
+    for (n, end) in [(TUBE + 5, at(VALVE, 2)), (TUBE + 6, at(CYLINDER_2, 0))] {
+        connection(
+            &mut fx,
+            n,
+            json!({"junction": uid(TEE)}),
+            end,
+            json!({"fluid": {}}),
+        );
+    }
+    fx
+}
+
+/// A change of a record of `kind` alone, for every kind that gives a row; `None` for a kind this project cannot show
+/// (a laid way needs a routed layout: the tests of `ew-api` change one on the sample).
+fn change_of(kind: Kind) -> Option<fn(&mut Fx)> {
+    Some(match kind {
+        Kind::Project => |fx| {
+            fx.project_set("settings", json!({}));
+        },
+        Kind::StructureNode => |fx| fx.record(CAB)["parent"] = json!(uid(HALL)),
+        Kind::Section => |fx| fx.record(SECTION)["structure"] = json!({"location": uid(FLD)}),
+        Kind::Page => |fx| fx.record(PAGE)["folio"]["number"] = json!(210),
+        Kind::StructureBox => |fx| {
+            let y = (BREAKER as i64) * 1_000_000;
+            let (l, r, t, b) = (-500_000, 500_000, y - 400_000, y + 400_000);
+            fx.push(
+                json!({"$k": "structure_box", "id": uid(0x120), "page": uid(PAGE), "style": "dotted",
+                "outline": [[l, t], [r, t], [r, b], [l, b]], "assigns": {"location": uid(FLD)}}),
+            );
+        },
+        Kind::Representation => |fx| fx.record(BREAKER + 0x2000)["page"] = json!(uid(PAGE_FLD)),
+        Kind::Device => {
+            |fx| fx.record(CORE_CABLE)["parts"] = json!([{"part": {"copy": uid(NEW)}, "qty": "1"}])
+        }
+        Kind::Function => |fx| {
+            fx.record(VALVE + 0x1000)["cp_overrides"] = json!([{"idx": 2, "closure": {"kind": "silencer"}}]);
+        },
+        Kind::Connection => |fx| fx.record(BUS)["b"] = at(BUS_PORTS[2], 0),
+        Kind::Junction => |fx| fx.record(TEE)["fitting"] = json!({"copy": uid(FITTING)}),
+        Kind::Conductor => |fx| fx.record(CORES)["colour"] = json!(["BU"]),
+        Kind::Channel => |fx| fx.record(INPUT)["target"] = Value::Null,
+        Kind::PotentialDef => |fx| fx.record(POTENTIAL)["props"] = json!({"csa": "2.5"}),
+        Kind::Medium => |fx| fx.record(AIR)["default_tube"]["od"] = json!(8_000_000),
+        Kind::MediumDef => |fx| fx.record(MEDIUM_DEF)["medium"] = json!(uid(NITROGEN)),
+        Kind::DeviceLink => |fx| fx.record(SENSED)["to"] = json!(uid(CYLINDER_2)),
+        Kind::Part => |fx| lib(fx, OLD)["part_number"] = json!("OLD-2"),
+        Kind::Manufacturer => |fx| lib(fx, OLD)["manufacturer"]["key"] = json!("Maker C"),
+        _ => return None,
+    })
+}
+
+/// The library document `n`.
+fn lib(fx: &mut Fx, n: u128) -> &mut Value {
+    let id = json!(uid(n));
+    (fx.lib.iter_mut())
+        .find(|d| d["id"] == id)
+        .expect("the library document")
+}
+
+/// Every kind of record the format has is decided, and each decision holds: a kind with rows gives one of them when a
+/// record of it alone changes, and a kind without is named by the list's line or by the document as nothing a fitter
+/// sees. A kind added without a decision fails here.
+#[test]
+fn every_kind_of_record_is_a_row_or_a_named_exception() {
+    let base = full();
+    let document = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../docs/design/13-manufacturing-outputs.md"
+    );
+    let document = std::fs::read_to_string(document).expect("the document of the list");
+    let mut named: BTreeSet<NotListed> = BTreeSet::new();
+    for kind in Kind::ALL {
+        let name = kind.name();
+        let scope = rework_scope(kind).unwrap_or_else(|| {
+            panic!(
+                "{name} is undecided: give it a row, or a name in the line of what the list does not compare"
+            )
+        });
+        named.extend(scope.not_listed);
+        let cell = format!("`{name}`");
+        assert!(
+            document
+                .lines()
+                .any(|l| l.starts_with('|') && l.split('|').nth(1).is_some_and(|c| c.contains(&cell))),
+            "{name} has no row in the document's table of what the list compares"
+        );
+        if scope.rows.is_empty() || kind == Kind::CommittedRoute {
+            continue;
+        }
+        let change = change_of(kind).unwrap_or_else(|| panic!("no change of a {name} proves its rows"));
+        let (_, rows) = work_on(&base, change);
+        assert!(
+            rows.iter().any(|(a, _)| scope.rows.contains(a)),
+            "a changed {name} gives none of {:?}: {rows:?}",
+            scope.rows
+        );
+    }
+    assert_eq!(named, NotListed::ALL.into_iter().collect());
+}
+
+/// The rows of a change of [`full`], as `work` gives them.
+fn rows(change: impl FnOnce(&mut Fx)) -> Vec<(ReworkAction, String)> {
+    work_on(&full(), change).1
+}
+
+fn row(action: ReworkAction, words: &str) -> (ReworkAction, String) {
+    (action, words.to_owned())
+}
+
+/// A project that did not change has no row: none of the comparisons finds work in it.
+#[test]
+fn an_unchanged_project_has_no_row() {
+    assert_eq!(rows(|_| {}), []);
+}
+
+/// A sensor's plug moved to another input, pulled out, or put in for a sensor that is new.
+#[test]
+fn a_plug_that_goes_to_another_input_is_a_row() {
+    let target = |fx: &mut Fx, n: u128, on: bool| {
+        fx.record(INPUT + n)["target"] = if on {
+            json!(uid(SENSOR + 0x1000))
+        } else {
+            Value::Null
+        };
+    };
+    let moved = rows(|fx| {
+        target(fx, 0, false);
+        target(fx, 2, true);
+    });
+    assert_eq!(moved.len(), 1, "{moved:?}");
+    assert_eq!(moved[0].0, ReworkAction::MovePlug);
+    assert!(
+        moved[0].1.starts_with("plug ") && moved[0].1.contains(" → "),
+        "{moved:?}"
+    );
+    let out = rows(|fx| target(fx, 0, false));
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert_eq!(out[0].0, ReworkAction::Unplug);
+    // A wire at the input's pin says how it is reached: the target is no plug then.
+    let wired = |fx: &mut Fx| {
+        connection(fx, 0x290, at(MODULE, 0), at(SWITCH, 2), json!("wire"));
+    };
+    let mut base = full();
+    wired(&mut base);
+    let (_, none) = work_on(&base, |fx| target(fx, 0, false));
+    assert_eq!(none, []);
+}
+
+/// A bus cable whose end goes to another port keeps its other end; one that is gone while its cable stays is pulled; one
+/// that goes with its cable is the cable's row, which says between which ports it lay.
+#[test]
+fn a_bus_cable_is_compared_by_its_ends() {
+    let (items, moved) = work_on(&full(), |fx| fx.record(BUS)["b"] = at(BUS_PORTS[2], 0));
+    assert_eq!(moved, [row(ReworkAction::MoveEnd, "end -201U2:X1 → -201U3:X1")]);
+    assert!(matches!(&items[0].subject, ReworkSubject::Bus(_)));
+    let gone = |fx: &mut Fx, n: u128| fx.records.retain(|r| r["id"] != json!(uid(n)));
+    let pulled = rows(|fx| gone(fx, BUS));
+    assert!(pulled.contains(&row(ReworkAction::PullBus, "")), "{pulled:?}");
+    let with_cable = rows(|fx| {
+        gone(fx, BUS);
+        gone(fx, BUS_CABLE);
+    });
+    assert_eq!(
+        with_cable,
+        [row(ReworkAction::RemoveCable, "from -201U1:X1 to -201U2:X1")]
+    );
+    // Drawn anew with the same cable it is the cable it was.
+    let anew = rows(|fx| fx.record(BUS)["id"] = json!(uid(0x23f)));
+    assert_eq!(anew, []);
+    // A plug is the cable's, not a part beside the device's own.
+    let plug = rows(|fx| {
+        fx.record(BUS)["kind"]["bus"]["plug_a"] = json!({"part": {"copy": uid(NEW)}});
+    });
+    assert_eq!(
+        plug,
+        [row(ReworkAction::RemakeEnd, "plug at -201U1:X1: — → NEW-1")]
+    );
+}
+
+/// A wire put on another core of the same colour and size is a row, and so are two wires whose cores changed places.
+#[test]
+fn a_wire_on_another_core_says_which() {
+    let other = rows(|fx| fx.record(CORE_WIRE)["kind"] = json!({"core": uid(CORES + 2)}));
+    assert_eq!(other, [row(ReworkAction::ChangeCore, "core 1 → 3")]);
+    let mut base = full();
+    connection(
+        &mut base,
+        CORE_WIRE + 1,
+        at(SWITCH, 2),
+        at(BUS_PORTS[2], 2),
+        json!({"core": uid(CORES + 1)}),
+    );
+    let (_, both) = work_on(&base, |fx| {
+        fx.record(CORE_WIRE)["kind"] = json!({"core": uid(CORES + 1)});
+        fx.record(CORE_WIRE + 1)["kind"] = json!({"core": uid(CORES)});
+    });
+    assert_eq!(
+        both,
+        [
+            row(ReworkAction::ChangeCore, "core 1 → 2"),
+            row(ReworkAction::ChangeCore, "core 2 → 1")
+        ]
+    );
+}
+
+/// A sensor goes to another cylinder, or along its own.
+#[test]
+fn a_sensor_that_goes_elsewhere_is_moved() {
+    let other = rows(|fx| fx.record(SENSED)["to"] = json!(uid(CYLINDER_2)));
+    assert_eq!(
+        other,
+        [row(
+            ReworkAction::MoveDevice,
+            "on -201M1, retracted → on -201M2, retracted"
+        )]
+    );
+    let along = rows(|fx| fx.record(SENSED)["at"] = json!("extended"));
+    assert_eq!(
+        along,
+        [row(
+            ReworkAction::MoveDevice,
+            "on -201M1, retracted → on -201M1, extended"
+        )]
+    );
+}
+
+/// A kept terminal that goes to another strip is moved.
+#[test]
+fn a_terminal_on_another_strip_is_moved() {
+    let moved = rows(|fx| fx.record(TERMINAL)["terminal"]["strip"] = json!(uid(STRIP_2)));
+    let of_terminals: Vec<_> = (moved.iter())
+        .filter(|(a, words)| *a == ReworkAction::MoveTerminal && words.contains(" → "))
+        .collect();
+    assert_eq!(of_terminals.len(), 1, "{moved:?}");
+}
+
+/// A device that goes to another location says both; what hangs on it goes along without a row; a location with another
+/// name is where it was.
+#[test]
+fn a_device_in_another_location_is_moved() {
+    let place = |n: u128| move |fx: &mut Fx| fx.record(n)["structure"] = json!({"location": uid(FLD)});
+    assert_eq!(
+        rows(place(BREAKER)),
+        [row(ReworkAction::MoveDevice, "location +CAB → +FLD")]
+    );
+    let (items, _) = work_on(&full(), place(CYLINDER));
+    let moved: Vec<&ReworkItem> = items
+        .iter()
+        .filter(|i| i.action == ReworkAction::MoveDevice)
+        .collect();
+    assert_eq!(moved.len(), 1, "{moved:#?}");
+    assert_eq!(moved[0].subject, ReworkSubject::Device(common::id(CYLINDER)));
+    let renamed = rows(|fx| fx.record(CAB)["code"] = json!("CAB2"));
+    assert!(
+        renamed.iter().all(|(a, _)| *a != ReworkAction::MoveDevice),
+        "{renamed:?}"
+    );
+}
+
+/// A port closed another way, without any part, says how; its part is named with it and is no piece of its own.
+#[test]
+fn a_port_closed_another_way_is_a_row() {
+    let mut base = full();
+    let close = |fx: &mut Fx, closure: Value| {
+        fx.record(VALVE + 0x1000)["cp_overrides"] = json!([{"idx": 2, "closure": closure}]);
+    };
+    close(&mut base, json!({"kind": "plug"}));
+    let (_, silencer) = work_on(&base, |fx| close(fx, json!({"kind": "silencer"})));
+    assert_eq!(
+        silencer,
+        [row(ReworkAction::ChangeParts, "at -201Q1:3: plug → silencer")]
+    );
+    let (_, part) = work_on(&base, |fx| {
+        close(fx, json!({"kind": "silencer", "part": {"copy": uid(NEW)}}))
+    });
+    assert_eq!(
+        part,
+        [row(
+            ReworkAction::ChangeParts,
+            "at -201Q1:3: plug → silencer NEW-1"
+        )]
+    );
+    let (_, open) = work_on(&base, |fx| {
+        fx.record(VALVE + 0x1000)["cp_overrides"] = json!([]);
+    });
+    assert_eq!(open, [row(ReworkAction::ChangeParts, "at -201Q1:3: plug → —")]);
+}
+
+/// A device that loses its part stays, and so does one that gets its first: neither is taken out or mounted.
+#[test]
+fn a_device_that_loses_or_gets_its_part_stays() {
+    let lost = rows(|fx| uses(fx, BREAKER, json!([])));
+    assert_eq!(lost, [row(ReworkAction::ChangeParts, "take its part OLD-1 off")]);
+    let mut base = full();
+    uses(&mut base, BREAKER, json!([]));
+    let (_, got) = work_on(&base, |fx| {
+        uses(fx, BREAKER, json!([{"part": {"copy": uid(OLD)}, "qty": "1"}]))
+    });
+    assert_eq!(got, [row(ReworkAction::ChangeParts, "fit its part OLD-1")]);
+}

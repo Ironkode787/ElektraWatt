@@ -70,7 +70,9 @@ the Output tab.
     **Because**, such as "its twin ferrule's partner 101.16 at -101G1:+1 changed size", or "no wire part of the
     workshop stock matches 4 mm² DBU, so the lists name no part for it". A device with the same tag and another part
     is a row, Replace device, and the tubes have their rows as the wires do: Add tube, Pull tube, Replace tube, and
-    Re-mark for a tube with another number. The line under the rows, which the exports have too, says what the list
+    Re-mark for a tube with another number. Move device names a device that goes to another location or, for a sensor,
+    to another cylinder or another place on its own; Move plug, Plug in and Unplug name the input of a sensor's plug,
+    and Change core the core a wire leaves and the one it goes to. The line under the rows, which the exports have too, says what the list
     does not compare: "Not on this list, so see the drawings: …". Look there for what moved in the cabinet, for a hole
     and for a device's setting.
 11. **Export…** writes the rework list as an Excel file or a CSV; **Labels for these changes…** opens Labels… on the

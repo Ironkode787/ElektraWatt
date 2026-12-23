@@ -20,7 +20,7 @@ use ew_api::{
     AnyCommand, Approval, Origin, Recovery, ReleaseContext, ReworkBase, ReworkError, Session, SessionOptions,
     Submit,
 };
-use ew_derive::{FunctionCps, Q};
+use ew_derive::{FunctionCps, Q, ReworkAction};
 use ew_ids::{Id, Uuid};
 use ew_schema::{Connection, Date, Device, Endpoint, Function, PartyRole, Record, Representation};
 use ew_units::{Dec3, Nm};
@@ -158,7 +158,8 @@ fn another_part_and_another_tube_number_are_on_the_list() {
     }
     let now = common::session_of(project, records, lib);
     let against = ReworkBase::File(file);
-    let list = now.rework_csv(&now.rework(&against).expect("the archive opens"));
+    let rework = now.rework(&against).expect("the archive opens");
+    let list = now.rework_csv(&rework);
     let row = |start: &str| {
         (list.lines().find(|l| l.starts_with(start))).unwrap_or_else(|| panic!("no {start}: {list}"))
     };
@@ -166,8 +167,15 @@ fn another_part_and_another_tube_number_are_on_the_list() {
     assert!(replaced.contains("part EW-GEN-MCB-1 → OWN-MCB-C16"), "{replaced}");
     let tube = row("data,Re-mark,210.1,");
     assert_eq!(tube.matches("201.1 → 210.1").count(), 2, "{tube}");
+    // The work counts the markers to write anew, not their rows.
+    let markers: usize = (list.lines().filter(|l| l.starts_with("data,Re-mark,")))
+        .map(|l| l.matches("marker at ").count())
+        .sum();
+    assert_eq!(rework.markers, markers);
+    let rows = rework.counts.iter().find(|(a, _)| *a == ReworkAction::Remark);
+    assert!(rows.is_some_and(|(_, n)| *n < markers), "{rows:?}, {markers}");
     // What it does not compare stands on it.
-    assert!(row("heading,\"Not on this list").contains("a setting or an address of a device"));
+    assert!(row("heading,\"Not on this list").contains("a setting, an address or a termination switch"));
     let labels = now
         .label_files(&ew_api::LabelScope::Changes(against), None, None)
         .expect("the label files");
@@ -206,6 +214,10 @@ fn a_bridge_that_is_gone_comes_off_its_strip() {
         ew_derive::short_tag(&q, strip),
         ew_derive::bridge_designations(&q, &bridge.terminals, &[]),
     );
+    // The part stands in brackets: the terminals before it are a list of their own.
+    let part = (bridge.part.as_ref())
+        .map(|p| format!(" ({})", ew_derive::printed_number(&q, p)))
+        .expect("the sample's bridge has a part");
     drop(q);
     let (project, mut records, lib) = common::sample_records();
     records.retain(|r| !matches!(r, Record::Connection(c) if bridge.connections.contains(&c.id)));
@@ -214,8 +226,103 @@ fn a_bridge_that_is_gone_comes_off_its_strip() {
     let row = (list.lines())
         .find(|l| l.starts_with(&format!("data,Change parts,{tag},")))
         .unwrap_or_else(|| panic!("{list}"));
-    let said = format!("take off the bridge {}, {}", terminals.0, terminals.1);
+    let said = format!("take off the bridge {}, {}{part}", terminals.0, terminals.1);
     assert!(row.contains(&said), "{said}: {row}");
+}
+
+/// Two wires that change cores are a row each, and the labels of the change hold the markers at their ends in the
+/// cabinet: the cores those sat on are other wires now. A device that gets its first part is not mounted, and its
+/// label is new.
+#[test]
+fn a_wire_on_another_core_and_a_first_part_have_their_labels() {
+    let base = ew_testdir::Tmp::new("ew-rework-cores");
+    let file = base.join("before.ewz");
+    let (dir, state) = (base.join("sample.ew"), base.join("state"));
+    common::copy_dir(Path::new(ew_testdir::SAMPLE), &dir);
+    let (mut sample, _) = Session::open(
+        &dir,
+        store_options(&state),
+        SessionOptions::default(),
+        Recovery::Keep,
+    )
+    .expect("the copy opens");
+    let lamp = device(&sample, "-102E1");
+    // Two wires of one cable, by their connections and cores.
+    let (first, second) = {
+        let q = sample.query();
+        let mut of: std::collections::BTreeMap<Id<Device>, Vec<_>> = std::collections::BTreeMap::new();
+        for r in q.get::<ew_derive::WireRecordSet>(()).iter() {
+            if let Some(c) = r.wire.core {
+                let cable = (q.table::<ew_schema::Conductor>().get(c))
+                    .expect("the core")
+                    .cable;
+                of.entry(cable)
+                    .or_default()
+                    .push((r.wire.constituents.clone(), c));
+            }
+        }
+        let two = of
+            .into_values()
+            .find(|w| w.len() > 1)
+            .expect("a cable of two wires");
+        (two[0].clone(), two[1].clone())
+    };
+    // The release: the sample in a shop that marks cores, with the lamp's part taken off.
+    common::run_cmd(
+        &mut sample,
+        "project.settings.set",
+        serde_json::json!({"member": "workshop.mark_cores", "value": true}),
+    );
+    common::run_cmd(
+        &mut sample,
+        "fields.set",
+        serde_json::json!({"kind": "device", "targets": [lamp.to_string()], "path": "parts", "value": []}),
+    );
+    sample.save().expect("saved");
+    std::fs::write(&file, sample.export_ewz().expect("exported").bytes).expect("written");
+    let (mut project, mut records, lib) = common::sample_records();
+    project.settings.workshop.mark_cores = true;
+    for r in &mut records {
+        if let Record::Connection(c) = r
+            && let ew_schema::ConnectionKind::Core(core) = &mut c.kind
+        {
+            if first.0.contains(&c.id) {
+                *core = second.1;
+            } else if second.0.contains(&c.id) {
+                *core = first.1;
+            }
+        }
+    }
+    sample.close();
+    let now = common::session_of(project, records, lib);
+    let against = ReworkBase::File(file);
+    let list = now.rework_csv(&now.rework(&against).expect("the archive opens"));
+    let rows = |action: &str| {
+        list.lines()
+            .filter(|l| l.starts_with(&format!("data,{action},")))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(rows("Change core").len(), 2, "{list}");
+    assert!(rows("Change core").iter().all(|l| l.contains("core ")), "{list}");
+    assert!(rows("Mount device").is_empty(), "{list}");
+    let labels = now
+        .label_files(&ew_api::LabelScope::Changes(against), None, None)
+        .expect("the label files");
+    let why = |set: ew_derive::LabelSet| {
+        (labels.iter().filter(|f| f.set == set))
+            .flat_map(|f| f.why.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        why(ew_derive::LabelSet::WireMarkers),
+        [ew_api::LabelWhy::Replaced; 2],
+        "{list}"
+    );
+    assert_eq!(
+        why(ew_derive::LabelSet::DeviceLabels),
+        [ew_api::LabelWhy::New],
+        "{list}"
+    );
 }
 
 /// The device tagged `tag` of the sample.

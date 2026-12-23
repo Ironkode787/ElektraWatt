@@ -1251,7 +1251,7 @@ package-no-holes = Nog geen vlak van dit project heeft gaten
 package-no-rows = Nog niets te vermelden
 package-no-labels = Het project heeft nog geen labels
 package-no-rework = Het archief van de vrijgave achter het project staat er niet naast, dus de wijzigingslijst wordt niet gemaakt: Uitvoer ▸ Werkplaats ▸ Wijzigingslijst… zegt waarom
-package-rework-nothing = De wijzigingslijst sinds { $p0 } heeft geen werk
+package-rework-nothing = Geen werk op de wijzigingslijst sinds { $p0 }
 package-rework-failed = het archief van de vrijgave achter het project is niet te lezen, dus de wijzigingslijst wordt niet gemaakt: Uitvoer ▸ Werkplaats ▸ Wijzigingslijst… zegt waarom
 package-holds-rework = het werk sinds { $since }: { $count ->
         [one] 1 regel

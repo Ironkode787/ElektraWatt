@@ -1,0 +1,443 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What a kept thing of the rework list hangs on beside its wires (doc 13 §3.5): the location of a device and the
+//! device it sits on, the input a plug sits in, the ports a bus cable joins and the closure of a port. Each is compared
+//! by the records, so that a renamed location, a new tag or another address is no move, and said in the words of the
+//! state it stands in.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use ew_ids::Id;
+use ew_model::EndpointKey;
+use ew_schema::{
+    BusPlug, Channel, ClosureKind, Connection, ConnectionKind, Device, DeviceState, Endpoint, SensorPosition,
+    StructureNode,
+};
+
+use super::{PartKey, ReworkAction, ReworkChange, ReworkItem, ReworkSubject, matched, part_key};
+use crate::nets::CpRef;
+use crate::plc::Slot;
+use crate::q::Q;
+
+/// The device another one sits on, and where on it, as a Change cell says it ("on -201M1, retracted").
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Seat {
+    /// Its tag.
+    pub on: String,
+    /// Where on it.
+    pub at: SeatAt,
+}
+
+/// Where on another device a device sits.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum SeatAt {
+    /// Nothing more is said: a terminal on its strip, a device whose parts mount on their parent.
+    Device,
+    /// A sensor at a position of its cylinder; `None` for a mount without one.
+    Sensor(Option<SensorPosition>),
+    /// A valve or a plate at a valve position.
+    Valve(u32),
+    /// A module in a slot of its station.
+    Slot(Slot),
+}
+
+/// The input a plug sits in: its address and the station's tag ("I0.3 at -201K1").
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PlugAt {
+    /// The input's address, else its number on the module.
+    pub input: String,
+    /// The station's tag, else the module's.
+    pub station: String,
+}
+
+/// What makes a core the same one in both states: its cable, its name and whether it is the shield.
+type CoreKey = (Id<Device>, String, bool);
+
+/// A core as a Change cell names it.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CoreAt {
+    /// The cable's tag.
+    pub cable: String,
+    /// The core.
+    pub core: String,
+}
+
+/// How a port is closed: the kind, and the part's number where one is set.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Closed {
+    /// A plug, a silencer, blanked.
+    pub kind: ClosureKind,
+    /// The part's number.
+    pub part: Option<String>,
+}
+
+/// An end of a bus cable.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct BusEnd {
+    /// The node.
+    pub at: EndpointKey,
+    /// The device whose port it is.
+    pub device: Option<Id<Device>>,
+    /// The port's interface; empty where the end is no port of a device.
+    pub port: String,
+    /// The end as the bus lists name it (`-201U1:X1`); empty at a branch.
+    pub text: String,
+}
+
+/// A bus line as the fitter lays it: a cable between two ports.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct BusCable {
+    /// The line's connection.
+    pub id: Id<Connection>,
+    /// The cable that carries it, where it has one of its own.
+    pub cable: Option<Id<Device>>,
+    /// Its two ends.
+    pub ends: [BusEnd; 2],
+    /// The number of the plug's part at each end.
+    pub plugs: [Option<String>; 2],
+}
+
+/// What `d` sits on, and where on it.
+fn seat(q: &Q, d: Id<Device>) -> Option<(Id<Device>, SeatAt)> {
+    if let Some(m) = crate::mount_of(q, d) {
+        return Some((m.actuator, SeatAt::Sensor(m.at)));
+    }
+    let device = q.devices().get(d)?.clone();
+    if let Some(t) = &device.aspects.terminal {
+        return Some((t.strip, SeatAt::Device));
+    }
+    if crate::fluid::in_module_row(&device)
+        && let Some(station) = crate::station_of(q, d).filter(|s| *s != d)
+        && let Some(slot) = crate::plc::module_slot(q, d)
+    {
+        return Some((station, SeatAt::Slot(slot)));
+    }
+    let parent = device.parent?;
+    if let Some(position) = device.position
+        && crate::fluid::valve_positions(q, parent).is_some()
+    {
+        return Some((parent, SeatAt::Valve(position)));
+    }
+    let on_parent = matches!(
+        crate::layout::on_what(q, d),
+        Some(crate::layout::OnWhat::Parent(..))
+    );
+    on_parent.then_some((parent, SeatAt::Device))
+}
+
+/// Where `d` sits on another device, in the words of `q`; `None` for one that does not.
+pub(super) fn seat_words(q: &Q, d: Id<Device>) -> Option<Seat> {
+    let (on, at) = seat(q, d)?;
+    Some(Seat {
+        on: crate::short_tag(q, on),
+        at,
+    })
+}
+
+/// The rank of `module` among the modules of its station that both states hold: a module put in before it shifts its
+/// slot, and nobody moves it for that.
+fn kept_rank(q: &Q, other: &Q, module: Id<Device>, station: Id<Device>) -> Option<usize> {
+    let cfg = (q.devices().get(station)?.aspects.plc_station.as_ref())?.config_project;
+    q.get::<crate::plc::ModuleOrder>(cfg)
+        .iter()
+        .filter(|m| m.station == station && other.devices().get(m.module).is_some())
+        .position(|m| m.module == module)
+}
+
+/// The move of a kept device to another device, or to another place on it; `None` where it sits as it did.
+fn seat_change(base: &Q, now: &Q, d: Id<Device>) -> Option<ReworkChange> {
+    let (was, is) = (seat(base, d), seat(now, d));
+    let same = match (&was, &is) {
+        (Some((s, SeatAt::Slot(Slot::Positional(_)))), Some((t, SeatAt::Slot(Slot::Positional(_))))) => {
+            s == t && kept_rank(base, now, d, *s) == kept_rank(now, base, d, *t)
+        }
+        _ => was == is,
+    };
+    (!same).then(|| ReworkChange::Seat(seat_words(base, d), seat_words(now, d)))
+}
+
+/// The location of `d`: its node with the nodes above it, and as it is printed.
+fn location(q: &Q, d: Id<Device>) -> (Vec<Id<StructureNode>>, String) {
+    use ew_rds::{Aspect, RdsSyntax};
+    let structure = q.get::<crate::StructureOf>(d);
+    let mut nodes = Vec::new();
+    let mut at = structure.node(Aspect::Location);
+    while let Some(n) = at.filter(|n| !nodes.contains(n)) {
+        nodes.push(n);
+        at = q.structure_nodes().get(n).and_then(|x| x.parent);
+    }
+    let printed = structure.render_aspect(Aspect::Location, &RdsSyntax::default());
+    (nodes, printed)
+}
+
+/// The move of a kept device to another location. A cable lies between two, so its ends say where; what sits on a
+/// device that moved, or belongs to it, goes along with it and has no row of its own.
+fn location_change(base: &Q, now: &Q, d: Id<Device>) -> Option<ReworkChange> {
+    let device = now.devices().get(d)?.clone();
+    if device.aspects.cable.is_some() || crate::short_tag(now, d).is_empty() {
+        return None;
+    }
+    let (was, is) = (location(base, d), location(now, d));
+    if was.0 == is.0 {
+        return None;
+    }
+    let holder = seat(now, d).map(|(on, _)| on).or(device.parent);
+    let along = holder.is_some_and(|h| {
+        base.devices().get(h).is_some() && location(base, h).0 == was.0 && location(now, h).0 == is.0
+    });
+    let printed = |s: String| (!s.is_empty()).then_some(s);
+    (!along).then(|| ReworkChange::Location(printed(was.1), printed(is.1)))
+}
+
+/// Where the kept device `d` goes: to another location, to another device, to another place on it.
+pub(super) fn moves(base: &Q, now: &Q, d: Id<Device>) -> impl Iterator<Item = ReworkChange> {
+    (location_change(base, now, d).into_iter()).chain(seat_change(base, now, d))
+}
+
+/// The closed ports of `d`, each with how it is closed.
+fn closures(q: &Q, d: Id<Device>) -> BTreeMap<CpRef, (ClosureKind, Option<PartKey>)> {
+    let mut out = BTreeMap::new();
+    for f in q.idx().functions_of_device(d) {
+        for o in (q.functions().get(f)).iter().flat_map(|x| x.cp_overrides.iter()) {
+            if let Some(c) = &o.closure {
+                let part = c.part.as_ref().and_then(|p| part_key(q, p));
+                out.insert(CpRef::new(f, o.idx), (c.kind.clone(), part));
+            }
+        }
+    }
+    out
+}
+
+/// The ports of the kept device `d` that are closed another way, closed now or opened.
+pub(super) fn closure_changes(base: &Q, now: &Q, d: Id<Device>) -> Vec<ReworkChange> {
+    let (was, is) = (closures(base, d), closures(now, d));
+    let ports: BTreeSet<&CpRef> = was.keys().chain(is.keys()).collect();
+    let words = |c: Option<&(ClosureKind, Option<PartKey>)>| {
+        c.map(|(kind, part)| Closed {
+            kind: kind.clone(),
+            part: part.as_ref().map(|k| k.0.clone()),
+        })
+    };
+    ports
+        .into_iter()
+        .filter(|p| was.get(p) != is.get(p))
+        .map(|p| {
+            // A port that went with its function is named as the release has it.
+            let there = now.functions().get(p.function).is_some();
+            let at = crate::joins::cp_label(if there { now } else { base }, *p);
+            ReworkChange::Closure(at, words(was.get(p)), words(is.get(p)))
+        })
+        .collect()
+}
+
+/// By device, the channels a plug of it sits in: a channel whose target a person named and at whose pin no wire
+/// lands. A wired channel's target is a statement about the wiring, whose wires have their rows; a channel inside the
+/// target's own station (a valve's on its terminal) has no plug.
+fn plugs(q: &Q) -> BTreeMap<Id<Device>, BTreeSet<Id<Channel>>> {
+    let mut out: BTreeMap<Id<Device>, BTreeSet<Id<Channel>>> = BTreeMap::new();
+    for (id, c) in q.table::<Channel>().iter() {
+        let Some(d) = c.target.and_then(|f| q.functions().get(f)?.device) else {
+            continue;
+        };
+        let fitted = (q.devices().get(d)).is_some_and(|x| x.state != DeviceState::NotFitted);
+        let inside = crate::station_of(q, d).is_some_and(|s| crate::station_of(q, c.module) == Some(s));
+        let wired = matches!(&c.binding, Some(Endpoint::Cp(f, idx))
+            if (q.idx().connected_cps_of_function(*f).into_iter())
+                .any(|(i, conns)| i == *idx && !conns.is_empty()));
+        if fitted && !inside && !wired {
+            out.entry(d).or_default().insert(id);
+        }
+    }
+    out
+}
+
+/// The input `channel` in the words of `q`.
+fn plug_at(q: &Q, channel: Id<Channel>) -> Option<PlugAt> {
+    let c = q.table::<Channel>().get(channel)?.clone();
+    let station = crate::station_of(q, c.module).unwrap_or(c.module);
+    Some(PlugAt {
+        input: crate::channel_address_text(q, channel).unwrap_or_else(|| (c.number + 1).to_string()),
+        station: crate::short_tag(q, station),
+    })
+}
+
+/// The plugs between the two states: one that goes to another input, one pulled out and one put in, also those of a
+/// device that is gone or new, as its wires have their rows.
+pub(super) fn plug_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
+    let (was, is) = (plugs(base), plugs(now));
+    let all: BTreeSet<Id<Device>> = was.keys().chain(is.keys()).copied().collect();
+    let mut devices: Vec<(ew_mltext::NaturalKey, Id<Device>)> = all
+        .into_iter()
+        .map(|d| {
+            let q = if is.contains_key(&d) { now } else { base };
+            (ew_mltext::natural_key(&crate::short_tag(q, d)), d)
+        })
+        .collect();
+    devices.sort();
+    let none = BTreeSet::new();
+    let mut out = Vec::new();
+    for (_, d) in devices {
+        let (b, a) = (was.get(&d).unwrap_or(&none), is.get(&d).unwrap_or(&none));
+        let (mut from, mut to) = (b.difference(a), a.difference(b));
+        loop {
+            let (x, y) = (from.next(), to.next());
+            let action = match (x, y) {
+                (Some(_), Some(_)) => ReworkAction::MovePlug,
+                (Some(_), None) => ReworkAction::Unplug,
+                (None, Some(_)) => ReworkAction::PlugIn,
+                (None, None) => break,
+            };
+            let change = ReworkChange::Plug(
+                x.and_then(|c| plug_at(base, *c)),
+                y.and_then(|c| plug_at(now, *c)),
+            );
+            out.push(ReworkItem::new(action, ReworkSubject::Device(d), vec![change]));
+        }
+    }
+    out
+}
+
+/// The core a wire runs over: the cable, the core and whether it is the shield, and its words; `None` for a wire of its
+/// own.
+pub(super) fn core_of(q: &Q, wire: &crate::wires::PhysicalWire) -> Option<(CoreKey, CoreAt)> {
+    let c = q.table::<ew_schema::Conductor>().get(wire.core?)?.clone();
+    let core = c.core.as_str().to_owned();
+    let words = CoreAt {
+        cable: crate::short_tag(q, c.cable),
+        core: core.clone(),
+    };
+    Some(((c.cable, core, c.shield), words))
+}
+
+/// The bus cables of a state, in the order of their cables' tags, then by line.
+fn bus_cables(q: &Q) -> Vec<BusCable> {
+    let end = |e: &Endpoint| -> Option<BusEnd> {
+        let at = EndpointKey::of(e)?;
+        let function = match at {
+            EndpointKey::Cp(f, _) => q.functions().get(f).cloned(),
+            EndpointKey::Junction(_) => None,
+        };
+        let device = function.as_ref().and_then(|f| f.device);
+        Some(BusEnd {
+            at,
+            device,
+            port: (function.as_ref().filter(|_| device.is_some()))
+                .and_then(|f| f.bus_port.as_ref())
+                .map(|p| p.interface.to_string())
+                .unwrap_or_default(),
+            text: function
+                .map(|f| crate::bus_end_label(q, f.id))
+                .unwrap_or_default(),
+        })
+    };
+    let plug = |p: &Option<Box<BusPlug>>| part_key(q, &p.as_ref()?.part).map(|k| k.0);
+    let mut out: Vec<(ew_mltext::NaturalKey, BusCable)> = Vec::new();
+    for (id, c) in q.connections().iter() {
+        let ConnectionKind::Bus(line) = &c.kind else {
+            continue;
+        };
+        let (Some(a), Some(b)) = (end(&c.a), end(&c.b)) else {
+            continue;
+        };
+        let tag = line.cable.map(|d| crate::short_tag(q, d)).unwrap_or_default();
+        let bus = BusCable {
+            id,
+            cable: line.cable,
+            ends: [a, b],
+            plugs: [plug(&line.plug_a), plug(&line.plug_b)],
+        };
+        out.push((ew_mltext::natural_key(&tag), bus));
+    }
+    out.sort_by(|(k, x), (l, y)| (k, x.id).cmp(&(l, y.id)));
+    out.into_iter().map(|(_, b)| b).collect()
+}
+
+/// The bus cables between the two states (doc 13 §3.5), matched as the wires are, else a line gone and a new one that
+/// the same cable carries, or that no cable of its own carries and that keep one end: one gone (Pull bus cable), one new
+/// (Add bus cable), and a kept one whose end goes to another port (Move end) or takes another plug (Re-make end). A
+/// line whose cable `items` takes out or puts in is that cable's row, which then says between which ports.
+pub(super) fn bus_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
+    let (before, after) = (bus_cables(base), bus_cables(now));
+    let ends = |b: &BusCable| {
+        let mut ends = [b.ends[0].at, b.ends[1].at];
+        ends.sort();
+        ends
+    };
+    let (mut kept, mut gone, mut new) = (Vec::new(), Vec::new(), Vec::new());
+    for p in matched(&before, &after, |b| b.id, ends) {
+        match (p.before, p.after) {
+            // A line laid with another cable: the one comes out, the other goes in.
+            (Some(b), Some(a)) if b.cable != a.cable && b.cable.is_some() && a.cable.is_some() => {
+                gone.push(b);
+                new.push(a);
+            }
+            (Some(b), Some(a)) => kept.push((b, a)),
+            (Some(b), None) => gone.push(b),
+            (None, Some(a)) => new.push(a),
+            (None, None) => {}
+        }
+    }
+    new.retain(|a| {
+        let one_end = |b: &BusCable| b.ends.iter().any(|x| a.ends.iter().any(|y| x.at == y.at));
+        let found = (gone.iter()).position(|b| b.cable == a.cable && (b.cable.is_some() || one_end(b)));
+        if let Some(i) = found {
+            kept.push((gone.remove(i), a));
+        }
+        found.is_none()
+    });
+    let mut lay = |action, of_cable, b: &BusCable, plugs: Vec<ReworkChange>| {
+        let cable = items.iter_mut().find(|i| {
+            i.action == of_cable
+                && matches!(&i.subject, ReworkSubject::Label(_, t) if b.cable.is_some() && t.device() == b.cable)
+        });
+        match cable {
+            Some(i) => {
+                i.changes.push(ReworkChange::BusBetween(Box::new(b.ends.clone())));
+                i.changes.extend(plugs);
+            }
+            None => items.push(ReworkItem::new(
+                action,
+                ReworkSubject::Bus(Box::new(b.clone())),
+                plugs,
+            )),
+        }
+    };
+    for b in gone {
+        lay(ReworkAction::PullBus, ReworkAction::RemoveCable, b, Vec::new());
+    }
+    for a in new {
+        let plugs = (a.ends.iter().zip(&a.plugs))
+            .filter(|(_, p)| p.is_some())
+            .map(|(e, p)| ReworkChange::BusPlug(Box::new(e.clone()), None, p.clone()))
+            .collect();
+        lay(ReworkAction::AddBus, ReworkAction::AddCable, a, plugs);
+    }
+    for (b, a) in kept {
+        // An end is compared with the release's end at the same place of the line, else by the pairing that keeps one.
+        let turned = a.ends[0].at == b.ends[1].at || a.ends[1].at == b.ends[0].at;
+        let (mut changes, mut later) = (Vec::new(), Vec::new());
+        for (i, ea) in a.ends.iter().enumerate() {
+            let was = if turned { 1 - i } else { i };
+            let eb = &b.ends[was];
+            if eb.at != ea.at {
+                changes.push(ReworkChange::BusEnd(Box::new([eb.clone(), ea.clone()])));
+            }
+            if b.plugs[was] != a.plugs[i] {
+                later.push(ReworkChange::BusPlug(
+                    Box::new(ea.clone()),
+                    b.plugs[was].clone(),
+                    a.plugs[i].clone(),
+                ));
+            }
+        }
+        changes.extend(later);
+        if let Some(action) = changes.iter().map(super::action_of).min() {
+            items.push(ReworkItem::new(
+                action,
+                ReworkSubject::Bus(Box::new(a.clone())),
+                changes,
+            ));
+        }
+    }
+}

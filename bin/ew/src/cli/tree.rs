@@ -971,7 +971,7 @@ pub(crate) enum ExportCli {
     /// Write the rework list since a release as CSV or XLSX.
     ///
     /// Compares the project as it is with the as-built archive of a release (doc 13 §3.5) and writes what the fitter
-    /// changes in the built cabinet, one row per thing he does (Pull, Replace, Move end, Check length, Add), to `--out`
+    /// changes in the built cabinet, one row per thing he does (Pull, Replace, Move device, Move end, Add), to `--out`
     /// (required). `--since <revision>` names the release by its label; without it the last release whose archive is
     /// found beside the project (`<name>.ew-archive`). `--archive <file>` compares with an archive file instead.
     /// `--format xlsx` writes a workbook of one sheet; the CSV is the `ew` dialect. Exit 0 when written, 2 on

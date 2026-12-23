@@ -264,8 +264,9 @@ pub use q::{Cycle, IdxView, Q, TableView};
 pub use query::{Changes, Policy, Query};
 // The rework list between a release and now (doc 13 §3.5).
 pub use rework::{
-    FollowedFrom, MovedEnd, ReworkAction, ReworkChange, ReworkItem, ReworkReason, ReworkStep, ReworkSubject,
-    WirePair, WorkshopSetting, end_label, rework, tube_changes, tube_end_part, wire_changes,
+    BusCable, BusEnd, Closed, CoreAt, FollowedFrom, MovedEnd, NotListed, PlugAt, ReworkAction, ReworkChange,
+    ReworkItem, ReworkReason, ReworkScope, ReworkStep, ReworkSubject, Seat, SeatAt, WirePair,
+    WorkshopSetting, end_label, rework, rework_scope, tube_changes, tube_end_part, wire_changes,
 };
 pub use settings::{
     DrawingSettingsQ, Member, SettingsIssue, SettingsMember, TextStyles,

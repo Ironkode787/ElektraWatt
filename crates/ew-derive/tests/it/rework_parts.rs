@@ -12,22 +12,22 @@ use ew_derive::{Q, ReworkAction, ReworkItem, ReworkReason, ReworkSubject, rework
 use ew_mltext::LangTag;
 use serde_json::{Value, json};
 
-const FNDEF: u128 = 0x500;
-const SYM: u128 = 0x510;
-const PAGE: u128 = 0x100;
-const VALVE: u128 = 0x201;
-const CYLINDER: u128 = 0x202;
-const BREAKER: u128 = 0x203;
+pub(crate) const FNDEF: u128 = 0x500;
+pub(crate) const SYM: u128 = 0x510;
+pub(crate) const PAGE: u128 = 0x100;
+pub(crate) const VALVE: u128 = 0x201;
+pub(crate) const CYLINDER: u128 = 0x202;
+pub(crate) const BREAKER: u128 = 0x203;
 const CABLE: u128 = 0x204;
-const OLD: u128 = 0x810;
-const NEW: u128 = 0x811;
+pub(crate) const OLD: u128 = 0x810;
+pub(crate) const NEW: u128 = 0x811;
 const BLOCK: u128 = 0x812;
 const NAMESAKE: u128 = 0x813;
-const TUBE_6: u128 = 0x814;
-const TUBE_8: u128 = 0x815;
-const FITTING: u128 = 0x816;
+pub(crate) const TUBE_6: u128 = 0x814;
+pub(crate) const TUBE_8: u128 = 0x815;
+pub(crate) const FITTING: u128 = 0x816;
 const LEAD: u128 = 0x817;
-const TUBE: u128 = 0x300;
+pub(crate) const TUBE: u128 = 0x300;
 
 fn part(fx: &mut Fx, n: u128, number: &str, maker: &str, unit: &str, sections: Value) {
     fx.lib_item(
@@ -42,7 +42,7 @@ fn part(fx: &mut Fx, n: u128, number: &str, maker: &str, unit: &str, sections: V
 
 /// The release: a valve, a cylinder, a breaker with the part OLD-1 and a cable of 5 m; one tube from the valve's port 1
 /// to the cylinder's.
-fn release() -> Fx {
+pub(crate) fn release() -> Fx {
     let mut fx = Fx::new();
     fx.project_set("settings", json!({"fluid": {"line_tags": "page_counter"}}));
     let port =
@@ -106,7 +106,7 @@ fn release() -> Fx {
     fx
 }
 
-fn uses(fx: &mut Fx, device: u128, parts: Value) {
+pub(crate) fn uses(fx: &mut Fx, device: u128, parts: Value) {
     fx.record(device)["parts"] = parts;
 }
 
@@ -121,7 +121,14 @@ fn tube_between(fx: &mut Fx, n: u128, from: u16, to: u16, fluid: Value) {
 
 /// The rows from the release to what `change` makes of it, each as its action and its changes in English.
 fn work(change: impl FnOnce(&mut Fx)) -> (Vec<ReworkItem>, Vec<(ReworkAction, String)>) {
-    let base = release();
+    work_on(&release(), change)
+}
+
+/// [`work`] from the release `base`.
+pub(crate) fn work_on(
+    base: &Fx,
+    change: impl FnOnce(&mut Fx),
+) -> (Vec<ReworkItem>, Vec<(ReworkAction, String)>) {
     let mut now = base.clone();
     change(&mut now);
     let (b, a) = (base.build(), now.build());

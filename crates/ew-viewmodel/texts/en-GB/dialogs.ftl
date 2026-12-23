@@ -261,6 +261,38 @@ rework-count-add-tube = { $p0 ->
         [one] 1 tube to add
        *[other] { $p0 } tubes to add
     }
+rework-count-move-device = { $p0 ->
+        [one] 1 device to move
+       *[other] { $p0 } devices to move
+    }
+rework-count-move-terminal = { $p0 ->
+        [one] 1 terminal to move
+       *[other] { $p0 } terminals to move
+    }
+rework-count-unplug = { $p0 ->
+        [one] 1 plug to pull out
+       *[other] { $p0 } plugs to pull out
+    }
+rework-count-pull-bus = { $p0 ->
+        [one] 1 bus cable to pull
+       *[other] { $p0 } bus cables to pull
+    }
+rework-count-change-core = { $p0 ->
+        [one] 1 wire to put on another core
+       *[other] { $p0 } wires to put on another core
+    }
+rework-count-move-plug = { $p0 ->
+        [one] 1 plug to move
+       *[other] { $p0 } plugs to move
+    }
+rework-count-add-bus = { $p0 ->
+        [one] 1 bus cable to add
+       *[other] { $p0 } bus cables to add
+    }
+rework-count-plug-in = { $p0 ->
+        [one] 1 plug to put in
+       *[other] { $p0 } plugs to put in
+    }
 rework-labels = Labels for these changes…
 
 ## Output ▸ Workshop ▸ Labels… (doc 13 §5.4)

@@ -48,6 +48,8 @@ pub struct Rework {
     pub set: RowSet,
     /// The number of rows of each action, in the order of the rows; an action without a row is left out.
     pub counts: Vec<(ReworkAction, usize)>,
+    /// The markers the Re-mark rows write anew: a wire or a tube has one at each end.
+    pub markers: usize,
 }
 
 impl Rework {
@@ -245,6 +247,10 @@ impl Session {
         Ok(Rework {
             set: ew_reports::kinds::rework_rows(&then, &now, &items),
             counts,
+            markers: (items.iter())
+                .filter(|i| i.action == ReworkAction::Remark)
+                .map(|i| i.remarked.len())
+                .sum(),
         })
     }
 

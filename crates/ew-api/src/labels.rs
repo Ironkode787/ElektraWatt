@@ -10,7 +10,7 @@ use std::fmt;
 use std::io;
 use std::path::Path;
 
-use ew_derive::{LabelRecord, LabelSet, LabelTarget, ReworkAction, ReworkItem, ReworkSubject};
+use ew_derive::{LabelRecord, LabelSet, LabelTarget, ReworkAction, ReworkChange, ReworkItem, ReworkSubject};
 use ew_schema::{Delimiter, FileForm};
 use ew_store::archive::sanitise;
 
@@ -107,9 +107,10 @@ impl fmt::Display for LabelError {
 impl std::error::Error for LabelError {}
 
 /// Why the label `l` belongs to the change the rework list's `items` give ([`LabelWhy`]), `None` where it does not: a
-/// label of what the list adds, mounts or replaces, a marker whose end's text changed ([`ReworkItem::remarked`]), a
-/// label the list re-labels, the plate of a device the list mounts, and a strip's marker where the list adds every
-/// terminal of the strip (a new strip: the list has no row of its own for it).
+/// label of what the list adds, mounts or replaces, both markers of a wire that takes another core, a marker whose
+/// end's text changed ([`ReworkItem::remarked`]), a label the list re-labels, the label of a device that gets its first
+/// part, the plate of a device the list mounts, and a strip's marker where the list adds every terminal of the strip
+/// (a new strip: the list has no row of its own for it).
 fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<LabelWhy> {
     if l.set == LabelSet::StripMarkers
         && let Some(strip) = l.target.device()
@@ -129,7 +130,7 @@ fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<Lab
         (ReworkSubject::Wire(r), LabelTarget::WireEnd(wire, end)) if r.wire.id == *wire => {
             match item.action {
                 ReworkAction::Add => Some(LabelWhy::New),
-                ReworkAction::Replace => Some(LabelWhy::Replaced),
+                ReworkAction::ChangeCore | ReworkAction::Replace => Some(LabelWhy::Replaced),
                 _ => item.remarked.contains(end).then_some(LabelWhy::Text),
             }
         }
@@ -147,6 +148,12 @@ fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<Lab
                 if l.set != LabelSet::Plates =>
             {
                 Some(LabelWhy::Replaced)
+            }
+            // The label comes with the first part of a device that had none.
+            _ if l.set == LabelSet::DeviceLabels
+                && (item.changes.iter()).any(|c| matches!(c, ReworkChange::Part(None, Some(_)))) =>
+            {
+                Some(LabelWhy::New)
             }
             _ => None,
         },

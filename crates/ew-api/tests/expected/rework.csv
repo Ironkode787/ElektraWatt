@@ -1,6 +1,6 @@
 row,Action,No.,From,CP at From,To,CP at To,Colour,mm²,Length mm,From end,From part,From strip length mm,From marker,To end,To part,To strip length mm,To marker,Change,Because
 heading,"The rows stand in the order a fitter works, step by step: 1. Drill and mount; 2. Pull, take out and exchange; 3. Move and re-make ends; 4. Add and replace; 5. Mark.",,,,,,,,,,,,,,,,,,
-heading,"Not on this list, so see the drawings: what moved in the cabinet or on a strip; enclosures, mounting plates, rails, ducts and holes; a setting or an address of a device; a new or removed device without a part. No work: a wire that only moved on a page or took another route, and a new wire number that no marker prints.",,,,,,,,,,,,,,,,,,
+heading,"Not on this list, so see the drawings: where a device stands on its plate, rail or door, and a terminal on its strip; the size and place of an enclosure; mounting plates, rails, ducts and holes; a setting, an address or a termination switch of a device; a new or removed device without a part. No work: a wire that only moved on a page or took another route, and a new wire number that no marker prints.",,,,,,,,,,,,,,,,,,
 heading,1. Drill and mount (1),,,,,,,,,,,,,,,,,,
 data,Mount device,-102S3,,,,,,,,,,,,,,,,place missing,
 heading,"2. Pull, take out and exchange (3)",,,,,,,,,,,,,,,,,,

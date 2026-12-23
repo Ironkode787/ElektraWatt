@@ -1020,6 +1020,27 @@ fn the_rework_list_compares_with_the_release() {
         "the toast"
     );
     done(&mut s, "ui.dismiss", json!({}));
+    // Two devices with other tags: the wire between them is one row of two markers, and the work counts the markers.
+    for (from, to) in [("tag:-1F1", "-1F9"), ("tag:-1E1", "-1E9")] {
+        done(&mut s, "select.set", json!({ "refs": [from] }));
+        done(
+            &mut s,
+            "props.set",
+            json!({ "row": "device/derived.tag", "value": to }),
+        );
+    }
+    done(&mut s, "rework.show", json!({ "revision": "V1.0" }));
+    let text = dialog_text(&mut s);
+    done(&mut s, "rework.export", json!({ "path": file.to_string_lossy() }));
+    let csv = std::fs::read_to_string(&file).expect("the rework list is written");
+    let marked = (csv.lines().filter(|l| l.starts_with("data,Re-mark,"))).collect::<Vec<_>>();
+    let markers: usize = marked.iter().map(|l| l.matches("marker at ").count()).sum();
+    assert!(markers > marked.len(), "{csv}");
+    assert!(
+        text.contains(&format!("{markers} markers to re-mark")),
+        "{text}\n{csv}"
+    );
+    done(&mut s, "ui.dismiss", json!({}));
     // V1.0's archive gone from the folder beside the project: said as what it is, in the window's language.
     let root = ew_api::archive::default_root(&dir).expect("an archive folder");
     std::fs::remove_file(root.join("V1.0.ewarchive")).expect("the archive removed");

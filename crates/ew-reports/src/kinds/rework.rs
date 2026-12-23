@@ -5,7 +5,7 @@
 //! made when a person asks for it and is never a page of the set.
 
 use ew_derive::layout::Mountable;
-use ew_derive::{Q, ReworkAction, ReworkItem, ReworkSubject, TubeEnd, TubeRow};
+use ew_derive::{BusCable, Q, ReworkAction, ReworkItem, ReworkSubject, TubeEnd, TubeRow};
 use ew_units::Dec3;
 
 use super::conn::Wires;
@@ -42,7 +42,9 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
             let gone = matches!(
                 item.action,
                 ReworkAction::Pull
+                    | ReworkAction::PullBus
                     | ReworkAction::PullTube
+                    | ReworkAction::Unplug
                     | ReworkAction::RemoveDevice
                     | ReworkAction::RemoveTerminal
                     | ReworkAction::RemoveCable
@@ -98,6 +100,15 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
                     row.sources = tube.constituents.iter().map(|c| c.cast()).collect();
                     row
                 }
+                ReworkSubject::Bus(bus) => {
+                    let mut cells = vec![action];
+                    cells.extend(picked.iter().map(|i| bus_cell(q, bus, &list[*i].key)));
+                    cells.push(change);
+                    cells.push(reason);
+                    let mut row = Row::data(RowId::entity(bus.id), cells);
+                    row.sources = vec![bus.id.cast()];
+                    row
+                }
                 // A device's or a label's row names what it is about in the No. column, its device's tag.
                 ReworkSubject::Label(..) | ReworkSubject::Device(_) => {
                     let (device, level) = match &item.subject {
@@ -106,7 +117,9 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
                         }
                         ReworkSubject::Label(_, target) => (target.device(), None),
                         ReworkSubject::Device(d) => (Some(*d), None),
-                        ReworkSubject::Wire(_) | ReworkSubject::Tube(_) => (None, None),
+                        ReworkSubject::Wire(_) | ReworkSubject::Bus(_) | ReworkSubject::Tube(_) => {
+                            (None, None)
+                        }
                     };
                     let mut cells = vec![action];
                     cells.extend(picked.iter().map(|i| match (list[*i].key.as_str(), device) {
@@ -200,6 +213,27 @@ fn tube_cell(q: &Q, t: &TubeRow, key: &str) -> Cell {
         "to_part" => part(&t.to),
         "from_marker" => marker(0),
         "to_marker" => marker(1),
+        _ => Cell::Empty,
+    }
+}
+
+/// The cell `key` (a column of the wire list) of the row of a bus cable: its cable's number and its two ends, each the
+/// device and the port, an end that is no port of a device as the bus lists name it.
+fn bus_cell(q: &Q, b: &BusCable, key: &str) -> Cell {
+    let device = |i: usize| match b.ends[i].device {
+        Some(d) => Cell::ident(&ew_derive::short_tag(q, d)),
+        None => Cell::ident(&b.ends[i].text),
+    };
+    match key {
+        "no" => b
+            .cable
+            .map_or(Cell::Empty, |d| Cell::ident(&ew_derive::short_tag(q, d))),
+        "from" => device(0),
+        "from_cp" => Cell::ident(&b.ends[0].port),
+        "to" => device(1),
+        "to_cp" => Cell::ident(&b.ends[1].port),
+        "from_part" => Cell::ident(b.plugs[0].as_deref().unwrap_or_default()),
+        "to_part" => Cell::ident(b.plugs[1].as_deref().unwrap_or_default()),
         _ => Cell::Empty,
     }
 }

@@ -8,9 +8,10 @@
 //! pulled and added again. The same matching gives the wire numbers before and after a change that a preview lists
 //! (doc 16 §7.6). [`rework`] reads the matched pairs as the fitter's work, one [`ReworkItem`] per thing he does, in the
 //! order he works ([`ReworkStep`]): a wire that only moved on a page or took another route, a new number, a change of
-//! source that keeps the value and a renamed potential are no work and give no item. The parts of the devices and the
-//! tubes are compared beside the wires ([`part_work`], [`tube_work`]): a fitter trusts the list, so what it does not
-//! compare is said on it ([`crate::text::rework_not_listed`]).
+//! source that keeps the value and a renamed potential are no work and give no item. The parts of the devices, what they
+//! sit on, their plugs, the bus cables and the tubes are compared beside the wires ([`part_work`], [`moved`],
+//! [`tube_work`]). A fitter trusts the list, so [`rework_scope`] decides for every kind of record the format has: a row,
+//! or a name in the line of what the list does not compare ([`crate::text::rework_not_listed`]).
 //!
 //! **The same wire for the fitter.** A wire of the release that is gone and a new wire are one wire to the fitter when
 //! both are numbered and they have the same size, colour and wire part and one end on the same CP, and the same number
@@ -19,6 +20,12 @@
 //! so the row is a Move end; and a moved end of any kept wire whose cut length is now longer than the wire's is a
 //! Replace that says by how much it is too short ([`ReworkReason::TooShort`]). The matched pairs are the one home of the
 //! same wire in both states: what compares the two states by wire (a twin ferrule's partner) reads them (`Ids`).
+
+mod moved;
+mod scope;
+
+pub use moved::{BusCable, BusEnd, Closed, CoreAt, PlugAt, Seat, SeatAt};
+pub use scope::{NotListed, ReworkScope, rework_scope};
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -148,19 +155,33 @@ pub enum ReworkAction {
     ReplaceTerminal,
     /// A kept cable has another part of its own.
     ReplaceCable,
-    /// A kept device has other parts beside its own: an auxiliary block, an end plate, a bridge, a plug.
+    /// A kept device goes to another location, to another device or to another place on it.
+    MoveDevice,
+    /// A kept terminal goes to another strip.
+    MoveTerminal,
+    /// A kept device has other parts beside its own (an auxiliary block, an end plate, a bridge), got or lost its own,
+    /// or a port of it is closed another way.
     ChangeParts,
+    /// A plug comes out of its input and goes into no other.
+    Unplug,
     /// A wire of the release is gone.
     Pull,
+    /// A bus cable of the release is gone.
+    PullBus,
     /// A tube of the release is gone.
     PullTube,
-    /// A kept wire changed its cross-section, colour or wire part.
+    /// A kept wire runs over another core.
+    ChangeCore,
+    /// A kept wire changed its cross-section, colour or wire part, or is a core now and was none, or the other way round.
     Replace,
     /// A kept tube changed its size, material, colour or part.
     ReplaceTube,
-    /// An end of a kept wire or tube lands on another CP.
+    /// An end of a kept wire, bus cable or tube lands on another CP.
     MoveEnd,
-    /// An end of a kept wire, on the same CP, takes another treatment or part; an end of a kept tube another fitting.
+    /// A plug goes from one input to another.
+    MovePlug,
+    /// An end of a kept wire, on the same CP, takes another treatment or part; an end of a kept tube another fitting, one
+    /// of a kept bus cable another plug.
     RemakeEnd,
     /// The length changed.
     CheckLength,
@@ -176,8 +197,12 @@ pub enum ReworkAction {
     AddCable,
     /// A wire is new.
     Add,
+    /// A bus cable is new.
+    AddBus,
     /// A tube is new.
     AddTube,
+    /// A plug goes into an input and came out of none.
+    PlugIn,
 }
 
 /// The steps of the fitter's work in a built cabinet, in the order he works (doc 13 §3.5): the rework list stands in
@@ -186,12 +211,12 @@ pub enum ReworkAction {
 pub enum ReworkStep {
     /// Drill and mount: devices, terminals and cables that go in.
     Mount,
-    /// Pull, take out and exchange: what comes out, what is replaced in its place, the parts beside a device's own, and
-    /// the wires and tubes that are gone.
+    /// Pull, take out and exchange: what comes out, what is replaced in its place or goes to another one, the parts beside
+    /// a device's own, and the plugs, wires, bus cables and tubes that are gone.
     Pull,
-    /// Move and re-make ends of wires that stay, and check their lengths.
+    /// Move and re-make ends and plugs of what stays, and check the lengths.
     Ends,
-    /// Add and replace: wires and tubes laid new.
+    /// Add and replace: wires, bus cables and tubes laid new, and plugs put in.
     Add,
     /// Mark: markers and labels that say another text.
     Mark,
@@ -215,16 +240,20 @@ impl ReworkAction {
         match self {
             A::MountDevice | A::AddTerminal | A::AddCable => ReworkStep::Mount,
             A::Pull
+            | A::PullBus
             | A::PullTube
+            | A::Unplug
             | A::RemoveDevice
             | A::RemoveTerminal
             | A::RemoveCable
             | A::ReplaceDevice
             | A::ReplaceTerminal
             | A::ReplaceCable
+            | A::MoveDevice
+            | A::MoveTerminal
             | A::ChangeParts => ReworkStep::Pull,
-            A::MoveEnd | A::RemakeEnd | A::CheckLength => ReworkStep::Ends,
-            A::Replace | A::ReplaceTube | A::Add | A::AddTube => ReworkStep::Add,
+            A::ChangeCore | A::MoveEnd | A::MovePlug | A::RemakeEnd | A::CheckLength => ReworkStep::Ends,
+            A::Replace | A::ReplaceTube | A::Add | A::AddBus | A::AddTube | A::PlugIn => ReworkStep::Add,
             A::Remark | A::Relabel => ReworkStep::Mark,
         }
     }
@@ -273,6 +302,22 @@ pub enum ReworkChange {
     Plate(Vec<String>, Vec<String>),
     /// The part of a device's own, by what it prints (its number), before and after; `None` without one.
     Part(Option<String>, Option<String>),
+    /// The location of a device as it is printed (`+CAB`), before and after; `None` without one.
+    Location(Option<String>, Option<String>),
+    /// The device it sits on and where on it, before and after; the later one alone on the row of a device that goes in.
+    Seat(Option<Seat>, Option<Seat>),
+    /// How a port is closed, before and after; `None` for an open one.
+    Closure(String, Option<Closed>, Option<Closed>),
+    /// The input a plug sits in, before and after; `None` for one that sits in none.
+    Plug(Option<PlugAt>, Option<PlugAt>),
+    /// The core a wire runs over, before and after; `None` for a wire of its own.
+    Core(Option<CoreAt>, Option<CoreAt>),
+    /// An end of a bus cable that goes to another port: the end it leaves and the one it goes to.
+    BusEnd(Box<[BusEnd; 2]>),
+    /// The plug at an end of a bus cable, by its part number, before and after.
+    BusPlug(Box<BusEnd>, Option<String>, Option<String>),
+    /// The two ends a cable that goes in or comes out joins as a bus cable.
+    BusBetween(Box<[BusEnd; 2]>),
     /// Pieces of a part beside the device's own that go on it.
     Fit(Dec3, String),
     /// Pieces of a part beside the device's own that come off it.
@@ -322,8 +367,11 @@ pub enum ReworkSubject {
     /// The label of a device, terminal, strip or cable, by its label set and target (as the release had it for one that
     /// is gone, as it is now for every other).
     Label(LabelSet, LabelTarget),
-    /// A device in both states whose parts changed, or that is fitted now and was not, or the other way round.
+    /// A device in both states whose parts or place changed, or that is fitted now and was not, or the other way round;
+    /// the device of a plug.
     Device(Id<Device>),
+    /// A bus cable, as the row prints it (as the release had it for one that is gone, as it is now for every other).
+    Bus(Box<BusCable>),
     /// A tube, as the row prints it (as the release had it for one that is gone, as it is now for every other).
     Tube(Box<TubeRow>),
 }
@@ -491,11 +539,26 @@ pub struct ReworkItem {
     pub remarked: Vec<u8>,
 }
 
+impl ReworkItem {
+    /// A row of `changes` without reasons, places and markers.
+    fn new(action: ReworkAction, subject: ReworkSubject, changes: Vec<ReworkChange>) -> ReworkItem {
+        ReworkItem {
+            action,
+            subject,
+            changes,
+            reasons: Vec::new(),
+            places: Vec::new(),
+            remarked: Vec::new(),
+        }
+    }
+}
+
 /// The rework list between the release `base` and `now` (doc 13 §3.5): the wires of [`wire_changes`], a wire gone and
 /// a new one that are the same wire for the fitter read as one ([`same_wire`]), as the fitter's work, by the step of
 /// the work, then by action, then in the numbering order of the state each row prints. What it compares beside them:
-/// the labels ([`label_work`]), the parts of every device in both states ([`part_work`]) and the tubes ([`tube_work`]);
-/// what it does not compare stands on the list itself ([`crate::text::rework_not_listed`]).
+/// the labels ([`label_work`]), the parts and the place of every device in both states ([`part_work`]), the plugs
+/// ([`moved::plug_work`]), the bus cables ([`moved::bus_work`]) and the tubes ([`tube_work`]); [`rework_scope`] says for
+/// every kind of record which of them compares it, or that the list names it as not compared.
 pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
     let (before, after) = (base.get::<WireRecordSet>(()), now.get::<WireRecordSet>(()));
     let numbers = |set: &[WireRecord]| -> BTreeMap<Id<Connection>, Option<String>> {
@@ -564,6 +627,8 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
         .collect();
     items.extend(label_work(base, now));
     part_work(base, now, &mut items);
+    items.extend(moved::plug_work(base, now));
+    moved::bus_work(base, now, &mut items);
     items.extend(tube_work(base, now));
     // Stable: within an action the order of `wire_changes`, each state's numbering order, then the labels' order.
     items.sort_by_key(|i| (i.action.step(), i.action));
@@ -694,8 +759,10 @@ impl Ids {
 
 /// The labels of devices, terminals, strips and cables between the two states (doc 13 §3.5): one gone (Remove
 /// device, Remove terminal, Remove cable), one new (Mount device, Add terminal, Add cable) or one that says another text
-/// (Re-label), matched by set and target. A plate of the door is a text at its device: one that is new or gone with
-/// the device kept is a Re-label too, and one of a device that goes in or comes out is that device's row. The markers of
+/// (Re-label), matched by set and target. A device that stands in both states is neither mounted nor removed when it
+/// gets or loses the part its label comes with: its parts changed ([`part_work`]). A plate of the door is a text at its
+/// device: one that is new or gone with the device kept is a Re-label too, and one of a device that goes in or comes out
+/// is that device's row. The markers of
 /// wire and tube ends are the wires' and the tubes' (Re-mark, [`tube_work`]).
 fn label_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
     let (before, after) = (base.get::<LabelRows>(()), now.get::<LabelRows>(()));
@@ -711,32 +778,39 @@ fn label_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
     };
     let key = |l: &LabelRecord| (l.set, l.target.clone());
     let find = |rows: &[LabelRecord], l: &LabelRecord| rows.iter().find(|x| key(x) == key(l)).cloned();
-    // Whether the device of the plate `l` has a label of its own in `rows`: it stands in that state too.
-    let labelled = |rows: &[LabelRecord], l: &LabelRecord| {
-        rows.iter()
-            .any(|x| x.set == LabelSet::DeviceLabels && x.target == l.target)
-    };
+    // Whether the device of the label `l` stands in the state `q` too.
+    let stands = |q: &Q, l: &LabelRecord| l.target.device().is_some_and(|d| q.devices().get(d).is_some());
     // A device that goes in or comes out says where, in the state it stands in.
-    let item = |action, l: &LabelRecord, changes| ReworkItem {
-        action,
-        subject: ReworkSubject::Label(l.set, l.target.clone()),
-        changes,
-        reasons: Vec::new(),
-        places: match (action, &l.target) {
-            (ReworkAction::MountDevice, LabelTarget::Device(d)) => crate::layout::device_places(now, *d),
-            (ReworkAction::RemoveDevice, LabelTarget::Device(d)) => crate::layout::device_places(base, *d),
-            _ => Vec::new(),
-        },
-        remarked: Vec::new(),
+    let item = |action, l: &LabelRecord, changes| {
+        let mut item = ReworkItem::new(action, ReworkSubject::Label(l.set, l.target.clone()), changes);
+        if let LabelTarget::Device(d) = l.target {
+            match action {
+                ReworkAction::MountDevice => {
+                    item.places = crate::layout::device_places(now, d);
+                    if let Some(seat) = moved::seat_words(now, d) {
+                        item.changes.push(ReworkChange::Seat(None, Some(seat)));
+                    }
+                }
+                ReworkAction::RemoveDevice => {
+                    item.places = crate::layout::device_places(base, d);
+                    if let Some(seat) = moved::seat_words(base, d) {
+                        item.changes.push(ReworkChange::Seat(Some(seat), None));
+                    }
+                }
+                _ => {}
+            }
+        }
+        item
     };
     let mut out = Vec::new();
     for b in before.iter().filter(kept) {
         let action = match b.set {
+            LabelSet::DeviceLabels if stands(now, b) => continue,
             LabelSet::DeviceLabels => ReworkAction::RemoveDevice,
             LabelSet::TerminalMarkers => ReworkAction::RemoveTerminal,
             LabelSet::CableMarkers => ReworkAction::RemoveCable,
             LabelSet::Plates => {
-                if labelled(&after, b) && find(&after, b).is_none() {
+                if stands(now, b) && find(&after, b).is_none() {
                     let gone = ReworkChange::Plate(b.lines.clone(), Vec::new());
                     out.push(item(ReworkAction::Relabel, b, vec![gone]));
                 }
@@ -752,11 +826,12 @@ fn label_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
         match find(&before, a) {
             None => {
                 let action = match a.set {
+                    LabelSet::DeviceLabels if stands(base, a) => continue,
                     LabelSet::DeviceLabels => ReworkAction::MountDevice,
                     LabelSet::TerminalMarkers => ReworkAction::AddTerminal,
                     LabelSet::CableMarkers => ReworkAction::AddCable,
                     LabelSet::Plates => {
-                        if labelled(&before, a) {
+                        if stands(base, a) {
                             let new = ReworkChange::Plate(Vec::new(), a.lines.clone());
                             out.push(item(ReworkAction::Relabel, a, vec![new]));
                         }
@@ -784,15 +859,23 @@ fn label_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
 /// The action a change asks for.
 fn action_of(change: &ReworkChange) -> ReworkAction {
     match change {
-        ReworkChange::Size(..) | ReworkChange::Colour(..) | ReworkChange::WirePart(..) => {
-            ReworkAction::Replace
-        }
-        ReworkChange::End(..) => ReworkAction::MoveEnd,
-        ReworkChange::RemakeEnd(..) => ReworkAction::RemakeEnd,
+        ReworkChange::Core(Some(_), Some(_)) => ReworkAction::ChangeCore,
+        ReworkChange::Size(..)
+        | ReworkChange::Colour(..)
+        | ReworkChange::WirePart(..)
+        | ReworkChange::Core(..) => ReworkAction::Replace,
+        ReworkChange::End(..) | ReworkChange::BusEnd(..) => ReworkAction::MoveEnd,
+        ReworkChange::RemakeEnd(..) | ReworkChange::BusPlug(..) => ReworkAction::RemakeEnd,
+        ReworkChange::Location(..) | ReworkChange::Seat(..) => ReworkAction::MoveDevice,
+        ReworkChange::Plug(Some(_), Some(_)) => ReworkAction::MovePlug,
+        ReworkChange::Plug(Some(_), None) => ReworkAction::Unplug,
+        ReworkChange::Plug(None, _) => ReworkAction::PlugIn,
+        ReworkChange::BusBetween(..) => ReworkAction::AddBus,
         ReworkChange::Remark(..) => ReworkAction::Remark,
         ReworkChange::Relabel(..) | ReworkChange::Plate(..) => ReworkAction::Relabel,
         ReworkChange::Length(..) => ReworkAction::CheckLength,
         ReworkChange::Part(..)
+        | ReworkChange::Closure(..)
         | ReworkChange::Fit(..)
         | ReworkChange::TakeOff(..)
         | ReworkChange::FitBridge(..)
@@ -807,7 +890,8 @@ fn action_of(change: &ReworkChange) -> ReworkAction {
 /// What a device holds that a fitter mounts, by its part lines ([`DevicePartLines`]): the pieces of each part, the part
 /// of the device's own among them. A length to cut is no piece: a cable counts one of its part, and what is sold by the
 /// metre (rails, ducts, tubes, a profile) is not counted. A fitting and a tee are the tube's whose end they take
-/// ([`tube_work`]), and a bridge is told by the terminals it joins.
+/// ([`tube_work`]), a plug the bus cable's ([`moved::bus_work`]) and a closure its port's ([`moved::closure_changes`]),
+/// and a bridge is told by the terminals it joins.
 #[derive(Default)]
 struct Fitted {
     /// The part of the device's own.
@@ -851,6 +935,8 @@ impl Fitted {
                     | LineSource::Fitting
                     | LineSource::Carrier
                     | LineSource::Bridge
+                    | LineSource::Plug
+                    | LineSource::Closure
                     | LineSource::AssemblyConfig
             ) {
                 continue;
@@ -879,10 +965,10 @@ impl Fitted {
 }
 
 /// The parts of the devices that stand in both states (doc 13 §3.5): another part of the device's own (Replace device,
-/// Replace terminal, Replace cable, with what its label says now), other parts beside it (Change parts), a device now
-/// not fitted (Remove device) or fitted again (Mount device), and a cable whose typed length changed (Check length). A
-/// device whose label is new or gone has its row from [`label_work`]. Appended to `items`, from which a replaced
-/// device's Re-label goes into its row.
+/// Replace terminal, Replace cable, with what its label says now), another place (Move device, [`moved::moves`]), a part
+/// of its own it got or lost, other parts beside it or a port closed another way (Change parts), a device now not fitted
+/// (Remove device) or fitted again (Mount device), and a cable whose typed length changed (Check length). Appended to
+/// `items`, from which a replaced device's Re-label goes into its row.
 fn part_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
     let mut devices: Vec<(ew_mltext::NaturalKey, Id<Device>)> = now
         .devices()
@@ -891,28 +977,14 @@ fn part_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
         .map(|d| (ew_mltext::natural_key(&crate::short_tag(now, d)), d))
         .collect();
     devices.sort();
-    let rows_of = |items: &[ReworkItem], d: Id<Device>, wanted: &[ReworkAction]| {
-        items.iter().any(|i| {
-            wanted.contains(&i.action)
-                && matches!(&i.subject, ReworkSubject::Label(_, t) if t.device() == Some(d))
-        })
-    };
     for (_, d) in devices {
         let (Some(was), Some(is)) = (base.devices().get(d).cloned(), now.devices().get(d).cloned()) else {
             continue;
         };
         use ReworkAction as A;
-        // Its label came or went: the device has its row already.
-        if rows_of(items, d, &[A::MountDevice, A::RemoveDevice]) {
-            continue;
-        }
         let row = |action, changes, places| ReworkItem {
-            action,
-            subject: ReworkSubject::Device(d),
-            changes,
-            reasons: Vec::new(),
             places,
-            remarked: Vec::new(),
+            ..ReworkItem::new(action, ReworkSubject::Device(d), changes)
         };
         let fitted = |x: &Device| x.state != DeviceState::NotFitted && !x.parts.is_empty();
         let [remove, mount, replace] = if is.aspects.terminal.is_some() {
@@ -933,18 +1005,20 @@ fn part_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
                 continue;
             }
         }
+        // Not fitted in either state: nothing of it is there.
+        if is.state == DeviceState::NotFitted {
+            continue;
+        }
         let (mut b, mut a) = (Fitted::of(base, d), Fitted::of(now, d));
         let mut changes = Vec::new();
-        let mut action = A::ChangeParts;
+        let mut replaced = false;
         if b.own != a.own && b.pieces != a.pieces {
             for f in [&mut b, &mut a] {
                 if let Some(own) = &f.own {
                     f.pieces.remove(own);
                 }
             }
-            if b.own.is_some() && a.own.is_some() {
-                action = replace;
-            }
+            replaced = b.own.is_some() && a.own.is_some();
             // Two makers' parts of one number are told apart by their makers.
             let one_number = matches!((&b.own, &a.own), (Some(x), Some(y)) if x.0 == y.0);
             let name = |k: &Option<PartKey>| {
@@ -958,6 +1032,8 @@ fn part_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
             };
             changes.push(ReworkChange::Part(name(&b.own), name(&a.own)));
         }
+        changes.extend(moved::moves(base, now, d));
+        changes.extend(moved::closure_changes(base, now, d));
         let keys: BTreeSet<&PartKey> = b.pieces.keys().chain(a.pieces.keys()).collect();
         for k in keys {
             let n = |f: &Fitted| f.pieces.get(k).map_or(0, |q| q.0);
@@ -996,16 +1072,18 @@ fn part_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
         if let (Some(x), Some(y)) = (typed(&was), typed(&is))
             && x != y
         {
-            if changes.is_empty() {
-                action = A::CheckLength;
-            }
             changes.push(ReworkChange::Length(WireLength::Typed(x), WireLength::Typed(y)));
         }
-        if changes.is_empty() {
+        let Some(first) = changes.iter().map(action_of).min() else {
             continue;
-        }
+        };
+        let action = match first {
+            _ if replaced => replace,
+            A::MoveDevice if is.aspects.terminal.is_some() => A::MoveTerminal,
+            first => first,
+        };
         // A replaced device's new text is a change of its row (the first action that applies lists every change).
-        if action == replace {
+        if replaced {
             items.retain(|i| {
                 let own = i.action == A::Relabel
                     && matches!(&i.subject, ReworkSubject::Label(set, t)
@@ -1160,6 +1238,10 @@ fn changes(
     ids: &Ids,
 ) -> (Vec<ReworkChange>, Vec<u8>) {
     let mut out = Vec::new();
+    let (core_b, core_a) = (moved::core_of(base, &b.wire), moved::core_of(now, &a.wire));
+    if core_b.as_ref().map(|c| &c.0) != core_a.as_ref().map(|c| &c.0) {
+        out.push(ReworkChange::Core(core_b.map(|c| c.1), core_a.map(|c| c.1)));
+    }
     let size = |r: &WireRecord| r.csa.as_ref().map(|p| p.value.clone());
     let (size_b, size_a) = (size(b), size(a));
     if size_b != size_a {

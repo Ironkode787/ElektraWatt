@@ -141,12 +141,18 @@ fn counted(action: ReworkAction, n: usize) -> String {
         A::ReplaceDevice => crate::count_key!("rework-count-replace-device"),
         A::ReplaceTerminal => crate::count_key!("rework-count-replace-terminal"),
         A::ReplaceCable => crate::count_key!("rework-count-replace-cable"),
+        A::MoveDevice => crate::count_key!("rework-count-move-device"),
+        A::MoveTerminal => crate::count_key!("rework-count-move-terminal"),
         A::ChangeParts => crate::count_key!("rework-count-change-parts"),
+        A::Unplug => crate::count_key!("rework-count-unplug"),
         A::Pull => crate::count_key!("rework-count-pull"),
+        A::PullBus => crate::count_key!("rework-count-pull-bus"),
         A::PullTube => crate::count_key!("rework-count-pull-tube"),
+        A::ChangeCore => crate::count_key!("rework-count-change-core"),
         A::Replace => crate::count_key!("rework-count-replace"),
         A::ReplaceTube => crate::count_key!("rework-count-replace-tube"),
         A::MoveEnd => crate::count_key!("rework-count-move-end"),
+        A::MovePlug => crate::count_key!("rework-count-move-plug"),
         A::RemakeEnd => crate::count_key!("rework-count-remake-end"),
         A::CheckLength => crate::count_key!("rework-count-check-length"),
         A::Remark => crate::count_key!("rework-count-remark"),
@@ -155,7 +161,9 @@ fn counted(action: ReworkAction, n: usize) -> String {
         A::AddTerminal => crate::count_key!("rework-count-add-terminal"),
         A::AddCable => crate::count_key!("rework-count-add-cable"),
         A::Add => crate::count_key!("rework-count-add"),
+        A::AddBus => crate::count_key!("rework-count-add-bus"),
         A::AddTube => crate::count_key!("rework-count-add-tube"),
+        A::PlugIn => crate::count_key!("rework-count-plug-in"),
     };
     strings::format_count(key, n)
 }
@@ -296,8 +304,13 @@ impl Area<State> {
                         let work = if rework.counts.is_empty() {
                             strings::text(key!("rework-nothing")).to_owned()
                         } else {
-                            let parts: Vec<String> =
-                                rework.counts.iter().map(|(a, n)| counted(*a, *n)).collect();
+                            let parts: Vec<String> = (rework.counts.iter())
+                                // What a fitter writes anew is markers, one or two to a row.
+                                .map(|(a, n)| match a {
+                                    ReworkAction::Remark => counted(*a, rework.markers),
+                                    _ => counted(*a, *n),
+                                })
+                                .collect();
                             strings::format(key!("rework-work"), &[&parts.join(", ")])
                         };
                         Ok(ReworkList {
