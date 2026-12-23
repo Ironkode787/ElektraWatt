@@ -166,6 +166,7 @@ mend.
 - FT-2711 `ew-derive` (second review pass, rework list): A strip whose terminals are all gone also reads Re-label "-X1041 → -X?1".
 - FT-2712 `ew-derive` (second review pass, rework list): A device that only loses its part gives a Slide row, though it does not move.
 - FT-2713 `ew-derive` (second review pass, rework list): A new strip with neither a location nor a place gets a Mount device row that does not say where it goes.
+- FT-2714 `ew-viewmodel` (second review pass, the window): After Undo of a placed row of terminals, Properties still shows the row: "0 elements", and that the object no longer exists.
 
 ## M6
 
