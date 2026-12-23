@@ -69,9 +69,9 @@ function answers the question for every reader, and a part that does not say it 
    **A device that stands in a port asks for no place in the cabinet**: not in Unplaced devices and not by EW-LAY-001,
    whatever its part says of mounting ([12](12-placement-pages.md) §2.7). One that a person placed keeps its place.
 9. **What a joint is in.** The note under the tube list names it ([11](11-printed.md) §8.4 rule 22): "Screwed into the
-   port, no tube: -201R1 in -201M1:A, …". The assembly list's Position cell reads "in port -201M1:A" for a device with
-   a joint, before it looks for a tube: a flow control also has a tube, and it is held by the port. The order becomes
-   its parent, the port it stands in, the far end of its tube. The actuator list's column Tubes gives a port with a
+   port, no tube: -201R1 in -201M1:A, …". The assembly list's Position cell reads "in port -201K1:3" for a device of
+   its cabinet with a joint, before it looks for a tube: a flow control also has a tube, and it is held by the port. The
+   order becomes its parent, the port it stands in, the far end of its tube. The actuator list's column Tubes gives a port with a
    joint the tube behind the device that stands in it: "A 201.12 6×4", the tube the fitter brings to that port. The rework
    list says where such a device goes, or where it stood, in the assembly list's words: "in port -201M1:A" / "in poort
    -201M1:A" ([13](13-rework-cabinet.md) §3.5.3).
@@ -231,10 +231,11 @@ flow control: "Port 1: push-in connector for tube 6 mm. Port 2: external thread 
    with port 2 up, close under the cylinder, joined to A and B by a thick line. Details: "… -203R1 and -203R2
    (OWN-FCV-7, screwed into the ports of -203M1), … and 2 tubes".
 3. The tube list has 203.1 and 203.2, from the valve to port 1 of each, and ends with "Screwed into the port, no tube:
-   -203R1 in -203M1:A, -203R2 in -203M1:B." Propose fittings asks nothing at the cylinder. The assembly list says
-   "in port -203M1:A".
+   -203R1 in -203M1:A, -203R2 in -203M1:B." Propose fittings asks nothing at the cylinder. The assembly
+   list is a cabinet's: it names neither the cylinder at +FLD nor what is screwed into it.
 4. On page 204 he draws a gauge of his own, whose part says External thread G1/8, beside a regulator and a line to it:
-   "-204P1 is screwed into port 2 of -204V1: no tube."
+   "-204P1 is screwed into port 2 of -204V1: no tube." Both stand in the cabinet, so the assembly list says of the
+   gauge "in port -204V1:2".
 
 **His project of last month** opens as it was. The checks name OWN-FCV-3 once (EW-FL-032), with its uses. He opens the
 part from the finding and chooses External thread at port 2. The program had drawn those flow controls with port 1 at
