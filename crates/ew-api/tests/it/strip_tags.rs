@@ -151,7 +151,7 @@ impl Sample {
 const STEP: i64 = 7_937_500;
 
 /// The texts the labels layer of folio `number` draws, by the representation they belong to, each list sorted.
-fn texts(s: &Session, number: u32) -> BTreeMap<Uuid, Vec<String>> {
+pub(crate) fn texts(s: &Session, number: u32) -> BTreeMap<Uuid, Vec<String>> {
     drawn(s, number)
         .into_iter()
         .fold(BTreeMap::new(), |mut m, (entity, text, _)| {

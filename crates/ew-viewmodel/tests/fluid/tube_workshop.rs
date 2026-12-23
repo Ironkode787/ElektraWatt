@@ -562,22 +562,39 @@ fn propose_fittings_gives_the_closed_ports_their_plugs() {
     assert_eq!(ports.len(), 2, "both working ports");
     for (function, idx) in ports {
         let plug = json!({"function": function.to_string(), "idx": idx, "closure": {"kind": "plug"}});
-        done(&mut s, "command.run", json!({"cmd": "fluid.port.close", "params": plug}));
+        done(
+            &mut s,
+            "command.run",
+            json!({"cmd": "fluid.port.close", "params": plug}),
+        );
     }
     done(&mut s, "navigator.show", json!({"kind": "tubes"}));
-    let keys: Vec<String> = (s.nav(NavKind::Tubes).and_then(|n| n.table()).unwrap().nodes.iter())
-        .map(|n| n.key.clone())
-        .take(2)
-        .collect();
+    let keys: Vec<String> = (s
+        .nav(NavKind::Tubes)
+        .and_then(|n| n.table())
+        .unwrap()
+        .nodes
+        .iter())
+    .map(|n| n.key.clone())
+    .take(2)
+    .collect();
     done(&mut s, "navigator.select", json!({"kind": "tubes", "keys": keys}));
     done(&mut s, "fluid.propose_fittings", json!({}));
     let Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) = s.dialog() else {
         panic!("the preview: {:?}", s.dialog());
     };
-    assert!(card.sentence.contains("Only the 2 marked tubes"), "{}", card.sentence);
+    assert!(
+        card.sentence.contains("Only the 2 marked tubes"),
+        "{}",
+        card.sentence
+    );
     assert!(card.rows.iter().all(|r| !r.plug));
     done(&mut s, "ui.dismiss", json!({}));
-    done(&mut s, "navigator.select", json!({"kind": "tubes", "keys": [keys[0]]}));
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "tubes", "keys": [keys[0]]}),
+    );
     done(&mut s, "fluid.propose_fittings", json!({}));
     let Some(Dialog::Fluid(FluidDialog::ProposeFittings(card))) = s.dialog() else {
         panic!("the preview: {:?}", s.dialog());

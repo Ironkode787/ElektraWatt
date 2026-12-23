@@ -441,12 +441,12 @@ fluid navigator (rail entry Fluid) in the left column, the tube table and the me
 The fluid navigator lists Valve terminals → each terminal → its modules → their valves, then Fluid devices (every other
 device at a line's end), each device with its lines (`→ <the other end's port>`, from `tube_rows`), then Media, each
 with the line count of its zones. The tube table is the `tube_list` rows. It opens on the columns a person works in, in
-this order: Tag, From, To, Medium, Tube part, OD×ID, Length, Source, Fitting A, Fitting B and Location change, all on
+this order: Tag, From, To, Medium, Tube part, OD×ID, Length, Source, Fitting at From, Fitting at To and Location change, all on
 screen at 1920 × 1080 with the Project panel open; the ends' roles, Line, Material, Colour and Page stay under
 Columns. The fluid navigator's own table, the same rows in the left column, opens on what a tube is cut and fitted
 by, Tag, From, To, Tube part, OD×ID, Colour and Length, and the column widens to show them. Its Tube part and Length cells are the new
 `fields.set` paths `tube_part` and `tube_length` of a fluid line (refused on another connection; the length typed in
-millimetres), which Properties shows on fluid lines too. Its Fitting A and Fitting B cells are the `fields.set` paths
+millimetres), which Properties shows on fluid lines too. Its Fitting at From and Fitting at To cells are the `fields.set` paths
 `fitting_a` and `fitting_b`, written on the line whose end the row's end is (a part reference, `null` for none); a
 cell's list offers the fitting parts that fit that end first, in the order of §5.4, then None, and takes any fitting
 part's number typed (EW-FL-006 reports one that does not fit). An estimated length reads "≈ 3 m" in the derived
@@ -537,7 +537,7 @@ its icon a ring on a line (Tabler `git-commit`). Its preview gives each group a 
 and its Not proposed part, after the ports with no thread, says "-201M5:A: its device has no part; Edit ▸ Choose part…
 gives it one." ("-201M5:A: het apparaat heeft geen artikel; Bewerken ▸ Artikel kiezen… geeft het er een.") and
 "-201M6:A, -201M6:B: their tubes have no size; give them a tube part in the Tube table." ("-201M6:A, -201M6:B: hun
-slangen hebben geen maat; geef ze een slangartikel in de Slangentabel."). A fitting is set in the Tube table's **Fitting A** and **Fitting B** cells, each a list of the parts that
+slangen hebben geen maat; geef ze een slangartikel in de Slangentabel."). A fitting is set in the Tube table's **Fitting at From** and **Fitting at To** cells, each a list of the parts that
 fit that end, and not in a tube's Properties; a library part chosen there is embedded in the same step (`fields.set`
 takes `copies`), as the Tube part row does. A tube's Tube length chip reads "estimate", its tooltip "computed · +CAB →
 +FLD, Fluid settings…".

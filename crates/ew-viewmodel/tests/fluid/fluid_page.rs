@@ -93,7 +93,11 @@ fn a_silencer_autoconnects_to_a_free_fluid_port_with_a_fluid_line() {
     assert!(!closed.is_empty());
     for (function, idx) in closed {
         let open = json!({"function": function.to_string(), "idx": idx});
-        done(&mut s, "command.run", json!({"cmd": "fluid.port.close", "params": open}));
+        done(
+            &mut s,
+            "command.run",
+            json!({"cmd": "fluid.port.close", "params": open}),
+        );
     }
     let (free, step) = {
         let t = &s.canvas().unwrap().page().tables;

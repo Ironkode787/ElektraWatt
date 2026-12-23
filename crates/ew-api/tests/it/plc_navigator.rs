@@ -130,7 +130,10 @@ fn each_facet_on_the_sample() {
     assert!(!spare.is_empty(), "FR-PLC-021");
     for n in &spare {
         if cell(&t, n, "module") == "-201K1" {
-            assert!(cell(&t, n, "target").contains("-201K1-Q"), "a spare valve's output");
+            assert!(
+                cell(&t, n, "target").contains("-201K1-Q"),
+                "a spare valve's output"
+            );
             continue;
         }
         assert!(cell(&t, n, "target").is_empty(), "a spare channel has no target");

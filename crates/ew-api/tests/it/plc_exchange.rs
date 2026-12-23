@@ -799,8 +799,8 @@ fn a_tag_table_comes_back() {
 }
 
 /// FR-PLC-050, EW-PRC-002: ten instrument rows with nine DO tags for -104A1 reserve the six spare channels of
-/// -104A1-A2 (Q1.0 and Q1.3 … Q1.7) and the outputs of the two spare valves of -201K1; the DO tag left over and the AI tag, which the station has no module for, are
-/// open items; applying the list again changes nothing.
+/// -104A1-A2 (Q1.0 and Q1.3 … Q1.7) and the outputs of the two spare valves of -201K1; the DO tag left over and the AI
+/// tag, which the station has no module for, are open items; applying the list again changes nothing.
 #[test]
 fn an_instrument_list_reserves_spare_channels() {
     let mut s = exchange();

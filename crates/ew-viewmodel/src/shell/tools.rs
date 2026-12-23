@@ -919,6 +919,13 @@ impl Whole {
         }
         if done && follows.wire_errors {
             self.say_wire_errors(&errors_before);
+            // What drawing it did besides: the plug of the closed port it was drawn to (doc 11 §8.4 rule 11).
+            if !self.tools.commit_notices.is_empty() {
+                let said = strings::sentence(&self.tools.commit_notices.join("; "));
+                let undo = self.undo_offer();
+                self.notes
+                    .push(Note::new("drawn", said).toned(NoteTone::Info).offering([undo]));
+            }
         }
         match card_said {
             // One toast: the card's pages, then the tags its boxes changed, with Undo.

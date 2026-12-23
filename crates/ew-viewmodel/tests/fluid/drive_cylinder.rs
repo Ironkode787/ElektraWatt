@@ -430,9 +430,8 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
     );
     // Where the pieces stand (rule 20), the page's own location being another; a sensor stands where its cylinder does.
     assert!(
-        en[1].ends_with(&format!(
-            " stand in +FLD. {SPARE} becomes used"
-        )) && en[1].contains(" and -")
+        en[1].ends_with(&format!(" stand in +FLD. {SPARE} becomes used"))
+            && en[1].contains(" and -")
             && !en[1].contains("-201B"),
         "{en:?}"
     );
@@ -444,9 +443,7 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
         "{nl:?}"
     );
     assert!(
-        nl[1].ends_with(&format!(
-            " staan in +FLD. {SPARE} komt in gebruik"
-        )),
+        nl[1].ends_with(&format!(" staan in +FLD. {SPARE} komt in gebruik")),
         "{nl:?}"
     );
     done(&mut s, "view.language", json!({ "value": "en" }));

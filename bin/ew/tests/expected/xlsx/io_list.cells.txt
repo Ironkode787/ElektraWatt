@@ -2,8 +2,8 @@
 id	Configuration project	CPU	Station	Bus address	Slot	Module	Part	Channel	Designation	Kind	Address	Symbol	Data type	Comment	Function text	Process tag	Target	Target pin	Target page	State
 e:<id 1>/n:channel	PLC1	-104A1	-201K1	3	0	-201K1	EX-VTM-8	0	0	DO	Q0.0		Bool		Clamp		-201K1-Q1	14	201-E4	used
 e:<id 2>/n:channel	PLC1	-104A1	-201K1	3	0	-201K1	EX-VTM-8	2	2	DO	Q0.2		Bool		Eject		-201K1-Q2	14	201-E6	used
-e:<id 3>/n:channel	PLC1	-104A1	-201K1	3	0	-201K1	EX-VTM-8	4	4	DO	Q0.4		Bool		Spare		-201K1-Q3	14	201-E8	used
-e:<id 4>/n:channel	PLC1	-104A1	-201K1	3	0	-201K1	EX-VTM-8	6	6	DO	Q0.6		Bool		Spare		-201K1-Q4	14	201-E9	used
+e:<id 3>/n:channel	PLC1	-104A1	-201K1	3	0	-201K1	EX-VTM-8	4	4	DO	Q0.4		Bool		Spare		-201K1-Q3	14	201-E8	spare
+e:<id 4>/n:channel	PLC1	-104A1	-201K1	3	0	-201K1	EX-VTM-8	6	6	DO	Q0.6		Bool		Spare		-201K1-Q4	14	201-E9	spare
 e:<id 5>/n:channel	PLC1	-104A1	-201K1	3	1	-201K1-K1	EW-GEN-VTI-1	0	0	DI	I0.0		Bool		Eject retracted		-201B3		105.1-H0	used
 e:<id 6>/n:channel	PLC1	-104A1	-201K1	3	1	-201K1-K1	EW-GEN-VTI-1	1	1	DI	I0.1		Bool		Eject extended		-201B4		105.1-H0	used
 e:<id 7>/n:channel	PLC1	-104A1	-201K1	3	1	-201K1-K1	EW-GEN-VTI-1	2	2	DI	I0.2		Bool						105.1-H0	spare
@@ -60,8 +60,8 @@ column	state	State	Text	true
 id	designation	address	symbol	comment	target	state
 e:<id 1>/n:channel	0	Q0.0			-201K1-Q1	used
 e:<id 2>/n:channel	2	Q0.2			-201K1-Q2	used
-e:<id 3>/n:channel	4	Q0.4			-201K1-Q3	used
-e:<id 4>/n:channel	6	Q0.6			-201K1-Q4	used
+e:<id 3>/n:channel	4	Q0.4			-201K1-Q3	spare
+e:<id 4>/n:channel	6	Q0.6			-201K1-Q4	spare
 e:<id 5>/n:channel	0	I0.0			-201B3	used
 e:<id 6>/n:channel	1	I0.1			-201B4	used
 e:<id 7>/n:channel	2	I0.2				spare
@@ -86,4 +86,4 @@ e:<id 25>/n:channel	4	Q1.4				spare
 e:<id 26>/n:channel	5	Q1.5				spare
 e:<id 27>/n:channel	6	Q1.6				spare
 e:<id 28>/n:channel	7	Q1.7				spare
-sha256	cd2bc7d16a3ea30b747709f82c03b3deefc4bd736c369c2d9c4e4de5d39ff3fc
+sha256	4dbab475f8fd71e4fda15c9ab92ed5ed00dd2f848da682d82eeddd470c4a5501

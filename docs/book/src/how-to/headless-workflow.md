@@ -46,12 +46,14 @@ first argument.
 
 ```console
 $ ew check fixtures/sample/sample.ew
-0 errors, 0 warnings, 0 infos, 0 waived
-pre-delivery: 0 errors, 0 warnings, 0 infos, 0 waived
+info EW-FL-004 120004 +CAB-201K1-Q3: -201K1: position 3 holds a spare valve, -201K1-Q3
+info EW-FL-004 120004 +CAB-201K1-Q4: -201K1: position 4 holds a spare valve, -201K1-Q4
+0 errors, 0 warnings, 2 infos, 0 waived
+pre-delivery: 0 errors, 0 warnings, 2 infos, 0 waived
 ```
 
-The sample project is clean, so only the counts print. In a project with findings each one is a line before them,
-for example a tag that is frozen and differs from what the numbering scheme would give:
+The sample project has no error and no warning, only the information that its valve terminal has two spare valves. A
+tag that is frozen and differs from what the numbering scheme would give reads:
 
 ```text
 info EW-NUM-001 017101 +CAB-K1: K1: frozen, deviates from scheme (computed value 101K1)
@@ -86,7 +88,7 @@ cross-reference links:
 
 ```console
 $ ew export pdf fixtures/sample/sample.ew --out out/sample.pdf
-PDF written to out/sample.pdf: 65 pages, 290 links
+PDF written to out/sample.pdf: 65 pages, 292 links
 274 page findings: 274 empty fields in a frame or title block
 ```
 

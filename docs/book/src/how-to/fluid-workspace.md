@@ -233,11 +233,11 @@ reads "to" and that terminal in the list. A cylinder drawn without a magnet gets
    [Tube table](../reference/window/panels.md#tube-table) opens with. A length from **Estimated lengths** reads
    "≈ 3 m" in grey.
 3. Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`), and **Source** says it is typed; type a
-   tube part into **Tube part** the same way. An empty cell goes back to the computed value. **Fitting A** and
-   **Fitting B** list the fittings that fit the port's thread and the tube, then **None**; an end at a port that takes
+   tube part into **Tube part** the same way. An empty cell goes back to the computed value. **Fitting at
+   From** and **Fitting at To** list the fittings that fit the port's thread and the tube, then **None**; an end at a port that takes
    the tube itself reads "push-in port": it needs none.
 4. **Propose fittings…** in the table's tool line puts a fitting on every open end of the marked tubes, or of every
-   tube when none is marked, and then also a plug in every closed port without one. Its preview says how many ends get
+   tube when fewer than two are marked, and then also a plug in every closed port without one. Its preview says how many ends get
    which fitting; change a group's fitting there, and **Apply** sets them all in one step.
 5. A fitting screwed into a port, such as a silencer in the exhaust port of a valve terminal, is no tube: its line reads
    **Screwed in** in Properties. Type a tube part or a length on it to make it one.

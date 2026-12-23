@@ -602,7 +602,10 @@ fn a_connecting_cable_is_counted_once_and_named_on_the_way_to_the_input() {
             .part
             .copy
     };
-    assert_eq!(through(&s, b3), ["plugged into -201K1-K1:X1", "ingestoken in -201K1-K1:X1"]);
+    assert_eq!(
+        through(&s, b3),
+        ["plugged into -201K1-K1:X1", "ingestoken in -201K1-K1:X1"]
+    );
     run_cmd(
         &mut s,
         "part.assign",

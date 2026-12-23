@@ -4403,18 +4403,14 @@ msgstr ""
 "`ew check` voert de controleregels uit op het project en toont wat het "
 "vindt, één bevinding per regel:"
 
-#: src/how-to/headless-workflow.md:53
+#: src/how-to/headless-workflow.md:55
 msgid ""
-"The sample project is clean, so only the counts print. In a project with "
-"findings each one is a line before them, for example a tag that is frozen "
-"and differs from what the numbering scheme would give:"
+"The sample project has no error and no warning, only the information that "
+"its valve terminal has two spare valves. A tag that is frozen and differs "
+"from what the numbering scheme would give reads:"
 msgstr ""
-"Het voorbeeldproject is schoon, dus alleen de tellingen worden afgedrukt. In "
-"een project met bevindingen staat elke bevinding op een regel ervoor, "
-"bijvoorbeeld een kenmerk dat vastgezet is en afwijkt van wat het "
-"nummeringsschema zou geven:"
 
-#: src/how-to/headless-workflow.md:60
+#: src/how-to/headless-workflow.md:62
 msgid ""
 "Each line gives the severity, the rule ID, the rule's six-digit code, the "
 "thing the finding is about and a message. The last line counts the findings, "
@@ -4425,11 +4421,11 @@ msgstr ""
 "bevindingen, en de standaardfoutuitvoer herhaalt het aantal met de naam van "
 "het schema."
 
-#: src/how-to/headless-workflow.md:63
+#: src/how-to/headless-workflow.md:65
 msgid "Look at the exit code:"
 msgstr "Bekijk de afsluitcode:"
 
-#: src/how-to/headless-workflow.md:70
+#: src/how-to/headless-workflow.md:72
 msgid ""
 "`ew` exits with 0 when the project has no unwaived errors, 1 when it has "
 "some and 2 when it could not run the check at all (a project that cannot be "
@@ -4446,7 +4442,7 @@ msgstr ""
 "[doc 17 "
 "§3.2](https://github.com/Ironkode787/ElektraWatt/blob/main/docs/design/17-extensibility.md#32-exit-codes)."
 
-#: src/how-to/headless-workflow.md:75
+#: src/how-to/headless-workflow.md:77
 msgid ""
 "Each rule has a page in the reference: "
 "[`EW-NUM-001`](../reference/rules/ew-num-001.md) is the information that a "
@@ -4460,7 +4456,7 @@ msgstr ""
 "geven, en [`EW-CORE-033`](../reference/rules/ew-core-033.md) is de fout van "
 "een kabel zonder lengte, die het voorbeeldproject niet heeft."
 
-#: src/how-to/headless-workflow.md:79
+#: src/how-to/headless-workflow.md:81
 msgid ""
 "`ew check` takes a scheme and a mode. The default is the `pre-delivery` "
 "scheme in `release` mode; `--format json` and `--format md` change the "
@@ -4470,11 +4466,11 @@ msgstr ""
 "`pre-delivery` in de modus `release`; `--format json` en `--format md` "
 "veranderen de uitvoer, en `--out <file>` schrijft die naar een bestand."
 
-#: src/how-to/headless-workflow.md:82
+#: src/how-to/headless-workflow.md:84
 msgid "Step 2: write the pages as PDF and SVG"
 msgstr "Stap 2: de pagina's als PDF en SVG schrijven"
 
-#: src/how-to/headless-workflow.md:84
+#: src/how-to/headless-workflow.md:86
 msgid ""
 "`ew export pdf` writes every page of the project into one PDF/A-2b file, "
 "with an outline, page labels and cross-reference links:"
@@ -4483,7 +4479,7 @@ msgstr ""
 "PDF/A-2b-bestand, met een inhoudsopgave, paginalabels en links voor de "
 "kruisverwijzingen:"
 
-#: src/how-to/headless-workflow.md:93
+#: src/how-to/headless-workflow.md:95
 msgid ""
 "The second line, on the standard error stream, counts remarks about the "
 "rendering of single pages and says what they are: here, fields of the title "
@@ -4495,7 +4491,7 @@ msgstr ""
 "titelblokken die het project leeg laat. Ze houden de export niet tegen. De "
 "map van `--out` moet bestaan; daarom hebt u eerst `out` gemaakt."
 
-#: src/how-to/headless-workflow.md:97
+#: src/how-to/headless-workflow.md:99
 msgid ""
 "`ew export svg` writes one SVG file per page into a directory. Use `--pages` "
 "to select folios; this writes the drawn pages 101 to 105:"
@@ -4503,7 +4499,7 @@ msgstr ""
 "`ew export svg` schrijft één SVG-bestand per pagina in een map. Kies folio's "
 "met `--pages`; dit schrijft de getekende pagina's 101 tot en met 105:"
 
-#: src/how-to/headless-workflow.md:106
+#: src/how-to/headless-workflow.md:108
 msgid ""
 "The directory now holds `101.svg` to `105.svg`. Both ends of a range are "
 "folio labels of the project. `ew` replaces the directory as a whole, so it "
@@ -4517,7 +4513,7 @@ msgstr ""
 "`.elektrawatt-export` erin zegt dat); een oude pagina van een eerdere export "
 "kan er niet in achterblijven, en een map met eigen bestanden wordt geweigerd."
 
-#: src/how-to/headless-workflow.md:110
+#: src/how-to/headless-workflow.md:112
 msgid ""
 "The same export always gives the same bytes. The only date in the output "
 "comes from the project, or from the environment variable `SOURCE_DATE_EPOCH` "
@@ -4529,21 +4525,21 @@ msgstr ""
 "die zet, nooit uit de klok van uw computer; `--threads <n>` verandert de "
 "snelheid en nooit het resultaat."
 
-#: src/how-to/headless-workflow.md:114
+#: src/how-to/headless-workflow.md:116
 msgid "Step 3: export the cable list and the bill of materials"
 msgstr "Stap 3: de kabellijst en de stuklijst exporteren"
 
-#: src/how-to/headless-workflow.md:116
+#: src/how-to/headless-workflow.md:118
 msgid "Two more exports write the rows of a report as CSV:"
 msgstr "Nog twee exports schrijven de rijen van een rapport als CSV:"
 
-#: src/how-to/headless-workflow.md:125
+#: src/how-to/headless-workflow.md:127
 msgid ""
 "Open `out/cables.csv` in a text editor or a spreadsheet. It starts like this:"
 msgstr ""
 "Open `out/cables.csv` in een teksteditor of een spreadsheet. Het begint zo:"
 
-#: src/how-to/headless-workflow.md:136
+#: src/how-to/headless-workflow.md:138
 msgid ""
 "The supply cable `-101W1` comes in from outside the cabinet: its From end is "
 "the supply it comes from, `-Q0` at `+UP`; the motor cable `-103W1` runs from "
@@ -4562,7 +4558,7 @@ msgstr ""
 "Eigenschappen is getypt. Onder deze regels volgen de aders van elke kabel, "
 "één regel per ader."
 
-#: src/how-to/headless-workflow.md:141
+#: src/how-to/headless-workflow.md:143
 msgid ""
 "`--mode` of `ew export bom` is `parts` (the default; every component part) "
 "or `assembly`, which replaces the parts a configured product covers by one "
@@ -4581,11 +4577,11 @@ msgstr ""
 "rijen van het hele project schrijft, zoals `ew export report --kind "
 "cable_overview_diagrams`."
 
-#: src/how-to/headless-workflow.md:147
+#: src/how-to/headless-workflow.md:149
 msgid "Step 4: ask the project questions with SQL"
 msgstr "Stap 4: het project vragen stellen met SQL"
 
-#: src/how-to/headless-workflow.md:149
+#: src/how-to/headless-workflow.md:151
 msgid ""
 "`ew sql` runs one read-only `SELECT` over the project's SQL views, which are "
 "named `api_v1_...`:"
@@ -4593,7 +4589,7 @@ msgstr ""
 "`ew sql` voert één alleen-lezen `SELECT` uit op de SQL-views van het "
 "project, die `api_v1_...` heten:"
 
-#: src/how-to/headless-workflow.md:151
+#: src/how-to/headless-workflow.md:153
 msgid ""
 "```console\n"
 "$ ew sql fixtures/sample/sample.ew \"SELECT count(*) FROM api_v1_terminal\"\n"
@@ -4609,7 +4605,7 @@ msgstr ""
 "1 rows\n"
 "```"
 
-#: src/how-to/headless-workflow.md:158
+#: src/how-to/headless-workflow.md:160
 msgid ""
 "The result is CSV with a header line, on the standard output; the row count "
 "goes to the standard error stream. Ask for the cables and where their "
@@ -4619,7 +4615,7 @@ msgstr ""
 "rijen gaat naar de standaardfoutuitvoer. Vraag naar de kabels en waar hun "
 "lengtes vandaan komen:"
 
-#: src/how-to/headless-workflow.md:161
+#: src/how-to/headless-workflow.md:163
 msgid ""
 "```console\n"
 "$ ew sql fixtures/sample/sample.ew \"SELECT tag, cores, length_source FROM "
@@ -4647,7 +4643,7 @@ msgstr ""
 "6 rows\n"
 "```"
 
-#: src/how-to/headless-workflow.md:173
+#: src/how-to/headless-workflow.md:175
 msgid ""
 "`ew sql schema` prints every view with its columns. Only `SELECT`, `WITH` "
 "and `VALUES` statements run; anything else, such as `ATTACH`, is refused and "
@@ -4657,11 +4653,11 @@ msgstr ""
 "`SELECT`, `WITH` en `VALUES` worden uitgevoerd; al het andere, zoals "
 "`ATTACH`, wordt geweigerd en de afsluitcode is 2."
 
-#: src/how-to/headless-workflow.md:176
+#: src/how-to/headless-workflow.md:178
 msgid "Step 5: route the cabinet and export the wire list"
 msgstr "Stap 5: de kast routeren en de draadlijst exporteren"
 
-#: src/how-to/headless-workflow.md:178
+#: src/how-to/headless-workflow.md:180
 msgid ""
 "`ew route` on the cabinet's panel layout page runs the window's Route on the "
 "cabinet: it lays every wire through the ducts and gives it its length. "
@@ -4671,7 +4667,7 @@ msgstr ""
 "venster uit op de kast: het legt elke draad door de kabelgoten en geeft hem "
 "zijn lengte. `--dry-run` drukt het plan af en slaat niets op:"
 
-#: src/how-to/headless-workflow.md:186
+#: src/how-to/headless-workflow.md:188
 msgid ""
 "The sample is routed already, so nothing is planned. In a cabinet with wires "
 "to lay, the plan lists them, and without `--dry-run` it is saved. `ew export "
@@ -4682,13 +4678,13 @@ msgstr ""
 "`--dry-run` wordt het opgeslagen. `ew export wires` schrijft de draadlijst "
 "met elke kolom:"
 
-#: src/how-to/headless-workflow.md:194
+#: src/how-to/headless-workflow.md:196
 msgid ""
 "Open `out/wires.csv` in a text editor or a spreadsheet. It starts like this:"
 msgstr ""
 "Open `out/wires.csv` in een teksteditor of een spreadsheet. Het begint zo:"
 
-#: src/how-to/headless-workflow.md:196
+#: src/how-to/headless-workflow.md:198
 msgid ""
 "```text\n"
 "row,No.,From,CP at From,To,CP at To,Potential,Colour,mm²,Source,Via,Wire "
@@ -4703,7 +4699,7 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/how-to/headless-workflow.md:202
+#: src/how-to/headless-workflow.md:204
 #, fuzzy
 #| msgid ""
 #| "The cores of the supply cable `-101W1` come first: each is cut with its "
@@ -4749,11 +4745,11 @@ msgstr ""
 "draadlijstpagina van het venster drukt alleen de kolommen van de monteur af; "
 "zie [De lijsten voor de werkplaats afdrukken](workshop-lists.md)."
 
-#: src/how-to/headless-workflow.md:211
+#: src/how-to/headless-workflow.md:213
 msgid "Step 6: export the workshop's lists"
 msgstr "Stap 6: de lijsten voor de werkplaats exporteren"
 
-#: src/how-to/headless-workflow.md:213
+#: src/how-to/headless-workflow.md:215
 msgid ""
 "The other lists of the workshop are report pages of the project: the "
 "assembly lists from page 912, the cut list from 913, the consumables from "
@@ -4765,11 +4761,11 @@ msgstr ""
 "verbruiksmaterialen vanaf 914 en de gatentabel op 925. `ew export report "
 "--block` neemt een lijst bij haar eerste folio en schrijft haar rijen:"
 
-#: src/how-to/headless-workflow.md:224
+#: src/how-to/headless-workflow.md:226
 msgid "Open `out/holes.csv` in a text editor. It starts like this:"
 msgstr "Open `out/holes.csv` in een teksteditor. Het begint zo:"
 
-#: src/how-to/headless-workflow.md:226
+#: src/how-to/headless-workflow.md:228
 msgid ""
 "```text\n"
 "row,Surface,No.,X mm,Y mm,Hole,What,For\n"
@@ -4785,7 +4781,7 @@ msgstr ""
 "data,Mounting plate,H1,50,270,\"Ø 4.2, tap M5\",Fixing M5,Rail 2\n"
 "```"
 
-#: src/how-to/headless-workflow.md:232
+#: src/how-to/headless-workflow.md:234
 msgid ""
 "Each surface starts with a heading row that names its page, the side it is "
 "seen from and the corner its holes are measured from; each hole has its "
@@ -4800,7 +4796,7 @@ msgstr ""
 "schrijft de opdracht in plaats daarvan de pagina's van de lijst als PDF, "
 "klaar om af te drukken."
 
-#: src/how-to/headless-workflow.md:237
+#: src/how-to/headless-workflow.md:239
 msgid ""
 "The rework list compares the project with a release. The sample has none "
 "yet, so it is refused:"
@@ -4808,7 +4804,7 @@ msgstr ""
 "De wijzigingslijst vergelijkt het project met een vrijgave. Het voorbeeld "
 "heeft er nog geen, dus de opdracht wordt geweigerd:"
 
-#: src/how-to/headless-workflow.md:246
+#: src/how-to/headless-workflow.md:248
 msgid ""
 "After a release, `--since <revision>` names the release to compare with, and "
 "`--archive <file>` an archive file."
@@ -4816,11 +4812,11 @@ msgstr ""
 "Na een vrijgave noemt `--since <revision>` de vrijgave om mee te "
 "vergelijken, en `--archive <file>` een archiefbestand."
 
-#: src/how-to/headless-workflow.md:248
+#: src/how-to/headless-workflow.md:250
 msgid "Step 7: write the label files and the drawings for drilling"
 msgstr "Stap 7: de labelbestanden en de boortekeningen schrijven"
 
-#: src/how-to/headless-workflow.md:250
+#: src/how-to/headless-workflow.md:252
 msgid ""
 "`ew export labels` writes one file per label set and marker part into a "
 "folder, which it makes when it is missing:"
@@ -4828,7 +4824,7 @@ msgstr ""
 "`ew export labels` schrijft één bestand per labelset en merkerartikel in een "
 "map, die het maakt als ze ontbreekt:"
 
-#: src/how-to/headless-workflow.md:256
+#: src/how-to/headless-workflow.md:258
 msgid ""
 "It prints one line per file with the number of labels to print, its copies "
 "counted, such as `SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx`, and then the "
@@ -4844,7 +4840,7 @@ msgstr ""
 "1, Text 2, Text 3, Copies en For; `--format csv` schrijft CSV-bestanden, en "
 "`--since <revision>` alleen de labels die sinds een vrijgave zijn gewijzigd."
 
-#: src/how-to/headless-workflow.md:261
+#: src/how-to/headless-workflow.md:263
 msgid ""
 "`ew export drilling` writes, for each surface with holes, a template to "
 "print at full size and a DXF for a machine:"
@@ -4852,7 +4848,7 @@ msgstr ""
 "`ew export drilling` schrijft voor elk vlak met gaten een boormal om op ware "
 "grootte af te drukken en een DXF voor een machine:"
 
-#: src/how-to/headless-workflow.md:270
+#: src/how-to/headless-workflow.md:272
 msgid ""
 "The door's and the bottom's files follow, and the last line counts the "
 "files. `--surface Door` takes one surface, `--template a3` prints the "
@@ -4862,11 +4858,11 @@ msgstr ""
 "bestanden. `--surface Door` neemt één vlak, `--template a3` drukt de "
 "boormallen af op A3, en `--no-dxf` of `--no-template` laat één soort weg."
 
-#: src/how-to/headless-workflow.md:273
+#: src/how-to/headless-workflow.md:275
 msgid "Step 8: write the package"
 msgstr "Stap 8: het pakket schrijven"
 
-#: src/how-to/headless-workflow.md:275
+#: src/how-to/headless-workflow.md:277
 msgid ""
 "`ew export package` writes the package for the workshop: one ZIP file with "
 "the drawings, the lists, the label files and the drawings for drilling."
@@ -4874,7 +4870,7 @@ msgstr ""
 "`ew export package` schrijft het pakket voor de werkplaats: één ZIP-bestand "
 "met de tekeningen, de lijsten, de labelbestanden en de boortekeningen."
 
-#: src/how-to/headless-workflow.md:284
+#: src/how-to/headless-workflow.md:286
 msgid ""
 "It prints each finding of the release check (the sample has none) and then a "
 "line that says it wrote a draft package, with its number of files: the "
@@ -4910,11 +4906,11 @@ msgstr ""
 "van een vrijgegeven revisie wordt geweigerd, met afsluitcode 2, zolang er "
 "een fout van de vrijgavecontrole staat."
 
-#: src/how-to/headless-workflow.md:295
+#: src/how-to/headless-workflow.md:297
 msgid "What you have done"
 msgstr "Wat u hebt gedaan"
 
-#: src/how-to/headless-workflow.md:297
+#: src/how-to/headless-workflow.md:299
 msgid ""
 "You checked a project and read the exit code, wrote its pages as PDF and "
 "SVG, exported a cable list and a bill of materials, queried the project in "
@@ -4931,11 +4927,11 @@ msgstr ""
 "het project lezen zonder het te vergrendelen en nooit een beeldscherm nodig "
 "hebben."
 
-#: src/how-to/headless-workflow.md:302
+#: src/how-to/headless-workflow.md:304
 msgid "Where to go next"
 msgstr "Waar u verder kunt"
 
-#: src/how-to/headless-workflow.md:304
+#: src/how-to/headless-workflow.md:306
 msgid ""
 "The [command reference](../reference/commands/index.md) lists the commands "
 "that change a project, and the [rule reference](../reference/rules/index.md) "
@@ -4945,7 +4941,7 @@ msgstr ""
 "een project veranderen, en de [regelnaslag](../reference/rules/index.md) de "
 "regels die `ew check` uitvoert."
 
-#: src/how-to/headless-workflow.md:306
+#: src/how-to/headless-workflow.md:308
 msgid ""
 "More [how-to guides](index.md) for single tasks, such as checking a project "
 "in a CI job, will follow this one."
@@ -4953,7 +4949,7 @@ msgstr ""
 "Meer [instructies](index.md) voor losse taken, zoals een project controleren "
 "in een CI-taak, volgen na deze."
 
-#: src/how-to/headless-workflow.md:307
+#: src/how-to/headless-workflow.md:309
 msgid ""
 "The [explanation](../explanation/index.md) section links the design of the "
 "model and of the check engine."
@@ -9561,8 +9557,8 @@ msgstr ""
 msgid ""
 "Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`), and "
 "**Source** says it is typed; type a tube part into **Tube part** the same "
-"way. An empty cell goes back to the computed value. **Fitting A** and "
-"**Fitting B** list the fittings that fit the port's thread and the tube, "
+"way. An empty cell goes back to the computed value. **Fitting at From** and "
+"**Fitting at To** list the fittings that fit the port's thread and the tube, "
 "then **None**; an end at a port that takes the tube itself reads \"push-in "
 "port\": it needs none."
 msgstr ""
@@ -9570,10 +9566,10 @@ msgstr ""
 #: src/how-to/fluid-workspace.md:239
 msgid ""
 "**Propose fittings…** in the table's tool line puts a fitting on every open "
-"end of the marked tubes, or of every tube when none is marked, and then also "
-"a plug in every closed port without one. Its preview says how many ends get "
-"which fitting; change a group's fitting there, and **Apply** sets them all "
-"in one step."
+"end of the marked tubes, or of every tube when fewer than two are marked, "
+"and then also a plug in every closed port without one. Its preview says how "
+"many ends get which fitting; change a group's fitting there, and **Apply** "
+"sets them all in one step."
 msgstr ""
 
 #: src/how-to/fluid-workspace.md:242
@@ -10851,7 +10847,7 @@ msgstr ""
 "Staat er geen pagina open, dan toont Eigenschappen het project. Zie "
 "[Eigenschappen](panels.md#properties)."
 
-#: src/reference/window/command-bar.md:17 src/reference/window/panels.md:228
+#: src/reference/window/command-bar.md:17 src/reference/window/panels.md:229
 msgid "Project structure"
 msgstr "Projectstructuur"
 
@@ -10904,7 +10900,7 @@ msgid ""
 "layout](../../how-to/panel-layout.md#add-the-enclosure)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:36 src/reference/window/panels.md:257
+#: src/reference/window/command-bar.md:36 src/reference/window/panels.md:258
 msgid "Parts"
 msgstr ""
 
@@ -11477,7 +11473,7 @@ msgid ""
 "pattern. See [The medium](../../how-to/fluid-workspace.md#the-medium)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:314 src/reference/window/panels.md:181
+#: src/reference/window/command-bar.md:314 src/reference/window/panels.md:182
 msgid "Medium table"
 msgstr ""
 
@@ -11511,7 +11507,7 @@ msgid ""
 "list](../../how-to/fluid-workspace.md#tubes-and-the-tube-list)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:329 src/reference/window/panels.md:204
+#: src/reference/window/command-bar.md:329 src/reference/window/panels.md:205
 msgid "Actuator table"
 msgstr ""
 
@@ -11523,7 +11519,7 @@ msgid ""
 "offers Air consumption and force."
 msgstr ""
 
-#: src/reference/window/command-bar.md:335 src/reference/window/panels.md:190
+#: src/reference/window/command-bar.md:335 src/reference/window/panels.md:191
 msgid "Air consumption and force"
 msgstr ""
 
@@ -12598,20 +12594,21 @@ msgid ""
 "The tube list as a table, in the bottom dock of the [Fluid "
 "workspace](../../how-to/fluid-workspace.md), one row per tube. It opens with "
 "the columns Tag, From, To, Medium, Tube part, OD×ID, Length, Source (where "
-"the length comes from), Fitting A, Fitting B and Location change; "
+"the length comes from), Fitting at From, Fitting at To and Location change; "
 "**Columns** adds the ends' port roles, Line, Material, Colour and Page. Type "
 "a tube part into **Tube part** and a length in millimetres into **Length**; "
 "an empty cell goes back to the computed value. A length from Fluid "
-"settings…' Estimated lengths reads \"≈ 3 m\" in grey. **Fitting A** and "
-"**Fitting B** list the fittings that fit their end, then None. **Propose "
-"fittings…** in the tool line puts a fitting on every open end of the marked "
-"tubes (of all, with none marked, and then a plug in every closed port "
-"without one), after a preview. Under the grid stands the first of the notes, "
-"all of them in its tooltip: the closed ports with their plugs, and the "
-"fittings screwed into a port, which are no tubes."
+"settings…' Estimated lengths reads \"≈ 3 m\" in grey. **Fitting at From** "
+"and **Fitting at To** list the fittings that fit their end, then None. "
+"**Propose fittings…** in the tool line puts a fitting on every open end of "
+"the marked tubes, after a preview; with fewer than two tubes marked it takes "
+"them all, and puts a plug in every closed port without one too. Under the "
+"grid stands the first of the notes, all of them in its tooltip: the closed "
+"ports with their plugs, and the fittings screwed into a port, which are no "
+"tubes."
 msgstr ""
 
-#: src/reference/window/panels.md:183
+#: src/reference/window/panels.md:184
 msgid ""
 "The project's media, one row per medium, with the ports that feed it, its "
 "pressure, quality, the devices it reaches, its default tube and "
@@ -12635,7 +12632,7 @@ msgstr ""
 "(`Ctrl+Shift+H`) de zones van het medium op de pagina aan met een kleur en "
 "een arceringspatroon; **Controle ▸ Markeringen wissen** haalt ze weg."
 
-#: src/reference/window/panels.md:192
+#: src/reference/window/panels.md:193
 msgid ""
 "The air each supply gives, in the bottom dock of the [Fluid "
 "workspace](../../how-to/fluid-workspace.md), from **Fluid ▸ Lists ▸ Air "
@@ -12657,7 +12654,7 @@ msgid ""
 "force**."
 msgstr ""
 
-#: src/reference/window/panels.md:206
+#: src/reference/window/panels.md:207
 msgid ""
 "The project's cylinders, grippers and drives, one row per actuator, in the "
 "bottom dock of the [Fluid workspace](../../how-to/fluid-workspace.md): its "
@@ -12680,29 +12677,29 @@ msgid ""
 "pointer) and **Unplug**."
 msgstr ""
 
-#: src/reference/window/panels.md:219
+#: src/reference/window/panels.md:220
 msgid "Potentials"
 msgstr ""
 
-#: src/reference/window/panels.md:221
+#: src/reference/window/panels.md:222
 msgid ""
 "The potentials with their definitions and members. See [Define a supply "
 "potential](../../how-to/define-supply-potential.md)."
 msgstr ""
 
-#: src/reference/window/panels.md:224 src/reference/window/things.md:71
+#: src/reference/window/panels.md:225 src/reference/window/things.md:71
 msgid "Interruption points"
 msgstr ""
 
-#: src/reference/window/panels.md:226
+#: src/reference/window/panels.md:227
 msgid "The interruption points grouped by name, with their partners."
 msgstr ""
 
-#: src/reference/window/panels.md:230
+#: src/reference/window/panels.md:231
 msgid "<a id=\"structure-identifiers\"></a>"
 msgstr "<a id=\"structure-identifiers\"></a>"
 
-#: src/reference/window/panels.md:232
+#: src/reference/window/panels.md:233
 msgid ""
 "The project's functions (`=`) and locations (`+`), and the other aspects of "
 "the structure when they hold something or **More aspects** is on. It is the "
@@ -12725,7 +12722,7 @@ msgstr ""
 "knooppunt zelf hebben (gemarkeerd als **overschreven** waar hun sectie een "
 "ander geeft)."
 
-#: src/reference/window/panels.md:239
+#: src/reference/window/panels.md:240
 msgid ""
 "**+ Function (=)** and **+ Location (+)** make a node; a new node comes "
 "last. A right click on a node offers New child node…, **Move up** and **Move "
@@ -12749,7 +12746,7 @@ msgstr ""
 "om het een wortel te maken, en een paneellayout naar een andere locatie om "
 "hem daarheen te verplaatsen."
 
-#: src/reference/window/panels.md:246
+#: src/reference/window/panels.md:247
 msgid ""
 "A section gives its pages a function and a location: drag the section onto a "
 "node, or choose them in its form. A page takes its section's unless it has "
@@ -12775,7 +12772,7 @@ msgstr ""
 "een sectie die een knooppunt geeft. Een pagina bewaart alleen wat van haar "
 "sectie afwijkt, dus als de sectie verandert, volgen haar pagina's."
 
-#: src/reference/window/panels.md:254
+#: src/reference/window/panels.md:255
 msgid ""
 "A copy of pages keeps the function and location its pages stand in; Copy "
 "pages… offers to replace one of them. See [Copy "
@@ -12785,7 +12782,7 @@ msgstr ""
 "staan; Pagina's kopiëren… biedt aan er een te vervangen. Zie [Pagina's "
 "kopiëren…](command-bar.md#copy-pages)."
 
-#: src/reference/window/panels.md:259
+#: src/reference/window/panels.md:260
 msgid ""
 "The parts the project uses, with their devices. The line at its head says "
 "that parts are made, changed and kept in the Parts place, with **Open "
@@ -12796,40 +12793,40 @@ msgstr ""
 "Artikelen, met **Artikelen openen**. Zie [Artikelen "
 "kiezen](../../how-to/choose-parts.md)."
 
-#: src/reference/window/panels.md:262
+#: src/reference/window/panels.md:263
 msgid "Report blocks"
 msgstr ""
 
-#: src/reference/window/panels.md:264
+#: src/reference/window/panels.md:265
 msgid ""
 "The report blocks: the generated pages such as the terminal diagram, the "
 "cable list and the parts list. See [Reports and "
 "PDF](../../tutorials/reports-and-pdf.md)."
 msgstr ""
 
-#: src/reference/window/panels.md:267
+#: src/reference/window/panels.md:268
 msgid "Unplaced devices"
 msgstr ""
 
-#: src/reference/window/panels.md:269
+#: src/reference/window/panels.md:270
 msgid ""
 "The devices of each layout space that have no place on a rail or the plate "
 "yet."
 msgstr ""
 
-#: src/reference/window/panels.md:271
+#: src/reference/window/panels.md:272
 msgid "Macros"
 msgstr ""
 
-#: src/reference/window/panels.md:273
+#: src/reference/window/panels.md:274
 msgid "The macros of every library tier and of the project."
 msgstr ""
 
-#: src/reference/window/panels.md:275
+#: src/reference/window/panels.md:276
 msgid "Libraries"
 msgstr ""
 
-#: src/reference/window/panels.md:277
+#: src/reference/window/panels.md:278
 msgid ""
 "The installed libraries and the project's library copies with their state. "
 "The line at its head says that parts are made, changed and kept in the Parts "
@@ -12839,11 +12836,11 @@ msgstr ""
 "hun toestand. De regel bovenaan zegt dat artikelen worden gemaakt, gewijzigd "
 "en bewaard op de plek Artikelen, met **Artikelen openen**."
 
-#: src/reference/window/panels.md:280
+#: src/reference/window/panels.md:281
 msgid "Messages"
 msgstr ""
 
-#: src/reference/window/panels.md:282
+#: src/reference/window/panels.md:283
 msgid ""
 "The findings of the project's checks, by severity and rule. Check ▸ Next "
 "finding and Check ▸ Previous finding walk them; `F1` on a finding opens its "
@@ -14833,6 +14830,16 @@ msgid ""
 "model, so it cannot go stale. **In the window:** **Page ▸ Go ▸ Follow "
 "cross-reference**."
 msgstr ""
+
+#~ msgid ""
+#~ "The sample project is clean, so only the counts print. In a project with "
+#~ "findings each one is a line before them, for example a tag that is frozen "
+#~ "and differs from what the numbering scheme would give:"
+#~ msgstr ""
+#~ "Het voorbeeldproject is schoon, dus alleen de tellingen worden afgedrukt. In "
+#~ "een project met bevindingen staat elke bevinding op een regel ervoor, "
+#~ "bijvoorbeeld een kenmerk dat vastgezet is en afwijkt van wat het "
+#~ "nummeringsschema zou geven:"
 
 #~ msgid ""
 #~ "The project's structure trees by aspect: **Functions (`=`)** and **Locations "

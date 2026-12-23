@@ -495,7 +495,8 @@ All outputs follow NFR-REL-07: no wall-clock times, sorted rows and stable IDs.
 ### 10.1 The named findings and their final rule IDs
 
 The named findings EF-01 … EF-25 that tests and other documents cite, with their final rule IDs. Each rule keeps its
-own tests in `crates/ew-checks/tests/it/`, and the sample project is clean under the pre-delivery checks.
+own tests in `crates/ew-checks/tests/it/`, and the sample project has no error and no warning under
+the pre-delivery checks.
 
 | EF | Final rule | Code | Severity | D |
 |---|---|---|---|---|

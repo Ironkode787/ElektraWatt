@@ -39,7 +39,11 @@ fn entries(s: &ShellModel, row: &str) -> Vec<&'static str> {
 }
 
 fn choose(s: &mut ShellModel, row: &str, item: RowMenuItem) {
-    let index = s.row_menu(row).iter().position(|i| *i == item).expect("the entry");
+    let index = s
+        .row_menu(row)
+        .iter()
+        .position(|i| *i == item)
+        .expect("the entry");
     done(s, "props.row", json!({"to": row}));
     done(s, "props.row_menu", json!({}));
     done(s, "props.choose", json!({"index": index}));
@@ -66,7 +70,11 @@ fn a_closed_port_s_row_chooses_its_plug_and_opens_it() {
     let c = chooser(&s);
     assert_eq!(c.title(), "Another part for port 2 of -201K1-Q3");
     let numbers: Vec<&str> = c.offers.iter().map(|o| o.part_number.as_str()).collect();
-    assert_eq!(numbers, ["EW-GEN-STP-2", "EW-GEN-STP-1"], "the one that fits first");
+    assert_eq!(
+        numbers,
+        ["EW-GEN-STP-2", "EW-GEN-STP-1"],
+        "the one that fits first"
+    );
     assert_eq!(c.shown(), 2, "one that does not fit can be chosen");
     assert_eq!(
         c.misfit(1).as_deref(),
@@ -143,9 +151,16 @@ fn a_tube_drawn_to_a_closed_port_says_that_its_plug_goes() {
         done(&mut s, "canvas.activate", json!({}));
     }
     let said = (s.notifications().visible().into_iter())
-        .find(|n| n.text.contains("The plug in port 2 of -201K1-Q3 goes: a tube starts there now."))
+        .find(|n| {
+            n.text
+                .contains("The plug in port 2 of -201K1-Q3 goes: a tube starts there now.")
+        })
         .expect("the toast");
-    assert!(said.text.contains("The plug in port 4 of -201K1-Q4 goes"), "{}", said.text);
+    assert!(
+        said.text.contains("The plug in port 4 of -201K1-Q4 goes"),
+        "{}",
+        said.text
+    );
     assert!(said.actions().contains(&"undo"), "{:?}", said.actions());
     s.shutdown();
 }

@@ -171,13 +171,14 @@ share warned above and estimated lengths) and
 
 The tube list as a table, in the bottom dock of the [Fluid workspace](../../how-to/fluid-workspace.md), one row per
 tube. It opens with the columns Tag, From, To, Medium, Tube part, OD×ID, Length, Source (where the length comes from),
-Fitting A, Fitting B and Location change; **Columns** adds the ends' port roles, Line, Material, Colour and Page.
+Fitting at From, Fitting at To and Location change; **Columns** adds the ends' port roles, Line, Material, Colour and Page.
 Type a tube part into **Tube part** and a length in
 millimetres into **Length**; an empty cell goes back to the computed value. A length from Fluid settings…' Estimated
-lengths reads "≈ 3 m" in grey. **Fitting A** and **Fitting B** list the fittings that fit their end, then None.
-**Propose fittings…** in the tool line puts a fitting on every open end of the marked tubes (of all, with none marked,
-and then a plug in every closed port without one), after a preview. Under the grid stands the first of the notes, all of
-them in its tooltip: the closed ports with their plugs, and the fittings screwed into a port, which are no tubes.
+lengths reads "≈ 3 m" in grey. **Fitting at From** and **Fitting at To** list the fittings that fit their end, then
+None. **Propose fittings…** in the tool line puts a fitting on every open end of the marked tubes, after a preview; with
+fewer than two tubes marked it takes them all, and puts a plug in every closed port without one too. Under the grid
+stands the first of the notes, all of them in its tooltip: the closed ports with their
+plugs, and the fittings screwed into a port, which are no tubes.
 
 ### Medium table
 

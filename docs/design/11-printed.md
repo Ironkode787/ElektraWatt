@@ -88,7 +88,7 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
     the port. A port with a silencer reads "closed with silencer …" and offers Open the port alone.
 11. **A tube drawn to a closed port opens it** in the same step, whichever command draws it, and says so: "The plug in
     port 2 of -201K1-Q3 goes: a tube starts there now." / "De blindstop in poort 2 van -201K1-Q3 vervalt: daar begint
-    nu een slang.", in the window's toast of lost work, with Undo. Port and tube are never both stored: a normaliser
+    nu een slang.", in the window in a toast with Undo. Port and tube are never both stored: a normaliser
     does it (N-FL-8, `port_opening`), so a paste, a script and a line drawn to a silencer do the same. What draws a line
     by itself, a symbol placed with a port facing another, never joins a closed port. **Drive a cylinder** leaves a port
     that is closed already as it is, its plug too.

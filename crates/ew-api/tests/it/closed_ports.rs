@@ -65,7 +65,11 @@ fn a_closed_port_gets_the_plug_that_fits_or_says_why_not() {
         let closes = s.close_ports(&ports);
         let all = json!({"fixes": closes.iter().map(as_fix).collect::<Vec<_>>()});
         run(s, "check.fix_all", all);
-        let words: Vec<String> = s.closed_words(&closes).iter().map(ew_api::Text::english).collect();
+        let words: Vec<String> = s
+            .closed_words(&closes)
+            .iter()
+            .map(ew_api::Text::english)
+            .collect();
         words.join(" ")
     };
     for idx in [1, 3] {
@@ -81,7 +85,10 @@ fn a_closed_port_gets_the_plug_that_fits_or_says_why_not() {
         "Plugged ports 2 and 4 of -201K1-Q3 with AAA-PLUG."
     );
     assert!(s.query().parts().get(own).is_some());
-    assert_eq!(plugged(&s, f), [Some("AAA-PLUG".to_owned()), Some("AAA-PLUG".to_owned())]);
+    assert_eq!(
+        plugged(&s, f),
+        [Some("AAA-PLUG".to_owned()), Some("AAA-PLUG".to_owned())]
+    );
     // Terminals with push-in ports of 7 mm, for which nobody has a plug, and with ports that name no size.
     for (od, said) in [
         (
@@ -132,11 +139,20 @@ fn a_closed_port_s_row_names_its_plug_and_takes_another() {
     let RowValue::One { json, .. } = &row.value else {
         panic!("{row:?}");
     };
-    assert_eq!(json["closed"], json!({"function": f.to_string(), "idx": 1, "plug": true}));
+    assert_eq!(
+        json["closed"],
+        json!({"function": f.to_string(), "idx": 1, "plug": true})
+    );
     close(&mut s, f, 1, Some("plug"));
-    assert_eq!(port_row(&s, valve, "2").1, "closed with a plug, no part · behind it Compressed air, 6 bar");
+    assert_eq!(
+        port_row(&s, valve, "2").1,
+        "closed with a plug, no part · behind it Compressed air, 6 bar"
+    );
     close(&mut s, f, 1, Some("silencer"));
-    assert_eq!(port_row(&s, valve, "2").1, "closed with a silencer, no part · behind it Compressed air, 6 bar");
+    assert_eq!(
+        port_row(&s, valve, "2").1,
+        "closed with a silencer, no part · behind it Compressed air, 6 bar"
+    );
     close(&mut s, f, 1, None);
     let (row, words) = port_row(&s, valve, "2");
     assert_eq!(words, "Compressed air, 6 bar");
@@ -163,12 +179,18 @@ fn a_closed_port_s_row_names_its_plug_and_takes_another() {
         why("OWN-PLUG-M5").as_deref(),
         Some("It is a plug for a M5 port; this is a push-in port of 6 mm.")
     );
-    let choose = s.part_pick_command(&target, &PartPick::Held(own.as_uuid())).expect("the choice");
+    let choose = s
+        .part_pick_command(&target, &PartPick::Held(own.as_uuid()))
+        .expect("the choice");
     run(&mut s, &choose.name, choose.params);
-    assert_eq!(port_row(&s, valve, "2").1, "closed with plug OWN-PLUG-M5 · behind it Compressed air, 6 bar");
+    assert_eq!(
+        port_row(&s, valve, "2").1,
+        "closed with plug OWN-PLUG-M5 · behind it Compressed air, 6 bar"
+    );
     let cylinder = own_part(&mut s, "EW-GEN-CYL-1", "OWN-CYL-21", 25);
     assert!(
-        s.part_pick_command(&target, &PartPick::Held(cylinder.as_uuid())).is_err(),
+        s.part_pick_command(&target, &PartPick::Held(cylinder.as_uuid()))
+            .is_err(),
         "a cylinder closes no port"
     );
 }
@@ -185,12 +207,20 @@ fn a_tube_drawn_to_a_closed_port_opens_it() {
         "b": {"cp": {"function": b.to_string(), "idx": 3}}, "kind": {"fluid": {"line_kind": "working"}}});
     let before = s.history().cursor();
     let receipt = run(&mut s, "connection.draw", draw);
-    let said: Vec<String> = receipt.outcome.notices.iter().map(ew_api::Text::english).collect();
+    let said: Vec<String> = receipt
+        .outcome
+        .notices
+        .iter()
+        .map(ew_api::Text::english)
+        .collect();
     for sentence in [
         "The plug in port 2 of -201K1-Q3 goes: a tube starts there now",
         "The silencer in port 4 of -201K1-Q4 goes: a tube starts there now",
     ] {
-        assert!(said.iter().any(|t| t.trim_end_matches('.') == sentence), "{sentence} in {said:?}");
+        assert!(
+            said.iter().any(|t| t.trim_end_matches('.') == sentence),
+            "{sentence} in {said:?}"
+        );
     }
     assert!(s.closed_port(a, 1).is_none() && s.closed_port(b, 3).is_none());
     assert!(s.closed_port(a, 3).is_some(), "the port beside it stays closed");
@@ -214,7 +244,11 @@ fn drive_closes_the_second_port_with_the_plug_that_fits() {
         .drive_command(drive(Id::from_uuid(q3), Some(cylinder)))
         .expect("composed");
     run(&mut s, &cmd.name, cmd.params);
-    assert_eq!(plugged(&s, f), [Some("EW-GEN-STP-2".to_owned()), None], "4 has the tube");
+    assert_eq!(
+        plugged(&s, f),
+        [Some("EW-GEN-STP-2".to_owned()), None],
+        "4 has the tube"
+    );
     // The plug that stands in the port already stays, whatever a person chose there.
     s.undo(&ew_api::Origin::Gui).expect("undo");
     let own = own_part_with(&mut s, "EW-GEN-STP-1", "OWN-PLUG-M5", 32, |_| {});
@@ -234,7 +268,7 @@ fn drive_closes_the_second_port_with_the_plug_that_fits() {
 fn what_closes_something_and_has_no_part_is_named() {
     let mut s = sample();
     let f = function(&s, device(&s, "-201K1-Q3"));
-    assert_eq!(findings(&s, "EW-FL-027"), [String::new(); 0]);
+    assert_eq!(findings(&s, "EW-FL-027"), Vec::<String>::new());
     close(&mut s, f, 1, Some("plug"));
     assert_eq!(
         findings(&s, "EW-FL-027"),
@@ -243,21 +277,29 @@ fn what_closes_something_and_has_no_part_is_named() {
     close(&mut s, f, 3, Some("plug"));
     assert_eq!(
         findings(&s, "EW-FL-027"),
-        ["-201K1-Q3: the plugs in ports 2 and 4 have no part and are on no parts list; Propose fittings… gives them one"]
+        [
+            "-201K1-Q3: the plugs in ports 2 and 4 have no part and are on no parts list; Propose fittings… gives them one"
+        ]
     );
     let closes = s.close_ports(&[(f, 1), (f, 3)]);
-    run(&mut s, "check.fix_all", json!({"fixes": closes.iter().map(as_fix).collect::<Vec<_>>()}));
-    assert_eq!(findings(&s, "EW-FL-027"), [String::new(); 0]);
+    run(
+        &mut s,
+        "check.fix_all",
+        json!({"fixes": closes.iter().map(as_fix).collect::<Vec<_>>()}),
+    );
+    assert_eq!(findings(&s, "EW-FL-027"), Vec::<String>::new());
 
     let without = findings(&s, "EW-CORE-041").len();
     let terminal = device(&s, "-201K1");
-    let occupancy = |occupancy: Value| json!({"module": terminal.to_string(), "position": 4, "occupancy": occupancy});
+    let occupancy =
+        |occupancy: Value| json!({"module": terminal.to_string(), "position": 4, "occupancy": occupancy});
     run(&mut s, "valve.set_occupancy", occupancy(json!("empty")));
     run(&mut s, "valve.set_occupancy", occupancy(json!({"blank": {}})));
     let said = findings(&s, "EW-CORE-041");
     assert_eq!(said.len(), without + 1, "{said:?}");
     assert!(
-        said.iter().any(|t| t.contains("-201K1-Q4 has no part, so the parts list cannot order it")),
+        said.iter()
+            .any(|t| t.contains("-201K1-Q4 has no part, so the parts list cannot order it")),
         "{said:?}"
     );
 }
@@ -268,7 +310,8 @@ fn what_closes_something_and_has_no_part_is_named() {
 fn a_blanking_plate_is_offered_what_can_be_one() {
     let mut s = sample();
     let terminal = device(&s, "-201K1");
-    let occupancy = |occupancy: Value| json!({"module": terminal.to_string(), "position": 4, "occupancy": occupancy});
+    let occupancy =
+        |occupancy: Value| json!({"module": terminal.to_string(), "position": 4, "occupancy": occupancy});
     run(&mut s, "valve.set_occupancy", occupancy(json!("empty")));
     run(&mut s, "valve.set_occupancy", occupancy(json!({"blank": {}})));
     let plate = device(&s, "-201K1-Q4");
@@ -285,7 +328,13 @@ fn a_blanking_plate_is_offered_what_can_be_one() {
         let offer = offers.iter().find(|o| o.part_number == number).expect(number);
         s.own_kind_text(&target, &offer.pick).map(|t| t.english())
     };
-    for number in ["EW-GEN-CYL-3", "EW-GEN-FER-0.5", "EW-GEN-STP-2", "EW-GEN-FIT-6", "EW-GEN-TUB-6"] {
+    for number in [
+        "EW-GEN-CYL-3",
+        "EW-GEN-FER-0.5",
+        "EW-GEN-STP-2",
+        "EW-GEN-FIT-6",
+        "EW-GEN-TUB-6",
+    ] {
         assert_eq!(
             why(number).as_deref(),
             Some("A part of another kind: -201K1-Q4 is a blanking plate"),
@@ -293,11 +342,16 @@ fn a_blanking_plate_is_offered_what_can_be_one() {
         );
     }
     assert_eq!(why("OWN-PLATE"), None);
-    let assign = |part: Uuid| json!({"devices": [plate.to_string()], "part": part.to_string(), "mode": "replace_all"});
+    let assign =
+        |part: Uuid| json!({"devices": [plate.to_string()], "part": part.to_string(), "mode": "replace_all"});
     let held = {
         let q = s.query();
         let mut parts = q.parts().iter();
-        parts.find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-CYL-3").expect("held").0.as_uuid()
+        parts
+            .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-CYL-3")
+            .expect("held")
+            .0
+            .as_uuid()
     };
     let refused = s.execute(&ew_api::AnyCommand {
         name: "part.assign".into(),
@@ -306,7 +360,11 @@ fn a_blanking_plate_is_offered_what_can_be_one() {
     let refused = refused.expect_err("a cylinder is no plate").to_string();
     assert!(refused.contains("-201K1-Q4 is a blanking plate"), "{refused}");
     run(&mut s, "part.assign", assign(own.as_uuid()));
-    assert!(!findings(&s, "EW-CORE-041").iter().any(|t| t.contains("-201K1-Q4")));
+    assert!(
+        !findings(&s, "EW-CORE-041")
+            .iter()
+            .any(|t| t.contains("-201K1-Q4"))
+    );
 }
 
 /// Rule 20: a sensor on a plain double-acting cylinder is named, an information; of a magnetic one, and of a
@@ -314,7 +372,11 @@ fn a_blanking_plate_is_offered_what_can_be_one() {
 #[test]
 fn a_sensor_on_a_cylinder_drawn_without_a_magnet_is_named() {
     let mut s = sample();
-    assert_eq!(findings(&s, "EW-FL-028"), [String::new(); 0], "the sample's cylinders are magnetic");
+    assert_eq!(
+        findings(&s, "EW-FL-028"),
+        Vec::<String>::new(),
+        "the sample's cylinders are magnetic"
+    );
     let q3 = Id::from_uuid(device(&s, "-201K1-Q3"));
     let sensor = own_part(&mut s, "EW-GEN-CYS-1", "OWN-CYS-28", 28);
     for (n, starter, number, named) in [
@@ -338,7 +400,7 @@ fn a_sensor_on_a_cylinder_drawn_without_a_magnet_is_named() {
                 "{said:?}"
             );
         } else {
-            assert_eq!(said, [String::new(); 0], "{starter}");
+            assert_eq!(said, Vec::<String>::new(), "{starter}");
         }
         s.undo(&ew_api::Origin::Gui).expect("undo");
     }
@@ -366,10 +428,18 @@ fn a_sensor_wired_out_of_the_project_says_where_it_leaves() {
             matches!(c.kind, ConnectionKind::Wire)
                 && ((on(&c.a, "-X1041:4") && card(&c.b)) || (on(&c.b, "-X1041:4") && card(&c.a)))
         };
-        (q.connections().iter()).find(|(_, c)| far(c)).expect("the wire to the card").0.as_uuid()
+        (q.connections().iter())
+            .find(|(_, c)| far(c))
+            .expect("the wire to the card")
+            .0
+            .as_uuid()
     };
     let cut = wire(&s);
-    run(&mut s, "edit.delete", json!({"targets": [{"kind": "connection", "id": cut.to_string()}]}));
+    run(
+        &mut s,
+        "edit.delete",
+        json!({"targets": [{"kind": "connection", "id": cut.to_string()}]}),
+    );
     assert_eq!(ew_derive::sensor_input(&s.query(), sensor), None);
     let said = findings(&s, "EW-FL-017");
     assert_eq!(
@@ -380,7 +450,11 @@ fn a_sensor_wired_out_of_the_project_says_where_it_leaves() {
         )]
     );
     let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
-    let found = check.findings.iter().find(|f| f.rule == "EW-FL-017").expect("the finding");
+    let found = check
+        .findings
+        .iter()
+        .find(|f| f.rule == "EW-FL-017")
+        .expect("the finding");
     assert!(found.fix.is_none(), "{:?}", found.fix);
     assert_eq!(found.severity, ew_api::checks::Severity::Info);
     let list = row_export(&s.query(), &RowExport::Kind("actuator_list".to_owned()), None).expect("the list");
@@ -408,7 +482,11 @@ fn a_fitting_screwed_into_a_port_is_called_no_tube() {
         let mut lines = q.connections().iter();
         let found = lines.find_map(|(id, c)| Some((id.as_uuid(), ew_derive::mounted_fitting(&q, c)?)));
         let (line, (fitting, port)) = found.expect("the sample's silencers");
-        (line, ew_derive::short_tag(&q, fitting), ew_derive::cp_label(&q, port))
+        (
+            line,
+            ew_derive::short_tag(&q, fitting),
+            ew_derive::cp_label(&q, port),
+        )
     };
     let sheet = s.property_sheet(&[line]);
     let (title, place) = sheet.header.thing.clone().expect("what it is");
@@ -417,7 +495,11 @@ fn a_fitting_screwed_into_a_port_is_called_no_tube() {
     assert_eq!(place.english(), format!("{fitting} in port {name} of {of}"));
     let number = |s: &Session| {
         let sheet = s.property_sheet(&[line]);
-        let row = sheet.sections.into_iter().flat_map(|x| x.rows).find(|r| r.key == "connection/derived.number");
+        let row = sheet
+            .sections
+            .into_iter()
+            .flat_map(|x| x.rows)
+            .find(|r| r.key == "connection/derived.number");
         (row.expect("Tube number").words.first()).map(ew_api::Text::english)
     };
     assert_eq!(
@@ -425,16 +507,25 @@ fn a_fitting_screwed_into_a_port_is_called_no_tube() {
         Some("none: the fitting stands in the port. A tube part or a length makes it a tube.")
     );
     let notes = |s: &Session| -> Vec<String> {
-        s.table_notes(NavKind::Tubes).iter().map(ew_api::Text::english).collect()
+        s.table_notes(NavKind::Tubes)
+            .iter()
+            .map(ew_api::Text::english)
+            .collect()
     };
     let screwed = format!("{fitting} in {port}");
     let names = |s: &Session| {
         let notes = notes(s);
-        notes.iter().any(|n| n.starts_with("Screwed into the port, no tube: ") && n.contains(&screwed))
+        notes
+            .iter()
+            .any(|n| n.starts_with("Screwed into the port, no tube: ") && n.contains(&screwed))
     };
     assert!(names(&s), "{:?}", notes(&s));
     assert!(s.table_notes(NavKind::Media).is_empty());
-    run(&mut s, "fluid.length.set", json!({"lines": [line.to_string()], "length": 1_200_000_000}));
+    run(
+        &mut s,
+        "fluid.length.set",
+        json!({"lines": [line.to_string()], "length": 1_200_000_000}),
+    );
     assert_eq!(number(&s), None, "a tube has a number of its own");
     assert_eq!(s.property_sheet(&[line]).header.thing, None);
     assert!(!names(&s), "{:?}", notes(&s));
@@ -454,7 +545,10 @@ fn the_hole_table_of_two_cabinets_names_them() {
             .collect()
     };
     let one = surfaces(&sample());
-    assert!(!one.is_empty() && one.iter().all(|w| !w.contains("-UC1")), "{one:?}");
+    assert!(
+        !one.is_empty() && one.iter().all(|w| !w.contains("-UC1")),
+        "{one:?}"
+    );
     // The door on a cabinet of its own.
     let (project, mut records, lib) = sample_records();
     let mut second = (records.iter())
@@ -488,19 +582,27 @@ fn a_tube_s_order_length_counts_the_tubes_cut_on_site() {
             .csv
     };
     let cut = csv("tube_cut_list");
-    let order = cut.lines().find(|l| l.contains("Order length")).expect("the order row");
+    let order = cut
+        .lines()
+        .find(|l| l.contains("Order length"))
+        .expect("the order row");
     let metres = order.rsplit(',').next().expect("Order m");
     assert!(order.contains("cut on site, counted here"), "{order}");
     let parts = csv("parts_summary");
     assert!(
-        parts.lines().any(|l| l.contains("EW-GEN-TUB-6") && l.contains(&format!(",{metres},m,"))),
+        parts
+            .lines()
+            .any(|l| l.contains("EW-GEN-TUB-6") && l.contains(&format!(",{metres},m,"))),
         "{metres} in {parts}"
     );
     let pieces: f64 = (cut.lines())
         .filter(|l| l.contains("EW-GEN-TUB-6") && !l.contains("Order length"))
         .filter_map(|l| l.split(',').rev().nth(1)?.parse::<f64>().ok())
         .sum();
-    assert!(pieces + 1.0 < metres.parse::<f64>().expect("metres"), "the site's tubes are the longer part");
+    assert!(
+        pieces + 1.0 < metres.parse::<f64>().expect("metres"),
+        "the site's tubes are the longer part"
+    );
 }
 
 /// The ports 1, 3 and 5 of a valve in a terminal, which its galleries join, are no open ends; its working ports and

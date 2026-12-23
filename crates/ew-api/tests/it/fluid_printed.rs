@@ -90,6 +90,34 @@ fn a_fluid_device_prints_its_value_under_its_function_text() {
     assert!(cells.iter().any(|c| c == "ingesteld 2,5 bar"), "{cells:?}");
 }
 
+/// Rule 24: the value goes with Hide text on its field, for the symbol whose text is hidden, and comes back with it; the
+/// marks of the closed ports stay.
+#[test]
+fn a_hidden_function_text_takes_the_value_with_it() {
+    let mut s = sample();
+    let page = Id::from_uuid(s.resolve_reference("folio:201").expect("the page"));
+    let marks = |s: &Session| page_closed_ports(&s.query(), page).len();
+    let (value, closed) = ("Compressed air, 6 bar", marks(&s));
+    let slot = {
+        let q = s.query();
+        let slots = q.get::<PageSlotsOf>(page);
+        (slots.iter())
+            .find_map(|(rep, slots, _)| Some((*rep, slots.iter().find(|t| t.text == value)?.slot)))
+            .expect("the supply prints it")
+    };
+    let shows = |s: &Session| {
+        let drawn = crate::strip_tags::texts(s, 201);
+        (drawn.get(&slot.0.as_uuid())).is_some_and(|texts| texts.iter().any(|t| t == value))
+    };
+    let hide = |visible: bool| json!({"rep": slot.0.to_string(), "slot": slot.1, "visible": visible});
+    assert!(shows(&s));
+    run(&mut s, "rep.text_set", hide(false));
+    assert!(!shows(&s));
+    assert_eq!(marks(&s), closed);
+    run(&mut s, "rep.text_set", hide(true));
+    assert!(shows(&s));
+}
+
 /// Rule 6: a closed port is drawn closed, out of its port; opened, or with a tube, it is not.
 #[test]
 fn a_closed_port_is_drawn_closed_until_it_is_opened() {
@@ -99,7 +127,11 @@ fn a_closed_port_is_drawn_closed_until_it_is_opened() {
     let f = function(&s, valve);
     let marks = |s: &Session| {
         let q = s.query();
-        let of = |rep: Id<_>| q.reps().get(rep).is_some_and(|r| r.functions.contains(&Id::from_uuid(f)));
+        let of = |rep: Id<_>| {
+            q.reps()
+                .get(rep)
+                .is_some_and(|r| r.functions.contains(&Id::from_uuid(f)))
+        };
         (page_closed_ports(&q, page).into_iter())
             .filter(|p| of(p.rep))
             .map(|p| (p.at, p.out, p.silencer))
@@ -109,9 +141,7 @@ fn a_closed_port_is_drawn_closed_until_it_is_opened() {
     assert_eq!(drawn.len(), 2, "{drawn:?}");
     for (at, out, silencer) in &drawn {
         let q = s.query();
-        let end = (0..5).find_map(|i| {
-            ew_derive::cp_point(&q, Id::from_uuid(f), i, page).filter(|p| p == at)
-        });
+        let end = (0..5).find_map(|i| ew_derive::cp_point(&q, Id::from_uuid(f), i, page).filter(|p| p == at));
         assert!(end.is_some() && *out == (0, -1) && !silencer, "{drawn:?}");
     }
     let port = json!({"function": f.to_string(), "idx": 1});
@@ -150,15 +180,24 @@ fn a_module_drawn_nowhere_and_its_plugged_sensor_are_named() {
     assert!(!before.iter().any(|t| t.contains(&tag)), "{before:?}");
     let lines = printed(&s, "201", terminal);
     assert!(
-        lines.iter().any(|t| t.ends_with(&format!("\n{tag}: I1.0 … I1.7"))),
+        lines
+            .iter()
+            .any(|t| t.ends_with(&format!("\n{tag}: I1.0 … I1.7"))),
         "{lines:?}"
     );
     let (sensor, input) = {
         let q = s.query();
         let c = Id::from_uuid(cylinder);
         let free = ew_derive::free_inputs(&q, ew_derive::driving_station(&q, c));
-        let on = |c: &ew_derive::FreeInput| q.table::<ew_schema::Channel>().get(c.channel).is_some_and(|c| c.module == module);
-        (mounted(&q, c)[0].1, free.iter().find(|c| on(c)).expect("a free input").channel)
+        let on = |c: &ew_derive::FreeInput| {
+            q.table::<ew_schema::Channel>()
+                .get(c.channel)
+                .is_some_and(|c| c.module == module)
+        };
+        (
+            mounted(&q, c)[0].1,
+            free.iter().find(|c| on(c)).expect("a free input").channel,
+        )
     };
     let plug = json!({"sensors": [{"sensor": sensor.to_string(), "input": input.to_string()}]});
     run(&mut s, "sensor.connect", plug);
@@ -184,7 +223,9 @@ fn a_spare_valve_says_so_until_it_is_used() {
     let (terminal, valve) = (device(&s, "-201K1"), device(&s, "-201K1-Q3"));
     let occupy = |s: &mut Session, state: &str| {
         let q = s.query();
-        let part = q.devices().get(Id::from_uuid(valve)).expect("the valve").parts[0].part.copy;
+        let part = q.devices().get(Id::from_uuid(valve)).expect("the valve").parts[0]
+            .part
+            .copy;
         drop(q);
         let occupancy = json!({"valve": {"state": state, "part": part.to_string()}});
         let params = json!({"module": terminal.to_string(), "position": 3, "occupancy": occupancy});
@@ -213,7 +254,9 @@ fn the_tube_list_ends_with_what_is_no_tube() {
     let mut s = sample();
     let f = function(&s, device(&s, "-201K1-Q3"));
     let part = library_part(&s, "EW-GEN-STP-1");
-    let plug = (s.plug_offers().into_iter()).find(|o| o.part == part).expect("the plug");
+    let plug = (s.plug_offers().into_iter())
+        .find(|o| o.part == part)
+        .expect("the plug");
     for idx in [1, 3] {
         let close = plug.closes(f, idx);
         s.execute(&close).expect("closed");

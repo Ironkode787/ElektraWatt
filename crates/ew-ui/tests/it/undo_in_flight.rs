@@ -112,9 +112,14 @@ fn a_placement_and_the_line_it_connected_go_back_as_one_step() {
     // The sample has no free port on this page: a spare valve's plugged one is opened from its menu.
     let valve = h.state().shell().canvas().and_then(|c| {
         let mut cps = c.page().tables.cps.iter();
-        cps.find(|p| p.label.ends_with("-201K1-Q3:2")).map(|p| p.rep.to_string())
+        cps.find(|p| p.label.ends_with("-201K1-Q3:2"))
+            .map(|p| p.rep.to_string())
     });
-    dispatch(&mut h, "select.set", json!({ "ids": [valve.expect("the valve's symbol")] }));
+    dispatch(
+        &mut h,
+        "select.set",
+        json!({ "ids": [valve.expect("the valve's symbol")] }),
+    );
     let open = canvas_menu(h.state().shell(), MenuSpot::Object, None)
         .into_iter()
         .find(|i| i.label == "Open port 2")
