@@ -183,19 +183,24 @@ pub fn anchors(page: &DraftPage, m: &Mark) -> Option<Anchors> {
 /// Every mark of `page` that follows its wires ([`Follow`]) drawn where their routes put it: its line (from the first
 /// crossing to the last, with every piece) and its fixed texts (its text pieces, in place of the fixed texts it owned).
 pub fn draw_marks(page: &mut DraftPage) {
-    let mut drawn: Vec<(usize, Rect, Vec<(Rect, bool)>)> = Vec::new();
+    let mut drawn: Vec<(usize, Rect, Vec<FixedText>)> = Vec::new();
     for (k, m) in page.marks.iter().enumerate() {
         let (Some(follow), Some(a)) = (&m.follow, anchors(page, m)) else {
             continue;
         };
         let mut line = Rect::new(a.first, a.last);
-        let mut texts: Vec<(Rect, bool)> = Vec::new();
+        let mut texts: Vec<FixedText> = Vec::new();
         for piece in &follow.pieces {
             let Some(at) = a.at(piece.anchor) else { continue };
             let r = piece.rect.moved(at);
             if piece.text {
                 // What stays with the mark's point is the cable's tag, dragged there.
-                texts.push((r, piece.anchor == Anchor::Point));
+                texts.push(FixedText {
+                    owner: m.id.0,
+                    rect: r,
+                    overfull: false,
+                    set: piece.anchor == Anchor::Point,
+                });
             } else {
                 line = line.union(r);
             }
@@ -209,13 +214,7 @@ pub fn draw_marks(page: &mut DraftPage) {
         let owner = page.marks[k].id.0;
         page.marks[k].line = line;
         page.fixed_texts.retain(|t| t.owner != owner);
-        page.fixed_texts
-            .extend(texts.into_iter().map(|(rect, set)| FixedText {
-                owner,
-                rect,
-                overfull: false,
-                set,
-            }));
+        page.fixed_texts.extend(texts);
     }
     page.fixed_texts.sort_by_key(|t| (t.owner, t.rect));
 }

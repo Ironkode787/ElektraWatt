@@ -1318,7 +1318,11 @@ fn a_fixed_text_of_the_program_on_another_fixed_text_is_a_finding() {
     for other in ["card", "caption"] {
         for set in [false, true] {
             assert_eq!(found(other, set, TAG.1 / 2), 1, "{other}, set {set}");
-            assert_eq!(found(other, set, TAG.1 * 7 / 8), 0, "{other}, set {set}: line under line");
+            assert_eq!(
+                found(other, set, TAG.1 * 7 / 8),
+                0,
+                "{other}, set {set}: line under line"
+            );
         }
     }
 }

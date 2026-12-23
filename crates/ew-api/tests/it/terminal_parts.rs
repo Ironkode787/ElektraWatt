@@ -1221,7 +1221,10 @@ fn the_tags_of_a_terminal_with_a_long_tag_stand_clear_of_each_other() {
     assert_eq!(printed(&s), [true; 4], "the end of each tag");
     assert_eq!(on_texts(&s), [""; 0]);
     // Two valves with names of their own that no cell holds.
-    for (valve, name) in [("Q1", "VALVE_OF_THE_CLAMP_AT_THE_INFEED"), ("Q2", "VALVE_OF_THE_EJECTOR_AT_THE_INFEED")] {
+    for (valve, name) in [
+        ("Q1", "VALVE_OF_THE_CLAMP_AT_THE_INFEED"),
+        ("Q2", "VALVE_OF_THE_EJECTOR_AT_THE_INFEED"),
+    ] {
         freeze(&mut s, &format!("-VT_CLAMP_STATION_201-{valve}"), name);
     }
     let found = on_texts(&s);

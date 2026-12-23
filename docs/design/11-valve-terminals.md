@@ -306,9 +306,10 @@ valve is seated in the part that holds its position.
    cells alone. Where a part is deleted, its box or the page it stood on, the part before holds its cells and is
    seated in the same step, its frame grown over them; a valve whose symbol stays on the page of the deleted box
    stays there, named in its cell. A valve standing in its cell, on any box drawn as its positions, prints its tag centred under its
-   cell, two grid steps under the box's bottom edge, unless the person has placed the tag. Where the whole tag of one valve of the box is wider than its cell, all of them
-   print its end alone ("-Q1" of "-VT_CLAMP_201-Q1"), in a cell that names a valve drawn elsewhere too: the box prints
-   the terminal's tag, which is the rest. The tubes leave the valve
+   cell, two grid steps under the box's bottom edge, unless the person has placed the tag. Where the whole
+   tag of one valve of the box is wider than its cell, all of them print its end alone ("-Q1" of "-VT_CLAMP_201-Q1"),
+   in a cell that names a valve drawn elsewhere too: the box prints the terminal's tag, which is the rest. The tubes
+   leave the valve
    upwards, and its tag beside them found no clear place but on the galleries and the cell numbers, which the layout
    reads as a frame alone.
 6. **Flowing on.** One rule lays out the parts wherever the window proposes them. From a given part on, each part

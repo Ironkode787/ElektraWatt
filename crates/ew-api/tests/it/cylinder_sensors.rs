@@ -1675,8 +1675,7 @@ fn blocks_keep_to_the_rule(s: &Session, cylinders: &[Id<Device>; 2], sensors: &[
         let others = |to: Box2| -> bool {
             let by = Pt2::new(to.0.x - block.0.x, to.0.y - block.0.y);
             lines.iter().map(|l| (l.1.0 + by, l.1.1 + by)).any(|b| {
-                (blocks.iter().enumerate())
-                    .any(|(n, (ls, _))| n != m && ls.iter().any(|(_, o)| meet(b, *o)))
+                (blocks.iter().enumerate()).any(|(n, (ls, _))| n != m && ls.iter().any(|(_, o)| meet(b, *o)))
                     || squares.iter().enumerate().any(|(n, o)| n != m && meet(b, *o))
                     || bodies.iter().chain(&texts).any(|o| meet(b, *o))
             })

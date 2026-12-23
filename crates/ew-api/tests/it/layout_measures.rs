@@ -161,9 +161,17 @@ fn free_texts_and_structure_box_captions_are_fixed_texts() {
 fn the_measure_knows_every_text_the_program_prints() {
     let mut s = common::sample();
     let q = s.query();
-    let valve = q.reps().get(ew_ids::Id::from_uuid(seated(&s)[0])).expect("its symbol").id;
+    let valve = q
+        .reps()
+        .get(ew_ids::Id::from_uuid(seated(&s)[0]))
+        .expect("its symbol")
+        .id;
     drop(q);
-    run(&mut s, "edit.delete", serde_json::json!({"targets": [{"kind": "representation", "id": valve.to_string()}]}));
+    run(
+        &mut s,
+        "edit.delete",
+        serde_json::json!({"targets": [{"kind": "representation", "id": valve.to_string()}]}),
+    );
     let q = s.query();
     let order = q.get::<ew_derive::PageOrder>(());
     let measured: Vec<String> = (s.layout_report(None).expect("measured").into_iter())

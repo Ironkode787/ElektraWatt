@@ -187,11 +187,15 @@ fn the_texts_of_a_card_s_cells_have_one_size() {
             .collect();
         heights.sort_unstable();
         assert!(heights.len() > 4, "{text} takes a line more: {heights:?}");
-        assert!(heights[heights.len() - 1] - heights[0] < 10, "{text}: {heights:?}");
+        assert!(
+            heights[heights.len() - 1] - heights[0] < 10,
+            "{text}: {heights:?}"
+        );
         heights
     };
     let two_lines = high("Conveyor belt forward");
-    let many = high("Conveyor belt runs forward to the clamp station until the last part has left the outfeed");
+    let many =
+        high("Conveyor belt runs forward to the clamp station until the last part has left the outfeed");
     assert!(many[0] < two_lines[0], "{many:?} beside {two_lines:?}");
 }
 
