@@ -986,7 +986,8 @@ pub const CORES_BELOW_PROTECTION: RuleMeta = RuleMeta {
 /// needs by the current table, read as EW-POT-022 reads a wire's size set by hand (`wire_rating`, `csa_short_of`): a
 /// core takes its size from the cable a person chose, not from the rating, so nothing else says it is too small. One
 /// finding per cable, on the core that falls furthest short (the first in printed order of equal ones), whatever the
-/// number of its cores and their potentials. A core without a wire, without a cross-section or without a rated device
+/// number of its cores and their potentials; it names every core that is as thin behind the same device, a PE core
+/// alone too. A core without a wire, without a cross-section or without a rated device
 /// before it is not judged, nor is the shield. Its fix opens the choice of the cable's part, whose cores come with it.
 #[derive(Clone, Copy, Debug)]
 pub struct CoresBelowProtection;
@@ -1000,15 +1001,15 @@ impl Rule for CoresBelowProtection {
         let Scope::Cable(cable) = *scope else {
             return Vec::new();
         };
-        let sized: Vec<(Id<Conductor>, Csa, Dec3)> = (conductors_of(q, cable).into_iter())
+        let sized: Vec<(Id<Conductor>, String, Csa, Dec3)> = (conductors_of(q, cable).into_iter())
             .filter(|(_, c)| !c.shield)
             .filter_map(|(id, c)| {
                 let area = c.csa.as_ref()?.area_mm2()?;
-                Some((id, c.csa?, area))
+                Some((id, c.core.to_string(), c.csa?, area))
             })
             .collect();
-        let mut worst: Option<(Csa, Csa, Dec3, Id<Device>)> = None;
-        for (core, csa, area) in sized {
+        let mut short: Vec<(String, (Csa, Csa, Dec3, Id<Device>))> = Vec::new();
+        for (core, name, csa, area) in sized {
             for w in wires_of_core(q, core).into_keys() {
                 let potential = (q.connections().get(w))
                     .and_then(|c| [&c.a, &c.b].into_iter().find_map(EndpointKey::of))
@@ -1024,17 +1025,23 @@ impl Rule for CoresBelowProtection {
                 let Some(needed) = csa_short_of(area, current) else {
                     continue;
                 };
-                if worst
-                    .as_ref()
-                    .is_none_or(|(_, n, ..)| needed.area_mm2() > n.area_mm2())
-                {
-                    worst = Some((csa.clone(), needed, current, device));
-                }
+                short.push((name.clone(), (csa.clone(), needed, current, device)));
             }
         }
-        let Some((size, needed, current, device)) = worst else {
+        let mut worst: Option<&(Csa, Csa, Dec3, Id<Device>)> = None;
+        for (_, s) in &short {
+            if worst.is_none_or(|w| s.1.area_mm2() > w.1.area_mm2()) {
+                worst = Some(s);
+            }
+        }
+        let Some(worst) = worst else {
             return Vec::new();
         };
+        let mut cores: Vec<String> = (short.iter().filter(|(_, s)| s == worst))
+            .map(|(name, _)| name.clone())
+            .collect();
+        cores.dedup();
+        let (size, needed, current, device) = worst;
         let tag = device_tag(q, cable);
         let finding = Finding::new(
             &CORES_BELOW_PROTECTION,
@@ -1043,10 +1050,12 @@ impl Rule for CoresBelowProtection {
             tag.clone(),
         )
         .arg("cable", tag)
-        .arg("size", csa_with_unit(&size).unwrap_or_default())
-        .arg("needed", csa_with_unit(&needed).unwrap_or_default())
+        .arg("count", if cores.len() == 1 { "one" } else { "many" })
+        .arg("cores", and_listed(cores))
+        .arg("size", csa_with_unit(size).unwrap_or_default())
+        .arg("needed", csa_with_unit(needed).unwrap_or_default())
         .arg("current", current.to_string())
-        .arg("device", device_tag(q, device))
+        .arg("device", device_tag(q, *device))
         .with_fix(QuickFix {
             label: text!("fix-choose-part"),
             command: "part.choose".to_owned(),

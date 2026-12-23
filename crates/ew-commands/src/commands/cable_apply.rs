@@ -11,7 +11,9 @@ use serde_json::Value;
 
 use crate::command::{Command, Outcome};
 use crate::commands::common::{KindName, TargetRef};
-use crate::commands::{AddConductors, ConductorSpec, CreateCable, DeleteSelection, SetFields, SetManyFields};
+use crate::commands::{
+    AddConductors, AssignPart, ConductorSpec, CreateCable, DeleteSelection, SetFields, SetManyFields,
+};
 use crate::error::CmdError;
 use crate::meta::CommandMeta;
 use crate::proxy::UuidS;
@@ -30,7 +32,8 @@ pub enum CableApplied {
 /// `cable.apply`: the Cable form's Apply (doc 08 §7.2) as **one** transaction and one undo step: the cable made
 /// (`new`, as `cable.create`) or the `existing` cable's cores the type does not have yet added with their wires (as
 /// `conductor.add`), its fields set (its tag, its cores' cross-section and colour, the wires that change core or leave,
-/// as `fields.set_many`), the cores the type does not name deleted after their wires left them (as `edit.delete`), then
+/// as `fields.set_many`), the cores the type does not name deleted after their wires left them (as `edit.delete`), the
+/// part whose number the type is given to it (`part`, as `part.assign`, which finds the part's cores there), then
 /// its length and its tick Pre-assembled set (`cable.length`, `cable.pre_assembled`, as `fields.set`). Each step is the named command's, with its refusals in words;
 /// a refusal at any step leaves the project as it was. Outcome: the cable (none when the deleted targets took it),
 /// with every step's notices.
@@ -48,6 +51,9 @@ pub struct ApplyCable {
     /// The cores deleted, after the wires left them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub delete: Vec<TargetRef>,
+    /// The part the cable gets, the parameters of the `part.assign` for it; absent: its part stays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<Box<AssignPart>>,
     /// The cable's length as `fields.set` takes `cable.length`; absent: as it is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub length: Option<Value>,
@@ -105,6 +111,16 @@ impl Command for ApplyCable {
                 }
                 .run(tx)?,
             );
+        }
+        if let Some(assign) = &self.part {
+            if assign.devices != [cable] {
+                return Err(CmdError::invalid_params(
+                    Self::NAME,
+                    "/part/devices",
+                    text!("refusal-params-device-gone"),
+                ));
+            }
+            step(assign.run(tx)?);
         }
         let fields = [
             ("cable.length", self.length.clone()),

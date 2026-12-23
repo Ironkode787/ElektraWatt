@@ -341,6 +341,8 @@ fn the_bottom_says_why_no_gland_waits_for_cables_of_his_own_without_a_diameter()
     let mut s = tmp.sample_in(Mode::Gui, true, "905");
     // His own cable part, made without an outer diameter.
     common::own_open(&mut s, "EW-GEN-CBL-17", "MY-CBL-NO-OD");
+    // Shielded, as -103W1 has a wire on its shield.
+    done(&mut s, "parts.field", json!({"field": "cable.shield", "value": "true"}));
     done(
         &mut s,
         "parts.field",
@@ -416,6 +418,8 @@ fn a_cable_without_its_gland_says_why_also_while_others_wait() {
     let tmp = Tmp::new("glands-why-each");
     let mut s = tmp.sample_in(Mode::Gui, true, "905");
     common::own_open(&mut s, "EW-GEN-CBL-17", "MY-CBL-NO-OD");
+    // Shielded, as -103W1 has a wire on its shield.
+    done(&mut s, "parts.field", json!({"field": "cable.shield", "value": "true"}));
     done(
         &mut s,
         "parts.field",

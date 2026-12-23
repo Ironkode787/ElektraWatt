@@ -564,10 +564,12 @@ A person sees three things and no more (§3.1 has the rules):
   offers **Make my own from it**: the same sheet as a new part with everything the other has, the maker and number
   his to give: empty, so they are lacking in Ready for and on their fields until he gives them, while the rest of
   the sheet reads as he types it (never as the part he copied). Every field and form of the locked part is greyed.
-  Where devices of the open project are the other part, the next step reads **Save and use for -102F1** ("for 3
-  devices"), whichever way he came to Parts for that part: it saves his, gives it to those devices as Replace does
-  (§5.11), and he is back on his page. **Save** beside it only saves; its toast offers **Use it for -102F1…**, which
-  opens Replace on the other part with his under the cursor.
+  Where anything of the open project uses the other part, the next step reads **Save and use for -102F1** ("for 3
+  devices", "for 2 strips", "for 4 rails and ducts and the workshop stock"), whichever way he came to Parts for that
+  part: it saves his, gives it in one step to all of them (the devices as Replace does, §5.11, the strips' end parts and
+  accessories, then every other use), and he is back on his page. A use keeps its variant where his part has one of that
+  key; the message names those that lost theirs. **Save** beside it only saves; its toast offers **Use it for -102F1…**
+  where devices or strips alone use the other part, which opens Replace on it with his under the cursor.
 - **Only in this project**: a part the project holds that no library he can read has, such as one that came with a
   colleague's project. He changes it freely, for this project; **Keep in my parts** puts it among his with the parts
   only in this project that it names, and the toast names them ("EX-TB-1 is kept in My parts with Example EX-EP-1").

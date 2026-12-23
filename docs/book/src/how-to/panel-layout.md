@@ -31,7 +31,8 @@ the parts list and the enclosure legend read it from there.
 
    A location that has its enclosure already (made from another page) is not made twice: with that location
    chosen, the dialog says which part the enclosure has and offers no other, and its button reads **Draw -UC1 of
-   +CAB1 on this page** and puts its mounting plate on the page as it is. To give it another cabinet, such as one of
+   +CAB1 on this page** and puts its mounting plate on the page as it is. Where the page shows that enclosure already,
+   the dialog says so and there is nothing to create. To give it another cabinet, such as one of
    your own, choose **Change its cabinet…** there (or **Choose…** on the **Part** row of -UC1 in Properties): the card
    gives the cabinet's size before and after, says which surfaces change size and what would no longer fit, and names
    a door the new cabinet has none for (it keeps its size and place) and a mounting plate it does not replace (it

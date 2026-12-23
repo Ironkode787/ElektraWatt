@@ -169,7 +169,8 @@ The sample's script ends with Renumber wires on the project, so the sample's num
   pre_assembled}` (FR-CBL-001, FR-CBL-006).
 - **Conductors.** Each core and the shield is a `Conductor{core, colour, csa, shield, pair?}`. Assigning the cable
   part generates the conductors from the part's `cable_cores` (FR-CBL-004). Colours are checked against IEC 60757 and
-  the part (FR-CBL-005).
+  the part (FR-CBL-005). A shield is no core: a wire on a core needs a core of the part and one on the shield a shield
+  (`ew_derive::cable_room`), and a part that lacks either is greyed in the part dialog and refused, each in its words.
 - **Pairs.** Twisted pairs group cores at 1.0 (FR-CBL-019).
 - **Catalogue.** A cable-type catalogue (H05VV-F, control, bus) supplies core definitions at 1.0 (FR-CBL-017).
 
@@ -208,7 +209,7 @@ one of the wires already belongs to), its type as a person writes it (`3G1.5`: t
 written type gives HD 308 S2's harmonised colours up to five cores (`2x` BN BU, `3x` BN BK GY, `4x` BU BN BK GY, `3G`
 BN BU GNYE, `4G` BN BK GY GNYE, `5G` BN BK GY BU GNYE) and numbered black cores beyond, each core with the written
 cross-section, so the wires print the core's values (level 6 of §4.1), not their potential's. A part's number gives
-the part's cores as the part stores them, as New cable… does: a cross-section in AWG or kcmil and a colour code outside
+the cable that part, in the same step, and the part's cores as the part stores them, as New cable… does: a cross-section in AWG or kcmil and a colour code outside
 the project's colour table are kept, never left out, and the form's list of parts offers such a part with its size in
 its unit (`3G AWG18`). A project whose colour profile does not take a foreign code refuses such a core in words under
 the form ("core -102W1/2 has the colour BR: …"), and the cable is not made without it. A cable's type has one wording

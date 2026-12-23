@@ -30,12 +30,15 @@
 //!   cores it does not have yet with their wires (a core no wire takes, a shield, with none), its fields set (its tag,
 //!   its cores' cross-section and colour where the type changes them, the wires that change core or leave), and the
 //!   cores the type does not name deleted after the wires left them, so the cable reads as its type, as a cable
-//!   part's cores replace a cable's; one that would keep a wire is refused in words, naming the type's cores. The
-//!   length typed and the tick Pre-assembled are set in the same step.
+//!   part's cores replace a cable's; one that would keep a wire is refused in words, naming the type's cores. A type
+//!   that is a cable part's number gives the cable that part. The length typed and the tick Pre-assembled are set in
+//!   the same step.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ew_commands::commands::{ApplyCable, ConductorSpec, KindName, SetFields, TargetRef};
+use ew_commands::commands::{
+    ApplyCable, AssignModeParam, AssignPart, ConductorSpec, KindName, SetFields, TargetRef,
+};
 use ew_derive::{PotentialPartition, core_colour};
 use ew_ids::Id;
 use ew_model::EndpointKey;
@@ -824,8 +827,15 @@ impl Session {
         };
         // The one command, read by the engine: the cores and the tag are what a person typed, and the engine refuses one
         // that does not read in words, naming the field.
-        let apply = |cable: Value, add: Vec<Value>, edits: Vec<SetFields>, delete: Vec<TargetRef>| {
+        let apply = |cable: Value,
+                     add: Vec<Value>,
+                     edits: Vec<SetFields>,
+                     delete: Vec<TargetRef>,
+                     part: Option<AssignPart>| {
             let mut params = json!({ "cable": cable });
+            if let Some(part) = &part {
+                params["part"] = serde_json::to_value(part).expect("a command has a JSON form");
+            }
             if !add.is_empty() {
                 params["add"] = Value::Array(add);
             }
@@ -858,6 +868,7 @@ impl Session {
                 Vec::new(),
                 Vec::new(),
                 Vec::new(),
+                None,
             )));
         };
         let q = self.query();
@@ -946,21 +957,41 @@ impl Session {
                 added.push(spec(t));
             }
         }
+        // The part whose number the type is, where the cable has another one or none: its own part, replaced.
+        let own =
+            (q.devices().get(Id::from_uuid(cable))).and_then(|d| Some(d.own_part()?.part.copy.as_uuid()));
+        let assign = part
+            .filter(|p| own != Some(*p))
+            .and_then(|p| Some((p, self.create_cable(p)?.copies)))
+            .map(|(p, copies)| AssignPart {
+                devices: vec![Id::from_uuid(cable)],
+                part: Id::from_uuid(p),
+                copies,
+                mode: AssignModeParam::Replace,
+                from: None,
+                added: None,
+                qty: None,
+                variant: None,
+                on_rail: Default::default(),
+                take_off: Vec::new(),
+            });
         if added.is_empty()
             && edits.is_empty()
             && gone.is_empty()
+            && assign.is_none()
             && length.is_none()
             && pre_assembled.is_none()
         {
             return Ok(None);
         }
         // The cores the cable lacks added, its fields set, then the cores the type does not name deleted after the
-        // wires left them: `cable.apply`'s order.
+        // wires left them, then its part: `cable.apply`'s order.
         Ok(Some(apply(
             json!({ "existing": cable.to_string() }),
             added,
             edits,
             gone,
+            assign,
         )))
     }
 }

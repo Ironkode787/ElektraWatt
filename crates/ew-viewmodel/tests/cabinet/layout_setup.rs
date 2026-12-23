@@ -301,6 +301,14 @@ fn create_enclosure_on_a_new_location_and_its_refusal_on_one_with_an_enclosure()
         .find(|(v, _)| *v == location.value)
         .map(|(_, w)| w.as_str());
     assert_eq!(words, Some("+CAB"), "the focused page's location");
+    // Said before Create is pressed, which is greyed with the same words: the page shows that enclosure.
+    let notes = s.enclosure_form_notes().join(" ");
+    assert!(
+        notes.contains("+CAB has the enclosure -UC1 already, and this page shows it"),
+        "{notes}"
+    );
+    let spec = ew_viewmodel::dialogs::spec(s.dialog().expect("the dialog"), &s);
+    assert!(spec.primary.disabled.is_some_and(|why| notes.contains(&why)));
     let part = form.fields.iter().find(|f| f.name == "part").unwrap();
     assert!(!part.options.is_empty(), "the project's enclosure parts");
     let enclosure_part = part.value.clone();
@@ -1859,5 +1867,36 @@ fn a_new_locations_code_is_free_where_only_a_nested_one_has_it() {
     assert_eq!(code.as_deref(), Some("CAB1"), "as proposed");
     assert!(matches!(s.submit_form(), Outcome::Done), "{:?}", s.dialog());
     assert_eq!(panel(&s).location, "+CAB1");
+    s.shutdown();
+}
+
+/// From a page that draws no cabinet, Enclosure… on a location that has its enclosure says before the button is pressed
+/// that a new page is made and which one, and that is the page it makes.
+#[test]
+fn drawing_an_enclosure_from_another_page_names_the_page_it_makes() {
+    let tmp = Tmp::new("enclosure-new-page");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    done(&mut s, "layout.enclosure_new", json!({}));
+    let location = common::form(&s).fields.iter().find(|f| f.name == "location").cloned();
+    let cab = (location.expect("the location").options.into_iter())
+        .find(|(_, w)| w == "+CAB")
+        .expect("+CAB");
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "layout.enclosure_new", json!({"location": cab.0}));
+    let notes = s.enclosure_form_notes().join(" ");
+    let said = notes.split("The new panel layout page is page ").nth(1);
+    let folio: String = (said.unwrap_or_else(|| panic!("the page: {notes}")).chars())
+        .take_while(char::is_ascii_digit)
+        .collect();
+    let spec = ew_viewmodel::dialogs::spec(s.dialog().expect("the dialog"), &s);
+    assert!(spec.primary.label.contains("on a new panel layout page"), "{:?}", spec.primary);
+    assert_eq!(spec.primary.disabled, None);
+    let part = common::form(&s).fields.iter().find(|f| f.name == "part").unwrap().value.clone();
+    done(
+        &mut s,
+        "layout.enclosure_new",
+        json!({"location": cab.0, "part": part, "new_page": true}),
+    );
+    assert_eq!(s.current_folio(), Some(folio.as_str()));
     s.shutdown();
 }

@@ -3,7 +3,8 @@
 A cable with cores below the size the rating of their protecting device needs: the device that protects the potential of
 the core's wire (for a PE core, the highest rating at its two ends), its rated current, and the current table's least
 cross-section that carries it. A core below the table's first row (0.34 mm²) is reported where the rating is above what
-that row carries, 8.5 A. One finding per cable, on the core that falls furthest short, online and at release. The
+that row carries, 8.5 A. One finding per cable, on the core that falls furthest short, online and at release; it names
+every core that is as thin behind the same device. The
 shield, a core without a wire and a cable behind no rated device are not judged.
 
 ## Why

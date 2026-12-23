@@ -198,6 +198,8 @@ preview shows:
 7. **Variant.** `part.assign` takes `variant`, a key the part holds (another is refused in words), and writes it
    into the part use's reference (`PartRef.variant`). Properties ▸ Parts ▸ Variant and the strip editor's Variant
    cell change it alone, with `fields.set` of the device's `parts`; the device keeps its functions and connections.
+   A use that gets another part without `variant` keeps its key where that part holds it; where it does not, the
+   step's message names the devices that lost theirs.
 8. **Accessories.** Nothing is written on the device: its accessories are derived (§2.5). Replacing a part drops the
    device's accessory choices that the new part does not name, in the same step.
 
@@ -649,7 +651,8 @@ Seven further symbols join the starter set for the pilot corpus (§2.3).
   generic ferrules `EW-GEN-FER-0.5` … `-6` (insulated, single) and `EW-GEN-FER-2X0.5` … `-2X2.5` (twin), their
   colours those of DIN 46228-4 and flagged unverified; the ring lug `EW-GEN-LUG-2.5-M6`; the markers `EW-GEN-MRK-1`
   (wire), `EW-GEN-MRK-2` (terminal, 5.2 mm), `EW-GEN-MRK-3` (device), `EW-GEN-MRK-4` (cable), `EW-GEN-MRK-5`
-  (tube) and `EW-GEN-MRK-6` (strip), the last two 1 line of 12 characters. Cable glands
+  (tube) and `EW-GEN-MRK-6` (strip), the last two 1 line of 12 characters, and `EW-GEN-MRK-7` (door plate), 2 lines of
+  16. Cable glands
   `EW-GEN-GLD-M16` … `-M40`, clamping ranges unverified. A new project takes the wires, ferrules, lugs, markers and
   glands as its stock (§2.5); a project made before keeps its own.
 - **The cabinet.** Pushbuttons and lamps go in a 22 mm cut-out; `EW-GEN-HDL-1` is a door coupling handle; the

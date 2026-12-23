@@ -2354,6 +2354,17 @@ pub(crate) fn defs() -> Vec<Def> {
             1,
             12,
         ),
+        // A door plate prints what a lamp or a button is for ("Running (green lamp)"), longer than a device's tag.
+        marker(
+            "EW-GEN-MRK-7",
+            [
+                "Door plate, 2 lines of 16 characters",
+                "Deurplaatje, 2 regels van 16 tekens",
+            ],
+            "plate",
+            2,
+            16,
+        ),
         // The generic cable glands of the workshop stock (doc 12 §3.9).
         gland(
             "EW-GEN-GLD-M16",

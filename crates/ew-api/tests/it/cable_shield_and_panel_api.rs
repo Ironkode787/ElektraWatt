@@ -472,6 +472,44 @@ fn the_cable_forms_apply_is_one_step() {
     assert_eq!(cable_state(&s, cable), after, "one redo brings it again");
 }
 
+/// A cable part's number typed as the type of a cable that has another part gives the cable that part, in the same one
+/// step: its cores agree with its part, so the check says nothing of them.
+#[test]
+fn a_part_number_in_the_cable_form_replaces_the_cables_part() {
+    let mut s = common::sample();
+    let cable: Id<ew_schema::Device> = Id::from_uuid(s.resolve_reference("tag:-101W1").expect("-101W1"));
+    let before = cable_state(&s, cable);
+    let part = |s: &Session| -> String {
+        let q = s.query();
+        let copy = q.devices().get(cable).unwrap().own_part().unwrap().part.copy;
+        q.parts().get(copy).unwrap().item.part_number.to_string()
+    };
+    let typed = "EW-GEN-CBL-19";
+    assert_ne!(part(&s), typed);
+    let rows = s.cable_wires(cable.as_uuid());
+    let (cores, _) = s
+        .cable_type(Some(cable.as_uuid()), &[], typed)
+        .expect("a part's number");
+    let rows = s.assign_cores(&cores, &rows);
+    let cmd = (s.cable_apply(Some(cable.as_uuid()), None, typed, &rows, None, None))
+        .expect("the form applies")
+        .expect("a step");
+    s.execute(&cmd).expect("applied");
+    assert_eq!(part(&s), typed);
+    let findings = s.check(&ew_api::checks::DRAFTING, ew_api::checks::CheckMode::Online).findings;
+    let tag = "-101W1";
+    let differ: Vec<String> = (findings.iter())
+        .filter(|f| f.is_open() && f.rule == "EW-CORE-032" && f.message().contains(tag))
+        .map(|f| f.message().to_string())
+        .collect();
+    assert_eq!(differ, Vec::<String>::new());
+    // Applied again there is nothing to do.
+    let again = s.cable_apply(Some(cable.as_uuid()), None, typed, &rows, None, None);
+    assert!(again.expect("applies").is_none());
+    s.undo(&ew_api::Origin::Gui).expect("undo");
+    assert_eq!(cable_state(&s, cable), before, "one step");
+}
+
 /// A refusal at any step of `cable.apply` leaves the project as it was: the steps before it are not kept.
 #[test]
 fn a_refused_step_of_the_cable_forms_apply_keeps_the_cable_as_it_was() {

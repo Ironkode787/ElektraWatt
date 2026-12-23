@@ -207,6 +207,9 @@ enclosure-page-taken = Deze pagina toont al { $p0 }.
 enclosure-new-page = De kast wordt getekend op een nieuwe paneellayoutpagina, pagina { $p0 } in sectie { $p1 }; Alleen maken maakt de kast zonder haar te tekenen.
 enclosure-new-page-front = De kast wordt getekend op een nieuwe paneellayoutpagina, pagina { $p0 }; Alleen maken maakt de kast zonder haar te tekenen.
 enclosure-has-one = { $p1 } heeft de kast { $p0 } al, artikel { $p2 }: de knop tekent haar zoals ze is.
+enclosure-drawn-page = De nieuwe paneellayoutpagina is pagina { $p0 } in sectie { $p1 }.
+enclosure-drawn-page-front = De nieuwe paneellayoutpagina is pagina { $p0 }.
+enclosure-shown-here = { $p1 } heeft de kast { $p0 } al, en deze pagina toont haar. Kies een andere locatie voor een nieuwe kast, of wijzig deze kast.
 enclosure-layout-title = Paneellayout
 auto-fill-devices = { $p0 ->
         [one] 1 apparaat

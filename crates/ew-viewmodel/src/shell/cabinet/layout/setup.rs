@@ -845,8 +845,8 @@ impl Area<State> {
     }
 
     /// Why the Create enclosure dialog's Create is disabled: its location is empty ("Choose a location"), or new
-    /// without a code, else its part ("Type or choose a part number"); `None` while all are given or another dialog
-    /// is open.
+    /// without a code, else its part ("Type or choose a part number"), or its location has an enclosure that this page
+    /// shows; `None` while Create has something to do or another dialog is open.
     pub(crate) fn enclosure_create_reason(&self) -> Option<String> {
         let Some(crate::shell::Dialog::Form(f)) = &self.dialog else {
             return None;
@@ -870,8 +870,23 @@ impl Area<State> {
         } else if empty("part") {
             Some(strings::text(key!("reason-enclosure-part")).to_owned())
         } else {
-            None
+            self.enclosure_shown_line()
         }
+    }
+
+    /// The Create enclosure dialog's line, and the reason its Create is disabled with, where the location chosen has an
+    /// enclosure and the page shown draws it: nothing is left to create or to draw.
+    fn enclosure_shown_line(&self) -> Option<String> {
+        let Some(crate::shell::Dialog::Form(f)) = &self.dialog else {
+            return None;
+        };
+        let location = &f.fields.iter().find(|x| x.name == "location")?.value;
+        let shown = self.panel_tables()?.surface;
+        let session = &self.project.as_ref()?.session;
+        let (id, tag, ..) = (session.location_enclosures().into_iter())
+            .find(|(l, _, surface, _)| l.to_string() == *location && *surface == shown)?;
+        let (_, code) = (session.layout_locations().into_iter()).find(|(l, _)| *l == id)?;
+        Some(strings::format(key!("enclosure-shown-here"), &[&tag, &code]))
     }
 
     /// The Create enclosure dialog's line when its part list has nothing to offer: no enclosure part in the project
@@ -885,6 +900,9 @@ impl Area<State> {
         if empty("part") {
             notes.push(strings::text(key!("enclosure-new-no-part")).to_owned());
         }
+        if f.action == "layout.enclosure_new" {
+            notes.extend(self.enclosure_shown_line());
+        }
         notes.extend(self.enclosure_choice().and_then(|c| c.3));
         notes
     }
@@ -894,7 +912,7 @@ impl Area<State> {
     /// this page" on a panel layout page that shows nothing yet, else "… on a new panel layout page" (`new_page`), so
     /// that no page loses what it shows. A location without one is made and drawn there likewise: Create on a page
     /// free for it, else on a new page, with Create only beside it (`create_only`). `line` says which page. `None` for
-    /// an enclosure the page shows already (Create then says why not).
+    /// an enclosure the page shows already ([`Self::enclosure_shown_line`]).
     pub fn enclosure_choice(&self) -> Option<(String, bool, bool, Option<String>)> {
         let Some(crate::shell::Dialog::Form(f)) = &self.dialog else {
             return None;
@@ -928,7 +946,16 @@ impl Area<State> {
                     key!("enclosure-draw-new-page")
                 };
                 let number = self.enclosure_part(&location).map(|(_, n)| n).unwrap_or_default();
-                let line = strings::format(key!("enclosure-has-one"), &[&tag, &code, &number]);
+                let mut line = strings::format(key!("enclosure-has-one"), &[&tag, &code, &number]);
+                if !free {
+                    let (folio, section) = self.new_layout_place();
+                    let place = if section.is_empty() {
+                        strings::format(key!("enclosure-drawn-page-front"), &[&folio])
+                    } else {
+                        strings::format(key!("enclosure-drawn-page"), &[&folio, &section])
+                    };
+                    line = format!("{line} {place}");
+                }
                 Some((strings::format(key, &[&tag, &code]), !free, false, Some(line)))
             }
             _ if free => Some((

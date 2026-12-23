@@ -149,7 +149,7 @@ fn a_cable_with_cores_below_its_breakers_rating_is_one_finding() {
             let rated = (wires.wires.iter().find(|w| w.constituents.contains(&id)))
                 .and_then(|w| ew_derive::wire_rating(&q, p, w))
                 .is_some_and(|(_, a)| a >= ew_units::Dec3(10_000));
-            if rated && let Some(k) = q.conductors().get(core) {
+            if rated && let Some(k) = q.conductors().get(core).filter(|k| !k.shield) {
                 out.push((k.cable.as_uuid(), core.as_uuid()));
             }
         }
@@ -174,7 +174,30 @@ fn a_cable_with_cores_below_its_breakers_rating_is_one_finding() {
     assert_eq!(short.len(), 1, "one finding for the cable: {short:?}");
     let f = &short[0];
     assert!(f.targets.iter().any(|t| t.id.as_uuid() == cable), "on the cable");
-    assert!(f.message().contains("has cores of 0.34 mm²"), "{}", f.message());
+    let names = |s: &ew_api::Session, ids: &[String]| -> Vec<String> {
+        let q = s.query();
+        (q.conductors().iter())
+            .filter(|(id, _)| ids.contains(&id.to_string()))
+            .map(|(_, c)| c.core.to_string())
+            .collect()
+    };
+    let message = f.message();
+    assert!(message.contains(" of 0.34 mm²"), "{message}");
+    let list = message.split(" has cores ").nth(1).and_then(|m| m.split(" of 0.34").next());
+    let list = list.unwrap_or_else(|| panic!("the cores by name: {message}"));
+    for core in names(&s, &of_it) {
+        assert!(list.split([',', ' ']).any(|w| w == core), "{core} in {message}");
+    }
     set(&mut s, "6");
     assert_eq!(found(&s).len(), 0, "6 mm² carries it");
+    // One core too thin is named alone.
+    let one = vec![of_it[0].clone()];
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "conductor", "targets": one, "path": "csa", "value": "0.34"}),
+    );
+    let message = found(&s)[0].message();
+    let core = names(&s, &one).pop().expect("the core");
+    assert!(message.contains(&format!(" has core {core} of 0.34 mm²")), "{message}");
 }

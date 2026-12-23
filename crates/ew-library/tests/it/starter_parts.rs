@@ -105,7 +105,8 @@ const VERSION: &str = "0.1.0";
 /// 0.31.0 since the white 0.75 mm² wire EW-GEN-WIRE-0.75-WH was added: the 0 V side of the colour profile "DBU/WH 24 V".
 /// 0.32.0 since the blanking plug EW-GEN-STP-1 says its thread and the push-in plug EW-GEN-STP-2 was added (closing a
 /// port takes the plug that fits it, doc 11 §8.4).
-/// 0.33.0 since the strip marker EW-GEN-MRK-6 was added: a strip the program names by its page fits no terminal marker.
+/// 0.33.0 since the strip marker EW-GEN-MRK-6 and the door plate EW-GEN-MRK-7 were added: a strip the program names by
+/// its page fits no terminal marker, and a lamp's function no device label.
 const LIBRARY_VERSION: &str = "0.33.0";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
