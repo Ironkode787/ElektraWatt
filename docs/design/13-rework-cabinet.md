@@ -28,8 +28,10 @@ and by the place, never by the number.
 ### 3.5.2 The same thing in both states
 
 1. **A device** is the same by its ID (as today). Its places are its placements, paired by what each realises (the
-   placement's ID, else the same function and added-part number, else in order): a device taken off and placed again is
-   the same device.
+   placement's ID, else the same function and added-part number, else in order, never the device's own place with that of
+   an added part): a device taken off and placed again is the same device. **Each place is compared, not each device**: a
+   main switch and its door handle are two. A terminal strip is there while it holds terminals: one that gets its first
+   is new, one that loses its last is gone.
 2. **A face** (the plate, a door, a side, the top, the bottom) is the same by the ID of its surface. Its **metal** is new
    when the device that bears it (the plate's own, else the enclosure's) is new, is another device than in the release
    or has another part of its own.
@@ -52,7 +54,8 @@ and by the place, never by the number.
 
 Every row prints under Action, the thing under No. (a tag, "Rail 1", "Duct 2"), and the rest under Change; the wire
 columns stay empty. A thing that is gone, and the place a thing leaves, is said in the words and page numbers of the
-release, all else in those of now. Places are the assembly list's words ([13](13-workshop-lists.md) §6.1,
+release, all else in those of now. A face that no layout page shows is named by its cabinet: "Mounting plate of +CAB2". Places are
+the assembly list's words ([13](13-workshop-lists.md) §6.1,
 `device_places`, `rail_assembly`, `duct_assembly`), holes the hole table's (`text::made`). The order of the actions in a
 step is the order of this table, and `ReworkAction::step` stays the one place of it.
 
@@ -63,15 +66,16 @@ step is the order of this table, and `ReworkAction::step` stays the one place of
 | 1 | Mount (Monteren) | a rail or a duct is new | `Mounting plate, page 902 · centre line at Y 130 mm, from X 25 to 495 mm from its bottom-left corner · cut to 470 mm · EW-GEN-DUCT-1, EW-GEN-COV-40` (an accessory by the piece or the set with its count, `2 × …`; one by the metre is cut with the duct); `Montageplaat, pagina 902 · hartlijn op Y 130 mm, van X 25 tot 495 mm vanaf de hoek linksonder · afgezaagd op 470 mm · …` |
 | 1 | Move (Verplaatsen) | a kept rail or duct lies elsewhere with its length and part | both places, `… → …`, then `with everything on it`; `met alles wat erop staat` (a rail that carries something) |
 | 1 | Slide (Opschuiven) | devices of one rail keep their order and stand further along it: one row per run of neighbours that slid the same distance the same way, No. the rail | `Mounting plate, page 902 · 5.2 mm further from its left end: -102Q1 now from 315.2 mm, -103F1 now from 360.2 mm` (`nearer to`); `5,2 mm verder van het linkeruiteinde: -102Q1 nu vanaf 315,2 mm, …` (`dichter bij`) |
-| 1 | Move device (Apparaat verplaatsen) | a kept device stands on another rail or face, elsewhere on its face, past a neighbour on its rail, at another position of its parent, or turned. A device whose location changed has the row §3.5 gives that change, and no second one here | both places; the face once where it is the same: `Door, page 904 · X 240, Y 560 → X 390, Y 480 mm from its bottom-left corner, in hole H8`; a turn alone `turn it 90° clockwise on its place` (or `anti-clockwise`; a half turn without a side); `draai het 90° rechtsom op zijn plaats` (`linksom`); now without a place: `… → place missing` |
+| 1 | Move device (Apparaat verplaatsen) | a place of a kept device is on another rail or face, elsewhere on its face, past a neighbour on its rail, at another position of its parent, or turned; one row for the device, whatever else moved it (another location, a rail drawn from its other end). Of a device with several places each is named by its part: `HDL-1: Door, page 904 · …` | both places; the face once where it is the same: `Door, page 904 · X 240, Y 560 → X 390, Y 480 mm from its bottom-left corner, in hole H8`; a turn alone `turn it 90° clockwise on its place` (or `anti-clockwise`; a half turn without a side); `draai het 90° rechtsom op zijn plaats` (`linksom`); now without a place: `… → place missing` |
 | 1 | Move terminal (Klem verplaatsen) | a kept terminal passes a neighbour in its strip or goes to another strip | `after -X1021:4`; `na -X1021:4`; at the start `first on -X1021`; `eerste op -X1021` |
-| 1 | Mount device (exists) | also a new device without a part, an enclosure and a plate | its place as today; outside the cabinet `in +FLD` or `on the machine`; without a part, after it, `no part is chosen for it`; `er is geen artikel voor gekozen` |
-| 1 | Add terminal (exists) | as today | where: `after -X1021:8`, as Move terminal says it |
+| 1 | Mount device (exists) | also a new device without a part, an enclosure and a plate; a new strip, in one row with what it holds (§3.5) | its place as today; outside the cabinet `in +FLD` or `on the machine`; without a part, after it, `no part is chosen for it`; `er is geen artikel voor gekozen` |
+| 1 | Add terminal (exists) | a new terminal in a strip the release had | where: `after -X1021:8`, as Move terminal says it |
 | 2 | Remove device (exists) | also a device without a part, an enclosure and a plate | as today |
 | 2 | Take out (Verwijderen) | a rail or a duct is gone | its place in the release |
 | 2 | Replace (Vervangen) | a kept rail or duct has another length, part or duct size | `cut to 470 → 600 mm`; `afgezaagd op 470 → 600 mm`; `part … → …`; its new place where it differs; a rail: `what stands on it goes over to the new one`; `wat erop staat, gaat over op de nieuwe` |
 | 2 | Replace device (exists) | an enclosure or a plate with another part | as today, and `what stands on it goes over to the new one` |
-| 2 | Close hole (Gat afdichten) | on a door, a side, the top or the bottom: a hole of the release that nothing needs now | `Door, page 904 · Ø 22.3 at X 240, Y 560 mm from its bottom-left corner: nothing stands in it any more`; `…: er zit niets meer in`. An open hole in a plate is no work |
+| 2 | Change parts (exists) | a part with a place of its own comes to a kept device or leaves it | `LMP-22 goes here: Door, page 904 · X 315, Y 315 mm from its bottom-left corner, in hole H5`; `LMP-22 komt hier: …`; `LMP-22 comes off here: …`; `LMP-22 gaat hier weg: …` |
+| 2 | Close hole (Gat afdichten) | on a door, a side, the top or the bottom: a hole of the release that nothing needs now, also that of a device that is not fitted any more | `Door, page 904 · Ø 22.3 at X 240, Y 560 mm from its bottom-left corner: nothing stands in it any more`; `…: er zit niets meer in`. An open hole in a plate is no work |
 | 5 | Check setting (Instelling nakijken) | a value set on a device changed: its own technical value, a regulator's Set pressure, its bus address, its terminating resistor; on a new device the last three | `Set pressure 6 → 4 bar`; the value's name as Properties shows it, "—" for none |
 
 Rules of the rows:
@@ -81,25 +85,37 @@ Rules of the rows:
    one thing on its rail; that it grew is its terminals' rows.
 2. **Holes follow work.** Make holes comes only from a thing that is new, moved, turned or replaced, a hole choice that
    changed, a hole by hand that is new or elsewhere, a gland, or new metal. A hole at the place of the release's but
-   another hole is `Ø 16.5 → Ø 20.5` in the same row.
+   another hole is `Ø 16.5 → Ø 20.5` in the same row; where the hole there is the larger one, its Because says that nobody
+   drills it: `the hole there is larger and cannot take the new thread: do not drill it`; `het gat daar is groter en houdt
+   de nieuwe schroefdraad niet: boor het niet` (without a thread: `the hole there is larger than the new one: do not drill
+   it`).
 3. **A thing on a face whose part gives no holes** says so in its Mount or Move row: `its holes are not known: its part
    gives none`; `zijn gaten zijn niet bekend: zijn artikel geeft er geen` (a part a person made himself; EW-LAY-017 asks
    for them).
-4. **A device that waits for another.** The steps stay as they are, mounting before taking out; where a thing goes where
-   one stood that comes out, on the same rail or face, its Because says so: `-102F3 stands there: take it out first,
-   step 2`; `daar staat -102F3: demonteer dat eerst, stap 2`.
-5. **The wires of a thing that moved.** A kept wire at a device that moved, or that slid or went along with its rail
-   further than the workshop's Reserve per end, must be shown to reach: its new cut length is longer → **Replace**, with
-   "it is 150 mm too short to reach -104E3:X1: a new wire is cut" (`too_short`, as for a moved end); it is not known, or
-   was typed and is the same → **Check length** with "the new way's length is not known: check that the wire reaches";
-   it is known and no longer → as today. Each has `-104E3 is moved`; `-104E3 is verplaatst` before it in Because. Such a
-   wire's new markers stand in the same row (the first action that applies).
+4. **The list is worked from top to bottom.** The steps stay as they are, mounting before taking out. Where a row puts a
+   thing, or makes a hole, on a spot that something of the release still covers when its turn comes, its Because names that
+   thing: one that a later step takes out as `-102F3 stands there: take it out first, step 2`; `daar staat -102F3: demonteer
+   dat eerst, stap 2`; one that goes elsewhere in the same step as `-104E2 is still there: take it off first`; `-104E2 zit
+   daar nog: haal dat eerst weg`, a hole under the old place of its own thing too. A thing whose row stands above and waits
+   for nothing has gone; two that change places both say it. One pass over the rows in their order says so
+   (`Cabinet::wait`): what each row takes from its place, and where it puts a thing or makes a hole.
+5. **Everything with a length at a thing that moved.** One function (`rework/reach.rs`) reads a wire, a cable, a bus
+   cable, a tube and the lead of a plugged device. An end stands elsewhere where its device moved, or slid or went along
+   with its rail, its strip or what it sits on further than the workshop's Reserve per end; of a device with several
+   places the one that carries the end's function counts, so a door handle that moves leaves the switch's wires alone. A
+   thing with such an end always has a row, whether or not Route was run since: its new length is known and longer than
+   the old one by more than the reserve → **Replace** (a cable, a tube: Replace cable, Replace tube), with "it is 150 mm
+   too short to reach -104E3:X1: a new wire is cut"; else **Check length**, and where the new length is not known, or was
+   typed and is the same, "the new way's length is not known: check that the wire reaches" ("the cable", "the tube").
+   **The only one without a row** is a thing whose ends all stand on one device, at one place of it: it goes along (a jumper
+   between two terminals of a strip too). A cable has one row, for all its cores. Each has `-104E3 is moved`; `-104E3 is
+   verplaatst` before it in Because. A wire's new markers stand in the same row (the first action that applies).
 6. **Bent ducts** (more than one stretch) have no centre line in words: `see its line on page 902`; `zie zijn lijn op
-   pagina 902`, with its cut length.
+   pagina 902`, with its cut length; without a page `see its line on the layout`; `zie zijn lijn op de layout`.
 7. **Counts**, in the dialog one line per step of the order of work, `nothing`; `niets` for a step without work (one
-   sentence of every kind of work ran over two lines and more, and no kind stood out): `holes for { n } things to make`, `{ n } rails or ducts to mount` (move,
+   sentence of every kind of work ran over two lines and more, and no kind stood out): `holes to make for { n } items`, `{ n } rails or ducts to mount` (move,
    replace, take out), `devices to slide on { n } rails`, `{ n } devices to move`, `{ n } terminals to move`,
-   `{ n } holes to close`, `{ n } settings to check`; `{ n } keer gaten maken`, `{ n } rails of kabelgoten
+   `{ n } holes to close`, `{ n } settings to check`; `gaten voor { n } onderdelen maken`, `{ n } rails of kabelgoten
    monteren` (verplaatsen, vervangen, verwijderen), `op { n } rails apparaten opschuiven`, `{ n } apparaten verplaatsen`,
    `{ n } klemmen verplaatsen`, `{ n } gaten afdichten`, `{ n } instellingen nakijken`, each with its singular.
 8. **Step 5 is called "Mark and set"** (`Merken en instellen`).
@@ -115,7 +131,8 @@ Rules of the rows:
 3. **Labels for these changes…** adds one kind: where the shop sets a label beside each device too
    (`workshop.device_labels`), a device with a Move device row gets one label for beside its new place, under "What moved:
    the label beside it stays behind"; "Wat verplaatst is: het label ernaast blijft achter". The label on the device goes
-   along. A device that slid, a rail, a duct and a hole have none.
+   along. A device that slid, a rail, a duct and a hole have none. A new strip's marker and those of the terminals that go
+   in with it are "new".
 4. **The package** gains the rows through the same list.
 
 ### 3.5.5 What stays off the list
@@ -125,7 +142,9 @@ walks it. This design adds no list beside it; it changes that table's entries:
 
 | Kind of change | Entry |
 |---|---|
-| Where a device stands on its rail, plate, door or parent (`placement`) | a row: Slide, Move device; new or gone with its device: Mount device, Remove device |
+| Where a device, or a part of it with a place of its own, stands on its rail, plate, door or parent (`placement`) | a row: Slide, Move device; new or gone with its device: Mount device, Remove device; with its part: Change parts |
+| What has a length and ends at a thing that moved (`connection`, a cable, a plug's lead) | a row: Replace, Check length; none where all its ends stand on one device |
+| A part that is only named now, on a wire or a tube | a named exception: no work in the cabinet |
 | A rail, a duct (`carrier`) | a row: Mount, Move, Replace, Take out |
 | A hole by hand, a gland's hole (`surface_feature`); a part's holes; a hole choice | a row: Make holes, Close hole |
 | An enclosure, a mounting plate (`enclosure`, `mounting_surface`) | a row: Mount device, Replace device, Remove device, and Make holes for new metal |
@@ -143,12 +162,14 @@ that lost its part are §3.5's own, and stay as they are there.
 exception of §3.5's table in it, it reads:
 
 - "Not on this list, so see the drawings: where an end plate or a partition stands in its strip; the side a door hinges
-  on; the earth bond of a rail or a plate. No work in the cabinet: a PLC address, which the PLC program takes; a wire that
-  only moved on a page or took another route; a new wire number that no marker prints."
+  on; the earth bond of a rail or a plate. No work in the cabinet: a PLC address, which the PLC program takes; a wire or
+  a tube whose part has a name now and had none, in the size and colour it had; a wire that only moved on a page or took
+  another route; a new wire number that no marker prints."
 - "Niet op deze lijst, kijk dus op de tekeningen: waar een eindplaat of een scheidingsplaat in zijn strook staat; de kant
   waar een deur scharniert; de PE-potentiaalverbinding van een rail of een montageplaat. Geen werk in de kast: een PLC-adres, dat
-  het PLC-programma overneemt; een draad die alleen op een pagina verschoof of een andere loop kreeg; een nieuw
-  draadnummer dat op geen merker staat."
+  het PLC-programma overneemt; een draad of slang waarvan het artikel nu een naam heeft en die er geen had, met dezelfde
+  maat en kleur; een draad die alleen op een pagina verschoof of een andere loop kreeg; een nieuw draadnummer dat op geen
+  merker staat."
 
 Before it, for each face that 3.5.2 rule 6 leaves out: "The release has no layout of the door of +CAB: what stands there
 is compared by its parts and wires alone, so see page 904."; "De vrijgave heeft geen layout van de deur van +CAB: wat daar
@@ -183,7 +204,7 @@ The matching of 3.5.2 is needed for either, and what A adds to it are words the 
 
 | Where | What | Carried by |
 |---|---|---|
-| `ew-derive`, a new `rework/cabinet.rs` | 3.5.2 and the rows of 3.5.3; `rework.rs` keeps the wires, parts and tubes and calls it before `too_short` and the reasons, which then know what moved | `rail_assembly`, `duct_assembly`, `surface_items`, `surface_glands`, `device_places`, `fitted_elsewhere`, `SurfaceFeatures`, `Device::realised_uses`, `reserve`, `bus_address_text`, `port_termination` |
+| `ew-derive`, a new `rework/cabinet.rs` | 3.5.2 and the rows of 3.5.3; `rework.rs` keeps the wires, parts and tubes and calls it before the reasons; `rework/reach.rs`, the one rule of what has a length (rule 5) | `rail_assembly`, `duct_assembly`, `surface_items`, `surface_glands`, `device_places`, `fitted_elsewhere`, `SurfaceFeatures`, `Device::realised_uses`, `reserve`, `bus_address_text`, `port_termination` |
 | `ew-derive`, `text.rs` and both `words.ftl` | the words; both places of a Move are made from their own state | `device_place`, `made`, `carrier_label` |
 | `ew-derive`, `ew-checks` | `lacks_part` moves to `ew-derive`, so that EW-CORE-041 and the row for a device without a part are one test | — |
 | `ew-reports` | No. of a rail, a duct and a face; the column order; the print setting of `plain_xlsx` | `owner_words` |
@@ -200,8 +221,11 @@ The matching of 3.5.2 is needed for either, and what A adds to it are words the 
 4. a base without the face, without the layout, and with parts without holes gives no false drilling, and the closing
    line names the face;
 5. the kinds of the table of 3.5.5 are walked by the test §3.5 has, not by a second one;
-6. a wire at a moved device becomes Replace, Check length or nothing by its two lengths; at one that slid less than the
-   reserve nothing changes.
+6. a wire at a moved device becomes Replace or Check length by its two lengths; at one that slid less than the reserve
+   nothing changes; walked over every connection of the project with a length, and the lead of a plugged device, each has
+   a row where an end's device moved;
+7. walked over every placement and every rail and duct of the cabinet: each that is new or gone is one row that says
+   where, each that stands elsewhere or lost its place has a row of its device.
 
 **The review looks at** the dialog in both languages at 1920 × 1080 and 2560 × 1440 and the printed Excel file, on a
 project with a terminal added, a door device moved and a duct added; and does the work of the list on the release's

@@ -133,21 +133,18 @@ fn misfit_words(q: &ew_derive::Q, l: &LabelRecord) -> Option<crate::Text> {
 /// Why the label `l` belongs to the change the rework list's `items` give ([`LabelWhy`]), `None` where it does not: a
 /// label of what the list adds, mounts or replaces, both markers of a wire that takes another core, a marker whose
 /// end's text changed ([`ReworkItem::remarked`]), a label the list re-labels, the label of a device that gets its first
-/// part, the plate of a device the list mounts, a strip's marker where the list adds every terminal of the strip
-/// (a new strip: the list has no row of its own for it), and the label of a device that moved where the shop sets one
-/// beside each device too. A label with several reasons goes by the first.
+/// part, the plate of a device the list mounts, the markers of a strip the list mounts and of the terminals that go in
+/// with it, and the label of a device that moved where the shop sets one beside each device too. A label with several
+/// reasons goes by the first.
 fn why_of(q: &ew_derive::Q, items: &[ReworkItem], l: &LabelRecord) -> Option<LabelWhy> {
-    if l.set == LabelSet::StripMarkers
-        && let Some(strip) = l.target.device()
+    if l.set == LabelSet::TerminalMarkers
+        && let Some(t) = l.target.device()
     {
-        let added = |t: ew_ids::Id<ew_schema::Device>| {
-            items.iter().any(|item| {
-                item.action == ReworkAction::AddTerminal
-                    && matches!(&item.subject, ReworkSubject::Label(_, target) if target.device() == Some(t))
-            })
-        };
-        let mut terminals = q.idx().terminals_of_strip(strip).peekable();
-        if terminals.peek().is_some() && terminals.all(added) {
+        let of =
+            |d, action| (items.iter()).any(|i| i.action == action && i.subject == ReworkSubject::Device(d));
+        let strip = (q.devices().get(t)).and_then(|d| Some(d.aspects.terminal.as_ref()?.strip));
+        // A terminal of another strip that goes to the new one keeps its marker.
+        if strip.is_some_and(|s| of(s, ReworkAction::MountDevice)) && !of(t, ReworkAction::MoveTerminal) {
             return Some(LabelWhy::New);
         }
     }

@@ -10,7 +10,7 @@ use crate::rework_parts::work_on;
 
 use common::{Fx, LIBRARY, uid};
 use ew_derive::layout::Quarter;
-use ew_derive::{Q, ReworkAction as A, ReworkItem, ReworkReason};
+use ew_derive::{LengthOf, Q, ReworkAction as A, ReworkItem, ReworkReason, ReworkSubject};
 use serde_json::{Value, json};
 
 const MM: i64 = 1_000_000;
@@ -237,15 +237,15 @@ fn a_moved_lamp_is_drilled_moved_and_its_hole_closed() {
         [
             row(
                 A::MakeHoles,
-                "Door, page — · Ø 22.3: H2 X 315 Y 35 mm from its bottom-left corner"
+                "Door of +CAB1 · Ø 22.3: H2 X 315 Y 35 mm from its bottom-left corner"
             ),
             row(
                 A::MoveDevice,
-                "Door, page — · X 215, Y 515 → X 315, Y 35 mm from its bottom-left corner, in hole H2"
+                "Door of +CAB1 · X 215, Y 515 → X 315, Y 35 mm from its bottom-left corner, in hole H2"
             ),
             row(
                 A::CloseHole,
-                "Door, page — · Ø 22.3 at X 215, Y 515 mm from its bottom-left corner: nothing stands in it any more"
+                "Door of +CAB1 · Ø 22.3 at X 215, Y 515 mm from its bottom-left corner: nothing stands in it any more"
             ),
         ]
     );
@@ -298,11 +298,11 @@ fn a_moved_rail_is_one_row_with_everything_on_it() {
         [
             row(
                 A::MakeHoles,
-                "Mounting plate, page — · Ø 4.2, tap M5: H3 X 75 Y 560, H6 X 300 Y 560, H11 X 525 Y 560 mm from its bottom-left corner"
+                "Mounting plate of +CAB1 · Ø 4.2, tap M5: H3 X 75 Y 560, H6 X 300 Y 560, H11 X 525 Y 560 mm from its bottom-left corner"
             ),
             row(
                 A::MoveCarrier,
-                "Mounting plate, page — · centre line at Y 500 mm, from X 50 to 550 mm → centre line at Y 560 mm, from X 50 to 550 mm from its bottom-left corner; \
+                "Mounting plate of +CAB1 · centre line at Y 500 mm, from X 50 to 550 mm → centre line at Y 560 mm, from X 50 to 550 mm from its bottom-left corner; \
                  with everything on it"
             )
         ]
@@ -318,11 +318,11 @@ fn rails_and_ducts_go_in_come_out_and_are_exchanged() {
         [
             row(
                 A::MakeHoles,
-                "Mounting plate, page — · Ø 3.3, tap M4: H4 X 75 Y 620, H8 X 300 Y 620, H14 X 525 Y 620 mm from its bottom-left corner"
+                "Mounting plate of +CAB1 · Ø 3.3, tap M4: H4 X 75 Y 620, H8 X 300 Y 620, H14 X 525 Y 620 mm from its bottom-left corner"
             ),
             row(
                 A::Mount,
-                "Mounting plate, page — · centre line at Y 620 mm, from X 50 to 550 mm from its bottom-left corner · cut to 500 mm · DUCT-40"
+                "Mounting plate of +CAB1 · centre line at Y 620 mm, from X 50 to 550 mm from its bottom-left corner · cut to 500 mm · DUCT-40"
             )
         ]
     );
@@ -332,11 +332,11 @@ fn rails_and_ducts_go_in_come_out_and_are_exchanged() {
         [
             row(
                 A::MakeHoles,
-                "Mounting plate, page — · Ø 4.2, tap M5: H6 X 315 Y 500, H11 X 555 Y 500 mm from its bottom-left corner"
+                "Mounting plate of +CAB1 · Ø 4.2, tap M5: H6 X 315 Y 500, H11 X 555 Y 500 mm from its bottom-left corner"
             ),
             row(
                 A::ReplaceCarrier,
-                "cut to 500 → 530 mm; Mounting plate, page — · centre line at Y 500 mm, from X 50 to 580 mm from its bottom-left corner; what stands on it goes over \
+                "cut to 500 → 530 mm; Mounting plate of +CAB1 · centre line at Y 500 mm, from X 50 to 580 mm from its bottom-left corner; what stands on it goes over \
                  to the new one"
             )
         ]
@@ -349,7 +349,7 @@ fn rails_and_ducts_go_in_come_out_and_are_exchanged() {
         out,
         [row(
             A::TakeOut,
-            "Mounting plate, page — · centre line at Y 350 mm, from X 50 to 550 mm from its bottom-left corner"
+            "Mounting plate of +CAB1 · centre line at Y 350 mm, from X 50 to 550 mm from its bottom-left corner"
         )]
     );
     let alike = work(|fx| {
@@ -369,7 +369,7 @@ fn devices_slide_or_pass_each_other() {
         slid,
         [row(
             A::Slide,
-            "Mounting plate, page — · 12 mm further from its left end: -F2 now from 121 mm, -F3 now from 139 mm"
+            "Mounting plate of +CAB1 · 12 mm further from its left end: -F2 now from 121 mm, -F3 now from 139 mm"
         )]
     );
     let nearer = work(|fx| put(fx, F1, 80, 0, 0));
@@ -377,7 +377,7 @@ fn devices_slide_or_pass_each_other() {
         nearer,
         [row(
             A::Slide,
-            "Mounting plate, page — · 20 mm nearer to its left end: -F1 now from 71 mm"
+            "Mounting plate of +CAB1 · 20 mm nearer to its left end: -F1 now from 71 mm"
         )]
     );
     let passed = work(|fx| {
@@ -388,11 +388,11 @@ fn devices_slide_or_pass_each_other() {
     assert_eq!(passed.len(), 2, "{passed:?}");
     assert_eq!(
         of(&passed, A::MoveDevice),
-        ["Rail 1 · Mounting plate, page — · 91–109 → 127–145 mm from its left end"]
+        ["Rail 1 · Mounting plate of +CAB1 · 91–109 → 127–145 mm from its left end"]
     );
     assert_eq!(
         of(&passed, A::Slide),
-        ["Mounting plate, page — · 18 mm nearer to its left end: -F2 now from 91 mm, -F3 now from 109 mm"]
+        ["Mounting plate of +CAB1 · 18 mm nearer to its left end: -F2 now from 91 mm, -F3 now from 109 mm"]
     );
     let other_rail = work(|fx| {
         fx.record(F3 + AT)["carrier"] = rail(RAIL_2);
@@ -402,7 +402,7 @@ fn devices_slide_or_pass_each_other() {
         other_rail,
         [row(
             A::MoveDevice,
-            "Rail 1 · Mounting plate, page — · 127–145 mm from its left end → Rail 2 · Mounting plate, page — · 291–309 mm from its left end"
+            "Rail 1 · Mounting plate of +CAB1 · 127–145 mm from its left end → Rail 2 · Mounting plate of +CAB1 · 291–309 mm from its left end"
         )]
     );
 }
@@ -451,7 +451,7 @@ fn a_hole_another_left_is_used() {
     let larger = swap(P_LAMP_30);
     assert_eq!(
         of(&larger, A::MakeHoles),
-        ["Door, page — · Ø 22.3 → Ø 30.5: H2 X 215 Y 515 mm from its bottom-left corner"]
+        ["Door of +CAB1 · Ø 22.3 → Ø 30.5: H2 X 215 Y 515 mm from its bottom-left corner"]
     );
     assert_eq!(of(&larger, A::CloseHole), Vec::<&str>::new());
 }
@@ -477,11 +477,11 @@ fn a_hole_by_hand_is_drilled_and_closed() {
         [
             row(
                 A::MakeHoles,
-                "Door, page — · Ø 9.0: H1 X 80 Y 50 mm from its bottom-left corner"
+                "Door of +CAB1 · Ø 9.0: H1 X 80 Y 50 mm from its bottom-left corner"
             ),
             row(
                 A::CloseHole,
-                "Door, page — · Ø 9.0 at X 50, Y 50 mm from its bottom-left corner: nothing stands in it any more"
+                "Door of +CAB1 · Ø 9.0 at X 50, Y 50 mm from its bottom-left corner: nothing stands in it any more"
             )
         ]
     );
@@ -499,7 +499,7 @@ fn a_changed_hole_choice_is_work_on_that_hole_alone() {
         moved,
         [row(
             A::MakeHoles,
-            "Mounting plate, page — · Ø 3.3, tap M4: H8 X 455 Y 120 mm from its bottom-left corner"
+            "Mounting plate of +CAB1 · Ø 3.3, tap M4: H8 X 455 Y 120 mm from its bottom-left corner"
         )]
     );
     let left_out = work(|fx| fx.record(HEATER + AT)["hole_choices"] = json!([{"index": 1, "omit": true}]));
@@ -674,7 +674,10 @@ fn a_wire_at_a_moved_device_is_checked() {
             .map(|i| (i.action, i.reasons.clone()))
             .collect()
     };
-    let why = vec![ReworkReason::Moved("-E1".to_owned()), ReworkReason::LengthUnknown];
+    let why = vec![
+        ReworkReason::Moved("-E1".to_owned()),
+        ReworkReason::LengthUnknown(LengthOf::Wire),
+    ];
     // Its length is not known, or was typed for the old way.
     for base in [wired(None), wired(Some("800"))] {
         let (items, _) = work_on(&base, moved);
@@ -716,7 +719,10 @@ fn a_wire_at_a_moved_device_is_checked() {
         of_wire(&items),
         [(
             A::CheckLength,
-            vec![ReworkReason::Moved("-F1".to_owned()), ReworkReason::LengthUnknown]
+            vec![
+                ReworkReason::Moved("-F1".to_owned()),
+                ReworkReason::LengthUnknown(LengthOf::Wire)
+            ]
         )]
     );
 }
@@ -738,7 +744,7 @@ fn a_changed_setting_is_checked() {
 #[test]
 fn a_place_that_is_missing_is_said() {
     let off = work(|fx| gone(fx, HEATER + AT));
-    let there = "Mounting plate, page — · X 430, Y 90 mm from its bottom-left corner, in holes H7, H8";
+    let there = "Mounting plate of +CAB1 · X 430, Y 90 mm from its bottom-left corner, in holes H7, H8";
     assert_eq!(of(&off, A::MoveDevice), [format!("{there} → place missing")]);
     let mut base = release();
     gone(&mut base, HEATER + AT);
@@ -759,7 +765,7 @@ fn a_bent_duct_names_its_page() {
     });
     let mounted = of(&rows, A::Mount);
     assert_eq!(mounted.len(), 1, "{rows:?}");
-    assert!(mounted[0].contains("see its line on page"), "{mounted:?}");
+    assert!(mounted[0].contains("see its line on the layout"), "{mounted:?}");
     assert!(mounted[0].contains("cut to 310 mm"), "{mounted:?}");
 }
 
@@ -772,4 +778,448 @@ fn a_size_is_written_in_the_readers_language() {
     let all = ew_derive::text::in_languages(&ew_derive::text::rework_changes(&hole.changes));
     let words = ew_derive::text_in(&all, Some(&nl));
     assert!(words.contains("Ø 22,3"), "{words}");
+}
+
+/// A main switch on the first rail with its handle in the door, a part beside its own.
+const SWITCH: u128 = 0xc30;
+const HANDLE: u128 = 0xc31;
+
+fn with_switch() -> Fx {
+    let mut fx = release();
+    device(&mut fx, SWITCH, "Q", 9, Some(P_BREAKER));
+    fx.record(SWITCH)["parts"] = json!([
+        {"part": {"copy": uid(P_BREAKER)}, "qty": "1"},
+        {"part": {"copy": uid(P_LAMP)}, "qty": "1", "added": 1}
+    ]);
+    place(&mut fx, SWITCH, rail(RAIL), pose(300 * MM, 0, 0));
+    fx.with("part", json!({"copy": uid(P_BREAKER)}));
+    fx.push(
+        json!({"$k": "placement", "id": uid(HANDLE), "device": uid(SWITCH), "carrier": face(DOOR),
+            "part": {"copy": uid(P_LAMP)}, "added": 1, "pose": pose(300 * MM, 300 * MM, 0)}),
+    );
+    fx
+}
+
+/// The records of `kind`, each with its ID.
+fn records(fx: &Fx, kind: &str) -> Vec<Value> {
+    (fx.records.iter().filter(|r| r["$k"] == json!(kind)))
+        .cloned()
+        .collect()
+}
+
+/// The records with the ID `id`, and what names it as its device or its strip, taken out.
+fn take_all(fx: &mut Fx, id: &Value) {
+    let of = |r: &Value| r["id"] == *id || r["device"] == *id || r["terminal"]["strip"] == *id;
+    let gone: Vec<Value> = (fx.records.iter().filter(|r| of(r)))
+        .map(|r| r["id"].clone())
+        .collect();
+    fx.records.retain(|r| !of(r) && !gone.contains(&r["device"]));
+}
+
+fn is_of(i: &ReworkItem, id: &Value) -> bool {
+    let is = |d: String| json!(d) == *id;
+    match &i.subject {
+        ReworkSubject::Device(d) => is(d.to_string()),
+        ReworkSubject::Label(_, t) => t.device().is_some_and(|d| is(d.to_string())),
+        ReworkSubject::Carrier(c) => is(c.to_string()),
+        _ => false,
+    }
+}
+
+/// Everything that stands in the cabinet, walked by the records of the fixture and not by kinds a test names: what is new
+/// says where it goes in one row, a strip with its terminals too, and what is gone where it stood.
+#[test]
+fn everything_new_or_gone_says_where_it_stands() {
+    let full = with_switch();
+    let mut things: Vec<Value> = (records(&full, "placement").iter())
+        .map(|p| p["device"].clone())
+        .chain(records(&full, "carrier").iter().map(|c| c["id"].clone()))
+        .collect();
+    things.sort_by_key(ToString::to_string);
+    things.dedup();
+    assert!(!things.is_empty());
+    let places = |id: &Value| {
+        (records(&full, "placement").iter())
+            .filter(|p| p["device"] == *id)
+            .count()
+    };
+    for id in &things {
+        // What stands on a rail that is not there goes with it.
+        let mut without = full.clone();
+        take_all(&mut without, id);
+        let on_it: Vec<Value> = (records(&full, "placement").iter())
+            .filter(|p| p["carrier"]["carrier"] == *id)
+            .map(|p| p["device"].clone())
+            .collect();
+        on_it.iter().for_each(|d| take_all(&mut without, d));
+        for (base, now, actions) in [
+            (&without, &full, [A::MountDevice, A::Mount]),
+            (&full, &without, [A::RemoveDevice, A::TakeOut]),
+        ] {
+            let (items, rows) = work_on(base, |fx| *fx = now.clone());
+            let of: Vec<usize> = (0..items.len())
+                .filter(|i| is_of(&items[*i], id) && actions.contains(&items[*i].action))
+                .collect();
+            assert_eq!(of.len(), 1, "one row of {id}: {rows:?}");
+            let words = &rows[of[0]].1;
+            let said = items[of[0]]
+                .places
+                .len()
+                .max(usize::from(words.contains(" of +CAB1 · ")));
+            assert_eq!(said, places(id).max(1), "where {id} stands: {rows:?}");
+            let terminals = [A::AddTerminal, A::RemoveTerminal];
+            assert!(rows.iter().all(|(a, _)| !terminals.contains(a)), "{rows:?}");
+        }
+    }
+}
+
+/// Each place of each device, walked the same way: one that stands elsewhere or nowhere has a row of its device, also
+/// where another place of the same device stays.
+#[test]
+fn each_place_that_changed_has_a_row() {
+    let full = with_switch();
+    let there = |rows: &[ReworkItem], p: &Value| {
+        let rail = p["carrier"].get("carrier").cloned().unwrap_or_default();
+        (rows.iter()).any(|i| {
+            (i.action == A::MoveDevice && is_of(i, &p["device"])) || (i.action == A::Slide && is_of(i, &rail))
+        })
+    };
+    for p in records(&full, "placement") {
+        let id = p["id"].clone();
+        let (items, rows) = work_on(&full, |fx| {
+            let r = fx.records.iter_mut().find(|r| r["id"] == id).expect("a place");
+            let x = r["pose"]["t"][0].as_i64().expect("a number");
+            r["pose"]["t"][0] = json!(x + 5 * MM);
+        });
+        assert!(there(&items, &p), "{p} went 5 mm: {rows:?}");
+        let (items, rows) = work_on(&full, |fx| fx.records.retain(|r| r["id"] != id));
+        assert!(there(&items, &p), "{p} is gone: {rows:?}");
+        let missing = of(&rows, A::MoveDevice);
+        assert!(
+            missing.len() == 1 && missing[0].ends_with(" → place missing"),
+            "{p} is gone: {rows:?}"
+        );
+    }
+}
+
+/// The review's finding: eight rows "Add terminal" for a new strip, and none said on which rail. One row says where it
+/// goes, which terminals it has and what closes it; a terminal added to a strip the release had keeps its own row.
+#[test]
+fn a_new_strip_is_one_row_with_its_terminals_and_its_brackets() {
+    let mut closed = release();
+    for (n, number, kind) in [(0xc40, "BRK-6", "end_bracket"), (0xc41, "PLT-2", "accessory")] {
+        closed.lib_item(
+            "part",
+            n,
+            json!({"meta": {}, "kind": kind, "part_number": number, "mech": {"width": 2 * MM, "height": 50 * MM},
+                "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1", "key": "Maker A"}}),
+        );
+    }
+    closed.record(STRIP)["strip"] = json!({"accessories": [
+        {"part": {"copy": uid(0xc40)}, "after_seq": 40, "kind": "end_clamp"},
+        {"part": {"copy": uid(0xc41)}, "after_seq": 40, "kind": "end_plate"}
+    ]});
+    let mut base = closed.clone();
+    take_all(&mut base, &json!(uid(STRIP)));
+    let (items, rows) = work_on(&base, |fx| *fx = closed.clone());
+    let place = "Rail 2 · Mounting plate of +CAB1 · ";
+    assert_eq!(
+        rows,
+        [row(
+            A::MountDevice,
+            "terminals 1 to 4, 4 in all; End bracket: 2 × BRK-6; End plate: 1 × PLT-2"
+        )]
+    );
+    let words = ew_derive::text::device_places(&Q::new(&closed.build()), &items[0].places).english();
+    assert!(words.starts_with(place), "{words}");
+    let (_, rows) = work_on(&closed, |fx| *fx = base.clone());
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0].0, A::RemoveDevice);
+    // A strip of the release that had no terminal stood nowhere.
+    let mut bare = closed.clone();
+    for i in 1..=4 {
+        take_out(&mut bare, T + i);
+    }
+    let (_, rows) = work_on(&bare, |fx| *fx = closed.clone());
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0].0, A::MountDevice);
+}
+
+/// A part beside the device's own that has a place says where it goes and where it stood; the device stays.
+#[test]
+fn a_part_with_a_place_of_its_own_says_where() {
+    let mut base = with_switch();
+    gone(&mut base, HANDLE);
+    base.record(SWITCH)["parts"] = json!([{"part": {"copy": uid(P_BREAKER)}, "qty": "1"}]);
+    let (_, added) = work_on(&base, |fx| *fx = with_switch());
+    let there = "Door of +CAB1 · X 315, Y 315 mm from its bottom-left corner, in hole H";
+    let said = of(&added, A::ChangeParts);
+    assert_eq!(said.len(), 1, "{added:?}");
+    assert!(
+        said[0].starts_with(&format!("LMP-22 goes here: {there}")) && said[0].ends_with("; fit 1 × LMP-22"),
+        "{added:?}"
+    );
+    assert_eq!(of(&added, A::MakeHoles).len(), 1, "{added:?}");
+    let (_, off) = work_on(&with_switch(), |fx| *fx = base.clone());
+    let said = of(&off, A::ChangeParts);
+    assert!(
+        said.len() == 1 && said[0].starts_with(&format!("LMP-22 comes off here: {there}")),
+        "{off:?}"
+    );
+    // The switch loses its place on the rail while its handle keeps its own.
+    let (_, off_rail) = work_on(&with_switch(), |fx| gone(fx, SWITCH + AT));
+    assert_eq!(
+        off_rail,
+        [row(
+            A::MoveDevice,
+            "BRK-18: Rail 1 · Mounting plate of +CAB1 · 291–309 mm from its left end → place missing"
+        )]
+    );
+}
+
+/// What the rows of `action` wait for, each by its words.
+fn waits(base: &Fx, action: A, change: impl FnOnce(&mut Fx)) -> Vec<String> {
+    let (items, _) = work_on(base, change);
+    let now = Q::new(&base.build());
+    (items.iter().filter(|i| i.action == action))
+        .map(|i| ew_derive::text::rework_reasons(&now, &i.reasons).english())
+        .collect()
+}
+
+/// The list is worked from top to bottom: what still stands where a thing goes or a hole is made is named, whether it
+/// comes out or goes elsewhere, and is not where its own row stands above.
+#[test]
+fn what_still_stands_in_the_way_is_named() {
+    let mut base = release();
+    device(&mut base, NEW, "H", 2, Some(P_LAMP));
+    place(&mut base, NEW, face(DOOR), pose(300 * MM, 500 * MM, 0));
+    // The first lamp goes where the second leaves.
+    let chain = |fx: &mut Fx| {
+        put(fx, LAMP, 300, 500, 0);
+        put(fx, NEW, 400, 500, 0);
+    };
+    let there = "-H2 is still there: take it off first";
+    assert_eq!(waits(&base, A::MoveDevice, chain), [there, ""]);
+    // The other way round the second stands free when the first has gone.
+    let back = |fx: &mut Fx| {
+        put(fx, LAMP, 100, 500, 0);
+        put(fx, NEW, 200, 500, 0);
+    };
+    assert_eq!(waits(&base, A::MoveDevice, back), ["", ""]);
+    let swap = |fx: &mut Fx| {
+        put(fx, LAMP, 300, 500, 0);
+        put(fx, NEW, 200, 500, 0);
+    };
+    assert_eq!(
+        waits(&base, A::MoveDevice, swap),
+        [there, "-H1 is still there: take it off first"]
+    );
+    // A hole under the old place of the lamp itself, and under one that comes out in a later step.
+    let near = waits(&base, A::MakeHoles, |fx| put(fx, LAMP, 210, 500, 0));
+    assert_eq!(near, ["-H1 is still there: take it off first"]);
+    let replaced = waits(&base, A::MakeHoles, |fx| {
+        take_out(fx, NEW);
+        put(fx, LAMP, 310, 500, 0);
+    });
+    assert_eq!(replaced, ["-H2 stands there: take it out first, step 2"]);
+    // A run that slides into the place another device leaves for the other rail.
+    let slide = waits(&base, A::Slide, |fx| {
+        fx.record(F3 + AT)["carrier"] = rail(RAIL_2);
+        put(fx, F3, 300, 0, 0);
+        put(fx, F2, 130, 0, 0);
+    });
+    assert_eq!(slide, ["-F3 is still there: take it off first"]);
+    // A rail and a duct change places.
+    let line = |y: i64| json!([[50 * MM, y * MM], [550 * MM, y * MM]]);
+    let carriers = waits(&base, A::MoveCarrier, |fx| {
+        fx.record(RAIL)["path"] = line(350);
+        fx.record(DUCT)["path"] = line(500);
+    });
+    assert_eq!(carriers.len(), 2, "{carriers:?}");
+    assert!(
+        carriers[0].starts_with("Duct 1 is still there") || carriers[0].starts_with("Rail 1 is still there"),
+        "{carriers:?}"
+    );
+}
+
+/// A device that is not fitted any more leaves its hole open in a door; one the release did not fit either is as it was.
+#[test]
+fn a_device_not_fitted_leaves_its_hole() {
+    let off = |fx: &mut Fx| fx.record(LAMP)["state"] = json!("not_fitted");
+    let rows = work(off);
+    assert_eq!(of(&rows, A::RemoveDevice).len(), 1, "{rows:?}");
+    assert_eq!(
+        of(&rows, A::CloseHole),
+        [
+            "Door of +CAB1 · Ø 22.3 at X 215, Y 515 mm from its bottom-left corner: nothing stands in it any more"
+        ]
+    );
+    let mut base = release();
+    off(&mut base);
+    let (_, rows) = work_on(&base, |fx| fx.record(SPACE)["name"] = json!("Main"));
+    assert_eq!(rows, []);
+}
+
+/// A smaller hole where a larger one is cannot be made: the row stays and says so.
+#[test]
+fn a_larger_hole_takes_no_smaller_one() {
+    let mut base = release();
+    base.record(STUD)["surface"] = json!(uid(PLATE));
+    base.record(STUD)["at"] = json!([410 * MM, 60 * MM]);
+    gone(&mut base, HEATER + AT);
+    let why = waits(&base, A::MakeHoles, |fx| {
+        gone(fx, STUD);
+        place(fx, HEATER, face(PLATE), pose(400 * MM, 50 * MM, 0));
+    });
+    assert_eq!(
+        why,
+        ["the hole there is larger and cannot take the new thread: do not drill it"]
+    );
+    let mut large = release();
+    large.record(LAMP)["parts"] = json!([{"part": {"copy": uid(P_LAMP_30)}, "qty": "1"}]);
+    let why = waits(&large, A::MakeHoles, |fx| *fx = release());
+    assert_eq!(why.len(), 1, "{why:?}");
+    assert!(
+        why[0].contains("the hole there is larger than the new one: do not drill it"),
+        "{why:?}"
+    );
+}
+
+/// A rail drawn from its other end turns what stands on it and takes it to the other side: one row for each device.
+#[test]
+fn a_rail_drawn_the_other_way_is_one_row_a_device() {
+    let (items, rows) = work_on(&release(), |fx| {
+        let path = fx.record(RAIL)["path"].as_array().expect("a path").clone();
+        fx.record(RAIL)["path"] = json!([path[1], path[0]]);
+    });
+    assert_eq!(of(&rows, A::Slide), Vec::<&str>::new());
+    for d in [F1, F2, F3] {
+        let of: Vec<_> = items.iter().filter(|i| is_of(i, &json!(uid(d)))).collect();
+        assert_eq!(of.len(), 1, "{rows:?}");
+    }
+}
+
+/// The review's finding: wires that went along with a rail had no row, or one that said too little. What stands beside
+/// the rail stays, so the way of each is another; only a wire on one device goes along with it. How much longer it may be
+/// is the shop's reserve.
+#[test]
+fn a_wire_that_went_along_with_a_rail_is_checked() {
+    let up = |fx: &mut Fx| fx.record(RAIL)["path"] = json!([[50 * MM, 600 * MM], [550 * MM, 600 * MM]]);
+    let between = |a: (u128, u16), b: (u128, u16), length: i64| {
+        let mut fx = wired(Some("800"));
+        fx.record(WIRE)["a"] = json!({"cp": [uid(a.0 + 0x1000), a.1]});
+        fx.record(WIRE)["b"] = json!({"cp": [uid(b.0 + 0x1000), b.1]});
+        fx.record(WIRE)["overrides"]["length"] = json!(length * MM);
+        fx
+    };
+    let of_wire = |base: &Fx, now: Fx| -> Vec<(A, String)> {
+        let (items, _) = work_on(base, |fx| *fx = now);
+        let q = Q::new(&base.build());
+        (items
+            .iter()
+            .filter(|i| matches!(i.subject, ReworkSubject::Wire(_))))
+        .map(|i| {
+            (
+                i.action,
+                ew_derive::text::rework_reasons(&q, &i.reasons).english(),
+            )
+        })
+        .collect()
+    };
+    let moved = |length: i64| {
+        let mut now = between((F1, 1), (F3, 1), length);
+        up(&mut now);
+        of_wire(&between((F1, 1), (F3, 1), 500), now)
+    };
+    let both = "-F1 is moved; -F3 is moved";
+    // Before Route the way's length is the old one; after it, longer than the reserve covers, or not.
+    assert_eq!(
+        moved(500),
+        [(
+            A::CheckLength,
+            format!("{both}; the new way's length is not known: check that the wire reaches")
+        )]
+    );
+    assert_eq!(moved(540), [(A::CheckLength, both.to_owned())]);
+    let short = moved(660);
+    assert_eq!(short.len(), 1, "{short:?}");
+    assert_eq!(short[0].0, A::Replace);
+    assert!(
+        short[0].1.contains("it is 160 mm too short to reach -F1:1"),
+        "{short:?}"
+    );
+    // A jumper on the device itself, and one between two terminals of a strip that moved.
+    let mut jumper = between((F1, 1), (F1, 2), 100);
+    let base = jumper.clone();
+    up(&mut jumper);
+    assert_eq!(of_wire(&base, jumper), []);
+    let base = between((T + 1, 1), (T + 4, 1), 100);
+    let mut strip = base.clone();
+    strip.record(RAIL_2)["path"] = json!([[50 * MM, 100 * MM], [550 * MM, 100 * MM]]);
+    assert_eq!(of_wire(&base, strip), []);
+}
+
+/// A device with two places takes along what ends at the place that moved: the handle of a switch goes elsewhere in the
+/// door, and the wires at the switch on its rail stay as they are; one at the handle's own contact is checked.
+#[test]
+fn a_wire_ends_at_one_place_of_its_device() {
+    let at_handle = SWITCH + 0x1001;
+    let between = |function: u128| {
+        let mut fx = with_switch();
+        fx.function(at_handle, Some(SWITCH), FN, false)
+            .with("added", json!(1));
+        fx.page(0xb21, 101, None, "multi_line", &[], "page");
+        fx.push(
+            json!({"$k": "connection", "id": uid(WIRE), "page": uid(0xb21), "kind": "wire",
+            "a": {"cp": [uid(function), 1]}, "b": {"cp": [uid(F1 + 0x1000), 1]},
+            "number": {"assigned": {"counter": 1}}, "overrides": {"length": 500 * MM}}),
+        );
+        fx
+    };
+    let checked = |function: u128, moved: u128| {
+        let rows = work_on(&between(function), |fx| {
+            let x = fx.record(moved)["pose"]["t"][0].as_i64().expect("a number");
+            fx.record(moved)["pose"]["t"][0] = json!(x + 150 * MM);
+        });
+        of(&rows.1, A::CheckLength).len()
+    };
+    assert_eq!(checked(SWITCH + 0x1000, HANDLE), 0);
+    assert_eq!(checked(SWITCH + 0x1000, SWITCH + AT), 1);
+    assert_eq!(checked(at_handle, HANDLE), 1);
+    assert_eq!(checked(at_handle, SWITCH + AT), 0);
+}
+
+/// A new device whose own place is known and that of its handle is not says both.
+#[test]
+fn a_new_device_names_its_part_without_a_place() {
+    let mut now = with_switch();
+    gone(&mut now, HANDLE);
+    let (_, rows) = work_on(&release(), |fx| *fx = now);
+    let mount = of(&rows, A::MountDevice);
+    assert_eq!(mount, ["LMP-22: place missing"], "{rows:?}");
+}
+
+/// A wire whose part the release did not name is the wire it was; one part for another is another wire.
+#[test]
+fn a_wire_part_that_is_only_named_now_is_no_work() {
+    let with = |part: Option<u128>| {
+        let mut fx = wired(Some("800"));
+        for (n, number) in [(0xc50, "WIRE-A"), (0xc51, "WIRE-B")] {
+            let maker =
+                json!({"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1", "key": "Maker A"});
+            fx.lib_item(
+                "part",
+                n,
+                json!({"meta": {}, "kind": "wire", "part_number": number, "unit": "metre", "manufacturer": maker}),
+            );
+        }
+        if let Some(p) = part {
+            fx.record(WIRE)["overrides"]["wire_part"] = json!({"copy": uid(p)});
+        }
+        fx
+    };
+    let rows = |base: Option<u128>, now: Option<u128>| work_on(&with(base), |fx| *fx = with(now)).1;
+    assert_eq!(rows(None, Some(0xc50)), []);
+    let other = rows(Some(0xc50), Some(0xc51));
+    assert_eq!(other, [row(A::Replace, "wire part WIRE-A → WIRE-B")]);
 }

@@ -7,16 +7,19 @@
 
 use ew_ids::Id;
 use ew_l10n::{List, Text, TextArg};
-use ew_schema::{Carrier, Corner, MountingSurface, OrderUnit};
-use ew_units::{Nm, Pt2};
+use ew_schema::{AccessoryKind, Carrier, CarrierRef, Corner, Device, MountingSurface, OrderUnit, Placement};
+use ew_units::{Dec3, Nm, Pt2};
 
 use super::LeftOut;
 use crate::Q;
 use crate::layout::{
-    CarrierLabel, CarrierLabelKind, DevicePlace, Feature, Made, Mounted, carrier_length, duct_assembly,
-    face_of, from_datum, rail_assembly, surface_datum,
+    CarrierLabel, CarrierLabelKind, DevicePlace, Feature, GroupAccessories, Made, Mounted, StripItemKind,
+    StripLayout, carrier_length, duct_assembly, face_of, from_datum, rail_assembly, strip_terminals,
+    surface_datum,
 };
-use crate::text::{carrier_label, corner_in_sentence, made, mm, mm_tenth_short, rail_start, surface_on_page};
+use crate::text::{
+    carrier_label, corner_in_sentence, made, mm, mm_tenth_short, rail_start, surface_folio, surface_on_page,
+};
 
 /// The holes of one thing in one face that are made alike.
 pub(super) struct HoleGroup {
@@ -69,7 +72,6 @@ pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128)) -> Text {
     else {
         return crate::text::device_place(now, to);
     };
-    let (word, folio) = surface_on_page(now, *surface);
     let rail = carrier_label(CarrierLabel {
         kind: CarrierLabelKind::Rail,
         n: *number,
@@ -77,8 +79,7 @@ pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128)) -> Text {
     text!(
         "rework-move-rail",
         rail,
-        word,
-        folio,
+        surface_on_page(now, *surface),
         mm(was.0),
         mm(was.1),
         mm(*from),
@@ -92,12 +93,10 @@ pub(super) fn across_face(now: &Q, to: &DevicePlace, was: (i128, i128)) -> Text 
     let DevicePlace::Surface { surface, at, holes } = to else {
         return crate::text::device_place(now, to);
     };
-    let (word, folio) = surface_on_page(now, *surface);
     let was = measured(now, *surface, was);
     text!(
         "rework-move-surface",
-        word,
-        folio,
+        surface_on_page(now, *surface),
         mm(was.0),
         mm(was.1),
         mm(at.0),
@@ -122,7 +121,7 @@ pub(super) fn turn(quarters: u8, alone: bool) -> Text {
 /// A run of neighbours of the rail `rail` that slid by `by` from its start; `None` without the rail.
 pub(super) fn slide(now: &Q, rail: Id<Carrier>, by: i128, items: &[Mounted]) -> Option<Text> {
     let assembly = rail_assembly(now, rail)?;
-    let (word, folio) = surface_on_page(now, assembly.surface);
+    let face = surface_on_page(now, assembly.surface);
     let end = rail_start(assembly.start);
     let items = joined(
         items
@@ -131,20 +130,22 @@ pub(super) fn slide(now: &Q, rail: Id<Carrier>, by: i128, items: &[Mounted]) -> 
         ", ",
     );
     Some(if by > 0 {
-        text!("rework-slide-further", word, folio, mm(by), end, items)
+        text!("rework-slide-further", face, mm(by), end, items)
     } else {
-        text!("rework-slide-nearer", word, folio, mm(-by), end, items)
+        text!("rework-slide-nearer", face, mm(-by), end, items)
     })
 }
 
 /// A face whose metal is new.
 pub(super) fn every_hole(now: &Q, surface: Id<MountingSurface>) -> Text {
-    text!("rework-holes-all", surface_on_page(now, surface).1)
+    match surface_folio(now, surface) {
+        Some(folio) => text!("rework-holes-all", folio),
+        None => text!("rework-holes-all-no-page"),
+    }
 }
 
 /// The holes to make in a face for one thing, grouped by how they are made.
 pub(super) fn holes(now: &Q, surface: Id<MountingSurface>, groups: &[HoleGroup]) -> Text {
-    let (word, folio) = surface_on_page(now, surface);
     let groups = groups.iter().map(|g| {
         let holes = (g.holes.iter())
             .map(|(no, at)| {
@@ -160,8 +161,7 @@ pub(super) fn holes(now: &Q, surface: Id<MountingSurface>, groups: &[HoleGroup])
     });
     text!(
         "rework-holes",
-        word,
-        folio,
+        surface_on_page(now, surface),
         joined(groups, "; "),
         corner(now, surface)
     )
@@ -169,13 +169,11 @@ pub(super) fn holes(now: &Q, surface: Id<MountingSurface>, groups: &[HoleGroup])
 
 /// A hole of the release that nothing stands in any more.
 pub(super) fn close_hole(base: &Q, surface: Id<MountingSurface>, hole: &Feature) -> Text {
-    let (word, folio) = surface_on_page(base, surface);
     let at = (i128::from(hole.at.x.0), i128::from(hole.at.y.0));
     let (x, y) = measured(base, surface, at);
     text!(
         "rework-close",
-        word,
-        folio,
+        surface_on_page(base, surface),
         made(&hole.made),
         mm(x),
         mm(y),
@@ -208,10 +206,17 @@ fn centre_line(q: &Q, c: Id<Carrier>) -> Option<Text> {
 /// in. `None` for one without a face.
 pub(super) fn carrier(q: &Q, c: Id<Carrier>, full: bool) -> Option<Text> {
     let carrier = q.table::<Carrier>().get(c).cloned()?;
-    let (word, folio) = surface_on_page(q, carrier.surface);
+    let face = || surface_on_page(q, carrier.surface);
     let mut out = vec![match centre_line(q, c) {
-        Some(line) => text!("rework-carrier-at", word, folio, line, corner(q, carrier.surface)),
-        None => text!("rework-carrier-bent", word, folio),
+        Some(line) => text!("rework-carrier-at", face(), line, corner(q, carrier.surface)),
+        None => match surface_folio(q, carrier.surface) {
+            Some(folio) => text!(
+                "rework-carrier-bent",
+                crate::text::surface_name(q, carrier.surface),
+                folio
+            ),
+            None => text!("rework-carrier-bent-no-page", face()),
+        },
     }];
     if full {
         let cut = carrier_length(q, c).map(|l| text!("rework-cut-to", mm(crate::cut_to(q, l))));
@@ -247,18 +252,89 @@ pub(super) fn carrier_moved((base, b): (&Q, Id<Carrier>), (now, a): (&Q, Id<Carr
     // The line it leaves is measured from the corner of now where both are said from one corner.
     let one_corner = surface(base, b) == Some(face) && corner(base, face) == corner(now, face);
     match (centre_line(base, b), centre_line(now, a)) {
-        (Some(from), Some(to)) if one_corner => {
-            let (word, folio) = surface_on_page(now, face);
-            Some(text!(
-                "rework-carrier-at",
-                word,
-                folio,
-                from_to(from, to),
-                corner(now, face)
-            ))
-        }
+        (Some(from), Some(to)) if one_corner => Some(text!(
+            "rework-carrier-at",
+            surface_on_page(now, face),
+            from_to(from, to),
+            corner(now, face)
+        )),
         _ => Some(from_to(carrier(base, b, false)?, carrier(now, a, false)?)),
     }
+}
+
+/// What a strip that goes in or comes out as one thing holds: its terminals from the first to the last with their count,
+/// the end brackets that stand at it on its rail and the accessories in it (an end plate), as far as the project knows
+/// them.
+pub(super) fn strip(q: &Q, strip: Id<Device>) -> Vec<Text> {
+    let terminals = strip_terminals(q, strip);
+    let designation = |t: &Device| {
+        (t.aspects.terminal.as_ref()).map_or_else(String::new, |a| a.designation.as_str().to_owned())
+    };
+    let mut out: Vec<Text> = match terminals.as_slice() {
+        [] => Vec::new(),
+        [one] => vec![text!("rework-strip-terminal", designation(one))],
+        [first, .., last] => vec![text!(
+            "rework-strip-terminals",
+            designation(first),
+            designation(last),
+            terminals.len().to_string()
+        )],
+    };
+    let Some(device) = q.devices().get(strip) else {
+        return out;
+    };
+    // The pieces of each kind and part, in the order they are met.
+    let mut pieces: Vec<(Text, String, Dec3)> = Vec::new();
+    let mut add = |kind: &AccessoryKind, part: &ew_schema::PartRef, n: Dec3| {
+        let (kind, part) = (
+            crate::text::accessory_kind(kind),
+            crate::part_text::printed_number(q, part),
+        );
+        match pieces.iter_mut().find(|(k, p, _)| *k == kind && *p == part) {
+            Some((_, _, sum)) => *sum = Dec3(sum.0.saturating_add(n.0)),
+            None => pieces.push((kind, part, n)),
+        }
+    };
+    if let Some(b) = crate::strip_bracket(q, device) {
+        let brackets: usize = (q.idx().placements_of_device(strip))
+            .filter_map(|p| match q.table::<Placement>().get(p)?.carrier {
+                CarrierRef::Carrier(c) => Some(q.get::<GroupAccessories>(c).count_of(strip)),
+                _ => None,
+            })
+            .sum();
+        if let Ok(n @ 1..) = i64::try_from(brackets) {
+            add(&AccessoryKind::EndClamp, &b.part, Dec3(n.saturating_mul(1_000)));
+        }
+    }
+    let own = device
+        .aspects
+        .strip
+        .as_ref()
+        .map_or(&[][..], |s| s.accessories.as_slice());
+    for item in q.get::<StripLayout>(strip).iter() {
+        match &item.kind {
+            StripItemKind::Accessory(a) => {
+                add(
+                    a.kind
+                        .as_ref()
+                        .unwrap_or(&AccessoryKind::Unknown(Default::default())),
+                    &a.part,
+                    a.qty,
+                );
+            }
+            StripItemKind::Own(i) => {
+                if let Some(a) = own.get(*i) {
+                    add(&a.kind, &a.part, Dec3::ONE);
+                }
+            }
+            StripItemKind::Terminal(_) => {}
+        }
+    }
+    out.extend(pieces.into_iter().map(|(kind, part, n)| {
+        let of = text!("rework-parts-of", TextArg::Measured(n.to_string()), part);
+        text!("rework-piece", kind, of)
+    }));
+    out
 }
 
 /// The cut length of a rail or a duct before and after; "—" where its line gives none.
@@ -293,12 +369,11 @@ pub(super) fn left_out(now: &Q, left: &LeftOut) -> Text {
                 || text!("surface-the-other"),
                 |f| crate::text::surface_the(&f.kind, f.door, f.doors),
             );
-            text!(
-                "rework-left-out-face",
-                face,
-                enclosure.map(cabinet).unwrap_or_default(),
-                surface_on_page(now, *s).1
-            )
+            let cabinet = enclosure.map(cabinet).unwrap_or_default();
+            match surface_folio(now, *s) {
+                Some(folio) => text!("rework-left-out-face", face, cabinet, folio),
+                None => text!("rework-left-out-face-no-page", face, cabinet),
+            }
         }
     }
 }

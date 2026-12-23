@@ -148,8 +148,8 @@ of the change: **a label belongs to the change when the thing it marks is new or
 behind where a device moved**
 (`LabelWhy`, read from the rework list's rows in one place, `why_of`). So it holds the markers of a wire or tube added
 or replaced (a new one is cut), the labels of a device mounted (its plate in the door with it) or replaced by another part
-(its plate stays), and of a terminal, strip or cable added (a new strip's marker with its terminals': the rework list adds
-each terminal and has no row for the strip itself), and every marker or label whose text changed (a kept wire's or tube's
+(its plate stays), and of a terminal, strip or cable added (a new strip is one row of the rework list; its marker and
+those of the terminals that go in with it are all new), and every marker or label whose text changed (a kept wire's or tube's
 end, `ReworkItem::remarked`; a re-labelled device, terminal, strip or cable, a plate). An end only re-made or moved keeps
 its marker: the fitter takes it along. So does a device that moved with the label on it; where the shop sets a label
 beside each device too (§5.3), a device with a Move device row gets one label, for beside its new place. Each file of a change is named so,

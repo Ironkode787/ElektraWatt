@@ -172,8 +172,8 @@ rework-step-nothing = niets
 rework-nothing = Geen werk: wat deze lijst vergelijkt, is zoals in het archief.
 rework-because-line = Reden: { $p0 }
 rework-count-make-holes = { $p0 ->
-        [one] 1 keer gaten maken
-       *[other] { $p0 } keer gaten maken
+        [one] gaten voor 1 onderdeel maken
+       *[other] gaten voor { $p0 } onderdelen maken
     }
 rework-count-mount = { $p0 ->
         [one] 1 rail of kabelgoot monteren

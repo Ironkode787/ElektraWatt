@@ -599,6 +599,12 @@ const OTHER_SENSES: &[(&str, &str, &str)] = &[
         "the command `part.assign`",
     ),
     ("refusal-revision-git-tag", "tag", "a Git tag"),
+    // What holes are made for: a device, a rail, a duct or a gland (onderdeel).
+    (
+        "rework-count-make-holes",
+        "part",
+        "a thing of the cabinet, no article (onderdeel)",
+    ),
     // A part of a valve terminal drawn over several pages (deel, doc 11 §3.2).
     (
         "command-valve_terminal-draw_parts",
@@ -769,10 +775,10 @@ fn the_terminology_table_is_followed() {
             // A Git tag is Git's own word, "git tag" taken out; a message that names it "the tag" is listed
             // in OTHER_SENSES, so a device tag beside Git is still asked for its kenmerk.
             let mut english = en.replace("git tag", " ");
+            let other_sense = |term: &Term| OTHER_SENSES.iter().any(|(k, t, _)| *k == key && *t == term.en);
             let mut held = Vec::new();
             for term in &by_length {
-                let other_sense = OTHER_SENSES.iter().any(|(k, t, _)| *k == key && *t == term.en);
-                if !other_sense && en_uses(&english, &term.en) {
+                if !other_sense(term) && en_uses(&english, &term.en) {
                     held.push(*term);
                     if !nl_has(dutch, &term.nl) {
                         wrong.push(format!("{key}: {} is {}, not {dutch:?}", term.en, term.nl));
@@ -783,7 +789,7 @@ fn the_terminology_table_is_followed() {
             for (term, alt, owners) in &rejected {
                 let allowed = !owners.is_empty()
                     && (!held.iter().any(|t| t.en == term.en) || owners.iter().any(|o| en_uses(&en, &o.en)));
-                if !allowed && nl_rejected(dutch, alt, &term.nl) {
+                if !allowed && !other_sense(term) && nl_rejected(dutch, alt, &term.nl) {
                     wrong.push(format!("{key}: {} is {alt}, not {}: {dutch:?}", term.en, term.nl));
                 }
             }

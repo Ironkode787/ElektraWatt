@@ -280,7 +280,10 @@ fn a_changed_tube_says_what_changed() {
         rows,
         [(ReworkAction::MoveEnd, "end -201M1:1 → -201M1:3".to_owned())]
     );
-    assert_eq!(items[0].reasons, [ReworkReason::TubeReach]);
+    assert_eq!(
+        items[0].reasons,
+        [ReworkReason::LengthUnknown(ew_derive::LengthOf::Tube)]
+    );
     let (_, rows) = work(|fx| {
         fx.record(TUBE)["kind"]["fluid"]["fitting_b"] = json!({"copy": uid(FITTING)});
     });
@@ -298,4 +301,28 @@ fn a_changed_tube_says_what_changed() {
 fn a_tube_drawn_again_between_its_ends_is_the_same_tube() {
     let (_, rows) = work(|fx| fx.record(TUBE)["id"] = json!(uid(0x30_0000)));
     assert_eq!(rows, []);
+}
+
+/// A wire or a tube whose part the release did not name, in the size and the colour it had, is the same thing in the
+/// cabinet; another part is another thing.
+#[test]
+fn a_part_that_is_only_named_now_is_no_work() {
+    let tube = |part: Option<u128>| {
+        move |fx: &mut Fx| {
+            let mut tube = json!({"od": 6_000_000, "id": 4_000_000, "material": "pu"});
+            if let Some(p) = part {
+                tube["part"] = json!({"copy": uid(p)});
+            }
+            fx.record(TUBE)["kind"] = json!({"fluid": {"tube": tube}});
+        }
+    };
+    let mut base = release();
+    tube(None)(&mut base);
+    let (_, named) = work_on(&base, tube(Some(TUBE_6)));
+    assert_eq!(named, []);
+    let mut base = release();
+    tube(Some(TUBE_6))(&mut base);
+    let (_, other) = work_on(&base, tube(Some(TUBE_8)));
+    assert_eq!(other.len(), 1, "{other:?}");
+    assert_eq!(other[0].0, ReworkAction::ReplaceTube);
 }

@@ -22,20 +22,24 @@ pub enum NotListed {
     EarthBond,
     /// A PLC address: no work in the cabinet.
     PlcAddress,
+    /// The part of a wire or a tube that has one now and had none, in the size and colour it had: the thing in the
+    /// cabinet is the same.
+    PartNamed,
 }
 
 impl NotListed {
     /// Every exception, in the line's order.
-    pub const ALL: [NotListed; 4] = [
+    pub const ALL: [NotListed; 5] = [
         NotListed::StripParts,
         NotListed::Hinge,
         NotListed::EarthBond,
         NotListed::PlcAddress,
+        NotListed::PartNamed,
     ];
 
     /// Whether it is no work in the cabinet; else the drawings show it.
     pub fn is_no_work(self) -> bool {
-        matches!(self, NotListed::PlcAddress)
+        matches!(self, NotListed::PlcAddress | NotListed::PartNamed)
     }
 
     /// The exception in words.
@@ -45,6 +49,7 @@ impl NotListed {
             NotListed::Hinge => text!("rework-not-listed-hinge"),
             NotListed::EarthBond => text!("rework-not-listed-earth-bond"),
             NotListed::PlcAddress => text!("rework-not-listed-plc-address"),
+            NotListed::PartNamed => text!("rework-not-listed-part-named"),
         }
     }
 }
@@ -106,12 +111,15 @@ pub fn rework_scope(kind: Kind) -> Option<ReworkScope> {
                 A::AddTube,
                 A::CheckSetting,
             ],
-            &[],
+            &[N::PartNamed],
         ),
         // Which wires it makes of its connections; a tee's part.
         Kind::Junction => (&[A::RemakeEnd, A::MoveEnd], &[]),
         Kind::Conductor => (&[A::ChangeCore, A::Replace], &[]),
-        Kind::Channel => (&[A::Unplug, A::MovePlug, A::PlugIn], &[N::PlcAddress]),
+        Kind::Channel => (
+            &[A::Unplug, A::MovePlug, A::CheckLength, A::PlugIn],
+            &[N::PlcAddress],
+        ),
         Kind::DeviceLink => (&[A::MoveDevice], &[]),
         // The part a device, a wire's end or a tube names, by what it prints.
         Kind::Part => (

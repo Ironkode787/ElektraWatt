@@ -903,7 +903,7 @@ fn plug_at(p: &crate::rework::PlugAt) -> Text {
 }
 
 /// An end of a bus cable as a text's argument: as the bus lists name it, a branch by its word.
-fn bus_end(e: &crate::rework::BusEnd) -> TextArg {
+pub(crate) fn bus_end(e: &crate::rework::BusEnd) -> TextArg {
     match e.at {
         ew_model::EndpointKey::Junction(_) => text!("rework-bus-branch").into(),
         ew_model::EndpointKey::Cp(..) => e.text.clone().into(),
@@ -923,7 +923,7 @@ pub fn rework_changes(changes: &[ReworkChange]) -> Text {
 /// Why a row of the rework list is there (doc 13 §3.5): "its twin ferrule's partner 104.4 at -104A1:L+ changed size",
 /// "-104E2 is removed", "its potential 24V sets its size". `now` is the project as it is, which a stale way names.
 pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason) -> Text {
-    use crate::{FollowedFrom, ReworkReason};
+    use crate::{FollowedFrom, LengthOf, ReworkReason};
     match reason {
         ReworkReason::PartnerPulled { at, partner } => {
             text!("rework-reason-partner-pulled", partner.clone(), at.clone())
@@ -997,17 +997,25 @@ pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason) -> Text {
                 text!("rework-reason-not-in-stock", TextArg::Measured(kind.join(" ")))
             }
         }
-        ReworkReason::TooShort { by, to } => {
+        ReworkReason::TooShort { of, by, to } => {
             let by = TextArg::Measured(mm_exact(i128::from(by.0)));
-            text!("rework-reason-too-short", by, to.clone())
+            match of {
+                LengthOf::Wire => text!("rework-reason-too-short", by, to.clone()),
+                LengthOf::Cable => text!("rework-reason-cable-too-short", by, to.clone()),
+                LengthOf::Tube => text!("rework-reason-tube-too-short", by, to.clone()),
+            }
         }
-        ReworkReason::LengthUnknown => text!("rework-reason-length-unknown"),
+        ReworkReason::LengthUnknown(LengthOf::Wire) => text!("rework-reason-length-unknown"),
+        ReworkReason::LengthUnknown(LengthOf::Cable) => text!("rework-reason-cable-reach"),
+        ReworkReason::LengthUnknown(LengthOf::Tube) => text!("rework-reason-tube-reach"),
         ReworkReason::WayGone => text!("rework-reason-way-gone"),
         ReworkReason::Laid => text!("rework-reason-laid"),
         ReworkReason::Rerouted => text!("rework-reason-rerouted"),
         ReworkReason::WayStale(why) => text!("rework-reason-way-stale", stale_why(now, *why)),
-        ReworkReason::TubeReach => text!("rework-reason-tube-reach"),
         ReworkReason::Moved(tag) => text!("rework-reason-moved", tag.clone()),
+        ReworkReason::StillThere(what) => text!("rework-reason-still-there", what.clone()),
+        ReworkReason::LargerHole(true) => text!("rework-reason-larger-hole-thread"),
+        ReworkReason::LargerHole(false) => text!("rework-reason-larger-hole"),
         ReworkReason::Waits(what) => {
             let step = crate::ReworkAction::RemoveDevice.step();
             text!("rework-reason-waits", what.clone(), step.number().to_string())
@@ -2010,21 +2018,35 @@ pub fn place_holes(holes: &[u32]) -> Text {
     }
 }
 
-/// A surface as the papers name it, by its word and its first layout page: "Door, page 904" (the assembly list's and
-/// the hole table's headings, the rework list's places); "—" for the page of a surface no layout page shows.
-pub fn surface_on_page(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface>) -> (Text, String) {
-    let word = crate::layout::face_of(q, surface).map_or_else(
+/// A surface by its word alone: "Door", "Mounting plate".
+pub fn surface_name(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface>) -> Text {
+    crate::layout::face_of(q, surface).map_or_else(
         || text!("surface-other"),
         |f| surface_word(&f.kind, f.door, f.doors),
-    );
-    let folio = crate::layout::surface_page(q, surface)
-        .and_then(|p| {
-            q.get::<crate::DrawnPageOrder>(())
-                .entry(crate::PageRef::Drawn(p))
-                .map(|e| e.folio.clone())
-        })
-        .unwrap_or_else(|| "\u{2014}".to_owned());
-    (word, folio)
+    )
+}
+
+/// The page number of a surface's first layout page; `None` for a surface no layout page shows.
+pub fn surface_folio(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface>) -> Option<String> {
+    let page = crate::layout::surface_page(q, surface)?;
+    let order = q.get::<crate::DrawnPageOrder>(());
+    order.entry(crate::PageRef::Drawn(page)).map(|e| e.folio.clone())
+}
+
+/// A surface as the papers name it, by its word and its first layout page: "Door, page 904" (the rework list's places);
+/// one no layout page shows by its cabinet: "Door of +CAB2".
+pub fn surface_on_page(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface>) -> Text {
+    let word = surface_name(q, surface);
+    if let Some(folio) = surface_folio(q, surface) {
+        return text!("surface-on-page", word, folio);
+    }
+    let space = (q.table::<ew_schema::MountingSurface>().get(surface))
+        .and_then(|s| q.table::<ew_schema::Enclosure>().get(s.enclosure))
+        .map(|e| e.space);
+    match space.map(|s| crate::layout::cabinet_name(q, s)) {
+        Some(cabinet) => text!("surface-in-cabinet", word, cabinet),
+        None => word,
+    }
 }
 
 /// A rail or a duct as a list of the whole project names it: "Rail 1 · Mounting plate, page 902", since its label counts
@@ -2033,8 +2055,11 @@ pub fn surface_on_page(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurf
 pub fn carrier_on_page(q: &crate::Q, carrier: ew_ids::Id<ew_schema::Carrier>) -> Option<Text> {
     let label = crate::layout::carrier_label(q, carrier)?;
     let surface = q.table::<ew_schema::Carrier>().get(carrier)?.surface;
-    let (word, folio) = surface_on_page(q, surface);
-    Some(text!("carrier-on-page", carrier_label(label), word, folio))
+    Some(text!(
+        "carrier-on-page",
+        carrier_label(label),
+        surface_on_page(q, surface)
+    ))
 }
 
 /// A place of a device in the layout (doc 13 §6.1), as the rework list's Mount device and Remove device rows name it,
@@ -2050,15 +2075,13 @@ pub fn device_place(q: &crate::Q, place: &crate::layout::DevicePlace) -> Text {
             from,
             to,
         } => {
-            let (word, folio) = surface_on_page(q, *surface);
             text!(
                 "place-on-rail",
                 carrier_label(crate::layout::CarrierLabel {
                     kind: crate::layout::CarrierLabelKind::Rail,
                     n: *number,
                 }),
-                word,
-                folio,
+                surface_on_page(q, *surface),
                 mm(*from),
                 mm(*to),
                 rail_start(*start)
@@ -2070,11 +2093,9 @@ pub fn device_place(q: &crate::Q, place: &crate::layout::DevicePlace) -> Text {
                 .get(*surface)
                 .map(|s| crate::layout::surface_datum(q, s))
                 .unwrap_or_default();
-            let (word, folio) = surface_on_page(q, *surface);
             text!(
                 "place-on-surface",
-                word,
-                folio,
+                surface_on_page(q, *surface),
                 mm(at.0),
                 mm(at.1),
                 corner_in_sentence(&corner),

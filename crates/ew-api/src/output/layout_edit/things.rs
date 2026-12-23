@@ -34,7 +34,8 @@ pub(crate) fn things_header(
 ) -> Option<(crate::Text, crate::Text)> {
     let things = ew_derive::layout::face_things(q, surface);
     let chosen: Vec<&FaceThing> = things.iter().filter(|t| records.contains(&t.record)).collect();
-    let (word, folio) = ew_derive::text::surface_on_page(q, surface);
+    let word = ew_derive::text::surface_name(q, surface);
+    let folio = ew_derive::text::surface_folio(q, surface).unwrap_or_else(|| "\u{2014}".to_owned());
     let cabinet = q
         .table::<MountingSurface>()
         .get(surface)

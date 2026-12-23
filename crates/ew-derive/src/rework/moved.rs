@@ -15,7 +15,14 @@ use ew_schema::{
     StructureNode,
 };
 
-use super::{PartKey, ReworkAction, ReworkChange, ReworkItem, ReworkSubject, matched, part_key, part_name};
+use ew_l10n::Text;
+
+use super::cabinet::Cabinet;
+use super::reach::{End, Length, Run, reach};
+use super::{
+    LengthOf, PartKey, ReworkAction, ReworkChange, ReworkItem, ReworkSubject, cable_length, matched,
+    part_key, part_name,
+};
 use crate::nets::CpRef;
 use crate::plc::Slot;
 use crate::q::Q;
@@ -99,7 +106,7 @@ pub struct BusCable {
 }
 
 /// What `d` sits on, and where on it.
-fn seat(q: &Q, d: Id<Device>) -> Option<(Id<Device>, SeatAt)> {
+pub(super) fn seat(q: &Q, d: Id<Device>) -> Option<(Id<Device>, SeatAt)> {
     if let Some(m) = crate::mount_of(q, d) {
         return Some((m.actuator, SeatAt::Sensor(m.at)));
     }
@@ -263,8 +270,9 @@ fn plug_at(q: &Q, channel: Id<Channel>) -> Option<PlugAt> {
 }
 
 /// The plugs between the two states: one that goes to another input, one pulled out and one put in, also those of a
-/// device that is gone or new, as its wires have their rows.
-pub(super) fn plug_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
+/// device that is gone or new, as its wires have their rows, and one that stays while its device or its input stands
+/// elsewhere: its lead must be shown to reach.
+pub(super) fn plug_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkItem> {
     let (was, is) = (plugs(base), plugs(now));
     let all: BTreeSet<Id<Device>> = was.keys().chain(is.keys()).copied().collect();
     let mut devices: Vec<(ew_mltext::NaturalKey, Id<Device>)> = all
@@ -292,7 +300,38 @@ pub(super) fn plug_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
                 x.and_then(|c| plug_at(base, *c)),
                 y.and_then(|c| plug_at(now, *c)),
             );
-            out.push(ReworkItem::new(action, ReworkSubject::Device(d), vec![change]));
+            let mut item = ReworkItem::new(action, ReworkSubject::Device(d), vec![change]);
+            // Its lead must reach the other input, and has no length in the project.
+            if action == ReworkAction::MovePlug {
+                item.reasons
+                    .push(super::ReworkReason::LengthUnknown(LengthOf::Cable));
+            }
+            out.push(item);
+        }
+        for c in b.intersection(a) {
+            let module = now.table::<Channel>().get(*c).map(|x| x.module);
+            let end = |d: Option<Id<Device>>| {
+                let tag = d.map(|d| crate::short_tag(now, d)).unwrap_or_default();
+                End {
+                    device: d,
+                    function: None,
+                    name: Text::bare(tag),
+                }
+            };
+            let run = Run {
+                of: LengthOf::Cable,
+                ends: &[end(Some(d)), end(module)],
+                landed: &[],
+                was: Length::Unknown,
+                is: Length::Unknown,
+            };
+            let reach = reach(cabinet, &run);
+            if let Some(action) = reach.action(ReworkAction::CheckLength, None) {
+                let mut item = ReworkItem::new(action, ReworkSubject::Device(d), Vec::new());
+                item.reasons = reach.moved;
+                item.reasons.extend(reach.why);
+                out.push(item);
+            }
         }
     }
     out
@@ -311,7 +350,7 @@ pub(super) fn core_of(q: &Q, wire: &crate::wires::PhysicalWire) -> Option<(CoreK
 }
 
 /// The bus cables of a state, in the order of their cables' tags, then by line.
-fn bus_cables(q: &Q) -> Vec<BusCable> {
+pub(super) fn bus_cables(q: &Q) -> Vec<BusCable> {
     let end = |e: &Endpoint| -> Option<BusEnd> {
         let at = EndpointKey::of(e)?;
         let function = match at {
@@ -353,11 +392,19 @@ fn bus_cables(q: &Q) -> Vec<BusCable> {
     out.into_iter().map(|(_, b)| b).collect()
 }
 
+/// The two ends of a bus line, each with the device whose port it is.
+pub(super) fn bus_ends(b: &BusCable) -> Vec<End> {
+    (b.ends.iter())
+        .map(|e| End::at(e.at, e.device, Text::bare(crate::text::bus_end(e))))
+        .collect()
+}
+
 /// The bus cables between the two states (doc 13 §3.5), matched as the wires are, else a line gone and a new one that
 /// the same cable carries, or that no cable of its own carries and that keep one end: one gone (Pull bus cable), one new
 /// (Add bus cable), and a kept one whose end goes to another port (Move end) or takes another plug (Re-make end). A
-/// line whose cable `items` takes out or puts in is that cable's row, which then says between which ports.
-pub(super) fn bus_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
+/// line whose cable `items` takes out or puts in is that cable's row, which then says between which ports, and so is one
+/// that must be shown to reach; a line without a cable of its own says that itself.
+pub(super) fn bus_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
     let (before, after) = (bus_cables(base), bus_cables(now));
     let ends = |b: &BusCable| {
         let mut ends = [b.ends[0].at, b.ends[1].at];
@@ -416,11 +463,12 @@ pub(super) fn bus_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
     for (b, a) in kept {
         // An end is compared with the release's end at the same place of the line, else by the pairing that keeps one.
         let turned = a.ends[0].at == b.ends[1].at || a.ends[1].at == b.ends[0].at;
-        let (mut changes, mut later) = (Vec::new(), Vec::new());
+        let (mut changes, mut later, mut landed) = (Vec::new(), Vec::new(), Vec::new());
         for (i, ea) in a.ends.iter().enumerate() {
             let was = if turned { 1 - i } else { i };
             let eb = &b.ends[was];
             if eb.at != ea.at {
+                landed.push(Text::bare(crate::text::bus_end(ea)));
                 changes.push(ReworkChange::BusEnd(Box::new([eb.clone(), ea.clone()])));
             }
             if b.plugs[was] != a.plugs[i] {
@@ -432,12 +480,27 @@ pub(super) fn bus_work(base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
             }
         }
         changes.extend(later);
-        if let Some(action) = changes.iter().map(super::action_of).min() {
-            items.push(ReworkItem::new(
-                action,
-                ReworkSubject::Bus(Box::new(a.clone())),
-                changes,
-            ));
+        let length = |q: &Q| a.cable.map_or(Length::Unknown, |c| cable_length(q, c));
+        let reach = reach(
+            cabinet,
+            &Run {
+                of: LengthOf::Cable,
+                ends: &if a.cable.is_some() {
+                    Vec::new()
+                } else {
+                    bus_ends(a)
+                },
+                landed: &landed,
+                was: length(base),
+                is: length(now),
+            },
+        );
+        let own = changes.iter().map(super::action_of).min();
+        if let Some(action) = reach.action(ReworkAction::ReplaceCable, own) {
+            let mut item = ReworkItem::new(action, ReworkSubject::Bus(Box::new(a.clone())), changes);
+            item.reasons = reach.moved;
+            item.reasons.extend(reach.why);
+            items.push(item);
         }
     }
 }

@@ -1,6 +1,6 @@
 row,Action,No.,From,CP at From,To,CP at To,Colour,mm²,Length mm,Change,Because,From end,From part,From strip length mm,From marker,To end,To part,To strip length mm,To marker
 heading,"The rows stand in the order a fitter works, step by step: 1. Drill and mount; 2. Pull, take out and exchange; 3. Move and re-make ends; 4. Add and replace; 5. Mark and set.",,,,,,,,,,,,,,,,,,
-heading,"Not on this list, so see the drawings: where an end plate or a partition stands in its strip; the side a door hinges on; the earth bond of a rail or a plate. No work in the cabinet: a PLC address, which the PLC program takes; a wire that only moved on a page or took another route; a new wire number that no marker prints.",,,,,,,,,,,,,,,,,,
+heading,"Not on this list, so see the drawings: where an end plate or a partition stands in its strip; the side a door hinges on; the earth bond of a rail or a plate. No work in the cabinet: a PLC address, which the PLC program takes; a wire or a tube whose part has a name now and had none, in the size and colour it had; a wire that only moved on a page or took another route; a new wire number that no marker prints.",,,,,,,,,,,,,,,,,,
 heading,1. Drill and mount (1),,,,,,,,,,,,,,,,,,
 data,Mount device,-102S3,,,,,,,,place missing,,,,,,,,,
 heading,"2. Pull, take out and exchange (4)",,,,,,,,,,,,,,,,,,

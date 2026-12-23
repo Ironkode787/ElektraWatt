@@ -178,8 +178,8 @@ rework-step-nothing = nothing
 rework-nothing = The list has no work: what it compares is as it is in the archive.
 rework-because-line = Because: { $p0 }
 rework-count-make-holes = { $p0 ->
-        [one] holes for 1 thing to make
-       *[other] holes for { $p0 } things to make
+        [one] holes to make for 1 item
+       *[other] holes to make for { $p0 } items
     }
 rework-count-mount = { $p0 ->
         [one] 1 rail or duct to mount

@@ -142,7 +142,10 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
                             } else if i + 1 == row.cells.len() {
                                 ui.vertical(|ui| {
                                     ui.spacing_mut().item_spacing.y = t.space_1;
-                                    ui.add(egui::Label::new(components::body(&t, cell)).wrap());
+                                    // A row whose only words are why it is there (Check length) starts with them.
+                                    if !cell.is_empty() || row.because.is_empty() {
+                                        ui.add(egui::Label::new(components::body(&t, cell)).wrap());
+                                    }
                                     if !row.because.is_empty() {
                                         let line =
                                             strings::format(key!("rework-because-line"), &[&row.because]);
@@ -223,7 +226,11 @@ mod tests {
                 work: Vec::new(),
                 nothing: String::new(),
                 header: vec!["Action".to_owned(), "No.".to_owned(), "Change".to_owned()],
-                rows: vec![two("Change core", "core 1 → 2"), two("Move end", "moved")],
+                rows: vec![
+                    two("Change core", "core 1 → 2"),
+                    two("Move end", "moved"),
+                    two("Check length", ""),
+                ],
                 not_listed: "…".to_owned(),
             }),
         });
@@ -231,12 +238,16 @@ mod tests {
         let change = h.get_by_label("core 1 → 2").rect();
         assert!((action.top() - change.top()).abs() < 1.0, "{action} {change}");
         let because = strings::format(key!("rework-because-line"), &["its cable gives its colour"]);
+        let alone = (h.get_all_by_label(&because).last()).expect("the reason").rect();
         let because = (h.get_all_by_label(&because).next()).expect("the reason").rect();
         let next = h.get_by_label("Move end").rect();
         assert!(
             next.top() - because.bottom() > 2.0 * (because.top() - change.bottom()),
             "{change} {because} {next}"
         );
+        // Without a change of its own the reason stands beside the action.
+        let check = h.get_by_label("Check length").rect();
+        assert!((check.top() - alone.top()).abs() < 1.0, "{check} {alone}");
     }
 
     /// The dialog shows the work at a glance, every step numbered with what it counts, so that a step without rows

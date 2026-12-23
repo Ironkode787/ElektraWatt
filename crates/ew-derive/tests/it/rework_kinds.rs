@@ -15,8 +15,8 @@ use crate::rework_parts::{
 };
 
 use common::{Fx, uid};
-use ew_derive::{NotListed, ReworkAction, ReworkItem, ReworkSubject, rework_scope};
-use ew_schema::Kind;
+use ew_derive::{NotListed, ReworkAction, ReworkItem, ReworkReason, ReworkSubject, rework_scope};
+use ew_schema::{ConnectionKind, Kind};
 use serde_json::{Value, json};
 
 const PAGE_FLD: u128 = 0x101;
@@ -279,6 +279,100 @@ fn every_kind_of_record_is_a_row_or_a_named_exception() {
     assert_eq!(named, NotListed::ALL.into_iter().collect());
 }
 
+/// Whether a connection of `kind` is a thing with a length a fitter cuts. A kind added to the format does not compile here
+/// until someone decides it, and one with a length then needs its row below.
+fn has_length(kind: &ConnectionKind) -> bool {
+    match kind {
+        ConnectionKind::Wire
+        | ConnectionKind::Core(_)
+        | ConnectionKind::Bus(_)
+        | ConnectionKind::Fluid(_) => true,
+        ConnectionKind::Bridge(_)
+        | ConnectionKind::Overview
+        | ConnectionKind::Internal
+        | ConnectionKind::Unknown(_) => false,
+    }
+}
+
+/// The record with the ID `id`.
+fn by_id<'a>(fx: &'a mut Fx, id: &Value) -> &'a mut Value {
+    (fx.records.iter_mut())
+        .find(|r| r["id"] == *id)
+        .expect("the record")
+}
+
+/// Everything with a length, walked by the connections of the project: one end of it stands on something that moved, so
+/// it has a row, its cable's for one that has a cable, and says what moved and that its new length is not known.
+#[test]
+fn everything_with_a_length_at_a_moved_device_is_checked() {
+    let mut base = full();
+    // A bus line without a cable of its own beside the one that has one.
+    connection(
+        &mut base,
+        BUS + 0x10,
+        at(BUS_PORTS[1], 0),
+        at(BUS_PORTS[2], 0),
+        json!({"bus": {}}),
+    );
+    let mut walked = BTreeSet::new();
+    for c in base
+        .records
+        .clone()
+        .iter()
+        .filter(|r| r["$k"] == json!("connection"))
+    {
+        let kind: ConnectionKind = serde_json::from_value(c["kind"].clone()).expect("a kind");
+        let end = ["a", "b"].iter().find_map(|e| c[e]["cp"][0].as_str());
+        let Some(function) = end.filter(|_| has_length(&kind)) else {
+            continue;
+        };
+        let device = (base.records.iter())
+            .find(|r| r["id"] == json!(function))
+            .expect("the function")["device"]
+            .clone();
+        let cable = match &kind {
+            ConnectionKind::Core(core) => {
+                Some(by_id(&mut base.clone(), &json!(core.to_string()))["cable"].clone())
+            }
+            ConnectionKind::Bus(line) => line.cable.map(|d| json!(d.to_string())),
+            _ => None,
+        };
+        walked.insert(serde_json::to_string(&c["kind"]).expect("a kind"));
+        let (items, rows) = work_on(&base, |fx| {
+            by_id(fx, &device)["structure"] = json!({"location": uid(FLD)});
+        });
+        let of: Vec<&ReworkItem> = (items.iter())
+            .filter(|i| i.action == ReworkAction::CheckLength)
+            .filter(|i| {
+                let id = match &i.subject {
+                    ReworkSubject::Wire(w) => w.wire.id.to_string(),
+                    ReworkSubject::Tube(t) => t.id.to_string(),
+                    ReworkSubject::Bus(b) => b.id.to_string(),
+                    ReworkSubject::Device(d) => d.to_string(),
+                    _ => return false,
+                };
+                json!(id) == *cable.as_ref().unwrap_or(&c["id"])
+            })
+            .collect();
+        assert_eq!(of.len(), 1, "{c}: {rows:?}");
+        assert!(
+            matches!(
+                of[0].reasons[..],
+                [ReworkReason::Moved(_), ReworkReason::LengthUnknown(_)]
+            ),
+            "{c}: {:?}",
+            of[0].reasons
+        );
+    }
+    assert!(!walked.is_empty());
+    // And the lead of a device plugged into an input, which is no connection.
+    let (items, rows) = work_on(&base, |fx| fx.record(SENSED)["to"] = json!(uid(CYLINDER_2)));
+    let lead = |i: &ReworkItem| {
+        i.action == ReworkAction::CheckLength && i.subject == ReworkSubject::Device(common::id(SENSOR))
+    };
+    assert_eq!(items.iter().filter(|i| lead(i)).count(), 1, "{rows:?}");
+}
+
 /// The rows of a change of [`full`], as `work` gives them.
 fn rows(change: impl FnOnce(&mut Fx)) -> Vec<(ReworkAction, String)> {
     work_on(&full(), change).1
@@ -304,11 +398,17 @@ fn a_plug_that_goes_to_another_input_is_a_row() {
             Value::Null
         };
     };
-    let moved = rows(|fx| {
+    let (items, moved) = work_on(&full(), |fx| {
         target(fx, 0, false);
         target(fx, 2, true);
     });
     assert_eq!(moved.len(), 1, "{moved:?}");
+    // Its lead must reach the other input.
+    assert!(
+        matches!(items[0].reasons[..], [ReworkReason::LengthUnknown(_)]),
+        "{:?}",
+        items[0].reasons
+    );
     assert_eq!(moved[0].0, ReworkAction::MovePlug);
     assert!(
         moved[0].1.starts_with("plug ") && moved[0].1.contains(" → "),
@@ -388,20 +488,27 @@ fn a_wire_on_another_core_says_which() {
 #[test]
 fn a_sensor_that_goes_elsewhere_is_moved() {
     let other = rows(|fx| fx.record(SENSED)["to"] = json!(uid(CYLINDER_2)));
+    // Its plug stays in its input, so its lead must reach from there.
     assert_eq!(
         other,
-        [row(
-            ReworkAction::MoveDevice,
-            "on -201M1, retracted → on -201M2, retracted"
-        )]
+        [
+            row(
+                ReworkAction::MoveDevice,
+                "on -201M1, retracted → on -201M2, retracted"
+            ),
+            row(ReworkAction::CheckLength, "")
+        ]
     );
     let along = rows(|fx| fx.record(SENSED)["at"] = json!("extended"));
     assert_eq!(
         along,
-        [row(
-            ReworkAction::MoveDevice,
-            "on -201M1, retracted → on -201M1, extended"
-        )]
+        [
+            row(
+                ReworkAction::MoveDevice,
+                "on -201M1, retracted → on -201M1, extended"
+            ),
+            row(ReworkAction::CheckLength, "")
+        ]
     );
 }
 
