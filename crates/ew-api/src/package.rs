@@ -576,7 +576,7 @@ fn file_tag(q: &Q) -> String {
 
 impl Session {
     /// The project as its files name it, its revision with it: the drawings of two revisions never land on one name.
-    fn file_stem(&self, q: &Q) -> String {
+    pub(crate) fn file_stem(&self, q: &Q) -> String {
         let standing = self.revision_standing();
         drawing_and_revision(q, standing.as_ref().map(crate::RevisionStanding::label))
     }

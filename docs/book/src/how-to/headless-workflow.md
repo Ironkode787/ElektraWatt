@@ -255,7 +255,7 @@ After a release, `--since <revision>` names the release to compare with, and `--
 $ ew export labels fixtures/sample/sample.ew --dir out/labels
 ```
 
-It prints one line per file with the number of labels to print, its copies counted, such as `SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx`, and then
+It prints one line per file with the number of labels to print, its copies counted, such as `SAMPLE-E V1.0 Wire markers EW-GEN-MRK-1.xlsx`, and then
 the folder and the number of files. The files are in the project's label file form, Excel on the sample, with the
 columns Text 1, Text 2, Text 3, Copies and For; `--format csv` writes CSV files, and `--since <revision>` only the
 labels that changed since a release.

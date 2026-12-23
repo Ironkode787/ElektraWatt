@@ -31,10 +31,9 @@ none, an empty text for the marking's own. The wire list's marker columns print 
 **The wire annotation is not a marker.** A schematic page prints beside a wire its number, cross-section and colours
 where the project's annotation mode asks ([08](08-connections-terminals-cables.md) §4.5): it is drawing notation. A
 marker is the printed sleeve on the wire's end in the cabinet. With wire-number marking both carry the number, so a
-fitter can match them; with destination marking they differ. Two things had one name, "wire marker", in the window and
-in Dutch ("adermarkering"); the drawing's is called the **wire annotation** ("draadaanduiding"), its tool Annotation,
-its project setting Wire annotations, and "wire marker" means the sleeve only. The stored names (`wire_marker`,
-`marker_mode`, `show_marker`) stay.
+fitter can match them; with destination marking they differ. The drawing's notation is called the **wire annotation**
+("draadaanduiding" in Dutch), its tool Annotation, its project setting Wire annotations; "wire marker" ("draadmerker" in
+Dutch) means the sleeve only. The stored names (`wire_marker`, `marker_mode`, `show_marker`) stay.
 
 ### 5.2 The marker text and the rule that shortens it
 
@@ -104,9 +103,9 @@ row as it imports it, and the fitter sends it along with the cabinet.
 ### 5.4 Label files and the export profile
 
 **One file per label set and marker part**: Output ▸ Workshop ▸ Labels… writes, for each that has labels, one file into
-a folder the person chooses, named by the drawing's number, the set and the marker part's number (`SAMPLE-E Wire
-markers EW-GEN-MRK-1.xlsx`; a set without a marker part, `SAMPLE-E Cable markers.xlsx`), in the form of the label
-file's profile. Each file is written whole or not at all. The package holds the same files ([13](13-manufacturing-outputs.md) §8.2).
+a folder the person chooses, named by the drawing's number, its revision, the set and the marker part's number
+(`SAMPLE-E V1.0 Wire markers EW-GEN-MRK-1.xlsx`; a set without a marker part, `SAMPLE-E V1.0 Cable markers.xlsx`), in
+the form of the label file's profile. Each file is written whole or not at all. The package holds the same files ([13](13-manufacturing-outputs.md) §8.2).
 
 **The columns and the form are the label file's export profile**, `WorkshopSettings.label_profile`
 ([13-package](13-package.md) §7): each column of the `labels` list with the heading the file prints, Excel or CSV,
@@ -153,7 +152,7 @@ those of the terminals that go in with it are all new), and every marker or labe
 end, `ReworkItem::remarked`; a re-labelled device, terminal, strip or cable, a plate). An end only re-made or moved keeps
 its marker: the fitter takes it along. So does a device that moved with the label on it; where the shop sets a label
 beside each device too (§5.3), a device with a Move device row gets one label, for beside its new place. Each file of a change is named so,
-"SAMPLE-E Wire markers EW-GEN-MRK-1 changed since V1.0.xlsx", so that it is not taken for a file of every label. So that
+"SAMPLE-E V1.0 Wire markers EW-GEN-MRK-1 changed since V1.0.xlsx", so that it is not taken for a file of every label. So that
 a person reads which labels they are before he prints them, each file names its labels by the rows it holds
 (`LabelFile::named`, one line per label: what it is for and what it says, "102.10 at -X1021:3/a · -102S3:13", in
 every language): `ew export labels --since` and `--archive` print them under each file, and Labels… lists them for

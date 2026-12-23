@@ -128,7 +128,7 @@ fn the_rework_list_compares_with_a_project_archive() {
     assert!(
         labels
             .iter()
-            .all(|f| f.name.contains("before") && !f.name.contains("V1.0")),
+            .all(|f| f.name.contains("since before") && !f.name.contains("since V1.0")),
         "{:?}",
         labels.iter().map(|f| &f.name).collect::<Vec<_>>()
     );

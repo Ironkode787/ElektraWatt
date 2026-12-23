@@ -91,9 +91,9 @@ In the project's language, in a folder per kind; the sample's names (drawing num
 | Cut list (`cut_list`) | `Lists/SAMPLE-E V1.0 Cut list.xlsx` | rails, ducts, cables, wires and tubes to cut | the list's Excel export |
 | Consumables (`consumables`) | `Lists/SAMPLE-E V1.0 Consumables.xlsx` | wire, ferrules and markers to order | the list's Excel export |
 | Hole table (`hole_table`) | `Lists/SAMPLE-E V1.0 Hole table.xlsx` | every hole of every surface | the list's Excel export |
-| Label files (`labels`) | `Labels/SAMPLE-E Wire markers EW-GEN-MRK-1.xlsx`, … | every label, one file per label set and marker part, in the label file's profile | Labels… ([13](13-manufacturing-outputs.md) §5.4) |
+| Label files (`labels`) | `Labels/SAMPLE-E V1.0 Wire markers EW-GEN-MRK-1.xlsx`, … | every label, one file per label set and marker part, in the label file's profile | Labels… ([13](13-manufacturing-outputs.md) §5.4) |
 | Drawings for drilling (`drilling`) | `Drilling/+CAB Door template.pdf`, `Drilling/+CAB Door.dxf`, … | per surface with holes, its template to print at full size on A4 (the project stores no paper) and its DXF | Drilling… ([13-drilling](13-drilling.md) §9.1) |
-| Rework list (`rework`), only with a release behind the project | `Lists/SAMPLE-E Rework list since V1.0.xlsx`; `Labels/SAMPLE-E Wire markers EW-GEN-MRK-1 changed since V1.0.xlsx`, … | the work in the built cabinet since that release, in the order of work, with the columns of the rework list ([13](13-manufacturing-outputs.md) §3.5), and the label files of its change, beside the whole label files | the Rework list…'s Excel export; Labels for these changes… ([13-markers-labels](13-markers-labels.md)) |
+| Rework list (`rework`), only with a release behind the project | `Lists/SAMPLE-E Rework list since V1.0.xlsx`; `Labels/SAMPLE-E V1.0 Wire markers EW-GEN-MRK-1 changed since V1.0.xlsx`, … | the work in the built cabinet since that release, in the order of work, with the columns of the rework list ([13](13-manufacturing-outputs.md) §3.5), and the label files of its change, beside the whole label files | the Rework list…'s Excel export; Labels for these changes… ([13-markers-labels](13-markers-labels.md)) |
 | Manifest | `manifest.json` | §8.3 | — |
 
 - **The lists** are those whose kind is a workshop list: `ReportKindDef::workshop`, declared with the kind, which the

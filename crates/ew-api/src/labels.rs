@@ -58,7 +58,7 @@ impl LabelWhy {
 /// One label file, made and not yet written.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct LabelFile {
-    /// The file's name (`SAMPLE-E Wire markers EW-GEN-MRK-1.csv`).
+    /// The file's name, the revision with it (`SAMPLE-E V1.0 Wire markers EW-GEN-MRK-1.csv`).
     pub name: String,
     /// The label set.
     pub set: LabelSet,
@@ -366,7 +366,7 @@ impl Session {
         let profile = ew_derive::label_profile(&q);
         let csv = form.or_else(|| profile.file.clone()) == Some(FileForm::Csv);
         let lang = ew_derive::print_language(&q);
-        let drawing = drawing_stem(&q);
+        let drawing = self.file_stem(&q);
         // How many of each label the files hold; the label on a device that moved goes along with it.
         let copies = |l: &LabelRecord| match &items {
             None => Some(l.copies),
@@ -389,7 +389,7 @@ impl Session {
                 .marker_part
                 .and_then(|p| q.parts().get(p))
                 .map(|p| p.item.part_number.as_str().to_owned());
-            let stem: Vec<String> = std::iter::once(drawing.as_str())
+            let stem: Vec<String> = (drawing.split(' '))
                 .chain(set_words.split(' '))
                 .chain(number.as_deref())
                 .chain(since_words.iter().flat_map(|w| w.split(' ')))
