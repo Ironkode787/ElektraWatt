@@ -403,14 +403,9 @@ impl PlaceView {
             return;
         };
         // Over the sheet, not in it: a part opened at a field far down says there too why it cannot be changed.
-        if let (false, Lives::NotMine { starter, .. }) = (open.read_only, &open.lives) {
-            let line = if *starter {
-                key!("parts-lock-starter")
-            } else {
-                key!("parts-lock-library")
-            };
+        if let (false, Some(line)) = (open.read_only, lock_line(open)) {
             let own = strings::text(key!("parts-own-from"));
-            strip::strip_with(ui, strings::text(line), own, ("parts.own", json!({})), events);
+            strip::strip_with(ui, line, own, ("parts.own", json!({})), events);
             ui.add_space(t.space_3);
         }
         let key = (open.sheet.copy, open.opened, open.group);
@@ -907,9 +902,26 @@ fn group_body(ui: &mut Ui, open: &OpenSheet, group: Group, anew: bool, events: &
     }
 }
 
-/// A group's form as it can be used: greyed and closed to the pointer and the keys on a part that is not the person's.
-fn form<R>(ui: &mut Ui, editable: bool, body: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.add_enabled_ui(editable, body).inner
+/// Why the open part cannot be changed: a project open read-only, a starter part, a part of a library one cannot write;
+/// `None` for a part of the person's own.
+fn lock_line(open: &OpenSheet) -> Option<&'static str> {
+    let line = match &open.lives {
+        _ if open.read_only => key!("parts-lock-read-only"),
+        Lives::NotMine { starter: true, .. } => key!("parts-lock-starter"),
+        Lives::NotMine { .. } => key!("parts-lock-library"),
+        _ => return None,
+    };
+    Some(strings::text(line))
+}
+
+/// A group's form as it can be used: greyed and closed to the pointer and the keys, with why, on a part that is not the
+/// person's.
+fn form<R>(ui: &mut Ui, open: &OpenSheet, body: impl FnOnce(&mut Ui) -> R) -> R {
+    let greyed = ui.add_enabled_ui(open.editable(), body);
+    if let Some(why) = lock_line(open) {
+        greyed.response.disabled_tip(why);
+    }
+    greyed.inner
 }
 
 /// The fields of `group` of the open sheet: the identity's, the technical data, the pins, the cabinet's rows with the
@@ -932,14 +944,14 @@ fn group_fields(
         Group::Schematic if d.drawn_as_levels() => pins::levels_section(ui, d, editable, events),
         Group::Schematic if d.drawn_as_pieces() => pieces_section(ui, open, editable, events),
         Group::Schematic => {
-            form(ui, editable, |ui| pins_section(ui, d, events));
+            form(ui, open, |ui| pins_section(ui, d, events));
         }
         Group::Cabinet => save |= cabinet_rows(ui, open, editable, events),
         Group::Ports => {
-            form(ui, editable, |ui| bus_section(ui, d, anew, events));
+            form(ui, open, |ui| bus_section(ui, d, anew, events));
         }
         Group::Cable => {
-            save |= form(ui, editable, |ui| cable_section(ui, d, events));
+            save |= form(ui, open, |ui| cable_section(ui, d, events));
             // What the form does not ask for, as rows (whether its maker made its ends).
             let rows = (d.rows.iter())
                 .filter(|r| r.group == group && d.shows(r.path))
@@ -950,14 +962,14 @@ fn group_fields(
                 crate::parts_sheet::message_line(ui, Some(&says));
             }
             if let Some(plug) = open.bus_part.filter(|b| b.plug) {
-                form(ui, editable, |ui| plug_section(ui, d, plug, events));
+                form(ui, open, |ui| plug_section(ui, d, plug, events));
             }
         }
         Group::About => read_only_facts(ui, open),
         _ => {
             // The PLC's form, then what it does not ask for as rows (a station's I/O lengths, the outputs' ratings).
             if group == Group::Plc {
-                save |= form(ui, editable, |ui| plc_section(ui, d, events));
+                save |= form(ui, open, |ui| plc_section(ui, d, events));
             }
             // A cylinder's Mode of operation, while empty, shows greyed what its piece draws (doc 07 §5.14 rule 5).
             let acting = d.acting_drawn().map(|a| choice_words(ACTING, a));
