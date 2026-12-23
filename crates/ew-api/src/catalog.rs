@@ -315,6 +315,8 @@ pub struct LibraryImport {
     pub import: PartsImport,
     /// The write; `None` when the import held no part or manufacturer to write.
     pub write: Option<library::WriteReport>,
+    /// The parts that are drawn as other pieces than before, by number, each with what it was and is in words.
+    pub redrawn: Vec<(String, crate::Text)>,
 }
 
 /// Imports a parts table into the writable library `library` (`ew lib import parts`): the parts with
@@ -490,12 +492,18 @@ impl LibraryPart {
         let library = self.library;
         let now = held_parts(reg, library);
         let mut stale = Vec::new();
+        let mut redrawn = Vec::new();
         for doc in &mut import.parts {
             let LibDocument::Part(p) = doc else {
                 continue;
             };
             let item = p.item_id.as_uuid();
             let (then, held) = (self.held.get(&item), now.get(&item));
+            if let Some(h) = held
+                && let Some(line) = crate::part_pieces::redrawn(None, &h.item, &p.item)
+            {
+                redrawn.push((p.item.part_number.to_string(), line));
+            }
             let mark = |c: &LibCopy<Part>| (c.version.clone(), c.sha256);
             match held {
                 Some(h) if then.map(mark) != Some(mark(h)) => {
@@ -525,7 +533,11 @@ impl LibraryPart {
             .cloned()
             .collect();
         if docs.is_empty() {
-            return Ok(LibraryImport { import, write: None });
+            return Ok(LibraryImport {
+                import,
+                write: None,
+                redrawn,
+            });
         }
         if take_over {
             reg.take_over_stale(library).map_err(CatalogError::Library)?;
@@ -534,6 +546,7 @@ impl LibraryPart {
         Ok(LibraryImport {
             import,
             write: Some(write),
+            redrawn,
         })
     }
 }

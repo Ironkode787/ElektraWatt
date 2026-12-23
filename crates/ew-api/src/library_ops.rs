@@ -1587,8 +1587,16 @@ impl Session {
                 }
                 said.push(f.path.to_owned());
             }
+            // What it is drawn as, whole: a piece by its name and the symbol chosen for it.
+            if let (LibDocument::Part(o), LibDocument::Part(n)) = (held, lib) {
+                out.extend(crate::part_pieces::redrawn(Some(self), &o.item, &n.item));
+            }
+            said.extend(["fndef", "symbol"].map(|m| format!("function_template[].{m}")));
             // Each declared column of a list, row by row.
             for (list, member, f) in part_list_fields() {
+                if said.iter().any(|s| s == f.path) {
+                    continue;
+                }
                 let rows = |v: &serde_json::Value| at(v, list).and_then(serde_json::Value::as_array).cloned();
                 let (a, b) = (
                     rows(&before).unwrap_or_default(),

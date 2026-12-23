@@ -375,6 +375,10 @@ pub struct RowCounts {
     pub new: usize,
     /// Updated parts.
     pub updated: usize,
+    /// Parts the project holds with other content, which an import into a project leaves as they are; absent for an
+    /// import into a library, which updates them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<usize>,
     /// Unchanged parts.
     pub unchanged: usize,
     /// Duplicate rows.

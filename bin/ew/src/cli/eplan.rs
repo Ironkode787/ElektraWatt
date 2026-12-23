@@ -258,12 +258,15 @@ fn into_library(
     match eplan::import_into_library(&mut reg, id, input, fndefs, (a.as_of, a.bump, a.take_over), edz) {
         Ok(done) => {
             super::print_catalog_rows(&done.import.report, io);
+            for (number, change) in &done.redrawn {
+                outln!(io, "{number}: {}", change.english());
+            }
             let written = super::written_line(done.write.as_ref());
             outln!(
                 io,
                 "imported {} into {key}: {}; {written}",
                 input.name(),
-                super::counts_text(&done.import)
+                super::counts_text(&done.import, false)
             );
             if let Some(w) = done.write.as_ref().and_then(index_warning) {
                 errln!(io, "{w}");
@@ -354,6 +357,9 @@ fn update_session(
                 c.to,
                 fields.join(", ")
             );
+            for line in &c.summary {
+                outln!(io, "  {}", line.english());
+            }
         }
         if !plan.devices.is_empty() {
             outln!(io, "devices using the changed copies: {}", plan.devices.len());

@@ -1559,7 +1559,7 @@ fn lib_import_parts_and_import_parts_with_a_map() {
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
     assert!(
         stdout(&o).ends_with(
-            "imported supplier.csv: 2 new, 0 updated, 0 unchanged, 1 duplicate, 1 rejected; 2 created, 0 skipped; saved\n"
+            "imported supplier.csv: 2 new, 0 held, 0 unchanged, 1 duplicate, 1 rejected; 2 created, 0 skipped; saved\n"
         ),
         "{}",
         stdout(&o)
@@ -1568,7 +1568,16 @@ fn lib_import_parts_and_import_parts_with_a_map() {
     let o = into_project();
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
     assert!(
-        stdout(&o).contains(": 0 new, 0 updated, 2 unchanged, 1 duplicate, 1 rejected; 0 created, 0 skipped"),
+        stdout(&o).contains(": 0 new, 0 held, 2 unchanged, 1 duplicate, 1 rejected; 0 created, 0 skipped"),
+        "{}",
+        stdout(&o)
+    );
+    // A row that differs from the part the project holds changes nothing, and is counted as held, not as updated.
+    std::fs::write(&list, SUPPLIER_LIST).unwrap();
+    let o = into_project();
+    assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
+    assert!(
+        stdout(&o).contains(": 0 new, 1 held, 1 unchanged, 1 duplicate, 1 rejected; 0 created, 0 skipped"),
         "{}",
         stdout(&o)
     );

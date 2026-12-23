@@ -464,7 +464,7 @@ pub(super) fn run_lib(a: &LibCli, io: &mut Io<'_>) -> i32 {
                                 schema: results::LibImportPartsResult::SCHEMA.to_owned(),
                                 library: target.1.clone(),
                                 source: input.name().to_string(),
-                                rows: row_counts(&done.import),
+                                rows: row_counts(&done.import, false),
                                 report: report_rows(&done.import.report),
                                 written: done.write.as_ref().map(|w| results::LibWrite {
                                     added: w.added.len(),
@@ -486,7 +486,7 @@ pub(super) fn run_lib(a: &LibCli, io: &mut Io<'_>) -> i32 {
                         "imported {} into {}: {}; {written}",
                         input.name(),
                         target.1,
-                        counts_text(&done.import)
+                        counts_text(&done.import, false)
                     );
                     if let Some(w) = done.write.as_ref().and_then(index_warning) {
                         errln!(io, "{w}");

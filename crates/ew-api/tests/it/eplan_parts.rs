@@ -1069,13 +1069,15 @@ fn a_note_of_one_coil_or_one_model_says_it_in_the_singular() {
     assert!(said(&models(1), "nl-NL").starts_with("1 3D-modelbestand (.e3d) genegeerd"));
 }
 
-/// A maker's parts file of the made-up valve 1001, as EPLAN writes one: the maker by its short code, which stands
-/// before the number too, and the maker's name in a record of its own.
+/// A maker's parts file of the made-up cylinder 1001, as EPLAN writes one: the maker by its short code, which stands
+/// before the number too, the maker's name in a record of its own, and a double-acting cylinder with the ports 1 and 2.
 fn acme_file(descr: &str) -> ImportInput {
     let xml = format!(
         r#"<partsmanagement>
         <address P_PART_ADDRESS_SHORTNAME="ACM" P_PART_ADDRESS_LONGNAME="Acme Fluid"/>
-        <part P_ARTICLE_PARTNR="ACM.1001" P_ARTICLE_MANUFACTURER="ACM" P_ARTICLE_ORDERNR="1001" P_ARTICLE_DESCR1="{descr}"/>
+        <part P_ARTICLE_PARTNR="ACM.1001" P_ARTICLE_MANUFACTURER="ACM" P_ARTICLE_ORDERNR="1001" P_ARTICLE_DESCR1="{descr}">
+        <variant P_ARTICLE_VARIANT="1" P_ARTICLE_CONNECTIONDESIGNATION="G1/8&#10;G1/8">
+        <functiontemplate connectionDesignation="1&#10;2" functiondefinition="5500.2.1"/></variant></part>
         </partsmanagement>"#
     );
     ImportInput::new("acme.xml", xml.into_bytes()).unwrap()
@@ -1097,9 +1099,84 @@ fn acme_parts(reg: &Registry, lib: Uuid) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The one part of library `lib` with `number` in its number, as a new session reads it.
+fn part_like(tiers: &LibraryTiers, lib: Uuid, number: &str) -> ew_schema::Part {
+    let reg = Registry::open(tiers).unwrap();
+    let mut found: Vec<ew_schema::Part> = (reg.documents(lib, ew_schema::Kind::Part).into_iter())
+        .filter_map(|d| match d {
+            LibDocument::Part(p) if p.item.part_number.as_str().contains(number) => Some(p.item),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(found.len(), 1, "one part {number}");
+    found.remove(0)
+}
+
+/// What part `p` is drawn as, each piece's function with its pins.
+fn drawn(p: &ew_schema::Part) -> Vec<(String, Vec<String>)> {
+    let pin = |i: &u16| (p.cp_pattern.iter()).find(|c| c.idx == *i).unwrap();
+    (p.function_template.iter())
+        .map(|t| {
+            let key = t.fndef.extra.get("key").and_then(|k| k.as_str()).unwrap();
+            let pins = t.cps.iter().map(|i| pin(i).designation.to_string()).collect();
+            (key.to_owned(), pins)
+        })
+        .collect()
+}
+
+/// The names of the pins of part `p` and its ports with their threads.
+fn pins_and_ports(p: &ew_schema::Part) -> (Vec<String>, Vec<(String, String)>) {
+    let ports = p.sections.fluid.iter().flat_map(|f| f.ports.iter());
+    (
+        p.cp_pattern.iter().map(|c| c.designation.to_string()).collect(),
+        ports
+            .map(|p| {
+                let thread = p.thread.as_ref().map(ToString::to_string);
+                (p.designation.to_string(), thread.unwrap_or_default())
+            })
+            .collect(),
+    )
+}
+
+/// A part of maker `maker` and number `number` made in Parts, drawn as `pieces` with the pins their greyed cells
+/// name, into My parts.
+fn make_part(s: &mut Session, maker: &str, number: &str, pieces: &[&str]) {
+    let mut sheet = s.new_part_draft().unwrap();
+    for (f, v) in [("manufacturer", maker), ("part_number", number)] {
+        s.set_draft_field(&mut sheet, f, v).unwrap();
+    }
+    for (i, what) in pieces.iter().enumerate() {
+        while sheet.pieces.len() <= i {
+            sheet.add_piece();
+        }
+        s.set_draft_field(&mut sheet, &format!("pieces[{i}].what"), what)
+            .unwrap();
+        let pins: Vec<String> = (ew_api::part_pieces::piece_pins(what).into_iter())
+            .map(|s| s.standard)
+            .collect();
+        s.set_draft_field(&mut sheet, &format!("pieces[{i}].pins"), &pins.join(", "))
+            .unwrap();
+    }
+    s.new_part_in_my_parts(&sheet).unwrap();
+}
+
+/// A session over the libraries under `root`, on a new project.
+fn new_session(root: &Dir) -> Session {
+    Session::new_project(
+        ew_api::ProjectTemplate::Builtin,
+        ew_api::NewProjectKind::Schematic,
+        SessionOptions {
+            libraries: Some(common::tiers(&root.0)),
+            ..SessionOptions::default()
+        },
+    )
+    .unwrap()
+}
+
 /// One part of a maker is one part of My parts (doc 14 §5.3): imported twice, beside the twin a person made by hand
 /// under the maker's name, and beside the part an earlier build imported under the short code, whose maker and number
-/// it keeps; into a set of Parts as into a library.
+/// it keeps; into a set of Parts as into a library. What the person chose it to be stays (§5.2.1 rule 12): the
+/// cylinder that is cushioned with a magnetic piston, which the file cannot know, with its two ports.
 #[test]
 fn a_part_imported_again_or_made_by_hand_or_held_under_the_short_code_is_one_part() {
     let fndefs = eplan::fndef_map(None).unwrap();
@@ -1110,31 +1187,20 @@ fn a_part_imported_again_or_made_by_hand_or_held_under_the_short_code_is_one_par
         (Some(("ACM", "1001")), ("ACM", "1001")),
     ] {
         let root = Dir(ew_testdir::fresh_dir("eplan-one-part"));
-        let options = || SessionOptions {
-            libraries: Some(common::tiers(&root.0)),
-            ..SessionOptions::default()
-        };
-        let mut s = Session::new_project(
-            ew_api::ProjectTemplate::Builtin,
-            ew_api::NewProjectKind::Schematic,
-            options(),
-        )
-        .unwrap();
+        let mut s = new_session(&root);
         // Another maker's part, which makes My parts, and the part held before the import.
-        for (maker, number) in [("Other", "9")].into_iter().chain(made) {
-            let mut sheet = s.new_part_draft().unwrap();
-            for (f, v) in [("manufacturer", maker), ("part_number", number)] {
-                s.set_draft_field(&mut sheet, f, v).unwrap();
-            }
-            s.new_part_in_my_parts(&sheet).unwrap();
+        make_part(&mut s, "Other", "9", &[]);
+        if let Some((maker, number)) = made {
+            let cylinder = "ew.fn.cylinder-double-acting-cushioned-magnetic";
+            make_part(&mut s, maker, number, &[cylinder]);
         }
         let lib = eplan::find_user_parts_library(s.libraries()).unwrap();
-        for descr in ["Valve", "Valve, 5/2"] {
+        for descr in ["Cylinder", "Cylinder, 32 mm"] {
             let set = ew_api::parts_set::SetTarget::of(s.libraries());
             let set = set.read_eplan(&acme_file(descr), &fndefs).unwrap();
             assert_eq!(
                 set.counts().new,
-                usize::from(made.is_none() && descr == "Valve"),
+                usize::from(made.is_none() && descr == "Cylinder"),
                 "{made:?}"
             );
             let done = eplan::import_into_library(
@@ -1152,6 +1218,16 @@ fn a_part_imported_again_or_made_by_hand_or_held_under_the_short_code_is_one_par
                 [(is.0.to_owned(), is.1.to_owned())],
                 "{made:?} after {descr}"
             );
+            let part = part_like(&common::tiers(&root.0), lib, "1001");
+            let (piece, ports) = match made {
+                Some(_) => ("ew.fn.cylinder-double-acting-cushioned-magnetic", ["A", "B"]),
+                None => ("ew.fn.cylinder-double-acting", ["1", "2"]),
+            };
+            let ports = ports.map(str::to_owned);
+            assert_eq!(drawn(&part), [(piece.to_owned(), ports.to_vec())], "{made:?}");
+            let threads = ports.clone().map(|p| (p, "G1/8".to_owned())).to_vec();
+            assert_eq!(pins_and_ports(&part), (ports.to_vec(), threads), "{made:?}");
+            assert_eq!(part.description.as_neutral(), Some(descr), "the file's data");
         }
         let makers = s.libraries().documents(lib, ew_schema::Kind::Manufacturer);
         assert_eq!(makers.len(), 2, "no second maker of the part: {makers:?}");
@@ -1189,4 +1265,103 @@ fn the_update_of_a_project_finds_a_part_held_under_the_short_code() {
     assert!(update.unmatched.is_empty(), "{update:?}");
     assert_eq!(update.matched.len(), 1);
     assert!(update.plan.is_some(), "its description changes");
+}
+
+/// Doc 14 §5.2.1 rule 12: a valve whose coil a person made the internal one (its terminal drives it) keeps it over a
+/// file that draws a coil with pins; a black box gives way to the file's piece; and where the file's piece has other
+/// ports it comes in, named in what the import prints and in the update of a project's copy.
+#[test]
+fn an_import_keeps_a_chosen_piece_on_the_same_ports_and_names_one_it_replaces() {
+    let fndefs = eplan::fndef_map(None).unwrap();
+    let input = ImportInput::new(
+        "v.xml",
+        br#"<partsmanagement><part P_ARTICLE_PARTNR="V1" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_ORDERNR="77">
+            <functiontemplate connectionDesignation="A1&#10;A2" functiondefinition="200.1.0"/>
+            <functiontemplate connectionDesignation="1&#10;2&#10;3&#10;4&#10;5" functiondefinition="5100.7.3"/></part>
+            </partsmanagement>"#
+            .to_vec(),
+    )
+    .unwrap();
+    let own = |k: &str, pins: &[&str]| (k.to_owned(), pins.iter().map(|p| (*p).to_owned()).collect());
+    let ports = ["4", "2", "5", "1", "3"];
+    let valve: (String, Vec<String>) = own("ew.fn.valve-5-2-sol-spring", &ports);
+    let of_the_file = |p: &ew_schema::Part| {
+        let keys: Vec<String> = drawn(p).into_iter().map(|(k, _)| k).collect();
+        assert!(keys.contains(&valve.0) && keys.contains(&"ew.fn.valve-coil".to_owned()));
+        assert_eq!(keys.len(), 2, "{keys:?}");
+    };
+    for (made, stays) in [
+        (["ew.fn.valve-5-2-sol-spring", "ew.fn.valve-solenoid"].as_slice(), true),
+        (&["ew.fn.valve-3-2-sol-spring"], false),
+    ] {
+        let root = Dir(ew_testdir::fresh_dir("eplan-own-piece"));
+        let mut s = new_session(&root);
+        make_part(&mut s, "Acme", "V1", made);
+        let lib = eplan::find_user_parts_library(s.libraries()).unwrap();
+        let tiers = common::tiers(&root.0);
+        let before = part_like(&tiers, lib, "V1");
+        let write = (None, true, false);
+        let done =
+            eplan::import_into_library(s.libraries_mut(), lib, &input, &fndefs, write, false).unwrap();
+        let after = part_like(&tiers, lib, "V1");
+        assert_eq!(after.order_number.as_ref().map(ToString::to_string), Some("77".into()));
+        let said: Vec<String> = done.redrawn.iter().map(|(n, t)| format!("{n}: {}", t.english())).collect();
+        if stays {
+            assert_eq!(drawn(&after), drawn(&before));
+            assert_eq!(pins_and_ports(&after), pins_and_ports(&before), "no pin of the file's coil");
+            assert!(said.is_empty(), "{said:?}");
+        } else {
+            of_the_file(&after);
+            assert!(
+                matches!(said.as_slice(), [s] if s.starts_with("V1: What it is: 3/2") && s.contains("\u{2192} ") && s.contains("5/2") && s.contains("Coil")),
+                "{said:?}"
+            );
+        }
+    }
+    // The project's own copy, by the update: the same rule, and the plan's lines name what changes.
+    for (key, stays) in [
+        ("ew.fn.blackbox", false),
+        ("ew.fn.valve-3-2-sol-spring", false),
+        ("ew.fn.valve-5-2-lever", true),
+    ] {
+        let (project, records, mut lib) = common::sample_records();
+        let own = project.id.to_string();
+        let zero = format!("sha256:{}", "0".repeat(64));
+        let id = |item: Uuid| {
+            ew_ids::v5::lib_copy_id::<()>(own.parse().unwrap(), item)
+                .as_uuid()
+                .to_string()
+        };
+        let (maker, part) = (Uuid::from_u128(0xB1), Uuid::from_u128(0xB2));
+        lib.push(copy(json!({
+            "$k": "manufacturer", "id": id(maker), "library_id": own, "item_id": maker.to_string(),
+            "version": "1.0.0", "sha256": zero, "key": "Acme", "name": "Acme"
+        })));
+        let pins: &[&str] = if key.contains("3-2") { &ports[1..4] } else { &ports };
+        let starter = ew_schema::starter::LIBRARY;
+        let cps: Vec<_> = (pins.iter().enumerate())
+            .map(|(i, p)| json!({"idx": i, "designation": p}))
+            .collect();
+        lib.push(copy(json!({
+            "$k": "part", "id": id(part), "library_id": own, "item_id": part.to_string(),
+            "version": "1.0.0", "sha256": zero, "meta": {"key": "acme.v1"},
+            "manufacturer": {"library": own, "item": maker.to_string(), "version_req": "*"},
+            "part_number": "V1", "cp_pattern": cps,
+            "function_template": [{
+                "fndef": {"library": starter.to_string(), "item": ew_ids::v5::library_item_id(starter, key).to_string(),
+                    "version_req": "^1", "key": key},
+                "main": true, "cps": (0..pins.len()).collect::<Vec<_>>()
+            }]
+        })));
+        let s = common::session_of(project, records, lib);
+        let import = s.eplan_parts(&input, &fndefs, None).unwrap();
+        let update = s.update_parts_from_import(&import).unwrap();
+        let plan = update.plan.expect("its order number comes in");
+        let lines: Vec<String> = plan.copies[0].summary.iter().map(ew_api::Text::english).collect();
+        let piece = lines.iter().find(|l| l.starts_with("What it is: "));
+        assert_eq!(piece.is_none(), stays, "{key}: {lines:?}");
+        if key == "ew.fn.blackbox" {
+            assert!(piece.unwrap().starts_with("What it is: Black box \u{2192} "), "{lines:?}");
+        }
+    }
 }

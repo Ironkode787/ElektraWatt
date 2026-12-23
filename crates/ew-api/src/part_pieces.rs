@@ -250,6 +250,45 @@ fn kind_of((key, c): (&'static str, &'static ew_schema::LibCopy<ew_schema::FnDef
     Some(kind(words))
 }
 
+/// What changes in the pieces of a part that was `held` and becomes `new`, as one line ("What it is: … → …"); `None`
+/// where they are the same ([`drawn_as`]).
+pub(crate) fn redrawn(session: Option<&Session>, held: &Part, new: &Part) -> Option<Text> {
+    let drawn = |p: &Part| {
+        let template = serde_json::to_value(&p.function_template).ok();
+        drawn_as(session, template.as_ref()).unwrap_or_else(|| text!("library-diff-value-none"))
+    };
+    let (was, is) = (drawn(held), drawn(new));
+    let what = ew_derive::part_fields::field("function_template[].fndef")?.word;
+    (was != is).then(|| text!("library-diff-field", ew_derive::part_fields::word(what), was, is))
+}
+
+/// What a part with the template `template` (its JSON form) is drawn as, in words: each piece by what it is, a black box
+/// as one, a piece with a symbol of its own choice with that symbol's name; `None` where it is drawn as nothing. The one
+/// wording of a part's pieces where what changes in it is told; the pins are told apart from it.
+pub fn drawn_as(session: Option<&Session>, template: Option<&serde_json::Value>) -> Option<Text> {
+    let template: Vec<TemplateFn> = serde_json::from_value(template?.clone()).ok()?;
+    let words = |t: &TemplateFn| -> Text {
+        let key = crate::output::starter_fndef_key(t.fndef.item.as_uuid());
+        let what = match key {
+            Some(ew_schema::starter::FN_BLACKBOX) => text!("kind-words-black-box"),
+            _ => (symbol_kinds_ref().iter().find(|k| Some(k.key) == key))
+                .map_or_else(|| text!("library-diff-piece-other"), |k| k.words.clone()),
+        };
+        let Some(symbol) = &t.symbol else {
+            return what;
+        };
+        match session.and_then(|s| s.libraries().resolve(symbol).ok()) {
+            Some(ew_schema::LibDocument::Symbol(s)) => {
+                text!("library-diff-piece-symbol", what, symbol_words(&s.item.name))
+            }
+            _ => text!("library-diff-piece-own-symbol", what),
+        }
+    };
+    let pieces: Vec<ew_l10n::TextArg> = template.iter().map(|t| words(t).into()).collect();
+    let between = || Text::bare("; ");
+    (!pieces.is_empty()).then(|| Text::bare(ew_l10n::List::new(pieces, between(), between())))
+}
+
 /// A symbol by its name as Parts shows it ("Miniature circuit breaker, 1 pole"), in each of the window's languages as
 /// the name reads in it (its base language where the name has no string of the region's), else as it is written: the
 /// one form a person reads a symbol by, never its file's key.

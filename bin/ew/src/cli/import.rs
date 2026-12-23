@@ -225,21 +225,24 @@ pub(super) fn read_map_and_table(
     Ok((map, input))
 }
 
-/// The counts of a mapped parts import, as text.
-pub(super) fn counts_text(i: &ew_api::catalog::PartsImport) -> String {
+/// The counts of a mapped parts import, as text: into a library, or (`project`) into a project, which leaves a part it
+/// holds with other content as it is.
+pub(super) fn counts_text(i: &ew_api::catalog::PartsImport, project: bool) -> String {
     let c = i.counts();
+    let other = if project { "held" } else { "updated" };
     format!(
-        "{} new, {} updated, {} unchanged, {} duplicate, {} rejected",
+        "{} new, {} {other}, {} unchanged, {} duplicate, {} rejected",
         c.new, c.updated, c.unchanged, c.duplicate, c.rejected
     )
 }
 
-/// The row counts of a mapped parts import, as its JSON result names them.
-pub(super) fn row_counts(i: &ew_api::catalog::PartsImport) -> results::RowCounts {
+/// The row counts of a mapped parts import, as its JSON result names them ([`counts_text`]).
+pub(super) fn row_counts(i: &ew_api::catalog::PartsImport, project: bool) -> results::RowCounts {
     let c = i.counts();
     results::RowCounts {
         new: c.new,
-        updated: c.updated,
+        updated: if project { 0 } else { c.updated },
+        held: project.then_some(c.updated),
         unchanged: c.unchanged,
         duplicate: c.duplicate,
         rejected: c.rejected,
@@ -328,7 +331,7 @@ pub(super) fn run_import_parts_mapped(a: &ImportPartsArgs, map: &Path, dir: &Pat
                 source: input.name().to_string(),
                 created,
                 skipped,
-                rows: Some(row_counts(&import)),
+                rows: Some(row_counts(&import, true)),
                 report: report_rows(&import.report),
             })
         );
@@ -337,7 +340,7 @@ pub(super) fn run_import_parts_mapped(a: &ImportPartsArgs, map: &Path, dir: &Pat
             io,
             "imported {}: {}; {created} created, {skipped} skipped; saved",
             input.name(),
-            counts_text(&import)
+            counts_text(&import, true)
         );
     }
     session.close();

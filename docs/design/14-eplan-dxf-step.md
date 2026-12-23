@@ -150,9 +150,14 @@ is a second format, read as narrowly as the part file: a few attributes of one v
     fitting's thread and tube size stay empty, and the part's card asks for them.
 12. **Read again.** A part read again lays what its file knows over the part held, as before; of the pneumatic section
     a port's thread where the held port has none, a tube's colour where the held tube has none, a cylinder's sizes
-    where the held cylinder has none: what a person typed stays. The file's pieces take the place of the held ones,
-    as before, but a held piece on pins the file gives no piece stays, on those pins by their names: a sensor whose
-    electrical piece a person chose keeps it. A black box is the import's own fallback, never a person's choice to
+    where the held cylinder has none: what a person typed stays. **What a person chose the part to be is not undone:**
+    no file knows a cushion, a magnetic piston or a coil the valve terminal drives. The held pieces, each with its
+    symbol, stay where their ports are as many as those of the file's pieces, each the port of its name where both
+    name the same, else in order (A and B are the file's 1 and 2); the file's thread and facts come in on them, and no
+    pin or port the held pieces have not is added. A black box of the file takes no held piece's place either. Where
+    the ports do not pair, the file's pieces take the place of the held ones, and What changes, what `ew import edz`
+    prints and the update of a project's copy name both ("What it is: … → …"). A held piece on pins the file gives no
+    piece stays, on those pins by their names: a sensor whose electrical piece a person chose keeps it. A black box is the import's own fallback, never a person's choice to
     keep: a held black box whose pins the file's reading now gives another place (a piece, waiting wires, or no piece
     at all for a tube or a fitting) goes, with the pins the import alone made; what a person chose (another function
     on those pins, a clamp, a typed thread, a changed kind) stays. What a person typed on a pin (its clamp, its

@@ -1579,6 +1579,9 @@ library-diff-other = { $count ->
         [one] 1 other value changes too
        *[many] { $n } other values change too
     }
+library-diff-piece-other = a piece of another library
+library-diff-piece-symbol = { $p0 } with the symbol { $p1 }
+library-diff-piece-own-symbol = { $p0 } with a symbol of your choice
 library-diff-value-none = not given
 library-diff-value-yes = yes
 library-diff-value-no = no

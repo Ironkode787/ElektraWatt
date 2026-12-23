@@ -866,6 +866,29 @@ impl Session {
             .collect()
     }
 
+    /// What the part `new` of an EPLAN file is where My parts does not hold it and he can read it elsewhere (only in this
+    /// project, another library's) under one of the file's forms of its maker and number: the same, or not his to change,
+    /// as a table's row of such a part is (doc 07 §5.9), so that one part never becomes two. `norms` are the numbers
+    /// there are elsewhere.
+    fn elsewhere(
+        &self,
+        (new, maker, forms): (&Part, &str, &[(String, String)]),
+        norms: &std::collections::BTreeSet<String>,
+    ) -> Option<HostRow> {
+        let own = (maker.to_owned(), ew_interop_api::pn_norm(new.part_number.as_str()));
+        let (other, lives, _) = (forms.iter().chain([&own]))
+            .filter(|(_, norm)| norms.contains(norm))
+            .find_map(|(maker, norm)| self.part_by_maker_number(maker, norm))
+            .filter(|(_, lives, _)| *lives != crate::parts::Lives::Mine)?;
+        if crate::eplan::merged_part(&other.item, new) == other.item {
+            return Some(HostRow::Same(Box::new(other.item)));
+        }
+        Some(HostRow::Refused(SetRefusal::NotHis {
+            number: other.item.part_number.as_str().to_owned(),
+            lives,
+        }))
+    }
+
     /// The rows of `import`, the sheet's refusals (`refused`) given in order to the rows refused for them.
     fn set_of(
         &self,
@@ -900,14 +923,49 @@ impl Session {
                 _ => None,
             })
             .collect();
+        let maker_of = |p: &Part| {
+            makers
+                .get(&(p.manufacturer.library.as_uuid(), p.manufacturer.item.as_uuid()))
+                .cloned()
+                .unwrap_or_default()
+        };
+        // The numbers of the parts he can read, for the rows of an EPLAN file My parts does not hold.
+        let norms: std::collections::BTreeSet<String> = match source {
+            SetSource::Table { .. } => Default::default(),
+            SetSource::Eplan { .. } => (reg.libraries().into_iter())
+                .flat_map(|l| reg.documents(l.id, Kind::Part))
+                .filter_map(|d| match d {
+                    LibDocument::Part(p) => Some(p.item.part_number.to_string()),
+                    _ => None,
+                })
+                .chain((q.parts().iter()).map(|(_, c)| c.item.part_number.to_string()))
+                .map(|n| ew_interop_api::pn_norm(&n))
+                .collect(),
+        };
         let mut host = host.iter();
         let rows = import
             .rows
             .iter()
             .map(|r| {
                 let mut part = r.item.and_then(|i| parts.get(&i)).map(|p| (*p).clone());
+                let elsewhere = (part.as_ref())
+                    .filter(|_| r.status == RowStatus::New)
+                    .and_then(|p| {
+                        let forms = r.item.and_then(|i| import.forms.get(&i));
+                        self.elsewhere((p, &maker_of(p), forms.map_or(&[], Vec::as_slice)), &norms)
+                    });
                 let status = match &r.status {
-                    RowStatus::New => SetStatus::New,
+                    RowStatus::New => match elsewhere {
+                        None => SetStatus::New,
+                        Some(HostRow::Same(p)) => {
+                            part = Some(*p);
+                            SetStatus::Same
+                        }
+                        Some(HostRow::Refused(why)) => {
+                            part = None;
+                            SetStatus::Refused(why)
+                        }
+                    },
                     RowStatus::Updated { .. } => SetStatus::Changed,
                     RowStatus::Unchanged => SetStatus::Same,
                     RowStatus::Duplicate { of_line } => SetStatus::Repeats(*of_line),
@@ -946,13 +1004,7 @@ impl Session {
                     }
                     _ => Vec::new(),
                 };
-                let maker = part
-                    .as_ref()
-                    .and_then(|p| {
-                        makers.get(&(p.manufacturer.library.as_uuid(), p.manufacturer.item.as_uuid()))
-                    })
-                    .cloned()
-                    .unwrap_or_default();
+                let maker = part.as_ref().map(maker_of).unwrap_or_default();
                 SetRow {
                     line: r.line,
                     number: r.part_number.clone(),
@@ -1017,11 +1069,9 @@ impl Session {
         if !fresh.judged_as(set) {
             return Err(SetSaveError::Changed(Box::new(fresh)));
         }
-        let written: Vec<Uuid> = import
-            .rows
-            .iter()
-            .filter(|r| matches!(r.status, RowStatus::New | RowStatus::Updated { .. }))
-            .filter_map(|r| r.item)
+        let written: Vec<Uuid> = (import.rows.iter().zip(&fresh.rows))
+            .filter(|(_, r)| matches!(r.status, SetStatus::New | SetStatus::Changed))
+            .filter_map(|(r, _)| r.item)
             .collect();
         let parts: Vec<&LibDocument> = import
             .parts
@@ -1048,12 +1098,12 @@ impl Session {
             .chain(parts)
             .cloned()
             .collect();
-        let counts = import.counts();
+        let (new, changed, ..) = fresh.counts();
         if !docs.is_empty() {
             self.libraries_mut()
                 .write(lib, &docs)
                 .map_err(|e| SetSaveError::Catalog(CatalogError::Library(e)))?;
         }
-        Ok((counts.new, counts.updated))
+        Ok((new, changed))
     }
 }

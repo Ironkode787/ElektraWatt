@@ -267,3 +267,72 @@ fn the_list_for_a_sensor_s_wires_begins_with_what_fits_a_sensor() {
     assert!(at("ew.fn.contact-no") < at("ew.fn.coil"), "{keys:?}");
     s.shutdown();
 }
+
+/// A part is one part in Parts however it came (doc 07 §5.9): a file's part that only the project holds, there under the
+/// maker's short code as an earlier import made it, is no second one: its row says to keep it in My parts first, and
+/// kept there the file changes it. What changes names the piece that another takes the place of (doc 14 §5.2.1 rule
+/// 12); made-up part.
+#[test]
+fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece() {
+    use ew_viewmodel::ew_api::parts_set::SetStatus;
+    let tmp = Tmp::new("eplan-one-row");
+    let mut s = on_sample(&tmp);
+    crate::common::import_parts(&mut s, &tmp, "ACM.1001,ACM,ACM.1001,,,Valve,piece,,,,,,,,,,,\n");
+    let file = tmp.0.join("valve.xml");
+    let xml = r#"<partsmanagement>
+        <address P_PART_ADDRESS_SHORTNAME="ACM" P_PART_ADDRESS_LONGNAME="Acme Fluid"/>
+        <part P_ARTICLE_PARTNR="ACM.1001" P_ARTICLE_MANUFACTURER="ACM" P_ARTICLE_ORDERNR="1001">
+        <functiontemplate connectionDesignation="1&#10;2&#10;3&#10;4&#10;5" functiondefinition="5100.7.3"/></part>
+        </partsmanagement>"#;
+    std::fs::write(&file, xml).unwrap();
+    let read = |s: &mut ShellModel| {
+        done(s, "parts.import", json!({"path": file.to_string_lossy()}));
+        s.wait_jobs();
+        let set = s.import_set().and_then(|i| i.set.clone()).expect("the set");
+        assert_eq!(set.rows.len(), 1);
+        set.rows[0].clone()
+    };
+    let rows = |s: &mut ShellModel| {
+        done(s, "parts.find", json!({"text": "1001", "scope": "all"}));
+        s.wait_jobs();
+        s.parts_place().unwrap().found.clone()
+    };
+    let row = read(&mut s);
+    assert_eq!(
+        ew_viewmodel::shell::parts::row_reason(&row).as_deref(),
+        Some("only in this project: keep it in My parts first, then read the file again.")
+    );
+    let found = rows(&mut s);
+    assert_eq!(found.len(), 1, "one row: {found:#?}");
+    let part = found[0].param();
+    done(&mut s, "parts.open", json!({"part": part}));
+    done(&mut s, "parts.keep", json!({}));
+    // Kept, it is his, and what the file makes of it is said.
+    let row = read(&mut s);
+    assert_eq!(row.status, SetStatus::Changed);
+    let changes = ew_viewmodel::shell::parts::row_changes(&row);
+    let piece = (changes.iter()).find(|(what, _, _)| what == "What it is").expect("the piece");
+    assert_eq!(piece.1, "", "it had none");
+    assert!(piece.2.contains("5/2"), "{piece:?}");
+    done(&mut s, "parts.save", json!({}));
+    assert_eq!(rows(&mut s).len(), 1);
+    // Made by hand with another piece, of other ports: the file's comes in, named beside what it was.
+    std::fs::write(&file, xml.replace("1001", "1002")).unwrap();
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    let field = |s: &mut ShellModel, f: &str, v: &str| {
+        done(s, "parts.field", json!({"field": f, "value": v}));
+    };
+    field(&mut s, "manufacturer", "Acme Fluid");
+    field(&mut s, "part_number", "1002");
+    done(&mut s, "parts.row", json!({"table": "pieces"}));
+    field(&mut s, "pieces[0].what", "ew.fn.valve-3-2-sol-spring");
+    field(&mut s, "pieces[0].pins", "2, 1, 3");
+    done(&mut s, "parts.save", json!({}));
+    let row = read(&mut s);
+    let changes = ew_viewmodel::shell::parts::row_changes(&row);
+    let piece = (changes.iter()).find(|(what, _, _)| what == "What it is").expect("the piece");
+    assert!(piece.1.contains("3/2") && piece.2.contains("5/2"), "{piece:?}");
+    let sentence = ew_viewmodel::shell::parts::row_sentence(&row).expect("a sentence");
+    assert!(sentence.contains("What it is"), "{sentence}");
+    s.shutdown();
+}

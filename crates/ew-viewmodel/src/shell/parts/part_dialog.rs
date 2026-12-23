@@ -1678,8 +1678,8 @@ impl Area<State> {
 /// A part card's changed members in words, the one place that words a card's rows (never as JSON, never by an
 /// identifier): each declared field that changes by its word on the sheet with its values as the sheet shows them
 /// ("Mounts on: TS 35 × 7.5", a part by its number, [`declared_changes`]); the sections' interfaces and PLC fields as
-/// [`section_changes`] says them; the pins made again as their designations (their function template following
-/// them, unlisted); any other member by its label. `session` words a reference to a part by its number.
+/// [`section_changes`] says them; the pins made again as their designations; the pieces as what the part is drawn as
+/// ([`ew_api::part_pieces::drawn_as`]: pins alone that changed are the pins' row); any other member by its label. `session` words a reference to a part by its number.
 pub(super) fn card_fields(
     session: Option<&ew_api::Session>,
     fields: &[ew_api::FieldChange],
@@ -1693,7 +1693,6 @@ pub(super) fn card_fields(
     let pins = fields.iter().any(|f| f.member == "cp_pattern");
     fields
         .iter()
-        .filter(|f| !(pins && f.member == "function_template"))
         .flat_map(|f| {
             if f.member == "cp_pattern" {
                 return vec![(
@@ -1701,6 +1700,16 @@ pub(super) fn card_fields(
                     ew_api::Text::bare(designations(f.old.as_ref())),
                     ew_api::Text::bare(designations(f.new.as_ref())),
                 )];
+            }
+            if f.member == "function_template" {
+                let drawn = |v: &Option<Value>| {
+                    ew_api::part_pieces::drawn_as(session, v.as_ref())
+                        .unwrap_or_else(|| ew_api::Text::bare(String::new()))
+                };
+                let (old, new) = (drawn(&f.old), drawn(&f.new));
+                if pins || old != new {
+                    return vec![(member_text("function_template[].fndef"), old, new)];
+                }
             }
             let mut rows = declared_changes(session, &f.member, f.old.as_ref(), f.new.as_ref());
             if f.member == "sections" {

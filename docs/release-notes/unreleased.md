@@ -409,5 +409,8 @@ change here.
 - behaviour-change: The list for an imported sensor's electrical piece begins with the sensors that have its wires; it began with coils.
 - behaviour-change: A part from an EDZ or an EPLAN parts file has its maker's name and the bare order number ("Acme Fluid", "1001"); it had the maker's short code, before the number too ("ACM", "ACM.1001").
 - behaviour-change: A part imported again, made by hand before, or imported earlier under the short code is one part, in My parts, in a library and in the project's update; it became a second one.
+- behaviour-change: An EPLAN file read over a part you have keeps what you chose it to be (a cylinder's cushion and magnetic piston, a valve's internal coil) where its ports are the file's; another piece that takes its place is named under What changes, by `ew import edz` and in a project's update.
+- behaviour-change: A part of an EPLAN file that only the project or another library holds is no second part in My parts: its row says how to make it yours first, as a table's row does.
+- behaviour-change: `ew import parts --map` counts a part the project holds with other content as held (`held` in its JSON); it said updated and changed nothing.
 - behaviour-change: A field of Parts whose data sheets use another common word says it under the pointer ("On a data sheet also: Weight"), and a table's column with that word as its header goes to the field.
 - text-change: A tube's Smallest bend radius reads Minimum bend radius.

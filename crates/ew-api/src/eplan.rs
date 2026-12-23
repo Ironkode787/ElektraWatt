@@ -451,7 +451,8 @@ pub struct PartUpdates {
 /// them), the free properties, the size, the importer's own members and its provenance; of its pneumatic section (doc
 /// 14 §5.2.1 rule 12) a cylinder's piston and stroke, a port's thread and a tube's colour where the held part has none,
 /// so what a person typed stays. What the file does not carry (technical data, category, contacts, the other sections,
-/// the potential roles of unchanged pins) stays. A held black box is the import's own fallback, never kept over what
+/// the potential roles of unchanged pins) stays, and so do the held pieces whose ports are the file's
+/// ([`pieces_stay`]). A held black box is the import's own fallback, never kept over what
 /// the file's reading now gives its pins (a piece, waiting wires, no piece for a tube or a fitting); a pin a person typed
 /// clamp data on that goes is named in a note (rule 12, EW-IMP-211).
 fn merged(held: &Part, new: &Part) -> (Part, Vec<ReportEntry>) {
@@ -494,8 +495,105 @@ fn black_box(t: &ew_schema::TemplateFn) -> bool {
     crate::output::starter_fndef_key(t.fndef.item.as_uuid()) == Some(ew_schema::starter::FN_BLACKBOX)
 }
 
+/// The pins of `held` its pieces stay on when the file's part `new` is laid over it, each with the file's pin that is it
+/// (doc 14 §5.2.1 rule 12): what a person chose a part to be is not undone by a file, which cannot know it (a cushion, a
+/// magnetic piston, a coil the terminal drives). They stay where the ports they draw are as many as the file's pieces
+/// draw, each the port of its name where both name the same, else in order; and where the file has no piece but a
+/// black box. `None`: the file's pieces take their place.
+fn pieces_stay(held: &Part, new: &Part) -> Option<Vec<(String, String)>> {
+    let pieces = |p: &Part| crate::part_pieces::pieces_of(p);
+    let (ours, theirs) = (pieces(held), pieces(new));
+    if ours.is_empty() || new.function_template.is_empty() {
+        return None;
+    }
+    let ports = |rows: &[crate::part_pieces::PieceRow]| -> Vec<String> {
+        (rows.iter())
+            .flat_map(crate::part_pneumatic::fluid_ports)
+            .map(|(name, _)| name)
+            .collect()
+    };
+    let (h, n) = (ports(&ours), ports(&theirs));
+    if !theirs.is_empty() && (h.is_empty() || h.len() != n.len()) {
+        return None;
+    }
+    let mut pairs: Vec<(String, String)> = if n.iter().all(|p| h.contains(p)) {
+        n.iter().map(|p| (p.clone(), p.clone())).collect()
+    } else {
+        h.into_iter().zip(n).collect()
+    };
+    // The other pins are the file's of their name (a coil's).
+    for c in &held.cp_pattern {
+        let name = c.designation.as_str();
+        if !pairs.iter().any(|(h, n)| h == name || n == name) {
+            pairs.push((name.to_owned(), name.to_owned()));
+        }
+    }
+    Some(pairs)
+}
+
+/// The pins and the template of `held` with its own pieces staying on the pins `pairs` names ([`pieces_stay`]): the
+/// file's facts of each pin on it, and in the place of a held black box what the file gives its pins.
+fn with_own_pieces(held: &Part, new: &Part, pairs: &[(String, String)], out: &mut Part) {
+    let pins_of = |p: &Part, t: &ew_schema::TemplateFn| -> Vec<String> {
+        (t.cps.iter())
+            .filter_map(|i| p.cp_pattern.iter().find(|c| c.idx == *i))
+            .map(|c| c.designation.as_str().to_owned())
+            .collect()
+    };
+    // A black box the file still gives stays as it is; another goes, with the pins it alone took.
+    let still = |t: &ew_schema::TemplateFn| {
+        (new.function_template.iter()).any(|n| black_box(n) && pins_of(new, n) == pins_of(held, t))
+    };
+    let (kept, gone): (Vec<_>, Vec<_>) =
+        (held.function_template.iter().cloned()).partition(|t| !black_box(t) || still(t));
+    let taken: Vec<u16> = kept.iter().flat_map(|t| t.cps.clone()).collect();
+    let boxed: Vec<u16> = (gone.iter().flat_map(|t| t.cps.clone()))
+        .filter(|i| !taken.contains(i))
+        .collect();
+    let freed: Vec<String> = gone.iter().flat_map(|t| pins_of(held, t)).collect();
+    let mut template = kept;
+    let mut cps: Vec<ew_schema::CpData> = (held.cp_pattern.iter())
+        .filter(|c| !boxed.contains(&c.idx))
+        .cloned()
+        .collect();
+    for t in &new.function_template {
+        let names = pins_of(new, t);
+        if !names.iter().any(|n| freed.contains(n)) {
+            continue;
+        }
+        let mut on = Vec::new();
+        for c in t.cps.iter().filter_map(|i| new.cp_pattern.iter().find(|c| c.idx == *i)) {
+            let at = cps.iter().find(|h| h.designation == c.designation).map(|h| h.idx);
+            on.push(at.unwrap_or_else(|| {
+                let before = (held.cp_pattern.iter()).find(|h| h.designation == c.designation);
+                let mut pin = before.unwrap_or(c).clone();
+                pin.idx = (cps.iter().map(|h| h.idx).max()).map_or(0, |i| i.saturating_add(1));
+                let idx = pin.idx;
+                cps.push(pin);
+                idx
+            }));
+        }
+        template.push(ew_schema::TemplateFn {
+            cps: on,
+            main: false,
+            ..t.clone()
+        });
+    }
+    let mut pattern = ew_schema::KeyedList::new();
+    for mut c in cps {
+        let file = (pairs.iter().find(|(h, _)| *h == c.designation.as_str()))
+            .map_or(c.designation.as_str(), |(_, n)| n.as_str());
+        if let Some(n) = new.cp_pattern.iter().find(|n| n.designation.as_str() == file) {
+            c.extra.extend(n.extra.clone());
+        }
+        pattern.insert(c);
+    }
+    out.cp_pattern = pattern;
+    out.function_template = template;
+}
+
 /// [`merged`]'s part.
-fn merged_part(held: &Part, new: &Part) -> Part {
+pub(crate) fn merged_part(held: &Part, new: &Part) -> Part {
     let mut out = held.clone();
     if !new.description.is_empty() {
         out.description = new.description.clone();
@@ -509,7 +607,10 @@ fn merged_part(held: &Part, new: &Part) -> Part {
     if new.kind != PartKind::Device {
         out.kind = new.kind.clone();
     }
-    if !new.cp_pattern.is_empty() {
+    let own = pieces_stay(held, new);
+    if let Some(pairs) = &own {
+        with_own_pieces(held, new, pairs, &mut out);
+    } else if !new.cp_pattern.is_empty() {
         let mut cps = ew_schema::KeyedList::new();
         for cp in &new.cp_pattern {
             // What a person typed on a pin goes over to the file's pin of the same name, wherever it now stands.
@@ -529,7 +630,9 @@ fn merged_part(held: &Part, new: &Part) -> Part {
         out.cp_pattern = cps;
     }
     let fluid = new.sections.fluid.clone().unwrap_or_default();
-    if !new.function_template.is_empty() {
+    if own.is_some() {
+        // Its solenoids are its own coils': they stay with the pieces.
+    } else if !new.function_template.is_empty() {
         // A held piece on pins the file gives no piece stays, on those pins by their names (doc 14 §5.2.1 rule 12):
         // the electrical piece a person chose for an imported sensor's wires.
         let taken: Vec<u16> = new.function_template.iter().flat_map(|t| t.cps.clone()).collect();
@@ -586,13 +689,22 @@ fn merged_part(held: &Part, new: &Part) -> Part {
     }
     // A port's thread and a tube's colour where the held part has none: what a person typed stays (rule 12).
     for port in &fluid.ports {
+        let mut port = port.clone();
+        // On the port of the held piece the file's is.
+        if let Some(pairs) = &own {
+            let ours = pairs.iter().find(|(_, n)| *n == port.designation.as_str());
+            let Some(name) = ours.and_then(|(h, _)| h.parse().ok()) else {
+                continue;
+            };
+            port.designation = name;
+        }
         let ports = &mut out.sections.fluid.get_or_insert_with(Default::default).ports;
         match ports
             .iter_mut()
             .find(|p| p.designation == port.designation && p.position.is_none())
         {
-            Some(p) => p.thread = p.thread.take().or_else(|| port.thread.clone()),
-            None => ports.push(port.clone()),
+            Some(p) => p.thread = p.thread.take().or(port.thread),
+            None => ports.push(port),
         }
     }
     if let Some(colour) = fluid.tube.and_then(|t| t.colour) {
