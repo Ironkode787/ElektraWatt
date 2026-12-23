@@ -448,7 +448,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ))),
     )),
     keeps_banner(with_params(
-        "step?:int",
+        "step?:int, confirm?:bool",
         hidden(in_properties(act(
             "props.commit",
             Command,

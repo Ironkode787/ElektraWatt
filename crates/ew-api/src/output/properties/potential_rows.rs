@@ -82,6 +82,22 @@ pub(super) fn supply_link(q: &Q, p: PotentialId) -> super::RowLink {
     }
 }
 
+/// Whether the potential `p` is one pin of a device that no wire reaches. (A terminal has two sides, and an interruption
+/// point can take a supply mark: a supply can come in at both without a wire.)
+fn bare_pin(q: &Q, p: PotentialId) -> bool {
+    let part = ew_derive::potential_part(q, p);
+    let alone = match part.get(p) {
+        Some(p) => (p.cps.len() == 1 && p.junctions.is_empty()).then(|| p.cps[0]),
+        None => lone_point(q, id_of_potential(p)),
+    };
+    let Some(function) = alone.and_then(|cp| q.functions().get(cp.function)) else {
+        return false;
+    };
+    let terminal =
+        (function.device.and_then(|d| q.devices().get(d))).is_some_and(|d| d.aspects.terminal.is_some());
+    !terminal && !matches!(function.kind, ew_schema::FunctionKind::Ip(_))
+}
+
 /// What feeds a potential, in words, and the record that says it.
 fn fed_words(q: &Q, p: PotentialId) -> (crate::Text, Option<SourceLink>) {
     let link = |id: Uuid, row: &str| {
@@ -91,6 +107,8 @@ fn fed_words(q: &Q, p: PotentialId) -> (crate::Text, Option<SourceLink>) {
         })
     };
     match fed_from(q, p) {
+        // A pin without a wire has nothing a supply could reach it by.
+        None if bare_pin(q, p) => (text!("fed-from-no-wire"), None),
         None => (text!("fed-from-nothing"), None),
         Some(FedFrom::Marks(marks)) => {
             let mut origins: Vec<String> = marks

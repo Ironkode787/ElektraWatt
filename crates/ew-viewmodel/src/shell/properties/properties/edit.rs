@@ -12,7 +12,7 @@ use crate::properties::{GRID_ROW, STYLE_ROW};
 use crate::shell::navigation::{Focus, bump};
 use crate::shell::properties::State;
 use crate::shell::whole::{Area, run_handler};
-use crate::shell::{Outcome, failed, string_param};
+use crate::shell::{Outcome, failed, flag, string_param};
 use crate::strings;
 use ew_api::commands::SetProjectSettings;
 use ew_api::commands::{Command as _, DefineMedium, SetProfile};
@@ -213,6 +213,7 @@ impl Area<State> {
             row: key.to_owned(),
             initial: shown.then(|| buffer.clone()),
             buffer,
+            typed: false,
         });
         self.property_grid.error = None;
         self.property_grid.tag_proposal = None;
@@ -480,6 +481,7 @@ impl Area<State> {
         }
         if let Some(e) = &mut self.property_grid.edit {
             e.buffer.clone_from(&text);
+            e.typed = true;
         }
         self.property_grid.error = None;
         self.property_grid.tag_proposal = None;
@@ -509,7 +511,9 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// `props.commit {step?}` (Enter, Tab, focus loss): the buffer is parsed and committed. With `step` (Tab 1,
+    /// `props.commit {step?, confirm?}` (Enter, Tab, focus loss): the buffer is parsed and committed. A value on show
+    /// left as it was writes nothing; with `confirm` (Enter), or typed again, one that is only derived does
+    /// ([`super::commit::confirms_potential`]). With `step` (Tab 1,
     /// Shift+Tab −1) the editor then opens on the next (the previous) row typed in, so that a sheet's fields are
     /// filled one after the other (a text typed after Tab replaced the one before in the same field).
     pub(crate) fn act_props_commit(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -517,7 +521,11 @@ impl Area<State> {
             return Outcome::refused(key!("reason-not-editing"));
         };
         // The stored value's text committed unchanged: nothing to write (its display form need not parse back).
-        let out = if edit.initial.as_deref() == Some(edit.buffer.as_str()) {
+        let confirmed = (edit.typed || flag(p, "confirm"))
+            && self
+                .props_find(&edit.row)
+                .is_some_and(|(section, row)| super::commit::confirms_potential(&section, &row));
+        let out = if edit.initial.as_deref() == Some(edit.buffer.as_str()) && !confirmed {
             self.act_props_cancel()
         } else {
             self.commit_text(&edit.row, &edit.buffer, None)

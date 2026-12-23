@@ -90,6 +90,8 @@ pub struct EditBuffer {
     /// The text the editor opened with when it showed the stored value: committing it unchanged writes nothing (the
     /// display form of a value need not parse back, a part's `<part number> (<manufacturer>)`).
     pub initial: Option<String>,
+    /// Whether the person typed in it: the text of `initial` typed again confirms a value that is only derived.
+    pub typed: bool,
 }
 
 /// What the choices under a field are for.

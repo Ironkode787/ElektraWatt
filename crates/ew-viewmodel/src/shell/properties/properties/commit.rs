@@ -6,8 +6,8 @@
 use super::{GROUP_ROW, PRINTED_LABEL_ROW, TAG_ROW, form_choices, grid_choices, message_of, tag_edit_of};
 use crate::key;
 use crate::properties::{
-    Card, ChoiceKind, Choices, Decision, PendingEdit, Popup, PropRow, RowAction, RowMenuItem, RowValue,
-    SheetSection, is_derived, kind_plural, member_path, policy,
+    Card, ChoiceKind, Choices, Decision, PendingEdit, Popup, PropRow, Provenance, RowAction, RowMenuItem,
+    RowValue, SheetSection, is_derived, kind_plural, member_path, policy,
 };
 use crate::properties::{GRID_ROW, STYLE_ROW};
 use crate::shell::CardOrigin;
@@ -32,6 +32,16 @@ use ew_api::output::{InputError, ParsedInput};
 use ew_api::{AnyCommand, DynCommand, Exposure};
 use ew_dl::EntityRef;
 use serde_json::{Map, Value, json};
+
+/// Whether the value on show of `row`, typed or chosen again, is still a change: a potential's name, type or voltage
+/// that comes from elsewhere (a pin's role, the flow) counts as typed when a person confirms it (doc 08 §14.4 rule 3).
+/// Of the names on show only an interruption point's was given by a person; one the program made is not confirmed.
+pub(super) fn confirms_potential(section: &SheetSection, row: &PropRow) -> bool {
+    section.kind == "potential_def"
+        && !matches!(&row.value, RowValue::Absent)
+        && matches!(&row.provenance, Provenance::Derived { via }
+            if row.path != "name" || via.key() == "via-interruption-point")
+}
 
 impl Area<State> {
     /// Parses `text` for row `key` and commits it (a choice index picks an ambiguous reading).
@@ -413,8 +423,8 @@ impl Area<State> {
     }
 
     /// A layout row: one `Session::layout_edit` of the row's text, through the commit
-    /// path of every edit (one preview, the policy, the commit); the text on show again builds no command, and a text
-    /// that does not read stays under the row in words.
+    /// path of every edit (one preview, the policy, the commit); the text on show again builds no command unless it is a
+    /// potential's that nobody typed, and a text that does not read stays under the row in words.
     fn commit_layout_row(
         &mut self,
         section: &crate::properties::SheetSection,
@@ -435,7 +445,9 @@ impl Area<State> {
         // The shown text, or the row's value (a choice by ID), again builds no command.
         let same_value =
             matches!(&row.value, RowValue::One { json: Value::String(v), .. } if v == text.trim());
-        if shown.as_deref().map(str::trim) == Some(text.trim()) || same_value {
+        if (shown.as_deref().map(str::trim) == Some(text.trim()) || same_value)
+            && !confirms_potential(section, row)
+        {
             self.property_grid.edit = None;
             self.property_grid.choices = None;
             self.property_grid.error = None;
@@ -1238,7 +1250,10 @@ impl Area<State> {
                 // Enter in an empty choice editor whose list nothing is highlighted in: the list stays open and says
                 // so, where committing the empty field would close it and set nothing, silently.
                 None if self.nothing_chosen() => return Outcome::refused(key!("reason-nothing-chosen")),
-                None if self.property_grid.edit.is_some() => return self.act_props_commit(&Map::new()),
+                None if self.property_grid.edit.is_some() => {
+                    return self
+                        .act_props_commit(&Map::from_iter([("confirm".to_owned(), Value::Bool(true))]));
+                }
                 None => return failed(key!("error-missing-param"), &["index"]),
             },
         };

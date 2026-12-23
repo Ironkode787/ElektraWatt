@@ -92,7 +92,7 @@ closed_choices! {
     LINE_TAGS = &["none", "page_counter"];
     /// New medium…'s Kind: the disciplines a medium takes (`fluid.medium.edit`).
     MEDIUM_KINDS = &["pneumatic", "vacuum", "hydraulic"];
-    /// Supply's systems: what comes in from the mains.
+    /// What comes in here's systems.
     SUPPLY_SYSTEMS = &["supply_3p", "supply_3p_no_n", "supply_1p", "supply_dc", "supply_own"];
     /// New field of your own…'s One value for: the whole project or each page.
     FIELD_SCOPES = &["whole_project", "each_page"];

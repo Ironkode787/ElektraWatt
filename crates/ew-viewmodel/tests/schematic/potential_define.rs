@@ -623,6 +623,67 @@ fn a_row_of_potentials_shows_the_potential() {
     shell.shutdown();
 }
 
+/// A type on show that only the pin's role gives counts as typed when a person confirms it, with Enter, from the list or
+/// typed again: the potential is defined, and the voltage it refused is taken then (doc 08 §14.4 rule 3). A field that
+/// is only opened and left writes nothing.
+#[test]
+fn a_type_on_show_confirmed_defines_the_potential() {
+    let tmp = Tmp::new("potdef-confirm");
+    let mut shell = undefined(&tmp);
+    let n = potential_at(&mut shell, "101", "-101G1:N");
+    done(&mut shell, "navigator.show", json!({"kind": "potentials"}));
+    let key = node(&shell, &n).key;
+    done(&mut shell, "props.show", json!({"on": true}));
+    done(
+        &mut shell,
+        "navigator.select",
+        json!({"kind": "potentials", "keys": [key]}),
+    );
+    let ptype = "potential_def/ptype";
+    assert_eq!(shown(&shell, ptype), "N", "by the pin's role");
+    let steps = shell.recorded_commands().len();
+    let volts = json!({"row": "potential_def/voltage", "value": "0 V AC"});
+    failed(&mut shell, "props.set", volts.clone());
+    done(&mut shell, "props.cancel", json!({}));
+    for (row, params) in [
+        (ptype, json!({})),
+        ("potential_def/name", json!({"confirm": true})),
+    ] {
+        done(&mut shell, "props.edit", json!({ "row": row }));
+        done(&mut shell, "props.commit", params);
+        assert_eq!(
+            shell.recorded_commands().len(),
+            steps,
+            "{row}: only opened and left"
+        );
+    }
+    for how in ["enter", "typed", "list", "set"] {
+        done(&mut shell, "props.edit", json!({ "row": ptype }));
+        match how {
+            "enter" => done(&mut shell, "props.commit", json!({"confirm": true})),
+            "typed" => {
+                done(&mut shell, "props.input", json!({"text": "N"}));
+                done(&mut shell, "props.commit", json!({}));
+            }
+            "list" => {
+                let choices = shell.property_grid().choices().expect("the types");
+                let at = choices.items.iter().position(|(_, v)| *v == json!("n"));
+                done(&mut shell, "props.choose", json!({"index": at.expect("N")}));
+            }
+            _ => say(&mut shell, "ptype", "N"),
+        }
+        let last = shell.recorded_commands().last().unwrap();
+        assert_eq!(last.cmd, "potential.define", "{how}: {}", last.params);
+        assert_eq!(last.params["ptype"], "n", "{how}: {}", last.params);
+        if how != "set" {
+            done(&mut shell, "edit.undo", json!({}));
+        }
+    }
+    done(&mut shell, "props.set", volts);
+    assert_eq!(shown(&shell, "potential_def/voltage"), "0 V AC");
+    shell.shutdown();
+}
+
 /// A change of a potential that changes its wires' colour says so once, with the count (doc 08 §14.4 rule 9): the 0V of
 /// the sample's power supply is white at 24 V DC by the profile, and another colour at a voltage the profile has no row
 /// for; clearing that voltage gives the power supply's 24 V DC back, which says so too.

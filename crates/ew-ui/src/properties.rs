@@ -1831,6 +1831,8 @@ impl PropertiesPane {
                 let params = match self.tabbed.take() {
                     Some(false) => json!({"step": 1}),
                     Some(true) => json!({"step": -1}),
+                    // Enter says the value is meant, also one on show that nobody typed.
+                    None if enter => json!({"confirm": true}),
                     None => json!({}),
                 };
                 events.push(Event::left("props.commit", params));

@@ -215,3 +215,31 @@ fn the_reset_chip_is_reached_and_pressed_by_the_keyboard() {
         provenance(&h)
     );
 }
+
+/// Enter in the field of a potential's type that the flow gives confirms it, which defines the potential; the field
+/// left by Tab as it was defines nothing (doc 08 §14.4 rule 3).
+#[test]
+fn enter_confirms_a_potentials_derived_type_and_tab_does_not() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "101");
+    h.set_size(egui::Vec2::new(1920.0, 1080.0));
+    let ptype = "potential_def/ptype";
+    dispatch(&mut h, "potential.show", json!({"at": "-101F1:2"}));
+    settle(&mut h);
+    to_properties(&mut h);
+    let made = |h: &Harness<'_, App>| h.state().shell().recorded_commands().len();
+    let steps = made(&h);
+    for (key, defined) in [(Key::Tab, 0), (Key::Enter, 1)] {
+        dispatch(&mut h, "props.row", json!({ "to": ptype }));
+        settle(&mut h);
+        press(&mut h, Key::F2);
+        assert_eq!(focused(&h).0, egui::Role::TextInput, "F2 edits");
+        press(&mut h, key);
+        assert_eq!(made(&h), steps + defined, "{key:?}");
+        if key == Key::Tab {
+            press(&mut h, Key::Escape);
+        }
+    }
+    let last = h.state().shell().recorded_commands().last().expect("a step");
+    assert_eq!(last.cmd, "potential.define", "{}", last.params);
+}
