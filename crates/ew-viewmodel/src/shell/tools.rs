@@ -1078,10 +1078,12 @@ impl Whole {
     /// the pages it moved symbols from and to, as a toast of its own beneath the action's own toasts, whatever the action
     /// was (doc 06a §5.5 rule 9, §6.1 rule 7), with Undo of the step.
     pub(super) fn say_aside(&mut self) {
-        let aside = std::mem::take(&mut self.tools.commit_aside);
+        let mut aside = std::mem::take(&mut self.tools.commit_aside);
         if aside.is_empty() {
             return;
         }
+        // What asks for work leads.
+        aside.sort_by_key(|n| !ew_api::left_worse(n));
         let said: Vec<String> = (aside.iter())
             .map(|n| strings::sentence(&rejected_words(n)))
             .collect();

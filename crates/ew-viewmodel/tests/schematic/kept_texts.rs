@@ -300,7 +300,7 @@ fn a_plc_drawn_from_nothing_is_read_as_before() {
 }
 
 /// Doc 06a §6.1 rule 7: a card moved to a page that has no room for it. The preview names the faults the page gets, and
-/// after Apply the toast says the same line, in both languages.
+/// after Apply the toast leads with the same line, before the texts that stepped aside, in both languages.
 #[test]
 fn a_page_a_move_leaves_worse_is_said_in_the_preview_and_after_apply() {
     let tmp = Tmp::new("kept-texts-worse");
@@ -331,7 +331,7 @@ fn a_page_a_move_leaves_worse_is_said_in_the_preview_and_after_apply() {
             .map(|n| n.text.clone())
             .collect();
         assert!(
-            toasts.iter().any(|t| t.contains(&format!("{line}."))),
+            (toasts.iter()).any(|t| t.starts_with(&format!("{line}. ")) && t.contains("0V")),
             "{language}: {toasts:#?}"
         );
         done(&mut shell, "edit.undo", json!({}));
