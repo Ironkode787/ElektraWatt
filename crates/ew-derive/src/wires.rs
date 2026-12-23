@@ -586,7 +586,9 @@ impl Drawing<'_> {
 
     /// The junction hubs of the scope (arms: the sequence, then connections missing from it in ID order)
     /// and the star IP hubs. A star group of more than two members in scope whose source has no single
-    /// drawn connection is no hub (its wires end open) and is noted (EW-POT-011).
+    /// drawn connection is no hub (its wires end open) and is noted (EW-POT-011). One whose other members have no wire
+    /// drawn yet has nothing to branch to: it is no hub either, and its source's wire ends open there, as the wire to a
+    /// point continued on one page does.
     fn hub_specs(
         &mut self,
         q: &Q,
@@ -675,6 +677,9 @@ impl Drawing<'_> {
             let mut starts = vec![(scp.key(), *feed)];
             for m in &members[1..] {
                 starts.extend(self.drawn_at(m.key()).iter().map(|c| (m.key(), *c)));
+            }
+            if starts.len() == 1 {
+                continue;
             }
             let h = specs.len();
             for m in &members {

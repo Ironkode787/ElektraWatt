@@ -57,11 +57,13 @@ const STRIP: u128 = 0x5000;
 #[derive(Clone, Copy)]
 enum Ep {
     Cp(u128, u16),
+    J(u128),
 }
 
 impl Ep {
     fn json(self) -> Value {
         match self {
+            Ep::J(j) => json!({"junction": uid(j)}),
             Ep::Cp(f, i) => json!({"cp": [uid(f), i]}),
         }
     }
@@ -238,6 +240,60 @@ fn star_source_without_a_drawn_connection_is_no_hub_and_noted() {
     let found = notes_with(&q, "EW-POT-011");
     assert_eq!(found.len(), 1);
     assert_eq!(found[0], uid(0x1101));
+}
+
+/// A wire to a page link continued on two pages, with nothing wired on either yet, is a wire of the lists that ends open
+/// at the link, as it does continued on one page; so is each wire of a junction whose arm leads to such a link, and no
+/// feed is called ambiguous. Once a wire is drawn on one of the pages, the wire runs on to it.
+#[test]
+fn a_wire_to_a_link_with_nothing_wired_beyond_it_ends_open_there() {
+    let two_pages = |junction: bool, beyond: bool| {
+        let mut fx = base();
+        for (f, page) in [(0x1001, P1), (0x1002, P1), (0x1003, P2)] {
+            func(&mut fx, f, page);
+        }
+        ip(&mut fx, 0x1101, P1, "S", "source");
+        ip(&mut fx, 0x1102, P2, "S", "target");
+        ip(&mut fx, 0x1103, P2, "S", "target");
+        if junction {
+            fx.push(json!({
+                "$k": "junction", "id": uid(0x3001), "page": uid(P1), "at": [0, 0], "style": "dot",
+                "sequence": [uid(0x2003), uid(0x2001), uid(0x2002)],
+            }));
+            wire(&mut fx, 0x2001, P1, cp(0x1001), Ep::J(0x3001));
+            wire(&mut fx, 0x2002, P1, cp(0x1002), Ep::J(0x3001));
+            wire(&mut fx, 0x2003, P1, Ep::J(0x3001), cp(0x1101));
+        } else {
+            wire(&mut fx, 0x2003, P1, cp(0x1001), cp(0x1101));
+        }
+        if beyond {
+            wire(&mut fx, 0x2004, P2, cp(0x1102), cp(0x1003));
+        }
+        fx.build()
+    };
+    for (junction, beyond) in [(false, false), (true, false), (false, true), (true, true)] {
+        let m = two_pages(junction, beyond);
+        let q = Q::new(&m);
+        let part = q.get::<PotentialPartition>(());
+        let at = part
+            .potential_at(EndpointKey::Cp(id(0x1101), 0))
+            .expect("potential");
+        let wires = q.get::<PhysicalWiresOf>(at.id);
+        let through: Vec<_> = (wires.wires.iter())
+            .filter(|w| w.constituents.contains(&id(0x2003)))
+            .collect();
+        assert!(
+            !through.is_empty(),
+            "junction {junction}, beyond {beyond}: {wires:?}"
+        );
+        for w in &through {
+            let open = w.ends.iter().any(|e| e.kind == EndKind::Open);
+            assert_eq!(open, !beyond, "junction {junction}: {w:?}");
+        }
+        if !beyond {
+            assert!(notes_with(&q, "EW-POT-011").is_empty(), "junction {junction}");
+        }
+    }
 }
 
 #[test]

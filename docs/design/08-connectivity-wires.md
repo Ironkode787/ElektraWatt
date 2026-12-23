@@ -478,7 +478,8 @@ physical wires.
 
 ```text
 physical_wires_of(potential):                              // memo per potential (granularity rule, ARCH §6.3)
-  hubs  = junctions ∪ star IP groups with more than two members (feed arm = the star source's drawn connection)
+  hubs  = junctions ∪ star IP groups with more than two members (feed arm = the star source's drawn connection),
+          a wire drawn at one of the others at least; without one the source's wire ends open at the source
   transparent nodes = IP CPs with one drawn connection and one pair link (chain pairs are plain links)
   resolve(h, entering):                                   // §3.2
      cur = entering
