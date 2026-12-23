@@ -44,6 +44,7 @@
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anyhow::{Context, Result, bail};
 
@@ -303,8 +304,9 @@ fn touched_paths(root: &Path, base: Option<&str>) -> Result<Vec<String>> {
 }
 
 /// The step `briefs`: the programs built, the action list written, and every brief of `tools/blind/tasks/` checked
-/// and replayed on them; `false`, with what failed, on a build that fails, a list that is not written, or a brief that
-/// is not runnable or leaves a hard item unmet.
+/// and replayed on them, several at once, each in a folder of its own; `false`, with what failed, on a build that
+/// fails, a list that is not written, or a brief that is not runnable or leaves a hard item unmet. What is said of a
+/// brief is printed whole, in the briefs' order.
 fn briefs(root: &Path) -> Result<bool> {
     if !cargo(
         root,
@@ -328,8 +330,10 @@ fn briefs(root: &Path) -> Result<bool> {
     tasks.sort();
     let tmp = std::env::temp_dir().join(format!("ew-check-briefs-{}", std::process::id()));
     let mut ok = true;
-    for task in &tasks {
-        let (proven, text) = crate::blind::brief::verdict(root, task, &bin, &tmp)?;
+    for (task, verdict) in tasks.iter().zip(side_by_side(&tasks, |task| {
+        crate::blind::brief::verdict(root, task, &bin, &tmp)
+    })) {
+        let (proven, text) = verdict.with_context(|| format!("replaying the brief `{task}`"))?;
         if !proven {
             ok = false;
             eprintln!("briefs: `{task}` is not proven on this build:\n{text}");
@@ -339,6 +343,30 @@ fn briefs(root: &Path) -> Result<bool> {
     }
     let _ = std::fs::remove_dir_all(&tmp);
     Ok(ok)
+}
+
+/// What `work` makes of each of `items`, in their order, one for every two processors at once: a replay is a program
+/// without a window that computes on one thread and more in bursts.
+fn side_by_side<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let at_once = std::thread::available_parallelism().map_or(1, |n| n.get().div_ceil(2));
+    let next = AtomicUsize::new(0);
+    let worker = || {
+        let mut done = Vec::new();
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            let Some(item) = items.get(i) else { break done };
+            done.push((i, work(item)));
+        }
+    };
+    let mut done: Vec<(usize, R)> = std::thread::scope(|s| {
+        let workers: Vec<_> = (0..at_once.min(items.len())).map(|_| s.spawn(worker)).collect();
+        workers
+            .into_iter()
+            .flat_map(|w| w.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
+            .collect()
+    });
+    done.sort_by_key(|(i, _)| *i);
+    done.into_iter().map(|(_, r)| r).collect()
 }
 
 /// The lines `ew-check-passed` keeps: the latest checks, which are the trees a gate may meet again.
@@ -672,8 +700,21 @@ mod tests {
     use crate::repo::Scratch;
 
     use super::{
-        Passed, asks_for_briefs, covers, nextest_filter, parse, resolve_base, skipped_modules, touched_paths,
+        Passed, asks_for_briefs, covers, nextest_filter, parse, resolve_base, side_by_side, skipped_modules,
+        touched_paths,
     };
+
+    /// Each result stands at its item's place, whichever is done first: a brief's failure is said of that brief.
+    #[test]
+    fn what_is_worked_side_by_side_keeps_its_order() {
+        let items: Vec<u64> = (0..40).collect();
+        let doubled = side_by_side(&items, |n| {
+            std::thread::sleep(std::time::Duration::from_millis((40 - n) % 7));
+            n * 2
+        });
+        assert_eq!(doubled, items.iter().map(|n| n * 2).collect::<Vec<_>>());
+        assert!(side_by_side(&[] as &[u64], |n| *n).is_empty());
+    }
 
     /// A pass answers for a later check of the same tree that it covers: a check of packages that replayed the
     /// briefs for one that replays them or not, whatever base either named; one that did not replay them only for a
