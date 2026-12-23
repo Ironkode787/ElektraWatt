@@ -18,7 +18,7 @@ use super::creation::{MEDIUM_NEW, PAGE_GRID_FIT, PAGE_NEW, medium_preset};
 use super::{Dialog, Mode, Outcome, failed};
 use crate::key;
 use crate::shell::Frame;
-use crate::shell::supply_rows::{follow_cell, follow_field, is_supply_form};
+use crate::shell::supply_rows::{SupplyRows, follow_cell, follow_field, is_supply_form, voltage_untaken};
 use crate::shell::whole::Whole;
 use crate::shell::whole::run_handler;
 use crate::strings;
@@ -153,7 +153,11 @@ impl FormDialog {
                 .iter()
                 .find(|f| f.name == "kind")
                 .and_then(|f| strings::lookup(&format!("form-hint-feature-size-{}", f.value))),
-            // The supply form's Voltage says what it is of the system chosen; the own names how they are typed.
+            // The supply form's Voltage says when no conductor takes it, else what it is of the system chosen; the own
+            // names how they are typed.
+            (SUPPLY_PLACE | "ip.supply_in", "voltage") if voltage_untaken(self) => {
+                Some(strings::text(key!("supply-voltage-untaken")))
+            }
             (SUPPLY_PLACE | "ip.supply_in", "voltage") => {
                 let three =
                     (self.fields.iter()).any(|f| f.name == "system" && f.value.starts_with("supply_3p"));
@@ -459,6 +463,8 @@ pub struct FormTable {
     /// at 0, then one per column (Fluid settings…' locations); an empty list for a typed column, none at all for a
     /// table without lists.
     pub lists: Vec<Vec<(String, String)>>,
+    /// What the form What comes in here remembers of its rows; nothing in every other form.
+    pub supply: SupplyRows,
 }
 
 /// The type word of a [`FormTable`] column of ticks (Give location's devices): a cell is a tick box, [`TICKED`] when
@@ -651,9 +657,8 @@ impl Whole {
         let frame: &mut Frame = self;
         if let Some(Dialog::Form(form)) = &mut frame.dialog {
             let session = frame.project.as_ref().map(|p| &p.session);
-            let mut was = String::new();
             if let Some(f) = form.fields.iter_mut().find(|f| f.name == name) {
-                was = std::mem::replace(&mut f.value, value.to_owned());
+                value.clone_into(&mut f.value);
             }
             form.error = None;
             // Cable…'s cores follow its type; a cable part chosen is the type. So does the tick Pre-assembled of a new
@@ -697,7 +702,7 @@ impl Whole {
             }
             if is_supply_form(form) {
                 let project = session.and_then(ew_api::Session::project_supply);
-                follow_field(form, name, &was, project.as_ref());
+                follow_field(form, name, project.as_ref());
             }
             // Copy pages takes a folio offset or a folio to go after, never both: typing into one clears the other.
             if form.action == COPY_PAGES

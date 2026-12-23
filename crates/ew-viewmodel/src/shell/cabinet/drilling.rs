@@ -124,6 +124,7 @@ impl Area<State> {
                     columns: vec![(strings::text(key!("drilling-tick")).to_owned(), TICK.to_owned())],
                     rows,
                     lists: Vec::new(),
+                    supply: Default::default(),
                 }),
             }));
         }

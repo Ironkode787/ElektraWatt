@@ -16,8 +16,18 @@ use crate::tools::supply_place::SupplyTool;
 
 impl Area<State> {
     /// `supply.place {system?, names?, voltage?, conductors?, location?, device?}` (see the module documentation). In the
-    /// window without a field its form opens; otherwise the Supply tool floats the marks.
+    /// window without a field its form opens; otherwise the Supply tool floats the marks. With terminals or interruption
+    /// points selected it is Supply comes in here… on them (doc 08 §14.3 rule 5), unless one has no room for a mark.
     pub(crate) fn act_supply_place(&mut self, p: &Map<String, Value>) -> Outcome {
+        let open = matches!(&self.dialog, Some(Dialog::Form(f)) if f.action == SUPPLY_PLACE);
+        if !open && self.supply_ends().is_ok() {
+            return self.act_supply_in(p);
+        }
+        self.float_supply(p)
+    }
+
+    /// The form of the marks that float, then the marks on the pointer.
+    pub(super) fn float_supply(&mut self, p: &Map<String, Value>) -> Outcome {
         let form = match self.supply_form_given(SUPPLY_PLACE, &[], p) {
             Ok(Some(form)) => form,
             Ok(None) => return Outcome::Done,

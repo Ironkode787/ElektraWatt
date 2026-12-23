@@ -220,7 +220,7 @@ impl Area<State> {
         };
         let Some((page, terminals)) = self.project_session().and_then(|s| s.unfed_terminals(potential))
         else {
-            return run_handler!(self, "supply.place", &Map::new());
+            return self.float_supply(&Map::new());
         };
         let _ = run_handler!(self, "tool.select", &Map::new());
         let folio = (self.page_rows().iter())

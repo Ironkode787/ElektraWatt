@@ -640,6 +640,7 @@ impl Area<State> {
                         columns: vec![(strings::text(key!("form-cable-core")).to_owned(), String::new())],
                         rows,
                         lists: Vec::new(),
+                        supply: Default::default(),
                     }),
                 };
                 let row_wires: Vec<Uuid> = form.rows.iter().map(|r| r.0).collect();

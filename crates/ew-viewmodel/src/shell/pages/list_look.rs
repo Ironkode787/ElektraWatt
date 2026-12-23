@@ -369,6 +369,7 @@ impl Area<State> {
                     ],
                     rows,
                     lists: Vec::new(),
+                    supply: Default::default(),
                 }),
             }));
         }
@@ -545,6 +546,7 @@ impl Area<State> {
                     columns: headings.iter().map(|(_, h)| (h.clone(), String::new())).collect(),
                     rows,
                     lists: Vec::new(),
+                    supply: Default::default(),
                 }),
             }));
         }

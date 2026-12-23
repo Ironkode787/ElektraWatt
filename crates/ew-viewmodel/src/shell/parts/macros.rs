@@ -1187,6 +1187,7 @@ impl Area<State> {
                     columns,
                     rows,
                     lists: Vec::new(),
+                    supply: Default::default(),
                 }),
             };
             return self.open_dialog(Dialog::Form(form));

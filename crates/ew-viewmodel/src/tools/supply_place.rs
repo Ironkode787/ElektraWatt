@@ -11,7 +11,7 @@
 //!
 //! **At terminals** (doc 08 §14.3): pointing at a terminal's free side stands each mark at a terminal of its own, from
 //! that one on along its strip ([`marks_at_pins`]), as the form does on selected terminals; with fewer terminals than
-//! marks the group stays a column.
+//! marks those that have one are placed. Two marks never join one terminal: a column that would is refused.
 //!
 //! **A mark on a pin joins it**, as a point of the IP tool does: the pointer within the catch distance of a pin
 //! ([`super::snap::Snapper::snap_cp`]) puts the CP of the first mark that comes so near on it, the group on the grid
@@ -123,9 +123,9 @@ pub fn marks_at_pins(
     }
 }
 
-/// The free sides of `n` terminals of one strip from `from` on, in its row or its column (the sides that face the same
-/// way in line with it); `None` where `from` is no free side of a terminal or the strip has fewer.
-fn strip_run(tables: &PageTables, from: &TableCp, n: usize) -> Option<Vec<TableCp>> {
+/// The free sides of at most `n` terminals of one strip from `from` on, in its row or its column (the sides that face
+/// the same way in line with it); none where `from` is no free side of a terminal.
+fn strip_run(tables: &PageTables, from: &TableCp, n: usize) -> Vec<TableCp> {
     let strip = |c: &TableCp| c.label.split(':').next().map(str::to_owned);
     let along = |c: &TableCp| match from.dir {
         Some(Dir::Up | Dir::Down) => (c.at.0, c.at.1),
@@ -133,7 +133,7 @@ fn strip_run(tables: &PageTables, from: &TableCp, n: usize) -> Option<Vec<TableC
     };
     let free = |c: &TableCp| c.side.is_some() && c.dir.is_some() && !c.fluid && c.connections.is_empty();
     if !free(from) {
-        return None;
+        return Vec::new();
     }
     let mut run: Vec<TableCp> = tables
         .cps
@@ -144,7 +144,7 @@ fn strip_run(tables: &PageTables, from: &TableCp, n: usize) -> Option<Vec<TableC
         .collect();
     run.sort_by_key(|c| along(c).0);
     run.truncate(n);
-    (run.len() == n).then_some(run)
+    run
 }
 
 /// The Supply tool.
@@ -210,7 +210,8 @@ impl SupplyTool {
             .collect()
     }
 
-    /// Where the marks stand with the first at `first` (page nm), as the ghost shows them and the click places them.
+    /// Where the marks stand with the first at `first` (page nm), as the ghost shows them and the click places them: one
+    /// per name, or at terminals as many as have one.
     pub fn marks(&self, first: (i64, i64), cx: &ToolCx<'_>) -> Vec<MarkPlace> {
         if let Some(Ok(places)) = self.at_terminals(cx) {
             return places;
@@ -229,7 +230,8 @@ impl SupplyTool {
 
     /// The marks at the terminals pointed at; `None` where none is.
     fn at_terminals(&self, cx: &ToolCx<'_>) -> Option<Result<Vec<MarkPlace>, String>> {
-        (!self.pins.is_empty()).then(|| marks_at_pins(&self.pins, &self.names, &self.shape, cx.page))
+        (!self.pins.is_empty())
+            .then(|| marks_at_pins(&self.pins, &self.names[..self.pins.len()], &self.shape, cx.page))
     }
 
     /// The CP of a mark at `pos` (page nm), where a pin there stands.
@@ -280,6 +282,22 @@ impl SupplyTool {
                 DropOn::Free | DropOn::Pin(_) => None,
             }
         });
+        // Two marks at the two sides of one terminal would join their conductors.
+        let refused = refused.or_else(|| {
+            let joins = self.joins(&positions, &cx.page.tables);
+            let at: Vec<(&String, TableCp)> = (self.names.iter().zip(joins))
+                .filter_map(|(name, pin)| Some((name, pin.filter(|p| p.side.is_some())?)))
+                .collect();
+            let (a, b) = at.iter().enumerate().find_map(|(i, a)| {
+                let b = at[i + 1..].iter().find(|b| b.1.function == a.1.function)?;
+                Some((a, b))
+            })?;
+            let terminal = a.1.label.split('/').next().unwrap_or_default();
+            Some(crate::strings::format(
+                key!("notice-supply-one-terminal"),
+                &[a.0, b.0, &crate::describe::terminal_in_sentence(terminal)],
+            ))
+        });
         // The marks stand inside the page's drawing area, as everything placed by one click.
         let text = match refused {
             Some(text) => text,
@@ -309,9 +327,7 @@ impl SupplyTool {
             .filter(|_| !alt)
             .map(|p| super::ip::pin_point(tables, p))
             .and_then(|p| tables.cps.iter().find(|c| c.at == p && c.side.is_some()));
-        self.pins = side
-            .and_then(|c| strip_run(tables, c, self.names.len()))
-            .unwrap_or_default();
+        self.pins = side.map_or_else(Vec::new, |c| strip_run(tables, c, self.names.len()));
         if !self.pins.is_empty() {
             return ToolOutput::Transient(self.overlay(cx));
         }

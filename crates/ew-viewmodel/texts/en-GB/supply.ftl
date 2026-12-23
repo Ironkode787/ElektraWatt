@@ -16,15 +16,21 @@ supply-names-hint = Separate the names with commas: L1, N, PE.
 supply-no-names = Type the names first, separated by commas: L1, N, PE.
 supply-voltage-phases = Between the phases, such as 400 V AC.
 supply-voltage-hint = Such as 230 V AC or 24 V DC.
+supply-voltage-untaken = No conductor below takes this voltage. Type it in the conductor's own row.
 supply-conductors = Conductors
 supply-column-at = Stands at
 supply-column-name = Name
 supply-column-conductor = Conductor
 supply-column-voltage = Voltage
+supply-not-placed = not placed
 supply-foot-floating = Place puts the marks on the pointer: click where they come in. Esc there comes back to this form.
 supply-foot-at = Place puts a mark at each terminal, with its potential, in one step to undo.
 supply-foot-change = Apply changes the marks that stand here and their potentials, in one step to undo.
-supply-unnamed = Give the conductor at { $p0 } a name, such as L1 or 24V
+supply-unnamed = Give the conductor at { $p0 } a name, such as L1 or 24V.
+toast-supply-left = { $p0 ->
+    [one] { $p1 } is not placed: there is no free terminal for it
+   *[other] { $p1 } are not placed: there is no free terminal for them
+    }.
 supply-row-refused = { $p0 }: { $p1 }
 supply-notice = No supply reaches { $p0 } yet: its wires take default sizes.
 supply-notice-more = { $p0 ->

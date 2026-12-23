@@ -859,6 +859,7 @@ impl Area<State> {
                 std::iter::once(same).chain(places).collect(),
                 Vec::new(),
             ],
+            supply: Default::default(),
         };
         let mut dialog = FLUID_SETTINGS.dialog(&prefill);
         dialog.ok_key = key!("dialog-apply");

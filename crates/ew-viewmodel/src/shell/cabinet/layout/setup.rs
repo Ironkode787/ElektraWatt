@@ -1056,6 +1056,7 @@ impl Area<State> {
                                 })
                                 .collect(),
                             lists: Vec::new(),
+                            supply: Default::default(),
                         }),
                     };
                     self.open_dialog(crate::shell::Dialog::Form(form))
@@ -1289,6 +1290,7 @@ impl Area<State> {
                             })
                             .collect(),
                         lists: Vec::new(),
+                        supply: Default::default(),
                     }),
                 };
                 return self.open_dialog(crate::shell::Dialog::Form(form));

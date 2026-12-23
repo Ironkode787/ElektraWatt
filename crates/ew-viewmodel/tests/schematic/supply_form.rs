@@ -7,7 +7,7 @@
 
 use crate::common;
 
-use common::{Tmp, at, canvas, cursor, done, form, grid_point, refused, select_ids, tables};
+use common::{Tmp, at, canvas, cursor, done, form, grid_point, refused, select_ids, tables, toast};
 use ew_api::output::{TableConnection, TableRep};
 use ew_viewmodel::properties::{Provenance, RowValue, find_row};
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
@@ -353,6 +353,7 @@ fn the_marks_float_and_escape_returns_to_the_form() {
     let tmp = Tmp::new("supply-float");
     let mut s = project(&tmp);
     strip(&mut s, &["L", "N", "PE"], (20, 20), (4, 0), 0);
+    select_ids(&mut s, &[]);
     done(&mut s, "supply.place", json!({}));
     s.set_form_field("system", "supply_1p");
     s.set_form_field("location", "MCC4");
@@ -446,6 +447,16 @@ fn the_notice_stands_until_a_supply_reaches_the_breaker() {
     assert_eq!(at, ["L1", "L2", "L3"], "the strip's phases with it");
     assert_eq!(s.submit_form(), Outcome::Done);
     assert_eq!(s.supply_notice(), None, "fed");
+    // Its output has no wire yet, so no supply is missing there.
+    done(&mut s, "potential.show", json!({"at": "-101F1:2"}));
+    let sheet = s.property_grid().sheet().expect("the potential");
+    let (_, fed) = find_row(sheet, "potential_def/derived.fed_from").expect("Fed from");
+    assert!(
+        matches!(&fed.value, RowValue::One { text, .. } if text == "nothing yet: no wire reaches this pin"),
+        "{:?}",
+        fed.value
+    );
+    assert!(fed.link.is_none(), "{:?}", fed.link);
     done(&mut s, "edit.undo", json!({}));
     assert!(s.supply_notice().is_some());
     done(&mut s, "supply.hide_notice", json!({}));
@@ -519,5 +530,222 @@ fn a_colour_and_a_size_set_by_hand_stay_when_the_supply_becomes_known() {
         "{before:?} became {now:?}"
     );
     assert_eq!([wire_row(&mut s, c, COLOUR), wire_row(&mut s, c, SIZE)], set);
+    s.shutdown();
+}
+
+fn field(s: &ShellModel, name: &str) -> String {
+    let form = form(s);
+    let f = form.fields.iter().find(|f| f.name == name).expect("the field");
+    f.value.clone()
+}
+
+/// The form's Voltage reaches its rows also after it was emptied, and by every letter; a row a person set keeps what he
+/// set, N and PE stay without one, and a voltage that no row takes is said.
+#[test]
+fn the_voltage_reaches_its_rows_through_an_empty_field() {
+    let tmp = Tmp::new("supply-voltage");
+    let mut s = project(&tmp);
+    done(&mut s, "supply.place", json!({}));
+    let volts = |s: &ShellModel| -> Vec<String> { rows(s).into_iter().map(|r| r[2].clone()).collect() };
+    s.set_form_table_cell(2, Some(1), "110 V AC");
+    let mut typed = "400 V AC".to_owned();
+    while typed.pop().is_some() {
+        s.set_form_field("voltage", &typed);
+    }
+    for c in "230 V AC".chars() {
+        typed.push(c);
+        s.set_form_field("voltage", &typed);
+    }
+    assert_eq!(volts(&s), ["230 V AC", "230 V AC", "110 V AC", "", ""]);
+    let untaken = "No conductor below takes this voltage. Type it in the conductor's own row.";
+    assert_ne!(form(&s).note("voltage"), Some(untaken));
+    // A phase the person emptied stays empty.
+    s.set_form_table_cell(1, Some(1), "");
+    s.set_form_field("voltage", "");
+    s.set_form_field("voltage", "24 V DC");
+    assert_eq!(
+        volts(&s),
+        ["", "", "110 V AC", "", ""],
+        "no phase has a direct voltage"
+    );
+    assert_eq!(form(&s).note("voltage"), Some(untaken));
+    s.set_form_field("voltage", "400 V AC");
+    assert_eq!(volts(&s), ["400 V AC", "", "110 V AC", "", ""]);
+    s.shutdown();
+}
+
+/// On marks that stand the form's Voltage is what they hold, and another one typed there reaches them.
+#[test]
+fn the_voltage_starts_from_what_the_marks_hold() {
+    let tmp = Tmp::new("supply-voltage-held");
+    let mut s = project(&tmp);
+    strip(&mut s, &FIVE, (20, 20), (4, 0), 0);
+    let all = terminals(&s);
+    select(&mut s, &all);
+    done(&mut s, "ip.supply_in", json!({"voltage": "230 V AC"}));
+    assert_eq!(potentials(&tmp, &mut s)[0], own(&[("L1", "l1", "230")])[0]);
+    done(&mut s, "ip.supply_in", json!({}));
+    assert_eq!(field(&s, "voltage"), "230 V AC");
+    s.set_form_field("voltage", "110 V AC");
+    assert_eq!(s.submit_form(), Outcome::Done);
+    let volts: Vec<String> = potentials(&tmp, &mut s).into_iter().map(|p| p.2).collect();
+    assert_eq!(volts, ["110", "110", "110", "", ""]);
+    done(&mut s, "edit.undo", json!({}));
+    assert!(toast(&s).starts_with("Undone: Change supply"), "{}", toast(&s));
+    s.shutdown();
+}
+
+/// The supply comes in on the field side of a strip nothing is wired to yet: its terminals turn to the marks' wires, as
+/// they do to a wire drawn by hand, in the same step.
+#[test]
+fn a_new_strip_turns_its_field_side_to_the_supply() {
+    let tmp = Tmp::new("supply-turn");
+    let mut s = project(&tmp);
+    strip(&mut s, &FIVE, (20, 20), (4, 0), 0);
+    let all = terminals(&s);
+    let before = tables(&s);
+    let turned_wrong = |s: &mut ShellModel| {
+        let session = saved(&tmp, s);
+        let report = session.check(session.online_scheme(), ew_api::checks::CheckMode::Online);
+        (report.findings.iter())
+            .filter(|f| f.rule == "EW-TERM-007")
+            .count()
+    };
+    select(&mut s, &all);
+    done(&mut s, "ip.supply_in", json!({"system": "supply_3p"}));
+    assert_eq!(turned_wrong(&mut s), 0);
+    let t = tables(&s);
+    let clamps: std::collections::BTreeSet<_> = (t.cps.iter())
+        .filter(|c| c.side.is_some() && !c.connections.is_empty())
+        .map(|c| c.side)
+        .collect();
+    assert_eq!(clamps.len(), 1, "every mark at the same side: {clamps:?}");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(*tables(&s), *before, "in the same step");
+    assert!(toast(&s).starts_with("Undone: Place supply"), "{}", toast(&s));
+    // The marks that float do the same.
+    done(&mut s, "tool.select", json!({}));
+    select_ids(&mut s, &[]);
+    done(&mut s, "supply.place", json!({"system": "supply_3p"}));
+    let first = free_side(&s, ":L1");
+    done(&mut s, "canvas.press", at(first, json!({})));
+    assert_eq!(marks(&s).len(), 5);
+    assert_eq!(turned_wrong(&mut s), 0);
+    s.shutdown();
+}
+
+/// The upper side of the terminal whose label holds `label`, on the sheet.
+fn free_side(s: &ShellModel, label: &str) -> (i64, i64) {
+    let t = tables(s);
+    let side = (t.cps.iter())
+        .filter(|c| c.label.contains(label) && c.side.is_some())
+        .min_by_key(|c| c.at.1)
+        .expect("the terminal");
+    s.canvas().unwrap().page().snapper.page_to_sheet(side.at)
+}
+
+/// Five conductors on a strip of three: three marks, each at a terminal of its own, and the two without one are named;
+/// the form says it before. A column whose marks would stand at both sides of one terminal is refused.
+#[test]
+fn two_marks_never_join_one_terminal() {
+    let tmp = Tmp::new("supply-few");
+    let mut s = project(&tmp);
+    strip(&mut s, &["1", "2", "3"], (20, 20), (4, 0), 0);
+    let all = terminals(&s);
+    let joined = |s: &ShellModel| -> Vec<Vec<String>> {
+        let t = tables(s);
+        let ends = |r: &TableRep| -> Vec<_> {
+            let cps = t.cps.iter().filter(|c| c.rep == r.id);
+            cps.flat_map(|c| c.connections.clone()).collect()
+        };
+        let made = marks(s);
+        (terminals(s).iter())
+            .map(|r| {
+                let mut at: Vec<String> = (made.iter())
+                    .filter(|(m, _)| ends(m).iter().any(|w| ends(r).contains(w)))
+                    .map(|(m, _)| name(m))
+                    .collect();
+                at.sort();
+                at
+            })
+            .collect()
+    };
+    let three = [["L1"], ["L2"], ["L3"]];
+    let left = "N and PE are not placed: there is no free terminal for them.";
+    select_ids(&mut s, &[]);
+    done(&mut s, "supply.place", json!({"system": "supply_3p"}));
+    let first = free_side(&s, ":1");
+    done(&mut s, "canvas.pointer", at(first, json!({})));
+    done(&mut s, "canvas.press", at(first, json!({})));
+    let mut at_each = joined(&s);
+    at_each.sort();
+    assert_eq!(at_each, three);
+    assert!(marks(&s).len() == 3 && toast(&s).contains(left), "{}", toast(&s));
+    // Again at the wired side: the first mark on it would leave the second the other side of that terminal.
+    done(&mut s, "supply.place", json!({"system": "supply_3p"}));
+    let rev = s.revision();
+    let wired = free_side(&s, ":1");
+    let _ = s.dispatch("canvas.press", &at(wired, json!({})));
+    assert!(toast(&s).contains("would both stand at"), "{}", toast(&s));
+    assert_eq!(s.revision(), rev);
+    assert_eq!(marks(&s).len(), 3);
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "edit.undo", json!({}));
+    assert!(marks(&s).is_empty());
+    // The form on the three terminals shows which conductors have none.
+    select(&mut s, &all);
+    done(&mut s, "ip.supply_in", json!({}));
+    s.set_form_field("system", "supply_3p");
+    let stands: Vec<(bool, String)> = rows(&s)
+        .into_iter()
+        .map(|r| (r[0] == "not placed", r[1].clone()))
+        .collect();
+    let shown: Vec<(bool, &str)> = stands.iter().map(|(n, t)| (*n, t.as_str())).collect();
+    assert_eq!(
+        shown,
+        [
+            (false, "L1"),
+            (false, "L2"),
+            (false, "L3"),
+            (true, "N"),
+            (true, "PE")
+        ]
+    );
+    assert_eq!(s.submit_form(), Outcome::Done);
+    let mut at_each = joined(&s);
+    at_each.sort();
+    assert_eq!(at_each, three);
+    assert!(toast(&s).contains(left), "{}", toast(&s));
+    s.shutdown();
+}
+
+/// Supply… with terminals selected opens the form on them; where one of them has no room for a mark the marks float, as
+/// the words of that refusal say.
+#[test]
+fn supply_with_terminals_selected_opens_on_them() {
+    let tmp = Tmp::new("supply-selected");
+    let mut s = project(&tmp);
+    strip(&mut s, &["1", "2", "3"], (20, 20), (0, 8), 0);
+    let mut all = terminals(&s);
+    all.sort_by_key(|r| r.pos.1);
+    select(&mut s, &all[..1]);
+    done(&mut s, "supply.place", json!({}));
+    assert_eq!(form(&s).action, "ip.supply_in");
+    assert_eq!(rows(&s).len(), 1);
+    done(&mut s, "ui.dismiss", json!({}));
+    for pair in [[0, 1], [1, 2]] {
+        let t = tables(&s);
+        let side = |i: usize, low: bool| {
+            let mut cps: Vec<_> = t.cps.iter().filter(|c| c.rep == all[i].id).collect();
+            cps.sort_by_key(|c| c.at.1);
+            cps[if low { cps.len() - 1 } else { 0 }].label.clone()
+        };
+        let ends = [side(pair[0], true), side(pair[1], false)];
+        wire(&mut s, &[&ends[0], &ends[1]]);
+    }
+    select(&mut s, &all[1..2]);
+    done(&mut s, "supply.place", json!({}));
+    assert_eq!(form(&s).action, "supply.place");
     s.shutdown();
 }

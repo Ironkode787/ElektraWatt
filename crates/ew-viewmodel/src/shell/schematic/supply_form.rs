@@ -172,7 +172,12 @@ impl Area<State> {
         } else {
             system_of(&names)
         };
+        // The voltage the marks and the potentials there hold, where it is of the system's current, else the system's.
         let volts_now = system_voltage(system, project.as_ref());
+        let volts_now = (ends.iter().map(|end| &end.point.voltage))
+            .find(|v| !v.is_empty() && is_dc(v) == is_dc(&volts_now))
+            .cloned()
+            .unwrap_or(volts_now);
         let marks: Vec<Uuid> = ends.iter().filter_map(|end| end.point.mark).collect();
         let (place, device) = self.supply_in_proposal(&marks);
         let kinds = self.supply_kinds();
@@ -191,6 +196,7 @@ impl Area<State> {
                 columns: vec![conductor, volts],
                 rows: Vec::new(),
                 lists: vec![Vec::new(), kinds, Vec::new()],
+                supply: Default::default(),
             }
         } else {
             let mut rows: Vec<Conductor> = ends
@@ -226,6 +232,7 @@ impl Area<State> {
                     })
                     .collect(),
                 lists: vec![Vec::new(), Vec::new(), kinds, Vec::new()],
+                supply: Default::default(),
             }
         };
         let placed = ends.is_empty() || ends.iter().any(|end| end.pin.is_some());
@@ -249,6 +256,14 @@ impl Area<State> {
             error: None,
             table: Some(table),
         };
+        // Every row states a voltage of its own: the field shows the first.
+        let told = |c: &Conductor| !c.voltage.is_empty();
+        if voltage_untaken(&form)
+            && let Some(c) = conductors(&form).into_iter().find(told)
+        {
+            set_field(&mut form, "voltage", c.voltage);
+        }
+        remember(&mut form, ends.len());
         own_names_field(&mut form);
         if ends.is_empty() {
             let names: Vec<String> = system_names(system).iter().map(|n| (*n).to_owned()).collect();
@@ -274,10 +289,10 @@ impl Area<State> {
             if name == "names" && field(form, "system") != OWN {
                 continue;
             }
-            let was = field(form, name).to_owned();
+            let another = field(form, name) != value;
             set_field(form, name, value);
-            if name != "system" || field(form, name) != was {
-                follow_field(form, name, &was, project.as_ref());
+            if name != "system" || another {
+                follow_field(form, name, project.as_ref());
             }
         }
         let Some(rows) = p.get("conductors") else {
@@ -298,7 +313,9 @@ impl Area<State> {
             return Ok(());
         };
         let at = stands_at(table);
-        if rows.len() > table.rows.len() {
+        if at {
+            rows_at_places(table, rows.len());
+        } else if rows.len() > table.rows.len() {
             return Err(bad());
         }
         for (i, given) in rows.iter().enumerate() {
@@ -319,6 +336,8 @@ impl Area<State> {
             };
             set_conductor(at, &mut table.rows[i], c);
         }
+        let places = table.supply.places;
+        remember(form, places);
         Ok(())
     }
 
@@ -439,7 +458,7 @@ impl Area<State> {
 
     /// The marks `marks` placed, named `readings` in order with those that stand (`there`, one per conductor, `None`
     /// where one of `marks` is it), all of them and `points` marked with the form's origin, and every potential given
-    /// what its row says; one undo step, or nothing.
+    /// what its row says; one undo step, or nothing. A reading more than `there` has no terminal: its name is said.
     #[allow(clippy::too_many_arguments)]
     fn place_supply(
         &mut self,
@@ -452,8 +471,39 @@ impl Area<State> {
         copies: Vec<Value>,
     ) -> Outcome {
         let mut begun = false;
+        let page = self.canvas().map(|c| std::sync::Arc::clone(&c.page().tables));
+        let before = self.history_cursor();
+        let left: Vec<String> = readings
+            .iter()
+            .skip(there.len())
+            .map(|r| r.name.clone())
+            .collect();
         match self.supply_steps(&mut begun, form, readings, there, points, marks, symbol, copies) {
-            Ok(()) => Outcome::Done,
+            Ok(()) => {
+                // What follows a commit is said and done for the whole act: a new terminal turns to its mark's wire as
+                // it does to a drawn one.
+                self.tools.before_commit = page;
+                self.name_step(
+                    before,
+                    Some(if marks.is_empty() {
+                        key!("step-supply-change")
+                    } else {
+                        key!("step-supply-place")
+                    }),
+                );
+                if !left.is_empty() {
+                    let names = strings::and_list(&left);
+                    self.notify(
+                        strings::format_counted(
+                            crate::count_key!("toast-supply-left"),
+                            left.len(),
+                            &[&names],
+                        ),
+                        true,
+                    );
+                }
+                Outcome::Done
+            }
             Err(out) => {
                 // All or nothing: the steps taken before the refusal go back.
                 if begun {

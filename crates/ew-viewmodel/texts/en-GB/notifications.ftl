@@ -29,6 +29,7 @@ notice-ip-not-placed = Not placed: { $p0 }
 # FIXPT41: the drop on a connection point the IP tool cannot honour (an external point on a pin connects).
 notice-ip-on-ip = Not placed: the interruption point { $p0 } is already here; place it on a pin or a free grid point
 notice-supply-mark-refused = { $p1 } (mark { $p0 } of the supply marks, which stand one under the other)
+notice-supply-one-terminal = { $p0 } and { $p1 } would both stand at { $p2 }. Point at the free side of a terminal: each mark then gets a terminal of its own.
 notice-ip-too-close = Not placed: too close to the interruption point { $p0 }, their names and references would print over each other. The two must stand { $p1 } grid steps ({ $p2 } mm) apart, one above the other, or hold Alt to place it anyway
 # A point placed free beside a pin without a wire, or on it with Alt, does not join it.
 toast-ip-beside-pin = { $p0 } stands beside { $p1 } without joining it: place it on the pin, or draw a wire to it.

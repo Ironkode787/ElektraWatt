@@ -326,15 +326,14 @@ fn form_rows(ui: &mut egui::Ui, t: &Tokens, form: &PaletteForm, opened: bool, ev
                 }
                 r
             } else {
-                // A page by its folio and title; an empty choice (an optional list's "not set") reads
-                // None.
+                // A page by its folio and title; an empty choice (an optional list's "not set") reads None.
                 let words = |c: &str| f.choice_words(c);
                 let combo = crate::components::choice(
                     ui,
                     egui::ComboBox::from_id_salt(("palette-form-choice", i))
                         .selected_text(words(&f.value))
                         .width(ui.available_width() - t.space_3)
-                        // Every choice in view without a scroll , up to half the window.
+                        // Every choice in view without a scroll, up to half the window.
                         .height(ui.ctx().content_rect().height() / 2.0),
                     |ui| {
                         for choice in &choices {

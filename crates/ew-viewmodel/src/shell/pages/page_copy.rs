@@ -189,6 +189,7 @@ impl Area<State> {
                         cells: vec![String::new()],
                     }],
                     lists: Vec::new(),
+                    supply: Default::default(),
                 }),
             };
             return self.open_dialog(Dialog::Form(form));

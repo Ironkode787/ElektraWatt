@@ -220,6 +220,7 @@ fn labels_form(profile: &ew_api::LabelProfile) -> FormDialog {
             ],
             rows,
             lists: Vec::new(),
+            supply: Default::default(),
         }),
     }
 }
