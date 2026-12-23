@@ -36,7 +36,7 @@ stand over its tag.
 | Tag of a drawn box | above the upper left corner, right-aligned to the box's left edge; above the upper edge, left-aligned at the corner; above the upper right corner; inside the box at the upper left, where no pin text stands. A place in the way out of a pin a wire leaves (over a top pin, beside a pin on a side, within `LABEL_CLEAR` of its line) comes after every place clear of such ways, so the wires into the pins do not go round the caption | 2 |
 | Make and type of a drawn box | left of the box under its top, line under line, each line past the way out of every pin on the box's left edge (a card's supply pins and their names), so that each text has a line of its own clear of them; right of it; inside it under the tag. A drawn box's cross-reference (to the device's other drawings) is one of these texts, on its own line under the make, never inside the box: a valve terminal's first cell holds a valve | 4 |
 | Contact list of a coil | left of the coil, under its tag, one line per contact; under the lower trunk below the coil; the same one line lower (two rows, where the neighbours' lists are in the way) | 3 |
-| Function text of a path | centred under the path beyond the lower trunk; right of the load | 4 |
+| Function text of a path (Function text over its path) | centred under the path beyond the lower trunk; right of the load | 4 |
 | Name of a mark (interruption point, supply mark) | in line with the wire beyond the arrow: left of an incoming mark, right of an outgoing one; beyond the arrow over the wire's line, then under it (marks one step apart, where a name is taller than the step: one name stands in line, the next steps aside); above the arrow; under it; before the pin in line with it, where something stands on all sides of the arrow (its cross-reference then keeps to the same side of the wire) | 3 |
 | Cross-reference of a mark | under the wire on the wire's side of the arrow; above the wire there; the same past the number of the pin the mark is set on (an interruption point on a contact's pin); under and over the mark's name where the name stands | 3 |
 | Tag, address and cross-reference of a cylinder sensor's mark ([11](11-actuators-sensors.md) §3.4 rule 3) | one block whatever their gaps, its texts in their order, level, aligned at the edge they start from, its places taken from the mark's square as it stands (turned and mirrored), not from its slots: beside the square on its outer side, the way its texts run; for a block running left the same with its tag above the square's top; above the square on the page, one grid step beyond the first place and starting over the square's edge nearer its cylinder's middle (none where the first place is above already), then up to four steps higher over a mark that stands above its cylinder. None of a kind | 2 |
@@ -45,9 +45,9 @@ stand over its tag.
 | Wire number, tube tag | each wire's number once on the page, on a segment it runs through (`PageWireNumbers`, [03](03-project-pages.md) §5.1). Along the wire (`along_wire`): on a vertical stretch right of the line, turned to read from the bottom; on a horizontal stretch above the line. Tried first on the parts of its straight stretches that no other wire of the page runs along (a chain drawn as one line) and that are at least the text's length plus two steps long (`NUMBER_ROOM`), then on each straight stretch that long, each in the same order: first level with the number of a parallel wire beside it that is already placed (`NUMBER_LEVEL`), then at the middle and quarters (`NUMBER_AT`), then sliding offsets along the stretch down to `LABEL_CLEAR` of its ends, then the same on the other side of the line. When no stretch reaches `NUMBER_ROOM`, every straight stretch (longest first) offers sliding offsets along its clear interior (`±HALF`, `±TICKS_PER_STEP`, and tight-end bounds `lo + half(w) + LABEL_CLEAR` / `hi − half(w) − LABEL_CLEAR`, or small `±HALF` / `±TICKS_PER_STEP` shifts anchored to the stretch when shorter than `w`) before collapsing to the midpoint alone | 5 |
 | Type text of a cable mark; the cable's tag | horizontal mark (bar across vertical wires): the type left of the bar, the tag right of it; both right (tag over type); both left (tag over type); then above/below the bar ends clear of core labels; last, where a run is too short for these, the tag of a mark that prints no type takes the type's places under the bar, right of it, then left, and the type stands over the bar one step, then two steps past its right end, past the last core's name; the tag's last place is over the type right of the bar, past the core names, since an upright name of the last core stands over the bar's end. Vertical mark (bar across horizontal wires): the type centred above the bar, the tag centred below it; both below (tag over type); both above (tag over type); then left of the bar and right of it (tag over type). `m.line` is the bounding box of the bar and crossing ticks only—never unioned with core-name text boxes—so `m.line.centre()` stays on the bar axis while core names stay `FixedText` obstacles | 5 |
 
-A device's function text prints through its symbol's function-text slot and nowhere else: every symbol of the
-starter IEC and ISO sets has one, shown ([07a](07a-symbol-design-standard.md), "Text"); a slot hidden by Hide text
-stays hidden, and a symbol without a slot (an imported element, a symbol of the person's own) prints none.
+A device's function text prints through its symbol's function-text slot, which every symbol of the starter IEC and ISO
+sets has ([07a](07a-symbol-design-standard.md), "Text"); which of a device's symbols print it is §5.6's to say. A slot
+hidden by Hide text stays hidden, and a symbol without a slot (an imported element) prints none.
 
 The texts of one part on one side are a block: they keep their order and stand line under line. Where tags of a
 row are wider than the row's pitch, every second one takes its "one line lower" place: two rows, as a
@@ -311,90 +311,85 @@ beside its body last, right then left. A clashing label is then moved by the rep
 
 ### 5.6 The texts of symbols that stand together
 
-*Designed 2026-12-23, not built yet. Until it is, §5.2 and §5.3 hold as they stand; the build changes the sentences
-named at the end.*
+*Designed and built 2026-12-23.*
 
-**The cause.** A symbol's texts are worked out as if it stood alone on the page. Each slot asks its own function and
-device for its words, so three poles drawn side by side print the device's name three times, and every contact repeats
-what the device is for. Each slot has a fixed place, so a line without words leaves a hole and "Start" stands far under
-its button. Each text is as wide as its words, so a row of lamps whose texts are wider than the row's pitch has no
-height at which all are clear, the row rule (§5.3) gives up, and each lamp's block goes its own way. What is missing is
-one notion: **the row a symbol stands in**. The program has it in parts already: the row rule knows like parts that
-stand level, and a symbol turned a quarter closes its lines up ([07](07-algorithms.md) §4.1).
+**The cause.** A symbol's texts were worked out as if it stood alone on the page. Three poles drawn side by side printed
+the device's name three times and every contact repeated what the device is for; a line without words left a hole; and a
+row of lamps whose texts are wider than the row's pitch had no height at which all are clear, so the row rule (§5.3)
+gave up. What was missing is one notion: **the row a symbol stands in**.
 
-**The rules (way A, recommended).** All four are worked out from what is drawn, each time the page is drawn. Nothing is
-stored, no person sets a flag, and there is no setting, no new command and no refusal.
+**The rules.** All are worked out from what is drawn, each time the page is drawn (`ew_derive::rep_row`,
+`slot_words`, `slot_place`). Nothing is stored, and there is no setting and no check rule for them.
 
 1. **A row of one device.** Symbols form a row when they draw one device on one page with one symbol, turned and
-   mirrored alike, their origins on one line across their wires, each at most **four grid steps** from the next, and no
-   symbol of another device has a connection point between them. Four steps is the pitch at which a tag of usual width
-   no longer fits between two symbols, so it could only stand somewhere else; the poles of a starter breaker stand three
-   apart. Left out: a drawn box, a terminal and a strip's segment, an interruption point, a contact image, a cylinder
-   sensor's mark and a valve in its cell, which have rules of their own.
+   mirrored alike, their origins on one line across their wires, each at most **four grid steps** (`ROW_PITCH`) from the
+   next, and no symbol of another device has a connection point between them. Four steps is the pitch at which a tag of
+   usual width no longer fits between two symbols; the poles of a starter breaker stand three apart. In no row: a drawn
+   box, a terminal and a strip's segment, an interruption point, a contact image, a bus symbol, a cylinder sensor's mark
+   and a valve in its cell, which have rules of their own.
 2. **A row says a thing once.** Of the symbols of a row, in order from the left (a row of lying symbols: from the top),
    a slot prints only where no symbol before it prints the same words in a slot of the same kind: the tag, the
    cross-reference, the make, the type, the data and the function text stand at the first symbol. A pin's designation
-   and a PLC address always print. A slot that is hidden prints nothing, and the next symbol that shows it does. Hide
-   text over a line of a row hides that slot at every symbol of the row, in one undo step.
+   and a PLC address always print. A slot that is hidden prints nothing, and the next symbol that shows it does.
 3. **A row is one place in a cross-reference.** The coil's list names a row once, by its first symbol: "∞ 101-E2,
-   102-D4", not "∞ 101-E2, 101-E2, 101-E3, 102-D4". Where the main symbol itself stands in the row, it does not list the
-   row's other symbols and they do not refer to it. A contact image keeps a line for each contact.
+   102-D4". Where the main symbol itself stands in the row, it does not list the row's other symbols and they do not
+   refer to it. A contact image keeps a line for each contact.
 4. **A contact leaves the function text to its device's main symbol.** A symbol of an auxiliary function whose kind of
    contact is normally open, normally closed or change-over prints no function text where the device's main symbol is
    drawn in the project with a symbol that has a function-text slot, shown or hidden. The contact keeps its tag and its
-   cross-reference, which lead there. Every other symbol prints it as before: a solenoid, a lamp or a plug of a device
-   whose main symbol stands on another page tells its reader something there. While the main symbol is not drawn, the
-   contacts print it, a row once.
+   cross-reference, which lead there. Every other symbol prints it: a solenoid, a lamp or a plug of a device whose main
+   symbol stands on another page tells its reader something there. While the main symbol is not drawn, the contacts
+   print it, a row once. A cylinder sensor's mark takes no text over from its device.
 5. **Lines close up.** The texts of a symbol that hang under one another at its slots (one edge, one alignment, each
    slot at most a step and a half under the one before) are a column. The n-th of them that has words and is shown
-   stands at the n-th slot of the column. The order stays the author's. A slot further from the one above it is a place
-   its author chose for itself and does not move; neither does the tag or a pin's designation. With this an upright
-   symbol does what a lying one does.
+   stands at the n-th slot of the column, so a column closes towards its symbol's tag, also where its texts stand over
+   its points. A slot further from the one above it is a place its author chose for itself and does not move; neither
+   does the tag or a pin's designation. A column with a set line, or with a line the program keeps elsewhere than its
+   closed place (§5.5), stands as its author drew it: no line closes up past one that stays.
 6. **A function text is as wide as its row allows.** Symbols with the same pins that stand level, each at most twelve
-   steps from the next, stand in a row for this rule, whatever their devices. The room of a text beside its symbol runs
-   from the text's edge at that symbol to the nearest edge of the next symbol on that side, its body or its pins'
-   numbers, less `LABEL_CLEAR` at both ends; for a text centred on its symbol it is the distance to the next, less the
-   same. The smallest room of the row counts for all of it, so the first symbol, with free paper beside it, wraps like
-   the others. A line wider than that is broken at its words into the fewest lines that fit, and among those breaks into
-   the one whose widest line is shortest: "Running / (green lamp)", not "Running (green / lamp)". A text that would need
-   more than three lines, or has a word wider than the room, stays as it is, and §5.3 places it. Tags, addresses, types
-   and data are never broken. A text with a value line under it ([11](11-printed.md) §8.4) is not broken: the fit of
-   a drive's column measures its lines. A card's cells break their texts by the same function.
+   steps (`TEXT_ROW_PITCH`) from the next, stand in a row for this rule, whatever their devices. The room of a text
+   beside its symbol runs from the text's edge at that symbol to the nearest edge of the next symbol on that side, its
+   body or its pins' numbers at their first places, less `LABEL_CLEAR` at both ends; for a text centred on its symbol it
+   is the distance to the next, less the same. The smallest room of the row counts for all of it. A wider line is broken
+   at its words into the fewest lines that fit, and among those breaks into the one whose widest line is shortest:
+   "Running / (green lamp)". Further lines grow away from the tag. A text that would need more than three lines, or has
+   a word wider than the room, stays as it is, and §5.3 places it. A card's cells break their texts by the same
+   function. Never broken: tags, addresses, types and data; a text with a value line under it ([11](11-printed.md)
+   §8.4); a text that reads upward; the texts of a drawn box, a bus symbol, an interruption point and a sensor's mark; a
+   text a person or a drive's column placed, which prints on the lines it was typed in.
 7. **A person's word goes first.** A text a person or an import set (a slot override with a place, an angle or
-   `visible: true`) prints whatever rules 2 and 4 say, in the lines it was typed in. It is then the row's: the free
-   texts of its kind in the row print no second one. A column with a set line does not close (§5.5 rule 3). An imported
-   page, whose texts are all set, prints as its drawing has it.
+   `visible: true`) prints whatever rules 2 and 4 say. It is then the row's: the free texts of its kind in the row print
+   no second one. An imported page, whose texts are all set, prints as its drawing has it.
 8. **It holds for every symbol.** The rules read a symbol's pins, slots and function, never its library or key: a
    contact, a pole or a lamp a person drew in the symbol editor, with his own slots, is in a row, closes up and wraps
    like a starter symbol.
 
-**What a person sees.** He places the first pole: name and reference. The second and third beside it: their pin numbers
-only. A pole placed on the left becomes the first and carries the name. He moves one pole more than four steps away,
-turns or mirrors it, moves it off the line, or sets another device between: from then on it prints its own name and
-reference, by the ordinary rules (§5.3, and beside kept texts §5.5 rule 3); set back, it is quiet again. Its
-kept place stays stored while it prints nothing and serves again when it does. He types a function text with a contact
-selected: it appears at the coil, and the row's help says so. Who wants it at a contact too takes Function text over
-its path. An address given later to a lamp comes under its tag and the lines after it move down one.
+**What a person sees and does.** He places the first pole: name and reference. The second and third beside it print
+their pin numbers only; a pole placed on the left becomes the first and carries the name. A pole he moves more than four
+steps away, turns, mirrors, moves off the line, or parts from the row by another device's symbol prints its own name
+and reference again, at the place kept for it where there is one. **Hide text** over a text hides that slot at every
+symbol of the row, in one undo step. **Properties** of a symbol lists, under On page, each text the symbol has a slot
+and words for and does not print, with the reason (the row prints it, the main symbol prints it, it is hidden) and
+**Show it here**, which sets `visible: true` for this symbol. Put the text back takes that word away again where the
+symbol would show the slot anyway, so that the rules decide; a hidden text stays hidden.
 
-**The help of the Function text row**, which says where the text prints:
+**Elsewhere.** The checks and the lists say what they said: a text the page cannot place clear is a counted finding
+(EW-CORE-070, -075, -076). The cell a cross-reference names does not move: a symbol whose anchor is a slot is read at
+its author's slot. A DXF gives every symbol of a row its tag attribute, invisible where the page prints none
+([09](09-output.md) §4.9), so a CAD program's lists find each pole's device.
 
-- *English:* "What the device does, in words (Main switch). The lists print it. On the page it prints at the device's
-  main symbol, not at its contacts. To print it over a path as well, take Function text over its path (this row's …
-  menu or the symbol's right-click menu, a symbol selected)."
-- *Dutch:* "Wat het apparaat doet, in woorden (Hoofdschakelaar). De lijsten drukken het af. Op de pagina staat het bij
-  het hoofdsymbool van het apparaat, niet bij de contacten. Om het ook boven een stroombaan te zetten, neem Functietekst
-  boven de stroombaan (het …-menu van deze rij of het rechtermuismenu van het symbool, met een symbool geselecteerd)."
+**A project made before it** prints otherwise once, when it is first opened with this version: poles name their device
+once, contacts lose the function text, lower lines move up, and wide function texts of a row wrap. No record changes, a
+set text never moves, and a kept text (§5.5) stays at its place, so a row whose texts were kept at several heights
+stays so until a person takes Put the text back for it. A page's revision status does not change for it
+([15](15-revisions-collaboration.md) §5.6).
 
-**The checks** get no new rule. A text the page cannot place clear stays a counted finding (EW-CORE-070, -075, -076).
-**The lists** print what they print now. **The file format** does not change. **The cell** a cross-reference names does
-not move: a symbol whose anchor is a slot is read at its author's slot, not where the line closed up to. **A DXF file**
-carries the attributes of what prints, so the poles after the first carry no tag attribute.
+**Why not otherwise.** Hiding the tag of a pole when it is placed beside another leaves a stale flag after the first
+move, and old pages keep three names. Setting a row's function texts on one line under the lowest wire puts them eleven
+steps from their lamps, against §1.3's "within one step of what it names". Another order of the starter symbols' slots
+leaves the hole wherever a middle line is empty, and a person's own symbols keep theirs.
 
-**What changes on paper for a project made before it.** The page prints otherwise once, when it is first opened with
-this version, and the release notes say so. No record changes.
-
-| Rule | What moves | Wanted? |
-|---|---|---|
+---|---|---|
 | 2, 3 | A row of poles prints its name and reference once; the coil's list is shorter. | Yes: a set of poles carries one name on a drawing, as the three-pole breaker beside it does. |
 | 4 | The function text goes from the contacts. | Yes: it says what the coil is for; at a contact in another path it reads as that path's. |
 | 5 | On most pages with a symbol without an address, a make or data, its lower lines move up one or two lines. | Yes, once: a name and what it is for are read together, and a text that hangs far under its symbol stands as near the next one. |

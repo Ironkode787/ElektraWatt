@@ -220,6 +220,7 @@ nothing else in the program repeats them, this section included. What each means
 | `BRANCHES`, `ROUNDS` | placer: the most trees, and branches, whose plans are routed one by one; the most runs of one press (§4.7) |
 | `EARTH_REACH` | placer: an earth symbol from the pin it earths |
 | `LABEL_CLEAR` | text placer: the clearance round a text |
+| `ROW_PITCH`, `TEXT_ROW_PITCH` | the page's texts: symbols of one device that say a thing once; like symbols whose function texts are equally wide (§5.6) |
 | `NUMBER_ROOM`, `NUMBER_LEVEL` | text placer: a stretch long enough for a wire number, beyond its length; a parallel wire's number it stands level with, twice `TRACK_PITCH` (§5.2) |
 | `NUMBER_AT` | text placer: the places along a stretch a wire number tries after the level one (§5.2) |
 | `LINE_GAP` | text placer: the most between the lines of a block of texts (§5.2) |

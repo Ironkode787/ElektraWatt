@@ -255,10 +255,11 @@ counter-clockwise while it is dragged (its box turns about its anchor; turned, t
 alignment, so the anchor that snaps is the one that prints that box, and the text lands where its ghost showed it), and the drop commits `rep.text_set {rep, slot, pos?, angle?, visible?}`, the
 representation's `SlotOverride` in symbol coordinates (one undo step). The other texts of the symbol stay where they
 are. Hide text in the menu over a text sets
-`visible: false`; Put the text back, in the menu over a text (greyed with its reason while no place of the symbol's
+`visible: false`, in a row of one device's symbols at each of them ([06a](06a-texts-window.md) §5.6); Properties lists
+the texts a symbol does not print, each with Show it here (`visible: true`); Put the text back, in the menu over a text (greyed with its reason while no place of the symbol's
 texts is stored) and in the menu of the symbol and of a selection (`rep.texts_reset {reps}`), removes the positions and
-angles of its overrides and the places the program keeps for it, so its texts are placed anew, and keeps a hidden text
-hidden. All of a page selected and put back is that page's texts placed anew.
+angles of its overrides, a `visible: true` the symbol's own slot does not need and the places the program keeps for it,
+so its texts are placed anew, and keeps a hidden text hidden. All of a page selected and put back is that page's texts placed anew.
 
 ### 2.6 Devices, functions, main and auxiliary
 
@@ -267,8 +268,8 @@ The editor follows the Device / Function / Representation triad (ADR-0006, FR-DE
 - **One device, one main function** (structural invariant, FR-DEV-004). The main function's part template
   ([07](07-symbols-parts-macros.md)) says which function is main: the pole set of an MCB, the box of a PSU, the coil
   of a contactor.
-- **Auxiliary functions** reference their device and print "(main location)"; the main prints "∞ aux locations"
-  (FR-XRF-015).
+- **Auxiliary functions** reference their device and print "(main location)"; the main prints "∞ aux locations", a
+  row of one device's symbols once ([06a](06a-texts-window.md) §5.6 rule 3) (FR-XRF-015).
 - **Several representations of one function** (overview and multi-line, topology and power) cross-reference as
   "same function" relations (FR-XRF-016). -201U1 has its main representation on 201 (assembly view) and auxiliary
   functions on 3 (bus port) and 106 (power connector).

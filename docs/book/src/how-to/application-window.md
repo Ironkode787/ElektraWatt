@@ -70,6 +70,17 @@ range's first folio: page 305 of 300–399 becomes 105 when the section takes 10
 changes, the sections' new places and the pages' new folios, and runs when you apply it; Undo takes it back in one
 step.
 
+### The texts beside the symbols
+
+A page says a thing once. Symbols of one device side by side, such as the three poles of a contactor, print its tag and
+its cross-reference at the first of them, and the pin numbers at each. A contact leaves the function text to its coil.
+A long function text breaks into lines where the next symbol stands close. Move a pole more than four grid steps away
+and it prints its own tag again.
+
+To say otherwise for one symbol, select it: **Properties ▸ On page** lists each **Text not printed here** with the
+reason, and **Show it here** prints it at this symbol. **Hide text** in the menu over a text hides it, for a row of
+poles at all of them. **Put the text back** gives the texts back to the program.
+
 ## Sample project
 
 **File, Open sample project** opens the sample project read-only, so that nothing is written into the installation.

@@ -43,7 +43,7 @@ Under A, C, E and G this is the earlier flip (left ↔ right under the plain mir
 **Texts of a symbol turned a quarter** (owner, 2026-11-22, from a sketch). Under B, D, F and H the texts that stand
 under each other beside an upright symbol would stand side by side on one line and run into each other. So a symbol
 with connection points turned a quarter places its slot texts that print level anew round its body (`slot_places` of
-`ew-scene`), so that none stands on another or on the symbol:
+`ew-derive`), so that none stands on another or on the symbol:
 - Lying flat (no pin leaves up or down), its tag stands centred above the body, and its other texts (technical data,
   cross-reference, function text, PLC address, part data) centred below it, line under line in the order they stand
   down the unturned symbol. A symbol drawn lying that a quarter turn stands up has all of them right-aligned left of

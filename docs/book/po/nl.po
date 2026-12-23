@@ -3383,21 +3383,44 @@ msgid ""
 msgstr ""
 
 #: src/how-to/application-window.md:73
-msgid "Sample project"
+msgid "The texts beside the symbols"
 msgstr ""
 
 #: src/how-to/application-window.md:75
+msgid ""
+"A page says a thing once. Symbols of one device side by side, such as the "
+"three poles of a contactor, print its tag and its cross-reference at the "
+"first of them, and the pin numbers at each. A contact leaves the function "
+"text to its coil. A long function text breaks into lines where the next "
+"symbol stands close. Move a pole more than four grid steps away and it "
+"prints its own tag again."
+msgstr ""
+
+#: src/how-to/application-window.md:80
+msgid ""
+"To say otherwise for one symbol, select it: **Properties ▸ On page** lists "
+"each **Text not printed here** with the reason, and **Show it here** prints "
+"it at this symbol. **Hide text** in the menu over a text hides it, for a row "
+"of poles at all of them. **Put the text back** gives the texts back to the "
+"program."
+msgstr ""
+
+#: src/how-to/application-window.md:84
+msgid "Sample project"
+msgstr ""
+
+#: src/how-to/application-window.md:86
 msgid ""
 "**File, Open sample project** opens the sample project read-only, so that "
 "nothing is written into the installation. **Save as…** writes a copy into a "
 "directory of your own and continues in the copy."
 msgstr ""
 
-#: src/how-to/application-window.md:78
+#: src/how-to/application-window.md:89
 msgid "Import a QElectroTech project"
 msgstr ""
 
-#: src/how-to/application-window.md:80
+#: src/how-to/application-window.md:91
 msgid ""
 "**File, Import...**, beside **Open...**, asks for a `.qet` file and then for "
 "a new, empty directory. The importer reads the file into a new project and "
@@ -3407,11 +3430,11 @@ msgid ""
 "read-only."
 msgstr ""
 
-#: src/how-to/application-window.md:85
+#: src/how-to/application-window.md:96
 msgid "Unsaved changes and recovery"
 msgstr ""
 
-#: src/how-to/application-window.md:87
+#: src/how-to/application-window.md:98
 msgid ""
 "Closing, quitting or opening another project with unsaved changes asks "
 "whether to save, discard or cancel. If the application ends while a project "
@@ -3421,11 +3444,11 @@ msgid ""
 "the project for editing."
 msgstr ""
 
-#: src/how-to/application-window.md:92
+#: src/how-to/application-window.md:103
 msgid "Command palette"
 msgstr ""
 
-#: src/how-to/application-window.md:94
+#: src/how-to/application-window.md:105
 msgid ""
 "`Ctrl+K` (or `Ctrl+Shift+P`) opens the palette: type a part of a name and "
 "press `Enter` to run the selected entry. Beside the commands it finds a page "
@@ -3438,28 +3461,28 @@ msgid ""
 "closes it."
 msgstr ""
 
-#: src/how-to/application-window.md:100
+#: src/how-to/application-window.md:111
 msgid "Keyboard shortcuts"
 msgstr ""
 
-#: src/how-to/application-window.md:102
+#: src/how-to/application-window.md:113
 msgid ""
 "**Help, Keyboard shortcuts** lists the bindings of the EW preset. `F1` opens "
 "the guide at what is under the pointer "
 "([below](#help-for-what-is-under-the-pointer))."
 msgstr ""
 
-#: src/how-to/application-window.md:105
+#: src/how-to/application-window.md:116
 msgid "Help for what is under the pointer"
 msgstr ""
 
-#: src/how-to/application-window.md:107
+#: src/how-to/application-window.md:118
 msgid ""
 "Point at something and press `F1`: the guide opens at the page about it. It "
 "answers for the most specific thing under the hand:"
 msgstr ""
 
-#: src/how-to/application-window.md:110
+#: src/how-to/application-window.md:121
 msgid ""
 "what the pointer rests on: a button of the command bar or a menu entry (the "
 "page of its command), a row of Properties (what that row means, in "
@@ -3470,27 +3493,27 @@ msgid ""
 "[Things on a page](../reference/window/things.md);"
 msgstr ""
 
-#: src/how-to/application-window.md:115
+#: src/how-to/application-window.md:126
 msgid ""
 "else what has the keys: the row of a list or of Properties the cursor is on;"
 msgstr ""
 
-#: src/how-to/application-window.md:116
+#: src/how-to/application-window.md:127
 msgid "else what is selected on the page;"
 msgstr ""
 
-#: src/how-to/application-window.md:117
+#: src/how-to/application-window.md:128
 msgid "else the active tool;"
 msgstr ""
 
-#: src/how-to/application-window.md:118
+#: src/how-to/application-window.md:129
 msgid ""
 "else the screen: an open dialog or wizard (those come first), Parts and its "
 "drawing, a station's view, the guide of the page's kind (a fluid, "
 "bus-topology or panel layout page), the project view or the start page."
 msgstr ""
 
-#: src/how-to/application-window.md:121
+#: src/how-to/application-window.md:132
 msgid ""
 "While the pointer rests on something, the status bar says what `F1` opens "
 "there, such as \"F1: Wires\", and a button's or a menu entry's tooltip ends "
@@ -3502,11 +3525,11 @@ msgid ""
 "the guide has one."
 msgstr ""
 
-#: src/how-to/application-window.md:127
+#: src/how-to/application-window.md:138
 msgid "Appearance"
 msgstr ""
 
-#: src/how-to/application-window.md:129
+#: src/how-to/application-window.md:140
 msgid ""
 "The **View** menu sets how the window looks and behaves: **Theme**, "
 "**Density**, **UI scale**, **Minimum text size**, **Reduce motion**, **Show "
@@ -3517,11 +3540,11 @@ msgid ""
 "draws. The settings are kept for the next start."
 msgstr ""
 
-#: src/how-to/application-window.md:135
+#: src/how-to/application-window.md:146
 msgid "Notifications"
 msgstr ""
 
-#: src/how-to/application-window.md:137
+#: src/how-to/application-window.md:148
 msgid ""
 "What a command did, such as \"Cable -1W1 made from 2 wires\", shows as a "
 "toast at the window's corner for a few seconds; a pointer resting on it "
@@ -3530,11 +3553,11 @@ msgid ""
 "session."
 msgstr ""
 
-#: src/how-to/application-window.md:141
+#: src/how-to/application-window.md:152
 msgid "Workspaces"
 msgstr ""
 
-#: src/how-to/application-window.md:143
+#: src/how-to/application-window.md:154
 msgid ""
 "The project view is a dock: drag the border between two panes to resize "
 "them, and drag a pane's title onto another pane to rearrange or tab it. The "
@@ -3549,11 +3572,11 @@ msgid ""
 "directory; the layout is saved a second after its last change."
 msgstr ""
 
-#: src/how-to/application-window.md:152
+#: src/how-to/application-window.md:163
 msgid "First-run setup"
 msgstr ""
 
-#: src/how-to/application-window.md:154
+#: src/how-to/application-window.md:165
 msgid ""
 "On the first start the application asks for the language and what you come "
 "from (EPLAN, QElectroTech, KiCad or other), says what it does with your data "
@@ -3564,11 +3587,11 @@ msgid ""
 "First-run setup** runs it again. Nothing in it makes a network connection."
 msgstr ""
 
-#: src/how-to/application-window.md:160
+#: src/how-to/application-window.md:171
 msgid "About"
 msgstr ""
 
-#: src/how-to/application-window.md:162
+#: src/how-to/application-window.md:173
 msgid ""
 "**Help, About ElektraWatt** shows the version, the page-view renderer, the "
 "privacy state, the licence, the engineering-verification disclaimer, the "

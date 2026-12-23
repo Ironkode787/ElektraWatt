@@ -850,7 +850,7 @@ pub struct SlotTextBox {
     pub turned: [(Pt2, Rect); 3],
     /// The angle it prints at.
     pub angle: Angle2,
-    /// Whether the representation's override moves or turns it.
+    /// Whether the representation's override moves or turns it, or shows it where the symbol would not.
     pub moved: bool,
     /// Whether the program keeps a place for it (`Representation.kept_texts`, doc 06a §5.5).
     pub kept: bool,

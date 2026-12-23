@@ -333,7 +333,8 @@ the next line; where it has none yet (nothing is wired to it), the channel's own
 says what an input is for before its device is drawn, and the refusal of a function text typed at such a
 channel says where its text will come from and that the cell prints the symbol name until then. A cell whose channel
 has a plugged sensor (§3.3) prints the sensor's tag and its mark's place ("-201B2 (201-C4)") before the function text,
-since no symbol of it stands at the card. A line wider than its cell is wrapped at its words, and where a text then
+since no symbol of it stands at the card. A line wider than its cell is wrapped at its words
+([06a](06a-texts-window.md) §5.6 rule 6), and where a text then
 stands higher than its box, all texts of the card's cells are made smaller together, in eighths, as far as they stay
 readable (capitals of 1.2 mm on paper, `MIN_CAP_HEIGHT`): the cells of a card read alike. What wrapping cannot serve is
 its own cell's alone: a text with a word wider than the cell, or still too high at the readable size, gets smaller by

@@ -311,3 +311,12 @@ change here.
 - behaviour-change: The new check Text too long for its cell (EW-CORE-062) names a text of a PLC card that prints too small to read or runs out of its cell.
 - format-variant: representation text_slots by_program: the place of a text was written by Drive a cylinder and not by a person, so the check names what the text lies on; optional, taken away when a person places the text. An older project opens and prints unchanged, and its placed texts count as a person's.
 - behaviour-change: The texts of a cylinder sensor's mark go higher above their mark where a neighbour's texts stand beside and above it, as after a cylinder pasted a step lower than the one beside it; they lay on them.
+- behaviour-change: Symbols of one device side by side on a page (the poles of a contactor) print the tag, the cross-reference, the make, type and data once, at the first of them; each keeps its pin numbers, and the coil's cross-reference names the row once. A project made before prints so when it is opened; no record changes.
+- behaviour-change: A contact no longer prints its device's function text where the device's main symbol, such as its coil, is drawn; the text stands there.
+- behaviour-change: The texts under a symbol's tag close up where one of them is empty, so a button's function text stands right under its tag.
+- behaviour-change: A function text wider than its row of symbols allows breaks into two or three lines, alike for the whole row; the cells of a PLC card break their texts the same way.
+- behaviour-change: Properties of a symbol lists each text it does not print, with the reason and Show it here, which prints it at this symbol; Hide text over a text of a row hides it at every symbol of the row, in one step.
+- behaviour-change: A DXF gives each symbol of a row its device's tag as an attribute, invisible where the page prints none.
+- behaviour-change: A page that another version of the program printed otherwise at the last release is not called changed for that alone, while the release's archive lies beside the project.
+- api-add: the action `rep.show_text {slot}` prints a text at the selected symbol that the page does not print there.
+- text-change: The help of a device's Function text says that it prints at the device's main symbol and not at its contacts.

@@ -262,7 +262,8 @@ pub struct TableRep {
     /// tag rule moved it, read from the page's labels layer), raised by the em height
     /// of the slot's text style, so that it is at or above the top of the text whatever its vertical alignment (for
     /// text that reads horizontally); `None` for a representation that prints no tag (no device, an interruption
-    /// point, no visible tag slot). A preview chip stands above it.
+    /// point, no visible tag slot). A symbol whose row prints the tag at another symbol (doc 06a §5.6) has it where it
+    /// would print. A preview chip stands above it.
     pub tag_at: Option<(i64, i64)>,
     /// The interruption point the representation draws.
     pub ip: Option<TableIp>,

@@ -447,7 +447,9 @@ object works on Windows only and no converter keeps it), so:
   a black box's pin texts, a terminal's strip tag) is an `ATTRIB` of the insert, where and as large as the PDF has it,
   on the texts layer. A text is named by what printed it, as the scene records it, wherever it stands: a text moved
   onto another slot's keeps its own name. In a card's cell the line that is the pin's designation is its attribute;
-  the channel's function text beside it stays a `TEXT`. The block has an `ATTDEF` for each name its inserts on the page carry, where the first of them
+  the channel's function text beside it stays a `TEXT`. A tag that the row of its symbol prints at another symbol
+  ([06a](06a-texts-window.md) §5.6 rule 2) is an invisible attribute (group 70, bit 1) where the symbol would print it,
+  so every pole of a row carries its device; our own import reads no invisible attribute. The block has an `ATTDEF` for each name its inserts on the page carry, where the first of them
   has it, so that a CAD program's attribute tools list them. *For the DWG:* blocks, attribute definitions and
   attributes are what a DWG holds itself, not a DXF-only form, so the DWG of a page has the page's structure.
 - *The names are an interface*, so they are few, stable and in words: one per kind of slot (doc 07 §2.3), the same in

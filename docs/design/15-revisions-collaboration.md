@@ -147,11 +147,11 @@ last_changed_in(p) = o.label if changed_now(p)
 ```
 
 - **Cost.** Page digests reuse the memoised display lists, so the status is Class I at MVP and needs no archive load
-  (FR-REV-004).
-- **Derivation-profile upgrades.** Pinned derivation profiles keep digests stable across EW versions (NFR-REL-09).
-  A profile upgrade changes digests for reasons the user did not make. The upgrade command therefore recomputes the
-  last release's digests under the new profile from the archive (1.0), and at MVP it records the upgrade as a page
-  note on every affected page.
+  while every page's digest is the release's (FR-REV-004).
+- **Another version of the program** may print a page otherwise without a change of the person's. Where a page's digest
+  differs from the last release's, that release's digests are therefore worked out once more by this program, from the
+  release's archive beside the project (once a session, `release_digests.rs`), and the page is changed only where it
+  differs from those too. Without the archive the stored digests decide.
 - **Where the status shows.** It appears in the page navigator, in the revision overview (911,
   [09](09-reports-forms-output.md) `revision_overview`) and as an optional title-block binding
   `{page.last_changed_in}` (in the placeholder catalogue of [09](09-reports-forms-output.md) §2.6). That
