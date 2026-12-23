@@ -201,7 +201,7 @@ hint-measure-measuring = Click or { $p0 } at the second point; { $p1 } starts ag
 measure-label = dx { $p0 } dy { $p1 } mm, { $p2 } mm
 preview-chip = Preview: { $p0 }
 preview-chip-stale = Preview: { $p0 } (out of date)
-preview-chip-failed = Preview: { $p0 } failed: { $p1 }
+preview-chip-failed = “{ $p0 }” has no preview: { $p1 }
 preview-chip-change = { $p0 } → { $p1 }
 link-preview-title = { $p0 }
 # The line under the link preview's title, with the key of `nav.follow`.

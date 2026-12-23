@@ -264,6 +264,18 @@ fn the_editor_records_refuses_shadows_resets_and_round_trips() {
         "keymap.export",
         json!({"path": file.to_string_lossy()}),
     );
+    // The toast names the file, and says when one of that name was replaced.
+    let said = |shell: &ShellModel| shell.notifications().newest_visible().cloned().expect("a toast").text;
+    assert_eq!(said(&shell), "Wrote the keymap to exported.toml.");
+    done(
+        &mut shell,
+        "keymap.export",
+        json!({"path": file.to_string_lossy()}),
+    );
+    assert_eq!(
+        said(&shell),
+        "Wrote the keymap to exported.toml. It replaced what stood there under that name."
+    );
     // Shortcuts, whose Primary is Close, is a place to work in: its Export done leaves it open (doc 16a §6.12).
     assert!(shell.keymap_editor_open());
     done(

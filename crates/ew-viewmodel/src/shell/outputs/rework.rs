@@ -271,7 +271,11 @@ impl Area<State> {
             .map(std::path::Path::to_path_buf)
             .unwrap_or_default();
         self.notify_written(
-            said_replaced(strings::format(key!("toast-rework-written"), &[&name]), replaced),
+            said_replaced(
+                strings::format(key!("toast-rework-written"), &[&name]),
+                1,
+                replaced,
+            ),
             "edit",
             (path, 1),
             folder,

@@ -1562,6 +1562,10 @@ mod tests {
             "Preview: Place device"
         );
         assert_eq!(
+            format(key!("preview-chip-failed"), &[command_title("device.place"), "x"]),
+            "“Place device” has no preview: x"
+        );
+        assert_eq!(
             format(key!("card-title-properties"), &[command_title("fields.set")]),
             "Preview of Set property"
         );

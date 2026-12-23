@@ -214,11 +214,13 @@ pub(super) fn turn_words(o: u8) -> String {
     }
 }
 
-/// The next designation after `d` when it ends in decimal digits (`9` → `10`, `L1` → `L2`), else `None`.
+/// The next designation after `d` when it ends in decimal digits (`9` → `10`, `L1` → `L2`), its number as wide as
+/// before (`X01` → `X02`), else `None`.
 pub fn next_designation(d: &str) -> Option<String> {
     let name = d.trim_end_matches(|c: char| c.is_ascii_digit());
-    let next = d[name.len()..].parse::<u64>().ok()?.checked_add(1)?;
-    Some(format!("{name}{next}"))
+    let number = &d[name.len()..];
+    let next = number.parse::<u64>().ok()?.checked_add(1)?;
+    Some(format!("{name}{next:0width$}", width = number.len()))
 }
 
 impl PlaceTool {
@@ -1384,6 +1386,8 @@ mod tests {
         assert_eq!(next_designation("9").as_deref(), Some("10"));
         assert_eq!(next_designation("L1").as_deref(), Some("L2"));
         assert_eq!(next_designation("1.9").as_deref(), Some("1.10"));
+        assert_eq!(next_designation("X01").as_deref(), Some("X02"));
+        assert_eq!(next_designation("X09").as_deref(), Some("X10"));
         assert_eq!(next_designation("PE"), None);
         assert_eq!(next_designation(""), None);
     }

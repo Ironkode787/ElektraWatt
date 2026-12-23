@@ -54,6 +54,17 @@ fn drilling_is_greyed_without_holes_and_writes_the_door_s_drawings() {
         "{}",
         toast.text
     );
+    // A second export to the same folder says that the files there were replaced.
+    let again = |s: &mut ew_viewmodel::shell::ShellModel| {
+        done(s, "drilling.export", json!({"dir": dir.to_string_lossy()}));
+        s.notifications().newest_visible().cloned().expect("a toast").text
+    };
+    assert!(!toast.text.contains("replaced"), "{}", toast.text);
+    let said = again(&mut s);
+    assert!(
+        said.ends_with("What stood there under those names has been replaced."),
+        "{said}"
+    );
     // The door alone: the toast names it alone.
     let tick = table.columns[0].0.clone();
     let rows: Vec<serde_json::Value> = table

@@ -744,6 +744,81 @@ fn a_terminal_dropped_on_an_autoconnected_wire_is_split_into_it() {
     );
 }
 
+/// Drops a coil far under the switch at (60, 20); the placement's toast.
+fn far_coil(s: &mut ShellModel) -> ew_viewmodel::notifications::Notification {
+    done(
+        s,
+        "place.pick",
+        json!({"symbol": "ew.iec.coil@qet10", "letter": "K"}),
+    );
+    let p = grid_point(s, (60, 60));
+    let sheet = s.canvas().unwrap().page().snapper.page_to_sheet(p);
+    done(s, "cursor.set", at(sheet, json!({})));
+    done(s, "canvas.activate", json!({}));
+    done(s, "tool.select", json!({}));
+    s.toast().cloned().expect("the placement's toast")
+}
+
+/// Whether each wire of folio 103 that `before` does not hold has a route.
+fn routed(before: &PageTables, s: &ShellModel) -> Vec<bool> {
+    new_connections(before, &tables(s))
+        .iter()
+        .map(|c| c.stored_route)
+        .collect()
+}
+
+/// Connect pressed after the person went to another page routes the wire on the page it is drawn on: it was drawn
+/// there and stayed a dashed line.
+#[test]
+fn connect_routes_the_wire_on_its_own_page() {
+    let tmp = Tmp::new("connect-elsewhere");
+    let mut s = tmp.sample_in(Mode::Headless, true, "103");
+    done(&mut s, "view.zoom_actual", json!({}));
+    let switch = json!({"symbol": "ew.iec.contact-no@qet10", "letter": "S"});
+    place(&mut s, switch, (60, 20));
+    let before = tables(&s);
+    let toast = far_coil(&mut s);
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    let elsewhere = tables(&s);
+    let run = json!({"entry": toast.serial, "action": "connect"});
+    done(&mut s, "notifications.run", run);
+    assert_eq!(tables(&s), elsewhere, "the page on show stands as it did");
+    done(&mut s, "page.goto", json!({"folio": "103"}));
+    assert_eq!(routed(&before, &s), [true]);
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "103"}));
+    assert_eq!(routed(&before, &s), Vec::<bool>::new(), "one step");
+}
+
+/// Connect where no way leads to the pin (a box is drawn round it): the wire stays as drawn, without a route, and the
+/// toast says so and what to do.
+#[test]
+fn connect_without_a_way_says_so() {
+    let tmp = Tmp::new("connect-no-way");
+    let mut s = tmp.sample_in(Mode::Headless, true, "103");
+    done(&mut s, "view.zoom_actual", json!({}));
+    let switch = json!({"symbol": "ew.iec.contact-no@qet10", "letter": "S"});
+    place(&mut s, switch, (60, 20));
+    // The pin can leave by its stub only, into the box.
+    let g = grid_point(&s, (1, 0)).0 - grid_point(&s, (0, 0)).0;
+    let pin = cp(&s, "-103S1:14").at;
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-DI-1"}));
+    click(&mut s, (pin.0 - 2 * g, pin.1 - g), false);
+    click(&mut s, (pin.0 + 2 * g, pin.1 + 3 * g), false);
+    done(&mut s, "tool.select", json!({}));
+    let before = tables(&s);
+    let toast = far_coil(&mut s);
+    let run = json!({"entry": toast.serial, "action": "connect"});
+    done(&mut s, "notifications.run", run);
+    assert_eq!(new_ends(&before, &s), [["-103K1:A1".to_owned(), "-103S1:14".to_owned()]]);
+    assert_eq!(routed(&before, &s), [false]);
+    let said = s.toast().cloned().expect("a toast");
+    assert_eq!(
+        said.text,
+        "One wire found no way and is drawn as a thin dashed line: move the items apart and choose Route."
+    );
+}
+
 /// A coil dropped far under a switch (beyond the short run) is not wired to it by itself;
 /// the toast offers the wire with Connect, which draws it in a step of its own.
 #[test]
@@ -757,18 +832,8 @@ fn a_far_pin_is_offered_not_wired() {
         (60, 20),
     );
     let before = tables(&s);
-    done(
-        &mut s,
-        "place.pick",
-        json!({"symbol": "ew.iec.coil@qet10", "letter": "K"}),
-    );
-    let p = grid_point(&s, (60, 60));
-    let sheet = s.canvas().unwrap().page().snapper.page_to_sheet(p);
-    done(&mut s, "cursor.set", at(sheet, json!({})));
-    done(&mut s, "canvas.activate", json!({}));
-    done(&mut s, "tool.select", json!({}));
+    let toast = far_coil(&mut s);
     assert_eq!(new_ends(&before, &s), Vec::<[String; 2]>::new(), "no wire drawn");
-    let toast = s.toast().cloned().expect("the placement's toast");
     assert!(
         toast
             .text
@@ -786,13 +851,7 @@ fn a_far_pin_is_offered_not_wired() {
         [["-103K1:A1".to_owned(), "-103S1:14".to_owned()]]
     );
     // The wire has a way as one drawn by hand has, in the one step that Undo takes back.
-    let drawn = |s: &ShellModel| -> Vec<bool> {
-        (tables(s).connections.iter())
-            .filter(|c| before.connections.iter().all(|b| b.id != c.id))
-            .map(|c| c.stored_route)
-            .collect()
-    };
-    assert_eq!(drawn(&s), [true], "routed");
+    assert_eq!(routed(&before, &s), [true], "routed");
     done(&mut s, "edit.undo", json!({}));
-    assert_eq!(drawn(&s), Vec::<bool>::new(), "one step");
+    assert_eq!(routed(&before, &s), Vec::<bool>::new(), "one step");
 }

@@ -631,7 +631,7 @@ impl Area<State> {
                 .parent()
                 .map(std::path::Path::to_path_buf)
                 .unwrap_or_default();
-            let text = crate::shell::jobs::said_replaced(text, replaced);
+            let text = crate::shell::jobs::said_replaced(text, 1, replaced);
             self.notify_written(text, "edit", (path, 1), folder);
         }
         out

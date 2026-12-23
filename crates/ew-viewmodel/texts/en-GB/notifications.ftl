@@ -188,7 +188,10 @@ toast-strip-new-for-terminal = The terminal goes on a new terminal strip: click 
 toast-export-pdf = Exported { $p0 }: { $p1 }, { $p2 } KiB, in { $p3 }.
 
 # After what an export wrote, where a file of its name, or an earlier DXF set, stood there.
-toast-export-replaced = It replaced what stood there under that name.
+toast-export-replaced = { $p0 ->
+        [one] It replaced what stood there under that name
+       *[other] What stood there under those names has been replaced
+    }.
 toast-structure-new = Created { $p0 } { $p1 }.
 toast-structure-merged = Merged { $p0 } into { $p1 }.
 toast-layout-relocated = Moved the layout of { $p0 } to { $p1 }.
@@ -602,6 +605,7 @@ toast-order-numbers-lacking = { $p0 } of the { $p1 } parts have no order number.
 toast-rework-written = Wrote the rework list to { $p0 }.
 toast-revision-opened = This change opens revision { $p0 }: { $p1 } stays as released.
 toast-list-written = Wrote the list to { $p0 }.
+toast-keymap-written = Wrote the keymap to { $p0 }.
 toast-labels-written = { $p0 ->
         [one] Wrote 1 label file to { $p1 }
        *[other] Wrote { $p0 } label files to { $p1 }

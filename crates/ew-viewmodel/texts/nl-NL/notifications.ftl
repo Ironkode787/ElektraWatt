@@ -158,7 +158,10 @@ toast-strip-new-tagged = Nieuwe klemmenstrook { $p0 }: Tekenen ▸ Klem… plaat
 toast-strip-new-no-example = Nieuwe klemmenstrook; de eerste klem geeft haar kenmerk: Tekenen ▸ Klem… plaatst haar klemmen.
 toast-strip-new-for-terminal = De klem komt op een nieuwe klemmenstrook: klik waar hij moet staan.
 toast-export-pdf = { $p0 } geëxporteerd: { $p1 }, { $p2 } KiB, in { $p3 }.
-toast-export-replaced = Wat daar onder die naam stond, is vervangen.
+toast-export-replaced = { $p0 ->
+        [one] Wat daar onder die naam stond, is vervangen
+       *[other] Wat daar onder die namen stond, is vervangen
+    }.
 toast-structure-new = { $p1 } gemaakt ({ $p0 }).
 toast-structure-merged = { $p0 } samengevoegd in { $p1 }.
 toast-layout-relocated = De layout van { $p0 } is verplaatst naar { $p1 }.
@@ -543,6 +546,7 @@ toast-order-numbers-lacking = { $p0 } van de { $p1 } artikelen hebben geen beste
 toast-rework-written = De wijzigingslijst geschreven naar { $p0 }.
 toast-revision-opened = Deze wijziging opent revisie { $p0 }: { $p1 } blijft zoals vrijgegeven.
 toast-list-written = De lijst geschreven naar { $p0 }.
+toast-keymap-written = De toetsenindeling geschreven naar { $p0 }.
 toast-labels-written = { $p0 ->
         [one] 1 labelbestand naar { $p1 } geschreven
        *[other] { $p0 } labelbestanden naar { $p1 } geschreven

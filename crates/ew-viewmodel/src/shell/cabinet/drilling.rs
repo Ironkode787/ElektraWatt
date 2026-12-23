@@ -178,6 +178,7 @@ impl Area<State> {
                 );
             }
         };
+        let replaced = files.iter().any(|f| dir.join(&f.name).is_file());
         if let Err(e) = ew_api::Session::write_drilling_files(&dir, &files) {
             return failed(key!("error-export"), &[&crate::jobs::io_cause(&e)]);
         }
@@ -212,6 +213,7 @@ impl Area<State> {
             files.len(),
             &[&folder, what, &which],
         );
+        let text = crate::shell::jobs::said_replaced(text, files.len(), replaced);
         if self.in_form_of(ACTION) {
             self.dialog = None;
         }

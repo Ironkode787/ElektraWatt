@@ -288,6 +288,7 @@ impl Area<State> {
         self.notify_written(
             crate::shell::jobs::said_replaced(
                 strings::format(key!("toast-list-written"), &[&name]),
+                1,
                 replaced,
             ),
             "edit",

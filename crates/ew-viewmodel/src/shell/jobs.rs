@@ -474,11 +474,14 @@ impl Frame {
     }
 }
 
-/// `text`, what an export wrote, and that it took the place of an earlier file of that name (`replaced`), which no
-/// undo brings back.
-pub(in crate::shell) fn said_replaced(text: String, replaced: bool) -> String {
+/// `text`, what an export wrote (`files` of them), and that it took the place of an earlier file of that name
+/// (`replaced`), which no undo brings back.
+pub(in crate::shell) fn said_replaced(text: String, files: usize, replaced: bool) -> String {
     if replaced {
-        format!("{text} {}", strings::text(key!("toast-export-replaced")))
+        format!(
+            "{text} {}",
+            strings::format_count(count_key!("toast-export-replaced"), files)
+        )
     } else {
         text
     }
@@ -606,14 +609,26 @@ impl Whole {
     /// Lays the wire the last step drew along the way Route gives it, in the same undo step; a wire Route finds no way
     /// for says so.
     fn route_connected(&mut self) {
-        let drawn = self
-            .project_session()
-            .and_then(|s| s.history().entries().last()?.changes().ok());
-        let ids = (drawn.iter().flat_map(|d| &d.changes))
+        let Some(session) = self.project_session() else {
+            return;
+        };
+        let drawn = session.history().entries().last().and_then(|e| e.changes().ok());
+        let ids: Vec<_> = (drawn.iter().flat_map(|d| &d.changes))
             .filter(|c| c.key.0.name() == "connection")
             .map(|c| c.key.1.as_uuid())
             .collect();
-        let lost = self.route_in_step(ids);
+        // The page the wire is on, whatever page is on show by now.
+        let page = (ids.iter())
+            .find_map(|w| session.query().connections().get(Id::from_uuid(*w))?.page)
+            .map(|p| p.as_uuid());
+        let folio = page.and_then(|p| {
+            self.page_rows()
+                .iter()
+                .find(|r| r.id == p)
+                .map(|r| r.folio.clone())
+        });
+        let lost = folio.map_or(0, |folio| self.route_in_step(&folio, ids));
+
         if lost > 0 {
             let text = strings::format_count(count_key!("toast-wires-unrouted"), lost);
             self.notify(text, true);
@@ -1036,7 +1051,7 @@ impl Frame {
                         &[&entry.name, &kib.to_string(), &place],
                     ),
                 };
-                let text = said_replaced(text, entry.replaces);
+                let text = said_replaced(text, if dxf { done.pages } else { 1 }, entry.replaces);
                 // A file's toast shows its folder too; a DXF set's Open opens its folder already.
                 let offers = written_offers(entry.path.clone(), (!dxf).then_some(folder), false);
                 (

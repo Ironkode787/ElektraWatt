@@ -418,7 +418,7 @@ impl Area<State> {
         let text =
             strings::format_counted(crate::count_key!("toast-labels-written"), files.len(), &[&folder]);
         let first = files.first().map_or_else(|| dir.clone(), |f| dir.join(&f.name));
-        let text = crate::shell::jobs::said_replaced(text, replaced);
+        let text = crate::shell::jobs::said_replaced(text, files.len(), replaced);
         self.notify_written(text, "edit", (first, files.len()), dir);
         Outcome::Done
     }

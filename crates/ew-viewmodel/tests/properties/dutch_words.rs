@@ -301,7 +301,7 @@ fn the_preview_chip_puts_the_action_mid_sentence_in_dutch() {
             key!("preview-chip-failed"),
             &[strings::command_title("device.place"), "x"]
         ),
-        "Voorbeeld: apparaat plaatsen mislukt: x"
+        "“Apparaat plaatsen” heeft geen voorbeeld: x"
     );
     assert!(strings::set_locale("en"));
 }

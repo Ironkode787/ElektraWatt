@@ -1306,8 +1306,11 @@ impl Whole {
     /// docs/design/06a-texts-window.md §7.4); the moved representations are the selection (one selection change, no
     /// command).
     fn after_reps_moved(&mut self, moved: &crate::tools::MovedReps, into: bool) {
-        if moved.turn {
-            self.route_in_step(moved.reps.iter().filter_map(|r| r.parse().ok()).collect());
+        if moved.turn
+            && let Some(folio) = self.current_folio().map(str::to_owned)
+        {
+            let turned = moved.reps.iter().filter_map(|r| r.parse().ok()).collect();
+            self.route_in_step(&folio, turned);
         }
         if into
             && moved.seat
@@ -1343,26 +1346,27 @@ impl Whole {
 }
 
 impl Whole {
-    /// Routes the wires `ids` and those at the pins of the representations `ids` of the page on show, as Route routes a
-    /// selection's, and folds the routes into the step before (the turn, the wire drawn). How many found no way.
-    pub(super) fn route_in_step(&mut self, ids: Vec<ew_api::output::Uuid>) -> usize {
-        let Some(folio) = self.current_folio().map(str::to_owned) else {
-            return 0;
-        };
+    /// Routes the wires `ids` and those at the pins of the representations `ids` of the page labelled `folio`, as Route
+    /// routes a selection's, and folds the routes into the step before (the turn, the wire drawn). How many of the wires
+    /// `ids` found no way.
+    pub(super) fn route_in_step(&mut self, folio: &str, ids: Vec<ew_api::output::Uuid>) -> usize {
         let plan = self.project.as_ref().and_then(|pr| {
             pr.session
-                .route_plan(&folio, &ew_api::routing::RouteScope::Selection(ids))
+                .route_plan(folio, &ew_api::routing::RouteScope::Selection(ids.clone()))
         });
         let Some(plan) = plan else {
             return 0;
         };
+
         let mark = self.step_mark();
         if let Some(params) = &plan.params
             && self.run_commit(params) == Outcome::Done
         {
             self.fold_since(&mark);
         }
-        plan.plan.unrouted.len()
+        // A plan that would better nothing names no wire it left without a way: the page as it stands does.
+        let left = &plan.plan.after.findings.unrouted;
+        left.iter().filter(|w| ids.contains(&w.0)).count()
     }
 }
 

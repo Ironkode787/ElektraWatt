@@ -7,10 +7,11 @@
 //! export). Every edit is checked by the rules first; an edit with an error is refused and listed in the editor, so
 //! the effective keymap never holds an error the user made.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
+use super::jobs::said_replaced;
 use super::said::Banner;
 use super::{Dialog, Outcome, Prompt, failed, string_param};
 use crate::actions::{self, ActionMeta};
@@ -300,12 +301,13 @@ impl Frame {
     }
 
     /// `keymap.export {path?}`: writes the effective bindings as a self-contained keymap file at `path` (the user's
-    /// unused binds included), which imports back equal; without `path` the window asks for the file name.
+    /// unused binds included), which imports back equal; without `path` the window asks for the file name. A toast names
+    /// the file, as every export's does.
     pub(crate) fn act_keymap_export(&mut self, p: &Map<String, Value>) -> Outcome {
         let path = match string_param(p, "path") {
             Err(e) => return e,
             Ok(None) => return self.need_path("keymap.export", Prompt::SaveKeymap, "path", p),
-            Ok(Some(path)) => path.to_owned(),
+            Ok(Some(path)) => PathBuf::from(path),
         };
         let preset = self.keymap_preset();
         let name = match &self.keymap.user {
@@ -313,10 +315,19 @@ impl Frame {
             None => preset.name().to_owned(),
         };
         let file = keymap::export(&name, preset, self.keymap.user.as_ref());
-        match std::fs::write(&path, file.to_toml()) {
-            Ok(()) => Outcome::Done,
-            Err(_) => failed(key!("error-keymap-export"), &[]),
+        let replaced = path.is_file();
+        if ew_api::file::write_replacing(&path, file.to_toml().as_bytes()).is_err() {
+            return failed(key!("error-keymap-export"), &[]);
         }
+        let written = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        let text = strings::format(key!("toast-keymap-written"), &[&written]);
+        let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        self.notify_written(said_replaced(text, 1, replaced), "edit", (path, 1), folder);
+        Outcome::Done
     }
 
     /// Whether the keymap editor is open (the window routes key presses to its recording).
