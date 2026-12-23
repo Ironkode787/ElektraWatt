@@ -77,7 +77,7 @@ on the project page. It does not move the symbol's origin, the small cross it is
 on the left edge for a supply block. **Mechanical link point** adds a named point where a dashed mechanical link
 attaches; it makes no electrical connection.
 
-**Drawing grid** chooses the step that lines, shapes, texts and link points snap to (0.5, 1, 2 or 4 mm, or QET 10 px;
+**Drawing grid** chooses the step that lines, shapes, texts and link points snap to (0.5, 1, 2, 2.65 or 4 mm;
 0.5 mm at first), and **Snap to grid** turns that snapping off; both stay as you leave them for the next drawing. The
 drawing shows the drawing grid's dots and, larger, the connection grid's. A pin keeps to the connection grid whatever
 is chosen; one typed off the grid stays where it was typed, shows under **To do** and keeps the symbol from being

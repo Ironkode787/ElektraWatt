@@ -325,3 +325,24 @@ change here.
 - behaviour-change: A new cable's mark no longer prints the names of the earth and the shield of one pin over each other: each stands where its wire runs alone.
 - behaviour-change: `ew apply --preview` prints the notices that `ew apply` prints.
 - behaviour-change: Move to page chooses its interruption points on the pages as they will print: a cut core still crosses its cable's mark, no strip tag, cable tag or wire number is pushed onto something else where a clear place exists, and a page that gets new faults is named with their number in the preview and after the move (also for a PLC card's pages, a valve terminal's parts and `ew`).
+- behaviour-change: A row of terminals takes a list of names (L1, L2, L3, N, PE) or a first name that counts on; it took a first number only.
+- behaviour-change: A symbol whose terminal has no name yet asks for the name in a field before it is placed, instead of refusing each click.
+- behaviour-change: Connect says when the wire it made has no route on the page and offers Route.
+- behaviour-change: The Cable form says where the size it proposes comes from, and Cable is grey with its reason where no wire is selected.
+- behaviour-change: Exports say when they replaced a file. The proposed names of the drawings and of a list, and the lists in the package, carry the revision ("SAMPLE-E V1.0 Parts summary.xlsx").
+- behaviour-change: Properties shows a page's number as the page prints it (105.1), and its row offers Renumber pages….
+- behaviour-change: The two equal outputs of the starter power supply are joined inside, so what is wired to +1 and +2 is one potential.
+- behaviour-change: The letter K is accepted for a contactor (EW-RDS-003), and a device named by hand is judged by the letter in its name.
+- behaviour-change: When the terminals of a card turn to face it, a bond or a potential at their clamps goes along, and another page that draws such a terminal looks as before.
+- behaviour-change: Renumbering one page renumbers its sub-pages with it.
+- behaviour-change: The copy of a library's part that nothing in the project uses can be removed from the project.
+- behaviour-change: A part made with Make my own takes none of the other part's order numbers, also not those of its variants: the order list ordered the starter's blue terminal for one's own.
+- behaviour-change: Letters typed in an open choice list go to the first choice that starts with them.
+- behaviour-change: Insert symbol lists what the page takes before what it does not.
+- behaviour-change: Over a list's page the messages stand at the bottom right, clear of the list's head.
+- behaviour-change: New medium… writes the name of a usual medium in every language of the program.
+- behaviour-change: A CPU alone in the project is not asked for a bus page.
+- text-change: The QElectroTech grid is named by its size, 2.65 mm, where it was called QET 10 px.
+- text-change: The parts list a new project gets is titled Parts Summary, as the list and its file are; it was Partlist.
+- text-change: Like this in Parts reads Another like it.
+- text-change: The tube list's typed length reads entered by hand, and its total says that it counts the allowance at each end.

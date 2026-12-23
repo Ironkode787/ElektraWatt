@@ -36,7 +36,7 @@ The screen has three columns under its command bar:
 At 2560 × 1440 the list is 420 px and shows more rows, the sheet stands in two columns of groups so that a part is
 in view whole, and the pictures are larger; nothing is stretched.
 
-**The command bar** has two tabs. **Part**: Back; New part, Like this, New symbol; Import, Export; Make my own, Keep
+**The command bar** has two tabs. **Part**: Back; New part, Another like it, New symbol; Import, Export; Make my own, Keep
 in my parts, Replace (§5.11: it acts on the open part and is greyed with "No part is open in Parts." while none is);
 Remove; and at the right end Discard and the next step, Save. **Drawing**: To the part; Select, Line,
 Rectangle, Circle, More shapes, Text; Pin, Text field, Other marks; the drawing grid and Snap; Test on a page; and
@@ -120,7 +120,7 @@ The list's head is a switch **Parts | Symbols**, the search field, three scopes 
   listed again under its kind, whose count still counts it.
 - Enter or a click opens the row's part in the sheet. Several rows are selected with Shift and Ctrl (§5.9).
 - **A row's menu** (a right click, Shift+F10) holds what the bar offers for that part, with the bar's reasons where an
-  entry cannot run, in three groups: Like this, Make my own from it, Keep in my parts; Show where it is used (the
+  entry cannot run, in three groups: Another like it, Make my own from it, Keep in my parts; Show where it is used (the
   devices of the open project that use it, each shown in the project's window as the heading's chips show it, or
   greyed with "No device of this project uses it."), **Replace in this project…** (§5.11); Remove. A right click
   also opens the row's part, as a click does.
@@ -385,8 +385,8 @@ moved into the door's cut-out loses Keep free in front).
 
 Two more ways start a part, and both end on the same sheet:
 
-- **A part like it.** Like this on an open part, or the card A part like it… and a row of the list: the new part
-  opens with everything the other has but its number, "New, not saved".
+- **A part like it.** Another like it on an open part, or the card A part like it… and a row of the list: the new part
+  opens with everything the other has but its numbers, "New, not saved".
 - **What the maker gives.** A table, an EPLAN parts file, an outline drawing for the open part (§3.6, §5.9).
 
 A new part needs a maker and a part number to be saved and nothing more. It is saved to My parts (§3.1), and the open
@@ -485,7 +485,7 @@ what. Done returns to the sheet; nothing is saved until the part is.
   wires kept by the exchange's rule (§3.2 rule 7). Back without it returns to the page as it was; the drawing is
   kept as the draft in hand and New symbol offers to go on with it. Where he changed the symbol's connection grid
   so that it differs from the page's, the strip says so before he saves, naming both grids as the status bar does
-  ("This symbol is on 4 mm; page 102 is on QET 10 px: it is placed as a copy drawn on the page's grid"), and the
+  ("This symbol is on 4 mm; page 102 is on 2.65 mm: it is placed as a copy drawn on the page's grid"), and the
   placing follows the picker's rule for a symbol of another grid (§5.12).
 - **What a person who draws weekly repeats, and what the program keeps.** He gives each symbol its name, its pins
   and its shapes: those are the symbol. He gives nothing else twice: the grid is the page's; what it is, the
@@ -562,7 +562,7 @@ A person sees three things and no more (§3.1 has the rules):
   colleague's): only My parts is his, and a library is named where its part is shown. One line over the sheet, which
   stays while the sheet scrolls, says so with the reason ("A starter part. It comes with the program and is the same on every PC, so it cannot be changed here") and
   offers **Make my own from it**: the same sheet as a new part with everything the other has, the maker and number
-  his to give: empty, so they are lacking in Ready for and on their fields until he gives them, while the rest of
+  his to give (the numbers that order the other part or its variants go too: a list prints his): empty, so they are lacking in Ready for and on their fields until he gives them, while the rest of
   the sheet reads as he types it (never as the part he copied). Every field and form of the locked part is greyed.
   Where anything of the open project uses the other part, the next step reads **Save and use for -102F1** ("for 3
   devices", "for 2 strips", "for 4 rails and ducts and the workshop stock"), whichever way he came to Parts for that
@@ -652,7 +652,7 @@ out; none found: the generic stock). Cut to is the row `workshop.cut_increment` 
 The **Macro browser** is the Macros navigator (`NavKind::Macros`): the macros of every tier, then the project's own macro copies under "In this project"; its detail shows name, version and library, description, the devices and the variables, with "No preview" where the thumbnail should be. Enter on a row, its drop on a canvas or Insert macro… (Draw ▸ Place) arms the macro tool; its click opens the `macro` card in the Preview tab with the value set and the conflicts, and Apply is one undo step; a held macro without an installed source is not inserted. **Save as macro** (Edit menu) is a window-only dialog of name, key, description and library, which is the confirmation of a write that cannot be undone; kind, insertion point and the value-set table are not built, and "make variable" is the hidden action `props.make_variable`. The **Library manager** is the Libraries navigator (`NavKind::Libraries`): the libraries by tier with version, licence, access and index state, then "In this project" with each copy's state in words (Current, Update available, Only in this project, Deprecated, Local fork), each with a hover text of what it means, and the devices that use it; Update… names how many items it updates, is disabled with its reason when they have none, and opens `library.update`'s bulk card; "purge unused" is not in it. Its rows show IDs rather than names.
 
 In the Insert symbol picker a symbol of another connection grid says so, naming both grids as the
-status bar does ("4 mm", "QET 10 px"), and its Place puts it on the page in front: the project gets the
+status bar does ("4 mm", "2.65 mm"), and its Place puts it on the page in front: the project gets the
 symbol's copy drawn on the page's grid (`SymbolDraft::on_grid`: every length scaled by the ratio of the grid steps,
 every connection point on the page grid's point of its own index, as the starter library's QET edition), embedded
 once (`library.embed`), and the place tool is armed with it. Test on a page on such a page is refused
@@ -660,7 +660,7 @@ in the same words and offers a new page with the symbol's grid: **Place on a new
 published symbol there at 40/40 mm and selects it, from the drawing while its symbol is saved and
 unchanged (`symbol.new_page`) and as the picker's second choice (`picker.new_page`); for any other drawing Parts
 offers Test on a new page. Each is one undo
-step for the page and one for the placement. New page (`page.new`) has a Connection grid, "4 mm" or "QET 10 px",
+step for the page and one for the placement. New page (`page.new`) has a Connection grid, "4 mm" or "2.65 mm",
 the current page's by default; on a page whose grid is neither (an imported one) the field is empty and the new page
 still takes the current page's grid. A page's grid changes only while the page is empty.
 

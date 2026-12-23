@@ -328,6 +328,8 @@ next placing, sends the toasts to the canvas's bottom right, `space.4` above the
 the canvas; moving the pointer, or pressing on the stack itself or on anything else drawn over the sheet (the tool
 options card, the HUD), moves nothing, so a toast the user reaches for never moves away.
 
+**Over a list's page** the stack stands low at once: the top right holds the heads of the list's columns.
+
 **In Parts** the toasts stand at the top right of the sheet or the drawing, `space.4` under the strip that says
 where the person came from, so a save's toast never covers the way back.
 
@@ -435,7 +437,8 @@ covers the row it acts on. A choice list of a form (its value with a `chevron-do
 with Arrow Down (or Alt+Arrow Down); while it is closed the up and down arrows stay with it, never moving the keys to
 the field below. Its list is as high as the window's room above or below the field, whichever is more, and opens
 where that room is, so that every choice shows. Opened by a click or a key, its list has the keys at the value's row:
-Arrow Down and Arrow Up move through the choices and Enter takes one, also in Parts, where the page behind keeps the
+Arrow Down and Arrow Up move through the choices, letters typed go to the first choice that starts with them, and Enter
+takes one, also in Parts, where the page behind keeps the
 window's focus.
 
 **The right-click menu is the quick way to what fits the thing under the pointer.** One rule: its first

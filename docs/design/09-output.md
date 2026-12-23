@@ -514,8 +514,9 @@ looks at says so in one rule: the package, a list's file, the rework list, the p
 (Open the first template), the label files, the PLC exchange file and the `.ewz` offer Open beside Show in folder
 too; Open or Show in folder on a file or folder moved or deleted since says so ("It is no longer where it was
 written: … export it again"). The save dialog proposes the name the package gives the file, in the
-project's language: Export PDF the drawings' ("SAMPLE-E drawings.pdf"), Export list… the drawing's and the list's
-("SAMPLE-E Parts summary.xlsx"), so that two lists never land on one name.
+project's language: Export PDF the drawings' ("SAMPLE-E V1.0 drawings.pdf"), Export list… the drawing's and the list's
+("SAMPLE-E V1.0 Parts summary.xlsx"), so that two lists, or two revisions of one, never land on one name. An export
+that took the place of an earlier file says so in its toast ("It replaced what stood there under that name.").
 
 **Proven** by reading the files back, never by their bytes (`crates/ew-api/tests/it/dxf_as_pdf.rs`): on every page of
 the sample and on a small project of the test's own (a coil on one page and its contact on another, an input card

@@ -155,7 +155,7 @@ terminal: its rows 2 and 4, Standard nominal flow rate 400 and Push-in 6 at both
 he chooses the valve function "5/2 valve, solenoid and spring" from its picture. He clicks Sensor: the mark and the PNP
 piece, the cores BN, BK and BU as his data sheet names them; and Fitting: Fitting thread G1/8, Fitting for a tube of
 6 mm, Form Straight. *Parts of his own:* every value above is entered in Parts and nowhere else; a symbol of his own
-(§5.6) as the piece gives the kind of the function he chose for it; Like this on his cylinder with another type
+(§5.6) as the piece gives the kind of the function he chose for it; Another like it on his cylinder with another type
 follows the new type. The customer's maker after the drawing: Make my own on the generic valve, or New part… and then
 Replace in this project…, lists every device that changes before Apply.
 
@@ -243,7 +243,7 @@ clamp of the plug they take (screw, 0.5 to 1.5 mm², one wire), so that they sta
    when a part with a Type becomes a cylinder (its piece chosen); never when a part opens. A size that holds the
    reading before follows the next (rule 5), so what stands when the Type is left is that Type's reading.
 5. **What it fills.** Piston diameter and Stroke, each where it is empty or holds what the type before it read, so a
-   part made Like this and given another type follows it; a value typed otherwise stays. Piston rod diameter and Mode
+   part made Another like it and given another type follows it; a value typed otherwise stays. Piston rod diameter and Mode
    of operation are not read. The values are the draft's: Save writes them and Discard drops them, with the rest.
 6. **How it is shown for confirmation.** A size that equals the reading carries the information mark, its bubble
    "Read from its type CY-32-100-PPV-A." / "Gelezen uit zijn type CY-32-100-PPV-A."; a size that differs carries it

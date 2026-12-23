@@ -210,8 +210,8 @@ project's embedded copies ([07](07-symbols-parts-macros.md) §2.1); a placement 
 device (`crates/ew-viewmodel/tests/schematic/starter_symbols.rs`).
 
 **Device from part lists the
-project's own part copies and the libraries' parts in one order**, by maker and part number, so a library part keeps
-its row once it is embedded (its Library column then says "In this project"): the rows do not move between two
+project's own part copies and the libraries' parts in one order**, by maker and part number, what the page does not
+take after the rest, so a library part keeps its row once it is embedded (its Library column then says "In this project"): the rows do not move between two
 placements. The tree has All, then In this project once the project holds a part, then the heading Library with the trades and their groups under it, so that the library's categories do not
 read as the project's; and
 its empty state names Edit ▸ Choose part…. **A part without a function template** is placed through the symbols it

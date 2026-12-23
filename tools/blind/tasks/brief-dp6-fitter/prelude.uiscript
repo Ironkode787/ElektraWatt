@@ -18,6 +18,15 @@
 {"action":"page.goto","params":{"folio":"201"}}
 {"action":"fluid.drive","params":{"terminal":"tag:-201K1","position":1}}
 {"action":"fluid.drive_set","params":{"sensors":"extended","function":"Push","cycles":"15"}}
+{"action":"fluid.drive_set","params":{"actuator":"EW-GEN-CYL-3"}}
+{"action":"fluid.drive_part_new","params":{"list":"sensor_part"}}
+{"action":"parts.open","params":{"part":"EW-GEN-CYS-1"}}
+{"action":"parts.own","params":{}}
+{"action":"parts.field","params":{"field":"manufacturer","value":"Example"}}
+{"action":"parts.field","params":{"field":"part_number","value":"EX-CYS-LEAD"}}
+{"action":"parts.field","params":{"field":"description","value":"Cylinder sensor, magnetic, PNP, three-wire, cable 2.5 m moulded on"}}
+{"action":"parts.field","params":{"field":"sections.lead.moulded","value":"true"}}
+{"action":"parts.save","params":{}}
 {"action":"fluid.drive_next","params":{}}
 {"action":"fluid.drive_part_new","params":{"list":"actuator"}}
 {"action":"parts.new","params":{"start":"cylinder"}}

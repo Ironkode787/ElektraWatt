@@ -260,7 +260,7 @@ classDiagram
 | Authored record | UUIDv7, created once, never reused | Device -102G1, Page 101 |
 | Instantiated CP | `v5(function_id, idx)`, computed and never stored (only overrides persist) | -101F1 CP "N" index 2 |
 | Function created from a part's function template | `v5(device_id, template_index)` | the 13-14 signal contact of -102F2, created from the MICO 4.10 template |
-| Generated report page | `v5(report_block_id, page_index)` | folio 901, "Partlist 1" |
+| Generated report page | `v5(report_block_id, page_index)` | folio 901, "Parts Summary 1" |
 | PLC channel | `v5(module_id, "channel", number)`; stored, because it carries authored data | channel 1 of -201U3 |
 | Imported record | `v5(namespace, source_key)`; the namespace is anchored on an `ImportLineage` (QET project UUID, or the SHA-256 of the lineage's first imported file) and derived from it as `v5(NS_IMPORT, …)` ([05](05-project-format-and-persistence.md) §3.2a), and the record carries `source_ref{lineage, key}` (ADR-0004, ADR-0021, [14](14-interop.md) §2.3) | a QET `<element uuid>` |
 | Derived aggregate | the minimum member ID or its definition point (§9.4) | potential 24VDC-1 |

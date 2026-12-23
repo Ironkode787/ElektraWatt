@@ -1,7 +1,7 @@
 ## What it checks
 
-A frozen tag that differs from the tag the numbering scheme would give, reported at info as "frozen, deviates from
-scheme" with the scheme's value. A tag that is not frozen is the scheme's own value, so it cannot deviate. One finding
+A frozen tag (a name a person gave) that differs from the tag the numbering scheme would give, reported at info with
+the scheme's value. A tag that is not frozen is the scheme's own value, so it cannot deviate. One finding
 per device; no tag text enters the fingerprint, so a renumber keeps a waiver.
 
 ## Why
@@ -15,7 +15,8 @@ No standard: a project-hygiene rule.
 
 ## Example
 
-A relay -101K1 whose tag is frozen as K1 reports "K1: frozen, deviates from scheme (computed value 101K1)". A tag
+A relay -101K1 whose tag is frozen as K1 reports "K1: a name of its own, kept as it is; the numbering scheme would give
+101K1". A tag
 the program gives (Enclosure…'s -UC1 and its plate -UC1-U1) is the scheme's own and is not frozen.
 
 ## How to fix

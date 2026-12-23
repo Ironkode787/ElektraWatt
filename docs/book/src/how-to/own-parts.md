@@ -41,7 +41,7 @@ You need an open project.
 A field that does not read is refused under it, in words. Save is refused only when the part has no maker or no number,
 or when My parts or the project has a part of that maker and number already: open that one from the list instead.
 
-**A part like it…**, the card under the others, or **Like this** in the bar with a part open, starts a new part with
+**A part like it…**, the card under the others, or **Another like it** in the bar with a part open, starts a new part with
 everything the other part has but its number. A cable type sold in several sizes has **Save and add another size**
 beside Save: the next size opens with everything but the number and the cross-section.
 

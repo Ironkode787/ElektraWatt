@@ -1,10 +1,11 @@
 ## What it checks
 
 A device whose letter code does not match its category in the project's identifier set: its part's category where the
-part has one and the device is no black box, else the category of its main function. A contactor's main function is its coil, but its part is filed
-as a contactor, so it takes Q, as the device browser offers it. The finding suggests the set's letter. Left out: terminals, devices without a main function, black boxes and overview
-definitions, and categories the set does not map. The shipped identifier sets are not verified against the standard,
-and the message says so. One finding per device.
+part has one and the device is no black box, else the category of its main function. A contactor takes Q, as the device
+browser offers it, and K, the letter of a relay, which it gets when it is placed from its coil or a contact. The finding
+suggests the set's letter. A name typed on the device is judged by the letter in it. Left out: terminals, devices without a main function, black boxes and overview definitions,
+and categories the set does not map. The shipped identifier sets are not verified against the standard, and the message
+says so. One finding per device.
 
 ## Why
 
@@ -17,11 +18,11 @@ transformer (T). A wrong letter misleads every reader of the drawing.
 
 ## Example
 
-In a copy of the sample project, give the contactor -102Q1 the letter K: the suggestion is Q.
+In a copy of the sample project, give the contactor -102Q1 the letter F: the suggestion is Q.
 
 ## How to fix
 
-The suggested letter is in the finding's message. There is no quick fix.
+Type the suggested letter in the device's name in Properties. There is no quick fix.
 
 ## Waiving
 

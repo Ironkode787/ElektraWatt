@@ -188,7 +188,7 @@ through this command: the contents page on folio 2, the parts list on 901, **one
 overview at 908, the potential overview at 909, the device-tag overview at 910 and the revision overview at 911; a basic project has no strip, so one terminal-diagram
 block covers all. A block title that names a strip or a device (`{strip}`,
 `{device}` above) would stay as written without a selection, so the wizard's titles count pages with `{n}` instead
-("Terminal Diagram {n}", "Partlist {n}"). Not built: `report_block.delete` and `report_block.set`, and an editable
+("Terminal Diagram {n}", "Parts Summary {n}"). Not built: `report_block.delete` and `report_block.set`, and an editable
 block list in the wizard; a block is created once and not changed or removed through a command.
 
 ### 2.3 `RowSet`: one row source for every consumer
@@ -391,7 +391,7 @@ report_pages(block):
     sentence (`ew_reports::words::no_rows_note`, `list-no-rows-yet` and `list-fills-<kind>`: "No rows yet. A wire
     gives this list its rows.")
   number pages: first_folio, then SubPage (first_folio.1, .2 …) or NextFolio
-  title(page n) = block.title with {n}, {count}, {group}   # "Partlist 1", "Partlist 2" (FR-PAG-011)
+  title(page n) = block.title with {n}, {count}, {group}   # "Parts Summary 1", "Parts Summary 2" (FR-PAG-011)
   a page after the first of its folio run, whose title has no {n} or {count}: title + " (continued)"
 ```
 

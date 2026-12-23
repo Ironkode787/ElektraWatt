@@ -16,7 +16,7 @@ drawn: EW generates them from the schematic, so they follow every change.
    window and your project stays open; without one it opens here, and the banner says "A fresh copy of the sample
    project was made for the tutorials."
 2. Read the report pages in the Pages navigator, in section 9 (folios 900 to 999). They are marked generated: the
-   parts list (Partlist, 901 and 901.1), the legend of the panel layout 902 (902.1 and 902.2), the terminal
+   parts summary (901 and 901.1), the legend of the panel layout 902 (902.1 and 902.2), the terminal
    diagrams of the three terminal strips (903), the cable
    overview and diagrams (906), the wire list, the PLC overview, the potential overview, the device tag overview,
    the revision overview, the workshop lists (the assembly lists 912, the cut list 913 and the consumables 914) and
@@ -25,7 +25,7 @@ drawn: EW generates them from the schematic, so they follow every change.
    type the first folio `916`, the first free one after the order list, type the title `Parts list`, and choose
    **Create**.
    The toast says "Added the report block Parts list from folio 916". The Pages navigator lists the new pages 916 to
-   916.2: the parts list device by device, where the Partlist on 901 sums the parts up.
+   916.2: the parts list device by device, where the Parts Summary on 901 sums the parts up.
 4. Choose **Output ▸ Report block…** again, choose **Terminal overview**, the first folio `917` and the title
    `Terminal overview`, and choose **Create**.
    The page 917 lists every terminal strip of the project on one page.

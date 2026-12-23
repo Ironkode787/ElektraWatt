@@ -89,7 +89,7 @@ text with arguments, one phrase for each way the row's lines are counted, joined
 | the end brackets of the strips on their rails ([12](12-placement-pages.md) §3.4) | the part, the rule in the part sheet's words, and its sum: one bracket for each strip and one more for each group | "with EW-GEN-TRM-1, per rail group: 4 strips + 4 groups" |
 | end brackets of a part chosen for a strip (its End bracket row) | the strips it is chosen for, as the strips table says, and the same sum | "chosen for -X1021, per rail group: 1 strip + 1 group" |
 | the lengths of rails or ducts of one part | how many, summed | "2 rails, lengths summed" |
-| a cable's length, a tube's | the cable, or the tubes summed | "length of -101W1"; "11 tubes, lengths summed" |
+| a cable's length, a tube's | the cable, or the tubes summed | "length of -101W1"; "11 tubes, lengths summed and 15 mm more at each end" (the cut allowance) |
 | a gland for each cable that leaves the cabinet | the cables counted | "2 cables that leave +CAB" |
 | ferrules and lugs | the ends; a lug's ends on a stud | "50 wire ends"; "5 wire ends on a stud" |
 | a bridge, a plug at a bus cable's end | what was counted | "2 bridges of -X1021"; "2 ends of the bus cable -105W1" |

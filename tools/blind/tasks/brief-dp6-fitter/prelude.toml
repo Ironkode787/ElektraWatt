@@ -79,6 +79,42 @@ action = "fluid.drive_set"
 class = "setup"
 
 [[step]]
+action = "fluid.drive_set"
+class = "setup"
+
+[[step]]
+action = "fluid.drive_part_new"
+class = "setup"
+
+[[step]]
+action = "parts.open"
+class = "setup"
+
+[[step]]
+action = "parts.own"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.field"
+class = "setup"
+
+[[step]]
+action = "parts.save"
+class = "setup"
+
+[[step]]
 action = "fluid.drive_next"
 class = "setup"
 
