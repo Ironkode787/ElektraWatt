@@ -25,14 +25,12 @@ therefore stable under unrelated edits (as FR-CON-013 is for potentials).
   a source with several targets (a supply taken to two pages) joins no lines: the line at the source and the line at
   each target are a tube each, each with its row in every list and a length of its own;
 - a drawn fluid junction is a tee (`Junction.fitting`), so each branch is its own tube;
-- **a fitting drawn on a port is screwed into it, no tube** (`port_mounted`): a line whose one end is a fitting that
-  mounts in its port, a function whose category is `FluidFitting` with one fluid port (a silencer, a plug, an open
-  exhaust: `mounts_in_port`), and whose other end is a port of another device, is no tube while the line has no tube
-  of its own (no tube value set on it, no length typed, no number of one's own). It has no cut-list row, no tube
-  markers, no length to be missing and no number on the page: what the page prints as a tube's number, the tube list
-  has. The counter the numbering gave the line shows once the line is a tube; the fitting is on the parts list by its own part and on the assembly list in its port ("in port
-  -201K1:3"). A person who wants the fitting away from the port, a silencer on a tube, gives the line a tube of its own
-  in Properties (a tube part, a size, a length or a number), and it is a tube again. An interruption point is no port: a fitting
+- **a joint is no tube** (`port_mounted`): a line between an end that goes in and a port of another device, the end
+  screwed or pushed into that port, while the line has no tube of its own (no tube value set on it, no length typed,
+  no number of one's own). What each end is, its part says, else its function (a silencer, a plug, an open exhaust
+  goes in): [11](11-port-ends.md) §2.8. It has no cut-list row, no tube markers, no length to be missing and no
+  number on the page; the counter the numbering gave the line shows once it is a tube. A person who wants a silencer
+  on a tube gives the line a tube of its own in Properties. An interruption point is no port: a fitting
   drawn behind one stands at the far end of the tube continued through the pair.
 
 
@@ -303,6 +301,8 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-026 | Pressure regulator or service unit whose set pressure changes nothing: a lower pressure reaches it, or another medium with another pressure is defined at its outlet | FR-FLU-020 | o r | warning | 0.5.0 |
 | EW-FL-027 | Device with a port closed with a plug that has no part ([11](11-printed.md) §8.4 rule 12) | FR-FLU-028 | o r | warning | 0.5.0 |
 | EW-FL-028 | Sensor on a cylinder drawn without a magnetic piston (§8.4 rule 20) | FR-FLU-046 | o r | info | 0.5.0 |
+| EW-FL-031 | An end that does not go together with what it meets ([11](11-port-ends.md) §2.8 rule 22) | FR-FLU-031 | o r | warning | 0.5.0 |
+| EW-FL-032 | Flow control in the line whose part does not say how it connects (§2.8 rule 23) | FR-FLU-031 | o r | info | 0.5.0 |
 
 The core rule FR-CHK-022 ([02a](02a-requirements-core.md)) covers hand-drawn or imported overviews that disagree
 with the children (MF-14). Generated overviews cannot disagree. EW-PLC-012, the address-map rule, is in

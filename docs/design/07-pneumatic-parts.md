@@ -190,6 +190,7 @@ the kind; a column a kind does not show is shown where a row holds a value in it
 |---|---|---|---|---|---|---|
 | Port / Poort | `designation` | yes | yes | yes | yes | yes |
 | Position of the port / Positie van de poort | `position` | — | — | yes | — | — |
+| Connection / Aansluiting | `connection` | yes | yes | yes | yes | yes |
 | Push-in for a tube of / Insteek voor een slang van (mm) | `push_in_od` | yes | yes | yes | yes | yes |
 | Standard nominal flow rate / Nominaal normdebiet (l/min) | `qn` | yes | yes | — | yes | — |
 | Port thread / Poortschroefdraad | `thread` | yes | — | yes | yes | yes |
@@ -205,7 +206,11 @@ the kind; a column a kind does not show is shown where a row holds a value in it
 2. **A terminal's row without a position holds for every position** that has no row of its own, and a row with a
    position wins for that position, so a terminal of 4 to 24 positions is two rows. The readers of a port's data
    (`ew_derive::fluid`, the ports a manifold supplies, [11](11-concepts-rules.md) §2.6) read them so.
-3. A value refused is refused in its cell, on the table's message line (§5.4 rule 1): a push-in size is a length above
+3. **Connection** says what the port is: Internal thread, External thread, Push-in for a tube, Stem for a push-in port or
+   Barb for a tube. Empty, it shows in grey what the row's size gives. A port with an external thread or a stem goes into
+   another part's port, without a tube and a fitting: [11](11-port-ends.md) §2.8 rules 1 and 25 to 27, with a fitting's own fields in
+   rule 28.
+4. A value refused is refused in its cell, on the table's message line (§5.4 rule 1): a push-in size is a length above
    zero, a flow a number above zero in l/min; a thread is text.
 
 #### 5.14.2 A pneumatic port is no clamp

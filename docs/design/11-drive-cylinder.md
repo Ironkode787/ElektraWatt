@@ -50,8 +50,11 @@ the QET 10 px grid draw the same column.
    points to, for one that points sideways: the line rises there to the port's row and turns in. A line whose columns
    agree runs straight; every bend lies on a grid point. With the shipped parts: line A straight from port 4 to A,
    line B one step out at its turn to B's column (as the sample draws it); a gripper's two lines straight.
-6. **Flow controls** ("one-way flow controls in both working lines") stand upright with port 1 up, towards the
-   actuator, and port 2 down, towards the valve, as the pneumatic tutorial draws them by hand, on the columns W4 − 1
+6. **Flow controls** ("one-way flow controls in both working lines") stand upright, the port whose part says that it
+   screws into a port up, at the actuator, with no number's room on the line between them ([11](11-port-ends.md) §2.8
+   rules 17 and 18). A part that screws in at neither port, or at both, stands with port 1 up, towards the
+   actuator, and port 2 down, towards the valve, as the pneumatic tutorial draws them by hand; the rows below are
+   this one's, and a turned one's have its ports changed over. They stand on the columns W4 − 1
    and W2 + 1: four steps apart, a step between their bodies, each one step outside its working port. Port 2 stands a
    stretch above the turn (rule 4) and port 1 on row t, its length above it (the shipped ones' ports are four steps
    apart).
@@ -60,7 +63,7 @@ the QET 10 px grid draw the same column.
    §2.2).
 7. **Exhaust throttles** ("exhaust throttles at 3 and 5") are offered for a stand-alone valve alone: a valve on a
    terminal exhausts through its galleries (rule 19). They stand upright, port 1 up, under ports 5 and 3 (under the
-   exhaust ports the valve has: a 3/2 valve's port 3 alone): each line
+   exhaust ports the valve has: a 3/2 valve's port 3 alone); one that screws in stands with that port up (§2.8 rule 17): each line
    runs from its exhaust port down past its port's name (one step at least), one step out to W4 − 1 or W2 + 1, and
    down a stretch (rule 4) to the throttle's port 1; each throttle's port 2 stays open, the exhaust (EW-FL-008 asks for no silencer
    unless the project turns it on). The working lines run as without speed control.
@@ -97,6 +100,7 @@ the QET 10 px grid draw the same column.
     that outer diameter in the Tube list's order (In this project, then Libraries), embedded as the Tube part row
     embeds it; with none, Default, and EW-FL-006 names the end. A line through a flow control is one tube: the stretch
     whose ends ask no size (behind the flow control, between threaded ports) takes the part of the stretch that does.
+    A line into which a flow control or a throttle is screwed is no tube and takes no part (§2.8 rule 19).
     Fittings are not made: **Propose fittings…** proposes them from the ports' threads, as for any tube.
 11. **The fit.** The column's items are each symbol's graphics, each tag, function text and port name taken as a box
     at its slot or where its override puts it (rule 9: the place and the angle the page prints it at; the tag of a
@@ -146,7 +150,7 @@ the QET 10 px grid draw the same column.
     Spare goes" ("The function text Spare of -203K1-Q3 goes" for a valve already used), read from the preview's records
     (`Session::drive_made`). The toast and the sensors' notice, which say it again in the past tense, are left out of
     the Details. After Apply the toast: "Added -203M1, driven by -203K1-Q1, with 2 flow controls, 2 sensors and 4
-    tubes." / "-203M1 toegevoegd, aangestuurd door -203K1-Q1, met 2 eenrichtingssmoorventielen, 2 sensoren en 4
+    tubes." (screwed-in flow controls: §2.8 rule 19) / "-203M1 toegevoegd, aangestuurd door -203K1-Q1, met 2 eenrichtingssmoorventielen, 2 sensoren en 4
     slangen.", with Undo; the notices follow it, a plug the tubes took off first and the sensors' own, as
     `sensor.add`'s, last ("Connect each to an input: …"): what went is read before what to do next.
 14. **Where it starts.** **Drive a cylinder…** ("Cilinder aansturen…"), the action `fluid.drive` that opens the card:
@@ -296,7 +300,8 @@ slot where rule 20 gives a piece another location than the page's). An older pro
 choices live in the window, not in the project. **Derived:** the column's items and its fit (rules 1 to 11), the next
 free position (rule 16).
 
-**Checks and lists.** No rule is added. A column leaves no open working port (EW-FL-001) and no `drives` link that
+**Checks and lists.** No rule is added here; an end that does not fit its port is EW-FL-031's (§2.8 rule 22), and the
+Details say it before Apply (rule 20 there). A column leaves no open working port (EW-FL-001) and no `drives` link that
 disagrees with its tubes (EW-FL-011); EW-FL-006 names an end whose push-in size no tube part fits (rule 10); EW-FL-017
 names the sensors until each is plugged or wired; EW-FL-018 and EW-FL-020 judge the duty typed. EW-LAY-001 asks no
 place of any piece (rule 20). The actuator list,

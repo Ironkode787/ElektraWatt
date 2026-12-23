@@ -249,7 +249,7 @@ made for tubes marks it; and fittings are proposed from the ports' threads, as a
    open end's cell stays empty); typed or read back from a file, the words in either language are an empty cell. A
    port whose data names neither, a device without a part, an end whose tube has no outer diameter, and a fitting
    that screws into a port itself (a silencer drawn away from its port on a tube: its thread is the one it is mounted
-   by) are **listed, not guessed**. A fitting part **fits** an open end when its `port_thread` is the port's
+   by; any end that goes in, [11](11-port-ends.md) §2.8) are **listed, not guessed**. A fitting part **fits** an open end when its `port_thread` is the port's
    thread (compared without case) and its `tube_od` the tube's outer diameter (§5.4). Of the parts that fit, a
    straight one (`form` absent or `straight`) wins over an elbow (`form: elbow`), then a part the project holds over
    one of My parts over one of an installed library, then the lower part number in natural order. The preview groups
@@ -410,21 +410,21 @@ This is the fluid entry of `PartCopy.sections` (FR-PRT-010). It is owned by this
 
 | Field | Example | Used by |
 |---|---|---|
-| `ports[]{designation, position?, thread?, push_in_od?, qn?}` | 533361: ports 2 and 4 per position 1–4, push-in OD ▲ | EW-FL-006; fitting proposals. On a manifold the working ports sit physically on the sub-base: an entry with `position = p` on the module part supplies the physical data of port 2 or 4 of the valve at position p and wins over the valve part's own entry datum by datum: its connection (thread or push-in size) where it names one, its `qn` where it gives one, the valve's own entry for what it leaves out |
+| `ports[]{designation, position?, connection?, thread?, push_in_od?, barb_id?, qn?}` | 533361: ports 2 and 4 per position 1–4, push-in OD ▲ | EW-FL-006; fitting proposals; what each end is and which line is no tube ([11](11-port-ends.md) §2.8). On a manifold the working ports sit physically on the sub-base: an entry with `position = p` on the module part supplies the physical data of port 2 or 4 of the valve at position p and wins over the valve part's own entry datum by datum: its connection (thread or push-in size) where it names one, its `qn` where it gives one, the valve's own entry for what it leaves out |
 | `solenoids[]` | 571334: `[14]` (FR-PLC-011) | Coil functions (§3.1), EW-FL-002 |
 | `coil{voltage, env, power_w}` | 24 V DC ▲, power ▲ | EW-FL-009; load sum EW-PLC-014 ([10](10-plc-and-bus.md)) |
 | `positions`, `position_range{min, max}` | 533361: 4. EW-GEN-VTM-2: 4, range 4 to 24 | The count of a part of one size, else the count a terminal of it is offered first; the range a terminal's own count is chosen in (§3.2). Occupancy invariant FI-02, overview glyph count |
 | `galleries[]{gallery, tap: CpIdx?, separates: bool}` | 533354: taps 1, 3, 5 (▲U-24). 533361: transparent. Separator seal parts: `separates = true` for gallery 1 | §5.2 |
 | `overview{symbol, width}` | 533361: `ew.ovw.module`, four valve pitches | §5.5 |
 | `tube{od, id, material, colour, p_rating, t_range, min_bend_radius, order_increment?}` | tube parts; `order_increment` 1 m for tube sold by the metre (Parts: Order increment, "Bestelstap") | §5.4, EW-FL-006; the cut list's order length (§2.4 rule 6) |
-| `fitting{port_thread, tube_od, form?}` | push-in fittings; `form` `straight` (absent) or `elbow` (Parts: Form, Straight or Elbow; "Vorm", "Recht" of "Haaks") | EW-FL-006, BOM, fitting proposals (§2.4 rule 8) |
+| `fitting{port_thread, tube_od, form?, connection?, stem_od?, further_tubes?}` | push-in fittings; `form` `straight` (absent) or `elbow` (Parts: Form, Straight or Elbow; "Vorm", "Recht" of "Haaks") | EW-FL-006, BOM, fitting proposals (§2.4 rule 8); the last three: [11](11-port-ends.md) §2.8 rule 21 |
 | `cylinder{piston?, rod?, stroke?, acting?}` | EW-GEN-CYL-1: 32, 12, 100 mm, `double` | Air consumption and force, the actuator list (rules below) |
 | `transform` | regulator, ejector: the port and the set pressure a maker's part fixes, before the function's own (§2.5) | §5.3 |
 
 The section is typed whole but `overview` (the overview generator's): `ports
-[{designation, position?, thread?, push_in_od?, qn?}]`, `positions`, `position_range {min, max}`, `coil {voltage, env, power_w}`, `galleries
+[{designation, position?, connection?, thread?, push_in_od?, barb_id?, qn?}]`, `positions`, `position_range {min, max}`, `coil {voltage, env, power_w}`, `galleries
 [{gallery, tap?, separates}]`, `tube` (`TubeData`: the tube values, `min_bend_radius` and `order_increment`), `fitting
-{port_thread, tube_od, form}`, `cylinder` (`CylinderData`) and `transform` (`{"regulator": {outlet, p_set}}` or `{"ejector": {vacuum}}`, the outlet and vacuum ports
+{port_thread, tube_od, form, connection, stem_od, further_tubes}`, `cylinder` (`CylinderData`) and `transform` (`{"regulator": {outlet, p_set}}` or `{"ejector": {vacuum}}`, the outlet and vacuum ports
 by designation; the path itself is the FnDef's valve model). A gallery is named by the role of the valve ports it
 joins (`supply1`, `exhaust3`, `exhaust5`, `pilot_exhaust82`, `pilot_exhaust84`), and `tap` is the **designation** of
 the part's port, not a CP index, so a part tapping a gallery does not depend on its FnDef's CP order. A module's
@@ -499,9 +499,10 @@ follows its kind ([07](07-pneumatic-parts.md) §5.14).
    word, as the makers' data sheets of service units give it too) is the `qn` of its outlet
    2: a service unit, a filter, a regulator, a lubricator, the shut-off and the soft-start valve. The air supply, a
    service unit drawn with one port, gives it at that port, 1. No member of its own is added for either flow.
-7. **A port's connection** is its `thread` as the data sheet writes it (`M5`, `G1/8`, `G1/4`, `G3/8`), or, for a
-   push-in port, `push_in_od`, the outer diameter of the tube it takes. A port gives one of the two; where it gives
-   both, the push-in size counts (the port takes the tube itself: no fitting is proposed for it and EW-FL-006
+7. **A port's size** is its `thread` as the data sheet writes it (`M5`, `G1/8`, `G1/4`, `G3/8`), or, for a
+   push-in port, `push_in_od`, the outer diameter of the tube it takes. What the port is, an internal or an external
+   thread, a push-in, a stem or a barb, is its `connection` ([11](11-port-ends.md) §2.8). A port gives one of the two sizes; where it gives
+   both and no connection, the push-in size counts (the port takes the tube itself: no fitting is proposed for it and EW-FL-006
    compares a tube at it with that size), and nothing refuses the pair. A fitting's `port_thread` is written the same
    way, so a port's thread and a fitting's compare as text. A valve terminal's working ports are push-in on its
    base: the terminal's part has an entry for ports 2 and 4 at each position p, 1 to its positions. A person types

@@ -166,11 +166,11 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
     - per plug part "Closed with plug EW-GEN-STP-2: -201K1-Q3:2, -201K1-Q3:4." / "Dicht met blindstop EW-GEN-STP-2:
       …", without a part "Closed with a plug, no part: …" / "Dicht met een blindstop, geen artikel: …";
     - "Screwed into the port, no tube: -201X2 in -201K1:3, -201X3 in -201K1:5." / "In de poort geschroefd, geen slang:
-      …", the fittings of `port_mounted`.
+      …", the devices with an end that goes in, by `port_mounted` ([11](11-port-ends.md) §2.8 rule 9).
 
     So the one list a fitter works from accounts for every port with a tube, a plug or a silencer. The Tube table of
     the window shows the notes under its rows, as the Air consumption and force tab does.
-23. **The line to a screwed-in fitting is not called a tube.** Its Properties are headed "Screwed in" / "Ingeschroefd"
+23. **The line to a screwed-in fitting or part is not called a tube**, and the page draws it short and thick (§2.8 rule 16). Its Properties are headed "Screwed in" / "Ingeschroefd"
     with "-201X2 in port 3 of -201K1" / "-201X2 in poort 3 van -201K1" under it, and the empty Tube number row reads
     "none: the fitting stands in the port. A tube part or a length makes it a tube." / "geen: de koppeling zit in de
     poort. Met een slangartikel of een lengte wordt het een slang." The rows stay, since typing one of them makes it a

@@ -142,7 +142,8 @@ is a second format, read as narrowly as the part file: a few attributes of one v
 10. **Threads.** `P_ARTICLE_CONNECTIONDESIGNATION` of the part's first `<variant>`, one line per connection, gives the
     threads of a drawn fluid part's ports: the k-th line is the thread of the main piece's k-th port in the order of
     rule 9, written as `fluid.ports[] {designation: the pin's name, thread}`, where the lines are exactly as many as
-    those ports; else no thread is read. A line is text, as Port thread is (doc 07 §5.14.1 rule 3).
+    those ports; else no thread is read. A line is text, as Port thread is (doc 07 §5.14.1 rule 4), and says no side,
+    so no `connection` is written ([11](11-port-ends.md) §2.8).
 11. **Nothing from the note.** `P_ARTICLE_NOTE` is not read: its lines ("Piston diameter : 32 mm") are a maker's own
     words, in up to 25 languages, not a form of EPLAN's. A tube's diameters, a valve's flow, a coil's voltage, a
     fitting's thread and tube size stay empty, and the part's card asks for them.
