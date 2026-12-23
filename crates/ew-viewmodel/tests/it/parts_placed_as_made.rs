@@ -370,7 +370,10 @@ fn file_of(form: usize, pieces: &[(String, Vec<String>)], pins: &[String], funct
         format!(r#"<functiontemplate connectionDesignation="{named}" functiondefinition="{code}"/>"#)
     };
     let code = |key: &String| {
-        let n = functions.iter().position(|f| f == key).expect("a row of the table");
+        let n = functions
+            .iter()
+            .position(|f| f == key)
+            .expect("a row of the table");
         format!("7000.1.{}", n + 1)
     };
     let mut number = 0;
@@ -383,7 +386,10 @@ fn file_of(form: usize, pieces: &[(String, Vec<String>)], pins: &[String], funct
     };
     match form {
         0 => (pieces.iter().map(|(key, pins)| template(pins, &code(key)))).collect(),
-        1 => (pieces.iter().map(|(key, pins)| template(&numbered(pins), &code(key)))).collect(),
+        1 => (pieces
+            .iter()
+            .map(|(key, pins)| template(&numbered(pins), &code(key))))
+        .collect(),
         2 => {
             let marks = pieces.iter().filter(|(_, pins)| pins.is_empty());
             let marks = marks.map(|(key, _)| template(&[], &code(key)));
@@ -457,9 +463,16 @@ fn a_part_as_its_card_begins_it_is_drawn_the_same_after_its_maker_s_file() {
     s.wait_jobs();
     let set = s.import_set().and_then(|i| i.set.clone()).expect("the set");
     let said = |n: &str| (set.import.report.entries.iter()).any(|e| format!("{:?}", e.say).contains(n));
-    assert!(said("9999.9.9") && !said("7000.1"), "the test's own table is read");
+    assert!(
+        said("9999.9.9") && !said("7000.1"),
+        "the test's own table is read"
+    );
     let mut found: Vec<String> = Vec::new();
-    assert_eq!(set.counts().1, FORMS * ew_api::parts::STARTS.len(), "each part of the file changes one of his");
+    assert_eq!(
+        set.counts().1,
+        FORMS * ew_api::parts::STARTS.len(),
+        "each part of the file changes one of his"
+    );
     for row in &set.rows {
         for (what, old, new) in ew_viewmodel::shell::parts::row_changes(row) {
             if !["Description", "Licence", "Under the source's terms"].contains(&what.as_str()) {
@@ -515,7 +528,12 @@ fn a_part_as_its_card_begins_it_is_drawn_the_same_after_its_maker_s_file() {
             }
         }
     }
-    assert!(found.is_empty(), "{} findings:\n{}", found.len(), found.join("\n"));
+    assert!(
+        found.is_empty(),
+        "{} findings:\n{}",
+        found.len(),
+        found.join("\n")
+    );
 }
 
 /// A station of one's own set up in the PLC station view, for every start that heads a station, with a card of one's

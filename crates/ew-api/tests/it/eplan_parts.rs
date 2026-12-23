@@ -1491,7 +1491,13 @@ fn a_held_piece_goes_only_where_a_piece_of_the_file_takes_its_pins() {
     type Case<'a> = (Pieces<'a>, &'a str, Pieces<'a>, &'a str, &'a str);
     let cases: &[Case<'_>] = &[
         // A sensor as its card begins it, then with the numbers of its plug, then with a wire no piece has.
-        (&[("*mark", ""), ("pnp", "")], wires, &[("*mark", ""), ("pnp", "")], "", ""),
+        (
+            &[("*mark", ""), ("pnp", "")],
+            wires,
+            &[("*mark", ""), ("pnp", "")],
+            "",
+            "",
+        ),
         (
             &[("*mark", ""), ("pnp", "1 4 3")],
             wires,
@@ -1506,7 +1512,13 @@ fn a_held_piece_goes_only_where_a_piece_of_the_file_takes_its_pins() {
             "WH BN BK BU",
             "",
         ),
-        (&[("pnp", "BN BK BU")], sensor, &[("mark", ""), ("pnp", "BN BK BU")], "BN BK BU", ""),
+        (
+            &[("pnp", "BN BK BU")],
+            sensor,
+            &[("mark", ""), ("pnp", "BN BK BU")],
+            "BN BK BU",
+            "",
+        ),
         // A relay: its coil by its name, unnamed and by other names; a contact the file has more of; another function
         // on the same pins, which the file cannot know.
         (
@@ -1517,8 +1529,20 @@ fn a_held_piece_goes_only_where_a_piece_of_the_file_takes_its_pins() {
             "",
         ),
         (&[("*coil", "")], "4.1.1:1,2", &[("*coil", "")], "", ""),
-        (&[("*coil", "X1 X2")], "4.1.1:A1,A2", &[("*coil", "X1 X2")], "X1 X2", ""),
-        (&[("lamp", "A1 A2")], "4.1.1:A1,A2", &[("lamp", "A1 A2")], "A1 A2", ""),
+        (
+            &[("*coil", "X1 X2")],
+            "4.1.1:A1,A2",
+            &[("*coil", "X1 X2")],
+            "X1 X2",
+            "",
+        ),
+        (
+            &[("lamp", "A1 A2")],
+            "4.1.1:A1,A2",
+            &[("lamp", "A1 A2")],
+            "A1 A2",
+            "",
+        ),
         // A contact the person did not make comes in beside, and the coil without a name names its pins.
         (
             &[("coil", "")],
@@ -1528,8 +1552,20 @@ fn a_held_piece_goes_only_where_a_piece_of_the_file_takes_its_pins() {
             "",
         ),
         // A cylinder of one port that the file gives two: port A goes with its piece.
-        (&[("single", "")], "5500.2.1:1,2", &[("double", "1 2")], "1 2", "1 2"),
-        (&[("single", "A")], "5500.2.1:1,2", &[("double", "1 2")], "1 2", "1 2"),
+        (
+            &[("single", "")],
+            "5500.2.1:1,2",
+            &[("double", "1 2")],
+            "1 2",
+            "1 2",
+        ),
+        (
+            &[("single", "A")],
+            "5500.2.1:1,2",
+            &[("double", "1 2")],
+            "1 2",
+            "1 2",
+        ),
         (&[("double", "")], "5500.2.1:1,2", &[("double", "")], "", "A B"),
     ];
     let key = |short: &str| match short.trim_start_matches('*') {

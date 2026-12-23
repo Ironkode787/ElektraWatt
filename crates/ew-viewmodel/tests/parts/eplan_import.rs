@@ -356,9 +356,12 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     s.shutdown();
 }
 
+/// The functions of a part copy's pieces, and its pins.
+type Held = (Vec<String>, Vec<String>);
+
 /// What project `dir` holds once it is saved: of each part copy `numbers` its pieces' functions and its pins, and the
 /// ends of every connection.
-fn held(s: &mut ShellModel, dir: &Path, numbers: &[&str]) -> (Vec<(Vec<String>, Vec<String>)>, serde_json::Value) {
+fn held(s: &mut ShellModel, dir: &Path, numbers: &[&str]) -> (Vec<Held>, serde_json::Value) {
     // From a page: in Parts, Save is the set's.
     if s.parts_place().is_some() {
         done(s, "parts.back", json!({}));
@@ -390,7 +393,11 @@ fn an_update_keeps_wired_sensors_and_the_port_a_tube_is_on() {
     let tmp = Tmp::new("eplan-update-wired");
     let config = tmp.config().with_libraries(Some(library_tiers(&tmp.0)));
     let mut s = ShellModel::new(Mode::Gui, config);
-    crate::common::make_project(&mut s, &tmp.0.join("p.ew"), &[("101", "multi_line", "Control"), ("201", "fluid", "Air")]);
+    crate::common::make_project(
+        &mut s,
+        &tmp.0.join("p.ew"),
+        &[("101", "multi_line", "Control"), ("201", "fluid", "Air")],
+    );
     let wires = ["BK", "BN", "BU"]
         .map(|w| format!(r#"<functiontemplate connectionDesignation="{w}" functiondefinition="1302.1.1"/>"#))
         .concat();
@@ -399,13 +406,28 @@ fn an_update_keeps_wired_sensors_and_the_port_a_tube_is_on() {
     // Each part: its number, its card, its pins where a person names them, the page it is on, the file's functions.
     let parts = [
         ("SNS-1", "sensor", None, "101", sensor.as_str()),
-        ("SNS-2", "sensor", Some(("pieces[1].pins", "1, 4, 3")), "101", sensor.as_str()),
-        ("CYL-1", "cylinder", Some(("pieces[0].what", "ew.fn.cylinder-single-acting")), "201", cylinder),
+        (
+            "SNS-2",
+            "sensor",
+            Some(("pieces[1].pins", "1, 4, 3")),
+            "101",
+            sensor.as_str(),
+        ),
+        (
+            "CYL-1",
+            "cylinder",
+            Some(("pieces[0].what", "ew.fn.cylinder-single-acting")),
+            "201",
+            cylinder,
+        ),
     ];
     let mut xml = String::new();
     for (row, (number, start, typed, page, functions)) in (0i64..).zip(parts) {
         done(&mut s, "parts.new", json!({"start": start}));
-        for (f, v) in [("manufacturer", "Acme"), ("part_number", number)].into_iter().chain(typed) {
+        for (f, v) in [("manufacturer", "Acme"), ("part_number", number)]
+            .into_iter()
+            .chain(typed)
+        {
             done(&mut s, "parts.field", json!({"field": f, "value": v}));
         }
         done(&mut s, "parts.save", json!({}));
@@ -417,7 +439,8 @@ fn an_update_keeps_wired_sensors_and_the_port_a_tube_is_on() {
         done(&mut s, "page.goto", json!({"folio": page}));
         let mut ends = Vec::new();
         for x in [20, 50] {
-            let reps = |s: &ShellModel| -> Vec<_> { crate::common::tables(s).cps.iter().map(|c| c.rep).collect() };
+            let reps =
+                |s: &ShellModel| -> Vec<_> { crate::common::tables(s).cps.iter().map(|c| c.rep).collect() };
             let before = reps(&s);
             done(&mut s, "tool.place_part", json!({}));
             done(&mut s, "picker.filter", json!({"text": number}));
@@ -447,13 +470,20 @@ fn an_update_keeps_wired_sensors_and_the_port_a_tube_is_on() {
         ["101", "201"]
             .map(|page| {
                 done(s, "page.goto", json!({"folio": page}));
-                crate::common::tables(s).cps.iter().map(|c| c.label.clone()).collect()
+                crate::common::tables(s)
+                    .cps
+                    .iter()
+                    .map(|c| c.label.clone())
+                    .collect()
             })
             .to_vec()
     };
     let (dir, numbers) = (tmp.0.join("p.ew"), ["SNS-1", "SNS-2", "CYL-1"]);
     let (drawn, before) = (pins(&mut s), held(&mut s, &dir, &numbers));
-    assert_eq!(before.0[2], (vec!["ew.fn.cylinder-single-acting".to_owned()], vec![]));
+    assert_eq!(
+        before.0[2],
+        (vec!["ew.fn.cylinder-single-acting".to_owned()], vec![])
+    );
     let file = tmp.0.join("acme.xml");
     std::fs::write(&file, format!("<partsmanagement>{xml}</partsmanagement>")).unwrap();
     done(&mut s, "parts.import", json!({"path": file.to_string_lossy()}));
@@ -472,7 +502,10 @@ fn an_update_keeps_wired_sensors_and_the_port_a_tube_is_on() {
     let updated = held(&mut s, &dir, &numbers);
     assert_eq!(updated.0[..2], before.0[..2]);
     let words = |t: &str| -> Vec<String> { t.split(' ').map(str::to_owned).collect() };
-    assert_eq!(updated.0[2], (words("ew.fn.cylinder-double-acting"), words("A 2")));
+    assert_eq!(
+        updated.0[2],
+        (words("ew.fn.cylinder-double-acting"), words("A 2"))
+    );
     let after = pins(&mut s);
     assert_eq!(after[0], drawn[0], "the sensors as they were drawn");
     let mut ports: Vec<&str> = after[1].iter().filter_map(|p| p.rsplit(':').next()).collect();
@@ -518,7 +551,10 @@ fn what_changes_names_no_source_and_the_programs_own_mark_by_its_name() {
     let (_, was, is) = (first.iter().find(|(what, _, _)| what == "What it is")).expect("the mark comes in");
     assert_eq!(*is, format!("Cylinder sensor mark; {was}"));
     let second = read("second.xml", "8");
-    assert_eq!(second, [("Order number".to_owned(), "7".to_owned(), "8".to_owned())]);
+    assert_eq!(
+        second,
+        [("Order number".to_owned(), "7".to_owned(), "8".to_owned())]
+    );
     assert_eq!(read("the-third.xml", "8"), [], "the same part from another file");
     s.shutdown();
 }
