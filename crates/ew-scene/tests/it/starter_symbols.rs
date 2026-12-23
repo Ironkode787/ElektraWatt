@@ -1458,6 +1458,7 @@ fn no_text_of_a_symbol_crosses_a_stub_of_its_connection_points() {
         let origin = Pt2::new(grid.at(40).unwrap(), grid.at(40).unwrap());
         let slots: Vec<ew_scene::page::SlotValue> = (0..def.text_slots.len())
             .map(|k| ew_scene::page::SlotValue {
+                fit: Default::default(),
                 slot: u16::try_from(k).unwrap(),
                 text: sample_text(&def.text_slots[k].kind, def, fndef),
                 link: None,

@@ -60,27 +60,41 @@ pub fn fluid_value(q: &Q, device: Id<Device>) -> MlText {
         .unwrap_or_default()
 }
 
+/// What a text field of a symbol prints.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FieldText {
+    /// The text, line by line.
+    pub text: String,
+    /// Whether its last line is the device's value, which the program adds.
+    pub value: bool,
+}
+
 /// What the function-text field of symbol `rep` of `device`, drawn with `symbol`, prints where its text is `text` (doc 11
 /// §8.4 rule 3): a fluid symbol without a technical-data field prints the device's value ([`fluid_value`]) on a line of
 /// its own under it, alone where the text is empty; every other symbol the text. The page and what measures the page's
-/// texts read it.
+/// texts read it; which way the added line grows is [`crate::field_fit`]'s.
 pub fn text_with_value(
     q: &Q,
     rep: &Representation,
     symbol: &SymbolDef,
     device: Id<Device>,
     text: &str,
-) -> String {
+) -> FieldText {
+    let typed = || FieldText {
+        text: text.to_owned(),
+        value: false,
+    };
     let fluid = |f: &Id<Function>| q.get::<FunctionCps>(*f).iter().any(|c| is_fluid(&c.discipline));
     let own_field = symbol.text_slots.iter().any(|s| s.kind == SlotKind::TechData);
     if own_field || !rep.functions.iter().any(fluid) {
-        return text.to_owned();
+        return typed();
     }
     let value = fluid_value(q, device);
+    let with = |text: String| FieldText { text, value: true };
     match (text, crate::printed_text(q, &value)) {
-        (text, "") => text.to_owned(),
-        ("", value) => value.to_owned(),
-        (text, value) => format!("{text}\n{value}"),
+        (_, "") => typed(),
+        ("", value) => with(value.to_owned()),
+        (text, value) => with(format!("{text}\n{value}")),
     }
 }
 
@@ -190,7 +204,7 @@ impl PortSize {
         }
     }
 
-    /// It in words, after "a": "a push-in port of 6 mm", "a G1/8 port".
+    /// It in words: "a push-in port of 6 mm", "port thread G1/8".
     pub fn words(&self) -> ew_l10n::Text {
         match self {
             PortSize::Thread(t) => text!("port-size-thread", t.clone()),

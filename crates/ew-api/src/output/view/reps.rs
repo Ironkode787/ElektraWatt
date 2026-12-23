@@ -344,6 +344,8 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
         .filter(|_| rep.rep_type != RepType::StripSegment)
         .and_then(|d| terminal_label(q, d, rep));
     let mut out = Vec::new();
+    // The slot whose last line is the device's value.
+    let mut valued = None;
     let bus = ew_derive::is_bus_symbol(def);
     for (i, slot) in def.text_slots.iter().enumerate() {
         let mut item_links = Vec::new();
@@ -403,7 +405,11 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
                     };
                     // A fluid device's value under it (doc 11 §8.4 rule 3).
                     match (text, device) {
-                        (Some(t), Some(d)) => Some(ew_derive::text_with_value(q, rep, def, d, &t)),
+                        (Some(t), Some(d)) => {
+                            let field = ew_derive::text_with_value(q, rep, def, d, &t);
+                            valued = field.value.then_some(i);
+                            Some(field.text)
+                        }
                         (t, _) => t,
                     }
                 }
@@ -512,7 +518,28 @@ fn slot_values(q: &Q, page: Id<Page>, rep: &Representation, def: &SymbolDef) -> 
                 link: None,
                 item_links,
                 before_name,
+                fit: ew_derive::FieldFit::default(),
             });
+        }
+    }
+    // A drawn box is stretched past its symbol's slots, and a tag, a pin's name and a cross-reference have rules of
+    // their own for where their lines go.
+    if rep.box_.is_none() {
+        let kind = |v: &SlotValue| def.text_slots.get(usize::from(v.slot)).map(|s| &s.kind);
+        let tag = (out.iter().find(|v| kind(v) == Some(&SlotKind::Tag)))
+            .map_or_else(String::new, |v| v.text.clone());
+        for v in &mut out {
+            if matches!(
+                kind(v),
+                Some(SlotKind::Tag | SlotKind::CpDesignation(_) | SlotKind::Xref)
+            ) {
+                continue;
+            }
+            let text = ew_derive::FieldText {
+                text: v.text.clone(),
+                value: valued == Some(usize::from(v.slot)),
+            };
+            v.fit = ew_derive::field_fit(q, rep, def, v.slot, &text, &tag);
         }
     }
     out

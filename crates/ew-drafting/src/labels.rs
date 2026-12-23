@@ -55,6 +55,8 @@ struct Unit {
     stagger: bool,
     /// The box it is kept in (§5.5), on the page: its one place.
     kept: Option<Rect>,
+    /// One of its labels prints more than its author's place was made for ([`Label::overfull`](crate::Label)).
+    overfull: bool,
 }
 
 /// What a text at a place is not clear of ([`Ground::things`]).
@@ -601,7 +603,9 @@ fn list_of(
 }
 
 /// The places of `unit` in order ([`list_of`]): its [`candidates`] by the wire `numbers` placed and the `name` of its
-/// mark, and the place under a text of its own part (`beside`) that its author's place lies on, second.
+/// mark, and the place under a text of its own part (`beside`) that its author's place lies on, second. A text that
+/// prints more than that place was made for has there the line next to the text it lies on, on the side it stands on,
+/// then the one on the other side.
 fn places_of(
     ground: &Ground<'_>,
     unit: &Unit,
@@ -611,15 +615,33 @@ fn places_of(
     let mut list = candidates(ground, unit, by);
     if let (Some(first), Owner::Part(_)) = (unit.given.first(), unit.owner)
         && !matches!(unit.kind, LabelKind::PinNumber(_))
-        && let Some(bottom) = beside
+        && let Some(on) = beside
             .iter()
-            .filter(|r| geom::texts_meet(**r, *first) && !geom::stacked(**r, *first))
-            .map(|r| r.y1)
-            .max()
+            .filter(|r| {
+                let laid_out = if unit.overfull {
+                    geom::line_gaps_only(**r, *first)
+                } else {
+                    geom::stacked(**r, *first)
+                };
+                geom::texts_meet(**r, *first) && !laid_out
+            })
+            .copied()
+            .reduce(Rect::union)
     {
-        let under = (bx(first.x0, bottom + LABEL_CLEAR, first.size()), false);
-        if !list.contains(&under) {
-            list.insert(1.min(list.len()), under);
+        let under = bx(first.x0, on.y1 + LABEL_CLEAR, first.size());
+        let over = bx(first.x0, on.y0 - LABEL_CLEAR - first.h(), first.size());
+        let next = match (unit.overfull, first.centre().y < on.centre().y) {
+            (false, _) => vec![under],
+            (true, true) => vec![over, under],
+            (true, false) => vec![under, over],
+        };
+        for r in next
+            .into_iter()
+            .rev()
+            .filter(|r| !list.contains(&(*r, false)))
+            .collect::<Vec<_>>()
+        {
+            list.insert(1.min(list.len()), (r, false));
         }
     }
     list
@@ -862,18 +884,31 @@ fn authors(unit: &Unit, k: usize) -> bool {
 
 /// Whether two placed units of one owner stand where each one's author put it, one over the other or one of them a
 /// pin's number: the symbol author's layout, and they do not count against each other (their boxes may overlap by the
-/// fonts' line gaps; two texts that the author's layout, turned, sets on one row do count).
+/// fonts' line gaps; two texts that the author's layout, turned, sets on one row do count, and so does a text that
+/// prints more than its place was made for).
 fn both_authors(
     units: &[Unit],
     (u, at_u, r): (usize, bool, Rect),
     (v, at_v, o): (usize, bool, Rect),
 ) -> bool {
-    at_u && at_v && units[u].owner == units[v].owner && authors_layout((units[u].kind, r), (units[v].kind, o))
+    at_u && at_v
+        && units[u].owner == units[v].owner
+        && authors_layout(
+            (units[u].kind, r, units[u].overfull),
+            (units[v].kind, o, units[v].overfull),
+        )
 }
 
 /// Whether two texts of one owner, both where their author put them, stand as the author's layout: one over the other,
-/// or one of them a pin's number.
-pub(crate) fn authors_layout((a, r): (LabelKind, Rect), (b, o): (LabelKind, Rect)) -> bool {
+/// or one of them a pin's number. A text that prints more than its place was made for (the last of each) is no part of
+/// that layout: the two then share the fonts' line gaps at most.
+pub(crate) fn authors_layout(
+    (a, r, a_full): (LabelKind, Rect, bool),
+    (b, o, b_full): (LabelKind, Rect, bool),
+) -> bool {
+    if a_full || b_full {
+        return geom::line_gaps_only(r, o);
+    }
     let pin = |k: LabelKind| matches!(k, LabelKind::PinNumber(_));
     pin(a) || pin(b) || geom::stacked(r, o)
 }

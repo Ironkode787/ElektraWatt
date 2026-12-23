@@ -152,6 +152,42 @@ fn a_closed_port_is_drawn_closed_until_it_is_opened() {
     assert!(marks(&s).iter().any(|m| m.2), "a silencer of its own");
 }
 
+/// Rule 6: the numbers of the closed ports stand beside their stubs, clear of the valve's outline, past the bars.
+#[test]
+fn a_closed_port_s_number_stands_beside_its_stub() {
+    let s = sample();
+    let page = Id::from_uuid(s.resolve_reference("folio:201").expect("the page"));
+    let texts = s.page_slot_texts("201");
+    let ports = page_closed_ports(&s.query(), page);
+    assert!(!ports.is_empty());
+    for port in ports {
+        let near = |t: &&ew_scene::page::SlotTextBox| {
+            let r = t.rect;
+            t.pin
+                && t.rep == port.rep.as_uuid()
+                && r.min().x.0 >= port.at.x.0
+                && r.min().x.0 - port.at.x.0 < 3_000_000
+        };
+        let number = texts
+            .iter()
+            .filter(near)
+            .min_by_key(|t| ((t.rect.min().y.0 + t.rect.max().y.0) / 2 - port.at.y.0).abs());
+        let r = number.expect("its number").rect;
+        assert_eq!(
+            port.out,
+            (0, -1),
+            "the working ports of the sample's valves face up"
+        );
+        // (A text's box is a line high: its figures end above it.)
+        let inside = r.max().y.0 - port.at.y.0;
+        assert!(
+            inside * 4 < r.max().y.0 - r.min().y.0,
+            "{r:?} at the port {:?}",
+            port.at
+        );
+    }
+}
+
 /// The starter's input module in the sample's terminal, drawn on no page.
 fn undrawn_input_module(s: &mut Session) -> Id<Device> {
     let starter = library_part(s, "EW-GEN-VTI-1");

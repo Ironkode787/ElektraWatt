@@ -76,6 +76,45 @@ struct Line {
     own_was: Option<Rect>,
     /// It joins its part's texts at its author's place more freely than elsewhere (§5.3): its adapter gave it one.
     given: bool,
+    /// It prints more than that place was made for ([`Label::overfull`](crate::Label)).
+    overfull: bool,
+}
+
+impl Line {
+    /// The line as a text at `at`, which is its author's place where `home` says so.
+    fn text(&self, at: Rect, home: bool) -> Text {
+        (self.id, self.kind, at, Stands::of(home, self.overfull))
+    }
+
+    /// The line where it stands.
+    fn stands(&self) -> Text {
+        self.text(self.at, self.given && self.at == self.own)
+    }
+}
+
+/// Whether a text stands at its author's place.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Stands {
+    /// Elsewhere.
+    Away,
+    /// There.
+    Home,
+    /// There, and prints more than the place was made for.
+    Overfull,
+}
+
+impl Stands {
+    fn of(home: bool, overfull: bool) -> Stands {
+        match (home, overfull) {
+            (false, _) => Stands::Away,
+            (true, false) => Stands::Home,
+            (true, true) => Stands::Overfull,
+        }
+    }
+
+    fn home(self) -> bool {
+        self != Stands::Away
+    }
 }
 
 /// Lines of one part that stand one under the other: they move as one.
@@ -113,17 +152,18 @@ impl Block {
 }
 
 /// A text among others: its label, its kind, its box, and whether it stands at its author's place.
-type Text = (LabelId, LabelKind, Rect, bool);
+type Text = (LabelId, LabelKind, Rect, Stands);
 
 /// Whether text `a` is not clear of text `b`, as the placer asks it (`labels_clear`): [`LABEL_CLEAR`] apart; at its
 /// author's place it only must not lie on a text of its own part, and not even that where both stand as their author
 /// laid them out.
 fn touch(a: Text, b: Text) -> bool {
     let own = a.0.owner == b.0.owner;
-    if own && a.3 && b.3 && authors_layout((a.1, a.2), (b.1, b.2)) {
+    let full = |t: Text| t.3 == Stands::Overfull;
+    if own && a.3.home() && b.3.home() && authors_layout((a.1, a.2, full(a)), (b.1, b.2, full(b))) {
         return false;
     }
-    if own && a.3 {
+    if own && a.3.home() {
         geom::texts_meet(a.2, b.2)
     } else {
         b.2.overlaps(a.2.grown(LABEL_CLEAR))
@@ -233,7 +273,7 @@ impl Pages<'_> {
         things(&self.now, owner, at, mode(line.kind, home))
             .next()
             .is_none()
-            && !texts.iter().any(|t| touch((line.id, line.kind, at, home), *t))
+            && !texts.iter().any(|t| touch(line.text(at, home), *t))
     }
 
     /// Whether the edit took away something that stood at the own place of a line of `block` on the page before (rule
@@ -258,7 +298,7 @@ impl Pages<'_> {
                     !block.holds(t.0)
                         && !self.dragged.contains(&t.0)
                         && !stays(t.0)
-                        && touch((line.id, line.kind, own, line.given), *t)
+                        && touch(line.text(own, line.given), *t)
                 })
         })
     }
@@ -345,7 +385,7 @@ pub fn hold(after: &DraftPage, stood: &Stood) -> Held {
         .filter_map(|l| {
             let r = settled.get(&l.id)?.rect;
             let home = given.contains(&l.id) && own_was.get(&l.id) == Some(&r);
-            Some((l.id, l.kind, r, home))
+            Some((l.id, l.kind, r, Stands::of(home, l.overfull)))
         })
         .collect();
 
@@ -387,11 +427,7 @@ pub fn hold(after: &DraftPage, stood: &Stood) -> Held {
     let texts = |held: &[Block], but: usize| -> Vec<Text> {
         (held.iter().enumerate())
             .filter(|(k, b)| *k != but && !b.loose)
-            .flat_map(|(_, b)| {
-                b.lines
-                    .iter()
-                    .map(|l| (l.id, l.kind, l.at, l.given && l.at == l.own))
-            })
+            .flat_map(|(_, b)| b.lines.iter().map(Line::stands))
             .collect()
     };
     for k in 0..held.len() {
@@ -564,7 +600,7 @@ fn make_room(
     let texts = |ground: &Ground<'_>, at: &dyn Fn(LabelId) -> Option<Rect>| -> Vec<Text> {
         (ground.page.labels.iter())
             .filter(|l| !matches!(l.owner, Owner::Wire(_)))
-            .filter_map(|l| Some((l.id, l.kind, at(l.id)?, false)))
+            .filter_map(|l| Some((l.id, l.kind, at(l.id)?, Stands::Away)))
             .collect()
     };
     let now = texts(&pages.now, &|id| at.get(&id).copied());
@@ -580,7 +616,7 @@ fn make_room(
         let bounds =
             |texts: &[Text]| (texts.iter().filter(|t| ids.contains(&t.0)).map(|t| t.2)).reduce(Rect::union);
         let clear = |ground: &Ground<'_>, texts: &[Text], r: Rect, home: bool| {
-            let me = (id, unit.kind, r, home);
+            let me = (id, unit.kind, r, Stands::of(home, false));
             ground.clear(unit.owner, r, mode(unit.kind, home))
                 && !texts.iter().any(|t| !ids.contains(&t.0) && touch(me, *t))
         };
@@ -593,8 +629,8 @@ fn make_room(
         }
         tried.insert(id);
         for (r, _) in places_of(&pages.now, unit, (&[], None), &[]) {
-            let me = (id, unit.kind, r, home(r));
-            let on = |b: &Block| b.lines.iter().any(|l| touch(me, (l.id, l.kind, l.at, false)));
+            let me = (id, unit.kind, r, Stands::of(home(r), false));
+            let on = |b: &Block| b.lines.iter().any(|l| touch(me, l.text(l.at, false)));
             let Some(k) = held.iter().position(on) else {
                 continue;
             };
@@ -656,6 +692,7 @@ fn stands(
         lines.push(Line {
             id,
             kind: l.kind,
+            overfull: l.overfull,
             was: Some(r),
             at: r.moved(step),
             own: home,
@@ -749,17 +786,14 @@ fn join(
             };
             let others: Vec<Text> = (held.iter().enumerate())
                 .filter(|(j, _)| *j != b)
-                .flat_map(|(_, x)| {
-                    x.lines
-                        .iter()
-                        .map(|l| (l.id, l.kind, l.at, l.given && l.at == l.own))
-                })
+                .flat_map(|(_, x)| x.lines.iter().map(Line::stands))
                 .collect();
             let block = &mut held[b];
             let beside = &block.lines[k];
             let mut line = Line {
                 id: l.id,
                 kind: l.kind,
+                overfull: l.overfull,
                 was: None,
                 at: home.moved(beside.at.top_left().minus(beside.own.top_left())),
                 own: home,
@@ -827,9 +861,9 @@ fn join(
 fn on_a_text(held: &[Block], k: usize, stood: &[Text]) -> bool {
     let block = &held[k];
     (block.lines.iter()).any(|l| {
-        let me = (l.id, l.kind, l.at, l.given && l.at == l.own);
+        let me = l.stands();
         held[..k].iter().flat_map(|b| &b.lines).any(|o| {
-            let on = touch(me, (o.id, o.kind, o.at, o.given && o.at == o.own));
+            let on = touch(me, o.stands());
             let find = |id: LabelId| stood.iter().find(|t| t.0 == id);
             on && !find(l.id)
                 .zip(find(o.id))
@@ -874,6 +908,7 @@ fn first_clear(
                 along: false,
                 stagger: false,
                 kept: None,
+                overfull: block.lines.iter().any(|l| l.overfull),
             };
             &made
         }
@@ -890,7 +925,9 @@ fn first_clear(
         .map(|(r, _)| r)
         .find(|&r| {
             pages.now.clear(block.owner(), r, (true, false))
-                && !others.iter().any(|t| touch((lead.id, unit.kind, r, false), *t))
+                && !others
+                    .iter()
+                    .any(|t| touch((lead.id, unit.kind, r, Stands::Away), *t))
         })
         .and_then(|r| {
             (block.lines.iter())

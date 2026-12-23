@@ -136,6 +136,7 @@ fn rep(
         .filter_map(|(kind, text)| {
             let i = s.def.text_slots.iter().position(|t| &t.kind == kind)?;
             Some(SlotValue {
+                fit: Default::default(),
                 slot: u16::try_from(i).unwrap(),
                 text: (*text).into(),
                 link: None,

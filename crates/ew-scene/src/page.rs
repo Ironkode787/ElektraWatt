@@ -278,6 +278,9 @@ pub struct SlotValue {
     /// Whether a cross-reference stands left of its point's name, in line with it, and not at its slot (a row of supply
     /// marks says once where it comes from).
     pub before_name: bool,
+    /// How the text stands in its slot's place: the way its further lines grow, and whether it prints more than the
+    /// place was made for.
+    pub fit: ew_derive::FieldFit,
 }
 
 /// The link of one item of a slot text.

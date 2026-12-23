@@ -58,8 +58,9 @@ pub struct Findings {
     pub bends: Vec<(WireId, usize)>,
     /// A wire, a text it runs through and the stretches inside.
     pub across_texts: Vec<(WireId, TextRef, Vec<Seg>)>,
-    /// A label and the text it lies on.
-    pub texts_on_texts: Vec<(LabelId, TextRef)>,
+    /// A text and the text it lies on: a label on any text, or two set texts of one part of which one prints more than
+    /// its place held.
+    pub texts_on_texts: Vec<(TextRef, TextRef)>,
     /// A label and the body of another part it lies on.
     pub texts_on_parts: Vec<(LabelId, PartId)>,
     /// A label outside the drawing area.
@@ -516,8 +517,8 @@ fn texts(
     };
     let rank: BTreeMap<LabelId, u32> = labels.iter().map(|s| (s.id, s.rank)).collect();
     let settled = |id: LabelId| {
-        let kind = page.labels.iter().find(|l| l.id == id)?.kind;
-        Some((kind, labels.iter().find(|s| s.id == id)?.rect))
+        let l = page.labels.iter().find(|l| l.id == id)?;
+        Some((l.kind, labels.iter().find(|s| s.id == id)?.rect, l.overfull))
     };
     // Two texts of one owner both at their first places stand as the symbol's author set them, and so do two texts of
     // a sensor mark's block wherever it stands: the block moves as one.
@@ -526,17 +527,30 @@ fn texts(
             let (x, y) = (settled(a), settled(*b));
             let block = [x, y]
                 .iter()
-                .all(|s| s.is_some_and(|(kind, _)| kind == LabelKind::SensorMark));
+                .all(|s| s.is_some_and(|(kind, ..)| kind == LabelKind::SensorMark));
             a.owner == b.owner
                 && (block || (rank.get(&a) == Some(&0) && rank.get(b) == Some(&0)))
                 && x.zip(y).is_some_and(|(x, y)| crate::labels::authors_layout(x, y))
         }
         TextRef::Fixed(..) => false,
     };
+    // Two texts set where they stand are the person's own affair, until one of a symbol's prints more than its place
+    // held (a value the program adds) and lies on another of that symbol's.
+    for (i, a) in page.fixed_texts.iter().enumerate() {
+        for b in (page.fixed_texts.iter().skip(i + 1)).filter(|b| b.owner == a.owner) {
+            if (a.overfull || b.overfull)
+                && geom::texts_meet(a.rect, b.rect)
+                && !geom::line_gaps_only(a.rect, b.rect)
+            {
+                let text = |t: &crate::model::FixedText| TextRef::Fixed(t.owner, t.rect);
+                f.texts_on_texts.push((text(a), text(b)));
+            }
+        }
+    }
     for (i, s) in labels.iter().enumerate() {
         for (t, r) in texts.iter().skip(i + 1) {
             if !authors(s.id, t) && geom::texts_meet(s.rect, *r) {
-                f.texts_on_texts.push((s.id, *t));
+                f.texts_on_texts.push((TextRef::Label(s.id), *t));
             }
         }
         let own = owner_part(s.id);

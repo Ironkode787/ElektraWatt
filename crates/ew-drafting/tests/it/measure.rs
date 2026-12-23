@@ -5,7 +5,7 @@
 
 use crate::kit::{Page, id, p, s};
 use ew_drafting::consts::MARK_JOG;
-use ew_drafting::{FixedText, PartId, Quality, Rect, Tick, measure};
+use ew_drafting::{FixedText, PartId, Quality, Rect, TextRef, Tick, measure};
 
 /// The number of each fault list, F2 to F7.
 fn faults(q: &Quality) -> [usize; 6] {
@@ -161,6 +161,7 @@ fn a_wire_drawn_round_a_caption_is_a_turn_back() {
     let mut b = Page::new(60, 40);
     let (a, c) = (b.junction("a", p(10, 20)), b.junction("c", p(30, 20)));
     b.page.fixed_texts.push(FixedText {
+        overfull: false,
         owner: id("caption"),
         rect: Rect::new(p(18, 18), p(22, 21)),
     });
@@ -192,13 +193,14 @@ fn a_label_on_a_text_is_counted_in_the_cost() {
         Rect::new(p(7, 14), p(13, 16)),
     ] {
         b.page.fixed_texts.push(FixedText {
+            overfull: false,
             owner: id("cover"),
             rect: r,
         });
     }
     let q = measure(&b.page);
     assert!(q.counts.label_clashes >= 1, "{:?}", q.findings);
-    assert!(q.findings.texts_on_texts.iter().any(|(l, _)| *l == tag.id));
+    assert!(q.findings.texts_on_texts.iter().any(|(l, _)| *l == TextRef::Label(tag.id)));
 }
 
 /// A mark's wire that bends to the junction its trunk goes on from, the trunk along the mark's axis but
@@ -273,6 +275,7 @@ fn closed_box_texts_meet_and_abutting_parts_do_not_fault() {
     // Cover all fallback places except the flush spot by making a fixed text flush at right edge `at.x + 40`,
     // and check directly via `ew_drafting::measure`: if we put fixed texts on all alternatives, flush is counted.
     t.page.fixed_texts.push(FixedText {
+        overfull: false,
         owner: id("flush"),
         rect: Rect {
             x0: at.x + 40,

@@ -199,6 +199,7 @@ pub use bus_symbol::{
     compartment_address, drawn, has_bus_ports, interface_words, is_bus_copy, is_bus_symbol, own_bus_symbol,
     part_bus_symbol, socket_mismatch, texts_clear,
 };
+pub use drive_column::{FieldFit, Growth, field_fit};
 pub use flow::{Flow, FlowBfs, Load, PotentialFlow, Upstream};
 pub use flow_distance::{CpFlowDistanceOf, CpFlowDistances};
 pub use fluid::{
@@ -216,9 +217,9 @@ pub use fluid_media::{
     effective_at, idle_regulator, is_regulator, medium_words, node_net, transform_of, unset_regulator,
 };
 pub use fluid_printed::{
-    ClosedPort, PortSize, all_closed_ports, closed_ports, cylinder_sizes, fluid_value, gallery_joined,
-    is_plug_def, is_plug_part, module_lines, mounted_fitting, mounted_fittings, plug_size, port_size,
-    text_with_value,
+    ClosedPort, FieldText, PortSize, all_closed_ports, closed_ports, cylinder_sizes, fluid_value,
+    gallery_joined, is_plug_def, is_plug_part, module_lines, mounted_fitting, mounted_fittings, plug_size,
+    port_size, text_with_value,
 };
 pub use fluid_rows::{
     MediumRows, TubeEnd, TubeLength, TubePlace, TubeRow, TubeRows, ValveTerminalRows, VtSlot, counter_tag,

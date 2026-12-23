@@ -208,8 +208,11 @@ pub fn draw_marks(page: &mut DraftPage) {
         let owner = page.marks[k].id.0;
         page.marks[k].line = line;
         page.fixed_texts.retain(|t| t.owner != owner);
-        page.fixed_texts
-            .extend(texts.into_iter().map(|rect| FixedText { owner, rect }));
+        page.fixed_texts.extend(texts.into_iter().map(|rect| FixedText {
+            owner,
+            rect,
+            overfull: false,
+        }));
     }
     page.fixed_texts.sort_by_key(|t| (t.owner, t.rect));
 }

@@ -53,6 +53,7 @@ pub(super) fn units(ground: &Ground<'_>, kept: bool) -> Vec<Unit> {
             along,
             stagger: false,
             kept: None,
+            overfull: l.overfull,
         }
     };
     // The block candidates by part and side: their first places on the page.
@@ -139,6 +140,7 @@ pub(super) fn units(ground: &Ground<'_>, kept: bool) -> Vec<Unit> {
                 along: false,
                 stagger: false,
                 kept: None,
+                overfull: block.iter().any(|(i, _)| page.labels[*i].overfull),
             });
         }
         out.extend(rest.into_iter().map(alone));
@@ -175,6 +177,7 @@ pub(super) fn units(ground: &Ground<'_>, kept: bool) -> Vec<Unit> {
             along: false,
             stagger: false,
             kept: None,
+            overfull: false,
         });
     }
     out

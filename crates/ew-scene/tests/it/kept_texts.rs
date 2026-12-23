@@ -55,6 +55,7 @@ fn page(grid: Grid, pos: Pt2, kept: Vec<KeptText>) -> PageView {
     .expect("the representation");
     rep.kept_texts = KeyedList::from_vec(kept).expect("one place a slot");
     let value = |slot: u16, text: &str| SlotValue {
+        fit: Default::default(),
         slot,
         text: text.into(),
         link: None,

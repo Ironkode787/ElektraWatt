@@ -50,6 +50,7 @@ fn slot(def: &SymbolDef, kind: &SlotKind) -> u16 {
 
 fn value(slot: u16, text: &str) -> SlotValue {
     SlotValue {
+        fit: Default::default(),
         slot,
         text: text.into(),
         link: None,

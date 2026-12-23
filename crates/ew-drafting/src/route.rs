@@ -467,7 +467,12 @@ fn wires_with_findings(q: &Quality) -> BTreeSet<WireId> {
 /// The labels with a C5 finding in `q`.
 fn labels_with_clashes(q: &Quality) -> BTreeSet<crate::model::LabelId> {
     let f = &q.findings;
-    let mut out: BTreeSet<_> = f.texts_on_texts.iter().map(|x| x.0).collect();
+    let mut out: BTreeSet<_> = (f.texts_on_texts.iter())
+        .filter_map(|x| match x.0 {
+            crate::measure::TextRef::Label(id) => Some(id),
+            crate::measure::TextRef::Fixed(..) => None,
+        })
+        .collect();
     out.extend(f.texts_on_parts.iter().map(|x| x.0));
     out.extend(f.texts_outside.iter().copied());
     out

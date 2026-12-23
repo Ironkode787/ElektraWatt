@@ -56,9 +56,9 @@ use ew_units::{Angle2, Nm, Orient2, Pt2, Rect};
 
 use crate::forms::FrameGeometry;
 use crate::page::{
-    Builder, CABLE_KIND_STYLE, CABLE_TAG_STYLE, ItemLink, MarkerText, PageFinding, PageView, PrintedText,
-    Printer, SlotTextBox, TextSpec, bottom_align, cp_owners, drawing_area, layout_bounds, page_rect,
-    pin_texts, polyline_of, sorted_connections, sorted_reps, up_by, wire_stroke,
+    Builder, CABLE_KIND_STYLE, CABLE_TAG_STYLE, ItemLink, LineRule, MarkerText, PageFinding, PageView,
+    PrintedText, Printer, SlotTextBox, TextSpec, bottom_align, cp_owners, drawing_area, layout_bounds,
+    page_rect, pin_texts, polyline_of, sorted_connections, sorted_reps, up_by, wire_stroke,
 };
 use crate::symbol;
 use crate::ticks::Ticks;
@@ -77,9 +77,10 @@ pub(crate) struct Text {
     entity: EntityRef,
     link: Option<Link>,
     items: Vec<ItemLink>,
-    /// A list of several lines aligned to the middle keeps its first line in place and grows downward (a
-    /// cross-reference).
-    first_line: bool,
+    /// Where its lines stand to its point.
+    lines: LineRule,
+    /// It prints more than its place was made for (`ew_derive::FieldFit::overfull`).
+    overfull: bool,
     /// The text's own size, where it has one (a free text).
     pub(crate) size: Option<Nm>,
     /// A wire marker's text or a cable mark's core name: it stands across its wires by the marker's rule, so no line is
@@ -108,7 +109,8 @@ impl Text {
             entity,
             link: None,
             items: Vec::new(),
-            first_line: false,
+            lines: LineRule::About,
+            overfull: false,
             size: None,
             of_mark: false,
             printer: None,
@@ -264,9 +266,9 @@ impl Builder<'_> {
             Some(size) => {
                 let mut style: TextStyle = self.style_quiet(&t.style_key);
                 style.size = size;
-                self.text_box_in(&t.spec(), &style, t.first_line)
+                self.text_box_in(&t.spec(), &style, t.lines)
             }
-            None => self.text_box(&t.spec(), t.first_line),
+            None => self.text_box(&t.spec(), t.lines),
         }
     }
 
@@ -422,11 +424,15 @@ impl Builder<'_> {
                 self.out.tags.entry(s.rep).or_insert(text.at);
             }
             if let Some(rect) = self.box_of(&text) {
-                // The anchor that, with the alignment a stored position prints with, gives the same box.
-                let drop_at = match &s.stored {
-                    Some(align) if *align != text.align => self
+                // The anchor that, with the alignment a stored position prints with, gives the same box; its lines
+                // stand about it there.
+                let align = s.stored.as_ref().unwrap_or(&text.align);
+                let drop_at = match text.lines {
+                    LineRule::About if *align == text.align => text.at,
+                    _ => self
                         .box_of(&Text {
                             align: align.clone(),
+                            lines: LineRule::About,
                             ..text.clone()
                         })
                         .map_or(text.at, |b| {
@@ -435,7 +441,6 @@ impl Builder<'_> {
                                 text.at.y + (rect.min().y - b.min().y),
                             )
                         }),
-                    _ => text.at,
                 };
                 // Turned by the Rotate key, the text takes the angle's alignment (as a text with a stored angle
                 // prints): the anchor at which that text's box is its box turned about `drop_at`.
@@ -449,6 +454,7 @@ impl Builder<'_> {
                         .box_of(&Text {
                             angle: symbol::upright_angle(rot),
                             align: symbol::placed_align(&s.own, rot, Orient2::R0),
+                            lines: LineRule::About,
                             ..text.clone()
                         })
                         .map_or(drop_at, |b| {
@@ -482,7 +488,7 @@ impl Builder<'_> {
                 let shaped = self.fonts.shape(&text.text, &own, None);
                 self.text_shaped(&text.spec(), &own, &shaped);
             }
-            None => self.text_placed(&text.spec(), text.first_line),
+            None => self.text_placed(&text.spec(), text.lines),
         }
         let printed = match &slot {
             Some(s) => Some((s.rep, Printer::Slot(s.slot))),
@@ -545,11 +551,13 @@ impl Builder<'_> {
                 Pt2::new(right, bottom),
             )));
         }
-        // A closed port's mark (doc 11 §8.4 rule 6) is derived, no record: a text keeps clear of it as of a bridge's line.
+        // A closed port's mark (doc 11 §8.4 rule 6) is derived, no record: a text keeps clear of its bars or its box
+        // as of a bridge's line; its stub is a line like a tube's, beside which the port's number stands.
         for port in &view.closed_ports {
-            let points = port.strokes(view.grid).into_iter().flat_map(|(_, p)| p);
-            if let Some(r) = points.map(Rect::from_point).reduce(Rect::union) {
-                page.keep_out.push(ticks.outward(r));
+            for (_, points) in port.strokes(view.grid).into_iter().skip(1) {
+                if let Some(r) = points.into_iter().map(Rect::from_point).reduce(Rect::union) {
+                    page.keep_out.push(ticks.outward(r));
+                }
             }
         }
         let owners = cp_owners(view);
@@ -720,6 +728,7 @@ impl Builder<'_> {
                     ctx.page.fixed_texts.push(FixedText {
                         owner: n.rep.as_uuid(),
                         rect: r,
+                        overfull: false,
                     });
                 }
             }
@@ -739,6 +748,7 @@ impl Builder<'_> {
                     ctx.page.fixed_texts.push(FixedText {
                         owner: c.entity.0,
                         rect: ticks.outward(b),
+                        overfull: false,
                     });
                 }
             }
@@ -768,6 +778,7 @@ impl Builder<'_> {
             ctx.page.fixed_texts.push(FixedText {
                 owner,
                 rect: ctx.ticks.outward(b),
+                overfull: text.overfull,
             });
         }
         ctx.ops.push(Op::Text {
@@ -826,6 +837,7 @@ impl Builder<'_> {
                 _ => TextAlign::Middle,
             },
             kept: slot.as_ref().and_then(|s| s.kept),
+            overfull: text.overfull,
             places: if along {
                 Places::AlongWire
             } else if first {
@@ -925,7 +937,12 @@ impl Builder<'_> {
                     entity,
                     link: value.link.filter(|_| !conflict).map(Link::Source),
                     items: value.item_links.clone(),
-                    first_line: xref && !moved,
+                    lines: match value.fit.grows {
+                        Some((way, further)) => LineRule::Grown(way, further),
+                        None if xref && !moved => LineRule::FirstLine,
+                        None => LineRule::About,
+                    },
+                    overfull: value.fit.overfull,
                     size: None,
                     of_mark: false,
                     printer: None,
@@ -937,7 +954,7 @@ impl Builder<'_> {
                             Nm((name.min().y.0 + name.max().y.0) / 2),
                         ),
                         align: Align::MiddleRight,
-                        first_line: false,
+                        lines: LineRule::About,
                         ..text
                     },
                     None => text,
@@ -1007,6 +1024,9 @@ impl Builder<'_> {
                     Some(o) => kind == LabelKind::BoxData && self.box_of(&text).is_some_and(|b| o.holds(b)),
                 };
                 self.label(ctx, text, owner, origin, first, false, Some(record));
+                if let LabelKind::PinNumber(pin) = kind {
+                    Self::past_closure(view, ctx, pin, origin);
+                }
             }
             let mark = (ctx.page.parts.iter())
                 .find(|p| p.id == PartId(rep.id.as_uuid()))
@@ -1016,6 +1036,46 @@ impl Builder<'_> {
                 sensor_mark_block(&mut ctx.page.labels[first_label..], body, frame.orient);
             }
         }
+    }
+
+    /// The second place of the number of pin `pin`, the label just made for a symbol at `origin`, where the pin is a
+    /// closed port and the number's own place lies on the plug's bars or the silencer's box: level with that place, just
+    /// past them, beside the stub.
+    fn past_closure(view: &PageView, ctx: &mut Ctx<'_>, pin: PinId, origin: ew_drafting::Pt) {
+        let at =
+            (ctx.page.parts.iter()).find_map(|p| Some(p.at.plus(p.pins.iter().find(|x| x.id == pin)?.at)));
+        let Some(port) = (view.closed_ports.iter()).find(|c| Some(ctx.ticks.point(c.at).0) == at) else {
+            return;
+        };
+        let bars = (port.strokes(view.grid).into_iter().skip(1).flat_map(|(_, p)| p))
+            .map(Rect::from_point)
+            .reduce(Rect::union);
+        let (Some(bars), Some(label)) = (bars.map(|b| ctx.ticks.outward(b)), ctx.page.labels.last_mut())
+        else {
+            return;
+        };
+        let (true, Places::At(places)) = (label.kind == LabelKind::PinNumber(pin), &mut label.places) else {
+            return;
+        };
+        let Some(own) = places
+            .first()
+            .map(|p| ew_drafting::Rect::sized(origin.plus(*p), label.size))
+            .filter(|r| r.overlaps(bars))
+        else {
+            return;
+        };
+        let (w, h) = label.size;
+        let past = |own: Tick, mid: (Tick, Tick), bars: (Tick, Tick), size: Tick, across: bool| match across {
+            false => own,
+            true if mid.0 >= mid.1 => bars.1,
+            true => bars.0 - size,
+        };
+        let (o, b, upright) = (own.centre(), bars.centre(), port.out.0 == 0);
+        let to = ew_drafting::Pt::new(
+            past(own.x0, (o.x, b.x), (bars.x0, bars.x1), w, upright),
+            past(own.y0, (o.y, b.y), (bars.y0, bars.y1), h, !upright),
+        );
+        places.push(to.minus(origin));
     }
 
     /// The strip tags of terminals drawn alone ([`PageView::strip_tags`]), by representation ID, measured where the

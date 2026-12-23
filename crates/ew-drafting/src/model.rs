@@ -674,6 +674,9 @@ pub struct Label {
     pub align: TextAlign,
     /// The box the program keeps it in, relative to its part's `at` (§5.5): `None` for a free text.
     pub kept: Option<Rect>,
+    /// It prints more than its author's place was made for (further lines, a value the program adds): there it is no
+    /// part of the author's layout, and keeps clear of its part's other texts (§5.3).
+    pub overfull: bool,
 }
 
 /// How the lines of a text are set in its box.
@@ -695,6 +698,9 @@ pub struct FixedText {
     pub owner: Uuid,
     /// Its box on the page.
     pub rect: Rect,
+    /// It prints more than the place it was set in held (a value the program adds): a text of its own part it then lies
+    /// on is counted (§1.2 C5).
+    pub overfull: bool,
 }
 
 /// A cable mark or wire marker across wires.

@@ -20,6 +20,7 @@ use ew_schema::{
 };
 use ew_units::{Angle2, Grid, Nm, Orient2, Pt2, Rect};
 
+use crate::fluid_printed::FieldText;
 use crate::{FunctionCps, MainFunction, MainRep, Q, oriented_dir, page_grid, rep_point, slot_shown};
 
 /// Rule 4: the least row the actuator's lowest point stands on without flow controls.
@@ -957,6 +958,114 @@ pub(crate) fn slot_box(
     Some((lined_box(anchor, into, em, text, upward), upward))
 }
 
+/// The way the lines grow that a text prints beyond those its place holds, in the text's own frame.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Growth {
+    /// Upward: its last lines stand in its place.
+    Up,
+    /// Downward: its first lines stand in its place.
+    Down,
+}
+
+/// How a text field's text stands in the place it has ([`field_fit`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct FieldFit {
+    /// It prints more than its place was made for: the device's value, or more than one line. Its place
+    /// is no layout of the symbol's author, so the text placer sets it clear of the symbol's other texts.
+    pub overfull: bool,
+    /// The way its further lines grow and how many they are, where the text set about its place would lie on the
+    /// symbol's tag; `None`: it stands about its place, as its alignment says.
+    pub grows: Option<(Growth, usize)>,
+}
+
+/// How `text` stands in the place of text slot `i` of `symbol` on `rep` (doc 11 §8.4 rule 3). A place holds one line,
+/// the symbol's own as one an override gives (a drive sets it before the second line is typed). Where the text about
+/// its place would lie on the symbol's tag `tag`, its further lines grow away from the tag. The page prints by it, and
+/// the fit of a column and a sensor's mark measure by it ([`field_box`]).
+pub fn field_fit(
+    q: &Q,
+    rep: &Representation,
+    symbol: &SymbolDef,
+    i: u16,
+    text: &FieldText,
+    tag: &str,
+) -> FieldFit {
+    let further = text.text.lines().count().saturating_sub(1);
+    // (On a symbol turned a quarter the page places the slots anew, line under line and away from the tag.)
+    let placed_anew =
+        !rep.text_slots.iter().any(|o| o.slot == i) && rep.orient.apply(Pt2::new(Nm(1), Nm(0))).x.0 == 0;
+    let grows = || {
+        let (b, upward) = slot_box(q, rep, symbol, i, &text.text)?;
+        let t = crate::tag_slot_shown(rep, symbol).filter(|t| *t != i && !tag.is_empty())?;
+        let (t, _) = slot_box(q, rep, symbol, t, tag)?;
+        let apart = |a0: Nm, a1: Nm, b0: Nm, b1: Nm| a1 <= b0 || b1 <= a0;
+        if apart(b.min().x, b.max().x, t.min().x, t.max().x)
+            || apart(b.min().y, b.max().y, t.min().y, t.max().y)
+        {
+            return None;
+        }
+        // The middle of the line its place holds against the tag's, down the text (a text reading upward runs down
+        // the page's x).
+        let (own, _) = slot_box(q, rep, symbol, i, text.text.lines().next()?)?;
+        let middle = |r: Rect| {
+            if upward {
+                r.min().x.0.saturating_add(r.max().x.0)
+            } else {
+                r.min().y.0.saturating_add(r.max().y.0)
+            }
+        };
+        match middle(t).cmp(&middle(own)) {
+            std::cmp::Ordering::Greater => Some((Growth::Up, further)),
+            std::cmp::Ordering::Less => Some((Growth::Down, further)),
+            std::cmp::Ordering::Equal => None,
+        }
+    };
+    FieldFit {
+        overfull: text.value || further > 0,
+        grows: if further > 0 && !placed_anew {
+            grows()
+        } else {
+            None
+        },
+    }
+}
+
+/// The box of `text` in slot `i` of `symbol` on `rep` ([`slot_box`]), its further lines grown as the page prints them
+/// ([`field_fit`]), and whether it reads upward.
+pub(crate) fn field_box(
+    q: &Q,
+    rep: &Representation,
+    symbol: &SymbolDef,
+    i: u16,
+    text: &FieldText,
+    tag: &str,
+) -> Option<(Rect, bool)> {
+    let (b, upward) = slot_box(q, rep, symbol, i, &text.text)?;
+    let Some((way, _)) = field_fit(q, rep, symbol, i, text, tag).grows else {
+        return Some((b, upward));
+    };
+    let (own, _) = slot_box(q, rep, symbol, i, text.text.lines().next()?)?;
+    // From the edge of the line its place holds that stays, the whole block's height on.
+    let along = |r: Rect| {
+        if upward {
+            (r.min().x.0, r.max().x.0)
+        } else {
+            (r.min().y.0, r.max().y.0)
+        }
+    };
+    let ((b0, b1), (own0, own1)) = (along(b), along(own));
+    let d = match way {
+        Growth::Up => own1.saturating_sub(b1),
+        Growth::Down => own0.saturating_sub(b0),
+    };
+    let d = if upward {
+        Pt2::new(Nm(d), Nm::ZERO)
+    } else {
+        Pt2::new(Nm::ZERO, Nm(d))
+    };
+    Some((Rect::from_points(b.min() + d, b.max() + d), upward))
+}
+
 /// The text style of slot `slot`: its own, else its kind's default.
 fn slot_style(slot: &TextSlot) -> String {
     slot.style.as_ref().map_or_else(
@@ -1014,7 +1123,11 @@ pub fn piece_text_places(
             continue;
         };
         let Ok(i) = u16::try_from(i) else { continue };
-        let content = if *kind == SlotKind::Tag { &tag } else { &function };
+        let content = if *kind == SlotKind::Tag {
+            &tag
+        } else {
+            &function.text
+        };
         if content.is_empty() || !slot_shown(rep, symbol, i) {
             continue;
         }
@@ -1157,17 +1270,20 @@ pub fn rep_fit_items(
             .unwrap_or_default()
     };
     for (i, slot) in symbol.text_slots.iter().enumerate() {
-        let content = match slot.kind {
-            SlotKind::Tag => tag.clone(),
-            SlotKind::FunctionText => function.clone(),
-            SlotKind::CpDesignation(idx) => name(idx),
+        let Ok(i) = u16::try_from(i) else { continue };
+        let of = |text: &str| {
+            let shown = !text.is_empty() && slot_shown(rep, symbol, i);
+            shown.then(|| slot_box(q, rep, symbol, i, text)).flatten()
+        };
+        let found = match slot.kind {
+            SlotKind::Tag => of(&tag),
+            SlotKind::FunctionText => {
+                of(&function.text).and_then(|_| field_box(q, rep, symbol, i, &function, &tag))
+            }
+            SlotKind::CpDesignation(idx) => of(&name(idx)),
             _ => continue,
         };
-        let Ok(i) = u16::try_from(i) else { continue };
-        if content.is_empty() || !slot_shown(rep, symbol, i) {
-            continue;
-        }
-        if let Some((b, _)) = slot_box(q, rep, symbol, i, &content) {
+        if let Some((b, _)) = found {
             out.push(FitItem {
                 owner,
                 shape: FitShape::Text(b),

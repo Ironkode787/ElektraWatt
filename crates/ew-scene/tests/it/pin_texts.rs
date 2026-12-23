@@ -180,6 +180,7 @@ fn a_moved_text_and_a_boxs_pin_texts_stay_where_they_were() {
     let mut v = view("r0");
     let slot = tag_slot(&v);
     v.reps[0].slots = vec![SlotValue {
+        fit: Default::default(),
         slot,
         text: "-101A1".to_owned(),
         link: None,
@@ -238,6 +239,7 @@ fn a_narrow_boxs_cross_reference_stands_outside_it() {
         .position(|s| matches!(s.kind, SlotKind::Xref))
         .unwrap();
     v.reps[0].slots = vec![SlotValue {
+        fit: Default::default(),
         slot: u16::try_from(xref).unwrap(),
         text: "902-D1, 902-D4".to_owned(),
         link: None,

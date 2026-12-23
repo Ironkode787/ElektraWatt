@@ -55,7 +55,7 @@ fn moved_clear(tag: &str) {
             .collect();
         assert!(on_symbols.is_empty(), "{tag} on {folio}: {on_symbols:?}");
         let on_texts: Vec<_> = (found.texts_on_texts.iter())
-            .filter(|(l, t)| points.contains(&l.owner) || of_point(t))
+            .filter(|(l, t)| of_point(l) || of_point(t))
             .collect();
         assert!(on_texts.is_empty(), "{tag} on {folio}: {on_texts:?}");
         assert_eq!(faults(&s, folio), was, "{tag} on {folio}");

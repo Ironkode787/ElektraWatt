@@ -128,7 +128,7 @@ fn pin_places(q: Pt, side: Option<Side>, (w, h): (Tick, Tick)) -> Vec<Rect> {
 /// | function text | centred below, right of the body at its middle, then the corners |
 /// | tag of a drawn box | above the upper left corner ending at the left edge; above the upper edge from the corner; above the upper right corner; inside at the upper left |
 /// | data of a drawn box | left of the box under its top, under the box's data before it, each line past the ways out of the pins on its left edge; right of it; inside under the tag; above the box over its tag |
-/// | name of a mark | in line with the pin beyond the body (the side away from the wire); beyond the body over the pin's line, then under it (a mark pin to pin with its neighbour, nearer than a name is tall); centred above; centred below; centred above one line higher |
+/// | name of a mark | in line with the pin beyond the body (the side away from the wire); beyond the body over the pin's line, then under it (a mark pin to pin with its neighbour, nearer than a name is tall); centred above; centred below; centred above one line higher; beside a body whose wire leaves up or down, right then left |
 /// | cross-reference of a mark | beside the wire past the pin, under it then over it; the same past the number of a pin the mark is set on; the same beyond the arrow; centred under the arrow, then over it; under and over its name where the name stands (`name`), aligned to it on the arrow's side |
 /// | name of a terminal | right below its centre, left below it (with wires across it: left below, left above); beside the body, left then right |
 /// | strip designation | left of the terminal at its middle; centred above it; the same past the terminal's name; above it, ending at its left edge |
@@ -248,6 +248,16 @@ fn part_places(ground: &Ground<'_>, unit: &Unit, s: &Shape, name: Option<Rect>) 
                 .chain(first_pin.and_then(|pin| mark_name_before(pin, unit.size)))
                 // Above the arrow, one line higher: past a text that stands right over it.
                 .chain([bx(c.x - half(w), b.y0 - 2 * (g + h), unit.size)])
+                // Beside a body whose wire leaves up or down: clear of that wire where a text too long for the side its
+                // symbol's author chose stands across it above and on the tag below.
+                .chain(
+                    (matches!(first_pin, Some((_, Some(Side::Up | Side::Down)))).then_some([
+                        bx(b.x1 + g, c.y - half(h), unit.size),
+                        bx(b.x0 - g - w, c.y - half(h), unit.size),
+                    ]))
+                    .into_iter()
+                    .flatten(),
+                )
                 .collect()
         }
         // Beside the wire past the pin, under it then over it, and the same past the number of a pin the mark is set

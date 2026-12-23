@@ -288,8 +288,12 @@ from its own height, and ends or begins with the name at the wire, so that it do
 stands before its pin even where its own cross-reference, not yet placed, has its first place. A label stands nowhere it reads as another part's (nearer another part of the same body size than its
 own), and a label of a part without pins stays inside its outline or clear of it. A place that is the free first
 place of a label not yet placed is taken only when no other is clear. A text whose author's place lies on a text
-of its own part placed before it has the place under that text second (line under line). A clashing label is then
-moved by the repair round of §5.3.
+of its own part placed before it has the place under that text second (line under line). A text of more lines than its
+author's place holds (`overfull`: a value under a function text, a second line typed) is no longer where its author
+put it: it may share the gap between two lines with a text of its own part and nothing more, its second place is the
+line over or under the text it lies on, on its own side of it first, and two set texts of one part of which one is
+overfull are a finding (C5) where they lie on each other. The name of a mark whose pin leaves up or down has the places
+beside its body last, right then left. A clashing label is then moved by the repair round of §5.3.
 
 ---
 

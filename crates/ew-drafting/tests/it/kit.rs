@@ -202,6 +202,7 @@ impl Page {
         for x in xs {
             let (x, y0) = (at.x + s(*x), if up { at.y + 2 } else { at.y + s(h) - 22 });
             self.page.fixed_texts.push(FixedText {
+                overfull: false,
                 owner: part.0,
                 rect: Rect::new(Pt::new(x - 5, y0), Pt::new(x + 5, y0 + 20)),
             });
@@ -252,6 +253,7 @@ impl Page {
             places,
             align: TextAlign::Left,
             kept: None,
+            overfull: false,
         });
         label
     }

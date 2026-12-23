@@ -379,6 +379,13 @@ pub fn stacked(a: Rect, b: Rect) -> bool {
     2 * shared <= i64::from(a.h().min(b.h()))
 }
 
+/// Whether two boxes of texts one over the other share no more than the fonts' line gaps, a quarter of the lower box's
+/// height: neither prints on the other.
+pub fn line_gaps_only(a: Rect, b: Rect) -> bool {
+    let shared = i64::from(a.y1.min(b.y1)) - i64::from(a.y0.max(b.y0));
+    4 * shared <= i64::from(a.h().min(b.h()))
+}
+
 /// The gap between two boxes: their distances across and down summed, 0 where they meet.
 pub fn gap(a: Rect, b: Rect) -> Tick {
     let dx = (a.x0 - b.x1).max(b.x0 - a.x1).max(0);

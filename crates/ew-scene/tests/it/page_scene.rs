@@ -113,6 +113,7 @@ fn view() -> PageView {
                 symbol: Some(t.def.clone()),
                 terminal: true,
                 slots: vec![SlotValue {
+                    fit: Default::default(),
                     slot: 0,
                     text: "-X2".into(),
                     link: Some(Destination::Representation(Uuid::from_u128(0x11))),
@@ -128,6 +129,7 @@ fn view() -> PageView {
                 terminal: true,
                 slots: vec![
                     SlotValue {
+                        fit: Default::default(),
                         slot: 0,
                         text: "-X1".into(),
                         link: None,
@@ -135,6 +137,7 @@ fn view() -> PageView {
                         before_name: false,
                     },
                     SlotValue {
+                        fit: Default::default(),
                         slot: 1,
                         text: String::new(),
                         link: None,
@@ -337,6 +340,7 @@ fn a_page_stored_by_an_older_build_draws_the_same_and_measures_without_a_fault()
 fn a_texts_box_in_ticks_does_not_depend_on_where_its_symbol_stands() {
     let t = symbol(TERMINAL);
     let slot = |slot: u16, text: &str| SlotValue {
+        fit: Default::default(),
         slot,
         text: text.into(),
         link: None,
@@ -570,6 +574,7 @@ fn a_text_with_several_items_carries_one_link_per_item_over_its_own_span() {
         dest: Destination::Representation(Uuid::from_u128(n)),
     };
     v.reps[1].slots = vec![SlotValue {
+        fit: Default::default(),
         slot: 0,
         text: text.into(),
         link: None,
@@ -622,6 +627,7 @@ fn a_whole_text_link_and_item_links_are_exclusive() {
     let text = "3-B2, 106-G3";
     let dest = |n: u128| Destination::Representation(Uuid::from_u128(n));
     v.reps[1].slots = vec![SlotValue {
+        fit: Default::default(),
         slot: 0,
         text: text.into(),
         link: Some(dest(0x70)),

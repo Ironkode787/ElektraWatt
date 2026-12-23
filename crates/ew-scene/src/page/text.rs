@@ -7,6 +7,19 @@
 #[allow(clippy::wildcard_imports)]
 use super::*;
 
+/// Where the lines of a text of several lines stand to its point.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum LineRule {
+    /// The block about the point, as its alignment says.
+    About,
+    /// A text aligned to the middle keeps its first line where a one-line text would sit and grows downward in its own
+    /// frame (a cross-reference).
+    FirstLine,
+    /// The last or first so many lines grow away from the others, which stand as if they were alone
+    /// ([`ew_derive::field_fit`]).
+    Grown(ew_derive::Growth, usize),
+}
+
 impl Builder<'_> {
     pub(crate) fn push(&mut self, item: Item) {
         self.out.list.push(item);
@@ -42,18 +55,18 @@ impl Builder<'_> {
 
     /// Shapes `spec.text` and places it at `spec.at` with its alignment and angle, as form graphics do.
     pub(crate) fn text(&mut self, spec: &TextSpec<'_>) {
-        self.text_placed(spec, false);
+        self.text_placed(spec, LineRule::About);
     }
 
-    /// [`text`](Builder::text); with `first_line` a text of several lines aligned to the middle keeps its first line
-    /// where a one-line text would sit and grows downward in its own frame (module documentation).
-    pub(crate) fn text_placed(&mut self, spec: &TextSpec<'_>, first_line: bool) {
+    /// [`text`](Builder::text); the lines of a text of several stand by `lines`
+    /// (module documentation).
+    pub(crate) fn text_placed(&mut self, spec: &TextSpec<'_>, lines: LineRule) {
         if spec.text.is_empty() {
             return;
         }
         let style = self.style(spec.style_key, spec.entity);
         let shaped = self.fonts.shape(spec.text, &style, None);
-        self.emit_text(spec, &style, &shaped, first_line);
+        self.emit_text(spec, &style, &shaped, lines);
     }
 
     /// [`text`](Builder::text) of a text already shaped in `style` (a label of a panel page, shaped by the memoised
@@ -62,10 +75,10 @@ impl Builder<'_> {
         if spec.text.is_empty() {
             return;
         }
-        self.emit_text(spec, style, shaped, false);
+        self.emit_text(spec, style, shaped, LineRule::About);
     }
 
-    fn emit_text(&mut self, spec: &TextSpec<'_>, style: &TextStyle, shaped: &Shaped, first_line: bool) {
+    fn emit_text(&mut self, spec: &TextSpec<'_>, style: &TextStyle, shaped: &Shaped, lines: LineRule) {
         if !shaped.missing.is_empty() {
             self.out.findings.push(PageFinding::MissingGlyphs {
                 entity: spec.entity.0,
@@ -73,7 +86,7 @@ impl Builder<'_> {
                 chars: shaped.missing.clone(),
             });
         }
-        let lines = self.lay_out(spec, style, shaped, first_line);
+        let lines = self.lay_out(spec, style, shaped, lines);
         let carriers = self.item_carriers(spec, style, shaped, &lines);
         for item in lines {
             let item = item.with_entity(spec.entity);
@@ -88,22 +101,31 @@ impl Builder<'_> {
     }
 
     /// The line items of `spec` shaped as `shaped` in `style` (see [`text_placed`](Builder::text_placed)).
-    fn lay_out(
-        &self,
-        spec: &TextSpec<'_>,
-        style: &TextStyle,
-        shaped: &Shaped,
-        first_line: bool,
-    ) -> Vec<Item> {
+    fn lay_out(&self, spec: &TextSpec<'_>, style: &TextStyle, shaped: &Shaped, lines: LineRule) -> Vec<Item> {
         let (halign, valign) = split_align(spec.align).unwrap_or((0, 0));
         // A middle-aligned block is centred from the first line's cap height to the last baseline; dropping the
         // box's middle by half the last baseline puts the first line where a one-line text would be.
         let last = shaped.lines.last().map_or(Nm::ZERO, |l| l.baseline);
-        let rect = if first_line && valign == 0 && shaped.lines.len() > 1 {
-            Rect::from_point(spec.at + Pt2::new(Nm::ZERO, Nm(last.0.div_euclid(2))))
-        } else {
-            Rect::from_point(spec.at)
+        let down = match lines {
+            LineRule::FirstLine if valign == 0 => last.0.div_euclid(2),
+            LineRule::About | LineRule::FirstLine => 0,
+            // The height of the further lines: they are added at one side of the lines that stay where they stood.
+            LineRule::Grown(way, further) => {
+                let held = shaped.lines.len().saturating_sub(further.saturating_add(1));
+                let added = last.0 - shaped.lines.get(held).map_or(last.0, |l| l.baseline.0);
+                // The share of them that the alignment sets above the point's own line already.
+                let above = match valign {
+                    0 => added.div_euclid(2),
+                    1 => added,
+                    _ => 0,
+                };
+                match way {
+                    ew_derive::Growth::Down => above,
+                    ew_derive::Growth::Up => above - added,
+                }
+            }
         };
+        let rect = Rect::from_point(spec.at + Pt2::new(Nm::ZERO, Nm(down)));
         let boxed = BoxSpec {
             rect,
             halign,
@@ -119,8 +141,8 @@ impl Builder<'_> {
 
     /// The bounds of the layout boxes of `spec`'s lines as [`text_placed`](Builder::text_placed) would place
     /// them; `None` for an empty text. Reports nothing (an unknown style measures in the default style).
-    pub(crate) fn text_box(&self, spec: &TextSpec<'_>, first_line: bool) -> Option<Rect> {
-        self.text_box_in(spec, &self.style_quiet(spec.style_key), first_line)
+    pub(crate) fn text_box(&self, spec: &TextSpec<'_>, lines: LineRule) -> Option<Rect> {
+        self.text_box_in(spec, &self.style_quiet(spec.style_key), lines)
     }
 
     /// [`text_box`](Builder::text_box) of `spec` shaped in `style`.
@@ -128,13 +150,13 @@ impl Builder<'_> {
         &self,
         spec: &TextSpec<'_>,
         style: &TextStyle,
-        first_line: bool,
+        lines: LineRule,
     ) -> Option<Rect> {
         if spec.text.is_empty() {
             return None;
         }
         let shaped = self.fonts.shape(spec.text, style, None);
-        layout_bounds(&self.lay_out(spec, style, &shaped, first_line))
+        layout_bounds(&self.lay_out(spec, style, &shaped, lines))
     }
 
     /// One invisible path item per entry of `spec.items`, over the box of that item's glyph span and

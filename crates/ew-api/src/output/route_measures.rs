@@ -961,9 +961,9 @@ fn page_layout(r: &Reader<'_>, m: &Quality) -> PageLayout {
             .texts_on_texts
             .iter()
             .map(|(l, t)| LayoutTexts {
-                text: label_text(*l),
+                text: text(*l),
                 other: text(*t),
-                cell: label_cell(*l),
+                cell: r.cell(r.text_owner(*l, &m.labels).1.centre()),
             })
             .collect(),
         texts_on_symbols: f
@@ -1115,12 +1115,12 @@ fn layout_findings(r: &Reader<'_>, m: &Quality, out: &mut Vec<crate::checks::Fin
     }
     let label = |id: ew_drafting::LabelId| m.labels.iter().find(|s| s.id == id).map(|s| s.rect);
     for (l, t) in &f.texts_on_texts {
-        let Some(rect) = label(*l) else { continue };
-        let text = r.text(l.owner, rect);
+        let (text_owner, rect) = r.text_owner(*l, &m.labels);
+        let text = r.text(text_owner, rect);
         let (other_owner, other_rect) = r.text_owner(*t, &m.labels);
         let other = r.text(other_owner, other_rect);
         let mut words = crate::checks::rules::Named::from(String::new());
-        let owner = r.owner(l.owner, &mut words);
+        let owner = r.owner(text_owner, &mut words);
         out.push(rules::text_on_text(
             page,
             &tables.folio,

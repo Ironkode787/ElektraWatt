@@ -48,7 +48,10 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
    Every fluid symbol of the starter has a function-text field and none has a technical data field, so no symbol
    changes and a project made before prints its values at once. A symbol without either field prints none, as it
    prints no function text; the person adds "Technical data" or "Function text" to it in the symbol editor, which
-   offers both already.
+   offers both already. The author of a symbol gave the field room for one line. So where the lines about its place
+   would lie on the symbol's tag, the first line keeps its place and the further ones **grow away from the tag**, up or
+   down; a second line a person types grows the same way. A text the page still cannot place clear of its own symbol's
+   texts is EW-CORE-075, as any text on a text.
 4. **It is no text of the person's.** Editing the function text on the page or in Properties opens the person's text
    alone; the lists' Function text columns, the PLC tags and the search read that text without the value. A value
    follows its source at once: the medium's pressure, the setting, the part.
@@ -60,8 +63,9 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
 6. **The page draws a closed port closed**: at the port's end the bars of the plug symbol at half their size, on a
    stub of half a grid step along the port's direction, outside the outline of a valve terminal's box for a seated
    valve. A port closed with a silencer (`silencer`) draws the silencer's box at half its size there. The mark is
-   derived and never stored, turns with its symbol, is a fixed drawing to the text placer, and prints on every output
-   of the page. A closed port has no open-end mark on the canvas. The mark cannot be hidden: it says what is safe.
+   derived and never stored, turns with its symbol, and prints on every output of the page. To the text placer its bars
+   or its box are a fixed drawing and its stub is none: the port's number stands beside the stub, past the bars. A closed
+   port has no open-end mark on the canvas. The mark cannot be hidden: it says what is safe.
 7. **A plug has a part.** Everything that closes a port (Plug ports, the port's menu entry, Set spare, the check's
    fix, Drive a cylinder's second port) gives it the plug that **fits**: a part whose main function is a fluid fitting
    of the group `Plug` and whose one port names the same thread as the port (`port_data`, compared without case), or,
@@ -71,13 +75,15 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
    EW-GEN-STP-2."
 8. **Without a plug that fits the port is closed all the same**, without a part, and the toast says so: "Plugged ports
    2 and 4 of -201K1-Q3. No plug part fits a push-in port of 6 mm: make one in Parts, then Propose fittings… gives it
-   to them." / "Poorten 2 en 4 van -201K1-Q3 dicht gezet. Geen blindstop past in een steekaansluiting van 6 mm: maak
-   er een in Artikelen, daarna geeft Koppelingen voorstellen… hem aan deze poorten." A port whose data names neither
-   a thread nor a push-in size reads "… Its part names no thread or push-in size for these ports: give them one in
-   Parts." / "… Zijn artikel noemt geen schroefdraad of steekmaat voor deze poorten: geef ze er een in Artikelen."
+   to them." / "Poorten 2 en 4 van -201K1-Q3 dicht gezet. Geen blindstop past in een poort met steekaansluiting van
+   6 mm: maak er een in Artikelen, daarna geeft Koppelingen voorstellen… hem aan deze poorten." A port whose
+   data names neither a thread nor a push-in size reads "… Its part names no thread or push-in size for these ports: give them one in
+   Parts." / "… Het artikel van het ventiel noemt geen schroefdraad of steekmaat voor deze poorten: geef ze er een in
+   Artikelen." A size with a thread reads "port thread M5" / "een poort met schroefdraad M5". Dutch has one word for a
+   fluid port, "poort", in every message, menu and row.
 9. **Propose fittings…** takes every closed port without a part beside the open tube ends, in groups of their own
-   ("2 × plug for a 6 mm push-in port" / "2 × blindstop voor een steekaansluiting van 6 mm"), each with its list of the
-   plugs that fit and None; Apply is one undo step for fittings and plugs together. So a project made before gets its
+   ("2 × plug for a 6 mm push-in port" / "2 × blindstop voor een poort met steekaansluiting van 6 mm"), each with its list
+   of the plugs that fit and None; Apply is one undo step for fittings and plugs together. So a project made before gets its
    plugs with one action.
 10. **Properties say it.** The row of a closed port reads "closed with plug EW-GEN-STP-2 · behind it Compressed air,
     6 bar → 4 bar" / "dicht met blindstop EW-GEN-STP-2 · erachter Perslucht, 6 bar → 4 bar"; without a part "closed
