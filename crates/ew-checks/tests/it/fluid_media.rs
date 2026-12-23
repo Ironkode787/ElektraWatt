@@ -431,7 +431,7 @@ fn ew_fl_029_names_a_port_two_parts_give_and_ew_fl_030_a_thread_without_a_fittin
     assert_eq!(
         messages(&fx, "EW-FL-029"),
         [
-            "-1Q1, port 2: port thread G1/8 on its own part, a push-in port of 6 mm on the part of -?U1; the lists take the valve's part"
+            "-1Q1: its own part says port thread G1/8 for port 2, the part of -?U1 says a push-in port of 6 mm; the lists take the valve's part"
         ]
     );
     let open = messages(&fx, "EW-FL-030");

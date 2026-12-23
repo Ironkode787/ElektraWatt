@@ -136,7 +136,7 @@ fn a_valve_and_its_terminal_that_disagree_about_a_port_are_named() {
     );
     // Its supply and exhaust ports are not the terminal's own, and the message names the valve once.
     assert!(!said.iter().any(|m| m.contains("M5")), "{said:?}");
-    assert!(said.iter().any(|m| m.starts_with("-201K1-Q1: port")), "{said:?}");
+    assert!(said.iter().any(|m| m.starts_with("-201K1-Q1: its own part")), "{said:?}");
 }
 
 /// A tube without a part and a size has EW-FL-007 alone: Propose fittings… has none for it, so EW-FL-030 does not

@@ -767,7 +767,12 @@ impl Session {
     pub fn eplan_parts_read(&self, as_of: Option<Date>) -> EplanPartsRead {
         let q = self.query();
         let mut master = crate::catalog::manufacturer_master(self.libraries());
-        master.extend(q.manufacturers().iter().map(|(_, c)| (**c).clone()));
+        // A maker the libraries name stands once: the project's copy of it would make the file's name ambiguous.
+        for (_, c) in q.manufacturers().iter() {
+            if !master.iter().any(|m| m.item.key == c.item.key) {
+                master.push((**c).clone());
+            }
+        }
         EplanPartsRead {
             master,
             library: q.project().id.as_uuid(),

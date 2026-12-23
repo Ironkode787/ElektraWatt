@@ -638,8 +638,8 @@ rule-ew-fl-028 = { $sensor } is mounted on { $actuator }, which is drawn without
     .hint = Check the cylinder's data sheet. If its piston is magnetic, choose Magnetic double-acting cylinder for its part in Parts.
 
 rule-ew-fl-029 = { $form ->
-        [one] { $valve }: port { $ports } is { $own } on its own part, { $base } on the part of { $terminal }; the lists take that of { $terminal }
-       *[more] { $valve }: ports { $ports } are { $own } on its own part, { $base } on the part of { $terminal }; the lists take that of { $terminal }
+        [one] { $valve }: its own part says { $own } for port { $ports }, the part of { $terminal } says { $base }; the lists take what that part says
+       *[more] { $valve }: its own part says { $own } for ports { $ports }, the part of { $terminal } says { $base }; the lists take what that part says
     }
     .title = Valve and valve terminal disagree about a port
     .hint = A port is on the valve or on the valve terminal under it. See the data sheets, and in Parts empty the Connection and the size of that port in the part that does not have it.

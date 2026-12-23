@@ -332,6 +332,8 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     let changes = ew_viewmodel::shell::parts::row_changes(&row);
     let piece = (changes.iter()).find(|(what, _, _)| what == "What it is").expect("the piece");
     assert!(piece.1.contains("3/2") && piece.2.contains("5/2"), "{piece:?}");
+    // The project took it when it was saved: the set says that its copy would change, with the maker held in both.
+    assert_eq!(s.import_set().and_then(|i| i.project), Some((1, 1)));
     let sentence = ew_viewmodel::shell::parts::row_sentence(&row).expect("a sentence");
     assert!(sentence.contains("What it is"), "{sentence}");
     s.shutdown();

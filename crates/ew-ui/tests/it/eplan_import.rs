@@ -58,7 +58,7 @@ fn an_edz_asks_the_terms_once_then_its_set_updates_the_part_copy_and_fills_my_pa
     let tmp = Tmp::new();
     let edz = tmp.0.join("psu.edz");
     std::fs::copy(EDZ, &edz).unwrap();
-    let mut h = open_sample(&tmp, &[&edz, &edz]);
+    let mut h = open_sample(&tmp, &[&edz, &edz, &edz]);
     // The sample holds no copy of the EDZ's part: the test tables' row gives it one whose fields the EDZ changes.
     support::import_parts(&mut h, &tmp, &[support::table_part("2904602")]);
 
@@ -91,12 +91,18 @@ fn an_edz_asks_the_terms_once_then_its_set_updates_the_part_copy_and_fills_my_pa
         "the card of the update lists the changed fields"
     );
     support::dispatch(&mut h, "preview.cancel", json!({}));
+    // The part is only in this project: its row is refused with the way, which makes it his, so that it stays one part.
+    h.get_by_label_contains("Row 2 is refused: only in this project: keep it in My parts first");
+    support::dispatch(&mut h, "parts.open", json!({"part": "2904602"}));
+    support::dispatch(&mut h, "parts.keep", json!({}));
+    settle(&mut h);
+    import_menu(&mut h);
     h.get_by_label("Save 1 to My parts").click();
     settle(&mut h);
     let toast = h.state().shell().toast().map(|t| t.text.clone());
     assert_eq!(
         toast.as_deref(),
-        Some("psu.edz saved to My parts: 1 new, 0 changed.")
+        Some("psu.edz saved to My parts: 0 new, 1 changed.")
     );
     assert!(
         tmp.0
@@ -106,7 +112,7 @@ fn an_edz_asks_the_terms_once_then_its_set_updates_the_part_copy_and_fills_my_pa
             .is_dir()
     );
 
-    // The notice is shown once per session: the second import shows the set at once.
+    // The notice is shown once per session: a further import shows the set at once.
     import_menu(&mut h);
     assert!(h.state().shell().dialog().is_none());
     assert!(h.state().shell().import_set().is_some());

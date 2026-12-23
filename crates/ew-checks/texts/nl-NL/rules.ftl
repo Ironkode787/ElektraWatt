@@ -638,8 +638,8 @@ rule-ew-fl-028 = { $sensor } zit op { $actuator }, die zonder magnetische zuiger
     .hint = Kijk in het gegevensblad van de cilinder. Is zijn zuiger magnetisch, kies dan in Artikelen voor zijn artikel Magnetische dubbelwerkende cilinder.
 
 rule-ew-fl-029 = { $form ->
-        [one] { $valve }: poort { $ports } is { $own } op het eigen artikel, { $base } op het artikel van { $terminal }; de lijsten nemen dat van { $terminal }
-       *[more] { $valve }: poorten { $ports } zijn { $own } op het eigen artikel, { $base } op het artikel van { $terminal }; de lijsten nemen dat van { $terminal }
+        [one] { $valve }: het eigen artikel zegt { $own } voor poort { $ports }, het artikel van { $terminal } zegt { $base }; de lijsten nemen wat dat artikel zegt
+       *[more] { $valve }: het eigen artikel zegt { $own } voor poorten { $ports }, het artikel van { $terminal } zegt { $base }; de lijsten nemen wat dat artikel zegt
     }
     .title = Ventiel en ventieleiland zijn het oneens over een poort
     .hint = Een poort zit op het ventiel of op het ventieleiland eronder. Kijk in de gegevensbladen en maak in Artikelen de Aansluiting en de maat van die poort leeg in het artikel dat hem niet heeft.
