@@ -92,7 +92,8 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
     // Where the Pins column ends: the card's right edge less the Symbol cell (seven controls), the remove button (its
     // padding round a glyph narrower than a control) and the three gaps of the columns, so that both stay inside the
     // sheet however many pins a piece has and whatever the language; the pin cells and the column's header wrap within.
-    let pins_end = ui.max_rect().right() - (t.size_control * 8.0 + 5.0 * t.space_4);
+    let right = ui.max_rect().right();
+    let pins_end = right - (t.size_control * 8.0 + 5.0 * t.space_4);
     if d.pieces.is_empty() {
         ui.label(RichText::new(strings::text(key!("parts-pieces-none"))).color(t.text_secondary.color32()));
     } else {
@@ -156,7 +157,7 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
                         ui.label(words(&row.what));
                         ui.label(row.pins_text());
                     }
-                    piece_symbol_cell(ui, open, i, editable, events);
+                    piece_symbol_cell(ui, open, i, (editable, right), events);
                     if editable {
                         let remove = strings::format(key!("part-table-remove"), &[&n]);
                         if ui.small_button("\u{d7}").on_hover_text(&remove).clicked() {
@@ -313,7 +314,7 @@ pub(super) fn piece_symbol_cell(
     ui: &mut Ui,
     open: &OpenSheet,
     i: usize,
-    editable: bool,
+    (editable, right): (bool, f32),
     events: &mut Vec<Event>,
 ) {
     let t = theme::current(ui.ctx());
@@ -333,9 +334,9 @@ pub(super) fn piece_symbol_cell(
             .unwrap_or_else(|| "\u{2014}".to_owned())
     };
     if !editable {
-        // As wide as the cell of a part that is edited: a long name goes on under itself, inside the card.
+        // A name longer than its row goes on under itself, inside the card.
         ui.scope(|ui| {
-            ui.set_max_width(t.size_control * 7.0);
+            ui.set_max_width((right - ui.cursor().left()).max(t.size_control * 4.0));
             ui.add(egui::Label::new(RichText::new(words(chosen)).color(t.text_secondary.color32())).wrap());
         });
         return;
