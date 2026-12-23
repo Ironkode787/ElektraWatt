@@ -564,12 +564,11 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
         "cp.rename",
         json!({ "function": func, "idx": 0 }),
     ));
+    // Create enclosure on a page that does not draw the location's enclosure: 902 draws it, so nothing is left to do.
+    goto(&mut h, "101");
+    checked.insert(check_form(&mut h, "layout.enclosure_new", json!({})));
     goto(&mut h, "902");
-    for action in [
-        "layout.enclosure_new",
-        "layout.auto_fill_rail",
-        "layout.locate_devices",
-    ] {
+    for action in ["layout.auto_fill_rail", "layout.locate_devices"] {
         checked.insert(check_form(&mut h, action, json!({})));
     }
     // Location… on a marked Devices row.

@@ -403,7 +403,14 @@ fn mfg024_names_each_text_once() {
     fx.settings = json!({"workshop": {"stock": [{"copy": us(0x7100)}]}});
     for (n, strip) in [(1, 0x4001), (2, 0x4002)] {
         fx.strip(strip, u32::try_from(n).expect("a counter"));
-        fx.drawn_terminal(n, strip, "L1234", 0x1000 + n, P1, [40 * i64::try_from(n).expect("a place"), 40]);
+        fx.drawn_terminal(
+            n,
+            strip,
+            "L1234",
+            0x1000 + n,
+            P1,
+            [40 * i64::try_from(n).expect("a place"), 40],
+        );
     }
     let found = release_findings_of(&fx.build(), "EW-MFG-024");
     assert_eq!(found.len(), 1, "{found:#?}");

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! In the window, on a writable copy of the sample, folio 902: Draw ▸ Layout's
-//! Duct button arming Draw duct with its options card; the Create enclosure dialog with its two choice lists and its
-//! refusal under the fields, and its Create disabled without a part; the Auto-fill rail dialog's line and its Fill
-//! button; Rail 1's Properties with its free length. The drawing, the commits and the poses are the viewmodel's
-//! `tests/cabinet/layout_setup.rs`.
+//! Duct button arming Draw duct with its options card; the Create enclosure dialog with its two choice lists, what
+//! the page draws already and a refusal under the fields, and its Create disabled without a part; the Auto-fill rail
+//! dialog's line and its Fill button; Rail 1's Properties with its free length. The drawing, the commits and the poses
+//! are the viewmodel's `tests/cabinet/layout_setup.rs`.
 
 use crate::support;
 
@@ -393,7 +393,7 @@ fn two_clicks_and_enter_with_the_duct_tool_draw_a_duct() {
 }
 
 #[test]
-fn the_create_enclosure_dialog_keeps_its_refusal_under_the_fields() {
+fn the_create_enclosure_dialog_says_under_the_fields_why_it_makes_nothing() {
     let tmp = Tmp::new();
     let mut h = on_sample(&tmp, "902");
     dispatch(&mut h, "layout.enclosure_new", json!({}));
@@ -408,7 +408,22 @@ fn the_create_enclosure_dialog_keeps_its_refusal_under_the_fields() {
         h.query_all_by_label_contains("+CAB").next().is_some(),
         "the page's location chosen"
     );
+    // The page draws the enclosure of +CAB: said before the click, and a click on Create sends nothing.
+    let rev = h.state().shell().revision();
+    let drawn = (h.query_all_by_label_contains("-UC1")).any(|n| n.accesskit_node().role() == egui::Role::Label);
+    assert!(drawn, "what the page draws already, under the fields");
     h.get_by_label("Create").click();
+    settle(&mut h);
+    match h.state().shell().dialog() {
+        Some(Dialog::Form(f)) => assert_eq!(f.error, None, "nothing sent"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(h.state().shell().revision(), rev);
+    // A refusal of the command stands there too: a new location with the code of one the project has.
+    h.state_mut().shell_mut().set_form_field("location", "new");
+    h.state_mut().shell_mut().set_form_field("new_location", "CAB");
+    settle(&mut h);
+    let _ = h.state_mut().shell_mut().submit_form();
     settle(&mut h);
     let message = match h.state().shell().dialog() {
         Some(Dialog::Form(f)) => f

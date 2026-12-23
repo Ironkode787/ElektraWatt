@@ -982,6 +982,9 @@ pub const CORES_BELOW_PROTECTION: RuleMeta = RuleMeta {
     release: Release::V1_0,
 };
 
+/// What a core falls short of: its size, the size needed, the current and the device that protects its wire.
+type Shortfall = (Csa, Csa, Dec3, Id<Device>);
+
 /// EW-POT-024: a cable with a core whose cross-section is below what the rating of the device that protects its wire
 /// needs by the current table, read as EW-POT-022 reads a wire's size set by hand (`wire_rating`, `csa_short_of`): a
 /// core takes its size from the cable a person chose, not from the rating, so nothing else says it is too small. One
@@ -1008,7 +1011,7 @@ impl Rule for CoresBelowProtection {
                 Some((id, c.core.to_string(), c.csa?, area))
             })
             .collect();
-        let mut short: Vec<(String, (Csa, Csa, Dec3, Id<Device>))> = Vec::new();
+        let mut short: Vec<(String, Shortfall)> = Vec::new();
         for (core, name, csa, area) in sized {
             for w in wires_of_core(q, core).into_keys() {
                 let potential = (q.connections().get(w))
@@ -1028,7 +1031,7 @@ impl Rule for CoresBelowProtection {
                 short.push((name.clone(), (csa.clone(), needed, current, device)));
             }
         }
-        let mut worst: Option<&(Csa, Csa, Dec3, Id<Device>)> = None;
+        let mut worst: Option<&Shortfall> = None;
         for (_, s) in &short {
             if worst.is_none_or(|w| s.1.area_mm2() > w.1.area_mm2()) {
                 worst = Some(s);
