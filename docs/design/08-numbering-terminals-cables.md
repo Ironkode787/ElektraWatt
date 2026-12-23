@@ -217,7 +217,9 @@ column and what it says a replacement changes, the part editor's preview): the c
 cross-section they share, in mm² as a bare number and in another unit after a space (`2X AWG20`, `4G 250 kcmil`).
 Cores that share none (a bus cable's part gives none, another's differ) make a count, not a type: the part's type
 designation stands there, else its number (`EW-GEN-CBL-29`), and the count (`3X`, `5G`) only for a cable without a
-part. One reading, `ew_derive::cable_type_text`. The cable overview and the Cables panel name a cable's part by its
+part. One reading, `ew_derive::cable_type_text`. A cable part without an outer diameter says under its field, where it is
+chosen (Cable… and New cable…), that no gland is proposed for a cable of it, in the words of Parts; a pre-assembled
+cable is asked no gland and says nothing. The cable overview and the Cables panel name a cable's part by its
 number, as it is ordered. The part editor's preview writes the window's decimal mark (`3G0,205` in Dutch), a stored
 description the point. The form reads back
 each: a written type's cross-section is read as Properties reads one (`1,5`, `AWG 20`, `250 kcmil`), and a cable's

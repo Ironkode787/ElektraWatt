@@ -4,7 +4,7 @@
 //! The schematic area's state: the fields of the shell that only the files of this folder name.
 
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_api::output::{PotentialOffer, Uuid};
 
@@ -30,4 +30,7 @@ pub(crate) struct State {
     pub(in crate::shell::schematic) form_wires: Option<Vec<Uuid>>,
     /// Whether a person set the tick Pre-assembled of the open Cable form: it no longer follows the type.
     pub(in crate::shell::schematic) tick_set: bool,
+    /// The cable parts of the open Cable form's list that no gland can be proposed for, each with the sentence that says
+    /// why (`Session::cables_without_gland`): read when the list is made, said under the list while one is chosen.
+    pub(in crate::shell::schematic) without_gland: BTreeMap<String, ew_api::Text>,
 }

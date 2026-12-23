@@ -113,7 +113,7 @@ The list's head is a switch **Parts | Symbols**, the search field, three scopes 
   part), so that what every device of one's own lacks (its clamps) does not hide the rest; at most two, the fields that
   name a part no one holds, then "and 2 more", which stays where the line is cut to the column. A click on that line
   opens the part's sheet at the group of the first field it names, the field ringed; a part of a library, which
-  cannot be edited, opens at the top, where Make my own from it stands. The order number is not a lack: the order list prints the maker and the part number
+  cannot be edited, opens there as well, with Make my own from it over the sheet (§5.8). The order number is not a lack: the order list prints the maker and the part number
   beside it, by which a part is ordered where it has none; a shop that orders by it narrows by Lacks its order
   number. With nothing searched the
   list stands grouped by kind with counts, under Lately opened; a part is one row, so one under Lately opened is not
@@ -559,13 +559,15 @@ A person sees three things and no more (§3.1 has the rules):
 
 - **Mine**: a part of My parts. He changes it freely; it is there in his next project.
 - **Not mine**: a starter part, or a part of any other library, one he can write as well (a company library, a
-  colleague's): only My parts is his, and a library is named where its part is shown. One line under the heading
-  says so with the reason ("A starter part. It comes with the program and is the same on every PC, so it cannot be changed here") and
+  colleague's): only My parts is his, and a library is named where its part is shown. One line over the sheet, which
+  stays while the sheet scrolls, says so with the reason ("A starter part. It comes with the program and is the same on every PC, so it cannot be changed here") and
   offers **Make my own from it**: the same sheet as a new part with everything the other has, the maker and number
   his to give: empty, so they are lacking in Ready for and on their fields until he gives them, while the rest of
-  the sheet reads as he types it (never as the part he copied). Where devices of the open project are the other part, the toast of its Save offers **Use it for
-  -102F1…** ("for 3 devices…"), which opens Replace on the other part with his under the cursor (§5.11): what
-  follows is said there before anything changes.
+  the sheet reads as he types it (never as the part he copied). Every field and form of the locked part is greyed.
+  Where devices of the open project are the other part, the next step reads **Save and use for -102F1** ("for 3
+  devices"), whichever way he came to Parts for that part: it saves his, gives it to those devices as Replace does
+  (§5.11), and he is back on his page. **Save** beside it only saves; its toast offers **Use it for -102F1…**, which
+  opens Replace on the other part with his under the cursor.
 - **Only in this project**: a part the project holds that no library he can read has, such as one that came with a
   colleague's project. He changes it freely, for this project; **Keep in my parts** puts it among his with the parts
   only in this project that it names, and the toast names them ("EX-TB-1 is kept in My parts with Example EX-EP-1").

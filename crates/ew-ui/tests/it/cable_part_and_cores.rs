@@ -300,6 +300,26 @@ fn the_cable_form_asks_the_length_as_a_bus_lines_does() {
     assert_eq!(names, ["part", "tag", "type", "length", "pre_assembled"]);
     let note = d.shell_mut().form_note(&form, "length").unwrap_or_default();
     assert!(note.contains("Check project"), "{note}");
+    // A cable part without an outer diameter says under it that no gland is proposed for the cable, before it is made;
+    // no part, and a cable whose maker made its ends, which is asked no gland, say nothing.
+    let said = |d: &mut Driver, part: &str, tick: &str| {
+        d.shell_mut().set_form_field("part", part);
+        d.shell_mut().set_form_field("pre_assembled", tick);
+        d.settle();
+        let Some(Dialog::Form(form)) = d.shell_mut().dialog().cloned() else {
+            panic!("the Cable form");
+        };
+        d.shell_mut().form_note(&form, "part")
+    };
+    assert_eq!(said(&mut d, "", "false"), None);
+    assert_eq!(said(&mut d, "EW-GEN-CBL-6", "false"), None, "6.5 mm");
+    let note = said(&mut d, "EW-GEN-CBL-7", "false").unwrap_or_default();
+    assert!(
+        note.contains("outer diameter") && note.contains("gland"),
+        "{note}"
+    );
+    assert_eq!(said(&mut d, "EW-GEN-CBL-7", "true"), None);
+    assert_eq!(said(&mut d, "", "false"), None);
     d.shell_mut().set_form_field("length", "7.5");
     assert_eq!(d.shell_mut().submit_form(), Outcome::Done);
     d.settle();

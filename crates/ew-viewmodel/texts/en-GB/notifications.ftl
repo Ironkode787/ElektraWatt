@@ -485,6 +485,7 @@ note-action-show-messages = Show messages
 note-action-wheel-scrolls = Wheel scrolls the page
 note-action-route-his = Route these too…
 note-action-use-now = Use it now
+note-action-use-for = Use it for { $p0 }…
 history-redo-to = Redo to here
 # An entry's origin in words.
 history-origin-gui = by hand

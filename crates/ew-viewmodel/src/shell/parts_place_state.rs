@@ -79,6 +79,9 @@ pub struct OpenSheet {
     pub ready: Vec<ew_api::part_fields::Ready>,
     /// The project's devices that use the part, each with its tag (the heading's chip "-102Q1 uses it").
     pub used_by: Vec<(Uuid, String)>,
+    /// A new part made from one that devices of the project use (Make my own from it): that part's copy and its devices
+    /// in words, which Save and use for gives the new one.
+    pub instead: Option<(Uuid, String)>,
     /// The makers the Maker field offers.
     pub manufacturers: Vec<String>,
     /// The symbols each piece can be drawn with, by its address and its name, the starter's first
@@ -811,7 +814,8 @@ impl PartsPlace {
     }
 
     /// The label of Save: Save n to My parts for an import's set, Keep in my parts and save for several parts some of
-    /// which are only in this project, Save and use for the chooser's target from a chooser, else Save.
+    /// which are only in this project, Save and use for the chooser's target from a chooser and for the devices of the
+    /// part the open one was made from, else Save.
     pub fn save_label(&self) -> String {
         if self.set_shown() {
             let n = self.set.as_deref().map_or(0, ImportSet::to_save);
@@ -819,6 +823,9 @@ impl PartsPlace {
         }
         if (self.many.as_deref()).is_some_and(|m| m.sheets.iter().any(|(_, l)| *l == Lives::OnlyHere)) {
             return strings::text(key!("parts-save-keep")).to_owned();
+        }
+        if let Some((_, devices)) = self.sheet.as_ref().and_then(|o| o.instead.as_ref()) {
+            return strings::format(key!("parts-save-use"), &[devices]);
         }
         match &self.origin {
             Origin::Chooser(c) => strings::format(key!("parts-save-use"), &[&c.target_text]),

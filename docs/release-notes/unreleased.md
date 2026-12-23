@@ -281,3 +281,5 @@ change here.
 - format-variant: part MarkTarget strip and plate (a marker made for the names of terminal strips, one for the plates of the door); an older project opens unchanged.
 - behaviour-change: A strip's name and a door plate are printed on the first marker of the workshop stock made for them, else on the terminals' and the devices' as before; Parts offers Strips and Door plates under Marks.
 - behaviour-change: A label that does not fit its marker part is a finding of the check (EW-MFG-024, a warning), with what the marker holds, what the text needs and Workshop stock…; the package said Ready over it. Labels… says the same per label and opens the stock.
+- behaviour-change: Edit part… on a starter part says over its sheet, wherever it opens, that it cannot be changed, and greys its forms; your own made from it is given to the devices that use the starter part with one button, Save and use for, and you are back on the page.
+- behaviour-change: Cable… and New cable… say under the cable part that no gland is proposed for it where it gives no outer diameter.

@@ -252,7 +252,8 @@ impl Area<State> {
     }
 
     /// The line under field `field` of the open form `form`: Terminal…'s Part replaced by a choice of Kind or Levels
-    /// (schematic's `terminal_part_note`), the form's own ([`FormDialog::note`]), what Add sensors… adds under its
+    /// (schematic's `terminal_part_note`), a cable part's word that no gland is proposed for it (schematic's
+    /// `cable_part_note`), the form's own ([`FormDialog::note`]), what Add sensors… adds under its
     /// Sensor part, Add accessory's Part where no part
     /// says it is the kind chosen, New page's place
     /// under its folio ([`Frame::new_page_place`](crate::shell::Frame::new_page_place)), and the Title
@@ -264,6 +265,12 @@ impl Area<State> {
             && let Some(note) = self.terminal_part_note()
         {
             return Some(note.to_owned());
+        }
+        // A cable part that no gland can be proposed for, where it is chosen.
+        if field == "part"
+            && let Some(note) = self.cable_part_note(form)
+        {
+            return Some(note);
         }
         // A list the set already has, under the field that chooses it, before what the choice is for.
         if matches!(

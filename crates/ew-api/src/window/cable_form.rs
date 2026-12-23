@@ -385,6 +385,27 @@ impl Session {
         }
     }
 
+    /// The cable parts that lack what the choice of a gland reads (an outer diameter), by their number and by their ID,
+    /// each with the sentence Parts says it in: what a Cable form says of the part chosen, before the cable is made.
+    pub fn cables_without_gland(&self) -> BTreeMap<String, crate::Text> {
+        let q = self.query();
+        let mut out = BTreeMap::new();
+        let held = q.parts();
+        for c in (held.iter().map(|(_, c)| c.as_ref().clone())).chain(self.library_parts()) {
+            if c.item.kind != ew_schema::PartKind::Cable {
+                continue;
+            }
+            let lack = ew_derive::part_fields::lacks(&c.item, &Default::default())
+                .into_iter()
+                .find(|l| l.feature == ew_derive::part_fields::Feature::GlandChoice);
+            if let Some(lack) = lack {
+                out.insert(c.item.part_number.as_str().to_owned(), lack.text());
+                out.insert(c.id.to_string(), lack.text());
+            }
+        }
+        out
+    }
+
     /// The cores of the cable type `text` (module documentation) for the cable `cable` (none: a new one) and the wires
     /// `wires`, with the part's copy ID when `text` names a cable part; `None` when it is neither a written type nor a
     /// cable part's number. The cable's own type as the form shows it ([`Session::cable_type_text`]) is its own cores, each value

@@ -1175,7 +1175,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Save, the next step: on the drawing Save and place on the page, Save and use for a symbol, Done for a piece
     // (`Ctrl+Enter` there).
     with_params(
-        "another?:bool",
+        "another?:bool, use?:bool",
         in_drawing(hidden(act(
             "parts.save",
             Command,

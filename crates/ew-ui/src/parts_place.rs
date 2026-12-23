@@ -232,7 +232,22 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
             )
             .clicked()
             {
-                push(events, "parts.save");
+                events.push(save_event(open));
+            }
+            // His own of a part devices use, kept for later: those devices stay on the part they have.
+            if open.is_some_and(|o| o.instead.is_some()) {
+                ui.add_space(t.space_2);
+                if components::button(
+                    ui,
+                    components::Kind::Secondary,
+                    strings::text(key!("parts-save")),
+                    refusal(shell, "parts.save").as_deref(),
+                    0.0,
+                )
+                .clicked()
+                {
+                    push(events, "parts.save");
+                }
             }
             // A new cable type's next size of the series beside Save: everything kept but the number and the
             // cross-section.
@@ -264,6 +279,14 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
             }
         });
     });
+}
+
+/// The sheet's next step, as its button says it: Save, or Save and use for the devices of the part it was made from.
+fn save_event(open: Option<&OpenSheet>) -> Event {
+    match open.is_some_and(|o| o.instead.is_some()) {
+        true => Event::Action("parts.save", json!({ "use": true })),
+        false => Event::Action("parts.save", json!({})),
+    }
 }
 
 /// The divider between two groups of the place's bar.
@@ -379,6 +402,17 @@ impl PlaceView {
             });
             return;
         };
+        // Over the sheet, not in it: a part opened at a field far down says there too why it cannot be changed.
+        if let (false, Lives::NotMine { starter, .. }) = (open.read_only, &open.lives) {
+            let line = if *starter {
+                key!("parts-lock-starter")
+            } else {
+                key!("parts-lock-library")
+            };
+            let own = strings::text(key!("parts-own-from"));
+            strip::strip_with(ui, strings::text(line), own, ("parts.own", json!({})), events);
+            ui.add_space(t.space_3);
+        }
         let key = (open.sheet.copy, open.opened, open.group);
         // A part opened anew shows from its top, or at the group it was opened at.
         let anew = self.seen != Some(key);
@@ -733,7 +767,7 @@ fn dot(ui: &mut Ui, colour: egui::Color32) {
 }
 
 /// The heading of the sheet: the part number over its description and maker, with where it lives, whether it is
-/// saved and which devices use it at its right; the lock line under it for a part that is not the person's.
+/// saved and which devices use it at its right.
 fn heading(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, open: &OpenSheet, events: &mut Vec<Event>) {
     let _ = place;
     let t = theme::current(ui.ctx());
@@ -809,55 +843,6 @@ fn heading(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, open: &OpenSheet
                 ui.set_width(ui.available_width());
                 ui.add(egui::Label::new(strings::text(key!("parts-lock-read-only"))).wrap());
             });
-    } else if let Lives::NotMine { starter, .. } = &open.lives {
-        ui.add_space(t.space_2);
-        egui::Frame::NONE
-            .fill(t.surface_sunken.color32())
-            .corner_radius(theme::radius(t.radius_md))
-            .inner_margin(egui::Margin::symmetric(t.space_3 as i8, t.space_2 as i8))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                let line = if *starter {
-                    strings::text(key!("parts-lock-starter"))
-                } else {
-                    strings::text(key!("parts-lock-library"))
-                };
-                let own = |ui: &mut Ui, events: &mut Vec<Event>| {
-                    if components::button(
-                        ui,
-                        components::Kind::Secondary,
-                        strings::text(key!("parts-own-from")),
-                        None,
-                        0.0,
-                    )
-                    .clicked()
-                    {
-                        events.push(Event::Action("parts.own", json!({})));
-                    }
-                };
-                // The button stands at the note's right where the note and it fit on one line, else under the
-                // note, never over its words.
-                let width = |s: &str| {
-                    ui.painter()
-                        .layout_no_wrap(s.to_owned(), theme::font(&t.type_body), theme::NONE)
-                        .size()
-                        .x
-                };
-                let button = (width(strings::text(key!("parts-own-from"))) + 2.0 * t.space_4)
-                    .max(t.size_button_min_width);
-                if width(line) + t.space_3 + button <= ui.available_width() {
-                    ui.horizontal(|ui| {
-                        ui.add(egui::Label::new(line).wrap());
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            own(ui, events)
-                        });
-                    });
-                } else {
-                    ui.add(egui::Label::new(line).wrap());
-                    ui.add_space(t.space_2);
-                    own(ui, events);
-                }
-            });
     }
     // A wire, a ferrule, a marker or a gland: where it stands in the project's workshop stock.
     stock::strip(ui, shell, open.read_only, events);
@@ -915,11 +900,16 @@ fn group_body(ui: &mut Ui, open: &OpenSheet, group: Group, anew: bool, events: &
     let editable = open.editable() && open.sheet.section_editable(group);
     let save = group_fields(ui, open, group, editable, anew, events);
     if save {
-        events.push(Event::Action("parts.save", serde_json::Value::Null));
+        events.push(save_event(Some(open)));
     }
     if open.has_form(group) {
         crate::parts_sheet::message_line(ui, open.form_says(group).as_ref());
     }
+}
+
+/// A group's form as it can be used: greyed and closed to the pointer and the keys on a part that is not the person's.
+fn form<R>(ui: &mut Ui, editable: bool, body: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.add_enabled_ui(editable, body).inner
 }
 
 /// The fields of `group` of the open sheet: the identity's, the technical data, the pins, the cabinet's rows with the
@@ -941,11 +931,15 @@ fn group_fields(
         Group::Technical => save |= tech_rows(ui, open, events),
         Group::Schematic if d.drawn_as_levels() => pins::levels_section(ui, d, editable, events),
         Group::Schematic if d.drawn_as_pieces() => pieces_section(ui, open, editable, events),
-        Group::Schematic => pins_section(ui, d, events),
+        Group::Schematic => {
+            form(ui, editable, |ui| pins_section(ui, d, events));
+        }
         Group::Cabinet => save |= cabinet_rows(ui, open, editable, events),
-        Group::Ports => bus_section(ui, d, anew, events),
+        Group::Ports => {
+            form(ui, editable, |ui| bus_section(ui, d, anew, events));
+        }
         Group::Cable => {
-            save |= cable_section(ui, d, events);
+            save |= form(ui, editable, |ui| cable_section(ui, d, events));
             // What the form does not ask for, as rows (whether its maker made its ends).
             let rows = (d.rows.iter())
                 .filter(|r| r.group == group && d.shows(r.path))
@@ -956,14 +950,14 @@ fn group_fields(
                 crate::parts_sheet::message_line(ui, Some(&says));
             }
             if let Some(plug) = open.bus_part.filter(|b| b.plug) {
-                plug_section(ui, d, plug, events);
+                form(ui, editable, |ui| plug_section(ui, d, plug, events));
             }
         }
         Group::About => read_only_facts(ui, open),
         _ => {
             // The PLC's form, then what it does not ask for as rows (a station's I/O lengths, the outputs' ratings).
             if group == Group::Plc {
-                save |= plc_section(ui, d, events);
+                save |= form(ui, editable, |ui| plc_section(ui, d, events));
             }
             // A cylinder's Mode of operation, while empty, shows greyed what its piece draws (doc 07 §5.14 rule 5).
             let acting = d.acting_drawn().map(|a| choice_words(ACTING, a));

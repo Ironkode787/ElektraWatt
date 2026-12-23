@@ -159,3 +159,78 @@ fn save(s: &mut ShellModel) {
         done(s, "preview.apply", json!({}));
     }
 }
+
+/// The devices the project uses the part numbered `number` for, by their tags, as its sheet's heading has them.
+fn users_of(s: &mut ShellModel, number: &str) -> Vec<String> {
+    let shown = s.parts_place().is_some();
+    done(s, "parts.open", json!({"part": number}));
+    let open = s
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("Parts on a part");
+    let users = open.used_by.iter().map(|(_, tag)| tag.clone()).collect();
+    if !shown {
+        done(s, "parts.back", json!({}));
+    }
+    users
+}
+
+/// Edit part… on a starter part, which cannot be changed, is no dead end: Make my own from it keeps in mind which
+/// devices use that part, its next step gives them the new one and goes back to the page. Saved by itself, those
+/// devices stay on the part they have, and the toast offers it for them in Replace. Made in passing from a part no
+/// device uses, Save is Save; of several devices the button counts them.
+#[test]
+fn his_own_of_a_starter_part_goes_to_the_devices_that_use_it() {
+    let tmp = Tmp::new("own-for-devices");
+    let mut s = tmp.sample_in(Mode::Gui, true, "904");
+    let field = "sections.cable.outer_diameter";
+    let users = users_of(&mut s, "EW-GEN-CBL-17");
+    assert_eq!(users, ["-101W1"]);
+    let own = |s: &mut ShellModel, starter: &str, number: &str| {
+        done(s, "parts.open", json!({"part": starter, "field": field}));
+        assert!(!s.parts_place().and_then(|p| p.sheet.as_ref()).unwrap().editable());
+        done(s, "parts.own", json!({}));
+        for (f, v) in [("manufacturer", "Example"), ("part_number", number)] {
+            done(s, "parts.field", json!({"field": f, "value": v}));
+        }
+        s.parts_place().unwrap().save_label()
+    };
+    let label = own(&mut s, "EW-GEN-CBL-17", "OWN-CBL-A");
+    assert_eq!(label, "Save and use for -101W1");
+    // Saved by itself: nobody uses it yet, and the toast offers it.
+    save(&mut s);
+    let toast = s.toast().cloned().expect("the toast of Save");
+    assert_eq!(users_of(&mut s, "OWN-CBL-A"), Vec::<String>::new());
+    assert_eq!(toast.label("use_for"), "Use it for -101W1\u{2026}");
+    done(
+        &mut s,
+        "notifications.run",
+        json!({"entry": toast.serial, "action": "use_for"}),
+    );
+    match s.dialog() {
+        Some(ew_viewmodel::shell::Dialog::Parts(
+            ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(c),
+        )) => assert!(c.offers.iter().any(|o| o.part_number == "OWN-CBL-A"), "his is listed"),
+        other => panic!("Replace: {other:?}"),
+    }
+    done(&mut s, "ui.dismiss", json!({}));
+    if s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    // The next step: saved, given to them all, and back on the page.
+    own(&mut s, "EW-GEN-CBL-17", "OWN-CBL-B");
+    done(&mut s, "parts.save", json!({"use": true}));
+    assert!(s.parts_place().is_none(), "back on the page");
+    assert_eq!(users_of(&mut s, "OWN-CBL-B"), users);
+    assert_eq!(users_of(&mut s, "EW-GEN-CBL-17"), Vec::<String>::new());
+    // A part no device uses, and one of several.
+    assert_eq!(own(&mut s, "EW-GEN-CBL-17", "OWN-CBL-C"), "Save");
+    done(&mut s, "parts.discard", json!({}));
+    let several = users_of(&mut s, "EW-GEN-CYS-1").len();
+    assert!(several > 1);
+    assert_eq!(
+        own(&mut s, "EW-GEN-CYS-1", "OWN-CYS"),
+        format!("Save and use for {several} devices")
+    );
+    s.shutdown();
+}

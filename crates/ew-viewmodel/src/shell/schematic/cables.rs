@@ -114,6 +114,7 @@ impl Area<State> {
                         key!("form-cable-part"),
                         options,
                     );
+                    self.read_without_gland();
                     self.open_dialog(Dialog::Form(form))
                 }
             };
@@ -318,6 +319,30 @@ impl Area<State> {
     /// A person set the tick Pre-assembled of the open Cable form.
     pub(in crate::shell) fn set_cable_tick(&mut self) {
         self.state_mut().tick_set = true;
+    }
+
+    /// What the Cable form `form` says of the cable part chosen in it: that no gland is proposed for it, and why, unless
+    /// the cable is pre-assembled, which is asked none (doc 12 §3.9).
+    pub(in crate::shell) fn cable_part_note(&self, form: &FormDialog) -> Option<String> {
+        if !crate::shell::forms::chooses_cable_type(form) {
+            return None;
+        }
+        let value = |name: &str| {
+            form.fields
+                .iter()
+                .find(|f| f.name == name)
+                .map(|f| f.value.as_str())
+        };
+        if value("pre_assembled") == Some("true") {
+            return None;
+        }
+        (self.state().without_gland.get(value("part")?)).map(strings::render)
+    }
+
+    /// Reads the parts of the Cable form's list that no gland can be proposed for ([`Self::cable_part_note`]).
+    fn read_without_gland(&mut self) {
+        let read = (self.project.as_ref()).map(|p| p.session.cables_without_gland());
+        self.state_mut().without_gland = read.unwrap_or_default();
     }
 
     /// The wires of Cable…'s rows, in the rows' order: the form's rows of its wires.
@@ -646,6 +671,7 @@ impl Area<State> {
                 let row_wires: Vec<Uuid> = form.rows.iter().map(|r| r.0).collect();
                 retype(Some(&project.session), &row_wires, &mut dialog);
                 self.state_mut().tick_set = false;
+                self.read_without_gland();
                 self.open_dialog(Dialog::Form(dialog))
             }
         }
@@ -719,6 +745,7 @@ impl Area<State> {
         if let Some(f) = form.fields.iter_mut().find(|f| f.name == "part") {
             f.options = options;
         }
+        self.read_without_gland();
         self.dialog = Some(Dialog::Form(form));
         self.set_form_field("part", &value);
     }

@@ -565,6 +565,7 @@ impl Area<State> {
                 lacks,
                 ready,
                 used_by,
+                instead: None,
                 manufacturers,
                 piece_symbols,
                 error: None,
@@ -1277,16 +1278,30 @@ impl Area<State> {
     }
 
     /// `parts.own` (Make my own from it): a new part's sheet with everything the open part has but its number and
-    /// maker, which are his to give; Save makes it a part of My parts.
+    /// maker, which are his to give; Save makes it a part of My parts, and Save and use for gives it to the devices of
+    /// the project that use the part it was made from. Opened for another purpose (a chooser, a form, a part made in
+    /// passing) it goes where that purpose says.
     pub(crate) fn act_parts_own(&mut self) -> Outcome {
         if self.symbol_editor().is_some() {
             return self.own_drawing();
         }
-        let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
+        let Some((place, open)) = (self.parts_place.as_deref()).and_then(|p| Some((p, p.sheet.as_ref()?)))
+        else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
         let Some(session) = self.parts_session() else {
             return Outcome::Done;
+        };
+        let to_the_project =
+            place.under.is_empty() && matches!(place.origin, Origin::Project | Origin::Finding { .. });
+        let instead = match open.used_by.as_slice() {
+            _ if !to_the_project || open.read_only => None,
+            [] => None,
+            [(_, tag)] => Some((open.sheet.copy, tag.clone())),
+            many => Some((
+                open.sheet.copy,
+                strings::format(key!("part-choose-target-devices"), &[&many.len().to_string()]),
+            )),
         };
         let mut sheet = match session.new_part_draft_copying(&open.sheet) {
             Ok(s) => s,
@@ -1297,6 +1312,9 @@ impl Area<State> {
         }
         sheet.messages.clear();
         self.open_sheet(sheet, None);
+        if let Some(open) = self.open_mut() {
+            open.instead = instead;
+        }
         Outcome::Done
     }
 
@@ -1565,8 +1583,9 @@ impl Area<State> {
         Some((library, item))
     }
 
-    /// `parts.save {another?, confirm?}` (Save, Save and use for): saves the open part where it lives, in one step (doc
-    /// 07 §5.4). A new part goes into My parts and the project at once (from the part dialog it is then given to the
+    /// `parts.save {another?, confirm?, use?}` (Save, Save and use for): saves the open part where it lives, in one step
+    /// (doc 07 §5.4). A new part goes into My parts and the project at once (with `use`, one made from a part that devices
+    /// use is then given to them, as Replace gives it, and the place gives way; from the part dialog it is given to the
     /// devices it was chosen for; from a form, the form is back with it chosen; with `another`, a new cable type's next
     /// size opens); a part of My parts writes its next version there and brings the project's copy to it; a part only in
     /// this project is corrected in place. Where that changes what is drawn or connected, Save asks first: a dialog in
@@ -1590,7 +1609,7 @@ impl Area<State> {
             return Outcome::refused(key!("reason-no-part-open"));
         };
         let out = match open.lives {
-            Lives::New => self.parts_save_new(flag(p, "another")),
+            Lives::New => self.parts_save_new(flag(p, "another"), flag(p, "use")),
             Lives::Mine => self.parts_save_mine(confirm),
             Lives::OnlyHere => self.parts_save_here(confirm),
             Lives::NotMine { .. } => Outcome::refused(key!("reason-part-not-yours")),
@@ -1767,7 +1786,7 @@ impl Area<State> {
     /// dialog the part is given to its devices and the place gives way to the page; from a form, the form is back with
     /// the part chosen; with `another` a new part like this one but for its number and its cross-section opens (the
     /// next size of a series); else the place shows the saved part.
-    fn parts_save_new(&mut self, another: bool) -> Outcome {
+    fn parts_save_new(&mut self, another: bool, for_devices: bool) -> Outcome {
         let alone = self.parts_without_project();
         let (Some(session), Some(place)) = self.parts_session_mut() else {
             return Outcome::Done;
@@ -1847,7 +1866,23 @@ impl Area<State> {
                 )
             })
             .flatten();
-        self.notify_undo_and(toast, use_now);
+        // Made from a part that devices use and saved by itself: they can still be given it, in Replace, which says what
+        // follows.
+        let use_for = (open.instead.as_ref())
+            .filter(|_| !for_devices && !another)
+            .and_then(|(from, devices)| {
+                let offer = self.session_offer(
+                    "use_for",
+                    key!("note-action-use-for"),
+                    vec![
+                        ("parts.open", serde_json::json!({ "part": format!("id:{from}") })),
+                        ("part.replace", serde_json::json!({})),
+                        ("part.search", serde_json::json!({ "text": number })),
+                    ],
+                )?;
+                Some(offer.labelled(strings::format(key!("note-action-use-for"), &[devices])))
+            });
+        self.notify_undo_and(toast, use_now.or(use_for));
         self.libraries_changed();
         if another {
             return self.parts_new_like(open);
@@ -1911,6 +1946,18 @@ impl Area<State> {
                     let _ = run_handler!(self, "plc.rack_set", &head);
                 }
                 Outcome::Done
+            }
+            Origin::Project | Origin::Finding { .. } if for_devices && open.instead.is_some() => {
+                // Save and use for: the devices of the part it was made from get it, as Replace gives it.
+                self.parts_place = None;
+                let from = open.instead.map(|(from, _)| from.to_string()).unwrap_or_default();
+                let replace = Map::from_iter([("part".to_owned(), Value::String(from))]);
+                let out = self.act_part_replace(&replace);
+                if out != Outcome::Done {
+                    return out;
+                }
+                let part = self.saved_copy(item).map_or(number, |c| c.to_string());
+                self.act_part_pick(&Map::from_iter([("part".to_owned(), Value::String(part))]))
             }
             Origin::Project | Origin::Finding { .. } => {
                 let saved = match mine {
