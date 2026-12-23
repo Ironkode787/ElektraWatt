@@ -897,7 +897,7 @@ fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
     assert_eq!(
         lines_of(&medium, &["properties facts", "row \"device/derived.medium\""]),
         [
-            "properties facts \"Compressed-air supply point · pneumatic · 2-H3\"",
+            "properties facts \"Compressed-air supply point · pneumatic · 2-H4\"",
             "row \"device/derived.medium\" \"Medium\" \"Compressed air, 6 bar\" authored actions edit",
         ]
     );

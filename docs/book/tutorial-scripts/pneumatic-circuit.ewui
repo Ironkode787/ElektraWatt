@@ -3,7 +3,7 @@
 {"action":"page.new","params":{"folio":"2","type":"fluid","title":"Pneumatics"}}
 {"action":"tool.place"}
 {"action":"place.pick","params":{"symbol":"ew.iso.air-supply@qet10"}}
-{"action":"cursor.set","params":{"x_mm":68.967,"y_mm":171.581}}
+{"action":"cursor.set","params":{"x_mm":83.763,"y_mm":171.581}}
 {"action":"canvas.activate"}
 {"action":"tool.select"}
 {"action":"tool.place"}
@@ -56,8 +56,8 @@
 {"action":"canvas.activate"}
 {"action":"tool.select"}
 {"action":"fluid.medium_new","params":{"preset":"compressed_air"}}
-{"action":"canvas.press","params":{"x_mm":67.981,"y_mm":175.199}}
-{"action":"canvas.release","params":{"x_mm":67.981,"y_mm":175.199}}
+{"action":"canvas.press","params":{"x_mm":82.777,"y_mm":175.199}}
+{"action":"canvas.release","params":{"x_mm":82.777,"y_mm":175.199}}
 {"action":"props.edit","params":{"row":"device/derived.medium"}}
 {"action":"props.choose","params":{"index":0}}
 {"action":"ui.describe"}

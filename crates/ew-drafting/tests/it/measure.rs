@@ -200,7 +200,12 @@ fn a_label_on_a_text_is_counted_in_the_cost() {
     }
     let q = measure(&b.page);
     assert!(q.counts.label_clashes >= 1, "{:?}", q.findings);
-    assert!(q.findings.texts_on_texts.iter().any(|(l, _)| *l == TextRef::Label(tag.id)));
+    assert!(
+        q.findings
+            .texts_on_texts
+            .iter()
+            .any(|(l, _)| *l == TextRef::Label(tag.id))
+    );
 }
 
 /// A mark's wire that bends to the junction its trunk goes on from, the trunk along the mark's axis but

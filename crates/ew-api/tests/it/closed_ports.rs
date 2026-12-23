@@ -557,7 +557,10 @@ fn a_fluid_port_has_one_dutch_word() {
     let s = sample();
     let (row, _) = port_row(&s, device(&s, "-201K1-Q3"), "2");
     let label = row.label.text().expect("a word of the program's");
-    assert_eq!((label.english(), dutch(label)), ("Port 2".to_owned(), "Poort 2".to_owned()));
+    assert_eq!(
+        (label.english(), dutch(label)),
+        ("Port 2".to_owned(), "Poort 2".to_owned())
+    );
 }
 
 /// Rule 23: the line to a fitting screwed into a port is headed "Screwed in" with where it stands, and its empty Tube
