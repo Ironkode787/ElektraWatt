@@ -163,7 +163,7 @@ struct GroupView {
     menu_at: Option<Pos2>,
     /// The connection point the open context menu was opened over (its ID): the menu marks it not used or used.
     menu_cp: Option<ew_viewmodel::ew_api::output::Uuid>,
-    /// The sheet point a right-click opened the menu at: a valve terminal's cell there offers its entries.
+    /// The sheet point a right-click opened the menu at: what lies there (a text, a pin, a cell) offers its entries.
     menu_point: Option<(i64, i64)>,
     /// The page (session, folio) of the previous frame: a page change suppresses the pointer replay, a view or model
     /// change on the same page sends it again from the pointer's screen position.

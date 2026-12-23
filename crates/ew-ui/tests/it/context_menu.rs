@@ -362,6 +362,67 @@ fn a_right_click_after_a_click_gives_the_items_menu() {
     d.shell_mut().shutdown();
 }
 
+/// What the open menu offers is asked of the point it was opened at: the pointer lies over the menu by then. A right
+/// click on a pole's tag offers Hide text, which hides it; one on the pole's body the pole's entries without it; one on
+/// empty paper the page's.
+#[test]
+fn a_right_click_on_a_text_hides_it() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "103");
+    let page = std::sync::Arc::clone(h.state().shell().canvas().unwrap().page());
+    let pole = (page.tables.reps.iter())
+        .find(|r| {
+            let texts = || page.texts.iter().filter(|t| t.rep == r.id && !t.pin);
+            let row = page
+                .tables
+                .reps
+                .iter()
+                .filter(|o| o.device == r.device && o.symbol == r.symbol);
+            r.device.is_some() && row.count() == 3 && texts().count() > 0
+        })
+        .expect("the first of three poles")
+        .clone();
+    let tag = *page
+        .texts
+        .iter()
+        .find(|t| t.rep == pole.id && !t.pin)
+        .expect("its tag");
+    let (lo, hi) = (tag.rect.min(), tag.rect.max());
+    let on_tag = (i64::midpoint(lo.x.0, hi.x.0), i64::midpoint(lo.y.0, hi.y.0));
+    let [[left, _], [_, low]] = [[pole.body[0], pole.body[1]], [pole.body[2], pole.body[3]]];
+    let paper = screen(&h, page.snapper.page_to_sheet((left - 40_000_000, low)));
+    let on_tag = screen(&h, page.snapper.page_to_sheet(on_tag));
+    let hides = |h: &Harness<'_, App>| h.query_by_label("Hide text").is_some();
+
+    right_click(&mut h, paper);
+    assert!(!hides(&h) && h.query_by_label_contains("Page properties").is_some());
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    let body = point_on(&h, &pole.id.to_string());
+    right_click(&mut h, body);
+    entry(&h, body, "Cut");
+    assert!(!hides(&h), "no text lies there");
+    h.key_press(egui::Key::Escape);
+    settle(&mut h);
+    right_click(&mut h, on_tag);
+    settle(&mut h);
+    entry(&h, on_tag, "Hide text").click();
+    settle(&mut h);
+    let shell = h.state().shell();
+    let texts = &shell.canvas().unwrap().page().texts;
+    let device = |rep| {
+        page.tables
+            .reps
+            .iter()
+            .find(|r| r.id == rep)
+            .and_then(|r| r.device)
+    };
+    let named =
+        |t: &&ew_viewmodel::ew_api::output::SlotTextBox| device(t.rep) == pole.device && t.slot == tag.slot;
+    assert_eq!(texts.iter().find(named), None, "no pole of the row prints it");
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// An interruption point's menu goes to its partner and offers its direction and Continue on page….
 #[test]
 fn an_interruption_points_menu_goes_to_its_partner() {

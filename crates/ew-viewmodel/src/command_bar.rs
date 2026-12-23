@@ -871,8 +871,8 @@ pub fn menu_spot(canvas: &crate::canvas::CanvasModel, over: Option<ew_dl::Entity
 ///   that is not a panel layout, Print wire numbers; on a panel layout, Add legend and Reset label positions.
 ///
 /// An entry that cannot run now is disabled and carries its reason, as the bar's button does. `at` is the sheet point
-/// the menu was opened at (a right-click's; `None` from the keyboard): a valve terminal's cell there offers its own
-/// entries. No action of its own.
+/// the menu was opened at (a right-click's; `None` from the keyboard): what lies there is asked of this point and never
+/// of the pointer, which is over the menu once it is open. No action of its own.
 pub fn canvas_menu(model: &Whole, spot: MenuSpot, at: Option<(i64, i64)>) -> Vec<ActionItem> {
     let item = |id: &str| model.menu_item(id);
     if spot != MenuSpot::Object {
@@ -1105,7 +1105,7 @@ pub fn canvas_menu(model: &Whole, spot: MenuSpot, at: Option<(i64, i64)>) -> Vec
     // Over a text of the one selected symbol, Hide text and Put the text back (greyed with its reason while the texts
     // stand where the symbol puts them); over a symbol with a moved text, Put
     // the text back.
-    let over_text = model.lens::<cabinet::State>().text_under_pointer();
+    let over_text = at.and_then(|at| model.lens::<cabinet::State>().text_at(at));
     if let Some(slot) = over_text
         && let Some(meta) = actions::find("rep.hide_text")
     {

@@ -1176,11 +1176,14 @@ impl Area<State> {
         out
     }
 
-    /// The slot of the selected symbol's text under the pointer, for the canvas context menu.
+    /// The slot of the selected symbol's text under the pointer.
     pub fn text_under_pointer(&self) -> Option<u16> {
-        let canvas = self.canvas()?;
-        let at = canvas.pointer()?;
-        let p = canvas.page().snapper.sheet_to_page(at);
+        self.text_at(self.canvas()?.pointer()?)
+    }
+
+    /// The slot of the selected symbol's text at the sheet point `at`: the canvas context menu's, where it was opened.
+    pub(crate) fn text_at(&self, at: (i64, i64)) -> Option<u16> {
+        let p = self.canvas()?.page().snapper.sheet_to_page(at);
         let (_, texts) = self.selected_rep_texts()?;
         texts
             .iter()
@@ -1193,27 +1196,28 @@ impl Area<State> {
     }
 
     /// `rep.hide_text {slot}` (Hide text in the canvas context menu over a text of the one selected symbol):
-    /// `rep.text_set {rep, slot, visible: false}`, at every symbol of the row it stands in, one undo step (doc 06a §5.6
-    /// rule 2: else the next symbol of the row would print the words).
+    /// `rep.text_set {rep, slot, visible: false}` at it and at each symbol of its row whose text the program places, one
+    /// undo step (doc 06a §5.6 rule 2: else the next symbol of the row would print the words).
     pub(crate) fn act_rep_hide_text(&mut self, p: &Map<String, Value>) -> Outcome {
         let row = |s: &Self, rep: Uuid, slot: u64| match (&s.project, u16::try_from(slot)) {
             (Some(p), Ok(slot)) => p.session.row_symbols_with_text(rep, slot),
             _ => vec![rep],
         };
-        self.show_text(p, false, row)
+        self.show_text(p, (false, key!("action-rep-hide-text")), row)
     }
 
     /// `rep.show_text {slot}` (Show it here on a symbol's text that does not print, in Properties): `rep.text_set {rep,
     /// slot, visible: true}` at the one selected symbol.
     pub(crate) fn act_rep_show_text(&mut self, p: &Map<String, Value>) -> Outcome {
-        self.show_text(p, true, |_, rep, _| vec![rep])
+        self.show_text(p, (true, key!("action-rep-show-text")), |_, rep, _| vec![rep])
     }
 
-    /// Shows or hides the slot `p` names at the symbols `at` gives for the one selected symbol, one undo step.
+    /// Shows or hides the slot `p` names at the symbols `at` gives for the one selected symbol, one undo step named
+    /// `step`.
     fn show_text(
         &mut self,
         p: &Map<String, Value>,
-        visible: bool,
+        (visible, step): (bool, crate::strings::Key<'static>),
         at: impl Fn(&Self, Uuid, u64) -> Vec<Uuid>,
     ) -> Outcome {
         let Some((rep, _)) = self.selected_rep_texts() else {
@@ -1222,7 +1226,9 @@ impl Area<State> {
         let Some(slot) = p.get("slot").and_then(Value::as_u64) else {
             return failed(key!("error-missing-param"), &["slot"]);
         };
-        for (done, rep) in at(self, rep, slot).into_iter().enumerate() {
+        let before = self.history_cursor();
+        let mut first = None;
+        for rep in at(self, rep, slot) {
             // The slot is the script's or the menu's parameter: the engine reads it and refuses one past a slot's range.
             let outcome = self.commit_from_host(&AnyCommand::named::<SetRepText>(
                 json!({"rep": rep.to_string(), "slot": slot, "visible": visible}),
@@ -1230,10 +1236,12 @@ impl Area<State> {
             if outcome != Outcome::Done {
                 return outcome;
             }
-            if let Some(p) = self.project.as_mut().filter(|_| done > 0) {
-                p.session.fold_last_step();
-            }
+            first.get_or_insert_with(|| self.step_mark());
         }
+        if let Some(mark) = first {
+            self.fold_since(&mark);
+        }
+        self.name_step(before, Some(step));
         Outcome::Done
     }
 

@@ -92,8 +92,7 @@ fn a_selected_symbols_text_drags_alone_turns_hides_and_goes_back() {
     done(&mut shell, "edit.redo", json!({}));
     // The menu over the text hides it; Put the text back puts the moved one back.
     let over = middle(&shell, &slot(&shell, tag.slot).unwrap());
-    done(&mut shell, "canvas.pointer", at(over, json!({})));
-    let menu = canvas_menu(&shell, MenuSpot::Object, None);
+    let menu = canvas_menu(&shell, MenuSpot::Object, Some(over));
     let hide = menu
         .iter()
         .find(|i| i.id == "rep.hide_text")
@@ -152,8 +151,7 @@ fn a_tag_drags_alone_without_its_symbol_selected_and_its_menu_puts_it_back() {
     done(&mut shell, "canvas.press", at(grab, json!({})));
     done(&mut shell, "canvas.release", at(grab, json!({})));
     assert_eq!(shell.selected_rep_texts().map(|(r, _)| r), Some(rep.id));
-    done(&mut shell, "canvas.pointer", at(grab, json!({})));
-    let back = canvas_menu(&shell, MenuSpot::Object, None)
+    let back = canvas_menu(&shell, MenuSpot::Object, Some(grab))
         .into_iter()
         .find(|i| i.id == "rep.reset_texts")
         .expect("Put the text back over the text");
