@@ -229,6 +229,6 @@ fn the_fluid_workspace_speaks_dutch() {
     let first = &table.nodes[0].cells;
     assert_eq!(first[column("line_kind")], "werkleiding", "{first:?}");
     assert_eq!(first[column("from_role")], "werkpoort", "{first:?}");
-    assert_eq!(first[column("length_source")], "getypt", "{first:?}");
+    assert_eq!(first[column("length_source")], "met de hand ingevuld", "{first:?}");
     s.shutdown();
 }

@@ -329,7 +329,7 @@ help-rack = Het rek van een station
 help-valve-terminal-positions = De posities van een ventieleiland
 help-thing-tube = Slangen
 help-thing-text = Teksten
-help-thing-wire-marker = Adermarkeringen
+help-thing-wire-marker = Draadmerkers
 help-thing-graphic = Grafische elementen en afbeeldingen
 help-thing-box = Kaders
 help-thing-frame = Kader en titelblok
@@ -359,7 +359,7 @@ wizard-xref-eplan-note = Voorloop-slash, pagina, rij en kolom met een punt
 # De paginatitels van de standaard rapportblokken, die een blok in elke geleverde taal bewaart (doc 09 §3.8); `{n}`
 # telt de pagina's van een blok, wat het afdrukken invult.
 wizard-title-toc = Inhoudsopgave { "{" }n{ "}" }
-wizard-title-parts-summary = Stuklijst { "{" }n{ "}" }
+wizard-title-parts-summary = Artikeloverzicht { "{" }n{ "}" }
 wizard-title-terminal-diagram = Klemmenschema { "{" }n{ "}" }
 wizard-title-cable-overview-diagrams = Kabeloverzicht en kabelschema's
 wizard-title-wire-list = Draadlijst { "{" }n{ "}" }

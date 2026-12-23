@@ -111,6 +111,9 @@ ew = "Interruption point"
 eplan = ["Interruption point"]
 qet = ["Folio report"]
 actions = ["tool.ip"]
+[term.words]
+en-GB = ["page arrow", "off-page connector", "continue on another page"]
+nl-NL = ["paginapijl", "doorverwijzing", "verder op een andere pagina"]
 [term.labels]
 en-GB = "Interruption point"
 nl-NL = "Onderbrekingspunt"
@@ -328,3 +331,16 @@ nl-NL = "Layout naar andere locatie verplaatsen"
 [term.definition]
 en-GB = "A cabinet's layout, with its pages, sections and devices, given another location in one step: the card says before Apply what moves and what prints otherwise."
 nl-NL = "De layout van een kast, met zijn pagina's, secties en apparaten, in één stap naar een andere locatie: de kaart zegt vóór Toepassen wat verplaatst en wat anders wordt gedrukt."
+
+[[term]]
+ew = "Project archive"
+actions = ["file.export_ewz"]
+[term.words]
+en-GB = ["archive", "archive file", "backup", "zip"]
+nl-NL = ["archief", "archiefbestand", "back-up", "zip"]
+[term.labels]
+en-GB = "Project archive"
+nl-NL = "Projectarchief"
+[term.definition]
+en-GB = "The whole project in one file (.ewz), made with Export .ewz…: to send, to keep, or for the rework list to compare the project with later."
+nl-NL = "Het hele project in één bestand (.ewz), gemaakt met .ewz exporteren…: om te versturen, te bewaren, of om het project later in de wijzigingslijst mee te vergelijken."

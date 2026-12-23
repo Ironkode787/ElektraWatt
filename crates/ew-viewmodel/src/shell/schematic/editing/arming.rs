@@ -416,6 +416,10 @@ impl Area<State> {
         let most = (TERMINAL_ROW_MAX / u32::from(levels)).max(1);
         let row = u32::try_from(blocks).unwrap_or(1).clamp(1, most) * u32::from(levels);
         self.tools.row_levels = levels;
+        // The names Terminal… gave for the terminals after the first.
+        let names = (p.get("names").and_then(Value::as_array).into_iter().flatten())
+            .filter_map(|n| n.as_str().map(str::to_owned))
+            .collect();
         // The spacing Terminal… gave; else a strip drawn on the page keeps its pitch; else a pick's step.
         let pitch = match &target {
             PlaceTarget::Terminal { strip, .. } => self.strip_pitch(strip),
@@ -435,6 +439,7 @@ impl Area<State> {
                 .with_joinable(joinable)
                 .with_copies(copies)
                 .with_row(row)
+                .with_names(names)
                 .with_spacing(spacing),
         ));
         if let Some((part, template)) = slot {

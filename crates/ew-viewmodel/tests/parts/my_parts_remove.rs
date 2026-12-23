@@ -45,6 +45,46 @@ fn offered(s: &mut ShellModel) -> Vec<String> {
     numbers
 }
 
+/// A starter part the project took in and no device uses is taken out of the project by Remove; the starter still offers
+/// it, and Undo brings the copy back.
+#[test]
+fn a_starter_part_nothing_uses_is_removed_from_the_project() {
+    let tmp = Tmp::new("starter-copy-remove");
+    let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let mut s = project(&tmp, mine, "p.ew");
+    let held = |s: &ShellModel| {
+        let world = s.world_for_tests().expect("a project");
+        ew_commands::rows::model_lines(&world.model)
+            .expect("every record has a JSON form")
+            .iter()
+            .any(|(_, line)| line.contains("\"part_number\":\"EW-GEN-RLY-1\""))
+    };
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-RLY-1"}));
+    assert!(!held(&s));
+    assert_eq!(refused(&mut s, "parts.remove", json!({})), "reason-part-not-own");
+    done(&mut s, "parts.back", json!({}));
+    // Placed, and the device deleted again: the copy stays, unused.
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-RLY-1"}));
+    let p = grid_point(&s, (20, 20));
+    cursor(&mut s, p);
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-RLY-1"}));
+    assert_eq!(refused(&mut s, "parts.remove", json!({})), "reason-part-remove-used");
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "edit.select_all", json!({}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    assert!(held(&s), "the copy stays");
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-RLY-1"}));
+    done(&mut s, "parts.remove", json!({}));
+    assert!(!held(&s), "taken out of the project");
+    assert!(toast(&s).contains("its library still offers it"), "{}", toast(&s));
+    done(&mut s, "edit.undo", json!({}));
+    assert!(held(&s));
+    s.shutdown();
+}
+
 #[test]
 fn a_part_removed_from_my_parts_stays_in_the_project_that_uses_it() {
     let tmp = Tmp::new("my-parts-remove");

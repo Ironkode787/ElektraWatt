@@ -62,7 +62,7 @@ fn pages_rows_keep_to_the_pane() {
         })
         .collect();
     assert!(
-        chips.iter().any(|(c, _)| c == "QET 10 px"),
+        chips.iter().any(|(c, _)| c == "2.65 mm"),
         "the QET grid chips: {chips:?}"
     );
     for (name, r) in &chips {

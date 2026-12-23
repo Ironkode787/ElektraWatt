@@ -24,7 +24,7 @@ status-handle-refused = De greep is niet verschoven: { $p0 }
 bar-supply = Voeding
 status-cursor = x { $p0 } y { $p1 } mm
 status-zoom = { $p0 } %
-status-grid-qet = QET 10 px
+
 status-grid-mm = { $p0 } mm
 status-grid-off = Raster uit
 message-no-canvas = De pagina kan niet worden getoond: { $p0 }

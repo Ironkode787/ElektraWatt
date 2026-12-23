@@ -390,7 +390,7 @@ fn the_navigator_on_the_sample() {
         .unwrap();
     assert!(names[row_103].starts_with("103 "), "{}", names[row_103]);
     assert!(
-        names[row_103].ends_with(", page, QET 10 px, current"),
+        names[row_103].ends_with(", page, 2.65 mm, current"),
         "{}",
         names[row_103]
     );

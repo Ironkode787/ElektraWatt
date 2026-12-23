@@ -568,6 +568,7 @@ impl Area<State> {
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let part = crate::jobs::sibling_of(&path, &name);
+        let replaced = path.is_file();
         let written = std::fs::write(&part, bytes).and_then(|()| std::fs::rename(&part, &path));
         if let Err(e) = written {
             let _ = std::fs::remove_file(&part);
@@ -583,6 +584,7 @@ impl Area<State> {
             .map(std::path::Path::to_path_buf)
             .unwrap_or_default();
         let text = strings::format_counted(said, sheets.len(), &[&name]);
+        let text = crate::shell::jobs::said_replaced(text, replaced);
         self.notify_written(text, "edit", (path, 1), folder);
         Outcome::Done
     }

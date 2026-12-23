@@ -222,6 +222,46 @@ fn a_refused_renumber_says_why_in_the_form_by_click_enter_and_ctrl_enter() {
     h.state_mut().shell_mut().shutdown();
 }
 
+/// Letters typed in an open choice list go to the first choice that starts with them and Enter takes it: the list of
+/// the kinds of report was walked with the wheel.
+#[test]
+fn letters_typed_in_an_open_choice_list_find_a_choice() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "101");
+    dispatch(&mut h, "report_block.new", json!({}));
+    settle(&mut h);
+    let chosen = |h: &Harness<'_, App>| match h.state().shell().dialog() {
+        Some(ew_viewmodel::shell::Dialog::Form(f)) => (f.fields.iter())
+            .find(|f| f.name == "kind")
+            .map(|f| f.value.clone())
+            .expect("Kind"),
+        other => panic!("not the form: {other:?}"),
+    };
+    assert_ne!(chosen(&h), "wire_list");
+    let at = h
+        .get_by_role_and_label(egui::Role::ComboBox, "Report")
+        .rect()
+        .center();
+    h.hover_at(at);
+    settle(&mut h);
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+    }
+    settle(&mut h);
+    for letter in ["W", "i", "r", "e", " ", "l"] {
+        h.event(egui::Event::Text(letter.to_owned()));
+    }
+    settle(&mut h);
+    h.key_press(Key::Enter);
+    settle(&mut h);
+    assert_eq!(chosen(&h), "wire_list");
+}
+
 /// A closed choice list with the keys opens with Arrow Down, and the arrow does not move the keys to the field
 /// below (Terminal…'s Strip: Down went to Kind): the list of every choice of every form, one component.
 #[test]

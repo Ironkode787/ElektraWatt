@@ -277,6 +277,7 @@ impl Area<State> {
             RowsOutput::Csv(text) => text.into_bytes(),
             RowsOutput::Xlsx(bytes) => bytes,
         };
+        let replaced = path.is_file();
         if let Err(e) = ew_api::file::write_replacing(&path, &bytes) {
             return failed(key!("error-export"), &[&crate::jobs::io_cause(&e)]);
         }
@@ -285,7 +286,10 @@ impl Area<State> {
             .map(std::path::Path::to_path_buf)
             .unwrap_or_default();
         self.notify_written(
-            strings::format(key!("toast-list-written"), &[&name]),
+            crate::shell::jobs::said_replaced(
+                strings::format(key!("toast-list-written"), &[&name]),
+                replaced,
+            ),
             "edit",
             (path, 1),
             folder,

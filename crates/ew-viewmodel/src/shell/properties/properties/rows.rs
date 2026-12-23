@@ -74,13 +74,15 @@ impl Area<State> {
         let mut out: Vec<RowMenuItem> = row
             .actions
             .iter()
+            // The Edit of a device's Parts row is Replace part… or Choose part…, which stands below under its name.
+            .filter(|a| !(row.ty.is_part_uses() && section.kind == "device" && **a == RowAction::Edit))
             .map(|a| match (a, part_use) {
                 (RowAction::Edit, Some(index)) => RowMenuItem::ReplacePart { index },
                 _ => RowMenuItem::Action(*a),
             })
             .collect();
         // A row edited elsewhere has its link and no action: no macro variable stands for its value.
-        let acts = !out.is_empty();
+        let acts = !row.actions.is_empty();
         // The link beside the value, for a person at the keyboard too.
         if let Some(&(action, _)) = row.link.as_ref().and_then(|l| l.actions.first()) {
             out.push(RowMenuItem::Link { action });
@@ -181,6 +183,10 @@ impl Area<State> {
         let tube = || section.rows.iter().any(|r| r.key == "connection/line_kind");
         if writable && row.key == "connection/derived.number" && !tube() {
             out.push(RowMenuItem::RenumberWires);
+        }
+        // A page's Number row is typed nowhere: Renumber pages… gives it another.
+        if writable && row.key == "page/folio.number" {
+            out.push(RowMenuItem::RenumberPages);
         }
         // A cylinder sensor's entries (doc 11 §3.4): on an actuator's Sensors row its input entries, Select sensor and
         // Delete sensor; on a sensor's Input row its input entries beside the row's own link.

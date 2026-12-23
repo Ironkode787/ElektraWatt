@@ -1356,7 +1356,7 @@ pub fn zoom_percent_text(zoom: f64) -> String {
     }
 }
 
-/// The grid as the status bar shows it: `QET 10 px` for the grid `7_937_500/3` nm, otherwise the pitch in mm with
+/// The grid as the status bar shows it: [`GridLabel::Qet10`] for the grid `7_937_500/3` nm, otherwise the pitch in mm with
 /// at most three decimals (`4`, `2.5`, `0.265`).
 pub fn grid_label(grid: &PageGrid) -> GridLabel {
     let qet = ew_units::Grid::QET_10PX;
@@ -1385,8 +1385,8 @@ pub enum GridLabel {
 }
 
 /// A connection point's tooltip (doc 16a §7.2): its printed label, the name of the symbol of the representation that
-/// draws it as Parts shows it ("Miniature circuit breaker, 1 pole and neutral") and its potential's derived name,
-/// joined by ` · `; a part the page tables do not know, or a symbol without a name, is left out
+/// draws it as Parts shows it ("Miniature circuit breaker, 1 pole and neutral"), its potential's derived name and what a
+/// port takes ("port thread G1/4"), joined by ` · `; a part the page tables do not know, or a symbol without a name, is left out
 /// (`-X1:1/a · Feed-through terminal · L`).
 pub fn cp_tip(page: &CanvasPage, cp: &PageCp) -> String {
     let row = page.tables.cps.iter().find(|t| t.id == cp.id);
@@ -1402,6 +1402,7 @@ pub fn cp_tip(page: &CanvasPage, cp: &PageCp) -> String {
     let mut parts = vec![cp.label.clone()];
     parts.extend(kind);
     parts.extend(potential);
+    parts.extend(cp.size.as_ref().map(crate::strings::render));
     parts.join(" · ")
 }
 

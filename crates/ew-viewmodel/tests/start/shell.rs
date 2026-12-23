@@ -54,7 +54,7 @@ fn the_shell_starts_on_the_start_page_and_opens_a_project() {
     );
     // The canvas's zoom and grid fields stand between the page and the save state (section 6.5).
     assert!(status[2].ends_with(" %"), "{status:?}");
-    assert_eq!(status[3], "QET 10 px");
+    assert_eq!(status[3], "2.65 mm");
     assert_eq!(status[4], "saved");
     // The opened project is the first recent one.
     let recent: Vec<String> = shell.start_page().recent.into_iter().map(|r| r.name).collect();

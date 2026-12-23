@@ -621,9 +621,13 @@ impl Whole {
             Err(message) => return self.form_failed(STRUCTURE_NEW.action, message),
         };
         let mut params = json!({ "aspect": kind, "code": designation });
+        let mut parent_id = None;
         if !parent.is_empty() {
             match self.structure_node(&kind, &parent) {
-                Ok(id) => params["parent"] = Value::String(id.to_string()),
+                Ok(id) => {
+                    params["parent"] = Value::String(id.to_string());
+                    parent_id = Some(id);
+                }
                 Err(message) => return self.form_failed(STRUCTURE_NEW.action, message),
             }
         }
@@ -633,14 +637,18 @@ impl Whole {
         let command = AnyCommand::named::<CreateStructureNode>(params);
         let out = self.host_create(&command);
         if out == Outcome::Done {
-            // The node as a person reads it: its aspect's word and its designation with the aspect's sign.
+            // The node as a person reads it: its aspect's word and its full designation, its parents with it.
             let sign = SIGNS.iter().find(|(_, of)| *of == kind).map_or("", |(s, _)| *s);
+            let name = self
+                .project_session()
+                .and_then(|s| s.child_designation(parent_id?.as_uuid(), &designation))
+                .unwrap_or_else(|| format!("{sign}{designation}"));
             self.notify(
                 strings::format(
                     key!("toast-structure-new"),
                     &[
                         strings::format(key!("structure-aspect"), &[&kind]).as_str(),
-                        &format!("{sign}{designation}"),
+                        &name,
                     ],
                 ),
                 true,

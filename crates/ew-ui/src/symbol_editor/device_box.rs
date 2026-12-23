@@ -188,7 +188,9 @@ impl EditorView {
                                 .width(width * 0.2),
                             |ui| {
                                 for (w, words) in &sides {
-                                    ui.selectable_value(&mut side, w, words);
+                                    if components::choice_row(ui, side == *w, words).clicked() {
+                                        side = w;
+                                    }
                                 }
                             },
                         )

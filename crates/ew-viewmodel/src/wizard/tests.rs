@@ -105,7 +105,7 @@ fn every_step_shows_what_its_settings_make() {
     assert!(structure.contains("=P01: the function node"), "{structure}");
     assert!(
         structure
-            .contains("Section 9, Nomenclature: pages 900 to 999\n    900 divider page, printed once the section holds a page\n    901 Partlist"),
+            .contains("Section 9, Nomenclature: pages 900 to 999\n    900 divider page, printed once the section holds a page\n    901 Parts Summary"),
         "{structure}"
     );
     assert!(

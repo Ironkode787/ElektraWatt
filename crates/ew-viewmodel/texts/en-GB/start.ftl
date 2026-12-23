@@ -365,7 +365,7 @@ wizard-xref-eplan-note = Leading slash, page, row and column with a dot
 # The page titles of the standard report blocks, which a block stores in every shipped language (doc 09 §3.8); `{n}`
 # counts the pages of a block, which the printing fills in.
 wizard-title-toc = Table of Contents { "{" }n{ "}" }
-wizard-title-parts-summary = Partlist { "{" }n{ "}" }
+wizard-title-parts-summary = Parts Summary { "{" }n{ "}" }
 wizard-title-terminal-diagram = Terminal Diagram { "{" }n{ "}" }
 wizard-title-cable-overview-diagrams = Cable Overview and Diagrams
 wizard-title-wire-list = Wire List { "{" }n{ "}" }

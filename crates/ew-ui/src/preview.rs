@@ -682,11 +682,11 @@ fn macro_block(ui: &mut Ui, m: &ew_viewmodel::properties::MacroInsert, events: &
                 ui,
                 egui::ComboBox::from_id_salt("macro-value-set").selected_text(shown),
                 |ui| {
-                    if ui.selectable_label(m.value_set.is_none(), defaults).clicked() {
+                    if crate::components::choice_row(ui, m.value_set.is_none(), defaults).clicked() {
                         events.push(Event::Action("macros.value_set", serde_json::json!({})));
                     }
                     for v in &m.value_sets {
-                        if ui.selectable_label(m.value_set.as_ref() == Some(v), v).clicked() {
+                        if crate::components::choice_row(ui, m.value_set.as_ref() == Some(v), v).clicked() {
                             events.push(Event::Action(
                                 "macros.value_set",
                                 serde_json::json!({ "name": v }),

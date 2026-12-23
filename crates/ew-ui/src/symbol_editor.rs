@@ -847,7 +847,15 @@ impl EditorView {
                                         .selected_text(label(words[self.direction.min(4)])),
                                     |ui| {
                                         for (i, k) in words.iter().enumerate() {
-                                            ui.selectable_value(&mut self.direction, i, label(*k));
+                                            if crate::components::choice_row(
+                                                ui,
+                                                self.direction == i,
+                                                label(*k),
+                                            )
+                                            .clicked()
+                                            {
+                                                self.direction = i;
+                                            }
                                         }
                                     },
                                 )
@@ -869,7 +877,11 @@ impl EditorView {
                                     egui::ComboBox::from_id_salt("symbol-new-slot").selected_text(shown),
                                     |ui| {
                                         for (word, text) in kinds {
-                                            ui.selectable_value(&mut self.slot_kind, word, text);
+                                            if crate::components::choice_row(ui, self.slot_kind == word, text)
+                                                .clicked()
+                                            {
+                                                self.slot_kind = word;
+                                            }
                                         }
                                     },
                                 )
@@ -1362,7 +1374,9 @@ fn grid_controls(ui: &mut Ui, editor: &SymbolEditor, events: &mut Vec<Event>) {
         egui::ComboBox::from_id_salt("symbol-snap-step").selected_text(words(GRID_STEPS[step])),
         |ui| {
             for (i, s) in GRID_STEPS.iter().enumerate() {
-                ui.selectable_value(&mut step, i, words(*s));
+                if crate::components::choice_row(ui, step == i, words(*s)).clicked() {
+                    step = i;
+                }
             }
         },
     )

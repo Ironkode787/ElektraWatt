@@ -636,8 +636,12 @@ impl Whole {
             self.tools.notice_sticky = false;
             self.tools.notice_at = None;
         }
-        // A place tool that asks for the next designation refuses a click or Enter with the reason.
+        // A place tool that asks for the next designation answers a click or Enter in the window with Terminal…'s form,
+        // which takes it; a script is refused with the reason.
         if matches!(ev, CanvasEvent::Press { .. } | CanvasEvent::Activate) && self.place_needs_designation() {
+            if self.mode == super::Mode::Gui {
+                return self.dispatch("tool.place_terminal", &serde_json::json!({}));
+            }
             return Outcome::refused(key!("reason-designation-needed"));
         }
         // The IP tool's click on another interruption point, or an external point's on a pin, is refused in
@@ -1303,7 +1307,7 @@ impl Whole {
     /// command).
     fn after_reps_moved(&mut self, moved: &crate::tools::MovedReps, into: bool) {
         if moved.turn {
-            self.route_turned(&moved.reps);
+            self.route_in_step(moved.reps.iter().filter_map(|r| r.parse().ok()).collect());
         }
         if into
             && moved.seat
@@ -1339,28 +1343,26 @@ impl Whole {
 }
 
 impl Whole {
-    /// Routes the wires at the pins of the representations `reps` (ID texts) of the page on show, as Route routes a
-    /// selection's, and folds the routes into the step before (the turn).
-    fn route_turned(&mut self, reps: &[String]) {
-        let ids: Vec<ew_api::output::Uuid> = reps.iter().filter_map(|r| r.parse().ok()).collect();
+    /// Routes the wires `ids` and those at the pins of the representations `ids` of the page on show, as Route routes a
+    /// selection's, and folds the routes into the step before (the turn, the wire drawn). How many found no way.
+    pub(super) fn route_in_step(&mut self, ids: Vec<ew_api::output::Uuid>) -> usize {
         let Some(folio) = self.current_folio().map(str::to_owned) else {
-            return;
+            return 0;
         };
         let plan = self.project.as_ref().and_then(|pr| {
             pr.session
                 .route_plan(&folio, &ew_api::routing::RouteScope::Selection(ids))
         });
-        let Some(params) = plan.and_then(|p| p.params) else {
-            return;
+        let Some(plan) = plan else {
+            return 0;
         };
-        let rev = self.revision();
-        let routed = self.run_commit(&params);
-        if routed == Outcome::Done
-            && self.revision() != rev
-            && let Some(pr) = &mut self.project
+        let mark = self.step_mark();
+        if let Some(params) = &plan.params
+            && self.run_commit(params) == Outcome::Done
         {
-            pr.session.fold_last_step();
+            self.fold_since(&mark);
         }
+        plan.plan.unrouted.len()
     }
 }
 

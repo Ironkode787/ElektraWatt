@@ -1559,7 +1559,7 @@ mod tests {
         assert_eq!(command_title("device.place"), "Place device");
         assert_eq!(
             format(key!("preview-chip"), &[command_title("device.place")]),
-            "Preview of Place device"
+            "Preview: Place device"
         );
         assert_eq!(
             format(key!("card-title-properties"), &[command_title("fields.set")]),

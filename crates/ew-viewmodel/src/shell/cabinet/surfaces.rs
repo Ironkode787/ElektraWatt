@@ -145,6 +145,7 @@ impl Area<State> {
                 Err(out) => return self.layout_form_done(ACTION, out),
             },
         };
+        let first = (steps > 0).then(|| self.step_mark());
         let (folio, _) = self.new_page_proposal(Some(&format!("p:{plate_page}")), Some("panel_layout"));
         let mut page = Map::new();
         page.insert("folio".into(), Value::String(folio));
@@ -156,6 +157,7 @@ impl Area<State> {
             return self.layout_form_done(ACTION, out);
         }
         steps += 1;
+        let first = first.unwrap_or_else(|| self.step_mark());
         // The page is the cabinet's, as its plate's page is: it takes that page's structure.
         let structure = self.focused_page_id().and_then(|page| {
             self.project
@@ -178,13 +180,8 @@ impl Area<State> {
             self.take_back(steps);
             return self.layout_form_done(ACTION, Outcome::refused(key!("reason-no-panel-page")));
         }
-        steps += 1;
         // The steps fold into the first; the legend folds itself into the view's.
-        if let Some(p) = &mut self.project {
-            for _ in 1..steps {
-                p.session.fold_last_step();
-            }
-        }
+        self.fold_since(&first);
         self.add_view_legend();
         let folio = self.current_folio().unwrap_or_default().to_owned();
         self.notify(
@@ -229,7 +226,7 @@ impl Area<State> {
 
     /// Binds a cabinet surface (`given`, as offered in `New page…` for `panel_layout`) onto the newly created
     /// focused panel page, creating `MountingSurface` if needed, copying structure from the enclosure's plate page,
-    /// setting `surface_view`, adding its legend and folding into one undo step (doc 12 §3.8).
+    /// setting `surface_view`, adding its legend and folding all of it into the step that made the page (doc 12 §3.8).
     pub(in crate::shell) fn bind_surface_to_current_page(
         &mut self,
         given: &str,
@@ -245,6 +242,7 @@ impl Area<State> {
             .find(|o| o.plate && o.enclosure == offer.enclosure)
             .and_then(|o| o.page);
         let mut steps = prior_steps;
+        let made = self.step_mark();
         let surface = match offer.record {
             Some(r) => r,
             None => match self.ensure_surface_record(&offer.value) {
@@ -280,12 +278,7 @@ impl Area<State> {
             self.take_back(steps);
             return Outcome::refused(key!("reason-no-panel-page"));
         }
-        steps += 1;
-        if let Some(p) = &mut self.project {
-            for _ in 1..steps {
-                p.session.fold_last_step();
-            }
-        }
+        self.fold_since(&made);
         self.add_view_legend();
         Outcome::Done
     }

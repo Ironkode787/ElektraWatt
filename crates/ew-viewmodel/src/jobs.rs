@@ -146,6 +146,8 @@ pub struct JobEntry {
     pub(crate) epoch: u64,
     /// The target (never printed).
     pub(crate) path: PathBuf,
+    /// Whether an earlier file, or an earlier DXF set, stood at the target when the job began.
+    pub(crate) replaces: bool,
     /// The running job; `None` once its end has been taken, and for a print.
     pub(crate) handle: Option<Job<ExportDone>>,
     /// The cancel signal of a print the window hands to its platform: the entry's Cancel sets it;
@@ -402,6 +404,10 @@ impl JobsState {
             gate: self.hooks.gate().or_else(|| held.clone()),
         };
         let hooks = self.hooks.clone();
+        let replaces = target.is_file()
+            || std::fs::read_dir(&target).is_ok_and(|mut files| {
+                files.any(|f| f.is_ok_and(|f| f.path().extension().is_some_and(|e| e == "dxf")))
+            });
         let handle = Job::spawn(options, move |ctl| body(ctl, &hooks))?;
         self.next += 1;
         let number = self.next;
@@ -413,6 +419,7 @@ impl JobsState {
             status: JobStatus::Running,
             epoch,
             path: target,
+            replaces,
             handle: Some(handle),
             cancel: None,
             unseen_failure: None,
@@ -445,6 +452,7 @@ impl JobsState {
             status: JobStatus::Running,
             epoch,
             path: PathBuf::new(),
+            replaces: false,
             handle: None,
             cancel: Some(cancel),
             unseen_failure: None,

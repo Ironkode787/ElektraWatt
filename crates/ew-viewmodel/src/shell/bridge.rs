@@ -661,15 +661,14 @@ impl Whole {
             .filter(|b| gone.contains(&b.id))
             .filter_map(|b| Some(((b.strip, b.group), b.part?)))
             .collect();
-        let rev = self.revision();
         let mut outcome = Outcome::Done;
-        let mut steps = 0;
+        let mut first = None;
         for cmd in &unbridge.commands() {
             outcome = self.commit_from_host(cmd.as_ref());
             if outcome != Outcome::Done {
                 break;
             }
-            steps += 1;
+            first.get_or_insert_with(|| self.step_mark());
         }
         // A group that stays and lost the connection that carried its part takes it on a connection it keeps or was
         // joined by again, so the parts list and the assembly list still name it.
@@ -697,18 +696,12 @@ impl Whole {
                 Ok(set) => self.commit_from_host(&set),
                 Err(e) => crate::shell::tools::command_failed(&e, &Value::Null),
             };
-            steps += 1;
-        }
-        // The joins and the part belong to the removal: one undo takes them all back.
-        if outcome == Outcome::Done
-            && self.revision() != rev
-            && let Some(p) = &mut self.project
-        {
-            for _ in 1..steps {
-                p.session.fold_last_step();
-            }
         }
         if outcome == Outcome::Done {
+            // The joins and the part belong to the removal: one undo takes them all back.
+            if let Some(first) = &first {
+                self.fold_since(first);
+            }
             let text = strings::format_count(crate::count_key!("toast-unbridged"), n);
             self.notify(text, true);
         }

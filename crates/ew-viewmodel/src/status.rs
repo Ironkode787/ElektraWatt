@@ -7,7 +7,7 @@
 //! Left to right: the hint (the active tool's status hint, or the hovered link's target while the tool shows the
 //! hover), the page as `<folio> (<n> of <total>)`,
 //! the cursor `102-H15 · x 255.0 y 172.5 mm` (the cell where one exists, then sheet coordinates: the pointer over
-//! the focused canvas, else the grid cursor, else left out), the zoom `156 %`, the grid (`QET 10 px`, a pitch
+//! the focused canvas, else the grid cursor, else left out), the zoom `156 %`, the grid (`2.65 mm`, a pitch
 //! such as `4 mm`, or `Grid off`), the save state (`*` unsaved, `saved`, or `read-only: <reason>`), the canvas
 //! backend (`CPU`, `WARP` or `GPU <backend>`), the UI language, `Notifications <n>` while the notifications log is not
 //! empty, and while a job runs the job field. Without a project the page and save fields are left
@@ -40,8 +40,8 @@ pub fn grid_text(model: &Whole) -> String {
     }
 }
 
-/// A connection grid of pitch `num_nm / den` nanometres in the status bar's words: "QET 10 px", else its pitch in mm
-/// ("4 mm", "2,5 mm") in `of`'s mark: a page's grid the project's, a symbol's the window's. The Properties sheet's
+/// A connection grid of pitch `num_nm / den` nanometres in the status bar's words: its pitch in mm ("4 mm", "2,5 mm";
+/// QElectroTech's 10 px as "2.65 mm") in `of`'s mark: a page's grid the project's, a symbol's the window's. The Properties sheet's
 /// Connection grid row shows the same words.
 pub fn grid_words(num_nm: i64, den: i64, of: strings::LengthOf) -> String {
     let grid = ew_api::output::PageGrid {
@@ -50,10 +50,11 @@ pub fn grid_words(num_nm: i64, den: i64, of: strings::LengthOf) -> String {
         sheet_scale_ppb: 1_000_000_000,
         sheet_offset_nm: (0, 0),
     };
-    match grid_label(&grid) {
-        GridLabel::Qet10 => strings::text(key!("status-grid-qet")).to_owned(),
-        GridLabel::Mm(n) => strings::format(key!("status-grid-mm"), &[&strings::mm_number(&n, of)]),
-    }
+    let pitch = match grid_label(&grid) {
+        GridLabel::Qet10 => "2.65".to_owned(),
+        GridLabel::Mm(n) => n,
+    };
+    strings::format(key!("status-grid-mm"), &[&strings::mm_number(&pitch, of)])
 }
 
 /// One end of a wire in words: its connection point's label (`-102F1:2`, the device's tag and the point), else what it
@@ -342,7 +343,7 @@ pub enum StatusKind {
     Selection,
     /// The pointer or the grid cursor: the cell, then the sheet coordinates.
     Cursor,
-    /// The grid (`QET 10 px`, `4 mm`, `Grid off`).
+    /// The grid (`2.65 mm`, `4 mm`, `Grid off`).
     Grid,
     /// The zoom.
     Zoom,
@@ -732,7 +733,7 @@ mod tests {
                 grid_words(2_500_000, 1, point),
                 grid_words(2_500_000, 1, LengthOf::Project(true))
             ],
-            ["QET 10 px", "4 mm", "2.5 mm", "2,5 mm"]
+            ["2.65 mm", "4 mm", "2.5 mm", "2,5 mm"]
         );
     }
 

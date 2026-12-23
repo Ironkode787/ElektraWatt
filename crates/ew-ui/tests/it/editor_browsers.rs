@@ -372,7 +372,7 @@ fn terminal_asks_its_strip_kind_and_count_and_one_click_lays_the_row() {
         "the form: {:?}",
         d.texts()
     );
-    // The first text field, How many, has the focus; Tab goes to From number; Enter presses Place.
+    // The first text field, How many, has the focus; Tab goes to First name, or all names; Enter presses Place.
     d.input(&key("ctrl+a"));
     d.input(&Input::Type { text: "3".to_owned() });
     d.input(&key("tab"));

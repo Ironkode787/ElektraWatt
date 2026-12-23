@@ -49,8 +49,7 @@ pub(crate) fn body(ui: &mut Ui, d: &LabelsDialog, events: &mut Vec<Event>) {
                 ui,
                 egui::ComboBox::from_id_salt("labels-which").selected_text(&chosen),
                 |ui| {
-                    if ui
-                        .selectable_label(d.which == Which::All, strings::text(key!("labels-all")))
+                    if components::choice_row(ui, d.which == Which::All, strings::text(key!("labels-all")))
                         .clicked()
                         && d.which != Which::All
                     {
@@ -59,7 +58,7 @@ pub(crate) fn body(ui: &mut Ui, d: &LabelsDialog, events: &mut Vec<Event>) {
                     for (i, (release, _)) in d.releases.iter().enumerate() {
                         let on = d.which == Which::Release(i);
                         let words = strings::format(key!("labels-since"), &[&release.label]);
-                        if ui.selectable_label(on, words).clicked() && !on {
+                        if components::choice_row(ui, on, words).clicked() && !on {
                             events.push(Event::Action("labels.show", json!({ "since": release.label })));
                         }
                     }

@@ -1095,13 +1095,9 @@ impl Area<State> {
                 .route_plan(&folio, &ew_api::routing::RouteScope::Selection(ids))
         });
         if let Some(params) = plan.as_ref().and_then(|p| p.params.clone()) {
-            let rev = self.revision();
-            let routed = self.run_commit(&params);
-            if routed == Outcome::Done
-                && self.revision() != rev
-                && let Some(p) = &mut self.project
-            {
-                p.session.fold_last_step();
+            let mark = self.step_mark();
+            if self.run_commit(&params) == Outcome::Done {
+                self.fold_since(&mark);
             }
             // The canvas shows the routes (the end of the dispatch synchronised it before this commit).
             self.sync_views();

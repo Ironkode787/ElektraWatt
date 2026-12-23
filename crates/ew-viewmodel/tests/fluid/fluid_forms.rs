@@ -103,6 +103,12 @@ fn a_usual_medium_is_made_with_the_discipline_it_names() {
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
         .filter(|r| r["$k"] == "medium")
         .collect();
+    // A usual name is written in every language, a typed one as typed.
+    let named = |name: &str| {
+        (media.iter().map(|r| r["name"].clone())).find(|n| n.to_string().contains(name))
+    };
+    assert_eq!(named("Vacuum"), Some(json!({"en-GB": "Vacuum", "nl-NL": "Vacuüm"})));
+    assert_eq!(named("Koelwater 3"), Some(json!("Koelwater 3 bar")));
     let discipline = |name: &str| {
         media
             .iter()

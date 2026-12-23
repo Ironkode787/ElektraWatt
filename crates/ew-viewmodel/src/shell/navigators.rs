@@ -581,7 +581,7 @@ impl Frame {
         match kind {
             NavKind::Pages if self.pages_table.is_none() => {
                 let rows = self.page_rows();
-                let current = self.current_page();
+                let current = self.page_on_show();
                 let nav = &self.navigator;
                 let q = self.project.as_ref().map(|p| p.session.query());
                 self.navigator_rows()

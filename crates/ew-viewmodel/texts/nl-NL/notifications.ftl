@@ -56,7 +56,7 @@ toast-accessories-removed = { $p0 ->
        *[other] { $p0 } toebehoren verwijderd
     }.
 toast-bridged-over = { $p0 } en { $p1 } van { $p2 } gebrugd; de brug loopt over { $p3 }.
-toast-terminal-turned = De klem is gedraaid naar zijn eerste draad, die op { $p0 } zit, zijn { $p1 ->
+toast-terminal-turned = Gedraaid naar de draad: { $p0 } is de { $p1 ->
         [field] veldzijde
        *[other] kastzijde
     }.
@@ -106,7 +106,7 @@ announce-end-point = een aansluitpunt
 announce-end-unknown = een uiteinde van een nieuwere indeling
 job-kind-dxf = DXF-export
 toast-export-dxf = DXF-set geëxporteerd, één bestand per pagina, naar { $p0 }: { $p1 }, { $p2 } KiB.
-toast-export-dxf-again = DXF-set opnieuw geëxporteerd, één bestand per pagina, naar { $p0 }: { $p1 }, { $p2 } KiB.
+
 banner-gpu-init = Het GPU-tekenvlak kon niet starten ({ $p0 }); het tekenvlak tekent op de CPU.
 banner-gpu-lost = Het GPU-tekenvlak is gestopt ({ $p0 }); het tekenvlak tekent de rest van deze sessie op de CPU.
 banner-gpu-no-software-adapter = --no-gpu: er is geen software-adapter gevonden, dus het venster gebruikt { $p0 }; het tekenvlak tekent op de CPU.
@@ -158,7 +158,7 @@ toast-strip-new-tagged = Nieuwe klemmenstrook { $p0 }: Tekenen ▸ Klem… plaat
 toast-strip-new-no-example = Nieuwe klemmenstrook; de eerste klem geeft haar kenmerk: Tekenen ▸ Klem… plaatst haar klemmen.
 toast-strip-new-for-terminal = De klem komt op een nieuwe klemmenstrook: klik waar hij moet staan.
 toast-export-pdf = { $p0 } geëxporteerd: { $p1 }, { $p2 } KiB, in { $p3 }.
-toast-export-pdf-again = { $p0 } opnieuw geëxporteerd: { $p1 }, { $p2 } KiB, in { $p3 }.
+toast-export-replaced = Wat daar onder die naam stond, is vervangen.
 toast-structure-new = { $p1 } gemaakt ({ $p0 }).
 toast-structure-merged = { $p0 } samengevoegd in { $p1 }.
 toast-layout-relocated = De layout van { $p0 } is verplaatst naar { $p1 }.
@@ -402,7 +402,7 @@ toast-package = { $p0 ->
        *[other] Het pakket { $p1 } is geschreven: { $p0 } bestanden
     }.
 toast-export-table = { $p0 } geëxporteerd: { $p1 } KiB, in { $p2 }.
-toast-export-table-again = { $p0 } opnieuw geëxporteerd: { $p1 } KiB, in { $p2 }.
+
 toast-table-imported = { $p0 ->
         [one] 1 gewijzigde cel geïmporteerd uit { $p1 }
        *[other] { $p0 } gewijzigde cellen geïmporteerd uit { $p1 }

@@ -230,6 +230,7 @@ parts-stock-kept = { $p0 ->
    *[other] Deze voorraad, { $p0 } artikelen in zijn volgorde, wordt bewaard voor nieuwe projecten.
     }
 part-deleted = { $p0 } verwijderd. Ongedaan maken brengt het terug.
+part-removed-project = { $p0 } is uit dit project verwijderd: de bibliotheek biedt het nog aan. Ongedaan maken brengt het terug.
 part-removed-own = { $p0 } is uit uw artikelbibliotheek verwijderd: volgende projecten bieden het niet meer aan.
 part-removed-own-kept = { $p0 } is uit uw artikelbibliotheek verwijderd: volgende projecten bieden het niet meer aan. Dit project houdt zijn kopie voor { $p1 }.
 part-hint-plc = Wat het artikel in de PLC is: een station (een CPU, een kopstation zoals een IM 152, een ventieleiland) heeft een rek; een module staat in een slot van het rek van een station. Een station waarvan de businterfaces de bus leiden is een CPU; een station dat alleen op de bus antwoordt is een kopstation.
@@ -328,7 +329,7 @@ parts-tab-part = Artikel
 parts-tab-drawing = Tekening
 parts-title = Artikelen
 parts-new = Nieuw artikel
-parts-like-this = Zoals dit
+parts-like-this = Nog een zoals dit
 parts-own = Mijn eigen maken
 parts-own-from = Mijn eigen ervan maken
 parts-keep = In mijn artikelen bewaren
@@ -337,6 +338,7 @@ parts-remove = Verwijderen
 parts-save = Opslaan
 parts-save-keep = In mijn artikelen bewaren en opslaan
 parts-save-use = Opslaan en gebruiken voor { $p0 }
+parts-save-add = Opslaan en toevoegen aan { $p0 }
 parts-discard = Verwerpen
 parts-back = Terug
 parts-back-without-choosing = Terug zonder te kiezen
@@ -460,7 +462,7 @@ reason-no-part-open = Er is geen artikel open in Artikelen.
 reason-part-not-yours = Het artikel is niet van u: maak uw eigen ervan.
 reason-part-no-bus-ports = Het artikel heeft geen netwerkpoorten: voeg ze eerst toe onder Netwerkpoorten.
 reason-part-not-changed = Niets op te slaan: er is niets gewijzigd sinds het artikel werd geopend of opgeslagen.
-reason-part-own-already = Het artikel is al van u: Zoals dit maakt er nog een zoals het.
+reason-part-own-already = Het artikel is al van u: Nog een zoals dit maakt een tweede.
 reason-parts-unsaved = Het artikel heeft wijzigingen die niet zijn opgeslagen: sla ze eerst op of verwerp ze.
 reason-part-remove-used = { $p0 ->
     [one] { $p0 } apparaat van dit project gebruikt het artikel.

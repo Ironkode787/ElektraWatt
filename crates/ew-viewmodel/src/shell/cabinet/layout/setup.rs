@@ -1193,6 +1193,7 @@ impl Area<State> {
             }
             _ => false,
         };
+        let mark = self.step_mark();
         let (out, notices) = self.host_create_noticed(&AutoFill {
             carrier: Id::from_uuid(rail),
             devices: Some(devices.iter().copied().map(Id::from_uuid).collect()),
@@ -1201,9 +1202,7 @@ impl Area<State> {
         if located {
             // All or nothing: one undo takes back the location with the fill, and a refused fill takes it back.
             if out == Outcome::Done {
-                if let Some(p) = &mut self.project {
-                    p.session.fold_last_step();
-                }
+                self.fold_since(&mark);
             } else {
                 let _ = run_handler!(self, "edit.undo", &Map::new());
             }

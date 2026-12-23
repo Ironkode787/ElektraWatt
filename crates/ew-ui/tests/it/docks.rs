@@ -232,7 +232,7 @@ fn page_rows_carry_badge_nodes_not_bracketed_words() {
         assert!(!label.contains('['), "{label}");
     }
     assert!(
-        h.query_all_by_label("QET 10 px")
+        h.query_all_by_label("2.65 mm")
             .any(|n| n.accesskit_node().role() == egui::Role::Label),
         "the badge is a named node"
     );

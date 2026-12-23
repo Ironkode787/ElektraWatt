@@ -597,6 +597,7 @@ impl Area<State> {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
+        let replaced = path.is_file();
         if let Err(e) = ew_api::file::write_replacing(&path, &export.bytes) {
             return failed(key!("error-plc-export"), &[&crate::jobs::io_cause(&e)]);
         }
@@ -630,6 +631,7 @@ impl Area<State> {
                 .parent()
                 .map(std::path::Path::to_path_buf)
                 .unwrap_or_default();
+            let text = crate::shell::jobs::said_replaced(text, replaced);
             self.notify_written(text, "edit", (path, 1), folder);
         }
         out

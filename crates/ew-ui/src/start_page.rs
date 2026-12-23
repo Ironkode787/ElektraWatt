@@ -770,8 +770,7 @@ fn foot(ui: &mut Ui, shell: &ShellModel, width: f32, events: &mut Vec<Event>) {
                     .width(width);
                 let _ = components::choice(ui, combo, |ui| {
                     for option in options {
-                        if ui
-                            .selectable_label(*option == current, choice_word(setting, option))
+                        if components::choice_row(ui, *option == current, choice_word(setting, option))
                             .clicked()
                             && *option != current
                         {

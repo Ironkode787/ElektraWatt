@@ -435,13 +435,9 @@ impl Whole {
 
     /// Runs `step` and folds what it did into the undo step before; why it did not run.
     pub(in crate::shell) fn folded(&mut self, step: impl FnOnce(&mut Self) -> Outcome) -> Result<(), String> {
-        let rev = self.revision();
+        let mark = self.step_mark();
         let out = step(self);
-        if self.revision() != rev
-            && let Some(p) = &mut self.project
-        {
-            p.session.fold_last_step();
-        }
+        self.fold_since(&mark);
         said(out)
     }
 

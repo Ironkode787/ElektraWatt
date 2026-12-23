@@ -49,6 +49,22 @@ fn choose(s: &mut ShellModel, row: &str, item: RowMenuItem) {
     done(s, "props.choose", json!({"index": index}));
 }
 
+/// The tip of a port says what screws into it: a fitter read "-201K1:3 · Valve terminal supply plate" and could not tell
+/// whether his silencer fits.
+#[test]
+fn the_tip_of_a_port_says_its_thread() {
+    let tmp = Tmp::new("port-tip");
+    let s = tmp.sample_in(Mode::Headless, true, "201");
+    let page = s.canvas().expect("the page").page();
+    let tip = |label: &str| {
+        let cp = page.cps.iter().find(|c| c.label == label).expect("the port");
+        ew_viewmodel::canvas::cp_tip(page, cp)
+    };
+    assert!(tip("-201K1:3").ends_with("port thread G1/4"), "{}", tip("-201K1:3"));
+    let port = tip("-201K1-Q1:2");
+    assert!(port.ends_with("a push-in port of 6 mm"), "{port}");
+}
+
 #[test]
 fn a_closed_port_s_row_chooses_its_plug_and_opens_it() {
     let tmp = Tmp::new("closed-port-row");

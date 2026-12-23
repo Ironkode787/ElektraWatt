@@ -33,4 +33,6 @@ pub(crate) struct State {
     /// The cable parts of the open Cable form's list that no gland can be proposed for, each with the sentence that says
     /// why (`Session::cables_without_gland`): read when the list is made, said under the list while one is chosen.
     pub(in crate::shell::schematic) without_gland: BTreeMap<String, ew_api::Text>,
+    /// The type the open Cable form proposed for a new cable, and why it has that size, said under it while it stands.
+    pub(in crate::shell::schematic) size_from: Option<(String, String)>,
 }

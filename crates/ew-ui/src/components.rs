@@ -222,7 +222,8 @@ pub(crate) fn icon_atom(id: IconId, size: f32, colour: Option<Rgba>, stroke: f32
 /// the field below. Its list is as high as the window's room above or below it, whichever is more, so that every
 /// choice shows where there is room (egui's 200 px hid the choices after the sixth, a door cut-out among them).
 /// Opened by a click or a key it takes the keys, at its row of the value ([`choice_row`]), so that Arrow Down moves to
-/// the next choice and Enter takes it. The caller names it (`labelled_by`) and rings its focus where its form does.
+/// the next choice and Enter takes it; the letters typed then go to the first choice that starts with them. The caller
+/// names it (`labelled_by`) and rings its focus where its form does.
 pub(crate) fn choice<R>(
     ui: &mut Ui,
     combo: egui::ComboBox,
@@ -235,7 +236,14 @@ pub(crate) fn choice<R>(
     let shown = combo
         .icon(combo_chevron)
         .height(room.max(t.size_control * 4.0))
-        .show_ui(ui, list);
+        .show_ui(ui, |ui| {
+            take_typed(ui);
+            let out = list(ui);
+            // Typed letters that start no choice go nowhere.
+            ui.ctx()
+                .data_mut(|d| d.remove_temp::<String>(egui::Id::unique(FIND)));
+            out
+        });
     let id = shown.response.id;
     // The keyboard focus ring of a button (doc 16a §6.1), wherever the choice list stands.
     focus_ring(ui, &shown.response, t.radius_md);
@@ -280,13 +288,67 @@ const OPEN: &str = "choice-open";
 /// The memory key of a choice list whose list has just opened: its row of the value takes the keys.
 const JUST_OPENED: &str = "choice-just-opened";
 
-/// A row of a choice list's list ([`choice`]): `text`, marked when `selected`. When the list has just opened, the row
+/// The memory key of the letters typed in an open choice list, with when the last came.
+const TYPED: &str = "choice-typed";
+
+/// The memory key of the letters the rows of this frame are to be found by, in lower case.
+const FIND: &str = "choice-find";
+
+/// How long typed letters stay one word, in seconds.
+const TYPED_S: f64 = 1.0;
+
+/// Takes the letters typed in an open choice list, for its rows to be found by ([`choice_row`]). A space inside a word
+/// is one of them, not a click on the row that has the keys.
+fn take_typed(ui: &Ui) {
+    let id = egui::Id::unique(TYPED);
+    let now = ui.input(|i| i.time);
+    let mut typed = ui
+        .ctx()
+        .data(|d| d.get_temp::<(String, f64)>(id))
+        .filter(|(_, at)| now - at <= TYPED_S)
+        .map(|(text, _)| text)
+        .unwrap_or_default();
+    let before = typed.len();
+    ui.input_mut(|i| {
+        i.events.retain(|e| match e {
+            egui::Event::Text(t) if !(typed.is_empty() && t.trim().is_empty()) => {
+                typed.push_str(&t.to_lowercase());
+                false
+            }
+            _ => true,
+        });
+        if !typed.is_empty() {
+            i.consume_key(egui::Modifiers::NONE, egui::Key::Space);
+        }
+    });
+    if typed.len() > before {
+        ui.ctx().data_mut(|d| {
+            d.insert_temp(id, (typed.clone(), now));
+            d.insert_temp(egui::Id::unique(FIND), typed);
+        });
+    }
+}
+
+/// A row of a choice list's list ([`choice`]): `text`, marked when `selected`. The first row that starts with the letters
+/// typed takes the keys. When the list has just opened, the row
 /// of the value takes the keys and is scrolled to, so that Arrow Down moves to the next choice and Enter takes the one
 /// that has the keys, as in a closed list of a desktop program (doc 16a §6.13); a list without the value's row leaves
 /// the keys with its field, whose Arrow Down goes to the first row.
 pub(crate) fn choice_row(ui: &mut Ui, selected: bool, text: impl Into<egui::WidgetText>) -> Response {
+    let text = text.into();
+    let words = text.text().to_lowercase();
     let r = ui.selectable_label(selected, text);
     take_keys_when_opened(ui, selected, &r);
+    let find = egui::Id::unique(FIND);
+    if ui
+        .ctx()
+        .data(|d| d.get_temp::<String>(find))
+        .is_some_and(|typed| words.starts_with(&typed))
+    {
+        ui.ctx().data_mut(|d| d.remove_temp::<String>(find));
+        r.request_focus();
+        r.scroll_to_me(Some(egui::Align::Center));
+    }
     r
 }
 

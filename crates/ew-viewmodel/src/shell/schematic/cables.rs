@@ -162,7 +162,7 @@ impl Area<State> {
 
     /// The connections selected on the page shown, left to right, then top to bottom (by the leftmost, then the
     /// topmost point of each drawn path): the order a cable's line would cross them (doc 08 §7.2).
-    pub(in crate::shell) fn selected_wires(&self) -> Vec<Uuid> {
+    pub(crate) fn selected_wires(&self) -> Vec<Uuid> {
         let Some(c) = self.canvas() else {
             return Vec::new();
         };
@@ -337,6 +337,30 @@ impl Area<State> {
             return None;
         }
         (self.state().without_gland.get(value("part")?)).map(strings::render)
+    }
+
+    /// Why the Cable form `form` proposes the size it does, while the type is still the one proposed, before the note
+    /// that says how a type is written.
+    pub(in crate::shell) fn cable_size_note(&self, form: &FormDialog) -> Option<String> {
+        let (proposed, why) = self.state().size_from.as_ref()?;
+        let typed = form.fields.iter().find(|f| f.name == "type")?;
+        let stands = form.action == CABLE_FROM_WIRES && typed.value == *proposed;
+        stands.then(|| format!("{why} {}", strings::text(key!("form-cable-type-note"))))
+    }
+
+    /// Why the wire `wire` has the cross-section it has, in the words of its Cross-section row; `None` where it is set
+    /// by hand.
+    fn size_words(&self, wire: Uuid) -> Option<String> {
+        let sheet = self.project_session()?.property_sheet(&[wire]);
+        let (_, row) = crate::properties::find_row(&sheet, "connection/derived.csa")?;
+        let crate::properties::Provenance::Derived { via } = &row.provenance else {
+            return None;
+        };
+        let size = crate::properties::value_text(row);
+        Some(strings::format(
+            key!("form-cable-size-from"),
+            &[&size, &self.wire_words(wire), &strings::render(via)],
+        ))
     }
 
     /// Reads the parts of the Cable form's list that no gland can be proposed for ([`Self::cable_part_note`]).
@@ -670,6 +694,12 @@ impl Area<State> {
                 };
                 let row_wires: Vec<Uuid> = form.rows.iter().map(|r| r.0).collect();
                 retype(Some(&project.session), &row_wires, &mut dialog);
+                // A lead takes its size from its device's part.
+                let sized = (wires.first()).filter(|_| form.cable.is_none() && !form.lead);
+                let why = sized.and_then(|w| self.size_words(*w));
+                let typed = dialog.fields.iter().find(|f| f.name == "type");
+                let size_from = typed.map(|f| f.value.clone()).zip(why);
+                self.state_mut().size_from = size_from;
                 self.state_mut().tick_set = false;
                 self.read_without_gland();
                 self.open_dialog(Dialog::Form(dialog))

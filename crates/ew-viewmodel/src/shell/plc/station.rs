@@ -723,7 +723,7 @@ impl Area<State> {
             .bus_pages()
             .iter()
             .any(|(folio, _)| session.undrawn_interfaces(station, folio).is_empty());
-        if session.has_bus_interfaces(station) && !on_bus_page {
+        if session.has_bus_to_draw(station) && !on_bus_page {
             out.push(step(
                 strings::format(key!("rack-todo-bus"), &[&name(&view.head)]),
                 on_page("bus", &[ew_api::PageType::BusTopology], self.bus_pages()),

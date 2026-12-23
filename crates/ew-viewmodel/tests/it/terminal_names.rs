@@ -1,0 +1,76 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Terminal…'s names: a first name that ends in a number counts on, several names with commas between them name every
+//! terminal of the row, and a terminal without a next name asks for it where it can be given.
+
+use crate::common;
+
+use common::{Tmp, done, failed};
+use ew_viewmodel::shell::{Mode, ShellModel};
+use serde_json::json;
+
+/// The sheet point of grid index `k`.
+fn point(s: &ShellModel, k: (i64, i64)) -> (i64, i64) {
+    let sn = &s.canvas().unwrap().page().snapper;
+    sn.page_to_sheet((sn.page_of_index(k.0), sn.page_of_index(k.1)))
+}
+
+/// The designations of the project's terminals, in the order they were made.
+fn designations(s: &ShellModel) -> Vec<String> {
+    let world = s.world_for_tests().expect("a project");
+    let lines = ew_commands::rows::model_lines(&world.model).expect("every record has a JSON form");
+    let mut all: Vec<(String, String)> = (lines.iter())
+        .filter_map(|(_, line)| {
+            let v: serde_json::Value = serde_json::from_str(line).ok()?;
+            let name = v["terminal"]["designation"].as_str()?;
+            Some((v["id"].as_str()?.to_owned(), name.to_owned()))
+        })
+        .collect();
+    all.sort();
+    all.into_iter().map(|(_, d)| d).collect()
+}
+
+#[test]
+fn a_row_takes_a_first_name_that_counts_on_or_every_name() {
+    let tmp = Tmp::new("terminal-names");
+    let mut s = tmp.empty_shell(Mode::Headless);
+    common::make_project(&mut s, &tmp.0.join("new.ew"), &[]);
+    done(&mut s, "tool.place_terminal", json!({"strip": "new", "count": "3", "from": "L1"}));
+    let p = point(&s, (20, 10));
+    common::click(&mut s, p, json!({"alt": true}));
+    assert_eq!(designations(&s), ["L1", "L2", "L3"]);
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "tool.place_terminal", json!({"strip": "new", "from": "L1, L2, L3, N, PE"}));
+    let p = point(&s, (20, 30));
+    common::click(&mut s, p, json!({"alt": true}));
+    assert_eq!(designations(&s), ["L1", "L2", "L3", "N", "PE"]);
+    // The row is one step.
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(designations(&s), Vec::<String>::new());
+    // Names that do not fill the row, and a name nothing follows, are refused in words.
+    let why = failed(&mut s, "tool.place_terminal", json!({"strip": "new", "count": "3", "from": "L1, L2"}));
+    assert!(why.contains("2 names for 3 terminals"), "{why}");
+    let why = failed(&mut s, "tool.place_terminal", json!({"strip": "new", "count": "3", "from": "PE"}));
+    assert!(why.contains("L1, L2, L3, N, PE"), "{why}");
+}
+
+/// A terminal hung on the pointer after PE has no name: the click asked for one and gave no place to type it.
+#[test]
+fn a_click_with_a_terminal_without_a_name_opens_the_form_that_takes_it() {
+    let tmp = Tmp::new("terminal-names-ask");
+    let mut s = tmp.empty_shell(Mode::Gui);
+    common::make_project(&mut s, &tmp.0.join("new.ew"), &[]);
+    done(&mut s, "tool.place_terminal", json!({"strip": "new", "from": "PE"}));
+    let p = point(&s, (20, 10));
+    common::click(&mut s, p, json!({"alt": true}));
+    assert_eq!(designations(&s), ["PE"]);
+    assert!(s.dialog().is_none());
+    let p = point(&s, (26, 10));
+    common::click(&mut s, p, json!({"alt": true}));
+    let Some(ew_viewmodel::shell::Dialog::Form(form)) = s.dialog() else {
+        panic!("the form that takes the name");
+    };
+    assert_eq!(form.action, "tool.place_terminal");
+    assert_eq!(designations(&s), ["PE"], "nothing placed");
+}

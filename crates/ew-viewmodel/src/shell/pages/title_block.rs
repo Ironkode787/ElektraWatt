@@ -272,6 +272,12 @@ impl Area<State> {
         {
             return Some(note);
         }
+        // Why a new cable is proposed the size it is.
+        if field == "type"
+            && let Some(note) = self.cable_size_note(form)
+        {
+            return Some(note);
+        }
         // A list the set already has, under the field that chooses it, before what the choice is for.
         if matches!(
             (form.action, field),
@@ -281,6 +287,12 @@ impl Area<State> {
             .and_then(|f| self.report_had_note(&f.value))
         {
             return Some(note);
+        }
+        // Report block…, which Open consumables opens too: the set has no such list to open yet.
+        if (form.action, field) == ("report_block.new", "kind") {
+            let kind = form.fields.iter().find(|f| f.name == field)?;
+            let words = strings::in_sentence(&crate::shell::creation::report_kind_words(&kind.value));
+            return Some(strings::format(key!("form-report-none"), &[&words]));
         }
         if let Some(note) = form.note(field) {
             return Some(note.to_owned());
@@ -597,10 +609,11 @@ impl Area<State> {
             }));
         }
         for cmd in steps {
+            let mark = self.step_mark();
             match self.run_commit(cmd.as_ref()) {
                 Outcome::Done => {
-                    if committed && let Some(p) = self.project.as_mut() {
-                        p.session.fold_last_step();
+                    if committed {
+                        self.fold_since(&mark);
                     }
                     committed = true;
                 }

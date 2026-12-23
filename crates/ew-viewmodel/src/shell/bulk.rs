@@ -509,12 +509,12 @@ impl Whole {
                 _ => None,
             };
             let Card { preview, edit, .. } = card;
+            let made = fold.then(|| self.step_mark());
             let out = self.commit(&edit.command, Kept::Card(preview, None));
             if out == Outcome::Done
-                && fold
-                && let Some(p) = &mut self.project
+                && let Some(made) = &made
             {
-                p.session.fold_last_step_named_newest();
+                self.fold_named_newest(made);
             }
             // The cards a move takes to pages it makes stand clear of the frame with what they draw.
             if out == Outcome::Done
@@ -715,7 +715,12 @@ impl Frame {
     /// The section a renumber of pages starts from: the current page's section number, else `front`.
     fn current_section_text(&self) -> String {
         self.current_page()
-            .and_then(|p| self.row_index(p))
+            .map_or_else(|| "front".to_owned(), |p| self.section_text_of(p))
+    }
+
+    /// The section of the page `page` as the renumber takes it: its number, else `front`.
+    pub(super) fn section_text_of(&self, page: crate::canvas::PageId) -> String {
+        self.row_index(page)
             .and_then(|i| self.page_rows()[i].section.as_ref().map(|s| s.0.to_string()))
             .unwrap_or_else(|| "front".to_owned())
     }

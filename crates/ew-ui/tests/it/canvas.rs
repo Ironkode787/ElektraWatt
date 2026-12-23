@@ -193,7 +193,7 @@ fn a_middle_button_drag_pans() {
 fn view_grid_and_the_cursor_field() {
     let tmp = Tmp::new();
     let mut h = on_103(&tmp);
-    assert!(status(&h).contains(&"QET 10 px".to_owned()), "{:?}", status(&h));
+    assert!(status(&h).contains(&"2.65 mm".to_owned()), "{:?}", status(&h));
     support::open_menu(&mut h, &["View", "Show"]);
     settle(&mut h);
     support::menu_node(&h, "Grid").click();

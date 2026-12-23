@@ -474,6 +474,16 @@ impl Frame {
     }
 }
 
+/// `text`, what an export wrote, and that it took the place of an earlier file of that name (`replaced`), which no
+/// undo brings back.
+pub(in crate::shell) fn said_replaced(text: String, replaced: bool) -> String {
+    if replaced {
+        format!("{text} {}", strings::text(key!("toast-export-replaced")))
+    } else {
+        text
+    }
+}
+
 impl Whole {
     /// `notifications.run {entry?, action}`: a log entry's action while it is valid; without `entry`, the newest
     /// entry's that offers `action`.
@@ -585,8 +595,28 @@ impl Whole {
                         break;
                     }
                 }
+                if out == Outcome::Done && word == "connect" {
+                    self.route_connected();
+                }
                 out
             }
+        }
+    }
+
+    /// Lays the wire the last step drew along the way Route gives it, in the same undo step; a wire Route finds no way
+    /// for says so.
+    fn route_connected(&mut self) {
+        let drawn = self
+            .project_session()
+            .and_then(|s| s.history().entries().last()?.changes().ok());
+        let ids = (drawn.iter().flat_map(|d| &d.changes))
+            .filter(|c| c.key.0.name() == "connection")
+            .map(|c| c.key.1.as_uuid())
+            .collect();
+        let lost = self.route_in_step(ids);
+        if lost > 0 {
+            let text = strings::format_count(count_key!("toast-wires-unrouted"), lost);
+            self.notify(text, true);
         }
     }
 }
@@ -965,21 +995,14 @@ impl Frame {
                     .filter(|(epoch, rev)| *epoch == entry.epoch && *rev != entry.rev)
                     .map(|(_, rev)| rev);
                 // The file's name, the page count, the size and the folder it is in;
-                // a DXF set's folder, which holds one file per page. A file this session's log
-                // already names as exported says "again", so a second export visibly changes the toast it replaces.
-                let again = self.notes.entries().any(|n| {
-                    n.key == "export"
-                        && n.offers
-                            .first()
-                            .is_some_and(|o| matches!(&o.run, Run::Open(path) if *path == entry.path))
-                });
+                // a DXF set's folder, which holds one file per page.
                 // A table has no pages; its end says the size only.
                 let table = entry.kind == JobKind::Table;
                 // A DXF set's end says that its folder holds DXF files.
-                let (pdf, pdf_again) = if entry.kind == JobKind::Dxf {
-                    (key!("toast-export-dxf"), key!("toast-export-dxf-again"))
+                let pdf = if entry.kind == JobKind::Dxf {
+                    key!("toast-export-dxf")
                 } else {
-                    (key!("toast-export-pdf"), key!("toast-export-pdf-again"))
+                    key!("toast-export-pdf")
                 };
                 // The pages by kind ("1 drawing page and 10 report pages"), each count with its
                 // plural form.
@@ -996,9 +1019,9 @@ impl Frame {
                     entry.name.clone()
                 };
                 let place = folder.display().to_string();
-                let text = match (entry.kind, table, again) {
+                let text = match (entry.kind, table) {
                     // A package names its file and how many files it holds, a draft's said so.
-                    (JobKind::Package { draft }, _, _) => strings::format_counted(
+                    (JobKind::Package { draft }, _) => strings::format_counted(
                         if draft {
                             crate::count_key!("toast-package-draft")
                         } else {
@@ -1007,19 +1030,13 @@ impl Frame {
                         done.pages,
                         &[&entry.name],
                     ),
-                    (_, false, false) => strings::format(pdf, &[&shown, &pages, &kib.to_string(), &place]),
-                    (_, false, true) => {
-                        strings::format(pdf_again, &[&shown, &pages, &kib.to_string(), &place])
-                    }
-                    (_, true, false) => strings::format(
+                    (_, false) => strings::format(pdf, &[&shown, &pages, &kib.to_string(), &place]),
+                    (_, true) => strings::format(
                         key!("toast-export-table"),
                         &[&entry.name, &kib.to_string(), &place],
                     ),
-                    (_, true, true) => strings::format(
-                        key!("toast-export-table-again"),
-                        &[&entry.name, &kib.to_string(), &place],
-                    ),
                 };
+                let text = said_replaced(text, entry.replaces);
                 // A file's toast shows its folder too; a DXF set's Open opens its folder already.
                 let offers = written_offers(entry.path.clone(), (!dxf).then_some(folder), false);
                 (

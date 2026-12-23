@@ -137,7 +137,7 @@ fn the_fluid_workspace_lists_valves_lines_and_tubes_and_edits_a_length() {
     h.key_press(egui::Key::Enter);
     settle(&mut h);
     assert!(
-        h.query_all_by_label_contains("Source typed").count() >= 1,
+        h.query_all_by_label_contains("Source entered by hand").count() >= 1,
         "the length's source is typed"
     );
     // Enter went down: the next value typed is the second tube's and leaves the first tube's alone.

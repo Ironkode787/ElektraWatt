@@ -333,7 +333,11 @@ pub(super) fn piece_symbol_cell(
             .unwrap_or_else(|| "\u{2014}".to_owned())
     };
     if !editable {
-        ui.label(RichText::new(words(chosen)).color(t.text_secondary.color32()));
+        // As wide as the cell of a part that is edited: a long name goes on under itself, inside the card.
+        ui.scope(|ui| {
+            ui.set_max_width(t.size_control * 7.0);
+            ui.add(egui::Label::new(RichText::new(words(chosen)).color(t.text_secondary.color32())).wrap());
+        });
         return;
     }
     let mut picked: Option<Event> = None;

@@ -873,6 +873,8 @@ fn a_part_made_in_one_project_is_offered_in_the_next() {
     // The part dialog of a cable without a part.
     d.shell_mut().set_form_field("part", "");
     d.shell_mut().set_form_field("type", "2X1.5");
+    // The form is a line shorter now: the reason of the size it proposed went with that size.
+    d.input(&ew_ui::visual::Input::Hover { at: (5, 600) });
     d.settle();
     d.input(&click(d.find("Apply").expect("Apply")));
     d.settle();

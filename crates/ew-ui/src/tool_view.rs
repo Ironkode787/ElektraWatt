@@ -203,14 +203,14 @@ pub(crate) fn text_fields(ui: &mut Ui, current_bind: Option<&str>, events: &mut 
         egui::ComboBox::from_label(strings::text(key!("action-text-bind")))
             .selected_text(current_bind.unwrap_or("-")),
         |ui| {
-            if ui.selectable_label(current_bind.is_none(), "-").clicked() {
+            if crate::components::choice_row(ui, current_bind.is_none(), "-").clicked() {
                 events.push(crate::app::Event::Action(
                     "text.bind",
                     serde_json::json!({ "bind": "" }),
                 ));
             }
             for name in BINDABLE {
-                if ui.selectable_label(current_bind == Some(name), name).clicked() {
+                if crate::components::choice_row(ui, current_bind == Some(name), name).clicked() {
                     events.push(crate::app::Event::Action(
                         "text.bind",
                         serde_json::json!({ "bind": name }),
@@ -394,7 +394,7 @@ pub(crate) fn structure_box_fields(
                 ("dotted", key!("box-style-dotted")),
                 ("dash_dot", key!("box-style-dash_dot")),
             ] {
-                if ui.selectable_label(false, strings::text(words)).clicked() {
+                if crate::components::choice_row(ui, false, strings::text(words)).clicked() {
                     events.push(crate::app::Event::Action(
                         "structure_box.fields",
                         serde_json::json!({ "style": style }),
@@ -443,14 +443,14 @@ pub(crate) fn structure_box_fields(
             ui,
             egui::ComboBox::from_id_salt("structure-box-external").selected_text("…"),
             |ui| {
-                if ui.selectable_label(false, "-").clicked() {
+                if crate::components::choice_row(ui, false, "-").clicked() {
                     events.push(crate::app::Event::Action(
                         "structure_box.fields",
                         serde_json::json!({ "external": "" }),
                     ));
                 }
                 for (id, label) in externals {
-                    if ui.selectable_label(false, label).clicked() {
+                    if crate::components::choice_row(ui, false, label).clicked() {
                         events.push(crate::app::Event::Action(
                             "structure_box.fields",
                             serde_json::json!({ "external": id }),
@@ -596,14 +596,14 @@ pub(crate) fn ip_fields(
             ui,
             egui::ComboBox::from_id_salt("ip-external").selected_text(external.unwrap_or("-")),
             |ui| {
-                if ui.selectable_label(false, "-").clicked() {
+                if crate::components::choice_row(ui, false, "-").clicked() {
                     events.push(crate::app::Event::Action(
                         "ip.external",
                         serde_json::json!({ "external": null }),
                     ));
                 }
                 for (id, label) in externals {
-                    if ui.selectable_label(false, label).clicked() {
+                    if crate::components::choice_row(ui, false, label).clicked() {
                         events.push(crate::app::Event::Action(
                             "ip.external",
                             serde_json::json!({ "external": id }),
@@ -801,7 +801,7 @@ pub(crate) fn draw_fields(
         |ui| {
             for number in &card.parts {
                 let chosen = card.part.as_deref() == Some(number.as_str());
-                if ui.selectable_label(chosen, number).clicked() && !chosen {
+                if crate::components::choice_row(ui, chosen, number).clicked() && !chosen {
                     events.push(crate::app::Event::Action(
                         "layout.draw_options",
                         serde_json::json!({ "part": number }),

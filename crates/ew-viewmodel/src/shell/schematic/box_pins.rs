@@ -273,7 +273,7 @@ impl Area<State> {
                 self.tools.tool = wire;
                 self.tool_epoch = self.tool_epoch.wrapping_add(1);
                 if named {
-                    let rev = self.revision();
+                    let mark = self.step_mark();
                     if let Some(sheet) = self.canvas().map(|c| c.page().snapper.page_to_sheet(at)) {
                         let _ = self.send_tool(&CanvasEvent::Press {
                             at: sheet,
@@ -281,11 +281,7 @@ impl Area<State> {
                             mods: Mods::default(),
                         });
                     }
-                    if self.revision() != rev
-                        && let Some(p) = &mut self.project
-                    {
-                        p.session.fold_last_step();
-                    }
+                    self.fold_since(&mark);
                     self.sync_views();
                 }
             }

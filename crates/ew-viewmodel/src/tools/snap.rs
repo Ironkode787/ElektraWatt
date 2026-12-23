@@ -297,6 +297,7 @@ mod tests {
             at_nm: at,
             grid_index: Some((n.into(), 7)),
             connected: false,
+            size: None,
         }
     }
 

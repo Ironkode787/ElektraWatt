@@ -688,6 +688,7 @@ impl Area<State> {
                 return self.fail_banner(Banner::of(key!("error-export-ewz"), &[&why]));
             }
         };
+        let replaced = path.is_file();
         if let Err(e) = ew_api::file::write_replacing(&path, &export.bytes) {
             return self.fail_banner(Banner::of(
                 key!("error-export-ewz"),
@@ -701,6 +702,7 @@ impl Area<State> {
         };
         // Open and Show in folder, as every export that writes a file offers them.
         let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        let text = crate::shell::jobs::said_replaced(text, replaced);
         self.notify_written(text, "export", (path, 1), folder);
         Outcome::Done
     }

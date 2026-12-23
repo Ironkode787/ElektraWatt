@@ -121,14 +121,14 @@ fn the_placement_rows_of_902_read_in_words_and_the_scale_edits_as_it_shows() {
     // The Connection grid row is a choice outside Advanced; its fraction stays under it.
     assert_eq!(
         of(shown(&s, false)),
-        pairs(&[("Scale", "1:5"), ("Connection grid", "QET 10 px")])
+        pairs(&[("Scale", "1:5"), ("Connection grid", "2.65 mm")])
     );
     // Advanced's rows under their caption at the foot.
     assert_eq!(
         of(shown(&s, true)),
         pairs(&[
             ("Scale", "1:5"),
-            ("Connection grid", "QET 10 px"),
+            ("Connection grid", "2.65 mm"),
             ("Form", "Frame QET A4 landscape grid"),
             ("Grid step divisor", "3"),
             ("Grid step multiplier", "7.9375 mm"),

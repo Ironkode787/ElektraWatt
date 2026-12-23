@@ -59,7 +59,7 @@ pub(crate) fn body(ui: &mut Ui, d: &ReworkDialog, events: &mut Vec<Event>) {
             components::choice(ui, combo, |ui| {
                 for (i, (release, words)) in d.releases.iter().enumerate() {
                     let on = d.against == Against::Release(i);
-                    if ui.selectable_label(on, words).clicked() && !on {
+                    if components::choice_row(ui, on, words).clicked() && !on {
                         events.push(Event::Action("rework.show", json!({ "revision": release.label })));
                     }
                 }

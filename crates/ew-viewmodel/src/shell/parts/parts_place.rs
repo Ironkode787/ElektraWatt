@@ -187,7 +187,7 @@ pub(in crate::shell) enum Named {
 /// A part's right-click menu in the list of Parts ([`Whole::part_menu`](crate::shell::whole::Whole::part_menu)).
 #[derive(Clone, PartialEq, Debug)]
 pub struct PartMenu {
-    /// What the toolbar offers for the part: Like this, Make my own, Keep in my parts, Remove, each enabled as its
+    /// What the toolbar offers for the part: Another like it, Make my own, Keep in my parts, Remove, each enabled as its
     /// button is, a greyed one with the button's reason.
     pub items: Vec<crate::actions::ActionItem>,
     /// Show where it is used: the devices of the open project that use the part, each by its tag, a click showing it
@@ -290,7 +290,7 @@ impl Area<State> {
     }
 
     /// The part `parts.open`'s `part` names: `id:<copy>` or the bare ID (its alias `@n` resolved to `id:` before),
-    /// `lib:<library>/<item>`, or a part number the project holds;
+    /// `lib:<library>/<item>`, or a part number: the project's part of it, else a library's;
     /// without it, the Libraries navigator's part row when it has the focus, else the part of the property grid's one
     /// function where it belongs to an added part (an auxiliary block's contact), else the grid's device's own part,
     /// else that navigator's cursor row.
@@ -315,25 +315,30 @@ impl Area<State> {
                     _ => Err(failed(key!("error-part-no-id"), &[path])),
                 };
             }
-            let held = session.part_offers(&PartOfferQuery {
-                view: OfferView::Project,
-                // Every kind, a cable gland too.
-                kinds: ew_api::part_kinds(),
-                include_inactive: true,
-                lang: Some(strings::rule_language().to_owned()),
-                ..PartOfferQuery::default()
-            });
-            let hits: Vec<Uuid> = held
-                .iter()
-                .filter(|o| matches_text(text, &o.part_number, &o.manufacturer, &o.description))
-                .filter_map(|o| match o.pick {
-                    PartPick::Held(c) => Some(c),
-                    PartPick::Library { .. } => None,
-                })
-                .collect();
-            return match hits.as_slice() {
-                [one] => Ok(Some(Named::Held(*one))),
-                [] => Err(failed(key!("error-part-unknown"), &[text])),
+            let named = |view: OfferView| -> Vec<Named> {
+                let offers = session.part_offers(&PartOfferQuery {
+                    view,
+                    // Every kind, a cable gland too.
+                    kinds: ew_api::part_kinds(),
+                    include_inactive: true,
+                    lang: Some(strings::rule_language().to_owned()),
+                    ..PartOfferQuery::default()
+                });
+                (offers.iter())
+                    .filter(|o| matches_text(text, &o.part_number, &o.manufacturer, &o.description))
+                    .map(|o| match o.pick {
+                        PartPick::Held(c) => Named::Held(c),
+                        PartPick::Library { library, item } => Named::Library(library, item),
+                    })
+                    .collect()
+            };
+            let mut hits = named(OfferView::Project);
+            if hits.is_empty() {
+                hits = named(OfferView::All);
+            }
+            return match hits.len() {
+                1 => Ok(hits.pop()),
+                0 => Err(failed(key!("error-part-unknown"), &[text])),
                 _ => Err(failed(key!("error-accessory-part-ambiguous"), &[text])),
             };
         }
@@ -868,7 +873,7 @@ impl Area<State> {
         self.act_parts_new(&Map::from_iter([("group".to_owned(), Value::from(group.name()))]))
     }
 
-    /// `parts.new {start?, like?, group?, symbol?, bus?, field?}` (New part…, a card of What is it?, Like this, A part
+    /// `parts.new {start?, like?, group?, symbol?, bus?, field?}` (New part…, a card of What is it?, Another like it, A part
     /// like it…, New cable type…, New bus cable…, New plug…, a station's New part…): a new part's sheet in the place.
     /// Without a start it asks What is it? first, brought into view at its group `group` (`pneumatics`, doc 07 §5.14
     /// rule 10; another name is refused); `start` begins the sheet as that start of [`ew_api::parts::STARTS`]
@@ -1506,20 +1511,27 @@ impl Area<State> {
     }
 
     /// `parts.remove {confirm?}` (Remove…): takes the open part out of My parts (the project keeps its copy, the toast
-    /// names its devices), or out of the project when it is only there and no device uses it. Undo does not bring a part
+    /// names its devices), or the project's copy out of the project when no device uses it: a part that is only there,
+    /// one of a library, which still offers it, or one taken out of My parts before. Undo does not bring a part
     /// of My parts back, so without `confirm` the window asks first and a script is refused in words. A part that is
-    /// not his is refused in words.
+    /// not his and not in the project is refused in words.
     pub(crate) fn act_parts_remove(&mut self, p: &Map<String, Value>) -> Outcome {
         let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
-        let (copy, number, lives) = (
+        let (copy, number, lives, unused) = (
             open.sheet.copy,
             open.sheet.text("part_number").to_owned(),
             open.lives.clone(),
+            open.sheet.users == 0,
         );
+        let from_project = match lives {
+            Lives::OnlyHere | Lives::NotMine { .. } => true,
+            Lives::Mine => unused && self.mine_item(copy).is_none(),
+            Lives::New => false,
+        };
         match lives {
-            Lives::OnlyHere => {
+            _ if from_project => {
                 let cmd = DeletePartCopy {
                     copy: Id::from_uuid(copy),
                 };
@@ -1529,7 +1541,11 @@ impl Area<State> {
                         place.sheet = None;
                     }
                     self.parts_refresh();
-                    self.notify(strings::format(key!("part-deleted"), &[&number]), false);
+                    let said = match lives {
+                        Lives::NotMine { .. } => key!("part-removed-project"),
+                        _ => key!("part-deleted"),
+                    };
+                    self.notify(strings::format(said, &[&number]), false);
                 }
                 out
             }
@@ -1574,7 +1590,7 @@ impl Area<State> {
                 self.notify(text, false);
                 Outcome::Done
             }
-            Lives::NotMine { .. } | Lives::New => Outcome::refused(key!("reason-part-not-own")),
+            _ => Outcome::refused(key!("reason-part-not-own")),
         }
     }
 

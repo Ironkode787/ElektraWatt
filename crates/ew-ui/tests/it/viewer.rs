@@ -499,7 +499,7 @@ fn canvas_tab_badges_are_chips_not_bracketed_words() {
         assert!(!label.contains('['), "{label}");
     }
     let qet = tabs.iter().find(|(l, _)| l.starts_with("101 ")).unwrap();
-    assert!(qet.0.ends_with(", QET 10 px"), "{}", qet.0);
+    assert!(qet.0.ends_with(", 2.65 mm"), "{}", qet.0);
     let generated = tabs.iter().find(|(l, _)| l.starts_with("2 ")).unwrap();
     assert!(generated.0.ends_with(", generated"), "{}", generated.0);
     // The chips' words are painted inside their tabs.
@@ -507,14 +507,14 @@ fn canvas_tab_badges_are_chips_not_bracketed_words() {
         .iter()
         .map(|t| (t.galley.text().to_owned(), t.pos))
         .collect();
-    for ((_, rect), word) in [(qet, "QET 10 px"), (generated, "generated")] {
+    for ((_, rect), word) in [(qet, "2.65 mm"), (generated, "generated")] {
         assert!(
             painted.iter().any(|(t, p)| t == word && rect.contains(*p)),
             "{word} in {rect:?}"
         );
     }
     assert!(
-        !painted.iter().any(|(t, _)| t.contains("[QET 10 px]")),
+        !painted.iter().any(|(t, _)| t.contains("[2.65 mm]")),
         "no bracketed badge is painted"
     );
     h.state_mut().shell_mut().shutdown();

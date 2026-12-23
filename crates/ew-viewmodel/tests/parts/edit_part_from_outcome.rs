@@ -293,6 +293,19 @@ fn a_use_keeps_its_variant_on_his_own_part_or_the_message_names_it() {
     let blue = ("OWN-TRM".to_owned(), Some("BU".to_owned()));
     let p = saved(&tmp, &mut s);
     assert_eq!(own_part_of(&p, "-X1011:N"), blue);
+    // The lists order his part for the blue one too, not the number of the part his was made from.
+    let q = p.query();
+    let own = q
+        .parts()
+        .iter()
+        .find(|(_, c)| c.item.part_number.as_str() == "OWN-TRM")
+        .expect("his part")
+        .1;
+    assert_eq!(
+        own.item.with_variant(Some("BU")).part_number.as_str(),
+        "OWN-TRM"
+    );
+    drop(q);
     drop(p);
     // Replaced by hand with a part without that variant: said.
     done(&mut s, "parts.open", json!({"part": "OWN-TRM"}));

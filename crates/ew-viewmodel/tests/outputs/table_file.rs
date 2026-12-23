@@ -1065,7 +1065,7 @@ fn an_export_proposes_its_own_name() {
         let prompt = shell.take_prompt().expect("the save dialog");
         names.push(prompt.file_name.expect("a name proposed"));
     }
-    assert_eq!(names[0], "SAMPLE-E Parts summary.xlsx", "as the package names it");
+    assert_eq!(names[0], "SAMPLE-E V1.0 Parts summary.xlsx", "as the package names it");
     let mut unique = names.clone();
     unique.sort();
     unique.dedup();
@@ -1074,7 +1074,7 @@ fn an_export_proposes_its_own_name() {
     done(&mut shell, "file.export_pdf", json!({}));
     done(&mut shell, "file.export_pdf", json!({}));
     let prompt = shell.take_prompt().expect("the save dialog");
-    assert_eq!(prompt.file_name.as_deref(), Some("SAMPLE-E drawings.pdf"));
+    assert_eq!(prompt.file_name.as_deref(), Some("SAMPLE-E V1.0 drawings.pdf"));
     shell.shutdown();
 }
 

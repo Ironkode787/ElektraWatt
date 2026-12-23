@@ -26,7 +26,7 @@
 //! a filter names Edit ▸ Choose part… as the next step.
 //!
 //! A row is disabled with a reason when the page's type does not allow the symbol's representation type or when a
-//! template function has no symbol on the page. In exchange mode only the allowed symbol rows are listed. A
+//! template function has no symbol on the page; the disabled rows stand after the others. In exchange mode only the allowed symbol rows are listed. A
 //! black-box row (a black-box symbol, or a template function that is a black box) arms the black box tool instead of
 //! Place; Insert ▸ Black box opens the picker on those rows alone ([`PickerMode::BlackBox`]).
 //!
@@ -552,6 +552,9 @@ impl Picker {
                 }
             }
         }
+        // What this page does not take stands after all it takes: the cylinders and valves are not between the breakers
+        // and the contactors of an electrical page.
+        found.sort_by_key(|(row, _, _)| self.disabled(*row).is_some());
         // The tree: All, In this project, each trade with its sub-groups by their words when it stands open, Other.
         let mut categories: Vec<Node> = found
             .iter()
@@ -868,7 +871,7 @@ impl Picker {
 }
 
 /// Why a symbol on another connection grid cannot be placed on the page, both grids named as the status bar names
-/// them ("4 mm", "QET 10 px"), the words New page and Properties offer. A sentence about a symbol, both grids in the
+/// them ("4 mm", "2.65 mm"), the words New page and Properties offer. A sentence about a symbol, both grids in the
 /// window's mark: two marks in one sentence would read as a fault.
 pub(crate) fn grid_words([symbol, page]: [(u64, u64); 2]) -> String {
     let words = |(num, den): (u64, u64)| {

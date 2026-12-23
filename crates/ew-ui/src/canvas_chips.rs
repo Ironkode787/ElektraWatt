@@ -394,7 +394,7 @@ fn preview(
     let (Some(p), Some(status)) = (shell.preview_state(), shell.preview_status()) else {
         return;
     };
-    // A refusal the HUD line and the toast already say gets no "Preview of … failed" chip.
+    // A refusal the HUD line and the toast already say gets no "Preview: … failed" chip.
     if p.result.is_err() && shell.preview_refusal_in_hud() {
         return;
     }
@@ -449,6 +449,10 @@ fn preview(
     for c in &p.derived.xrefs {
         let id = c.key.as_uuid();
         let at = tables.reps.iter().find(|r| r.id == id).map(|r| corner_of(r.body));
+        // As the tags: a reference that prints on another page, or beside the floating symbol itself, says nothing here.
+        if floating && at.is_none() {
+            continue;
+        }
         texts.push((
             strings::format(key!("preview-chip-change"), &[&c.before, &c.after]),
             at,
@@ -704,7 +708,7 @@ mod tests {
             };
             let at = super::point(canvas.min + vec2(2.0, 2.0));
             let mut frames = Vec::new();
-            for text in ["Preview of Place device", "-K1 → -K2", "-X1 → -X2"] {
+            for text in ["Preview: Place device", "-K1 → -K2", "-X1 → -X2"] {
                 frames.push(placer.put(super::ChipKind::PreviewChange, text.to_owned(), at));
             }
             for (k, frame) in frames.iter().enumerate() {

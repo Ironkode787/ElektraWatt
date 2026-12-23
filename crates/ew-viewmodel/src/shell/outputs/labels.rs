@@ -407,6 +407,7 @@ impl Area<State> {
             }
         };
         let files: Vec<ew_api::LabelFile> = files.into_iter().filter(|f| wanted.contains(&f.name)).collect();
+        let replaced = files.iter().any(|f| dir.join(&f.name).is_file());
         if let Err(e) = ew_api::Session::write_label_files(&dir, &files) {
             return failed(key!("error-export"), &[&crate::jobs::io_cause(&e)]);
         }
@@ -417,6 +418,7 @@ impl Area<State> {
         let text =
             strings::format_counted(crate::count_key!("toast-labels-written"), files.len(), &[&folder]);
         let first = files.first().map_or_else(|| dir.clone(), |f| dir.join(&f.name));
+        let text = crate::shell::jobs::said_replaced(text, replaced);
         self.notify_written(text, "edit", (first, files.len()), dir);
         Outcome::Done
     }

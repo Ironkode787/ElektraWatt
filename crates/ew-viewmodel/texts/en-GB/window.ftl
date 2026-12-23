@@ -23,7 +23,7 @@ status-handle-refused = The handle did not move: { $p0 }
 bar-supply = Supply
 status-cursor = x { $p0 } y { $p1 } mm
 status-zoom = { $p0 } %
-status-grid-qet = QET 10 px
+
 status-grid-mm = { $p0 } mm
 status-grid-off = Grid off
 message-no-canvas = The page cannot be shown: { $p0 }

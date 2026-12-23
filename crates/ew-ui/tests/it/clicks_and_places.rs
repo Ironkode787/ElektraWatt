@@ -249,8 +249,8 @@ fn a_forms_field_keeps_the_keys_when_the_line_above_it_changes() {
         "the part was replaced, which its line says: {:?}",
         form(&h)
     );
-    fill(&mut h, "From number", "12");
-    assert_eq!(holds(&h, "From number"), "12");
+    fill(&mut h, "First name, or all names", "12");
+    assert_eq!(holds(&h, "First name, or all names"), "12");
     assert!(note(&h), "a number is no other part: the line stays");
     h.state_mut().shell_mut().shutdown();
 }

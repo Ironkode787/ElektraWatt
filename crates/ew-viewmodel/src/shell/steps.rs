@@ -4,6 +4,8 @@
 //! The step of the history that a commit of the window makes: its name, and one step of what one act of the person
 //! took several commands for.
 
+use ew_api::Session;
+
 use crate::notifications::Validity;
 use crate::shell::whole::Whole;
 
@@ -50,6 +52,15 @@ impl Whole {
     /// for is one step of the history, of the record and of the toast that offers to undo it. Whether anything was
     /// committed.
     pub(in crate::shell) fn fold_since(&mut self, mark: &StepMark) -> bool {
+        self.fold_with(mark, Session::fold_last_step)
+    }
+
+    /// [`Self::fold_since`], the step named as the newest one is.
+    pub(in crate::shell) fn fold_named_newest(&mut self, mark: &StepMark) -> bool {
+        self.fold_with(mark, Session::fold_last_step_named_newest)
+    }
+
+    fn fold_with(&mut self, mark: &StepMark, fold: fn(&mut Session) -> bool) -> bool {
         let Some(p) = self.project.as_mut() else {
             return false;
         };
@@ -60,7 +71,7 @@ impl Whole {
             return false;
         }
         for _ in 0..made {
-            if !p.session.fold_last_step() {
+            if !fold(&mut p.session) {
                 return true;
             }
         }

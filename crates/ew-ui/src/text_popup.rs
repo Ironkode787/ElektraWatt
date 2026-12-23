@@ -144,7 +144,7 @@ fn show_frame_cell(
                     .width(ui.available_width()),
                 |ui| {
                     for (label, value) in &cell.choices {
-                        if ui.selectable_label(value == current_shows, label).clicked() {
+                        if crate::components::choice_row(ui, value == current_shows, label).clicked() {
                             events.push(Event::Action("frame.cell_shows", json!({ "shows": value })));
                         }
                     }

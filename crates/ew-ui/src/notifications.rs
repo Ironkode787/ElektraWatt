@@ -498,8 +498,13 @@ impl ToastHost {
             }),
             self.stack,
         );
+        // A list has its columns' heads and its first rows there: over a list's page they stand low too.
+        let list = shell
+            .page_on_show()
+            .and_then(|p| shell.row_index(p))
+            .is_some_and(|i| shell.page_rows()[i].generated);
         let pivot = match (place.page_pane, place.station_pane) {
-            (Some(pane), _) if self.low => {
+            (Some(pane), _) if self.low || list => {
                 // Above the zoom control (doc 16a §5.5).
                 let zoom = crate::hud::zoom_rect(tokens, pane);
                 anchor = egui::pos2(anchor.x, zoom.top() - tokens.space_4);

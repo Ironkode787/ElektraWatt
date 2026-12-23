@@ -331,7 +331,7 @@ fn labels(h: &Harness<'_, App>) -> Vec<String> {
 
 /// After View ▸ Language back to English, the very next frame's Pages navigator speaks
 /// English (its rows were kept from the Dutch frame until the next change): in tree mode its section row and the
-/// `generated` badge (the grid's badge reads "QET 10 px" in both languages, as the status bar), in table mode its
+/// `generated` badge (the grid's badge reads "2.65 mm", in Dutch "2,65 mm"), in table mode its
 /// cells' row positions.
 #[test]
 fn the_pages_navigator_follows_the_language_in_its_first_frame() {

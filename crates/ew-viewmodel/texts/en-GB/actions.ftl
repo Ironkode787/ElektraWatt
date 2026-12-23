@@ -34,7 +34,7 @@ command-bus-physical_net-create = Create physical bus network
 command-bus-place_ports = Draw a device with its bus symbol
 command-bus-place_symbols = Draw several devices with their bus symbols
 command-bus-cable-set = Set the cable and plugs of a bus line
-command-box-black = Draw black box
+command-box-black = Place device as a box
 command-box-reshape = Reshape box
 command-box-structure = Draw structure box
 command-cable-apply = Cable from wires
@@ -237,6 +237,7 @@ action-nav-show = Show
 action-fluid-draw-terminal = Draw the valve terminal on a fluid page…
 
 action-tool-ip = Interruption point
+tooltip-tool-ip = Where a wire leaves this page and goes on at an arrow of the same name, here or on another page.
 action-tool-black-box = Black box…
 action-tool-ip-direction = Interruption point direction
 action-tool-star-source = Star source

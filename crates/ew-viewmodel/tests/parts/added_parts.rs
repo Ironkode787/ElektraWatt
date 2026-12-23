@@ -219,8 +219,14 @@ fn add_part_says_what_follows_and_place_contact_arms_the_added_blocks_contact() 
     let words = s.part_replace_words(idx).expect("what follows");
     assert_eq!(words.add_instead, Some(format!("Add it to {tag} instead")));
     done(&mut s, "ui.dismiss", json!({}));
-    // Add part…
+    // Add part…: a part made from there is added too, and its button says so.
     done(&mut s, "part.choose", json!({"add": true}));
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    assert_eq!(
+        s.parts_place().expect("Parts").save_label(),
+        format!("Save and add to {tag}")
+    );
+    done(&mut s, "parts.back", json!({}));
     match s.dialog() {
         Some(Dialog::Parts(PartsDialog::PartChoose(c))) => {
             assert_eq!(c.title(), format!("Add a part to {tag}"))

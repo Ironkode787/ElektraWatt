@@ -889,7 +889,7 @@ pub fn style_in_words(sheet: &mut PropertySheet) {
 }
 
 /// Writes a page's Connection grid rows in words: the group `{ num, den }` has no text of its own, so its
-/// shown value is the grid as the status bar writes it ("QET 10 px", "4 mm"), in the project's mark `of` as the
+/// shown value is the grid as the status bar writes it ("2.65 mm", "4 mm"), in the project's mark `of` as the
 /// grid factor's length. Its JSON value is unchanged.
 pub fn grid_in_words(sheet: &mut PropertySheet, of: strings::LengthOf) {
     for row in sheet
@@ -1951,6 +1951,8 @@ pub enum RowMenuItem {
     TakeOutOfBridge,
     /// Renumber wires… on a wire's Wire number row (doc 08 §5.4): `wires.renumber`, its card on the selected wires.
     RenumberWires,
+    /// Renumber pages… on a page's Number row: `pages.renumber`, its form on the page's section.
+    RenumberPages,
     /// Choose plug… on the row of a port closed with a plug (doc 11 §8.4 rule 10): `part.choose` for that port.
     ChoosePlug,
     /// Open the port on a closed port's row: `fluid.port.close` without a closure.
@@ -2006,6 +2008,7 @@ pub fn menu_label(item: RowMenuItem) -> &'static str {
         RowMenuItem::BridgeTerminals => strings::text(key!("action-strip-bridge")),
         RowMenuItem::TakeOutOfBridge => strings::text(key!("action-strip-unbridge")),
         RowMenuItem::RenumberWires => strings::text(key!("action-wires-renumber")),
+        RowMenuItem::RenumberPages => strings::text(key!("action-pages-renumber")),
         RowMenuItem::ChoosePlug => strings::text(key!("props-action-choose-plug")),
         RowMenuItem::OpenPort => strings::text(key!("props-action-open-port")),
         RowMenuItem::Link { action } => crate::actions::find(action).map_or(action, |a| a.label()),

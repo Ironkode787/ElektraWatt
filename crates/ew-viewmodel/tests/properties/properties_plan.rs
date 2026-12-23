@@ -539,8 +539,8 @@ fn a_part_of_ones_own_shows_its_new_technical_value() {
     let (section, row) = ew_viewmodel::properties::find_row(sheet, "device/derived.tech.trip_class")
         .expect("the new key's row");
     assert_eq!(value_text(row), "Class 7");
-    // A key of one's own reads as it was written.
-    assert_eq!(ew_viewmodel::properties::row_label(section, row), "trip_class");
+    // A key of one's own reads as words.
+    assert_eq!(ew_viewmodel::properties::row_label(section, row), "Trip class");
     assert_eq!(
         ew_viewmodel::properties::place_of(sheet, &row.key),
         Some(ew_viewmodel::properties::Place::Topic(

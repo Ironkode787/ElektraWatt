@@ -243,7 +243,7 @@ fn a_drawings_history_export_save_and_test_in_both_frontends() {
         let pages = shell.page_count();
         assert_eq!(
             failed(&mut shell, "symbol.place", json!({"x":80,"y":80})),
-            "This symbol is drawn on the 4 mm connection grid, and this page uses QET 10 px. Place it on a page with \
+            "This symbol is drawn on the 4 mm connection grid, and this page uses 2.65 mm. Place it on a page with \
              its grid."
         );
         assert_eq!(shell.page_count(), pages);
@@ -836,7 +836,7 @@ fn a_symbol_on_another_grid_is_placed_on_the_page_in_front_on_its_grid() {
         .expect("the saved symbol is listed");
     let row = PickerRow::Symbol(i);
     assert!(picker.rows.contains(&row));
-    let words = "This symbol is drawn on the 4 mm connection grid, and this page uses QET 10 px. Place puts it here \
+    let words = "This symbol is drawn on the 4 mm connection grid, and this page uses 2.65 mm. Place puts it here \
                  with its connection points on this page's grid.";
     assert_eq!(picker.disabled_words(row), None, "the row can be placed");
     assert_eq!(picker.grid_note(row).as_deref(), Some(words));
@@ -846,7 +846,7 @@ fn a_symbol_on_another_grid_is_placed_on_the_page_in_front_on_its_grid() {
     assert_eq!(
         dutch.as_deref(),
         Some(
-            "Dit symbool is getekend op het verbindingsraster 4 mm, en deze pagina gebruikt QET 10 px. Plaatsen zet \
+            "Dit symbool is getekend op het verbindingsraster 4 mm, en deze pagina gebruikt 2,65 mm. Plaatsen zet \
              het hier neer met zijn aansluitpunten op het raster van deze pagina."
         )
     );
@@ -894,7 +894,7 @@ fn a_symbol_on_another_grid_is_placed_on_a_new_page_with_its_grid() {
     drawn(&mut shell, "Offer block");
     assert_eq!(
         failed(&mut shell, "symbol.place", json!({"x":40,"y":40})),
-        "This symbol is drawn on the 4 mm connection grid, and this page uses QET 10 px. Place it on a page with its \
+        "This symbol is drawn on the 4 mm connection grid, and this page uses 2.65 mm. Place it on a page with its \
          grid."
     );
     assert!(shell.symbol_editor().unwrap().offer_new_page);

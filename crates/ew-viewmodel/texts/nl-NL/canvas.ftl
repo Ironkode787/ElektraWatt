@@ -875,9 +875,9 @@ wires-renumber-lead = { $p0 } van { $p1 } { $p1 ->
         [one] 1 rij
        *[other] { $p0 } rijen
     } van de draadlijst; { $p3 ->
-        [0] geen adermarkering in de kast verandert
-        [one] 1 adermarkering in de kast verandert
-       *[other] { $p3 } adermarkeringen in de kast veranderen
+        [0] geen draadmerker in de kast verandert
+        [one] 1 draadmerker in de kast verandert
+       *[other] { $p3 } draadmerkers in de kast veranderen
     }
 cabinet-route-ducts = Per kabelgoot
 cabinet-route-lengths = Lengtes

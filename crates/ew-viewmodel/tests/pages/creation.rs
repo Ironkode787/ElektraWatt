@@ -79,6 +79,56 @@ fn page_new_creates_folios_101_to_103_in_a_new_project() {
     shell.shutdown();
 }
 
+/// A page's Number row shows the number the page prints ("101a", not 101) and offers Renumber pages… on the page's
+/// section: the row was read-only with no way on, and said 105 for page 105.1.
+#[test]
+fn a_page_s_number_row_shows_what_it_prints_and_offers_renumber_pages() {
+    let tmp = Tmp::new("page-number-row");
+    let mut shell = new_project(&tmp, Mode::Gui);
+    done(
+        &mut shell,
+        "section.new",
+        json!({"number": 1, "title": "Power", "first": 100, "last": 199}),
+    );
+    done(&mut shell, "page.new", json!({"folio": "101", "section": "1"}));
+    done(&mut shell, "page.new", json!({"folio": "101a", "section": "1"}));
+    done(&mut shell, "select.set", json!({"ids": []}));
+    let sheet = shell.property_grid().sheet().unwrap().clone();
+    let (_, row) = ew_viewmodel::properties::find_row(&sheet, "page/folio.number").expect("the Number row");
+    assert_eq!(ew_viewmodel::properties::value_text(row), "101a");
+    assert!(ew_viewmodel::properties::find_row(&sheet, "page/folio.label").is_none());
+    let row = "page/folio.number";
+    let index = (shell.row_menu(row).iter())
+        .position(|i| *i == ew_viewmodel::properties::RowMenuItem::RenumberPages)
+        .expect("the row offers it");
+    done(&mut shell, "props.row", json!({"to": row}));
+    done(&mut shell, "props.row_menu", json!({}));
+    done(&mut shell, "props.choose", json!({"index": index}));
+    let form = common::form(&shell);
+    assert_eq!(form.action, "pages.renumber");
+    let section = form.fields.iter().find(|f| f.name == "section").unwrap();
+    assert_eq!(section.value, "1", "the page's own section");
+}
+
+/// The message of a new node names it with its parents ("+MA+FB"): "+FB" alone is another node's name.
+#[test]
+fn a_new_node_is_named_with_its_parents() {
+    let tmp = Tmp::new("structure-named");
+    let mut shell = new_project(&tmp, Mode::Gui);
+    done(
+        &mut shell,
+        "structure.new",
+        json!({"kind": "location", "designation": "MA"}),
+    );
+    done(
+        &mut shell,
+        "structure.new",
+        json!({"kind": "location", "designation": "FB", "parent": "+MA"}),
+    );
+    let said = shell.toast().expect("its message").text.clone();
+    assert!(said.contains("+MA+FB"), "{said}");
+}
+
 #[test]
 fn a_label_a_section_and_the_refusals_of_page_new() {
     let tmp = Tmp::new("pagenew-refused");
@@ -361,7 +411,7 @@ fn page_new_takes_a_connection_grid_and_properties_changes_an_empty_pages() {
             .iter()
             .map(|c| ew_viewmodel::strings::choice_text(c))
             .collect::<Vec<_>>(),
-        ["4 mm", "QET 10 px"]
+        ["4 mm", "2.65 mm"]
     );
     shell.set_form_field("folio", "201");
     shell.set_form_field("grid", "mm4");
@@ -389,7 +439,7 @@ fn page_new_takes_a_connection_grid_and_properties_changes_an_empty_pages() {
     let section = sheet.sections.iter().find(|s| s.kind == "page").unwrap();
     let row = section.rows.iter().find(|r| r.key == "page/grid").unwrap();
     assert!(!ew_viewmodel::properties::is_advanced(row));
-    assert_eq!(ew_viewmodel::properties::value_text(row), "QET 10 px");
+    assert_eq!(ew_viewmodel::properties::value_text(row), "2.65 mm");
     done(&mut headless, "props.edit", json!({"row": "page/grid"}));
     let choices: Vec<String> = headless
         .property_grid()
@@ -399,13 +449,13 @@ fn page_new_takes_a_connection_grid_and_properties_changes_an_empty_pages() {
         .iter()
         .map(|(t, _)| t.clone())
         .collect();
-    assert_eq!(choices, ["4 mm", "QET 10 px"]);
+    assert_eq!(choices, ["4 mm", "2.65 mm"]);
     done(&mut headless, "props.choose", json!({"index": 0}));
     assert_eq!(grid(&headless), (4_000_000, 1));
     done(
         &mut headless,
         "props.set",
-        json!({"row": "page/grid", "value": "QET 10 px"}),
+        json!({"row": "page/grid", "value": "2.65 mm"}),
     );
     assert_eq!(grid(&headless), qet);
     // A page that holds an item keeps its grid.

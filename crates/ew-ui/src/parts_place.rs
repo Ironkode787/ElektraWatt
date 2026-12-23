@@ -106,7 +106,7 @@ pub(crate) fn refusal(shell: &ShellModel, id: &str) -> Option<String> {
         .map(|t| strings::render(&t))
 }
 
-/// The place's command row (the Part tab, doc 07 §5.1): Back; New part, Like this; Make my own, Keep in my parts;
+/// The place's command row (the Part tab, doc 07 §5.1): Back; New part, Another like it; Make my own, Keep in my parts;
 /// Remove; at the right end Discard and the next step, Save.
 pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
     let Some(place) = shell.parts_place() else {

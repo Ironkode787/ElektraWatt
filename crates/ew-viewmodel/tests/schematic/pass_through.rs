@@ -776,15 +776,23 @@ fn a_far_pin_is_offered_not_wired() {
         "{}",
         toast.text
     );
-    let rev = s.revision();
     done(
         &mut s,
         "notifications.run",
         json!({"entry": toast.serial, "action": "connect"}),
     );
-    assert_eq!(s.revision(), rev.map(|r| r + 1), "a step of its own");
     assert_eq!(
         new_ends(&before, &s),
         [["-103K1:A1".to_owned(), "-103S1:14".to_owned()]]
     );
+    // The wire has a way as one drawn by hand has, in the one step that Undo takes back.
+    let drawn = |s: &ShellModel| -> Vec<bool> {
+        (tables(s).connections.iter())
+            .filter(|c| before.connections.iter().all(|b| b.id != c.id))
+            .map(|c| c.stored_route)
+            .collect()
+    };
+    assert_eq!(drawn(&s), [true], "routed");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(drawn(&s), Vec::<bool>::new(), "one step");
 }

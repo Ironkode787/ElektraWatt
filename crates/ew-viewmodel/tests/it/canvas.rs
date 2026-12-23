@@ -287,7 +287,7 @@ fn the_transcript_and_the_describe_text_carry_the_canvas() {
         lines[pv + 1],
         "canvas zoom 156.3 % view 46.900 37.267 250.100 172.733 mm"
     );
-    assert_eq!(lines[pv + 2], "canvas grid on \"QET 10 px\"");
+    assert_eq!(lines[pv + 2], "canvas grid on \"2.65 mm\"");
     assert_eq!(lines[pv + 3], "canvas pointer none");
     assert_eq!(lines[pv + 4], "canvas hover none");
     assert_eq!(lines[pv + 5], "canvas cursor none");

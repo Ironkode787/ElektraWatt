@@ -68,7 +68,8 @@ toast-accessories-removed = { $p0 ->
        *[other] Removed { $p0 } accessories
     }.
 toast-bridged-over = Bridged { $p0 } and { $p1 } of { $p2 }; the bridge passes { $p3 }.
-toast-terminal-turned = The terminal turned to its first wire, which is on { $p0 }, its { $p1 ->
+# The last sentence of a message that has said what was placed and connected: short, so that all of it shows.
+toast-terminal-turned = Turned to its first wire: { $p0 } is the { $p1 ->
         [field] field side
        *[other] cabinet side
     }.
@@ -121,7 +122,7 @@ announce-end-point = a connection point
 announce-end-unknown = an end of a newer format
 job-kind-dxf = DXF export
 toast-export-dxf = Exported the DXF set, one file per page, to { $p0 }: { $p1 }, { $p2 } KiB.
-toast-export-dxf-again = Exported the DXF set, one file per page, to { $p0 } again: { $p1 }, { $p2 } KiB.
+
 banner-gpu-init = The GPU canvas could not start ({ $p0 }); the canvas draws on the CPU.
 banner-gpu-lost = The GPU canvas stopped ({ $p0 }); the canvas draws on the CPU for the rest of this session.
 banner-gpu-no-software-adapter = --no-gpu: no software adapter was found, so the window uses { $p0 }; the canvas draws on the CPU.
@@ -186,8 +187,8 @@ toast-strip-new-no-example = New terminal strip; its first terminal tags it: Dra
 toast-strip-new-for-terminal = The terminal goes on a new terminal strip: click where it is to stand.
 toast-export-pdf = Exported { $p0 }: { $p1 }, { $p2 } KiB, in { $p3 }.
 
-# P-2: a second export of the same file in this session says so, so the toast visibly changes.
-toast-export-pdf-again = Exported { $p0 } again: { $p1 }, { $p2 } KiB, in { $p3 }.
+# After what an export wrote, where a file of its name, or an earlier DXF set, stood there.
+toast-export-replaced = It replaced what stood there under that name.
 toast-structure-new = Created { $p0 } { $p1 }.
 toast-structure-merged = Merged { $p0 } into { $p1 }.
 toast-layout-relocated = Moved the layout of { $p0 } to { $p1 }.
@@ -453,7 +454,7 @@ toast-package = { $p0 ->
        *[other] Wrote the package { $p1 }: { $p0 } files
     }.
 toast-export-table = Exported { $p0 }: { $p1 } KiB, in { $p2 }.
-toast-export-table-again = Exported { $p0 } again: { $p1 } KiB, in { $p2 }.
+
 toast-table-imported = { $p0 ->
         [one] Imported 1 changed cell from { $p1 }
        *[other] Imported { $p0 } changed cells from { $p1 }

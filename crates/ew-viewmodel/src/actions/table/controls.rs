@@ -1090,7 +1090,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         )),
     ),
     // New part… in Edit and in the place's bar (What is it? first); New part… of the part dialog and the device browser,
-    // a card of What is it?, Like this, New cable type… and a bus line's New bus cable… and New plug…, and New
+    // a card of What is it?, Another like it, New cable type… and a bus line's New bus cable… and New plug…, and New
     // station…'s split on the PLC tab (each names its start).
     with_params(
         "start?:text, like?:bool, group?:text, symbol?:text, bus?:text, field?:text, for_field?:text, card?:enum(apply|cancel)",

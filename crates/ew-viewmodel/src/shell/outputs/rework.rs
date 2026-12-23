@@ -14,6 +14,7 @@ use serde_json::{Map, Value};
 use super::State;
 use super::dialogs::OutputsDialog;
 use crate::key;
+use crate::shell::jobs::said_replaced;
 use crate::shell::whole::Area;
 use crate::shell::{Dialog, Outcome, Prompt, failed, string_param};
 use crate::strings;
@@ -261,6 +262,7 @@ impl Area<State> {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
+        let replaced = path.is_file();
         if let Err(e) = ew_api::file::write_replacing(&path, &bytes) {
             return failed(key!("error-export"), &[&crate::jobs::io_cause(&e)]);
         }
@@ -269,7 +271,7 @@ impl Area<State> {
             .map(std::path::Path::to_path_buf)
             .unwrap_or_default();
         self.notify_written(
-            strings::format(key!("toast-rework-written"), &[&name]),
+            said_replaced(strings::format(key!("toast-rework-written"), &[&name]), replaced),
             "edit",
             (path, 1),
             folder,

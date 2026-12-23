@@ -1322,6 +1322,16 @@ impl Area<State> {
                 RowMenuItem::BridgeTerminals => self.dispatch("strip.bridge", &Value::Null),
                 RowMenuItem::TakeOutOfBridge => self.dispatch("strip.unbridge", &Value::Null),
                 RowMenuItem::RenumberWires => self.dispatch("wires.renumber", &Value::Null),
+                RowMenuItem::RenumberPages => {
+                    let page = self
+                        .props_find(&row)
+                        .and_then(|(s, _)| s.targets.first().copied());
+                    let params = page.map_or(Value::Null, |p| {
+                        let page = crate::canvas::PageId(ew_dl::Destination::Page(p));
+                        json!({ "section": self.section_text_of(page) })
+                    });
+                    self.dispatch("pages.renumber", &params)
+                }
                 RowMenuItem::Link { .. } => self.follow_row_link(&row),
                 RowMenuItem::Sensor {
                     action,

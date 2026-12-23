@@ -222,7 +222,9 @@ fn options(ui: &mut Ui, d: &PrintDialog, events: &mut Vec<Event>) {
                 |ui| {
                     for paper in Paper::ALL {
                         let words = PrintDialog::paper_text(paper);
-                        if ui.selectable_label(d.paper == paper, words).clicked() && d.paper != paper {
+                        if crate::components::choice_row(ui, d.paper == paper, words).clicked()
+                            && d.paper != paper
+                        {
                             set(events, json!({ "paper": paper.name() }));
                         }
                     }

@@ -928,7 +928,7 @@ fn shoot_dialog(
     let frame = around(
         std::iter::once(area).chain(
             all.into_iter()
-                .filter(|r| (r.top() - footer_top).abs() < 1.0 && r.right() > area.left() - 300.0),
+                .filter(|r| (r.top() - footer_top).abs() < 1.0 && r.left() > area.left() - 300.0),
         ),
         0.0,
     );

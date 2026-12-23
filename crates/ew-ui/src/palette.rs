@@ -337,7 +337,8 @@ fn form_rows(ui: &mut egui::Ui, t: &Tokens, form: &PaletteForm, opened: bool, ev
                         .height(ui.ctx().content_rect().height() / 2.0),
                     |ui| {
                         for choice in &choices {
-                            if ui.selectable_label(f.value == *choice, words(choice)).clicked() {
+                            if crate::components::choice_row(ui, f.value == *choice, words(choice)).clicked()
+                            {
                                 events.push(Event::PaletteField(i, (*choice).to_owned()));
                             }
                         }

@@ -242,6 +242,7 @@ parts-stock-kept = { $p0 ->
    *[other] This stock, { $p0 } parts in its order, is kept for new projects.
     }
 part-deleted = { $p0 } deleted. Undo brings it back.
+part-removed-project = Removed { $p0 } from this project: its library still offers it. Undo brings it back.
 part-removed-own = Removed { $p0 } from your parts library: the next projects no longer offer it.
 part-removed-own-kept = Removed { $p0 } from your parts library: the next projects no longer offer it. This project keeps its copy for { $p1 }.
 part-hint-plc = What the part is in the PLC: a station (a CPU, a head station such as an IM 152, a valve terminal) has a rack; a module sits in a slot of a station's rack. A station whose bus interfaces lead the bus is a CPU; one that only answers on the bus is a head station.
@@ -340,7 +341,7 @@ parts-tab-part = Part
 parts-tab-drawing = Drawing
 parts-title = Parts
 parts-new = New part
-parts-like-this = Like this
+parts-like-this = Another like it
 parts-own = Make my own
 parts-own-from = Make my own from it
 parts-keep = Keep in my parts
@@ -349,6 +350,9 @@ parts-remove = Remove
 parts-save = Save
 parts-save-keep = Keep in my parts and save
 parts-save-use = Save and use for { $p0 }
+
+# From Add part…: the device keeps its own part.
+parts-save-add = Save and add to { $p0 }
 parts-discard = Discard
 parts-back = Back
 parts-back-without-choosing = Back without choosing
@@ -473,7 +477,7 @@ reason-no-part-open = No part is open in Parts.
 reason-part-not-yours = The part is not yours: make your own from it.
 reason-part-no-bus-ports = The part has no network ports: add them under Network ports first.
 reason-part-not-changed = Nothing to save: nothing was changed since the part was opened or saved.
-reason-part-own-already = The part is yours already: Like this makes another like it.
+reason-part-own-already = The part is yours already: Another like it makes a second one.
 reason-parts-unsaved = The part has changes that are not saved: Save or Discard them first.
 reason-part-remove-used = { $p0 ->
     [one] { $p0 } device of this project uses the part.

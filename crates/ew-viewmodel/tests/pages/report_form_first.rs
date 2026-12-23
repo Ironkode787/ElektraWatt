@@ -159,8 +159,8 @@ fn report_block_rename_preserves_page_placeholder() {
     let partlist_key = s
         .shown_rows(ew_viewmodel::navigators::NavKind::Blocks)
         .into_iter()
-        .find(|r| r.role == "report_block" && r.label == "Partlist")
-        .expect("Partlist row in Blocks navigator")
+        .find(|r| r.role == "report_block" && r.label == "Parts Summary")
+        .expect("Parts Summary row in Blocks navigator")
         .key;
     // Opening inline rename seeds the editor with the stored title including `{n}`.
     done(
@@ -175,7 +175,7 @@ fn report_block_rename_preserves_page_placeholder() {
         "rename editor must keep {{n}}: {:?}",
         rename.text
     );
-    let updated = rename.text.replace("Partlist", "BOM");
+    let updated = rename.text.replace("Parts Summary", "BOM");
     done(
         &mut s,
         "navigator.rename",

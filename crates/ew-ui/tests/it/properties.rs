@@ -18,15 +18,14 @@ use ew_viewmodel::shell::{Focus, Outcome};
 use serde_json::json;
 use support::{Tmp, dispatch, settle};
 
-/// The device `tag` lettered K: EW-RDS-003 warns of K for a breaker or a contactor (the sample letters its contactor Q
-/// for that), the warning the tests of the header's chips read (the sample is clean but for infos on its tubes and its
-/// enclosure).
-fn lettered_k(h: &mut Harness<'_, App>, tag: &str) {
+/// The device `tag` lettered M, a motor's: EW-RDS-003 warns of it for a breaker or a contactor, the warning the tests
+/// of the header's chips read (the sample is clean but for infos on its tubes and its enclosure).
+fn lettered_m(h: &mut Harness<'_, App>, tag: &str) {
     dispatch(
         h,
         "command.run",
         json!({"cmd": "fields.set", "params": {"kind": "device", "targets": [{"ref": format!("tag:{tag}")}],
-            "path": "tag.letter", "value": "K"}}),
+            "path": "tag.letter", "value": "M"}}),
     );
     settle(h);
 }
@@ -636,8 +635,8 @@ fn a_finding_chip_opens_messages_filtered_to_the_record() {
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "101");
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
-    // The breaker -101F1 lettered K, one representation: F8 selects it alone.
-    lettered_k(&mut h, "-101F1");
+    // The breaker -101F1 lettered M, one representation: F8 selects it alone.
+    lettered_m(&mut h, "-101F1");
     dispatch(&mut h, "messages.next", json!({}));
     settle(&mut h);
     // Close the pane F8 opened, so the click must open it.
@@ -723,8 +722,8 @@ fn header_severity_chips_and_the_actions_menu_on_the_dots_button() {
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "101");
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
-    // The breaker -101F1 lettered K, one representation: F8 selects it alone.
-    lettered_k(&mut h, "-101F1");
+    // The breaker -101F1 lettered M, one representation: F8 selects it alone.
+    lettered_m(&mut h, "-101F1");
     // The first finding, its object selected, so the grid shows its sheet with the finding in the header.
     dispatch(&mut h, "messages.next", json!({}));
     settle(&mut h);
@@ -1103,14 +1102,14 @@ fn typing_into_an_opened_field_replaces_its_text() {
 
 /// At 1920 by 1080 the page's warning chip keeps its count and word ("1 Warning",
 /// not the icon alone) beside the title, and the chip stands inside the pane's gutter (its right edge with the
-/// filter field's), never clipped by the pane's edge. Folio 102 with its contactor lettered K, whose findings are then
-/// a warning only (one chip): the sample letters it Q, as EW-RDS-003 warns of K.
+/// filter field's), never clipped by the pane's edge. Folio 102 with its contactor lettered M, whose findings are then
+/// a warning only (one chip): the sample letters it Q.
 #[test]
 fn the_header_chip_keeps_its_word_and_stays_inside_the_pane() {
     let tmp = Tmp::new();
     let mut h = support::on_sample(&tmp, "102");
     h.set_size(egui::Vec2::new(1920.0, 1080.0));
-    lettered_k(&mut h, "-102Q1");
+    lettered_m(&mut h, "-102Q1");
     settle(&mut h);
     // The page's chip counts the warnings of what it draws, as Messages filtered to the page lists them.
     let (chip, words) = h

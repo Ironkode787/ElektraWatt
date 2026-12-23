@@ -828,6 +828,7 @@ impl PartsPlace {
             return strings::format(key!("parts-save-use"), &[devices]);
         }
         match &self.origin {
+            Origin::Chooser(c) if c.adds() => strings::format(key!("parts-save-add"), &[&c.target_text]),
             Origin::Chooser(c) => strings::format(key!("parts-save-use"), &[&c.target_text]),
             _ => strings::text(key!("parts-save")).to_owned(),
         }

@@ -1483,12 +1483,9 @@ impl Area<State> {
         ) {
             return;
         }
-        let rev = self.revision();
-        if self.add_legend_page(page) == Outcome::Done
-            && self.revision() != rev
-            && let Some(p) = &mut self.project
-        {
-            p.session.fold_last_step();
+        let mark = self.step_mark();
+        if self.add_legend_page(page) == Outcome::Done {
+            self.fold_since(&mark);
         }
     }
 
@@ -1510,11 +1507,11 @@ impl Area<State> {
             })
             .unwrap_or_default();
         let columns = if own.is_empty() { legend_columns() } else { own };
-        let rev = self.revision();
         let out = self.add_legend_list(page, columns);
         if out != Outcome::Done {
             return out;
         }
+        let mark = self.step_mark();
         let gone = self.commit_from_host(&DeleteSelection {
             targets: vec![TargetRef {
                 kind: KindName::ReportBlock,
@@ -1525,11 +1522,7 @@ impl Area<State> {
             let _ = run_handler!(self, "edit.undo", &Map::new());
             return gone;
         }
-        if self.revision() != rev
-            && let Some(p) = &mut self.project
-        {
-            p.session.fold_last_step();
-        }
+        self.fold_since(&mark);
         self.tools.selection.clear();
         let folio = self.legend_page_folio(page);
         self.notify(strings::format(key!("toast-legend-moved"), &[&folio]), true);

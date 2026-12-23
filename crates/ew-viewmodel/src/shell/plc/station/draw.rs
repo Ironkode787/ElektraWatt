@@ -23,6 +23,7 @@ use crate::shell::card_pages::{ShareDraw, folio_run, laid_box};
 use crate::shell::creation::PUT_STATION;
 use crate::shell::forms::text_param;
 use crate::shell::plc::State;
+use crate::shell::steps::StepMark;
 use crate::shell::whole::Area;
 use crate::shell::whole::run_handler;
 use crate::shell::{Mode, Outcome, failed, string_param};
@@ -664,7 +665,7 @@ impl Area<State> {
             };
         }
         let mut next = 0;
-        let start = self.revision();
+        let (start, mark) = (self.revision(), self.step_mark());
         let out = self.run_commit(&command);
         match out {
             Outcome::Done => {
@@ -675,12 +676,8 @@ impl Area<State> {
                 let mut after = page;
                 let continued = !rests.is_empty();
                 // A page made for the drawing goes into its undo step: one Undo takes it with the card's pages.
-                if continued
-                    && made_new
-                    && self.revision() != start
-                    && let Some(p) = &mut self.project
-                {
-                    p.session.fold_last_step();
+                if continued && made_new {
+                    self.fold_since(&mark);
                 }
                 for rest in rests {
                     let left = planned.get(next..).unwrap_or_default();
@@ -847,12 +844,9 @@ impl Area<State> {
         let mut next = 0;
         let start = self.revision();
         // Every step after the first goes into the first one's undo step.
-        let fold = |s: &mut Self, before| {
-            if s.revision() != before
-                && before != start
-                && let Some(p) = &mut s.project
-            {
-                p.session.fold_last_step();
+        let fold = |s: &mut Self, before: Option<u64>, mark: &StepMark| {
+            if before != start {
+                s.fold_since(mark);
             }
         };
         let mut made: Vec<String> = Vec::new();
@@ -869,13 +863,14 @@ impl Area<State> {
             if let Some(at) = &station_page {
                 new_page["at"] = Value::String(at.clone());
             }
+            let mark = self.step_mark();
             let page_made = self.dispatch("page.new", &new_page);
-            fold(self, rev);
+            fold(self, rev, &mark);
             let opened = match page_made {
                 Outcome::Done => self.dispatch("page.goto", &json!({ "folio": folio })),
                 other => other,
             };
-            let rev = self.revision();
+            let (rev, mark) = (self.revision(), self.step_mark());
             let page = self.page_rows().get(self.page_index()).map(|r| r.id);
             let mut rests = Vec::new();
             let mut here: Vec<StationBox> = Vec::new();
@@ -902,7 +897,7 @@ impl Area<State> {
                 },
                 (other, _) => other,
             };
-            fold(self, rev);
+            fold(self, rev, &mark);
             made.push(folio.clone());
             // A card wider than the page: this page titled by its first share's channels, the shares after it each on
             // a page of its own after this one; the rest of a card always by the channels it draws.

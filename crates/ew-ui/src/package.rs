@@ -57,15 +57,13 @@ pub(crate) fn body(ui: &mut Ui, d: &PackageDialog, events: &mut Vec<Event>) {
             strings::text(key!("package-file")),
         ));
         ui.add_space(t.space_3);
-        let mut path = d.path.display().to_string();
-        let field_width = (ui.available_width() - 120.0).max(120.0);
-        // The path is chosen with Choose…, not typed.
-        ui.add(
-            egui::TextEdit::singleline(&mut path)
-                .interactive(false)
-                .desired_width(field_width),
-        )
-        .labelled_by(label.id);
+        // The path is chosen with Choose…, not typed: a text, with no field's frame that asks for typing.
+        let width = (ui.available_width() - 120.0).max(120.0);
+        ui.scope(|ui| {
+            ui.set_max_width(width);
+            ui.add(egui::Label::new(components::body(&t, &d.path.display().to_string())).truncate())
+                .labelled_by(label.id);
+        });
         if ui.button(strings::text(key!("package-choose"))).clicked() {
             events.push(Event::Action("package.file", json!({})));
         }

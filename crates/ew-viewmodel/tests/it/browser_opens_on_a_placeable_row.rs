@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Insert symbol on a schematic page opened on the bus connector, a row greyed there (it goes on a bus
-//! page), so Enter placed nothing. The browser's current row is the first that can be placed.
+//! page), so Enter placed nothing, and the cylinders stood between the breakers and the contactors. The browser lists
+//! what the page takes first and opens on a row that can be placed.
 
 use crate::common;
 
@@ -16,10 +17,8 @@ fn the_symbol_browser_opens_on_a_row_that_can_be_placed() {
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
     done(&mut s, "tool.place", json!({}));
     let p = s.picker().expect("the browser");
-    let first = *p.rows.first().expect("rows");
-    assert!(
-        p.disabled(first).is_some(),
-        "the sample's schematic page lists a greyed symbol first (the fixture this guards)"
-    );
+    let greyed: Vec<bool> = p.rows.iter().map(|r| p.disabled(*r).is_some()).collect();
+    assert!(greyed.contains(&true), "the page takes not every symbol");
+    assert!(greyed.is_sorted(), "a greyed row stands between the others");
     assert!(p.disabled(p.rows[p.row]).is_none(), "row {} is greyed", p.row);
 }

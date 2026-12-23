@@ -509,12 +509,12 @@ fn tutorial_4_reports_and_pdf_runs_as_its_page_says() {
     let section_9 = lines_of(&copied, &["row level 2 page \"90", "row level 2 page \"91"]);
     assert!(
         section_9[0].starts_with("row level 2 page \"900\" ")
-            && section_9[1] == "row level 2 page \"901\" \"Partlist 1\" generated changed \"V1.0\"",
+            && section_9[1] == "row level 2 page \"901\" \"Parts Summary 1\" generated changed \"V1.0\"",
         "{section_9:#?}"
     );
     for row in &section_9[1..] {
         assert!(
-            row.contains(" generated ") || row.contains(" badge \"QET 10 px\" "),
+            row.contains(" generated ") || row.contains(" badge \"2.65 mm\" "),
             "{row} is a report page or a drawn layout"
         );
     }

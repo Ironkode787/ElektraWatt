@@ -283,7 +283,9 @@ fn face_combo(ui: &mut Ui, t: &theme::Tokens, row: &TextStyleRow, events: &mut V
             .width(t.size_dialog_label * 0.9),
         |ui| {
             for (face, words) in &list {
-                if ui.selectable_label(*face == row.face, words.as_str()).clicked() && *face != row.face {
+                if crate::components::choice_row(ui, *face == row.face, words.as_str()).clicked()
+                    && *face != row.face
+                {
                     events.push(Event::Action(
                         "text_styles.set",
                         json!({ "style": row.key, "face": face.word() }),
@@ -337,7 +339,7 @@ fn height_field(
             for h in STANDARD_HEIGHTS {
                 let words = format!("{} mm", strings::mm_number(h, mark));
                 let on = row.height == strings::mm_number(h, mark);
-                if ui.selectable_label(on, words).clicked() && !on {
+                if crate::components::choice_row(ui, on, words).clicked() && !on {
                     events.push(Event::Action(
                         "text_styles.set",
                         json!({ "style": row.key, "height": h }),

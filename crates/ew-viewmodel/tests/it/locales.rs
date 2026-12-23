@@ -699,7 +699,7 @@ fn the_terminology_table_is_followed() {
         "connection = verbinding",
         "wire = draad",
         "wire colour = aderkleur",
-        "wire marker = adermarkering",
+        "wire marker = draadmerker",
         "interruption point = onderbrekingspunt",
         "terminal strip = klemmenstrook",
         "potential = potentiaal",

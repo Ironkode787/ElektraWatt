@@ -185,7 +185,7 @@ impl NavigatorPane {
                 shell.session_calls().page_rows,
                 shell.revision(),
                 shell.navigator().clone(),
-                shell.current_page(),
+                shell.page_on_show(),
             )),
             k => shell.nav(k).map(|n| {
                 let editing = (k == NavKind::Messages).then(|| shell.editing_folio()).flatten();

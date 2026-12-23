@@ -620,7 +620,7 @@ fn form_fields(
                             if let Some(heading) = shell.form_option_heading(form, &f.name, value) {
                                 ui.label(crate::components::small_secondary(&t, &heading));
                             }
-                            let mut item = ui.selectable_label(f.value == *value, words);
+                            let mut item = crate::components::choice_row(ui, f.value == *value, words);
                             if let Some(tip) = shell.form_choice_tip(form, &f.name, value) {
                                 item = item.on_hover_text(tip);
                             }
@@ -696,7 +696,7 @@ fn form_fields(
                         menu_rows(ui, &t);
                         for choice in f.choices {
                             let word = form.choice_words(&f.name, choice);
-                            let mut item = ui.selectable_label(f.value == *choice, word);
+                            let mut item = crate::components::choice_row(ui, f.value == *choice, word);
                             if let Some(tip) = shell.form_choice_tip(form, &f.name, choice) {
                                 item = item.on_hover_text(tip);
                             }

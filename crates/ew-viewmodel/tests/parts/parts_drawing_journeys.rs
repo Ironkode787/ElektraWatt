@@ -453,7 +453,7 @@ fn a_new_symbol_from_a_page_asks_a_name_keeps_the_last_and_warns_of_another_grid
     done(&mut s, "parts.import", json!({"path": file, "discard": true}));
     let strip = s.symbol_editor().unwrap().strip().unwrap_or_default();
     assert!(
-        strip.contains("This symbol is on QET 10 px; page 101 is on 4 mm"),
+        strip.contains("This symbol is on 2.65 mm; page 101 is on 4 mm"),
         "{strip}"
     );
 }

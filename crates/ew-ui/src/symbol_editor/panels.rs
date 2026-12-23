@@ -346,7 +346,11 @@ fn sheet_row(
                             .height(t.size_chooser_rows as f32 * 1.5 * t.size_row),
                         |ui| {
                             for (word, text) in options {
-                                ui.selectable_value(&mut chosen, Some(word.clone()), text);
+                                if crate::components::choice_row(ui, chosen == Some(word.clone()), text)
+                                    .clicked()
+                                {
+                                    chosen = Some(word.clone());
+                                }
                             }
                         },
                     )

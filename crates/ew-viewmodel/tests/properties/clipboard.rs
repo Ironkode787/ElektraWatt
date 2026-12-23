@@ -333,20 +333,20 @@ fn a_paste_onto_another_grid_and_a_grid_change_fit_the_items_and_say_so() {
     done(
         &mut shell,
         "props.set",
-        json!({"row": "page/grid", "value": "QET 10 px"}),
+        json!({"row": "page/grid", "value": "2.65 mm"}),
     );
     assert_eq!(shell.revision(), rev, "nothing changed yet");
     let form = common::form(&shell);
     assert_eq!(form.action, "page.fit_grid");
     let foot = shell.form_foot(&form).expect("what will happen");
     assert!(foot.starts_with("Page 150 holds 2 items and "), "{foot}");
-    assert!(foot.contains("On the QET 10 px grid"), "{foot}");
+    assert!(foot.contains("On the 2.65 mm grid"), "{foot}");
     assert_eq!(shell.submit_form(), Outcome::Done);
     assert_eq!(shell.canvas().unwrap().page().snapper.grid(), (7_937_500, 3));
     let t = tables(&shell);
     assert!(t.connections.iter().all(|c| c.stored_route), "routed anew");
     let text = common::toast(&shell);
-    assert!(text.starts_with("Page 150 now has the QET 10 px grid:"), "{text}");
+    assert!(text.starts_with("Page 150 now has the 2.65 mm grid:"), "{text}");
     // The message counts what the question counted.
     let moved = foot
         .split("grid, ")
@@ -566,7 +566,7 @@ fn a_page_with_a_free_text_alone_asks_before_its_grid_changes() {
     done(
         &mut shell,
         "props.set",
-        json!({"row": "page/grid", "value": "QET 10 px"}),
+        json!({"row": "page/grid", "value": "2.65 mm"}),
     );
     let form = common::form(&shell);
     assert_eq!(form.action, "page.fit_grid");
@@ -604,8 +604,19 @@ fn the_page_tab_changes_the_grid_and_a_filter_clears_with_the_kind() {
             .form_foot(&form)
             .is_some_and(|f| f.starts_with("Page 102 holds"))
     );
+    let recorded = ew_viewmodel::script::record_log(&shell);
     assert_eq!(shell.submit_form(), Outcome::Done);
     assert_eq!(shell.canvas().unwrap().page().snapper.grid(), (4_000_000, 1));
+    // The wires' new routes are of the same step: one undo takes both out of the drawing and out of the record.
+    let changed = ew_viewmodel::script::record_log(&shell);
+    assert!(
+        changed.lines().count() > recorded.lines().count() + 1,
+        "the change and its routes: {changed}"
+    );
+    done(&mut shell, "edit.undo", json!({}));
+    assert_eq!(ew_viewmodel::script::record_log(&shell), recorded);
+    done(&mut shell, "edit.redo", json!({}));
+    assert_eq!(ew_viewmodel::script::record_log(&shell), changed);
     // The filter.
     done(&mut shell, "select.set", json!({ "ids": [] }));
     done(&mut shell, "props.show", json!({"on": true}));

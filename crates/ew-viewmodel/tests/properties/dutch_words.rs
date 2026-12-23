@@ -293,7 +293,7 @@ fn a_new_structure_node_is_named_by_its_aspect_word_and_sign() {
 #[test]
 fn the_preview_chip_puts_the_action_mid_sentence_in_dutch() {
     let chip = || strings::format(key!("preview-chip"), &[strings::command_title("device.place")]);
-    assert_eq!(chip(), "Preview of Place device");
+    assert_eq!(chip(), "Preview: Place device");
     assert!(strings::set_locale("nl"));
     assert_eq!(chip(), "Voorbeeld: apparaat plaatsen");
     assert_eq!(
@@ -1594,7 +1594,7 @@ fn a_technical_value_reads_by_its_name_in_both_languages() {
         }
         assert_eq!(
             ew_viewmodel::shell::parts_place_state::field_label("tech:max_temp"),
-            "max_temp"
+            "Max temp"
         );
         let rows = ew_viewmodel::part_card::card_words(&card).rows;
         for word in [current, characteristic] {

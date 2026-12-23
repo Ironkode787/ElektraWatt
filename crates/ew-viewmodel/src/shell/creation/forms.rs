@@ -109,7 +109,7 @@ impl Whole {
                 strings::format(key!("error-medium-pressure"), &[p_nom.trim()]),
             );
         }
-        let mut set = json!({"name": name.trim(), "p_nom": pressure});
+        let mut set = json!({"name": super::medium_name(&preset, name.trim()), "p_nom": pressure});
         if !discipline.is_empty() {
             set["discipline"] = Value::String(discipline);
         }

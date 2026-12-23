@@ -327,7 +327,8 @@ impl Area<State> {
     /// tag it will take, editable in `tag`; `new` stands first, and the strip of the page's terminal placed last is chosen, else
     /// `new`), which kind of terminal (the page's terminal symbols: feed-through, PE…), which part (No part, or a
     /// terminal part of the kinds: [`Self::terminal_part_proposal`] proposes one, and a part chosen sets its kind), how
-    /// many and from which number (empty: the strip's next free one). Place then arms the Place tool with the first
+    /// many and from which name (empty: the strip's next free number; `L1` counts on to L2; several with commas between
+    /// them name every terminal of the row, whose count they are). Place then arms the Place tool with the first
     /// terminal floating; a click places the row, each terminal on the next free point the spacing right of the one
     /// before (`place.pick`'s `count`), each with the part in the step that places it. Headless, the parameters left
     /// out take the form's defaults. Spacing (`spacing`, grid steps, shown with their length) is how far apart the row's
@@ -511,11 +512,41 @@ impl Area<State> {
             Ok(s) => s,
             Err(message) => return self.form_failed(ACTION, message),
         };
-        let from = text("from");
-        // A row counts on from a number; a designation such as PE names one terminal.
-        if count > 1 && !from.is_empty() && crate::tools::next_designation(&from).is_none() {
-            return self.form_failed(ACTION, strings::format(key!("error-terminal-from"), &[&from]));
-        }
+        // One name counts on (1, L1); several, with commas between them, name every terminal of the row.
+        let mut names: Vec<String> = (text("from").split(','))
+            .map(|n| n.trim().to_owned())
+            .filter(|n| !n.is_empty())
+            .collect();
+        let from = if names.is_empty() {
+            String::new()
+        } else {
+            names.remove(0)
+        };
+        let count = if names.is_empty() {
+            // A designation such as PE names one terminal.
+            if count * u32::from(levels) > 1
+                && !from.is_empty()
+                && crate::tools::next_designation(&from).is_none()
+            {
+                return self.form_failed(ACTION, strings::format(key!("error-terminal-from"), &[&from]));
+            }
+            count
+        } else {
+            let given = names.len() + 1;
+            let blocks = given / usize::from(levels);
+            match u32::try_from(blocks) {
+                Ok(n) if n <= most && blocks * usize::from(levels) == given && (count == 1 || count == n) => {
+                    n
+                }
+                _ => {
+                    let (given, count) = (given.to_string(), (count * u32::from(levels)).to_string());
+                    return self.form_failed(
+                        ACTION,
+                        strings::format(key!("error-terminal-names"), &[&given, &count]),
+                    );
+                }
+            }
+        };
         let mut cat = cat;
         if strip == "new" {
             let mut new = Map::new();
@@ -545,6 +576,9 @@ impl Area<State> {
         }
         if !from.is_empty() {
             params.insert(TERMINAL_DESIGNATION[0].into(), Value::String(from));
+        }
+        if !names.is_empty() {
+            params.insert("names".into(), Value::from(names));
         }
         self.tools.picker = None;
         // Every terminal of the row carries the part, in the step that places it.

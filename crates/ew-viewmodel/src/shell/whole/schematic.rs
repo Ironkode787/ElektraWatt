@@ -81,6 +81,10 @@ impl Whole {
     pub(in crate::shell) fn cable_part_note(&self, form: &crate::shell::FormDialog) -> Option<String> {
         self.lens::<schematic::State>().cable_part_note(form)
     }
+    /// schematic's `cable_size_note`.
+    pub(in crate::shell) fn cable_size_note(&self, form: &crate::shell::FormDialog) -> Option<String> {
+        self.lens::<schematic::State>().cable_size_note(form)
+    }
     /// schematic's `cable_tick_set`.
     pub(in crate::shell) fn cable_tick_set(&self) -> bool {
         self.lens::<schematic::State>().cable_tick_set()
@@ -174,7 +178,7 @@ impl Whole {
         self.lens::<schematic::State>().selected_bus_lines()
     }
     /// schematic's `selected_wires`.
-    pub(in crate::shell) fn selected_wires(&self) -> Vec<Uuid> {
+    pub(crate) fn selected_wires(&self) -> Vec<Uuid> {
         self.lens::<schematic::State>().selected_wires()
     }
     /// schematic's `set_cable_tick`.

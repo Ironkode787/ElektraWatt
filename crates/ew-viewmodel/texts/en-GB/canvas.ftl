@@ -199,9 +199,9 @@ hint-select-cp = A wire starts at this connection point: { $p0 }, then a click o
 hint-measure-armed = Click or { $p0 } at the first point
 hint-measure-measuring = Click or { $p0 } at the second point; { $p1 } starts again
 measure-label = dx { $p0 } dy { $p1 } mm, { $p2 } mm
-preview-chip = Preview of { $p0 }
-preview-chip-stale = Preview of { $p0 } (stale)
-preview-chip-failed = Preview of { $p0 } failed: { $p1 }
+preview-chip = Preview: { $p0 }
+preview-chip-stale = Preview: { $p0 } (out of date)
+preview-chip-failed = Preview: { $p0 } failed: { $p1 }
 preview-chip-change = { $p0 } → { $p1 }
 link-preview-title = { $p0 }
 # The line under the link preview's title, with the key of `nav.follow`.

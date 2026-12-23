@@ -1024,7 +1024,7 @@ mod choice_word_tests {
                 missing.insert(format!("nl-NL: {key}"));
             }
             // The accessory has one English word, "End bracket" (16a §8 item 4); the connection
-            // grids read as the status bar writes them, "4 mm" and "QET 10 px"; a drawing's unit is its symbol, "mm";
+            // grids read as the status bar writes them, "4 mm" and "2.65 mm"; a drawing's unit is its symbol, "mm";
             // Supply's systems name their conductors, "Single phase: L, N, PE"; a file's form reads "Excel" and "CSV";
             // a tag scheme of page and counter shows its example, "Page and counter (203.1)".
             if !matches!(

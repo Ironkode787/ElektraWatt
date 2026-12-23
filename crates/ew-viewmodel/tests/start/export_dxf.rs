@@ -73,7 +73,7 @@ fn the_dxf_set_goes_into_its_folder_and_a_folder_of_other_files_is_refused() {
          \"confirm\": true."
     );
     assert_eq!(std::fs::read(&page).unwrap(), b"edited in a CAD program");
-    // Confirmed: the set replaces itself, and the toast says "again".
+    // Confirmed: the set replaces itself, and the toast says so.
     done(
         &mut s,
         "file.export_dxf",
@@ -81,7 +81,7 @@ fn the_dxf_set_goes_into_its_folder_and_a_folder_of_other_files_is_refused() {
     );
     assert_ne!(std::fs::read(&page).unwrap(), b"edited in a CAD program");
     assert_eq!(names(&dir), order);
-    assert!(s.toast().expect("a toast").text.contains(" again: "));
+    assert!(s.toast().expect("a toast").text.ends_with(" It replaced what stood there under that name."));
 
     // A folder of the person's own pictures (a file type a DXF set holds too): refused in words, nothing in it changes.
     let mine = tmp.0.join("mine");

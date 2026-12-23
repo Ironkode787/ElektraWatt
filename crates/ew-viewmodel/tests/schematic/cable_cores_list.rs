@@ -66,3 +66,22 @@ fn a_list_of_cores_is_taken_in_the_wires_order() {
     expected_sorted.sort();
     assert_eq!(made_sorted, expected_sorted, "the cores given, wire by wire");
 }
+
+/// The form says why it proposes the size it does, in the words of the wire's own Cross-section, until another type is
+/// typed: a mains cable proposed thinner than the motor's behind it said nothing.
+#[test]
+fn the_form_says_where_the_proposed_size_comes_from() {
+    let tmp = Tmp::new("cable-size-from");
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    let wire = (tables(&s).connections.iter())
+        .find(|c| c.kind == "wire")
+        .map(|c| c.id.to_string())
+        .expect("a wire on the page");
+    select_ids(&mut s, &[wire]);
+    done(&mut s, "cable.from_wires", json!({}));
+    let note = |s: &ShellModel| s.form_note(&form(s), "type").unwrap_or_default();
+    let said = note(&s);
+    assert!(said.contains(" mm² is the size of "), "{said}");
+    s.set_form_field("type", "7X6");
+    assert!(note(&s).starts_with("As 3G1.5"), "{}", note(&s));
+}

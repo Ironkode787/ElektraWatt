@@ -123,6 +123,8 @@ pub struct PlaceTool {
     word: &'static str,
     /// Whether a `new_terminal` target waits for its next designation.
     ask: bool,
+    /// The designations given for the terminals after this one, the next last ([`Self::with_names`]).
+    names: Vec<String>,
     /// Whether a commit counted the designation on and the host has not read the strip since ([`Self::take_counted`]).
     counted: bool,
     /// Whether the page's type autoconnects (doc 06 §2.2).
@@ -212,15 +214,11 @@ pub(super) fn turn_words(o: u8) -> String {
     }
 }
 
-/// The next designation after `d` when it is decimal digits (`9` → `10`), else `None`.
+/// The next designation after `d` when it ends in decimal digits (`9` → `10`, `L1` → `L2`), else `None`.
 pub fn next_designation(d: &str) -> Option<String> {
-    if d.is_empty() || !d.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    d.parse::<u64>()
-        .ok()
-        .and_then(|n| n.checked_add(1))
-        .map(|n| n.to_string())
+    let name = d.trim_end_matches(|c: char| c.is_ascii_digit());
+    let next = d[name.len()..].parse::<u64>().ok()?.checked_add(1)?;
+    Some(format!("{name}{next}"))
 }
 
 impl PlaceTool {
@@ -253,6 +251,7 @@ impl PlaceTool {
             row: 1,
             spacing: 2,
             row_due: false,
+            names: Vec::new(),
             part_variant: None,
             part_variants: Vec::new(),
         }
@@ -306,6 +305,13 @@ impl PlaceTool {
     /// The tool laying `row` terminals with one click.
     pub fn with_row(mut self, row: u32) -> PlaceTool {
         self.row = row.max(1);
+        self
+    }
+
+    /// The tool with the designations `names` for the terminals after its first, each taken by one commit in turn.
+    pub fn with_names(mut self, names: Vec<String>) -> PlaceTool {
+        self.names = names;
+        self.names.reverse();
         self
     }
 
@@ -1095,7 +1101,8 @@ impl PlaceTool {
     }
 
     /// Whether a `new_terminal` target waits for the next designation (after a commit with a designation that
-    /// is not decimal digits the next commit asks again; `text.input` or a new `place.pick` gives it).
+    /// does not end in decimal digits the next commit asks again; Terminal…'s form, `text.input` or a new `place.pick`
+    /// gives it).
     pub fn needs_designation(&self) -> bool {
         self.ask
     }
@@ -1188,6 +1195,10 @@ impl Tool for PlaceTool {
         }
         if let PlaceTarget::Terminal { designation, .. } = &mut self.target {
             self.row_due = true;
+            if let Some(name) = self.names.pop() {
+                *designation = name;
+                return;
+            }
             match next_designation(designation) {
                 Some(next) => {
                     *designation = next;
@@ -1308,7 +1319,7 @@ impl Tool for PlaceTool {
         if let Some(OverlayItem::Label { text, .. }) = own {
             if let Some(whole) = &whole {
                 text.clone_from(whole);
-            } else if !self.is_terminal() {
+            } else if !self.is_terminal() && !matches!(self.target, PlaceTarget::Join { .. }) {
                 // A terminal's label names its tag already.
                 for known in self.tag.iter().chain(std::iter::once(&tag)) {
                     while let Some(n) = text
@@ -1371,6 +1382,8 @@ mod tests {
     #[test]
     fn decimal_designations_advance() {
         assert_eq!(next_designation("9").as_deref(), Some("10"));
+        assert_eq!(next_designation("L1").as_deref(), Some("L2"));
+        assert_eq!(next_designation("1.9").as_deref(), Some("1.10"));
         assert_eq!(next_designation("PE"), None);
         assert_eq!(next_designation(""), None);
     }

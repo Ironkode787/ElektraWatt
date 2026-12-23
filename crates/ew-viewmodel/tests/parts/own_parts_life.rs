@@ -248,7 +248,7 @@ fn keep_in_my_parts_keeps_the_parts_it_names_only_here() {
     s.shutdown();
 }
 
-/// Journey c: a second terminal made with Like this from the first saves as the first did.
+/// Journey c: a second terminal made with Another like it from the first saves as the first did.
 #[test]
 fn a_terminal_like_the_first_saves_as_the_first_did() {
     let tmp = Tmp::new("life-c");

@@ -51,6 +51,20 @@ fn a_list_the_set_has_is_named_with_its_page() {
     assert_eq!(common::state(&s)["page"], "906");
 }
 
+/// Open consumables on a set without that list opens the form that makes it, and the form says why nothing was opened.
+#[test]
+fn open_a_list_the_set_has_not_says_so_in_the_form() {
+    let tmp = Tmp::new("report-kind-none");
+    let mut s = tmp.empty_shell(Mode::Gui);
+    common::make_project(&mut s, &tmp.0.join("new.ew"), &[]);
+    done(&mut s, "lists.consumables", json!({}));
+    let Some(Dialog::Form(form)) = s.dialog().cloned() else {
+        panic!("the Report form: {:?}", s.dialog())
+    };
+    let note = s.form_note(&form, "kind").unwrap_or_default();
+    assert_eq!(note, "The set has no consumables yet: Create adds its pages.");
+}
+
 /// The parts list is a list of two kinds, the list device by device and the summary (the BOM): a set that has either has
 /// its parts list. The form for Parts list names the one the set has and its page (the sample's Parts summary on 901)
 /// before Create, where a second list was made without a word; the toast after stays for a list of the same kind.

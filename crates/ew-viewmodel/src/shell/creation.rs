@@ -331,8 +331,23 @@ const MEDIUM_PRESETS: &[(&str, &str, &str)] = &[
 /// [`super::choices::MEDIUM_KINDS`]) of preset `word` of [`MEDIUM_PRESETS`].
 pub(super) fn medium_preset(word: &str) -> Option<(String, &'static str, &'static str)> {
     let (_, p_nom, discipline) = MEDIUM_PRESETS.iter().find(|(w, ..)| *w == word)?;
-    let name = strings::lookup(&format!("medium-preset-{}", word.replace('_', "-")))?;
+    let name = strings::lookup(&medium_preset_key(word))?;
     Some((name.to_owned(), p_nom, discipline))
+}
+
+fn medium_preset_key(word: &str) -> String {
+    format!("medium-preset-{}", word.replace('_', "-"))
+}
+
+/// The name of a medium made from preset `word` (none: empty) as `name`: the offered name in every language the program
+/// has, so that one Medium table does not name one medium in English and the next in Dutch; a name typed over it as typed.
+pub(super) fn medium_name(word: &str, name: &str) -> MlText {
+    let offered = strings::shipped_texts(&medium_preset_key(word));
+    if offered.iter().any(|(_, text)| *text == name) {
+        strings::shipped_mltext_of(offered.into_iter().map(|(tag, text)| (tag, text.to_owned())))
+    } else {
+        MlText::neutral(name)
+    }
 }
 
 /// The value of a usual medium in a Medium row's choice: `preset:<word>`.
@@ -866,13 +881,9 @@ impl Whole {
                 .route_plan(&folio, &ew_api::routing::RouteScope::Selection(ids))
         });
         if let Some(params) = plan.as_ref().and_then(|p| p.params.clone()) {
-            let rev = self.revision();
-            let routed = self.run_commit(&params);
-            if routed == Outcome::Done
-                && self.revision() != rev
-                && let Some(pr) = &mut self.project
-            {
-                pr.session.fold_last_step();
+            let mark = self.step_mark();
+            if self.run_commit(&params) == Outcome::Done {
+                self.fold_since(&mark);
             }
         }
         let mut text = if before.reps.is_empty()

@@ -361,6 +361,13 @@ impl Frame {
         self.area.as_ref().map(|a| a.current().page)
     }
 
+    /// The page a person sees in the focused group: none while its active tab shows a station's rack, whose page is
+    /// only where it was opened from.
+    pub fn page_on_show(&self) -> Option<PageId> {
+        let tab = self.area.as_ref()?.current();
+        tab.station.is_none().then_some(tab.page)
+    }
+
     /// The position in the page order of `page`.
     pub fn row_index(&self, page: PageId) -> Option<usize> {
         self.page_rows().iter().position(|r| PageId::of(r) == page)

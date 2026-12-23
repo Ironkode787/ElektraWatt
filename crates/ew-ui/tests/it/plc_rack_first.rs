@@ -125,7 +125,10 @@ fn a_station_is_made_as_a_rack_and_filled() {
         "drawn nowhere yet"
     );
     h.get_by_label("Draw each card on a page of its own");
-    h.get_by_label("Put it on a new bus page");
+    assert!(
+        h.query_by_label("Put it on a new bus page").is_none(),
+        "a CPU alone in the project has nothing on its bus"
+    );
     dispatch(&mut h, "edit.undo", json!({}));
     settle(&mut h);
     assert!(h.state().shell().rack_view(station).is_none(), "one undo step");
@@ -298,6 +301,7 @@ fn the_new_station_view_offers_a_device_on_the_bus() {
 fn put_it_on_a_bus_page_makes_the_page_or_asks_which() {
     let tmp = Tmp::new();
     let mut h = new_project(&tmp);
+    a_terminal_on_the_bus(&mut h);
     draft_with(&mut h, 1);
     h.get_by_label("Create").click();
     settle(&mut h);
@@ -334,6 +338,19 @@ fn put_it_on_a_bus_page_makes_the_page_or_asks_which() {
     settle(&mut h);
     assert_eq!(shown(&h).map(|s| s.0).as_deref(), Some("900"));
     h.state_mut().shell_mut().shutdown();
+}
+
+/// A valve terminal in the project, drawn nowhere: something for a CPU's bus to reach.
+fn a_terminal_on_the_bus(h: &mut egui_kittest::Harness<'static, ew_ui::app::App>) {
+    dispatch(h, "plc.new_station", json!({}));
+    dispatch(
+        h,
+        "plc.rack_set",
+        json!({"kind": "valve_terminal", "head": "EW-GEN-VTM-2"}),
+    );
+    settle(h);
+    h.get_by_label("Create").click();
+    settle(h);
 }
 
 /// The representations of `device` on the page shown: its bus symbol, one.
@@ -403,6 +420,7 @@ fn a_bus_page_says_its_steps_and_a_box_its_addresses() {
     use ew_viewmodel::properties::row_label;
     let tmp = Tmp::new();
     let mut h = new_project(&tmp);
+    a_terminal_on_the_bus(&mut h);
     let cpu = station_on_bus_page(&mut h, "cpu", "EW-GEN-CPU-2", 10);
     dispatch(&mut h, "select.set", json!({"ids": []}));
     settle(&mut h);

@@ -865,13 +865,16 @@ fn detail(ui: &mut Ui, t: &Tokens, picker: &Picker, events: &mut Vec<Event>) {
                     ui,
                     egui::ComboBox::from_id_salt("picker-variant").selected_text(words(chosen)),
                     |ui| {
-                        if ui.selectable_label(chosen.is_none(), words(None)).clicked() {
+                        if crate::components::choice_row(ui, chosen.is_none(), words(None)).clicked() {
                             picked = Some(None);
                         }
                         for v in &part.variants {
-                            if ui
-                                .selectable_label(chosen.is_some_and(|c| c.0 == v.0), words(Some(v)))
-                                .clicked()
+                            if crate::components::choice_row(
+                                ui,
+                                chosen.is_some_and(|c| c.0 == v.0),
+                                words(Some(v)),
+                            )
+                            .clicked()
                             {
                                 picked = Some(Some(v.0.clone()));
                             }

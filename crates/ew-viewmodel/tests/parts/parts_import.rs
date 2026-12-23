@@ -272,7 +272,8 @@ fn the_window_asks_for_the_file_and_headless_needs_the_parameter() {
     gui.shutdown();
 }
 
-/// The picker lists the project's own parts among the libraries', by maker, in part-number order within one.
+/// The picker lists the project's own parts among the libraries', by maker, in part-number order within one; what the
+/// page does not take stands after the rest, in the same order.
 #[test]
 fn the_picker_lists_the_project_s_parts_by_manufacturer_in_part_number_order() {
     let tmp = Tmp::new("parts-picker");
@@ -290,13 +291,14 @@ fn the_picker_lists_the_project_s_parts_by_manufacturer_in_part_number_order() {
     );
     done(&mut shell, "tool.place_part", json!({}));
     let picker = shell.picker().expect("the picker is open");
-    let rows: Vec<(&str, &str, bool)> = picker
+    let rows: Vec<(bool, &str, &str, bool)> = picker
         .rows
         .iter()
         .filter_map(|r| match r {
             PickerRow::Part(p) => {
                 let part = &picker.catalogue.parts[*p];
                 Some((
+                    picker.disabled(*r).is_some(),
                     part.manufacturer.as_str(),
                     part.part_number.as_str(),
                     part.library.is_some(),
@@ -305,12 +307,12 @@ fn the_picker_lists_the_project_s_parts_by_manufacturer_in_part_number_order() {
             _ => None,
         })
         .collect();
-    let keys: Vec<(&str, &str)> = rows.iter().map(|(m, n, _)| (*m, *n)).collect();
+    let keys: Vec<(bool, &str, &str)> = rows.iter().map(|(d, m, n, _)| (*d, *m, *n)).collect();
     let mut sorted = keys.clone();
     sorted.sort_unstable();
     assert_eq!(keys, sorted, "manufacturer, then part-number order");
     assert!(
-        rows.iter().any(|r| !r.2) && rows.iter().any(|r| r.2),
+        rows.iter().any(|r| !r.3) && rows.iter().any(|r| r.3),
         "both groups listed"
     );
     shell.shutdown();

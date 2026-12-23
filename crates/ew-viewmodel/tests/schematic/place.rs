@@ -735,12 +735,12 @@ fn a_refused_commit_keeps_the_designation_and_a_non_decimal_one_asks_again() {
     done(&mut s, "canvas.press", at(here, json!({})));
     assert!(describe_line(&s, "canvas ghost place").contains("strip \"-X1021:31\""));
     done(&mut s, "ui.dismiss", json!({}));
-    // A designation that is not decimal digits: after the commit the tool asks again; a click is refused until
-    // `text.input` gives the next one.
+    // A designation without a number at its end: after the commit the tool asks again; a script's click is refused
+    // until `text.input` gives the next one.
     done(
         &mut s,
         "place.pick",
-        json!({"symbol": "ew.iec.terminal@qet10", "strip": "-X1021", "designation": "PE7"}),
+        json!({"symbol": "ew.iec.terminal@qet10", "strip": "-X1021", "designation": "PE"}),
     );
     let q = grid_point(&s, (76, 40));
     let there = sheet(&s, q);
@@ -958,7 +958,8 @@ fn the_strip_chooser_says_what_it_waits_for_and_a_canvas_press_starts_nothing() 
     assert_ne!(state(&s)["status"][0], hint);
 }
 
-/// The chooser lists the project's own parts and the libraries' in one order, (maker, part number). Placing a terminal
+/// The chooser lists the project's own parts and the libraries' in one order, (maker, part number), what the page does
+/// not take after the rest. Placing a terminal
 /// from a library part embeds the part, which keeps its row: the chooser opened again has the same rows in the same
 /// order (a used part must not jump to the top, so that the next click hits another row).
 #[test]
@@ -970,6 +971,10 @@ fn the_chooser_keeps_its_order_after_a_placement_embeds_a_part() {
     // part.
     let rows = |s: &ShellModel| -> Vec<(String, String, u16, bool)> {
         let p = s.picker().expect("the picker");
+        assert!(
+            p.rows.iter().map(|r| p.disabled(*r).is_some()).is_sorted(),
+            "what the page does not take comes last"
+        );
         p.rows
             .iter()
             .filter_map(|r| match r {
@@ -997,7 +1002,17 @@ fn the_chooser_keeps_its_order_after_a_placement_embeds_a_part() {
         sorted.sort();
         keys == sorted
     };
-    assert!(in_order(&before), "maker, then part number");
+    let taken = s.picker().map_or(0, |p| {
+        p.rows
+            .iter()
+            .filter(|r| matches!(r, PickerRow::Part(i) if p.part_main(*i).is_some()))
+            .filter(|r| p.disabled(**r).is_none())
+            .count()
+    });
+    assert!(
+        in_order(&before[..taken]) && in_order(&before[taken..]),
+        "maker, then part number"
+    );
     done(&mut s, "ui.dismiss", json!({}));
     // The placement embeds the part with its closure.
     done(&mut s, "place.pick", json!({"part": "EW-GEN-FUS-1"}));

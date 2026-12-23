@@ -25,6 +25,7 @@ fn a_legend_box_moves_to_its_own_page_in_one_undo_step() {
             .any(|i| i.id == "report_block.legend_to_page" && i.enabled),
         "{menu:?}"
     );
+    let recorded = shell.recorded_commands().len();
     done(&mut shell, "report_block.legend_to_page", json!({}));
     let t = shell.panel_tables().expect("980's layout");
     assert!(t.blocks.is_empty(), "the box is gone: {:?}", t.blocks);
@@ -57,6 +58,8 @@ fn a_legend_box_moves_to_its_own_page_in_one_undo_step() {
         back.blocks.iter().map(|b| b.id.to_string()).collect::<Vec<_>>(),
         [legend]
     );
+    // The record goes back with it, both the commands the one step took.
+    assert_eq!(shell.recorded_commands().len(), recorded);
     shell.shutdown();
 }
 

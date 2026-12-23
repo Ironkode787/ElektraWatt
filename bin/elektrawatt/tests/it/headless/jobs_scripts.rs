@@ -147,10 +147,11 @@ pub(crate) fn jb4_the_export_script_is_byte_identical_twice_writes_the_cli_pdf_a
             d.contains(&format!("  job 2 pdf \"out.pdf\" done pages {pages} kib ")),
             "{d}"
         );
-        // P-2: the second export of the same file says "again".
+        // P-2: the second export of the same file says that it replaced the first.
+        assert!(d.contains("It replaced what stood there under that name."), "{d}");
         assert!(
             d.contains(&format!(
-                "notification 2 \"Exported out.pdf again: 11 drawing pages, 3 section divider pages and {} report \
+                "notification 2 \"Exported out.pdf: 11 drawing pages, 3 section divider pages and {} report \
                  pages, ",
                 pages - 14
             )),

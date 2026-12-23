@@ -1423,7 +1423,7 @@ pub(super) fn symbols_selected(m: &Whole) -> Result<(), Text> {
     }
 }
 
-/// An editable page whose selection is shown and holds no tube: a cable's cores are wires (Cable…).
+/// An editable page whose selection is shown and holds a wire and no tube: a cable's cores are wires (Cable…).
 pub(super) fn cable_wires(m: &Whole) -> Result<(), Text> {
     editable_page(m)?;
     // Nothing selected says what to select.
@@ -1435,6 +1435,8 @@ pub(super) fn cable_wires(m: &Whole) -> Result<(), Text> {
     }
     if m.fluid_line_selected() {
         Err(key!("reason-cable-fluid").into())
+    } else if m.selected_wires().is_empty() {
+        Err(key!("reason-cores-no-wires").into())
     } else {
         Ok(())
     }
@@ -1751,23 +1753,30 @@ pub(super) fn part_only_here(m: &Whole) -> Result<(), Text> {
     }
 }
 
-/// Remove…: the open part is in My parts, or only in this project and used by no device.
+/// Remove…: the open part is in My parts, or the project holds it (a part of its own, or its copy of a library's part)
+/// and no device uses it.
 pub(super) fn part_removable(m: &Whole) -> Result<(), Text> {
+    use ew_api::parts::Lives;
     let open = open_sheet(m)?;
+    // With no project nothing is taken out of one.
+    let held = !m.lens::<parts::State>().parts_without_project()
+        && (m.project_session()).is_some_and(|s| {
+            s.query()
+                .parts()
+                .get(ew_api::output::Id::from_uuid(open.sheet.copy))
+                .is_some()
+        });
     match open.lives {
-        ew_api::parts::Lives::Mine => Ok(()),
-        // With no project nothing is taken out of one.
-        ew_api::parts::Lives::OnlyHere if m.lens::<parts::State>().parts_without_project() => {
-            Err(key!("reason-part-not-own").into())
-        }
-        ew_api::parts::Lives::OnlyHere if open.sheet.users == 0 => Ok(()),
-        ew_api::parts::Lives::OnlyHere => Err(strings::keyed(
+        Lives::Mine => Ok(()),
+        Lives::OnlyHere | Lives::NotMine { .. } if !held => Err(key!("reason-part-not-own").into()),
+        Lives::OnlyHere | Lives::NotMine { .. } if open.sheet.users == 0 => Ok(()),
+        Lives::OnlyHere | Lives::NotMine { .. } => Err(strings::keyed(
             key!("reason-part-remove-used"),
             vec![ew_api::TextArg::Number(
                 i64::try_from(open.sheet.users).unwrap_or(i64::MAX),
             )],
         )),
-        _ => Err(key!("reason-part-not-own").into()),
+        Lives::New => Err(key!("reason-part-not-own").into()),
     }
 }
 
