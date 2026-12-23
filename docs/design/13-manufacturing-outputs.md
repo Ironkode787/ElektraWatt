@@ -542,6 +542,9 @@ What is not compared (`NotListed`) and what is no work stand on the list in one 
 (`rework_not_listed`): under the dialog's rows, as the second heading row of the exports, and also where the list has no
 row, which therefore says that it has no work and not that nothing changed.
 
+The design that brings this work onto the list, so that the line names only what is left, is
+[the cabinet in the rework list](13-rework-cabinet.md); it is not built.
+
 **Where it goes.** The Rework list… dialog counts the work in one line in the order of work ("The work, in the order a
 fitter does it: 1 device to mount, 1 wire to pull, …"; a Re-mark by its markers, one or two to a row) and the order of work with every step numbered, as the exports
 open (so that a step without rows reads as a gap in the numbers), then shows each step's heading and under it each
