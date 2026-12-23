@@ -7,10 +7,12 @@
 
 use std::collections::BTreeMap;
 
-use ew_dl::{DisplayList, EntityRef, Item, ItemKind, Link};
-use ew_ids::Uuid;
+use ew_derive::Quiet;
+use ew_dl::{DisplayList, EntityRef, Item, ItemKind, Link, Transform};
+use ew_export::DxfAttribute;
+use ew_ids::{Id, Uuid};
 use ew_scene::page::{PageView, PrintedText, Printer};
-use ew_schema::SlotKind;
+use ew_schema::{Representation, SlotKind};
 use ew_units::{Pt2, Rect};
 
 /// The attribute name of a text a slot of `kind` prints (doc 09 §4.9's table). No name begins with `PIN`, `CONN`, `TERM`
@@ -84,12 +86,14 @@ fn bounds(item: &Item) -> Option<Rect> {
 /// the scene's): a slot's text by its slot, a drawn box's pin text by its connection point's designation (in a card's
 /// cell only the line that is the designation; the channel's function text with it stays a plain text), a terminal's
 /// strip tag `STRIP`. A line without a link of its own takes the link of the one item link of its representation that
-/// lies over it (a line of a contact list); over a line of several items there is none.
+/// lies over it (a line of a contact list); over a line of several items there is none. A tag the page prints once for a
+/// row of symbols (`quiet`, `ew_derive::QuietSlotsOf`) is an attribute of each of them, hidden at the others.
 pub(super) fn split_attributes(
     view: &PageView,
     printed: &[PrintedText],
     labels: &DisplayList,
-) -> (DisplayList, BTreeMap<EntityRef, Vec<(String, Item)>>) {
+    quiet: &BTreeMap<(Id<Representation>, u16), Quiet>,
+) -> (DisplayList, BTreeMap<EntityRef, Vec<DxfAttribute>>) {
     let reps: BTreeMap<Uuid, _> = view.reps.iter().map(|r| (r.rep.id.as_uuid(), r)).collect();
     // The item links of the texts: invisible paths with a link source, by their entity.
     let mut links: BTreeMap<EntityRef, Vec<(Pt2, Link)>> = BTreeMap::new();
@@ -116,7 +120,7 @@ pub(super) fn split_attributes(
         }
     }
     let mut kept = Vec::with_capacity(labels.items.len());
-    let mut attributes: BTreeMap<EntityRef, Vec<(String, Item)>> = BTreeMap::new();
+    let mut attributes: BTreeMap<EntityRef, Vec<DxfAttribute>> = BTreeMap::new();
     for (i, item) in labels.items.iter().enumerate() {
         let name = by
             .get(&i)
@@ -150,12 +154,52 @@ pub(super) fn split_attributes(
                         line.link = Some(*one);
                     }
                 }
-                attributes.entry(e).or_default().push((name, line));
+                attributes.entry(e).or_default().push(DxfAttribute {
+                    tag: name,
+                    line,
+                    hidden: false,
+                });
             }
             None => kept.push(item.clone()),
         }
     }
+    for (&(rep, slot), at) in quiet {
+        let tag_of = |rep: Id<Representation>| {
+            let rv = reps.get(&rep.as_uuid())?;
+            let slots = &rv.symbol.as_ref()?.text_slots;
+            Some((rv.rep.pos, &slots.get(usize::from(slot))?.kind))
+        };
+        let (Some((pos, SlotKind::Tag)), Quiet::InRow(at)) = (tag_of(rep), at) else {
+            continue;
+        };
+        let name = attribute_name(&SlotKind::Tag);
+        let line = tag_of(*at).and_then(|(from, _)| {
+            let said = attributes.get(&EntityRef(at.as_uuid()))?;
+            let said = said.iter().find(|a| a.tag == name)?;
+            Some(shifted(&said.line, pos.checked_sub(from)?))
+        });
+        if let Some(line) = line {
+            (attributes.entry(EntityRef(rep.as_uuid())).or_default()).push(DxfAttribute {
+                tag: name,
+                line,
+                hidden: true,
+            });
+        }
+    }
     (DisplayList { items: kept }, attributes)
+}
+
+/// The line of text `line` moved by `by`.
+fn shifted(line: &Item, by: Pt2) -> Item {
+    let by = Transform::from_translation(by);
+    match &line.kind {
+        ItemKind::Group(g) => Item::group(
+            Some(g.transform.map_or(by, |t| t.then(by))),
+            None,
+            g.items.clone(),
+        ),
+        _ => Item::group(Some(by), None, vec![line.clone()]),
+    }
 }
 
 /// The name in words of each symbol the page's representations and junctions draw, in the project's language `lang`

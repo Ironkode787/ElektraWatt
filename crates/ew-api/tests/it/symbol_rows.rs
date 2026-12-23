@@ -299,6 +299,11 @@ fn a_rows_set_text_is_the_one_that_prints() {
     sheet.undo();
     set(&mut sheet, poles[1], json!({"pos": [at(-12), at(4)]}));
     assert_eq!(says(&sheet), [0, 1, 0], "moved by a person");
+    // As an import places them: each text at its own place, each prints.
+    for pole in [poles[0], poles[2]] {
+        set(&mut sheet, pole, json!({"pos": [at(-12), at(4)]}));
+    }
+    assert_eq!(says(&sheet), [1, 1, 1], "every text has a place of its own");
 }
 
 /// Rule 4: a contact says what its device is for only while the coil that says it is not drawn; a solenoid beside a
@@ -446,4 +451,26 @@ fn a_text_that_does_not_fit_stays_as_it_is() {
     assert_eq!(lines(&sheet, reps[2], words[2]).0, "Motor fault / (red lamp)");
     sheet.run("rep.move", json!({"reps": [reps[2].to_string()], "steps": [12, 0]}));
     assert_eq!(lines(&sheet, reps[2], words[2]).0, words[2], "twenty-two steps on");
+}
+
+/// A CAD program lists each pole of a row with its tag: the DXF writes it for every pole, invisible where the page does
+/// not print it.
+#[test]
+fn a_dxf_gives_every_pole_of_a_row_its_tag() {
+    for (seed, own) in [(9401, false), (9402, true)] {
+        let (sheet, _, poles) = coil_and_poles(seed, own);
+        let set = (sheet.s)
+            .export_dxf(
+                &ew_api::output::ExportOptions::default(),
+                &ew_api::output::DxfLayers::default(),
+                false,
+            )
+            .expect("the DXF set");
+        let tags = |hidden: u8| {
+            let written = format!("AcDbAttribute\n  2\nTAG\n 70\n{hidden}\n");
+            set.files[1].text.replace("\r\n", "\n").matches(&written).count()
+        };
+        assert_eq!((tags(0), tags(1)), (1, 2), "own symbol: {own}");
+        assert_eq!(sheet.count(&poles, &sheet.tag(poles[0])), 1, "the page prints it once");
+    }
 }

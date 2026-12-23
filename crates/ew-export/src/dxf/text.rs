@@ -192,10 +192,15 @@ pub(super) fn text_body(p: &Placed) -> String {
     body
 }
 
-/// The body of an `ATTRIB` named `tag`.
-pub(super) fn attrib_body(p: &Placed, tag: &str) -> String {
+/// The body of an `ATTRIB` named `tag`, invisible (flag 1) where `hidden`.
+pub(super) fn attrib_body(p: &Placed, tag: &str, hidden: bool) -> String {
     let mut body = text_groups(p, &p.text);
-    let _ = write!(body, "100\nAcDbAttribute\n  2\n{}\n 70\n0\n", dxf_text(tag));
+    let _ = write!(
+        body,
+        "100\nAcDbAttribute\n  2\n{}\n 70\n{}\n",
+        dxf_text(tag),
+        u8::from(hidden)
+    );
     body.push_str(&hyperlink(p));
     body
 }

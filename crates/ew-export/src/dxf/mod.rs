@@ -208,6 +208,8 @@ pub struct DxfAttribute {
     /// The line it prints, on the sheet: a glyph run, or a group of the runs of one line (two faces); its link is the
     /// attribute's hyperlink.
     pub line: Item,
+    /// Whether the page prints it at another symbol of a row: written invisible, for a CAD program's lists alone.
+    pub hidden: bool,
 }
 
 /// DXF export settings.
@@ -969,13 +971,17 @@ fn insert(
             match w.placed_line(&a.line) {
                 Some(p) => {
                     let tag = unique(&a.tag, &mut tags);
-                    if unturned(full) {
+                    if unturned(full) && !a.hidden {
                         let defs = w.attdefs.entry(symbol).or_default();
                         if !defs.iter().any(|(t, _)| *t == tag) {
                             defs.push((tag.clone(), p.in_block(ax, ay, w.sheet.scale_ppb)));
                         }
                     }
-                    children.push(Ent::new("ATTRIB", texts.clone(), text::attrib_body(&p, &tag)));
+                    children.push(Ent::new(
+                        "ATTRIB",
+                        texts.clone(),
+                        text::attrib_body(&p, &tag, a.hidden),
+                    ));
                 }
                 None => w.items(
                     std::slice::from_ref(&a.line),
@@ -1634,6 +1640,7 @@ mod tests {
         let attribute = |tag: &str, text: &str, at: Pt2| DxfAttribute {
             tag: tag.to_owned(),
             line: Item::glyphs(run_of(key(0), text, at)),
+            hidden: false,
         };
         first.attributes.insert(
             k1,
@@ -1644,6 +1651,7 @@ mod tests {
                         .line
                         .with_link(Link::Source(target)),
                     tag: "CROSS_REFERENCE".to_owned(),
+                    hidden: false,
                 },
                 attribute("CROSS_REFERENCE", "102-B3", mm_pt(60, 48)),
             ],

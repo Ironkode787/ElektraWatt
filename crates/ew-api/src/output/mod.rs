@@ -921,11 +921,13 @@ pub fn export_dxf_with(
         }));
         // The texts that are the attributes of the inserts, taken out of the labels layer.
         let (labels, attributes) = match entry.page {
-            ew_derive::PageRef::Drawn(_) => {
+            ew_derive::PageRef::Drawn(page) => {
                 let view = page_view(q, entry);
+                let quiet = q.get::<ew_derive::QuietSlotsOf>(page);
                 dxf_set::symbol_names(&view, language.as_ref(), &mut symbol_names);
                 let labels = page_layer(q, entry.page, ew_dl::Layer::Labels);
-                let (kept, attributes) = dxf_set::split_attributes(&view, &labels.printed, &labels.list);
+                let (kept, attributes) =
+                    dxf_set::split_attributes(&view, &labels.printed, &labels.list, &quiet);
                 (Some(kept), attributes)
             }
             _ => (None, BTreeMap::new()),
@@ -962,12 +964,12 @@ pub fn export_dxf_with(
         let attributes = attributes
             .into_iter()
             .map(|(e, lines)| {
-                let (tags, items): (Vec<String>, Vec<ew_dl::Item>) = lines.into_iter().unzip();
+                let items = lines.iter().map(|a| a.line.clone()).collect();
                 let on_sheet = scene.map.apply_display_list(&DisplayList { items }, None);
-                let lines = tags
+                let lines = lines
                     .into_iter()
                     .zip(on_sheet.items)
-                    .map(|(tag, line)| ew_export::DxfAttribute { tag, line })
+                    .map(|(a, line)| ew_export::DxfAttribute { line, ..a })
                     .collect();
                 (e, lines)
             })
