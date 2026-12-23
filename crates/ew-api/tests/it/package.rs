@@ -614,7 +614,11 @@ fn a_dutch_project_names_its_files_in_dutch() {
     let (_, entries) = package(&s, &ask());
     let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
     assert!(names.contains(&"Inhoud.txt"), "{names:?}");
-    assert!(names.contains(&"Lijsten/SAMPLE-E Draadlijst.xlsx"), "{names:?}");
+    // The revision stands in each name, as in the drawings'.
+    assert!(
+        names.contains(&"Lijsten/SAMPLE-E V1.0 Draadlijst.xlsx"),
+        "{names:?}"
+    );
     assert!(
         names.iter().any(|n| n.starts_with("Boortekeningen/")),
         "{names:?}"
@@ -623,7 +627,7 @@ fn a_dutch_project_names_its_files_in_dutch() {
     assert!(contents.contains("  EW-LAY-011 fout: "), "{contents}");
     // Its Excel lists name their sheets in Dutch too (decision 26); the label files say in Dutch what they are printed
     // on and where a label goes, and Contents which cabinet the package builds.
-    let wires = workbook_dump(&entry(&entries, |n| n == "Lijsten/SAMPLE-E Draadlijst.xlsx").data)
+    let wires = workbook_dump(&entry(&entries, |n| n == "Lijsten/SAMPLE-E V1.0 Draadlijst.xlsx").data)
         .expect("a workbook");
     assert!(wires.starts_with("[Draadlijst]\n"), "{wires}");
     for words in [

@@ -256,6 +256,16 @@ impl Session {
         })
     }
 
+    /// The full designation (`+MA+FB`) of the structure node `code` under the node `parent`; `None` for no such node.
+    pub fn child_designation(&self, parent: Uuid, code: &str) -> Option<String> {
+        let q = self.query();
+        let (node, _) = q
+            .structure_nodes()
+            .iter()
+            .find(|(_, n)| n.parent == Some(Id::from_uuid(parent)) && n.code.as_str() == code)?;
+        Some(q.get::<ew_derive::StructurePath>(node).designation())
+    }
+
     /// The structure nodes the pages `pages` and their devices and boxes stand in, which a copy of them can replace
     /// (`PageCopySpec::structure`): each node's ID and full designation (`=PLANT.P01`), in the one order of the
     /// structure (`ew_derive::structure_order`). Empty for pages that do not copy.

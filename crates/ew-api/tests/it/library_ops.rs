@@ -947,10 +947,10 @@ fn the_update_plan_says_each_changed_member_by_its_declared_word() {
             && nl.iter().any(|l| l.starts_with("Aansluiting 1, neemt vanaf: ")),
         "{nl:#?}"
     );
-    // A technical value by its name in each language, a key of the maker's own as written.
+    // A technical value by its name in each language, a key of the maker's own by the words it is made of.
     assert!(en.iter().any(|l| l.starts_with("Rated voltage: ")), "{en:#?}");
     assert!(nl.iter().any(|l| l.starts_with("Nominale spanning: ")), "{nl:#?}");
-    assert!(en.iter().any(|l| l.starts_with("max_temp: ")), "{en:#?}");
+    assert!(en.iter().any(|l| l.starts_with("Max temp: ")), "{en:#?}");
     for l in &en {
         assert!(
             !l.contains('{') && !l.contains('[') && !l.contains("Cp pattern") && !l.contains("Tech data"),

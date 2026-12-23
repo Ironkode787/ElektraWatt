@@ -320,12 +320,7 @@ fn accessory_label(name: &str) -> RowLabel {
 /// The label of the technical value `key`: its word where the program has one, else the name the part's data gave it (an
 /// open set).
 fn tech_label(key: &str) -> RowLabel {
-    let word = ew_derive::part_fields::tech_word(key);
-    if word.is_bare() {
-        RowLabel::stored(key)
-    } else {
-        word.into()
-    }
+    ew_derive::part_fields::tech_word(key).into()
 }
 
 /// The technical rows of `devices` (`device/derived.tech.<key>`), see [`Session::derived_rows_of_device`]: the values

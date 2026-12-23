@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! An enclosure made from a part and its mounting plate take the numbering scheme's tags, not frozen ones, so
-//! the check reports no "frozen, deviates from scheme" (EW-NUM-001) for them right after they are made. The enclosure's
+//! the check reports no tag that deviates from the scheme (EW-NUM-001) for them right after they are made. The enclosure's
 //! device, which no page draws, prints no page in its tag; its counter is the next one no other `UC` tag holds.
 
 use crate::common;

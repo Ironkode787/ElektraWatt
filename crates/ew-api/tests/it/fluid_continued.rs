@@ -157,7 +157,7 @@ fn a_fluid_line_continued_across_pages_is_one_tube() {
         let row = &tube_list(s)[0];
         (row["Length"].clone(), row["Source"].clone())
     };
-    let typed = |m: &str| (m.to_owned(), "typed".to_owned());
+    let typed = |m: &str| (m.to_owned(), "entered by hand".to_owned());
     assert_eq!(length(&s), typed("1.5 m"), "typed on one line, the whole tube's");
     s.undo(&Origin::Gui).expect("undo");
     s.redo(&Origin::Gui).expect("redo");

@@ -32,7 +32,7 @@ data,28,4,pc,,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,4 
 data,29,4,pc,,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",4 tags,Devices,,,-201K1-Q1 … -201K1-Q4,201
 data,30,4,pc,,Generic,EW-GEN-STP-2,Blanking plug for a 6 mm push-in port,2 tags,Devices,,,"-201K1-Q3, -201K1-Q4",201
 heading,Tubes,,,,,,,,,,,,
-data,31,13.93,m,,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue","11 tubes, lengths summed",Tubes,,,"-201K1, -201K1-Q1, -201K1-Q2, -201X1, -201X4, -201X5, -201X6, -201X7",201
+data,31,13.93,m,,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue","11 tubes, lengths summed and 15 mm more at each end",Tubes,,,"-201K1, -201K1-Q1, -201K1-Q2, -201X1, -201X4, -201X5, -201X6, -201X7",201
 heading,Enclosures,,,,,,,,,,,,
 data,32,1,pc,,Generic,EW-GEN-ENC-1,Wall enclosure 600 × 800 × 250 mm,1 tag,Enclosures,,,-UC1,902
 heading,Mounting plates,,,,,,,,,,,,

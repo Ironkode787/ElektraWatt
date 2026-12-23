@@ -622,6 +622,28 @@ fn ew_core_070_quotes_the_crossed_line() {
     );
 }
 
+/// EW-CORE-075 quotes, of a text of several lines, the line that the other text lies on: it quoted the longest.
+#[test]
+fn ew_core_075_quotes_the_line_that_is_hit() {
+    let (mut s, page, _) = rk1_page(&[]);
+    // Over a contactor of the page: a wire's number under its first line, a pin's under its second.
+    run(
+        &mut s,
+        "item.place",
+        serde_json::json!({"page": page, "kind": {"free_text":
+            {"text": "The longest line of all\nLower", "at": grid(20, 29)}}}),
+    );
+    let found = findings(&s, "EW-CORE-075");
+    for (line, text) in [("The longest line of all", "“103.4”"), ("Lower", "“5” of -102Q1")] {
+        assert!(
+            found
+                .iter()
+                .any(|f| f.0.contains(text) && f.0.contains(&format!("the text “{line}”"))),
+            "{text} on {line}: {found:?}"
+        );
+    }
+}
+
 /// docs/design/06a-drafting.md §9.3 row 7: marks of the starter library stacked two grid steps apart, incoming and
 /// outgoing, each with its name and its cross-reference, stand at their first places without their texts meeting.
 #[test]

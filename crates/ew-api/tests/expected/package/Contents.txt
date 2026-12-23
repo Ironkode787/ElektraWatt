@@ -12,7 +12,7 @@ Before it went to the workshop the project was checked: 2 things stood. An error
 Every wire has its length in the wire list; a cable core has its cable's.
 
 How to read these papers
-  Length mm is the length to cut: routed, the way along the ducts with 50 mm at each end and 300 mm across a door's hinge; typed, as typed.
+  Length mm is the length to cut: routed, the way along the ducts with 50 mm at each end and 300 mm across a door's hinge; entered by hand, as entered.
   A wire's marker names its far end. Cable cores and wires with both ends on one device carry none.
   Colours: BK black, BN brown, BU blue, DBU dark blue, GNYE green-yellow, GY grey, WH white.
   On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.
@@ -25,11 +25,11 @@ What is in it
 
   SAMPLE-E V1.0 drawings.pdf                     Every page of the drawings in page order, the list pages among them.
   Lists/                                         The workshop lists, each as the list's Excel export.
-    SAMPLE-E Wire list.xlsx                      72 wires, 2 bridges.
-    SAMPLE-E Assembly lists.xlsx                 Where each device goes: 2 rails, 4 strips.
-    SAMPLE-E Cut list.xlsx                       Rails, ducts, cables, wires and tubes.
-    SAMPLE-E Consumables.xlsx                    Wire, ferrules and markers to order.
-    SAMPLE-E Hole table.xlsx                     3 surfaces, 26 holes.
+    SAMPLE-E V1.0 Wire list.xlsx                 72 wires, 2 bridges.
+    SAMPLE-E V1.0 Assembly lists.xlsx            Where each device goes: 2 rails, 4 strips.
+    SAMPLE-E V1.0 Cut list.xlsx                  Rails, ducts, cables, wires and tubes.
+    SAMPLE-E V1.0 Consumables.xlsx               Wire, ferrules and markers to order.
+    SAMPLE-E V1.0 Hole table.xlsx                3 surfaces, 26 holes.
   Labels/                                        One file per kind of label and marker, for the label program: 203 labels. Their columns keep the names the label program reads: Text 1 (line 1 of the label), Text 2 (line 2 of the label), Text 3 (line 3 of the label), Copies (how many to print), For (where it goes).
     SAMPLE-E Cable markers EW-GEN-MRK-4.xlsx     12 labels on EW-GEN-MRK-4, Cable marker, 1 line of 12 characters. Two per cable, one at each end of its sheath, with the cable's tag.
     SAMPLE-E Device labels EW-GEN-MRK-3.xlsx     37 labels on EW-GEN-MRK-3, Device label, 1 line of 12 characters. One per device, on the device where its For column says it stands, with its tag.

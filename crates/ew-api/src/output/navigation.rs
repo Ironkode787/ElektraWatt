@@ -274,6 +274,8 @@ pub struct PageCp {
     pub grid_index: Option<(i64, i64)>,
     /// Whether a connection ends at it.
     pub connected: bool,
+    /// The thread or the tube a port takes, in words, where its part's data names it ("port thread G1/4").
+    pub size: Option<crate::Text>,
 }
 
 /// One page as Go to reads it: its folio, its position and its frame's labels.
@@ -949,6 +951,7 @@ impl Session {
                 at_nm,
                 grid_index,
                 connected: q.idx().connections_at_cp(function, idx).next().is_some(),
+                size: self.size_of_port(function.as_uuid(), idx).map(|s| s.words()),
             };
             rows.push(((column, row, at_nm.1, at_nm.0), cp));
         }

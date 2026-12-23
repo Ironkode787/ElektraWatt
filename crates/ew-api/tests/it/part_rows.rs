@@ -134,18 +134,34 @@ fn a_terminals_sections_rows_and_tables_are_read_checked_and_saved() {
 }
 
 #[test]
-fn delete_part_deletes_a_part_of_the_projects_own_and_keeps_a_librarys() {
+fn delete_part_deletes_a_copy_nothing_names_whosever_part_it_is() {
     let mut s = common::sample();
-    let library = copy_of(&s, "EW-GEN-TRM-1");
-    let refused = run(
+    let delete = |copy: Uuid| AnyCommand {
+        name: "part.delete".into(),
+        params: json!({ "copy": copy.to_string() }),
+    };
+    // A library's part that terminals use stays; one that was only looked at goes.
+    let used = copy_of(&s, "EW-GEN-TRM-1");
+    run(&mut s, &delete(used)).expect_err("the terminals use it");
+    let spare = (s.library_parts().into_iter())
+        .find(|c| s.query().parts().get(c.id).is_none())
+        .expect("a library's part the project does not hold");
+    let number = spare.item.part_number.as_str().to_owned();
+    let embed = s
+        .starter_embed_part(spare.id.as_uuid(), "ew.gen.blackbox")
+        .expect("its closure")
+        .expect("copies to take in");
+    run(
         &mut s,
         &AnyCommand {
-            name: "part.delete".into(),
-            params: json!({ "copy": library.to_string() }),
+            name: "library.embed".into(),
+            params: json!(embed),
         },
     )
-    .unwrap_err();
-    assert!(refused.to_string().contains("is a library's part"), "{refused}");
+    .expect("taken into the project");
+    let copy = copy_of(&s, &number);
+    run(&mut s, &delete(copy)).expect("nothing names it");
+    assert!(s.query().parts().get(spare.id).is_none(), "{number} is gone");
     let mut d = s.new_part_draft().expect("a new part");
     d.to_library = false;
     s.set_draft_field(&mut d, "manufacturer", "Acme")

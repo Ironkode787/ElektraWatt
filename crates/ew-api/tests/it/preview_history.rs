@@ -275,3 +275,46 @@ fn history_view_lists_rows_origins_and_pages() {
     );
     assert!(s.history_entities(99).is_empty());
 }
+
+/// A preview says an input by its address and the sensor it takes, and a clamp by its name: the lines read "Changed
+/// channel (target)" and "Changed function (connection point overrides)", which name neither.
+#[test]
+fn a_preview_names_the_input_the_sensor_and_the_clamp() {
+    let mut s = crate::common::sample();
+    let q = s.query();
+    let sensor = (q.functions().iter())
+        .find(|(_, f)| f.device.is_some_and(|d| ew_derive::short_tag(&q, d) == "-101F1"))
+        .map(|(id, _)| id)
+        .expect("the breaker's function");
+    let channel = (q.table::<ew_schema::Channel>().iter())
+        .find(|(_, c)| c.target.is_none())
+        .map(|(id, _)| id)
+        .expect("an input without a sensor");
+    let said = |s: &mut Session, params: serde_json::Value| -> Vec<String> {
+        let p = s.preview(&cmd("fields.set", params)).unwrap();
+        s.preview_entities(&p)
+            .iter()
+            .filter_map(|e| Some(e.words.as_ref()?.english()))
+            .collect()
+    };
+    let address = s.channel_words(channel.as_uuid()).unwrap();
+    assert_eq!(
+        said(
+            &mut s,
+            json!({"kind": "channel", "targets": [channel], "path": "target", "value": sensor})
+        ),
+        [format!("{address} takes -101F1")]
+    );
+    let clamp = s.cp_text(sensor.as_uuid(), 0);
+    assert!(clamp.starts_with("-101F1:"), "{clamp}");
+    assert_eq!(
+        said(
+            &mut s,
+            json!({
+                "kind": "function", "targets": [sensor], "path": "cp_overrides",
+                "value": [{"idx": 0, "unused": true}],
+            })
+        ),
+        [format!("{clamp} is marked as not used")]
+    );
+}

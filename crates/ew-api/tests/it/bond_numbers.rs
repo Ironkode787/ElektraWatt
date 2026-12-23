@@ -16,6 +16,34 @@ const PSU_DEF: &str = "a5722bff-01d3-5a05-b24f-ec54f7252a45";
 const PE: u16 = 2;
 const ZERO_VOLT: u16 = 6;
 
+/// The starter supply's two + clamps are one point, and its two - clamps another: a wire on "-1" and one on "-2" are on
+/// one potential (a first project had two).
+#[test]
+fn the_starter_supply_joins_its_equal_outputs() {
+    let s = common::sample();
+    let q = s.query();
+    let (supply, _) = q
+        .functions()
+        .iter()
+        .find(|(_, f)| f.def.as_uuid().to_string() == PSU_DEF)
+        .expect("the sample's power supply");
+    let name = |i: u16| {
+        let cps = q.get::<ew_derive::FunctionCps>(supply);
+        cps.iter().find(|c| c.idx == i).unwrap().designation.clone()
+    };
+    let joined: Vec<(String, String)> = q
+        .get::<ew_derive::FunctionLinksOf>(supply)
+        .declared
+        .iter()
+        .map(|l| match *l {
+            ew_derive::DeclaredLink::Short { a, b } => (name(a), name(b)),
+            ref other => panic!("{other:?}"),
+        })
+        .collect();
+    let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    assert_eq!(joined, [pair("+1", "+2"), pair("-1", "-2")]);
+}
+
 #[test]
 fn a_drawn_bond_never_takes_a_declared_bonds_number() {
     let (project, records, lib) = common::sample_records();

@@ -168,8 +168,10 @@ fn a_list_prints_the_columns_headings_widths_caption_and_legend_its_block_choose
     );
     assert_eq!(after.caption.as_deref(), Some("Terminals of the sample"));
     assert_eq!(after.legend.as_deref(), Some("PE: protective earth"));
-    // The same rows, their cells those of the two columns; the caption and the legend take a row each.
-    for (row, was) in after.rows.iter().zip(&before.rows) {
+    // The same rows, their cells those of the two columns; the caption and the legend take a row each. What the list
+    // says above its own columns goes with them.
+    let listed = before.rows.iter().filter(|r| r.cells.len() > 1);
+    for (row, was) in after.rows.iter().zip(listed) {
         assert_eq!(row.cells, [was.cells[side1].clone(), was.cells[terminal].clone()]);
     }
     let q = s.query();
@@ -581,7 +583,7 @@ fn how_to_read_the_papers_says_what_holds_for_the_sample() {
     let notes = reading(&s, true);
     for words in [
         "routed, the way along the ducts with 50 mm at each end and 300 mm across a door's hinge",
-        "typed, as typed",
+        "entered by hand, as entered",
         "written here with /",
         "is cut, laid and landed on site, at its cabinet end too",
         "Work in this order",

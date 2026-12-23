@@ -21,7 +21,7 @@ data,19,1,pc,Generic,EW-GEN-POS-1,Position switch with one normally open contact
 data,20,1,pc,Generic,EW-GEN-LMP-2,"Signal lamp, red",-104E2,104,,,,1 tag
 data,21,1,pc,Generic,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interfaces, without on-board I/O",-104A1,104,,,,1 tag
 data,22,1,pc,Generic,EW-GEN-VTI-1,"Input module for a valve terminal, 8 inputs M8",-201K1-K1,105.1,,,,1 tag
-data,23,13.93,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue","-201K1, -201K1-Q1, -201K1-Q2, -201X1, -201X4, -201X5, -201X6, -201X7",201,,,,"11 tubes, lengths summed"
+data,23,13.93,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue","-201K1, -201K1-Q1, -201K1-Q2, -201X1, -201X4, -201X5, -201X6, -201X7",201,,,,"11 tubes, lengths summed and 15 mm more at each end"
 data,24,1,pc,Example,EX-VTM-8,"Valve terminal with PROFIBUS DP bus node, 4 to 8 valve positions, 2 outputs each",-201K1,201,,,,1 tag
 data,25,1,pc,Generic,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,-201X1,201,,,,1 tag
 data,26,2,pc,Generic,EW-GEN-SIL-1,Silencer G1/8,"-201X2, -201X3",201,,,,2 tags

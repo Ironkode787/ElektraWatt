@@ -552,7 +552,7 @@ fn file_words(name: &str) -> String {
         .join(" ")
 }
 
-/// The file of the drawings of the project named `stem` (`SAMPLE-E V1.0`), in the project's language: "SAMPLE-E V1.0
+/// The file of the drawings of the project named `stem` (`SAMPLE-E V1.0`), in its language: "SAMPLE-E V1.0
 /// drawings.pdf". The package's drawings and Export PDF's proposed name.
 fn drawings_file(q: &Q, stem: &str) -> String {
     let lang = print_language(q);
@@ -562,11 +562,11 @@ fn drawings_file(q: &Q, stem: &str) -> String {
     ))
 }
 
-/// The file of the list of `kind` without its folder, in the project's language (`tag`): the drawing's name and the
-/// list's, "SAMPLE-E Parts list.xlsx". The package's lists and Export list…'s proposed name.
-fn list_file(q: &Q, kind: &str, tag: &str) -> String {
+/// The file of the list of `kind` of the project named `stem` without its folder, in the project's language (`tag`):
+/// "SAMPLE-E V1.0 Parts list.xlsx". The package's lists and Export list…'s proposed name.
+fn list_file(stem: &str, kind: &str, tag: &str) -> String {
     let words = ew_reports::words::kind_name(kind, tag).unwrap_or_else(|| kind.to_owned());
-    format!("{}.xlsx", file_words(&format!("{} {words}", drawing_stem(q))))
+    format!("{}.xlsx", file_words(&format!("{stem} {words}")))
 }
 
 /// The project's language as a tag of the text files (`nl-NL`), which names a list's file.
@@ -575,14 +575,20 @@ fn file_tag(q: &Q) -> String {
 }
 
 impl Session {
-    /// The file name Export PDF proposes: the drawings named as the package names them, "SAMPLE-E drawings.pdf".
+    /// The project as its files name it, its revision with it: the drawings of two revisions never land on one name.
+    fn file_stem(&self, q: &Q) -> String {
+        let standing = self.revision_standing();
+        drawing_and_revision(q, standing.as_ref().map(crate::RevisionStanding::label))
+    }
+
+    /// The file name Export PDF proposes: the drawings named as the package names them, "SAMPLE-E V1.0 drawings.pdf".
     pub fn drawings_file_name(&self) -> String {
         let q = self.query();
-        drawings_file(&q, &drawing_stem(&q))
+        drawings_file(&q, &self.file_stem(&q))
     }
 
     /// The file name Export list… proposes for the list of the report block `block`: as the package names it,
-    /// "SAMPLE-E Parts list.xlsx", so that two lists never land on one name. `None` for a block without a report kind.
+    /// "SAMPLE-E V1.0 Parts list.xlsx", so that two lists never land on one name. `None` for a block without a report kind.
     pub fn list_file_name(&self, block: ew_ids::Uuid) -> Option<String> {
         let q = self.query();
         let ew_schema::ReportSource::Kind(kind) =
@@ -590,7 +596,7 @@ impl Session {
         else {
             return None;
         };
-        Some(list_file(&q, kind.name()?, &file_tag(&q)))
+        Some(list_file(&self.file_stem(&q), kind.name()?, &file_tag(&q)))
     }
 }
 
@@ -1022,7 +1028,7 @@ impl PackageJob {
             };
             let folder = m.member.folder(lang.as_ref()).unwrap_or_default();
             entries.push(Entry {
-                path: format!("{folder}/{}", list_file(&q, kind, &tag)),
+                path: format!("{folder}/{}", list_file(&stem, kind, &tag)),
                 kind: m.member.key(),
                 bytes,
                 about: sentence(&m.holds.as_ref().map_or_else(|| m.member.words(&tag), words)),

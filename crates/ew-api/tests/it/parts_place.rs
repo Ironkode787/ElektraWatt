@@ -156,7 +156,7 @@ fn a_part_only_in_this_project_is_kept_in_my_parts() {
     run(&mut s, &again);
 }
 
-/// Make my own from a starter part (and so Like this): the new part keeps where its data came from and its licence,
+/// Make my own from a starter part (and so Another like it): the new part keeps where its data came from and its licence,
 /// takes its own number as its key, and starts with the status of a new part; nothing else of the starter part's
 /// facts (its confidence) is carried.
 #[test]
@@ -198,8 +198,9 @@ fn a_part_made_from_another_keeps_its_sources_and_licence() {
 
 /// Make my own carries everything the part has (doc 07 §5.4): of every part of the starter content (each kind, with
 /// its functions, pins, technical data, accessories and symbols), the part its copy saves is the starter part as
-/// stored, member by member, but for who it is (its number and maker) and its facts (`meta`, whose key and status are a
-/// new part's, a_part_made_from_another_keeps_its_sources_and_licence).
+/// stored, member by member, but for who it is (its number and maker, and the numbers that order it or a variant of it:
+/// a list ordered the starter's blue terminal for his) and its facts (`meta`, whose key and status are a new part's,
+/// a_part_made_from_another_keeps_its_sources_and_licence).
 #[test]
 fn make_my_own_carries_everything_the_part_has() {
     let tmp = ew_testdir::Tmp::new("parts-place-own-all");
@@ -208,8 +209,20 @@ fn make_my_own_carries_everything_the_part_has() {
     let stored = |p: &ew_schema::Part| {
         let mut v = serde_json::to_value(p).expect("a part has a JSON form");
         let m = v.as_object_mut().expect("a part is an object");
-        for identity in ["part_number", "manufacturer", "meta"] {
+        for identity in ["part_number", "manufacturer", "meta", "order_number", "gtin"] {
             m.remove(identity);
+        }
+        v
+    };
+    // The starter part as his own holds it: its variants without a number.
+    let as_his = |p: &ew_schema::Part| {
+        let mut v = stored(p);
+        let variants = v.get_mut("variants").and_then(serde_json::Value::as_array_mut);
+        for variant in variants.into_iter().flatten() {
+            let variant = variant.as_object_mut().expect("a variant is an object");
+            for number in ["part_number", "order_number", "gtin"] {
+                variant.remove(number);
+            }
         }
         v
     };
@@ -227,7 +240,7 @@ fn make_my_own_carries_everything_the_part_has() {
         run(&mut s, &made.command);
         assert_eq!(
             stored(&held(&s, &number)),
-            stored(&starter.item),
+            as_his(&starter.item),
             "Make my own of {what}"
         );
     }

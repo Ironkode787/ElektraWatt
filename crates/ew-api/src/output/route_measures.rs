@@ -296,13 +296,18 @@ fn connection_words_text(q: &Q, tables: &PageTables, id: Uuid) -> Option<crate::
 }
 
 /// The owner `id` of a body or a text box of `tables` in words: a representation's device tag as the page prints it,
-/// `interruption point <name>`, else its symbol's key; a free text or a structure box by its text.
+/// `interruption point <name>`, else its symbol's key; a free text, a cable mark or a structure box by its text.
 fn symbol_text(q: &Q, tables: &PageTables, id: Uuid) -> String {
     let page: Id<ew_schema::Page> = Id::from_uuid(tables.page);
     let Some(r) = tables.reps.iter().find(|r| r.id == id) else {
-        // A free text or a structure box's caption.
+        // A free text, a cable mark or a structure box's caption.
         if let Some(t) = tables.items.iter().find(|i| i.id == id) {
-            return format!("the free text \"{}\"", t.text.clone().unwrap_or_default());
+            let what = if t.kind == "free_text" {
+                "free text"
+            } else {
+                "cable mark"
+            };
+            return format!("the {what} \"{}\"", t.text.clone().unwrap_or_default());
         }
         return tables
             .structure_boxes
@@ -803,6 +808,19 @@ impl Reader<'_> {
             .to_owned()
     }
 
+    /// The text `owner` prints in `rect`, its box, where `other` lies on it: a free text of several lines is one box,
+    /// and the line meant is the one that is hit.
+    fn text_met(&self, owner: Uuid, rect: ew_drafting::Rect, other: ew_drafting::Rect) -> String {
+        let lines = (self.tables.items.iter()).any(|i| i.id == owner && i.kind == "free_text");
+        let met = ew_drafting::Rect {
+            x0: rect.x0.max(other.x0),
+            y0: rect.y0.max(other.y0),
+            x1: rect.x1.min(other.x1),
+            y1: rect.y1.min(other.y1),
+        };
+        self.text(owner, if lines { met } else { rect })
+    }
+
     /// A representation as a layout rule names it: an interruption point by its name, else by `words`, its tag; a
     /// cylinder sensor's mark as its sensor's.
     fn symbol_name<'b>(&'b self, rep: Uuid, words: &'b mut String) -> rules::SymbolName<'b> {
@@ -962,10 +980,13 @@ fn page_layout(r: &Reader<'_>, m: &Quality) -> PageLayout {
         texts_on_texts: f
             .texts_on_texts
             .iter()
-            .map(|(l, t)| LayoutTexts {
-                text: text(*l),
-                other: text(*t),
-                cell: r.cell(r.text_owner(*l, &m.labels).1.centre()),
+            .map(|(l, t)| {
+                let ((a, a_rect), (b, b_rect)) = (r.text_owner(*l, &m.labels), r.text_owner(*t, &m.labels));
+                LayoutTexts {
+                    text: r.text_met(a, a_rect, b_rect),
+                    other: r.text_met(b, b_rect, a_rect),
+                    cell: r.cell(a_rect.centre()),
+                }
             })
             .collect(),
         texts_on_symbols: f
@@ -1128,9 +1149,9 @@ fn layout_findings(r: &Reader<'_>, m: &Quality, out: &mut Vec<crate::checks::Fin
     let label = |id: ew_drafting::LabelId| m.labels.iter().find(|s| s.id == id).map(|s| s.rect);
     for (l, t) in &f.texts_on_texts {
         let (text_owner, rect) = r.text_owner(*l, &m.labels);
-        let text = r.text(text_owner, rect);
         let (other_owner, other_rect) = r.text_owner(*t, &m.labels);
-        let other = r.text(other_owner, other_rect);
+        let text = r.text_met(text_owner, rect, other_rect);
+        let other = r.text_met(other_owner, other_rect, rect);
         let mut words = crate::checks::rules::Named::from(String::new());
         let owner = r.owner(text_owner, &mut words);
         out.push(rules::text_on_text(

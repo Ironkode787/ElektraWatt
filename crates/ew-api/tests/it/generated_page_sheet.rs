@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The property sheet of a generated page of the sample is titled by the page's folio and
-//! derived title ("901 Partlist 1"), not by its report block's title format, and its Title row shows the title the
+//! derived title ("901 Parts Summary 1"), not by its report block's title format, and its Title row shows the title the
 //! page prints.
 
 use crate::common;
@@ -46,11 +46,11 @@ fn block_title(sheet: &PropertySheet) -> String {
 fn a_generated_page_is_titled_by_its_folio_and_derived_title() {
     let s = common::sample();
     let first = sheet_of(&s, "901");
-    assert_eq!(first.header.title, "901 Partlist 1");
-    assert_eq!(block_title(&first), "Partlist 1");
+    assert_eq!(first.header.title, "901 Parts Summary 1");
+    assert_eq!(block_title(&first), "Parts Summary 1");
     let second = sheet_of(&s, "901.1");
-    assert_eq!(second.header.title, "901.1 Partlist 2");
-    assert_eq!(block_title(&second), "Partlist 2");
+    assert_eq!(second.header.title, "901.1 Parts Summary 2");
+    assert_eq!(block_title(&second), "Parts Summary 2");
 }
 
 /// Two pages of one report picked together print a title each: their Title row shows the block's format they share,
@@ -65,5 +65,5 @@ fn pages_picked_together_show_the_title_format_they_share() {
         .map(|r| r.id)
         .collect();
     assert_eq!(ids.len(), 2, "901 and 901.1");
-    assert_eq!(block_title(&s.property_sheet(&ids)), "Partlist {n} [+1]");
+    assert_eq!(block_title(&s.property_sheet(&ids)), "Parts Summary {n} [+1]");
 }

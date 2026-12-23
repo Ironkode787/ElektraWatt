@@ -98,6 +98,20 @@ fn channel_pins(q: &Q, module: Id<Device>) -> BTreeSet<(Id<Function>, u16)> {
     out
 }
 
+/// The words of a channel in a sentence: its printed address (`Q0.2`), else `channel <n> of <card>`.
+pub(crate) fn channel_words(q: &ew_derive::Q, channel: Uuid) -> Option<String> {
+    let ch = q.table::<Channel>().get(Id::from_uuid(channel))?;
+    let address = q
+        .get::<ChannelAddresses>(ch.module)
+        .iter()
+        .find(|e| e.channel == ch.id)
+        .and_then(|e| match &e.address {
+            ChannelAddr::At { text, .. } => Some(text.clone()),
+            _ => None,
+        });
+    Some(address.unwrap_or_else(|| format!("channel {} of {}", ch.number, short_tag(q, ch.module))))
+}
+
 impl Session {
     /// The internal coil a channel dropped on a valve's symbol binds (FR-PLC-020): a valve draws no
     /// coil CP, since an internal coil is never drawn (doc 11 §3.1), so a drop on any port of a valve function whose
@@ -264,17 +278,7 @@ impl Session {
 
     /// The words of a channel in a sentence: its printed address (`Q0.2`), else `channel <n> of <card>`.
     pub fn channel_words(&self, channel: Uuid) -> Option<String> {
-        let q = self.query();
-        let ch = q.table::<Channel>().get(Id::from_uuid(channel))?;
-        let address = q
-            .get::<ChannelAddresses>(ch.module)
-            .iter()
-            .find(|e| e.channel == ch.id)
-            .and_then(|e| match &e.address {
-                ChannelAddr::At { text, .. } => Some(text.clone()),
-                _ => None,
-            });
-        Some(address.unwrap_or_else(|| format!("channel {} of {}", ch.number, short_tag(&q, ch.module))))
+        channel_words(&self.query(), channel)
     }
 
     /// The module a channel belongs to; `None` for a missing channel.

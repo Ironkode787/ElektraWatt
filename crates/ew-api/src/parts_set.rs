@@ -538,14 +538,8 @@ impl Session {
                         }
                     })
                     .ok_or_else(|| SetRefusal::Like(number.clone()))?;
-                let mut s = self
-                    .new_part_draft_copying(&liked)
-                    .map_err(|e| refused(&Member::Like, e))?;
-                // An article's own numbers are its own: a part like another has none of the other's.
-                for f in ["order_number", "gtin"] {
-                    let _ = self.set_draft_field(&mut s, f, "");
-                }
-                s
+                self.new_part_draft_copying(&liked)
+                    .map_err(|e| refused(&Member::Like, e))?
             }
             (None, None) => {
                 let start = kind.as_deref().and_then(|k| {

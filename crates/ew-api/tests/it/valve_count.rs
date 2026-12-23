@@ -599,7 +599,7 @@ fn a_valve_without_a_symbol_for_its_cell_is_put_undrawn_and_named() {
     );
 }
 
-/// What Parts shows (doc 11 §3.2), his own terminal's journey: Like this from EW-GEN-VTM-2, Positions 8, Fewest 8 and
+/// What Parts shows (doc 11 §3.2), his own terminal's journey: Another like it from EW-GEN-VTM-2, Positions 8, Fewest 8 and
 /// Most 32, typed in any order, are saved together; placed, it is asked 8 in 8 to 32 and gives sixteen outputs (its PLC
 /// data written for four positions); its sheet reopened reads them back. Positions outside its range, and a range with
 /// one end, are refused on Save at their field, in words.
@@ -1137,4 +1137,64 @@ fn the_configuration_prints_a_valve_s_text_as_the_io_list_does() {
         used += usize::from(!["", "Spare"].contains(&row["Function text"].as_str()));
     }
     assert!(used > 0, "the sample's terminal drives something");
+}
+
+/// A valve whose data lists its ports (as a maker's file brings them) is a valve for a terminal like any other: with no
+/// valve in the project, the terminal proposes it, as its positions offer it.
+#[test]
+fn a_valve_that_lists_its_ports_is_proposed_where_it_is_offered() {
+    use ew_api::library::{LibraryTiers, Registry};
+    use ew_schema::{LibCopy, LibDocument, Part};
+
+    let root = ew_testdir::Tmp::new("valve-with-ports");
+    let tiers = LibraryTiers {
+        company: vec![root.0.join("company")],
+        ..crate::common::tiers(&root.0)
+    };
+    let mut reg = Registry::open(&tiers).expect("the libraries");
+    let lib = reg
+        .create(
+            &root.0.join("company").join("own.ewlib"),
+            "own",
+            "Own",
+            "NOASSERTION",
+        )
+        .expect("a library of one's own");
+    // The starter's valve for a terminal under a number that sorts first, its ports listed.
+    let starter: LibCopy<Part> = new_project(70)
+        .library_parts()
+        .into_iter()
+        .find(|c| c.item.part_number.as_str() == "EW-GEN-VLV-3")
+        .expect("the starter valve");
+    let item = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0d01);
+    let mut doc = serde_json::to_value(LibDocument::Part(starter)).expect("JSON");
+    doc["id"] = json!(ew_ids::v5::lib_copy_id::<Part>(lib, item).to_string());
+    doc["library_id"] = json!(lib.to_string());
+    doc["item_id"] = json!(item.to_string());
+    doc["part_number"] = json!("AAA-VALVE");
+    doc["cp_pattern"] = json!([{"idx": 0, "designation": "2"}, {"idx": 1, "designation": "4"}]);
+    let own = LibDocument::from_value(doc.clone()).expect("a part document");
+    doc["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&own).unwrap()).to_string());
+    let own = LibDocument::from_value(doc).expect("a part document");
+    reg.write(lib, &[own]).expect("written");
+    let mut s = Session::new_project(
+        ew_api::ProjectTemplate::Builtin,
+        ew_api::NewProjectKind::Schematic,
+        ew_api::SessionOptions {
+            libraries: Some(tiers),
+            ids: Some(ew_testids::seeded_ids(71)),
+            ..ew_api::SessionOptions::default()
+        },
+    )
+    .expect("a new project");
+    run(
+        &mut s,
+        "page.create",
+        json!({"kind": "fluid", "number": 201}),
+    )
+    .expect("the fluid page");
+    let (_, terminal) = own_terminal(&s, "OWN-VT", None, 4);
+    let terminal = place(&mut s, &terminal, None, (40_000_000, 40_000_000)).expect("placed");
+    let own_copy = ew_ids::v5::lib_copy_id::<Part>(lib, item).as_uuid();
+    assert_eq!(s.fluid_menu(terminal).valve_part, Some(own_copy));
 }

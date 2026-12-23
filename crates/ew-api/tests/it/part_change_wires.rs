@@ -45,7 +45,7 @@ fn a_breaker_of_another_rating_names_the_wires_it_resizes() {
     assert!(resized[0].contains(" on wires 102."), "{notices:#?}");
     assert!(
         resized[0]
-            .ends_with(": a part's rating sizes the wires it protects, and its pins type their potentials"),
+            .ends_with(": the part's rating and pins decide them"),
         "{notices:#?}"
     );
 }

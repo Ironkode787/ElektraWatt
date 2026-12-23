@@ -15,7 +15,7 @@ use ew_derive::{PageOrder, PageRef, Q};
 use ew_ids::Uuid;
 use ew_mltext::natural_cmp;
 
-use super::properties::{ml_text, record_title};
+use super::properties::{function_label, ml_text, record_title};
 use crate::Session;
 
 /// One record a preview (or a history entry) changes, with its printed label.
@@ -33,8 +33,8 @@ pub struct PreviewEntity {
     /// The changed top-level members, sorted (empty for an added or removed record).
     pub fields: Vec<String>,
     /// The whole line in words where the record is said by what it does rather than by its kind: a wire's way
-    /// ("101.4: a way through duct 1, 595 mm", "103.2: its way is removed, the wire is unfinished"); `None` for the
-    /// line of change, kind and label.
+    /// ("101.4: a way through duct 1, 595 mm", "103.2: its way is removed, the wire is unfinished"), a sensor given
+    /// to an input ("I0.3 takes -201B1"), a clamp marked as not used; `None` for the line of change, kind and label.
     pub words: Option<crate::Text>,
 }
 
@@ -78,16 +78,26 @@ fn entity(change: &EntityChange, current: &Q, candidate: Option<&Q>) -> PreviewE
     let source = source_language(q);
     // A library copy is named too (a part by its number, a manufacturer by its name), and
     // a label that only repeats the kind word ("bond") is left out, so the line never reads "added bond bond".
-    let label = record_title(q, id, source.as_deref())
-        .or_else(|| library_name(q, kind, id, source.as_deref()))
-        .filter(|l| l != kind.name())
-        .unwrap_or_default();
+    // A function has no name of its own: it is said by its clamp, a channel by its address.
+    let label = match kind {
+        ew_schema::Kind::Function => Some(function_label(q, ew_ids::Id::from_uuid(id))),
+        ew_schema::Kind::Channel => crate::window::channel_words(q, id),
+        _ => record_title(q, id, source.as_deref())
+            .or_else(|| library_name(q, kind, id, source.as_deref()))
+            .filter(|l| l != kind.name()),
+    }
+    .unwrap_or_default();
     let mut fields: Vec<String> = change.fields.iter().map(|f| top_member(f).to_owned()).collect();
     fields.sort();
     fields.dedup();
-    let words = (kind == ew_schema::Kind::CommittedRoute)
-        .then(|| route_words(change.change, id, current, candidate))
-        .flatten();
+    let words = match (kind, candidate) {
+        (ew_schema::Kind::CommittedRoute, _) => route_words(change.change, id, current, candidate),
+        (ew_schema::Kind::Channel, Some(c)) if fields == ["target"] => channel_target_words(id, &label, c),
+        (ew_schema::Kind::Function, Some(c)) if fields == ["cp_overrides"] => {
+            unused_words(ew_ids::Id::from_uuid(id), current, c)
+        }
+        _ => None,
+    };
     PreviewEntity {
         change: change_word(change.change),
         kind: kind.name().to_owned(),
@@ -96,6 +106,51 @@ fn entity(change: &EntityChange, current: &Q, candidate: Option<&Q>) -> PreviewE
         fields,
         words,
     }
+}
+
+/// The channel `id`, `channel` in words, by the sensor `candidate` gives it ("I0.3 takes -201B1") or takes off it.
+fn channel_target_words(id: Uuid, channel: &str, candidate: &Q) -> Option<crate::Text> {
+    let target = candidate
+        .table::<ew_schema::Channel>()
+        .get(ew_ids::Id::from_uuid(id))?
+        .target;
+    Some(match target.and_then(|f| candidate.functions().get(f)?.device) {
+        Some(d) => text!(
+            "preview-channel-takes",
+            channel,
+            super::properties::device_tag_text(candidate, d)
+        ),
+        None => text!("preview-channel-free", channel),
+    })
+}
+
+/// The clamps of function `id` that `candidate` marks as not used, where that is all it changes.
+fn unused_words(id: ew_ids::Id<ew_schema::Function>, current: &Q, candidate: &Q) -> Option<crate::Text> {
+    let old = &current.functions().get(id)?.cp_overrides;
+    let changed: Vec<_> = candidate
+        .functions()
+        .get(id)?
+        .cp_overrides
+        .iter()
+        .filter(|o| !old.iter().any(|b| b == *o))
+        .cloned()
+        .collect();
+    if changed.is_empty() || !changed.iter().all(|o| o.unused) {
+        return None;
+    }
+    let points: Vec<String> = changed
+        .iter()
+        .map(|o| {
+            ew_derive::cp_label(
+                current,
+                ew_derive::CpRef {
+                    function: id,
+                    idx: o.idx,
+                },
+            )
+        })
+        .collect();
+    Some(text!("preview-point-unused", points.join(", ")))
 }
 
 /// The stored ways of `q` between the two pins of `route`, whatever wire they name.
@@ -248,14 +303,18 @@ impl Session {
     /// ID once), labelled by the
     /// property grid's rule (an added record by the candidate model's), in the order change (`added`, `changed`,
     /// `removed`), kind, label in natural order, ID. One call per card. The candidate model is read where a record is
-    /// added, or where a wire's way changes (its line says the new way) or goes (whether the wire keeps one).
+    /// added, where a wire's way changes (its line says the new way) or goes (whether the wire keeps one), and where an
+    /// input or a clamp changes (its line says to what).
     pub fn preview_entities(&self, preview: &Preview) -> Vec<PreviewEntity> {
         let current = self.query();
         let candidate = preview
             .diff()
             .changes
             .iter()
-            .any(|c| c.change == ChangeKind::Added || c.key().0 == ew_schema::Kind::CommittedRoute)
+            .any(|c| {
+                use ew_schema::Kind::{Channel, CommittedRoute, Function};
+                c.change == ChangeKind::Added || matches!(c.key().0, CommittedRoute | Channel | Function)
+            })
             .then(|| self.query_over(preview.candidate()));
         entities_of(preview.diff(), &current, candidate.as_ref())
     }

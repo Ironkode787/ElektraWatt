@@ -64,6 +64,7 @@ pub use fluid_rows::DeviceMedia;
 pub(crate) use fluid_rows::{medium_points, mounted_words, source_port};
 use header::marked_cable;
 pub(super) use header::record_title;
+pub(in crate::output) use order::function_label;
 pub(crate) use order::{order_key, order_records};
 pub(super) use sections::company_edit;
 use sections::{Built, derived, merge, row_value};
@@ -1276,7 +1277,7 @@ impl Session {
             })
             .unwrap_or_default();
         // The generated pages: v5 page ID → (block, block title, the page's own heading).
-        // The heading is the page's folio and derived title ("901 Partlist 1"), not the block's title format.
+        // The heading is the page's folio and derived title ("901 Parts Summary 1"), not the block's title format.
         let order = q.get::<PageOrder>(());
         let generated: BTreeMap<Uuid, (Uuid, String, String)> = order
             .shown_entries()

@@ -1139,6 +1139,9 @@ impl Session {
                         || b.row.path.starts_with("overrides.end_b"))
             });
         }
+        if kind == Kind::Page {
+            super::page_rows::page_number_as_printed(&mut built);
+        }
         // A workshop setting that is not set shows the value that applies, as the project's default.
         if kind == Kind::Project {
             workshop_defaults(cx, &mut built);

@@ -45,6 +45,8 @@ fn block_rows(q: &Q, first: &str) -> Vec<TableRow> {
         .into_iter()
         .filter(|g| g.entry.folio == first || g.entry.folio.starts_with(&format!("{first}.")))
         .flat_map(|g| g.view.table.map(|t| t.rows).unwrap_or_default())
+        // What the list says above its rows is no row of it.
+        .filter(|r| r.cells.len() > 1)
         .collect()
 }
 

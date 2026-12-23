@@ -1069,6 +1069,26 @@ impl Session {
         })
     }
 
+    /// Whether station `station` has a bus to draw: a part of it declares a bus interface, and it has something to talk
+    /// to. A device on a bus always has its master; a CPU alone in the project has nothing on its network.
+    pub fn has_bus_to_draw(&self, station: Uuid) -> bool {
+        use ew_schema::PortRole;
+        let q = self.query();
+        let leads_only = q.devices().get(Id::from_uuid(station)).is_some_and(|d| {
+            d.parts
+                .iter()
+                .filter_map(|u| q.parts().get(u.part.copy)?.item.sections.bus.as_ref())
+                .flat_map(|b| &b.ports)
+                .all(|p| matches!(p.role, PortRole::Master | PortRole::Controller))
+        });
+        self.has_bus_interfaces(station)
+            && (!leads_only
+                || q.devices().ids().any(|d| {
+                    let d = d.as_uuid();
+                    self.has_bus_interfaces(d) && self.plc_station_of(d) != Some(station)
+                }))
+    }
+
     /// The bus devices of the project that belong to no PLC ([`PlcOffer::BusDevice`]), by tag, each with whether one
     /// of its bus ports leads a bus (a master or controller): the new-station dialog offers them as the station.
     pub fn free_bus_devices(&self) -> Vec<(Uuid, String, bool)> {
@@ -1766,9 +1786,8 @@ impl Session {
             .collect()
     }
     /// The valve part a module's position takes from the libraries while the project has no valve to copy (Add
-    /// valve would stay greyed on a new project): of the libraries' parts that name solenoids, carry no
-    /// PLC section and no CP pattern (a valve whose coil is internal, as a valve terminal drives it) and whose solenoids
-    /// the module's solenoid-position map names, the first by part number; `None` without one.
+    /// valve would stay greyed on a new project): of the libraries' parts that are valves for a
+    /// terminal (`ew_derive::part_fits_terminal`) and whose solenoids the module's solenoid-position map names, the first by part number; `None` without one.
     fn library_valve_part(&self, q: &ew_derive::Q, module: Id<Device>) -> Option<Uuid> {
         let device = q.devices().get(module)?;
         let mapped: Vec<String> = device
@@ -1781,7 +1800,10 @@ impl Session {
         let mut parts: Vec<_> = self
             .library_parts()
             .into_iter()
-            .filter(|c| is_terminal_valve_part(&c.item))
+            .filter(|c| {
+                let defs = self.part_fndefs(q, &c.item);
+                ew_derive::part_fits_terminal(&c.item, defs.0.iter().flatten())
+            })
             .filter(|c| {
                 c.item.sections.fluid.as_ref().is_some_and(|f| {
                     f.solenoids
@@ -1848,18 +1870,6 @@ pub(crate) fn terminal_kind(q: &ew_derive::Q, id: Id<Device>) -> Option<Terminal
         })
     });
     Some(TerminalKind::BusNode { bus })
-}
-
-/// Whether a part is a valve for a valve terminal: it names solenoids, carries no PLC section and no CP pattern (its
-/// coil is internal: the terminal drives it).
-fn is_terminal_valve_part(part: &Part) -> bool {
-    part.sections.plc.is_none()
-        && part.cp_pattern.is_empty()
-        && part
-            .sections
-            .fluid
-            .as_ref()
-            .is_some_and(|f| !f.solenoids.is_empty())
 }
 
 /// A valve position's content as a word: `valve`, `blank` or `empty`.

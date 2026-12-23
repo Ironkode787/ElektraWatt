@@ -569,7 +569,7 @@ symbol-export-exists = Er bestaat al een bestand met deze naam. Kies een andere 
 symbol-invalid-version = Voer een versie in als hoofdversie.subversie.patch: { $p0 }.
 symbol-name-required = Geef het symbool een naam: { $p0 }.
 symbol-provenance-required = Voeg een licentie en bron toe voor { $p0 }.
-symbol-grid-unsupported = Kies het standaardraster van 4 mm of het QET-raster van 10 px voor { $p0 }.
+symbol-grid-unsupported = Kies het standaardraster van 4 mm of het raster van 2,65 mm voor { $p0 }.
 symbol-cp-off-grid = Aansluitpunt { $p0 } ligt buiten het verbindingsraster. Verplaats het naar het raster voordat u opslaat.
 symbol-cp-mapping = Aansluitpunt { $p0 } vereist een uniek, passend functieaansluitpunt.
 symbol-cp-direction = Kies een uitgaande richting voor aansluitpunt { $p0 }.
@@ -993,6 +993,9 @@ list-column-category = Het kopje waaronder elke regel staat. De pagina toont de 
 hole-cable-select = Selecteer de kabel
 
 ## De loop van een draad zoals een voorbeeld hem noemt (de kaart van Routeren, de geschiedenis)
+preview-channel-takes = { $p0 } krijgt { $p1 }
+preview-channel-free = { $p0 } laat zijn sensor los
+preview-point-unused = { $p0 } wordt als niet gebruikt gemarkeerd
 preview-route-way = { $p0 }: een loop door { $p1 }, { $p2 }
 preview-route-way-plain = { $p0 }: een loop van { $p1 }
 preview-route-way-was = { $p0 }: een loop door { $p1 }, { $p2 } (was { $p3 })

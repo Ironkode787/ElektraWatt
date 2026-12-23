@@ -588,7 +588,7 @@ symbol-export-exists = A file with this name already exists. Choose another name
 symbol-invalid-version = Use a version as major.minor.patch: { $p0 }.
 symbol-name-required = Give the symbol a name: { $p0 }.
 symbol-provenance-required = Add a licence and source for { $p0 }.
-symbol-grid-unsupported = Choose the native 4 mm or QET 10 px grid for { $p0 }.
+symbol-grid-unsupported = Choose the native 4 mm or the 2.65 mm grid for { $p0 }.
 symbol-cp-off-grid = Connection point { $p0 } is off the connection grid. Move it onto the grid before saving.
 symbol-cp-mapping = Connection point { $p0 } needs a unique, matching function connection point.
 symbol-cp-direction = Choose an outward direction for connection point { $p0 }.
@@ -1019,6 +1019,9 @@ list-column-category = The heading each row stands under. The page shows the hea
 hole-cable-select = Select the cable
 
 ## A wire's way as a preview names it (Route's card, the history)
+preview-channel-takes = { $p0 } takes { $p1 }
+preview-channel-free = { $p0 } lets go of its sensor
+preview-point-unused = { $p0 } is marked as not used
 preview-route-way = { $p0 }: a way through { $p1 }, { $p2 }
 preview-route-way-plain = { $p0 }: a way of { $p1 }
 preview-route-way-was = { $p0 }: a way through { $p1 }, { $p2 } (was { $p3 })

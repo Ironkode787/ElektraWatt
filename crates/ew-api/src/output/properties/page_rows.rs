@@ -22,6 +22,24 @@ use super::{Provenance, RowAction, RowValue, SourceLink, device_tag_text, ml_tex
 use crate::Session;
 use crate::output::fields::{Category, FieldType};
 
+/// The Number row of a page shows the number the page prints: its label where it has one ("105.1", not 105), which has
+/// no row of its own then.
+pub(super) fn page_number_as_printed(built: &mut Vec<Built>) {
+    let label = built.iter().find_map(|b| match &b.row.value {
+        RowValue::One { json, .. } if b.row.path == "folio.label" => json.as_str().map(str::to_owned),
+        _ => None,
+    });
+    let Some(label) = label else { return };
+    if let Some(RowValue::One { text, .. }) = built
+        .iter_mut()
+        .find(|b| b.row.path == "folio.number")
+        .map(|b| &mut b.row.value)
+    {
+        *text = label;
+        built.retain(|b| b.row.path != "folio.label");
+    }
+}
+
 impl Session {
     /// A page's derived row: the description, inherited from the project's or overridden.
     pub(super) fn derived_rows_of_page(

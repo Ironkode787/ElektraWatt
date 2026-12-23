@@ -197,7 +197,7 @@ pub struct CataloguePart {
     pub interfaces: Vec<CatalogueInterface>,
     /// On a bus-topology page, the bus symbol of a part with interfaces as the page's grid draws it; `None` otherwise.
     pub bus_symbol: Option<BusSymbolShape>,
-    /// Whether the part is a valve for a valve terminal (`ew_derive::fits_terminal`, no PLC section): the parts a
+    /// Whether the part is a valve for a valve terminal (`ew_derive::part_fits_terminal`): the parts a
     /// terminal's empty position offers.
     pub terminal_valve: bool,
     /// Whether such a valve has a fluid symbol to stand in a valve position's cell, of any width: a position
@@ -775,7 +775,6 @@ fn catalogue_part(
         let mapping = set?.mapping(category.as_str(), Some(group.as_str()))?;
         letter_ident(mapping.letter())
     });
-    // A valve for a valve terminal: a valve without a coil of its own to wire, and no PLC part.
     let defs: Vec<_> = part
         .function_template
         .iter()
@@ -786,14 +785,7 @@ fn catalogue_part(
                 .or_else(|| fndef_of(q, &t.fndef))
         })
         .collect();
-    // A valve made for a terminal names the solenoids the terminal drives (hand-operated valves fit no position).
-    let terminal_valve = part.sections.plc.is_none()
-        && part
-            .sections
-            .fluid
-            .as_ref()
-            .is_some_and(|f| !f.solenoids.is_empty())
-        && ew_derive::fits_terminal(defs.iter().map(|d| &d.item));
+    let terminal_valve = ew_derive::part_fits_terminal(part, defs.iter().map(|d| &d.item));
     Some(CataloguePart {
         copy,
         library,

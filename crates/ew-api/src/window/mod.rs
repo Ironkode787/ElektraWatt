@@ -33,4 +33,5 @@ pub use find::{FindError, FindField, FindHit, FindQuery, FindResults};
 pub use history::{ARRANGE_STEP, DRAWING_STEP, FIELD_STEP, HistoryRow, HistoryView, SETTINGS_STEP};
 pub use part_card::{PartCard, PartSize};
 pub use plc_bind::OffCardBind;
+pub(crate) use plc_bind::channel_words;
 pub use typed::UnknownColour;

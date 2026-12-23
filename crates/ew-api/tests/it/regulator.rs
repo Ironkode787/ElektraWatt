@@ -543,7 +543,7 @@ fn the_names_of_the_ports_change_no_figure() {
     assert_eq!(read(&s), before);
 }
 
-/// The starter part `starter` begun again as a person's own ("Like this") under the number `number`, with `fields` typed.
+/// The starter part `starter` begun again as a person's own ("Another like it") under the number `number`, with `fields` typed.
 pub(crate) fn like(s: &mut Session, starter: &str, number: &str, fields: &[(&str, &str)]) -> Uuid {
     let copy = library_part(s, starter);
     let held = (s.library_parts().into_iter()).find(|c| c.id.as_uuid() == copy);

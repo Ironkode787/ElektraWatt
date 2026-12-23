@@ -591,7 +591,8 @@ impl Session {
     /// A new part's draft with everything the draft `held` of a part has (a held copy's, or a library part's that the
     /// project does not hold, [`Session::library_part_draft`]) but who it is and where it comes from: Make my own and
     /// New part like this; Save makes it a part of his own. Of the other part's facts (`meta`) it keeps where the data
-    /// came from and the licence; its key is its own number's and its status a new part's.
+    /// came from and the licence; its key is its own number's and its status a new part's. The numbers that order an
+    /// article are the other's: neither the draft nor a variant of it has one, so a list prints his number for both.
     ///
     /// # Errors
     ///
@@ -607,7 +608,7 @@ impl Session {
             sources: held.original.meta.sources.clone(),
             ..Default::default()
         };
-        Ok(PartSheet {
+        let mut sheet = PartSheet {
             // Who it is and where it comes from are a new part's: a new item and version, from no library, used by no
             // device yet (so no device draws its pins), saved to My parts.
             copy: new.copy,
@@ -623,7 +624,17 @@ impl Session {
             original,
             // Everything else as the other part's sheet holds it: what a member left out here would be lost.
             ..held.clone()
-        })
+        };
+        for field in ["order_number", "gtin"] {
+            let _ = self.set_draft_field(&mut sheet, field, "");
+        }
+        let variants = sheet.table("variants").map_or(0, |t| t.rows.len());
+        for row in 0..variants {
+            for column in ["part_number", "order_number", "gtin"] {
+                let _ = self.set_draft_field(&mut sheet, &format!("variants[{row}].{column}"), "");
+            }
+        }
+        Ok(sheet)
     }
 
     fn project_part(&self, mut part: Part, maker: &str, item: Uuid) -> Result<NewPart, PartDraftError> {

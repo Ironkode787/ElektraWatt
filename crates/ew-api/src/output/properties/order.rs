@@ -34,7 +34,7 @@ fn place_of_reps(q: &Q, reps: impl Iterator<Item = Id<Representation>>) -> Place
 }
 
 /// The printed label of a function: the label of its first connection point (`-102K1:A1`), else its device's tag.
-pub(super) fn function_label(q: &Q, f: Id<Function>) -> String {
+pub(in crate::output) fn function_label(q: &Q, f: Id<Function>) -> String {
     let first = q.get::<ew_derive::FunctionCps>(f).iter().map(|c| c.idx).min();
     match first {
         Some(idx) => ew_derive::cp_label(q, ew_derive::CpRef { function: f, idx }),
