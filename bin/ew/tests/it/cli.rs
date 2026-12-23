@@ -673,7 +673,8 @@ fn apply_exit_codes_and_one_step() {
 }
 
 /// Doc 11 §3.2 (FT-1793), doc 10 §3.7: `ew apply` of `valve.set_positions` without `copies`, its valve's part held by
-/// the project but no symbol for its cell, exits 0 and prints the notice; the valve stands on its position undrawn, and
+/// the project but no symbol for its cell, exits 0 and prints the notice, `--preview` the same one before it; the valve
+/// stands on its position undrawn, and
 /// the station view's To do offers to draw it.
 #[test]
 fn apply_puts_a_valve_without_a_cell_symbol_undrawn() {
@@ -704,8 +705,16 @@ fn apply_puts_a_valve_without_a_cell_symbol_undrawn() {
         text.push_str(&format!("{l}\n"));
     }
     std::fs::write(&log, text).unwrap();
-    let o = t.ew(&["apply".as_ref(), project.as_os_str(), log.as_os_str()]);
+    let apply = ["apply".as_ref(), project.as_os_str(), log.as_os_str()];
+    let preview = t.ew(&[&apply[..], &["--preview".as_ref()]].concat());
+    let o = t.ew(&apply);
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
+    let notices = |o: &Output| {
+        let said = stderr(o);
+        let lines = said.lines().filter(|l| l.starts_with("notice: "));
+        lines.map(str::to_owned).collect::<Vec<_>>()
+    };
+    assert_eq!(notices(&preview), notices(&o));
     assert!(
         stderr(&o).contains(
             " is not drawn in its cell: the project holds no symbol for it. Draw its valves in the valve terminal \

@@ -91,19 +91,7 @@ pub(super) fn run_apply(a: &ApplyCli, io: &mut Io<'_>) -> i32 {
         Err(code) => return code,
     };
     let result = session.run_script(&log, &file);
-    let (code, committed) = match &result {
-        Ok(receipts) => {
-            // What a line did beside its change (a valve put undrawn), as the window's toast says it.
-            for n in receipts.iter().flat_map(|r| &r.outcome.notices) {
-                io.notice(n.english());
-            }
-            (0, receipts.len())
-        }
-        Err(e) => {
-            io.error(e);
-            (i32::from(e.exit_code()), e.committed())
-        }
-    };
+    let (code, committed) = replayed(&result, io);
     if code != 0 && (a.one_step || committed == 0) {
         if a.one_step && committed > 0 {
             errln!(
@@ -224,6 +212,23 @@ pub(super) fn run_update_copies(a: &UpdateCopiesArgs, io: &mut Io<'_>) -> i32 {
     i32::from(!done.not_updated.is_empty())
 }
 
+/// The exit code of a replayed log and how many of its lines committed, its notices or its error printed: what a line
+/// did beside its change (a valve put undrawn), as the window's toast says it.
+fn replayed(result: &Result<Vec<ew_api::Receipt>, ew_api::CmdLogError>, io: &mut Io<'_>) -> (i32, usize) {
+    match result {
+        Ok(receipts) => {
+            for n in receipts.iter().flat_map(|r| &r.outcome.notices) {
+                io.notice(n.english());
+            }
+            (0, receipts.len())
+        }
+        Err(e) => {
+            io.error(e);
+            (i32::from(e.exit_code()), e.committed())
+        }
+    }
+}
+
 /// `ew apply --preview`: the replay on a read-only session (no lock, no journal, never saved), then the changes.
 pub(super) fn run_apply_preview(dir: &Path, log: &CmdLog, file: &str, json: bool, io: &mut Io<'_>) -> i32 {
     let (mut session, _) = match open_reader(dir, "apply", io) {
@@ -235,13 +240,7 @@ pub(super) fn run_apply_preview(dir: &Path, log: &CmdLog, file: &str, json: bool
     };
     let before = session.world();
     let result = session.run_script(log, file);
-    let (code, committed) = match &result {
-        Ok(receipts) => (0, receipts.len()),
-        Err(e) => {
-            io.error(e);
-            (i32::from(e.exit_code()), e.committed())
-        }
-    };
+    let (code, committed) = replayed(&result, io);
     let diff = match session.diff_from(&before) {
         Ok(d) => d,
         Err(e) => {
