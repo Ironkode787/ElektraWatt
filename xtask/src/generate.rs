@@ -26,8 +26,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::SystemTime;
 
 use anyhow::{Context, Result};
+
+use crate::repo::{git_output, nul_paths};
 
 mod stages;
 use stages::{Stage, Stages};
@@ -194,6 +197,7 @@ fn run(root: &Path, check: bool, all: bool) -> Result<bool> {
     if check {
         return check_own(root);
     }
+    let before = unchanged_files(root)?;
     let mut stages = Stages::read(root, all)?;
     let mut built = BTreeSet::new();
     let mut skipped = 0;
@@ -277,10 +281,44 @@ fn run(root: &Path, check: bool, all: bool) -> Result<bool> {
             changed.trim_end()
         );
     }
+    let rewritten = rewritten(root, &before)?;
+    if !rewritten.is_empty() {
+        eprintln!(
+            "gen: written over with what they held, so that cargo builds their readers again; write them through \
+             `repo::write_atomic` or `ew_testdir::write_changed`:\n  {}",
+            rewritten.join("\n  ")
+        );
+        ok = false;
+    }
     if skipped > 0 {
         println!("gen: {skipped} stage(s) skipped as their last run left them; `gen --all` runs them all");
     }
     Ok(ok)
+}
+
+/// The committed files that are as HEAD has them, each with its time.
+fn unchanged_files(root: &Path) -> Result<BTreeMap<String, Option<SystemTime>>> {
+    let list = |args: &[&str]| Ok::<_, anyhow::Error>(nul_paths(&git_output(root, args)?));
+    let changed: BTreeSet<String> = list(&["diff", "--name-only", "-z", "HEAD"])?
+        .into_iter()
+        .collect();
+    Ok(list(&["ls-files", "-z"])?
+        .into_iter()
+        .filter(|p| !changed.contains(p))
+        .map(|p| {
+            let time = std::fs::metadata(root.join(&p)).and_then(|m| m.modified()).ok();
+            (p, time)
+        })
+        .collect())
+}
+
+/// The files of `before` ([`unchanged_files`]) that still are as HEAD has them but have another time.
+fn rewritten(root: &Path, before: &BTreeMap<String, Option<SystemTime>>) -> Result<Vec<String>> {
+    Ok(unchanged_files(root)?
+        .into_iter()
+        .filter(|(path, time)| before.get(path).is_some_and(|was| was != time))
+        .map(|(path, _)| path)
+        .collect())
 }
 
 /// Runs `body`, the work of `stage`, unless its inputs and outputs are as its last run left them; says which in one
@@ -538,6 +576,28 @@ fn workspace_hack(root: &Path) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A committed file written over with what it held is named; one with another content, one that differed already and
+    /// one left alone are not.
+    #[test]
+    fn a_file_written_over_with_what_it_held_is_named() {
+        let repo = crate::repo::Scratch::new("gen-rewritten");
+        for name in ["same.txt", "other.txt", "edited.txt", "alone.txt"] {
+            repo.write(name, "held\n");
+        }
+        repo.commit("files");
+        repo.write("edited.txt", "by hand\n");
+        let before = unchanged_files(&repo.dir.0).unwrap();
+        repo.write("other.txt", "new\n");
+        for name in ["same.txt", "edited.txt"] {
+            let file = std::fs::File::options()
+                .write(true)
+                .open(repo.dir.0.join(name))
+                .unwrap();
+            file.set_modified(SystemTime::UNIX_EPOCH).unwrap();
+        }
+        assert_eq!(rewritten(&repo.dir.0, &before).unwrap(), ["same.txt"]);
+    }
 
     /// A reference test's filter that matches nothing leaves `cargo test` green with `running 0 tests`, which `gen`
     /// takes for a failure; a filter that matches counts its tests.

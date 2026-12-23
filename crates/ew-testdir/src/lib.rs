@@ -4,8 +4,9 @@
 //! The temporary directory of a test, shared by the tests of every crate: [`Tmp`], which is removed when the test
 //! ends, [`copy_dir`], and the paths of the test projects (the sample and the release fixture) and
 //! the starter content in the source tree, the comparison of an expected file with its re-bless ([`compare_or_bless`],
-//! [`bless`]), and a font file of any size for a project's typeface ([`font_of_size`]).
-//! A dev-only helper crate without dependencies, so any crate may take it as
+//! [`bless`]), the one way to write a committed file ([`write_changed`], which `xtask` uses too), and a font file of
+//! any size for a project's typeface ([`font_of_size`]).
+//! A helper crate of the tests and of `xtask`, without dependencies, so any crate may take it as
 //! a dev-dependency. How each test binary opens the sample (in place, read-only, or a copy) is in its own support.
 
 use std::path::{Path, PathBuf};
@@ -162,6 +163,28 @@ pub fn bless() -> bool {
     std::env::var_os("EW_BLESS").is_some_and(|v| v == "1")
 }
 
+/// Writes `bytes` to `path` unless it holds them already, all or nothing (a file beside it, renamed over it); returns
+/// whether it wrote. A file written over with what it holds gets a new time, and cargo then builds every crate that
+/// reads it again: whatever writes a committed file writes it here.
+///
+/// # Errors
+///
+/// When the file cannot be written; the old one then stays.
+pub fn write_changed(path: &Path, bytes: impl AsRef<[u8]>) -> std::io::Result<bool> {
+    let bytes = bytes.as_ref();
+    if std::fs::read(path).is_ok_and(|held| held == bytes) {
+        return Ok(false);
+    }
+    let mut name = path.file_name().unwrap_or_default().to_owned();
+    name.push(".new");
+    let new = path.with_file_name(name);
+    let written = std::fs::write(&new, bytes).and_then(|()| std::fs::rename(&new, path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&new);
+    }
+    written.map(|()| true)
+}
+
 /// Compares `actual` with the expected file `path`, byte for byte; under [`bless`] writes it instead, its folder made
 /// first.
 ///
@@ -177,7 +200,7 @@ pub fn compare_or_bless(path: &Path, actual: impl AsRef<[u8]>) {
                 panic!("cannot create {}: {e}", parent.display());
             }
         }
-        if let Err(e) = std::fs::write(path, actual) {
+        if let Err(e) = write_changed(path, actual) {
             panic!("cannot write {}: {e}", path.display());
         }
         return;
@@ -271,7 +294,7 @@ pub fn fresh_dir_in(parent: &Path, stem: &str, counter: &AtomicU32) -> PathBuf {
 mod tests {
     use std::sync::atomic::AtomicU32;
 
-    use super::{Tmp, copy_dir, fresh_dir, fresh_dir_in};
+    use super::{Tmp, copy_dir, fresh_dir, fresh_dir_in, write_changed};
 
     /// A tree is copied with its subdirectories, and the temporary directory is gone when its `Tmp` is dropped.
     #[test]
@@ -287,6 +310,26 @@ mod tests {
         );
         drop(tmp);
         assert!(!dir.exists());
+    }
+
+    /// A file that holds the bytes keeps its time; another content and a file that is not there are written, and nothing
+    /// is left beside them.
+    #[test]
+    fn a_file_is_written_only_when_its_content_changes() {
+        let tmp = Tmp::new("ew-testdir-write");
+        let path = tmp.path("f.txt");
+        assert!(write_changed(&path, "one").unwrap());
+        let old = std::time::SystemTime::UNIX_EPOCH;
+        let time = || std::fs::metadata(&path).unwrap().modified().unwrap();
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(old).unwrap();
+        drop(file);
+        assert!(!write_changed(&path, "one").unwrap());
+        assert_eq!(time(), old, "the same content leaves the file alone");
+        assert!(write_changed(&path, "two").unwrap());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "two");
+        assert_ne!(time(), old);
+        assert_eq!(std::fs::read_dir(tmp.dir()).unwrap().count(), 1);
     }
 
     /// A leftover directory of the same PID and number (a killed run's settings and project lock) is

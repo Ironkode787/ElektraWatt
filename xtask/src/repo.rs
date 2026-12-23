@@ -129,16 +129,10 @@ pub(crate) fn nul_paths(stdout: &[u8]) -> Vec<String> {
         .collect()
 }
 
-/// Writes `text` to `path` through a temporary file in the same folder, renamed over it; on failure the old file
-/// stays and the temporary file is removed.
+/// Writes `text` to `path` unless it holds it already; on failure the old file stays ([`ew_testdir::write_changed`]).
+/// Every generator writes through here: `gen` fails on a file that was written over with what it held.
 pub(crate) fn write_atomic(path: &Path, text: &str) -> Result<()> {
-    let name = path
-        .file_name()
-        .with_context(|| format!("{} names no file", path.display()))?;
-    let tmp = path.with_file_name(format!("{}.xtask-tmp", name.to_string_lossy()));
-    let result = std::fs::write(&tmp, text).and_then(|()| std::fs::rename(&tmp, path));
-    if result.is_err() {
-        std::fs::remove_file(&tmp).ok();
-    }
-    result.with_context(|| format!("writing {}", path.display()))
+    ew_testdir::write_changed(path, text)
+        .map(|_| ())
+        .with_context(|| format!("writing {}", path.display()))
 }

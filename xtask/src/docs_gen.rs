@@ -307,7 +307,7 @@ pub(crate) fn run(root: &Path, check: bool) -> Result<bool> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
         }
-        std::fs::write(&path, &plan.wanted[rel]).with_context(|| format!("writing {}", path.display()))?;
+        crate::repo::write_atomic(&path, &plan.wanted[rel])?;
     }
     for rel in &plan.stale {
         let path = root.join(BOOK_SRC).join(rel);

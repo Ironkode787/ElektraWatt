@@ -1708,8 +1708,7 @@ pub fn run(root: &Path, bless: bool) -> Result<bool> {
         match generate(&policy, &packages) {
             Ok(text) => {
                 let entries = text.lines().filter(|l| l.contains("{ path = ")).count();
-                std::fs::write(root.join(&policy.clippy_config), &text)
-                    .with_context(|| format!("writing {}", policy.clippy_config))?;
+                crate::repo::write_atomic(&root.join(&policy.clippy_config), &text)?;
                 println!("raw-read: wrote {} ({entries} entries)", policy.clippy_config);
                 ws.clippy_config = Some(text);
             }

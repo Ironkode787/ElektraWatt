@@ -313,7 +313,7 @@ fn generated_tables_match_the_data_file() {
     let expected = generate(&sets, &categories, &groups);
     let path = manifest_dir().join("src/sets/data.rs");
     if std::env::var_os("EW_RDS_BLESS").is_some() {
-        std::fs::write(&path, &expected).expect("write src/sets/data.rs");
+        ew_testdir::write_changed(&path, &expected).expect("write src/sets/data.rs");
         return;
     }
     let actual = std::fs::read_to_string(&path)

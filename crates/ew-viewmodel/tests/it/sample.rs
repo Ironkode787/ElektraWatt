@@ -96,9 +96,13 @@ fn make(tmp: &Tmp, hold: bool) -> PathBuf {
     tmp.0.join("sample.ew")
 }
 
-/// Writes the made folder over the committed one, all or nothing: beside it first, then in its place.
+/// Writes the made folder over the committed one, all or nothing: beside it first, then in its place. A committed one
+/// that holds the same stays untouched, or every crate that reads it would be built again.
 fn write_sample(made: &Path) {
     let target = Path::new(SAMPLE);
+    if target.exists() && files(made) == files(target) {
+        return;
+    }
     let fresh = target.with_extension("ew-new");
     let _ = std::fs::remove_dir_all(&fresh);
     copy_dir(made, &fresh);

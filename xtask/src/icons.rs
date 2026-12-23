@@ -291,7 +291,7 @@ pub(crate) fn run(root: &Path, check: bool) -> Result<bool> {
     }
     let wanted = generate(root)?;
     let path = root.join(OUTPUT);
-    std::fs::write(&path, wanted).with_context(|| format!("writing {}", path.display()))?;
+    crate::repo::write_atomic(&path, &wanted)?;
     println!("gen-icons: wrote {OUTPUT}");
     Ok(true)
 }

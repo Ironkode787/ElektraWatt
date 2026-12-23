@@ -21,6 +21,8 @@ cargo_metadata.workspace = true
 ew-ids = { path = "../crates/ew-ids" }
 # The persona harness reads the action list by the window's signature grammar (a crate of no product code).
 ew-signature = { path = "../crates/ew-signature" }
+# The one way to write a committed file (`write_changed`), and the temporary folders of the unit tests.
+ew-testdir = { path = "../crates/ew-testdir" }
 # `gen-icons`: SVG path parsing for the icon table; already in the graph through ew-dl and
 # ew-render2d with the same features, no new package.
 kurbo = { version = "0.13.1", default-features = false, features = ["std"] }
@@ -31,7 +33,3 @@ spdx.workspace = true
 toml.workspace = true
 unicode-normalization.workspace = true
 uuid = { version = "1.26", default-features = false, features = ["v5"] }
-
-[dev-dependencies]
-# The temporary folders of the unit tests (dev-only crate).
-ew-testdir = { path = "../crates/ew-testdir" }

@@ -745,7 +745,7 @@ pub(crate) fn run(root: &Path, check: bool) -> Result<bool> {
         if t.current.as_deref() == Some(t.wanted.as_str()) {
             unchanged += 1;
         } else {
-            std::fs::write(root.join(&t.rel), &t.wanted).with_context(|| format!("writing {}", t.rel))?;
+            crate::repo::write_atomic(&root.join(&t.rel), &t.wanted)?;
             sealed += 1;
         }
     }
@@ -755,7 +755,7 @@ pub(crate) fn run(root: &Path, check: bool) -> Result<bool> {
         if t.current.as_deref() == Some(t.wanted.as_str()) {
             unchanged += 1;
         } else {
-            std::fs::write(root.join(&t.rel), &t.wanted).with_context(|| format!("writing {}", t.rel))?;
+            crate::repo::write_atomic(&root.join(&t.rel), &t.wanted)?;
             generated += 1;
         }
     }

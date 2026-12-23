@@ -55,7 +55,9 @@ cargo xtask rules                               # the repository rules alone, in
   one line that it ran, and why, or that it was skipped, and `gen --all` runs every one. Nothing that compares
   uses the record: `rules` compares the files xtask writes itself, each crate's tests compare the schemas, the
   identifier tables and the sample, and only `check` of the whole workspace writes the reference afresh and compares
-  `SUMMARY.md` and the rule notes with it. The maps of the crates and of the actions are not committed:
+  `SUMMARY.md` and the rule notes with it. A file that already holds what would be written keeps its time, so cargo
+  builds nothing again for it; a writer goes through `write_changed` (`ew-testdir`), and `gen` fails on one that does
+  not. The maps of the crates and of the actions are not committed:
   `cargo xtask gen-maps` writes them into `target/map/` in seconds, for a reader who wants the overview.
 - **`rules`** runs the repository rules, which `cargo xtask help` lists with what each catches, and checks that the
   generated files xtask writes are current. It builds nothing.

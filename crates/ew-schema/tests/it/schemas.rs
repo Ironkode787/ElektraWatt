@@ -46,7 +46,7 @@ fn committed_schemas_match_the_generated_ones() {
             }
         }
         for (name, text) in &generated {
-            std::fs::write(dir.join(name), text).expect("write schema");
+            ew_testdir::write_changed(&dir.join(name), text).expect("write schema");
         }
         return;
     }

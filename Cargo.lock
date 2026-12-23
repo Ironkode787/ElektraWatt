@@ -1812,6 +1812,7 @@ dependencies = [
 name = "ew-rds"
 version = "0.5.0"
 dependencies = [
+ "ew-testdir",
  "proptest",
  "serde",
  "serde_json",
@@ -1904,6 +1905,7 @@ dependencies = [
  "ew-ids",
  "ew-mltext",
  "ew-rds",
+ "ew-testdir",
  "ew-units",
  "proptest",
  "regex",

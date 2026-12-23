@@ -7,7 +7,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT OR Apache-2.0"
-description = "The temporary directory, the tree copy and the source-tree paths of the tests (dev-only)."
+description = "The temporary directory, the tree copy and the source-tree paths of the tests (tests and xtask only)."
 repository.workspace = true
 publish = false
 
