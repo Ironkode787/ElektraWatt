@@ -18,7 +18,6 @@ use ew_units::{Nm, Orient2, Pt2, Rect};
 
 use crate::items::{shape_path, text_align};
 use crate::page::{Builder, TextSpec};
-use crate::symbol;
 
 /// The most pages a PDF underlay's source may have (doc 14 §11).
 pub const MAX_PDF_PAGES: usize = 10_000;
@@ -224,8 +223,8 @@ fn text(b: &mut Builder<'_>, t: &FreeText, moved: &dyn Fn(Pt2) -> Pt2) {
     b.text(&TextSpec {
         text: content,
         at: moved(t.at),
-        angle: symbol::upright_angle(t.angle),
-        align: &symbol::placed_align(&align, t.angle, Orient2::R0),
+        angle: ew_derive::upright_angle(t.angle),
+        align: &ew_derive::placed_align(&align, t.angle, Orient2::R0),
         style_key: t.style.as_ref().map_or(DEFAULT_STYLE_KEY, |s| s.as_str()),
         entity: EntityRef(ew_ids::Uuid::nil()),
         link: None,

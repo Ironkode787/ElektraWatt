@@ -91,7 +91,7 @@ fn cell_pins(grid: Grid, rv: &RepView) -> Vec<(Pt2, Dir4, &PinText)> {
         .iter()
         .filter_map(|cp| {
             let pin = rv.pins.iter().find(|p| p.idx == cp.idx && p.cell.is_some())?;
-            let dir = symbol::transform_dir(&cp.dir, rv.rep.orient);
+            let dir = ew_derive::transform_dir(&cp.dir, rv.rep.orient);
             if !matches!(dir, Dir4::Up | Dir4::Down) {
                 return None;
             }
@@ -208,7 +208,7 @@ pub(crate) fn pin_texts(view: &PageView) -> Vec<PlacedPin> {
                 continue;
             };
             let Some((offset, angle, align)) =
-                pin_text_place(&symbol::transform_dir(&cp.dir, rep.orient), &pin.text)
+                pin_text_place(&ew_derive::transform_dir(&cp.dir, rep.orient), &pin.text)
             else {
                 continue;
             };

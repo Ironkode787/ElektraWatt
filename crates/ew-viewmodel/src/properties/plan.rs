@@ -364,6 +364,7 @@ pub static DEVICE: Face = Face {
         Line::topic("on_page", At::Row("representation/orient")),
         Line::topic("on_page", At::Row("representation/locked")),
         Line::topic("on_page", At::Row("representation/derived.xref")),
+        Line::topic("on_page", At::Row("representation/derived.quiet_text")),
         Line::summary("on_page", At::Row("device/derived.main_location")).unless("representation"),
         Line::topic("on_page", At::Row("device/derived.main_location")),
         Line::summary("signal", At::Category(Category::Signal)),

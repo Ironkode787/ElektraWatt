@@ -92,7 +92,7 @@ pub fn drawn_cps(grid: Grid, reps: &[RepView]) -> BTreeMap<(Uuid, u16), (Pt2, Di
 
 /// The page point of the tag text `rep` prints with `def`, by the scene's rules (the labels
 /// layer's): the first tag slot, visible by the representation's override, else by its named arrangement, else by the
-/// slot's default; the override's position, else the slot's place (`symbol::slot_places`), in the
+/// slot's default; the override's position, else the slot's place (`ew_derive::slot_places`), in the
 /// representation's text frame (`ew_derive::text_frame`: on a half-turned black box, as on the box unturned). With it
 /// the em height (nm) of the slot's text style in the project's table `styles` (the terminal style for the tag of a
 /// symbol that draws a terminal, `terminal`, `ew_derive::terminal_symbol`).
@@ -118,7 +118,7 @@ pub fn tag_anchor(
         None if ov.and_then(|o| o.angle).is_some() => frame.place(slot.pos)?,
         // Where the symbol puts it: on a symbol turned a quarter, placed anew round its body.
         None => frame.origin.checked_add(
-            symbol::slot_places(def, frame.orient, |n| {
+            ew_derive::slot_places(def, frame.orient, |n| {
                 ew_derive::slot_line(rep, u16::try_from(n).unwrap_or(u16::MAX), n == i)
             })
             .swap_remove(i)

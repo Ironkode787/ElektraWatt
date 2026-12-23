@@ -218,7 +218,7 @@ impl Session {
         out
     }
 
-    /// A representation's derived row: the cross-reference text.
+    /// A representation's derived rows: the cross-reference text, and of one symbol the texts it does not print.
     pub(super) fn derived_rows_of_representation(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<Built> {
         let mut out = Vec::new();
         // One bus symbol selected: with what it is drawn, and the way to another look.
@@ -267,6 +267,12 @@ impl Session {
                 provenance,
                 actions: Vec::new(),
             }));
+        }
+        if let [one] = targets {
+            out.extend(
+                (crate::output::quiet_texts::rows(q, *one).into_iter())
+                    .map(|row| Built { row, derived: true }),
+            );
         }
         // The coil symbol of a valve's solenoid says which valve it belongs to, a link to the valve.
         if let [one] = targets

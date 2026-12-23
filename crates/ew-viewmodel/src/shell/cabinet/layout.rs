@@ -1161,7 +1161,7 @@ impl Area<State> {
         ))
     }
 
-    /// The selected symbols with a text moved or turned by an override, or held at a place the program keeps for it.
+    /// The selected symbols with a text a person moved, turned or showed, or held at a place the program keeps for it.
     pub(crate) fn selected_reps_with_moved_texts(&self) -> Vec<Uuid> {
         let Some(canvas) = self.canvas() else {
             return Vec::new();
@@ -1193,18 +1193,48 @@ impl Area<State> {
     }
 
     /// `rep.hide_text {slot}` (Hide text in the canvas context menu over a text of the one selected symbol):
-    /// `rep.text_set {rep, slot, visible: false}`.
+    /// `rep.text_set {rep, slot, visible: false}`, at every symbol of the row it stands in, one undo step (doc 06a §5.6
+    /// rule 2: else the next symbol of the row would print the words).
     pub(crate) fn act_rep_hide_text(&mut self, p: &Map<String, Value>) -> Outcome {
+        let row = |s: &Self, rep: Uuid, slot: u64| match (&s.project, u16::try_from(slot)) {
+            (Some(p), Ok(slot)) => p.session.row_symbols_with_text(rep, slot),
+            _ => vec![rep],
+        };
+        self.show_text(p, false, row)
+    }
+
+    /// `rep.show_text {slot}` (Show it here on a symbol's text that does not print, in Properties): `rep.text_set {rep,
+    /// slot, visible: true}` at the one selected symbol.
+    pub(crate) fn act_rep_show_text(&mut self, p: &Map<String, Value>) -> Outcome {
+        self.show_text(p, true, |_, rep, _| vec![rep])
+    }
+
+    /// Shows or hides the slot `p` names at the symbols `at` gives for the one selected symbol, one undo step.
+    fn show_text(
+        &mut self,
+        p: &Map<String, Value>,
+        visible: bool,
+        at: impl Fn(&Self, Uuid, u64) -> Vec<Uuid>,
+    ) -> Outcome {
         let Some((rep, _)) = self.selected_rep_texts() else {
             return Outcome::refused(key!("reason-text-one-symbol"));
         };
         let Some(slot) = p.get("slot").and_then(Value::as_u64) else {
             return failed(key!("error-missing-param"), &["slot"]);
         };
-        // The slot is the script's or the menu's parameter: the engine reads it and refuses one past a slot's range.
-        self.commit_from_host(&AnyCommand::named::<SetRepText>(
-            json!({"rep": rep.to_string(), "slot": slot, "visible": false}),
-        ))
+        for (done, rep) in at(self, rep, slot).into_iter().enumerate() {
+            // The slot is the script's or the menu's parameter: the engine reads it and refuses one past a slot's range.
+            let outcome = self.commit_from_host(&AnyCommand::named::<SetRepText>(
+                json!({"rep": rep.to_string(), "slot": slot, "visible": visible}),
+            ));
+            if outcome != Outcome::Done {
+                return outcome;
+            }
+            if let Some(p) = self.project.as_mut().filter(|_| done > 0) {
+                p.session.fold_last_step();
+            }
+        }
+        Outcome::Done
     }
 
     /// `rep.reset_texts` (Put the text back in the canvas context menu over a text or a symbol): `rep.texts_reset` of the

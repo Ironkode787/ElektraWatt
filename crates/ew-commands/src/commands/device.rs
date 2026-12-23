@@ -2017,7 +2017,8 @@ impl Command for SetRepText {
 }
 
 /// `rep.texts_reset` (`ResetRepTexts`, doc 06 §2.5): puts every text of the representations' symbols back where the
-/// symbol places it: removes the position and the angle of each slot override (a hidden text stays hidden) and the places
+/// symbol places it: removes the position and the angle of each slot override (a hidden text stays hidden; one a person
+/// showed that its symbol shows without him prints again where its row prints it, doc 06a §5.6) and the places
 /// the program kept for its texts (doc 06a §5.5 rule 7); an override left with no member is removed. A representation
 /// without such an override or place is left untouched. Rejected: an empty
 /// `reps` list; a missing representation is not found. Interactive. Outcome: none.
@@ -2047,10 +2048,16 @@ impl Command for ResetRepTexts {
         }
         for id in &self.reps {
             let rep = tx.require::<Representation>(*id)?;
+            let symbol = tx.get::<LibCopy<SymbolDef>>(rep.symbol);
+            let by_hand: BTreeSet<u16> = (rep.text_slots.iter().map(|o| o.slot))
+                .filter(|slot| {
+                    (symbol.as_ref()).is_some_and(|s| ew_derive::shown_by_hand(&rep, &s.item, *slot))
+                })
+                .collect();
             if !rep
                 .text_slots
                 .iter()
-                .any(|o| o.pos.is_some() || o.angle.is_some())
+                .any(|o| o.pos.is_some() || o.angle.is_some() || by_hand.contains(&o.slot))
                 && rep.kept_texts.is_empty()
             {
                 continue;
@@ -2065,6 +2072,7 @@ impl Command for ResetRepTexts {
                         pos: None,
                         angle: None,
                         by_program: false,
+                        visible: o.visible.filter(|_| !by_hand.contains(&o.slot)),
                         ..o
                     })
                     .filter(|o| o.visible.is_some() || !o.extra.is_empty())

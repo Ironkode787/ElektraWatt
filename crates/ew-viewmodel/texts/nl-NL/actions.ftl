@@ -965,6 +965,7 @@ command-layout-label_move = Layoutlabel verplaatsen
 
 # Een tekst van een symbool apart verplaatst (doc 06 §2.5).
 action-rep-hide-text = Tekst verbergen
+action-rep-show-text = Tekst tonen
 action-rep-reset-texts = Tekst terugzetten
 command-rep-text_set = Tekst van een symbool verplaatsen
 command-rep-texts_reset = Tekstposities herstellen

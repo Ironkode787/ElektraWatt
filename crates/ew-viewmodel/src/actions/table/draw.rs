@@ -906,7 +906,24 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ))),
     ),
-    // Put the text back in the canvas context menu over a text, and over a symbol whose texts were moved or turned.
+    // Show it here on a text of the one selected symbol that does not print, in Properties (doc 06a §5.6 rule 7).
+    with_params(
+        "slot:uint",
+        hidden(in_canvas(with_icon(
+            "eye",
+            act(
+                "rep.show_text",
+                Command,
+                Menu::Edit,
+                &[],
+                one_rep_selected,
+                None,
+                |s, p| s.lens_mut::<cabinet::State>().act_rep_show_text(p),
+            ),
+        ))),
+    ),
+    // Put the text back in the canvas context menu over a text, and over a symbol whose texts a person moved, turned or
+    // showed.
     hidden(in_canvas(with_icon(
         "restore",
         act(

@@ -91,9 +91,8 @@
 
 use std::sync::Arc;
 
-use ew_derive::{SlotLine, centre_radii};
-pub use ew_derive::{
-    align_parts, placed_align, slot_align, slot_angle, slot_places, transform_dir, turned_with_body,
+use ew_derive::{
+    SlotLine, centre_radii, placed_align, slot_angle, slot_places, transform_dir, turned_with_body,
     upright_angle,
 };
 use ew_dl::{

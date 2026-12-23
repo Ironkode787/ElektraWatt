@@ -65,24 +65,30 @@ pub fn terminal_symbol(q: &Q, symbol: &SymbolDef) -> bool {
 /// counts as none), else the slot's own `visible` (FR-SYM-012). `false` for a slot the symbol does not have. The page
 /// scene's slot texts and the strip tags of terminals drawn alone decide by it.
 pub fn slot_shown(rep: &Representation, symbol: &SymbolDef, slot: u16) -> bool {
-    let Some(def) = symbol.text_slots.get(usize::from(slot)) else {
-        return false;
-    };
-    if let Some(v) = rep
-        .text_slots
-        .iter()
-        .find(|o| o.slot == slot)
-        .and_then(|o| o.visible)
-    {
-        return v;
-    }
+    let shown = |v: Option<bool>| v.unwrap_or_else(|| shown_by_symbol(rep, symbol, slot));
+    symbol.text_slots.get(usize::from(slot)).is_some() && shown(slot_override(rep, slot))
+}
+
+/// The `visible` override of slot `slot` on `rep`.
+fn slot_override(rep: &Representation, slot: u16) -> Option<bool> {
+    (rep.text_slots.iter()).find(|o| o.slot == slot)?.visible
+}
+
+/// Whether a person showed slot `slot` of `symbol` on `rep` that its symbol shows without him: a text its row or its
+/// device's main symbol would print for it (docs/design/06a-texts-window.md §5.6 rule 7). Put the text back takes it back.
+pub fn shown_by_hand(rep: &Representation, symbol: &SymbolDef, slot: u16) -> bool {
+    slot_override(rep, slot) == Some(true) && shown_by_symbol(rep, symbol, slot)
+}
+
+/// Whether `rep`'s arrangement, else the slot itself, shows slot `slot` of `symbol`.
+fn shown_by_symbol(rep: &Representation, symbol: &SymbolDef, slot: u16) -> bool {
     match rep
         .arrangement
         .as_ref()
         .and_then(|name| symbol.arrangements.iter().find(|a| a.name == *name))
     {
         Some(a) => a.slots.contains(&slot),
-        None => def.visible,
+        None => (symbol.text_slots.get(usize::from(slot))).is_some_and(|s| s.visible),
     }
 }
 

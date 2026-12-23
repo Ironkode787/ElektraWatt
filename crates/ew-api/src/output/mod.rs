@@ -80,6 +80,7 @@ pub mod print;
 mod project_diff;
 // The rack and slot editor's view (FR-PLC-028).
 pub(crate) mod properties;
+mod quiet_texts;
 mod rack;
 // A valve terminal's parts in its station view (doc 11 §3.2).
 mod rack_parts;

@@ -11,7 +11,7 @@ use ew_dl::{EntityRef, ItemKind, Layer};
 use ew_ids::Uuid;
 use ew_scene::items::ItemView;
 use ew_scene::page::{PageView, page_display_list};
-use ew_scene::symbol::placed_align;
+use ew_derive::placed_align;
 use ew_schema::{Align, PageItem};
 use ew_text::{FontSet, builtin, bundled, typeface_set};
 use ew_units::{Angle2, Orient2};

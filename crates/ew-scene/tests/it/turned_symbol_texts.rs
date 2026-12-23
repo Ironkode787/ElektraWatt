@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The texts of a symbol turned a quarter stay level and are placed anew round its body (doc 07 §4.1,
-//! `ew_scene::symbol::slot_places`): lying flat, its tag stands centred above the body and its data and
+//! `ew_derive::slot_places`): lying flat, its tag stands centred above the body and its data and
 //! cross-reference centred below it, line under line, so that none stands on another or on the symbol. The symbol
 //! editor's strip "Turned and mirrored" shows `lower`'s texts; a page prints the same places.
 
@@ -226,7 +226,7 @@ fn turned_symbols_on_a_page_print_their_texts_apart() {
     let last = &view.reps[4];
     let def = last.symbol.as_ref().unwrap();
     let slot = def.text_slots.iter().find(|s| s.kind == SlotKind::Tag).unwrap();
-    let align = ew_scene::symbol::slot_align(def, slot, slot.rot, Orient2::R90);
+    let align = ew_derive::slot_align(def, slot, slot.rot, Orient2::R90);
     let tag = last.rep.pos + Orient2::R90.apply(moved);
     let dropped = runs
         .iter()

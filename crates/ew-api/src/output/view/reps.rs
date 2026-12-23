@@ -183,7 +183,7 @@ pub(crate) fn box_text_room(q: &Q, r: &Representation) -> (i64, i64) {
         let turned = matches!(dir, ew_schema::Dir4::Up | ew_schema::Dir4::Down);
         b.cps
             .iter()
-            .filter(|cp| ew_scene::symbol::transform_dir(&cp.dir, r.orient) == *dir)
+            .filter(|cp| ew_derive::transform_dir(&cp.dir, r.orient) == *dir)
             .filter_map(|cp| texts.iter().find(|t| t.idx == cp.idx))
             .map(|t| {
                 let signs = !t.text.chars().any(char::is_alphanumeric);

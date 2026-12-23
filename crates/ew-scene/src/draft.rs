@@ -182,11 +182,11 @@ pub(crate) struct Slot {
     moved: bool,
     /// The box the program keeps the text in (doc 06a §5.5), on the layout's ticks relative to its symbol's origin.
     kept: Option<ew_drafting::Rect>,
-    /// The alignment a position stored for the slot prints with (`symbol::slot_align`), where it may differ from the
+    /// The alignment a position stored for the slot prints with (`ew_derive::slot_align`), where it may differ from the
     /// printed one (a level text of a symbol turned a quarter, placed anew round its body); `None`: the printed one.
     stored: Option<Align>,
     /// The slot's own alignment in the symbol frame, which a text turned to another angle is placed by
-    /// (`symbol::placed_align`).
+    /// (`ew_derive::placed_align`).
     own: Align,
     frame: ew_derive::TextFrame,
     tag: bool,
@@ -541,8 +541,8 @@ impl Builder<'_> {
                     );
                     let at = self
                         .box_of(&Text {
-                            angle: symbol::upright_angle(rot),
-                            align: symbol::placed_align(&s.own, rot, Orient2::R0),
+                            angle: ew_derive::upright_angle(rot),
+                            align: ew_derive::placed_align(&s.own, rot, Orient2::R0),
                             lines: LineRule::About,
                             ..text.clone()
                         })
@@ -919,7 +919,7 @@ impl Builder<'_> {
             size: reference.size(),
             align: match (
                 text.angle.normalized() == Angle2::ZERO,
-                symbol::align_parts(&text.align),
+                ew_derive::align_parts(&text.align),
             ) {
                 (true, Some((-1, _))) => TextAlign::Left,
                 (true, Some((1, _))) => TextAlign::Right,
@@ -954,7 +954,7 @@ impl Builder<'_> {
         let mut values: Vec<_> = rv.slots.iter().collect();
         values.sort_by_key(|v| v.slot);
         // What each slot prints where its symbol puts it (`ew_derive::slot_places`).
-        let places = symbol::slot_places(def, frame.orient, |i| {
+        let places = ew_derive::slot_places(def, frame.orient, |i| {
             let n = u16::try_from(i).unwrap_or(u16::MAX);
             let prints = ew_derive::slot_shown(rep, def, n)
                 && rv.slots.iter().any(|v| v.slot == n && !v.text.is_empty());
@@ -986,13 +986,13 @@ impl Builder<'_> {
                     None => frame.origin + place,
                 },
                 angle: if turned {
-                    symbol::upright_angle(rot)
+                    ew_derive::upright_angle(rot)
                 } else {
-                    symbol::slot_angle(def, rot, frame.orient)
+                    ew_derive::slot_angle(def, rot, frame.orient)
                 },
                 // An angle a person set (or an import) is the sheet's: the text keeps its own alignment.
                 align: if turned {
-                    symbol::placed_align(&slot.align, rot, Orient2::R0)
+                    ew_derive::placed_align(&slot.align, rot, Orient2::R0)
                 } else {
                     align
                 },
@@ -1103,7 +1103,7 @@ impl Builder<'_> {
                     s.texts.iter().filter_map(move |&(r, t)| {
                         let text = &texts_of[r].texts[t].text;
                         let b = ctx.ticks.outward(self.box_of(text)?);
-                        match symbol::align_parts(&text.align)?.0 {
+                        match ew_derive::align_parts(&text.align)?.0 {
                             1 => before.map(|o| b.x1 - o.reach.1),
                             -1 => after.map(|o| o.reach.0 - b.x0),
                             _ => (before.map(|o| s.x - o.x).into_iter())
@@ -1153,7 +1153,7 @@ impl Builder<'_> {
             .and_then(|o| self.box_of(&o.text));
         let (Some(b), v) = (
             self.box_of(&was),
-            symbol::align_parts(&was.align).map_or(0, |(_, v)| v),
+            ew_derive::align_parts(&was.align).map_or(0, |(_, v)| v),
         ) else {
             return;
         };
@@ -1257,11 +1257,11 @@ impl Builder<'_> {
                 let record = Slot {
                     rep: rep.id.as_uuid(),
                     slot: value.slot,
-                    moved,
+                    moved: moved || ew_derive::shown_by_hand(rep, def, value.slot),
                     kept: (rep.kept_texts.iter())
                         .find(|k| k.slot == value.slot)
                         .and_then(|k| ctx.ticks.kept(k.rect.into(), rep.pos)),
-                    stored: (!moved).then(|| symbol::slot_align(def, slot, slot.rot, frame.orient)),
+                    stored: (!moved).then(|| ew_derive::slot_align(def, slot, slot.rot, frame.orient)),
                     own: slot.align.clone(),
                     frame,
                     tag: matches!(slot.kind, SlotKind::Tag),
@@ -1397,15 +1397,15 @@ impl Builder<'_> {
             let frame = ew_derive::text_frame(rep, def);
             let ov = rep.text_slots.iter().find(|o| o.slot == i);
             let moved = ov.and_then(|o| o.pos).is_some();
-            let (place, slot_align) = symbol::slot_places(def, frame.orient, |n| {
+            let (place, slot_align) = ew_derive::slot_places(def, frame.orient, |n| {
                 let n = u16::try_from(n).unwrap_or(u16::MAX);
                 ew_derive::slot_line(rep, n, n == i && !moved)
             })
             .swap_remove(usize::from(i));
             let rot = ov.and_then(|o| o.angle).unwrap_or(slot.rot);
-            let angle = symbol::upright_angle(rot);
+            let angle = ew_derive::upright_angle(rot);
             let align = match ov.and_then(|o| o.angle) {
-                Some(_) => bottom_align(&symbol::placed_align(&slot.align, rot, Orient2::R0)),
+                Some(_) => bottom_align(&ew_derive::placed_align(&slot.align, rot, Orient2::R0)),
                 None => bottom_align(&slot_align),
             };
             let at = match ov.and_then(|o| o.pos) {

@@ -30,7 +30,6 @@ use ew_units::{Angle2, Nm, Orient2, Pt2, Rect};
 
 use crate::draft::{Ctx, Text};
 use crate::page::{Builder, MarkerText, PageView, wire_stroke};
-use crate::symbol;
 use ew_drafting::WireId;
 
 /// One page item of the page with what it prints.
@@ -195,7 +194,7 @@ impl Builder<'_> {
             let entity = EntityRef(iv.item.id.as_uuid());
             match &iv.item.kind {
                 PageItemKind::FreeText(t) => {
-                    let align = symbol::placed_align(
+                    let align = ew_derive::placed_align(
                         &text_align(t.align.as_ref(), t.anchor.as_ref()),
                         t.angle,
                         Orient2::R0,
@@ -204,7 +203,7 @@ impl Builder<'_> {
                     let mut text = Text::plain(
                         &iv.text,
                         t.at,
-                        symbol::upright_angle(t.angle),
+                        ew_derive::upright_angle(t.angle),
                         align,
                         style,
                         entity,

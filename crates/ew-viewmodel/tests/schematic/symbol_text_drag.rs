@@ -9,8 +9,9 @@
 use crate::common;
 
 use common::{Tmp, at, done};
-use ew_api::output::SlotTextBox;
+use ew_api::output::{SlotTextBox, Uuid};
 use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
+use ew_viewmodel::properties::{Place, place_of};
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use ew_viewmodel::tools::OverlayItem;
 use serde_json::json;
@@ -364,5 +365,68 @@ fn every_text_beside_a_symbol_drags_alone() {
             assert_ne!(shown, Some(rep.id), "followed, not selected");
         }
     }
+    shell.shutdown();
+}
+
+/// Hide text over a line of a row hides it at every symbol of the row in one undo step, else the next one printed it. A
+/// text that does not print is a row of Properties with the way to show it, and Put the text back takes that back.
+#[test]
+fn a_row_hides_a_text_as_one_and_properties_shows_it_again() {
+    let tmp = Tmp::new("symbol-text-row");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "103");
+    // The three poles of the contactor on 103.
+    let page = shell.canvas().unwrap().page().clone();
+    let poles: Vec<_> = (page.tables.reps.iter())
+        .map(|r| {
+            let row = page.tables.reps.iter().filter(|o| o.device.is_some() && o.device == r.device && o.symbol == r.symbol);
+            row.map(|o| o.id).collect::<Vec<_>>()
+        })
+        .find(|row| row.len() == 3)
+        .expect("three poles of one device");
+    let first = (poles.iter())
+        .find(|p| page.texts.iter().any(|t| t.rep == **p && !t.pin))
+        .copied()
+        .expect("the pole that carries the name");
+    let other = *poles.iter().find(|p| **p != first).unwrap();
+    let select = |shell: &mut ShellModel, id: Uuid| {
+        done(shell, "select.set", json!({"ids": [id.to_string()]}));
+    };
+    // (The rows of the one symbol selected.)
+    let quiet = |shell: &ShellModel| -> Vec<serde_json::Value> {
+        let sheet = shell.property_grid().sheet().expect("a sheet");
+        (sheet.sections.iter().flat_map(|s| &s.rows))
+            .filter_map(|r| r.link.as_ref())
+            .flat_map(|l| &l.actions)
+            .filter(|(action, _)| *action == "rep.show_text")
+            .map(|(_, p)| p.clone())
+            .collect()
+    };
+    select(&mut shell, first);
+    let name = *texts(&shell).iter().find(|t| !t.pin).expect("its tag");
+    assert!(quiet(&shell).is_empty());
+    let show = json!({"slot": name.slot});
+    select(&mut shell, other);
+    assert!(quiet(&shell).contains(&show), "the tag, which the first pole prints");
+    let sheet = shell.property_grid().sheet().expect("a sheet");
+    let row = format!("representation/derived.quiet_text[{}]", name.slot);
+    assert_eq!(place_of(sheet, &row), Some(Place::Topic("device/on_page".into())), "under On page");
+    done(&mut shell, "rep.hide_text", json!({"slot": name.slot}));
+    for pole in &poles {
+        select(&mut shell, *pole);
+        assert!(slot(&shell, name.slot).is_none(), "no pole prints it");
+        assert!(quiet(&shell).contains(&show), "each can show it");
+    }
+    done(&mut shell, "edit.undo", json!({}));
+    select(&mut shell, first);
+    assert!(slot(&shell, name.slot).is_some(), "one step back");
+    // Shown at another pole it is that one's, and the row's.
+    select(&mut shell, other);
+    done(&mut shell, "rep.show_text", show.clone());
+    assert!(slot(&shell, name.slot).is_some());
+    select(&mut shell, first);
+    assert!(slot(&shell, name.slot).is_none(), "the row says it once");
+    select(&mut shell, other);
+    done(&mut shell, "rep.reset_texts", json!({}));
+    assert!(slot(&shell, name.slot).is_none(), "back to the first pole");
     shell.shutdown();
 }
