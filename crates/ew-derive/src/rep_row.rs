@@ -296,7 +296,8 @@ pub fn slot_line(rep: &Representation, slot: u16, prints: bool) -> crate::SlotLi
     let own = over.is_none_or(|o| o.pos.is_none() && o.angle.is_none());
     match (prints, own) {
         (false, _) => SlotLine::Quiet,
-        (true, true) => SlotLine::Prints,
+        (true, true) => (rep.kept_texts.iter().find(|k| k.slot == slot))
+            .map_or(SlotLine::Prints, |k| SlotLine::Kept(k.rect.into())),
         // (A text the program placed left its line, as one that is not there.)
         (true, false) if over.is_some_and(|o| o.by_program) => SlotLine::Quiet,
         (true, false) => SlotLine::Set,

@@ -19,6 +19,8 @@ const COLUMN_PITCH: i64 = 24;
 pub enum SlotLine {
     /// A text.
     Prints,
+    /// A text whose box the program keeps (docs/design/06a-texts-window.md §5.5), from the symbol's origin.
+    Kept(Rect),
     /// Nothing: it is hidden, has no words, or the page says them elsewhere.
     Quiet,
     /// Its text stands where a person or an import set it.
@@ -201,7 +203,7 @@ pub fn slot_align(def: &SymbolDef, slot: &TextSlot, angle: Angle2, variant: Orie
 ///
 /// **The lines of a column close up** (docs/design/06a-texts-window.md §5.6 rule 5): the n-th line of a column
 /// ([`columns`]) that prints stands at its n-th slot, counted from the last where the texts stand over their points. A
-/// column with a set line stands as its author drew it.
+/// column with a set line, or with one the program keeps elsewhere, stands as its author drew it.
 ///
 /// **On a symbol with connection points turned a quarter** (B, D, F, H) its texts that print level are placed anew
 /// round its body so that none stands on another or on the symbol (owner, 2026-11-22). The body is the bounds of its
@@ -220,7 +222,8 @@ pub fn slot_places(def: &SymbolDef, variant: Orient2, line: impl Fn(usize) -> Sl
             .map(|s| (variant.apply(s.pos), turned_with_body(&s.align, s.rot, variant).1))
             .collect();
     }
-    let shown = |i: usize| line(i) == SlotLine::Prints;
+    let shown = |i: usize| matches!(line(i), SlotLine::Prints | SlotLine::Kept(_));
+    let near = def.grid.nm_of_tick(1, 4).map_or(0, |d| d.0);
     let mut places: Vec<(Pt2, Align)> = def
         .text_slots
         .iter()
@@ -234,8 +237,21 @@ pub fn slot_places(def: &SymbolDef, variant: Orient2, line: impl Fn(usize) -> Sl
         let over = align_parts(&def.text_slots[column[0]].align).is_some_and(|(_, v)| v > 0);
         let printing: Vec<usize> = column.iter().copied().filter(|&i| shown(i)).collect();
         let from = if over { column.len() - printing.len() } else { 0 };
-        for (&i, &at) in printing.iter().zip(&column[from..]) {
-            places[i].0 = variant.apply(def.text_slots[at].pos);
+        let closed: Vec<(usize, Pt2)> = (printing.iter().zip(&column[from..]))
+            .map(|(&i, &at)| (i, variant.apply(def.text_slots[at].pos)))
+            .collect();
+        let elsewhere = |&(i, at): &(usize, Pt2)| match line(i) {
+            SlotLine::Kept(r) => {
+                !(r.min().x.0 - near..=r.max().x.0 + near).contains(&at.x.0)
+                    || !(r.min().y.0 - near..=r.max().y.0 + near).contains(&at.y.0)
+            }
+            _ => false,
+        };
+        if closed.iter().any(elsewhere) {
+            continue;
+        }
+        for (i, at) in closed {
+            places[i].0 = at;
         }
     }
     let Some((body, flat)) = turned_body(def, variant) else {

@@ -9,7 +9,7 @@ use crate::common;
 
 use ew_api::output::page_layer;
 use ew_api::symbols::{self, SymbolDraft};
-use ew_api::{Origin, Session};
+use ew_api::{NewProjectKind, Origin, ProjectTemplate, Session, SessionOptions};
 use ew_derive::PageRef;
 use ew_dl::{Item, ItemKind, Layer};
 use ew_ids::{Id, Uuid};
@@ -377,6 +377,34 @@ fn the_lines_of_a_symbol_close_up() {
     }
 }
 
+/// Rule 5 beside a line the program keeps (§5.5): a column closes with a kept line that stands on its closed place, and
+/// stands as its author drew it where the kept line stands elsewhere, so no line closes up past the kept one.
+#[test]
+fn a_column_closes_only_with_its_kept_lines() {
+    use ew_derive::SlotLine;
+    let mut sheet = Sheet::new(47);
+    let slots = own_slots(&["plc_address", "tech_data", "function_text"]);
+    let id = own_symbol(&mut sheet.s, "example.lamp", false, &slots);
+    let lamp = sheet.draw_copy(&id, (20, 15), &new_device("P"), Vec::new());
+    let q = sheet.s.query();
+    let rep = q.reps().get(Id::<Representation>::from_uuid(lamp)).expect("the lamp");
+    let symbol = &q.symbols().get(rep.symbol).expect("its symbol").item;
+    // The address without words; the function text kept in a box from the line `kept` down.
+    let data = |kept: i64| {
+        let top = symbol.text_slots[2].pos.y.0 + at(6 * kept);
+        let corner = |x: i64, y: i64| ew_units::Rect::from_point(Pt2::new(ew_units::Nm(at(x)), ew_units::Nm(y)));
+        let kept = corner(-40, top).union(corner(-3, top + at(5)));
+        ew_derive::slot_places(symbol, ew_units::Orient2::R0, |i| match i {
+            1 => SlotLine::Quiet,
+            3 => SlotLine::Kept(kept),
+            _ => SlotLine::Prints,
+        })[2]
+            .0
+    };
+    assert_eq!(data(0), symbol.text_slots[1].pos, "kept on the second line: closed");
+    assert_eq!(data(1), symbol.text_slots[2].pos, "kept on the third: as drawn");
+}
+
 /// Three lamps in a row, ten steps apart, each with its function text: drawn with a starter lamp or an own one.
 fn lamps(seed: u64, own: bool, texts: [&str; 3]) -> (Sheet, [Uuid; 3]) {
     let mut sheet = Sheet::new(seed);
@@ -473,4 +501,42 @@ fn a_dxf_gives_every_pole_of_a_row_its_tag() {
         assert_eq!((tags(0), tags(1)), (1, 2), "own symbol: {own}");
         assert_eq!(sheet.count(&poles, &sheet.tag(poles[0])), 1, "the page prints it once");
     }
+}
+
+/// Rule 2 beside §5.5: the place the program keeps for a pole's tag stays kept while the row prints the tag at another
+/// pole, and the tag stands there again once the pole is the row's first again.
+#[test]
+fn a_quiet_text_comes_back_to_its_kept_place() {
+    let options = SessionOptions {
+        ids: Some(ew_testids::seeded_ids(48)),
+        hold_texts: true,
+        ..SessionOptions::default()
+    };
+    let s = Session::new_project(ProjectTemplate::Builtin, NewProjectKind::Schematic, options).expect("a project");
+    let page = common::first_page(&s);
+    let mut sheet = Sheet { s, page };
+    let pole = sheet.draw("ew.iec.contact-no@qet10", (30, 15), &new_device("K"));
+    let device = joined(sheet.device(pole));
+    let tag = sheet.tag(pole);
+    let place = |sheet: &Sheet| (sheet.texts(pole).into_iter()).find(|t| t.text == tag).map(|t| (t.left, t.top));
+    let drawn = place(&sheet).expect("the tag");
+    let text = json!({"free_text": {"text": "beside", "at": [drawn.0, drawn.1]}});
+    let page = sheet.page.to_string();
+    sheet.run("item.place", json!({"page": page, "kind": text}));
+    let kept = place(&sheet).expect("the tag");
+    assert_ne!(kept, drawn, "it stepped aside");
+    let stored = |sheet: &Sheet| {
+        let q = sheet.s.query();
+        q.reps().get(Id::<Representation>::from_uuid(pole)).map(|r| r.kept_texts.clone())
+    };
+    let before = stored(&sheet);
+    assert!(before.as_ref().is_some_and(|k| !k.is_empty()), "the program keeps its place");
+    let first = sheet.draw("ew.iec.contact-no@qet10", (27, 15), &device);
+    assert_eq!(stored(&sheet), before);
+    assert_eq!((place(&sheet), sheet.count(&[first], &tag)), (None, 1), "the row's first says it");
+    sheet.run(
+        "edit.delete",
+        json!({"targets": [{"kind": "representation", "id": first.to_string()}]}),
+    );
+    assert_eq!(place(&sheet), Some(kept));
 }
