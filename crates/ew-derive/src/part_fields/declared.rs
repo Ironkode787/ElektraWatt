@@ -115,6 +115,8 @@ const FITTING_THREAD: &[Reader] = &[r_on(
     key!("part-says-fitting"),
     Has::ThreadedFitting,
 )];
+/// Its stem's diameter, which the check compares with the push-in port's (doc 11 §2.8 rule 28).
+const FITTING_STEM: &[Reader] = &[r(Ft::TubeFit, Skipped, key!("part-says-fitting-stem"))];
 // Absent: an external thread and one tube, never a lack.
 const FITTING_SIDE: &[Reader] = &[r(Ft::TubeFit, Printed, key!("part-says-fitting-side"))];
 const FITTING_FURTHER: &[Reader] = &[r(Ft::TubeFit, Printed, key!("part-says-fitting-further"))];
@@ -1167,7 +1169,7 @@ pub static PART_FIELDS: &[PartField] = &[
         "sections.fluid.fitting.port_thread",
         key!("part-field-fluid-fitting-thread"),
         G::Valve,
-        FITTING_KIND,
+        Has::StemlessFitting,
         Field,
         FITTING_THREAD,
     ),
@@ -1176,7 +1178,7 @@ pub static PART_FIELDS: &[PartField] = &[
         key!("part-field-fluid-fitting-stem"),
         G::Valve,
         Has::StemFitting,
-        FITTING_SIDE,
+        FITTING_STEM,
     ),
     size(
         "sections.fluid.fitting.tube_od",

@@ -177,10 +177,13 @@ pub enum Has {
     Pneumatic(&'static [PneuKind]),
     /// A part with a port that is a barb for a tube, whose size is the tube's inner diameter (doc 11 §2.8 rule 1).
     Barbed,
-    /// A fitting with a thread: neither one for further tubes, a union or a T, nor one with a stem (doc 11 §2.8 rule 21).
+    /// A fitting with a thread: neither one for further tubes, a union or a T, nor one with a stem (doc 11 §2.8 rule
+    /// 21).
     ThreadedFitting,
     /// A fitting with a stem for a push-in port.
     StemFitting,
+    /// Any other fitting: one that can have a thread.
+    StemlessFitting,
     /// A part with solenoids in its pneumatic section: a solenoid valve.
     Solenoids,
     /// A device, whose electrical values a feature reads: a pneumatic one only where a piece has an electrical point (a
@@ -262,6 +265,9 @@ impl Has {
             Has::StemFitting => (p.sections.fluid.as_ref())
                 .and_then(|f| f.fitting.as_ref())
                 .is_some_and(|f| f.connection == Some(FittingSide::Stem)),
+            Has::StemlessFitting => {
+                pneumatic_kind(p, pieces) == Some(PneuKind::Fitting) && !Has::StemFitting.holds(p, pieces)
+            }
             Has::Solenoids => p.sections.fluid.as_ref().is_some_and(|f| !f.solenoids.is_empty()),
             Has::Electric => {
                 p.kind == K::Device && (pneumatic_kind(p, pieces).is_none() || pieces.has_electrical(p))
@@ -560,8 +566,8 @@ pub struct Lack {
     pub says: &'static str,
     /// The fields lacking.
     pub fields: Vec<&'static PartField>,
-    /// The port whose size lacks, which the sentence names ("Port 2 has an external thread and no Port thread.", doc 11
-    /// §2.8 rule 27); `None` for a lack of the whole part.
+    /// The port whose size lacks, which the sentence names ("Port 2 has an external thread and its Port thread is
+    /// empty.", doc 11 §2.8 rule 27); `None` for a lack of the whole part.
     pub port: Option<String>,
 }
 
@@ -838,8 +844,8 @@ pub fn lacks_with_empty(p: &Part, pieces: &Pieces, empty: &[&str]) -> Vec<Lack> 
     out
 }
 
-/// The size each port of `p` lacks that the word its part says of it needs (doc 11 §2.8 rule 27): the thread of a thread,
-/// the diameter of a push-in, a stem or a barb. A port of no word lacks none.
+/// The size each port of `p` lacks that the word its part says of it needs (doc 11 §2.8 rule 27): the thread of a
+/// thread, the diameter of a push-in, a stem or a barb. A port of no word lacks none.
 fn port_sizes_lacking(p: &Part) -> Vec<Lack> {
     let ports = p.sections.fluid.iter().flat_map(|f| f.ports.iter());
     ports
@@ -1029,6 +1035,7 @@ impl Has {
             | Has::Barbed
             | Has::ThreadedFitting
             | Has::StemFitting
+            | Has::StemlessFitting
             | Has::Electric
             | Has::Supply => {
                 key!("part-not-here-kind")

@@ -279,9 +279,9 @@ fn a_part_for_a_device_starts_from_its_function() {
     assert!(s.new_part_for_function(main("-101F1")).is_none());
 }
 
-/// §5.14.1: the table Ports' columns follow the kind: a cylinder's are its port, what it is, its push-in size and its thread; a
-/// valve's add the standard nominal flow rate; a valve terminal's the position, and no flow. Rule 6: the sheet's
-/// picture and What it is draw a pneumatic piece by its fluid symbol.
+/// §5.14.1: the table Ports' columns follow the kind: a cylinder's are its port, what it is, its push-in size and its
+/// thread; a valve's add the standard nominal flow rate; a valve terminal's the position, and no flow. Rule 6: the
+/// sheet's picture and What it is draw a pneumatic piece by its fluid symbol.
 #[test]
 fn the_ports_columns_follow_the_kind_and_a_cylinder_is_pictured() {
     const PORTS: &str = "sections.fluid.ports";
@@ -373,7 +373,7 @@ fn a_flow_control_of_ones_own_says_port_by_port_what_it_is() {
     };
     assert_eq!(lacks(&d), Vec::<String>::new());
     set(&mut d, &cell(1, "thread"), "");
-    assert_eq!(lacks(&d), ["Port 2 has an external thread and no Port thread."]);
+    assert_eq!(lacks(&d), ["Port 2 has an external thread and its Port thread is empty."]);
     assert!(!d.shows_column(PORTS, "barb_id"));
     set(&mut d, &cell(0, "connection"), "barb");
     assert!(d.shows_column(PORTS, "barb_id") && !d.port_cell_applies(0, "push_in_od"));
@@ -388,14 +388,14 @@ fn a_flow_control_of_ones_own_says_port_by_port_what_it_is() {
         lacks(&d),
         [
             "Port 1 is a barb for a tube and has no size under Barb for a tube of (inside).",
-            "Port 2 has an external thread and no Port thread.",
+            "Port 2 has an external thread and its Port thread is empty.",
         ]
     );
 }
 
-/// Doc 11 §2.8 rules 21 and 28, on fittings of one's own: a union and a T are typed by their further tubes, with a space
-/// or a comma and a space between two sizes, and lack no thread; a comma alone could be one size or two and is refused
-/// in words, as is a size of zero; a stem has a diameter of its own and no thread to lack.
+/// Doc 11 §2.8 rules 21 and 28, on fittings of one's own: a union and a T are typed by their further tubes, with a
+/// space or a comma and a space between two sizes, and lack no thread; a comma alone could be one size or two and is
+/// refused in words, as is a size of zero; a stem has a diameter of its own and no thread to lack.
 #[test]
 fn a_union_and_a_t_lack_no_thread() {
     const FITTING: &str = "sections.fluid.fitting";
@@ -452,8 +452,15 @@ fn a_union_and_a_t_lack_no_thread() {
     set(&mut d, "tube_od", "6").unwrap();
     assert!(!d.shows(&format!("{FITTING}.stem_od")));
     set(&mut d, "connection", "stem").unwrap();
-    assert!(d.shows(&format!("{FITTING}.stem_od")));
+    // A stem has a diameter and no thread to ask for: one typed before stays in sight.
+    assert!(d.shows(&format!("{FITTING}.stem_od")) && !d.shows(thread));
+    assert_eq!(lacks(&d), ["sections.fluid.fitting.stem_od"]);
+    set(&mut d, "stem_od", "6").unwrap();
     assert_eq!(lacks(&d), Vec::<&str>::new());
+    set(&mut d, "connection", "external_thread").unwrap();
+    set(&mut d, "port_thread", "G1/8").unwrap();
+    set(&mut d, "connection", "stem").unwrap();
+    assert!(d.shows(thread), "a value held is not hidden");
 }
 
 /// Rule 5: while Mode of operation is empty a cylinder shows, greyed, what its piece draws: ports A and B double-acting,

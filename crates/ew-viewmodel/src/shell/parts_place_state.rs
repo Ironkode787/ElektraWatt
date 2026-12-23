@@ -628,6 +628,7 @@ fn narrowness(has: ew_api::part_fields::Has) -> u8 {
         | H::Barbed
         | H::ThreadedFitting
         | H::StemFitting
+        | H::StemlessFitting
         | H::Solenoids
         | H::Plc
         | H::Cylinder
