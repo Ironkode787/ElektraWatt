@@ -176,11 +176,8 @@ typed, and the fitting of the end that moved, so a typed tube keeps its length a
 
 **The fittings that fit** an open end (§2.4 rule 8) are the fitting parts of the project, of My parts and of the
 installed libraries whose `fluid.fitting.port_thread` is the port's `thread` and whose `tube_od` is the tube's
-effective outer diameter; the port's data is read as EW-FL-006 reads it (`port_data`, one lookup for the push-in size
-and the thread, §2.6 rule 7a: the connection of the valve's own part where it names one, else of the terminal's entry
-for its position; the flow of the terminal's entry where it gives one, else the valve's, so a push-in base still
-passes its valve's `qn`). Which ends are open is asked in one place, `ew_derive::tube_ends`, which EW-FL-030 reads
-too: an end that takes no fitting there is named by neither. They are
+effective outer diameter; the port's data is read as EW-FL-006 reads it (`port_data`, §2.6 rule 7a). Which ends are
+open `ew_derive::tube_ends` alone says; EW-FL-030 reads it too. They are
 ordered by (`form` other than straight, then the project before My parts before a library, then the part number
 in natural order), and the first is proposed. `fitting_proposal(tubes)` returns the open ends grouped by thread and
 outer diameter with that order's parts, and the listed ends with why (no thread, no part, no tube size).
@@ -302,8 +299,8 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-026 | Pressure regulator or service unit whose set pressure changes nothing: a lower pressure reaches it, or another medium with another pressure is defined at its outlet | FR-FLU-020 | o r | warning | 0.5.0 |
 | EW-FL-027 | Device with a port closed with a plug that has no part ([11](11-printed.md) §8.4 rule 12) | FR-FLU-028 | o r | warning | 0.5.0 |
 | EW-FL-028 | Sensor on a cylinder drawn without a magnetic piston (§8.4 rule 20) | FR-FLU-046 | o r | info | 0.5.0 |
-| EW-FL-029 | Valve on a terminal whose part and the terminal's name another connection for one port (§2.6 rule 7a) | FR-FLU-046 | o r | warning | 0.5.0 |
-| EW-FL-030 | Tube end at a threaded port without a fitting (§2.4 rule 8): one finding per device, listing the ports | FR-FLU-046 | o r | warning | 0.5.0 |
+| EW-FL-029 | Valve and terminal whose parts name one port differently (§2.6 rule 7a) | FR-FLU-046 | o r | warning | 0.5.0 |
+| EW-FL-030 | Tube end at a threaded port without a fitting | FR-FLU-046 | o r | warning | 0.5.0 |
 | EW-FL-031 | An end that does not go together with what it meets ([11](11-port-ends.md) §2.8 rule 22) | FR-FLU-031 | o r | warning | 0.5.0 |
 | EW-FL-032 | Flow control in the line whose part does not say how it connects (§2.8 rule 23) | FR-FLU-031 | o r | info | 0.5.0 |
 
