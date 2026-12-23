@@ -485,6 +485,7 @@ colour-ye = geel
 colour-gn = groen
 colour-bu = blauw
 colour-vt = violet
+colour-vt-also = paars
 colour-gy = grijs
 colour-wh = wit
 colour-pk = roze

@@ -82,6 +82,8 @@ fn a_tube_takes_its_colour_by_name_and_its_order_increment_in_metres() {
     for (colour, length, code, metres) in [
         ("Blue", "50", "BU", 50),
         ("zwart", "2500 mm", "BK", 0),
+        ("Paars", "50", "VT", 50),
+        ("violet", "50", "VT", 50),
         ("BU", "50 m", "BU", 50),
     ] {
         field(&mut s, "sections.fluid.tube.colour", colour);

@@ -929,8 +929,7 @@ pub fn field_words(field: &str) -> String {
     )
 }
 
-/// What a data sheet also calls the field `field` ("On a data sheet also: Weight"): its label's tooltip where it has no
-/// other; `None` where the sheets have the field's own word.
+/// What a data sheet also calls the field `field` ("On a data sheet also: Weight"), for its label's tooltip; `None` where the sheets have the field's own word.
 pub fn sheet_words(field: &str) -> Option<String> {
     let words = strings::lookup(ew_api::part_fields::field(field)?.sheet_words?)?;
     Some(strings::format(key!("parts-sheet-words"), &[words]))

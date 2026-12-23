@@ -344,7 +344,7 @@ pub struct TubeData {
     /// The temperature range (°C).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub t_range: Option<crate::TempRange>,
-    /// The smallest bend radius.
+    /// The minimum bend radius.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<NmS>")]
     pub min_bend_radius: Option<Nm>,

@@ -490,6 +490,7 @@ colour-ye = yellow
 colour-gn = green
 colour-bu = blue
 colour-vt = violet
+colour-vt-also = purple
 colour-gy = grey
 colour-wh = white
 colour-pk = pink

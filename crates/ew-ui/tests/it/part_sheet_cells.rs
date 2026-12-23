@@ -9,7 +9,7 @@
 
 use crate::support::{self, Tmp, dispatch, settle};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use ew_ui::app::App;
 use serde_json::json;
 
@@ -238,4 +238,34 @@ fn a_refused_cell_far_down_a_table_is_on_the_message_line_marked_and_in_view() {
 #[test]
 fn a_refused_cell_is_seen_in_the_narrowest_window_too() {
     a_refused_cell_is_seen_at(egui::vec2(1280.0, 800.0));
+}
+
+/// Mass's label says under the pointer what the field is for and what data sheets call it, "Weight" (doc 07 §5.4): the
+/// one does not take the other's place.
+#[test]
+fn a_label_says_its_own_tip_and_the_data_sheet_s_word() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample_sized(&tmp, "s.ew", Some("101"), egui::vec2(1920.0, 1080.0));
+    dispatch(&mut h, "view.reduce_motion", json!({"on": false}));
+    dispatch(&mut h, "parts.open", json!({}));
+    dispatch(&mut h, "parts.new", json!({"start": "device"}));
+    settle(&mut h);
+    // The focus goes to the field, so that the list of makers under the first field closes: no tooltip shows beside it.
+    h.get_by_label("Mass").click();
+    settle(&mut h);
+    let (_, _, label) = (painted_lines(&h).into_iter())
+        .find(|(text, ..)| text == "Mass")
+        .expect("the label");
+    h.hover_at(label.center());
+    let start = h.ctx.input(|i| i.time);
+    let whole = "Its weight, for the panel's total.\nOn a data sheet also: Weight";
+    let mut tip = false;
+    for i in 0..40 {
+        h.input_mut().time = Some(start + f64::from(i) * 0.05);
+        h.step();
+        tip |= h
+            .get_all_by_role(egui::Role::Label)
+            .any(|n| n.accesskit_node().value().as_deref() == Some(whole));
+    }
+    assert!(tip, "the tooltip: {whole}");
 }

@@ -115,6 +115,16 @@ pub(crate) fn text_value(ui: &mut Ui, v: Value<'_>, events: &mut Vec<Event>) -> 
     enter
 }
 
+/// The tooltip of the label of `field`: its own (`help`), and below it what data sheets call the field ([`sheet_words`]).
+fn label_tip(field: &str, help: Option<&str>) -> Option<String> {
+    let lines: Vec<String> = help
+        .map(str::to_owned)
+        .into_iter()
+        .chain(sheet_words(field))
+        .collect();
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
 /// The line of a sheet field `field` labelled `label_text`: the label, the value (the sheet's field, [`field_edit`],
 /// with the mark of what it `says`; plain text where `editable` is off, the mark after it) and the unit after it. The
 /// text typed, when it changed, and whether Enter was pressed in it.
@@ -130,8 +140,8 @@ pub(crate) fn line(
     let t = theme::current(ui.ctx());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        let said = sheet_words(field);
-        let label = label(ui, label_text, help.or(said.as_deref()));
+        let tip = label_tip(field, help);
+        let label = label(ui, label_text, tip.as_deref());
         ui.add_space(t.space_3);
         if !editable {
             let shown = match (value.trim(), unit) {
@@ -402,8 +412,8 @@ pub(crate) fn choice(
     let (id, label_text, value, help, editable) = (v.field, v.label, v.text, v.help, v.editable);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        let said = sheet_words(id);
-        label(ui, label_text, help.or(said.as_deref()));
+        let tip = label_tip(id, help);
+        label(ui, label_text, tip.as_deref());
         ui.add_space(t.space_3);
         if !editable {
             ui.add(egui::Label::new(word(value)).wrap());

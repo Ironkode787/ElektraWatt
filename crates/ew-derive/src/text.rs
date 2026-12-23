@@ -117,16 +117,19 @@ pub fn iec_colour_word(c: ew_schema::IecColour) -> Text {
 }
 
 /// The IEC 60757 colour a person names by its word, in any language the program speaks and in any case ("Blue",
-/// "blauw"); `None` for any other text. What every reader of a typed colour takes beside the codes.
+/// "blauw") or by the other common word for it ("purple" for violet); `None` for any other text. What every reader of a
+/// typed colour takes beside the codes.
 pub fn iec_colour_named(word: &str) -> Option<ew_schema::IecColour> {
     let word = word.trim().to_lowercase();
     let texts = crate::catalogue();
     ew_schema::IecColour::ALL.iter().copied().find(|c| {
-        let named = iec_colour_word(*c);
-        texts
-            .tags()
-            .iter()
-            .any(|tag| texts.text_or_english(&named, tag) == word)
+        let also = (*c == ew_schema::IecColour::Vt).then(|| text!("colour-vt-also"));
+        [Some(iec_colour_word(*c)), also].iter().flatten().any(|named| {
+            texts
+                .tags()
+                .iter()
+                .any(|tag| texts.text_or_english(named, tag) == word)
+        })
     })
 }
 

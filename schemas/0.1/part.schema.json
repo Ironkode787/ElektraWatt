@@ -3977,7 +3977,7 @@
               "type": "null"
             }
           ],
-          "description": "The smallest bend radius."
+          "description": "The minimum bend radius."
         },
         "od": {
           "anyOf": [

@@ -412,5 +412,5 @@ change here.
 - behaviour-change: An EPLAN file read over a part you have keeps what you chose it to be (a cylinder's cushion and magnetic piston, a valve's internal coil) where its ports are the file's; another piece that takes its place is named under What changes, by `ew import edz` and in a project's update.
 - behaviour-change: A part of an EPLAN file that only the project or another library holds is no second part in My parts: its row says how to make it yours first, as a table's row does.
 - behaviour-change: `ew import parts --map` counts a part the project holds with other content as held (`held` in its JSON); it said updated and changed nothing.
-- behaviour-change: A field of Parts whose data sheets use another common word says it under the pointer ("On a data sheet also: Weight"), and a table's column with that word as its header goes to the field.
+- behaviour-change: A field of Parts whose data sheets use another common word says it under the pointer, below its own explanation ("On a data sheet also: Weight"), and a table's column with that word as its header goes to the field.
 - text-change: A tube's Smallest bend radius reads Minimum bend radius.
