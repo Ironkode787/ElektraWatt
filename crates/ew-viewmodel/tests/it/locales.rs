@@ -28,6 +28,39 @@ fn arguments_are_strings() {
     );
 }
 
+/// Every choice of the form of Parts, in its rows and in its tables' columns, has its words in both languages: a port's
+/// Connection reads "Buitendraad", never the word the file holds.
+#[test]
+fn every_choice_of_the_part_form_has_its_words_in_both_languages() {
+    use ew_viewmodel::ew_api::output::FieldType;
+    let sample = std::path::Path::new(crate::common::SAMPLE);
+    let (session, _) = ew_viewmodel::ew_api::Session::open_read_only(sample, "test").expect("opens");
+    let start = ew_viewmodel::ew_api::parts::start_named("fitting").expect("a start");
+    let sheet = session.start_sheet(start).expect("its sheet");
+    let mut fields: Vec<(String, &FieldType)> =
+        sheet.rows.iter().map(|r| (r.path.to_owned(), &r.ty)).collect();
+    for t in &sheet.tables {
+        fields.extend(
+            (t.columns.iter()).map(|(member, ty)| (format!("{}[0].{member}", t.path), ty)),
+        );
+    }
+    let mut missing = Vec::new();
+    let mut read = 0;
+    for (path, ty) in &fields {
+        let FieldType::Enum { options } = ty.inner() else {
+            continue;
+        };
+        for value in options {
+            read += 1;
+            if strings::field_choice_texts("part", path, value).len() != 2 {
+                missing.push(format!("{path}: {value}"));
+            }
+        }
+    }
+    assert!(read > 0, "the form has choices");
+    assert_eq!(missing, Vec::<String>::new());
+}
+
 /// The completeness gate lists every en-GB key a shipped locale (en-GB, nl-NL) lacks.
 #[test]
 fn every_shipped_locale_has_every_key() {
