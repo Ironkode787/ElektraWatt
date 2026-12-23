@@ -497,6 +497,8 @@ rule-ew-fl-005 = het fluïdumnet bij { $at } voert { $media } rechtstreeks; houd
 rule-ew-fl-006 = { $form ->
         [od] slang { $tube } is { DECIMAL($od) } mm buitendiameter, maar poort { $port } neemt { DECIMAL($port_od) } mm
         [thread] slang { $tube }: koppeling { $part } bij { $port } is voor { $fitting_thread }, de poort is { $port_thread }
+        [stem] slang { $tube }: koppeling { $part } bij { $port } heeft een steeknippel van { $fitting_thread } mm, de poort neemt { $port_thread } mm
+        [holds] slang { $tube }: koppeling { $part } bij { $port } neemt { $fitting_thread } mm, de steeknippel van de poort is { $port_thread } mm
         [fitting_od] slang { $tube }: koppeling { $part } bij { $port } neemt een slang van { DECIMAL($fitting_od) } mm, de slang is { DECIMAL($od) } mm
        *[rating] slang { $tube } is berekend op { DECIMAL($rating) } bar, minder dan de { DECIMAL($pressure) } bar in zijn net
     }
@@ -636,15 +638,18 @@ rule-ew-fl-028 = { $sensor } zit op { $actuator }, die zonder magnetische zuiger
     .hint = Kijk in het gegevensblad van de cilinder. Is zijn zuiger magnetisch, kies dan in Artikelen voor zijn artikel Magnetische dubbelwerkende cilinder.
 
 rule-ew-fl-031 = { $form ->
-        [two] { $end ->
-            [external] { $other ->
-                [external] Poort { $port } van { $device } en poort { $other_port } van { $other_device } hebben allebei een buitendraad: de een gaat niet in de ander. Draai er een om of kies een ander artikel.
-               *[stem] Poort { $port } van { $device } heeft een buitendraad en poort { $other_port } van { $other_device } is een steeknippel: de een gaat niet in de ander. Draai er een om of kies een ander artikel.
-            }
-           *[stem] { $other ->
-                [external] Poort { $port } van { $device } is een steeknippel en poort { $other_port } van { $other_device } heeft een buitendraad: de een gaat niet in de ander. Draai er een om of kies een ander artikel.
-               *[stem] Poort { $port } van { $device } en poort { $other_port } van { $other_device } zijn allebei een steeknippel: de een gaat niet in de ander. Draai er een om of kies een ander artikel.
-            }
+        [two] { $why }
+        [fitting] Koppeling { $part } past niet op poort { $port } van { $device }: { $fitting ->
+            [external] de koppeling heeft een buitendraad
+            [internal] de koppeling heeft een binnendraad
+            [stem] de koppeling heeft een steeknippel
+           *[push_in] de koppeling is alleen voor slangen
+        } en { $end ->
+            [external] de poort heeft een buitendraad. Haal de koppeling weg; Koppelingen voorstellen… biedt er dan een met een binnendraad aan.
+            [internal] de poort heeft een binnendraad. Haal de koppeling weg; Koppelingen voorstellen… biedt er dan een met een buitendraad aan.
+            [stem] de poort is een steeknippel. Haal de koppeling weg: een steeknippel gaat in een insteek voor een slang of in een slangverbinder.
+            [push_in] de poort is een insteek voor een slang, waar de slang zelf in gaat. Haal de koppeling weg.
+           *[barb] de poort is een slangpilaar, waar de slang zelf op gaat. Haal de koppeling weg.
         }
         [round] { $end ->
             [stem] { $device } is in poort { $other_port } van { $other_device } gestoken, weg van de cilinder: kies Omdraaien om het in poort { $actuator_port } van { $actuator } te steken.
@@ -669,13 +674,13 @@ rule-ew-fl-031 = { $form ->
            *[external] Poort { $port } van { $device } ({ $size }) past niet in poort { $other_port } van { $other_device } ({ $other_size }): de schroefdraad verschilt.
         }
         [tube] { $tube ->
-            [none] Poort { $port } van { $device } gaat in een poort en er is een slang op getekend: kies Inschroeven of geef dat einde een koppeling.
-           *[other] Poort { $port } van { $device } gaat in een poort en slang { $tube } is erop getekend: kies Inschroeven of geef dat einde een koppeling.
+            [none] Poort { $port } van { $device } gaat in een poort en er is een slang op getekend: kies Inschroeven of geef dat einde een koppeling die erop past.
+           *[other] Poort { $port } van { $device } gaat in een poort en slang { $tube } is erop getekend: kies Inschroeven of geef dat einde een koppeling die erop past.
         }
        *[air] Poort { $port } van { $device } gaat in een poort en is nergens op aangesloten.
     }
     .title = Een einde past niet bij wat ertegenover zit
-    .hint = Wat elke poort van een artikel is, staat in Artikelen in de kolom Aansluiting van Poorten: een buitendraad en een steeknippel gaan in de poort van een ander artikel, de andere nemen een slang of een koppeling.
+    .hint = Wat elke poort van een artikel is, staat in Artikelen in de kolom Aansluiting van Poorten: een buitendraad en een steeknippel gaan in de poort van een ander artikel, op de andere komt een slang of een koppeling.
 
 rule-ew-fl-032 = { $part } ({ $uses }) telt als een onderdeel in de leiding, met een slang en een koppeling aan beide poorten. Gaat het in de cilinder, kies dan in Artikelen Buitendraad voor die poort; zo niet, Binnendraad.
     .title = Smoorventiel in de leiding getekend, zijn artikel zegt niet hoe het aansluit
@@ -1674,6 +1679,7 @@ fix-draw-valves = De ventielen in het ventieleiland tekenen
 fix-continue-drawing = De tekening voortzetten
 fix-turn-round = Omdraaien
 fix-screw-in = Inschroeven
+fix-take-fitting-off = Koppeling weghalen
 fix-number-tubes-anew = De andere opnieuw nummeren
 fix-take-tube-number-off = Het nummer bij de andere weghalen
 terminal-parts-no-folio = ; de sectie heeft na { $p0 } geen vrij paginanummer

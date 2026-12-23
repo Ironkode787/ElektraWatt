@@ -10,9 +10,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
-    CpRef, FluidNets, FunctionCps, Galleries, MediumKey, MediumOrigin, MediumZones, NetId, PotentialFlow,
-    PotentialPartition, Q, TubeLength, TubePlace, TubeRow, TubeRows, cp_label, is_fluid, is_fluid_terminal,
-    node_net, parent_chain, solenoid_coil, valve_functions, valve_solenoids,
+    CpRef, FluidNets, FunctionCps, Galleries, JointMisfit, MediumKey, MediumOrigin, MediumZones, NetId,
+    PortSize, PotentialFlow, PotentialPartition, Q, TubeLength, TubePlace, TubeRow, TubeRows, cp_label,
+    is_fluid, is_fluid_terminal, node_net, parent_chain, solenoid_coil, valve_functions, valve_solenoids,
 };
 use ew_ids::Id;
 use ew_mltext::natural_key;
@@ -172,8 +172,9 @@ meta!(
 
 /// EW-FL-006 (FR-FLU-020, FR-FLU-046): per tube, a pressure rating below the highest nominal pressure its net carries;
 /// at an end without a fitting an outer diameter other than the push-in size of the port ([`ew_derive::PortEnd`]);
-/// at an end with a fitting the fitting's port thread other than the port's (`thread`) or its tube size other than the
-/// tube's outer diameter (`fitting_od`). A value the port, the fitting or the tube does not name is not compared. One
+/// at an end with a fitting the fitting's thread, stem or tube size other than the port's thread, push-in size or stem
+/// ([`ew_derive::fitting_misfit`]: `thread`, `stem`, `holds`) or its tube size other than the tube's outer diameter
+/// (`fitting_od`). A value the port, the fitting or the tube does not name is not compared. One
 /// finding per misfit, target the tube.
 #[derive(Clone, Copy, Debug)]
 pub struct TubeMisfit;
@@ -225,19 +226,23 @@ impl Rule for TubeMisfit {
                 };
                 // At an end with a fitting the fitting is what the port and the tube must fit.
                 if let Some(copy) = end.fitting.and_then(|p| q.parts().get(p).cloned()) {
-                    let Some(fitting) = copy.item.sections.fluid.as_ref().and_then(|s| s.fitting.as_ref())
-                    else {
+                    let Some(fitting) = ew_derive::fitting_data(&copy.item) else {
                         continue;
                     };
                     let part = copy.item.part_number.as_str().to_owned();
-                    if let (Some(at), Some(thread)) = (&fitting.port_thread, end.what.thread.as_ref())
-                        && !at.as_str().eq_ignore_ascii_case(thread.as_str())
+                    // The sizes alone: a fitting of another kind than its port takes is EW-FL-031's.
+                    if let Some(JointMisfit::Size(own, port)) = ew_derive::fitting_misfit(fitting, &end.what)
                     {
+                        let form = match own {
+                            PortSize::Stem(_) => "stem",
+                            PortSize::PushIn(_) => "holds",
+                            _ => "thread",
+                        };
                         out.push(
-                            misfit("thread")
+                            misfit(form)
                                 .arg("part", part.clone())
-                                .arg("fitting_thread", at.as_str().to_owned())
-                                .arg("port_thread", thread.as_str().to_owned()),
+                                .arg("fitting_thread", own.measure())
+                                .arg("port_thread", port.measure()),
                         );
                     }
                     if let (Some(takes), Some(od)) = (fitting.tube_od, od)

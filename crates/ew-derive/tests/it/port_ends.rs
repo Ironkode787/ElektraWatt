@@ -203,14 +203,12 @@ fn said(m: &ew_model::Model) -> (Vec<String>, String, Vec<String>, bool) {
 }
 
 /// Rules 5, 6, 8 and 9: a flow control whose port 2 is an external thread stands in the cylinder's port. Its line there
-/// is a joint: two tubes in all, no end at the cylinder asks for a fitting, one set there earlier is not counted, the
-/// air is that of the two tubes, and the cylinder's port has the tube behind the flow control. The same part without the
-/// word, or said to have an internal thread, is one in the line: four tubes, as before.
+/// is a joint: two tubes in all, no end at the cylinder asks for a fitting, the
+/// air is that of the two tubes, and the cylinder's port has the tube behind the flow control. The same part without
+/// the word, or said to have an internal thread, is one in the line: four tubes, as before.
 #[test]
 fn an_external_thread_makes_the_line_to_the_cylinder_a_joint_in_every_list() {
-    let mut fx = circuit(threads(Some("external_thread")), silencer());
-    fx.record(LA)["kind"]["fluid"]["fitting_b"] = json!({"copy": uid(FITTING_PART)});
-    let m = fx.build();
+    let m = circuit(threads(Some("external_thread")), silencer()).build();
     assert_eq!(
         said(&m),
         (
@@ -221,12 +219,6 @@ fn an_external_thread_makes_the_line_to_the_cylinder_a_joint_in_every_list() {
         )
     );
     let q = Q::new(&m);
-    let fittings = |d: u128| {
-        (q.get::<DevicePartLines>(id(d)).iter())
-            .filter(|l| l.source == LineSource::Fitting)
-            .count()
-    };
-    assert_eq!(fittings(M1), 0, "a fitting on a line that is no tube");
     let named: Vec<(String, String)> = joints(&q)
         .iter()
         .map(|j| (port_name(&q, j.end), ew_derive::cp_label(&q, j.port)))
@@ -265,7 +257,20 @@ fn a_joint_is_one_end_that_goes_in_a_port_of_another_device_and_nothing_set_on_t
     let fluid = |v: Value| move |fx: &mut Fx| fx.record(LA)["kind"]["fluid"] = v.clone();
     assert!(!joint(&fluid(json!({"tube": {"od": mm(6)}}))));
     assert!(!joint(&fluid(json!({"length": {"manual": mm(300)}}))));
-    assert!(joint(&fluid(json!({"fitting_a": {"copy": uid(FITTING_PART)}}))));
+    // A fitting set for the tube stays counted when the part's word comes later; on a silencer's line, whose part says
+    // nothing, it is read as it always was.
+    let fitted = json!({"fitting_b": {"copy": uid(FITTING_PART)}});
+    assert!(!joint(&fluid(fitted.clone())));
+    let mut fx = circuit(threads(Some("external_thread")), silencer());
+    fx.record(LA)["kind"]["fluid"] = fitted.clone();
+    fx.record(LX)["kind"]["fluid"] = fitted;
+    let m = fx.build();
+    let q = Q::new(&m);
+    let fittings = (q.get::<DevicePartLines>(id(M1)).iter())
+        .filter(|l| l.source == LineSource::Fitting)
+        .count();
+    assert_eq!(fittings, 1, "in the parts list");
+    assert!(port_mounted(&q, q.connections().get(id(LX)).expect("the silencer's line")).is_some());
     assert!(!joint(&|fx| fx.record(LA)["number"] = json!({"frozen": "S1"})));
     assert!(joint(&|fx| fx.record(LA)["a"] = at(P1, 0)), "the gauge");
     assert!(!joint(&|fx| {

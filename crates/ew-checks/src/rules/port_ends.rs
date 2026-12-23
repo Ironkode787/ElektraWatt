@@ -8,14 +8,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::part_fields::PartLack;
 use ew_derive::{
-    CpRef, Joint, JointMisfit, PortEnd, Q, TubeEnd, TubeRow, TubeRows, could_be_joint, port_device,
+    CpRef, Joint, JointMisfit, PortEnd, Q, TubeEnd, TubeRow, TubeRows, could_be_joint, end_form, port_device,
     port_mounted, port_name,
 };
 use ew_ids::Id;
 use ew_l10n::TextArg;
 use ew_schema::{
-    Connection, ContactKind, Device, DeviceState, FluidPortRole, Function, Kind, Part, PortConnection,
-    Representation,
+    Connection, ContactKind, Device, DeviceState, FluidPortRole, Function, Kind, Part, Representation,
 };
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
@@ -38,9 +37,10 @@ pub const END_MISFIT: RuleMeta = RuleMeta {
 };
 
 /// EW-FL-031 (doc 11 §2.8 rule 22): two ends that both go in; a joint the wrong way round at a valve, of an end and a
-/// port of two kinds, or of two sizes; an end that goes in at the end of a tube without a fitting there; one that is
-/// connected to nothing. Only where a part at the line or the port says what its port is ([`PortEnd::said`]), so that a
-/// project whose parts say nothing gets no finding. One finding per line or port, target the line, else the function.
+/// port of two kinds, or of two sizes; an end that goes in at the end of a tube without a fitting that goes on it; one
+/// that is connected to nothing; a fitting of another kind than its port takes. Only where a part at the line or the
+/// port says what its port is ([`PortEnd::said`]), so that a project whose parts say nothing gets no finding, a fitting
+/// at a push-in port excepted. One finding per line or port and per fitting, target the line, else the function.
 #[derive(Clone, Copy, Debug)]
 pub struct EndMisfit;
 
@@ -65,17 +65,6 @@ impl Named {
     }
 }
 
-/// What an end is, as a form of the messages picks its words by.
-fn what(end: &PortEnd) -> &'static str {
-    match end.what {
-        Some(PortConnection::ExternalThread) => "external",
-        Some(PortConnection::PushIn) => "push_in",
-        Some(PortConnection::Stem) => "stem",
-        Some(PortConnection::Barb) => "barb",
-        _ => "internal",
-    }
-}
-
 /// A finding of the form `form` about line `line`, whose first end is `a` and whose other is `b`.
 fn of_line(
     q: &Q,
@@ -84,20 +73,31 @@ fn of_line(
     a: (CpRef, &PortEnd),
     b: (CpRef, &PortEnd),
 ) -> Finding {
+    keyed(q, line, (form, form), a, b)
+}
+
+/// [`of_line`] of the form and the discriminator `(form, key)`, where a line can have several of one form.
+fn keyed(
+    q: &Q,
+    line: &Connection,
+    (form, key): (&'static str, &str),
+    a: (CpRef, &PortEnd),
+    b: (CpRef, &PortEnd),
+) -> Finding {
     let (na, nb) = (Named::of(q, a.0), Named::of(q, b.0));
     let f = Finding::new(
         &END_MISFIT,
         [Target::new(Kind::Connection, line.id)],
-        form,
+        key,
         na.subject,
     )
     .arg("form", form)
     .arg("port", na.port)
     .arg("device", na.device)
-    .arg("end", what(a.1))
+    .arg("end", end_form(a.1))
     .arg("other_port", nb.port)
     .arg("other_device", nb.device)
-    .arg("other", what(b.1));
+    .arg("other", end_form(b.1));
     match line.page {
         Some(p) => f.on_page(p),
         None => f,
@@ -121,8 +121,8 @@ fn actuator_behind(q: &Q, tubes: &[TubeRow], f: Id<Function>, not: u16) -> Optio
         .map(|(_, far, _)| far)
 }
 
-/// A flow control drawn the wrong way round: the port of the actuator that its end is to go into, and the symbol to turn
-/// where Turn it round can.
+/// A flow control drawn the wrong way round: the port of the actuator that its end is to go into, and the symbol to
+/// turn where Turn it round can.
 struct WrongWay {
     actuator: CpRef,
     turns: Option<Id<Representation>>,
@@ -187,25 +187,46 @@ fn joint_misfit(q: &Q, tubes: &[TubeRow], line: &Connection, j: Joint) -> Option
     }
 }
 
-/// The tube ends that go into a port themselves and want a fitting, each as its line and whether at its end a
-/// ([`ew_derive::tube_ends`], the one place that says which end wants one).
-fn bare_ends(q: &Q) -> BTreeSet<(Id<Connection>, bool)> {
-    let (open, listed) = ew_derive::tube_ends(q, &[]);
-    let open = open.into_iter().filter(|e| e.external).map(|e| (e.line, e.at_a));
-    let listed = listed.into_iter().filter(|e| e.goes_in).map(|e| (e.line, e.at_a));
-    open.chain(listed).collect()
+/// The fitting set at the end `e` of tube `r` whose kind does not go with the port there
+/// ([`ew_derive::fitting_misfit`]: a thread on an equal thread, at a push-in or a barb), with the fix that takes it
+/// off.
+fn wrong_fitting(q: &Q, r: &TubeRow, e: &TubeEnd) -> Option<Finding> {
+    let part = q.parts().get(e.fitting?)?;
+    let fitting = ew_derive::fitting_data(&part.item)?;
+    if ew_derive::fitting_misfit(fitting, &e.what) != Some(JointMisfit::Kind) {
+        return None;
+    }
+    let (at, (line, at_a)) = (CpRef::of(e.at)?, ew_derive::tube_end_line(q, r, e)?);
+    let line = q.connections().get(line)?;
+    let own = ew_derive::fitting_end(fitting, &e.what);
+    let here = PortEnd::default();
+    let key = if at_a { "fitting a" } else { "fitting b" };
+    let f = keyed(q, line, ("fitting", key), (at, &e.what), (at, &here))
+        .arg("part", part.item.part_number.as_str().to_owned())
+        .arg("fitting", end_form(&own))
+        .with_fix(QuickFix {
+            label: text!("fix-take-fitting-off"),
+            command: "fields.set".to_owned(),
+            params: serde_json::json!({
+                "kind": "connection",
+                "path": if at_a { "fitting_a" } else { "fitting_b" },
+                "targets": [line.id.to_string()],
+                "value": null,
+            }),
+        });
+    Some(f)
 }
 
-/// The findings of tube `r`: two ends that both go in, else each end that goes in without a fitting there
-/// ([`bare_ends`]): a flow control's at the valve is to be turned round first, any other to be screwed in.
-fn tube_misfits(
-    q: &Q,
-    tubes: &[TubeRow],
-    bare: &BTreeSet<(Id<Connection>, bool)>,
-    r: &TubeRow,
-    out: &mut Vec<Finding>,
-) {
-    let bare = |e: &TubeEnd| ew_derive::tube_end_line(q, r, e).is_some_and(|at| bare.contains(&at));
+/// The findings of tube `r`: two ends that both go in, else each end that goes in without a fitting that goes on it
+/// ([`ew_derive::wants_fitting`]): a flow control's at the valve is to be turned round first, any other to be screwed
+/// in. Beside them each fitting of the wrong kind ([`wrong_fitting`]).
+fn tube_misfits(q: &Q, tubes: &[TubeRow], r: &TubeRow, out: &mut Vec<Finding>) {
+    out.extend(
+        [&r.from, &r.to]
+            .into_iter()
+            .filter_map(|e| wrong_fitting(q, r, e)),
+    );
+    let bare = |e: &TubeEnd| e.what.goes_in() && ew_derive::wants_fitting(q, e);
     let line =
         |e: &TubeEnd| ew_derive::tube_end_line(q, r, e).and_then(|(l, _)| q.connections().get(l).cloned());
     let (from, to) = (CpRef::of(r.from.at), CpRef::of(r.to.at));
@@ -213,7 +234,9 @@ fn tube_misfits(
         if (r.from.what.said || r.to.what.said)
             && let Some(line) = line(&r.from)
         {
-            out.push(of_line(q, &line, "two", (a, &r.from.what), (b, &r.to.what)));
+            let why = ew_derive::both_go_in(q, &(a, r.from.what.clone()), &(b, r.to.what.clone()));
+            let f = of_line(q, &line, "two", (a, &r.from.what), (b, &r.to.what));
+            out.push(f.arg("why", why));
         }
         return;
     }
@@ -306,7 +329,7 @@ fn in_the_air(q: &Q, out: &mut Vec<Finding>) {
                 .arg("form", "air")
                 .arg("port", named.port)
                 .arg("device", named.device)
-                .arg("end", what(&end));
+                .arg("end", end_form(&end));
                 out.push(match q.reps().get(rep) {
                     Some(r) => finding.on_page(r.page),
                     None => finding,
@@ -332,9 +355,8 @@ impl Rule for EndMisfit {
                 out.extend(joint_misfit(q, &tubes, line, j));
             }
         }
-        let bare = bare_ends(q);
         for r in tubes.iter() {
-            tube_misfits(q, &tubes, &bare, r, &mut out);
+            tube_misfits(q, &tubes, r, &mut out);
         }
         in_the_air(q, &mut out);
         out
@@ -359,7 +381,8 @@ pub const FLOW_CONTROL_SILENT: RuleMeta = RuleMeta {
 /// EW-FL-032 (doc 11 §2.8 rule 23): a part of a flow control that says at none of its ports what the port is, names a
 /// thread at one of them, and is counted as a part in the line where a tube takes it to an actuator or to a valve's
 /// exhaust port. Which of its ports the tube is at decides nothing: the program draws a part that says nothing with
-/// port 1 there, whichever port has the thread. One finding per part, naming its uses; it leads to the part's Connection column.
+/// port 1 there, whichever port has the thread. One finding per part, naming its uses; it leads to the part's
+/// Connection column.
 #[derive(Clone, Copy, Debug)]
 pub struct FlowControlSilent;
 

@@ -9,25 +9,26 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
-use ew_mltext::{NaturalKey, natural_key};
+use ew_mltext::{Ident, NaturalKey, natural_key};
 use ew_model::EndpointKey;
 use ew_schema::{
     Connection, ConnectionKind, Device, FittingData, FittingForm, FittingSide, FluidPortData, Function,
-    FunctionKind, Junction,
+    FunctionKind, Junction, PortConnection,
 };
 use ew_units::Nm;
 
 use crate::Q;
+use crate::fluid_printed::PortSize;
 use crate::fluid_rows::{TubeEnd, TubeRow, TubeRows};
+use crate::port_ends::{JointMisfit, PortEnd, joint_misfit};
 
 /// The physical data of the port `port` of function `f` (doc 11 §2.6 rule 7, §5.4 `port_data`), read per datum: on a
 /// valve, its module's entry for the valve's position, else the module's entry with no position, which holds for every
 /// position without one of its own (doc 07 §5.14.1 rule 2), gives the connection (its thread or push-in size) where it
-/// says what the port is or
-/// names a size of it, and the nominal flow where it gives one, the device's own part's entry each datum the module's leaves out
-/// (a terminal whose base is push-in still passes the flow of the valve on it); `None` where neither part names the
-/// port. The parts name a port as their own data do: one that the project prints under another name (an override of the
-/// function) is looked up by the name it had.
+/// says what the port is or names a size of it, and the nominal flow where it gives one, the device's own part's entry
+/// each datum the module's leaves out (a terminal whose base is push-in still passes the flow of the valve on it);
+/// `None` where neither part names the port. The parts name a port as their own data do: one that the project prints
+/// under another name (an override of the function) is looked up by the name it had.
 pub fn port_data(q: &Q, f: Id<Function>, port: &str) -> Option<FluidPortData> {
     let function = q.functions().get(f)?;
     let device = function.device?;
@@ -151,8 +152,8 @@ pub fn tube_ends(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenEnd>, Vec<ListedEn
             let Some((line, at_a)) = tube_end_line(q, r, end) else {
                 continue;
             };
-            // A push-in port takes the tube itself: no fitting is proposed, and the lists say so ([`TubeEnd::what`]).
-            if end.fitting.is_some() || end.what.takes_tube() {
+            // A fitting set stays until a person takes it off: one that does not go there is EW-FL-031's.
+            if end.fitting.is_some() || !wants_fitting(q, end) {
                 continue;
             }
             let has_part = |d: Id<Device>| q.devices().get(d).is_some_and(|d| !d.parts.is_empty());
@@ -185,6 +186,73 @@ pub fn tube_ends(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenEnd>, Vec<ListedEn
         }
     }
     (open, listed)
+}
+
+/// Whether the tube end `end` wants a fitting it does not have (rule 21): a port that takes the tube itself wants none,
+/// and a fitting that does not go there by its kind ([`fitting_misfit`]) counts as none.
+pub fn wants_fitting(q: &Q, end: &TubeEnd) -> bool {
+    if end.what.takes_tube() {
+        return false;
+    }
+    let set = end.fitting.and_then(|p| q.parts().get(p));
+    match (end.fitting, set.as_ref().and_then(|p| fitting_data(&p.item))) {
+        (None, _) => true,
+        (Some(_), Some(f)) => fitting_misfit(f, &end.what) == Some(JointMisfit::Kind),
+        (Some(_), None) => false,
+    }
+}
+
+/// The fitting data of a part.
+pub fn fitting_data(part: &ew_schema::Part) -> Option<&FittingData> {
+    part.sections.fluid.as_ref()?.fitting.as_ref()
+}
+
+/// What a fitting is at the port it is set at (rule 21): its thread, external where its part does not say, or its stem.
+/// One for tubes alone, a union or a T without a thread, holds a stem as a push-in port holds one: of the sizes it
+/// takes, `at`'s where that is among them.
+pub fn fitting_end(fitting: &FittingData, at: &PortEnd) -> PortEnd {
+    let what = match &fitting.connection {
+        Some(FittingSide::Stem) => PortConnection::Stem,
+        Some(FittingSide::InternalThread) => PortConnection::InternalThread,
+        None if fitting.port_thread.is_none() && !fitting.further_tubes.is_empty() => PortConnection::PushIn,
+        None | Some(FittingSide::ExternalThread | FittingSide::Unknown(_)) => PortConnection::ExternalThread,
+    };
+    let diameter = match what {
+        PortConnection::Stem => fitting.stem_od,
+        PortConnection::PushIn => (fitting.tube_od.iter().chain(&fitting.further_tubes))
+            .find(|od| Some(**od) == at.diameter)
+            .copied()
+            .or(fitting.tube_od),
+        _ => None,
+    };
+    PortEnd {
+        said: fitting.connection.is_some() || what == PortConnection::PushIn,
+        thread: (fitting.port_thread.clone()).filter(|_| {
+            matches!(
+                what,
+                PortConnection::ExternalThread | PortConnection::InternalThread
+            )
+        }),
+        diameter,
+        what: Some(what),
+    }
+}
+
+/// How the fitting `fitting`, set at the port `at`, does not go with it (doc 11 §2.8 rules 21, 22 and 24), by the match
+/// of a joint's two ends ([`joint_misfit`]). The proposal asks it ([`fits`]), EW-FL-031 names a kind that differs and
+/// EW-FL-006 a size.
+///
+/// A kind that differs counts where one of the two says what it is, or where the port takes a tube itself; between a
+/// fitting and a port that both say nothing the threads alone are compared, as before a part could say it.
+pub fn fitting_misfit(fitting: &FittingData, at: &PortEnd) -> Option<JointMisfit> {
+    let own = fitting_end(fitting, at);
+    let misfit = joint_misfit(&own, at)?;
+    if misfit != JointMisfit::Kind || own.said || at.said || at.takes_tube() {
+        return Some(misfit);
+    }
+    let (a, b) = (own.thread.as_ref()?, at.thread.as_ref()?);
+    let words = |t: &Ident| PortSize::Thread(t.as_str().to_uppercase());
+    (!a.as_str().eq_ignore_ascii_case(b.as_str())).then(|| JointMisfit::Size(words(a), words(b)))
 }
 
 /// The line of tube `r` whose end `end` is, and whether at its end a: where the fitting at that end is written
@@ -252,8 +320,12 @@ pub fn open_tees(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenTee>, Vec<ew_l10n:
     )
 }
 
-/// Whether a fitting part's data fits a tee of the tubes `ods`, the smallest first: it takes these tubes and no other.
+/// Whether a fitting part's data fits a tee of the tubes `ods`, the smallest first: it takes these tubes and no other,
+/// and has no thread or stem beside them, which would stay open.
 pub fn fits_tee(fitting: &FittingData, ods: &[Nm]) -> bool {
+    if fitting.port_thread.is_some() || fitting.connection.is_some() {
+        return false;
+    }
     let mut takes: Vec<Nm> = (fitting.tube_od.into_iter())
         .chain(fitting.further_tubes.iter().copied())
         .collect();
@@ -265,18 +337,21 @@ pub fn fits_tee(fitting: &FittingData, ods: &[Nm]) -> bool {
 /// thread is the port's (compared without case) and the counterpart of it, internal for an `external` one, and its tube
 /// size is the tube's outer diameter.
 pub fn fits(fitting: &FittingData, thread: &str, external: bool, od: Nm) -> bool {
-    let side = match &fitting.connection {
-        None | Some(FittingSide::ExternalThread) => Some(false),
-        Some(FittingSide::InternalThread) => Some(true),
-        Some(FittingSide::Stem | FittingSide::Unknown(_)) => None,
+    let port = PortEnd {
+        what: Some(if external {
+            PortConnection::ExternalThread
+        } else {
+            PortConnection::InternalThread
+        }),
+        said: true,
+        thread: thread.parse().ok(),
+        diameter: None,
     };
-    side == Some(external)
-        && fitting.further_tubes.is_empty()
-        && fitting
-            .port_thread
-            .as_ref()
-            .is_some_and(|t| t.as_str().eq_ignore_ascii_case(thread))
+    fitting.further_tubes.is_empty()
         && fitting.tube_od == Some(od)
+        && fitting_end(fitting, &port).size().is_some()
+        && port.size().is_some()
+        && fitting_misfit(fitting, &port).is_none()
 }
 
 /// Where a fitting part offered comes from, in the order a proposal takes them.

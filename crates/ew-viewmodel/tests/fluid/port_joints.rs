@@ -64,7 +64,7 @@ fn the_details_say_what_is_screwed_in_and_what_does_not_fit() {
     );
     done(&mut s, "preview.apply", json!({}));
     assert!(
-        toast(&s).contains("with 2 flow controls screwed into its ports and 2 tubes."),
+        toast(&s).contains("with 2 flow controls (screwed into its ports) and 2 tubes."),
         "{}",
         toast(&s)
     );

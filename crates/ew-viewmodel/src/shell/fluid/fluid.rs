@@ -386,9 +386,18 @@ impl Area<State> {
                 Some(said) => strings::render(&said),
                 None => strings::format(key!("toast-screwed-in"), &[&n.to_string()]),
             };
+            let text = self.with_notices(text);
             self.notify(text, true);
         }
         out
+    }
+
+    /// The sentence `text` of what an action did with what its command said beside it (a fitting taken off).
+    fn with_notices(&self, text: String) -> String {
+        match self.tools.commit_notices.join("; ") {
+            said if said.is_empty() => text,
+            said => format!("{text} {}", strings::sentence(&said)),
+        }
     }
 
     /// The symbol Turn it round applies to: the one selected, or the selected device's, where it draws its two ports.
@@ -413,7 +422,9 @@ impl Area<State> {
             let tag = tag
                 .and_then(|d| self.project_session()?.device_tag(d))
                 .unwrap_or_default();
-            self.notify(strings::format(key!("toast-turned-round"), &[&tag]), true);
+            let text = strings::format(key!("toast-turned-round"), &[&tag]);
+            let text = self.with_notices(text);
+            self.notify(text, true);
         }
         out
     }

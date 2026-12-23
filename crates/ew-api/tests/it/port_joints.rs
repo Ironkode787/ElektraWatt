@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! An end that goes into another part's port (doc 11 §2.8), on the sample with parts of one's own: a column drawn with a
-//! flow control that screws into the cylinder, and a project whose part said nothing put right by its part, Turn it
+//! An end that goes into another part's port (doc 11 §2.8), on the sample with parts of one's own: a column drawn with
+//! a flow control that screws into the cylinder, and a project whose part said nothing put right by its part, Turn it
 //! round and Screw it in.
 
 use std::collections::BTreeMap;
@@ -102,7 +102,7 @@ fn a_column_with_a_flow_control_that_screws_in_has_two_tubes() {
     let (before, missing) = (rows(&s), findings(&s, "EW-FL-007").len());
     let said = driven(&mut s, SPARE, cylinder, flow);
     assert!(
-        said.ends_with("with 2 flow controls screwed into its ports and 2 tubes."),
+        said.ends_with("with 2 flow controls (screwed into its ports) and 2 tubes."),
         "{said}"
     );
     assert_eq!(rows(&s) - before, 2);
@@ -156,23 +156,7 @@ fn a_part_that_says_it_at_last_puts_every_use_right() {
     assert_eq!(findings(&s, "EW-FL-031"), []);
 
     // The part's word, in one step for all its uses.
-    let mut item = {
-        let q = s.query();
-        let copy = q.devices().iter().find_map(|(_, d)| {
-            let c = d.own_part()?.part.copy;
-            (q.parts().get(c)?.item.part_number.as_str() == "OWN-FCV-7").then_some(c)
-        });
-        let copy = copy.expect("a flow control");
-        let item = serde_json::to_value(&q.parts().get(copy).expect("held").item).expect("JSON");
-        (copy, item)
-    };
-    item.1["sections"]["fluid"]["ports"] = screws_in();
-    let fork = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0fc7).to_string();
-    common::run_cmd(
-        &mut s,
-        "part.edit_copy",
-        json!({"copy": item.0.to_string(), "part": item.1, "fork": fork}),
-    );
+    say_ports(&mut s, screws_in());
     assert_eq!(findings(&s, "EW-FL-032"), []);
     // Port 2 of each is at the valve, on a tube with the part its push-in port asks: each is named with Turn it round,
     // which moves no line and leaves each tube its part.
@@ -209,7 +193,7 @@ fn a_part_that_says_it_at_last_puts_every_use_right() {
     assert_eq!((asked.len(), joints(&s)), (4, 0), "{asked:?}");
     for (words, fix) in &asked {
         assert!(
-            words.ends_with(" is drawn at it: Screw it in, or give that end a fitting."),
+            words.ends_with(" is drawn at it: Screw it in, or give that end a fitting for it."),
             "{words}"
         );
         let fix = fix.clone().expect("a fix");
@@ -228,7 +212,132 @@ fn a_part_that_says_it_at_last_puts_every_use_right() {
     assert_eq!(all(&s), before);
 }
 
-/// A device of part `part` placed on page 201 of the sample as the symbol `key`, on the grid at `at` steps: its function.
+/// The ports of the held OWN-FCV-7 become `ports`, for all its uses.
+fn say_ports(s: &mut Session, ports: Value) {
+    let (copy, mut item) = {
+        let q = s.query();
+        let copy = q.devices().iter().find_map(|(_, d)| {
+            let c = d.own_part()?.part.copy;
+            (q.parts().get(c)?.item.part_number.as_str() == "OWN-FCV-7").then_some(c)
+        });
+        let copy = copy.expect("a flow control");
+        let item = serde_json::to_value(&q.parts().get(copy).expect("held").item).expect("JSON");
+        (copy, item)
+    };
+    item["sections"]["fluid"]["ports"] = ports;
+    let fork = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0fc7).to_string();
+    common::run_cmd(
+        s,
+        "part.edit_copy",
+        json!({"copy": copy.to_string(), "part": item, "fork": fork}),
+    );
+}
+
+/// The same project with Propose fittings… applied first, as the program offers it (rules 5, 14, 15, 22): when the part
+/// says External thread, no fitting is lost from the lists and none hides a finding. The checks name what stands the
+/// wrong way round and each fitting that does not go there; Turn it round and Screw it in take off the fittings that go
+/// on no end any more and name them; a line that is a joint but for its fittings is one after Turn it round. Undo gives
+/// every step back.
+#[test]
+fn fittings_set_before_the_part_said_it_hide_nothing_and_go_with_the_command() {
+    let mut s = common::sample();
+    let cylinder = own_part(&mut s, "EW-GEN-CYL-1", "OWN-CYL-1", 0);
+    let silent = json!([{"designation": "1", "push_in_od": 6_000_000}, {"designation": "2", "thread": "G1/8"}]);
+    let flow = flow_control(&mut s, 1, silent);
+    driven(&mut s, SPARE, cylinder, flow);
+    let mine: Vec<Uuid> = lines(&s.query(), "OWN-FCV-7").into_keys().collect();
+    let proposal = s.propose_fittings(&mine);
+    let first = vec![Some(0); proposal.groups.len()];
+    s.execute(&proposal.command(&first).expect("a command")).expect("set");
+    let fittings = |s: &Session| {
+        let q = s.query();
+        let rows = q.get::<TubeRows>(());
+        let mut at: Vec<String> = (rows.iter())
+            .filter(|r| mine.contains(&r.id.as_uuid()))
+            .flat_map(|r| [&r.from, &r.to])
+            .filter(|e| e.fitting.is_some())
+            .map(|e| e.text.clone())
+            .collect();
+        at.sort();
+        at
+    };
+    let joints = |s: &Session| lines(&s.query(), "OWN-FCV-7").values().filter(|l| l.0).count();
+    // One of the two stretches at the cylinder has nothing but its fitting.
+    let at_cylinder: Vec<Uuid> = {
+        let q = s.query();
+        (lines(&q, "OWN-FCV-7").into_iter())
+            .filter(|(_, (_, c))| {
+                (ew_derive::port_to_port(&q, c).expect("ports").iter())
+                    .any(|(cp, _)| ew_derive::port_device(&q, *cp).is_some_and(|d| ew_derive::is_actuator(&q, d)))
+            })
+            .map(|(id, _)| id)
+            .collect()
+    };
+    assert_eq!(at_cylinder.len(), 2);
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "connection", "path": "tube_part", "targets": [at_cylinder[0].to_string()], "value": null}),
+    );
+    let set = fittings(&s);
+    assert_eq!(set.len(), 4, "port 2 and the cylinder, twice: {set:?}");
+    assert_eq!(findings(&s, "EW-FL-031"), []);
+
+    say_ports(&mut s, screws_in());
+    assert_eq!((fittings(&s), joints(&s)), (set.clone(), 0), "nothing is lost");
+    let said = findings(&s, "EW-FL-031");
+    let of = |words: &str| said.iter().filter(|f| f.0.contains(words)).cloned().collect::<Vec<_>>();
+    let (wrong, round) = (of(" does not go on port 2 of "), of(", away from the cylinder: Turn it round"));
+    assert_eq!((said.len(), wrong.len(), round.len()), (4, 2, 2), "{said:?}");
+    assert!(
+        wrong[0].0.starts_with("Fitting EW-GEN-FIT-6 does not go on port 2 of -")
+            && wrong[0].0.ends_with(
+                ": the fitting has an external thread and the port has an external thread. Take it off; Propose \
+                 fittings… then offers one with an internal thread."
+            ),
+        "{wrong:?}"
+    );
+    // Its fix takes the fitting off that end, and what stands the wrong way round is said as before.
+    let fix = wrong[0].1.clone().expect("a fix");
+    run(&mut s, &fix.command, fix.params);
+    assert_eq!((fittings(&s).len(), findings(&s, "EW-FL-031").len()), (3, 3));
+    s.undo(&ew_api::Origin::Gui).expect("undone");
+    assert_eq!(fittings(&s), set);
+
+    let off = "Fitting taken off, as none goes there now: ";
+    let mut took: Vec<usize> = Vec::new();
+    for (_, fix) in &round {
+        let fix = fix.clone().expect("a fix");
+        let said = run(&mut s, &fix.command, fix.params);
+        let said = said.iter().find(|n| n.starts_with(off)).expect("said");
+        took.push(said.matches("EW-GEN-FIT-6 at -").count());
+    }
+    took.sort_unstable();
+    assert_eq!(took, [1, 2], "the one at port 1, and with it the one at the joint");
+    assert_eq!((fittings(&s).len(), joints(&s)), (1, 1));
+    let said = findings(&s, "EW-FL-031");
+    let [(words, Some(fix))] = &said[..] else {
+        panic!("the stretch with a tube part: {said:?}");
+    };
+    assert!(words.contains(" is drawn at it: Screw it in, or give that end a fitting"), "{words}");
+    let said = run(&mut s, &fix.command, fix.params.clone());
+    assert!(said.iter().any(|n| n.starts_with(off)), "{said:?}");
+    assert_eq!((fittings(&s), joints(&s)), (Vec::new(), 2));
+    assert_eq!(findings(&s, "EW-FL-031"), []);
+    let left = |s: &Session| {
+        (lines(&s.query(), "OWN-FCV-7").values())
+            .filter(|(_, c)| matches!(&c.kind, ConnectionKind::Fluid(l) if l.fitting_a.is_some() || l.fitting_b.is_some()))
+            .count()
+    };
+    assert_eq!(left(&s), 0, "none stays unseen on a joint");
+    for _ in 0..3 {
+        s.undo(&ew_api::Origin::Gui).expect("undone");
+    }
+    assert_eq!((fittings(&s), joints(&s)), (set, 0));
+}
+
+/// A device of part `part` placed on page 201 of the sample as the symbol `key`, on the grid at `at` steps: its
+/// function.
 fn placed(s: &mut Session, part: Id<Part>, (letter, key): (&str, &str), at: [i64; 2]) -> Uuid {
     let page = s.page_tables("201").expect("page 201").page;
     let embed = s.starter_embed_part(part.as_uuid(), key).expect("closure");
@@ -294,8 +403,8 @@ fn a_gauge_of_ones_own_is_screwed_in_as_it_is_drawn() {
     );
     assert_eq!(s.query().get::<TubeRows>(()).len(), before);
 
-    // On a tube of its own it wants the fitting with an internal thread: the check says so, Propose fittings… has it, and
-    // set, nothing is left to say. Undo gives the joint back.
+    // On a tube of its own it wants the fitting with an internal thread: the check says so, Propose fittings… has it,
+    // and set, nothing is left to say. Undo gives the joint back.
     let line = {
         let q = s.query();
         let l = (q.connections().iter()).find(|(_, c)| {

@@ -495,6 +495,8 @@ rule-ew-fl-005 = the fluid net at { $at } carries { $media } directly; keep one 
 rule-ew-fl-006 = { $form ->
         [od] tube { $tube } is { DECIMAL($od) } mm outside, but port { $port } takes { DECIMAL($port_od) } mm
         [thread] tube { $tube }: fitting { $part } at { $port } is for { $fitting_thread }, the port is { $port_thread }
+        [stem] tube { $tube }: fitting { $part } at { $port } has a stem of { $fitting_thread } mm, the port takes { $port_thread } mm
+        [holds] tube { $tube }: fitting { $part } at { $port } takes { $fitting_thread } mm, the stem of the port is { $port_thread } mm
         [fitting_od] tube { $tube }: fitting { $part } at { $port } takes a tube of { DECIMAL($fitting_od) } mm, the tube is { DECIMAL($od) } mm
        *[rating] tube { $tube } is rated { DECIMAL($rating) } bar, below the { DECIMAL($pressure) } bar its net carries
     }
@@ -636,15 +638,18 @@ rule-ew-fl-028 = { $sensor } is mounted on { $actuator }, which is drawn without
     .hint = Check the cylinder's data sheet. If its piston is magnetic, choose Magnetic double-acting cylinder for its part in Parts.
 
 rule-ew-fl-031 = { $form ->
-        [two] { $end ->
-            [external] { $other ->
-                [external] Port { $port } of { $device } and port { $other_port } of { $other_device } both have an external thread: neither screws into the other. Turn one round, or choose another part.
-               *[stem] Port { $port } of { $device } has an external thread and port { $other_port } of { $other_device } is a stem: neither goes into the other. Turn one round, or choose another part.
-            }
-           *[stem] { $other ->
-                [external] Port { $port } of { $device } is a stem and port { $other_port } of { $other_device } has an external thread: neither goes into the other. Turn one round, or choose another part.
-               *[stem] Port { $port } of { $device } and port { $other_port } of { $other_device } are both a stem: neither goes into the other. Turn one round, or choose another part.
-            }
+        [two] { $why }
+        [fitting] Fitting { $part } does not go on port { $port } of { $device }: { $fitting ->
+            [external] the fitting has an external thread
+            [internal] the fitting has an internal thread
+            [stem] the fitting has a stem for a push-in port
+           *[push_in] the fitting takes tubes alone
+        } and { $end ->
+            [external] the port has an external thread. Take it off; Propose fittings… then offers one with an internal thread.
+            [internal] the port has an internal thread. Take it off; Propose fittings… then offers one with an external thread.
+            [stem] the port is a stem. Take it off: a stem goes into a push-in port or into a union.
+            [push_in] the port is a push-in, which takes the tube itself. Take it off.
+           *[barb] the port is a barb, which takes the tube itself. Take it off.
         }
         [round] { $end ->
             [stem] { $device } is pushed into port { $other_port } of { $other_device }, away from the cylinder: Turn it round to push it into port { $actuator_port } of { $actuator }.
@@ -672,11 +677,11 @@ rule-ew-fl-031 = { $form ->
             [none] Port { $port } of { $device } { $end ->
                 [stem] is pushed into a port
                *[external] screws into a port
-            } and a tube is drawn at it: Screw it in, or give that end a fitting.
+            } and a tube is drawn at it: Screw it in, or give that end a fitting for it.
            *[other] Port { $port } of { $device } { $end ->
                 [stem] is pushed into a port
                *[external] screws into a port
-            } and tube { $tube } is drawn at it: Screw it in, or give that end a fitting.
+            } and tube { $tube } is drawn at it: Screw it in, or give that end a fitting for it.
         }
        *[air] { $end ->
             [stem] Port { $port } of { $device } is pushed into a port and is connected to nothing.
@@ -1703,6 +1708,7 @@ fix-draw-valves = Draw its valves in the valve terminal
 fix-continue-drawing = Continue the drawing
 fix-turn-round = Turn it round
 fix-screw-in = Screw it in
+fix-take-fitting-off = Take the fitting off
 fix-number-tubes-anew = Number the others anew
 fix-take-tube-number-off = Take the number off the others
 terminal-parts-no-folio = ; the section has no free page number after { $p0 }

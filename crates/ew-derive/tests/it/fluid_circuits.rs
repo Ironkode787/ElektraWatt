@@ -12,7 +12,7 @@ use crate::common;
 use common::{Fx, LIBRARY, id, uid};
 use ew_derive::{
     CpRef, DevicePartLines, Effective, FittingFrom, FluidNets, FluidTubes, Galleries, LineSource, MediumKey,
-    MediumOrigin, MediumZones, NotProposed, Q, TubeLength, TubePropsOf, TubeRows, TubeSource, cp_label, fits,
+    JointMisfit, MediumOrigin, MediumZones, NotProposed, PortEnd, Q, TubeLength, TubePropsOf, TubeRows, TubeSource, cp_label, fits,
     fits_tee, fitting_order, node_net, reached_device, tube_ends,
 };
 use ew_model::EndpointKey;
@@ -782,8 +782,9 @@ const C4: u128 = 0x904;
 /// Doc 11 §2.4 rule 8: the open ends of the tubes are those at a device's port whose line has no fitting there and
 /// whose port names a thread and no push-in size; an end at a push-in port, at a tee or with a fitting is none; an end
 /// at a device without a part, at a port whose part names neither, of a tube without an outer diameter, and at a
-/// silencer on a tube, whose thread screws into a port itself, is listed with why, not guessed. A fitting fits by its thread, without case, and its tube size; a straight one comes before an
-/// elbow, the project's before My parts' before a library's, then by part number in natural order.
+/// silencer on a tube, whose thread screws into a port itself, is listed with why, not guessed. A fitting fits by its
+/// thread, without case, and its tube size; a straight one comes before an elbow, the project's before My parts' before
+/// a library's, then by part number in natural order.
 #[test]
 fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed() {
     let mut fx = base();
@@ -909,8 +910,46 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
     tee.further_tubes = vec![Nm(8_000_000), Nm(6_000_000)];
     assert!(!fits(&tee, "G1/8", false, Nm(6_000_000)));
     let sizes = |of: [i64; 3]| of.map(|n| Nm(n * 1_000_000));
+    assert!(
+        !fits_tee(&tee, &sizes([6, 6, 8])),
+        "its thread would stay open at a tee"
+    );
+    tee.port_thread = None;
     assert!(fits_tee(&tee, &sizes([6, 6, 8])));
     assert!(!fits_tee(&tee, &sizes([6, 6, 6])) && !fits_tee(&tee, &sizes([6, 6, 8])[..2]));
+
+    // One match says what goes on which port, for the proposal and both checks (doc 11 §2.8 rules 21, 22 and 24).
+    let port = |v: Value| {
+        PortEnd::read(
+            Some(&serde_json::from_value(v).expect("a port")),
+            false,
+        )
+    };
+    let kind = |f: &FittingData, p: Value| ew_derive::fitting_misfit(f, &port(p)).map(|m| m == JointMisfit::Kind);
+    let internal = || json!({"designation": "1", "thread": "G1/8"});
+    let external = || json!({"designation": "1", "connection": "external_thread", "thread": "g1/8"});
+    let push_in = |mm: i64| json!({"designation": "1", "push_in_od": mm * 1_000_000});
+    let stem = || json!({"designation": "1", "connection": "stem", "push_in_od": 6_000_000});
+    let barb = || json!({"designation": "1", "barb_id": 6_000_000});
+    let outer = data("G1/8", 6_000_000, None);
+    let [ok, wrong_kind, wrong_size] = [None, Some(true), Some(false)];
+    for (fitting, want) in [
+        (&outer, [ok, wrong_kind, wrong_kind, wrong_kind, wrong_kind]),
+        (&inner, [wrong_kind, ok, wrong_kind, wrong_kind, wrong_kind]),
+        // A union or a T without a thread holds a stem.
+        (&tee, [wrong_kind, wrong_kind, wrong_kind, ok, wrong_kind]),
+    ] {
+        let at = [internal(), external(), push_in(6), stem(), barb()];
+        assert_eq!(at.map(|p| kind(fitting, p)), want, "{fitting:?}");
+    }
+    let mut plugged = data("G1/8", 6_000_000, None);
+    (plugged.port_thread, plugged.connection) = (None, Some(FittingSide::Stem));
+    assert_eq!(kind(&plugged, push_in(8)), ok, "a stem without a diameter");
+    plugged.stem_od = Some(Nm(6_000_000));
+    assert_eq!(kind(&plugged, push_in(6)), ok);
+    assert_eq!(kind(&plugged, push_in(8)), wrong_size);
+    assert_eq!(kind(&plugged, internal()), wrong_kind);
+    assert_eq!(kind(&data("M5", 6_000_000, None), internal()), wrong_size);
 
     let straight = data("G1/8", 6_000_000, Some("straight"));
     let unsaid = data("G1/8", 6_000_000, None);

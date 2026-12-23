@@ -6,13 +6,13 @@
 
 use std::collections::BTreeSet;
 
-use ew_derive::{Joint, NoTurn, Q, could_be_joint, line_port, port_to_port, turnable};
+use ew_derive::{CpRef, Joint, NoTurn, Q, could_be_joint, line_port, port_to_port, turnable};
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, ConnectionKind, Device, Endpoint, Function, FunctionKind, Kind, LengthSource, NumberSpec,
-    Page, Representation,
+    Connection, ConnectionKind, Device, Endpoint, Function, FunctionKind, Kind, LengthSource, LibCopy,
+    NumberSpec, Page, Part, Representation,
 };
 use ew_units::Orient2;
 use schemars::JsonSchema;
@@ -24,9 +24,9 @@ use crate::meta::CommandMeta;
 use crate::proxy::UuidS;
 use crate::tx::TxBuilder;
 
-/// The kind a fluid line drawn from `a` to `b` is stored with, and the joint it is (doc 11 §2.8 rule 11): a line that is
-/// a joint stores no tube part, so that the tube chosen in the Tube tool does not make a tube of it. A length, a size or
-/// a number the caller gives does.
+/// The kind a fluid line drawn from `a` to `b` is stored with, and the joint it is (doc 11 §2.8 rule 11): a line that
+/// is a joint stores no tube part, so that the tube chosen in the Tube tool does not make a tube of it. A length, a
+/// size or a number the caller gives does.
 pub(super) fn drawn_kind(
     tx: &mut TxBuilder<'_>,
     line: &Connection,
@@ -70,6 +70,82 @@ pub(super) fn say_joint(tx: &mut TxBuilder<'_>, joint: Joint) -> Result<(), CmdE
     Ok(())
 }
 
+/// Takes the fittings of `ends` (a line and whether its end a) off and says which, in one notice (rules 13 and 15): the
+/// command that calls it made an end that takes none of them.
+fn take_fittings_off(tx: &mut TxBuilder<'_>, ends: &[(Id<Connection>, bool)]) -> Result<(), CmdError> {
+    let mut taken = Vec::new();
+    for (id, at_a) in ends {
+        let line = tx.require::<Connection>(*id)?;
+        let ConnectionKind::Fluid(fluid) = &line.kind else {
+            continue;
+        };
+        let (fitting, end) = if *at_a {
+            (&fluid.fitting_a, &line.a)
+        } else {
+            (&fluid.fitting_b, &line.b)
+        };
+        let Some(part) = fitting else {
+            continue;
+        };
+        let number = (tx.get::<LibCopy<Part>>(part.copy))
+            .map_or_else(String::new, |p| p.item.part_number.as_str().to_owned());
+        let q = Q::new(tx.planning_model()?);
+        let at = EndpointKey::of(end)
+            .and_then(CpRef::of)
+            .map_or_else(String::new, |at| ew_derive::cp_label(&q, at));
+        taken.push(text!("notice-fitting-at", number, at));
+        tx.update::<Connection>(*id, |c| {
+            if let ConnectionKind::Fluid(line) = &mut c.kind {
+                *(if *at_a {
+                    &mut line.fitting_a
+                } else {
+                    &mut line.fitting_b
+                }) = None;
+            }
+        })?;
+    }
+    if !taken.is_empty() {
+        let list = crate::words::and_list(taken.into_iter().map(TextArg::from).collect());
+        tx.notice(text!("notice-fittings-taken-off", list));
+    }
+    Ok(())
+}
+
+/// The ends of the lines at function `f` whose fitting does not go there (rule 15), each as its line and whether its
+/// end a: one that does not go with the port its end is at, and every one of a line that is a joint without them.
+fn fittings_astray(q: &Q, f: Id<Function>) -> Vec<(Id<Connection>, bool)> {
+    let mut lines: Vec<Id<Connection>> = (q.get::<ew_derive::FunctionCps>(f).iter())
+        .flat_map(|c| q.idx().connections_at_cp(f, c.idx).collect::<Vec<_>>())
+        .collect();
+    lines.sort();
+    lines.dedup();
+    let mut out = Vec::new();
+    for id in lines {
+        let Some(line) = q.connections().get(id) else {
+            continue;
+        };
+        let ConnectionKind::Fluid(fluid) = &line.kind else {
+            continue;
+        };
+        let joint = !ew_derive::own_tube(line) && could_be_joint(q, line).is_some();
+        for (at_a, end, fitting) in [
+            (true, &line.a, &fluid.fitting_a),
+            (false, &line.b, &fluid.fitting_b),
+        ] {
+            let astray = || {
+                let part = q.parts().get(fitting.as_ref()?.copy)?;
+                let (at, port) = line_port(q, EndpointKey::of(end)?)?;
+                let fitting = ew_derive::fitting_data(&part.item)?;
+                Some(at.function == f && ew_derive::fitting_misfit(fitting, &port).is_some())
+            };
+            if fitting.is_some() && (joint || astray() == Some(true)) {
+                out.push((id, at_a));
+            }
+        }
+    }
+    out
+}
+
 /// Tube `c` in words: its number, else its two ends.
 fn tube_words(tx: &TxBuilder<'_>, q: &Q, c: &Connection) -> TextArg {
     let tag = ew_derive::tube_tag(q, c.id);
@@ -107,7 +183,8 @@ fn no_joint(tx: &TxBuilder<'_>, q: &Q, c: &Connection) -> Option<Text> {
 }
 
 /// `fluid.tube.screw_in` (`ScrewIn`, doc 11 §2.8 rule 13, Screw it in): makes tubes joints, each one end that goes into
-/// the port at the other: clears the line's tube part and sizes, its length, a number of its own and its fittings.
+/// the port at the other: clears the line's tube part and sizes, its length, a number of its own and its fittings,
+/// which a notice names.
 ///
 /// Refused, whole and in words: no line; a connection that is no fluid line; a line of whose ends neither goes in, or
 /// both; one that runs through an interruption point, or not from a port of one device to a port of another.
@@ -135,13 +212,13 @@ impl Command for ScrewIn {
                 return tx.reject(why);
             }
         }
+        let ends: Vec<_> = lines.iter().flat_map(|l| [(*l, true), (*l, false)]).collect();
+        take_fittings_off(tx, &ends)?;
         for l in &lines {
             tx.update::<Connection>(*l, |c| {
                 if let ConnectionKind::Fluid(line) = &mut c.kind {
                     line.tube = Default::default();
                     line.length = LengthSource::Missing;
-                    line.fitting_a = None;
-                    line.fitting_b = None;
                 }
                 if matches!(c.number, NumberSpec::Frozen(_)) {
                     c.number = NumberSpec::Unassigned;
@@ -155,11 +232,12 @@ impl Command for ScrewIn {
 /// `rep.turn_round` (`TurnRound`, doc 11 §2.8 rule 15, Turn it round): a drawn device with two fluid ports turned half
 /// round on the middle between them, so that each port stands where the other stood. The line at each port goes over to
 /// the other, and with it a medium defined at the port and what closes it: no line moves, and what is set on a tube
-/// stays on it. A text a person placed stays where it is on the page.
+/// stays on it. A fitting that does not go on the port that came to its end is taken off, and so are those of a line
+/// that is now a joint; a notice names them. A text a person placed stays where it is on the page.
 ///
 /// Refused in words: a symbol without exactly two ports; two ports that do not point away from each other; a device
-/// drawn at more than one place, whose other symbol's lines would change ports. Interactive, one undo step. Outcome: the
-/// representation.
+/// drawn at more than one place, whose other symbol's lines would change ports. Interactive, one undo step. Outcome:
+/// the representation.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TurnRound {
@@ -220,6 +298,8 @@ impl Command for TurnRound {
         if at_i != at_k {
             super::fluid::set_closures(tx, f, vec![(i, at_k), (k, at_i)])?;
         }
+        let astray = fittings_astray(&Q::new(tx.planning_model()?), f);
+        take_fittings_off(tx, &astray)?;
         Ok(Outcome::primary((Kind::Representation, self.rep.cast())))
     }
 }

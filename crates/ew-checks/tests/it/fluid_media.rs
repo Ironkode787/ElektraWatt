@@ -463,6 +463,43 @@ fn ew_fl_006_compares_a_fitting_with_its_port_and_its_tube() {
     );
 }
 
+/// EW-FL-006 on a fitting by what each of the two is (doc 11 §2.8 rules 21 and 28): a fitting with a stem in a push-in
+/// port of another size, and a union on a stem of another size; of one size neither reports.
+#[test]
+fn ew_fl_006_compares_a_stem_with_the_push_in_that_holds_it() {
+    let circuit = |port: Value, fitting: Value| {
+        let mut fx = base();
+        part_of(&mut fx, SRC, "AS", 1, (ONE_DEF, ONE_SYM));
+        part_of(&mut fx, CYL, "M", 1, (CYL_DEF, CYL_SYM));
+        fx.part(0x654, "CYL-1", &json!({"sections": {"fluid": {"ports": [port]}}}));
+        fx.with_parts(CYL, &[0x654]);
+        fx.part(0x657, "FIT-1", &json!({"sections": {"fluid": {"fitting": fitting}}}));
+        let tube = json!({"part": {"copy": us(TUBE_PART)}});
+        let kind = json!({"fluid": {"tube": tube, "fitting_b": {"copy": us(0x657)}}});
+        fx.conn(0x4001, P1, at(SRC, 0), at(CYL, 0), &json!({ "kind": kind }));
+        medium_def(&mut fx, 0x5001, at(SRC, 0), AIR_4);
+        messages(&fx, "EW-FL-006")
+    };
+    let stem = |od: i64| json!({"connection": "stem", "stem_od": od, "tube_od": 6_000_000});
+    let holds = |od: i64| json!({"designation": "A", "connection": "push_in", "push_in_od": od});
+    assert_eq!(
+        circuit(holds(8_000_000), stem(6_000_000)),
+        ["tube -1AS1:1 → -1M1:A: fitting FIT-1 at -1M1:A has a stem of 6 mm, the port takes 8 mm"]
+    );
+    assert_eq!(circuit(holds(8_000_000), stem(8_000_000)), Vec::<String>::new());
+    // A union, for tubes alone, holds a stem as a push-in port does.
+    let union = |od: i64| json!({"tube_od": od, "further_tubes": [6_000_000]});
+    let has_stem = || json!({"designation": "A", "connection": "stem", "push_in_od": 8_000_000});
+    assert_eq!(
+        circuit(has_stem(), union(6_000_000)),
+        ["tube -1AS1:1 → -1M1:A: fitting FIT-1 at -1M1:A takes 6 mm, the stem of the port is 8 mm"]
+    );
+    assert_eq!(
+        circuit(has_stem(), json!({"tube_od": 6_000_000, "further_tubes": [8_000_000]})),
+        Vec::<String>::new()
+    );
+}
+
 /// EW-FL-009 (FR-FLU-019): a 24 V DC coil fed at 230 V, or at 24 V AC, reports; fed at 24 V DC it does not, nor where
 /// the potential names no AC or DC.
 #[test]

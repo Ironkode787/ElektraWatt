@@ -214,8 +214,8 @@ pub use fluid::{
     valve_count, valve_functions, valve_positions,
 };
 pub use fluid_fittings::{
-    FittingFrom, ListedEnd, NotProposed, OpenEnd, OpenTee, fits, fits_tee, fitting_order, open_tees,
-    port_data, tube_end_line, tube_ends,
+    FittingFrom, ListedEnd, NotProposed, OpenEnd, OpenTee, fits, fits_tee, fitting_data, fitting_end,
+    fitting_misfit, fitting_order, open_tees, port_data, tube_end_line, tube_ends, wants_fitting,
 };
 pub use fluid_media::{
     Effective, MediumKey, MediumOrigin, MediumTransform, MediumZones, Overruled, TubePropsOf, TubeSource,
@@ -264,9 +264,9 @@ pub use plc::{
     station_tree, stations, stored, symbol_template_error, unreadable_profile, valve_solenoids,
 };
 pub use port_ends::{
-    Joint, JointMisfit, NoTurn, PortEnd, both_go_in, could_be_joint, joint_misfit, joint_words, joints,
-    line_port, mounted_port, own_tube, part_closes, part_port_end, port_device, port_end, port_mounted,
-    port_name, port_size_member, port_to_port, turnable,
+    Joint, JointMisfit, NoTurn, PortEnd, both_go_in, could_be_joint, end_form, joint_misfit, joint_words,
+    joints, line_port, mounted_port, own_tube, part_closes, part_port_end, port_device, port_end,
+    port_mounted, port_name, port_size_member, port_to_port, turnable,
 };
 pub use potentials::{
     Attr, AttrSource, BondLink, Component, NameSource, Partition, Potential, PotentialId, PotentialPartition,

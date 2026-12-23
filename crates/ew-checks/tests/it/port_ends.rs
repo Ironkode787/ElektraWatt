@@ -19,6 +19,7 @@ const CYL_PART: u128 = 0x651;
 const FLOW_PART: u128 = 0x652;
 const GAUGE_PART: u128 = 0x653;
 const FITTING_PART: u128 = 0x654;
+const INNER_PART: u128 = 0x655;
 
 const Q1: u128 = 0x7101;
 const M1: u128 = 0x7102;
@@ -112,6 +113,11 @@ fn circuit(p: &Ports, at_cylinder: u16) -> Fx {
         "OWN-FIT",
         &part(json!({"fitting": {"port_thread": "G1/8", "tube_od": mm(6)}})),
     );
+    fx.part(
+        INNER_PART,
+        "OWN-FIT-I",
+        &part(json!({"fitting": {"connection": "internal_thread", "port_thread": "G1/8", "tube_od": mm(6)}})),
+    );
     for (n, letter, def, part) in [
         (Q1, "Q", VALVE, VALVE_PART),
         (M1, "M", CYL, CYL_PART),
@@ -189,7 +195,8 @@ fn a_joint_that_fits_and_parts_that_say_nothing_have_no_finding() {
     assert_eq!(messages(&circuit(&silent, 1), "EW-FL-032"), NONE);
 }
 
-/// Rule 22, the forms at a joint: two threads, a push-in port, and the wrong way round, which is said before the others.
+/// Rule 22, the forms at a joint: two threads, a push-in port, and the wrong way round, which is said before the
+/// others.
 #[test]
 fn a_joint_that_does_not_fit_is_said_once() {
     let mut p = ports();
@@ -278,14 +285,14 @@ fn an_end_that_goes_in_and_meets_no_port_is_said() {
     assert_eq!(
         messages(&fx, "EW-FL-031"),
         [
-            "Port 2 of -1R1 screws into a port and tube 201.12 is drawn at it: Screw it in, or give that end a fitting."
+            "Port 2 of -1R1 screws into a port and tube 201.12 is drawn at it: Screw it in, or give that end a fitting for it."
         ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-031"),
         [
             "Poort 2 van -1R1 gaat in een poort en slang 201.12 is erop getekend: kies Inschroeven of geef dat einde een \
-          koppeling."
+          koppeling die erop past."
         ]
     );
     let fix = findings_of(&fx.build(), "EW-FL-031")[0]
@@ -294,8 +301,31 @@ fn an_end_that_goes_in_and_meets_no_port_is_said() {
         .expect("Screw it in");
     assert_eq!(fix.command, "fluid.tube.screw_in");
     assert_eq!(fix.params, json!({"lines": [us(0x4002)]}));
-    let fitted = json!({"length": {"manual": mm(300)}, "fitting_a": {"copy": us(FITTING_PART)}});
-    assert_eq!(messages(&typed(fitted, own()), "EW-FL-031"), NONE);
+    let tube = messages(&fx, "EW-FL-031");
+    // A fitting with an internal thread goes on that end. One that does not, set before the part said what it is, hides
+    // nothing and is named itself, with the fix that takes it off.
+    let fitted = |part: u128| json!({"length": {"manual": mm(300)}, "fitting_a": {"copy": us(part)}});
+    assert_eq!(messages(&typed(fitted(INNER_PART), own()), "EW-FL-031"), NONE);
+    let fx = typed(fitted(FITTING_PART), own());
+    assert_eq!(
+        messages(&fx, "EW-FL-031"),
+        [
+            "Fitting OWN-FIT does not go on port 2 of -1R1: the fitting has an external thread and the port has an external \
+          thread. Take it off; Propose fittings… then offers one with an internal thread.",
+            &tube[0],
+        ]
+    );
+    assert_eq!(
+        dutch(&fx.build(), "EW-FL-031")[0],
+        "Koppeling OWN-FIT past niet op poort 2 van -1R1: de koppeling heeft een buitendraad en de poort heeft een \
+         buitendraad. Haal de koppeling weg; Koppelingen voorstellen… biedt er dan een met een binnendraad aan."
+    );
+    let off = findings_of(&fx.build(), "EW-FL-031");
+    let off = (off.iter().filter_map(|f| f.fix.clone())).find(|f| f.command == "fields.set");
+    assert_eq!(
+        off.expect("Take the fitting off").params,
+        json!({"kind": "connection", "path": "fitting_a", "targets": [us(0x4002)], "value": null})
+    );
 
     let mut fx = circuit(&ports(), 1);
     line(&mut fx, 0x4004, (Q1, 1), (M1, 1), json!({}));

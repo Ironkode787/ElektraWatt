@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What an end of a pneumatic part is (doc 11 §2.8): what a port is and its size ([`port_end`]), and the **joints**, the
-//! fluid lines that are no tube because one of their ends goes into the port at the other ([`port_mounted`]). Every
+//! What an end of a pneumatic part is (doc 11 §2.8): what a port is and its size ([`port_end`]), and the **joints**,
+//! the fluid lines that are no tube because one of their ends goes into the port at the other ([`port_mounted`]). Every
 //! reader asks here: the tubes and all their lists, the fittings, the page, the checks and Drive a cylinder….
 
 use ew_ids::Id;
@@ -228,40 +228,68 @@ pub fn own_tube(c: &Connection) -> bool {
     !line.tube.is_empty() || line.length != LengthSource::Missing || matches!(c.number, NumberSpec::Frozen(_))
 }
 
+/// Whether a fitting is set at an end of fluid line `c`.
+fn fitted(c: &Connection) -> bool {
+    matches!(&c.kind, ConnectionKind::Fluid(l) if l.fitting_a.is_some() || l.fitting_b.is_some())
+}
+
 /// The joint fluid line `c` is (rule 5), so that it is no tube: it is cut, marked, numbered and counted as none. `None`
 /// for a tube and for every other line. A person who wants the device away from the port gives the line a tube of its
-/// own ([`own_tube`]). Sizes do not decide: two that differ are a joint with a finding.
+/// own ([`own_tube`]). A line with a fitting stays a tube too where a part's word would make the joint: the fitting was
+/// set for that tube, and no list may lose it because the part's word changed. Sizes do not decide: two that differ are
+/// a joint with a finding.
 pub fn port_mounted(q: &Q, c: &Connection) -> Option<Joint> {
     if own_tube(c) {
         return None;
     }
-    could_be_joint(q, c)
+    let joint = could_be_joint(q, c)?;
+    let said = || port_end(q, joint.end.function, &port_name(q, joint.end)).said;
+    (!fitted(c) || !said()).then_some(joint)
 }
 
-/// How the end that goes in and the port of a joint do not go together ([`joint_misfit`]).
+/// What an end is, as the form a sentence picks its words by; one nothing is said of reads as an internal thread, what
+/// every port was taken for.
+pub fn end_form(end: &PortEnd) -> &'static str {
+    match end.what {
+        Some(PortConnection::ExternalThread) => "external",
+        Some(PortConnection::PushIn) => "push_in",
+        Some(PortConnection::Stem) => "stem",
+        Some(PortConnection::Barb) => "barb",
+        _ => "internal",
+    }
+}
+
+/// How two ends that meet do not go together ([`joint_misfit`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum JointMisfit {
-    /// The port is no counterpart of the end: a thread at a push-in, a stem at a thread, either at a barb.
+    /// Neither is the other's counterpart: a thread at a push-in, a stem at a thread, either at a barb, two studs.
     Kind,
-    /// Their sizes differ: the end's and the port's.
+    /// Their sizes differ: the first's and the second's.
     Size(PortSize, PortSize),
 }
 
-/// What does not go together at a joint of the end `end` in the port `port` (rule 22, "kind" and "size"); `None` where
-/// they fit, and where the port or a size is not given.
-pub fn joint_misfit(end: &PortEnd, port: &PortEnd) -> Option<JointMisfit> {
-    let takes = match end.what {
-        Some(PortConnection::Stem) => PortConnection::PushIn,
-        _ => PortConnection::InternalThread,
+/// What does not go together where the ends `a` and `b` meet (rules 14, 21 and 22): a joint's end and its port, a
+/// fitting and the port it is set at ([`crate::fitting_misfit`]). The one match of two ends: one goes in and the other
+/// is its counterpart, of one size. `None` where they fit, and where what one of them is or a size is not given.
+pub fn joint_misfit(a: &PortEnd, b: &PortEnd) -> Option<JointMisfit> {
+    let takes = match a.what.as_ref()? {
+        PortConnection::Stem => PortConnection::PushIn,
+        PortConnection::PushIn => PortConnection::Stem,
+        PortConnection::ExternalThread => PortConnection::InternalThread,
+        PortConnection::InternalThread => PortConnection::ExternalThread,
+        PortConnection::Barb | PortConnection::Unknown(_) => {
+            return b.what.as_ref().map(|_| JointMisfit::Kind);
+        }
     };
-    if *port.what.as_ref()? != takes {
+    if *b.what.as_ref()? != takes {
         return Some(JointMisfit::Kind);
     }
-    let (a, b) = (end.size()?, port.size()?);
+    let (a, b) = (a.size()?, b.size()?);
     (a.clone().counterpart().as_ref() != Some(&b)).then_some(JointMisfit::Size(a, b))
 }
 
-/// Joint `goes` in port `port` of `on` in words: "-201R1 is screwed into port A of -201M1: no tube.", a stem's "pushed".
+/// Joint `goes` in port `port` of `on` in words: "-201R1 is screwed into port A of -201M1: no tube.", a stem's
+/// "pushed".
 pub fn joint_words(pushed: bool, goes: TextArg, port: String, on: TextArg) -> Text {
     if pushed {
         text!("joint-pushed", goes, port, on)
@@ -301,8 +329,10 @@ pub fn joints(q: &Q) -> Vec<Joint> {
 /// The port the device `device` stands in ([`port_mounted`]); of several, the first of its own ports'. `None` for a
 /// device that goes into none.
 pub fn mounted_port(q: &Q, device: Id<Device>) -> Option<CpRef> {
-    (q.connections().iter())
-        .filter_map(|(_, c)| port_mounted(q, c))
+    (q.idx().functions_of_device(device))
+        .flat_map(|f| q.idx().connected_cps_of_function(f))
+        .flat_map(|(_, lines)| lines)
+        .filter_map(|c| port_mounted(q, q.connections().get(c)?))
         .filter(|j| port_device(q, j.end) == Some(device))
         .min_by_key(|j| (j.end, j.port))
         .map(|j| j.port)
