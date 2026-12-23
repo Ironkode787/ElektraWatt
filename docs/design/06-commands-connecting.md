@@ -290,7 +290,8 @@ installed library's symbol by its key as well as by its address, before its firs
     junction from the moved symbols, one that moves counting as moved for its neighbours: a supply line that runs on
     past the moved symbols stays whole on its page.
   - **Refused**, in words and with nothing written: a wire whose old path has no free grid point left.
-  Page-less connections (bridges) stay as they are. **Cut and paste** is a move of the devices and follows §3.6: the
+  A wire with no line on the page left, one end being a connection point that no symbol of the page draws, is cut
+  nowhere: it goes with its drawn end. Page-less connections (bridges) stay as they are. **Cut and paste** is a move of the devices and follows §3.6: the
   devices the cut left unplaced come back as themselves, and the wires the cut took to outside the selection are not
   pasted.
 - **Structure follows the page** unless the device has an explicit slot; moving the only representation of a device

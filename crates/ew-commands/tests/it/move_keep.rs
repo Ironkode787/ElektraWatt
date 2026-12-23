@@ -29,6 +29,9 @@ const ITEM_IP: Uuid = Uuid::from_u128(0x9311);
 /// An interruption-point symbol: one CP at its insertion point.
 const SYM_IP: Id<SymbolDef> = id(0x84);
 
+/// A symbol of the two-CP item that draws the first CP alone.
+const SYM_FIRST: Id<SymbolDef> = id(0x85);
+
 const DEVS: [Id<Device>; 4] = [id(0x1a0), id(0x1a1), id(0x1a2), id(0x1a3)];
 const FNS: [Id<Function>; 4] = [id(0x2a0), id(0x2a1), id(0x2a2), id(0x2a3)];
 const REPS: [Id<Representation>; 4] = [id(0x3a0), id(0x3a1), id(0x3a2), id(0x3a3)];
@@ -64,6 +67,7 @@ fn lib() -> Vec<LibDocument> {
     let mut lib = library();
     lib.push(LibDocument::Fndef(fndef_copy_for(LIBRARY_X, ITEM_IP, &["1"])));
     lib.push(LibDocument::Symbol(ip_symbol(SYM_IP, LIBRARY_X, ITEM_IP)));
+    lib.push(LibDocument::Symbol(ip_symbol(SYM_FIRST, LIBRARY_X, ITEM_X)));
     lib
 }
 
@@ -267,6 +271,56 @@ fn a_wire_to_a_symbol_that_stays_becomes_a_pair_of_interruption_points() {
     );
     e.undo(&Origin::Gui).expect("undo");
     assert_eq!(lines(e.model()), before, "one undo step");
+}
+
+/// A wire to a connection point that no symbol of the page draws has no line there: it is cut nowhere and holds nothing
+/// back, but goes with the symbol at its other end, with `keep` and without.
+#[test]
+fn a_wire_without_a_line_on_the_page_goes_with_its_drawn_end() {
+    let w = 0x4a0;
+    let undrawn = |records: &mut Vec<Record>| {
+        for r in records {
+            if let Record::Representation(r) = r
+                && r.id == REPS[1]
+            {
+                r.symbol = SYM_FIRST;
+            }
+        }
+    };
+    for keep in [Some(keep()), None] {
+        let mut e = engine(model_with(
+            &[(w, cp(FNS[0], 0), cp(FNS[1], 1), vec![])],
+            &[],
+            undrawn,
+        ));
+        let kept = keep.is_some();
+        let cmd = MoveReps {
+            keep,
+            ..move_to_101(&[0])
+        };
+        e.execute(&cmd).unwrap_or_else(|why| panic!("keep {kept}: {why}"));
+        assert_eq!(ips(&e), []);
+        let wire = row::<Connection>(&e, id(w));
+        assert_eq!(
+            (wire.page, &wire.a, &wire.b),
+            (Some(PAGE_101), &cp(FNS[0], 0), &cp(FNS[1], 1))
+        );
+    }
+}
+
+/// A symbol whose copy says none of its function's points draws the function as a whole: its wire is one the page has,
+/// with nowhere to cut it, so the move is refused in words.
+#[test]
+fn a_wire_whose_symbol_says_no_point_is_refused_in_words() {
+    let mut e = engine(mini_model());
+    let cmd = MoveReps {
+        reps: vec![REP_101F1],
+        page: Some(PAGE_102),
+        ..move_to_101(&[])
+    };
+    assert!(cmd.keep.is_some());
+    let why = e.execute(&cmd).expect_err("nowhere to cut").to_string();
+    assert!(why.contains("on the old page; move both ends together"), "{why}");
 }
 
 /// A junction with more wires to symbols that stay stays; the wire from it to the moved symbol becomes the pair.

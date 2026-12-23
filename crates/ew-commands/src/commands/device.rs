@@ -1508,6 +1508,7 @@ impl MoveReps {
                     let c = tx.require::<Connection>(*cid)?;
                     if let Some(page) = c.page.filter(|p| *p != new_page)
                         && drawn(&c.a, page) != drawn(&c.b, page)
+                        && super::move_keep::has_line(tx, &c)
                     {
                         crossing.push(*cid);
                     }
@@ -1534,8 +1535,14 @@ impl MoveReps {
             let c = tx.require::<Connection>(k.connection())?;
             let Some(page) = c.page else { continue };
             for e in [&c.a, &c.b] {
-                if let Some(p) = crate::geometry::end_point(tx, e, page) {
-                    ends.push((e.clone(), p));
+                match crate::geometry::end_point(tx, e, page) {
+                    Some(p) => ends.push((e.clone(), p)),
+                    // An end whose symbol says no point (its copy is not embedded) leaves nowhere to cut at.
+                    None if c.route.len() < 2 || drawn(e, page) => {
+                        let wire = crate::words::wire(tx, c.id);
+                        return tx.reject(text!("refusal-rep-move-end-behind", wire));
+                    }
+                    None => {}
                 }
             }
             words.push(crate::words::wire(tx, k.connection()));
@@ -1563,7 +1570,7 @@ impl MoveReps {
             }
             let mut next = (*c).clone();
             if let Some(new_page) = self.page.filter(|np| *np != page) {
-                if !(a && b) {
+                if !(a && b) && super::move_keep::has_line(tx, &c) {
                     return tx.reject(text!("refusal-rep-move-end-behind", crate::words::wire(tx, cid)));
                 }
                 next.page = Some(new_page);

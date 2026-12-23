@@ -371,3 +371,4 @@ change here.
 - behaviour-change: `fluid.drive_set` refuses a part that the card's list does not offer; it answered as if it were chosen.
 - text-change: A terminal's clamp type reads in words in the list of the part form, in both languages (Spring, Push-in, Insulation displacement (IDC), Ring stud); it showed the stored value.
 - behaviour-change: A wire to a page link that goes on to two or more pages stands in the wire lists while nothing is wired on those pages yet, with an open end at the link, as with one page; it stood in none. The wires beside it at a junction are the ones they stay once a page is wired.
+- behaviour-change: A symbol moved to another page takes along a wire whose other end is a connection point no symbol of the page draws; the move failed or was refused, though the page showed no such wire.

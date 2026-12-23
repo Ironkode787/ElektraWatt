@@ -23,7 +23,7 @@ use serde_json::Value;
 
 use super::move_places::{Around, CutWire, Place};
 use crate::error::CmdError;
-use crate::geometry::{end_point, nearest_grid_point, on_grid};
+use crate::geometry::{end_point, nearest_grid_point, on_grid, rep_cps};
 use crate::kept::{DrawnPages, Made, MarkPlaces, PointPlaces, Worse};
 use crate::normalise::Normaliser as _;
 use crate::proxy::UuidS;
@@ -83,6 +83,21 @@ impl Plan {
     }
 }
 
+/// Whether the wire `c` has a line on the page it stands on: a route, or both ends drawn there. One without (an end at a
+/// connection point that no symbol of the page draws, as a terminal's third clamp) is cut nowhere and holds nothing back:
+/// it goes with the end that is drawn. A symbol that draws a function and none of its connection points (its copy is not
+/// embedded) draws it as a whole.
+pub(super) fn has_line(tx: &TxBuilder<'_>, c: &Connection) -> bool {
+    let whole = |page, f| {
+        (tx.reps_of_function(f).into_iter())
+            .filter_map(|r| tx.get::<Representation>(r).filter(|r| r.page == page))
+            .any(|r| rep_cps(tx, &r).iter().all(|cp| cp.function != f))
+    };
+    let drawn =
+        |page, e: &Endpoint| end_point(tx, e, page).is_some() || e.function().is_some_and(|f| whole(page, f));
+    c.route.len() > 1 || c.page.is_some_and(|page| drawn(page, &c.a) && drawn(page, &c.b))
+}
+
 /// The plan of a move of the symbols drawing the CPs `moved` says (true for a CP a moved symbol draws), from the
 /// wires `crossing` (one end at a moved CP, the other not, on the page left). Every wire between what moves and what
 /// stays is cut. A junction stays with the larger part: it moves when more of its wires end at what moves (a moved CP,
@@ -110,7 +125,7 @@ pub(super) fn plan(
         let mut far = Vec::new();
         for cid in tx.connections_at(EndpointKey::Junction(j)) {
             let c = tx.require::<Connection>(cid)?;
-            if c.page != Some(page) {
+            if c.page != Some(page) || !has_line(tx, &c) {
                 continue;
             }
             let end = if c.a == Endpoint::Junction(j) { &c.b } else { &c.a };
