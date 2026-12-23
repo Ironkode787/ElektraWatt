@@ -232,7 +232,7 @@ fluid discipline (pneumatic, vacuum or hydraulic, `CpDef.discipline`). A port ta
    under Goes with it, the pins named by a conductor's colour (BN, BK, BU) are the maker's work
    (`ew_derive::lead::moulded_pin`). Connection points leaves them out (the group goes where the part has no other
    clamp; a value given before the tick stays in sight), Lacks something and the features that read clamps ask nothing
-   of them (Ready for: "Its cable is moulded on: no wire is landed on its pins." / "De kabel is eraan gespoten: er
+   of them (Ready for: "Its cable is moulded on: no wire is landed on its pins." / "De kabel is aangespoten: er
    komt geen draad op de aansluitingen."), and the clamp check (EW-POT-010) and the offer's "clamp sizes not given"
    pass them by, whatever clamp the part gives. The tick taken off, they are clamps again. A sensor whose cable plugs
    on (M8, M12) lands no wire on its pins either, and no field says so yet: it is asked for clamps.
