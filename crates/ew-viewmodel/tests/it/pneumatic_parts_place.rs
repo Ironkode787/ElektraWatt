@@ -88,19 +88,30 @@ fn a_tube_takes_its_colour_by_name_and_its_order_increment_in_metres() {
         field(&mut s, increment, length);
         let open = (s.parts_place().and_then(|p| p.sheet.as_ref())).expect("the sheet");
         for f in ["sections.fluid.tube.colour", increment] {
-            assert_eq!(open.sheet.message(f).map(|m| m.text.english()), None, "{colour}, {length}");
+            assert_eq!(
+                open.sheet.message(f).map(|m| m.text.english()),
+                None,
+                "{colour}, {length}"
+            );
         }
         let tube = (open.sheet.read().sections.fluid.as_ref())
             .and_then(|f| f.tube.as_ref())
             .expect("a tube");
         assert_eq!(json!(tube.colour), json!([code]));
-        let want = if metres == 0 { 2_500_000_000 } else { metres * 1_000_000_000 };
+        let want = if metres == 0 {
+            2_500_000_000
+        } else {
+            metres * 1_000_000_000
+        };
         assert_eq!(tube.order_increment.map(|n| n.0), Some(want), "{length}");
     }
     done(&mut s, "parts.save", json!({}));
     let shown = (s.parts_place().and_then(|p| p.sheet.as_ref())).expect("the saved part");
     assert_eq!(
-        (shown.sheet.text(increment), shown.sheet.text("sections.fluid.tube.colour")),
+        (
+            shown.sheet.text(increment),
+            shown.sheet.text("sections.fluid.tube.colour")
+        ),
         ("50", "BU")
     );
     field(&mut s, increment, "0");

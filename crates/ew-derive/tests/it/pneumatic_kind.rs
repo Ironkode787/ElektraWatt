@@ -222,7 +222,7 @@ fn way_of_the_wires_waits_for_a_sensor_s_pins_to_be_named() {
 /// without the tick the wires are clamps.
 #[test]
 fn a_moulded_cable_asks_for_no_clamp() {
-    use ew_derive::part_fields::{Readiness, field, lacks_field, lacks, ready_for};
+    use ew_derive::part_fields::{Readiness, field, lacks, lacks_field, ready_for};
     let cable = json!({"lead": {"moulded": true}});
     let wires = ["BN", "BK", "BU"].map(|p| (p, "electrical", true));
     let proximity = def(["SensingPosition", "ProximitySensor", "Pnp"], "pole", &wires);
@@ -237,19 +237,36 @@ fn a_moulded_cable_asks_for_no_clamp() {
                 .any(|f| !lacking(p, read, *f).is_empty()),
         )
     };
-    let with_mark = |extra| part(&[(mark.clone(), &[]), (proximity.clone(), &["BN", "BK", "BU"])], extra);
+    let with_mark = |extra| {
+        part(
+            &[(mark.clone(), &[]), (proximity.clone(), &["BN", "BK", "BU"])],
+            extra,
+        )
+    };
     let alone = |extra| part(&[(proximity.clone(), &["BN", "BK", "BU"])], extra);
     // Its pins named, beside a mark or alone, or not named yet.
-    let unnamed = || part(&[(mark.clone(), &[]), (proximity.clone(), &[])], json!({"sections": cable}));
+    let unnamed = || {
+        part(
+            &[(mark.clone(), &[]), (proximity.clone(), &[])],
+            json!({"sections": cable}),
+        )
+    };
     for (p, read) in [
         with_mark(json!({"sections": cable})),
         alone(json!({"sections": cable})),
         unnamed(),
     ] {
         assert_eq!(asks(&p, &read), (false, false, false));
-        assert!(!lacks(&p, &read).iter().any(|l| l.fields.iter().any(|f| f.group == Group::Connections)));
+        assert!(
+            !lacks(&p, &read)
+                .iter()
+                .any(|l| l.fields.iter().any(|f| f.group == Group::Connections))
+        );
         let ready = ready_for(&p, &read);
-        let fit = ready.iter().find(|r| r.feature == Feature::ClampFit).expect("named");
+        let fit = ready
+            .iter()
+            .find(|r| r.feature == Feature::ClampFit)
+            .expect("named");
         assert!(matches!(fit.state, Readiness::NotHere(_)), "{fit:?}");
         assert_eq!(
             fit.lines()[0].english(),
@@ -274,7 +291,10 @@ fn a_moulded_cable_asks_for_no_clamp() {
     let mut points = wires.to_vec();
     points.push(("PE", "electrical", true));
     let (p, read) = part(
-        &[(def(["SensingPosition", "ProximitySensor", "Pnp"], "pole", &points), &["BN", "BK", "BU", "PE"])],
+        &[(
+            def(["SensingPosition", "ProximitySensor", "Pnp"], "pole", &points),
+            &["BN", "BK", "BU", "PE"],
+        )],
         json!({"sections": cable}),
     );
     assert_eq!(asks(&p, &read), (true, true, true));

@@ -1132,7 +1132,11 @@ fn a_part_imported_again_or_made_by_hand_or_held_under_the_short_code_is_one_par
         for descr in ["Valve", "Valve, 5/2"] {
             let set = ew_api::parts_set::SetTarget::of(s.libraries());
             let set = set.read_eplan(&acme_file(descr), &fndefs).unwrap();
-            assert_eq!(set.counts().new, usize::from(made.is_none() && descr == "Valve"), "{made:?}");
+            assert_eq!(
+                set.counts().new,
+                usize::from(made.is_none() && descr == "Valve"),
+                "{made:?}"
+            );
             let done = eplan::import_into_library(
                 s.libraries_mut(),
                 lib,

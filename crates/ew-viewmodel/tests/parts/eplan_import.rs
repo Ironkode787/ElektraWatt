@@ -240,7 +240,11 @@ fn the_list_for_a_sensor_s_wires_begins_with_what_fits_a_sensor() {
         wire("BU")
     );
     std::fs::write(&file, xml).unwrap();
-    done(&mut s, "parts.import", json!({"path": file.to_string_lossy(), "terms": true}));
+    done(
+        &mut s,
+        "parts.import",
+        json!({"path": file.to_string_lossy(), "terms": true}),
+    );
     s.wait_jobs();
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.find", json!({"text": "SNS-1", "scope": "mine"}));
@@ -256,7 +260,10 @@ fn the_list_for_a_sensor_s_wires_begins_with_what_fits_a_sensor() {
             .unwrap_or_else(|| panic!("{key}: {keys:?}"))
     };
     assert_eq!(at("ew.fn.proximity-sensor-pnp"), 0, "{keys:?}");
-    assert!(at("ew.fn.position-switch-no") < at("ew.fn.contact-no"), "{keys:?}");
+    assert!(
+        at("ew.fn.position-switch-no") < at("ew.fn.contact-no"),
+        "{keys:?}"
+    );
     assert!(at("ew.fn.contact-no") < at("ew.fn.coil"), "{keys:?}");
     s.shutdown();
 }

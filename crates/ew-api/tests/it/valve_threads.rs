@@ -29,9 +29,13 @@ fn threaded(base: bool) -> Session {
     for doc in &mut lib {
         let LibDocument::Part(c) = doc else { continue };
         let valve = c.item.function_template.iter().any(|t| {
-            fndefs.get(&t.fndef.item).is_some_and(|d| !solenoids_of(d).is_empty())
+            fndefs
+                .get(&t.fndef.item)
+                .is_some_and(|d| !solenoids_of(d).is_empty())
         });
-        let Some(fluid) = &mut c.item.sections.fluid else { continue };
+        let Some(fluid) = &mut c.item.sections.fluid else {
+            continue;
+        };
         if valve {
             fluid.ports.retain(|p| !working(p.designation.as_str()));
             for port in ["2", "4"] {
@@ -77,22 +81,38 @@ fn a_valve_s_own_thread_asks_a_fitting_on_the_terminal() {
     let mut s = threaded(false);
     let ends = valve_ends(&s);
     assert!(!ends.is_empty());
-    assert!(ends.iter().all(|(_, push_in, fitted)| !push_in && !fitted), "{ends:?}");
+    assert!(
+        ends.iter().all(|(_, push_in, fitted)| !push_in && !fitted),
+        "{ends:?}"
+    );
     let missing = findings(&s, "EW-FL-030");
     assert!(missing.iter().any(|m| m.contains("-201K1-Q1")), "{missing:?}");
     assert_eq!(findings(&s, "EW-FL-029"), Vec::<String>::new());
 
     let proposal = s.propose_fittings(&[]);
     let chosen: Vec<Option<usize>> = proposal.groups.iter().map(|_| Some(0)).collect();
-    assert!(proposal.groups.iter().any(|g| g.thread == "G1/8" && !g.offers.is_empty()));
+    assert!(
+        proposal
+            .groups
+            .iter()
+            .any(|g| g.thread == "G1/8" && !g.offers.is_empty())
+    );
     let fitting = proposal.groups[0].offers[0].number.clone();
     let (set, held) = (proposal.ends_set(&chosen), listed(&s, &fitting));
     let command = proposal.command(&chosen).expect("fittings to set");
     run(&mut s, &command.name, command.params.clone());
-    assert!(valve_ends(&s).iter().all(|(_, _, fitted)| *fitted), "{:?}", valve_ends(&s));
+    assert!(
+        valve_ends(&s).iter().all(|(_, _, fitted)| *fitted),
+        "{:?}",
+        valve_ends(&s)
+    );
     assert_eq!(findings(&s, "EW-FL-030"), Vec::<String>::new());
     let more = listed(&s, &fitting).0 - held.0;
-    assert_eq!(more, i64::try_from(set).unwrap() * ew_units::Dec3::ONE.0, "{fitting} on the parts list");
+    assert_eq!(
+        more,
+        i64::try_from(set).unwrap() * ew_units::Dec3::ONE.0,
+        "{fitting} on the parts list"
+    );
 }
 
 #[test]
@@ -105,7 +125,8 @@ fn a_valve_and_its_terminal_that_disagree_about_a_port_are_named() {
     );
     let said = findings(&s, "EW-FL-029");
     assert!(
-        said.iter().any(|m| m.contains("-201K1-Q1") && m.contains("G1/8") && m.contains("6 mm")),
+        said.iter()
+            .any(|m| m.contains("-201K1-Q1") && m.contains("G1/8") && m.contains("6 mm")),
         "{said:?}"
     );
 }

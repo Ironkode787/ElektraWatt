@@ -430,15 +430,27 @@ fn ew_fl_029_names_a_port_two_parts_give_and_ew_fl_030_a_thread_without_a_fittin
     let fx = valve_on_module(&threaded, &module, 1);
     assert_eq!(
         messages(&fx, "EW-FL-029"),
-        ["-1Q1, port 2: port thread G1/8 on its own part, a push-in port of 6 mm on the part of -?U1; the lists take the valve's part"]
+        [
+            "-1Q1, port 2: port thread G1/8 on its own part, a push-in port of 6 mm on the part of -?U1; the lists take the valve's part"
+        ]
     );
     let open = messages(&fx, "EW-FL-030");
-    assert!(open.iter().any(|m| m.starts_with("-1Q1: the tube at port 2 ")), "{open:?}");
+    assert!(
+        open.iter().any(|m| m.starts_with("-1Q1: the tube at port 2 ")),
+        "{open:?}"
+    );
     for (valve, module) in [(&module, &module), (&json!({}), &module), (&threaded, &json!({}))] {
         let fx = valve_on_module(valve, module, 1);
-        assert_eq!(messages(&fx, "EW-FL-029"), Vec::<String>::new(), "{valve} on {module}");
+        assert_eq!(
+            messages(&fx, "EW-FL-029"),
+            Vec::<String>::new(),
+            "{valve} on {module}"
+        );
     }
-    assert_eq!(messages(&valve_on_module(&module, &module, 1), "EW-FL-030"), Vec::<String>::new());
+    assert_eq!(
+        messages(&valve_on_module(&module, &module, 1), "EW-FL-030"),
+        Vec::<String>::new()
+    );
 }
 
 /// EW-FL-006 on a fitting (doc 11 §2.4 rule 8, §6): a fitting at a port of another thread, or for a tube of another

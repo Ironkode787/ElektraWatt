@@ -520,7 +520,9 @@ fn a_position_takes_no_valve_with_a_coil_to_wire() {
     ] {
         let e = run(&mut s, command, params).expect_err(command);
         assert!(
-            e.contains("EW-GEN-VLV-1 has a coil with pins of its own, and a valve on a valve terminal has none"),
+            e.contains(
+                "EW-GEN-VLV-1 has a coil with pins of its own, and a valve on a valve terminal has none"
+            ),
             "{command}: {e}"
         );
     }
