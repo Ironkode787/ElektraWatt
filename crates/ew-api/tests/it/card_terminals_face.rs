@@ -148,6 +148,62 @@ fn a_potential_defined_at_the_clamp_goes_with_its_wire() {
     assert_eq!(at(&s), clamp(upper.idx), "with the card's wire");
 }
 
+/// Another page that draws the terminal looks as before: its symbol there is turned with the wires that change pins, so
+/// each of them keeps its line and its route.
+#[test]
+fn another_page_that_draws_the_terminal_looks_as_before() {
+    let (mut s, terminal) = wired_wrong();
+    let folio = "103";
+    let page = s.page_tables(folio).expect("folio 105").page.to_string();
+    let symbol = s.starter_symbol_copy("ew.iec.terminal@qet10").expect("the terminal");
+    let strip = s.resolve_reference("tag:-X1031").expect("strip -X1031");
+    let row = |k: i64| (k * 7_937_500 + 1) / 3;
+    let before = s.page_tables(folio).expect("folio 105").cps;
+    for (k, target) in [
+        (30, json!({"existing_function": {"function": terminal.to_string()}})),
+        (36, json!({"new_terminal": {"strip": strip.to_string(), "designation": "72"}})),
+    ] {
+        run(
+            &mut s,
+            "device.place",
+            json!({"page": page, "symbol": symbol.to_string(), "pos": [row(60), row(k)], "target": target}),
+        )
+        .expect("placed");
+    }
+    let t = s.page_tables(folio).expect("folio 105");
+    let mut new: Vec<TableCp> = (t.cps.iter())
+        .filter(|c| before.iter().all(|b| b.id != c.id))
+        .cloned()
+        .collect();
+    new.sort_by_key(|c| c.at.1);
+    let end = |c: &TableCp| json!({"cp": {"function": c.function.to_string(), "idx": c.idx}});
+    let [_, lower, upper, _] = new.as_slice() else {
+        panic!("two terminals of two pins: {new:?}")
+    };
+    let route = json!([lower.at, upper.at].map(|(x, y)| [x, y]));
+    run(
+        &mut s,
+        "connection.draw",
+        json!({"a": end(lower), "b": end(upper), "page": page, "route": route}),
+    )
+    .expect("drawn");
+    let looks = |s: &Session| {
+        let t = s.page_tables(folio).expect("folio 105");
+        let mut lines: Vec<_> = (t.connections.iter())
+            .map(|c| (c.id, c.polyline.clone(), c.stored_route))
+            .collect();
+        lines.sort();
+        let mut pins: Vec<_> = t.cps.iter().map(|c| (c.at, c.connections.clone())).collect();
+        pins.sort();
+        (lines, pins)
+    };
+    let seen = looks(&s);
+    let card = s.resolve_reference("tag:-104A1-A2").expect("the card");
+    run(&mut s, "terminal.face_card", json!({ "card": card.to_string() })).expect("faced");
+    assert!(faces(&s, terminal));
+    assert_eq!(looks(&s), seen);
+}
+
 #[test]
 fn the_card_s_wire_goes_to_the_terminal_s_pin_that_faces_the_card() {
     for target in ["card", "strip"] {
