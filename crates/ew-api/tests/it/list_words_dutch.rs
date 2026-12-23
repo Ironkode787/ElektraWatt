@@ -288,16 +288,11 @@ fn a_dutch_projects_boxes_print_their_titles_in_dutch() {
         assert!(nl.iter().any(|t| t == dutch_word), "{dutch_word} in {nl:?}");
         assert!(!nl.iter().any(|t| t == word), "{word} in {nl:?}");
     }
-    // The legend's header row: its columns' headings, in Dutch on a drawn page too.
-    let heading = |texts: &[String], word: &str| texts.iter().any(|t| t == word);
-    assert!(
-        heading(&en, "Description") && !heading(&en, "Omschrijving"),
-        "{en:?}"
-    );
-    assert!(
-        heading(&nl, "Omschrijving") && !heading(&nl, "Description"),
-        "{nl:?}"
-    );
+    // The legend's header row: its columns' headings, in Dutch on a drawn page too, which the names of the ducts leave
+    // less room for ("Kabelgoot 1").
+    let heading = |texts: &[String], word: &str| texts.iter().any(|t| t.starts_with(word));
+    assert!(heading(&en, "Descript") && !heading(&en, "Omschrij"), "{en:?}");
+    assert!(heading(&nl, "Omschrij") && !heading(&nl, "Descript"), "{nl:?}");
 }
 
 /// A Dutch project's title page prints its form's labels in Dutch, and its dividers the program's words ("Sectie …

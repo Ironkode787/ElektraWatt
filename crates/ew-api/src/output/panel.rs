@@ -283,17 +283,16 @@ fn behind_door(q: &Q, door: &MountingSurface) -> Vec<Rect> {
         .collect()
 }
 
-/// The carriers of a surface with their geometry, by ID, each with its item number where `numbers` asks for them.
-fn carriers(q: &Q, surface: Id<MountingSurface>, numbers: bool) -> Vec<CarrierDraw> {
-    let items: std::collections::BTreeMap<_, _> = (numbers
-        .then(|| ew_derive::layout::layout_legend(q, surface)))
-    .into_iter()
-    .flatten()
-    .filter_map(|row| match row.item {
-        ew_derive::layout::LegendItem::Carrier(c) => Some((c, row.pos)),
-        _ => None,
-    })
-    .collect();
+/// The carriers of a surface with their geometry, by ID, each with its name where `named` asks for them.
+fn carriers(q: &Q, surface: Id<MountingSurface>, named: bool) -> Vec<CarrierDraw> {
+    let names: std::collections::BTreeMap<_, _> = (named.then(|| carrier_labels(q, surface)))
+        .into_iter()
+        .flatten()
+        .collect();
+    let name = |id| {
+        let words = ew_derive::text::in_languages(&ew_derive::text::carrier_label(*names.get(&id)?));
+        Some(ew_derive::printed_text(q, &words).to_owned())
+    };
     let mut ids: Vec<_> = q.idx().carriers_of_surface(surface).collect();
     ids.sort();
     let table = q.table::<ew_schema::Carrier>();
@@ -314,7 +313,7 @@ fn carriers(q: &Q, surface: Id<MountingSurface>, numbers: bool) -> Vec<CarrierDr
                     .and(c.path.first().copied().zip(c.path.get(1).copied())),
                 outline: geom.outline.clone(),
                 duct,
-                item: items.get(&id).copied(),
+                name: name(id).unwrap_or_default(),
             })
         })
         .collect()
@@ -498,7 +497,7 @@ pub(crate) fn panel_view(q: &Q, page: Id<Page>, parts: Parts) -> Option<PanelVie
             None
         },
         carriers: if parts.carriers {
-            carriers(q, surface.id, parts.labels && view.show != LabelShow::Tags)
+            carriers(q, surface.id, parts.labels)
         } else {
             Vec::new()
         },

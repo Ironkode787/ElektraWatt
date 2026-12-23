@@ -407,14 +407,22 @@ fn lp2_902_draws_the_enclosure_the_plate_the_carriers_and_the_footprints() {
         .filter(|i| i.entity.is_none() && is_dashed(i))
         .filter_map(item_bounds)
         .collect();
-    // The view numbers its items: each carrier prints the position its row of the surface's legend has.
-    let positions = |id| {
-        let c = q.table::<Carrier>().get(id).expect("a carrier").surface;
-        let legend = ew_derive::layout::layout_legend(&q, c);
-        let row = legend
-            .iter()
-            .find(|r| r.item == ew_derive::layout::LegendItem::Carrier(id));
-        row.expect("a row of the legend").pos.to_string()
+    // Each carrier prints its name, the one of its legend row.
+    let legend = ew_api::output::row_export(
+        &q,
+        &ew_api::output::RowExport::Kind("enclosure_legend".to_owned()),
+        None,
+    )
+    .expect("the legend")
+    .csv;
+    let name = |id| {
+        let label = ew_derive::layout::carrier_label(&q, id).expect("a label");
+        let name = match label.kind {
+            ew_derive::layout::CarrierLabelKind::Rail => format!("Rail {}", label.n),
+            ew_derive::layout::CarrierLabelKind::Duct => format!("Duct {}", label.n),
+        };
+        assert!(legend.contains(&format!(",{name},")), "{name} in {legend}");
+        name
     };
     let mut rails = 0;
     let mut ducts = 0;
@@ -437,7 +445,7 @@ fn lp2_902_draws_the_enclosure_the_plate_the_carriers_and_the_footprints() {
         match c.kind {
             CarrierKind::Rail => {
                 rails += 1;
-                assert_eq!((dashed, labels), (0, vec![positions(id)]), "rail {id}");
+                assert_eq!((dashed, labels), (0, vec![name(id)]), "rail {id}");
                 let path = &c.path;
                 let axis = projection
                     .rect(Rect::from_points(path[0], path[path.len() - 1]))
@@ -453,7 +461,7 @@ fn lp2_902_draws_the_enclosure_the_plate_the_carriers_and_the_footprints() {
                 ducts += 1;
                 assert_eq!(
                     (dashed, labels),
-                    (0, vec![positions(id), "40×60".to_owned()]),
+                    (0, vec![format!("{} 40×60", name(id))]),
                     "duct {id}"
                 );
             }

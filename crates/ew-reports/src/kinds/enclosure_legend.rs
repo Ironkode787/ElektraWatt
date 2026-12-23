@@ -3,7 +3,7 @@
 
 //! `enclosure_legend`: the layout legend of a mounting surface (FR-LAY-012; doc 12 §5.4, doc 09 §2.2).
 
-use ew_derive::layout::{LegendItem, layout_legend, page_surface};
+use ew_derive::layout::{LegendItem, carrier_labels, layout_legend, page_surface};
 use ew_derive::{DrawnPageOrder, PageRef, Q};
 use ew_ids::Id;
 use ew_schema::{AnyId, MountingSurface, OrderUnit, ReportBlock, ReportKind};
@@ -18,7 +18,8 @@ use crate::rowset::{
 
 /// The enclosure legend: the rows of `ew_derive::layout::layout_legend` for the surface of the block's embedded page,
 /// or of the layout page a legend list names (`layout_page`; the surface its `surface_view` shows): the enclosure, the
-/// plate, one row per carrier (rails, then ducts, the designation empty, the length in metres as the quantity), then
+/// plate, one row per carrier (rails, then ducts, its name "Rail 1" as the page and the other lists print it in the
+/// designation's column, the length in metres as the quantity), then
 /// the placements by designation, then one row per end-bracket part (the designation empty, the number of derived
 /// brackets as the quantity; row ID `entity(surface)` then the part copy and its variant, source the part copy);
 /// positions 1 … n. A placement's row links its tag to the placement ([`LinkTarget::Placement`]): to the device on the
@@ -110,6 +111,7 @@ impl ReportKindDef for EnclosureLegend {
 /// The rows of the legend of `surface`, pushed onto `set` (see [`EnclosureLegend`]).
 fn legend_rows(q: &Q, surface: Id<MountingSurface>, set: &mut RowSet) {
     let tag = set.column("tag");
+    let names: std::collections::BTreeMap<_, _> = carrier_labels(q, surface).into_iter().collect();
     for row in layout_legend(q, surface) {
         let (id, source): (RowId, AnyId) = match row.item {
             LegendItem::Enclosure(e) => (RowId::entity(e), e.cast()),
@@ -126,6 +128,12 @@ fn legend_rows(q: &Q, surface: Id<MountingSurface>, set: &mut RowSet) {
             }
         };
         let carrier = matches!(row.item, LegendItem::Carrier(_));
+        let name = match row.item {
+            LegendItem::Carrier(c) => names.get(&c).map_or(Cell::Empty, |l| {
+                super::conn::words_cell(&ew_derive::text::carrier_label(*l))
+            }),
+            _ => row.device.map_or(Cell::Empty, Cell::Tag),
+        };
         let copy = row.part.as_ref().and_then(|p| ew_derive::printed_part(q, p));
         let (manufacturer, part_number, description, unit) = match copy {
             Some(copy) => (
@@ -154,7 +162,7 @@ fn legend_rows(q: &Q, surface: Id<MountingSurface>, set: &mut RowSet) {
             id,
             vec![
                 Cell::Ident(row.pos.to_string()),
-                row.device.map_or(Cell::Empty, Cell::Tag),
+                name,
                 manufacturer,
                 part_number,
                 description,

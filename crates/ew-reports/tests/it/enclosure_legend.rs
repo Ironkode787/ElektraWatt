@@ -138,10 +138,11 @@ fn the_rows_of_the_plate_cell_by_cell() {
             row(["1", "<tag>", &maker, "ENC", "ENC", "1", "pc"]),
             // A surface without a device and an enclosure part without a plate: no part.
             row(["2", "", "", "", "", "1", "pc"]),
-            // A carrier's quantity is its length, in metres whatever the part's order unit.
-            row(["3", "", &maker, "RAIL", "RAIL", "0.5", "m"]),
+            // A carrier has its name in the tag's column; its quantity is its length, in metres whatever the part's
+            // order unit.
+            row(["3", "Rail 1", &maker, "RAIL", "RAIL", "0.5", "m"]),
             // Ruling 6: a carrier without a derivable length prints the length as missing.
-            row(["4", "", "", "", "", "<length missing>", "m"]),
+            row(["4", "Duct 1", "", "", "", "<length missing>", "m"]),
         ]
     );
     let ids: Vec<RowKey> = set.rows.iter().map(|r| r.id.0[0].clone()).collect();

@@ -70,14 +70,14 @@ fn view(labels: bool) -> PageView {
                     axis: Some((mm(0.0, 0.0), mm(200.0, 0.0))),
                     outline: vec![Rect::from_points(mm(0.0, -5.0), mm(200.0, 5.0))],
                     duct: None,
-                    item: None,
+                    name: String::new(),
                 },
                 CarrierDraw {
                     carrier: Id::from_uuid(id(DUCT)),
                     axis: None,
                     outline: vec![Rect::from_points(mm(0.0, 100.0), mm(200.0, 140.0))],
                     duct: Some((Nm(40_000_000), Nm(60_000_000))),
-                    item: None,
+                    name: String::new(),
                 },
             ],
             placements: [(WIDE, wide), (NARROW, narrow)]
@@ -350,55 +350,51 @@ fn end_brackets_draw_after_the_footprints_in_their_pen() {
     );
 }
 
-/// On a view that numbers its items a rail and a duct print the number their legend row has, as a small device does:
-/// the duct before its size, the rail in the middle of its longest stretch free of devices and holes; without numbers
-/// a duct prints its size alone and a rail nothing.
+/// A rail and a duct print their name, the one of the lists: the duct before its size, or alone where its length does not
+/// hold both; the rail in the middle of its longest stretch free of devices and holes, across the rail where that
+/// stretch is shorter than the name.
 #[test]
-fn rails_and_ducts_print_their_item_number() {
-    // The balloons of the layer: each circle's bounds with the carrier it names.
-    let balloons = |v: &PageView| -> Vec<(u128, Rect)> {
+fn rails_and_ducts_print_their_name() {
+    // The texts of the layer that name a carrier: its bounds and what it prints.
+    let names = |v: &PageView| -> Vec<(u128, String, Rect)> {
         layer(v, Layer::Labels)
             .items
             .iter()
             .filter_map(|i| match &i.kind {
-                ItemKind::Path(p) if p.fill.is_none() => Some((i.entity?.0.as_u128(), p.path.bounds()?)),
+                ItemKind::Glyphs(t) => {
+                    let quad = t.layout_quad();
+                    let (a, b) = (quad.first()?, quad.get(2)?);
+                    let corner = |f: fn(i64, i64) -> i64| Pt2::new(Nm(f(a.x.0, b.x.0)), Nm(f(a.y.0, b.y.0)));
+                    let bounds = Rect::from_points(corner(i64::min), corner(i64::max));
+                    Some((i.entity?.0.as_u128(), t.text.to_string(), bounds))
+                }
                 _ => None,
             })
-            .filter(|(e, _)| [RAIL, DUCT].contains(e))
+            .filter(|(e, ..)| [RAIL, DUCT].contains(e))
             .collect()
     };
     let mut v = view(true);
-    assert_eq!(balloons(&v), []);
     let panel = v.panel.as_mut().expect("a surface view");
-    (panel.carriers[0].item, panel.carriers[1].item) = (Some(3), Some(4));
+    panel.carriers[0].name = "Rail 1".to_owned();
+    panel.carriers[1].name = "Duct 5".to_owned();
     let p = panel.projection;
     let on_page = |r: Rect| p.rect(r).expect("on the page");
-    let (rail, duct) = (
-        on_page(panel.carriers[0].outline[0]),
-        on_page(panel.carriers[1].outline[0]),
-    );
+    let rail = on_page(panel.carriers[0].outline[0]);
     let devices: Vec<Rect> = panel.labels.iter().map(|l| on_page(l.footprint)).collect();
-    let found = balloons(&v);
-    let [(RAIL, three), (DUCT, four)] = found[..] else {
-        panic!("a balloon each: {found:?}");
+    let found = names(&v);
+    let [(RAIL, one, at), (DUCT, five, _)] = &found[..] else {
+        panic!("a name each: {found:?}");
     };
+    assert_eq!((one.as_str(), five.as_str()), ("Rail 1", "Duct 5 40×60"));
     let middle = |r: Rect| (r.min().y.0 + r.max().y.0) / 2;
-    assert_eq!(middle(three), middle(rail), "on the rail");
-    assert!(three.min().x >= rail.min().x && three.max().x <= rail.max().x);
+    assert!((middle(*at) - middle(rail)).abs() < 500_000, "on the rail");
     for d in &devices {
         assert!(
-            three.max().x <= d.min().x || three.min().x >= d.max().x,
-            "3 at {three:?} on the device at {d:?}"
+            at.max().x <= d.min().x || at.min().x >= d.max().x,
+            "Rail 1 at {at:?} on the device at {d:?}"
         );
     }
-    let size = layer(&v, Layer::Labels)
-        .items
-        .iter()
-        .find_map(|i| match &i.kind {
-            ItemKind::Glyphs(r) if r.text == "40\u{d7}60" => Some(r.to_parent(r.layout_box.min())),
-            _ => None,
-        })
-        .expect("the size");
-    assert!(duct.holds(four), "in the duct");
-    assert!(four.max().x < size.x, "4 before the size");
+    let panel = v.panel.as_mut().expect("a surface view");
+    panel.carriers[1].outline = vec![Rect::from_points(mm(0.0, 100.0), mm(100.0, 140.0))];
+    assert_eq!(names(&v)[1].1, "Duct 5", "no room for the size");
 }

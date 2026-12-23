@@ -223,7 +223,8 @@ fn summary(set: &RowSet) -> Vec<(String, Option<Id<Device>>, String)> {
             };
             let device = match &r.cells[1] {
                 Cell::Tag(d) => Some(*d),
-                Cell::Empty => None,
+                // A rail's and a duct's name.
+                Cell::Empty | Cell::Text(_) => None,
                 other => panic!("DT {other:?}"),
             };
             let entity = match r.id.0.first() {

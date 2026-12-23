@@ -2,9 +2,9 @@ row,Pos,DT,Manufacturer,Part number,Description,Qty,Unit
 heading,Layout 902,,,,,,
 data,1,-UC1,Generic,EW-GEN-ENC-1,Wall enclosure 600 × 800 × 250 mm,1,pc
 data,2,-UC1-U1,Generic,EW-GEN-PLT-1,Mounting plate 520 × 720 mm,1,pc
-data,3,,Generic,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,0.47 m,m
-data,4,,Generic,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,0.47 m,m
-data,5,,Generic,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,0.47 m,m
+data,3,Rail 1,Generic,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,0.47 m,m
+data,4,Rail 2,Generic,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,0.47 m,m
+data,5,Duct 1,Generic,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,0.47 m,m
 data,6,-101F1,Generic,EW-GEN-MCB-4,"Miniature circuit breaker, 2 poles",1,pc
 data,7,-101G1,Generic,EW-GEN-PSU-1,"Power supply unit, AC to DC",1,pc
 data,8,-101Q1,Generic,EW-GEN-SW-3,"Main switch, 3 poles",1,pc

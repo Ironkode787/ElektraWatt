@@ -278,14 +278,13 @@ change here.
 - behaviour-change: Place cable glands keeps the edge margin and goes on beside the glands placed already; it put the first gland 40 mm in from the corner, whatever the margin, and made its own warning. A gland dropped on a face goes to the layout grid measured from the datum, so its place reads in whole millimetres.
 - behaviour-change: Cable… on a sensor's wires proposes your cable part whose cores have the colours of its pins, and for the next sensor the type of the last one, cut from the reel or not; of parts that fit alike the one used last leads the list.
 - text-change: A cable part whose cores are numbered reads Cores marked by Numbers; one of six cores or more read Colours (HD 308).
-- format-variant: part MarkTarget strip and plate (a marker made for the names of terminal strips, one for the plates of the door); an older project opens unchanged.
 - behaviour-change: A strip's name and a door plate are printed on the first marker of the workshop stock made for them, else on the terminals' and the devices' as before; Parts offers Strips and Door plates under Marks.
 - behaviour-change: A label that does not fit its marker part is a finding of the check (EW-MFG-024, a warning), with what the marker holds, what the text needs and Workshop stock…; the package said Ready over it. Labels… says the same per label and opens the stock.
 - behaviour-change: Edit part… on a starter part says over its sheet, wherever it opens, that it cannot be changed, and greys its forms; your own made from it is given to the devices that use the starter part with one button, Save and use for, and you are back on the page.
 - behaviour-change: Cable… and New cable… say under the cable part that no gland is proposed for it where it gives no outer diameter.
 - behaviour-change: Enclosure… says on which page it draws. From a layout page that shows a cabinet already it offers a new layout page, as it does from a schematic page; it made the enclosure and drew it nowhere, without a word.
 - text-change: Surface… in the Enclosure menu, on the page and in Unplaced devices reads Door or other surface….
-- behaviour-change: A layout page that prints item numbers prints them at its rails and ducts too, as its legend counts them; the legend numbered them and the drawing did not say which was which.
+- behaviour-change: A layout page prints the name of every rail and duct ("Rail 1", "Duct 5 40×60"), and its legend names them so too: the name the cut list, the hole table, the assembly list and Properties already use.
 - behaviour-change: A tag, an item number or a duct's size on a layout page keeps off the fixing holes; it stood over them, so a hole was hidden or read as a letter of the tag. The frame and the handle of a selected device's label stand off its text.
 - behaviour-change: The check warns of a cable whose cores are too thin for the breaker before them (EW-POT-024), by the table that sizes the wires; a 0.34 mm² sensor cable behind a 16 A breaker passed without a word.
 - format-variant: part MarkTarget plate (a marker made for door plates)

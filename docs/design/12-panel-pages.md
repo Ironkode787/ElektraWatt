@@ -135,10 +135,12 @@ At a small scale the tags of one rail would run into each other, so:
 - **What a label shows.** The view's `labels` chooses the tag, the item number or both. The **item number** is the
   placement's position in `layout_legend` (§5.4), read by the labels layer from the same query as the legend, so the
   two cannot disagree; it prints in a **balloon** (a circle in pen 0.18 around the number in the label style, 0.3 mm
-  inside), centred in the footprint when it fits, else outside with its leader as a tag. **A rail and a duct print
-  theirs as well** on every view that shows numbers, since the legend gives each a row and nothing else on the drawing
-  says which rail or duct a row is: a duct's stands before its size on its longest segment, a rail's in the middle of
-  its longest stretch free of devices and holes, or before its start where no stretch holds it. With both, the balloon
+  inside), centred in the footprint when it fits, else outside with its leader as a tag. **A rail and a duct have one
+  name**, "Rail 1" and "Duct 5" (`carrier_labels`: the kind and the number within it), and every view prints it, as the
+  legend's row, the cut list, the hole table, the assembly list and Properties do; never the position of the legend's
+  row, which would be a second number for one piece. A duct's stands before its size on its longest segment (alone
+  where that does not hold both), a rail's in the middle of its longest stretch free of devices and holes, across the
+  rail where the stretch is shorter than the name, or before its start where none holds it. With both, the balloon
   stands left of the tag in one label. The Properties row Labels sets it, and so does the page's menu (Labels: Tags,
   Item numbers, Both, the current one checked; `layout.labels {show}`); Add legend on a page that shows tags
   answers with a toast whose Show item numbers switches it.
@@ -174,7 +176,8 @@ At a small scale the tags of one rail would run into each other, so:
 
 ### 5.4 Legend
 
-`layout_legend(surface)` rows: position, tag, manufacturer, part number, description, quantity or length. A
+`layout_legend(surface)` rows: position, tag (a rail's and a duct's name: "Rail 1"), manufacturer, part number,
+description, quantity or length. A
 quantity that is not a count of pieces prints with its unit ("0.47 m" for a rail), since a legend, in a box or as a
 page, is made without a Unit column; a count prints bare, and the CSV and XLSX write the number beside the Unit
 column. **Order:** on the plate's legend the enclosure and the plate first, the carriers (rails, ducts) next; on every
