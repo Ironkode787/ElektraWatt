@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The interruption points of a move to another page are chosen on the pages as they print (docs/design/
-//! 06a-texts-window.md §6.1): a move to a clear place adds no fault to what either page draws, a cut wire goes on
+//! 06a-by-hand.md §6.1): a move to a clear place adds no fault to what either page draws, a cut wire goes on
 //! crossing its cable's mark, a cable's mark follows its cores, and what no place clears is said, counted as the page's
 //! own rules find it.
 
@@ -298,7 +298,10 @@ impl Cable {
             // [`place`] sets both on one line below the page: the terminals go high on it, the buttons under them.
             terminals.push(drawn(&s, terminal));
             buttons.push(drawn(&s, button));
-            for (rep, up) in [(terminals[terminals.len() - 1], 24), (buttons[buttons.len() - 1], 20)] {
+            for (rep, up) in [
+                (terminals[terminals.len() - 1], 24),
+                (buttons[buttons.len() - 1], 20),
+            ] {
                 run_cmd(
                     &mut s,
                     "rep.move",
@@ -448,7 +451,9 @@ fn nameless(s: &Session) -> BTreeSet<Uuid> {
         .flat_map(|f| {
             let named: BTreeSet<Uuid> = crossed(s, f).into_iter().map(|(_, w)| w.0).collect();
             let wires = draft(s, f).wires.into_iter().map(|w| w.id.0);
-            wires.filter(|w| core(w) && !named.contains(w)).collect::<Vec<_>>()
+            wires
+                .filter(|w| core(w) && !named.contains(w))
+                .collect::<Vec<_>>()
         })
         .collect()
 }
@@ -494,7 +499,11 @@ fn a_cables_mark_follows_its_cores_to_another_page() {
             let stays = (tags.len() < 3).then(|| "104".to_owned());
             let on: BTreeSet<String> = stays.into_iter().chain([new.clone()]).collect();
             assert_eq!(marked(&s, cable), on, "{tags:?} to {new}");
-            assert_eq!(faults(&s)[&new], before.get(&new).copied().unwrap_or(0), "{tags:?} to {new}");
+            assert_eq!(
+                faults(&s)[&new],
+                before.get(&new).copied().unwrap_or(0),
+                "{tags:?} to {new}"
+            );
             says_its_new_faults(&s, &found, &r);
             let lost = |t: &ew_api::Text| t.key().starts_with("notice-move-mark");
             assert!(!r.outcome.notices.iter().any(lost), "{:?}", r.outcome.notices);
@@ -514,7 +523,9 @@ fn a_cable_of_ones_own_moved_whole_takes_its_mark_along() {
         c.moved(&reps, new);
         assert!(draft(&c.s, &c.folio).marks.is_empty());
         let folios = c.s.schematic_folios();
-        let reached = (folios.iter()).find(|f| !draft(&c.s, f).marks.is_empty()).expect("a mark");
+        let reached = (folios.iter())
+            .find(|f| !draft(&c.s, f).marks.is_empty())
+            .expect("a mark");
         assert_eq!(crossed(&c.s, reached).len(), 3);
         assert_eq!(names(&draft(&c.s, reached)), 3);
         assert_eq!(nameless(&c.s), BTreeSet::new());
@@ -532,7 +543,12 @@ fn the_points_on_a_new_page_stand_inside_its_frame() {
         let page = draft(&s, "104.1");
         assert!(page.parts.len() > 1, "its points");
         for p in &page.parts {
-            assert!(page.area.holds(p.bounds()), "{rep}: {:?} outside {:?}", p.bounds(), page.area);
+            assert!(
+                page.area.holds(p.bounds()),
+                "{rep}: {:?} outside {:?}",
+                p.bounds(),
+                page.area
+            );
         }
         assert_eq!(faults(&s)["104.1"], 0);
         s.undo(&Origin::Gui).expect("undo");
@@ -568,7 +584,10 @@ fn a_page_with_faults_is_asked_to_be_no_worse() {
         let (was, before) = (faults(&s)["102"], draft(&s, "102"));
         moved(&mut s, &[rep], None);
         let now = draft(&s, "102");
-        let new = now.parts.into_iter().filter(|p| !before.parts.iter().any(|b| b.id == p.id));
+        let new = now
+            .parts
+            .into_iter()
+            .filter(|p| !before.parts.iter().any(|b| b.id == p.id));
         (was, faults(&s)["102"], new.map(|p| p.at).collect::<BTreeSet<_>>())
     };
     let ((none, clear, far), (some, kept, near)) = (points(false), points(true));
@@ -583,7 +602,11 @@ fn a_page_with_faults_is_asked_to_be_no_worse() {
 fn a_core_with_no_place_for_a_mark_is_said_and_named() {
     let mut s = sample(true);
     let page = s.page_tables("104").expect("the page").page.to_string();
-    run_cmd(&mut s, "page.set_grid", json!({"page": page, "grid": {"num": 5_000_000, "den": 1}}));
+    run_cmd(
+        &mut s,
+        "page.set_grid",
+        json!({"page": page, "grid": {"num": 5_000_000, "den": 1}}),
+    );
     let bare = nameless(&s);
     let rep = of_devices(&s, "104", &["-201B1"])[0];
     let r = moved(&mut s, &[rep], None);
@@ -591,9 +614,17 @@ fn a_core_with_no_place_for_a_mark_is_said_and_named() {
     let undrawn: Vec<String> = {
         let q = s.query();
         let run = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Online);
-        let of = |f: &ew_api::checks::Finding| (f.rule == "EW-CORE-073").then(|| f.targets.iter().map(|t| t.id.to_string()).collect::<Vec<_>>());
+        let of = |f: &ew_api::checks::Finding| {
+            (f.rule == "EW-CORE-073").then(|| f.targets.iter().map(|t| t.id.to_string()).collect::<Vec<_>>())
+        };
         let named: Vec<String> = run.findings.iter().filter_map(of).flatten().collect();
-        let route = |w: &Uuid| q.connections().get(Id::from_uuid(*w)).expect("the core").route.len();
+        let route = |w: &Uuid| {
+            q.connections()
+                .get(Id::from_uuid(*w))
+                .expect("the core")
+                .route
+                .len()
+        };
         assert!(!lost.is_empty() && lost.iter().all(|w| route(w) == 0), "{lost:?}");
         named
     };
@@ -623,7 +654,12 @@ fn a_point_never_leaves_its_mark_for_a_clearer_place() {
     let mut c = Cable::new(6301);
     let page = draft(&c.s, &c.folio);
     let was = crossed(&c.s, &c.folio);
-    let button = page.parts.iter().find(|p| p.id.0 == c.buttons[0].as_uuid()).expect("drawn").bounds();
+    let button = page
+        .parts
+        .iter()
+        .find(|p| p.id.0 == c.buttons[0].as_uuid())
+        .expect("drawn")
+        .bounds();
     let mark = page.marks[0].line;
     let ticks = ew_api::routing::Ticks::of(ew_units::Grid::QET_10PX);
     let home = c.s.page_tables(&c.folio).expect("the page").page.to_string();
@@ -643,7 +679,11 @@ fn a_text_outside_the_drawing_area_is_not_said() {
     let mut s = sample(true);
     let device = s.resolve_reference("tag:-104B1").expect("the sensor").to_string();
     let wide = json!({"en": "W".repeat(200)});
-    run_cmd(&mut s, "fields.set", json!({"kind": "device", "targets": [device], "path": "function_text", "value": wide}));
+    run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [device], "path": "function_text", "value": wide}),
+    );
     let found = findings(&s);
     let rep = of_devices(&s, "104", &["-104B1"])[0];
     let r = moved(&mut s, &[rep], Some("102"));

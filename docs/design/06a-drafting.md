@@ -26,11 +26,11 @@ drawings may one day do what rules do not; that is a thought for the future and 
 | [§2. The model of a page for layout](06a-measure-model.md#2-the-model-of-a-page-for-layout) | [what a good page is, and the model of a page](06a-measure-model.md) |
 | [§3. Routing](06a-routing.md#3-routing) | [routing](06a-routing.md) |
 | [§4. Placing](06a-placing.md#4-placing) | [placing](06a-placing.md) |
-| [§5. Texts](06a-texts-window.md#5-texts) | [texts, placing by hand, the window and proof](06a-texts-window.md) |
-| [§6. Placing by hand, helped](06a-texts-window.md#6-placing-by-hand-helped) | [texts, placing by hand, the window and proof](06a-texts-window.md) |
-| [§7. The window](06a-texts-window.md#7-the-window) | [texts, placing by hand, the window and proof](06a-texts-window.md) |
-| [§8. One router, one text placer, one measure](06a-texts-window.md#8-one-router-one-text-placer-one-measure) | [texts, placing by hand, the window and proof](06a-texts-window.md) |
-| [§9. Proof](06a-texts-window.md#9-proof) | [texts, placing by hand, the window and proof](06a-texts-window.md) |
-| [§10. Libraries](06a-texts-window.md#10-libraries) | [texts, placing by hand, the window and proof](06a-texts-window.md) |
-| [§11. Where this design is unsure](06a-texts-window.md#11-where-this-design-is-unsure) | [texts, placing by hand, the window and proof](06a-texts-window.md) |
+| [§5. Texts](06a-texts-window.md#5-texts) | [texts, the window and proof](06a-texts-window.md) |
+| [§6. Placing by hand, helped](06a-by-hand.md#6-placing-by-hand-helped) | [placing by hand](06a-by-hand.md) |
+| [§7. The window](06a-texts-window.md#7-the-window) | [texts, the window and proof](06a-texts-window.md) |
+| [§8. One router, one text placer, one measure](06a-texts-window.md#8-one-router-one-text-placer-one-measure) | [texts, the window and proof](06a-texts-window.md) |
+| [§9. Proof](06a-texts-window.md#9-proof) | [texts, the window and proof](06a-texts-window.md) |
+| [§10. Libraries](06a-texts-window.md#10-libraries) | [texts, the window and proof](06a-texts-window.md) |
+| [§11. Where this design is unsure](06a-texts-window.md#11-where-this-design-is-unsure) | [texts, the window and proof](06a-texts-window.md) |
 | [Summary](06a-measure-model.md#summary) | [what a good page is, and the model of a page](06a-measure-model.md) |

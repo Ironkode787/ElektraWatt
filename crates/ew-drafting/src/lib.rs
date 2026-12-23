@@ -13,7 +13,7 @@
 //! - [`marks`]: a mark drawn from its wires' routes (§3.10): [`marks::draw_marks`].
 //! - `guides`: the guides and the light nudge of a part placed by hand (§6): [`guides()`].
 //! - `landing`: where parts that come from another page stand (§6.4): [`landing()`].
-//! - `points`: the places of the interruption points a move makes, chosen on the drawn page (06a-texts-window §6.1):
+//! - `points`: the places of the interruption points a move makes, chosen on the drawn page (06a-by-hand §6.1):
 //!   [`choose_places`].
 //! - [`occupancy`] (§3.3), `search` (§3.6), [`nets`] (§3.4), `tracks` (§3.5), `rounds` (§3.5, the rings round a
 //!   body) and `route` (§3.2, §3.7 to §3.10): the router. [`route()`] makes a page's plan, [`route_wire`] the Wire tool's route; [`unrouted_line`] is

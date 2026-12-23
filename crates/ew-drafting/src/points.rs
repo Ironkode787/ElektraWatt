@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The points and the cable marks of a move, chosen on the drawn page (docs/design/06a-texts-window.md §6.1):
+//! The points and the cable marks of a move, chosen on the drawn page (docs/design/06a-by-hand.md §6.1):
 //! [`choose_places`].
 
 use std::collections::BTreeSet;

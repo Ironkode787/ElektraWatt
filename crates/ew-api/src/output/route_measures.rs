@@ -1191,7 +1191,7 @@ fn reader<'a>(q: &'a Q, page_ref: PageRef, tables: &'a PageTables) -> Reader<'a>
     }
 }
 
-/// How many faults Check project names in what the drawn page `page` draws (docs/design/06a-texts-window.md §6.1 rule
+/// How many faults Check project names in what the drawn page `page` draws (docs/design/06a-by-hand.md §6.1 rule
 /// 7): the layout rules' findings but for a wire without a route and a text its cell is too small for, and those of
 /// EW-TERM-006, which names a wire through a terminal's pins. 0 for a page the project does not hold.
 pub(super) fn page_faults(q: &Q, page: Id<ew_schema::Page>) -> usize {

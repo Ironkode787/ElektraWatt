@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A move to another page keeps a device where it is installed (docs/design/06a-texts-window.md §6, "Parts from another
+//! A move to another page keeps a device where it is installed (docs/design/06a-by-hand.md §6, "Parts from another
 //! page"): the structure boxes of the page are fences, a symbol lands outside every box of another location and in one
 //! only where its own location is the box's, and what the page itself changes is said ([`Session::relocated`]).
 

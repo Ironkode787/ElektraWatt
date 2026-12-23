@@ -257,7 +257,7 @@ installed library's symbol by its key as well as by its address, before its firs
   line says so: the summary says how many symbols move to which page and what the count of items is made of (each
   kind counted), each cross-reference row names the page of its text as the move leaves it; Apply moves and shows
   the page. On a page that is there already the symbols stand clear of what it draws, as near as can be to where they
-  stood ([06a](06a-texts-window.md) §6, "Parts from another page"); a page without room for them takes them where they
+  stood ([06a](06a-by-hand.md) §6, "Parts from another page"); a page without room for them takes them where they
   stood, which the preview says first. To a new page makes the page where a made page goes (§2.3) with the title of the page moved from. Move to
   page… is greyed until symbols are selected ("Select the
   symbols to move"); selected texts and boxes stay on the page, which the preview says first, counted. `rep.move`
@@ -275,11 +275,11 @@ installed library's symbol by its key as well as by its address, before its firs
     cross-reference on a body, a text, a wire or another arrow, and a point on another wire, weigh most, a wire that
     crosses another one least, and of equals the nearest is taken. The wire left behind still crosses every cable mark
     and wire annotation it crossed, so that no core loses its mark, and the cores on the new page get their cable's mark
-    there ([06a](06a-texts-window.md) §6.1 rule 9). A cross-reference keeps the room of the text it
+    there ([06a](06a-by-hand.md) §6.1 rule 9). A cross-reference keeps the room of the text it
     prints, by the form the project gives it and the name of the other page. The texts are a symbol's own and the
     page's free ones; those the text placer sets once the points stand (a cable mark's, a strip's tag that passes to its
     next terminal, a wire's number) are judged on the drawn page, which then chooses among each point's places
-    ([06a](06a-texts-window.md) §6.1). The target points keep clear of all that the new page draws; only while the
+    ([06a](06a-by-hand.md) §6.1). The target points keep clear of all that the new page draws; only while the
     symbols still look for their place there are they planned as on an empty page (`KeepAsIps.alone`). Two wires at one
     pin part before the first one's point, so that neither runs through the other's. All points of a move are planned
     together, each chosen again once the others stand, before anything is written (`move_places.rs`).

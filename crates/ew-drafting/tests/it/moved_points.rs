@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The interruption points of a move take their places on the drawn page (docs/design/06a-texts-window.md §6.1 rules 4
+//! The interruption points of a move take their places on the drawn page (docs/design/06a-by-hand.md §6.1 rules 4
 //! and 5).
 
 use crate::kit::{Page, TAG, find, fixed, id, p};
 use ew_drafting::{
-    Anchor, DraftPage, Follow, LabelKind, MarkAt, Moved, MovedPoint, Owner, Piece, Places, Pt, Rect, Side, TextRef, choose_places, measure, move_faults, settle_labels,
+    Anchor, DraftPage, Follow, LabelKind, MarkAt, Moved, MovedPoint, Owner, Piece, Places, Pt, Rect, Side,
+    TextRef, choose_places, measure, move_faults, settle_labels,
 };
 
 /// On the strip's designation, beside its terminal.
@@ -101,7 +102,12 @@ fn without_a_clear_place_the_page_is_no_worse() {
 fn a_point_takes_the_place_another_leaves_in_the_second_round() {
     let mut b = Page::new(60, 40);
     for (name, x, y0, y1) in [("Y1", 40, 160, 200), ("Y2", 44, 188, 260)] {
-        b.part(name, p(x, 0), (Pt::new(-8, y0), Pt::new(8, y1)), &[("1", Pt::new(0, y1), Side::Down)]);
+        b.part(
+            name,
+            p(x, 0),
+            (Pt::new(-8, y0), Pt::new(8, y1)),
+            &[("1", Pt::new(0, y1), Side::Down)],
+        );
     }
     let mut points = Vec::new();
     for (name, down, places) in [
@@ -112,7 +118,12 @@ fn a_point_takes_the_place_another_leaves_in_the_second_round() {
         let end = Pt::new(800, down);
         b.part(&to, end, (p(0, -1), p(2, 1)), &[("1", p(0, 0), Side::Left)]);
         let part = b.mark_in(name, places[0]);
-        let places = places.map(|at| (at, vec![at, Pt::new(at.x + 40, at.y), Pt::new(at.x + 40, end.y), end]));
+        let places = places.map(|at| {
+            (
+                at,
+                vec![at, Pt::new(at.x + 40, at.y), Pt::new(at.x + 40, end.y), end],
+            )
+        });
         let wire = b.wire(name, b.pin(name, "1"), b.pin(&to, "1"), &places[0].1);
         points.push(Moved::Point(MovedPoint {
             part,
@@ -131,19 +142,31 @@ fn a_point_leaves_the_name_of_a_core_free() {
     let mut b = Page::new(60, 40);
     b.terminal("X1", p(20, 20));
     b.terminal("X2", p(20, 30));
-    let core = b.wire("core", b.pin("X1", "2"), b.pin("X2", "1"), &[p(20, 21), p(20, 29)]);
+    let core = b.wire(
+        "core",
+        b.pin("X1", "2"),
+        b.pin("X2", "1"),
+        &[p(20, 21), p(20, 29)],
+    );
     let mark = b.mark("W", Rect::new(p(19, 25), p(21, 25)), true, &[core]);
     let name = Piece {
         anchor: Anchor::Crossing(core),
         rect: Rect::new(Pt::new(10, -18), Pt::new(34, -4)),
         text: Some(fixed(mark.0, Rect::new(Pt::new(0, 0), Pt::new(24, 14))).letters),
     };
-    b.page.marks[0].follow = Some(Follow { at: MarkAt::Point(p(20, 25)), pieces: vec![name] });
+    b.page.marks[0].follow = Some(Follow {
+        at: MarkAt::Point(p(20, 25)),
+        pieces: vec![name],
+    });
     b.terminal("X3", p(40, 25));
     let places = [p(23, 24), p(27, 24)].map(|at| (at, vec![at, p(40, 24)]));
     let part = b.mark_in("P", places[0].0);
     let wire = b.wire("w", b.pin("P", "1"), b.pin("X3", "1"), &places[0].1);
-    let point = Moved::Point(MovedPoint { part, wire, places: places.to_vec() });
+    let point = Moved::Point(MovedPoint {
+        part,
+        wire,
+        places: places.to_vec(),
+    });
     assert_eq!(measure(&b.page).faults_with_texts(), 0);
     assert_eq!(move_faults(&b.page), 1);
     assert_eq!(choose_places(&b.page, 0, &[point]), [1]);
