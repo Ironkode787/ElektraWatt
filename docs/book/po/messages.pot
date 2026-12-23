@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-23T04:20:11+01:00\n"
+"POT-Creation-Date: 2026-12-23T06:01:25+01:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -5156,36 +5156,43 @@ msgstr ""
 msgid ""
 "A line counts the work in the order a fitter does it, then the rows stand "
 "under the steps of that order, each with its count: 1. Drill and mount, 2. "
-"Pull and take out, 3. Move and re-make ends, 4. Add and replace, 5. Mark. A "
-"row is one thing the fitter does (Mount device, Pull, Move end, Re-make end, "
-"Check length, Replace, Add, Re-mark and the others) with what changes. A "
-"wire you deleted and drew to another pin is one row, Move end, that names "
-"the end that stays, the pin it leaves and the pin it goes to, and whether it "
-"keeps its ferrule and its marker; where the wire is too short for its new "
-"way, it is a Replace that says by how much. Mount device and Remove device "
-"say where the device goes or stood, in the words of the assembly lists. A "
-"row that follows from another change says why under **Because**, such as "
-"\"its twin ferrule's partner 101.16 at -101G1:+1 changed size\", or \"no "
-"wire part of the workshop stock matches 4 mm² DBU, so the lists name no part "
-"for it\". \"Not listed: wires that only moved on a page or took another "
-"route, and a new wire number.\""
-msgstr ""
-
-#: src/how-to/workshop-lists.md:73
-msgid ""
-"**Export…** writes the rework list as an Excel file or a CSV; **Labels for "
-"these changes…** opens Labels… on the labels of the change: those of what "
-"goes in new and of wires laid anew, and every label whose text changed. An "
-"end only re-made or moved keeps its marker. A project without a release says "
-"\"This project has no released revision yet: the rework list compares with a "
-"release. Release it on the Check tab, or choose an archive file.\""
+"Pull, take out and exchange, 3. Move and re-make ends, 4. Add and replace, "
+"5. Mark. A row is one thing the fitter does (Mount device, Pull, Move end, "
+"Re-make end, Check length, Replace, Add, Re-mark and the others) with what "
+"changes. A wire you deleted and drew to another pin is one row, Move end, "
+"that names the end that stays, the pin it leaves and the pin it goes to, and "
+"whether it keeps its ferrule and its marker; where the wire is too short for "
+"its new way, it is a Replace that says by how much. Mount device and Remove "
+"device say where the device goes or stood, in the words of the assembly "
+"lists. A row that follows from another change says why under **Because**, "
+"such as \"its twin ferrule's partner 101.16 at -101G1:+1 changed size\", or "
+"\"no wire part of the workshop stock matches 4 mm² DBU, so the lists name no "
+"part for it\". A device with the same tag and another part is a row, Replace "
+"device, and the tubes have their rows as the wires do: Add tube, Pull tube, "
+"Replace tube, and Re-mark for a tube with another number. Move device names "
+"a device that goes to another location or, for a sensor, to another cylinder "
+"or another place on its own; Move plug, Plug in and Unplug name the input of "
+"a sensor's plug, and Change core the core a wire leaves and the one it goes "
+"to. The line under the rows, which the exports have too, says what the list "
+"does not compare: \"Not on this list, so see the drawings: …\". Look there "
+"for what moved in the cabinet, for a hole and for a device's setting."
 msgstr ""
 
 #: src/how-to/workshop-lists.md:78
+msgid ""
+"**Export…** writes the rework list as an Excel file or a CSV; **Labels for "
+"these changes…** opens Labels… on the labels of the change: those of what "
+"goes in new or is replaced, and every label whose text changed. An end only "
+"re-made or moved keeps its marker. A project without a release says \"This "
+"project has no released revision yet: the rework list compares with a "
+"release. Release it on the Check tab, or choose an archive file.\""
+msgstr ""
+
+#: src/how-to/workshop-lists.md:83
 msgid "Order what a job takes"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:80
+#: src/how-to/workshop-lists.md:85
 msgid ""
 "Choose **Output ▸ Lists ▸ Open order list** (on the Output tab **Order "
 "list**, beside **Parts list**). A project without one opens **Report "
@@ -5199,14 +5206,14 @@ msgid ""
 "under, so that the rows sort and filter by it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:87
+#: src/how-to/workshop-lists.md:92
 msgid ""
 "**Counted from** says why a quantity is what it is, such as \"with "
 "EW-GEN-TRM-1, per rail group: 4 strips + 4 groups\" for the end brackets or "
 "\"2 rails, lengths summed\", so you need not open a part to trust a number."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:89
+#: src/how-to/workshop-lists.md:94
 msgid ""
 "A part's **Order number** is typed in Parts, under Identity. The generic "
 "starter parts have none: their cell stays empty and they are ordered by "
@@ -5216,7 +5223,7 @@ msgid ""
 "it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:93
+#: src/how-to/workshop-lists.md:98
 msgid ""
 "The parts list and the consumables offer the same columns: open the list's "
 "page, choose **Output ▸ List columns…** and tick Order number, Type, GTIN or "
@@ -5225,11 +5232,11 @@ msgid ""
 "and the lists of a company standard give every new project theirs."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:98
+#: src/how-to/workshop-lists.md:103
 msgid "Print the lists, or hand them over as files"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:100
+#: src/how-to/workshop-lists.md:105
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
@@ -5238,7 +5245,7 @@ msgid ""
 "sections or the pages you type; **Export…** then asks for the file."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:104
+#: src/how-to/workshop-lists.md:109
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -5252,7 +5259,7 @@ msgid ""
 "sample project](headless-workflow.md))."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:113
+#: src/how-to/workshop-lists.md:118
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."
@@ -9443,19 +9450,21 @@ msgstr ""
 msgid ""
 "In the Workshop group. Compares the project as it is with a release and "
 "lists what the fitter changes in the built cabinet, in the order he does it: "
-"the wires to pull, to replace, the ends to move, the lengths to check and "
-"the wires to add. It compares with the newest release whose archive is in "
-"the folder beside the project, or with another release or an archive file "
-"you choose; Export… writes the list as XLSX or CSV. A wire that only moved "
-"on a page, or only got another number, is not listed. Labels for these "
-"changes… opens Labels… on the labels the list names."
-msgstr ""
-
-#: src/reference/window/command-bar.md:428
-msgid "Labels…"
+"the devices to mount, to move, to take out and to exchange for another part, "
+"the wires, bus cables and tubes to pull, to replace and to add, the ends and "
+"plugs to move, the lengths to check, the markers and labels to renew. A line "
+"says what it does not compare. It compares with the newest release whose "
+"archive is in the folder beside the project, or with another release or an "
+"archive file you choose; Export… writes the list as XLSX or CSV. A wire that "
+"only moved on a page, or only got another number, is not listed. Labels for "
+"these changes… opens Labels… on the labels the list names."
 msgstr ""
 
 #: src/reference/window/command-bar.md:430
+msgid "Labels…"
+msgstr ""
+
+#: src/reference/window/command-bar.md:432
 msgid ""
 "In the Workshop group. Lists the label files for your label program, one per "
 "label set (wire markers, terminal markers, device labels…) and marker part, "
@@ -9470,11 +9479,11 @@ msgid ""
 "or `=` is read as a formula, so open an Excel file there."
 msgstr ""
 
-#: src/reference/window/command-bar.md:438
+#: src/reference/window/command-bar.md:440
 msgid "Hole tables"
 msgstr ""
 
-#: src/reference/window/command-bar.md:440
+#: src/reference/window/command-bar.md:442
 msgid ""
 "In the Workshop group. Shows the first page of the project's hole table: "
 "every hole and cut-out of each surface of the cabinet (the mounting plate, a "
@@ -9484,11 +9493,11 @@ msgid ""
 "opens Report block… on the hole table."
 msgstr ""
 
-#: src/reference/window/command-bar.md:445
+#: src/reference/window/command-bar.md:447
 msgid "Drilling…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:447
+#: src/reference/window/command-bar.md:449
 msgid ""
 "In the Workshop group. Exports the drawings for drilling: for each surface "
 "with holes (ticked in a list that names its page, its holes and the sheets "
@@ -9500,11 +9509,11 @@ msgid ""
 "measure its 100 mm bar. Greyed while no surface has holes."
 msgstr ""
 
-#: src/reference/window/command-bar.md:453
+#: src/reference/window/command-bar.md:455
 msgid "Workshop settings"
 msgstr ""
 
-#: src/reference/window/command-bar.md:455
+#: src/reference/window/command-bar.md:457
 msgid ""
 "In the Workshop group. Shows the project's Properties at its Workshop rows: "
 "the stock, the ferrules, two wires in one clamp, the marker text, the "
@@ -9513,11 +9522,11 @@ msgid ""
 "fixings, the web between holes and the corner the holes are measured from."
 msgstr ""
 
-#: src/reference/window/command-bar.md:460
+#: src/reference/window/command-bar.md:462
 msgid "Package…"
 msgstr ""
 
-#: src/reference/window/command-bar.md:462
+#: src/reference/window/command-bar.md:464
 msgid ""
 "In the Workshop group. Writes one ZIP file with what the workshop builds the "
 "cabinet from: the drawings as one PDF, each workshop list as an Excel file, "
@@ -9535,90 +9544,90 @@ msgid ""
 "folder."
 msgstr ""
 
-#: src/reference/window/command-bar.md:472
+#: src/reference/window/command-bar.md:474
 msgid "View"
 msgstr ""
 
-#: src/reference/window/command-bar.md:474
+#: src/reference/window/command-bar.md:476
 msgid "Back"
 msgstr ""
 
-#: src/reference/window/command-bar.md:476
+#: src/reference/window/command-bar.md:478
 msgid ""
 "Goes back to the place shown before the last jump (a cross-reference "
 "followed, a page opened)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:478
+#: src/reference/window/command-bar.md:480
 msgid "Forward"
 msgstr ""
 
-#: src/reference/window/command-bar.md:480
+#: src/reference/window/command-bar.md:482
 msgid "Goes forward again after **Back**."
 msgstr ""
 
-#: src/reference/window/command-bar.md:482
+#: src/reference/window/command-bar.md:484
 msgid "Follow cross-reference"
 msgstr ""
 
-#: src/reference/window/command-bar.md:484
+#: src/reference/window/command-bar.md:486
 msgid ""
 "Goes to the place the cross-reference under the pointer or selected names."
 msgstr ""
 
-#: src/reference/window/command-bar.md:486
+#: src/reference/window/command-bar.md:488
 msgid "Zoom in"
 msgstr ""
 
-#: src/reference/window/command-bar.md:488
+#: src/reference/window/command-bar.md:490
 msgid "Shows the page larger, around the middle of the view."
 msgstr ""
 
-#: src/reference/window/command-bar.md:490
+#: src/reference/window/command-bar.md:492
 msgid "Zoom out"
 msgstr ""
 
-#: src/reference/window/command-bar.md:492
+#: src/reference/window/command-bar.md:494
 msgid "Shows the page smaller."
 msgstr ""
 
-#: src/reference/window/command-bar.md:494
+#: src/reference/window/command-bar.md:496
 msgid "Actual size"
 msgstr ""
 
-#: src/reference/window/command-bar.md:496
+#: src/reference/window/command-bar.md:498
 msgid "Shows the page at its printed size."
 msgstr ""
 
-#: src/reference/window/command-bar.md:498
+#: src/reference/window/command-bar.md:500
 msgid "Fit page"
 msgstr ""
 
-#: src/reference/window/command-bar.md:500
+#: src/reference/window/command-bar.md:502
 msgid "Shows the whole page in the view."
 msgstr ""
 
-#: src/reference/window/command-bar.md:502
+#: src/reference/window/command-bar.md:504
 msgid "Side by side"
 msgstr ""
 
-#: src/reference/window/command-bar.md:504
+#: src/reference/window/command-bar.md:506
 msgid "Shows two pages side by side, each in its own group of tabs."
 msgstr ""
 
-#: src/reference/window/command-bar.md:506
+#: src/reference/window/command-bar.md:508
 msgid "Grid"
 msgstr ""
 
-#: src/reference/window/command-bar.md:508
+#: src/reference/window/command-bar.md:510
 msgid "Shows or hides the drawing grid on the page."
 msgstr ""
 
-#: src/reference/window/command-bar.md:510
+#: src/reference/window/command-bar.md:512
 msgid "Show wire numbers on the pages"
 msgstr ""
 
-#: src/reference/window/command-bar.md:512
+#: src/reference/window/command-bar.md:514
 msgid ""
 "**Wire numbers**, beside Grid: every wire's number on every page of the "
 "project, in the PDF and in print, or on none. It is the project's setting, "
@@ -9627,46 +9636,46 @@ msgid ""
 "on the pages** in Draw ▸ Connect ▸ Wire numbers."
 msgstr ""
 
-#: src/reference/window/command-bar.md:516
+#: src/reference/window/command-bar.md:518
 msgid "Theme"
 msgstr ""
 
-#: src/reference/window/command-bar.md:518
+#: src/reference/window/command-bar.md:520
 msgid ""
 "Chooses the window's colours. See "
 "[Appearance](../../how-to/application-window.md#appearance)."
 msgstr ""
 
-#: src/reference/window/command-bar.md:520
+#: src/reference/window/command-bar.md:522
 msgid "Density"
 msgstr ""
 
-#: src/reference/window/command-bar.md:522
+#: src/reference/window/command-bar.md:524
 msgid "Chooses how close the window's rows and buttons stand."
 msgstr ""
 
-#: src/reference/window/command-bar.md:524
+#: src/reference/window/command-bar.md:526
 msgid "UI scale"
 msgstr ""
 
-#: src/reference/window/command-bar.md:526
+#: src/reference/window/command-bar.md:528
 msgid "Makes the whole window larger or smaller."
 msgstr ""
 
-#: src/reference/window/command-bar.md:528
+#: src/reference/window/command-bar.md:530
 msgid "Show tips"
 msgstr ""
 
-#: src/reference/window/command-bar.md:530
+#: src/reference/window/command-bar.md:532
 msgid ""
 "Shows or hides the tips the window gives on the canvas and in empty panels."
 msgstr ""
 
-#: src/reference/window/command-bar.md:532
+#: src/reference/window/command-bar.md:534
 msgid "Frame statistics"
 msgstr ""
 
-#: src/reference/window/command-bar.md:534
+#: src/reference/window/command-bar.md:536
 msgid ""
 "Shows how long the window takes to draw each frame, for a report of a slow "
 "window."
