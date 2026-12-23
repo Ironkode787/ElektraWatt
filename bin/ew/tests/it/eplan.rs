@@ -189,6 +189,11 @@ fn an_edz_previews_and_applies_the_update_of_a_project_part_copy() {
     assert!(text.contains("version 1.0.0 -> 1.0.1"), "{text}");
     assert!(text.contains("description"), "{text}");
     assert!(text.contains("nothing was written"), "{text}");
+    // A counted line in words, never its key.
+    assert!(
+        text.contains("other value") && !text.contains("library-diff"),
+        "{text}"
+    );
     assert_eq!(description(&project).0, before);
 
     // `--apply` commits it as one step and saves.

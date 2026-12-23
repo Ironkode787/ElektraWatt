@@ -271,8 +271,11 @@ pub fn drawn_as(session: Option<&Session>, template: Option<&serde_json::Value>)
         let key = crate::output::starter_fndef_key(t.fndef.item.as_uuid());
         let what = match key {
             Some(ew_schema::starter::FN_BLACKBOX) => text!("kind-words-black-box"),
-            _ => (symbol_kinds_ref().iter().find(|k| Some(k.key) == key))
-                .map_or_else(|| text!("library-diff-piece-other"), |k| k.words.clone()),
+            // Of every starter function, a mark's too, which has no pin.
+            _ => (key
+                .and_then(|k| Some((k, crate::output::starter_fndef_by_key(k)?)))
+                .and_then(kind_of))
+            .map_or_else(|| text!("library-diff-piece-other"), |k| k.words),
         };
         let Some(symbol) = &t.symbol else {
             return what;
@@ -377,7 +380,7 @@ fn is_valve(key: &str) -> bool {
 }
 
 /// Whether starter key `key` is a valve's coil piece: its own coil or the solenoid inside it (doc 07 §5.14 rule 4).
-fn is_coil(key: &str) -> bool {
+pub(crate) fn is_coil(key: &str) -> bool {
     [
         ew_schema::starter::FN_VALVE_COIL,
         ew_schema::starter::FN_VALVE_SOLENOID,

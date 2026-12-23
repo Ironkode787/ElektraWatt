@@ -12,6 +12,7 @@
 //!   the parts a file holds (FR-PRT-014). An import never creates a part in a project; the copies the file
 //!   names (by manufacturer and normalised part number) are updated, field by field, through `library.update`.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use ew_format::library_copy_hash;
@@ -30,7 +31,8 @@ use crate::catalog::{
 };
 use crate::import::MapFileError;
 use crate::library_ops::{ApiError, UpdatePlan};
-use crate::{Session, library};
+use crate::part_merge::{lay_pieces, typed};
+use crate::{Q, Session, library};
 
 /// The file of the user's own function-definition rows below the configuration directory's `imports` folder.
 pub const FNDEF_MAP_FILE: &str = "fndef-map.toml";
@@ -447,16 +449,13 @@ pub struct PartUpdates {
 }
 
 /// The held copy `held` with what the imported part `new` knows laid over it: the description, the numbers, the
-/// pins, the function template with the solenoids it names (a held piece on pins the file gives no piece staying on
-/// them), the free properties, the size, the importer's own members and its provenance; of its pneumatic section (doc
-/// 14 §5.2.1 rule 12) a cylinder's piston and stroke, a port's thread and a tube's colour where the held part has none,
-/// so what a person typed stays. What the file does not carry (technical data, category, contacts, the other sections,
-/// the potential roles of unchanged pins) stays, and so do the held pieces whose ports are the file's
-/// ([`pieces_stay`]). A held black box is the import's own fallback, never kept over what
-/// the file's reading now gives its pins (a piece, waiting wires, no piece for a tube or a fitting); a pin a person typed
+/// pieces and the pins by the one rule of [`lay_pieces`], the free properties, the size, the importer's own members and
+/// its provenance; of its pneumatic section (doc 14 §5.2.1 rule 12) a cylinder's piston and stroke, a port's thread and
+/// a tube's colour where the held part has none, so what a person typed stays. What the file does not carry (technical
+/// data, category, contacts, the other sections, the potential roles of unchanged pins) stays; a pin a person typed
 /// clamp data on that goes is named in a note (rule 12, EW-IMP-211).
 fn merged(held: &Part, new: &Part) -> (Part, Vec<ReportEntry>) {
-    let out = merged_part(held, new);
+    let out = merged_part(held, new, &BTreeSet::new());
     let gone: Vec<&str> = (held.cp_pattern.iter())
         .filter(|c| typed(c) && !out.cp_pattern.iter().any(|o| o.designation == c.designation))
         .map(|c| c.designation.as_str())
@@ -475,129 +474,8 @@ fn merged(held: &Part, new: &Part) -> (Part, Vec<ReportEntry>) {
     (out, notes)
 }
 
-/// Whether a person typed clamp data on pin `c`: what the import never writes on a pin.
-fn typed(c: &ew_schema::CpData) -> bool {
-    c.potential_role.is_some()
-        || c.output.is_some()
-        || c.level.is_some()
-        || c.side.is_some()
-        || c.clamp.is_some()
-        || c.clamp_type.is_some()
-        || c.csa_min.is_some()
-        || c.csa_max.is_some()
-        || c.max_conductors.is_some()
-        || c.twin_ferrule
-        || c.face.is_some()
-}
-
-/// Whether template entry `t` is the generic black box, the import's fallback for a function it does not know.
-fn black_box(t: &ew_schema::TemplateFn) -> bool {
-    crate::output::starter_fndef_key(t.fndef.item.as_uuid()) == Some(ew_schema::starter::FN_BLACKBOX)
-}
-
-/// The pins of `held` its pieces stay on when the file's part `new` is laid over it, each with the file's pin that is it
-/// (doc 14 §5.2.1 rule 12): what a person chose a part to be is not undone by a file, which cannot know it (a cushion, a
-/// magnetic piston, a coil the terminal drives). They stay where the ports they draw are as many as the file's pieces
-/// draw, each the port of its name where both name the same, else in order; and where the file has no piece but a
-/// black box. `None`: the file's pieces take their place.
-fn pieces_stay(held: &Part, new: &Part) -> Option<Vec<(String, String)>> {
-    let pieces = |p: &Part| crate::part_pieces::pieces_of(p);
-    let (ours, theirs) = (pieces(held), pieces(new));
-    if ours.is_empty() || new.function_template.is_empty() {
-        return None;
-    }
-    let ports = |rows: &[crate::part_pieces::PieceRow]| -> Vec<String> {
-        (rows.iter())
-            .flat_map(crate::part_pneumatic::fluid_ports)
-            .map(|(name, _)| name)
-            .collect()
-    };
-    let (h, n) = (ports(&ours), ports(&theirs));
-    if !theirs.is_empty() && (h.is_empty() || h.len() != n.len()) {
-        return None;
-    }
-    let mut pairs: Vec<(String, String)> = if n.iter().all(|p| h.contains(p)) {
-        n.iter().map(|p| (p.clone(), p.clone())).collect()
-    } else {
-        h.into_iter().zip(n).collect()
-    };
-    // The other pins are the file's of their name (a coil's).
-    for c in &held.cp_pattern {
-        let name = c.designation.as_str();
-        if !pairs.iter().any(|(h, n)| h == name || n == name) {
-            pairs.push((name.to_owned(), name.to_owned()));
-        }
-    }
-    Some(pairs)
-}
-
-/// The pins and the template of `held` with its own pieces staying on the pins `pairs` names ([`pieces_stay`]): the
-/// file's facts of each pin on it, and in the place of a held black box what the file gives its pins.
-fn with_own_pieces(held: &Part, new: &Part, pairs: &[(String, String)], out: &mut Part) {
-    let pins_of = |p: &Part, t: &ew_schema::TemplateFn| -> Vec<String> {
-        (t.cps.iter())
-            .filter_map(|i| p.cp_pattern.iter().find(|c| c.idx == *i))
-            .map(|c| c.designation.as_str().to_owned())
-            .collect()
-    };
-    // A black box the file still gives stays as it is; another goes, with the pins it alone took.
-    let still = |t: &ew_schema::TemplateFn| {
-        (new.function_template.iter()).any(|n| black_box(n) && pins_of(new, n) == pins_of(held, t))
-    };
-    let (kept, gone): (Vec<_>, Vec<_>) =
-        (held.function_template.iter().cloned()).partition(|t| !black_box(t) || still(t));
-    let taken: Vec<u16> = kept.iter().flat_map(|t| t.cps.clone()).collect();
-    let boxed: Vec<u16> = (gone.iter().flat_map(|t| t.cps.clone()))
-        .filter(|i| !taken.contains(i))
-        .collect();
-    let freed: Vec<String> = gone.iter().flat_map(|t| pins_of(held, t)).collect();
-    let mut template = kept;
-    let mut cps: Vec<ew_schema::CpData> = (held.cp_pattern.iter())
-        .filter(|c| !boxed.contains(&c.idx))
-        .cloned()
-        .collect();
-    for t in &new.function_template {
-        let names = pins_of(new, t);
-        if !names.iter().any(|n| freed.contains(n)) {
-            continue;
-        }
-        let mut on = Vec::new();
-        for c in t
-            .cps
-            .iter()
-            .filter_map(|i| new.cp_pattern.iter().find(|c| c.idx == *i))
-        {
-            let at = cps.iter().find(|h| h.designation == c.designation).map(|h| h.idx);
-            on.push(at.unwrap_or_else(|| {
-                let before = (held.cp_pattern.iter()).find(|h| h.designation == c.designation);
-                let mut pin = before.unwrap_or(c).clone();
-                pin.idx = (cps.iter().map(|h| h.idx).max()).map_or(0, |i| i.saturating_add(1));
-                let idx = pin.idx;
-                cps.push(pin);
-                idx
-            }));
-        }
-        template.push(ew_schema::TemplateFn {
-            cps: on,
-            main: false,
-            ..t.clone()
-        });
-    }
-    let mut pattern = ew_schema::KeyedList::new();
-    for mut c in cps {
-        let file = (pairs.iter().find(|(h, _)| *h == c.designation.as_str()))
-            .map_or(c.designation.as_str(), |(_, n)| n.as_str());
-        if let Some(n) = new.cp_pattern.iter().find(|n| n.designation.as_str() == file) {
-            c.extra.extend(n.extra.clone());
-        }
-        pattern.insert(c);
-    }
-    out.cp_pattern = pattern;
-    out.function_template = template;
-}
-
-/// [`merged`]'s part.
-pub(crate) fn merged_part(held: &Part, new: &Part) -> Part {
+/// [`merged`]'s part, where the pins `used` names have something attached on a device ([`lay_pieces`]).
+pub(crate) fn merged_part(held: &Part, new: &Part, used: &BTreeSet<String>) -> Part {
     let mut out = held.clone();
     if !new.description.is_empty() {
         out.description = new.description.clone();
@@ -611,79 +489,21 @@ pub(crate) fn merged_part(held: &Part, new: &Part) -> Part {
     if new.kind != PartKind::Device {
         out.kind = new.kind.clone();
     }
-    let own = pieces_stay(held, new);
-    if let Some(pairs) = &own {
-        with_own_pieces(held, new, pairs, &mut out);
-    } else if !new.cp_pattern.is_empty() {
-        let mut cps = ew_schema::KeyedList::new();
-        for cp in &new.cp_pattern {
-            // What a person typed on a pin goes over to the file's pin of the same name, wherever it now stands.
-            let same = (held.cp_pattern.iter())
-                .find(|h| h.idx == cp.idx && h.designation == cp.designation)
-                .or_else(|| held.cp_pattern.iter().find(|h| h.designation == cp.designation));
-            cps.insert(match same {
-                Some(h) => {
-                    let mut kept = h.clone();
-                    kept.idx = cp.idx;
-                    kept.extra.extend(cp.extra.clone());
-                    kept
-                }
-                None => cp.clone(),
+    let fluid = new.sections.fluid.clone().unwrap_or_default();
+    let laid = lay_pieces(held, new, used);
+    if let Some(laid) = &laid {
+        out.cp_pattern = laid.pins.clone();
+        out.function_template = laid.template.clone();
+        if let Some(f) = &mut out.sections.fluid {
+            f.ports.retain(|p| {
+                p.position.is_some() || !laid.ports_gone.iter().any(|g| g == p.designation.as_str())
             });
         }
-        out.cp_pattern = cps;
-    }
-    let fluid = new.sections.fluid.clone().unwrap_or_default();
-    if own.is_some() {
-        // Its solenoids are its own coils': they stay with the pieces.
-    } else if !new.function_template.is_empty() {
-        // A held piece on pins the file gives no piece stays, on those pins by their names (doc 14 §5.2.1 rule 12):
-        // the electrical piece a person chose for an imported sensor's wires.
-        let taken: Vec<u16> = new.function_template.iter().flat_map(|t| t.cps.clone()).collect();
-        let loose = |name: &str| {
-            (out.cp_pattern.iter())
-                .find(|c| c.designation.as_str() == name && !taken.contains(&c.idx))
-                .map(|c| c.idx)
-        };
-        let mut template = new.function_template.clone();
-        for t in held.function_template.iter().filter(|t| !black_box(t)) {
-            let names: Vec<&str> = (t.cps.iter())
-                .filter_map(|i| held.cp_pattern.iter().find(|c| c.idx == *i))
-                .map(|c| c.designation.as_str())
-                .collect();
-            let cps: Option<Vec<u16>> = names.iter().map(|n| loose(n)).collect();
-            if let Some(cps) = cps.filter(|c| !c.is_empty()) {
-                template.push(ew_schema::TemplateFn {
-                    cps,
-                    main: false,
-                    ..t.clone()
-                });
-            }
-        }
-        out.function_template = template;
-        // A valve's solenoids are its template's coils (doc 07 §5.14 rule 4): they come with the template.
-        if !fluid.solenoids.is_empty()
-            || out
-                .sections
-                .fluid
-                .as_ref()
-                .is_some_and(|f| !f.solenoids.is_empty())
-        {
+        // A valve's solenoids are its pieces' coils (doc 07 §5.14 rule 4): they come with them.
+        let held = (out.sections.fluid.iter()).any(|f| !f.solenoids.is_empty());
+        if laid.solenoids && (held || !fluid.solenoids.is_empty()) {
             out.sections.fluid.get_or_insert_with(Default::default).solenoids = fluid.solenoids.clone();
         }
-    } else if new.kind == PartKind::Tube || fluid.fitting.is_some() {
-        // A tube or a fitting has no piece: the held black box goes, with the pins it alone took.
-        let boxed: Vec<u16> = (held.function_template.iter().filter(|t| black_box(t)))
-            .flat_map(|t| t.cps.clone())
-            .collect();
-        out.function_template.retain(|t| !black_box(t));
-        let kept: Vec<u16> = out.function_template.iter().flat_map(|t| t.cps.clone()).collect();
-        let gone: Vec<u16> = boxed.into_iter().filter(|i| !kept.contains(i)).collect();
-        let mut cps = ew_schema::KeyedList::new();
-        for c in out.cp_pattern.iter().filter(|c| !gone.contains(&c.idx)) {
-            cps.insert(c.clone());
-        }
-        out.cp_pattern = cps;
     }
     if let Some(sizes) = fluid.cylinder {
         let kept = (out.sections.fluid.get_or_insert_with(Default::default).cylinder)
@@ -694,12 +514,8 @@ pub(crate) fn merged_part(held: &Part, new: &Part) -> Part {
     // A port's thread and a tube's colour where the held part has none: what a person typed stays (rule 12).
     for port in &fluid.ports {
         let mut port = port.clone();
-        // On the port of the held piece the file's is.
-        if let Some(pairs) = &own {
-            let ours = pairs.iter().find(|(_, n)| *n == port.designation.as_str());
-            let Some(name) = ours.and_then(|(h, _)| h.parse().ok()) else {
-                continue;
-            };
+        // On the port the file's is here.
+        if let Some(name) = (laid.as_ref()).and_then(|l| l.port(port.designation.as_str()).parse().ok()) {
             port.designation = name;
         }
         let ports = &mut out.sections.fluid.get_or_insert_with(Default::default).ports;
@@ -742,7 +558,12 @@ pub(crate) fn merged_part(held: &Part, new: &Part) -> Part {
         out.meta.licence = new.meta.licence.clone();
     }
     out.meta.foreign_terms |= new.meta.foreign_terms;
-    out
+    // A file that brings nothing is no source of the part: it is the same.
+    let own = Part {
+        meta: held.meta.clone(),
+        ..out.clone()
+    };
+    if own == *held { own } else { out }
 }
 
 impl Session {
@@ -779,6 +600,33 @@ impl Session {
             as_of,
         }
     }
+}
+
+/// The names of the pins of part copy `held` that something is attached to on a device that uses it: a wire or a tube, a
+/// potential, a medium, a bond or a channel.
+fn pins_in_use(q: &Q, held: &LibCopy<Part>) -> BTreeSet<String> {
+    let ends = (q.connections().iter())
+        .flat_map(|(_, c)| [&c.a, &c.b])
+        .chain(q.table::<ew_schema::PotentialDef>().iter().map(|(_, p)| &p.at))
+        .chain(q.table::<ew_schema::MediumDef>().iter().map(|(_, m)| &m.at))
+        .chain(
+            q.table::<ew_schema::Bond>()
+                .iter()
+                .flat_map(|(_, b)| [&b.a, &b.b]),
+        )
+        .chain((q.table::<ew_schema::Channel>().iter()).filter_map(|(_, c)| c.binding.as_ref()));
+    let attached: Vec<&ew_schema::Endpoint> = ends.collect();
+    let idx = q.idx();
+    (q.devices().iter())
+        .filter(|(_, d)| d.parts.iter().any(|u| u.part.copy == held.id))
+        .flat_map(|(d, _)| idx.functions_of_device(d))
+        .flat_map(|f| {
+            (attached.iter()).filter_map(move |e| match e {
+                ew_schema::Endpoint::Cp(g, idx) if *g == f => ew_derive::base_cp_designation(q, f, *idx),
+                _ => None,
+            })
+        })
+        .collect()
 }
 
 /// The read of [`Session::eplan_parts`] without the session: the manufacturers it resolves through and the project the
@@ -885,7 +733,7 @@ impl Session {
                 continue;
             };
             matched.push((number, held.id.as_uuid()));
-            let item = merged_part(&held.item, &new.item);
+            let item = merged_part(&held.item, &new.item, &pins_in_use(&q, held));
             if item == held.item {
                 continue;
             }

@@ -151,18 +151,29 @@ is a second format, read as narrowly as the part file: a few attributes of one v
 12. **Read again.** A part read again lays what its file knows over the part held, as before; of the pneumatic section
     a port's thread where the held port has none, a tube's colour where the held tube has none, a cylinder's sizes
     where the held cylinder has none: what a person typed stays. **What a person chose the part to be is not undone:**
-    no file knows a cushion, a magnetic piston or a coil the valve terminal drives. The held pieces, each with its
-    symbol, stay where their ports are as many as those of the file's pieces, each the port of its name where both
-    name the same, else in order (A and B are the file's 1 and 2); the file's thread and facts come in on them, and no
-    pin or port the held pieces have not is added. A black box of the file takes no held piece's place either. Where
-    the ports do not pair, the file's pieces take the place of the held ones, and What changes, what `ew import edz`
-    prints and the update of a project's copy name both ("What it is: … → …"). A held piece on pins the file gives no
-    piece stays, on those pins by their names: a sensor whose electrical piece a person chose keeps it. A black box is the import's own fallback, never a person's choice to
-    keep: a held black box whose pins the file's reading now gives another place (a piece, waiting wires, or no piece
-    at all for a tube or a fitting) goes, with the pins the import alone made; what a person chose (another function
-    on those pins, a clamp, a typed thread, a changed kind) stays. What a person typed on a pin (its clamp, its
-    sizes) goes over to the file's pin of the same name; a pin that goes with it is named in a note (EW-IMP-211), so
-    nothing typed is dropped without a word.
+    no file knows a cushion, a magnetic piston, a PNP output or a coil the valve terminal drives. One rule holds for
+    every kind of piece (`ew-api`, `part_merge.rs`): **a held piece goes only where a piece of the file takes its
+    pins**, one that has a pin of it and others the held pieces have not. A piece whose pins are not named has its
+    function's names.
+    1. A piece of the file that is a held one brings nothing but its facts and threads: the ports of the held pieces
+       are as many as the file's, each the port of its name where both name the same, else in order (A and B are the
+       file's 1 and 2; a coil belongs to its valve); every pin of it is a held piece's, or held pieces of its function
+       have as many; a mark is a mark. The held piece keeps its names, and the symbol a person chose or drew.
+    2. Any other piece of the file comes in, its main piece first, beside the held ones or in the place of those whose
+       pins it takes. One of the same function keeps the symbol. The pins and the ports of a piece that goes, go with
+       it. In a project's copy one that something is attached to stays: the port that comes in its place has its name,
+       another pin waits in the part, and the update is refused in words while no piece draws it.
+    3. A wire no piece of the file takes (rule 8) is the held piece's of its name; where none has a name of the file's
+       and they are as many (a plug's 1, 4 and 3 for BN, BK and BU) they are the same wires. Any other comes in and
+       waits.
+    4. A black box is the import's own fallback, never a person's choice to keep: a held one goes, with the pins the
+       import alone made; the file's comes in for the pins a held one had and no piece takes, and takes no held
+       piece's place.
+
+    What changes, what `ew import edz` prints and the update of a project's copy name the pieces before and after
+    ("What it is: … → …"). What a person typed on a pin (its clamp, its sizes) goes over to the file's pin of the same
+    name; a pin that goes with it is named in a note (EW-IMP-211), so nothing typed is dropped without a word. A file
+    that brings nothing leaves the part as it is, its sources too.
 
 **The fluid rows** of `fndef-map.toml` map EPLAN's fluid function definitions, by the numbers of EPLAN's published
 table of function definitions, to the starter set's where the two have the same connection points. A row may leave out

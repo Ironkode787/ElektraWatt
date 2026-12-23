@@ -355,3 +355,170 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     assert!(sentence.contains("What it is"), "{sentence}");
     s.shutdown();
 }
+
+/// What project `dir` holds once it is saved: of each part copy `numbers` its pieces' functions and its pins, and the
+/// ends of every connection.
+fn held(s: &mut ShellModel, dir: &Path, numbers: &[&str]) -> (Vec<(Vec<String>, Vec<String>)>, serde_json::Value) {
+    // From a page: in Parts, Save is the set's.
+    if s.parts_place().is_some() {
+        done(s, "parts.back", json!({}));
+    }
+    done(s, "file.save", json!({}));
+    assert_eq!(crate::common::state(s)["dirty"], false, "saved: {:?}", s.dialog());
+    let (session, _) = ew_viewmodel::ew_api::Session::open_read_only(dir, "test").expect("the project");
+    let q = session.query();
+    let copies = (numbers.iter())
+        .map(|n| {
+            let (_, c) = (q.parts().iter().find(|(_, c)| c.item.part_number.as_str() == *n)).expect(n);
+            let keys = c.item.function_template.iter();
+            let keys = keys.map(|t| t.fndef.extra["key"].as_str().unwrap().to_owned());
+            let pins = c.item.cp_pattern.iter().map(|c| c.designation.to_string());
+            (keys.collect(), pins.collect())
+        })
+        .collect();
+    let ends: Vec<_> = q.connections().iter().map(|(_, c)| json!([c.a, c.b])).collect();
+    (copies, json!(ends))
+}
+
+/// Doc 14 §5.2.1 rule 12 on the project's own copy: two sensors a person made (as the card begins them, and with the
+/// numbers of their plug) that stand wired to each other keep their electrical piece and their wires when their maker's
+/// file updates the project; a cylinder of one port that the file gives two is drawn with both, the port its tube is on
+/// under its name, and what changes says so. One Undo takes the update back; made-up parts.
+#[test]
+fn an_update_keeps_wired_sensors_and_the_port_a_tube_is_on() {
+    use ew_viewmodel::shell::CardOrigin;
+    let tmp = Tmp::new("eplan-update-wired");
+    let config = tmp.config().with_libraries(Some(library_tiers(&tmp.0)));
+    let mut s = ShellModel::new(Mode::Gui, config);
+    crate::common::make_project(&mut s, &tmp.0.join("p.ew"), &[("101", "multi_line", "Control"), ("201", "fluid", "Air")]);
+    let wires = ["BK", "BN", "BU"]
+        .map(|w| format!(r#"<functiontemplate connectionDesignation="{w}" functiondefinition="1302.1.1"/>"#))
+        .concat();
+    let sensor = format!(r#"<functiontemplate functiondefinition="603.99.1"/>{wires}"#);
+    let cylinder = r#"<functiontemplate connectionDesignation="1&#10;2" functiondefinition="5500.2.1"/>"#;
+    // Each part: its number, its card, its pins where a person names them, the page it is on, the file's functions.
+    let parts = [
+        ("SNS-1", "sensor", None, "101", sensor.as_str()),
+        ("SNS-2", "sensor", Some(("pieces[1].pins", "1, 4, 3")), "101", sensor.as_str()),
+        ("CYL-1", "cylinder", Some(("pieces[0].what", "ew.fn.cylinder-single-acting")), "201", cylinder),
+    ];
+    let mut xml = String::new();
+    for (row, (number, start, typed, page, functions)) in (0i64..).zip(parts) {
+        done(&mut s, "parts.new", json!({"start": start}));
+        for (f, v) in [("manufacturer", "Acme"), ("part_number", number)].into_iter().chain(typed) {
+            done(&mut s, "parts.field", json!({"field": f, "value": v}));
+        }
+        done(&mut s, "parts.save", json!({}));
+        done(&mut s, "parts.back", json!({}));
+        xml += &format!(
+            r#"<part P_ARTICLE_PARTNR="{number}" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_ORDERNR="7">{functions}</part>"#
+        );
+        // Two of it, joined at their first pins.
+        done(&mut s, "page.goto", json!({"folio": page}));
+        let mut ends = Vec::new();
+        for x in [20, 50] {
+            let reps = |s: &ShellModel| -> Vec<_> { crate::common::tables(s).cps.iter().map(|c| c.rep).collect() };
+            let before = reps(&s);
+            done(&mut s, "tool.place_part", json!({}));
+            done(&mut s, "picker.filter", json!({"text": number}));
+            done(&mut s, "picker.choose", json!({}));
+            if s.picker().is_some() {
+                done(&mut s, "picker.choose", json!({}));
+            }
+            let at = crate::common::grid_point(&s, (x, 12 + 20 * row));
+            crate::common::cursor(&mut s, at);
+            done(&mut s, "canvas.activate", json!({}));
+            done(&mut s, "ui.dismiss", json!({}));
+            done(&mut s, "tool.select", json!({}));
+            let t = crate::common::tables(&s);
+            let new = (t.cps.iter().find(|c| !before.contains(&c.rep))).expect("it is placed");
+            ends.push((new.function.to_string(), new.idx));
+        }
+        let end = |(f, idx): &(String, u16)| json!({"cp": {"function": f, "idx": idx}});
+        let (kind, page) = match page {
+            "101" => (json!("wire"), crate::common::page_id(&s, page)),
+            _ => (json!({"fluid": {}}), crate::common::page_id(&s, page)),
+        };
+        let draw = json!({"cmd": "connection.draw", "params": {
+            "a": end(&ends[0]), "b": end(&ends[1]), "page": page, "kind": kind}});
+        done(&mut s, "command.run", draw);
+    }
+    let pins = |s: &mut ShellModel| -> Vec<Vec<String>> {
+        ["101", "201"]
+            .map(|page| {
+                done(s, "page.goto", json!({"folio": page}));
+                crate::common::tables(s).cps.iter().map(|c| c.label.clone()).collect()
+            })
+            .to_vec()
+    };
+    let (dir, numbers) = (tmp.0.join("p.ew"), ["SNS-1", "SNS-2", "CYL-1"]);
+    let (drawn, before) = (pins(&mut s), held(&mut s, &dir, &numbers));
+    assert_eq!(before.0[2], (vec!["ew.fn.cylinder-single-acting".to_owned()], vec![]));
+    let file = tmp.0.join("acme.xml");
+    std::fs::write(&file, format!("<partsmanagement>{xml}</partsmanagement>")).unwrap();
+    done(&mut s, "parts.import", json!({"path": file.to_string_lossy()}));
+    s.wait_jobs();
+    assert_eq!(s.import_set().and_then(|i| i.project), Some((3, 3)));
+    done(&mut s, "parts.import", json!({"update": true}));
+    let CardOrigin::Bulk { rows, .. } = &s.property_grid().card().expect("the update's card").origin else {
+        panic!("the update's card");
+    };
+    let lines: Vec<String> = rows.iter().map(|l| l.words()).collect();
+    let says = |text: &str| lines.iter().filter(|l| l.contains(text)).count();
+    assert_eq!(says("What it is: "), 1, "{lines:#?}");
+    assert_eq!(says("What it is: Cylinder, single-acting"), 1, "{lines:#?}");
+    assert_eq!(says("Pin A"), 1, "the port the tube is on: {lines:#?}");
+    done(&mut s, "preview.apply", json!({}));
+    let updated = held(&mut s, &dir, &numbers);
+    assert_eq!(updated.0[..2], before.0[..2]);
+    let words = |t: &str| -> Vec<String> { t.split(' ').map(str::to_owned).collect() };
+    assert_eq!(updated.0[2], (words("ew.fn.cylinder-double-acting"), words("A 2")));
+    let after = pins(&mut s);
+    assert_eq!(after[0], drawn[0], "the sensors as they were drawn");
+    let mut ports: Vec<&str> = after[1].iter().filter_map(|p| p.rsplit(':').next()).collect();
+    ports.sort_unstable();
+    assert_eq!(ports, ["2", "2", "A", "A"], "the cylinders with both ports");
+    assert_eq!(updated.1, before.1, "every wire and the tube on their pins");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(held(&mut s, &dir, &numbers), before);
+    assert_eq!(pins(&mut s), drawn, "one Undo");
+    s.shutdown();
+}
+
+/// What changes is told in a person's words: a part read from a second file names what that file changes and not where
+/// its data came from, a file that brings nothing leaves the part the same, and the program's own cylinder sensor mark
+/// is a piece of its name, no piece of another library; made-up part.
+#[test]
+fn what_changes_names_no_source_and_the_programs_own_mark_by_its_name() {
+    let tmp = Tmp::new("eplan-what-changes");
+    let mut s = on_sample(&tmp);
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    for (f, v) in [("manufacturer", "Acme"), ("part_number", "SNS-1")] {
+        done(&mut s, "parts.field", json!({"field": f, "value": v}));
+    }
+    done(&mut s, "parts.row", json!({"table": "pieces"}));
+    let pnp = json!({"field": "pieces[0].what", "value": "ew.fn.proximity-sensor-pnp"});
+    done(&mut s, "parts.field", pnp);
+    done(&mut s, "parts.save", json!({}));
+    let mut read = |name: &str, order: &str| {
+        let file = tmp.0.join(name);
+        let xml = format!(
+            r#"<part P_ARTICLE_PARTNR="SNS-1" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_ORDERNR="{order}"><functiontemplate functiondefinition="603.99.1"/></part>"#
+        );
+        std::fs::write(&file, xml + &" ".repeat(name.len())).unwrap();
+        done(&mut s, "parts.import", json!({"path": file.to_string_lossy()}));
+        s.wait_jobs();
+        let set = s.import_set().and_then(|i| i.set.clone()).expect("the set");
+        if set.counts().1 > 0 {
+            done(&mut s, "parts.save", json!({}));
+        }
+        ew_viewmodel::shell::parts::row_changes(&set.rows[0])
+    };
+    let first = read("first.xml", "7");
+    let (_, was, is) = (first.iter().find(|(what, _, _)| what == "What it is")).expect("the mark comes in");
+    assert_eq!(*is, format!("Cylinder sensor mark; {was}"));
+    let second = read("second.xml", "8");
+    assert_eq!(second, [("Order number".to_owned(), "7".to_owned(), "8".to_owned())]);
+    assert_eq!(read("the-third.xml", "8"), [], "the same part from another file");
+    s.shutdown();
+}

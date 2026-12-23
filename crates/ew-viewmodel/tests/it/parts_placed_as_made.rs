@@ -360,6 +360,164 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
     );
 }
 
+/// What a maker's file says of a part drawn as `pieces` (each its function and its pins) with the pins `pins`: `form`
+/// 0 each piece by its function, 1 with the maker's own numbers for its pins, 2 the pieces that have no pin and each
+/// other pin as a device connection (as a sensor's wires come), 3 a function no table knows with every pin. The rows
+/// of the test's own function table number the functions as `functions` lists them.
+fn file_of(form: usize, pieces: &[(String, Vec<String>)], pins: &[String], functions: &[String]) -> String {
+    let template = |pins: &[String], code: &str| {
+        let named = pins.join("&#10;");
+        format!(r#"<functiontemplate connectionDesignation="{named}" functiondefinition="{code}"/>"#)
+    };
+    let code = |key: &String| {
+        let n = functions.iter().position(|f| f == key).expect("a row of the table");
+        format!("7000.1.{}", n + 1)
+    };
+    let mut number = 0;
+    let mut numbered = |pins: &[String]| -> Vec<String> {
+        (pins.iter().map(|_| {
+            number += 1;
+            number.to_string()
+        }))
+        .collect()
+    };
+    match form {
+        0 => (pieces.iter().map(|(key, pins)| template(pins, &code(key)))).collect(),
+        1 => (pieces.iter().map(|(key, pins)| template(&numbered(pins), &code(key)))).collect(),
+        2 => {
+            let marks = pieces.iter().filter(|(_, pins)| pins.is_empty());
+            let marks = marks.map(|(key, _)| template(&[], &code(key)));
+            marks
+                .chain(pins.iter().map(|p| template(std::slice::from_ref(p), "1302.1.1")))
+                .collect()
+        }
+        _ => template(pins, "9999.9.9"),
+    }
+}
+
+/// Doc 14 §5.2.1 rule 12, for every start: a part saved as its card begins it, with a maker and a number alone, and
+/// then read from its maker's file, however much of its pieces the file knows ([`file_of`]), is what it was: What
+/// changes names no piece, and every page it is placed on draws the pins of its twin that no file was read for.
+#[test]
+fn a_part_as_its_card_begins_it_is_drawn_the_same_after_its_maker_s_file() {
+    const FORMS: usize = 4;
+    let tmp = Tmp::new("parts-placed-after-file");
+    let imports = tmp.0.join("config").join("imports");
+    let mut functions: Vec<String> = (ew_api::parts::STARTS.iter())
+        .flat_map(|x| x.first.iter().map(|k| (*k).to_owned()))
+        .collect();
+    functions.sort();
+    functions.dedup();
+    let rows: Vec<String> = (functions.iter().enumerate())
+        .map(|(n, f)| {
+            format!(
+                "[[map]]\ncategory = \"7000\"\ngroup = \"1\"\nid = \"{}\"\nfndef = \"{f}\"\n",
+                n + 1
+            )
+        })
+        .collect();
+    std::fs::create_dir_all(&imports).unwrap();
+    std::fs::write(imports.join("fndef-map.toml"), rows.join("\n")).unwrap();
+    // Each start's part once per form and once more, its twin.
+    let tiers = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let options = ew_api::SessionOptions {
+        libraries: Some(tiers),
+        ..Default::default()
+    };
+    let mut mine = ew_api::Session::libraries_only(options, None);
+    let mut file = String::new();
+    let mut sheets: Vec<ew_api::PartSheet> = Vec::new();
+    for (n, start) in ew_api::parts::STARTS.iter().enumerate() {
+        for form in 0..=FORMS {
+            let number = format!("FILE-{n}-{form}");
+            let mut d = mine.start_sheet(start).expect(start.name);
+            for (field, value) in [("manufacturer", "Walk"), ("part_number", &number)] {
+                mine.set_draft_field(&mut d, field, value).unwrap();
+            }
+            if form < FORMS {
+                let pieces: Vec<(String, Vec<String>)> = (d.pieces.iter().enumerate())
+                    .map(|(i, p)| (p.what.clone(), d.piece_standards(i)))
+                    .collect();
+                let mut pins: Vec<String> = d.pins.iter().map(|p| p.name.clone()).collect();
+                pins.extend(pieces.iter().flat_map(|(_, p)| p.iter().cloned()));
+                let said = file_of(form, &pieces, &pins, &functions);
+                file += &format!(
+                    r#"<part P_ARTICLE_PARTNR="{number}" P_ARTICLE_MANUFACTURER="Walk" P_ARTICLE_DESCR1="As the maker has it">{said}</part>"#
+                );
+            }
+            mine.new_part_in_my_parts(&d).expect(start.name);
+            sheets.push(d);
+        }
+    }
+    drop(mine);
+    let mut s = project(&tmp);
+    let path = tmp.0.join("walk.xml");
+    std::fs::write(&path, format!("<partsmanagement>{file}</partsmanagement>")).unwrap();
+    done(&mut s, "parts.import", json!({"path": path.to_string_lossy()}));
+    s.wait_jobs();
+    let set = s.import_set().and_then(|i| i.set.clone()).expect("the set");
+    let said = |n: &str| (set.import.report.entries.iter()).any(|e| format!("{:?}", e.say).contains(n));
+    assert!(said("9999.9.9") && !said("7000.1"), "the test's own table is read");
+    let mut found: Vec<String> = Vec::new();
+    assert_eq!(set.counts().1, FORMS * ew_api::parts::STARTS.len(), "each part of the file changes one of his");
+    for row in &set.rows {
+        for (what, old, new) in ew_viewmodel::shell::parts::row_changes(row) {
+            if !["Description", "Licence", "Under the source's terms"].contains(&what.as_str()) {
+                found.push(format!("{}: {what}: {old} \u{2192} {new}", row.number));
+            }
+        }
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    for (n, start) in ew_api::parts::STARTS.iter().enumerate() {
+        for (k, kind) in ["fluid", "multi_line"].into_iter().enumerate() {
+            let d = &sheets[n * (FORMS + 1)];
+            let fluid = ew_api::part_fields::Has::Fluid.holds(d.read(), &d.fndefs);
+            // A station's head is drawn from its view.
+            if d.plc.role == "station" || kind == "fluid" && !fluid {
+                continue;
+            }
+            let folio = 1001 + 2 * n + k;
+            done(
+                &mut s,
+                "command.run",
+                json!({"cmd": "page.create", "params": {
+                    "number": folio, "title": "Walk", "kind": kind, "grid": {"num": 4_000_000, "den": 1},
+                }}),
+            );
+            done(&mut s, "page.goto", json!({"folio": folio.to_string()}));
+            let level = d.drawn_as_levels();
+            if level {
+                done(&mut s, "strip.new", json!({"letter": "X"}));
+            }
+            let mut drawn = |form: usize| -> Result<Vec<String>, String> {
+                let number = format!("FILE-{n}-{form}");
+                let before = reps(&s);
+                let at = (10 + 30 * (form as i64 % 3), 8 + 24 * (form as i64 / 3));
+                place(&mut s, "the Device browser", &number, at, level)
+                    .map(|()| {
+                        // A strip numbers its terminals on: its clamps by their letters.
+                        let pins = laid_pins(&s, &before).1.into_iter();
+                        pins.map(|p| p.rsplit('/').next().unwrap_or_default().to_owned())
+                            .collect()
+                    })
+                    .map_err(|why| why.replace(&number, "the part"))
+            };
+            let twin = drawn(FORMS);
+            for form in 0..FORMS {
+                let is = drawn(form);
+                if is != twin {
+                    found.push(format!(
+                        "{} read from file {form} on a {kind} page: {is:?}, its twin {twin:?}",
+                        start.name
+                    ));
+                }
+            }
+        }
+    }
+    assert!(found.is_empty(), "{} findings:\n{}", found.len(), found.join("\n"));
+}
+
 /// A station of one's own set up in the PLC station view, for every start that heads a station, with a card of one's
 /// own (channels, supply and a pin added by hand): the card drawn on its page from there draws every pin.
 #[test]

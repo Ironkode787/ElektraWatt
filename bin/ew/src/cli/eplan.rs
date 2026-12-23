@@ -358,7 +358,8 @@ fn update_session(
                 fields.join(", ")
             );
             for line in &c.summary {
-                outln!(io, "  {}", line.english());
+                // A counted line has its words in the catalogue alone.
+                outln!(io, "  {}", ew_api::catalogue().text_for(line, None));
             }
         }
         if !plan.devices.is_empty() {

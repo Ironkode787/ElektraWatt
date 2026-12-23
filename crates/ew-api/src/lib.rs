@@ -133,6 +133,7 @@ mod page_copy;
 pub mod part_box;
 mod part_cable;
 mod part_editor;
+mod part_merge;
 mod part_pneumatic;
 mod part_rows;
 mod part_terminal;

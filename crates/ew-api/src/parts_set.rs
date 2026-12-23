@@ -883,7 +883,7 @@ impl Session {
             .filter(|(_, norm)| norms.contains(norm))
             .find_map(|(maker, norm)| self.part_by_maker_number(maker, norm))
             .filter(|(_, lives, _)| *lives != crate::parts::Lives::Mine)?;
-        if crate::eplan::merged_part(&other.item, new) == other.item {
+        if crate::eplan::merged_part(&other.item, new, &Default::default()) == other.item {
             return Some(HostRow::Same(Box::new(other.item)));
         }
         Some(HostRow::Refused(SetRefusal::NotHis {

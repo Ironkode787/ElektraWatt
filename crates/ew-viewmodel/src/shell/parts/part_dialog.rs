@@ -1715,7 +1715,8 @@ pub(super) fn card_fields(
             if f.member == "sections" {
                 rows.extend(section_changes(f.old.as_ref(), f.new.as_ref()));
             }
-            if rows.is_empty() {
+            // Where a part's data came from (a file's hash, a date) is nothing a person reads.
+            if rows.is_empty() && f.member != "meta" {
                 rows.push((member_text(&f.member), text(&f.old), text(&f.new)));
             }
             rows

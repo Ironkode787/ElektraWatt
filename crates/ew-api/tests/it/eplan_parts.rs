@@ -1474,3 +1474,151 @@ fn an_import_keeps_a_chosen_piece_on_the_same_ports_and_names_one_it_replaces() 
         }
     }
 }
+
+/// Doc 14 §5.2.1 rule 12, for each kind of piece: a held piece goes only where a piece of the file takes its pins, and
+/// then with its pins and its ports. Pins without a name count by their function's; a piece with other names stays with
+/// them; a mark, a coil and a contact keep the symbol a person drew for them, also where the file's contact comes in.
+#[test]
+fn a_held_piece_goes_only_where_a_piece_of_the_file_takes_its_pins() {
+    let fndefs = eplan::fndef_map(None).unwrap();
+    let (mark, pnp) = ("ew.fn.cylinder-sensor", "ew.fn.proximity-sensor-pnp");
+    let (coil, contact) = ("ew.fn.coil", "ew.fn.contact-no");
+    let sensor = "603.99.1:";
+    let wires = "603.99.1: 1302.1.1:BK 1302.1.1:BN 1302.1.1:BU";
+    // The pieces a person made (a `*` with a symbol of his own) with the pins he named, the file's functions with their
+    // pins, and after it the pieces, the pins of the part and its ports.
+    type Pieces<'a> = &'a [(&'a str, &'a str)];
+    type Case<'a> = (Pieces<'a>, &'a str, Pieces<'a>, &'a str, &'a str);
+    let cases: &[Case<'_>] = &[
+        // A sensor as its card begins it, then with the numbers of its plug, then with a wire no piece has.
+        (&[("*mark", ""), ("pnp", "")], wires, &[("*mark", ""), ("pnp", "")], "", ""),
+        (
+            &[("*mark", ""), ("pnp", "1 4 3")],
+            wires,
+            &[("*mark", ""), ("pnp", "1 4 3")],
+            "1 4 3",
+            "",
+        ),
+        (
+            &[("mark", ""), ("pnp", "")],
+            "603.99.1: 1302.1.1:BK 1302.1.1:BN 1302.1.1:BU 1302.1.1:WH",
+            &[("mark", ""), ("pnp", "BN BK BU")],
+            "WH BN BK BU",
+            "",
+        ),
+        (&[("pnp", "BN BK BU")], sensor, &[("mark", ""), ("pnp", "BN BK BU")], "BN BK BU", ""),
+        // A relay: its coil by its name, unnamed and by other names; a contact the file has more of; another function
+        // on the same pins, which the file cannot know.
+        (
+            &[("*coil", "A1 A2"), ("*contact", "13 14")],
+            "4.1.1:A1,A2 4.2.1:13,14,23,24",
+            &[("*coil", "A1 A2"), ("*contact", "13 14 23 24")],
+            "A1 A2 13 14 23 24",
+            "",
+        ),
+        (&[("*coil", "")], "4.1.1:1,2", &[("*coil", "")], "", ""),
+        (&[("*coil", "X1 X2")], "4.1.1:A1,A2", &[("*coil", "X1 X2")], "X1 X2", ""),
+        (&[("lamp", "A1 A2")], "4.1.1:A1,A2", &[("lamp", "A1 A2")], "A1 A2", ""),
+        // A contact the person did not make comes in beside, and the coil without a name names its pins.
+        (
+            &[("coil", "")],
+            "4.1.1:A1,A2 4.2.1:13,14",
+            &[("coil", "A1 A2"), ("contact", "13 14")],
+            "13 14 A1 A2",
+            "",
+        ),
+        // A cylinder of one port that the file gives two: port A goes with its piece.
+        (&[("single", "")], "5500.2.1:1,2", &[("double", "1 2")], "1 2", "1 2"),
+        (&[("single", "A")], "5500.2.1:1,2", &[("double", "1 2")], "1 2", "1 2"),
+        (&[("double", "")], "5500.2.1:1,2", &[("double", "")], "", "A B"),
+    ];
+    let key = |short: &str| match short.trim_start_matches('*') {
+        "mark" => mark,
+        "pnp" => pnp,
+        "coil" => coil,
+        "contact" => contact,
+        "lamp" => "ew.fn.lamp",
+        "single" => "ew.fn.cylinder-single-acting",
+        "double" => "ew.fn.cylinder-double-acting",
+        other => panic!("{other}"),
+    };
+    let own_symbol = LibRef {
+        library: Id::from_uuid(Uuid::from_u128(0xD1)),
+        item: Id::from_uuid(Uuid::from_u128(0xD2)),
+        version_req: "*".into(),
+        extra: Default::default(),
+    };
+    let root = Dir(ew_testdir::fresh_dir("eplan-each-piece"));
+    let mut s = new_session(&root);
+    let mut xml = String::new();
+    for (n, (made, file, ..)) in cases.iter().enumerate() {
+        let mut sheet = s.new_part_draft().unwrap();
+        for (f, v) in [("manufacturer", "Acme"), ("part_number", &*format!("P-{n:02}"))] {
+            s.set_draft_field(&mut sheet, f, v).unwrap();
+        }
+        for (i, (what, pins)) in made.iter().enumerate() {
+            while sheet.pieces.len() <= i {
+                sheet.add_piece();
+            }
+            for (f, v) in [("what", key(what)), ("pins", &*pins.replace(' ', ", "))] {
+                s.set_draft_field(&mut sheet, &format!("pieces[{i}].{f}"), v)
+                    .unwrap();
+            }
+        }
+        s.new_part_in_my_parts(&sheet).unwrap();
+        // The port's thread, which its pneumatic piece takes on.
+        let templates: String = (file.split(' '))
+            .map(|t| {
+                let (code, pins) = t.split_once(':').unwrap();
+                let pins = pins.replace(',', "&#10;");
+                format!(r#"<functiontemplate connectionDesignation="{pins}" functiondefinition="{code}"/>"#)
+            })
+            .collect();
+        xml += &format!(
+            r#"<part P_ARTICLE_PARTNR="P-{n:02}" P_ARTICLE_MANUFACTURER="Acme"><variant P_ARTICLE_VARIANT="1" P_ARTICLE_CONNECTIONDESIGNATION="M5&#10;M5">{templates}</variant></part>"#
+        );
+    }
+    let lib = eplan::find_user_parts_library(s.libraries()).unwrap();
+    let docs: Vec<LibDocument> = (s.libraries().documents(lib, ew_schema::Kind::Part).into_iter())
+        .map(|d| {
+            let LibDocument::Part(mut p) = d else {
+                panic!("a part")
+            };
+            let n: usize = p.item.part_number.as_str()[2..].parse().unwrap();
+            for (t, (what, _)) in p.item.function_template.iter_mut().zip(cases[n].0) {
+                t.symbol = what.starts_with('*').then(|| own_symbol.clone());
+            }
+            p.version = "1.0.5".into();
+            LibDocument::Part(p)
+        })
+        .collect();
+    s.libraries_mut().write(lib, &docs).unwrap();
+    let input = ImportInput::new(
+        "each.xml",
+        format!("<partsmanagement>{xml}</partsmanagement>").into_bytes(),
+    )
+    .unwrap();
+    // Read twice: what the first reading made stays.
+    for pass in ["first", "again"] {
+        let write = (None, true, false);
+        eplan::import_into_library(s.libraries_mut(), lib, &input, &fndefs, write, false).unwrap();
+        for (n, (made, file, pieces, pins, ports)) in cases.iter().enumerate() {
+            let p = part_like(&common::tiers(&root.0), lib, &format!("P-{n:02}"));
+            let words = |t: &str| -> Vec<String> { t.split_whitespace().map(str::to_owned).collect() };
+            let want: Vec<(String, Vec<String>)> = (pieces.iter())
+                .map(|(what, pins)| (key(what).to_owned(), words(pins)))
+                .collect();
+            let case = format!("{made:?} read from {file}, {pass}");
+            assert_eq!(drawn(&p), want, "{case}");
+            let own: Vec<bool> = p.function_template.iter().map(|t| t.symbol.is_some()).collect();
+            let his: Vec<bool> = pieces.iter().map(|(what, _)| what.starts_with('*')).collect();
+            assert_eq!(own, his, "{case}: the symbols he drew");
+            let mains = p.function_template.iter().filter(|t| t.main).count();
+            assert!(mains == 1 && p.function_template[0].main, "{case}");
+            let (is, threads) = pins_and_ports(&p);
+            assert_eq!(is, words(pins), "{case}");
+            let threads: Vec<String> = threads.into_iter().map(|(p, _)| p).collect();
+            assert_eq!(threads, words(ports), "{case}: the ports");
+        }
+    }
+}
