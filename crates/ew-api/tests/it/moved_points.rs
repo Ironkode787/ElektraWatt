@@ -467,7 +467,7 @@ fn marked(s: &Session, cable: Id<Device>) -> BTreeSet<String> {
         .collect()
 }
 
-/// Doc 08 §7.2, doc 06a §6.1 rule 8: a cable's mark follows its cores. A sensor moved with its terminals takes its
+/// Doc 08 §7.2, doc 06a §6.1 rule 9: a cable's mark follows its cores. A sensor moved with its terminals takes its
 /// cable's mark along and leaves none; moved alone it leaves the cores marked on both pages; so to a page that is there
 /// and to a new one. No core is left without a name, the page reached is no worse, and one Undo gives all back.
 #[test]

@@ -321,4 +321,7 @@ change here.
 - behaviour-change: A page that another version of the program printed otherwise at the last release is not called changed for that alone, while the release's archive lies beside the project.
 - api-add: the action `rep.show_text {slot}` prints a text at the selected symbol that the page does not print there.
 - text-change: The help of a device's Function text says that it prints at the device's main symbol and not at its contacts.
+- behaviour-change: A cable's mark follows its cores: after Move to page every page that carries cores of a cable has a mark with its tag, type and the names of the cores there; before, cores that moved with both their ends stood without one.
+- behaviour-change: A new cable's mark no longer prints the names of the earth and the shield of one pin over each other: each stands where its wire runs alone.
+- behaviour-change: `ew apply --preview` prints the notices that `ew apply` prints.
 - behaviour-change: Move to page chooses its interruption points on the pages as they will print: a cut core still crosses its cable's mark, no strip tag, cable tag or wire number is pushed onto something else where a clear place exists, and a page that gets new faults is named with their number in the preview and after the move (also for a PLC card's pages, a valve terminal's parts and `ew`).
