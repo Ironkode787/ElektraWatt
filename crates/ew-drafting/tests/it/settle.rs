@@ -3,7 +3,7 @@
 
 //! The text placer (docs/design/06a-drafting.md §5) on small pages.
 
-use crate::kit::{Page, TAG, find, id, p, s, tag_of};
+use crate::kit::{Page, TAG, find, fixed, id, p, s, tag_of};
 use ew_drafting::consts::LABEL_CLEAR;
 use ew_drafting::{
     DraftPage, FixedText, LabelId, LabelKind, Owner, PartId, PinId, Places, Pt, Rect, Settled, Side,
@@ -159,12 +159,9 @@ fn the_texts_of_one_side_move_as_a_block() {
             .minus(find(set, tag).rect.top_left())
     };
     // Something on the left of the symbol sends the whole block away.
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("note"),
-        rect: Rect::new(p(6, 9), p(8, 11)),
-    });
+    b.page
+        .fixed_texts
+        .push(fixed(id("note"), Rect::new(p(6, 9), p(8, 11))));
     let after = settle_labels(&b.page);
     assert_ne!(find(&after, tag).rect, find(&before, tag).rect);
     assert_eq!(offset(&after), offset(&before), "line under line: {after:?}");
@@ -202,12 +199,9 @@ fn a_block_of_two_lines_stays_within_one_line_of_its_part() {
         Places::At(vec![Pt::new(left, 12)]),
     );
     // Everything round the symbol down to a step under it is taken.
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("note"),
-        rect: Rect::new(p(4, 4), p(16, 15)),
-    });
+    b.page
+        .fixed_texts
+        .push(fixed(id("note"), Rect::new(p(4, 4), p(16, 15))));
     let r = find(&settle_labels(&b.page), tag).rect;
     let body = Rect::new(p(9, 10), p(11, 14));
     let gap = (body.x0 - r.x1)
@@ -368,12 +362,7 @@ fn a_marks_tag_without_a_type_stands_under_the_bar_too() {
             taken.push(Rect::new(Pt::new(bar.x1 + 2, s(20) + 2), p(30, 22)));
         }
         for (i, rect) in taken.into_iter().enumerate() {
-            b.page.fixed_texts.push(FixedText {
-                overfull: false,
-                set: false,
-                owner: id(&format!("t{i}")),
-                rect,
-            });
+            b.page.fixed_texts.push(fixed(id(&format!("t{i}")), rect));
         }
         let mut label = |n, kind| b.label(Owner::Mark(m), n, kind, TAG, Places::At(Vec::new()));
         let tag = label(0, LabelKind::CableTag);
@@ -421,12 +410,7 @@ fn a_marks_type_stands_past_the_last_cores_name() {
             Rect::new(Pt::new(s(20) + 2, s(20) + 2), Pt::new(s(24) - 2, s(22))),
         ];
         for (i, rect) in taken.into_iter().enumerate() {
-            b.page.fixed_texts.push(FixedText {
-                overfull: false,
-                set: false,
-                owner: id(&format!("t{i}")),
-                rect,
-            });
+            b.page.fixed_texts.push(fixed(id(&format!("t{i}")), rect));
         }
         let kind = b.label(
             Owner::Mark(m),
@@ -556,12 +540,9 @@ fn wire_label_slides_on_short_segment_and_tries_secondary_stretch() {
         Places::AlongWire,
     );
     // Block the entire horizontal stretch (both above and below) while leaving the shorter vertical stretch clear.
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("blk"),
-        rect: Rect::new(p(9, 8), p(15, 12)),
-    });
+    b.page
+        .fixed_texts
+        .push(fixed(id("blk"), Rect::new(p(9, 8), p(15, 12))));
     let settled = settle_labels(&b.page);
     let placed = find(&settled, lbl);
     // Must have moved onto the shorter vertical stretch, clear of the blocker.
@@ -586,12 +567,7 @@ fn a_tag_without_a_clear_place_crosses_a_pins_wire_rather_than_a_text() {
     let second = {
         let mut probe = Page::new(40, 30);
         probe.device("K1", p(10, 10));
-        probe.page.fixed_texts.push(FixedText {
-            overfull: false,
-            set: false,
-            owner: id("blk"),
-            rect: first.rect,
-        });
+        probe.page.fixed_texts.push(fixed(id("blk"), first.rect));
         find(&settle_labels(&probe.page), tag_of("K1"))
     };
     assert_eq!(second.rank, 1, "{second:?}");
@@ -613,12 +589,7 @@ fn a_tag_without_a_clear_place_crosses_a_pins_wire_rather_than_a_text() {
         ]
         .into_iter()
         .enumerate()
-        .map(|(i, rect)| FixedText {
-            overfull: false,
-            set: false,
-            owner: id(&format!("blk{i}")),
-            rect,
-        }),
+        .map(|(i, rect)| fixed(id(&format!("blk{i}")), rect)),
     );
     let placed = find(&settle_labels(&b.page), tag_of("K1"));
     assert_eq!(placed.rank, 1, "across the wire, on no text: {placed:?}");
@@ -675,18 +646,18 @@ fn draw_marks_excludes_text_pieces_from_line_and_mark_places_has_fallbacks() {
                 ew_drafting::Piece {
                     anchor: ew_drafting::Anchor::First,
                     rect: Rect::new(Pt::new(-16, 0), Pt::new(0, 0)),
-                    text: false,
+                    text: None,
                 },
                 ew_drafting::Piece {
                     anchor: ew_drafting::Anchor::Last,
                     rect: Rect::new(Pt::new(0, 0), Pt::new(16, 0)),
-                    text: false,
+                    text: None,
                 },
                 // Tall rotated core text piece: must go into fixed_texts, NOT bloat Mark.line!
                 ew_drafting::Piece {
                     anchor: ew_drafting::Anchor::Crossing(w1),
                     rect: Rect::new(Pt::new(2, -40), Pt::new(12, -4)),
-                    text: true,
+                    text: Some(ew_drafting::Letters([Pt::default(); 4])),
                 },
             ],
         }),
@@ -711,18 +682,14 @@ fn draw_marks_excludes_text_pieces_from_line_and_mark_places_has_fallbacks() {
         b.page.fixed_texts
     );
     // Block left and right ends of the bar (clear of the bar itself): mark_places must fall back above or below!
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("blk_l"),
-        rect: Rect::new(Pt::new(s(12), s(19)), Pt::new(s(17) - 1, s(21))),
-    });
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("blk_r"),
-        rect: Rect::new(Pt::new(s(25) + 1, s(19)), Pt::new(s(30), s(21))),
-    });
+    b.page.fixed_texts.push(fixed(
+        id("blk_l"),
+        Rect::new(Pt::new(s(12), s(19)), Pt::new(s(17) - 1, s(21))),
+    ));
+    b.page.fixed_texts.push(fixed(
+        id("blk_r"),
+        Rect::new(Pt::new(s(25) + 1, s(19)), Pt::new(s(30), s(21))),
+    ));
     let settled = settle_labels(&b.page);
     let placed = find(&settled, tag);
     assert!(
@@ -784,12 +751,7 @@ fn a_mark_s_tag_stands_past_the_last_core_s_name() {
         (id("strip"), over),
         (id("symbol"), under),
     ] {
-        b.page.fixed_texts.push(FixedText {
-            owner,
-            rect,
-            overfull: false,
-            set: false,
-        });
+        b.page.fixed_texts.push(fixed(owner, rect));
     }
     let settled = settle_labels(&b.page);
     let (tag, kind) = (find(&settled, tag).rect, find(&settled, kind).rect);
@@ -1197,48 +1159,27 @@ fn a_block_of_four_texts_crosses_a_wire_rather_than_stand_on_a_neighbours_text()
         (36, 16),
         Places::AlongWire,
     );
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("f60"),
-        rect: Rect::new(Pt::new(269, 918), Pt::new(307, 938)),
-    });
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("f61"),
-        rect: Rect::new(Pt::new(372, 918), Pt::new(460, 958)),
-    });
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("f62"),
-        rect: Rect::new(Pt::new(525, 918), Pt::new(563, 938)),
-    });
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("f63"),
-        rect: Rect::new(Pt::new(617, 918), Pt::new(727, 958)),
-    });
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("f64"),
-        rect: Rect::new(Pt::new(781, 918), Pt::new(819, 938)),
-    });
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("f65"),
-        rect: Rect::new(Pt::new(329, 701), Pt::new(345, 717)),
-    });
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("f66"),
-        rect: Rect::new(Pt::new(329, 797), Pt::new(344, 813)),
-    });
+    b.page
+        .fixed_texts
+        .push(fixed(id("f60"), Rect::new(Pt::new(269, 918), Pt::new(307, 938))));
+    b.page
+        .fixed_texts
+        .push(fixed(id("f61"), Rect::new(Pt::new(372, 918), Pt::new(460, 958))));
+    b.page
+        .fixed_texts
+        .push(fixed(id("f62"), Rect::new(Pt::new(525, 918), Pt::new(563, 938))));
+    b.page
+        .fixed_texts
+        .push(fixed(id("f63"), Rect::new(Pt::new(617, 918), Pt::new(727, 958))));
+    b.page
+        .fixed_texts
+        .push(fixed(id("f64"), Rect::new(Pt::new(781, 918), Pt::new(819, 938))));
+    b.page
+        .fixed_texts
+        .push(fixed(id("f65"), Rect::new(Pt::new(329, 701), Pt::new(345, 717))));
+    b.page
+        .fixed_texts
+        .push(fixed(id("f66"), Rect::new(Pt::new(329, 797), Pt::new(344, 813))));
     let settled = settle_labels(&b.page);
     // Its tag, address, voltage and function text.
     for n in [0, 1, 5, 6] {
@@ -1286,10 +1227,8 @@ fn a_set_text_with_a_line_more_that_lies_on_its_tag_is_a_finding() {
     let k = b.part("K1", p(20, 15), (p(-1, 0), p(1, 4)), &[]);
     for y in [s(5), s(5) + TAG.1 / 2] {
         b.page.fixed_texts.push(FixedText {
-            overfull: false,
             set: true,
-            owner: k.0,
-            rect: Rect::sized(Pt::new(s(5), y), TAG),
+            ..fixed(k.0, Rect::sized(Pt::new(s(5), y), TAG))
         });
     }
     let on = |b: &Page| ew_drafting::measure(&b.page).findings.texts_on_texts.len();
@@ -1307,10 +1246,8 @@ fn a_fixed_text_of_the_program_on_another_fixed_text_is_a_finding() {
         let mut b = Page::new(40, 30);
         for (owner, set, y) in [("card", false, s(5)), (other, set, s(5) + down)] {
             b.page.fixed_texts.push(FixedText {
-                overfull: false,
                 set,
-                owner: id(owner),
-                rect: Rect::sized(Pt::new(s(5), y), TAG),
+                ..fixed(id(owner), Rect::sized(Pt::new(s(5), y), TAG))
             });
         }
         ew_drafting::measure(&b.page).findings.texts_on_texts.len()
@@ -1322,6 +1259,51 @@ fn a_fixed_text_of_the_program_on_another_fixed_text_is_a_finding() {
                 found(other, set, TAG.1 * 7 / 8),
                 0,
                 "{other}, set {set}: line under line"
+            );
+        }
+    }
+}
+
+/// Two texts the program prints that read the same way, whatever way that is, are clear of each other line by line where
+/// they share the fonts' line gap, and on each other where they share more of a line or any of their length; two that
+/// read different ways are on each other where their letters are, and clear in the gap beside a line.
+#[test]
+fn the_gap_between_two_lines_is_judged_across_the_way_they_read() {
+    // `t` with the page turned `k` quarters about its corner.
+    let turned = |t: FixedText, k: u8| {
+        (0..k).fold(t, |t, _| {
+            let turn = |p: Pt| Pt::new(p.y, -p.x);
+            let corners = t.letters.0.map(|c| turn(c.plus(t.rect.top_left())));
+            let rect = Rect::new(
+                turn(Pt::new(t.rect.x1, t.rect.y0)),
+                turn(Pt::new(t.rect.x0, t.rect.y1)),
+            );
+            let letters = ew_drafting::Letters(corners.map(|c| c.minus(rect.top_left())));
+            FixedText { rect, letters, ..t }
+        })
+    };
+    let line = |x, y| fixed(id("card"), Rect::sized(Pt::new(x, y), (40, 16)));
+    let met = |a: FixedText, b: FixedText| {
+        let mut b2 = Page::new(40, 30);
+        b2.page.fixed_texts = vec![a, b];
+        ew_drafting::measure(&b2.page).findings.texts_on_texts.len()
+    };
+    for k in 0..4 {
+        for (dx, dy, on) in [(0, 12, 0), (0, 8, 1), (30, 0, 1), (40, 0, 1), (42, 0, 0)] {
+            assert_eq!(
+                met(turned(line(100, 100), k), turned(line(100 + dx, 100 + dy), k)),
+                on,
+                "{k} quarters, {dx} along the line and {dy} across it"
+            );
+        }
+        // One that reads across it: its end in the gap under the line, then in the letters.
+        for (into, on) in [(2, 0), (6, 1)] {
+            let across = turned(line(-116 + into - 40, 110), 1);
+            assert_eq!(across.rect.y0, 116 - into);
+            assert_eq!(
+                met(turned(line(100, 100), k), turned(across, k)),
+                on,
+                "{k} quarters, {into} into it"
             );
         }
     }
@@ -1341,12 +1323,10 @@ fn a_marks_name_with_no_place_over_or_under_it_stands_beside_its_body() {
     );
     // Texts of others over and under the body, past the author's place too.
     for y in [s(9), s(17) + 1] {
-        b.page.fixed_texts.push(FixedText {
-            overfull: false,
-            set: false,
-            owner: id("note"),
-            rect: Rect::new(Pt::new(s(10), y), Pt::new(s(30), y + s(6))),
-        });
+        b.page.fixed_texts.push(fixed(
+            id("note"),
+            Rect::new(Pt::new(s(10), y), Pt::new(s(30), y + s(6))),
+        ));
     }
     let settled = settle_labels(&b.page);
     let (name, body) = (find(&settled, name).rect, b.page.parts[0].bounds());

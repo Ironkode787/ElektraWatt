@@ -6,10 +6,10 @@
 
 use std::collections::BTreeMap;
 
-use crate::kit::{Page, TAG, fixtures, p, point, s};
+use crate::kit::{Page, TAG, fixed, fixtures, p, point, s};
 use ew_drafting::{
-    DraftPage, End, FixedText, LabelKind, MarkId, Owner, Places, Pt, Reason, Rect, Scope, Side, WireEnd,
-    WireId, geom, jobs, measure, route, route_wire,
+    DraftPage, End, LabelKind, MarkId, Owner, Places, Pt, Reason, Rect, Scope, Side, WireEnd, WireId, geom,
+    jobs, measure, route, route_wire,
 };
 
 /// The plan of a page-wide Route applied: every route and junction of the plan on the page.
@@ -667,12 +667,7 @@ fn a_mark_spans_wires_far_apart_unless_something_else_lies_between() {
         assert_eq!(moved.len(), 1, "{plan:?}");
         moved[0].y / s(1) + 4
     };
-    let text = |owner, y0, y1| FixedText {
-        overfull: false,
-        set: false,
-        owner,
-        rect: Rect::new(p(14, y0), p(16, y1)),
-    };
+    let text = |owner, y0, y1| fixed(owner, Rect::new(p(14, y0), p(16, y1)));
     assert_eq!(set_on(&|_, _| ()), 10, "nothing between them");
     assert_eq!(
         set_on(&|b, m| b.page.fixed_texts.push(text(m.0, 5, 15))),
@@ -729,12 +724,10 @@ fn a_plan_whose_mark_would_put_its_tag_on_a_text_is_not_offered() {
         );
         if text {
             // Right of the mark's line where it follows the shallow U, over both places of its tag on that side.
-            b.page.fixed_texts.push(FixedText {
-                overfull: false,
-                set: false,
-                owner: crate::kit::id("note"),
-                rect: Rect::new(Pt::new(s(3), s(6) + 3), Pt::new(s(5) + 2, s(7) + 7)),
-            });
+            b.page.fixed_texts.push(fixed(
+                crate::kit::id("note"),
+                Rect::new(Pt::new(s(3), s(6) + 3), Pt::new(s(5) + 2, s(7) + 7)),
+            ));
         }
         (b.page, mark)
     };
@@ -755,12 +748,10 @@ fn the_direct_route_through_a_terminal_left_out_is_clear() {
     b.device("K", p(10, 2));
     b.device("L", p(10, 14));
     let t = b.terminal("T", p(10, 10));
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: t.0,
-        rect: Rect::new(Pt::new(s(10) - 4, s(10) - 4), Pt::new(s(10) + 4, s(10) + 4)),
-    });
+    b.page.fixed_texts.push(fixed(
+        t.0,
+        Rect::new(Pt::new(s(10) - 4, s(10) - 4), Pt::new(s(10) + 4, s(10) + 4)),
+    ));
     let ends = (WireEnd::Pin(b.pin_id("K", "2")), WireEnd::Pin(b.pin_id("L", "1")));
     let direct = [p(10, 6), p(10, 14)];
     assert!(ew_drafting::wire_clear(&b.page, ends, None, &[t], &direct));
@@ -817,12 +808,9 @@ fn a_job_goes_round_a_text_that_cannot_move() {
     b.mark_out("out", p(14, 12));
     // A note: a part without pins whose text stands across the way down from K to the line of the mark.
     let note = b.part("N", p(4, 8), (p(0, 0), p(0, 0)), &[]);
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: note.0,
-        rect: Rect::new(p(3, 7), p(5, 9)),
-    });
+    b.page
+        .fixed_texts
+        .push(fixed(note.0, Rect::new(p(3, 7), p(5, 9))));
     let job = b.wire("job", b.pin("K", "2"), b.pin("out", "1"), &[]);
     let done = routed(&b.page);
     let q = measure(&done);

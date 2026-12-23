@@ -386,6 +386,31 @@ pub fn line_gaps_only(a: Rect, b: Rect) -> bool {
     4 * shared <= i64::from(a.h().min(b.h()))
 }
 
+/// Whether two fixed texts print on each other: the outlines of their letters meet ([`crate::Letters`]), however each
+/// reads. Beside each other they meet where they touch (two words would read as one), line over line where they
+/// overlap. Two outlines with straight edges are apart where the normal of one of their edges parts them.
+pub fn letters_meet(a: &crate::FixedText, b: &crate::FixedText) -> bool {
+    let on_page = |t: &crate::FixedText| t.letters.0.map(|c| c.plus(t.rect.top_left()));
+    let (a, b) = (on_page(a), on_page(b));
+    ![(a, b), (b, a)].into_iter().any(|(of, other)| {
+        [(0, 1, true), (1, 2, false)].into_iter().any(|(i, k, over)| {
+            // The way from corner `i` to corner `k`: down the lines, then along them.
+            let way = of[k].minus(of[i]);
+            let along = |p: &Pt| i64::from(p.x) * i64::from(way.x) + i64::from(p.y) * i64::from(way.y);
+            let span = |t: &[Pt; 4]| {
+                let at = t.each_ref().map(along);
+                (
+                    at[0].min(at[1]).min(at[2]).min(at[3]),
+                    at[0].max(at[1]).max(at[2]).max(at[3]),
+                )
+            };
+            let ((a0, a1), (b0, b1)) = (span(&of), span(&other));
+            let gap = (b0 - a1).max(a0 - b1);
+            way != Pt::default() && (gap > 0 || over && gap == 0)
+        })
+    })
+}
+
 /// The gap between two boxes: their distances across and down summed, 0 where they meet.
 pub fn gap(a: Rect, b: Rect) -> Tick {
     let dx = (a.x0 - b.x1).max(b.x0 - a.x1).max(0);

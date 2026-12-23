@@ -540,7 +540,7 @@ fn texts(
     for (i, a) in page.fixed_texts.iter().enumerate() {
         for b in page.fixed_texts.iter().skip(i + 1) {
             let own_affair = a.set && b.set && !(a.owner == b.owner && (a.overfull || b.overfull));
-            if !own_affair && geom::texts_meet(a.rect, b.rect) && !geom::line_gaps_only(a.rect, b.rect) {
+            if !own_affair && geom::texts_meet(a.rect, b.rect) && geom::letters_meet(a, b) {
                 let text = |t: &crate::model::FixedText| TextRef::Fixed(t.owner, t.rect);
                 f.texts_on_texts.push((text(a), text(b)));
             }

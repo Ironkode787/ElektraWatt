@@ -3,10 +3,8 @@
 
 //! A kept route is weighed per wire (docs/design/06a-drafting.md §3.9): a net's new routes are not all or nothing.
 
-use crate::kit::{Page, TAG, p};
-use ew_drafting::{
-    DraftPage, FixedText, LabelKind, Owner, Places, Pt, Rect, Scope, Side, Tick, WireId, jobs, route,
-};
+use crate::kit::{Page, TAG, fixed, p};
+use ew_drafting::{DraftPage, LabelKind, Owner, Places, Pt, Rect, Scope, Side, Tick, WireId, jobs, route};
 
 /// A drawn box `w` by `h` steps at `at` with pins on its upper edge at `top` and on its lower edge at `bottom` (steps
 /// from its left edge, named `t0`.. and `b0`..), each with a pin text inside: a card in the older form, or a CPU.
@@ -36,12 +34,10 @@ fn two_rows(b: &mut Page, name: &str, at: Pt, (w, h): (Tick, Tick), top: &[Tick]
     for (_, x, up) in &names {
         let x = at.x + p(*x, 0).x;
         let y0 = if *up { at.y + 6 } else { at.y + p(0, h).y - 44 };
-        b.page.fixed_texts.push(FixedText {
-            overfull: false,
-            set: false,
-            owner: part.0,
-            rect: Rect::new(Pt::new(x - 10, y0), Pt::new(x + 11, y0 + 38)),
-        });
+        b.page.fixed_texts.push(fixed(
+            part.0,
+            Rect::new(Pt::new(x - 10, y0), Pt::new(x + 11, y0 + 38)),
+        ));
     }
     b.label(
         Owner::Part(part),

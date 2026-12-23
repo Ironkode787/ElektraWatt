@@ -193,11 +193,12 @@ pub fn draw_marks(page: &mut DraftPage) {
         for piece in &follow.pieces {
             let Some(at) = a.at(piece.anchor) else { continue };
             let r = piece.rect.moved(at);
-            if piece.text {
+            if let Some(letters) = piece.text {
                 // What stays with the mark's point is the cable's tag, dragged there.
                 texts.push(FixedText {
                     owner: m.id.0,
                     rect: r,
+                    letters,
                     overfull: false,
                     set: piece.anchor == Anchor::Point,
                 });

@@ -211,6 +211,75 @@ fn the_measure_knows_every_text_the_program_prints() {
     }
 }
 
+/// The names of a drawn box's pins one grid step apart, beside each other or end to end across the box, are no finding
+/// whatever way the box is turned and mirrored, and those that run into the names of the other edge are one each.
+#[test]
+fn the_pin_names_of_a_box_are_measured_the_way_they_read() {
+    let names = |w: &[&str]| w.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+    let short = (names(&["L1", "L2", "L3", "PE"]), names(&["U", "V", "W", "PE2"]));
+    let long = (names(&["24VDC supply main"]), names(&["Output to valve 1"]));
+    for (high, (top, bottom), meet) in [(9, &short, 0), (15, &long, 1), (20, &long, 0)] {
+        let (mut s, page, _) = rk1_page(&[]);
+        let step = |k: i64| (k * 7_937_500 + 1) / 3;
+        let pins: Vec<serde_json::Value> = [(top, 0, "up"), (bottom, high, "down")]
+            .into_iter()
+            .flat_map(|(names, y, dir)| (1..).zip(names).map(move |(x, n)| (x, y, dir, n)))
+            .zip(0..)
+            .map(|((x, y, dir, name), idx)| {
+                serde_json::json!({"idx": idx, "pos": [step(x), step(y)], "dir": dir, "name": name})
+            })
+            .collect();
+        if let Some(embed) = s.starter_embed("ew.gen.blackbox@qet10") {
+            run(&mut s, "library.embed", serde_json::json!(embed));
+        }
+        let symbol = (s.starter_symbol_copy("ew.gen.blackbox@qet10")).expect("the starter box");
+        let function = {
+            let q = s.query();
+            let of = |f: &ew_schema::Function| q.fndefs().get(f.def)?.item.meta.key.clone();
+            let known = q.functions().iter().map(|(_, f)| f.clone()).collect::<Vec<_>>();
+            (known.iter())
+                .find(|f| of(f).is_some_and(|k| k.as_str() == "ew.fn.blackbox"))
+                .map(|f| f.def.to_string())
+        };
+        run(
+            &mut s,
+            "box.black",
+            serde_json::json!({
+                "page": page, "symbol": symbol.to_string(), "pos": grid(60, 9),
+                "box": {
+                    "outline": [[0, 0], [step(5), 0], [step(5), step(high)], [0, step(high)]],
+                    "cps": pins,
+                },
+                "target": {"new_device": {"letter": "A", "fndef": function.expect("its function")}},
+            }),
+        );
+        let rep = (s.query().reps().iter())
+            .find(|(_, r)| {
+                r.box_.as_ref().is_some_and(|b| b.cps.len() == pins.len()) && r.page.to_string() == page
+            })
+            .map(|(id, _)| id.to_string())
+            .expect("the box");
+        for mirror in [false, true] {
+            for quarter in 0..4 {
+                let found = &s.layout_report(Some("103")).expect("measured")[0].texts_on_texts;
+                let named: Vec<_> = (found.iter())
+                    .filter(|t| top.contains(&t.text) || top.contains(&t.other))
+                    .collect();
+                assert_eq!(
+                    named.len(),
+                    meet,
+                    "{high} steps, {quarter} quarters, mirrored {mirror}: {found:?}"
+                );
+                run(
+                    &mut s,
+                    "rep.transform",
+                    serde_json::json!({"reps": [rep], "rotate": 1, "mirror": quarter == 3}),
+                );
+            }
+        }
+    }
+}
+
 /// The symbols of the valves standing in their cells on page 201.
 fn seated(s: &Session) -> Vec<ew_ids::Uuid> {
     let page = s.page_tables("201").expect("folio 201").page;

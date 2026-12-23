@@ -3,9 +3,9 @@
 
 //! The measure (docs/design/06a-drafting.md §1.2) on pages built to have exactly one of each thing it counts.
 
-use crate::kit::{Page, id, p, s};
+use crate::kit::{Page, fixed, id, p, s};
 use ew_drafting::consts::MARK_JOG;
-use ew_drafting::{FixedText, PartId, Quality, Rect, TextRef, Tick, measure};
+use ew_drafting::{PartId, Quality, Rect, TextRef, Tick, measure};
 
 /// The number of each fault list, F2 to F7.
 fn faults(q: &Quality) -> [usize; 6] {
@@ -160,12 +160,9 @@ fn a_crossing_and_the_bends_are_counted() {
 fn a_wire_drawn_round_a_caption_is_a_turn_back() {
     let mut b = Page::new(60, 40);
     let (a, c) = (b.junction("a", p(10, 20)), b.junction("c", p(30, 20)));
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("caption"),
-        rect: Rect::new(p(18, 18), p(22, 21)),
-    });
+    b.page
+        .fixed_texts
+        .push(fixed(id("caption"), Rect::new(p(18, 18), p(22, 21))));
     // Up, along, down and on: round the caption's top.
     b.run("w", a, c, &[p(16, 20), p(16, 16), p(24, 16), p(24, 20)]);
     let q = measure(&b.page);
@@ -193,12 +190,7 @@ fn a_label_on_a_text_is_counted_in_the_cost() {
         Rect::new(p(7, 6), p(13, 10)),
         Rect::new(p(7, 14), p(13, 16)),
     ] {
-        b.page.fixed_texts.push(FixedText {
-            overfull: false,
-            set: false,
-            owner: id("cover"),
-            rect: r,
-        });
+        b.page.fixed_texts.push(fixed(id("cover"), r));
     }
     let q = measure(&b.page);
     assert!(q.counts.label_clashes >= 1, "{:?}", q.findings);
@@ -281,17 +273,15 @@ fn closed_box_texts_meet_and_abutting_parts_do_not_fault() {
     let at = p(10, 10).plus(ew_drafting::Pt::new(-60, 0));
     // Cover all fallback places except the flush spot by making a fixed text flush at right edge `at.x + 40`,
     // and check directly via `ew_drafting::measure`: if we put fixed texts on all alternatives, flush is counted.
-    t.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: id("flush"),
-        rect: Rect {
+    t.page.fixed_texts.push(fixed(
+        id("flush"),
+        Rect {
             x0: at.x + 40,
             y0: at.y,
             x1: at.x + 80,
             y1: at.y + 12,
         },
-    });
+    ));
     // Because the first place touches `flush` at x = at.x + 40, settle_labels moves the label away from rank 0!
     let settled = ew_drafting::settle_labels(&t.page);
     let moved = settled.iter().find(|s| s.id == lbl).expect("settled");

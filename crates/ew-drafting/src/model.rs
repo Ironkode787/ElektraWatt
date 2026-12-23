@@ -698,6 +698,8 @@ pub struct FixedText {
     pub owner: Uuid,
     /// Its box on the page.
     pub rect: Rect,
+    /// Its letters in that box, which say how it reads: what two fixed texts are compared by (§1.2 C5).
+    pub letters: Letters,
     /// It prints more than the place it was set in held (a value the program adds): a text of its own part it then lies
     /// on is counted (§1.2 C5).
     pub overfull: bool,
@@ -705,6 +707,19 @@ pub struct FixedText {
     /// prints it there (a card's pin texts, a core's name, the tag under a valve's cell, a caption), and what it lies on is
     /// counted.
     pub set: bool,
+}
+
+/// The outline of a text's letters, its corners relative to the top left corner of its box, in the order its first
+/// line's start over and under the letters, then its last line's end under and over them: the box of its lines, less
+/// the share of the fonts' line gap over the first and under the last one ([`Letters::GAP`]), turned as the text is. Two
+/// texts set line under line print clear of each other where their boxes share that gap, whatever way they read; two
+/// that read different ways are clear where these outlines are.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Letters(pub [Pt; 4]);
+
+impl Letters {
+    /// The part of a line's height that is its fonts' gap, at each side of the line.
+    pub const GAP: i64 = 8;
 }
 
 /// A cable mark or wire marker across wires.
@@ -744,15 +759,15 @@ pub enum MarkAt {
     Middle,
 }
 
-/// One thing a mark draws: its box relative to its anchor, and whether it is a text (a fixed text of the mark).
+/// One thing a mark draws: its box relative to its anchor, and the letters of a text (a fixed text of the mark).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Piece {
     /// Where it stands.
     pub anchor: Anchor,
     /// Its box, relative to the anchor.
     pub rect: Rect,
-    /// Whether it is one of the mark's fixed texts.
-    pub text: bool,
+    /// The letters of one of the mark's fixed texts; `None` for a line it draws.
+    pub text: Option<Letters>,
 }
 
 /// What a piece of a mark stands at, on the mark's line.

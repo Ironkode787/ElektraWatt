@@ -4,9 +4,9 @@
 //! A mark set on a symbol's pin (docs/design/06a-drafting.md §5.2): its cross-reference stands past the pin's number
 //! where its places beside the wire and beyond its arrow are taken, not on a text.
 
-use crate::kit::{Page, id, p};
+use crate::kit::{Page, fixed, id, p};
 use ew_drafting::consts::LABEL_CLEAR;
-use ew_drafting::{FixedText, LabelId, LabelKind, Owner, PinId, Places, Pt, Rect, Side, settle_labels};
+use ew_drafting::{LabelId, LabelKind, Owner, PinId, Places, Pt, Rect, Side, settle_labels};
 
 /// A contact whose upper pin's number stands right of the pin, its texts dragged left of its body, a wire into that pin
 /// from above, and an incoming mark set on the pin: its arrow left of the pin, its name over the pin beside the wire
@@ -31,12 +31,7 @@ fn a_marks_cross_reference_stands_past_the_number_of_the_pin_it_is_set_on() {
     );
     // Its tag and data where the person dragged them, left of the mark's arrow.
     let texts = Rect::new(Pt::new(238, 160), Pt::new(287, 226));
-    b.page.fixed_texts.push(FixedText {
-        overfull: false,
-        set: false,
-        owner: s2.0,
-        rect: texts,
-    });
+    b.page.fixed_texts.push(fixed(s2.0, texts));
     b.device("K1", p(20, 2));
     let (top, into) = (b.pin("K1", "2"), b.pin("S2", "1"));
     let (a, z) = (b.at(top), b.at(into));
@@ -123,12 +118,7 @@ fn a_marks_name_stands_before_its_pin_where_a_text_stands_beyond_the_arrow() {
         (Pt::new(x0, body.y0 - 80), Pt::new(x1, body.y0 - 2)),
         (Pt::new(x0, body.y1 + 2), Pt::new(x1, body.y1 + 80)),
     ] {
-        b.page.fixed_texts.push(FixedText {
-            overfull: false,
-            set: false,
-            owner: id("K1"),
-            rect: Rect::new(from, to),
-        });
+        b.page.fixed_texts.push(fixed(id("K1"), Rect::new(from, to)));
     }
     let from = b.pin("K1", "1");
     let (start, corner) = (b.at(from), p(20, 14));

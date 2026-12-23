@@ -6,7 +6,7 @@
 
 use ew_drafting::consts::TICKS_PER_STEP;
 use ew_drafting::{
-    DraftPage, End, FixedText, Junction, JunctionId, Label, LabelId, LabelKind, Mark, MarkId, Owner,
+    DraftPage, End, FixedText, Junction, JunctionId, Label, LabelId, LabelKind, Letters, Mark, MarkId, Owner,
     PageKind, Part, PartId, Pin, PinId, Places, Pt, Rect, Role, Settled, Side, TextAlign, Tick, Wire,
     WireClass, WireId,
 };
@@ -63,6 +63,19 @@ pub const SHORT: (Tick, Tick) = (10, 10);
 /// A page being built.
 pub struct Page {
     pub page: DraftPage,
+}
+
+/// A line of text of `owner` the program prints level at `rect`.
+pub fn fixed(owner: Uuid, rect: Rect) -> FixedText {
+    let (w, h) = rect.size();
+    let gap = h / Letters::GAP as Tick;
+    FixedText {
+        owner,
+        rect,
+        letters: Letters([(0, gap), (0, h - gap), (w, h - gap), (w, gap)].map(|(x, y)| Pt::new(x, y))),
+        overfull: false,
+        set: false,
+    }
 }
 
 impl Page {
@@ -201,12 +214,10 @@ impl Page {
         let part = self.part(name, at, (p(0, 0), p(w, h)), &pins);
         for x in xs {
             let (x, y0) = (at.x + s(*x), if up { at.y + 2 } else { at.y + s(h) - 22 });
-            self.page.fixed_texts.push(FixedText {
-                overfull: false,
-                set: false,
-                owner: part.0,
-                rect: Rect::new(Pt::new(x - 5, y0), Pt::new(x + 5, y0 + 20)),
-            });
+            self.page.fixed_texts.push(fixed(
+                part.0,
+                Rect::new(Pt::new(x - 5, y0), Pt::new(x + 5, y0 + 20)),
+            ));
         }
         self.label(
             Owner::Part(part),

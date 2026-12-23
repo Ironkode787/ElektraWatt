@@ -45,9 +45,9 @@ use std::sync::Arc;
 use ew_dl::{EntityRef, Item, Link, Path};
 use ew_drafting::consts::{CABLE_TEXT_GAP, CABLE_TICK, MARKER_GAP, MARKER_REACH, TICKS_PER_STEP};
 use ew_drafting::{
-    Anchor, DraftPage, End, FixedText, Follow, Junction, JunctionId, Label, LabelId, LabelKind, Mark, MarkAt,
-    MarkId, Owner, Part, PartId, Piece, Pin, PinId, Places, Role, Settled, Side, TextAlign, Tick, Wire,
-    WireClass, WireId,
+    Anchor, DraftPage, End, FixedText, Follow, Junction, JunctionId, Label, LabelId, LabelKind, Letters,
+    Mark, MarkAt, MarkId, Owner, Part, PartId, Piece, Pin, PinId, Places, Role, Settled, Side, TextAlign,
+    Tick, Wire, WireClass, WireId,
 };
 use ew_ids::Id;
 use ew_schema::{Align, ConnectionKind, Dir4, Endpoint, MARKER_STYLE, SlotKind};
@@ -291,6 +291,35 @@ impl Builder<'_> {
             }
             None => self.text_box(&t.spec(), t.lines),
         }
+    }
+
+    /// The letters of `t` ([`Letters`]) in its box `rect`: its box as it would read level, less the fonts' line gap over
+    /// and under it, turned as it is.
+    fn letters(&self, ticks: Ticks, t: &Text, rect: ew_drafting::Rect) -> Letters {
+        let level = Text {
+            angle: Angle2::ZERO,
+            ..t.clone()
+        };
+        let b = self.box_of(&level).unwrap_or(Rect::from_point(t.at));
+        let lines = i64::try_from(t.text.lines().count()).unwrap_or(i64::MAX).max(1);
+        let gap = Nm(b.height().0 / lines / Letters::GAP);
+        let (x0, y0, x1, y1) = (b.min().x, b.min().y + gap, b.max().x, b.max().y - gap);
+        Letters([(x0, y0), (x0, y1), (x1, y1), (x1, y0)].map(|(x, y)| {
+            let corner = ew_dl::num::rotate(Pt2::new(x, y), t.angle, t.at);
+            ticks.point(corner).0.minus(rect.top_left())
+        }))
+    }
+
+    /// The text `t` of `owner` as the layout reads one it may not place; `None` for an empty text.
+    fn as_fixed(&self, ticks: Ticks, t: &Text, owner: ew_ids::Uuid) -> Option<FixedText> {
+        let rect = ticks.outward(self.box_of(t)?);
+        Some(FixedText {
+            owner,
+            rect,
+            letters: self.letters(ticks, t, rect),
+            overfull: t.overfull,
+            set: t.set,
+        })
     }
 
     /// The labels layer of a schematic page (module documentation).
@@ -757,6 +786,7 @@ impl Builder<'_> {
                     ctx.page.fixed_texts.push(FixedText {
                         owner: n.rep.as_uuid(),
                         rect: r,
+                        letters: self.letters(ticks, &t, r),
                         overfull: false,
                         set: false,
                     });
@@ -774,14 +804,7 @@ impl Builder<'_> {
                     crate::page::VALVE_GLYPH_STYLE,
                     c.entity,
                 );
-                if let Some(b) = self.box_of(&t) {
-                    ctx.page.fixed_texts.push(FixedText {
-                        owner: c.entity.0,
-                        rect: ticks.outward(b),
-                        overfull: false,
-                        set: false,
-                    });
-                }
+                ctx.page.fixed_texts.extend(self.as_fixed(ticks, &t, c.entity.0));
             }
         }
         self.strip_tags(view, &mut ctx);
@@ -805,14 +828,8 @@ impl Builder<'_> {
 
     /// A fixed text of `owner`: the record it moves with (a text of a symbol belongs to the symbol, doc 06 §3.8).
     pub(crate) fn fixed_of(&self, ctx: &mut Ctx<'_>, text: Text, slot: Option<Slot>, owner: ew_ids::Uuid) {
-        if let Some(b) = self.box_of(&text) {
-            ctx.page.fixed_texts.push(FixedText {
-                owner,
-                rect: ctx.ticks.outward(b),
-                overfull: text.overfull,
-                set: text.set,
-            });
-        }
+        let fixed = self.as_fixed(ctx.ticks, &text, owner);
+        ctx.page.fixed_texts.extend(fixed);
         ctx.ops.push(Op::Text {
             text,
             label: None,
@@ -1281,17 +1298,18 @@ impl Builder<'_> {
         let line = text_box.map_or(Rect::from_points(a, b), |t| t.union(Rect::from_points(a, b)));
         // It follows its wires: its line's ends past the outer crossings, its text beyond the end it stands at.
         let (first, last) = (on_line(lo + MARKER_REACH), on_line(hi - MARKER_REACH));
+        let ticks = ctx.ticks;
         let mut pieces = vec![
-            (Anchor::First, Rect::from_points(a, first), false),
-            (Anchor::Last, Rect::from_points(last, b), false),
+            (Anchor::First, ticks.outward(Rect::from_points(a, first)), None),
+            (Anchor::Last, ticks.outward(Rect::from_points(last, b)), None),
         ];
-        if let Some(t) = text_box {
+        if let Some(t) = self.as_fixed(ticks, &text, entity.0) {
             let end = if place == MarkerText::Right {
                 Anchor::Last
             } else {
                 Anchor::First
             };
-            pieces.push((end, t, true));
+            pieces.push((end, t.rect, Some(t.letters)));
         }
         let (line, far) = ctx.ticks.outward_reach(line);
         beyond |= far;
@@ -1378,16 +1396,17 @@ impl Builder<'_> {
         let mut line = Rect::from_points(start, end);
         // It follows its wires: its line's ends past the outer crossings, a tick and a core name at each crossing.
         // Core-name boxes stay out of `line` (they remain FixedText obstacles so `m.line.centre()` stays on the bar).
+        let ticks = ctx.ticks;
         let mut pieces = vec![
             (
                 Anchor::First,
-                Rect::from_points(start, on_line(lo + MARKER_REACH)),
-                false,
+                ticks.outward(Rect::from_points(start, on_line(lo + MARKER_REACH))),
+                None,
             ),
             (
                 Anchor::Last,
-                Rect::from_points(on_line(hi - MARKER_REACH), end),
-                false,
+                ticks.outward(Rect::from_points(on_line(hi - MARKER_REACH), end)),
+                None,
             ),
         ];
         let mut core_idx: usize = 0;
@@ -1398,7 +1417,11 @@ impl Builder<'_> {
                 Pt2::new(p.x + CABLE_TICK, p.y - CABLE_TICK),
             );
             line = line.union(Rect::from_points(a, b));
-            pieces.push((Anchor::Crossing(*wire), Rect::from_points(a, b), false));
+            pieces.push((
+                Anchor::Crossing(*wire),
+                ticks.outward(Rect::from_points(a, b)),
+                None,
+            ));
             ctx.ops.push(Op::Path(
                 Item::path(Path::line(a, b), Some(stroke.clone()), None).with_entity(entity),
             ));
@@ -1443,8 +1466,8 @@ impl Builder<'_> {
             if !knockout {
                 name = name.of_mark();
             }
-            if let Some(b) = self.box_of(&name) {
-                pieces.push((Anchor::Crossing(*wire), b, true));
+            if let Some(t) = self.as_fixed(ticks, &name, entity.0) {
+                pieces.push((Anchor::Crossing(*wire), t.rect, Some(t.letters)));
             }
             self.fixed(ctx, name, None);
         }
@@ -1501,8 +1524,10 @@ impl Builder<'_> {
             );
             let kind = Text { set: true, ..kind };
             // They stay with the marker's point.
-            for b in [Some(tag_box), self.box_of(&kind)].into_iter().flatten() {
-                pieces.push((Anchor::Point, b, true));
+            for t in [&tag, &kind] {
+                if let Some(t) = self.as_fixed(ticks, t, entity.0) {
+                    pieces.push((Anchor::Point, t.rect, Some(t.letters)));
+                }
             }
             let cable = Mark {
                 id: mark_id,
@@ -1555,9 +1580,14 @@ impl Builder<'_> {
 }
 
 /// Mark `mark` onto the page, drawn from its wires as the layout draws it again where a plan changes their routes
-/// (doc 06a §3.10, [`ew_drafting::marks::draw_marks`]): its line through `at`, and each of `pieces` (a box on the page,
-/// the anchor it stands at, whether it is a text) in ticks relative to where that anchor stands on the page's routes.
-fn follow_mark(ctx: &mut Ctx<'_>, mark: Mark, at: MarkAt, pieces: &[(Anchor, Rect, bool)]) {
+/// (doc 06a §3.10, [`ew_drafting::marks::draw_marks`]): its line through `at`, and each of `pieces` (the anchor it stands
+/// at, its box on the page, the letters of a text) relative to where that anchor stands on the page's routes.
+fn follow_mark(
+    ctx: &mut Ctx<'_>,
+    mark: Mark,
+    at: MarkAt,
+    pieces: &[(Anchor, ew_drafting::Rect, Option<Letters>)],
+) {
     let mut mark = Mark {
         follow: Some(Follow {
             at,
@@ -1565,7 +1595,6 @@ fn follow_mark(ctx: &mut Ctx<'_>, mark: Mark, at: MarkAt, pieces: &[(Anchor, Rec
         }),
         ..mark
     };
-    let ticks = ctx.ticks;
     let placed: Option<Vec<Piece>> = ew_drafting::marks::anchors(ctx.page, &mark).map(|anchors| {
         pieces
             .iter()
@@ -1573,7 +1602,7 @@ fn follow_mark(ctx: &mut Ctx<'_>, mark: Mark, at: MarkAt, pieces: &[(Anchor, Rec
                 let p = anchors.at(*anchor)?;
                 Some(Piece {
                     anchor: *anchor,
-                    rect: ticks.outward(*r).moved(ew_drafting::Pt::new(-p.x, -p.y)),
+                    rect: r.moved(ew_drafting::Pt::new(-p.x, -p.y)),
                     text: *text,
                 })
             })

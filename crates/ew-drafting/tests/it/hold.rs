@@ -78,12 +78,7 @@ fn down(b: &mut Page, n: &str, x: Tick, (y0, y1): (Tick, Tick)) {
 }
 
 fn fixed(owner: &str, rect: Rect) -> FixedText {
-    FixedText {
-        overfull: false,
-        set: false,
-        owner: id(owner),
-        rect,
-    }
+    crate::kit::fixed(id(owner), rect)
 }
 
 /// The tag of a cable whose mark is so small that the tag stands at `at`.
@@ -901,12 +896,9 @@ fn a_kept_text_makes_no_room_for_another() {
     .into_iter()
     .enumerate()
     {
-        b.page.fixed_texts.push(FixedText {
-            overfull: false,
-            set: false,
-            owner: id(&format!("f{i}")),
-            rect: Rect::new(from, to),
-        });
+        b.page
+            .fixed_texts
+            .push(fixed(&format!("f{i}"), Rect::new(from, to)));
     }
     let own = Rect::sized(p(10, 10).plus(Pt::new(s(1) + LABEL_CLEAR, y)), TAG);
     let free = settle_labels(&b.page);
