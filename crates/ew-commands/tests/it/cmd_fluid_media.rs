@@ -532,7 +532,7 @@ fn merging_locations_moves_the_estimates_and_keeps_a_pair_once() {
     assert_eq!(rows(&e), before, "one undo gives the rows back");
 }
 
-/// The tube table's Fitting A and Fitting B cells: `fields.set` of `fitting_a` and `fitting_b` on a fluid line sets the
+/// The tube table's Fitting at From and Fitting at To cells: `fields.set` of `fitting_a` and `fitting_b` on a fluid line sets the
 /// fitting at that end, `null` takes it off; a part the project does not hold is not found, and a wire refuses both.
 #[test]
 fn a_lines_fittings_are_set_and_cleared_by_their_cells() {

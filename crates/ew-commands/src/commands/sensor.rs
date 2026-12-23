@@ -335,7 +335,7 @@ impl Command for AddSensors {
             let all = words::and_list(actuators.iter().map(|a| words::device(tx, *a)).collect());
             return tx.reject(text!("refusal-sensor-nothing-to-add", all));
         };
-        tx.notice_named(move |tx| {
+        tx.advise(move |tx| {
             let items = added
                 .iter()
                 .map(|(d, p)| {

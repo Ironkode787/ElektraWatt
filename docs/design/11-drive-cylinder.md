@@ -146,7 +146,8 @@ the QET 10 px grid draw the same column.
     (`Session::drive_made`). The toast and the sensors' notice, which say it again in the past tense, are left out of
     the Details. After Apply the toast: "Added -203M1, driven by -203K1-Q1, with 2 flow controls, 2 sensors and 4
     tubes." / "-203M1 toegevoegd, aangestuurd door -203K1-Q1, met 2 eenrichtingssmoorventielen, 2 sensoren en 4
-    slangen.", with Undo; the sensors' own notice follows it as `sensor.add`'s ("Connect each to an input: …").
+    slangen.", with Undo; the notices follow it, a plug the tubes took off first and the sensors' own, as
+    `sensor.add`'s, last ("Connect each to an input: …"): what went is read before what to do next.
 14. **Where it starts.** **Drive a cylinder…** ("Cilinder aansturen…"), the action `fluid.drive` that opens the card:
     - in a terminal cell's menu, under the heading "Position 3: -201K1-Q3", after Replace at position 3…; on an empty
       position it reads **Fill and drive a cylinder…** ("Vullen en een cilinder aansturen…"); a blanking plate

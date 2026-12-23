@@ -8,7 +8,7 @@
 
 ports-plugged-with = { $p0 } dicht gezet met { $p1 }.
 ports-plugged-none-fits = { $p0 } dicht gezet. Geen blindstop past in { $p1 }: maak er een in Artikelen, daarna geeft Koppelingen voorstellen… hem aan deze poorten.
-ports-plugged-no-size = { $p0 } dicht gezet. Zijn artikel noemt geen schroefdraad of steekmaat voor deze poorten: geef ze er een in Artikelen.
+ports-plugged-no-size = { $p0 } dicht gezet. Het artikel van het ventiel noemt geen schroefdraad of steekmaat voor deze poorten: geef ze er een in Artikelen.
 ports-first = Poorten { $p0 } van { $p1 }
 ports-first-one = Poort { $p0 } van { $p1 }
 ports-next = poorten { $p0 } van { $p1 }
@@ -1756,7 +1756,7 @@ table-reason-air-no-pressure = zijn medium is geen perslucht boven 0 bar
 table-reason-air-no-part = hij heeft geen artikel
 table-reason-air-not-sized = zijn artikel geeft zijn maten niet
 table-reason-air-no-cycles = er zijn geen cycli per minuut getypt
-props-port = Aansluiting { $p0 }
+props-port = Poort { $p0 }
 props-port-plug = dicht met blindstop { $p0 }
 props-port-plug-no-part = dicht met een blindstop, geen artikel
 props-port-silencer = dicht met geluiddemper { $p0 }

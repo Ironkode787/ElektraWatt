@@ -169,8 +169,8 @@ pub fn wire_end_cell(table: &NavTable, node: &NavNode, column: usize) -> Option<
     }
 }
 
-/// A tube table row's Fitting A or Fitting B cell (doc 11 §7): the end (0 the From end, 1 the To end) whose fitting the
-/// cell sets on the line whose end it is ([`crate::Session::tube_end`]); `None` for every other cell.
+/// A tube table row's Fitting at From or Fitting at To cell (doc 11 §7): the end (0 the From end, 1 the To end) whose
+/// fitting the cell sets on the line whose end it is ([`crate::Session::tube_end`]); `None` for every other cell.
 pub fn tube_end_cell(table: &NavTable, column: usize) -> Option<usize> {
     if table.kind != NavKind::Tubes {
         return None;

@@ -58,7 +58,7 @@ valve-spare = Spare
 # The value of a pressure regulator: the pressure it is set to, as the page and the device list print it.
 fluid-value-set = set { $p0 } bar
 # What a port takes, by its thread or for a tube, as a sentence about a plug names it.
-port-size-thread = a { $p0 } port
+port-size-thread = port thread { $p0 }
 port-size-push-in = a push-in port of { $p0 } mm
 # How a sensor's signal reaches its input, the actuator list's Connected through: plugged into a socket, through
 # terminals (strip and terminals, "-X1041:3,4,5"), or wired without one.

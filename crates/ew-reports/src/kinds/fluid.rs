@@ -487,7 +487,7 @@ impl ReportKindDef for MediumOverview {
 
 /// The actuator list (doc 11 §8.2, FR-FLU-036): one row per actuator in `actuator_rows` order (its page, then its tag);
 /// row ID the actuator. Its function text, part, the valves that drive it with their outputs by solenoid, the sensor at
-/// each end with its input's address ("I0.3"; "to -X101:3,4,5" where it leaves this project at terminals, "not
+/// each end with its input's address ("I0.3"; "to -X101:4" where it leaves this project at terminals, "not
 /// connected" without either) and, offered, how the signal reaches it ("plugged into
 /// -201K1", "through -X1041:3,4,5"), the intermediate sensors with theirs, the tubes at its ports with their size, and
 /// where it is drawn ("201-C4"). A position without a sensor is empty.

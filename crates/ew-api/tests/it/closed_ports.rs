@@ -20,6 +20,11 @@ fn device(s: &Session, tag: &str) -> Uuid {
     s.resolve_reference(&format!("tag:{tag}")).expect(tag)
 }
 
+/// `text` in Dutch.
+fn dutch(text: &ew_api::Text) -> String {
+    ew_api::catalogue().text_or_english(text, "nl-NL")
+}
+
 /// The port row of the port `port` in the Properties of `device`, and its value in words.
 fn port_row(s: &Session, device: Uuid, port: &str) -> (PropRow, String) {
     let sheet = s.property_sheet(&[device]);
@@ -177,7 +182,7 @@ fn a_closed_port_s_row_names_its_plug_and_takes_another() {
     assert_eq!(why("EW-GEN-STP-2"), None);
     assert_eq!(
         why("OWN-PLUG-M5").as_deref(),
-        Some("It is a plug for a M5 port; this is a push-in port of 6 mm.")
+        Some("It is a plug for port thread M5; this is a push-in port of 6 mm.")
     );
     let choose = s
         .part_pick_command(&target, &PartPick::Held(own.as_uuid()))
@@ -445,7 +450,7 @@ fn a_sensor_wired_out_of_the_project_says_where_it_leaves() {
     assert_eq!(
         said,
         [format!(
-            "{tag} (retracted on -201M1) is wired to -X1041:3,4,5 and from there to no input in this project: right \
+            "{tag} (retracted on -201M1) is wired to -X1041:4 and from there to no input in this project: right \
              where another control reads it, else wire those terminals to an input"
         )]
     );
@@ -458,8 +463,101 @@ fn a_sensor_wired_out_of_the_project_says_where_it_leaves() {
     assert!(found.fix.is_none(), "{:?}", found.fix);
     assert_eq!(found.severity, ew_api::checks::Severity::Info);
     let list = row_export(&s.query(), &RowExport::Kind("actuator_list".to_owned()), None).expect("the list");
-    assert!(list.csv.contains(",\"to -X1041:3,4,5\","), "{}", list.csv);
+    assert!(
+        list.csv.contains(",\"to -X1041:4\",") || list.csv.contains(",to -X1041:4,"),
+        "{}",
+        list.csv
+    );
     assert!(!list.csv.contains("not connected"), "{}", list.csv);
+
+    // Its supply leaves the project too: nothing here says that those pins are no signal. Its signal wire forgotten
+    // is then no signal that leaves, but a sensor without an input.
+    let cut = |s: &mut Session, all: bool| {
+        let doomed: Vec<Value> = {
+            let q = s.query();
+            let of = |e: &Endpoint| match e {
+                Endpoint::Cp(f, _) => q.functions().get(*f).and_then(|f| f.device),
+                _ => None,
+            };
+            let name = |e: &Endpoint| of(e).map_or_else(String::new, |d| ew_derive::short_tag(&q, d));
+            let doomed = |c: &Connection| {
+                let ends = [(&c.a, &c.b), (&c.b, &c.a)];
+                (ends.iter()).any(|(at, other)| {
+                    if all {
+                        ["-X1041:3", "-X1041:4", "-X1041:5"].contains(&name(at).as_str())
+                            && of(other) != Some(sensor)
+                    } else {
+                        name(at) == "-X1041:4" && of(other) == Some(sensor)
+                    }
+                })
+            };
+            (q.connections().iter())
+                .filter(|(_, c)| doomed(c))
+                .map(|(id, _)| json!({"kind": "connection", "id": id.to_string()}))
+                .collect()
+        };
+        assert!(!doomed.is_empty());
+        run(s, "edit.delete", json!({"targets": doomed}));
+    };
+    cut(&mut s, true);
+    let said = findings(&s, "EW-FL-017");
+    assert!(said[0].contains("is wired to -X1041:3,4,5 and"), "{said:?}");
+    cut(&mut s, false);
+    let check = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    let found = check
+        .findings
+        .iter()
+        .find(|f| f.rule == "EW-FL-017")
+        .expect("the finding");
+    assert_eq!(
+        found.severity,
+        ew_api::checks::Severity::Warning,
+        "{:?}",
+        found.message()
+    );
+    assert!(
+        found.message().contains("reaches no input"),
+        "{:?}",
+        found.message()
+    );
+}
+
+/// Rule 13 of §7.1: what Drive a cylinder took away, the plugs of the valve's ports, is said before what a person does
+/// next with its sensors.
+#[test]
+fn drive_says_that_the_plugs_go_before_what_to_do_with_the_sensors() {
+    let mut s = sample();
+    let q3 = Id::from_uuid(device(&s, "-201K1-Q3"));
+    let sensor = own_part(&mut s, "EW-GEN-CYS-1", "OWN-CYS-41", 41);
+    let cylinder = own_part(&mut s, "EW-GEN-CYL-3", "OWN-CYL-42", 42);
+    let mut cmd = drive(q3, Some(cylinder));
+    cmd.sensors = vec![
+        ew_schema::SensorPosition::Retracted,
+        ew_schema::SensorPosition::Extended,
+    ];
+    cmd.sensor_part = Some(sensor);
+    let cmd = s.drive_command(cmd).expect("composed");
+    let receipt = run(&mut s, &cmd.name, cmd.params);
+    let said: Vec<String> = (receipt.outcome.notices.iter())
+        .map(ew_api::Text::english)
+        .collect();
+    let at = |words: &str| {
+        let at = said.iter().position(|t| t.contains(words));
+        at.unwrap_or_else(|| panic!("{words} in {said:?}"))
+    };
+    assert!(
+        at("The plugs in ports") < at("Connect each to an input"),
+        "{said:?}"
+    );
+}
+
+/// A fluid port is a "poort" wherever Dutch names one: in Properties as in the menus and the messages.
+#[test]
+fn a_fluid_port_has_one_dutch_word() {
+    let s = sample();
+    let (row, _) = port_row(&s, device(&s, "-201K1-Q3"), "2");
+    let label = row.label.text().expect("a word of the program's");
+    assert_eq!((label.english(), dutch(label)), ("Port 2".to_owned(), "Poort 2".to_owned()));
 }
 
 /// Rule 23: the line to a fitting screwed into a port is headed "Screwed in" with where it stands, and its empty Tube

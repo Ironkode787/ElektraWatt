@@ -4,8 +4,8 @@ A cylinder sensor mounted on a cylinder, a gripper or a drive whose signal reach
 plugged or traced through its wires, is a function of the sensor. One finding per sensor.
 
 A sensor whose signal is wired to a terminal that leads to nothing in this project is an info, not a warning: "-201B5
-(retracted on -201M3) is wired to -X101:3,4,5 and from there to no input in this project". The actuator list then prints
-"to -X101:3,4,5" as its input.
+(retracted on -201M3) is wired to -X101:4 and from there to no input in this project". The actuator list then prints
+"to -X101:4" as its input. While a pin of the sensor has no wire it stays a warning: that pin may be its signal.
 
 ## Why
 

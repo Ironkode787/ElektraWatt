@@ -2642,7 +2642,7 @@ msgstr ""
 "Kies **Tekenen ▸ Draad** (`W`) en teken twee slangen: 4 van -2K1-Q1 naar A "
 "van -2M2, en 2 van -2K1-Q1 naar B van -2M2. Kies **Tekenen ▸ Selecteren**. "
 "De slangen verlaten de werkpoorten van het ventiel naar boven. Klik op -2M2: "
-"zijn rijen **Aansluiting A** en **Aansluiting B** tonen \"Perslucht, 6 "
+"zijn rijen **Poort A** en **Poort B** tonen \"Perslucht, 6 "
 "bar\", de lucht die van -2X2 komt door het eiland en het ventiel."
 
 #: src/tutorials/pneumatic-circuit.md:104

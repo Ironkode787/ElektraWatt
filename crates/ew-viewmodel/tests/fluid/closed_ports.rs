@@ -69,16 +69,16 @@ fn a_closed_port_s_row_chooses_its_plug_and_opens_it() {
     };
     let c = chooser(&s);
     assert_eq!(c.title(), "Another part for port 2 of -201K1-Q3");
-    let numbers: Vec<&str> = c.offers.iter().map(|o| o.part_number.as_str()).collect();
+    let offered = |number: &str| {
+        let at = c.offers.iter().position(|o| o.part_number == number);
+        at.unwrap_or_else(|| panic!("{number} is offered"))
+    };
+    let (fits, other) = (offered("EW-GEN-STP-2"), offered("EW-GEN-STP-1"));
+    assert!(fits < other, "the one that fits first");
+    assert_eq!(c.misfit(fits), None);
     assert_eq!(
-        numbers,
-        ["EW-GEN-STP-2", "EW-GEN-STP-1"],
-        "the one that fits first"
-    );
-    assert_eq!(c.shown(), 2, "one that does not fit can be chosen");
-    assert_eq!(
-        c.misfit(1).as_deref(),
-        Some("It is a plug for a G1/8 port; this is a push-in port of 6 mm.")
+        c.misfit(other).as_deref(),
+        Some("It is a plug for port thread G1/8; this is a push-in port of 6 mm.")
     );
     done(&mut s, "part.pick", json!({"part": "EW-GEN-STP-1"}));
     assert!(s.dialog().is_none());
@@ -138,6 +138,20 @@ fn a_function_text_is_edited_without_the_value_under_it() {
     done(&mut s, "props.commit", json!({}));
     assert_eq!(shown(&s), "Lifting");
     s.shutdown();
+}
+
+/// The fittings of a tube have one name a language: a field of the tube is called what the Tube table and the tube list
+/// head its column with.
+#[test]
+fn a_tube_s_fittings_are_named_as_their_columns() {
+    let named = |path: &str| ew_viewmodel::strings::field_label_texts("connection", path);
+    for (path, words) in [
+        ("fitting_a", ["Fitting at From", "Koppeling van"]),
+        ("fitting_b", ["Fitting at To", "Koppeling naar"]),
+    ] {
+        assert_eq!(named(path), words);
+        assert_eq!(named(&format!("kind.fluid.{path}")), words);
+    }
 }
 
 /// Rule 11: the window says that the plug goes when a tube is drawn to its port, with Undo.

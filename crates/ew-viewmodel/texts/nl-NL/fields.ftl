@@ -1303,8 +1303,8 @@ nature-solenoids = { $p0 ->
     }
 category-more = Meer
 category-to_end = Afwerking naar
-field-device-derived-port-item = Aansluiting
-field-help-device-derived-port-item = Een fluïdumaansluiting van het apparaat en het medium dat erdoor gaat, met waar dat medium is bepaald. De rij Medium van de bron stelt het in.
+field-device-derived-port-item = Poort
+field-help-device-derived-port-item = Een fluïdumpoort van het apparaat en het medium dat erdoor gaat, met waar dat medium is bepaald. De rij Medium van de bron stelt het in.
 # De gedrukte kolommen van een ingebed rapportblok (de omschrijving van Legenda toevoegen).
 field-word-columns = Gedrukte kolommen
 field-word-columns-item = Kolom
@@ -1813,7 +1813,7 @@ field-help-word-item-state = Hoe de kopie van het project zich tot haar biblioth
 field-help-word-item-devices = De apparaten die de macro invoegt, met kenmerk en functietekst.
 field-help-word-item-variables = De waarden die iemand opgeeft wanneer de macro wordt ingevoegd.
 field-help-word-item-value-sets = De benoemde sets waarden die de macro voor zijn variabelen biedt.
-field-connection-fitting-a = Koppeling A
-field-connection-fitting-b = Koppeling B
-field-help-connection-fitting-a = De koppeling aan eind a van deze slang, een koppelingsartikel zoals EW-GEN-FIT-6; leeg: geen.
-field-help-connection-fitting-b = De koppeling aan eind b van deze slang, een koppelingsartikel zoals EW-GEN-FIT-6; leeg: geen.
+field-connection-fitting-a = Koppeling van
+field-connection-fitting-b = Koppeling naar
+field-help-connection-fitting-a = De koppeling aan het Van-eind van deze slang, een koppelingsartikel zoals EW-GEN-FIT-6; leeg: geen.
+field-help-connection-fitting-b = De koppeling aan het Naar-eind van deze slang, een koppelingsartikel zoals EW-GEN-FIT-6; leeg: geen.

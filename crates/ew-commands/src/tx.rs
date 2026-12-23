@@ -255,6 +255,8 @@ pub struct TxBuilder<'a> {
     /// The notices of the command and the normalisers ([`TxBuilder::notice`], [`TxBuilder::notice_named`]), in
     /// emission order, worded when the transaction is done ([`TxBuilder::take_notices`]).
     notices: Vec<Said>,
+    /// What to do next, said after every notice ([`TxBuilder::advise`]).
+    advice: Vec<Said>,
     /// The assets this transaction brings ([`TxBuilder::put_asset`]), by hash.
     assets: BTreeMap<Sha256, Asset>,
     /// The representations whose texts are placed anew ([`TxBuilder::place_texts_anew`]).
@@ -284,6 +286,7 @@ impl<'a> TxBuilder<'a> {
             scratch: None,
             stale: BTreeSet::new(),
             notices: Vec::new(),
+            advice: Vec::new(),
             assets: BTreeMap::new(),
             texts_anew: BTreeSet::new(),
         }
@@ -317,6 +320,12 @@ impl<'a> TxBuilder<'a> {
         self.notices.push(Box::new(said));
     }
 
+    /// Records what a person does next, worded as [`TxBuilder::notice_named`]: it stands after every notice, a
+    /// normaliser's too, so what the change took away is read first.
+    pub(crate) fn advise(&mut self, said: impl Fn(&TxBuilder<'_>) -> Option<Text> + 'static) {
+        self.advice.push(Box::new(said));
+    }
+
     /// Records a notice that names the device `device` by its tag as the transaction leaves it ([`notice_named`]):
     /// `said` words the notice with that tag.
     ///
@@ -342,14 +351,15 @@ impl<'a> TxBuilder<'a> {
         });
     }
 
-    /// The recorded notices, each worded on the transaction's state as the normalisers left it, in their order,
-    /// without repeats.
+    /// The recorded notices, each worded on the transaction's state as the normalisers left it, in their order, the
+    /// advice last, without repeats.
     ///
     /// # Errors
     ///
     /// [`CmdError::Internal`] where that state cannot be built.
     pub(crate) fn take_notices(&mut self) -> Result<Vec<Text>, CmdError> {
-        let notices = std::mem::take(&mut self.notices);
+        let mut notices = std::mem::take(&mut self.notices);
+        notices.append(&mut self.advice);
         if notices.is_empty() {
             return Ok(Vec::new());
         }

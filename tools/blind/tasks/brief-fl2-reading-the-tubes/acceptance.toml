@@ -45,7 +45,7 @@ id = "A6"
 kind = "soft"
 what = "The hand-back names the fitting at each tube end where the list gives one, and says where the list gives none."
 how = "handback"
-infeasible = "decided by the checker from the hand-back: the tube list's Fitting A and Fitting B columns are the source; no api_v1 view holds the tester's answer"
+infeasible = "decided by the checker from the hand-back: the tube list's Fitting at From and Fitting at To columns are the source; no api_v1 view holds the tester's answer"
 
 [[item]]
 id = "A7"

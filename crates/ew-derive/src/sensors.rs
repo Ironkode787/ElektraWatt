@@ -667,17 +667,19 @@ pub fn sensor_mark_place(
     let function = crate::printed_text(q, &auto_function_text(q, actuator)).to_owned();
     let function = crate::text_with_value(q, rep, symbol, actuator, &function);
     for (i, slot) in symbol.text_slots.iter().enumerate() {
-        let content = match slot.kind {
-            SlotKind::Tag => &tag,
-            SlotKind::FunctionText => &function,
-            _ => continue,
-        };
         let Ok(i) = u16::try_from(i) else { continue };
-        if content.is_empty() || !slot_shown(rep, symbol, i) {
+        if !slot_shown(rep, symbol, i) {
             continue;
         }
         // The box as the fit of Drive a cylinder takes it.
-        let Some((b, upward)) = crate::drive_column::slot_box(q, rep, symbol, i, content) else {
+        let found = match slot.kind {
+            SlotKind::Tag if !tag.is_empty() => crate::drive_column::slot_box(q, rep, symbol, i, &tag),
+            SlotKind::FunctionText if !function.text.is_empty() => {
+                crate::drive_column::field_box(q, rep, symbol, i, &function, &tag)
+            }
+            _ => None,
+        };
+        let Some((b, upward)) = found else {
             continue;
         };
         // The marks above or below: a level text runs along their side; beside: one that reads upward.
@@ -756,7 +758,7 @@ pub struct SensorCell {
     /// Its input.
     pub input: Option<SensorInput>,
     /// The input as the list's input cell prints it, in every language (doc 11 §8.2): its address alone ("I0.3"),
-    /// the terminals it leaves this project at ([`leaves_at`]: "to -X101:3,4,5"), "not connected" without either.
+    /// the terminals it leaves this project at ([`leaves_at`]: "to -X101:4"), "not connected" without either.
     pub input_text: MlText,
     /// How the signal reaches that input, in every language ([`through_words`]); empty without an input.
     pub through: MlText,
@@ -825,10 +827,11 @@ pub fn socket_text(q: &Q, channel: Id<Channel>) -> String {
     }
 }
 
-/// The terminals at which the signal of a sensor without an input leaves this project ("-X101:3,4,5"; doc 11 §3.4 rule
-/// 8), as [`wired_terminals`] names them: a pin of its electrical symbol whose potential no definition and no role
-/// names (a supply is no signal) passes a strip's terminal, and nothing but terminals and the sensor stands on it.
-/// Empty where every pin ends before a strip, or on a device of this project.
+/// The terminals at which the signal of a sensor without an input leaves this project ("-X101:4"; doc 11 §3.4 rule 8),
+/// as [`wired_terminals`] names them: those of each pin of its electrical symbol whose potential no definition and no
+/// role names (a supply is no signal), that passes a strip's terminal, and on which nothing but terminals and the
+/// sensor stands. Empty where every pin ends before a strip or on a device of this project, and while a pin that
+/// takes a wire has none: that pin may be the signal.
 pub fn leaves_at(q: &Q, sensor: Id<Device>) -> Vec<String> {
     let Some(f) = electrical_function(q, sensor) else {
         return Vec::new();
@@ -855,15 +858,21 @@ pub fn leaves_at(q: &Q, sensor: Id<Device>) -> Vec<String> {
             });
         ends && on_strip
     };
-    if q.idx()
-        .connected_cps_of_function(f)
-        .into_iter()
-        .any(|(idx, _)| leaves(idx))
-    {
-        wired_terminals(q, sensor)
-    } else {
-        Vec::new()
+    let wired: Vec<u16> = (q.idx().connected_cps_of_function(f).into_iter())
+        .map(|(idx, _)| idx)
+        .collect();
+    let open = |cp: &crate::Cp| {
+        cp.physical
+            && !cp.optional
+            && !cp.unused
+            && cp.discipline == ew_schema::Discipline::Electrical
+            && !wired.contains(&cp.idx)
+    };
+    if q.get::<FunctionCps>(f).iter().any(open) {
+        return Vec::new();
     }
+    let out: Vec<u16> = wired.into_iter().filter(|idx| leaves(*idx)).collect();
+    wired_terminals(q, f, &out)
 }
 
 /// The input of a sensor in words (doc 11 §8.2), in every language.
@@ -906,9 +915,13 @@ pub fn through_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> 
             }
         }
         SensorWay::Wired => {
+            let strips = electrical_function(q, sensor).map(|f| {
+                let pins: Vec<u16> = q.get::<FunctionCps>(f).iter().map(|cp| cp.idx).collect();
+                wired_terminals(q, f, &pins)
+            });
             let (cables, strips) = (
                 wired_cables(q, sensor).join(", "),
-                wired_terminals(q, sensor).join(", "),
+                strips.unwrap_or_default().join(", "),
             );
             match (cables.is_empty(), strips.is_empty()) {
                 (true, true) => text!("sensor-through-direct"),
@@ -950,15 +963,12 @@ fn wired_cables(q: &Q, sensor: Id<Device>) -> Vec<String> {
     tags
 }
 
-/// The terminals a sensor's electrical symbol is wired to, one text per strip in the strips' tag order, each with its
+/// The terminals the pins `pins` of a sensor's electrical function `f` are wired to, one text per strip in the strips' tag order, each with its
 /// terminals in the strip's order ("-X1041:3,4,5"). Its wires are followed through junctions, interruption-point
 /// pairs, cable cores and plugs (a pin of a function of contact kind terminal that stands on no strip) to the first
 /// terminal of a strip on each way; never through a terminal, a bridge or any other device.
-fn wired_terminals(q: &Q, sensor: Id<Device>) -> Vec<String> {
+fn wired_terminals(q: &Q, f: Id<Function>, pins: &[u16]) -> Vec<String> {
     use crate::stitch::{EdgeKind, Level};
-    let Some(f) = electrical_function(q, sensor) else {
-        return Vec::new();
-    };
     let devices = q.devices();
     let functions = q.functions();
     let strip_terminal = |function: Id<Function>| {
@@ -980,8 +990,8 @@ fn wired_terminals(q: &Q, sensor: Id<Device>) -> Vec<String> {
         next.entry(e.a).or_default().push(e.b);
         next.entry(e.b).or_default().push(e.a);
     }
-    let mut seen: std::collections::BTreeSet<usize> = (q.get::<FunctionCps>(f).iter())
-        .filter_map(|cp| graph.node_of(crate::CpRef::new(f, cp.idx).key()))
+    let mut seen: std::collections::BTreeSet<usize> = (pins.iter())
+        .filter_map(|idx| graph.node_of(crate::CpRef::new(f, *idx).key()))
         .collect();
     let mut queue: Vec<usize> = seen.iter().copied().collect();
     let mut by_strip: BTreeMap<String, Vec<(u32, String)>> = BTreeMap::new();
