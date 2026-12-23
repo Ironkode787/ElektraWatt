@@ -60,8 +60,9 @@ the Output tab.
    list…**. It compares the project as it is now with the newest release whose archive is in the folder beside the
    project; **Compare with** chooses another release, and **Archive file…** an archive
    file: a release's, or the project archive you made with **Export .ewz…** before a change that needs no release.
-10. The first lines count the work of each step in the order a fitter does it, then the rows stand under those steps:
-    1. Drill and mount, 2. Pull, take out and exchange, 3. Move and re-make ends, 4. Add and replace, 5. Mark and set. A row
+10. The first lines count the work of each step in the order a fitter does it, then the rows stand under those
+    steps: 1. Drill and mount, 2. Pull, take out and exchange, 3. Move and re-make ends, 4. Add and replace, 5. Mark
+    and set. A row
     is one thing the fitter does (Mount device, Pull, Move end, Re-make end, Check length, Replace, Add, Re-mark and the
     others) with what changes. A wire you deleted and drew to another pin is one row, Move end, that names the end
     that stays, the pin it leaves and the pin it goes to, and whether it keeps its ferrule and its marker; where the
