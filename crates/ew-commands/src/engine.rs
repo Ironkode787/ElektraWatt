@@ -480,6 +480,11 @@ impl Engine {
         if !internal {
             cmd.after_normalise(&mut tx)?;
         }
+        let wired_seats = if internal {
+            Vec::new()
+        } else {
+            crate::commands::assembly::wired_seats(&tx)
+        };
         // the normalisers' notices follow the command's own
         for notice in tx.take_notices()? {
             if !outcome.notices.contains(&notice) {
@@ -488,6 +493,11 @@ impl Engine {
         }
         let (anew, moved_pages) = (tx.texts_anew().clone(), tx.moved_pages().clone());
         let (mut ops, read_set, created, assets) = tx.finish();
+        if !wired_seats.is_empty() {
+            let mut before = TxBuilder::new(base, &mut *self.ids);
+            before.set_source(meta.name);
+            crate::commands::assembly::refuse_wired_seats(&before, &wired_seats)?;
+        }
         let mut candidate = if ops.is_empty() {
             base.clone()
         } else {

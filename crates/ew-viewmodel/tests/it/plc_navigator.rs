@@ -482,11 +482,17 @@ fn a_device_wired_to_two_card_pins_asks_which() {
 
 /// Attachable: a valve not wired to a valve terminal (the sample's valve terminal module part EW-GEN-VTM-1, which
 /// has a solenoid-position map) is attached to it at its first free position and bound where it was dropped: one command,
-/// one undo step, both named by the toast, which offers Undo.
+/// one undo step, both named by the toast, which offers Undo. A valve whose coil is one to wire is refused there with
+/// the reason, and nothing is attached (doc 11 §3.2).
 #[test]
 fn a_valve_is_attached_to_a_valve_terminal_and_bound() {
     let tmp = Tmp::new("plcnav-ft753-attach");
-    let mut s = new_project(&tmp);
+    let mut s = tmp.new_project_in(
+        Mode::Headless,
+        &[("101", "multi_line", "multi_line"), ("102", "fluid", "fluid")],
+    );
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(&mut s, "view.zoom_actual", json!({}));
     let part: serde_json::Value = std::fs::read_dir(std::path::Path::new(common::SAMPLE).join("lib/parts"))
         .unwrap()
         .map(|e| {
@@ -515,16 +521,20 @@ fn a_valve_is_attached_to_a_valve_terminal_and_bound() {
 
         ]}}),
     );
-    done(&mut s, "tool.place", json!({}));
-    done(
-        &mut s,
-        "place.pick",
-        json!({"part": "EW-GEN-VLV-1", "template": 1, "letter": "Y"}),
-    );
-    cursor_k(&mut s, (44, 30));
-    done(&mut s, "canvas.activate", json!({"alt": true}));
-    done(&mut s, "ui.dismiss", json!({}));
-    done(&mut s, "ui.dismiss", json!({}));
+    // The wired coil on the schematic page, the valve made for a terminal on a fluid page.
+    for (folio, pick, at) in [
+        ("102", json!({"part": "EW-GEN-VLV-3", "template": 0}), (30, 10)),
+        ("101", json!({"part": "EW-GEN-VLV-1", "template": 1, "letter": "Y"}), (44, 30)),
+    ] {
+        done(&mut s, "page.goto", json!({"folio": folio}));
+        done(&mut s, "view.zoom_actual", json!({}));
+        done(&mut s, "tool.place", json!({}));
+        done(&mut s, "place.pick", pick);
+        cursor_k(&mut s, at);
+        done(&mut s, "canvas.activate", json!({"alt": true}));
+        done(&mut s, "ui.dismiss", json!({}));
+        done(&mut s, "ui.dismiss", json!({}));
+    }
     done(&mut s, "navigator.show", json!({"kind": "plc"}));
     let (ch0, label) = channel_rows(&s)
         .first()
@@ -538,23 +548,37 @@ fn a_valve_is_attached_to_a_valve_terminal_and_bound() {
         .expect("the valve's coil")
         .label
         .clone();
-    let valve = coil.split(':').next().unwrap().to_owned();
     let rev = s.revision();
+    let bind = drop_on(&s, &ch0, &coil);
+    let refused = format!("{:?}", s.dispatch("navigator.bind", &bind));
+    assert!(
+        refused.contains("EW-GEN-VLV-1 has a coil with pins of its own")
+            && refused.contains("Solenoid of a valve, internal coil"),
+        "{refused}"
+    );
+    assert_eq!(s.revision(), rev, "nothing is attached");
+    // The valve made for a terminal: dropped on a port of its symbol, its internal coil is bound.
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    let t = tables(&s);
+    let coil = (t.cps.iter())
+        .find(|c| c.label.starts_with("-102Q"))
+        .expect("a port of the valve for a terminal")
+        .label
+        .clone();
+    let valve = coil.split(':').next().unwrap().to_owned();
     let bind = drop_on(&s, &ch0, &coil);
     done(&mut s, "navigator.bind", bind);
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one command");
-    assert_eq!(address_at(&s, &coil).as_deref(), Some(label.as_str()));
     let toast = s.toast().unwrap();
     assert!(
         toast.text.starts_with(&format!(
-            "Attached {valve} to -101A2 at position 1 and bound {label} to {coil}"
+            "Attached {valve} to -101A2 at position 1 and bound {label} to "
         )),
         "{}",
         toast.text
     );
     assert!(toast.action().is_some(), "Undo of the one step");
     done(&mut s, "edit.undo", json!({}));
-    assert_eq!(address_at(&s, &coil), None, "the bind undone");
     // The attachment undone with it: the same drop attaches again.
     let rev = s.revision();
     let bind = drop_on(&s, &ch0, &coil);

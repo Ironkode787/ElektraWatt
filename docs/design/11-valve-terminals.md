@@ -32,7 +32,10 @@ flowchart TB
   - `Valve(state)`: a valve child with state used, spare or reserved ("valve fitted, unused" when spare), or not
     fitted (planned position, no valve supplied: no BOM line, no EW-FL-001, its coils' channels deactivated). Its
     part is one the terminal drives: a part with a coil that has pins of its own is refused at a position by every
-    way there (a valve added, its part changed), with what to choose in Parts;
+    way there, with what to choose in Parts. The engine asks it of every command once the command ran
+    (`refuse_wired_seats`): a valve added, attached (a channel dropped on its coil) or pasted, its part changed,
+    corrected or updated from a library or a file, its parent made a terminal. A valve a project already holds so
+    stays, and the project can be edited;
   - `Blank`: a `BlankingPlate` child;
   - `Empty`: no child, reported by EW-FL-013.
 

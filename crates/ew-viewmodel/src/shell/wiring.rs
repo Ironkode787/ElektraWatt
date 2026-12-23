@@ -770,7 +770,10 @@ impl Whole {
                     card_tag,
                     position,
                 }) => (
-                    (function.0, idx),
+                    // Its symbol stands for its internal coil here too; a coil to wire is refused by the command.
+                    pr.session
+                        .valve_coil_target(ch, function.0, idx)
+                        .unwrap_or((function.0, idx)),
                     None,
                     Some((device, tag, card, card_tag, position)),
                 ),

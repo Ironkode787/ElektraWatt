@@ -562,7 +562,11 @@ fn with_own_pieces(held: &Part, new: &Part, pairs: &[(String, String)], out: &mu
             continue;
         }
         let mut on = Vec::new();
-        for c in t.cps.iter().filter_map(|i| new.cp_pattern.iter().find(|c| c.idx == *i)) {
+        for c in t
+            .cps
+            .iter()
+            .filter_map(|i| new.cp_pattern.iter().find(|c| c.idx == *i))
+        {
             let at = cps.iter().find(|h| h.designation == c.designation).map(|h| h.idx);
             on.push(at.unwrap_or_else(|| {
                 let before = (held.cp_pattern.iter()).find(|h| h.designation == c.designation);

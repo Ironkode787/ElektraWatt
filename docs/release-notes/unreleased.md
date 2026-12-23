@@ -400,7 +400,7 @@ change here.
 - behaviour-change: Saving a macro drops cable marks and saves cable cores and bus lines as plain wires, so inserting the macro gives plain wires with no unbound notice.
 - behaviour-change: A valve on a valve terminal may have the port on itself: Parts asks what it is, and it counts where the terminal's part says nothing of that port, so its tube ends ask fittings, which Propose fittings… gives and the parts list counts.
 - behaviour-change: New checks: EW-FL-029 names a valve whose part and its terminal's say one port to be another thing (the lists take the terminal's), EW-FL-030 a tube at a threaded port without a fitting (a warning; one per device).
-- behaviour-change: A position of a valve terminal takes no valve whose coil has pins of its own, also through Change part… and an added valve; the refusal says which coil to choose in Parts.
+- behaviour-change: A position of a valve terminal takes no valve whose coil has pins of its own, by any way there (an output dropped on its coil, Change part…, a correction in Parts, a file read again); the refusal says which coil to choose in Parts. An output dropped on the symbol of a valve that stands alone puts it on the terminal and drives its internal coil.
 - behaviour-change: A part with Cable moulded on is asked for no clamps: its Connection points go, Lacks something and the clamp check pass its wires by, and Ready for says why.
 - behaviour-change: The starter library has a double-acting cylinder that is cushioned and has a magnetic piston.
 - behaviour-change: A colour is typed by its code or by its name, in English or Dutch (BU, blue, blauw), in Parts, in Properties and in the cable forms.

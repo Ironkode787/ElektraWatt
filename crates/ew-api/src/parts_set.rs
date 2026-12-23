@@ -875,7 +875,10 @@ impl Session {
         (new, maker, forms): (&Part, &str, &[(String, String)]),
         norms: &std::collections::BTreeSet<String>,
     ) -> Option<HostRow> {
-        let own = (maker.to_owned(), ew_interop_api::pn_norm(new.part_number.as_str()));
+        let own = (
+            maker.to_owned(),
+            ew_interop_api::pn_norm(new.part_number.as_str()),
+        );
         let (other, lives, _) = (forms.iter().chain([&own]))
             .filter(|(_, norm)| norms.contains(norm))
             .find_map(|(maker, norm)| self.part_by_maker_number(maker, norm))

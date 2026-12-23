@@ -86,7 +86,7 @@ pub(crate) fn own_terminal(
 }
 
 /// Places the terminal `doc` (a document of [`own_terminal`]) drawn as `positions` positions near `at` on page 201.
-fn place(s: &mut Session, doc: &Value, positions: Option<u16>, at: (i64, i64)) -> Result<Uuid, String> {
+pub(crate) fn place(s: &mut Session, doc: &Value, positions: Option<u16>, at: (i64, i64)) -> Result<Uuid, String> {
     place_part(s, doc, positions, at, None)
 }
 
@@ -527,6 +527,48 @@ fn a_position_takes_no_valve_with_a_coil_to_wire() {
         );
     }
     assert_eq!(device(&s, one).parts, before.parts);
+}
+
+/// Doc 11 §3.2, "by every way there": a valve that stands alone is not attached to a position while its coil is one to
+/// wire, and a device it is attached to is not made a terminal above it.
+#[test]
+fn no_way_leaves_a_coil_to_wire_on_a_position() {
+    const SAID: &str = "EW-GEN-VLV-1 has a coil with pins of its own";
+    let mut s = project(2109);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    let alone = library_part(&s, "EW-GEN-VLV-1");
+    let copies = valve_copies(&s, t, alone);
+    run(&mut s, "library.embed", json!({"copies": copies})).expect("held");
+    let r = run(&mut s, "device.create", json!({"letter": "Q", "parts": [
+        {"part": {"copy": alone.to_string()}, "qty": "1"}]}))
+    .expect("a valve that stands alone");
+    let made = |r: &ew_api::Receipt| {
+        let key = r.created.iter().find(|k| k.0 == ew_schema::Kind::Device);
+        key.expect("a device").1.as_uuid()
+    };
+    let two = made(&r);
+    let attach = json!({"parent": t.to_string(), "children": [{"device": two.to_string(), "position": 2}]});
+    let e = run(&mut s, "assembly.attach", attach.clone()).expect_err("attached");
+    assert!(e.contains(SAID), "{e}");
+    // Below a device that is no terminal yet it may stand; that device then takes no terminal's part.
+    let r = run(&mut s, "device.create", json!({"letter": "K"})).expect("a device");
+    let box_ = made(&r);
+    let below = json!({"parent": box_.to_string(), "children": [{"device": two.to_string(), "position": 1}]});
+    run(&mut s, "assembly.attach", below).expect("attached to a device");
+    let terminal = json!([{"part": {"copy": own_copy(&s, t).to_string()}, "qty": "1"}]);
+    let e = run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [box_.to_string()], "path": "parts", "value": terminal}),
+    )
+    .expect_err("made a terminal");
+    assert!(e.contains(SAID), "{e}");
+}
+
+/// The part's copy of terminal `t`.
+fn own_copy(s: &Session, t: Uuid) -> Uuid {
+    device(s, t).parts[0].part.copy.as_uuid()
 }
 
 /// doc 10 §3.7: a valve row without a part sets the state of the valve there and leaves an empty position as it is,

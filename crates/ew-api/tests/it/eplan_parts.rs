@@ -8,6 +8,7 @@
 
 use crate::common::{self, Dir};
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use ew_api::catalog::{CatalogError, ImportInput};
@@ -1265,6 +1266,93 @@ fn the_update_of_a_project_finds_a_part_held_under_the_short_code() {
     assert!(update.unmatched.is_empty(), "{update:?}");
     assert_eq!(update.matched.len(), 1);
     assert!(update.plan.is_some(), "its description changes");
+}
+
+/// Doc 11 §3.2, "by every way there": the parts of an EDZ laid over the project's copy of a valve that stands on a
+/// terminal are refused in words where the file gives it a coil with pins to wire, and so is a correction of the copy.
+#[test]
+fn no_change_of_a_seated_valve_s_part_leaves_a_coil_to_wire_on_a_terminal() {
+    use crate::valve_count as vt;
+    let fndefs = eplan::fndef_map(None).unwrap();
+    let input = ImportInput::new(
+        "v.xml",
+        br#"<partsmanagement><part P_ARTICLE_PARTNR="V1" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_ORDERNR="77">
+            <functiontemplate connectionDesignation="A1&#10;A2" functiondefinition="200.1.0"/>
+            <functiontemplate connectionDesignation="1&#10;2&#10;3&#10;4&#10;5" functiondefinition="5100.7.3"/></part>
+            </partsmanagement>"#
+            .to_vec(),
+    )
+    .unwrap();
+    let mut s = vt::project(2110);
+    let (_, doc) = vt::own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = vt::place_part(&mut s, &doc, None, (40_000_000, 40_000_000), None).expect("placed");
+    let own = Uuid::from_u128(0xB0).to_string();
+    let zero = format!("sha256:{}", "0".repeat(64));
+    let id = |item: Uuid| ew_ids::v5::lib_copy_id::<()>(own.parse().unwrap(), item).as_uuid();
+    let (maker, part) = (Uuid::from_u128(0xB1), Uuid::from_u128(0xB2));
+    let starter = ew_schema::starter::LIBRARY;
+    let piece = |key: &str, main: bool, cps: &[u16]| {
+        json!({"fndef": {"library": starter.to_string(),
+            "item": ew_ids::v5::library_item_id(starter, key).to_string(), "version_req": "*", "key": key},
+            "main": main, "cps": cps})
+    };
+    // The valve a person made for the terminal: a 3/2 valve with the internal coil.
+    let copies: Vec<_> = (["EW-GEN-VLV-2", "EW-GEN-VLV-3"].iter())
+        .flat_map(|n| vt::valve_copies(&s, t, common::library_part(&s, n)))
+        .filter(|d| d["$k"] == "fndef")
+        .map(|d| (d["id"].to_string(), d))
+        .collect::<BTreeMap<_, _>>()
+        .into_values()
+        .collect();
+    let cps: Vec<_> = (["2", "1", "3"].iter().enumerate())
+        .map(|(i, p)| json!({"idx": i, "designation": p}))
+        .collect();
+    let mut docs: Vec<serde_json::Value> = copies;
+    docs.push(serde_json::to_value(copy(json!({
+        "$k": "manufacturer", "id": id(maker).to_string(), "library_id": own, "item_id": maker.to_string(),
+        "version": "1.0.0", "sha256": zero, "key": "Acme", "name": "Acme"
+    }))).unwrap());
+    docs.push(serde_json::to_value(copy(json!({
+        "$k": "part", "id": id(part).to_string(), "library_id": own, "item_id": part.to_string(),
+        "version": "1.0.0", "sha256": zero, "meta": {"key": "acme.v1"},
+        "manufacturer": {"library": own, "item": maker.to_string(), "version_req": "*"},
+        "part_number": "V1", "cp_pattern": cps,
+        "function_template": [piece("ew.fn.valve-3-2-sol-spring", true, &[0, 1, 2]), piece("ew.fn.valve-solenoid", false, &[])],
+        "sections": {"fluid": {"solenoids": ["12"]}}
+    }))).unwrap());
+    vt::run(&mut s, "library.embed", json!({"copies": docs})).expect("held");
+    vt::run(
+        &mut s,
+        "valve.set_positions",
+        json!({"terminal": t.to_string(), "rows": [
+            {"position": 1, "holds": {"valve": {"state": "used", "part": id(part).to_string()}}}]}),
+    )
+    .expect("seated");
+    // Corrected in the project, with no output bound to its coil.
+    let bound: Vec<Uuid> = (s.query().table::<ew_schema::Channel>().iter())
+        .filter(|(_, c)| c.binding.is_some())
+        .map(|(id, _)| id.as_uuid())
+        .collect();
+    for ch in bound {
+        let free = json!({"channel": ch.to_string(), "endpoint": null});
+        vt::run(&mut s, "plc.bind_channel", free).expect("unbound");
+    }
+    let mut item = {
+        let q = s.query();
+        serde_json::to_value(&q.parts().get(ew_ids::Id::from_uuid(id(part))).expect("held").item).unwrap()
+    };
+    item["function_template"][1] = piece("ew.fn.valve-coil", false, &[3, 4]);
+    item["cp_pattern"] = json!((["2", "1", "3", "A1", "A2"].iter().enumerate())
+        .map(|(i, p)| json!({"idx": i, "designation": p}))
+        .collect::<Vec<_>>());
+    let fork = Uuid::from_u128(0xB3).to_string();
+    let correct = json!({"copy": id(part).to_string(), "part": item, "fork": fork});
+    let e = vt::run(&mut s, "part.edit_copy", correct).expect_err("corrected");
+    assert!(e.contains("V1 has a coil with pins of its own"), "{e}");
+    // The file's data laid over it.
+    let import = s.eplan_parts(&input, &fndefs, None).unwrap();
+    let e = s.update_parts_from_import(&import).expect_err("laid over").to_string();
+    assert!(e.contains("V1 has a coil with pins of its own"), "{e}");
 }
 
 /// Doc 14 §5.2.1 rule 12: a valve whose coil a person made the internal one (its terminal drives it) keeps it over a

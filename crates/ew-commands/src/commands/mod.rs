@@ -18,7 +18,7 @@
 //! origin `external`, and it is not in [`outside`], the commands a caller outside the session may build.
 
 pub(crate) mod added_part;
-mod assembly;
+pub(crate) mod assembly;
 mod assets;
 mod assign;
 mod box_follow;

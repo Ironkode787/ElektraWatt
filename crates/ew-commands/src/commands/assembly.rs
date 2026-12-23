@@ -1093,9 +1093,82 @@ pub struct AddValve {
     pub structure: StructureAssignment,
 }
 
-/// Refuses a part that a valve position cannot take, whichever command seats it: a PLC station's or module's (normaliser
-/// N0 would attach it to a station), and a valve whose coil is one to wire (a connector on the valve, as a stand-alone
-/// valve's and an imported one's), which would stand on the terminal with a coil no output drives.
+/// Whether part `part` is a valve whose coil is one to wire (a connector on the valve, as a stand-alone valve's and an
+/// imported one's); `def` reads a function definition's copy.
+fn coil_to_wire(part: &ew_schema::Part, def: impl Fn(Id<FnDef>) -> Option<Arc<LibCopy<FnDef>>>) -> bool {
+    let defs: Vec<_> = (part.function_template.iter())
+        .filter_map(|e| {
+            def(ew_ids::v5::lib_copy_id(
+                e.fndef.library.as_uuid(),
+                e.fndef.item.as_uuid(),
+            ))
+        })
+        .collect();
+    let defs = || defs.iter().map(|d| &d.item);
+    defs().any(|d| d.contact_kind == ew_schema::ContactKind::Valve) && !ew_derive::fits_terminal(defs())
+}
+
+/// The part number of a valve with a coil to wire that stands on a position of a valve terminal, of its module or of a
+/// sub-base; `None` for every other device.
+fn wired_seat(tx: &TxBuilder<'_>, device: Id<Device>) -> Option<String> {
+    let d = tx.get::<Device>(device)?;
+    let parent = d.parent?;
+    if d.position.is_none() || ew_derive::in_module_row(&d) {
+        return None;
+    }
+    let row = terminal_of(tx, parent).is_some()
+        || (tx.get::<Device>(parent)).is_some_and(|m| crate::commands::fluid::count_in(tx, &m).is_some());
+    let part = (d.parts.iter().filter(|_| row))
+        .filter_map(|p| tx.get::<LibCopy<ew_schema::Part>>(p.part.copy))
+        .find(|c| coil_to_wire(&c.item, |f| tx.get::<LibCopy<FnDef>>(f)))?;
+    Some(part.item.part_number.to_string())
+}
+
+/// The devices the transaction touched that stand so ([`wired_seat`]), with their part numbers: a device it changed,
+/// one below a parent it changed, and one whose part's or function definition's copy it changed.
+pub(crate) fn wired_seats(tx: &TxBuilder<'_>) -> Vec<(Id<Device>, String)> {
+    let mut devices: BTreeSet<Id<Device>> = BTreeSet::new();
+    if [Kind::Part, Kind::Fndef]
+        .iter()
+        .any(|k| tx.changed_of(*k).iter().any(|c| !tx.is_new(c)))
+    {
+        devices.extend(
+            (tx.iter::<Device>().iter())
+                .filter(|d| d.position.is_some())
+                .map(|d| d.id),
+        );
+    } else {
+        for key in tx.changed_of(Kind::Device) {
+            let d: Id<Device> = key.1.cast();
+            devices.insert(d);
+            for child in tx.children_of(d) {
+                devices.insert(child);
+                devices.extend(tx.children_of(child));
+            }
+        }
+    }
+    (devices.into_iter())
+        .filter_map(|d| Some((d, wired_seat(tx, d)?)))
+        .collect()
+}
+
+/// Refuses a transaction that leaves a valve with a coil to wire on a position (`seats`, [`wired_seats`]) where none
+/// stood `before` it (doc 11 §3.2): the one gate of every command, whether it attached the valve, gave it another part,
+/// changed the part's copy or made its parent a terminal. A valve that stood there so before is left alone, so that a
+/// project that holds one can be edited.
+pub(crate) fn refuse_wired_seats(
+    before: &TxBuilder<'_>,
+    seats: &[(Id<Device>, String)],
+) -> Result<(), CmdError> {
+    match seats.iter().find(|(d, _)| wired_seat(before, *d).is_none()) {
+        Some((_, part)) => before.reject(text!("refusal-valve-coil-to-wire", part.as_str())),
+        None => Ok(()),
+    }
+}
+
+/// Refuses a part that a valve position cannot take, before the command that seats it does more: a PLC station's or
+/// module's (normaliser N0 would attach it to a station), and a valve whose coil is one to wire
+/// ([`refuse_wired_seats`] is the gate of every command for it).
 pub(crate) fn refuse_on_position(
     tx: &TxBuilder<'_>,
     part: &LibCopy<ew_schema::Part>,
@@ -1104,20 +1177,7 @@ pub(crate) fn refuse_on_position(
     if part.item.sections.plc.is_some() {
         return tx.reject(text!("refusal-valve-add-plc-part", number));
     }
-    let kinds = |wired: bool| {
-        part.item.function_template.iter().any(|e| {
-            let def: Id<FnDef> = ew_ids::v5::lib_copy_id(e.fndef.library.as_uuid(), e.fndef.item.as_uuid());
-            tx.get::<LibCopy<FnDef>>(def).is_some_and(|d| {
-                if wired {
-                    d.item.contact_kind == ew_schema::ContactKind::Coil
-                        && d.item.cps.iter().any(|c| c.physical)
-                } else {
-                    d.item.contact_kind == ew_schema::ContactKind::Valve
-                }
-            })
-        })
-    };
-    if kinds(false) && kinds(true) {
+    if coil_to_wire(&part.item, |f| tx.get::<LibCopy<FnDef>>(f)) {
         return tx.reject(text!("refusal-valve-coil-to-wire", number));
     }
     Ok(())
