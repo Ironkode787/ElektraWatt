@@ -123,7 +123,11 @@ pub(crate) fn cabinet(fx: &mut Fx) {
     part(fx, P_RAIL, "RAIL-35", "rail", json!({}));
     part(fx, P_DUCT, "DUCT-40", "duct", json!({}));
     fx.node(HOME, "location", "CAB1", None);
-    fx.fndef(FN, ["Protection", "Overcurrent", "CircuitBreaker"], &[(1, "1"), (2, "2")]);
+    fx.fndef(
+        FN,
+        ["Protection", "Overcurrent", "CircuitBreaker"],
+        &[(1, "1"), (2, "2")],
+    );
     fx.device(BOX, "U", Some(1))
         .with("tag", tag("U", 1))
         .with("structure", json!({"location": uid(HOME)}))
@@ -289,7 +293,9 @@ fn a_moved_rail_is_one_row_with_everything_on_it() {
     let rows = work(|fx| {
         fx.record(RAIL)["path"] = json!([[50 * MM, 560 * MM], [550 * MM, 560 * MM]]);
     });
-    assert_eq!(rows, [
+    assert_eq!(
+        rows,
+        [
             row(
                 A::MakeHoles,
                 "Mounting plate, page — · Ø 4.2, tap M5: H3 X 75 Y 560, H6 X 300 Y 560, H11 X 525 Y 560 mm from its bottom-left corner"
@@ -299,14 +305,17 @@ fn a_moved_rail_is_one_row_with_everything_on_it() {
                 "Mounting plate, page — · centre line at Y 500 mm, from X 50 to 550 mm → centre line at Y 560 mm, from X 50 to 550 mm from its bottom-left corner; \
                  with everything on it"
             )
-        ]);
+        ]
+    );
 }
 
 /// A rail or a duct that is new, longer or gone; one the shop cuts to the same length is the one it was.
 #[test]
 fn rails_and_ducts_go_in_come_out_and_are_exchanged() {
     let new = work(|fx| straight(fx, 0xb10, "duct", 620, (50, 550)));
-    assert_eq!(new, [
+    assert_eq!(
+        new,
+        [
             row(
                 A::MakeHoles,
                 "Mounting plate, page — · Ø 3.3, tap M4: H4 X 75 Y 620, H8 X 300 Y 620, H14 X 525 Y 620 mm from its bottom-left corner"
@@ -315,9 +324,12 @@ fn rails_and_ducts_go_in_come_out_and_are_exchanged() {
                 A::Mount,
                 "Mounting plate, page — · centre line at Y 620 mm, from X 50 to 550 mm from its bottom-left corner · cut to 500 mm · DUCT-40"
             )
-        ]);
+        ]
+    );
     let longer = work(|fx| fx.record(RAIL)["path"] = json!([[50 * MM, 500 * MM], [580 * MM, 500 * MM]]));
-    assert_eq!(longer, [
+    assert_eq!(
+        longer,
+        [
             row(
                 A::MakeHoles,
                 "Mounting plate, page — · Ø 4.2, tap M5: H6 X 315 Y 500, H11 X 555 Y 500 mm from its bottom-left corner"
@@ -327,12 +339,10 @@ fn rails_and_ducts_go_in_come_out_and_are_exchanged() {
                 "cut to 500 → 530 mm; Mounting plate, page — · centre line at Y 500 mm, from X 50 to 580 mm from its bottom-left corner; what stands on it goes over \
                  to the new one"
             )
-        ]);
-    let wider = work(|fx| fx.record(DUCT)["params"]["duct"]["width"] = json!(60 * MM));
-    assert_eq!(
-        of(&wider, A::ReplaceCarrier),
-        ["duct 40 × 60 → 60 × 60 mm"]
+        ]
     );
+    let wider = work(|fx| fx.record(DUCT)["params"]["duct"]["width"] = json!(60 * MM));
+    assert_eq!(of(&wider, A::ReplaceCarrier), ["duct 40 × 60 → 60 × 60 mm"]);
     let out = work(|fx| gone(fx, DUCT));
     // An open hole in a plate is no work.
     assert_eq!(
@@ -404,7 +414,10 @@ fn a_turned_device_says_the_turn() {
     let half = work(|fx| put(fx, HEATER, 460, 130, 2));
     assert_eq!(half, [row(A::MoveDevice, "turn it 180° on its place")]);
     let quarter = work(|fx| put(fx, HEATER, 470, 60, 1));
-    assert_eq!(of(&quarter, A::MoveDevice), ["turn it 90° anti-clockwise on its place"]);
+    assert_eq!(
+        of(&quarter, A::MoveDevice),
+        ["turn it 90° anti-clockwise on its place"]
+    );
     assert_eq!(of(&quarter, A::MakeHoles).len(), 1, "{quarter:?}");
 }
 
@@ -462,7 +475,10 @@ fn a_hole_by_hand_is_drilled_and_closed() {
     assert_eq!(
         moved,
         [
-            row(A::MakeHoles, "Door, page — · Ø 9.0: H1 X 80 Y 50 mm from its bottom-left corner"),
+            row(
+                A::MakeHoles,
+                "Door, page — · Ø 9.0: H1 X 80 Y 50 mm from its bottom-left corner"
+            ),
             row(
                 A::CloseHole,
                 "Door, page — · Ø 9.0 at X 50, Y 50 mm from its bottom-left corner: nothing stands in it any more"
@@ -495,7 +511,12 @@ fn a_changed_hole_choice_is_work_on_that_hole_alone() {
 fn a_part_without_holes_says_so() {
     let moved = work(|fx| put(fx, PLAIN, 150, 50, 0));
     assert_eq!(moved.len(), 1, "{moved:?}");
-    assert!(moved[0].1.ends_with("; its holes are not known: its part gives none"), "{moved:?}");
+    assert!(
+        moved[0]
+            .1
+            .ends_with("; its holes are not known: its part gives none"),
+        "{moved:?}"
+    );
 }
 
 /// Another enclosure: its metal has no hole yet, one row for each face, and what stands on it goes over.
@@ -505,7 +526,11 @@ fn new_metal_needs_every_hole() {
         fx.record(BOX)["parts"] = json!([{"part": {"copy": uid(P_BOX_2)}, "qty": "1"}]);
     });
     assert_eq!(of(&rows, A::MakeHoles).len(), 2, "{rows:?}");
-    assert!(of(&rows, A::MakeHoles).iter().all(|w| w.starts_with("every hole of this face: ")));
+    assert!(
+        of(&rows, A::MakeHoles)
+            .iter()
+            .all(|w| w.starts_with("every hole of this face: "))
+    );
     assert_eq!(
         of(&rows, A::ReplaceDevice),
         ["part BOX-1 → BOX-2; what stands on it goes over to the new one"]
@@ -566,7 +591,10 @@ fn what_the_release_does_not_know_is_not_new() {
     assert_eq!(rows, []);
     let said = line(&none);
     assert_eq!(said.matches("The release has no layout of ").count(), 1, "{said}");
-    assert!(said.contains(" of +CAB1: what stands there is compared by its parts and wires alone"), "{said}");
+    assert!(
+        said.contains(" of +CAB1: what stands there is compared by its parts and wires alone"),
+        "{said}"
+    );
     let mut no_door = release();
     for n in [DOOR, LAMP + AT, STUD] {
         gone(&mut no_door, n);
@@ -574,7 +602,10 @@ fn what_the_release_does_not_know_is_not_new() {
     let (_, rows) = work_on(&no_door, |fx| *fx = release());
     assert_eq!(rows, []);
     let said = line(&no_door);
-    assert!(said.starts_with("The release has no layout of the door of +CAB1: "), "{said}");
+    assert!(
+        said.starts_with("The release has no layout of the door of +CAB1: "),
+        "{said}"
+    );
 }
 
 /// The release's parts had no holes: the holes of today's are no work on what stands where it stood.
@@ -666,7 +697,10 @@ fn a_wire_at_a_moved_device_is_checked() {
         "-E1 is moved; it is 150 mm too short to reach -E1:1: a new wire is cut"
     );
     let (items, _) = work_on(&wired(Some("800")), typed(700));
-    assert_eq!(of_wire(&items), [(A::CheckLength, vec![ReworkReason::Moved("-E1".to_owned())])]);
+    assert_eq!(
+        of_wire(&items),
+        [(A::CheckLength, vec![ReworkReason::Moved("-E1".to_owned())])]
+    );
     // The breakers slide 10 mm, less than the reserve; then 200 mm.
     let slide = |by: i64| {
         move |fx: &mut Fx| {
@@ -718,7 +752,10 @@ fn a_place_that_is_missing_is_said() {
 fn a_bent_duct_names_its_page() {
     let rows = work(|fx| {
         straight(fx, 0xb10, "duct", 620, (50, 550));
-        fx.with("path", json!([[50 * MM, 620 * MM], [300 * MM, 620 * MM], [300 * MM, 680 * MM]]));
+        fx.with(
+            "path",
+            json!([[50 * MM, 620 * MM], [300 * MM, 620 * MM], [300 * MM, 680 * MM]]),
+        );
     });
     let mounted = of(&rows, A::Mount);
     assert_eq!(mounted.len(), 1, "{rows:?}");

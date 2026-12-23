@@ -1327,13 +1327,16 @@ fn tube_kind(q: &Q, t: &TubeRow) -> Option<Text> {
     (!words.is_empty()).then(|| Text::bare(List::new(words, between(), between())))
 }
 
+/// The lines a marker prints and what they say, each text whole ([`crate::marking::said`]).
+type PrintedAndSaid = (Vec<String>, Vec<String>);
+
 /// The tubes between the two states (doc 13 §3.5), matched as the wires are (by ID, else by their two ends): one gone
 /// (Pull tube), one new (Add tube), and a kept one that is another tube (Replace tube), whose end goes to another port
 /// (Move end), takes another fitting (Re-make end), whose typed length changed (Check length) or whose marker says
 /// another text (Re-mark). An estimate of a length is no work: nobody cut the tube to it.
 fn tube_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
     let (before, after) = (base.get::<TubeRows>(()), now.get::<TubeRows>(()));
-    let markers = |q: &Q| -> BTreeMap<(Id<Connection>, u8), (Vec<String>, Vec<String>)> {
+    let markers = |q: &Q| -> BTreeMap<(Id<Connection>, u8), PrintedAndSaid> {
         q.get::<LabelRows>(())
             .iter()
             .filter_map(|l| match l.target {

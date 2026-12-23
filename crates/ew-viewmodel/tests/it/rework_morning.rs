@@ -212,7 +212,11 @@ fn the_morning_after_a_release_gives_the_fitter_his_sheet() {
     let steps: Vec<&str> = list.work.iter().map(|(s, _)| s.as_str()).collect();
     assert_eq!(steps.first(), Some(&"1. Drill and mount"), "{steps:?}");
     assert_eq!(steps.last(), Some(&"5. Mark and set"), "{steps:?}");
-    assert!(list.work.iter().any(|(_, w)| w.contains("1 end to move")), "{:?}", list.work);
+    assert!(
+        list.work.iter().any(|(_, w)| w.contains("1 end to move")),
+        "{:?}",
+        list.work
+    );
     let thicker = rows_of("102.1");
     assert!(
         thicker.iter().any(|(a, _, because)| a == "Replace"

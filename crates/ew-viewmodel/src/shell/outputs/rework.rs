@@ -327,7 +327,7 @@ impl Area<State> {
                                 parts.join(" · ")
                             }
                         };
-                        let steps = (!nothing).then(|| rework.by_step()).unwrap_or_default();
+                        let steps = if nothing { Vec::new() } else { rework.by_step() };
                         Ok(ReworkList {
                             work: (steps.into_iter())
                                 .map(|(step, of)| (strings::render(&step), counts(of)))

@@ -19,8 +19,8 @@ fn archived(dir: &Path, change: impl FnOnce(&mut Session)) -> (Session, ReworkBa
     let project = dir.join("sample.ew");
     copy_dir(Path::new(ew_testdir::SAMPLE), &project);
     let state = store_options(&dir.join("state"));
-    let (mut s, _) = Session::open(&project, state, SessionOptions::default(), Recovery::Keep)
-        .expect("the copy opens");
+    let (mut s, _) =
+        Session::open(&project, state, SessionOptions::default(), Recovery::Keep).expect("the copy opens");
     change(&mut s);
     s.save().expect("saved");
     let file = dir.join("before.ewz");
@@ -40,7 +40,10 @@ fn rows(s: &Session, base: &ReworkBase, start: &str) -> Vec<String> {
 /// that labels the device alone prints none.
 #[test]
 fn a_moved_device_needs_the_label_beside_it() {
-    for (goes, wanted) in [("on_device", None), ("on_device_and_beside", Some((LabelWhy::Moved, 1)))] {
+    for (goes, wanted) in [
+        ("on_device", None),
+        ("on_device_and_beside", Some((LabelWhy::Moved, 1))),
+    ] {
         let dir = ew_testdir::Tmp::new("ew-rework-beside");
         let (mut s, base) = archived(&dir, |s| {
             let params = json!({"member": "workshop.device_labels", "value": goes});
@@ -85,7 +88,10 @@ fn what_is_set_on_a_device_is_checked() {
     let unchanged = ew_testdir::Tmp::new("ew-rework-unset");
     let (_, before) = archived(&unchanged, |_| ());
     let new = rows(&s, &before, "data,Check setting,");
-    assert!(new.len() == 1 && new[0].contains("Set pressure — → 4 bar"), "{new:?}");
+    assert!(
+        new.len() == 1 && new[0].contains("Set pressure — → 4 bar"),
+        "{new:?}"
+    );
 
     set(&mut s, "device", &regulator, "duty.set_pressure", json!("4.5"));
     let port = s
@@ -146,7 +152,10 @@ fn a_list_without_work_says_what_it_does_not_compare() {
     let list = s.rework_csv(&s.rework(&base).expect("the archive opens"));
     let rows: Vec<&str> = list.lines().skip(1).collect();
     assert_eq!(rows.len(), 1, "{list}");
-    assert!(rows[0].starts_with("heading,\"Not on this list, so see the drawings: "), "{list}");
+    assert!(
+        rows[0].starts_with("heading,\"Not on this list, so see the drawings: "),
+        "{list}"
+    );
 }
 
 /// A wire's sizes before and after are written with the reader's decimal mark, in the change as in its own column.
@@ -158,7 +167,9 @@ fn a_changed_size_is_written_with_a_comma_in_dutch() {
     let number = crate::common::wire_between(&then, "-101G1,+1", "-104A1,L+");
     let wires = then.query().get::<ew_derive::WireRecordSet>(());
     let wire = wires.iter().find(|r| r.number.as_ref() == Some(&number));
-    let wire = wire.and_then(|r| r.own().first().copied()).expect("its own connection");
+    let wire = wire
+        .and_then(|r| r.own().first().copied())
+        .expect("its own connection");
     for r in &mut records {
         if let Record::Connection(c) = r
             && c.id == wire

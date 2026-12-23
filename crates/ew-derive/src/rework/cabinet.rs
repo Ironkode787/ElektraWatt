@@ -230,8 +230,17 @@ fn faces(q: &Q) -> Vec<Id<MountingSurface>> {
     out.into_iter().map(|(_, s)| s).collect()
 }
 
+/// A placement of the release and the one of now it is, `None` for one that is gone or new.
+type PlacementPair = (Option<Id<Placement>>, Option<Id<Placement>>);
+
+/// The placements and the carriers of the release that keep their place, each with its record of now.
+type KeptOwners = (
+    BTreeMap<Id<Placement>, Id<Placement>>,
+    BTreeMap<Id<Carrier>, Id<Carrier>>,
+);
+
 /// The placements of a kept device in both states: by record, else the same function and added part, else in order.
-fn pair_placements(base: &Q, now: &Q, d: Id<Device>) -> Vec<(Option<Id<Placement>>, Option<Id<Placement>>)> {
+fn pair_placements(base: &Q, now: &Q, d: Id<Device>) -> Vec<PlacementPair> {
     let of = |q: &Q| -> Vec<Id<Placement>> {
         let mut out: Vec<_> = q.idx().placements_of_device(d).collect();
         out.sort();
@@ -921,12 +930,7 @@ impl<'a> Cabinet<'a> {
     }
 
     /// The placements and carriers of the release that keep their place, each with its record of now.
-    fn kept_owners(
-        &self,
-    ) -> (
-        BTreeMap<Id<Placement>, Id<Placement>>,
-        BTreeMap<Id<Carrier>, Id<Carrier>>,
-    ) {
+    fn kept_owners(&self) -> KeptOwners {
         let placements = (self.placements.iter())
             .filter_map(|(a, s)| match s {
                 Stand::Kept(b) => Some((*b, *a)),
@@ -941,14 +945,7 @@ impl<'a> Cabinet<'a> {
     }
 
     /// Whether an owner of a hole of the release keeps its place and its choice of that hole.
-    fn keeps(
-        &self,
-        owner: &Owner,
-        (placements, carriers): &(
-            BTreeMap<Id<Placement>, Id<Placement>>,
-            BTreeMap<Id<Carrier>, Id<Carrier>>,
-        ),
-    ) -> bool {
+    fn keeps(&self, owner: &Owner, (placements, carriers): &KeptOwners) -> bool {
         match *owner {
             Owner::Placement { p, index } => placements.get(&p).is_some_and(|a| {
                 self.placement_choice(self.base, p, index) == self.placement_choice(self.now, *a, index)

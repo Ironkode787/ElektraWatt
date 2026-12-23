@@ -181,8 +181,10 @@ fn a_maker_with_another_name_is_no_other_maker() {
         uid(0x9000).parse().expect("a UUID"),
     );
     let named = |fx: &mut Fx, name: &str| {
-        fx.lib(json!({"$k": "manufacturer", "id": copy.to_string(), "library_id": uid(LIBRARY),
-            "item_id": uid(0x9000), "version": "1.0.0", "sha256": common::sha(1), "key": "MA", "name": name}));
+        fx.lib(
+            json!({"$k": "manufacturer", "id": copy.to_string(), "library_id": uid(LIBRARY),
+            "item_id": uid(0x9000), "version": "1.0.0", "sha256": common::sha(1), "key": "MA", "name": name}),
+        );
     };
     let mut base = release();
     named(&mut base, "Maker A");
