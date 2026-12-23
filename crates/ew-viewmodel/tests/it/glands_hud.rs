@@ -612,7 +612,10 @@ fn a_gland_dropped_goes_to_the_layout_grid() {
     done(&mut s, "tool.place_glands", json!({"cables": "tag:-103W1"}));
     done(&mut s, "canvas.pointer", at(drop, json!({})));
     let card = s.layout_place_card().expect("the card's place");
-    assert_eq!((card.fields[0].2.as_str(), card.fields[1].2.as_str()), ("300", "60"));
+    assert_eq!(
+        (card.fields[0].2.as_str(), card.fields[1].2.as_str()),
+        ("300", "60")
+    );
     done(&mut s, "canvas.release", at(drop, json!({})));
     let placed = s.panel_tables().expect("905's tables");
     assert!(

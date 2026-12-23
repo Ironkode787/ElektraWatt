@@ -620,7 +620,10 @@ fn the_labels_of_902_stand_on_their_grounds_over_whole_carriers() {
         .collect();
     assert!(!holes.is_empty());
     for h in &holes {
-        assert!(!grounds.iter().any(|g| holds(g, h)), "a text over the hole at {h:?}");
+        assert!(
+            !grounds.iter().any(|g| holds(g, h)),
+            "a text over the hole at {h:?}"
+        );
     }
     let carriers = layer(&q, "902", Layer::Carriers);
     for item in &carriers.items {

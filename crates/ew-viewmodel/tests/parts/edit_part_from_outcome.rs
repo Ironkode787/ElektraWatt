@@ -210,7 +210,10 @@ fn his_own_of_a_starter_part_goes_to_the_devices_that_use_it() {
     match s.dialog() {
         Some(ew_viewmodel::shell::Dialog::Parts(
             ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(c),
-        )) => assert!(c.offers.iter().any(|o| o.part_number == "OWN-CBL-A"), "his is listed"),
+        )) => assert!(
+            c.offers.iter().any(|o| o.part_number == "OWN-CBL-A"),
+            "his is listed"
+        ),
         other => panic!("Replace: {other:?}"),
     }
     done(&mut s, "ui.dismiss", json!({}));
