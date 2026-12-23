@@ -55,7 +55,7 @@ pub(crate) mod library;
 pub(crate) mod library_update;
 mod macro_insert;
 mod merge;
-mod move_keep;
+pub(crate) mod move_keep;
 mod move_places;
 mod overview;
 mod page;
@@ -103,6 +103,7 @@ pub use library_update::{ChangeClass, CopyDiff, FieldChange, classify_update};
 pub use macro_insert::{binding_field_ok, coerce_value, instantiate};
 #[cfg(debug_assertions)]
 pub use merge::record_file_of;
+pub use move_keep::left_worse;
 pub use page_copy::{
     PAGE_COPY_KINDS, REPRODUCED, TextNames, designation_moves, names_tag, renamed, renamed_mltext, text_names,
 };

@@ -4,7 +4,8 @@
 //! The cross-page move's pairs of interruption points (doc 06 §3.4): `rep.move` with a target page and `keep` keeps
 //! each wire whose other end stays behind as a pair of interruption points. [`plan`] says which wires are cut and
 //! which junctions go with the moved symbols, before anything is written; [`cut`] makes one pair once the symbols
-//! and the junctions have moved.
+//! and the junctions have moved. When the command is done, [`settle`] sets the points where the pages read best as they
+//! print (doc 06a §6.1), and [`said`] words what a page keeps.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -13,16 +14,18 @@ use ew_mltext::Ident;
 use ew_model::EndpointKey;
 use ew_schema::{
     Connection, ConnectionKind, Endpoint, Extra, FluidLine, Function, FunctionKind, IpDirection, Junction,
-    LengthSource, NumberSpec, Page, Representation, SymbolDef, WireOverrides,
+    LengthSource, NumberSpec, Page, PageItem, Representation, SymbolDef, WireOverrides,
 };
-use ew_units::{Grid, Nm, Pt2};
+use ew_units::{Angle2, Grid, Nm, Pt2};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::move_places::{Around, Place};
+use super::move_places::{Around, CutWire, Place};
 use crate::error::CmdError;
 use crate::geometry::{end_point, nearest_grid_point, on_grid};
+use crate::kept::{DrawnPages, PointPlaces, Worse};
+use crate::normalise::Normaliser as _;
 use crate::proxy::UuidS;
 use crate::tx::TxBuilder;
 use ew_l10n::Text;
@@ -244,11 +247,37 @@ struct Job<'a> {
     /// The moving end on the new page, and the way its wire leaves it.
     arrive: Pt2,
     out: (i64, i64),
+    /// Whether it prints a number, and the marks across it ([`CutWire`]).
+    numbered: bool,
+    marks: Vec<(Pt2, bool)>,
 }
 
-/// The wire of `k` as a [`Job`] on the page `to`, its pair named `name`; `old` gives an end's point before the move.
+/// Whether a stretch of the wire `c` prints a number beside it, or a bus line its cable's tag as one; a cable's core
+/// shows its name at its mark and prints none.
+fn numbered(q: &ew_derive::Q, c: &Connection) -> bool {
+    match &c.kind {
+        ConnectionKind::Bus(_) => true,
+        ConnectionKind::Fluid(_) => !ew_derive::tube_tag(q, c.id).is_empty(),
+        _ => {
+            q.get::<ew_derive::DrawingSettingsQ>(()).wire_numbers
+                && ew_derive::connection_wire(q, c.id).is_some()
+        }
+    }
+}
+
+/// The marks on `page` that list the wire `c`, each by its point and whether its line runs across the page.
+fn marks_across(tx: &TxBuilder<'_>, c: Id<Connection>, page: Id<Page>) -> Vec<(Pt2, bool)> {
+    (tx.markers_of_connection(c).into_iter())
+        .filter_map(|m| tx.get::<PageItem>(m).filter(|i| i.page == page))
+        .filter_map(|i| i.kind.wire_marker().map(|m| (m.at, m.angle != Angle2(90_000))))
+        .collect()
+}
+
+/// The wire of `k` as a [`Job`] on the page `to`, its pair named `name`; `old` gives an end's point before the move, `q`
+/// reads the project as the move has made it so far.
 fn job<'a>(
     tx: &TxBuilder<'_>,
+    q: &ew_derive::Q,
     k: &'a Cut,
     to: Id<Page>,
     old: &dyn Fn(&Endpoint) -> Option<Pt2>,
@@ -286,6 +315,8 @@ fn job<'a>(
         path,
         arrive,
         out,
+        numbered: numbered(q, &c),
+        marks: marks_across(tx, k.connection, from),
     })
 }
 
@@ -302,16 +333,16 @@ pub(super) fn cut_all(
     old: &dyn Fn(&Endpoint) -> Option<Pt2>,
     words: Vec<Text>,
 ) -> Result<Vec<Text>, CmdError> {
+    let now = tx.planning_model()?.clone();
+    let q = ew_derive::Q::new(&now);
     let mut taken: BTreeSet<String> = BTreeSet::new();
     let mut jobs: Vec<Job<'_>> = Vec::new();
     for k in &plan.cuts {
         let name = pair_name(tx, &*tx.require::<Connection>(k.connection)?, &taken);
         taken.insert(name.to_string());
-        jobs.push(job(tx, k, to, old, name)?);
+        jobs.push(job(tx, &q, k, to, old, name)?);
     }
     let is_cut = |c: Id<Connection>| plan.cuts(c);
-    let now = tx.planning_model()?.clone();
-    let q = ew_derive::Q::new(&now);
     // On the new page everything, or what came with the move alone while the whole still looks for its place there.
     let mut arrived = if keep.alone {
         Around::new(tx, to, came.0, &is_cut, came.1).reading(&q, to, came.0, false)
@@ -340,17 +371,23 @@ pub(super) fn cut_all(
         let mut changed = false;
         for &i in &order {
             let j = &jobs[i];
-            let (id, name) = (j.k.connection, j.name.to_string());
+            let name = j.name.to_string();
+            let cut = CutWire {
+                id: j.k.connection,
+                name: &name,
+                numbered: j.numbered,
+                marks: &j.marks,
+            };
             let from = tx.require::<Page>(j.from)?.grid;
             let points = path_points(&j.path, from);
             let Some(there) = left
                 .get_mut(&j.from)
-                .and_then(|a| a.source(from, id, &j.path, &points, &name))
+                .and_then(|a| a.source(from, &cut, &j.path, &points))
             else {
                 return tx.reject(text!("refusal-rep-move-keep-no-place", words[i].clone()));
             };
             let here = arrived
-                .target(grid, id, j.arrive, j.out, &name)
+                .target(grid, &cut, j.arrive, j.out)
                 .ok_or_else(|| CmdError::internal("rep.move: a cut wire's moving end is out of range"))?;
             changed |= there || here;
         }
@@ -359,45 +396,127 @@ pub(super) fn cut_all(
         }
     }
     let mut told = Vec::new();
+    let mut made = Vec::new();
     for (j, words) in jobs.iter().zip(words) {
         let id = j.k.connection;
-        let places = left.get(&j.from).and_then(|a| a.place(id)).zip(arrived.place(id));
-        let Some((source, target)) = places.map(|(a, b)| (a.clone(), b.clone())) else {
-            return Err(CmdError::internal("rep.move: a cut wire's points have no place"));
-        };
-        told.push(cut(tx, j, keep, to, (source, target), words)?);
+        let there = left.get(&j.from).map_or(&[][..], |a| a.places(id));
+        let (words, points) = cut(tx, j, keep, to, (there, arrived.places(id)), words)?;
+        told.push(words);
+        made.push(points);
+    }
+    if !keep.alone {
+        for i in order {
+            made[i].clone().into_iter().for_each(|p| tx.may_stand(p));
+        }
     }
     Ok(told)
+}
+
+/// Sets the points the moves of the transaction made where `drawn` says their pages read best (doc 06a §6.1 rules 3 to
+/// 6): each point and its wire are written once more. A point the command has changed since stays as it is.
+pub(crate) fn settle(tx: &mut TxBuilder<'_>, drawn: &dyn DrawnPages) -> Result<(), CmdError> {
+    let mut points = tx.take_points();
+    points.retain(|p| {
+        let stands = p.places.first().is_some_and(|(at, route)| {
+            let cp = (tx.get::<Representation>(p.rep).filter(|r| r.page == p.page))
+                .and_then(|r| crate::geometry::rep_cps(tx, &r).first().map(|c| c.pos));
+            cp == Some(*at) && tx.get::<Connection>(p.wire).is_some_and(|c| c.route == *route)
+        });
+        stands && p.places.len() > 1
+    });
+    if points.is_empty() {
+        return Ok(());
+    }
+    // The pages print as the edit leaves them: the texts of a symbol that is new on its page have no kept place there.
+    crate::normalise::KeptTexts.run(tx)?;
+    let now = tx.planning_model()?.clone();
+    let taken = drawn.choose(tx.base_model(), &now, &tx.ops(), tx.texts_anew(), &points);
+    for (p, k) in points.into_iter().zip(taken).filter(|(_, k)| *k > 0) {
+        let (Some((was, _)), Some((at, route))) = (p.places.first(), p.places.get(k)) else {
+            continue;
+        };
+        let out = |_| CmdError::internal("rep.move: a point's place is out of range");
+        let grid = tx.require::<Page>(p.page)?.grid;
+        let pos = tx.require::<Representation>(p.rep)?.pos;
+        let by = crate::geometry::sub(*at, *was).map_err(out)?;
+        let pos = crate::geometry::placed(grid, pos, by).map_err(out)?;
+        tx.update::<Representation>(p.rep, |r| r.pos = pos)?;
+        tx.update::<Connection>(p.wire, |c| c.route.clone_from(route))?;
+    }
+    Ok(())
+}
+
+/// What the person is told of a page a move left worse than it was (doc 06a §6.1 rules 1 and 7), `tx` the project after
+/// the move.
+pub(crate) fn said(tx: &TxBuilder<'_>, worse: &Worse) -> Vec<Text> {
+    let page = crate::words::folio(tx, worse.page).unwrap_or_default();
+    let faults = match worse.faults {
+        0 => None,
+        1 => Some(text!("notice-move-new-fault", page.clone())),
+        n => Some(text!("notice-move-new-faults", page.clone(), n.to_string())),
+    };
+    let unmarked = match worse.unmarked {
+        0 => None,
+        1 => Some(text!("notice-move-mark-lost", page)),
+        n => Some(text!("notice-move-marks-lost", page, n.to_string())),
+    };
+    faults.into_iter().chain(unmarked).collect()
+}
+
+/// Whether `notice` says that a page a move drew is worse than it was ([`said`]), which the window says after any
+/// command that moves symbols to another page, as it said it in the preview.
+pub fn left_worse(notice: &Text) -> bool {
+    matches!(
+        notice.key(),
+        "notice-move-new-fault"
+            | "notice-move-new-faults"
+            | "notice-move-mark-lost"
+            | "notice-move-marks-lost"
+    )
 }
 
 /// How many times the points of a move look for a better place against each other.
 const ROUNDS: usize = 6;
 
 /// Keeps the wire of `job` as its pair of interruption points: the source point on the page left where the wire left
-/// (`there`, [`Around::source`]), the wire led to it; the target point on `to` a stretch of wire from the moving end
-/// ([`Around::target`]), the wire between them with the old wire's kind (the wire keeps its values as `own_values` says,
+/// (the first of `there`, [`Around::source`]), the wire led to it; the target point on `to` a stretch of wire from the moving end
+/// (the first of `here`, [`Around::target`]), the wire between them with the old wire's kind (the wire keeps its values as `own_values` says,
 /// doc 13 §2.3); a fluid line's new piece takes a typed length of 0 mm where the line's was typed, and the fitting of
-/// the moved end, which the line that stays gives up (doc 11 §5.4). The notice that names the pair. Refused in words: no
-/// free grid point left for the source.
+/// the moved end, which the line that stays gives up (doc 11 §5.4). The notice that names the pair, and the two
+/// points with their places.
 fn cut(
     tx: &mut TxBuilder<'_>,
     job: &Job<'_>,
     keep: &KeepAsIps,
     to: Id<Page>,
-    (there, place): (Place, Place),
+    (there, here): (&[Place], &[Place]),
     words: Text,
-) -> Result<Text, CmdError> {
+) -> Result<(Text, [PointPlaces; 2]), CmdError> {
+    let ([at_source, ..], [at_target, ..]) = (there, here) else {
+        return Err(CmdError::internal("rep.move: a cut wire's points have no place"));
+    };
     let Job { k, name, from, .. } = job;
     let (from, id) = (*from, k.connection);
     let c = tx.require::<Connection>(id)?;
     let moving_is_b = c.b == k.moving;
-    let (source, idx) =
-        super::connection::ip_at(tx, from, keep.source, name.clone(), IpDirection::Source, there.at)?;
+    let (source, idx) = super::connection::ip_at(
+        tx,
+        from,
+        keep.source,
+        name.clone(),
+        IpDirection::Source,
+        at_source.at,
+    )?;
     // The wire on the page left runs from the end that stays to the source point.
-    let mut route = there.route;
-    if !moving_is_b {
-        route.reverse();
-    }
+    let led = |p: &Place| {
+        let mut route = p.route.clone();
+        if !moving_is_b {
+            route.reverse();
+        }
+        (p.at, route)
+    };
+    let there: Vec<(Pt2, Vec<Pt2>)> = there.iter().map(led).collect();
+    let route = there[0].1.clone();
     let ip_end = Endpoint::Cp(source, idx);
     // A fluid line's fitting at the moved end goes with that end to the new line (doc 11 §5.4).
     let mut moved_fitting = None;
@@ -416,8 +535,14 @@ fn cut(
             };
         }
     })?;
-    let (target, tidx) =
-        super::connection::ip_at(tx, to, keep.target, name.clone(), IpDirection::Target, place.at)?;
+    let (target, tidx) = super::connection::ip_at(
+        tx,
+        to,
+        keep.target,
+        name.clone(),
+        IpDirection::Target,
+        at_target.at,
+    )?;
     let joined: Id<Connection> = tx.mint();
     // A fluid line on the new page is one tube with the line it continues (doc 11 §5.1): it takes its line kind and
     // tube, a typed length of 0 mm where that line's was typed (a tube sums its lines' lengths, §5.4), else none, and the
@@ -442,7 +567,7 @@ fn cut(
         a: Endpoint::Cp(target, tidx),
         b: k.moving.clone(),
         page: Some(to),
-        route: place.route,
+        route: at_target.route.clone(),
         kind,
         overrides: WireOverrides::default(),
         number: NumberSpec::default(),
@@ -460,5 +585,26 @@ fn cut(
             }
         })?;
     }
-    Ok(text!("notice-rep-move-keep-pair", words, name.to_string()))
+    let drawn = |tx: &TxBuilder<'_>, f| tx.reps_of_function(f).into_iter().next();
+    let (Some(rep), Some(target_rep)) = (drawn(tx, source), drawn(tx, target)) else {
+        return Err(CmdError::internal("rep.move: a point has no symbol"));
+    };
+    let points = [
+        PointPlaces {
+            page: from,
+            rep,
+            wire: id,
+            places: there,
+        },
+        PointPlaces {
+            page: to,
+            rep: target_rep,
+            wire: joined,
+            places: here.iter().map(|p| (p.at, p.route.clone())).collect(),
+        },
+    ];
+    Ok((
+        text!("notice-rep-move-keep-pair", words, name.to_string()),
+        points,
+    ))
 }

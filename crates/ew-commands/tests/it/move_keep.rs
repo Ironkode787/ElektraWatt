@@ -13,8 +13,8 @@ use std::collections::BTreeSet;
 use crate::common;
 
 use common::*;
-use ew_commands::Origin;
 use ew_commands::commands::{KeepAsIps, MoveReps};
+use ew_commands::{DrawnPages, Origin, PointPlaces, Worse};
 use ew_ids::{Id, Uuid};
 use ew_model::Model;
 use ew_model::fixture::*;
@@ -587,4 +587,76 @@ fn a_wire_kept_as_a_pair_keeps_its_values_each_end_once() {
             .sum();
         assert_eq!(held, 2, "symbol {moving} moved: each end held once");
     }
+}
+
+/// A judge that takes each point's third place, or its last, and finds the page left worse.
+struct Third;
+
+impl DrawnPages for Third {
+    fn choose(
+        &self,
+        _: &Model,
+        _: &Model,
+        _: &[ew_model::Op],
+        _: &BTreeSet<Id<Representation>>,
+        points: &[PointPlaces],
+    ) -> Vec<usize> {
+        points.iter().map(|p| 2.min(p.places.len() - 1)).collect()
+    }
+
+    fn worse(
+        &self,
+        _: &Model,
+        _: &Model,
+        _: &[ew_model::Op],
+        pages: &BTreeSet<Id<ew_schema::Page>>,
+    ) -> Vec<Worse> {
+        assert_eq!(*pages, BTreeSet::from([PAGE_101, PAGE_102]));
+        vec![Worse {
+            page: PAGE_102,
+            faults: 2,
+            unmarked: 1,
+        }]
+    }
+}
+
+/// Doc 06a §6.1 rules 6 and 7: a judge of the drawn pages sets the points and their wires elsewhere in the move's own
+/// transaction, one undo step, and what it finds worse is said, a wire off its mark by a sentence of its own.
+#[test]
+fn a_judge_of_the_drawn_pages_sets_the_points_in_the_moves_own_step() {
+    let wire = (
+        0x4a0,
+        Endpoint::Cp(FNS[0], 0),
+        Endpoint::Cp(FNS[1], 0),
+        vec![at(0), at(1)],
+    );
+    let mut planned = engine(model(std::slice::from_ref(&wire), &[]));
+    planned.execute(&move_to_101(&[0])).expect("the move");
+    let mut e = engine(model(&[wire], &[]));
+    e.read_drawn_pages(Box::new(Third));
+    let r = e.execute(&move_to_101(&[0])).expect("the move");
+    let (first, now) = (ips(&planned), ips(&e));
+    assert_eq!(now.len(), 2);
+    for ((_, direction, page, was), (_, _, _, at)) in first.iter().zip(&now) {
+        assert_ne!(was, at, "{direction:?} on {page}");
+        let end = ip_end(&e, direction.clone());
+        let led = rows::<Connection>(&e)
+            .into_iter()
+            .find(|c| c.a == end || c.b == end);
+        let route = led.expect("its wire").route;
+        assert!(
+            route.first() == Some(at) || route.last() == Some(at),
+            "{route:?} to {at:?}"
+        );
+    }
+    let said: Vec<String> = r.outcome.notices.iter().map(|n| n.english()).collect();
+    for line in [
+        "page 102 gets 2 new faults in what it draws; Check project names them",
+        "on page 102 1 wire no longer crosses the mark that names it: lead it across the mark again",
+    ] {
+        assert!(said.iter().any(|n| n == line), "{line}: {said:?}");
+    }
+    e.undo(&Origin::Gui).expect("one step");
+    assert!(ips(&e).is_empty());
+    assert!(wire_between(&e, &Endpoint::Cp(FNS[0], 0), &Endpoint::Cp(FNS[1], 0)).is_some());
 }

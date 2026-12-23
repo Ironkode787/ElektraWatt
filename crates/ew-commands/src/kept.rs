@@ -4,6 +4,8 @@
 //! The step that keeps a page's texts where they stood (doc 06a §5.5 rule 8): after a command and its normalisers the
 //! engine asks its [`HoldTexts`] hook which places the edit makes the program keep, and writes them into the same
 //! transaction. An engine without a hook (`ew`, a script, an import) keeps none and obeys those it finds.
+//!
+//! Beside it [`DrawnPages`], the hook that reads the pages of a move to another page as they print (doc 06a §6.1).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -11,7 +13,8 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_l10n::Text;
 use ew_model::{AnyRow, Model, Op};
-use ew_schema::{Bounds, Extra, KeptText, Kind, Representation};
+use ew_schema::{Bounds, Connection, Extra, KeptText, Kind, Page, Representation};
+use ew_units::Pt2;
 
 /// Says which text places an edit makes the program keep: it draws the pages the edit changed as they printed before
 /// and as they would print after it (the hook of `ew-api`), which this crate cannot.
@@ -34,6 +37,48 @@ pub struct HeldTexts {
     pub kept: Vec<(Id<Representation>, u16, Option<Bounds>)>,
     /// What the person is told of the texts that stepped aside.
     pub notice: Option<Text>,
+}
+
+/// Reads the pages of a move to another page as they print (doc 06a §6.1), which this crate cannot. An engine without
+/// it leaves each interruption point where the planner set it, and counts nothing.
+pub trait DrawnPages {
+    /// The place each of `points` takes, by its number among its places (rule 5), on the pages of `now`, the model `ops`
+    /// make of `base` before the normalisers. The texts of `anew` are placed anew.
+    fn choose(
+        &self,
+        base: &Model,
+        now: &Model,
+        ops: &[Op],
+        anew: &BTreeSet<Id<Representation>>,
+        points: &[PointPlaces],
+    ) -> Vec<usize>;
+
+    /// Those of `pages`, in page order, that `candidate` draws worse than `base` did.
+    fn worse(&self, base: &Model, candidate: &Model, ops: &[Op], pages: &BTreeSet<Id<Page>>) -> Vec<Worse>;
+}
+
+/// An interruption point a move made, with the places it may take ([`DrawnPages::choose`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PointPlaces {
+    /// The page it stands on.
+    pub page: Id<Page>,
+    /// Its symbol.
+    pub rep: Id<Representation>,
+    /// The wire that ends at it.
+    pub wire: Id<Connection>,
+    /// Its places, the best first: its connection point and the wire's route. It stands at the first one.
+    pub places: Vec<(Pt2, Vec<Pt2>)>,
+}
+
+/// A page a move left worse than it was ([`DrawnPages::worse`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Worse {
+    /// The page.
+    pub page: Id<Page>,
+    /// How many more faults it has than before.
+    pub faults: usize,
+    /// How many of its wires no longer cross a mark that names them.
+    pub unmarked: usize,
 }
 
 /// Writes the places `kept` into the batch `ops`, which makes the model `candidate`; whether that changed it.

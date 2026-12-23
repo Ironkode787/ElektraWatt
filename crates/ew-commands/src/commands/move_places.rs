@@ -3,7 +3,8 @@
 
 //! Where the two interruption points of a wire that a cross-page move cuts stand (doc 06 §3.4, "The source point",
 //! "The target point"): each at the end of a stretch of wire long enough for the wire's number, its name in line beyond
-//! it on no wire and no symbol. A command does not know how a text is set, so a name counts by its characters.
+//! it on no wire and no symbol. A command does not know how a text is set, so a name counts by its characters; the
+//! drawn page then chooses among the places kept here for each point (doc 06a §6.1, `move_keep::settle`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -37,6 +38,11 @@ const COVERED: usize = 4;
 const TO_COME: usize = 2;
 /// How many steps farther a point goes rather than have its name before its connection point.
 const BEFORE: i64 = 12;
+/// How many steps farther a point goes for a stretch as long as a number needs where its wire prints none: a point close
+/// to its wire's turn stands among the texts of the symbols beside it.
+const SHORT: i64 = 4;
+/// How many places of a point are kept for the drawn page to choose from.
+const PLACES: usize = 40;
 
 /// `nm` in whole steps of `grid`, rounded up.
 fn steps(grid: Grid, nm: i64) -> i64 {
@@ -124,12 +130,35 @@ pub(super) struct Around {
     points: BTreeSet<Pt2>,
     /// The points placed, each with the boxes of its arrow and its name.
     placed: BTreeMap<Id<Connection>, (Place, Vec<[i64; 4]>)>,
+    /// The places of each point placed, the best first ([`Around::keep`]).
+    places: BTreeMap<Id<Connection>, Vec<Place>>,
     /// The wires cut whose points are still to be placed: where each runs now.
     to_come: BTreeMap<Id<Connection>, Vec<(Pt2, Pt2)>>,
 }
 
-/// A place with its cost (its faults, how far it lies, which way its name stands) and the boxes of its arrow.
-type Found = ((usize, i64, i64), Place, Vec<[i64; 4]>);
+/// A place found for a point.
+struct Found {
+    /// The marks it takes its wire off, which weigh more than all else; its faults, how far it lies and which way its name
+    /// stands.
+    cost: (usize, usize, i64, i64),
+    place: Place,
+    /// The boxes of its arrow.
+    boxes: Vec<[i64; 4]>,
+    /// Its wire is too short for the number it prints.
+    short: bool,
+}
+
+/// A wire a move cuts, as the places of its points are sought.
+pub(super) struct CutWire<'a> {
+    pub id: Id<Connection>,
+    /// The name of its points.
+    pub name: &'a str,
+    /// Whether it prints a number, which needs a straight stretch.
+    pub numbered: bool,
+    /// The marks on the page left that list it, each by its point and whether its line runs across the page: a cable's
+    /// mark and an annotation of several wires, which the wire that stays goes on crossing.
+    pub marks: &'a [(Pt2, bool)],
+}
 
 /// The boxes of an arrow's body and its name, and the places its cross-reference may take.
 type Drawn = ([[i64; 4]; 2], [[i64; 4]; 4]);
@@ -237,9 +266,30 @@ impl Around {
         self.points.contains(&at) || self.placed.values().any(|(p, _)| p.at == at)
     }
 
-    /// The place of the point of `cut`.
-    pub fn place(&self, cut: Id<Connection>) -> Option<&Place> {
-        self.placed.get(&cut).map(|(p, _)| p)
+    /// The places of the point of `cut`, the one it stands at first; none before it is placed.
+    pub fn places(&self, cut: Id<Connection>) -> &[Place] {
+        self.places.get(&cut).map_or(&[], Vec::as_slice)
+    }
+
+    /// Sets the point of `cut` at the best of the places `found`, of equals the first, and keeps the next best, at most
+    /// [`PLACES`], one for a grid point: none that takes the wire off a mark the best one leaves it on, none too short for
+    /// the wire's number, and none beside a place whose wire is still to be routed. Whether the point stands elsewhere
+    /// than at `before`; `None` for no place.
+    fn keep(&mut self, cut: Id<Connection>, before: Option<&Place>, mut found: Vec<Found>) -> Option<bool> {
+        found.sort_by_key(|f| f.cost);
+        let mut found = found.into_iter();
+        let best = found.next()?;
+        let mut seen = BTreeSet::from([best.place.at]);
+        let next = found
+            .filter(|f| !best.place.route.is_empty() && f.cost.0 == best.cost.0 && !f.short)
+            .filter(|f| seen.insert(f.place.at))
+            .map(|f| f.place)
+            .take(PLACES - 1);
+        let places = std::iter::once(best.place.clone()).chain(next).collect();
+        self.places.insert(cut, places);
+        let changed = before != Some(&best.place);
+        self.placed.insert(cut, (best.place, best.boxes));
+        Some(changed)
     }
 
     /// What it costs that the box `b` lies on what stands here, with `path` the wire that ends at its arrow.
@@ -313,42 +363,63 @@ impl Around {
         best.unwrap_or_default()
     }
 
-    /// The place of the source point named `name` of a wire whose old path ran along `path` from its moved end to the
+    /// The place of the source point of a wire whose old path ran along `path` from its moved end to the
     /// end that stays: on the path (`points`, its grid points in order), on its line past the moved end (what moved has
-    /// left the room), or beside one of these, the wire turned there. The one with the fewest faults, a wire too short
-    /// for its number one of them; of these the nearest to where the wire left. Whether the place changed; `None`
-    /// without a free point. Asked again it chooses anew against what has been placed since.
-    pub fn source(
-        &mut self,
-        grid: Grid,
-        cut: Id<Connection>,
-        path: &[Pt2],
-        points: &[Pt2],
-        name: &str,
-    ) -> Option<bool> {
-        self.to_come.remove(&cut);
-        let before = self.placed.remove(&cut).map(|(p, _)| p);
+    /// left the room), or beside one of these, the wire turned there. One where the wire still crosses each of its marks
+    /// before all others; of these the one with the fewest faults, a wire too short for its number one of them; of these
+    /// the nearest to where the wire left. Whether the place changed; `None` without a free point. Asked again it chooses
+    /// anew against what has been placed since.
+    pub fn source(&mut self, grid: Grid, cut: &CutWire<'_>, path: &[Pt2], points: &[Pt2]) -> Option<bool> {
+        self.to_come.remove(&cut.id);
+        let before = self.placed.remove(&cut.id).map(|(p, _)| p);
         let need = stand_off(grid);
         let drawn = stretches(path)
             .all(|(p, q)| way(p, q).is_some_and(|(dx, _)| on_grid(grid, if dx == 0 { p.x } else { p.y })))
             && path.iter().all(|p| on_half(grid, *p));
-        let mut found: Option<Found> = None;
+        let crosses =
+            |path: &[Pt2], (at, across): (Pt2, bool)| ew_drafting::marks::crossing(path, at, across);
+        let marks: Vec<(Pt2, bool)> = (cut.marks.iter().copied())
+            .filter(|m| drawn && crosses(path, *m).is_some())
+            .collect();
+        let mut found: Vec<Found> = Vec::new();
         // A point at the end of `kept`, whose stretch `new` the page has not drawn before.
         let mut offer = |around: &Around, at: Pt2, kept: &[Pt2], new: &[Pt2], far: i64| {
             if around.held(at) {
                 return;
             }
-            let long = prints_number(grid, kept);
-            let (faults, nth, boxes) = around.best(at, name, 1, kept, new);
-            let cost = (
-                faults + COVERED * usize::from(!long && drawn),
-                far + BEFORE * nth,
-                nth,
-            );
-            if found.as_ref().is_none_or(|(c, ..)| cost < *c) {
-                let route = kept.to_vec();
-                found = Some((cost, Place { at, route }, boxes));
-            }
+            let short = drawn && !prints_number(grid, kept);
+            let crossed: Vec<Pt2> = (marks.iter())
+                .filter_map(|m| Some((m, crosses(kept, *m)?)))
+                .map(|((at, across), c)| {
+                    if *across {
+                        Pt2::new(c, at.y)
+                    } else {
+                        Pt2::new(at.x, c)
+                    }
+                })
+                .collect();
+            let lost = marks.len() - crossed.len();
+            let (faults, nth, boxes) = around.best(at, cut.name, 1, kept, new);
+            // Where a mark's line crosses the wire it prints the core's name.
+            let on_mark = |c: &&Pt2| {
+                let on = |b: &[i64; 4]| b[0] <= c.x.0 && c.x.0 <= b[2] && b[1] <= c.y.0 && c.y.0 <= b[3];
+                boxes.iter().any(on)
+            };
+            let faults = faults + COVERED * crossed.iter().filter(on_mark).count();
+            found.push(Found {
+                cost: (
+                    lost,
+                    faults + COVERED * usize::from(short && cut.numbered),
+                    far + BEFORE * nth + SHORT * i64::from(short && !cut.numbered),
+                    nth,
+                ),
+                place: Place {
+                    at,
+                    route: kept.to_vec(),
+                },
+                boxes,
+                short: short && cut.numbered,
+            });
         };
         if !drawn {
             for (far, at) in (0..).zip(points) {
@@ -395,28 +466,18 @@ impl Around {
                 }
             }
         }
-        let (_, place, boxes) = found?;
-        let changed = before.as_ref() != Some(&place);
-        self.placed.insert(cut, (place, boxes));
-        Some(changed)
+        self.keep(cut.id, before.as_ref(), found)
     }
 
-    /// The place of the target point named `name` for a wire that leaves `pin` along `out`: far enough out for the
+    /// The place of the target point of a wire that leaves `pin` along `out`: far enough out for the
     /// wire's number, farther where a name nearer stands across the way, else beside its line ([`turns`]). The one with
     /// the fewest faults, of these the nearest.
-    pub fn target(
-        &mut self,
-        grid: Grid,
-        cut: Id<Connection>,
-        pin: Pt2,
-        (dx, dy): (i64, i64),
-        name: &str,
-    ) -> Option<bool> {
-        self.to_come.remove(&cut);
-        let before = self.placed.remove(&cut).map(|(p, _)| p);
+    pub fn target(&mut self, grid: Grid, cut: &CutWire<'_>, pin: Pt2, (dx, dy): (i64, i64)) -> Option<bool> {
+        self.to_come.remove(&cut.id);
+        let before = self.placed.remove(&cut.id).map(|(p, _)| p);
         let need = stand_off(grid);
         let routed = on_grid(grid, pin.x) && on_grid(grid, pin.y);
-        let mut found: Option<Found> = None;
+        let mut found: Vec<Found> = Vec::new();
         for n in 2..=need + REACH {
             let Some(corner) = shifted(grid, pin, (dx * n, dy * n)) else {
                 continue;
@@ -430,19 +491,27 @@ impl Around {
                     continue;
                 }
                 let route = tidy([at, corner, pin]);
-                let (faults, nth, boxes) = self.best(at, name, -1, &route, &route);
-                let faults = faults + COVERED * usize::from(!prints_number(grid, &route));
-                let cost = (faults, (n - need).abs() + 2 * aside + BEFORE * nth, nth);
-                if found.as_ref().is_none_or(|(c, ..)| cost < *c) {
-                    let route = if routed { route } else { Vec::new() };
-                    found = Some((cost, Place { at, route }, boxes));
-                }
+                let (faults, nth, boxes) = self.best(at, cut.name, -1, &route, &route);
+                let short = !prints_number(grid, &route);
+                let faults = faults + COVERED * usize::from(short && cut.numbered);
+                let route = if routed { route } else { Vec::new() };
+                found.push(Found {
+                    cost: (
+                        0,
+                        faults,
+                        (n - need).abs()
+                            + 2 * aside
+                            + BEFORE * nth
+                            + SHORT * i64::from(short && !cut.numbered),
+                        nth,
+                    ),
+                    place: Place { at, route },
+                    boxes,
+                    short: short && cut.numbered,
+                });
             }
         }
-        let (_, place, boxes) = found?;
-        let changed = before.as_ref() != Some(&place);
-        self.placed.insert(cut, (place, boxes));
-        Some(changed)
+        self.keep(cut.id, before.as_ref(), found)
     }
 }
 

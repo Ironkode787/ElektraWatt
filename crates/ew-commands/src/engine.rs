@@ -7,11 +7,14 @@
 //! ```text
 //! resolve   an AnyCommand is validated once against the engine's registry into its typed command
 //! run       Command::run against a TxBuilder on the current snapshot (exposure checked first)
+//! points    the DrawnPages hook, where the session has one: the interruption points a move to another page made take
+//!           their places on the drawn pages (doc 06a §6.1)
 //! normalise the normaliser registry, passes until quiet: at most three productive passes and a
 //!           confirming one
 //! validate  Model::apply_with: structural invariants, the delete-time rule EW-INV-021, the PreventHook
 //! texts     the HoldTexts hook, where the session has one: the places the edit makes the program keep for the texts
-//!           of the pages it changed join the transaction (doc 06a §5.5)
+//!           of the pages it changed join the transaction (doc 06a §5.5); a page a move left with more faults than it
+//!           had is said (§6.1)
 //! commit    swap in the candidate Model, Rev + 1, push to History
 //! notify    append a Change {rev, touched keys, touched pages} to the change feed
 //! ```
@@ -36,7 +39,7 @@ use crate::command::{DynCommand, Outcome};
 use crate::diff::ModelDiff;
 use crate::error::CmdError;
 use crate::history::{History, HistoryEntry, HistoryLimits};
-use crate::kept::HoldTexts;
+use crate::kept::{DrawnPages, HoldTexts};
 use crate::meta::{CommandMeta, Cost, Exposure, Origin};
 use crate::normalise::{Normaliser, normalise};
 use crate::registry::{AnyCommand, CommandRegistry};
@@ -258,6 +261,7 @@ pub struct Engine {
     ids: Box<dyn IdSource + Send>,
     prevent: Box<dyn PreventHook>,
     texts: Option<Box<dyn HoldTexts>>,
+    drawn: Option<Box<dyn DrawnPages>>,
     normalisers: Vec<Box<dyn Normaliser>>,
     changes: Vec<Change>,
     origin: Origin,
@@ -293,6 +297,7 @@ impl Engine {
             ids: options.ids.unwrap_or_else(|| Box::new(ew_ids::SystemSource)),
             prevent: options.prevent.unwrap_or_else(|| Box::new(NoPrevent)),
             texts: None,
+            drawn: None,
             normalisers: crate::normalise::registry(),
             changes: Vec::new(),
             origin: options.origin,
@@ -327,6 +332,12 @@ impl Engine {
     /// hook it holds none.
     pub fn hold_texts(&mut self, texts: Box<dyn HoldTexts>) {
         self.texts = Some(texts);
+    }
+
+    /// From here on the interruption points of a move to another page take their places on the pages `drawn` reads (doc
+    /// 06a §6.1).
+    pub fn read_drawn_pages(&mut self, drawn: Box<dyn DrawnPages>) {
+        self.drawn = Some(drawn);
     }
 
     /// Replaces the model by one reopened from disk (a read-only session's reload): the history starts
@@ -452,6 +463,11 @@ impl Engine {
         let mut tx = TxBuilder::new(base, &mut *self.ids);
         tx.set_source(meta.name);
         let mut outcome = cmd.run(&mut tx)?;
+        let drawn = (self.drawn.as_ref()).filter(|_| !tx.moved_pages().is_empty());
+        if let Some(drawn) = drawn {
+            tx.read_everything();
+            crate::commands::move_keep::settle(&mut tx, &**drawn)?;
+        }
         // An `Internal` command (an external change) takes a state another build saved as it is: no
         // normaliser rewrites it and no prevent rule judges it; the structural invariants hold.
         let internal = meta.exposure == Exposure::Internal;
@@ -469,7 +485,7 @@ impl Engine {
                 outcome.notices.push(notice);
             }
         }
-        let anew = tx.texts_anew().clone();
+        let (anew, moved_pages) = (tx.texts_anew().clone(), tx.moved_pages().clone());
         let (mut ops, read_set, created, assets) = tx.finish();
         let mut candidate = if ops.is_empty() {
             base.clone()
@@ -496,6 +512,15 @@ impl Engine {
                 })?;
             }
             outcome.notices.extend(held.notice);
+        }
+        if let Some(drawn) = drawn {
+            let worse = drawn.worse(base, &candidate, &ops, &moved_pages);
+            let view = TxBuilder::new(&candidate, &mut *self.ids);
+            (outcome.notices).extend(
+                worse
+                    .iter()
+                    .flat_map(|w| crate::commands::move_keep::said(&view, w)),
+            );
         }
         for asset in &assets {
             candidate.put_asset(asset.clone());

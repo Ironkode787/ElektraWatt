@@ -1457,6 +1457,9 @@ impl MoveReps {
                     crate::words::symbol(tx, *id)
                 ));
             }
+            if next.page != rep.page && self.keep.as_ref().is_some_and(|k| !k.alone) {
+                tx.moved_between(rep.page, next.page);
+            }
             reps.push(rep);
             moved.push(next);
         }

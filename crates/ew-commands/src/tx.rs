@@ -17,6 +17,7 @@ use ew_schema::{
 use sha2::Digest;
 
 use crate::error::CmdError;
+use crate::kept::PointPlaces;
 use ew_l10n::Text;
 
 /// An index read of a transaction: which base index was asked for which key. The read set stores the
@@ -261,6 +262,10 @@ pub struct TxBuilder<'a> {
     assets: BTreeMap<Sha256, Asset>,
     /// The representations whose texts are placed anew ([`TxBuilder::place_texts_anew`]).
     texts_anew: BTreeSet<Id<Representation>>,
+    /// The pages of the moves to another page that keep wires as pairs ([`TxBuilder::moved_between`]).
+    moved_pages: BTreeSet<Id<Page>>,
+    /// The interruption points those moves made, in the planner's order ([`TxBuilder::may_stand`]).
+    points: Vec<PointPlaces>,
 }
 
 impl std::fmt::Debug for TxBuilder<'_> {
@@ -289,7 +294,35 @@ impl<'a> TxBuilder<'a> {
             advice: Vec::new(),
             assets: BTreeMap::new(),
             texts_anew: BTreeSet::new(),
+            moved_pages: BTreeSet::new(),
+            points: Vec::new(),
         }
+    }
+
+    /// Says that a move that keeps wires as pairs took symbols from page `from` to page `to`: both are read as they
+    /// print (doc 06a §6.1).
+    pub(crate) fn moved_between(&mut self, from: Id<Page>, to: Id<Page>) {
+        self.moved_pages.extend([from, to]);
+    }
+
+    /// The pages of the transaction's moves ([`Self::moved_between`]).
+    pub(crate) fn moved_pages(&self) -> &BTreeSet<Id<Page>> {
+        &self.moved_pages
+    }
+
+    /// Says where else a point a move made may stand.
+    pub(crate) fn may_stand(&mut self, point: PointPlaces) {
+        self.points.push(point);
+    }
+
+    /// Takes the points of [`Self::may_stand`].
+    pub(crate) fn take_points(&mut self) -> Vec<PointPlaces> {
+        std::mem::take(&mut self.points)
+    }
+
+    /// Records that the transaction read the whole project: what a page prints follows from records of every kind.
+    pub(crate) fn read_everything(&self) {
+        self.reads.borrow_mut().tables.extend(Kind::ALL);
     }
 
     /// Has the texts of `rep` placed anew (doc 06a §5.5 rule 4): the program holds none of them where it stood, and the
