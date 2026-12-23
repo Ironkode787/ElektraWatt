@@ -882,3 +882,33 @@ fn a_valve_without_a_text_shows_the_text_of_its_cylinder() {
     assert!(emptied, "nothing of the cylinder is stored on the valve");
     follows(&s);
 }
+
+/// Several devices whose texts differ say that the text varies, as every other row does, also where each has its text
+/// from another device; the row showed "—".
+#[test]
+fn devices_that_follow_different_texts_say_that_the_text_varies() {
+    let s = common::sample();
+    let (valve, spare) = (device(&s, DRIVING), device(&s, SPARE));
+    let sensor = {
+        let q = s.query();
+        let cylinder = device(&s, DRIVEN);
+        let sensors = ew_derive::sensors_of(&q, cylinder);
+        (sensors.into_iter().map(|m| m.sensor))
+            .find(|d| q.devices().get(*d).is_some_and(|x| x.function_text.is_empty()))
+            .expect("a sensor without a text of its own")
+    };
+    let texts = |targets: &[Id<Device>]| {
+        let targets: Vec<_> = targets.iter().map(|d| d.as_uuid()).collect();
+        let sheet = s.property_sheet(&targets);
+        let row = (sheet.sections.iter().flat_map(|x| &x.rows))
+            .find(|r| r.key == "device/function_text")
+            .expect("the row");
+        match &row.value {
+            ew_api::output::RowValue::Varies { texts, .. } => texts.clone(),
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(texts(&[valve, sensor]).len(), 2);
+    // One that follows beside one with a text of its own.
+    assert!(texts(&[valve, spare]).contains(&"Clamp".to_owned()));
+}

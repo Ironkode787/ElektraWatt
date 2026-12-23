@@ -16,41 +16,59 @@ use serde_json::Value;
 
 use super::DerivedRow;
 use super::context::SheetCx;
-use super::sections::{Built, derived, merge};
+use super::sections::{Built, derived, merge, row_value};
 use super::{Provenance, RowAction, RowValue, SourceLink, device_tag_text, rep_location};
 use crate::Session;
 use crate::commands::{Command as _, DefineMedium, EditMedium, HintCp, MediumParam};
 use crate::output::fields::{Category, EditRoute, FieldType};
 
-/// The Function text row of one device without a text of its own that has one from another device shows it, inherited
-/// from that device; typing into it gives the device its own, and emptying it brings the other's back. A mounted
-/// cylinder sensor has its actuator's text and its position ("Clamp 1 retracted", doc 11 §3.4 rule 10); a valve the
-/// text of the cylinder it drives, which its output prints in the lists (doc 10 §3.4).
+/// The Function text row of devices without a text of their own that have one from another device shows it, inherited
+/// from that device, and as varying where the texts of several devices differ, their own ones among them; typing into it
+/// gives them their own, and emptying it brings the other's back. A mounted cylinder sensor has its actuator's text and
+/// its position ("Clamp 1 retracted", doc 11 §3.4 rule 10); a valve the text of the cylinder it drives, which its output
+/// prints in the lists (doc 10 §3.4).
 pub(super) fn followed_function_text(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], built: &mut [Built]) {
-    let [device] = targets else {
+    let Some(b) = (built.iter_mut()).find(|b| b.row.key == "device/function_text") else {
         return;
     };
-    let device = Id::<Device>::from_uuid(*device);
-    let Some(b) =
-        (built.iter_mut()).find(|b| b.row.key == "device/function_text" && b.row.value == RowValue::Absent)
-    else {
-        return;
-    };
-    let followed = match ew_derive::mount_of(q, device) {
-        Some(mount) => Some((ew_derive::auto_function_text(q, device), mount.actuator)),
-        None => ew_derive::driven_text(q, device),
-    };
-    let Some((auto, from)) = followed else {
-        return;
-    };
-    let json = serde_json::to_value(&auto).unwrap_or(Value::Null);
-    let text = super::ml_text(&json, cx.source.as_deref());
-    if text.is_empty() {
+    let mut from = BTreeSet::new();
+    let mut texts: Vec<Option<Value>> = Vec::new();
+    for device in targets.iter().map(|t| Id::<Device>::from_uuid(*t)) {
+        let own = (q.devices().get(device))
+            .map(|d| d.function_text.clone())
+            .unwrap_or_default();
+        let text = if own.is_empty() {
+            let followed = match ew_derive::mount_of(q, device) {
+                Some(mount) => Some((ew_derive::auto_function_text(q, device), mount.actuator)),
+                None => ew_derive::driven_text(q, device),
+            };
+            followed.filter(|(text, _)| !text.is_empty()).map(|(text, of)| {
+                from.insert(of);
+                text
+            })
+        } else {
+            Some(own)
+        };
+        texts.push(text.and_then(|t| serde_json::to_value(&t).ok()));
+    }
+    if from.is_empty() {
         return;
     }
-    b.row.value = RowValue::One { json, text };
-    b.row.provenance = Provenance::Inherited {
-        from: crate::Text::bare(ew_derive::short_tag(q, from)),
+    let texts: Vec<Option<&Value>> = texts.iter().map(Option::as_ref).collect();
+    b.row.value = row_value(cx, &b.row.ty, &texts);
+    // One text reads as the lists print it, without the count of its languages: nobody typed it here.
+    if let RowValue::One { json, text } = &mut b.row.value {
+        *text = super::ml_text(json, cx.source.as_deref());
+    }
+    b.row.provenance = match b.row.value {
+        RowValue::Varies { count, .. } => Provenance::Varies { count },
+        _ => Provenance::Inherited {
+            from: crate::Text::bare(
+                (from.into_iter().map(|d| ew_derive::short_tag(q, d)))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            ),
+        },
     };
 }
 
