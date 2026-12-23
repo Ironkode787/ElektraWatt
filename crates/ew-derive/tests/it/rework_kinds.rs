@@ -244,10 +244,7 @@ fn lib(fx: &mut Fx, n: u128) -> &mut Value {
 #[test]
 fn every_kind_of_record_is_a_row_or_a_named_exception() {
     let base = full();
-    let document = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../docs/design/13-rework-list.md"
-    );
+    let document = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/13-rework-list.md");
     let document = std::fs::read_to_string(document).expect("the document of the list");
     let mut named: BTreeSet<NotListed> = BTreeSet::new();
     for kind in Kind::ALL {

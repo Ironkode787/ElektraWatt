@@ -130,7 +130,11 @@ fn a_row_that_turns_to_its_wires_is_one_step() {
     let made = tables(&s);
     assert_eq!((terminals(&s), made.connections.len()), (3, 3));
     let toast = s.toast().expect("the toast").clone();
-    assert!(toast.text.contains("turned"), "the row turned: {}", toast.text);
+    assert!(
+        toast.text.contains("Turned to its first wire"),
+        "the row turned: {}",
+        toast.text
+    );
     assert_eq!(steps(&mut s).0, before.0 + 1, "one step of the history");
     done(&mut s, "edit.undo", json!({}));
     assert_eq!((terminals(&s), tables(&s).connections.len()), (0, 0));
