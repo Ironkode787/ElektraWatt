@@ -94,6 +94,8 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::fluid_media::RegulatorIdle,
     &shipped::fluid::PlugWithoutPart,
     &shipped::fluid::NoMagnet,
+    &shipped::fluid::PortDisagrees,
+    &shipped::fluid::PortWithoutFitting,
     &shipped::port_ends::EndMisfit,
     &shipped::port_ends::FlowControlSilent,
     &shipped::iolink::PortClassRule,

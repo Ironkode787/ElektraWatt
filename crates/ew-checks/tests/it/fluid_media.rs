@@ -359,16 +359,12 @@ fn ew_fl_006_reports_a_tube_rated_too_low_or_of_another_size() {
     assert!(said.iter().any(|m| m.contains("6,35 mm")), "{said:?}");
 }
 
-/// A valve with a 6 mm port 2 at `position` of the valve terminal whose part's fluid section is `module`, its port 2
-/// tubed to a cylinder.
-fn valve_on_module(module: &Value, position: u16) -> Fx {
+/// A valve whose part's fluid section is `valve` at `position` of the valve terminal whose part's is `module`, its
+/// port 2 tubed to a cylinder.
+fn valve_on_module(valve: &Value, module: &Value, position: u16) -> Fx {
     let mut fx = base();
     fx.part(0x655, "MODULE-1", &json!({"sections": {"fluid": module}}));
-    fx.part(
-        0x656,
-        "VLV-6",
-        &json!({"sections": {"fluid": {"ports": [{"designation": "2", "push_in_od": 6_000_000}]}}}),
-    );
+    fx.part(0x656, "VLV-6", &json!({"sections": {"fluid": valve}}));
     fx.push(json!({"$k": "plc_config_project", "id": us(CFG), "name": "PLC1", "profile": "siemens-tia-intl@2027.1"}));
     fx.device(VT, "U", Some(1)).with(
         "plc_station",
@@ -390,12 +386,12 @@ fn valve_on_module(module: &Value, position: u16) -> Fx {
     fx
 }
 
-/// EW-FL-006 on a valve of a valve terminal: the port's push-in size is the module's entry for the valve's position,
-/// over the valve's own part's; an entry for another position does not apply.
+/// EW-FL-006 on a valve of a valve terminal whose own part names no size: the port's push-in size is the module's
+/// entry for the valve's position; an entry for another position does not apply.
 #[test]
 fn ew_fl_006_reads_a_valve_module_s_port_for_the_valve_s_position() {
     let module = json!({"ports": [{"designation": "2", "position": 1, "push_in_od": 8_000_000}]});
-    let circuit = |position: u16| valve_on_module(&module, position);
+    let circuit = |position: u16| valve_on_module(&json!({}), &module, position);
     assert_eq!(
         messages(&circuit(1), "EW-FL-006"),
         ["tube -1Q1:2 → -1M1:A is 6 mm outside, but port -1Q1:2 takes 8 mm"]
@@ -415,13 +411,34 @@ fn ew_fl_006_reads_a_terminal_s_row_without_position_at_any_other_position() {
         ],
     });
     assert_eq!(
-        messages(&valve_on_module(&module, 7), "EW-FL-006"),
+        messages(&valve_on_module(&json!({}), &module, 7), "EW-FL-006"),
         ["tube -1Q1:2 → -1M1:A is 6 mm outside, but port -1Q1:2 takes 8 mm"]
     );
     assert_eq!(
-        messages(&valve_on_module(&module, 1), "EW-FL-006"),
+        messages(&valve_on_module(&json!({}), &module, 1), "EW-FL-006"),
         Vec::<String>::new()
     );
+}
+
+/// Doc 11 §2.6 rule 7a: a port the valve's own part and the valve terminal's name differently is EW-FL-029's, and the
+/// valve's part counts, so its thread without a fitting is EW-FL-030's; where the two agree or one of them is silent,
+/// EW-FL-029 is.
+#[test]
+fn ew_fl_029_names_a_port_two_parts_give_and_ew_fl_030_a_thread_without_a_fitting() {
+    let module = json!({"ports": [{"designation": "2", "push_in_od": 6_000_000}]});
+    let threaded = json!({"ports": [{"designation": "2", "thread": "G1/8"}]});
+    let fx = valve_on_module(&threaded, &module, 1);
+    assert_eq!(
+        messages(&fx, "EW-FL-029"),
+        ["-1Q1, port 2: port thread G1/8 on its own part, a push-in port of 6 mm on the part of -?U1; the lists take the valve's part"]
+    );
+    let open = messages(&fx, "EW-FL-030");
+    assert!(open.iter().any(|m| m.starts_with("-1Q1: the tube at port 2 ")), "{open:?}");
+    for (valve, module) in [(&module, &module), (&json!({}), &module), (&threaded, &json!({}))] {
+        let fx = valve_on_module(valve, module, 1);
+        assert_eq!(messages(&fx, "EW-FL-029"), Vec::<String>::new(), "{valve} on {module}");
+    }
+    assert_eq!(messages(&valve_on_module(&module, &module, 1), "EW-FL-030"), Vec::<String>::new());
 }
 
 /// EW-FL-006 on a fitting (doc 11 §2.4 rule 8, §6): a fitting at a port of another thread, or for a tube of another

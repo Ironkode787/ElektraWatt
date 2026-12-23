@@ -487,6 +487,46 @@ fn several_positions_are_set_in_one_step() {
     );
 }
 
+/// Doc 11 §3.2: a position takes no valve whose coil is one to wire (a stand-alone valve's, an imported one's), by none
+/// of the ways a valve comes there: Fill, a valve added, another part given to the valve that stands there. Each says
+/// what to do, and nothing is changed.
+#[test]
+fn a_position_takes_no_valve_with_a_coil_to_wire() {
+    let mut s = project(2107);
+    let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
+    let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
+    let v = valve(&s);
+    set_positions(&mut s, t, &[(1, v)]).expect("filled 1");
+    let one = (s.query().devices().iter())
+        .find(|(_, d)| d.parent == Some(Id::from_uuid(t)))
+        .map(|(id, _)| id.as_uuid())
+        .expect("the valve");
+    let alone = library_part(&s, "EW-GEN-VLV-1");
+    let copies = valve_copies(&s, t, alone);
+    run(&mut s, "library.embed", json!({"copies": copies})).expect("held");
+    let before = device(&s, one);
+    let part = json!({"part": {"copy": alone.to_string()}, "qty": "1"});
+    for (command, params) in [
+        (
+            "valve.set_positions",
+            json!({"terminal": t.to_string(), "rows": [
+                {"position": 2, "holds": {"valve": {"state": "used", "part": alone.to_string()}}}]}),
+        ),
+        ("valve.add", json!({"module": t.to_string(), "part": part})),
+        (
+            "part.assign",
+            json!({"devices": [one.to_string()], "part": alone.to_string(), "mode": "replace"}),
+        ),
+    ] {
+        let e = run(&mut s, command, params).expect_err(command);
+        assert!(
+            e.contains("EW-GEN-VLV-1 has a coil with pins of its own, and a valve on a valve terminal has none"),
+            "{command}: {e}"
+        );
+    }
+    assert_eq!(device(&s, one).parts, before.parts);
+}
+
 /// doc 10 §3.7: a valve row without a part sets the state of the valve there and leaves an empty position as it is,
 /// saying so; a valve with another part takes it in place, keeping its tag.
 #[test]

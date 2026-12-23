@@ -30,7 +30,9 @@ flowchart TB
   modules alone and a valve's the valve positions ([10](10-plc-behaviour.md) §3.7).
 - **Occupancy** is derived per position:
   - `Valve(state)`: a valve child with state used, spare or reserved ("valve fitted, unused" when spare), or not
-    fitted (planned position, no valve supplied: no BOM line, no EW-FL-001, its coils' channels deactivated);
+    fitted (planned position, no valve supplied: no BOM line, no EW-FL-001, its coils' channels deactivated). Its
+    part is one the terminal drives: a part with a coil that has pins of its own is refused at a position by every
+    way there (a valve added, its part changed), with what to choose in Parts;
   - `Blank`: a `BlankingPlate` child;
   - `Empty`: no child, reported by EW-FL-013.
 

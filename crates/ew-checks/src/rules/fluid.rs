@@ -805,6 +805,126 @@ impl Rule for PlugWithoutPart {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// EW-FL-029
+
+/// EW-FL-029 "Valve and terminal disagree about a port" (doc 11 §6): conflict, o r, warning, device.
+pub const PORT_DISAGREES: RuleMeta = RuleMeta {
+    id: "EW-FL-029",
+    message: key!("rule-ew-fl-029"),
+    code: "120029",
+    kind: RuleKind::Conflict,
+    modes: Modes::letters("or"),
+    severity: Severity::Warning,
+    release_severity: None,
+    scope: ScopeKind::Device,
+    supersedes: &[],
+    release: Release::V1_0,
+};
+
+/// EW-FL-029 (doc 11 §2.6 rule 7): a valve at a position of a terminal whose own part says a port to be another thing
+/// than the terminal's part does ([`ew_derive::port_disagreements`]). The lists read the terminal's. One finding per
+/// valve and pair of connections, naming the ports; target the valve. No quick fix: which part is wrong is the person's
+/// to say.
+#[derive(Clone, Copy, Debug)]
+pub struct PortDisagrees;
+
+impl Rule for PortDisagrees {
+    fn meta(&self) -> &'static RuleMeta {
+        &PORT_DISAGREES
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Device(d) = *scope else {
+            return Vec::new();
+        };
+        let Some(terminal) = q.devices().get(d).and_then(|x| x.parent) else {
+            return Vec::new();
+        };
+        let mut pairs: Vec<(ew_derive::PortEnd, ew_derive::PortEnd, Vec<String>)> = Vec::new();
+        for f in q.idx().functions_of_device(d) {
+            for (port, own, base) in ew_derive::port_disagreements(q, f) {
+                match pairs.iter_mut().find(|(o, b, _)| (o, b) == (&own, &base)) {
+                    Some((_, _, ports)) => ports.push(port),
+                    None => pairs.push((own, base, vec![port])),
+                }
+            }
+        }
+        let name = full_tag(q, d, ew_derive::text::record_name(Kind::Device));
+        (pairs.into_iter())
+            .map(|(own, base, mut ports)| {
+                ports.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+                Finding::new(
+                    &PORT_DISAGREES,
+                    [Target::new(Kind::Device, d)],
+                    ports.join(" "),
+                    name.clone(),
+                )
+                .arg("form", if ports.len() == 1 { "one" } else { "more" })
+                .arg("valve", device_tag(q, d))
+                .arg("ports", and_listed(ports))
+                .arg("own", own.words())
+                .arg("terminal", device_tag(q, terminal))
+                .arg("base", base.words())
+            })
+            .collect()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-FL-030
+
+/// EW-FL-030 "Threaded port without a fitting" (doc 11 §6): completeness, o r, warning, project.
+pub const PORT_WITHOUT_FITTING: RuleMeta = RuleMeta {
+    id: "EW-FL-030",
+    message: key!("rule-ew-fl-030"),
+    code: "120030",
+    kind: RuleKind::Completeness,
+    modes: Modes::letters("or"),
+    severity: Severity::Warning,
+    release_severity: None,
+    scope: ScopeKind::Project,
+    supersedes: &[],
+    release: Release::V1_0,
+};
+
+/// EW-FL-030 (doc 11 §2.4 rule 8): a tube that ends at a threaded port without a fitting there ([`ew_derive::tube_ends`],
+/// which Propose fittings… reads too), so that no parts list has the fitting. One finding per device, naming its ports;
+/// target the device. No quick fix: the parts come from Propose fittings…, which knows the libraries.
+#[derive(Clone, Copy, Debug)]
+pub struct PortWithoutFitting;
+
+impl Rule for PortWithoutFitting {
+    fn meta(&self) -> &'static RuleMeta {
+        &PORT_WITHOUT_FITTING
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        if *scope != Scope::Project {
+            return Vec::new();
+        }
+        let (open, listed) = ew_derive::tube_ends(q, &[]);
+        let unsized_tubes = (listed.into_iter())
+            .filter(|l| l.why == ew_derive::NotProposed::NoTubeSize)
+            .map(|l| l.at);
+        let mut devices: BTreeMap<Id<Device>, BTreeSet<String>> = BTreeMap::new();
+        for (d, port) in open.into_iter().map(|e| e.at).chain(unsized_tubes) {
+            devices.entry(d).or_default().insert(port);
+        }
+        (devices.into_iter())
+            .map(|(d, ports)| {
+                let mut ports: Vec<String> = ports.into_iter().collect();
+                ports.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+                let name = full_tag(q, d, ew_derive::text::record_name(Kind::Device));
+                Finding::new(&PORT_WITHOUT_FITTING, [Target::new(Kind::Device, d)], "", name)
+                    .arg("form", if ports.len() == 1 { "one" } else { "more" })
+                    .arg("device", device_tag(q, d))
+                    .arg("ports", and_listed(ports))
+            })
+            .collect()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
 // EW-FL-028
 
 /// EW-FL-028 "Cylinder drawn without a magnet" (doc 11 §8.4 rule 20): conflict, o r, info, device.

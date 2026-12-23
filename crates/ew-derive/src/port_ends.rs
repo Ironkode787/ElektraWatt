@@ -104,6 +104,21 @@ impl PortEnd {
             PortConnection::Unknown(_) => None,
         }
     }
+
+    /// It in words with its size ("port thread G1/8"), else what it is alone ("an internal thread").
+    pub fn words(&self) -> Text {
+        if let Some(size) = self.size() {
+            return size.words();
+        }
+        match self.what {
+            Some(PortConnection::InternalThread) => text!("port-kind-thread"),
+            Some(PortConnection::ExternalThread) => text!("port-kind-external"),
+            Some(PortConnection::PushIn) => text!("port-kind-push-in"),
+            Some(PortConnection::Stem) => text!("port-kind-stem"),
+            Some(PortConnection::Barb) => text!("port-kind-barb"),
+            Some(PortConnection::Unknown(_)) | None => text!("port-kind-unsaid"),
+        }
+    }
 }
 
 /// The member of a port's data that holds the size of what it is (rule 1); `None` for a value of a newer format.

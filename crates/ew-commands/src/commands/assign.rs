@@ -418,6 +418,20 @@ impl Command for AssignPart {
         }
         // A mounted cylinder sensor's own part is replaced only by a mountable one (doc 11 §3.4 rule 2).
         let own_replaced = self.mode != AssignModeParam::Append && self.added.is_none();
+        // A valve on a valve terminal's position takes no part the position would not (doc 11 §3.2).
+        let seated = self.devices.iter().any(|d| {
+            (tx.get::<Device>(*d)
+                .filter(|d| d.position.is_some())
+                .and_then(|d| d.parent))
+            .is_some_and(|p| crate::commands::assembly::terminal_of(tx, p).is_some())
+        });
+        if own_replaced
+            && seated
+            && let Some(copy) = tx.get::<LibCopy<Part>>(self.part)
+            && copy.item.sections.plc.is_none()
+        {
+            crate::commands::assembly::refuse_on_position(tx, &copy)?;
+        }
         if own_replaced
             && self
                 .devices

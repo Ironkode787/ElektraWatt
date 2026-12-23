@@ -383,7 +383,7 @@ pub(crate) fn set_position(
                         return tx.reject(text!("refusal-valve-position-empty", p.to_string(), module_name));
                     };
                     let copy = tx.require::<LibCopy<Part>>(*part)?;
-                    crate::commands::assembly::refuse_plc_part(tx, &copy)?;
+                    crate::commands::assembly::refuse_on_position(tx, &copy)?;
                     Some(new_child(
                         tx,
                         module,

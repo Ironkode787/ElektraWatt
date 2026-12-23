@@ -637,6 +637,19 @@ rule-ew-fl-028 = { $sensor } is mounted on { $actuator }, which is drawn without
     .title = Cylinder drawn without a magnet
     .hint = Check the cylinder's data sheet. If its piston is magnetic, choose Magnetic double-acting cylinder for its part in Parts.
 
+rule-ew-fl-029 = { $form ->
+        [one] { $valve }, port { $ports }: { $own } on its own part, { $base } on the part of { $terminal }; the lists take the part of { $terminal }
+       *[more] { $valve }, ports { $ports }: { $own } on its own part, { $base } on the part of { $terminal }; the lists take the part of { $terminal }
+    }
+    .title = Valve and valve terminal disagree about a port
+    .hint = A port is on the valve or on the valve terminal under it. See the data sheets, and in Parts empty the Port thread and the Push-in of that port in the part that does not have it.
+
+rule-ew-fl-030 = { $form ->
+        [one] { $device }: the tube at port { $ports } has no fitting for its thread, so no parts list has one; Propose fittings… gives it one
+       *[more] { $device }: the tubes at ports { $ports } have no fittings for their threads, so no parts list has them; Propose fittings… gives them theirs
+    }
+    .title = Threaded port without a fitting
+    .hint = Propose fittings… on the Fluid tab gives each tube end the fitting for the port's thread and the tube's size. Without one that fits, make the fitting in Parts first, or choose any on the tube's row in the Tube table.
 rule-ew-fl-031 = { $form ->
         [two] { $why }
         [fitting] Fitting { $part } does not go on port { $port } of { $device }: { $fitting ->

@@ -819,6 +819,7 @@ refusal-valve-count-held = positions above { $p0 } are not empty ({ $p1 }): empt
 refusal-valve-count-no-room = { $p0 } positions of { $p1 } do not fit on { $p2 } where its box stands: { $p3 } do
 refusal-valve-place-no-room = { $p0 } positions do not fit on { $p1 }: { $p2 } do
 refusal-valve-not-for-terminal = { $p0 } is no valve for a valve terminal: such a valve names its solenoids and has no PLC data
+refusal-valve-coil-to-wire = { $p0 } has a coil with pins of its own, and a valve on a valve terminal has none: the valve terminal drives it. In Parts, choose “Solenoid of a valve, internal coil” for its coil, or take a valve made for a valve terminal
 refusal-valve-rows-empty = name at least one position
 refusal-valve-row-twice = position { $p0 } of { $p1 } is named twice
 refusal-valve-not-module-of = { $p0 } is no module of { $p1 }

@@ -314,6 +314,8 @@
       - [EW-FL-026](reference/rules/ew-fl-026.md)
       - [EW-FL-027](reference/rules/ew-fl-027.md)
       - [EW-FL-028](reference/rules/ew-fl-028.md)
+      - [EW-FL-029](reference/rules/ew-fl-029.md)
+      - [EW-FL-030](reference/rules/ew-fl-030.md)
       - [EW-FL-031](reference/rules/ew-fl-031.md)
       - [EW-FL-032](reference/rules/ew-fl-032.md)
     - [EW-IEC81346](reference/rules/ew-iec81346.md)

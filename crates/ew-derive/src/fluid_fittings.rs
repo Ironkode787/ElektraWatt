@@ -17,19 +17,44 @@ use ew_schema::{
 };
 use ew_units::Nm;
 
-use crate::Q;
 use crate::fluid_printed::PortSize;
 use crate::fluid_rows::{TubeEnd, TubeRow, TubeRows};
 use crate::port_ends::{JointMisfit, PortEnd, joint_misfit};
+use crate::{FunctionCps, Q};
 
 /// The physical data of the port `port` of function `f` (doc 11 §2.6 rule 7, §5.4 `port_data`), read per datum: on a
-/// valve, its module's entry for the valve's position, else the module's entry with no position, which holds for every
-/// position without one of its own (doc 07 §5.14.1 rule 2), gives the connection (its thread or push-in size) where it
-/// says what the port is or names a size of it, and the nominal flow where it gives one, the device's own part's entry
-/// each datum the module's leaves out (a terminal whose base is push-in still passes the flow of the valve on it);
-/// `None` where neither part names the port. The parts name a port as their own data do: one that the project prints
-/// under another name (an override of the function) is looked up by the name it had.
+/// valve, its module's entry gives the connection (its thread or push-in size) where it says what the port is or names a
+/// size of it, and the nominal flow where it gives one, the device's own part's entry each datum the module's leaves out
+/// (a terminal whose base is push-in still passes the flow of the valve on it); `None` where neither part names the
+/// port.
 pub fn port_data(q: &Q, f: Id<Function>, port: &str) -> Option<FluidPortData> {
+    let (own, module) = port_entries(q, f, port)?;
+    let Some(mut data) = module else {
+        return own;
+    };
+    if let Some(own) = own {
+        // What the port is and its size are one datum (§2.6 rule 7): the module's where it names one of them.
+        if !names_port(&data) {
+            data = FluidPortData {
+                position: data.position,
+                qn: data.qn,
+                ..own.clone()
+            };
+        }
+        data.qn = data.qn.or(own.qn);
+    }
+    Some(data)
+}
+
+/// What the two parts that can name the port `port` of function `f` say of it: the device's own part's entry, and, for a
+/// valve at a position of a terminal, the module's entry for that position, else the module's entry with no position,
+/// which holds for every position without one of its own (doc 07 §5.14.1 rule 2). The parts name a port as their own
+/// data do: one that the project prints under another name (an override of the function) is looked up by the name it had.
+fn port_entries(
+    q: &Q,
+    f: Id<Function>,
+    port: &str,
+) -> Option<(Option<FluidPortData>, Option<FluidPortData>)> {
     let function = q.functions().get(f)?;
     let device = function.device?;
     let renamed = (function.cp_overrides.iter())
@@ -59,22 +84,24 @@ pub fn port_data(q: &Q, f: Id<Function>, port: &str) -> Option<FluidPortData> {
         .and_then(|m| devices.get(m))
         .zip(position)
         .and_then(|(m, p)| entry(m, Some(p)).or_else(|| entry(m, None)));
-    let own = entry(dev, None);
-    let Some(mut data) = module else {
-        return own;
-    };
-    if let Some(own) = own {
-        // What the port is and its size are one datum (§2.6 rule 7): the module's where it names one of them.
-        if !names_port(&data) {
-            data = FluidPortData {
-                position: data.position,
-                qn: data.qn,
-                ..own.clone()
-            };
-        }
-        data.qn = data.qn.or(own.qn);
-    }
-    Some(data)
+    Some((entry(dev, None), module))
+}
+
+/// The ports of function `f` that its own part and the terminal it stands on say to be another thing ([`PortEnd`]: what
+/// the port is, its thread or its diameter), each with what the own part says and what the terminal's says (EW-FL-029):
+/// a port is on the valve or on the base, so one of the two is wrong. In the function's port order; empty for a device
+/// on no terminal, and where one of the two says nothing.
+pub fn port_disagreements(q: &Q, f: Id<Function>) -> Vec<(String, PortEnd, PortEnd)> {
+    (q.get::<FunctionCps>(f).iter())
+        .filter_map(|cp| {
+            let (own, module) = port_entries(q, f, &cp.designation)?;
+            let read = |d: Option<FluidPortData>| d.filter(names_port).map(|d| PortEnd::read(Some(&d), false));
+            let (own, module) = (read(own)?, read(module)?);
+            let sizes = (own.size(), module.size());
+            let differ = own.what != module.what || matches!(sizes, (Some(a), Some(b)) if a != b);
+            differ.then(|| (cp.designation.clone(), own, module))
+        })
+        .collect()
 }
 
 /// Whether a port's data name what it is or a size of it.
@@ -92,6 +119,8 @@ pub struct OpenEnd {
     pub line: Id<Connection>,
     /// Whether it is the line's end a (`fitting_a`), else its end b.
     pub at_a: bool,
+    /// The device and the port's own name.
+    pub at: (Id<Device>, String),
     /// The port as `DT:port`.
     pub port: String,
     /// The port's thread as its data writes it (`G1/8`).
@@ -166,6 +195,7 @@ pub fn tube_ends(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenEnd>, Vec<ListedEn
                         tube: r.id,
                         line,
                         at_a,
+                        at: (device, end.port.clone()),
                         port: end.text.clone(),
                         thread: thread.as_str().to_owned(),
                         external: end.what.goes_in(),

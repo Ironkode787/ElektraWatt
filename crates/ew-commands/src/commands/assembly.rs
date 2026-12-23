@@ -1093,13 +1093,32 @@ pub struct AddValve {
     pub structure: StructureAssignment,
 }
 
-/// Refuses a PLC station or module part as a valve: normaliser N0 would attach it to a station.
-pub(crate) fn refuse_plc_part(tx: &TxBuilder<'_>, part: &LibCopy<ew_schema::Part>) -> Result<(), CmdError> {
+/// Refuses a part that a valve position cannot take, whichever command seats it: a PLC station's or module's (normaliser
+/// N0 would attach it to a station), and a valve whose coil is one to wire (a connector on the valve, as a stand-alone
+/// valve's and an imported one's), which would stand on the terminal with a coil no output drives.
+pub(crate) fn refuse_on_position(
+    tx: &TxBuilder<'_>,
+    part: &LibCopy<ew_schema::Part>,
+) -> Result<(), CmdError> {
+    let number = part.item.part_number.as_str();
     if part.item.sections.plc.is_some() {
-        return tx.reject(text!(
-            "refusal-valve-add-plc-part",
-            part.item.part_number.as_str()
-        ));
+        return tx.reject(text!("refusal-valve-add-plc-part", number));
+    }
+    let kinds = |wired: bool| {
+        part.item.function_template.iter().any(|e| {
+            let def: Id<FnDef> = ew_ids::v5::lib_copy_id(e.fndef.library.as_uuid(), e.fndef.item.as_uuid());
+            tx.get::<LibCopy<FnDef>>(def).is_some_and(|d| {
+                if wired {
+                    d.item.contact_kind == ew_schema::ContactKind::Coil
+                        && d.item.cps.iter().any(|c| c.physical)
+                } else {
+                    d.item.contact_kind == ew_schema::ContactKind::Valve
+                }
+            })
+        })
+    };
+    if kinds(false) && kinds(true) {
+        return tx.reject(text!("refusal-valve-coil-to-wire", number));
     }
     Ok(())
 }
@@ -1121,7 +1140,7 @@ impl Command for AddValve {
         }
         tx.require::<Device>(self.module)?;
         let part = tx.require::<LibCopy<ew_schema::Part>>(self.part.part.copy)?;
-        refuse_plc_part(tx, &part)?;
+        refuse_on_position(tx, &part)?;
         if let Some(fndef) = self.fndef {
             tx.require::<LibCopy<FnDef>>(fndef)?;
         }

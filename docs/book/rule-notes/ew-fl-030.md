@@ -1,0 +1,29 @@
+## What it checks
+
+A tube drawn to a port that has a thread, while no fitting is set at that end of the tube. One finding per device, naming
+the ports. A push-in port takes the tube itself and is no finding, and neither is the port of a part that screws into
+another port, such as a silencer.
+
+## Why
+
+A tube does not go on a thread. The fitting is on no parts list, so nobody orders it, and the fitter finds out when he
+connects the machine.
+
+## Standard
+
+No standard: a project-hygiene rule.
+
+## Example
+
+A cylinder with the thread G1/8 at its ports A and B, drawn with a tube to each: "-201M1: the tubes at ports A and B have
+no fittings for their threads, so no parts list has them; Propose fittings… gives them theirs".
+
+## How to fix
+
+Choose **Propose fittings…** on the **Fluid** tab: each tube end gets the fitting for its port's thread and its tube's
+size, a straight one first. Where none fits, make the fitting in Parts first. To choose one yourself, use the Fitting
+cells of the tube's row in the Tube table. There is no quick fix.
+
+## Waiving
+
+Waive it for a fitting that comes with the device.

@@ -215,7 +215,8 @@ pub use fluid::{
 };
 pub use fluid_fittings::{
     FittingFrom, ListedEnd, NotProposed, OpenEnd, OpenTee, fits, fits_tee, fitting_data, fitting_end,
-    fitting_misfit, fitting_order, open_tees, port_data, tube_end_line, tube_ends, wants_fitting,
+    fitting_misfit, fitting_order, open_tees, port_data, port_disagreements, tube_end_line, tube_ends,
+    wants_fitting,
 };
 pub use fluid_media::{
     Effective, MediumKey, MediumOrigin, MediumTransform, MediumZones, Overruled, TubePropsOf, TubeSource,

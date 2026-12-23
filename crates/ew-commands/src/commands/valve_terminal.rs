@@ -491,8 +491,9 @@ pub struct SetPositions {
 
 /// Refuses what position `p` of `module` cannot hold, as `valve.set_positions` refuses a row and `valve.set_occupancy`,
 /// its one-row form, refuses its one: a position the module lacks ([`crate::commands::fluid::refuse_position`]); a
-/// station's or module's part (the sentence that says to add it as a module); any other valve part that is no valve for
-/// a terminal ("EW-GEN-K-1 is no valve for a valve terminal: …"). A valve without a symbol for its cell is put
+/// station's or module's part (the sentence that says to add it as a module); a valve whose coil is one to wire (the
+/// sentence that says to choose the solenoid inside it); any other valve part that is no valve for a terminal
+/// ("EW-GEN-K-1 is no valve for a valve terminal: …"). A valve without a symbol for its cell is put
 /// undrawn, which `seat_reps` says in a notice (doc 11 §3.2).
 pub(crate) fn refuse_row(
     tx: &mut TxBuilder<'_>,
@@ -503,7 +504,7 @@ pub(crate) fn refuse_row(
     crate::commands::fluid::refuse_position(tx, module, p)?;
     if let OccupancyParam::Valve { part: Some(part), .. } = holds {
         let copy = tx.require::<LibCopy<Part>>(*part)?;
-        crate::commands::assembly::refuse_plc_part(tx, &copy)?;
+        crate::commands::assembly::refuse_on_position(tx, &copy)?;
         if !is_terminal_valve(tx, &copy.item) {
             return tx.reject(text!(
                 "refusal-valve-not-for-terminal",

@@ -637,6 +637,19 @@ rule-ew-fl-028 = { $sensor } zit op { $actuator }, die zonder magnetische zuiger
     .title = Cilinder zonder magneet getekend
     .hint = Kijk in het gegevensblad van de cilinder. Is zijn zuiger magnetisch, kies dan in Artikelen voor zijn artikel Magnetische dubbelwerkende cilinder.
 
+rule-ew-fl-029 = { $form ->
+        [one] { $valve }, poort { $ports }: { $own } op het eigen artikel, { $base } op het artikel van { $terminal }; de lijsten nemen het artikel van { $terminal }
+       *[more] { $valve }, poorten { $ports }: { $own } op het eigen artikel, { $base } op het artikel van { $terminal }; de lijsten nemen het artikel van { $terminal }
+    }
+    .title = Ventiel en ventieleiland zijn het oneens over een poort
+    .hint = Een poort zit op het ventiel of op het ventieleiland eronder. Kijk in de gegevensbladen en maak in Artikelen de Poortschroefdraad en de Insteek van die poort leeg in het artikel dat hem niet heeft.
+
+rule-ew-fl-030 = { $form ->
+        [one] { $device }: de slang aan poort { $ports } heeft geen koppeling voor de schroefdraad, dus staat die op geen stuklijst; Koppelingen voorstellen… geeft haar er een
+       *[more] { $device }: de slangen aan poorten { $ports } hebben geen koppelingen voor de schroefdraad, dus staan die op geen stuklijst; Koppelingen voorstellen… geeft ze de hunne
+    }
+    .title = Poort met schroefdraad zonder koppeling
+    .hint = Koppelingen voorstellen… op het tabblad Fluïdum geeft elk slangeinde de koppeling voor de schroefdraad van de poort en de maat van de slang. Past er geen, maak de koppeling dan eerst in Artikelen, of kies er een op de rij van de slang in de slangentabel.
 rule-ew-fl-031 = { $form ->
         [two] { $why }
         [fitting] Koppeling { $part } past niet op poort { $port } van { $device }: { $fitting ->
