@@ -8,8 +8,8 @@ use crate::common;
 
 use common::{Fx, LIBRARY, id, uid};
 use ew_derive::{
-    ActuatorRows, AirRows, DevicePartLines, FluidTubes, LineSource, NotProposed, PortEnd, PortSize, Q, TubeRows,
-    joints, mounted_port, port_mounted, port_name, tube_ends, tube_tag,
+    ActuatorRows, AirRows, DevicePartLines, FluidTubes, LineSource, NotProposed, PortEnd, PortSize, Q,
+    TubeRows, joints, mounted_port, port_mounted, port_name, tube_ends, tube_tag,
 };
 use ew_schema::{FluidPortData, PortConnection};
 use ew_units::Nm;
@@ -91,7 +91,13 @@ fn circuit(flow: Value, silencer: Value) -> Fx {
     def(FLOW, ["Own", "Own", "Test"], "pole", two, open);
     let one = json!([port(0, "1", "generic")]);
     def(GAUGE, ["Own", "Gauge", "Test"], "pole", one.clone(), Value::Null);
-    def(SILENCER, ["FluidFitting", "Silencer", "Test"], "pole", one, Value::Null);
+    def(
+        SILENCER,
+        ["FluidFitting", "Silencer", "Test"],
+        "pole",
+        one,
+        Value::Null,
+    );
     for (n, number, fluid) in [
         (
             CYL_PART,
@@ -106,7 +112,11 @@ fn circuit(flow: Value, silencer: Value) -> Fx {
             json!({"ports": [{"designation": "1", "connection": "external_thread", "thread": "G1/8"}]}),
         ),
         (SILENCER_PART, "OWN-SIL", json!({"ports": [silencer]})),
-        (FITTING_PART, "OWN-FIT", json!({"fitting": {"port_thread": "G1/8", "tube_od": mm(6)}})),
+        (
+            FITTING_PART,
+            "OWN-FIT",
+            json!({"fitting": {"port_thread": "G1/8", "tube_od": mm(6)}}),
+        ),
     ] {
         fx.lib_item(
             "part",
@@ -150,8 +160,10 @@ fn circuit(flow: Value, silencer: Value) -> Fx {
     .into_iter()
     .enumerate()
     {
-        fx.push(json!({"$k": "connection", "id": uid(n), "page": uid(PAGE), "a": a, "b": b,
-            "kind": {"fluid": fluid}, "number": {"assigned": {"counter": i + 1}}}));
+        fx.push(
+            json!({"$k": "connection", "id": uid(n), "page": uid(PAGE), "a": a, "b": b,
+            "kind": {"fluid": fluid}, "number": {"assigned": {"counter": i + 1}}}),
+        );
     }
     fx.push(json!({"$k": "medium_def", "id": uid(0xc00), "at": at(Q1, 0), "medium": uid(AIR)}));
     fx
@@ -174,7 +186,11 @@ fn silencer() -> Value {
 fn said(m: &ew_model::Model) -> (Vec<String>, String, Vec<String>, bool) {
     let q = Q::new(m);
     let tubes = q.get::<TubeRows>(()).iter().map(|r| r.tag.clone()).collect();
-    let actuators = q.get::<ActuatorRows>(()).iter().map(|r| r.tubes.clone()).collect();
+    let actuators = q
+        .get::<ActuatorRows>(())
+        .iter()
+        .map(|r| r.tubes.clone())
+        .collect();
     let (open, listed) = tube_ends(&q, &[]);
     let not_valve = |p: &String| !p.starts_with("-?Q1");
     let mut ends: Vec<String> = (open.into_iter().map(|e| e.port))
@@ -218,7 +234,11 @@ fn an_external_thread_makes_the_line_to_the_cylinder_a_joint_in_every_list() {
     let want = [("2", "-?M1:A"), ("2", "-?M1:B"), ("1", "-?Q1:3")];
     assert_eq!(named, want.map(|(a, b)| (a.to_owned(), b.to_owned())));
     let stands = mounted_port(&q, id(R2)).map(|p| ew_derive::cp_label(&q, p));
-    assert_eq!(stands.as_deref(), Some("-?M1:B"), "held by the port, though it has a tube");
+    assert_eq!(
+        stands.as_deref(),
+        Some("-?M1:B"),
+        "held by the port, though it has a tube"
+    );
     assert_eq!(tube_tag(&q, id(LA)), "", "no number on the page that no list has");
 
     for word in [None, Some("internal_thread")] {
@@ -257,8 +277,10 @@ fn a_joint_is_one_end_that_goes_in_a_port_of_another_device_and_nothing_set_on_t
         fx.record(LA)["b"] = at(R1, 1);
     }));
     assert!(!joint(&|fx| {
-        fx.push(json!({"$k": "junction", "id": uid(0xa00), "page": uid(PAGE), "at": [0, 0], "style": "dot",
-            "sequence": [uid(LA)]}));
+        fx.push(
+            json!({"$k": "junction", "id": uid(0xa00), "page": uid(PAGE), "at": [0, 0], "style": "dot",
+            "sequence": [uid(LA)]}),
+        );
         fx.record(LA)["b"] = json!({"junction": uid(0xa00)});
     }));
 }
@@ -273,16 +295,26 @@ fn a_parts_word_wins_over_its_function() {
         let tube = q.get::<FluidTubes>(()).iter().any(|t| t.id == id(LX));
         let listed = (tube_ends(&q, &[]).1.iter()).any(|l| l.why == NotProposed::ScrewsIn);
         assert!(!listed, "a joint has no end");
-        let pushed = joints(&q).iter().find(|j| j.end.function == id(X1 + 0x100)).map(|j| j.pushed);
+        let pushed = joints(&q)
+            .iter()
+            .find(|j| j.end.function == id(X1 + 0x100))
+            .map(|j| j.pushed);
         (tube, pushed)
     };
     assert_eq!(read(silencer()), (false, Some(false)));
     assert_eq!(read(json!({"designation": "1"})), (false, Some(false)));
-    assert_eq!(read(json!({"designation": "1", "push_in_od": mm(6)})), (false, Some(true)));
+    assert_eq!(
+        read(json!({"designation": "1", "push_in_od": mm(6)})),
+        (false, Some(true))
+    );
     let said = |c: &str| json!({"designation": "1", "thread": "G1/8", "push_in_od": mm(6), "connection": c});
     assert_eq!(read(said("internal_thread")), (true, None));
     assert_eq!(read(said("external_thread")), (false, Some(false)));
-    assert_eq!(read(said("flange")), (false, Some(true)), "a newer word is read as absent");
+    assert_eq!(
+        read(said("flange")),
+        (false, Some(true)),
+        "a newer word is read as absent"
+    );
 }
 
 /// Rules 1 to 3: the word's size alone is read, and what goes together with what.
@@ -305,7 +337,10 @@ fn the_word_of_a_port_picks_its_size() {
         read(v, false).1.expect("a size")
     };
     assert_eq!(with("internal_thread"), thread("G1/8"));
-    assert_eq!(with("external_thread"), PortSize::ExternalThread("G1/8".to_owned()));
+    assert_eq!(
+        with("external_thread"),
+        PortSize::ExternalThread("G1/8".to_owned())
+    );
     assert_eq!(with("push_in"), PortSize::PushIn(Nm(mm(6))));
     assert_eq!(with("stem"), PortSize::Stem(Nm(mm(6))));
     assert_eq!(with("barb"), PortSize::Barb(Nm(mm(4))));
@@ -313,10 +348,19 @@ fn the_word_of_a_port_picks_its_size() {
     assert_eq!(with("external_thread").counterpart(), Some(thread("G1/8")));
     assert_eq!(with("barb").counterpart(), None);
     // Without a word the push-in size counts before the thread.
-    assert_eq!(read(all.clone(), false), (false, Some(PortSize::PushIn(Nm(mm(6))))));
+    assert_eq!(
+        read(all.clone(), false),
+        (false, Some(PortSize::PushIn(Nm(mm(6)))))
+    );
     assert_eq!(read(json!({"thread": "M5"}), false), (false, Some(thread("M5"))));
-    assert_eq!(read(json!({"connection": "external_thread", "push_in_od": 1}), false), (true, None));
+    assert_eq!(
+        read(json!({"connection": "external_thread", "push_in_od": 1}), false),
+        (true, None)
+    );
     let none = PortEnd::read(None, true);
-    assert_eq!((none.what.clone(), none.size()), (Some(PortConnection::ExternalThread), None));
+    assert_eq!(
+        (none.what.clone(), none.size()),
+        (Some(PortConnection::ExternalThread), None)
+    );
     assert_eq!(PortEnd::read(None, false), PortEnd::default());
 }

@@ -852,7 +852,12 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
         open,
         [
             ((id(0xc00), false), label(C1, 0), ("G1/8", false), Nm(6_000_000)),
-            ((id(0xc05), false), label(SILENCER, 0), ("G1/8", true), Nm(6_000_000)),
+            (
+                (id(0xc05), false),
+                label(SILENCER, 0),
+                ("G1/8", true),
+                Nm(6_000_000)
+            ),
         ]
     );
     let mut listed: Vec<_> = listed.into_iter().map(|l| (l.port, l.why)).collect();
@@ -888,7 +893,12 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
         serde_json::from_value(v).expect("fitting data")
     };
     assert!(fits(&data("g1/8", 6_000_000, None), "G1/8", false, Nm(6_000_000)));
-    assert!(!fits(&data("G1/8", 8_000_000, None), "G1/8", false, Nm(6_000_000)));
+    assert!(!fits(
+        &data("G1/8", 8_000_000, None),
+        "G1/8",
+        false,
+        Nm(6_000_000)
+    ));
     assert!(!fits(&data("M5", 6_000_000, None), "G1/8", false, Nm(6_000_000)));
     // The thread's side is the counterpart of the port's; one for several tubes, or with a stem, is for no such end.
     let mut inner = data("G1/8", 6_000_000, None);

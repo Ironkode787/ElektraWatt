@@ -248,7 +248,8 @@ fn the_tube_workshop_members_are_typed_and_an_older_project_reads_none() {
         Some(FittingForm::Unknown(serde_json::json!("tee")))
     );
     let ports = |s: &str| part(s).fluid.unwrap().ports;
-    let said = ports(r#"{"fluid":{"ports":[{"designation":"2","connection":"external_thread","thread":"G1/8"}]}}"#);
+    let said =
+        ports(r#"{"fluid":{"ports":[{"designation":"2","connection":"external_thread","thread":"G1/8"}]}}"#);
     assert_eq!(said[0].connection, Some(PortConnection::ExternalThread));
     let newer = r#"{"designation":"2","connection":"flange"}"#;
     let kept = ports(&format!(r#"{{"fluid":{{"ports":[{newer}]}}}}"#));

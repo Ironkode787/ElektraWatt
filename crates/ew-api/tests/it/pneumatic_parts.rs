@@ -342,7 +342,10 @@ fn a_flow_control_of_ones_own_says_port_by_port_what_it_is() {
     set(&mut d, &cell(1, "thread"), "G1/8");
     assert_eq!(d.port_read_as(0).as_deref(), Some("push_in"));
     assert_eq!(d.port_read_as(1).as_deref(), Some("internal_thread"));
-    assert!(d.port_cell_applies(0, "thread"), "a row that says nothing takes any size");
+    assert!(
+        d.port_cell_applies(0, "thread"),
+        "a row that says nothing takes any size"
+    );
     assert_eq!(d.ports_that_go_in(), []);
 
     set(&mut d, &cell(1, "connection"), "external_thread");
@@ -356,7 +359,10 @@ fn a_flow_control_of_ones_own_says_port_by_port_what_it_is() {
     let part = s.sheet_part(&d);
     let ports = &part.sections.fluid.as_ref().expect("its ports").ports;
     assert_eq!(ports[0].connection, None, "the greyed reading is not written");
-    assert_eq!(ports[1].connection, Some(ew_schema::PortConnection::ExternalThread));
+    assert_eq!(
+        ports[1].connection,
+        Some(ew_schema::PortConnection::ExternalThread)
+    );
 
     let lacks = |d: &ew_api::PartSheet| -> Vec<String> {
         ew_derive::part_fields::lacks(&s.sheet_part(d), &ew_derive::part_fields::Pieces::default())
@@ -373,7 +379,11 @@ fn a_flow_control_of_ones_own_says_port_by_port_what_it_is() {
     assert!(d.shows_column(PORTS, "barb_id") && !d.port_cell_applies(0, "push_in_od"));
     let ports = d.table(PORTS).expect("Ports");
     let push_in = ports.columns.iter().position(|(m, _)| *m == "push_in_od");
-    assert_eq!(ports.rows[0][push_in.expect("the column")], "6", "kept, though it is not read");
+    assert_eq!(
+        ports.rows[0][push_in.expect("the column")],
+        "6",
+        "kept, though it is not read"
+    );
     assert_eq!(
         lacks(&d),
         [
@@ -409,15 +419,29 @@ fn a_union_and_a_t_lack_no_thread() {
     let mut d = start();
     set(&mut d, "tube_od", "6").unwrap();
     assert_eq!(lacks(&d), [thread]);
-    for (typed, sizes) in [("6", vec![6]), ("6 8", vec![6, 8]), ("6, 8 mm", vec![6, 8]), ("6 mm, 8 mm", vec![6, 8])] {
+    for (typed, sizes) in [
+        ("6", vec![6]),
+        ("6 8", vec![6, 8]),
+        ("6, 8 mm", vec![6, 8]),
+        ("6 mm, 8 mm", vec![6, 8]),
+    ] {
         set(&mut d, "further_tubes", typed).unwrap_or_else(|e| panic!("{typed}: {e:?}"));
         let part = s.sheet_part(&d);
-        let fitting = part.sections.fluid.as_ref().and_then(|f| f.fitting.clone()).expect("its data");
+        let fitting = part
+            .sections
+            .fluid
+            .as_ref()
+            .and_then(|f| f.fitting.clone())
+            .expect("its data");
         let got: Vec<i64> = fitting.further_tubes.iter().map(|n| n.0 / 1_000_000).collect();
         assert_eq!(got, sizes, "{typed}");
         assert_eq!(lacks(&d), Vec::<&str>::new());
     }
-    for (typed, why) in [("6,8", "one size or as two"), ("6 0", "larger than 0"), ("6 x", "x")] {
+    for (typed, why) in [
+        ("6,8", "one size or as two"),
+        ("6 0", "larger than 0"),
+        ("6 x", "x"),
+    ] {
         let said = match set(&mut d, "further_tubes", typed) {
             Err(ew_api::PartDraftError::Field(m)) => m.text.english(),
             other => panic!("{typed}: {other:?}"),

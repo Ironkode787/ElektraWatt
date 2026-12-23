@@ -1379,6 +1379,12 @@ fn a_joint_is_drawn_as_a_thick_solid_line() {
         out.sort_unstable();
         out
     };
-    assert_eq!(drawn(true), [(260_000, false), (260_000, false), (650_000, false)]);
-    assert_eq!(drawn(false), [(260_000, false), (260_000, false), (260_000, true)]);
+    assert_eq!(
+        drawn(true),
+        [(260_000, false), (260_000, false), (650_000, false)]
+    );
+    assert_eq!(
+        drawn(false),
+        [(260_000, false), (260_000, false), (260_000, true)]
+    );
 }

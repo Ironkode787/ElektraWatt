@@ -1267,7 +1267,10 @@ pub(crate) fn defs() -> Vec<Def> {
         // Between tubes: a union, a T for a tee, and the one that takes a gauge or a silencer on a tube.
         fitting_as(
             "EW-GEN-FIT-U-6",
-            ["Push-in union for tube 6 mm", "Slangverbinder insteek voor slang 6 mm"],
+            [
+                "Push-in union for tube 6 mm",
+                "Slangverbinder insteek voor slang 6 mm",
+            ],
             json!({"tube_od": mm("6"), "further_tubes": [mm("6")]}),
         ),
         fitting_as(

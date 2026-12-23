@@ -82,7 +82,8 @@ fn a_tube_offers_screw_it_in_and_a_device_with_two_ports_turn_it_round() {
     let (joint, ends) = {
         let t = tables(&s);
         let c = t.connections.iter().find(|c| {
-            (c.screwed_in.as_ref()).is_some_and(|(_, place)| place.english().contains(" port 2 in port A of "))
+            (c.screwed_in.as_ref())
+                .is_some_and(|(_, place)| place.english().contains(" port 2 in port A of "))
         });
         let c = c.expect("the flow control's joint");
         (c.id.to_string(), [c.a, c.b])
@@ -118,7 +119,8 @@ fn a_tube_offers_screw_it_in_and_a_device_with_two_ports_turn_it_round() {
                 .any(|e| matches!(e, TableEnd::Cp { function, .. } if function == f))
         };
         let t = tables(&s);
-        let rep = (t.reps.iter()).find(|r| r.functions.iter().any(of) && r.symbol_key.contains("flow-control"));
+        let rep =
+            (t.reps.iter()).find(|r| r.functions.iter().any(of) && r.symbol_key.contains("flow-control"));
         rep.expect("the flow control").id.to_string()
     };
     done(&mut s, "select.set", json!({ "refs": [format!("id:{rep}")] }));

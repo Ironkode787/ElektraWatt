@@ -166,13 +166,17 @@ fn a_joint_that_fits_and_parts_that_say_nothing_have_no_finding() {
     assert_eq!(messages(&fx, "EW-FL-031"), NONE);
     assert_eq!(
         messages(&fx, "EW-FL-032"),
-        ["OWN-FCV-7 (-1R1) is counted as a part in the line, with a tube and a fitting at both ports. If it screws into \
-          the cylinder, choose External thread for that port in Parts; if not, Internal thread."]
+        [
+            "OWN-FCV-7 (-1R1) is counted as a part in the line, with a tube and a fitting at both ports. If it screws into \
+          the cylinder, choose External thread for that port in Parts; if not, Internal thread."
+        ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-032"),
-        ["OWN-FCV-7 (-1R1) telt als een onderdeel in de leiding, met een slang en een koppeling aan beide poorten. Gaat \
-          het in de cilinder, kies dan in Artikelen Buitendraad voor die poort; zo niet, Binnendraad."]
+        [
+            "OWN-FCV-7 (-1R1) telt als een onderdeel in de leiding, met een slang en een koppeling aan beide poorten. Gaat \
+          het in de cilinder, kies dan in Artikelen Buitendraad voor die poort; zo niet, Binnendraad."
+        ]
     );
     let f = &findings_of(&fx.build(), "EW-FL-032")[0];
     let lack = f.part_lack.expect("it leads to the part");
@@ -205,7 +209,9 @@ fn a_joint_that_does_not_fit_is_said_once() {
     p.cylinder = port("A", None, json!({"push_in_od": mm(6)}));
     assert_eq!(
         messages(&circuit(&p, 1), "EW-FL-031"),
-        ["Port 2 of -1R1 has an external thread and port A of -1M1 is a push-in for a tube: it does not screw in."]
+        [
+            "Port 2 of -1R1 has an external thread and port A of -1M1 is a push-in for a tube: it does not screw in."
+        ]
     );
     // A size that is not given says nothing.
     p.cylinder = port("A", None, json!({}));
@@ -216,12 +222,16 @@ fn a_joint_that_does_not_fit_is_said_once() {
     let fx = circuit(&p, 0);
     assert_eq!(
         messages(&fx, "EW-FL-031"),
-        ["-1R1 is screwed into port 4 of -1Q1, away from the cylinder: Turn it round to screw it into port A of -1M1."]
+        [
+            "-1R1 is screwed into port 4 of -1Q1, away from the cylinder: Turn it round to screw it into port A of -1M1."
+        ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-031"),
-        ["-1R1 is in poort 4 van -1Q1 geschroefd, weg van de cilinder: kies Omdraaien om het in poort A van -1M1 te \
-          schroeven."]
+        [
+            "-1R1 is in poort 4 van -1Q1 geschroefd, weg van de cilinder: kies Omdraaien om het in poort A van -1M1 te \
+          schroeven."
+        ]
     );
 }
 
@@ -234,8 +244,10 @@ fn an_end_that_goes_in_and_meets_no_port_is_said() {
     let fx = circuit(&p, 1);
     assert_eq!(
         messages(&fx, "EW-FL-031"),
-        ["Port 2 of -1R1 and port A of -1M1 both have an external thread: neither screws into the other. Turn one round, \
-          or choose another part."]
+        [
+            "Port 2 of -1R1 and port A of -1M1 both have an external thread: neither screws into the other. Turn one round, \
+          or choose another part."
+        ]
     );
     let typed = |fluid: Value, number: Value| {
         let mut fx = circuit(&ports(), 1);
@@ -249,26 +261,37 @@ fn an_end_that_goes_in_and_meets_no_port_is_said() {
     fx.rec_mut(&us(0x4001))["kind"]["fluid"] = json!({"length": {"manual": mm(300)}});
     assert_eq!(
         messages(&fx, "EW-FL-031"),
-        ["Port 2 of -1R1 screws into a port and stands at port 4 of -1Q1, away from the cylinder: Turn it round to screw \
-          it into port A of -1M1."]
+        [
+            "Port 2 of -1R1 screws into a port and stands at port 4 of -1Q1, away from the cylinder: Turn it round to screw \
+          it into port A of -1M1."
+        ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-031"),
-        ["Poort 2 van -1R1 gaat in een poort en zit aan poort 4 van -1Q1, weg van de cilinder: kies Omdraaien om het in \
-          poort A van -1M1 te schroeven."]
+        [
+            "Poort 2 van -1R1 gaat in een poort en zit aan poort 4 van -1Q1, weg van de cilinder: kies Omdraaien om het in \
+          poort A van -1M1 te schroeven."
+        ]
     );
     let own = || json!({"frozen": "201.12"});
     let fx = typed(json!({"length": {"manual": mm(300)}}), own());
     assert_eq!(
         messages(&fx, "EW-FL-031"),
-        ["Port 2 of -1R1 screws into a port and tube 201.12 is drawn at it: Screw it in, or give that end a fitting."]
+        [
+            "Port 2 of -1R1 screws into a port and tube 201.12 is drawn at it: Screw it in, or give that end a fitting."
+        ]
     );
     assert_eq!(
         dutch(&fx.build(), "EW-FL-031"),
-        ["Poort 2 van -1R1 gaat in een poort en slang 201.12 is erop getekend: kies Inschroeven of geef dat einde een \
-          koppeling."]
+        [
+            "Poort 2 van -1R1 gaat in een poort en slang 201.12 is erop getekend: kies Inschroeven of geef dat einde een \
+          koppeling."
+        ]
     );
-    let fix = findings_of(&fx.build(), "EW-FL-031")[0].fix.clone().expect("Screw it in");
+    let fix = findings_of(&fx.build(), "EW-FL-031")[0]
+        .fix
+        .clone()
+        .expect("Screw it in");
     assert_eq!(fix.command, "fluid.tube.screw_in");
     assert_eq!(fix.params, json!({"lines": [us(0x4002)]}));
     let fitted = json!({"length": {"manual": mm(300)}, "fitting_a": {"copy": us(FITTING_PART)}});

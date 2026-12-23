@@ -733,7 +733,17 @@ fn propose_fittings_on_the_sample_leaves_no_port_without_its_data() {
     let card = card(&mut s);
     let external: Vec<_> = (card.rows.iter())
         .filter(|r| r.port.starts_with("external "))
-        .map(|r| (r.ends, r.offers[0].words.split(" · ").last().unwrap_or_default().to_owned()))
+        .map(|r| {
+            (
+                r.ends,
+                r.offers[0]
+                    .words
+                    .split(" · ")
+                    .last()
+                    .unwrap_or_default()
+                    .to_owned(),
+            )
+        })
         .collect();
     assert!(
         matches!(&external[..], [(2, words)] if words.starts_with("internal G")),

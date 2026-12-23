@@ -787,7 +787,8 @@ fn a_tee_takes_the_t_that_fits_its_three_tubes() {
     let line = k.tube(0, (m1, 0), (m2, 0)).0;
     let (a, b) = {
         let q = k.s.query();
-        let at = |f: Uuid| ew_derive::cp_point(&q, Id::<Function>::from_uuid(f), 0, Id::from_uuid(k.pages[0]));
+        let at =
+            |f: Uuid| ew_derive::cp_point(&q, Id::<Function>::from_uuid(f), 0, Id::from_uuid(k.pages[0]));
         (at(m1).expect("drawn"), at(m2).expect("drawn"))
     };
     let y = a.y.0 + 6 * STEP;
@@ -813,7 +814,10 @@ fn a_tee_takes_the_t_that_fits_its_three_tubes() {
         panic!("one tee: {:?}", proposal.tees);
     };
     let numbers: Vec<&str> = group.offers.iter().map(|o| o.number.as_str()).collect();
-    assert_eq!((&group.ods[..], &numbers[..]), (&[6_000_000; 3][..], &["EW-GEN-FIT-T-6"][..]));
+    assert_eq!(
+        (&group.ods[..], &numbers[..]),
+        (&[6_000_000; 3][..], &["EW-GEN-FIT-T-6"][..])
+    );
     let tee = group.tees[0];
     let chosen = [vec![None; proposal.groups.len()], vec![Some(0)]].concat();
     assert_eq!((proposal.ends_set(&chosen), proposal.plugs_set(&chosen)), (1, 0));
@@ -837,7 +841,10 @@ fn a_tee_takes_the_t_that_fits_its_three_tubes() {
     let settings = json!({"member": "fluid", "value": {"line_tags": "page_counter"}});
     run(&mut k.s, "project.settings.set", settings).expect("no default tube");
     let proposal = k.s.propose_fittings(&[]);
-    assert_eq!((proposal.tees.len(), proposal.unsized_tubes.is_empty()), (0, false));
+    assert_eq!(
+        (proposal.tees.len(), proposal.unsized_tubes.is_empty()),
+        (0, false)
+    );
     assert_eq!(row(&k, tee).expect("the row Fitting").value, RowValue::Absent);
 
     let mut s = crate::common::sample();
@@ -845,7 +852,8 @@ fn a_tee_takes_the_t_that_fits_its_three_tubes() {
         let q = s.query();
         let of = |j: &ew_schema::Junction| {
             (j.sequence.iter()).all(|c| {
-                (q.connections().get(*c)).is_some_and(|c| !matches!(c.kind, ew_schema::ConnectionKind::Fluid(_)))
+                (q.connections().get(*c))
+                    .is_some_and(|c| !matches!(c.kind, ew_schema::ConnectionKind::Fluid(_)))
             })
         };
         let j = q.junctions().iter().find(|(_, j)| of(j));
@@ -859,7 +867,10 @@ fn a_tee_takes_the_t_that_fits_its_three_tubes() {
         json!({"kind": "junction", "targets": [wires.to_string()], "path": "fitting", "value": null}),
     )
     .expect_err("no tee");
-    assert!(format!("{why:?}").contains("only a tee of tubes has a fitting"), "{why:?}");
+    assert!(
+        format!("{why:?}").contains("only a tee of tubes has a fitting"),
+        "{why:?}"
+    );
 }
 
 /// The EW-FL-022 findings of a check while drawing.

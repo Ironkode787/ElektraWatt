@@ -71,8 +71,7 @@ fn lines(q: &Q, number: &str) -> BTreeMap<Uuid, (bool, Connection)> {
     };
     (q.connections().iter())
         .filter(|(_, c)| {
-            ew_derive::port_to_port(q, c)
-                .is_some_and(|ends| ends.iter().any(|(cp, _)| of(cp) == Some(true)))
+            ew_derive::port_to_port(q, c).is_some_and(|ends| ends.iter().any(|(cp, _)| of(cp) == Some(true)))
         })
         .map(|(id, c)| {
             let joint = ew_derive::port_mounted(q, c).is_some();
@@ -83,10 +82,12 @@ fn lines(q: &Q, number: &str) -> BTreeMap<Uuid, (bool, Connection)> {
 
 /// The findings of `rule`: each message with its fix.
 fn findings(s: &Session, rule: &str) -> Vec<(String, Option<ew_checks::QuickFix>)> {
-    (s.check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online).findings.iter())
-        .filter(|f| f.rule == rule)
-        .map(|f| (f.message(), f.fix.clone()))
-        .collect()
+    (s.check(&ew_api::checks::FULL, ew_api::checks::CheckMode::Online)
+        .findings
+        .iter())
+    .filter(|f| f.rule == rule)
+    .map(|f| (f.message(), f.fix.clone()))
+    .collect()
 }
 
 /// Drive a cylinder… with a flow control whose port 2 goes in (rules 17 to 19): the port that goes in at the cylinder,
@@ -197,13 +198,20 @@ fn a_part_that_says_it_at_last_puts_every_use_right() {
     for (id, was) in &before {
         let is = &after[id];
         assert_eq!((&was.route, &was.kind), (&is.route, &is.kind), "no line moves");
-        assert_ne!((&was.a, &was.b), (&is.a, &is.b), "each goes over to the other port");
+        assert_ne!(
+            (&was.a, &was.b),
+            (&is.a, &is.b),
+            "each goes over to the other port"
+        );
     }
     // The stretch at the cylinder took the tube part of its line too: a tube of its own until Screw it in.
     let asked = findings(&s, "EW-FL-031");
     assert_eq!((asked.len(), joints(&s)), (4, 0), "{asked:?}");
     for (words, fix) in &asked {
-        assert!(words.ends_with(" is drawn at it: Screw it in, or give that end a fitting."), "{words}");
+        assert!(
+            words.ends_with(" is drawn at it: Screw it in, or give that end a fitting."),
+            "{words}"
+        );
         let fix = fix.clone().expect("a fix");
         assert_eq!(fix.command, "fluid.tube.screw_in");
         run(&mut s, &fix.command, fix.params);
@@ -233,7 +241,10 @@ fn placed(s: &mut Session, part: Id<Part>, (letter, key): (&str, &str), at: [i64
             "pos": [at[0] * 7_937_500, at[1] * 7_937_500],
             "target": {"from_part": {"part": part.to_string(), "template": 0, "letter": letter}}, "copies": copies}),
     );
-    let made = r.created.iter().find(|(kind, _)| *kind == ew_schema::Kind::Function);
+    let made = r
+        .created
+        .iter()
+        .find(|(kind, _)| *kind == ew_schema::Kind::Function);
     made.expect("its function").1.as_uuid()
 }
 
@@ -251,11 +262,18 @@ fn a_gauge_of_ones_own_is_screwed_in_as_it_is_drawn() {
     let valve = device(&s, SPARE);
     let valve = {
         let q = s.query();
-        let f = (q.idx().functions_of_device(valve))
-            .find(|f| q.get::<ew_derive::FunctionCps>(*f).iter().any(|c| c.designation == "4"));
+        let f = (q.idx().functions_of_device(valve)).find(|f| {
+            q.get::<ew_derive::FunctionCps>(*f)
+                .iter()
+                .any(|c| c.designation == "4")
+        });
         f.expect("its valve function").as_uuid()
     };
-    run(&mut s, "fluid.port.close", json!({"function": valve.to_string(), "idx": 1}));
+    run(
+        &mut s,
+        "fluid.port.close",
+        json!({"function": valve.to_string(), "idx": 1}),
+    );
     let tube = {
         let q = s.query();
         let t = (q.parts().iter()).find(|(_, p)| p.item.kind == ew_schema::PartKind::Tube);
@@ -270,7 +288,8 @@ fn a_gauge_of_ones_own_is_screwed_in_as_it_is_drawn() {
             "kind": {"fluid": {"tube": {"part": {"copy": tube}}}}}),
     );
     assert!(
-        said.iter().any(|t| t.ends_with(" is screwed into port 2 of -201K1-Q3: no tube.")),
+        said.iter()
+            .any(|t| t.ends_with(" is screwed into port 2 of -201K1-Q3: no tube.")),
         "{said:?}"
     );
     assert_eq!(s.query().get::<TubeRows>(()).len(), before);
@@ -279,12 +298,16 @@ fn a_gauge_of_ones_own_is_screwed_in_as_it_is_drawn() {
     // set, nothing is left to say. Undo gives the joint back.
     let line = {
         let q = s.query();
-        let l = (q.connections().iter()).find(|(_, c)| ew_derive::port_mounted(&q, c).is_some_and(|j| {
-            j.end.function == Id::from_uuid(gauge)
-        }));
+        let l = (q.connections().iter()).find(|(_, c)| {
+            ew_derive::port_mounted(&q, c).is_some_and(|j| j.end.function == Id::from_uuid(gauge))
+        });
         l.expect("the joint").0.as_uuid()
     };
-    run(&mut s, "fluid.length.set", json!({"lines": [line.to_string()], "length": 500_000_000}));
+    run(
+        &mut s,
+        "fluid.length.set",
+        json!({"lines": [line.to_string()], "length": 500_000_000}),
+    );
     let tube = json!({"lines": [line.to_string()], "set": {"part": {"copy": tube}}});
     run(&mut s, "fluid.tube.set", tube);
     assert_eq!(findings(&s, "EW-FL-031").len(), 1);
@@ -292,8 +315,12 @@ fn a_gauge_of_ones_own_is_screwed_in_as_it_is_drawn() {
     let [group] = &proposal.groups[..] else {
         panic!("one end: {:?}", proposal.groups);
     };
-    assert_eq!((group.external, group.offers[0].number.as_str()), (true, "EW-GEN-FIT-I-G18-6"));
-    s.execute(&proposal.command(&[Some(0)]).expect("a command")).expect("set");
+    assert_eq!(
+        (group.external, group.offers[0].number.as_str()),
+        (true, "EW-GEN-FIT-I-G18-6")
+    );
+    s.execute(&proposal.command(&[Some(0)]).expect("a command"))
+        .expect("set");
     assert_eq!(findings(&s, "EW-FL-031"), []);
     for _ in 0..3 {
         s.undo(&ew_api::Origin::Gui).expect("undone");
@@ -306,7 +333,10 @@ fn a_gauge_of_ones_own_is_screwed_in_as_it_is_drawn() {
     };
     let turn = |s: &mut Session, f: Uuid| {
         let rep = rep_of(s, f).to_string();
-        s.execute(&AnyCommand { name: "rep.turn_round".into(), params: json!({"rep": rep}) })
+        s.execute(&AnyCommand {
+            name: "rep.turn_round".into(),
+            params: json!({"rep": rep}),
+        })
     };
     let why = turn(&mut s, gauge).expect_err("one port").to_string();
     assert!(why.contains("only a device with two ports turns round"), "{why}");

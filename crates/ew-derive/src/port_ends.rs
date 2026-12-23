@@ -319,9 +319,12 @@ pub enum NoTurn {
     Opposite,
 }
 
+/// Two ports of a function, each by its connection point and with its place on the page.
+type TwoPorts = [(u16, Pt2); 2];
+
 /// The function whose two ports `rep` draws and each port with its place on the page, where Turn it round can turn it
 /// (rule 15), so that each port comes to stand where the other stood, its line leaving it the same way; else why not.
-pub fn turnable(q: &Q, rep: &Representation) -> Result<(Id<Function>, [(u16, Pt2); 2]), NoTurn> {
+pub fn turnable(q: &Q, rep: &Representation) -> Result<(Id<Function>, TwoPorts), NoTurn> {
     let drawn = crate::drawn(q, rep).map(|(symbol, rep)| crate::rep_drawn_cps(&rep, &symbol));
     let fluid = |c: &RepDrawnCp| {
         (q.get::<FunctionCps>(c.function).iter()).any(|f| f.idx == c.idx && is_fluid(&f.discipline))
