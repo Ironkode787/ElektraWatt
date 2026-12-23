@@ -307,4 +307,4 @@ BN and BU) stand alone under Connection points, as any such pin does.
 3. Until then Ready for's Schematic is a lack: "Plugged only: its wires are drawn once it says its electrical piece."
    / "Alleen ingestoken: zijn draden worden getekend zodra het zijn elektrische deel noemt."; Clamp check and Ferrule
    choice say that no pin of it that takes a wire is named (§5.14.2 rule 1).
-4. The piece chosen stays when the part's file is imported again ([14](14-eplan-dxf-step.md) §5.2.1 rule 12).
+4. The piece chosen stays when the part's file is imported again ([14](14-eplan-dxf-step.md) §5.2.3 rule 5).

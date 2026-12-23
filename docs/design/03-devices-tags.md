@@ -224,8 +224,10 @@ Which entry a function follows is one resolver, `ew_schema::template_entry_of_fu
 (`Function.added`, an auxiliary block on a main switch) follows that part use alone, any other the device's own parts
 ([07-behaviour-libraries](07-behaviour-libraries.md) rule 6). Which pins of the pattern it takes is one reader,
 `TemplateFn::function_cps`: a function on a mark FnDef (a cylinder sensor's mark, [11](11-actuators-sensors.md) §3.4
-rule 2) takes none, whatever its entry names; any other the entry's `cps`, the whole pattern when it names none (a
-black box). A project saved before marks holds no mark, so it reads every pin as before.
+rule 2) takes none, whatever its entry names; any other the entry's `cps`. An entry that names none has no pin of the
+pattern where its function has points, which it then stands with under their own names, and the whole pattern where
+its function has none (a black box): the one meaning of an unnamed pin ([14](14-eplan-dxf-step.md) §5.2.3 rule 1). A
+project saved before marks holds no mark, so it reads every pin as before.
 
 **Pin names and their three homes.** A pin prints the device's rename (`cp_overrides[idx].designation`), else the
 name its part gives it (the CP pattern), else the function definition's. A rename belongs to the pin (the function

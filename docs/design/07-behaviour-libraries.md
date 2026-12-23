@@ -395,6 +395,8 @@ session hands the importer its columns with each one's kind of value, so the imp
 members. What a table cannot say (a part's pins and what it is drawn as, its clamps per pin, its holes) is entered
 on the part's sheet, and the set's dot says which parts still lack it; or it is taken from a part like it: a column
 mapped to **Like** names a part by its number, and a new row starts as that part and takes its own columns over it.
+A row over a held part lays its values over it and leaves its pieces and pins as they are, by the window and by the
+command line alike ([14](14-eplan-dxf-step.md) §5.2.3 rule 10).
 
 **The table reader** is `ew-import-catalog`: the column map (`member ← header`, saved as TOML per source key), a
 CSV reader (UTF-8 with or without a BOM, comma or semicolon from the header line, RFC 4180 quoting), an own bounded

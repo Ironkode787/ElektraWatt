@@ -213,7 +213,8 @@ same pins after it.
   The picture beside the sheet draws the pieces with their pins' names, the piece whose row has the focus in the
   accent colour. From a row the place writes the part's pins, the template entry and, for a contact, its contact
   data: no one types a function, a key or a template. A piece whose pins are not named yet is drawn with the
-  standard's numbers and has no clamps: the table's line names the lists and the checks that need them.
+  standard's numbers and has no clamps: the table's line names the lists and the checks that need them. A device of
+  it is drawn and wired the same way, and so is every reading of the part ([14](14-eplan-dxf-step.md) §5.2.3 rule 1).
 - *Drawn as a box.* A table of its pins, a row each: Name, Carries, Gives (the voltage an output gives, which makes the
   pin a source's output: [08 §14.6](08-supply-potentials.md#146-voltage-type-and-the-coil-check) rule 1; a part
   drawn as pieces has the same three columns in a table of its own under its pieces, What the pins carry and give,

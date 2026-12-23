@@ -96,9 +96,9 @@ is a second format, read as narrowly as the part file: a few attributes of one v
    Nothing else is read: no graphic, position, text, other attribute or other variant. A part whose macro is not in
    the archive, or is above a limit, no XML, of another PXF version or without a function, comes in as before, without
    a piece, and EW-IMP-209 says which; the file is never refused for a macro.
-4. **Pieces.** A function whose definition a row of the table maps is a piece of the part, as a template is (one per
-   function definition, its pins together). The part's main piece is a valve part's valve, else the first piece with
-   pins, as before.
+4. **Pieces.** A function whose definition a row of the table maps is a piece of the part, as a template is: one
+   piece per function of the file, and two functions of one definition are two pieces (§5.2.3 rule 2). The part's
+   main piece is a valve part's valve, else the first piece with pins, as before.
 5. **Points and the functions that are no piece.** A named point is a pin; a point without a name is passed over.
    1. A function no row maps that names no point makes nothing and is not reported: a frame (EPLAN's black boxes 1303
       and 6003), a graphic part of a function, a junction inside a valve's drawing (a distributor, 5900, with unnamed
@@ -148,32 +148,10 @@ is a second format, read as narrowly as the part file: a few attributes of one v
 11. **Nothing from the note.** `P_ARTICLE_NOTE` is not read: its lines ("Piston diameter : 32 mm") are a maker's own
     words, in up to 25 languages, not a form of EPLAN's. A tube's diameters, a valve's flow, a coil's voltage, a
     fitting's thread and tube size stay empty, and the part's card asks for them.
-12. **Read again.** A part read again lays what its file knows over the part held, as before; of the pneumatic section
-    a port's thread where the held port has none, a tube's colour where the held tube has none, a cylinder's sizes
-    where the held cylinder has none: what a person typed stays. **What a person chose the part to be is not undone:**
-    no file knows a cushion, a magnetic piston, a PNP output or a coil the valve terminal drives. One rule holds for
-    every kind of piece (`ew-api`, `part_merge.rs`): **a held piece goes only where a piece of the file takes its
-    pins**, one that has a pin of it and others the held pieces have not. A piece whose pins are not named has its
-    function's names.
-    1. A piece of the file that is a held one brings nothing but its facts and threads: the ports of the held pieces
-       are as many as the file's, each the port of its name where both name the same, else in order (A and B are the
-       file's 1 and 2; a coil belongs to its valve); every pin of it is a held piece's, or held pieces of its function
-       have as many; a mark is a mark. The held piece keeps its names, and the symbol a person chose or drew.
-    2. Any other piece of the file comes in, its main piece first, beside the held ones or in the place of those whose
-       pins it takes. One of the same function keeps the symbol. The pins and the ports of a piece that goes, go with
-       it. In a project's copy one that something is attached to stays: the port that comes in its place has its name,
-       another pin waits in the part, and the update is refused in words while no piece draws it.
-    3. A wire no piece of the file takes (rule 8) is the held piece's of its name; where none has a name of the file's
-       and they are as many (a plug's 1, 4 and 3 for BN, BK and BU) they are the same wires. Any other comes in and
-       waits.
-    4. A black box is the import's own fallback, never a person's choice to keep: a held one goes, with the pins the
-       import alone made; the file's comes in for the pins a held one had and no piece takes, and takes no held
-       piece's place.
-
-    What changes, what `ew import edz` prints and the update of a project's copy name the pieces before and after
-    ("What it is: … → …"). What a person typed on a pin (its clamp, its sizes) goes over to the file's pin of the same
-    name; a pin that goes with it is named in a note (EW-IMP-211), so nothing typed is dropped without a word. A file
-    that brings nothing leaves the part as it is, its sources too.
+12. **Read again.** A part read again is laid over the part held by the rules of §5.2.3, which hold for every way a
+    part comes over a held one. Of the pneumatic section the file gives a port's thread where the held port has none,
+    a tube's colour where the held tube has none, a cylinder's sizes where the held cylinder has none: what a person
+    typed stays. A file that brings nothing leaves the part as it is, its sources too.
 
 **The fluid rows** of `fndef-map.toml` map EPLAN's fluid function definitions, by the numbers of EPLAN's published
 table of function definitions, to the starter set's where the two have the same connection points. A row may leave out
@@ -230,15 +208,16 @@ macro “CY-32.ems”". *Parts of his own.* A maker that numbers a valve another
 `fndef-map.toml`, which may compose a piece with `of`; an imported part is his in Parts like
 any; read again, the file fills what the part lacks and what he typed stays.
 
-**Stored and derived.** Nothing new is stored and the project format does not change: an imported part holds the
-members a part made in Parts holds (its kind, pins, function template, `fluid.solenoids`, `fluid.ports[].thread`,
-`fluid.tube.colour`, `fluid.fitting`, `fluid.cylinder`); a sensor's wires are pins of its `cp_pattern` that no entry
-of its function template names, as a part in Parts may hold. The macro itself is not kept. The table's rows gain the
-optional member `of`; a user's table without it reads as before. `IMPORTER_VERSION` steps to 3.
+**Stored and derived.** An imported part holds the members a part made in Parts holds (its kind, pins, function
+template, `fluid.solenoids`, `fluid.ports[].thread`, `fluid.tube.colour`, `fluid.fitting`, `fluid.cylinder`) and,
+beside them, what it took from its file (`as_read`, §5.2.3); a sensor's wires are pins of its `cp_pattern` that no
+entry of its function template names, as a part in Parts may hold. The macro itself is not kept. The table's rows
+gain the optional member `of`; a user's table without it reads as before. `IMPORTER_VERSION` is 5.
 
 **Checks and lists.** EW-IMP-208 (info): a part's pieces are read from its schematic macro. EW-IMP-209 (warning): a
 part's schematic macro is not read, with why. EW-IMP-210 (info): a sensor comes in as its mark, plugged only, until a
-person chooses its electrical piece. EW-IMP-211 (warning): a part read again loses pins a person typed on. EW-IMP-202 is said once per definition of a part, only where a named point
+person chooses its electrical piece. EW-IMP-211 (info): a part read again keeps what was made in Parts where its
+file says otherwise (§5.2.3). EW-IMP-202 is said once per definition of a part, only where a named point
 becomes a generic pin, and for a valve whose actuation no function names alone. Their words, en-GB and nl-NL:
 
 | Note | en-GB | nl-NL |
@@ -248,7 +227,7 @@ becomes a generic pin, and for a valve whose actuation no function names alone. 
 | EW-IMP-209, not in the file | part “{part}” names its schematic macro “{macro}”, which the file does not hold: it comes in without pieces; choose what it is in Parts | artikel “{part}” noemt zijn schemamacro “{macro}”, die het bestand niet bevat: het komt binnen zonder delen; kies in Artikelen wat het is |
 | EW-IMP-209, not readable | the schematic macro “{macro}” of part “{part}” cannot be read: it comes in without pieces; choose what it is in Parts | de schemamacro “{macro}” van artikel “{part}” kan niet worden gelezen: het komt binnen zonder delen; kies in Artikelen wat het is |
 | EW-IMP-210 | sensor part “{part}” comes in as its cylinder sensor mark, plugged only: its file does not say which electrical piece its wires {pins} are (PNP or NPN, normally open or closed); choose its electrical piece in Parts, and it takes those wires by their names | sensorartikel “{part}” komt binnen als zijn cilindersensormarkering, alleen ingestoken: het bestand zegt niet welk elektrisch deel zijn draden {pins} zijn (PNP of NPN, maakcontact of verbreekcontact); kies in Artikelen zijn elektrische deel, dan neemt het die draden op hun naam over |
-| EW-IMP-211 | part “{part}” read again no longer has its pins {pins}, on which clamp data was typed: the file gives them no place; type it again on the pins that take its wires | artikel “{part}” opnieuw gelezen heeft zijn aansluitingen {pins} niet meer, waarop klemgegevens waren ingevuld: het bestand geeft ze geen plaats; vul ze opnieuw in bij de aansluitingen die zijn draden nemen |
+| EW-IMP-211 | part “{part}” keeps what was made in Parts where its file says otherwise: {lines} | artikel “{part}” houdt wat in Artikelen is gemaakt waar het bestand iets anders zegt: {lines} |
 | EW-IMP-202, a valve's actuation | valve part “{part}” has {coils} coils and {pilots} pilot ports, which no valve function of its way names alone: it keeps the function of its row, with its solenoids as far as the coils go; choose its valve function in Parts, or name it in a row of your own | ventielartikel “{part}” heeft {coils} spoelen en {pilots} stuurpoorten, die geen enkele ventielfunctie van zijn wegen alleen noemt: het houdt de functie van zijn regel, met zijn spoelnummers zover de spoelen reiken; kies in Artikelen zijn ventielfunctie, of noem die in een eigen regel |
 
 `{macro}` is the macro's file name, without its folders. In the window, What was read says for each row of an EPLAN
@@ -276,6 +255,174 @@ part taken as written stands beside the same part made by hand (Acme Fluid, 1001
 
 A table's rows (CSV, XLSX) name the maker as the person wrote it, and a report's part column stays as written: neither
 has a record of the code. The QElectroTech import makes no part.
+
+#### 5.2.3 A part and what is laid over it
+
+**The concept.** A part is its **pins** (`cp_pattern`: an index that never changes, a name, what a person typed on
+it) and its **pieces** (`function_template`: a function definition, the pins it has, a symbol, the main tick). A pin
+whose point is a fluid one is a port, and no rule below tells the two apart. A function definition has **points** (a
+coil's A1 and A2), or none (a **box**: the black box, a station's overview, a graphic), or is a **mark** (a cylinder
+sensor's, [11](11-actuators-sensors.md) §3.4 rule 2). A piece is **named** when its entry lists pins and **unnamed**
+when it lists none; a pin no piece lists **waits**. A part is **laid over** a held one wherever a part of its maker
+and number (§5.2.2) is written where one stands: read from a maker's file or from a table, saved in Parts, or taken
+from its library into a project. One function lays for all of them, and the stores call it themselves (*One door*).
+
+**Whose word a part is.** Everything in a part is a person's: a piece, its function, its symbol, its pins, their
+names, a tick. A Box, a Device or a Door from a start card is a person's part like any other. Three things are **the
+file's own**: (a) the name of an unnamed pin, which nobody chose; (b) what the part took from a file and still holds
+as it took it, which the part remembers (`as_read`, *Stored*); (c) a piece on a function with points that has more
+pins than points, which Parts cannot make and an earlier reading did. A file adds what the part lacks and corrects
+the file's own; what is a person's it never changes, and it says where it reads otherwise.
+
+**The rules.** The cases are of made-up parts.
+
+| # | Rule | Its case |
+|---|---|---|
+| 1 | **An unnamed piece has its function's points under the function's own names, and no pin of the part.** So it is drawn, wired, printed and listed: in Parts, on placing, on a device, in every lay and check. It has no clamp data. A box that lists no pin has every pin of the part; a mark has none. | A relay made in Parts, its NO contact named 13, 14, its coil unnamed: the sheet greys A1, A2; the placed coil prints A1, A2 and takes a wire at each; the contact prints 13, 14. No piece prints another's pins. |
+| 2 | **The reader makes one piece per function of the file.** Functions of one definition join into one piece only while it has a point free for each of their pins (a file that names one point per function); the next starts a new piece. Coils, pilots, device connections and `of` are §5.2.1's. | Templates A1¶A2 (coil), 13¶14 and 23¶24 (NO contact): three pieces. 13, 14, 23, 24 as four functions: two contacts. Seven one-point functions of a seven-point definition: one piece. |
+| 3 | **Pieces pair one to one, by one ladder,** whatever they are: by the most pin names they share (letter case ignored; an unnamed piece by rule 1's names), then by the same function definition, then by the same kind: the two functions' categories agree in their first two levels, or their points have the same names. Within a step the held pieces go in order, each to the first free piece of the file. What no step pairs is unpaired. | Held NO 13, 14 and NO 23, 24 against the file's two: by names, and two stay two. A cushioned magnetic cylinder or a rodless one, unnamed, against the file's double-acting 1, 2: by kind. A coil the valve terminal drives against the file's coil: by kind. A coil and a contact never pair, nor a sensor's mark and its PNP piece. An NC 11, 12 against the file's NO 13, 14: by kind, and rule 5 says so. |
+| 4 | **A file's pin is a held pin** (a) of its name, wherever in the part it stands; (b) in a pair that shares no name and has as many pins, at its place in the piece; (c) in a pair whose held piece is unnamed, on the point of its name, else on the next free point that takes a wire or a tube, never more than the piece has of those; and a pin the file has in no piece, on the point of its name of an unnamed piece that no piece of the file paired. Any other pin of the file is new. | (a) L+ of a Box is the file's L+. (b) A plug's 1, 4, 3 are the file's BN, BK, BU. (c) An unnamed PNP piece takes the file's BK, BN, BU on its points BN, BK, BU. |
+| 5 | **A person's piece stays whole:** its place, function, symbol, pins, their names and order, and what is typed on them. A file gives its pins what they lack (a description, a port's thread, §5.2.1 rule 12) and names the pins of an unnamed one (rule 4c). Where the file reads the piece otherwise, a line says how, and the way to take the file's. | A Box with L+, M, PE under a file that names L+, M: its three pins. Under a file that names 1, 2, 3: L+, M, PE (rule 4b). A coil the valve terminal drives under a file with a coil x1, x2: it stays, its line names the file's coil, and x1, x2 do not come in. |
+| 6 | **The file's own piece becomes what the file says now:** its function and its pins (a held pin keeps its index and what is typed on it, rule 4; a new pin comes in on it; one the file no longer names goes), and it goes when the file has it no more. Before rule 7. | A part whose black box `as_read` holds, and whose file now maps it to a valve: the valve, its ports on their indices. An earlier reading's contact with 13, 14, 23, 24: NO 13, 14, and rule 7 brings NO 23, 24 on the same two pins. |
+| 7 | **What the part lacks comes in.** An unpaired piece of the file comes in after the held ones, with its pins. A new pin of a pair comes in where the two are one function: on the file's own piece or on a box as its pin, beside another person's piece waiting in the part; where a person made the piece another function, rule 5's line names the file's pins and none comes in. A new pin the file has in no piece waits. Not taken, each with its line: a piece one of whose pins a held piece has; a piece or a pin the part took once and a person took out (`as_read` has it, the part has not). | A relay made with a coil and one contact gains the file's contact 23, 24. A Box with L+, M, PE under a file with 1, 2: L+, M, PE, 1, 2. A sensor with a named PNP piece under a file whose wires are BN, BK, BU, WH: WH waits. A coil he removed stays out at every later reading. |
+| 8 | **In a project a pin with something attached never goes and never leaves its piece.** The piece that would lose one stays whole as held, and its line names the device and the pin. For every word (rule 10). | -K1 has a wire at 23 of the earlier reading's contact: in this project the contact stays 13, 14, 23, 24; in My parts, which has no device, it is two contacts. |
+| 9 | **Places hold.** A piece that stays keeps its index among the pieces, a pin its index; a new piece comes after the held ones, and a file's main piece is main only in a part without one. A file sets and clears no tick and chooses no symbol. | A device's second function follows the second piece before and after, and no wire moves. |
+| 10 | **Three words.** A **file** (EDZ, parts XML): rules 3 to 9. A **table** says nothing of pieces or pins: both stay as held, by the window and by the command line alike. A **person's** (Save in Parts of a held part; a library's version taken by Update them…) stands whole, `as_read` with it; the lay pairs old and new by rule 3, the same pin being the same index, so that each function follows its piece and each wire its pin, and rule 8 holds. | `ew lib import parts` over the relay: its pieces, pins, order number and sources as before, the row's values over them. Save in Parts with a pin renamed: every wire stays on it. |
+| 11 | **Nothing goes without a word.** Every difference between the held and the laid part is a line of What changes before Save or Update, and of what `ew` prints; every line is a difference, and none is a count of others. `as_read` is no value: never a line, and a part that differs in it alone is the same and is not written. | The walk (*Proof*) compares the two parts member by member against the lines. |
+| 12 | **The same file read again changes nothing,** and says again what it left as made. | A second and a third reading: the same, with EW-IMP-211 as at the first. |
+
+**Stored.** `Part.as_read`, an optional member after the part's other typed members: `{ pieces: [{ fndef, pins }],
+pins }`, the pieces the part took from a file's reading, each with its pins' names in order, and the names of the
+pins it took outside them. Absent: it took nothing (a part made in Parts, a part of an older build). A held piece is
+the file's own when `as_read` has an entry of its function with its pins' names in order and no symbol was chosen for
+it; two pieces alike need two entries. So a piece a person changes is his from then on, with no flag to keep in step.
+The lay writes it at each reading of a file: an entry for what came in or was corrected, and those of before that the
+file still has, which is how what a person took out stays out. A table and the sheet carry it unchanged; a part made
+as a copy of another starts without it. It is a new optional member with a default: the format version stays
+(ADR-0011), an older project opens as it is, a build that does not know the member keeps it, and the release notes'
+format section says it with its `format-variant` line. It is no declared field ([07](07-symbols-parts-macros.md)
+§2.5) and a patch member of the update's classes.
+
+**One door.** Three things keep a later path from laying another way.
+
+1. *One reader of a piece's pins.* `ew_schema::template`: `TemplateFn::pins(&self, def: Option<&FnDef>) ->
+   PiecePins`, `enum PiecePins<'a> { Named(&'a [u16]), Points, Every, None }` (rule 1). `pair_template_cps` is built
+   on it: for `Points` it selects no pin of the pattern, and the CP derivation falls to the function's points as it
+   does for a part without pins. No other code asks whether an entry's `cps` is empty.
+2. *One lay.* `ew_derive::part_lay`, which `ew-commands` and `ew-api` both reach: `pub fn lay(held: &Part, new: &Part,
+   word: Word, used: &[UsedPin], defs: &dyn Fn(&LibRef) -> Option<FnDef>) -> Laid`, `pub enum Word { File, Table,
+   Person }`; `Laid` has private members and the readers `part()`, `pieces()` and `pins()` (held index to laid
+   index) and `lines()` (the lines of *Words* as data, worded in `ew-api`). `UsedPin` is a held pin's index with the
+   device and what is attached. A part's other values stay `merged_part`'s, which takes its pieces and pins from
+   `lay`.
+3. *The stores lay, not the callers.* `ew_api::part_store::put(home, part, word) -> Put` is the only function that
+   writes a part into My parts, a library or a project where one of its maker and number may stand: it looks for the
+   held part itself (`by_maker_and_number`), lays, and hands What changes its `Laid`. `LibraryPart::write` and the
+   builders of the project's commands take a `Put`, whose two forms (`New`, `Over(Laid)`) only `put` makes.
+   `ew_import_catalog::Placer::new` takes how a row is laid over a held part as a required argument: no `Option`, no
+   `merging`, and no branch that puts the row's part in the held one's place. In `ew-commands` the normaliser
+   `part_functions` follows `part_lay`'s pairing of the old and the new copy, not the bare index, and `lacking`
+   refuses, as it does, any step that would leave something attached on no pin, whatever made the part.
+
+**Who reads and writes a part's pieces and pins.** Six readings of a piece's pins, eleven writers, nine paths;
+twenty-six further files read a piece's function, main tick or symbol and never its pins, and stay as they are. The
+middle column goes with the build.
+
+| Place | What it does until this is built | Then |
+|---|---|---|
+| reader: `ew_schema::template::pair_template_cps` (placing, the CP derivation, `function_kind`, `part_functions`, `library.update`) | an unnamed piece takes the whole pin list | rule 1 |
+| reader: `ew_derive::part_fields::pneumatic::Pieces` (`waits`, `clamped_piece`, `unnamed_pins`) | its own test of an empty list | `TemplateFn::pins` |
+| reader: `ew_api::part_pieces` (`piece_entries`, `waiting_pins`, `piece_standards`), the sheet | rule 1 already, by its own test | `TemplateFn::pins` |
+| reader: `ew_api::part_merge::pieces` | an unnamed piece takes the pins no other names, else its function's | removed |
+| reader: `ew_library::index` (`cp_count`), `ew_api::piece_symbols::parts_with_piece` | count the listed pins: an unnamed piece has none | `TemplateFn::pins` |
+| writer: `ew_import_eplan::parts::pins` | joins every function of one definition | rule 2 |
+| writer: `ew_api::part_merge` (`lay_pieces`, `Laid`, `weighed`, `Sort`), `eplan::merged` | ports by their count, other pins by their sum; a black box always goes; the file's main piece is put first | removed; `part_lay` |
+| writer: `ew_api::eplan::merged_part`, `pins_in_use` | the values and the pieces | stay, for the values and for `used` |
+| writer: `ew_import_catalog::parts::Placer` | without a merge the row's part replaces the held one whole | a required argument |
+| writers: the sheet (`part_pieces::apply_pieces`, `pins_from_rows`, `part_box::apply_pins`), the start cards (`part_new::sectioned_item`), `piece_symbols::use_symbol_for_pieces` | a person's writers | stay; `as_read` carried |
+| writer: `ew_import_tables::emit::parts` | the parts of an imported project, never over a held one | stays |
+| writers: `part.edit_copy`, `library.update` | the copy replaced whole; functions follow by index | take a `Put`; follow the pairing |
+| path: Import… of an EPLAN file into My parts; `ew import edz` into a library (`Session::parts_import`) | `merged` | `put`, a file |
+| path: `ew import edz --project`; Update them… after an import (`update_parts_from_import`) | `merged_part` with the pins in use | `put`, a file |
+| path: a table in the window (`parts_set::row_part`, through the held part's sheet); a table into a project (`catalog_parts`, new parts only) | pieces stay | `put`, a table |
+| path: `ew lib import parts` (`catalog::import_into_library`) | **the held part is replaced whole: its pieces, pins, order number and sources go** | `put`, a table |
+| path: Save in Parts (`LibraryPart::write`, `part.edit_copy`; `parts_set::elsewhere` compares by `merged_part`) | the sheet's part | `put`, a person's |
+| path: a library's update of a project's copies (`library.update`) | the library's part | `put`, a person's |
+| What changes: `library_ops`' field diff, `part_pieces::drawn_as` ("What it is: … → …"), `ew_derive::part_fields::declared` | pieces before and after, pins by index | stay; the lines of *Words* beside them |
+
+**The edges.**
+
+- *Read a second and a third time:* rule 12. *Undo:* in a project a lay is one command, and one Undo gives back the
+  part, `as_read`, every function and every wire. My parts and a library are written all or nothing and have no
+  Undo: What changes is where a person says no.
+- *The file brings fewer pieces:* the file's own that it lacks goes (rules 6 and 8), a person's stays. *More:* rule
+  7. *The same function twice:* rules 2 and 3. *Other pin names:* a person's pins keep theirs (rules 4b and 5); the
+  file's own are named anew on their indices, each a line. *No names:* a point without a name is no pin (§5.2.1 rule
+  5); a piece of the file without pins pairs by function or kind and brings no pin, and an unnamed held piece stays
+  unnamed.
+- *Held in My parts only:* laid there, nothing in use. *In the project only:* laid on the copy, with the copy's
+  `as_read` and its pins in use. *In both:* My parts first, and the copy takes it by Update them… as a person's word;
+  `ew import edz --project` lays the file on the copy itself. Where the copy was changed in the project the two may
+  differ, and each says its own lines.
+- *A placed and wired device:* rules 8 and 9. What a device does with a piece that comes in is the normalisers'
+  ([07](07-symbols-parts-macros.md) §5.11), as before.
+- *A part of an older build* has no `as_read`: all of it is a person's but (a) and (c) of *Whose word*. Its black box
+  stays a box until he chooses What it is, and rule 5's line names what the file reads. The first reading that
+  brings something writes `as_read`.
+
+**A project made before.** Rule 1 changes one reading: until now a device's unnamed piece took every pin of its
+part. No part the program ships reads otherwise for it (every shipped entry without pins beside a pin list is a box
+or a mark). A project changes only where a part made in Parts has pins and a piece on a function with points that
+names none (beside a named piece, or beside pins that wait) and a device of it is placed: that piece printed the
+part's other pins and now prints its function's. Nothing is rewritten on open, and two checks of the core family,
+with its next free numbers, name it: one (info) on each such piece of a device, one (error) where something is
+attached under an index its piece no longer has. That end stays in the file, is in no net until it is attached anew,
+and no reader fails on it.
+
+**Words.** `{piece}` and `{theirs}` are a piece by its function's name and its pins, "NO contact (13, 14)". A
+function is named by its name wherever it is held, the program's own too; only one no library holds is "a piece
+whose function is not held here" / "een deel waarvan de functie hier ontbreekt". The command line prints each line
+in these words, never a key.
+
+| Where | en-GB | nl-NL |
+|---|---|---|
+| a piece comes in | Piece {piece} comes in | Deel {piece} komt erbij |
+| the file's own piece goes | Piece {piece} goes: its file no longer has it | Deel {piece} vervalt: het bestand heeft het niet meer |
+| a pin goes that was typed on | Pin {pin} goes, with what was typed on it ({fields}) | Aansluiting {pin} vervalt, met wat erop was ingevuld ({fields}) |
+| a pin waits | Pin {pin} comes in and waits, as no piece has it: give it to a piece in Parts, or remove it | Aansluiting {pin} komt erbij en wacht, want geen deel heeft haar: geef haar in Artikelen aan een deel, of verwijder haar |
+| an unnamed piece is named | The pins of {piece} take their names from the file: {pins} | De aansluitingen van {piece} krijgen hun namen uit het bestand: {pins} |
+| a person's piece, read otherwise | Piece {piece} stays as it was made in Parts; the file reads it as {theirs}: choose that under What it is to take it | Deel {piece} blijft zoals het in Artikelen is gemaakt; het bestand leest het als {theirs}: kies dat bij Wat het is om het over te nemen |
+| a piece of the file not taken | The file's piece {theirs} is not taken: its pins {pins} are in piece {piece}, which stays as it was made in Parts | Deel {theirs} uit het bestand wordt niet overgenomen: de aansluitingen {pins} ervan zitten in deel {piece}, dat blijft zoals het in Artikelen is gemaakt |
+| a piece taken out by a person | The file's piece {theirs} stays out: it was taken out of this part in Parts; add it there to have it again | Deel {theirs} uit het bestand blijft weg: het is in Artikelen uit dit artikel gehaald; voeg het daar toe om het terug te krijgen |
+| a pin taken out by a person | The file's pin {pin} stays out: it was taken out of this part in Parts; add it there to have it again | Aansluiting {pin} uit het bestand blijft weg: ze is in Artikelen uit dit artikel gehaald; voeg haar daar toe om haar terug te krijgen |
+| in use (rule 8) | Piece {piece} stays as it is in this project: {device} has {what} at pin {pin}; take that off first to take the change | Deel {piece} blijft in dit project zoals het is: {device} heeft {what} aan aansluiting {pin}; maak dat eerst los om de wijziging over te nemen |
+| the sheet, pins that wait on a part with an electrical piece | Pins {pins} are of no piece: give them to one… | Aansluitingen {pins} horen bij geen deel: aan een deel geven… |
+| check (info) | {device}: part {part} names pins, but none for its {piece}, which stands with the standard {names}; name them in Parts | {device}: artikel {part} benoemt aansluitingen, maar geen voor zijn {piece}, dat met de standaard {names} staat; benoem ze in Artikelen |
+| check (error) | {device}: {what} is at pin {pin}, which its {piece} does not have; put it on a pin of the piece | {device}: {what} zit aan aansluiting {pin}, die zijn {piece} niet heeft; zet het op een aansluiting van het deel |
+
+"Pin … is added", "Pin … goes", "Pin … is named …" and "What it is: … → …" stay as they are. EW-IMP-211 (§5.2.1)
+carries, per part, the lines of what stayed as made, was not taken or stays out.
+
+**Proof.** One walk, in `ew-viewmodel`'s `parts_placed_as_made`, over four axes, each cell a part placed and wired
+in a project before anything is laid:
+
+- *every start card* of New part (`ew_api::parts::STARTS`, so a new card is walked unasked);
+- *a person's edits:* as made, but with a named pin on every piece that takes one, and a Box, a Device and a Door
+  given pins, so that none begins empty; a piece added; a piece removed; its pins renamed; a symbol drawn or chosen;
+  one piece left unnamed beside a named one;
+- *every path* of the table above;
+- *a file of each shape,* written by the test from the part itself and nowhere stored: the same pieces; one fewer;
+  one more; a function twice; other pin names, as many and not as many; no names; a table's row.
+
+It asserts what holds in every cell and no total: every person's piece is there with its place, function, symbol,
+pins and names (rules 5 and 9); everything attached is attached at the same pin of the same piece (rule 8); the
+held and the laid part differ in exactly what the lines say (rule 11); the same reading again changes nothing (rule
+12); in the project one Undo gives back the bytes. A card that has no piece (a tube, a fitting) is walked for having
+none after. Beside it one test per row of the rules' table, on its case, and one that opens a project written with
+rule 1's old reading and finds both checks and no failure. The frames, at 1920 × 1080 and once at 2560 × 1440: What
+changes for a relay made in Parts under a file with two contacts; its sheet after Save; its page in the project
+before and after Update them…, the wires on their pins; the Box with L+, M, PE under a file that names L+, M; a line
+of rule 8 in Update them…; the two checks in the list.
 
 ### 5.3 Parts XML
 
