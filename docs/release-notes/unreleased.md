@@ -275,7 +275,6 @@ change here.
 - behaviour-change: The ports 1, 3 and 5 of a valve in a valve terminal have no open-end mark: its galleries join them.
 - api-add: `fluid.port.close` takes `copies`, `valve.drive` takes `plug_part`, `part.choose` takes `port`, and `fluid.plug_ports` takes `valve`, `port` and `spare`.
 - text-change: The starter plug EW-GEN-STP-1 has its thread, G1/8, and EW-GEN-STP-2 is a plug for a 6 mm push-in port.
-- behaviour-change: Place cable glands keeps the edge margin and goes on beside the glands placed already; it put the first gland 40 mm in from the corner, whatever the margin, and made its own warning. A gland dropped on a face goes to the layout grid measured from the datum, so its place reads in whole millimetres.
 - behaviour-change: Place cable glands keeps the edge margin and goes on beside the glands placed already, two never on one place; on a full face it goes past the margin and says so. It put the first gland 40 mm in from the corner, whatever the margin, and made its own warning. A gland dropped on a face goes to the layout grid measured from the datum, so its place reads in whole millimetres.
 - behaviour-change: Cable… on a sensor's wires proposes your cable part whose cores have the colours of its pins, and for the next sensor the type of the last one, cut from the reel or not; of parts that fit alike the one used last leads the list.
 - text-change: A cable part whose cores are numbered reads Cores marked by Numbers; one of six cores or more read Colours (HD 308).
