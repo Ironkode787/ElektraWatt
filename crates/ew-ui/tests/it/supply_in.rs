@@ -7,9 +7,11 @@
 //! right-click menu, its form's proposals, Apply) makes them external points of one reference, and the findings are
 //! gone; Undo brings them back; Remove the supply mark takes the mark off again.
 
-use crate::support::Tmp;
+use crate::clicks_and_places::click_on;
+use crate::support::{Tmp, dispatch, on_sample, settle};
 
-use egui::{Modifiers, PointerButton};
+use egui::{Modifiers, PointerButton, Role};
+use egui_kittest::kittest::Queryable as _;
 use ew_ui::visual::{Driver, Input};
 use ew_viewmodel::navigators::{NavKind, NavRole};
 use serde_json::json;
@@ -435,4 +437,54 @@ fn supply_marks_in_a_row_print_where_they_come_from_once() {
         "the row prints where it comes from once"
     );
     d.shell_mut().shutdown();
+}
+
+/// Place clicked while a voltage is being typed takes the text typed, in the form's own field and in a conductor's cell
+/// (doc 16a §6.8: a field that is left is taken before the button acts).
+#[test]
+fn place_takes_the_voltage_its_click_left() {
+    for (label, typed) in [("Voltage", "115 V AC"), ("Voltage, L", "110 V AC")] {
+        let tmp = Tmp::new();
+        let mut h = on_sample(&tmp, "102");
+        let page = json!({"folio": "190", "type": "multi_line", "section": "1"});
+        dispatch(&mut h, "page.new", page);
+        dispatch(&mut h, "page.goto", json!({"folio": "190"}));
+        settle(&mut h);
+        dispatch(&mut h, "supply.place", json!({}));
+        h.state_mut().shell_mut().set_form_field("system", "supply_1p");
+        settle(&mut h);
+        settle(&mut h);
+        click_on(&mut h, Role::TextInput, label);
+        h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+        settle(&mut h);
+        // The form's Place: the bar has one of its own, above it.
+        let place = (h.get_all_by_role_and_label(Role::Button, "Place"))
+            .map(|n| n.rect().center())
+            .max_by(|a, b| a.y.total_cmp(&b.y))
+            .expect("the form's Place");
+        h.hover_at(place);
+        settle(&mut h);
+        h.event(egui::Event::Text(typed.to_owned()));
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton {
+                pos: place,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            });
+        }
+        settle(&mut h);
+        settle(&mut h);
+        let form = h.state().shell().dialog();
+        assert!(form.is_none(), "{label}: placed, not {form:?}");
+        dispatch(&mut h, "cursor.set", json!({"x_mm": 60, "y_mm": 60}));
+        dispatch(&mut h, "canvas.activate", json!({}));
+        let shell = h.state().shell();
+        let line = (shell.recorded_commands().iter())
+            .find(|c| c.cmd == "potential.define" && c.params["ptype"] == "l")
+            .unwrap_or_else(|| panic!("{label}: the line's potential"));
+        let volts = typed.split(' ').next().expect("a number");
+        assert_eq!(line.params["voltage"], volts, "{label}: {}", line.params);
+        h.state_mut().shell_mut().shutdown();
+    }
 }

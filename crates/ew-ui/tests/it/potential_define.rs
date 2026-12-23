@@ -6,9 +6,10 @@
 //! names do not end ", read-only"); a double click on the Name opens the cell editor, and the typed name defines the
 //! potential in one step.
 
+use crate::clicks_and_places::click_on;
 use crate::support;
 
-use egui::{Modifiers, PointerButton};
+use egui::{Modifiers, PointerButton, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use ew_ui::app::App;
@@ -246,4 +247,37 @@ fn escape_in_a_context_menu_keeps_the_selection() {
         "the selection stays"
     );
     h.state_mut().shell_mut().shutdown();
+}
+
+/// Save in the bar, clicked while a potential's name is being typed in Properties, saves the name typed (doc 16a §6.8).
+#[test]
+fn save_takes_the_potentials_name_its_click_left() {
+    let tmp = Tmp::new();
+    let dir = tmp.sample("s.ew");
+    let mut h: Harness<'static, App> = harness(&tmp, Scripted::default(), Some(dir.clone()));
+    settle(&mut h);
+    wait_for_page(&mut h);
+    let (name, _) = a_row_to_define(&mut h);
+    h.get_by_label(&name).click_secondary();
+    settle(&mut h);
+    h.get_by_label("Potential…").click();
+    settle(&mut h);
+    done(
+        h.state_mut().shell_mut(),
+        "props.edit",
+        json!({"row": "potential_def/name"}),
+    );
+    settle(&mut h);
+    for c in "FEED-W".chars() {
+        h.event(egui::Event::Text(c.to_string()));
+        settle(&mut h);
+    }
+    click_on(&mut h, Role::Button, "Save");
+    settle(&mut h);
+    let shell = h.state_mut().shell_mut();
+    assert!(!shell.is_dirty(), "saved with what was typed");
+    let (saved, _) = ew_viewmodel::ew_api::Session::open_read_only(&dir, "test").expect("the saved project");
+    let q = saved.query();
+    assert!(q.potential_defs().iter().any(|(_, d)| d.name.to_string() == "FEED-W"));
+    shell.shutdown();
 }

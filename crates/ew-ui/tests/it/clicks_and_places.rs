@@ -192,7 +192,7 @@ fn a_tube_is_picked_after_its_default_tick_is_cleared() {
 }
 
 /// A click in the middle of the control `role` labelled `label`.
-fn click_on(h: &mut Harness<'_, App>, role: Role, label: &str) {
+pub(crate) fn click_on(h: &mut Harness<'_, App>, role: Role, label: &str) {
     let at = h.get_by_role_and_label(role, label).rect().center();
     h.hover_at(at);
     settle(h);
@@ -208,7 +208,7 @@ fn click_on(h: &mut Harness<'_, App>, role: Role, label: &str) {
 }
 
 /// A click in the field labelled `label`, then `text` typed in it.
-fn fill(h: &mut Harness<'_, App>, label: &str, text: &str) {
+pub(crate) fn fill(h: &mut Harness<'_, App>, label: &str, text: &str) {
     click_on(h, Role::TextInput, label);
     for c in text.chars() {
         h.event(egui::Event::Text(c.to_string()));

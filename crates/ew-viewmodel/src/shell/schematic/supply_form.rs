@@ -587,17 +587,15 @@ impl Area<State> {
 
     /// One command of the act, folded into the step `begun` before it.
     fn supply_step(&mut self, begun: &mut bool, command: &dyn DynCommand) -> Result<(), Outcome> {
-        let rev = self.revision();
+        let (rev, mark) = (self.revision(), self.step_mark());
         let out = self.commit_from_host(command);
         if out != Outcome::Done {
             return Err(out);
         }
-        if self.revision() != rev {
-            if *begun && let Some(p) = &mut self.project {
-                p.session.fold_last_step();
-            }
-            *begun = true;
+        if *begun {
+            self.fold_since(&mark);
         }
+        *begun |= self.revision() != rev;
         Ok(())
     }
 
