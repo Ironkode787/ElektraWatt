@@ -130,7 +130,7 @@ fn a_card_in_one_row_prints_its_channels_level_in_cells() {
         );
         assert!(run.1.y.0 > top && run.2.y.0 < bottom, "{line}: {run:?}");
         if let Some(function) = function {
-            // A function text too wide for its cell is made smaller, and below half its size wrapped at its words.
+            // A function text too wide for its cell is wrapped at its words.
             let lines: Vec<_> = r
                 .iter()
                 .filter(|t| t.0 != line && function.contains(t.0.as_str()))
@@ -172,6 +172,27 @@ fn a_card_in_one_row_prints_its_channels_level_in_cells() {
         .collect();
     let middle = |a: i64, b: i64| drawn(20 + a) + (drawn(20 + b) - drawn(20 + a)) / 2;
     assert_eq!(dividers, [middle(5, 13), middle(13, 21)], "{dividers:?}");
+}
+
+/// The cells of a card print in one size: a text wider than its cell takes a line more, and only where a text then
+/// stands higher than the box do all of them get smaller, alike.
+#[test]
+fn the_texts_of_a_card_s_cells_have_one_size() {
+    let high = |text: &str| -> Vec<i64> {
+        let mut v = view("r0");
+        v.reps[0].pins[2].cell = Some(text.to_owned());
+        let mut heights: Vec<i64> = (runs(&v).into_iter())
+            .filter(|t| t.0 != "L+")
+            .map(|t| t.2.y.0 - t.1.y.0)
+            .collect();
+        heights.sort_unstable();
+        assert!(heights.len() > 4, "{text} takes a line more: {heights:?}");
+        assert!(heights[heights.len() - 1] - heights[0] < 10, "{text}: {heights:?}");
+        heights
+    };
+    let two_lines = high("Conveyor belt forward");
+    let many = high("Conveyor belt runs forward to the clamp station until the last part has left the outfeed");
+    assert!(many[0] < two_lines[0], "{many:?} beside {two_lines:?}");
 }
 
 /// The same card's box turned a quarter: its channel pins leave sideways, so it prints no cells, neither their lines

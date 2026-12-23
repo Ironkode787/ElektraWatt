@@ -307,3 +307,5 @@ change here.
 - format-variant: part MarkTarget strip (a marker made for a terminal strip's name)
 - behaviour-change: The valves of a valve terminal with a long tag print the end of their tags under their cells ("-Q1" of "-VT_CLAMP_201-Q1"), where the whole tags printed over each other.
 - behaviour-change: The check names every text of the program that lies on another text (EW-CORE-075), also one in a card, on a cable's core or in a valve terminal's cell, which it did not compare.
+- behaviour-change: The texts in the cells of a PLC card have one size: a long one takes a line more in its cell, and only where the lines do not fit the card do all of them get smaller together.
+- behaviour-change: The texts of a cylinder sensor's mark go higher above their mark where a neighbour's texts stand beside and above it, as after a cylinder pasted a step lower than the one beside it; they lay on them.

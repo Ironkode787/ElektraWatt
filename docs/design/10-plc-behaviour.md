@@ -333,8 +333,9 @@ the next line; where it has none yet (nothing is wired to it), the channel's own
 says what an input is for before its device is drawn, and the refusal of a function text typed at such a
 channel says where its text will come from and that the cell prints the symbol name until then. A cell whose channel
 has a plugged sensor (§3.3) prints the sensor's tag and its mark's place ("-201B2 (201-C4)") before the function text,
-since no symbol of it stands at the card. A text wider than its cell is made smaller, down to half its size, and below that wrapped at its words
-at half its size. Nothing is stored: the view decides from the box and the bindings, and the labels layer draws the
+since no symbol of it stands at the card. A line wider than its cell is wrapped at its words, and where a text then
+stands higher than its box or a word is wider than its cell, all texts of the card's cells are made smaller together,
+in eighths down to half their size: the cells of a card read alike. Nothing is stored: the view decides from the box and the bindings, and the labels layer draws the
 lines with the texts. Every other box prints its pin texts as above (turned a quarter on its upper and lower edges): a
 card's box with channel pins on two edges, which only a project of an earlier version may still hold, a box whose
 part lays it out with pins on several edges, a box without bound pins, a card's box turned a quarter (its channel pins

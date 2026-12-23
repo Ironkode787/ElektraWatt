@@ -32,8 +32,15 @@ pub fn pin_text_line(styles: &TextStyleTable, fonts: &FontSet) -> Option<i64> {
 }
 
 /// A placed pin text: its entity, its pin's connection-point index, text, point, angle and alignment, and for a text in
-/// a card's cell the width it keeps within.
-pub(crate) type PlacedPin = (EntityRef, u16, String, Pt2, Angle2, Align, Option<Nm>);
+/// a card's cell the room it keeps within.
+pub(crate) type PlacedPin = (EntityRef, u16, String, Pt2, Angle2, Align, Option<CellRoom>);
+
+/// The room a card's cell has for its text.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CellRoom {
+    pub(crate) width: Nm,
+    pub(crate) height: Nm,
+}
 
 /// The cells of the PLC cards drawn in one row (doc 10 §3.6, "A card drawn in cells"): a thin line between each two
 /// neighbouring channel pins, at the middle between them, across the box from edge to edge. The labels layer draws them
@@ -47,12 +54,7 @@ pub(crate) fn cell_dividers(view: &PageView) -> Vec<Item> {
     let mut out = Vec::new();
     for rv in sorted_reps(view) {
         let pins = cell_pins(view.grid, rv);
-        let Some(outline) = rv.rep.box_.as_ref().and_then(|b| {
-            b.outline
-                .iter()
-                .filter_map(|p| ew_derive::rep_point(&rv.rep, view.grid, *p).map(Rect::from_point))
-                .reduce(Rect::union)
-        }) else {
+        let Some(outline) = box_outline(view.grid, rv) else {
             continue;
         };
         for pair in pins.windows(2) {
@@ -68,6 +70,13 @@ pub(crate) fn cell_dividers(view: &PageView) -> Vec<Item> {
         }
     }
     out
+}
+
+/// The box around the outline of a drawn box on a page of `grid`.
+fn box_outline(grid: Grid, rv: &RepView) -> Option<Rect> {
+    (rv.rep.box_.as_ref()?.outline.iter())
+        .filter_map(|p| ew_derive::rep_point(&rv.rep, grid, *p).map(Rect::from_point))
+        .reduce(Rect::union)
 }
 
 /// The channel pins of a PLC card drawn in one row (its [`PinText`]s with a `cell`), on a page of `grid` and with the way
@@ -138,13 +147,14 @@ pub(crate) fn pin_texts(view: &PageView) -> Vec<PlacedPin> {
             continue;
         }
         // A card drawn in cells: each channel pin's texts level in its cell, the designation and address next to the
-        // pin and the function text under it inside the box, kept within the cell's width.
+        // pin and the function text under it inside the box, kept within the cell.
         let cells = cell_pins(view.grid, rv);
         let pitch = cells
             .windows(2)
             .map(|w| w[1].0.x.0 - w[0].0.x.0)
             .filter(|d| *d > 0)
             .min();
+        let high = box_outline(view.grid, rv).map_or(0, |o| o.height().0);
         for (at, dir, pin) in &cells {
             let (Some(function_text), Some(pitch)) = (&pin.cell, pitch) else {
                 continue;
@@ -169,7 +179,10 @@ pub(crate) fn pin_texts(view: &PageView) -> Vec<PlacedPin> {
                 _ => continue,
             };
             if !text.is_empty() {
-                let width = Nm(pitch.saturating_sub(2 * g.0));
+                let room = CellRoom {
+                    width: Nm(pitch.saturating_sub(2 * g.0)),
+                    height: Nm(high.saturating_sub(2 * g.0)),
+                };
                 out.push((
                     EntityRef(rep.id.as_uuid()),
                     pin.idx,
@@ -177,7 +190,7 @@ pub(crate) fn pin_texts(view: &PageView) -> Vec<PlacedPin> {
                     *at + offset,
                     Angle2::ZERO,
                     align,
-                    Some(width),
+                    Some(room),
                 ));
             }
         }

@@ -56,9 +56,9 @@ use ew_units::{Angle2, Nm, Orient2, Pt2, Rect};
 
 use crate::forms::FrameGeometry;
 use crate::page::{
-    Builder, CABLE_KIND_STYLE, CABLE_TAG_STYLE, ItemLink, LineRule, MarkerText, PageFinding, PageView,
-    PrintedText, Printer, SlotTextBox, TextSpec, bottom_align, cp_owners, drawing_area, layout_bounds,
-    page_rect, pin_texts, polyline_of, sorted_connections, sorted_reps, up_by, wire_stroke,
+    Builder, CABLE_KIND_STYLE, CABLE_TAG_STYLE, CellRoom, ItemLink, LineRule, MarkerText, PageFinding,
+    PageView, PrintedText, Printer, SlotTextBox, TextSpec, bottom_align, cp_owners, drawing_area,
+    layout_bounds, page_rect, pin_texts, polyline_of, sorted_connections, sorted_reps, up_by, wire_stroke,
 };
 use crate::symbol;
 use crate::ticks::Ticks;
@@ -216,39 +216,58 @@ struct Gathered {
 }
 
 impl Builder<'_> {
-    /// `t` fitted to a card's cell `width` wide (doc 10 §3.6): as it is when it fits, else made smaller to fit, down to
-    /// half its size, and below that at half its size with each line wrapped at its words.
-    fn fit_cell(&self, t: Text, width: Nm) -> Text {
-        let Some(full) = self.styles.resolve(&t.style_key).map(|s| s.size.0) else {
-            return t;
+    /// The texts of one card, each with its cell's room, fitted to their cells (doc 10 §3.6): every line wrapped at its
+    /// words where it is wider than its cell, and all of them in one size, the largest from their own down to half of it
+    /// at which each stands within its cell.
+    fn fit_cells(&self, texts: &mut [(Text, CellRoom)]) {
+        let Some(full) =
+            (texts.first()).and_then(|(t, _)| self.styles.resolve(&t.style_key).map(|s| s.size.0))
+        else {
+            return;
         };
-        let measure = |text: &str, size: i64| {
+        let fitted = |eighths: i64| -> (Vec<Text>, bool) {
+            let size = (eighths < 8).then(|| Nm(full * eighths / 8));
+            let mut within = true;
+            let out = (texts.iter())
+                .map(|(t, room)| {
+                    let t = self.wrapped(t.clone().sized(size), room.width);
+                    within &= self
+                        .box_of(&t)
+                        .is_none_or(|b| b.width() <= room.width && b.height() <= room.height);
+                    t
+                })
+                .collect();
+            (out, within)
+        };
+        let (mut eighths, mut found) = (8, fitted(8));
+        while !found.1 && eighths > 4 {
+            eighths -= 1;
+            found = fitted(eighths);
+        }
+        for ((t, _), fit) in texts.iter_mut().zip(found.0) {
+            *t = fit;
+        }
+    }
+
+    /// `t` with each line wider than `width` wrapped at its words.
+    fn wrapped(&self, t: Text, width: Nm) -> Text {
+        let wide = |text: &str| {
             let probe = Text {
                 text: text.to_owned(),
                 ..t.clone()
-            }
-            .sized(Some(Nm(size)));
-            self.box_of(&probe).map_or(0, |b| b.width().0)
+            };
+            self.box_of(&probe).is_some_and(|b| b.width() > width)
         };
-        let wide = measure(&t.text, full);
-        if wide <= width.0 || wide == 0 {
-            return t;
-        }
-        let half = full / 2;
-        let scaled = i64::try_from(i128::from(full) * i128::from(width.0) / i128::from(wide)).unwrap_or(half);
-        if scaled >= half {
-            return t.sized(Some(Nm(scaled)));
-        }
         let mut lines: Vec<String> = Vec::new();
         for line in t.text.lines() {
             let mut current = String::new();
             for word in line.split_whitespace() {
-                let next = if current.is_empty() {
-                    word.to_owned()
-                } else {
-                    format!("{current} {word}")
-                };
-                if !current.is_empty() && measure(&next, half) > width.0 {
+                if current.is_empty() {
+                    word.clone_into(&mut current);
+                    continue;
+                }
+                let next = format!("{current} {word}");
+                if wide(&next) {
                     lines.push(std::mem::replace(&mut current, word.to_owned()));
                 } else {
                     current = next;
@@ -260,7 +279,6 @@ impl Builder<'_> {
             text: lines.join("\n"),
             ..t
         }
-        .sized(Some(Nm(half)))
     }
 
     /// The box of `t` as it prints.
@@ -689,14 +707,22 @@ impl Builder<'_> {
             ops: &mut ops,
         };
         self.slot_texts(view, &mut ctx);
-        for (entity, idx, text, at, angle, align, width) in pin_texts(view) {
+        let mut in_cells: Vec<(Text, CellRoom)> = Vec::new();
+        let mut pins = pin_texts(view).into_iter().peekable();
+        while let Some((entity, idx, text, at, angle, align, room)) = pins.next() {
             let t = Text::plain(&text, at, angle, align, crate::page::PIN_TEXT_STYLE, entity)
                 .printed_by(Printer::Pin(idx));
-            let t = match width {
-                Some(width) => self.fit_cell(t, width),
-                None => t,
-            };
-            self.fixed(&mut ctx, t, None);
+            match room {
+                Some(room) => in_cells.push((t, room)),
+                None => self.fixed(&mut ctx, t, None),
+            }
+            // The cells of a card are fitted together.
+            if pins.peek().is_none_or(|p| p.0 != entity) {
+                self.fit_cells(&mut in_cells);
+                for (t, _) in in_cells.drain(..) {
+                    self.fixed(&mut ctx, t, None);
+                }
+            }
         }
         ctx.ops
             .extend(crate::page::cell_dividers(view).into_iter().map(Op::Path));
@@ -1572,8 +1598,10 @@ fn follow_mark(ctx: &mut Ctx<'_>, mark: Mark, at: MarkAt, pieces: &[(Anchor, Rec
 ///   reaches the tag of its cylinder, which starts left of the outline where the location stands before it.
 /// - **Above** the square on the page, one step beyond the first place's top (past the texts beside the neighbouring
 ///   marks, whose tags rise above their squares), starting over the square's edge nearer its cylinder's middle and
-///   running as beside, so that it reads as this mark's and not a neighbour's. A block whose first place is above the
-///   square has no other.
+///   running as beside, so that it reads as this mark's and not a neighbour's; then, over a mark that stands above its
+///   cylinder, up to [`HIGHER`] steps higher, past the texts of a neighbour that stands higher than this mark or whose own
+///   block went above it. A block whose first
+///   place is above the square has no other.
 fn sensor_mark_block(labels: &mut [Label], body: ew_drafting::Rect, orient: Orient2) {
     let lines: Vec<usize> = (0..labels.len())
         .filter(|&i| labels[i].kind == LabelKind::SensorMark)
@@ -1620,19 +1648,24 @@ fn sensor_mark_block(labels: &mut [Label], body: ew_drafting::Rect, orient: Orie
     };
     let beside_lifted =
         (run.y.0 == 0 && leftward).then(|| ew_drafting::Pt::new(beside.x, lifted.min(beside.y)));
-    let above = (run.y.0 >= 0).then(|| {
-        let x0 = match (run.y.0 == 0, leftward) {
-            (true, true) => body.x1.saturating_sub(w),
-            (true, false) => body.x0,
-            (false, _) => beside.x,
-        };
-        let y0 = beside
-            .y
-            .min(body.y0)
-            .saturating_sub(TICKS_PER_STEP)
-            .saturating_sub(h);
-        ew_drafting::Pt::new(x0, y0)
-    });
+    let higher = if away.y.0 < 0 { HIGHER } else { 0 };
+    let above = (run.y.0 >= 0)
+        .then_some(0..=higher)
+        .into_iter()
+        .flatten()
+        .map(|k| {
+            let x0 = match (run.y.0 == 0, leftward) {
+                (true, true) => body.x1.saturating_sub(w),
+                (true, false) => body.x0,
+                (false, _) => beside.x,
+            };
+            let y0 = beside
+                .y
+                .min(body.y0)
+                .saturating_sub(TICKS_PER_STEP * (1 + k))
+                .saturating_sub(h);
+            ew_drafting::Pt::new(x0, y0)
+        });
     let mut down: Tick = 0;
     for &i in &lines {
         let (wi, hi) = labels[i].size;
@@ -1640,13 +1673,17 @@ fn sensor_mark_block(labels: &mut [Label], body: ew_drafting::Rect, orient: Orie
         labels[i].places = Places::At(
             std::iter::once(beside)
                 .chain(beside_lifted)
-                .chain(above)
+                .chain(above.clone())
                 .map(|p| p.plus(line))
                 .collect(),
         );
         down = down.saturating_add(hi);
     }
 }
+
+/// How many steps higher than its first place above the mark a sensor mark's block may stand: a block of three lines and
+/// the room between two.
+const HIGHER: Tick = 4;
 
 /// The label number of a strip tag at its terminal (past every slot index).
 const STRIP_TAG: u32 = 1 << 16;

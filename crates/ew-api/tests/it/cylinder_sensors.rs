@@ -1538,7 +1538,8 @@ fn meet(a: Box2, b: Box2) -> bool {
 /// of the rule, worked out here from the mark's square as it stands: beside the square on the side away from its
 /// cylinder's middle (a quarter step off; beside a right side with the tag above the square's top, beside a left side
 /// with it at the square's middle, else above the square's top there too), else
-/// above the square on the page (one step beyond the place beside, over the square's edge nearer the middle). A block
+/// above the square on the page (one step beyond the place beside, over a mark above its cylinder up to five, over the square's edge nearer the
+/// middle). A block
 /// of which a line lies on another block's line, another mark or a symbol has no free place of the rule left, and the
 /// check names it; the empty room beside a block's short lines lies on nothing.
 #[test]
@@ -1643,12 +1644,14 @@ fn blocks_keep_to_the_rule(s: &Session, cylinders: &[Id<Device>; 2], sensors: &[
                 at(lo.x.0 - step / 4 - w, (lo.y.0 + hi.y.0) / 2 - tag_h / 2)
             };
             let x0 = if right { lo.x.0 } else { hi.x.0 - w };
-            let above = at(x0, beside.0.y.0.min(lo.y.0) - step - h);
-            if right {
-                vec![beside, above]
-            } else {
-                vec![beside, at(beside.0.x.0, lo.y.0 - tag_h), above]
+            let mut places = vec![beside];
+            if !right {
+                places.push(at(beside.0.x.0, lo.y.0 - tag_h));
             }
+            // Higher only over a mark above its cylinder: under it the block would pass its cylinder.
+            let higher = if centre.y < cylinder.0.y { 5 } else { 1 };
+            places.extend((1..=higher).map(|k| at(x0, beside.0.y.0.min(lo.y.0) - k * step - h)));
+            places
         } else {
             let x0 = if right { lo.x.0 } else { hi.x.0 - w };
             if centre.y > middle.y {

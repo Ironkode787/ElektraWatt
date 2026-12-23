@@ -85,15 +85,17 @@ electrical page and wired through terminals to an input) or **plugged** (into an
      on the page: one grid step beyond its first place (past the texts beside the neighbouring marks, whose tags rise
      above the squares), starting over the square's edge nearer its cylinder's middle and running as beside, so that
      it stands over its own mark and reads as its own, not as the neighbour's it runs towards. A block whose first
-     place is above its square already has no other. Where the place above is taken as well, the block stays beside
+     place is above its square already has no other. Where that place is taken as well, a block over a mark that stands
+     above its cylinder goes up to four steps higher, past the texts of a neighbour that stands higher than its own mark
+     or whose own block went up. Where these are taken too, the block stays beside
      the mark and the check names it (EW-CORE-075 on a text, EW-CORE-076 on a symbol) for the person to move. Of two
      blocks that meet, the one the text placer comes to first keeps its place: the mark higher on the page, then the
      one further left ([06a](06a-texts-window.md) §5.3), whatever order the commands came in. On the sample's page 201
      the extended mark of -201M1 and the retracted mark of -201M2 face each other across a gap too narrow for both
      blocks: -201B2's stays beside its mark and -201B3's stands above its own. The other way round is the same picture
      mirrored, so the rule that needs nothing beyond the placer's order is kept. With -201M1 mirrored its retracted
-     mark faces -201M2's across a gap narrower than a block: -201B1's stands above its mark, and -201B3's, whose place
-     above meets it, stays beside its own on -201B1's mark, where EW-CORE-076 names it;
+     mark faces -201M2's across a gap narrower than a block: -201B1's stands above its mark, and -201B3's, whose first
+     place above meets it, higher above its own;
    - the block's place is derived as the mark's is, by the text placer at every drawing, and never stored; a text the
      person moved stays where it was put ([06a](06a-texts-window.md) §5.4), as a dragged mark does, and leaves the
      block: the other two stay together at the block's place, and a block is moved by moving each of its texts;
