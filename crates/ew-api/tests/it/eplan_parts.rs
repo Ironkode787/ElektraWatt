@@ -597,9 +597,9 @@ fn a_re_import_lays_the_file_s_cylinder_sizes_over_what_the_held_part_lacks() {
     without.version = "1.0.5".into();
     let mut typed = held(&reg, "1002");
     typed.item.sections.fluid = Some(
-        serde_json::from_value(
-            json!({"cylinder": {"stroke": 250_000_000}, "ports": [{"designation": "1", "thread": "M5"}]}),
-        )
+        serde_json::from_value(json!({"cylinder": {"stroke": 250_000_000}, "ports": [
+                {"designation": "1", "connection": "internal_thread", "thread": "M5"},
+                {"designation": "2", "connection": "external_thread"}]}))
         .unwrap(),
     );
     typed.version = "1.0.5".into();
@@ -621,16 +621,22 @@ fn a_re_import_lays_the_file_s_cylinder_sizes_over_what_the_held_part_lacks() {
     };
     assert_eq!(sizes("1001"), (Some(32), Some(100)), "the file's sizes");
     assert_eq!(sizes("1002"), (Some(40), Some(250)), "the typed stroke stays");
-    // A thread typed stays; the file's fills a port that has none (doc 14 §5.2.1 rule 12).
-    let threads: Vec<(String, Option<String>)> =
-        (held(&reg, "1002").item.sections.fluid.unwrap().ports.iter())
-            .map(|p| {
-                (
-                    p.designation.as_str().to_owned(),
-                    p.thread.as_ref().map(|t| t.as_str().to_owned()),
-                )
-            })
-            .collect();
+    // A thread typed stays; the file's fills a port that has none (doc 14 §5.2.1 rule 12). What a person said the port
+    // is stays too, beside the file's thread (doc 11 §2.8): no file says it.
+    let ports = held(&reg, "1002").item.sections.fluid.unwrap().ports;
+    use ew_schema::PortConnection::{ExternalThread, InternalThread};
+    assert_eq!(
+        ports.iter().map(|p| p.connection.clone()).collect::<Vec<_>>(),
+        [Some(InternalThread), Some(ExternalThread)]
+    );
+    let threads: Vec<(String, Option<String>)> = (ports.iter())
+        .map(|p| {
+            (
+                p.designation.as_str().to_owned(),
+                p.thread.as_ref().map(|t| t.as_str().to_owned()),
+            )
+        })
+        .collect();
     assert_eq!(
         threads,
         [
