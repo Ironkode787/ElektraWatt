@@ -362,9 +362,29 @@ fn a_right_click_after_a_click_gives_the_items_menu() {
     d.shell_mut().shutdown();
 }
 
+/// Shift+F10, Shift held through the frame, as a real keyboard holds it.
+fn shift_f10(h: &mut Harness<'_, App>) {
+    h.event(egui::Event::ModifiersChanged(Modifiers::SHIFT));
+    h.run_ok();
+    for pressed in [true, false] {
+        h.event(egui::Event::Key {
+            key: egui::Key::F10,
+            pressed,
+            modifiers: Modifiers::SHIFT,
+            repeat: false,
+            physical_key: None,
+        });
+    }
+    h.run_ok();
+    h.event(egui::Event::ModifiersChanged(Modifiers::NONE));
+    h.run_ok();
+    settle(h);
+}
+
 /// What the open menu offers is asked of the point it was opened at: the pointer lies over the menu by then. A right
 /// click on a pole's tag offers Hide text, which hides it; one on the pole's body the pole's entries without it; one on
-/// empty paper the page's.
+/// empty paper the page's. Shift+F10 with the pole selected offers what a right click on it does: Hide text with the
+/// pointer on its tag.
 #[test]
 fn a_right_click_on_a_text_hides_it() {
     let tmp = Tmp::new();
@@ -404,6 +424,19 @@ fn a_right_click_on_a_text_hides_it() {
     assert!(!hides(&h), "no text lies there");
     h.key_press(egui::Key::Escape);
     settle(&mut h);
+    dispatch(&mut h, "ui.focus", json!({"area": "canvas", "group": 0}));
+    for (pointer, offered) in [(on_tag, true), (paper, false)] {
+        h.hover_at(pointer);
+        settle(&mut h);
+        shift_f10(&mut h);
+        assert!(
+            h.get_all_by_label_contains("Properties of selection").count() > 0,
+            "the pole's menu"
+        );
+        assert_eq!(hides(&h), offered);
+        h.key_press(egui::Key::Escape);
+        settle(&mut h);
+    }
     right_click(&mut h, on_tag);
     settle(&mut h);
     entry(&h, on_tag, "Hide text").click();
@@ -498,22 +531,7 @@ fn the_title_blocks_menu_edits_its_fields_and_shift_f10_opens_the_menu() {
         })
     };
     assert!(!entry(&h));
-    // Shift held through the frame, as a real keyboard holds it.
-    h.event(egui::Event::ModifiersChanged(Modifiers::SHIFT));
-    h.run_ok();
-    for pressed in [true, false] {
-        h.event(egui::Event::Key {
-            key: egui::Key::F10,
-            pressed,
-            modifiers: Modifiers::SHIFT,
-            repeat: false,
-            physical_key: None,
-        });
-    }
-    h.run_ok();
-    h.event(egui::Event::ModifiersChanged(Modifiers::NONE));
-    h.run_ok();
-    settle(&mut h);
+    shift_f10(&mut h);
     assert!(entry(&h), "the menu at the selection");
     h.state_mut().shell_mut().shutdown();
 }

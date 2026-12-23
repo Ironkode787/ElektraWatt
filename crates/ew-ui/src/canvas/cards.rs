@@ -11,8 +11,9 @@ impl CanvasHost {
     /// thing under it ([`ew_viewmodel::command_bar::canvas_menu`]): over an object, selected first when it is not, its
     /// own entries and then the general ones; over the title block its fields; over an empty spot Paste, the page's
     /// properties and New page (the selection cleared, so Properties shows the page). `ui.context_menu` (Shift+F10 or the
-    /// menu key, the keymap's) opens the same menu at the selection while the canvas has the keys. A disabled entry shows its reason in its tooltip;
-    /// a click on an entry dispatches its action and closes the menu.
+    /// menu key, the keymap's) opens the same menu at the selection while the canvas has the keys: at the pointer where
+    /// it stands on the selection, else at its middle. A disabled entry shows its reason in its tooltip; a click on an
+    /// entry dispatches its action and closes the menu.
     ///
     /// With any other tool a right-click is Escape (a right click cancels
     /// whatever is active, placing a device or drawing a wire): it dismisses as the key does, one step per click,
@@ -59,13 +60,17 @@ impl CanvasHost {
                 open = Some(egui::SetOpenCommand::Bool(true));
             }
         } else if keys {
-            // At the first selected object's middle, as the pointer would stand.
-            let page = canvas.page();
-            self.views[group].menu_at = page
-                .entities
-                .iter()
-                .find(|(e, _)| shell.selection().items.contains(e))
-                .map(|(_, r)| ew_viewmodel::canvas::rect_centre(*r))
+            // At the pointer where it stands on the selection (on one of its texts), else at the first selected object's
+            // middle: the menu of a right click there.
+            let selected = &shell.selection().items;
+            let on_it = canvas.pointer_stack().iter().any(|e| selected.contains(e));
+            let at = canvas.pointer().filter(|_| on_it).or_else(|| {
+                let mut entities = canvas.page().entities.iter();
+                entities
+                    .find(|(e, _)| selected.contains(e))
+                    .map(|(_, r)| ew_viewmodel::canvas::rect_centre(*r))
+            });
+            self.views[group].menu_at = at
                 .map(|(x, y)| {
                     let (px, py) = view_of(canvas).transform().to_screen((x as f64, y as f64));
                     let ppp = canvas.ppp();
@@ -74,7 +79,7 @@ impl CanvasHost {
                 .or(Some(response.rect.center()));
             self.views[group].menu_spot = MenuSpot::Object;
             self.views[group].menu_cp = None;
-            self.views[group].menu_point = None;
+            self.views[group].menu_point = at;
             open = Some(egui::SetOpenCommand::Bool(true));
         } else if response.clicked() || response.secondary_clicked() {
             open = Some(egui::SetOpenCommand::Bool(false));

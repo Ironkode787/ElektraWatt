@@ -158,12 +158,12 @@ struct GroupView {
     last_press: Option<(f64, Pos2)>,
     /// Where the open context menu was opened: over an object, the frame or an empty spot.
     menu_spot: ew_viewmodel::command_bar::MenuSpot,
-    /// Where the open context menu stands when Shift+F10 or the menu key opened it (the selection's middle); `None`
-    /// when a right-click opened it at the pointer.
+    /// Where the open context menu stands when Shift+F10 or the menu key opened it (the pointer on the selection, else
+    /// its middle); `None` when a right-click opened it at the pointer.
     menu_at: Option<Pos2>,
     /// The connection point the open context menu was opened over (its ID): the menu marks it not used or used.
     menu_cp: Option<ew_viewmodel::ew_api::output::Uuid>,
-    /// The sheet point a right-click opened the menu at: what lies there (a text, a pin, a cell) offers its entries.
+    /// The sheet point the menu was opened at: what lies there (a text, a pin, a cell) offers its entries.
     menu_point: Option<(i64, i64)>,
     /// The page (session, folio) of the previous frame: a page change suppresses the pointer replay, a view or model
     /// change on the same page sends it again from the pointer's screen position.
