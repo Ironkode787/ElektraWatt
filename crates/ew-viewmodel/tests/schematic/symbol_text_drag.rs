@@ -378,7 +378,11 @@ fn a_row_hides_a_text_as_one_and_properties_shows_it_again() {
     let page = shell.canvas().unwrap().page().clone();
     let poles: Vec<_> = (page.tables.reps.iter())
         .map(|r| {
-            let row = page.tables.reps.iter().filter(|o| o.device.is_some() && o.device == r.device && o.symbol == r.symbol);
+            let row = page
+                .tables
+                .reps
+                .iter()
+                .filter(|o| o.device.is_some() && o.device == r.device && o.symbol == r.symbol);
             row.map(|o| o.id).collect::<Vec<_>>()
         })
         .find(|row| row.len() == 3)
@@ -406,10 +410,17 @@ fn a_row_hides_a_text_as_one_and_properties_shows_it_again() {
     assert!(quiet(&shell).is_empty());
     let show = json!({"slot": name.slot});
     select(&mut shell, other);
-    assert!(quiet(&shell).contains(&show), "the tag, which the first pole prints");
+    assert!(
+        quiet(&shell).contains(&show),
+        "the tag, which the first pole prints"
+    );
     let sheet = shell.property_grid().sheet().expect("a sheet");
     let row = format!("representation/derived.quiet_text[{}]", name.slot);
-    assert_eq!(place_of(sheet, &row), Some(Place::Topic("device/on_page".into())), "under On page");
+    assert_eq!(
+        place_of(sheet, &row),
+        Some(Place::Topic("device/on_page".into())),
+        "under On page"
+    );
     done(&mut shell, "rep.hide_text", json!({"slot": name.slot}));
     for pole in &poles {
         select(&mut shell, *pole);

@@ -49,14 +49,21 @@ impl Sheet {
 
     /// Adds a page after the ones there and draws on it from now on.
     fn next_page(&mut self) {
-        let r = self.run("page.create", json!({"kind": "multi_line", "after": self.page.to_string()}));
+        let r = self.run(
+            "page.create",
+            json!({"kind": "multi_line", "after": self.page.to_string()}),
+        );
         self.page = common::made(&r);
     }
 
     /// Draws the starter symbol `key` at `(x, y)` steps for `target`: its representation.
     fn draw(&mut self, key: &str, at: (i64, i64), target: &Value) -> Uuid {
         let copies = self.s.starter_embed(key).map_or_else(Vec::new, |c| c.copies);
-        let symbol = self.s.starter_symbol_copy(key).expect("a starter symbol").to_string();
+        let symbol = self
+            .s
+            .starter_symbol_copy(key)
+            .expect("a starter symbol")
+            .to_string();
         self.draw_copy(&symbol, at, target, copies)
     }
 
@@ -75,7 +82,10 @@ impl Sheet {
     /// The device `rep` draws.
     fn device(&self, rep: Uuid) -> Uuid {
         let q = self.s.query();
-        let rep = q.reps().get(Id::<Representation>::from_uuid(rep)).expect("the symbol");
+        let rep = q
+            .reps()
+            .get(Id::<Representation>::from_uuid(rep))
+            .expect("the symbol");
         let f = q.functions().get(rep.functions[0]).expect("its function");
         f.device.expect("its device").as_uuid()
     }
@@ -92,7 +102,10 @@ impl Sheet {
     /// The symbol's slot of `kind`.
     fn slot(&self, rep: Uuid, kind: &str) -> usize {
         let q = self.s.query();
-        let rep = q.reps().get(Id::<Representation>::from_uuid(rep)).expect("the symbol");
+        let rep = q
+            .reps()
+            .get(Id::<Representation>::from_uuid(rep))
+            .expect("the symbol");
         let symbol = &q.symbols().get(rep.symbol).expect("its symbol copy").item;
         (symbol.text_slots.iter())
             .position(|s| serde_json::to_value(&s.kind).expect("a kind") == json!(kind))
@@ -102,10 +115,7 @@ impl Sheet {
     /// The texts the page prints for `rep`, from the top.
     fn texts(&self, rep: Uuid) -> Vec<Printed> {
         let q = self.s.query();
-        let page = q
-            .reps()
-            .get(Id::<Representation>::from_uuid(rep))
-            .map(|r| r.page);
+        let page = q.reps().get(Id::<Representation>::from_uuid(rep)).map(|r| r.page);
         let Some(page) = page else { return Vec::new() };
         let layer = page_layer(&q, PageRef::Drawn(page), Layer::Labels);
         let mut out: Vec<Printed> = (layer.list.items.iter())
@@ -159,7 +169,8 @@ fn joined(device: Uuid) -> Value {
 /// A symbol a person draws in the symbol editor: two connection points, up and down, and `slots`; its function a contact
 /// where `contact`.
 fn own_symbol(s: &mut Session, key: &str, contact: bool, slots: &Value) -> String {
-    let mut d = serde_json::to_value(SymbolDraft::new(key, "Own symbol").expect("a draft")).expect("its text");
+    let mut d =
+        serde_json::to_value(SymbolDraft::new(key, "Own symbol").expect("a draft")).expect("its text");
     d["symbol"]["graphics"] =
         json!([{"rect": {"rect": [[at(-2), 0], [at(4), at(12)]], "stroke": {"pen": "p026"}}}]);
     d["symbol"]["grid"] = json!(Grid::QET_10PX);
@@ -191,7 +202,8 @@ fn own_symbol(s: &mut Session, key: &str, contact: bool, slots: &Value) -> Strin
 /// The slots of an own symbol: left of its body the tag, and from the middle down the other kinds, a line apart; its
 /// pins' numbers right of them.
 fn own_slots(kinds: &[&str]) -> Value {
-    let mut out = vec![json!({"kind": "tag", "pos": [at(-3), at(3)], "align": "bottom_right", "visible": true})];
+    let mut out =
+        vec![json!({"kind": "tag", "pos": [at(-3), at(3)], "align": "bottom_right", "visible": true})];
     for (i, kind) in (0i64..).zip(kinds) {
         out.push(json!({
             "kind": kind, "pos": [at(-3), at(4 + 6 * i)], "align": "top_right", "visible": true,
@@ -212,7 +224,14 @@ fn coil_and_poles(seed: u64, own: bool) -> (Sheet, Uuid, [Uuid; 3]) {
     sheet.set(coil, "function_text", "Conveyor drive");
     let target = joined(sheet.device(coil));
     sheet.next_page();
-    let symbol = own.then(|| own_symbol(&mut sheet.s, "example.pole", true, &own_slots(&["xref", "function_text"])));
+    let symbol = own.then(|| {
+        own_symbol(
+            &mut sheet.s,
+            "example.pole",
+            true,
+            &own_slots(&["xref", "function_text"]),
+        )
+    });
     let mut pole = |at: (i64, i64)| match &symbol {
         Some(id) => sheet.draw_copy(id, at, &target, Vec::new()),
         None => sheet.draw("ew.iec.contact-no", at, &target),
@@ -241,15 +260,38 @@ fn a_row_of_poles_prints_its_name_and_its_reference_once() {
         let said = |sheet: &Sheet| (sheet.count(&poles, &tag), sheet.count(&poles, &refers));
         assert_eq!(said(&sheet), (1, 1), "own {own}");
         let numbers = |sheet: &Sheet| poles.map(|p| sheet.texts(p).len());
-        assert!(numbers(&sheet)[1] >= 2, "a pole keeps its own numbers: {:?}", sheet.texts(poles[1]));
-        let listed = (sheet.texts(coil).into_iter()).find(|t| t.text.starts_with('∞')).expect("the coil's list");
-        assert_eq!(listed.text.split(',').count(), 1, "one place, not three: {}", listed.text);
+        assert!(
+            numbers(&sheet)[1] >= 2,
+            "a pole keeps its own numbers: {:?}",
+            sheet.texts(poles[1])
+        );
+        let listed = (sheet.texts(coil).into_iter())
+            .find(|t| t.text.starts_with('∞'))
+            .expect("the coil's list");
+        assert_eq!(
+            listed.text.split(',').count(),
+            1,
+            "one place, not three: {}",
+            listed.text
+        );
 
         let third = poles[2].to_string();
         for (what, name, params) in [
-            ("five steps on", "rep.move", json!({"reps": [third], "steps": [2, 0]})),
-            ("off the line", "rep.move", json!({"reps": [third], "steps": [0, 1]})),
-            ("mirrored", "rep.transform", json!({"reps": [third], "mirror": true})),
+            (
+                "five steps on",
+                "rep.move",
+                json!({"reps": [third], "steps": [2, 0]}),
+            ),
+            (
+                "off the line",
+                "rep.move",
+                json!({"reps": [third], "steps": [0, 1]}),
+            ),
+            (
+                "mirrored",
+                "rep.transform",
+                json!({"reps": [third], "mirror": true}),
+            ),
         ] {
             sheet.run(name, params);
             assert_eq!(said(&sheet), (2, 2), "own {own}, {what}");
@@ -313,27 +355,52 @@ fn a_contact_leaves_the_function_text_to_its_coil() {
     for own in [false, true] {
         let (mut sheet, coil, poles) = coil_and_poles(44, own);
         let words = "Conveyor drive";
-        assert_eq!((sheet.count(&[coil], words), sheet.count(&poles, words)), (1, 0), "own {own}");
+        assert_eq!(
+            (sheet.count(&[coil], words), sheet.count(&poles, words)),
+            (1, 0),
+            "own {own}"
+        );
         // Its function text hidden at the coil, it is not at the contacts either.
         let slot = sheet.slot(coil, "function_text");
-        sheet.run("rep.text_set", json!({"rep": coil.to_string(), "slot": slot, "visible": false}));
-        assert_eq!((sheet.count(&[coil], words), sheet.count(&poles, words)), (0, 0), "own {own}");
+        sheet.run(
+            "rep.text_set",
+            json!({"rep": coil.to_string(), "slot": slot, "visible": false}),
+        );
+        assert_eq!(
+            (sheet.count(&[coil], words), sheet.count(&poles, words)),
+            (0, 0),
+            "own {own}"
+        );
         sheet.undo();
         // Taken off the page, the coil leaves its device to the contacts: the row says it once.
-        sheet.run("edit.delete", json!({"targets": [{"kind": "representation", "id": coil.to_string()}]}));
+        sheet.run(
+            "edit.delete",
+            json!({"targets": [{"kind": "representation", "id": coil.to_string()}]}),
+        );
         assert_eq!(sheet.count(&poles, words), 1, "own {own}: the coil is not drawn");
         // A person's own word at a contact prints beside the coil's.
         sheet.undo();
         let slot = sheet.slot(poles[1], "function_text");
-        sheet.run("rep.text_set", json!({"rep": poles[1].to_string(), "slot": slot, "visible": true}));
-        assert_eq!((sheet.count(&[coil], words), sheet.count(&poles, words)), (1, 1), "own {own}");
+        sheet.run(
+            "rep.text_set",
+            json!({"rep": poles[1].to_string(), "slot": slot, "visible": true}),
+        );
+        assert_eq!(
+            (sheet.count(&[coil], words), sheet.count(&poles, words)),
+            (1, 1),
+            "own {own}"
+        );
     }
     let mut sheet = Sheet::new(45);
     let coil = sheet.draw("ew.iec.coil", (20, 40), &new_device("K"));
     sheet.set(coil, "function_text", "Conveyor drive");
     let target = joined(sheet.device(coil));
     let lamp = sheet.draw("ew.iec.lamp", (20, 15), &target);
-    assert_eq!(sheet.count(&[coil, lamp], "Conveyor drive"), 2, "a lamp is no contact");
+    assert_eq!(
+        sheet.count(&[coil, lamp], "Conveyor drive"),
+        2,
+        "a lamp is no contact"
+    );
 }
 
 /// Rule 5: a lamp without address and data has its function text on the first line under its tag; data given later comes
@@ -355,17 +422,32 @@ fn the_lines_of_a_symbol_close_up() {
         };
         sheet.set(lamp, "function_text", "Running");
         let top = |sheet: &Sheet, words: &str| {
-            (sheet.texts(lamp).iter()).find(|t| t.text == words).map(|t| t.top)
+            (sheet.texts(lamp).iter())
+                .find(|t| t.text == words)
+                .map(|t| t.top)
         };
         let first = top(&sheet, "Running").expect("the function text");
         let under = first - top(&sheet, &sheet.tag(lamp)).expect("the tag");
-        assert!(under < at(10), "own {own}: right under the tag, not {under} nm under it");
+        assert!(
+            under < at(10),
+            "own {own}: right under the tag, not {under} nm under it"
+        );
         sheet.set(lamp, "tech_data", json!([{"key": "curve", "value": "C"}]));
         assert_eq!(top(&sheet, "C"), Some(first), "own {own}: the author's order");
-        assert!(top(&sheet, "Running").expect("the function text") > first, "own {own}");
+        assert!(
+            top(&sheet, "Running").expect("the function text") > first,
+            "own {own}"
+        );
         let slot = sheet.slot(lamp, "tech_data");
-        sheet.run("rep.text_set", json!({"rep": lamp.to_string(), "slot": slot, "visible": false}));
-        assert_eq!(top(&sheet, "Running"), Some(first), "own {own}: a hidden line leaves no gap");
+        sheet.run(
+            "rep.text_set",
+            json!({"rep": lamp.to_string(), "slot": slot, "visible": false}),
+        );
+        assert_eq!(
+            top(&sheet, "Running"),
+            Some(first),
+            "own {own}: a hidden line leaves no gap"
+        );
         sheet.undo();
         // A person set one of its lines: the others stand as the symbol's author drew them.
         let slot = sheet.slot(lamp, "function_text");
@@ -373,7 +455,10 @@ fn the_lines_of_a_symbol_close_up() {
             "rep.text_set",
             json!({"rep": lamp.to_string(), "slot": slot, "pos": [at(-20), at(40)]}),
         );
-        assert!(top(&sheet, "C").expect("the data") > first, "own {own}: an open column");
+        assert!(
+            top(&sheet, "C").expect("the data") > first,
+            "own {own}: an open column"
+        );
     }
 }
 
@@ -387,12 +472,16 @@ fn a_column_closes_only_with_its_kept_lines() {
     let id = own_symbol(&mut sheet.s, "example.lamp", false, &slots);
     let lamp = sheet.draw_copy(&id, (20, 15), &new_device("P"), Vec::new());
     let q = sheet.s.query();
-    let rep = q.reps().get(Id::<Representation>::from_uuid(lamp)).expect("the lamp");
+    let rep = q
+        .reps()
+        .get(Id::<Representation>::from_uuid(lamp))
+        .expect("the lamp");
     let symbol = &q.symbols().get(rep.symbol).expect("its symbol").item;
     // The address without words; the function text kept in a box from the line `kept` down.
     let data = |kept: i64| {
         let top = symbol.text_slots[2].pos.y.0 + at(6 * kept);
-        let corner = |x: i64, y: i64| ew_units::Rect::from_point(Pt2::new(ew_units::Nm(at(x)), ew_units::Nm(y)));
+        let corner =
+            |x: i64, y: i64| ew_units::Rect::from_point(Pt2::new(ew_units::Nm(at(x)), ew_units::Nm(y)));
         let kept = corner(-40, top).union(corner(-3, top + at(5)));
         ew_derive::slot_places(symbol, ew_units::Orient2::R0, |i| match i {
             1 => SlotLine::Quiet,
@@ -401,15 +490,25 @@ fn a_column_closes_only_with_its_kept_lines() {
         })[2]
             .0
     };
-    assert_eq!(data(0), symbol.text_slots[1].pos, "kept on the second line: closed");
+    assert_eq!(
+        data(0),
+        symbol.text_slots[1].pos,
+        "kept on the second line: closed"
+    );
     assert_eq!(data(1), symbol.text_slots[2].pos, "kept on the third: as drawn");
 }
 
 /// Three lamps in a row, ten steps apart, each with its function text: drawn with a starter lamp or an own one.
 fn lamps(seed: u64, own: bool, texts: [&str; 3]) -> (Sheet, [Uuid; 3]) {
     let mut sheet = Sheet::new(seed);
-    let symbol =
-        own.then(|| own_symbol(&mut sheet.s, "example.lamp", false, &own_slots(&["function_text", "tech_data"])));
+    let symbol = own.then(|| {
+        own_symbol(
+            &mut sheet.s,
+            "example.lamp",
+            false,
+            &own_slots(&["function_text", "tech_data"]),
+        )
+    });
     let reps = [20, 30, 40].map(|x| match &symbol {
         Some(id) => sheet.draw_copy(id, (x, 15), &new_device("P"), Vec::new()),
         None => sheet.draw("ew.iec.lamp", (x, 15), &new_device("P")),
@@ -434,27 +533,45 @@ fn lines(sheet: &Sheet, rep: Uuid, words: &str) -> (String, i64) {
 /// others.
 #[test]
 fn a_function_text_is_as_wide_as_its_row_allows() {
-    let words = ["Running (green lamp)", "Motor fault (red lamp)", "Oil level in tank too low"];
+    let words = [
+        "Running (green lamp)",
+        "Motor fault (red lamp)",
+        "Oil level in tank too low",
+    ];
     for own in [false, true] {
         let (mut sheet, reps) = lamps(47, own, words);
         let printed = [0, 1, 2].map(|i| lines(&sheet, reps[i], words[i]));
         assert_eq!(
             printed.each_ref().map(|p| p.0.as_str()),
-            ["Running / (green lamp)", "Motor fault / (red lamp)", "Oil level in / tank too low"],
+            [
+                "Running / (green lamp)",
+                "Motor fault / (red lamp)",
+                "Oil level in / tank too low"
+            ],
             "own {own}"
         );
-        assert!(printed.iter().all(|p| p.1 == printed[0].1), "own {own}: one height, {printed:?}");
+        assert!(
+            printed.iter().all(|p| p.1 == printed[0].1),
+            "own {own}: one height, {printed:?}"
+        );
         let found = sheet.s.layout_report(Some("1")).expect("the page");
         assert_eq!(
-            (found[0].labels_moved, found[0].texts_on_texts.len() + found[0].texts_on_symbols.len()),
+            (
+                found[0].labels_moved,
+                found[0].texts_on_texts.len() + found[0].texts_on_symbols.len()
+            ),
             (0, 0),
             "own {own}: every text at its own place, on nothing"
         );
         if own {
             // The line under a broken text moves on, and keeps the author's order.
             sheet.set(reps[0], "tech_data", json!([{"key": "curve", "value": "C"}]));
-            let data = (sheet.texts(reps[0]).into_iter()).find(|t| t.text == "C").expect("the data");
-            let last = (sheet.texts(reps[0]).into_iter()).find(|t| t.text == "(green lamp)").expect("its last line");
+            let data = (sheet.texts(reps[0]).into_iter())
+                .find(|t| t.text == "C")
+                .expect("the data");
+            let last = (sheet.texts(reps[0]).into_iter())
+                .find(|t| t.text == "(green lamp)")
+                .expect("its last line");
             assert!(data.top > last.top, "{data:?} under {last:?}");
         }
         // A person's own place keeps the line as it was typed.
@@ -471,14 +588,25 @@ fn a_function_text_is_as_wide_as_its_row_allows() {
 /// and the page finds its place. A lamp that stands alone, or further than twelve steps away, keeps its line.
 #[test]
 fn a_text_that_does_not_fit_stays_as_it_is() {
-    let words = ["Transportbandaandrijving links", "one two three four five six seven eight nine ten", "Motor fault (red lamp)"];
+    let words = [
+        "Transportbandaandrijving links",
+        "one two three four five six seven eight nine ten",
+        "Motor fault (red lamp)",
+    ];
     let (mut sheet, reps) = lamps(48, false, words);
     for (rep, words) in reps.into_iter().zip(words).take(2) {
         assert_eq!(lines(&sheet, rep, words).0, words);
     }
     assert_eq!(lines(&sheet, reps[2], words[2]).0, "Motor fault / (red lamp)");
-    sheet.run("rep.move", json!({"reps": [reps[2].to_string()], "steps": [12, 0]}));
-    assert_eq!(lines(&sheet, reps[2], words[2]).0, words[2], "twenty-two steps on");
+    sheet.run(
+        "rep.move",
+        json!({"reps": [reps[2].to_string()], "steps": [12, 0]}),
+    );
+    assert_eq!(
+        lines(&sheet, reps[2], words[2]).0,
+        words[2],
+        "twenty-two steps on"
+    );
 }
 
 /// A CAD program lists each pole of a row with its tag: the DXF writes it for every pole, invisible where the page does
@@ -499,7 +627,11 @@ fn a_dxf_gives_every_pole_of_a_row_its_tag() {
             set.files[1].text.replace("\r\n", "\n").matches(&written).count()
         };
         assert_eq!((tags(0), tags(1)), (1, 2), "own symbol: {own}");
-        assert_eq!(sheet.count(&poles, &sheet.tag(poles[0])), 1, "the page prints it once");
+        assert_eq!(
+            sheet.count(&poles, &sheet.tag(poles[0])),
+            1,
+            "the page prints it once"
+        );
     }
 }
 
@@ -512,13 +644,18 @@ fn a_quiet_text_comes_back_to_its_kept_place() {
         hold_texts: true,
         ..SessionOptions::default()
     };
-    let s = Session::new_project(ProjectTemplate::Builtin, NewProjectKind::Schematic, options).expect("a project");
+    let s = Session::new_project(ProjectTemplate::Builtin, NewProjectKind::Schematic, options)
+        .expect("a project");
     let page = common::first_page(&s);
     let mut sheet = Sheet { s, page };
     let pole = sheet.draw("ew.iec.contact-no@qet10", (30, 15), &new_device("K"));
     let device = joined(sheet.device(pole));
     let tag = sheet.tag(pole);
-    let place = |sheet: &Sheet| (sheet.texts(pole).into_iter()).find(|t| t.text == tag).map(|t| (t.left, t.top));
+    let place = |sheet: &Sheet| {
+        (sheet.texts(pole).into_iter())
+            .find(|t| t.text == tag)
+            .map(|t| (t.left, t.top))
+    };
     let drawn = place(&sheet).expect("the tag");
     let text = json!({"free_text": {"text": "beside", "at": [drawn.0, drawn.1]}});
     let page = sheet.page.to_string();
@@ -527,13 +664,22 @@ fn a_quiet_text_comes_back_to_its_kept_place() {
     assert_ne!(kept, drawn, "it stepped aside");
     let stored = |sheet: &Sheet| {
         let q = sheet.s.query();
-        q.reps().get(Id::<Representation>::from_uuid(pole)).map(|r| r.kept_texts.clone())
+        q.reps()
+            .get(Id::<Representation>::from_uuid(pole))
+            .map(|r| r.kept_texts.clone())
     };
     let before = stored(&sheet);
-    assert!(before.as_ref().is_some_and(|k| !k.is_empty()), "the program keeps its place");
+    assert!(
+        before.as_ref().is_some_and(|k| !k.is_empty()),
+        "the program keeps its place"
+    );
     let first = sheet.draw("ew.iec.contact-no@qet10", (27, 15), &device);
     assert_eq!(stored(&sheet), before);
-    assert_eq!((place(&sheet), sheet.count(&[first], &tag)), (None, 1), "the row's first says it");
+    assert_eq!(
+        (place(&sheet), sheet.count(&[first], &tag)),
+        (None, 1),
+        "the row's first says it"
+    );
     sheet.run(
         "edit.delete",
         json!({"targets": [{"kind": "representation", "id": first.to_string()}]}),

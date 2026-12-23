@@ -493,8 +493,13 @@ fn tag_at_is_where_the_labels_layer_prints_the_tag() {
             let Some(drawn) = labels.tags.get(&rep.id) else {
                 // A row of one device's symbols prints its tag once.
                 let id = Id::from_uuid(rep.id);
-                let in_row = (quiet.iter()).any(|((r, _), at)| *r == id && matches!(at, ew_derive::Quiet::InRow(_)));
-                assert!(in_row, "{}: the labels layer prints the tag of {}", entry.folio, rep.id);
+                let in_row =
+                    (quiet.iter()).any(|((r, _), at)| *r == id && matches!(at, ew_derive::Quiet::InRow(_)));
+                assert!(
+                    in_row,
+                    "{}: the labels layer prints the tag of {}",
+                    entry.folio, rep.id
+                );
                 continue;
             };
             assert_eq!(at.0, drawn.x.0, "{}: {}", entry.folio, rep.id);

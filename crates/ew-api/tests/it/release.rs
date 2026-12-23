@@ -2326,12 +2326,20 @@ fn a_page_an_older_version_printed_otherwise_is_not_called_changed() {
     );
     let mut older = older.expect("a session");
     for with_archive in [true, false] {
-        let dir = base.join(if with_archive { "with" } else { "without" }).join("project");
-        older.create(&dir, store_options(&base.join("state"))).expect("written");
+        let dir = base
+            .join(if with_archive { "with" } else { "without" })
+            .join("project");
+        older
+            .create(&dir, store_options(&base.join("state")))
+            .expect("written");
         if with_archive {
             let beside = archive::default_root(&dir).expect("the archive root");
             std::fs::create_dir_all(&beside).expect("the archive root");
-            std::fs::copy(&done.archive, beside.join(done.archive.file_name().expect("a name"))).expect("copied");
+            std::fs::copy(
+                &done.archive,
+                beside.join(done.archive.file_name().expect("a name")),
+            )
+            .expect("copied");
         }
         let (mut s, _) = open(&dir, &base.join("state-2"));
         run(

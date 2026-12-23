@@ -62,7 +62,9 @@ impl Query for RepRowsOf {
         // What makes two symbols alike, with the line they stand on; each symbol's place along it.
         type Alike = (Id<Device>, Id<SymbolDef>, Orient2, bool, i64);
         let mut alike: BTreeMap<Alike, Vec<(i64, Id<Representation>)>> = BTreeMap::new();
-        let mut points: Vec<(Id<Representation>, Option<Id<Device>>, Vec<Pt2>)> = Vec::new();
+        // A symbol, its device and its connection points.
+        type Points = (Id<Representation>, Option<Id<Device>>, Vec<Pt2>);
+        let mut points: Vec<Points> = Vec::new();
         for rid in q.idx().reps_by_page(*key) {
             let Some(stored) = q.reps().get(rid) else { continue };
             let Some((symbol, rep)) = drawn(q, stored) else {
