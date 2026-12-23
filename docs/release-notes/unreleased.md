@@ -283,6 +283,7 @@ change here.
 - behaviour-change: A label that does not fit its marker part is a finding of the check (EW-MFG-024, a warning), with what the marker holds, what the text needs and Workshop stock…; the package said Ready over it. Labels… says the same per label and opens the stock.
 - behaviour-change: Edit part… on a starter part says over its sheet, wherever it opens, that it cannot be changed, and greys its forms; your own made from it is given to everything that uses the starter part with one button, Save and use for (devices, cables, terminals, end brackets, rails and ducts, the workshop stock), and you are back on the page.
 - behaviour-change: A device that gets another part keeps its variant where the new part has it (a blue terminal stays blue on your own copy of its part); the message names those that lost theirs.
+- behaviour-change: The message after a part is chosen for more than six devices counts them; it named them all and had no room left for the part.
 - behaviour-change: A shielded cable takes a shielded part when a wire is on its shield; it was refused as one core too many. A part without a shield is refused in those words.
 - behaviour-change: The number of a cable part typed as the type in the Cable form gives the cable that part; only its cores changed, and the check then said that they differed from the part.
 - behaviour-change: Cable… and New cable… say under the cable part that no gland is proposed for it where it gives no outer diameter.

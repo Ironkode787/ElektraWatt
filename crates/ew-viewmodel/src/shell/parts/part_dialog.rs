@@ -34,6 +34,9 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::{Chooser, ChooserRow, ChooserValue};
 
+/// How many devices the toast of a chosen part names; more are counted.
+const TOAST_DEVICES: usize = 6;
+
 mod targets;
 
 /// What another part for the dialog's devices would change, in words (doc 07 §5.11): the right side of the dialog for
@@ -1489,7 +1492,13 @@ impl Area<State> {
                     key!("toast-part-chosen-many")
                 },
                 &[
-                    &self.device_words(devices.iter().copied()).join(", "),
+                    // More than a toast has room for are counted: what follows them (the part, what went with the
+                    // old one) is read.
+                    &if devices.len() > TOAST_DEVICES {
+                        strings::format(key!("part-choose-target-devices"), &[&devices.len().to_string()])
+                    } else {
+                        self.device_words(devices.iter().copied()).join(", ")
+                    },
                     &offer.part_number,
                 ],
             )),

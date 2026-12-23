@@ -282,8 +282,12 @@ fn a_use_keeps_its_variant_on_his_own_part_or_the_message_names_it() {
     let mut s = tmp.sample_in(Mode::Gui, true, "101");
     let (_, toast) = own_and_use(&mut s, "EW-GEN-TRM-1", "OWN-TRM");
     assert!(!toast.contains("variant"), "{toast}");
+    // Many devices are counted, so that the toast has room for the part and what follows.
+    assert!(toast.contains(" devices have OWN-TRM now"), "{toast}");
     let blue = ("OWN-TRM".to_owned(), Some("BU".to_owned()));
-    assert_eq!(own_part_of(&saved(&tmp, &mut s), "-X1011:N"), blue);
+    let p = saved(&tmp, &mut s);
+    assert_eq!(own_part_of(&p, "-X1011:N"), blue);
+    drop(p);
     // Replaced by hand with a part without that variant: said.
     done(&mut s, "parts.open", json!({"part": "OWN-TRM"}));
     done(&mut s, "part.replace", json!({}));
