@@ -403,9 +403,15 @@ fn supply_marks_in_a_row_print_where_they_come_from_once() {
     let Some(ew_viewmodel::shell::Dialog::Form(form)) = shell.dialog() else {
         panic!("the form");
     };
-    let kinds: Vec<String> = (form.table.as_ref().expect("the conductors").lists.iter().flatten())
-        .map(|(w, _)| w.clone())
-        .collect();
+    let kinds: Vec<String> = (form
+        .table
+        .as_ref()
+        .expect("the conductors")
+        .lists
+        .iter()
+        .flatten())
+    .map(|(w, _)| w.clone())
+    .collect();
     let m = kinds.iter().position(|w| w == "m").expect("0 V in the list");
     assert!(m <= 9, "0 V near the top: {kinds:?}");
     d.input(&Input::Hover { at: (4, 4) });
@@ -423,7 +429,10 @@ fn supply_marks_in_a_row_print_where_they_come_from_once() {
         .into_iter()
         .filter(|t| t.contains("-X0"))
         .collect();
-    assert_eq!(printed, ["+Mains / -X0"], "the row prints where it comes from once");
+    assert_eq!(
+        printed,
+        ["+Mains / -X0"],
+        "the row prints where it comes from once"
+    );
     d.shell_mut().shutdown();
 }
-

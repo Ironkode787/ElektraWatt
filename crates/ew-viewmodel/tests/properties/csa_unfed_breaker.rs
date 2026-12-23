@@ -33,7 +33,10 @@ fn said(shell: &ew_viewmodel::shell::ShellModel, path: &str) -> Option<(String, 
     let sheet = shell.property_grid().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, path)?;
     let action = row.link.as_ref().and_then(|l| l.actions.first()).map(|a| a.0);
-    Some((row.note.as_ref()?.english().to_owned(), action.unwrap_or_default()))
+    Some((
+        row.note.as_ref()?.english().to_owned(),
+        action.unwrap_or_default(),
+    ))
 }
 
 /// The Cross-section rows' texts of every wire of the page shown, where they are derived.
@@ -149,7 +152,11 @@ fn a_built_in_colour_of_a_potential_without_a_type_says_it_has_none() {
         .unwrap_or_else(|| panic!("a colour said for want of a type: {colours:?}"));
     assert_eq!(untyped.1, "computed · no type");
     // The reason stands under the colour, with the way to the supply form.
-    let wires: Vec<String> = tables(&shell).connections.iter().map(|c| c.id.to_string()).collect();
+    let wires: Vec<String> = tables(&shell)
+        .connections
+        .iter()
+        .map(|c| c.id.to_string())
+        .collect();
     let told = wires.iter().any(|id| {
         done(&mut shell, "select.set", json!({"ids": [id]}));
         said(&shell, "connection/derived.colour")

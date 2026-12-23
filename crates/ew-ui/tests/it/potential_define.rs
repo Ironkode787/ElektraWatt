@@ -208,7 +208,10 @@ fn a_potentials_row_is_named_in_properties() {
         json!({"row": "potential_def/voltage"}),
     );
     settle(&mut h);
-    assert!(h.query_by_label("Between the phases, such as 400 V AC.").is_some());
+    assert!(
+        h.query_by_label("Between the phases, such as 400 V AC.")
+            .is_some()
+    );
     h.state_mut().shell_mut().shutdown();
 }
 
@@ -231,10 +234,7 @@ fn escape_in_a_context_menu_keeps_the_selection() {
     settle(&mut h);
     h.get_by_label(&name).click_secondary();
     settle(&mut h);
-    assert!(
-        h.query_by_label("Potential…").is_some(),
-        "the context menu"
-    );
+    assert!(h.query_by_label("Potential…").is_some(), "the context menu");
     let selected = h.state().shell().selection().items.clone();
     assert!(!selected.is_empty());
     h.key_press(egui::Key::Escape);

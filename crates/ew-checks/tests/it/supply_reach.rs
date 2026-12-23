@@ -126,20 +126,28 @@ fn a_breaker_no_supply_reaches_is_reported_until_a_mark_does() {
     );
     assert_eq!(
         dutch(&m, "EW-POT-023"),
-        ["Geen voeding bereikt -1K4097. De nominale stroom ervan bepaalt geen draaddoorsnede en de spanning daar wordt niet \
-          beoordeeld. Geef op wat er binnenkomt met Voeding komt hier binnen… op de klemmen die het voeden."]
+        [
+            "Geen voeding bereikt -1K4097. De nominale stroom ervan bepaalt geen draaddoorsnede en de spanning daar wordt niet \
+          beoordeeld. Geef op wat er binnenkomt met Voeding komt hier binnen… op de klemmen die het voeden."
+        ]
     );
     assert!(findings_of(&breaker(true).build(), "EW-POT-023").is_empty());
 
     let mut alone = base("24");
     alone.func_of(0x1001, MCB.0, MCB.1, P1);
-    assert!(findings_of(&alone.build(), "EW-POT-023").is_empty(), "no wire yet");
+    assert!(
+        findings_of(&alone.build(), "EW-POT-023").is_empty(),
+        "no wire yet"
+    );
 
     let mut card = base("24");
     card.func_of(0x1001, CARD.0, CARD.1, P1);
     card.func(0x1002, P1);
     wire(&mut card, 0x2001, Ep::Cp(0x1001, 0), Ep::Cp(0x1002, 0));
-    assert!(findings_of(&card.build(), "EW-POT-023").is_empty(), "a PLC output");
+    assert!(
+        findings_of(&card.build(), "EW-POT-023").is_empty(),
+        "a PLC output"
+    );
 }
 
 /// A power supply is unfed while only its output or its earth is wired to something, and names what feeds each side
@@ -271,12 +279,7 @@ fn a_supply_without_a_voltage_is_named_and_a_return_is_not() {
         let i = i as u128;
         mark(&mut fx, 0x1101 + i, name);
         fx.func(0x1201 + i, P1);
-        wire(
-            &mut fx,
-            0x2001 + i,
-            Ep::Cp(0x1101 + i, 0),
-            Ep::Cp(0x1201 + i, 0),
-        );
+        wire(&mut fx, 0x2001 + i, Ep::Cp(0x1101 + i, 0), Ep::Cp(0x1201 + i, 0));
         let mut def = json!({"name": name, "ptype": ptype});
         if name == "24V" {
             def["voltage"] = json!("24");

@@ -99,4 +99,3 @@ fn a_page_given_a_location_and_a_project_without_locations_say_nothing() {
     fx.push(json!({"$k": "external_ref", "id": us(0x950), "location": us(LOC), "device": "N1"}));
     assert!(findings_of(&fx.build(), RULE).is_empty());
 }
-

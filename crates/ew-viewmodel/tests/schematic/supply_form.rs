@@ -97,7 +97,8 @@ fn rows(s: &ShellModel) -> Vec<Vec<String>> {
 /// The project saved and read again.
 fn saved(tmp: &Tmp, s: &mut ShellModel) -> ew_api::Session {
     done(s, "file.save", json!({}));
-    let (session, _) = ew_api::Session::open_read_only(&tmp.0.join("new.ew"), "test").expect("the saved project");
+    let (session, _) =
+        ew_api::Session::open_read_only(&tmp.0.join("new.ew"), "test").expect("the saved project");
     session
 }
 
@@ -225,7 +226,11 @@ fn marks_stand_at_their_terminals_whatever_side_they_face() {
                     wire.polyline.first() == Some(&tip) || wire.polyline.last() == Some(&tip),
                     "{tag}: the wire starts at the tip"
                 );
-                assert!(wire.polyline.len() <= 3, "{tag}: one corner at most: {:?}", wire.polyline);
+                assert!(
+                    wire.polyline.len() <= 3,
+                    "{tag}: one corner at most: {:?}",
+                    wire.polyline
+                );
                 for (j, b) in boxes.iter().enumerate().filter(|(j, _)| *j != i) {
                     for leg in wire.polyline.windows(2) {
                         let (lo, hi) = (
@@ -257,7 +262,11 @@ fn a_terminal_wired_on_both_sides_is_refused() {
     let pin = |s: &ShellModel, r: &TableRep, low: bool| {
         let t = tables(s);
         let cps = t.cps.iter().filter(|c| c.rep == r.id);
-        let cp = if low { cps.max_by_key(|c| c.at.1) } else { cps.min_by_key(|c| c.at.1) };
+        let cp = if low {
+            cps.max_by_key(|c| c.at.1)
+        } else {
+            cps.min_by_key(|c| c.at.1)
+        };
         cp.unwrap().label.clone()
     };
     for (a, b) in [(0, 1), (1, 2)] {
@@ -312,7 +321,10 @@ fn a_voltage_that_does_not_read_keeps_the_form() {
     done(&mut s, "supply.place", json!({}));
     s.set_form_table_cell(0, Some(1), "lots");
     assert_ne!(s.submit_form(), Outcome::Done);
-    let error = form(&s).error.as_ref().and_then(ew_viewmodel::strings::Kept::words);
+    let error = form(&s)
+        .error
+        .as_ref()
+        .and_then(ew_viewmodel::strings::Kept::words);
     assert_eq!(
         error.as_deref(),
         Some("L1: “lots” is not a voltage. Type a number and V, such as 24 V DC.")
@@ -341,7 +353,9 @@ fn the_marks_float_and_escape_returns_to_the_form() {
     let mut lefts = std::collections::BTreeSet::new();
     for item in &s.tool_overlay().items {
         if let OverlayItem::Label { at, text, anchor } = item {
-            let Anchor::Beyond { towards } = anchor else { panic!("{text}: {anchor:?}") };
+            let Anchor::Beyond { towards } = anchor else {
+                panic!("{text}: {anchor:?}")
+            };
             assert!(towards.0 < at.0 && towards.1 == at.1, "{text}");
             lefts.insert(at.1);
             names.push(text.clone());
@@ -363,16 +377,26 @@ fn the_marks_float_and_escape_returns_to_the_form() {
         .clone();
     let on = s.canvas().unwrap().page().snapper.page_to_sheet(free.at);
     done(&mut s, "canvas.pointer", at(on, json!({})));
-    assert_eq!(canvas(&s)["ghost"]["joins"].as_array().map(Vec::len), Some(3), "one at each");
+    assert_eq!(
+        canvas(&s)["ghost"]["joins"].as_array().map(Vec::len),
+        Some(3),
+        "one at each"
+    );
     done(&mut s, "canvas.press", at(on, json!({})));
     let made = marks(&s);
     assert_eq!(made.len(), 3);
-    assert!(made.iter().all(|(_, wire)| wire.is_some()), "each joined to its terminal");
+    assert!(
+        made.iter().all(|(_, wire)| wire.is_some()),
+        "each joined to its terminal"
+    );
     assert_eq!(s.tool().name(), "select");
     let defined = own(&[("L", "l", "230"), ("N", "n", ""), ("PE", "pe", "")]);
     assert_eq!(potentials(&tmp, &mut s), defined);
     done(&mut s, "edit.undo", json!({}));
-    assert!(marks(&s).is_empty() && potentials(&tmp, &mut s).is_empty(), "one step");
+    assert!(
+        marks(&s).is_empty() && potentials(&tmp, &mut s).is_empty(),
+        "one step"
+    );
     s.shutdown();
 }
 
@@ -393,7 +417,12 @@ fn the_notice_stands_until_a_supply_reaches_the_breaker() {
     done(&mut s, "tool.select", json!({}));
     assert_eq!(s.supply_notice(), None, "no wire yet");
     let t = tables(&s);
-    let low = t.cps.iter().filter(|c| c.label.contains(":L1")).max_by_key(|c| c.at.1).unwrap();
+    let low = t
+        .cps
+        .iter()
+        .filter(|c| c.label.contains(":L1"))
+        .max_by_key(|c| c.at.1)
+        .unwrap();
     let pole = t.cps.iter().find(|c| c.label.ends_with("F1:1")).unwrap();
     let (low, pole) = (low.label.clone(), pole.label.clone());
     wire(&mut s, &[&low, &pole]);

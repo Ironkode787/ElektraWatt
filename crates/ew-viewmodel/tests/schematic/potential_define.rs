@@ -291,7 +291,10 @@ fn a_type_names_the_potential_and_a_voltage_alone_refuses() {
         refusal
     );
     assert!(shell.property_grid().card().is_none(), "no card over the table");
-    let mode = shell.nav(NavKind::Potentials).and_then(|n| n.table_mode()).unwrap();
+    let mode = shell
+        .nav(NavKind::Potentials)
+        .and_then(|n| n.table_mode())
+        .unwrap();
     assert!(mode.edit().is_some(), "the cell keeps what was typed");
     assert_eq!(shell.recorded_commands().len(), steps, "nothing commits");
     done(&mut shell, "ui.dismiss", json!({}));
@@ -338,9 +341,16 @@ fn the_other_cells_ask_for_a_name_and_one_row_per_gesture() {
             "table.edit",
             json!({"kind": "potentials", "row": key, "column": column}),
         );
-        done(&mut shell, "table.input", json!({"kind": "potentials", "text": text}));
+        done(
+            &mut shell,
+            "table.input",
+            json!({"kind": "potentials", "text": text}),
+        );
         let why = failed(&mut shell, "table.commit", json!({"kind": "potentials"}));
-        assert_eq!(why, "Give this potential a name or a type first, such as 24V or L+.");
+        assert_eq!(
+            why,
+            "Give this potential a name or a type first, such as 24V or L+."
+        );
         done(&mut shell, "ui.dismiss", json!({}));
     }
     assert_eq!(shell.recorded_commands().len(), steps);
@@ -474,7 +484,10 @@ fn potential_from_the_menu_the_context_menu_and_the_palette() {
         "props.set",
         json!({"row": "potential_def/voltage", "value": "lots"}),
     );
-    assert_eq!(why, "“lots” is not a voltage. Type a number and V, such as 24 V DC.");
+    assert_eq!(
+        why,
+        "“lots” is not a voltage. Type a number and V, such as 24 V DC."
+    );
     let why = failed(
         &mut shell,
         "props.set",
@@ -574,7 +587,10 @@ fn a_row_of_potentials_shows_the_potential() {
         "props.set",
         json!({"row": "potential_def/voltage", "value": "230 V AC"}),
     );
-    assert_eq!(why, "Give this potential a name or a type first, such as 24V or L+.");
+    assert_eq!(
+        why,
+        "Give this potential a name or a type first, such as 24V or L+."
+    );
     assert_eq!(shell.recorded_commands().len(), steps);
     let menu = ew_viewmodel::command_bar::navigator_row_menu(&shell, NavKind::Potentials, &undefined);
     let items: Vec<(&str, String, bool)> = menu.iter().map(|i| (i.id, i.label.clone(), i.enabled)).collect();
@@ -583,7 +599,11 @@ fn a_row_of_potentials_shows_the_potential() {
     say(&mut shell, "name", "FEED-P");
     assert_eq!(shown(&shell, "potential_def/name"), "FEED-P");
     done(&mut shell, "edit.undo", json!({}));
-    assert_eq!(shown(&shell, "potential_def/name"), l, "Undo takes the definition back");
+    assert_eq!(
+        shown(&shell, "potential_def/name"),
+        l,
+        "Undo takes the definition back"
+    );
 
     done(
         &mut shell,
@@ -592,7 +612,11 @@ fn a_row_of_potentials_shows_the_potential() {
     );
     let last = shell.recorded_commands().last().unwrap();
     assert_eq!(last.cmd, "potential.define", "{}", last.params);
-    assert_eq!(shown(&shell, "potential_def/name"), "FEED-R", "the sheet stays on it");
+    assert_eq!(
+        shown(&shell, "potential_def/name"),
+        "FEED-R",
+        "the sheet stays on it"
+    );
     say(&mut shell, "voltage", "230 V AC");
     let defined = node(&shell, "FEED-R");
     assert_eq!(defined.kinds, ["potential_def"]);
@@ -622,7 +646,10 @@ fn a_changed_voltage_says_what_the_wires_became() {
     };
     let before = toasts(&shell);
     say(&mut shell, "voltage", "230 V AC");
-    let said: Vec<String> = toasts(&shell).into_iter().filter(|t| !before.contains(t)).collect();
+    let said: Vec<String> = toasts(&shell)
+        .into_iter()
+        .filter(|t| !before.contains(t))
+        .collect();
     assert_eq!(said.len(), 1, "{said:?}");
     assert!(said[0].starts_with("0V: "), "{said:?}");
     assert!(said[0].contains("wires changed from"), "{said:?}");
