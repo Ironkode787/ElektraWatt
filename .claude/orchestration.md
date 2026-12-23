@@ -30,7 +30,8 @@ work that needs judgment across the code, it does itself.
    - A major goes back to the author. Its mend goes back to the same reviewer, pass after pass, until no major
      is left.
    - The reviewer fixes its own minor findings. The fix of a minor is not reviewed again.
-   - After three failed passes the next mend goes to a fresh lane on the next model up.
+   - After three failed passes the item is designed anew by a Fable agent, built anew by an Opus lane, and
+     reviewed again from the start.
 6. **Merge** onto the working branch by fast-forward, only when the reviewer has no major left. A mend comes with
    a test for each other kind of the same thing (every kind of part, every form or path that makes it), not for
    the reported case alone. A built design is compared with the pictures that were chosen. Then the worktree
