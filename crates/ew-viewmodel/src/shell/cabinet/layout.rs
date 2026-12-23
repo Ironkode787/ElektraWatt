@@ -555,8 +555,8 @@ impl Area<State> {
     /// Where a cable's gland armed by a key floats first, as a sheet point: where Place cable glands puts it
     /// (`Session::gland_start`).
     fn gland_start(&self, panel: &PanelTables, cable: Uuid) -> Option<(i64, i64)> {
-        let at = self.project_session()?.gland_start(panel.surface, &[cable]);
-        Some(self.canvas()?.page().snapper.page_to_sheet(panel.to_page(at)))
+        let start = self.project_session()?.gland_start(panel.surface, &[cable])?;
+        Some(self.canvas()?.page().snapper.page_to_sheet(panel.to_page(start.at)))
     }
 
     /// `layout.measure {field, text}` (doc 12-3d §12.7 item 5): a measure typed for the floating ghost: `x` or `y`, its

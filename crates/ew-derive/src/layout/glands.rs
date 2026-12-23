@@ -99,47 +99,76 @@ const START: i128 = 40_000_000;
 /// The step a start further in is rounded up to.
 const START_STEP: i128 = 5_000_000;
 
+/// Where a row of glands starts when no place is given for it ([`gland_start`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct GlandStart {
+    /// The centre of its first gland, in the surface frame.
+    pub at: (i128, i128),
+    /// The surface has no room for it inside its edge margin: it stands over it, which EW-LAY-012 reports.
+    pub over_margin: bool,
+}
+
 /// Where a row of glands (`row`, each one's centre from the first's and its nut: [`gland_row`]) starts on the surface
-/// `s` when no place is given for it, in the surface frame (doc 12 §3.9): to the right of the glands placed there
-/// already (`placed`, as [`gland_snap`] reads them), else in a row beyond them, else in from the datum corner; each so
-/// that no nut stands closer to the sheet's edge than the edge margin and `web`, where the sheet has the room.
+/// `s` when no place is given for it (doc 12 §3.9): to the right of the glands placed there already (`placed`, as
+/// [`gland_snap`] reads them), else in a row beyond them, else beside any of them, else in from the datum corner; each
+/// so that no nut stands closer to the sheet's edge than the edge margin and `web`. A sheet without that room takes it
+/// over the margin (`over_margin`), and one without any room gives `None`: never on a gland placed already.
 pub fn gland_start(
     q: &Q,
     s: &MountingSurface,
     placed: &[((i128, i128), Nm)],
     row: &[(i128, i128)],
     web: Nm,
-) -> (i128, i128) {
+) -> Option<GlandStart> {
     let nut = row.iter().map(|(_, n)| *n).max().unwrap_or(0);
-    let keep = i128::from(s.edge_margin.unwrap_or(Nm::ZERO).0) + i128::from(web.0) + (nut + 1) / 2;
+    let half = (nut + 1) / 2;
+    let keep = i128::from(s.edge_margin.unwrap_or(Nm::ZERO).0) + i128::from(web.0) + half;
     let inset = ((keep + START_STEP - 1) / START_STEP * START_STEP).max(START);
     let first = super::from_datum(q, s, (inset, inset));
-    let Some((w, h)) = super::sheet_size(s) else {
-        return first;
-    };
+    let (w, h) = super::sheet_size(s)?;
     let (w, h) = (i128::from(w.0), i128::from(h.0));
     let len = row.last().map_or(0, |(at, _)| *at);
-    let fits = |(u, v): (i128, i128)| u >= keep && u + len <= w - keep && v >= keep && v <= h - keep;
     // From a datum at the right the row would run off the sheet: it ends where it would have started.
     let first = (first.0.min(w - keep - len).max(keep.min(first.0)), first.1);
     let pitch = |other: Nm, nut: i128| (i128::from(other.0) + nut + 1) / 2 + i128::from(web.0);
-    if let Some(((u, v), other)) = placed.iter().max_by_key(|((u, _), _)| *u) {
-        let beside = (u + pitch(*other, row.first().map_or(0, |(_, n)| *n)), *v);
-        if fits(beside) {
-            return beside;
-        }
-        // Beyond the row farthest from the datum's edge.
-        let up = first.1 * 2 <= h;
-        let far = (placed.iter()).max_by_key(|((_, v), _)| if up { *v } else { -*v });
-        if let Some(((_, v), other)) = far {
-            let d = pitch(*other, nut);
-            let beyond = (first.0, if up { v + d } else { v - d });
-            if fits(beyond) {
-                return beyond;
-            }
-        }
+    // The places beside, beyond and before the glands placed, the last gland's and the farthest row's first.
+    let up = first.1 * 2 <= h;
+    let side = if up { 1 } else { -1 };
+    let mut by_u: Vec<_> = placed.iter().collect();
+    by_u.sort_by_key(|((u, _), _)| -*u);
+    let mut by_v: Vec<_> = placed.iter().collect();
+    by_v.sort_by_key(|((_, v), _)| -side * *v);
+    let nut_at = |r: Option<&(i128, i128)>| r.map_or(0, |(_, n)| *n);
+    let right = |((u, v), n): &((i128, i128), Nm)| (u + pitch(*n, nut_at(row.first())), *v);
+    let left = |((u, v), n): &((i128, i128), Nm)| (u - pitch(*n, nut_at(row.last())) - len, *v);
+    let mut places: Vec<(i128, i128)> = by_u.first().map(|g| right(g)).into_iter().collect();
+    places.extend(by_v.first().map(|((_, v), n)| (first.0, v + side * pitch(*n, nut))));
+    places.extend(by_u.iter().map(|g| right(g)));
+    places.extend(by_u.iter().map(|g| left(g)));
+    for ((u, v), n) in by_v {
+        places.extend([
+            (*u, v + side * pitch(*n, nut)),
+            (*u, v - side * pitch(*n, nut)),
+        ]);
     }
-    first
+    places.push(first);
+    let clear = |(u, v): (i128, i128)| {
+        row.iter().all(|(at, n)| {
+            placed.iter().all(|((pu, pv), other)| {
+                let (du, dv, d) = (u + at - pu, v - pv, pitch(*other, *n));
+                du * du + dv * dv >= d * d
+            })
+        })
+    };
+    // Inside the margin; else the nuts on the sheet; else the holes' centres.
+    [keep, half, 0].into_iter().find_map(|k| {
+        let fits = |(u, v): (i128, i128)| u >= k && u + len <= w - k && v >= k && v <= h - k;
+        let at = places.iter().copied().find(|p| fits(*p) && clear(*p))?;
+        Some(GlandStart {
+            at,
+            over_margin: k != keep,
+        })
+    })
 }
 
 /// The centres of a row of glands along the surface's first axis, from the first's (0), each one pitch from the one

@@ -479,6 +479,7 @@ toast-devices-location = { $p0 ->
        *[other] { $p0 } apparaten hebben nu de locatie { $p1 }
     }.
 toast-auto-fill = { $p0 } geplaatst op { $p1 }.
+toast-gland-face-full = Dit vlak is vol: de nu geplaatste wartels staan in de randmarge. Verplaats ze of gebruik een ander vlak.
 toast-auto-fill-left = { $p0 } geplaatst op { $p1 }; { $p2 }.
 toast-enclosure-new = Kast { $p0 } bij { $p1 } gemaakt.
 toast-enclosure-new-shown = Kast { $p0 } bij { $p1 } gemaakt; de pagina toont de montageplaat.

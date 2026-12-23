@@ -578,6 +578,7 @@ gate-digest = de opgeslagen bestanden van een samengevoegd project dragen nog ge
 gate-no-open-revision = het project heeft geen open revisie
 gate-not-open-revision = { $p0 } is niet de open revisie; de open revisie is { $p1 }
 reason-no-panel-page = Open een paneellayoutpagina; maak er een met Nieuwe pagina… en het type Paneellayout
+reason-gland-face-full = Dit vlak is vol: er past geen wartel naast de wartels die er staan. Gebruik een ander vlak of verplaats de wartels op dit vlak
 reason-no-panel-view = Begin met een kast: Kast in deze groep zet hem met zijn montageplaat op de pagina; zijn Montageplaat… toont er een die het project heeft
 reason-no-unplaced-device = Kies een apparaat in Ongeplaatste apparaten
 reason-no-placement = Selecteer een apparaat op het vlak

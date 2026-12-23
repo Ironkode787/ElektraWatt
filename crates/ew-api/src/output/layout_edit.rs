@@ -1667,15 +1667,13 @@ impl Session {
             .collect()
     }
 
-    /// Where the row of the glands of `cables` starts on `surface` when no place is given for it, in the surface frame
-    /// ([`ew_derive::layout::gland_start`]).
-    pub fn gland_start(&self, surface: Uuid, cables: &[Uuid]) -> (i128, i128) {
+    /// Where the row of the glands of `cables` starts on `surface` when no place is given for it
+    /// ([`ew_derive::layout::gland_start`]); `None`: the surface has no room left for it.
+    pub fn gland_start(&self, surface: Uuid, cables: &[Uuid]) -> Option<ew_derive::layout::GlandStart> {
         let row = self.gland_row(surface, cables);
         let snap = cables.first().and_then(|c| self.gland_snap_of(surface, *c));
         let q = self.query();
-        let Some(s) = q.table::<MountingSurface>().get(Id::from_uuid(surface)) else {
-            return (0, 0);
-        };
+        let s = q.table::<MountingSurface>().get(Id::from_uuid(surface))?;
         let web = q
             .project()
             .settings

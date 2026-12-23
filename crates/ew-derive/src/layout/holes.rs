@@ -373,7 +373,9 @@ const MEET: i128 = 500_000;
 /// `surface_features(surface)`: every hole of a surface (doc 12 §10.4) with its centre, its hole, how it is made and
 /// its owners, numbered left to right: the holes of the placements on it and on its carriers, the carriers' fixing
 /// holes, its `SurfaceFeature`s; each owner's choices applied; two holes made alike within 0.5 mm one with both
-/// owners; then by their centres' X, then their Y, as the surface's page shows them; ties by the first owner. A hole whose size the table has not is not listed. Empty for a missing surface.
+/// owners, but never two glands' (a cable passes a hole of its own); then by their centres' X, then their Y, as the
+/// surface's page shows them; ties by the first owner. A hole whose size the table has not is not listed. Empty for a
+/// missing surface.
 #[derive(Debug)]
 pub struct SurfaceFeatures;
 
@@ -434,7 +436,11 @@ fn surface_features(q: &Q, surface: Id<MountingSurface>) -> Vec<Feature> {
         }
     }
     raw.sort_by_key(|(_, _, o)| *o);
-    // Made, then merged where two made alike meet.
+    // Made, then merged where two made alike meet; two glands' holes stay two, which EW-LAY-012 then reports.
+    let gland = |o: &Owner| match o {
+        Owner::ByHand { feature } => feature_table.get(*feature).is_some_and(|x| x.for_cable),
+        _ => false,
+    };
     let mut holes: Vec<Feature> = Vec::new();
     for (at, hole, owner) in raw {
         let Some(m) = made(&hole, &s.kind, &workshop.fixing) else {
@@ -445,7 +451,9 @@ fn surface_features(q: &Q, surface: Id<MountingSurface>) -> Vec<Feature> {
                 i128::from(f.at.x.0) - i128::from(at.x.0),
                 i128::from(f.at.y.0) - i128::from(at.y.0),
             );
-            f.made == m && dx * dx + dy * dy <= MEET * MEET
+            f.made == m
+                && dx * dx + dy * dy <= MEET * MEET
+                && !(gland(&owner) && f.owners.iter().any(&gland))
         };
         match holes.iter_mut().find(|f| meets(f)) {
             Some(f) => f.owners.push(owner),

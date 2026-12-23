@@ -536,6 +536,7 @@ toast-devices-location = { $p0 ->
        *[other] Gave { $p0 } devices the location { $p1 }
     }.
 toast-auto-fill = Placed { $p0 } on { $p1 }.
+toast-gland-face-full = This face is full: the glands placed now stand in its edge margin. Move them, or use another face.
 toast-auto-fill-left = Placed { $p0 } on { $p1 }; { $p2 }.
 # Project ▸ Enclosure…'s toast: the part's words and the location (+K1).
 toast-enclosure-new = Created the enclosure { $p0 } at { $p1 }.

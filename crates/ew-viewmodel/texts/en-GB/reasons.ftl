@@ -614,6 +614,7 @@ gate-digest = the saved files of a merged project carry no content fingerprint y
 gate-no-open-revision = the project has no open revision
 gate-not-open-revision = { $p0 } is not the open revision; the open revision is { $p1 }
 reason-no-panel-page = Open a panel layout page; make one with New page… and the type Panel layout
+reason-gland-face-full = This face is full: no gland fits beside those on it. Use another face, or move the glands on this one
 reason-no-panel-view = Start with an enclosure: Enclosure in this group puts it on the page with its mounting plate; its Mounting plate… shows one the project has
 reason-no-unplaced-device = Choose a device in Unplaced devices
 reason-no-placement = Select a device on the face

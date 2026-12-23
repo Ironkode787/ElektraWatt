@@ -588,6 +588,53 @@ fn glands_placed_without_a_place_keep_the_edge_margin_and_go_on_beside_each_othe
     s.shutdown();
 }
 
+/// Glands placed one by one on a bottom with room for one inside its margin never share a place: the second goes on
+/// beside the first over the margin, says so, and the check reports it; the hole table has a hole for each. It went on
+/// the first gland, in one hole for two cables that nothing reported.
+#[test]
+fn a_gland_on_a_full_face_goes_beside_the_last_and_says_so() {
+    let tmp = Tmp::new("glands-full");
+    let mut s = tmp.sample_in(Mode::Gui, true, "905");
+    let holes: Vec<String> = (s.panel_tables().expect("905's tables").features.iter())
+        .map(|f| f.id.to_string())
+        .collect();
+    done(&mut s, "select.set", json!({"ids": holes}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    let bottom = s.panel_tables().expect("905's tables").surface;
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "layout.surface.edit", "params": {"surface": bottom.to_string(), "width": 130 * MM, "height": 100 * MM}}),
+    );
+    done(&mut s, "layout.glands_place", json!({"cables": "tag:-101W1"}));
+    done(&mut s, "layout.glands_place", json!({"cables": "tag:-103W1"}));
+    let said = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(said.contains("This face is full"), "{said}");
+    let t = s.panel_tables().expect("905's tables");
+    let [a, b] = [&t.features[0], &t.features[1]].map(|f| (i128::from(f.at.0), i128::from(f.at.1)));
+    assert!((a.0 - b.0).pow(2) + (a.1 - b.1).pow(2) > (20 * MM).pow(2), "{a:?} {b:?}");
+    // One put on the other by a person: two holes still, and the check says it.
+    done(&mut s, "edit.undo", json!({}));
+    let measured = |v: i128| (v as f64 / MM as f64).to_string();
+    done(
+        &mut s,
+        "layout.glands_place",
+        json!({"cables": "tag:-103W1", "x": measured(a.0), "y": measured(a.1)}),
+    );
+    done(&mut s, "messages.check", json!({}));
+    done(&mut s, "messages.show", json!({"on": true}));
+    let close = (s
+        .nav(ew_viewmodel::navigators::NavKind::Messages)
+        .and_then(|n| n.table())
+        .expect("the Messages table")
+        .nodes
+        .iter())
+    .filter(|n| n.role == ew_viewmodel::navigators::NavRole::Finding && n.cells[1] == "EW-LAY-012")
+    .any(|n| n.cells.iter().any(|c| c.contains("-101W1") && c.contains("-103W1")));
+    assert!(close, "the check names both glands");
+    s.shutdown();
+}
+
 /// A gland dropped on a face goes to whole millimetres of the layout grid from the face's datum, which the drill reads;
 /// its outline floats there before the drop.
 #[test]

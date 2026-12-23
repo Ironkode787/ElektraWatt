@@ -102,7 +102,9 @@ its `Hole`, how it is made, its owners and its number:
    owner and its stored hole its size ([12](12-placement-pages.md) §3.9).
 4. **The choices** of a placement or a carrier apply: a hole moved by its `offset`, a hole left out (`omit`).
 5. **Holes that meet merge:** two holes made the same way whose centres lie within 0.5 mm of each other are one hole
-   with both owners (two parts sharing a fixing).
+   with both owners (two parts sharing a fixing). Two glands' holes never merge: each cable passes a hole of its own, so
+   two on one place stay two and EW-LAY-012 reports them. Place cable glands never puts a gland on another: on a full
+   face it goes on beside the last over the edge margin and says so, and refuses where none fits.
 6. **The numbers run left to right:** by the centre's X on the surface as its page shows it, then by its Y from the
    bottom, whatever tool makes the hole, so that a person reads a face's numbers in its drawing and its hole table in
    the order they stand. H1 … Hn; ties by the owner's ID. The number follows the hole while the surface does not

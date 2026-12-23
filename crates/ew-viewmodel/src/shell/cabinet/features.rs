@@ -294,6 +294,7 @@ impl Area<State> {
         };
         let dropped =
             dropped.and_then(|s| Some(tables.to_surface(self.canvas()?.page().snapper.sheet_to_page(s))));
+        let mut over_margin = false;
         let (u, v) = match dropped {
             Some(at) => {
                 let snap = match cables.as_slice() {
@@ -304,8 +305,14 @@ impl Area<State> {
                 crate::tools::gland_place::drop_at(&tables, snap.as_ref(), grid, at)
             }
             None => {
-                let start = session.gland_start(tables.surface, &cables);
-                let start = session.surface_measured(tables.surface, start);
+                let start = match (measured, session.gland_start(tables.surface, &cables)) {
+                    ((Some(_), Some(_)), _) => (0, 0),
+                    (_, None) => return Outcome::refused(key!("reason-gland-face-full")),
+                    ((x, y), Some(start)) => {
+                        over_margin = start.over_margin && x.is_none() && y.is_none();
+                        session.surface_measured(tables.surface, start.at)
+                    }
+                };
                 let at = (measured.0.unwrap_or(start.0), measured.1.unwrap_or(start.1));
                 session.surface_measured(tables.surface, at)
             }
@@ -313,11 +320,15 @@ impl Area<State> {
         let (Ok(u), Ok(v)) = (i64::try_from(u), i64::try_from(v)) else {
             return failed(key!("error-bad-param"), &["x"]);
         };
-        self.host_create(&PlaceGlands {
+        let out = self.host_create(&PlaceGlands {
             surface: Id::from_uuid(tables.surface),
             at: Pt2::new(Nm(u), Nm(v)),
             cables: cables.into_iter().map(Id::from_uuid).collect(),
-        })
+        });
+        if out == Outcome::Done && over_margin {
+            self.notify(strings::text(key!("toast-gland-face-full")).to_owned(), true);
+        }
+        out
     }
 
     /// How many cables' glands wait to be placed in the cabinet of `surface`, and whether `surface` takes them (a side,
