@@ -130,6 +130,47 @@ fn the_card_refuses_a_part_its_list_does_not_offer() {
     }
 }
 
+/// Rule 13: Screw it in on a tube with a fitting at each end says in its message which fittings it took off, in both
+/// languages, and Undo gives them back.
+#[test]
+fn screw_it_in_names_the_fittings_it_takes_off() {
+    let tmp = Tmp::new("joint-fittings-off");
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
+    drive_with(&mut s, "EW-GEN-CYL-1", "EW-GEN-FCV-2");
+    done(&mut s, "preview.apply", json!({}));
+    let joint = {
+        let t = tables(&s);
+        let c = t.connections.iter().find(|c| {
+            (c.screwed_in.as_ref())
+                .is_some_and(|(_, place)| place.english().contains(" port 2 in port A of "))
+        });
+        c.expect("the flow control's joint").id.to_string()
+    };
+    let tube = json!({ "lines": [joint], "set": { "od": 6_000_000, "id": 4_000_000 } });
+    done(
+        &mut s,
+        "command.run",
+        json!({ "cmd": "fluid.tube.set", "params": tube }),
+    );
+    done(&mut s, "navigator.show", json!({ "kind": "tubes" }));
+    done(&mut s, "fluid.propose_fittings", json!({}));
+    done(&mut s, "fluid.propose_fittings", json!({ "apply": true }));
+    for (language, words) in [
+        ("en", " Fitting taken off, as none goes there now: "),
+        ("nl", " Koppeling weggehaald, omdat er daar geen meer op komt: "),
+    ] {
+        done(&mut s, "view.language", json!({ "value": language }));
+        done(&mut s, "select.set", json!({ "refs": [format!("id:{joint}")] }));
+        done(&mut s, "fluid.screw_in", json!({}));
+        let said = toast(&s);
+        let (_, off) = said.split_once(words).unwrap_or_else(|| panic!("{said}"));
+        for fitting in ["EW-GEN-FIT-6 ", "EW-GEN-FIT-I-G18-6 "] {
+            assert!(off.contains(fitting), "{said}");
+        }
+        done(&mut s, "edit.undo", json!({}));
+    }
+}
+
 /// Rules 10, 13 and 15 on what a column drew: the line at the cylinder is no tube and offers no Screw it in; with a
 /// length of its own it is a tube again, whose menu and Properties offer it; the flow control's menu offers Turn it
 /// round. Each says what it did.
