@@ -413,7 +413,7 @@ propose-fittings-plugs = { $p0 ->
     }: { $p1 }.
 propose-fittings-plug-thread = { $p0 } × blindstop voor een poort met schroefdraad { $p1 }
 propose-fittings-plug-push-in = { $p0 } × blindstop voor een poort met steekaansluiting van { $p1 } mm
-propose-fittings-plug-other = { $p0 } × plug voor { $p1 }
+propose-fittings-plug-other = { $p0 } × blindstop voor { $p1 }
 propose-fittings-marked = Alleen de { $p0 } gemarkeerde slangen: haal de markering weg voor elke slang en elke dichte poort.
 propose-fittings-none = Elk slanguiteinde heeft zijn koppeling, of zijn poort neemt de slang zelf, en elke dichte poort heeft zijn blindstop.
 propose-fittings-none-open = Geen slanguiteinde krijgt een koppeling.

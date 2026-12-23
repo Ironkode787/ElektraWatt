@@ -29,10 +29,9 @@ impl Whole {
     pub fn tube_card(&self) -> Option<fluid::TubeCard> {
         self.lens::<fluid::State>().tube_card()
     }
-    /// Screw it in, where a selected tube can be: in the menu of a tube and in the head of its Properties.
+    /// fluid's `screw_in_link`.
     pub fn screw_in_link(&self) -> Option<ActionItem> {
-        let fluid = self.lens::<fluid::State>();
-        (!fluid.selected_to_screw_in().is_empty()).then(|| self.menu_item("fluid.screw_in"))?
+        self.lens::<fluid::State>().screw_in_link()
     }
     /// fluid's `table_notes`.
     pub fn table_notes(&self, kind: ew_api::output::NavKind) -> Vec<String> {

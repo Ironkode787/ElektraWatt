@@ -364,6 +364,11 @@ impl Area<State> {
         picked.filter(|l| session.screws_in(*l)).collect()
     }
 
+    /// Screw it in, where a selected tube can be: in the menu of a tube and in the head of its Properties.
+    pub fn screw_in_link(&self) -> Option<crate::actions::ActionItem> {
+        (!self.selected_to_screw_in().is_empty()).then(|| self.menu_item("fluid.screw_in"))?
+    }
+
     /// `fluid.screw_in` (Screw it in, doc 11 §2.8 rule 13): the selected tubes with one end that goes into the port at
     /// the other become joints, in one undo step.
     pub(crate) fn act_fluid_screw_in(&mut self) -> Outcome {
