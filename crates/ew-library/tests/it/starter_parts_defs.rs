@@ -2359,7 +2359,7 @@ pub(crate) fn defs() -> Vec<Def> {
             "EW-GEN-MRK-7",
             [
                 "Door plate, 2 lines of 16 characters",
-                "Deurplaatje, 2 regels van 16 tekens",
+                "Frontplaatje, 2 regels van 16 tekens",
             ],
             "plate",
             2,

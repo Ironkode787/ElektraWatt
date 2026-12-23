@@ -4,7 +4,7 @@
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "e4271ccf-3efa-53ed-b9b2-a063080046b3",
   "version": "0.1.1",
-  "sha256": "sha256:517dc43071f6297d2f86ceef30e3363d2f501f0254b5d88a75162d932ee90d40",
+  "sha256": "sha256:3a06462557c3fe1c0b1ec1a2f484e13a1a15f87685ef5db128df3d2c4d8bb909",
   "meta": {"key": "EW-GEN-MRK-7", "licence": "CC0-1.0", "sources": ["ew.original"], "confidence": {"part": "test"}},
   "kind": "marker",
   "manufacturer": {
@@ -13,6 +13,6 @@
     "version_req": "^0.1"
   },
   "part_number": "EW-GEN-MRK-7",
-  "description": {"en": "Door plate, 2 lines of 16 characters", "nl": "Deurplaatje, 2 regels van 16 tekens"},
+  "description": {"en": "Door plate, 2 lines of 16 characters", "nl": "Frontplaatje, 2 regels van 16 tekens"},
   "sections": {"marker": {"marks": "plate", "lines": 2, "chars": 16}}
 }
