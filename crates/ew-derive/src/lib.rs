@@ -290,7 +290,7 @@ pub use tag::{
     cable_core_page, format_issue, level_short_tag, main_rep_with, numbering_format, part_levels, rep_level,
     rule_product, short_tag, tag_against,
 };
-pub use terminal_side::{StripSides, asked_side, field_side, strip_sides};
+pub use terminal_side::{StripSides, asked_side, field_side, strip_sides, told_side};
 // How a value of the domain is printed.
 pub use labels::{
     GENERIC_PROFILE, LabelColumn, LabelRecord, LabelRows, LabelSet, LabelTarget, label_profile,

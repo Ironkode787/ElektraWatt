@@ -151,9 +151,10 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     strip's; none on both counts as the same) asks for the internal side. **The field** (a device that stands on the
     machine, whatever its location: an actuator, a sensor mounted on one, [12](12-placement-pages.md) §2.7; a device of
     another location where both have one; a cable's core; an external point, where the supply comes in from outside the
-    drawing) asks for the field side. Where no location tells it (the device, the strip or both have none), a wire asks
-    for the side most of its device's other wires lie on, where two terminals of the strip at least have one: a motor's
-    earth goes beside its phases. Anything else (one of the two has no location, a point to another page) asks for
+    drawing) asks for the field side. Where no location tells it (the device, the strip or both have none), a new
+    terminal takes the side most of its device's other wires lie on, where two terminals of the strip at least have one:
+    a motor's earth goes beside its phases. That is a habit followed while placing, never a fault: a relay's coil and
+    contacts lie on both sides of a correct strip. Anything else (one of the two has no location, a point to another page) asks for
     nothing.
   - *The turn.* A terminal drawn alone, with no connection of any kind, whose facing end is the other side turns
     in the same undo step (`terminal.swap_sides`), and with it the terminals of its strip that stand in its row on the
@@ -170,8 +171,9 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     wrong way round: a motor placed on the cabinet's page is wired and then given its location in the field, or a strip
     was imported or drawn before this rule. **EW-TERM-007 "Terminal turned the wrong way"** ("Klem verkeerd om
     gedraaid") says so, one finding per strip with its terminals in strip order. A terminal is turned the wrong way
-    when a wire of it asks for the field side and lies on the internal side, and none of its wires lies on the side it
-    asks for; a wire that asks for nothing is not counted, and one through a point to another page is read by the device
+    when a wire of it asks for the field side by a sign (a cable's core, an external point, a device on the machine or
+    in another location) and lies on the internal side, and none of its wires lies on the side it asks for; without a
+    sign the check says nothing; a wire that asks for nothing is not counted, and one through a point to another page is read by the device
     it ends at. "-X1041:3, :4 and :5 are turned the wrong way: their wires
     to +FLD-103M2 lie on the cabinet's side" / "-X1041:3, :4 en :5 zijn verkeerd om gedraaid: hun draden naar
     +FLD-103M2 liggen aan de kastzijde". Its fix is **Swap sides** on those terminals; where they are all the strip's
@@ -184,7 +186,7 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     its levels shows none, since it turns to the wire. The step that turned a terminal ends its toast with the clamp the wire is
     on and its side ("The terminal turned to its first wire, which is on -X1041 terminal 3 clamp b, its field side.").
   - *By hand.* Swap sides in a terminal's menu (`terminal.swap_sides`) exchanges the two sides of the selected
-    terminals: every wire, core and bridge end on a clamp of side 1 goes to the clamp of side 2 of its level and back,
+    terminals: everything at a clamp of side 1, a wire, core or bridge end, a bond, a potential's definition, goes to the clamp of side 2 of its level and back,
     and the symbol draws each clamp at its partner's pin, so nothing moves on the page, not its texts, and the
     letters at its ends change places. Each wire stays the wire it is: its number, its length and an end set by hand stay
     with it. A terminal of several levels swaps every level at once, whichever of its
@@ -202,8 +204,9 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
     wires make its sides: the field is the side its wires to the field lie on, the cabinet's wiring the side only wires
     within the cabinet lie on, and what no wire tells is what the strip's setting says (never "both the cabinet's" of
     devices without a location). The hint and the wire list's legend ([13](13-manufacturing-outputs.md) §3.1) read it, so
-    the window and the papers cannot say two things of one strip. The side a wire asks for (`ew_derive::asked_side`) is
-    read from the same; the turn and EW-TERM-007 both ask it.
+    the window and the papers cannot say two things of one strip. The side a wire asks for is
+    read from the same: `ew_derive::told_side` by the signs alone, which EW-TERM-007 asks, and `ew_derive::asked_side`,
+    which the turn asks, with the side of the device's other wires where there is no sign.
 
 ### 6.4 PE terminals
 

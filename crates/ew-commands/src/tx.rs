@@ -762,6 +762,40 @@ impl<'a> TxBuilder<'a> {
         Ok(())
     }
 
+    /// Moves every record that names a connection point of one of `functions` to where `to` says it goes, each record
+    /// once (a swap maps both its ends from the state before): the wires, the definitions, the bonds, the channels, a
+    /// net's master and whatever else the schema puts at a connection point. The records are the ones the link table
+    /// ([`ew_model::LINKS`]) finds at a CP, and in each the points are found by their form (`{"cp": [function, idx]}`),
+    /// so a new kind of record at a connection point follows without a word here. A representation's pin map and a
+    /// function's own CP data say what a point is, not that something is at it: they stay the caller's.
+    pub(crate) fn move_cps(
+        &mut self,
+        functions: &BTreeSet<Id<Function>>,
+        to: &dyn Fn(Id<Function>, u16) -> (Id<Function>, u16),
+    ) -> Result<(), CmdError> {
+        let model = self.planning_snapshot()?;
+        let at: BTreeSet<AnyKey> = functions
+            .iter()
+            .flat_map(|f| model.referrers(&(Kind::Function, f.cast())))
+            .filter(|(link, _)| link.field.ends_with("cp[0]"))
+            .map(|(_, key)| key)
+            .collect();
+        for key in at {
+            let Some(row) = self.row(&key) else { continue };
+            let wrong =
+                |e: &dyn std::fmt::Display| CmdError::internal(format!("the record at a moved CP: {e}"));
+            let record = row.to_record().ok_or_else(|| wrong(&"no record"))?;
+            let mut json = serde_json::to_value(&record).map_err(|e| wrong(&e))?;
+            move_cps_in(&mut json, functions, to);
+            let moved = serde_json::from_value(json).map_err(|e| wrong(&e))?;
+            let moved = AnyRow::from_record(moved).map_err(|_| wrong(&"a kind without a table"))?;
+            if !moved.same(&row) {
+                self.put_row(moved);
+            }
+        }
+        Ok(())
+    }
+
     /// Removes a row without consulting the delete policies. The caller guarantees that nothing still
     /// names it at the end of the transaction (the structural invariants check it anyway, and so does the
     /// delete-time rule EW-INV-021 for a library copy named through a `LibRef`), with one exception it takes care
@@ -1083,6 +1117,38 @@ impl<'a> TxBuilder<'a> {
             inserted,
             self.assets.into_values().collect(),
         )
+    }
+}
+
+/// Every connection point of `functions` in `value`, a record's JSON, replaced by the one `to` gives.
+fn move_cps_in(
+    value: &mut serde_json::Value,
+    functions: &BTreeSet<Id<Function>>,
+    to: &dyn Fn(Id<Function>, u16) -> (Id<Function>, u16),
+) {
+    match value {
+        serde_json::Value::Object(map) => {
+            if map.len() == 1
+                && map.contains_key("cp")
+                && let Ok(Endpoint::Cp(f, idx)) =
+                    serde_json::from_value::<Endpoint>(serde_json::Value::Object(map.clone()))
+            {
+                if functions.contains(&f) {
+                    let (f, idx) = to(f, idx);
+                    map.insert("cp".to_owned(), serde_json::json!([f, idx]));
+                }
+                return;
+            }
+            for v in map.values_mut() {
+                move_cps_in(v, functions, to);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for v in items {
+                move_cps_in(v, functions, to);
+            }
+        }
+        _ => {}
     }
 }
 

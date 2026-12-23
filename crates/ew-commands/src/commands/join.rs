@@ -9,9 +9,8 @@ use std::collections::BTreeSet;
 use ew_ids::Id;
 use ew_model::EndpointKey;
 use ew_schema::{
-    Bond, Channel, Connection, ContactKind, Device, DeviceLink, DeviceState, Endpoint, FnDef, FnRole,
-    Function, FunctionKind, Kind, LibCopy, MediumDef, Part, PotentialDef, Representation, TagScheme,
-    TemplateFn,
+    Channel, Connection, ContactKind, Device, DeviceLink, DeviceState, Endpoint, FnDef, FnRole, Function,
+    FunctionKind, Kind, LibCopy, Part, Representation, TagScheme, TemplateFn,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -304,57 +303,23 @@ fn terminal_or_strip(device: &Device) -> bool {
     device.aspects.terminal.is_some() || device.aspects.strip.is_some()
 }
 
-/// Moves every connection, potential definition, medium definition, bond and channel binding or target at function `from` (whose CPs are
-/// `cps`) to function `to`: CP `i` of `from` becomes CP `idx(i)` of `to`.
+/// Moves everything at a CP of function `from` to function `to` ([`TxBuilder::move_cps`]): CP `i` of `from` becomes CP
+/// `idx(i)` of `to`; a channel's target follows as well.
 pub(super) fn move_attached(
     tx: &mut TxBuilder<'_>,
     from: Id<Function>,
-    cps: &BTreeSet<u16>,
     to: Id<Function>,
     idx: &dyn Fn(u16) -> u16,
 ) -> Result<(), CmdError> {
-    let map = |e: &Endpoint| match e {
-        Endpoint::Cp(g, i) if *g == from => Endpoint::Cp(to, idx(*i)),
-        other => other.clone(),
-    };
-    for c in tx.connections_of_function(from) {
-        tx.update::<Connection>(c, |c| {
-            c.a = map(&c.a);
-            c.b = map(&c.b);
-        })?;
-    }
-    let (mut defs, mut media, mut bonds) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
-    for i in cps {
-        let at = EndpointKey::Cp(from, *i);
-        defs.extend(tx.potential_defs_at(at));
-        media.extend(tx.medium_defs_at(at));
-        bonds.extend(tx.bonds_at(at));
-    }
-    for d in defs {
-        tx.update::<PotentialDef>(d, |d| d.at = map(&d.at))?;
-    }
-    for d in media {
-        tx.update::<MediumDef>(d, |d| d.at = map(&d.at))?;
-    }
-    for b in bonds {
-        tx.update::<Bond>(b, |b| {
-            b.a = map(&b.a);
-            b.b = map(&b.b);
-        })?;
-    }
+    tx.move_cps(&BTreeSet::from([from]), &|_, i| (to, idx(i)))?;
     let channels: Vec<Id<Channel>> = tx
         .iter::<Channel>()
         .into_iter()
-        .filter(|c| c.target == Some(from) || matches!(c.binding, Some(Endpoint::Cp(g, _)) if g == from))
+        .filter(|c| c.target == Some(from))
         .map(|c| c.id)
         .collect();
     for c in channels {
-        tx.update::<Channel>(c, |c| {
-            c.binding = c.binding.as_ref().map(map);
-            if c.target == Some(from) {
-                c.target = Some(to);
-            }
-        })?;
+        tx.update::<Channel>(c, |c| c.target = Some(to))?;
     }
     Ok(())
 }
@@ -442,7 +407,7 @@ impl Command for JoinDevice {
                 moved
             }
         };
-        let fn_cps = self.check_attached_cps_stay(tx, &f, &source_device, &after, &target)?;
+        self.check_attached_cps_stay(tx, &f, &source_device, &after, &target)?;
         let mut notices = Vec::new();
         match slot {
             Some(slot) => {
@@ -464,7 +429,7 @@ impl Command for JoinDevice {
                     r.functions = vec![slot];
                     r.pin_map = pins;
                 })?;
-                move_attached(tx, function, &fn_cps, slot, &|i| i)?;
+                move_attached(tx, function, slot, &|i| i)?;
             }
             None => {
                 tx.put(after);
@@ -710,7 +675,7 @@ impl JoinDevice {
     }
 
     /// Every attached CP of the function must exist on the function as it will be (the same FnDef, so the indices
-    /// line up unless a part's template draws other CPs). The function's CPs on its source device.
+    /// line up unless a part's template draws other CPs).
     fn check_attached_cps_stay(
         &self,
         tx: &TxBuilder<'_>,
@@ -718,7 +683,7 @@ impl JoinDevice {
         source_device: &Device,
         after: &Function,
         target: &Device,
-    ) -> Result<BTreeSet<u16>, CmdError> {
+    ) -> Result<(), CmdError> {
         let function = f.id;
         let now = crate::commands::common::function_cp_indices(tx, after, target);
         let mut attached: BTreeSet<u16> = BTreeSet::new();
@@ -756,7 +721,7 @@ impl JoinDevice {
                 ),
             ));
         }
-        Ok(fn_cps)
+        Ok(())
     }
 }
 

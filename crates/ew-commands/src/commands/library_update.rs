@@ -10,9 +10,8 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_model::{AnyKey, AnyRow, EndpointKey};
 use ew_schema::{
-    AnyId, Bond, Channel, Connection, Device, Endpoint, FnDef, Function, FunctionKind, LibCopy, LibDocument,
-    Medium, MediumDef, Page, Part, PotentialDef, Representation, Sha256, SymbolDef, TemplateFn,
-    template_entry_of_function,
+    AnyId, Device, FnDef, Function, FunctionKind, LibCopy, LibDocument, Medium, MediumDef, Page, Part,
+    PotentialDef, Representation, Sha256, SymbolDef, TemplateFn, template_entry_of_function,
 };
 use ew_units::Pt2;
 use schemars::JsonSchema;
@@ -1087,8 +1086,8 @@ fn held_sha_of(doc: &LibDocument) -> Option<Sha256> {
     doc.copy_meta().map(|c| c.sha256)
 }
 
-/// Rewrites the CP endpoints `(function, old) → new` of connections, potential and medium definitions, bonds and
-/// channel bindings, and the functions' `cp_overrides`, each record once (a swap maps both ends from the state before).
+/// Moves every record at a CP `(function, old)` to `new` ([`TxBuilder::move_cps`]), and the functions' `cp_overrides`,
+/// each record once (a swap maps both ends from the state before).
 pub(crate) fn apply_remap(
     tx: &mut TxBuilder<'_>,
     remap: &BTreeMap<(Id<Function>, u16), u16>,
@@ -1096,46 +1095,8 @@ pub(crate) fn apply_remap(
     if remap.is_empty() {
         return Ok(());
     }
-    let map_ep = |e: &Endpoint| -> Endpoint {
-        match e {
-            Endpoint::Cp(f, i) => Endpoint::Cp(*f, remap.get(&(*f, *i)).copied().unwrap_or(*i)),
-            other => other.clone(),
-        }
-    };
-    let (mut conns, mut defs, mut bonds, mut chans) =
-        (BTreeSet::new(), BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
-    let mut media = BTreeSet::new();
-    let mut functions = BTreeSet::new();
-    for (f, i) in remap.keys() {
-        let at = EndpointKey::Cp(*f, *i);
-        conns.extend(tx.connections_at(at));
-        defs.extend(tx.potential_defs_at(at));
-        media.extend(tx.medium_defs_at(at));
-        bonds.extend(tx.bonds_at(at));
-        chans.extend(tx.channels_at_cp(*f, *i));
-        functions.insert(*f);
-    }
-    for c in conns {
-        tx.update::<Connection>(c, |c| {
-            c.a = map_ep(&c.a);
-            c.b = map_ep(&c.b);
-        })?;
-    }
-    for d in defs {
-        tx.update::<PotentialDef>(d, |d| d.at = map_ep(&d.at))?;
-    }
-    for d in media {
-        tx.update::<MediumDef>(d, |d| d.at = map_ep(&d.at))?;
-    }
-    for b in bonds {
-        tx.update::<Bond>(b, |b| {
-            b.a = map_ep(&b.a);
-            b.b = map_ep(&b.b);
-        })?;
-    }
-    for c in chans {
-        tx.update::<Channel>(c, |c| c.binding = c.binding.as_ref().map(map_ep))?;
-    }
+    let functions: BTreeSet<Id<Function>> = remap.keys().map(|(f, _)| *f).collect();
+    tx.move_cps(&functions, &|f, i| (f, remap.get(&(f, i)).copied().unwrap_or(i)))?;
     for f in functions {
         let func = tx.require::<Function>(f)?;
         if func.cp_overrides.is_empty() {

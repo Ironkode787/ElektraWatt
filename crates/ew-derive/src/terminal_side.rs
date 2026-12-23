@@ -89,13 +89,12 @@ fn side_beside(q: &Q, strip: Id<Device>, device: Id<Device>) -> Option<Side> {
     }
 }
 
-/// The side of `terminal` that the physical wire `wire`, which ends at its clamp `here`, asks for (doc 08 §6.3), read
-/// from its other end: the strip's field side where the wire goes to the field and its internal side where it stays in
-/// the cabinet ([`to_the_field`]). Where no location tells it, the side the other wires of the far device lie on (a
-/// motor's earth goes beside its phases), else the internal side for a device and a strip that both have no location,
-/// which count as in one place; `None` when nothing tells it. The turn of a terminal to its first wire and EW-TERM-007
-/// both ask it.
-pub fn asked_side(q: &Q, terminal: Id<Device>, here: CpRef, wire: &PhysicalWire) -> Option<Side> {
+/// The side of `terminal` that the physical wire `wire`, which ends at its clamp `here`, asks for by what its other end
+/// is (doc 08 §6.3): the strip's field side where a sign says that it goes to the field and its internal side where it
+/// stays in the cabinet ([`to_the_field`]), and also for a device and a strip that both have no location, which count
+/// as in one place; `None` when nothing tells it. EW-TERM-007 asks this one: without a sign of the field it has nothing
+/// to say.
+pub fn told_side(q: &Q, terminal: Id<Device>, here: CpRef, wire: &PhysicalWire) -> Option<Side> {
     let far = wire.ends.iter().find(|e| e.cp != here)?;
     let strip = q.devices().get(terminal)?.aspects.terminal.as_ref()?.strip;
     let field = field_side(q, strip)?;
@@ -104,14 +103,32 @@ pub fn asked_side(q: &Q, terminal: Id<Device>, here: CpRef, wire: &PhysicalWire)
         _ => Side::Side1,
     };
     match to_the_field(q, strip, far, wire.core.is_some()) {
-        Some(true) => return Some(field),
-        Some(false) => return Some(internal),
-        None if far.kind != EndKind::Device => return None,
-        None => {}
+        Some(true) => Some(field),
+        Some(false) => Some(internal),
+        None => {
+            let device = device_at(q, far)?;
+            (location_of(q, strip).is_none() && location_of(q, device).is_none()).then_some(internal)
+        }
     }
-    let device = q.functions().get(far.cp.function)?.device?;
-    side_beside(q, strip, device)
-        .or_else(|| (location_of(q, strip).is_none() && location_of(q, device).is_none()).then_some(internal))
+}
+
+/// The side of `terminal` a new wire is given (doc 08 §6.3), the one its turn to its first wire asks: as
+/// [`told_side`], but where no location tells it, first the side the other wires of the far device lie on (a motor's
+/// earth goes beside its phases). That is a habit to follow while placing, not a sign that a terminal lies wrong.
+pub fn asked_side(q: &Q, terminal: Id<Device>, here: CpRef, wire: &PhysicalWire) -> Option<Side> {
+    let far = wire.ends.iter().find(|e| e.cp != here)?;
+    let strip = q.devices().get(terminal)?.aspects.terminal.as_ref()?.strip;
+    (to_the_field(q, strip, far, wire.core.is_some()).is_none())
+        .then(|| side_beside(q, strip, device_at(q, far)?))
+        .flatten()
+        .or_else(|| told_side(q, terminal, here, wire))
+}
+
+/// The device the wire end `end` lies at; `None` for an end that is at none.
+fn device_at(q: &Q, end: &WireEnd) -> Option<Id<Device>> {
+    (end.kind == EndKind::Device)
+        .then(|| q.functions().get(end.cp.function)?.device)
+        .flatten()
 }
 
 /// What a strip's two sides are by its wires (doc 08 §6.1, doc 13 §3.1): the one reading of them, which the papers'
@@ -153,7 +170,7 @@ impl StripSides {
 }
 
 /// Every strip with terminals and what its two sides are (doc 08 §6.1, doc 13 §3.1). The field is the side the wires to
-/// the field lie on ([`to_the_field`], as [`asked_side`] reads it), the cabinet's wiring the side only wires within the
+/// the field lie on ([`to_the_field`], as [`told_side`] reads it), the cabinet's wiring the side only wires within the
 /// cabinet lie on; what no wire tells (a strip without a wire, or whose devices have no location) is what the strip's
 /// field side setting says.
 pub fn strip_sides(q: &Q) -> BTreeMap<Id<Device>, StripSides> {

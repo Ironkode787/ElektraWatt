@@ -117,11 +117,98 @@ fn turned(s: &Session) -> Vec<String> {
     .collect()
 }
 
-/// Where no location tells which wires go to the field, nothing says that both sides are the cabinet's: the strip's
-/// setting says which is which, in the window's hint and in the papers alike. A terminal whose wire to the motor lies on
-/// the other side than the motor's other wires is named by the check, swapped back by its fix.
+/// Every finding of the project, in words; not the one that a wire's way in the cabinet ended at the other clamp
+/// (EW-LAY-011), which is true of every wire Swap sides moves.
+fn findings(s: &Session) -> Vec<String> {
+    let mut all: Vec<String> = (s
+        .check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
+        .findings
+        .iter())
+    .filter(|f| f.rule != "EW-LAY-011")
+    .map(|f| format!("{} {}", f.rule, f.message()))
+    .collect();
+    all.sort();
+    all
+}
+
+/// A bond goes with the wires of its clamp: on the sample's terminal that carries the bond of the 0 V to the PE, every
+/// wire keeps its potentials, its number, its size and its colour, no finding is new, and one Undo brings all of it back.
 #[test]
-fn a_motor_s_earth_on_the_other_side_than_its_phases_is_found_without_a_location() {
+fn swap_sides_takes_the_bond_at_a_clamp_along() {
+    let mut s = common::sample();
+    let t = terminal(&s, "-X1021:8");
+    let wires = |s: &Session| -> Vec<String> {
+        let q = s.query();
+        (q.get::<ew_derive::WireRecordSet>(()).iter())
+            .map(|r| {
+                let potentials: Vec<String> = (r.wire.potentials.iter())
+                    .map(|p| q.get::<ew_derive::PotentialNameOf>(*p).name.text.clone())
+                    .collect();
+                let id = r.wire.id;
+                format!("{id} {:?} {potentials:?} {:?} {:?}", r.number, r.csa, r.colour)
+            })
+            .collect()
+    };
+    let before = (wires(&s), findings(&s));
+    run_cmd(
+        &mut s,
+        "terminal.swap_sides",
+        json!({"terminals": [t.to_string()]}),
+    );
+    assert_eq!((wires(&s), findings(&s)), before);
+    s.undo(&ew_api::Origin::Gui).expect("one step");
+    assert_eq!((wires(&s), findings(&s)), before);
+}
+
+/// The definition of a potential at a clamp stays at the end of the wire it was set for.
+#[test]
+fn swap_sides_takes_a_definition_at_a_clamp_along() {
+    let mut s = common::sample();
+    let t = terminal(&s, "-X1021:1");
+    let wire = wires_at(&s.query(), t, &Side::Side1)[0];
+    let end = |s: &Session| -> (Id<ew_schema::Function>, u16) {
+        let q = s.query();
+        let c = q.connections().get(wire).expect("the wire");
+        [&c.a, &c.b]
+            .into_iter()
+            .find_map(|e| match e {
+                Endpoint::Cp(f, i) if q.functions().get(*f).and_then(|f| f.device) == Some(t) => {
+                    Some((*f, *i))
+                }
+                _ => None,
+            })
+            .expect("its end at the terminal")
+    };
+    let before = end(&s);
+    run_cmd(
+        &mut s,
+        "potential.define",
+        json!({"at": {"cp": {"function": before.0.to_string(), "idx": before.1}}, "name": "STOP"}),
+    );
+    let defined_at = |s: &Session| {
+        (s.query().potential_defs().iter())
+            .find(|(_, d)| d.name.as_str() == "STOP")
+            .map(|(_, d)| d.at.clone())
+    };
+    let found = findings(&s);
+    run_cmd(
+        &mut s,
+        "terminal.swap_sides",
+        json!({"terminals": [t.to_string()]}),
+    );
+    let after = end(&s);
+    assert_ne!(after, before);
+    assert_eq!(defined_at(&s), Some(Endpoint::Cp(after.0, after.1)));
+    assert_eq!(findings(&s), found);
+    s.undo(&ew_api::Origin::Gui).expect("one step");
+    assert_eq!(defined_at(&s), Some(Endpoint::Cp(before.0, before.1)));
+}
+
+/// Where no location tells which wires go to the field, nothing says that both sides are the cabinet's: the strip's
+/// setting says which is which, in the window's hint and in the papers alike. The check has no sign of the field there,
+/// so it says nothing of the motor's earth on the other side than its phases.
+#[test]
+fn without_a_location_the_strip_s_setting_names_its_sides_and_the_check_says_nothing() {
     let mut s = without_locations();
     let pe = terminal(&s, "-X1031:PE");
     let sides = |s: &Session| {
@@ -139,27 +226,47 @@ fn a_motor_s_earth_on_the_other_side_than_its_phases_is_found_without_a_location
     };
     let words = "Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.";
     assert!(said(&s).is_some_and(|t| t.ends_with(words)), "{:?}", said(&s));
-    assert_eq!(turned(&s), Vec::<String>::new());
-
     run_cmd(
         &mut s,
         "terminal.swap_sides",
         json!({"terminals": [pe.to_string()]}),
     );
-    let found = turned(&s);
-    assert_eq!(
-        found,
-        ["-X1031:PE is turned the wrong way: its wire to -103M1 lies on the cabinet's side"]
-    );
+    assert_eq!(turned(&s), Vec::<String>::new());
     assert_eq!(
         sides(&s),
         Some(true),
         "the strip's sides stay what its setting says"
     );
-    assert_eq!(
-        crate::field_devices::fix(&mut s, "EW-TERM-007"),
-        "terminal.swap_sides"
-    );
+}
+
+/// A device of the cabinet with more wires on one side of a strip than on the other, as a relay has whose coil lies on
+/// side 1 and whose contact on side 2, all without a location: nothing goes to the field, and the check says nothing.
+#[test]
+fn a_device_wired_to_both_sides_of_a_strip_is_no_fault_without_a_location() {
+    use crate::lists_through_terminals::{STEP, cp, devices, function_of, made, place, run};
+    let mut s = common::new_project(3302);
+    let page = common::first_page(&s).to_string();
+    let card = crate::plc_window::place(&mut s, "EW-GEN-DI-1", 2);
+    let card = function_of(&s, card);
+    let before = devices(&s);
+    run(&mut s, "device.create", json!({"letter": "X", "strip": {}}));
+    let strip = made(before, devices(&s));
+    for (n, clamp) in [(1, 0), (2, 1), (3, 1)] {
+        let t = place(
+            &mut s,
+            "EW-GEN-TRM-1",
+            "ew.iec.terminal@qet10",
+            json!({"new_terminal": {"strip": strip.to_string(), "designation": n.to_string()}}),
+            (4 * n + 1) * STEP,
+        );
+        let t = function_of(&s, t);
+        let pin = u16::try_from(n - 1).expect("a pin");
+        run(
+            &mut s,
+            "connection.draw",
+            json!({"a": cp(card, pin), "b": cp(t, clamp), "page": page}),
+        );
+    }
     assert_eq!(turned(&s), Vec::<String>::new());
 }
 

@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use ew_derive::{FunctionCps, Q};
 use ew_ids::Id;
-use ew_schema::{Connection, Device, Endpoint, KeyedList, PinMapEntry, Representation, Side};
+use ew_schema::{Device, KeyedList, PinMapEntry, Representation, Side};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -18,9 +18,9 @@ use crate::meta::CommandMeta;
 use crate::proxy::UuidS;
 use crate::tx::TxBuilder;
 
-/// `terminal.swap_sides` (`SwapTerminalSides`): each terminal's side 1 and side 2 change places (doc 08 §6.3). Every
-/// connection end on a side-1 clamp moves to the side-2 clamp of the same level (the n-th side-1 clamp of a level in CP
-/// order to the n-th side-2 clamp of that level) and back, and each representation that draws the terminal alone draws
+/// `terminal.swap_sides` (`SwapTerminalSides`): each terminal's side 1 and side 2 change places (doc 08 §6.3). Everything
+/// at a side-1 clamp, its wires and a bond or a potential's definition there, moves to the side-2 clamp of the same level
+/// (the n-th side-1 clamp of a level in CP order to the n-th side-2 clamp of that level) and back, and each representation that draws the terminal alone draws
 /// each clamp at its partner's pin (its pin map): nothing on the page moves, not the symbol nor its texts, and the
 /// letters at the pins follow the wires. A terminal of several levels swaps every level at once, whichever of its
 /// symbols is chosen. Refused in words: a device that is no terminal, a terminal without a clamp on each side, one
@@ -108,19 +108,9 @@ impl Command for SwapTerminalSides {
                         .map_err(|e| CmdError::internal(format!("terminal.swap_sides: the pin map: {e}")))?;
                     tx.update::<Representation>(r, |rep| rep.pin_map = pin_map)?;
                 }
-                // Then every connection end on a clamp of a pair moves to the other clamp.
-                for c in tx.connections_of_function(f) {
-                    tx.update::<Connection>(c, |conn| {
-                        for e in [&mut conn.a, &mut conn.b] {
-                            if let Endpoint::Cp(g, i) = e
-                                && *g == f
-                                && let Some(j) = other(*i)
-                            {
-                                *i = j;
-                            }
-                        }
-                    })?;
-                }
+                // Then everything at a clamp of a pair moves to the other clamp: the wires, and with them what says
+                // what they are, a bond or a potential's definition at the clamp.
+                tx.move_cps(&BTreeSet::from([f]), &|f, i| (f, other(i).unwrap_or(i)))?;
             }
         }
         Ok(Outcome::default())

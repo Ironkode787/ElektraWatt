@@ -154,7 +154,7 @@ pub(super) fn join_level(
             r.pin_map = pin_map;
         })?;
     }
-    move_attached(tx, from, &all, to, &|i| onto(i).unwrap_or(i))?;
+    move_attached(tx, from, to, &|i| onto(i).unwrap_or(i))?;
     tx.delete((Kind::Device, source.id.cast()))?;
 
     let mut outcome = Outcome::primary((Kind::Representation, rep.cast()));

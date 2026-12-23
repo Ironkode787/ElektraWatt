@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
     CpRef, DeriveNote, DeviceTag, EndKind, FunctionCps, NoteFact, PhysicalWiresOf, PotentialPartition, Q,
-    RailTerminalOf, StripBridges, WireNumbers, asked_side, cp_label, cp_point, cp_tag_from, drawn_path,
-    field_side, on_segment, short_tag,
+    RailTerminalOf, StripBridges, WireNumbers, cp_label, cp_point, cp_tag_from, drawn_path, field_side,
+    on_segment, short_tag, told_side,
 };
 use ew_ids::Id;
 use ew_mltext::CaseSensitivity;
@@ -956,10 +956,9 @@ pub const TURNED_THE_WRONG_WAY: RuleMeta = RuleMeta {
     release: Release::Mvp,
 };
 
-/// EW-TERM-007: the terminals of a strip a wire of which asks for the field side (`ew_derive::asked_side`: its far end
-/// stands outside the cabinet or on the machine, or it is a cable's core; where no location tells it, the other wires of
-/// its far device lie on that side) and lies on the other side, while none of
-/// their wires lies on the side it asks for. A wire that asks for nothing is not counted; a terminal with one wire right
+/// EW-TERM-007: the terminals of a strip a wire of which asks for the field side (`ew_derive::told_side`: its far end
+/// stands outside the cabinet or on the machine, or is an external point, or it is a cable's core; without such a sign
+/// nothing is said) and lies on the other side, while none of their wires lies on the side it asks for. A wire that asks for nothing is not counted; a terminal with one wire right
 /// and one wrong is not named, since turning it would exchange the fault. One finding per strip, its targets the
 /// terminals in strip order. The fix swaps their sides (`terminal.swap_sides`), offered where that command turns each of
 /// them; where they are all the strip's terminals with a wire that asks for the field side, it sets the strip's Field
@@ -999,7 +998,7 @@ impl Rule for TurnedTheWrongWay {
                         if !w.ends.iter().any(|e| e.cp == here) {
                             continue;
                         }
-                        let Some(asked) = asked_side(q, t, here, w) else {
+                        let Some(asked) = told_side(q, t, here, w) else {
                             continue;
                         };
                         asks_field |= asked == field;
