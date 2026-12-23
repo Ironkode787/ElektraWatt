@@ -1342,16 +1342,21 @@ fn no_change_of_a_seated_valve_s_part_leaves_a_coil_to_wire_on_a_terminal() {
         serde_json::to_value(&q.parts().get(ew_ids::Id::from_uuid(id(part))).expect("held").item).unwrap()
     };
     item["function_template"][1] = piece("ew.fn.valve-coil", false, &[3, 4]);
-    item["cp_pattern"] = json!((["2", "1", "3", "A1", "A2"].iter().enumerate())
-        .map(|(i, p)| json!({"idx": i, "designation": p}))
-        .collect::<Vec<_>>());
+    item["cp_pattern"] = json!(
+        (["2", "1", "3", "A1", "A2"].iter().enumerate())
+            .map(|(i, p)| json!({"idx": i, "designation": p}))
+            .collect::<Vec<_>>()
+    );
     let fork = Uuid::from_u128(0xB3).to_string();
     let correct = json!({"copy": id(part).to_string(), "part": item, "fork": fork});
     let e = vt::run(&mut s, "part.edit_copy", correct).expect_err("corrected");
     assert!(e.contains("V1 has a coil with pins of its own"), "{e}");
     // The file's data laid over it.
     let import = s.eplan_parts(&input, &fndefs, None).unwrap();
-    let e = s.update_parts_from_import(&import).expect_err("laid over").to_string();
+    let e = s
+        .update_parts_from_import(&import)
+        .expect_err("laid over")
+        .to_string();
     assert!(e.contains("V1 has a coil with pins of its own"), "{e}");
 }
 
@@ -1379,7 +1384,10 @@ fn an_import_keeps_a_chosen_piece_on_the_same_ports_and_names_one_it_replaces() 
         assert_eq!(keys.len(), 2, "{keys:?}");
     };
     for (made, stays) in [
-        (["ew.fn.valve-5-2-sol-spring", "ew.fn.valve-solenoid"].as_slice(), true),
+        (
+            ["ew.fn.valve-5-2-sol-spring", "ew.fn.valve-solenoid"].as_slice(),
+            true,
+        ),
         (&["ew.fn.valve-3-2-sol-spring"], false),
     ] {
         let root = Dir(ew_testdir::fresh_dir("eplan-own-piece"));
@@ -1389,14 +1397,24 @@ fn an_import_keeps_a_chosen_piece_on_the_same_ports_and_names_one_it_replaces() 
         let tiers = common::tiers(&root.0);
         let before = part_like(&tiers, lib, "V1");
         let write = (None, true, false);
-        let done =
-            eplan::import_into_library(s.libraries_mut(), lib, &input, &fndefs, write, false).unwrap();
+        let done = eplan::import_into_library(s.libraries_mut(), lib, &input, &fndefs, write, false).unwrap();
         let after = part_like(&tiers, lib, "V1");
-        assert_eq!(after.order_number.as_ref().map(ToString::to_string), Some("77".into()));
-        let said: Vec<String> = done.redrawn.iter().map(|(n, t)| format!("{n}: {}", t.english())).collect();
+        assert_eq!(
+            after.order_number.as_ref().map(ToString::to_string),
+            Some("77".into())
+        );
+        let said: Vec<String> = done
+            .redrawn
+            .iter()
+            .map(|(n, t)| format!("{n}: {}", t.english()))
+            .collect();
         if stays {
             assert_eq!(drawn(&after), drawn(&before));
-            assert_eq!(pins_and_ports(&after), pins_and_ports(&before), "no pin of the file's coil");
+            assert_eq!(
+                pins_and_ports(&after),
+                pins_and_ports(&before),
+                "no pin of the file's coil"
+            );
             assert!(said.is_empty(), "{said:?}");
         } else {
             of_the_file(&after);
@@ -1449,7 +1467,10 @@ fn an_import_keeps_a_chosen_piece_on_the_same_ports_and_names_one_it_replaces() 
         let piece = lines.iter().find(|l| l.starts_with("What it is: "));
         assert_eq!(piece.is_none(), stays, "{key}: {lines:?}");
         if key == "ew.fn.blackbox" {
-            assert!(piece.unwrap().starts_with("What it is: Black box \u{2192} "), "{lines:?}");
+            assert!(
+                piece.unwrap().starts_with("What it is: Black box \u{2192} "),
+                "{lines:?}"
+            );
         }
     }
 }

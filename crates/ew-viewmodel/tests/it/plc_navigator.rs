@@ -524,7 +524,11 @@ fn a_valve_is_attached_to_a_valve_terminal_and_bound() {
     // The wired coil on the schematic page, the valve made for a terminal on a fluid page.
     for (folio, pick, at) in [
         ("102", json!({"part": "EW-GEN-VLV-3", "template": 0}), (30, 10)),
-        ("101", json!({"part": "EW-GEN-VLV-1", "template": 1, "letter": "Y"}), (44, 30)),
+        (
+            "101",
+            json!({"part": "EW-GEN-VLV-1", "template": 1, "letter": "Y"}),
+            (44, 30),
+        ),
     ] {
         done(&mut s, "page.goto", json!({"folio": folio}));
         done(&mut s, "view.zoom_actual", json!({}));

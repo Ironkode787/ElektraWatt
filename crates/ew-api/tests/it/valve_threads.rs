@@ -43,7 +43,13 @@ fn with_threads(mut lib: Vec<LibDocument>, base: bool) -> Vec<LibDocument> {
         };
         if valve {
             fluid.ports.retain(|p| !working(p.designation.as_str()));
-            for (port, thread) in [("2", "G1/8"), ("4", "G1/8"), ("1", "M5"), ("3", "M5"), ("5", "M5")] {
+            for (port, thread) in [
+                ("2", "G1/8"),
+                ("4", "G1/8"),
+                ("1", "M5"),
+                ("3", "M5"),
+                ("5", "M5"),
+            ] {
                 fluid.ports.push(
                     serde_json::from_value(json!({"designation": port, "thread": thread})).expect("a port"),
                 );
@@ -136,7 +142,10 @@ fn a_valve_and_its_terminal_that_disagree_about_a_port_are_named() {
     );
     // Its supply and exhaust ports are not the terminal's own, and the message names the valve once.
     assert!(!said.iter().any(|m| m.contains("M5")), "{said:?}");
-    assert!(said.iter().any(|m| m.starts_with("-201K1-Q1: its own part")), "{said:?}");
+    assert!(
+        said.iter().any(|m| m.starts_with("-201K1-Q1: its own part")),
+        "{said:?}"
+    );
 }
 
 /// A tube without a part and a size has EW-FL-007 alone: Propose fittings… has none for it, so EW-FL-030 does not

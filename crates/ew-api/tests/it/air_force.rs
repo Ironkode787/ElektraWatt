@@ -654,8 +654,16 @@ fn a_cushioned_magnetic_cylinder_counts_as_the_plain_double_acting_one() {
     let plain = tables("ew.fn.cylinder-double-acting");
     let counted = |label: &str| {
         let rows = plain[1].iter().find(|(l, _)| l == label);
-        rows.expect("in the air consumption").1.iter().filter(|c| c.parse::<f64>().is_ok_and(|n| n > 0.0)).count()
+        rows.expect("in the air consumption")
+            .1
+            .iter()
+            .filter(|c| c.parse::<f64>().is_ok_and(|n| n > 0.0))
+            .count()
     };
-    assert!(counted("-201M1") > 0 && counted("-201M2") > 0, "both use air: {:?}", plain[1]);
+    assert!(
+        counted("-201M1") > 0 && counted("-201M2") > 0,
+        "both use air: {:?}",
+        plain[1]
+    );
     assert_eq!(tables("ew.fn.cylinder-double-acting-cushioned-magnetic"), plain);
 }

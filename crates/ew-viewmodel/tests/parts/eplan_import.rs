@@ -312,7 +312,9 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     let row = read(&mut s);
     assert_eq!(row.status, SetStatus::Changed);
     let changes = ew_viewmodel::shell::parts::row_changes(&row);
-    let piece = (changes.iter()).find(|(what, _, _)| what == "What it is").expect("the piece");
+    let piece = (changes.iter())
+        .find(|(what, _, _)| what == "What it is")
+        .expect("the piece");
     assert_eq!(piece.1, "", "it had none");
     assert!(piece.2.contains("5/2"), "{piece:?}");
     done(&mut s, "parts.save", json!({}));
@@ -331,7 +333,9 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     done(&mut s, "parts.save", json!({}));
     let row = read(&mut s);
     let changes = ew_viewmodel::shell::parts::row_changes(&row);
-    let piece = (changes.iter()).find(|(what, _, _)| what == "What it is").expect("the piece");
+    let piece = (changes.iter())
+        .find(|(what, _, _)| what == "What it is")
+        .expect("the piece");
     assert!(piece.1.contains("3/2") && piece.2.contains("5/2"), "{piece:?}");
     // The project took it when it was saved: the set says that its copy would change, with the maker held in both.
     assert_eq!(s.import_set().and_then(|i| i.project), Some((1, 1)));
@@ -341,7 +345,9 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     };
     let lines: Vec<String> = lines.iter().map(|l| l.words()).collect();
     assert!(
-        lines.iter().any(|l| l.starts_with("What it is: 3/2") && l.contains("5/2")),
+        lines
+            .iter()
+            .any(|l| l.starts_with("What it is: 3/2") && l.contains("5/2")),
         "{lines:?}"
     );
     done(&mut s, "preview.cancel", json!({}));

@@ -86,7 +86,12 @@ pub(crate) fn own_terminal(
 }
 
 /// Places the terminal `doc` (a document of [`own_terminal`]) drawn as `positions` positions near `at` on page 201.
-pub(crate) fn place(s: &mut Session, doc: &Value, positions: Option<u16>, at: (i64, i64)) -> Result<Uuid, String> {
+pub(crate) fn place(
+    s: &mut Session,
+    doc: &Value,
+    positions: Option<u16>,
+    at: (i64, i64),
+) -> Result<Uuid, String> {
     place_part(s, doc, positions, at, None)
 }
 
@@ -540,8 +545,12 @@ fn no_way_leaves_a_coil_to_wire_on_a_position() {
     let alone = library_part(&s, "EW-GEN-VLV-1");
     let copies = valve_copies(&s, t, alone);
     run(&mut s, "library.embed", json!({"copies": copies})).expect("held");
-    let r = run(&mut s, "device.create", json!({"letter": "Q", "parts": [
-        {"part": {"copy": alone.to_string()}, "qty": "1"}]}))
+    let r = run(
+        &mut s,
+        "device.create",
+        json!({"letter": "Q", "parts": [
+        {"part": {"copy": alone.to_string()}, "qty": "1"}]}),
+    )
     .expect("a valve that stands alone");
     let made = |r: &ew_api::Receipt| {
         let key = r.created.iter().find(|k| k.0 == ew_schema::Kind::Device);

@@ -252,7 +252,9 @@ fn a_moulded_cable_asks_for_no_clamp() {
         let extra = || json!({"sections": sections});
         for (p, read) in [with_mark(extra()), alone(extra()), unnamed_with(extra())] {
             assert!(
-                fields_of(&p, &read).iter().any(|f| f.path == "sections.lead.moulded"),
+                fields_of(&p, &read)
+                    .iter()
+                    .any(|f| f.path == "sections.lead.moulded"),
                 "{p:?}"
             );
         }
