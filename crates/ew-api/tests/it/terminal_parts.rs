@@ -12,6 +12,7 @@ use ew_ids::{Id, Uuid};
 use serde_json::{Value, json};
 
 use crate::common::library_part;
+use crate::moved_points;
 use crate::valve_count::{
     fluid_page, notices, own_terminal, place_part, project, run, set_positions, tag, valve,
 };
@@ -473,6 +474,37 @@ fn a_cut_moved_by_one_keeps_the_valves_tubes_through_pairs() {
         "{:?}",
         notices(&r)
     );
+}
+
+/// Doc 06a §6.1 rule 8: the points of the tubes that a redrawn part cuts are chosen on the drawn pages too, and what a
+/// page draws worse than before is said as Check project finds it.
+#[test]
+fn the_points_of_a_cut_tube_are_judged_on_the_drawn_pages() {
+    // Tubes that are not drawn have no other place: their two numbers meet, and it is said.
+    let mut cut = Cut::new(2320);
+    let found = moved_points::findings(&cut.s);
+    let r = cut.cut_at(8);
+    assert!(!moved_points::says_its_new_faults(&cut.s, &found, &r).is_empty());
+
+    let mut cut = Cut::new(2321);
+    // The cylinder on its page, its tubes drawn.
+    let cylinder = cut
+        .s
+        .query()
+        .idx()
+        .reps_of_function(Id::from_uuid(cut.cylinder))
+        .next();
+    let up = json!({"reps": [cylinder.expect("drawn").to_string()], "delta": [0, -14 * STEP]});
+    run(&mut cut.s, "rep.move", up).expect("onto the page");
+    let plan = cut.s.route_plan("201", &ew_api::routing::RouteScope::Page);
+    let routes = plan.expect("the page").params.expect("routes");
+    cut.s.execute(&routes).expect("drawn");
+    let (faults, found) = (moved_points::faults(&cut.s), moved_points::findings(&cut.s));
+    let r = cut.cut_at(8);
+    for (folio, now) in moved_points::faults(&cut.s) {
+        assert!(now <= faults[&folio], "{folio}: {now} faults");
+    }
+    assert!(moved_points::says_its_new_faults(&cut.s, &found, &r).is_empty());
 }
 
 /// Rule 9: what a person set for a tube through a pair, on the line the lists name it by, is there when the tube is

@@ -194,7 +194,7 @@ pub use cmdlog::{CmdLog, CmdLogError, SCHEMA as CMDLOG_SCHEMA};
 pub use ew_commands::commands::outside as commands;
 pub use ew_commands::commands::{
     BULK_ABOVE, ChangeClass, FieldChange, FluidRefusal, JoinWay, MAX_AXIS, MAX_FIRST, MIN_CELL,
-    classify_update, lost_work, next_in_series, parts_no_room,
+    classify_update, left_worse, lost_work, next_in_series, parts_no_room,
 };
 /// The air values of a project that sets none (doc 11 §5.7 rule 14), in per cent: the leakage allowance and the load
 /// share warned above, which Fluid settings… shows in its empty fields.
@@ -1012,17 +1012,23 @@ impl Session {
                 },
             ),
         };
-        session.hold_texts();
+        session.give_page_hooks();
         (session, numbered)
     }
 
-    /// Gives the engine the hook that holds the pages' texts, where the session holds them: anew for a new memo store.
-    fn hold_texts(&mut self) {
+    /// Gives the engine the hooks that read the pages as they print, anew for a new memo store: the one that sets a
+    /// move's interruption points, and the one that holds the pages' texts, where the session holds them.
+    fn give_page_hooks(&mut self) {
+        let pages = output::WindowTexts {
+            memo: self.memo.clone(),
+            reports: Arc::clone(&self.reports),
+        };
+        (self.engine).read_drawn_pages(Box::new(output::MovedPages {
+            pages: pages.clone(),
+            holds: self.holds_texts,
+        }));
         if self.holds_texts {
-            (self.engine).hold_texts(Box::new(output::WindowTexts {
-                memo: self.memo.clone(),
-                reports: Arc::clone(&self.reports),
-            }));
+            self.engine.hold_texts(Box::new(pages));
         }
     }
 

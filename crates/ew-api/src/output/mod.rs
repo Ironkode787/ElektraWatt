@@ -103,6 +103,8 @@ mod revisions;
 mod route_measures;
 // The texts an edit in the window leaves where they stood.
 mod held_texts;
+// The interruption points of a move to another page, chosen on the pages as they print.
+mod move_points;
 // The scale a panel page is fitted at.
 mod scale_fit;
 // The strip editor's gestures.
@@ -212,6 +214,7 @@ pub use ew_scene::page::SlotTextBox;
 pub use ew_scene::panel::LabelShow;
 pub(crate) use held_texts::WindowTexts;
 pub use held_texts::texts_stepped_aside;
+pub(crate) use move_points::MovedPages;
 pub use natures::Natures;
 pub use navigators::{
     AIR_LACK, Drawable, EARTH_CONNECTION, FIX_ALL, HighlightTarget, LibraryCopyDetail, MacroDetail,

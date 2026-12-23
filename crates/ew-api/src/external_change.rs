@@ -281,7 +281,7 @@ impl Session {
                     .with_report_pages(std::sync::Arc::clone(&self.reports)),
             );
         }
-        self.hold_texts();
+        self.give_page_hooks();
         Ok(report)
     }
 

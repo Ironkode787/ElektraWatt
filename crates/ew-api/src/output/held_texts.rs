@@ -23,6 +23,7 @@ use crate::Text;
 use crate::routing::Ticks;
 
 /// The hook of a session that holds its pages' texts ([`crate::SessionOptions::hold_texts`]).
+#[derive(Clone)]
 pub(crate) struct WindowTexts {
     /// The session's memo store, which knows the pages as they print; `None` for a session without one.
     pub(crate) memo: Option<Rc<MemoStore>>,
@@ -31,7 +32,7 @@ pub(crate) struct WindowTexts {
 
 impl WindowTexts {
     /// The project before the edit and after it.
-    fn both(&self, base: &Model, candidate: &Model, ops: &[Op]) -> (Q, Q) {
+    pub(super) fn both(&self, base: &Model, candidate: &Model, ops: &[Op]) -> (Q, Q) {
         if let Some(memo) = self.memo.as_ref().filter(|m| m.rev() == base.rev()) {
             let fork = memo.fork();
             fork.advance(candidate, &ops.iter().map(Op::key).collect::<Vec<_>>());
