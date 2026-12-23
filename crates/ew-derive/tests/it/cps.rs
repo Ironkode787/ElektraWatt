@@ -145,6 +145,46 @@ fn black_box_takes_the_cps_of_the_first_part_with_a_pattern() {
     assert!(out[2].overridden);
 }
 
+/// A supply's definition joins its two + clamps and its two - clamps. A part that names them "+1", "+2", "-1" and "-2"
+/// keeps the joins; a part of two clamps, "+" and "-" on the same places, never has them joined.
+#[test]
+fn a_definition_s_short_holds_only_on_the_clamps_it_means() {
+    let short = |designations: &[&str]| {
+        let mut fx = base();
+        fx.lib_item(
+            "fndef",
+            FNDEF_OTHER,
+            json!({"meta": {}, "category": ["PowerSupplyAcDc", "PowerSupply", "AcDc"], "contact_kind": "black_box",
+                "cps": [
+                    {"idx": 0, "designation": "+"},
+                    {"idx": 1, "designation": "+"},
+                    {"idx": 2, "designation": "-"},
+                    {"idx": 3, "designation": "-"},
+                ],
+                "internal": [{"a": 0, "b": 1, "kind": "short"}, {"a": 2, "b": 3, "kind": "short"}]}),
+        );
+        let pattern: Vec<Value> = designations
+            .iter()
+            .enumerate()
+            .map(|(i, d)| json!({"idx": i, "designation": d}))
+            .collect();
+        fx.lib_item("part", PART_TERM, part_json("SUPPLY", json!({"cp_pattern": pattern})));
+        fx.device(0x1000, "G", Some(1))
+            .with("parts", json!([{"part": {"copy": uid(PART_TERM)}, "qty": "1"}]))
+            .function(0x1001, Some(0x1000), FNDEF_OTHER, true)
+            .with("kind", json!("black_box"));
+        let m = fx.build();
+        let q = Q::new(&m);
+        q.get::<ew_derive::FunctionLinksOf>(id(0x1001)).declared.clone()
+    };
+    use ew_derive::DeclaredLink::Short;
+    assert_eq!(
+        short(&["+1", "+2", "-1", "-2"]),
+        [Short { a: 0, b: 1 }, Short { a: 2, b: 3 }]
+    );
+    assert!(short(&["+", "-"]).is_empty());
+}
+
 #[test]
 fn black_box_without_a_pattern_falls_back_to_the_fndef() {
     let mut fx = base();

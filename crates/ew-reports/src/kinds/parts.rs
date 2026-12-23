@@ -91,6 +91,10 @@ impl ReportKindDef for PartsSummary {
         }]
     }
 
+    fn head(&self, q: &Q) -> Vec<ew_l10n::Text> {
+        tube_allowance_note(q).into_iter().collect()
+    }
+
     fn rows(&self, q: &Q, block: &ReportBlock) -> RowSet {
         let assembly = kind_params(block).choice(MODE) == "assembly";
         self.rows_in_mode(
@@ -318,6 +322,19 @@ impl ReportKindDef for PartsList {
     }
 }
 
+/// What the metres of a tube part hold beside its tubes' lengths, where the project cuts with an allowance: the tube
+/// list prints the lengths, the parts summary what is cut.
+fn tube_allowance_note(q: &Q) -> Option<ew_l10n::Text> {
+    let allowance = ew_derive::cut_allowance(q);
+    let counted = |t: &ew_derive::TubeRow| t.props.part.is_some() && t.cut_length.is_some();
+    (allowance.0 > 0 && q.get::<ew_derive::TubeRows>(()).iter().any(counted)).then(|| {
+        text!(
+            "list-tube-allowance",
+            ew_derive::mm_exact(i128::from(allowance.0))
+        )
+    })
+}
+
 /// The ID of the row of part line `i` of `lines`, appended to `prefix`: the part, the variant when the line
 /// has one, and the ordinal among the earlier lines with an equal `(part, variant, source)`. It does not
 /// depend on the position of the line, so inserting a part use leaves the other rows' IDs unchanged.
@@ -517,7 +534,12 @@ fn counted_phrase(q: &Q, fact: &CountedFrom) -> ew_l10n::Text {
                 )),
             )
         }
-        CountedFrom::Tubes { n } => selecting(key!("cell-counted-tubes")).with("count", count_arg(*n)),
+        CountedFrom::Tubes { n } => selecting(key!("cell-counted-tubes"))
+            .with("count", count_arg(*n))
+            .with(
+                "mm",
+                ew_derive::mm_exact(i128::from(ew_derive::cut_allowance(q).0)),
+            ),
         CountedFrom::Glands { cables, spaces } => match spaces.as_slice() {
             [one] => selecting(key!("cell-counted-glands-of"))
                 .with("count", count_arg(*cables))

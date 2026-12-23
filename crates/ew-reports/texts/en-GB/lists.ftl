@@ -246,7 +246,7 @@ read-head = How to read these papers
 read-length = Length mm is the length to cut: { $p0 }.
 read-length-routed = routed, the way along the ducts with { $p0 } mm at each end
 read-length-routed-door = routed, the way along the ducts with { $p0 } mm at each end and { $p1 } mm across a door's hinge
-read-length-typed = typed, as typed
+read-length-typed = entered by hand, as entered
 read-length-stale = A length after ≈ was laid along a way that has changed since: check it.
 read-length-missing = A length of — is none: the fitter measures the wire.
 read-marker-destination = A wire's marker names its far end; its two lines are written here with /.
@@ -291,6 +291,7 @@ list-cut-left-out = { $what ->
     }
 list-consumables-lengths-left-out = Wires to another location, or to an external point (ext.), are laid on site: their lengths are not counted here, what their ends take is. The wire list names them.
 list-consumables-left-out = Wires with an end outside the cabinet are laid on site: their lengths, and the ferrules and lugs of their ends outside the cabinet, are not counted here. The wire list names these wires. Wire markers are counted for every end, as the label files print them.
+list-tube-allowance = Tube is counted by what is cut: each tube's length and { $p0 } mm more at each end.
 list-cut-allowance = A tube's piece is its length and a cut allowance of { $p0 } mm at each end.
 read-order = Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 cell-structure = Structure
@@ -639,9 +640,16 @@ cell-counted-ducts = { $count ->
        *[other] { $count } ducts, lengths summed
     }
 cell-counted-cable = length of { $cables }
+# $mm is the cut allowance in millimetres, "0" for none.
 cell-counted-tubes = { $count ->
-        [one] 1 tube, its length
-       *[other] { $count } tubes, lengths summed
+        [one] 1 tube, its length{ $mm ->
+            [0] { "" }
+           *[other] {" "}and { $mm } mm more at each end
+        }
+       *[other] { $count } tubes, lengths summed{ $mm ->
+            [0] { "" }
+           *[other] {" "}and { $mm } mm more at each end
+        }
     }
 cell-counted-glands = { $count ->
         [one] 1 cable that leaves its cabinet

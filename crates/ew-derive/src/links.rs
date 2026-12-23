@@ -121,8 +121,28 @@ fn function_links(q: &Q, fid: Id<Function>) -> FunctionLinks {
     out.terminal_contact = def.item.contact_kind == ContactKind::Terminal;
     out.source_outputs = cps.iter().filter(|c| c.source_output).map(|c| c.idx).collect();
     let exists = |i: u16| cps.iter().any(|c| c.idx == i);
+    let terminal = def.item.contact_kind == ContactKind::Terminal
+        || f.device
+            .and_then(|d| q.devices().get(d))
+            .is_some_and(|d| d.aspects.terminal.is_some());
+    let from_part = !terminal && pattern_origin(q, f);
+    // A part's clamps stand on the definition's by position: a definition's short holds for a part only where both are
+    // the clamps it means ("+1" and "+2" on "+" and "+"), never the + and the - of a supply with fewer clamps.
+    let meant = |i: u16| {
+        let own = cps.iter().find(|c| c.idx == i).map(|c| c.designation.as_str());
+        let defined = def
+            .item
+            .cps
+            .iter()
+            .find(|c| c.idx == i)
+            .map(|c| c.designation.as_str());
+        matches!((own, defined), (Some(own), Some(defined)) if own.starts_with(defined))
+    };
     let mut has_pass_through = false;
     for link in &def.item.internal {
+        if from_part && link.kind == InternalKind::Short && !(meant(link.a) && meant(link.b)) {
+            continue;
+        }
         let declared = match &link.kind {
             InternalKind::Short => DeclaredLink::Short { a: link.a, b: link.b },
             InternalKind::PassThrough(p) => {
@@ -140,11 +160,7 @@ fn function_links(q: &Q, fid: Id<Function>) -> FunctionLinks {
             out.declared.push(declared);
         }
     }
-    let terminal = def.item.contact_kind == ContactKind::Terminal
-        || f.device
-            .and_then(|d| q.devices().get(d))
-            .is_some_and(|d| d.aspects.terminal.is_some());
-    if !terminal && pattern_origin(q, f) {
+    if from_part {
         let mut by_designation: BTreeMap<(&str, Option<u8>), Vec<u16>> = BTreeMap::new();
         for c in cps.iter() {
             by_designation

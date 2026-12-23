@@ -128,7 +128,7 @@ pub fn print_language(q: &Q) -> Option<LangTag> {
 ///   where `<structure>` is the section's structure (`=P01+J-E-2416`, [`SectionStructure`]: per aspect the node the
 ///   section gives, else the one every drawn page of it stands in); without any, the prefix and its separator are
 ///   left out.
-/// - A generated page: the title its block's pagination supplies ("Partlist 2", FR-PAG-011), as the page
+/// - A generated page: the title its block's pagination supplies ("Parts Summary 2", FR-PAG-011), as the page
 ///   order holds it.
 #[derive(Debug)]
 pub struct PageTitle;
@@ -294,7 +294,7 @@ pub struct GeneratedPage {
     pub number: u32,
     /// The folio label: `"901"` for the first page, `"901.1"` for its first continuation (FR-PAG-030).
     pub label: String,
-    /// The page title ("Partlist 1", FR-PAG-011): the block's title format with `{n}`, `{count}` and
+    /// The page title ("Parts Summary 1", FR-PAG-011): the block's title format with `{n}`, `{count}` and
     /// `{group}` filled.
     pub title: MlText,
     /// The rows of the block's row set this page shows (indices into its final, arranged row list). For a

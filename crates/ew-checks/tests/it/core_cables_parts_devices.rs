@@ -225,7 +225,13 @@ fn core034_reports_an_external_connection_without_cable() {
     );
     assert_eq!(f[0].page, Some(uid(P1).cast()));
     assert!(targets(&f[0]).contains(&(Kind::StructureNode, uid(0x900))));
-    assert!(targets(&f[0]).contains(&(Kind::Function, uid(0x3001))));
+    // It shows the wires Cable… takes, not the arrows they end at, and its fix opens the form on them.
+    let wires = [uid(0x2001), uid(0x2002)];
+    let shown: Vec<_> = (targets(&f[0]).into_iter())
+        .filter(|(k, _)| *k != Kind::StructureNode)
+        .collect();
+    assert_eq!(shown, wires.map(|w| (Kind::Connection, w)));
+    assert_eq!(fixed_wires(&f[0]), wires.map(|w| w.to_string()));
     assert!(findings_of(&supply(true), "EW-CORE-034").is_empty());
 }
 

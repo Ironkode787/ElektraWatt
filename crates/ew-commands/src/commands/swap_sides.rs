@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use ew_derive::{FunctionCps, Q};
 use ew_ids::Id;
-use ew_schema::{Device, KeyedList, PinMapEntry, Representation, Side};
+use ew_schema::{Device, Function, KeyedList, PinMapEntry, Representation, Side};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -31,6 +31,32 @@ pub struct SwapTerminalSides {
     /// The terminal devices, at least one.
     #[schemars(with = "Vec<UuidS>")]
     pub terminals: Vec<Id<Device>>,
+}
+
+/// Draws each clamp of `f` in `rep` at the pin of its partner (`other`), so that a wire moved to the partner stays at
+/// the pin it is drawn at; a pin of another function keeps its entry. Each symbol of a block draws its own level.
+pub(super) fn draw_partners(
+    tx: &mut TxBuilder<'_>,
+    rep: &Representation,
+    f: Id<Function>,
+    other: &dyn Fn(u16) -> Option<u16>,
+) -> Result<(), CmdError> {
+    let entries: Vec<PinMapEntry> = rep_cps(tx, rep)
+        .iter()
+        .map(|c| PinMapEntry {
+            symbol_cp: c.symbol_cp,
+            function: c.function,
+            idx: if c.function == f {
+                other(c.idx).unwrap_or(c.idx)
+            } else {
+                c.idx
+            },
+            extra: Default::default(),
+        })
+        .collect();
+    let pin_map = KeyedList::from_vec(entries)
+        .map_err(|e| CmdError::internal(format!("the pin map of a terminal: {e}")))?;
+    tx.update::<Representation>(rep.id, |rep| rep.pin_map = pin_map)
 }
 
 impl Command for SwapTerminalSides {
@@ -88,25 +114,7 @@ impl Command for SwapTerminalSides {
                     if rep.functions.len() != 1 {
                         return tx.reject(text!("refusal-swap-sides-segment", name));
                     }
-                    // Each pin draws the partner of the clamp it drew, so the wire moved to the partner stays at the
-                    // pin; a pin of another function keeps its entry. Each symbol of a block draws its own level.
-                    let drawn = rep_cps(tx, &rep);
-                    let entries: Vec<PinMapEntry> = drawn
-                        .iter()
-                        .map(|c| PinMapEntry {
-                            symbol_cp: c.symbol_cp,
-                            function: c.function,
-                            idx: if c.function == f {
-                                other(c.idx).unwrap_or(c.idx)
-                            } else {
-                                c.idx
-                            },
-                            extra: Default::default(),
-                        })
-                        .collect();
-                    let pin_map = KeyedList::from_vec(entries)
-                        .map_err(|e| CmdError::internal(format!("terminal.swap_sides: the pin map: {e}")))?;
-                    tx.update::<Representation>(r, |rep| rep.pin_map = pin_map)?;
+                    draw_partners(tx, &rep, f, &other)?;
                 }
                 // Then everything at a clamp of a pair moves to the other clamp: the wires, and with them what says
                 // what they are, a bond or a potential's definition at the clamp.

@@ -800,9 +800,9 @@ rule-ew-lay-011 = { $form ->
 
 ## EW-NUM: numbering
 
-rule-ew-num-001 = { $frozen }: frozen, deviates from scheme (computed value { $derived })
+rule-ew-num-001 = { $frozen }: a name of its own, kept as it is; the numbering scheme would give { $derived }
     .title = Tag deviates from the scheme
-    .hint = Unfreeze the tag to take the computed value, or keep it frozen if the deviation is intended.
+    .hint = Nothing to do if the name is meant. Unfreeze the tag to take the scheme's.
 
 ## EW-PLC: PLC addresses and bindings
 
@@ -1366,12 +1366,12 @@ rule-ew-rds-002 = the structure code { $code } contains separator characters; to
     .title = Separator in a structure code
     .hint = Remove the separator from the code, or use a structure level instead.
 
-rule-ew-rds-003 = { $device }: the letter code { $letter } does not match its function category { $category }; the identifier set { $set } suggests { $suggested }{ $verified ->
+rule-ew-rds-003 = { $device }: the letter { $letter } does not fit what the device is; the identifier set { $set } suggests { $suggested }{ $verified ->
         [yes] {""}
        *[no] {" "}(the set is not verified against the standard)
     }
     .title = Letter code against function
-    .hint = Use the suggested letter code, or keep the tag if the classification is intended.
+    .hint = Type the suggested letter in the device's name in Properties, or keep the name if its letter is meant.
 
 rule-ew-rds-004 = “{ $tag }” is printed by { $count } devices
     .title = Duplicate designation

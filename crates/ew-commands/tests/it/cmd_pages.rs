@@ -455,8 +455,8 @@ fn renumber_rewrites_sub_page_labels() {
     assert_eq!(folio_of(&e, other), (None, 101, Some("101.1".into())));
 }
 
-/// The relabelling is part of the renumbering's transaction (one undo), and a page outside the scope keeps
-/// its number but follows the label rule.
+/// The relabelling is part of the renumbering's transaction (one undo), and a page takes its sub-page along, number and
+/// label, though only the page is named.
 #[test]
 fn renumber_sub_page_labels_undo_in_one_step() {
     let mut e = engine(mini_model());
@@ -469,9 +469,28 @@ fn renumber_sub_page_labels_undo_in_one_step() {
     );
     let before = lines(e.model());
     bulk(&mut e, &renumber(PageScope::Pages(vec![PAGE_101]), 120, 1, false)).unwrap();
-    assert_eq!(folio_of(&e, sub), (Some(SEC1), 101, Some("120.1".into())));
+    assert_eq!(folio_of(&e, sub), (Some(SEC1), 120, Some("120.1".into())));
     e.undo(&ew_commands::Origin::Gui).unwrap();
     assert_eq!(lines(e.model()), before);
+}
+
+/// A sub-page renumbered alone leaves its page and the page's other sub-pages as they are.
+#[test]
+fn a_sub_page_renumbered_alone_takes_nothing_along() {
+    let mut e = engine(mini_model());
+    let [first, second]: [Id<Page>; 2] = ["101.1", "101.2"].map(|label| {
+        typed(
+            e.execute(&labelled(Some(SEC1), 101, label))
+                .unwrap()
+                .outcome
+                .primary
+                .unwrap(),
+        )
+    });
+    bulk(&mut e, &renumber(PageScope::Pages(vec![first]), 120, 1, false)).unwrap();
+    assert_eq!(folio_of(&e, first), (Some(SEC1), 120, Some("120.1".into())));
+    assert_eq!(folio_of(&e, second), (Some(SEC1), 101, Some("101.2".into())));
+    assert_eq!(folio_of(&e, PAGE_101), (Some(SEC1), 101, None));
 }
 
 /// A rewritten label may not collide with the printed folio of another page of the section.

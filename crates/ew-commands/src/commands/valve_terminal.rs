@@ -10,9 +10,7 @@ use std::collections::BTreeMap;
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
 use ew_mltext::MlText;
-use ew_schema::{
-    AddrSpec, Channel, ContactKind, Device, DeviceState, Extra, FnDef, Kind, LibCopy, Part, ValveTerminal,
-};
+use ew_schema::{AddrSpec, Channel, Device, DeviceState, Extra, FnDef, Kind, LibCopy, Part, ValveTerminal};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -516,9 +514,7 @@ pub(crate) fn refuse_row(
     Ok(())
 }
 
-/// Whether part `part` is a valve for a valve terminal: it names its solenoids, has no PLC section, and its template
-/// makes a valve without a coil of its own to wire (`ew_derive::fits_terminal`, as the device browser offers the valves
-/// for a terminal), with a valve function.
+/// [`ew_derive::part_fits_terminal`] of `part`, as the transaction holds its function definitions.
 fn is_terminal_valve(tx: &TxBuilder<'_>, part: &Part) -> bool {
     let defs: Vec<_> = part
         .function_template
@@ -528,15 +524,7 @@ fn is_terminal_valve(tx: &TxBuilder<'_>, part: &Part) -> bool {
             tx.get::<LibCopy<FnDef>>(id)
         })
         .collect();
-    let named = part
-        .sections
-        .fluid
-        .as_ref()
-        .is_some_and(|f| !f.solenoids.is_empty());
-    part.sections.plc.is_none()
-        && named
-        && ew_derive::fits_terminal(defs.iter().map(|d| &d.item))
-        && defs.iter().any(|d| d.item.contact_kind == ContactKind::Valve)
+    ew_derive::part_fits_terminal(part, defs.iter().map(|d| &d.item))
 }
 
 /// A device state in words.

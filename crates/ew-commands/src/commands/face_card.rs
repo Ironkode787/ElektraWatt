@@ -4,7 +4,7 @@
 //! `terminal.face_card` (`FaceCard`, docs/design/06a-drafting.md §4.8, doc 10 §3.6): the wire to a PLC card on
 //! the terminal's pin that faces the card.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
 use ew_model::EndpointKey;
@@ -12,6 +12,7 @@ use ew_schema::{Channel, Connection, Device, Endpoint, Function, Kind, Page, Rep
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::swap_sides::draw_partners;
 use crate::command::{Command, Outcome};
 use crate::error::CmdError;
 use crate::geometry::{RepCp, drawn_cp, rep_cps};
@@ -22,9 +23,10 @@ use crate::tx::TxBuilder;
 /// `terminal.face_card` (`FaceCard`): puts each wire between a PLC card's channel pin and a terminal on the terminal's
 /// pin that faces the card (docs/design/06a-drafting.md §4.8), in one undo step: of a terminal drawn with two pins on
 /// the page the wire is drawn on, the pin that leaves the opposite way to the channel pin (a terminal over a card whose
-/// pins face up takes the card's wire on its lower pin). Where the wire is on the other pin, the wires of the
-/// terminal's two pins on that page change places and lose their routes, to be routed anew (Arrange and route draws
-/// them); the terminal stays in the circuit between the card and the field as before. Exactly one of `card` and
+/// pins face up takes the card's wire on its lower pin). Where the wire is on the other pin, everything at the
+/// terminal's two pins changes places, a bond or a potential's definition there with the wires, and the wires on that
+/// page lose their routes, to be routed anew (Arrange and route draws them); another page that draws the terminal looks
+/// as before; the terminal stays in the circuit between the card and the field as before. Exactly one of `card` and
 /// `strip`. Rejected: neither or both; a device that does not exist; a `card` without channels, a `strip` that is no
 /// strip; no wire on a far pin. Interactive. Outcome: the card or the strip.
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
@@ -120,8 +122,8 @@ impl Command for FaceCard {
         if self.strip.is_some() && d.aspects.strip.is_none() {
             return tx.reject(text!("refusal-face-card-no-strip", what));
         }
-        // Each terminal's two pins on a page, swapped once.
-        let mut swaps: BTreeSet<(Id<Function>, u16, u16, Id<Page>)> = BTreeSet::new();
+        // Each terminal's two pins, swapped once, with the pages where a card's wire is on the far one.
+        let mut swaps: BTreeMap<(Id<Function>, u16, u16), BTreeSet<Id<Page>>> = BTreeMap::new();
         for w in self.wires(tx, device) {
             let Some(card_out) = drawn_cp(tx, w.card.0, w.card.1, w.page).and_then(|c| c.out) else {
                 continue;
@@ -153,35 +155,51 @@ impl Command for FaceCard {
                     .is_some_and(|o| o.x.0 == -card_out.x.0 && o.y.0 == -card_out.y.0)
             };
             if !faces(&here) && faces(&other) {
-                swaps.insert((f, here.idx.min(other.idx), here.idx.max(other.idx), w.page));
+                let pins = (f, here.idx.min(other.idx), here.idx.max(other.idx));
+                swaps.entry(pins).or_default().insert(w.page);
             }
         }
         if swaps.is_empty() {
             return tx.reject(text!("refusal-face-card-nothing", what));
         }
-        for (f, i, j, page) in swaps {
-            let swap = |e: &Endpoint| match e {
-                Endpoint::Cp(g, k) if *g == f && *k == i => Endpoint::Cp(f, j),
-                Endpoint::Cp(g, k) if *g == f && *k == j => Endpoint::Cp(f, i),
-                other => other.clone(),
-            };
+        for ((f, i, j), pages) in swaps {
+            let other = |k: u16| (k == i).then_some(j).or((k == j).then_some(i));
+            // On a page where nothing was the wrong way round the symbol draws each clamp at its partner's pin, so that
+            // nothing there moves; the terminals of a strip segment do not turn, and their wires are routed anew too.
+            let mut anew = pages;
+            for r in tx.reps_of_function(f) {
+                let rep = tx.require::<Representation>(r)?;
+                if anew.contains(&rep.page) {
+                    continue;
+                }
+                if rep.functions.len() == 1 {
+                    draw_partners(tx, &rep, f, &other)?;
+                } else {
+                    anew.insert(rep.page);
+                }
+            }
             let mut ids = tx.connections_at(EndpointKey::Cp(f, i));
             ids.extend(tx.connections_at(EndpointKey::Cp(f, j)));
             ids.sort_unstable();
             ids.dedup();
-            for id in ids {
-                let Some(c) = tx.get::<Connection>(id).filter(|c| c.page == Some(page)) else {
-                    continue;
-                };
-                let (a, b) = (swap(&c.a), swap(&c.b));
-                // A wire between the two pins themselves stays as it is.
-                if a == c.b && b == c.a {
-                    continue;
-                }
-                tx.update::<Connection>(id, |c| {
-                    c.a = a;
-                    c.b = b;
-                    c.route.clear();
+            let wires: Vec<_> = ids
+                .into_iter()
+                .filter_map(|id| tx.get::<Connection>(id))
+                .collect();
+            // Everything at the two clamps changes places: the wires, and with them what says what they are, a bond or a
+            // potential's definition at the clamp.
+            tx.move_cps(&BTreeSet::from([f]), &|f, k| (f, other(k).unwrap_or(k)))?;
+            for was in wires {
+                let between = [&was.a, &was.b]
+                    .iter()
+                    .all(|e| matches!(e, Endpoint::Cp(g, k) if *g == f && other(*k).is_some()));
+                tx.update::<Connection>(was.id, |c| {
+                    if between {
+                        // A wire between the two pins themselves stays as it is.
+                        (c.a, c.b) = (was.a.clone(), was.b.clone());
+                    } else if was.page.is_some_and(|p| anew.contains(&p)) {
+                        c.route.clear();
+                    }
                 })?;
             }
         }

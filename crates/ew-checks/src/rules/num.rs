@@ -29,7 +29,7 @@ pub const TAG_DEVIATES: RuleMeta = RuleMeta {
 ///
 /// - **Frozen tag** (`TagSpec.frozen`, doc 03 §8.5): when its text differs from the rule-derived product
 ///   designation (`ew_derive::rule_product`: what the scheme derives with the frozen tag left out; "?" where
-///   the scheme cannot derive a value), one finding at **info**, "frozen, deviates from scheme", with the
+///   the scheme cannot derive a value), one finding at **info**, a name of its own, with the
 ///   rule-derived value (EF-15). A frozen tag equal to the rule's value deviates from nothing.
 /// - **Derived tag**: a tag without a frozen override is the scheme's own value, so it matches by
 ///   construction; nothing is reported. (A tag that cannot be numbered prints "?", which EW-IMP-122 and

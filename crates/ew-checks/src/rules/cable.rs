@@ -374,7 +374,7 @@ fn inside_device(q: &Q, cp: CpRef) -> Option<Id<Device>> {
 /// alone, or a far end not known, doc 06 §3.5) by their reference, named by what it prints ("Q4.1 → 1X1") or, printing
 /// nothing, as coming from a place not known. An external point without a connection point or a
 /// connection is not wired and not reported (EW-CORE-051 owns pairing). Targets: the location node (else the
-/// reference) and the points' functions; discriminator `external`; shown on the page.
+/// reference) and the wires, which its fix opens the Cable form on; discriminator `external`; shown on the page.
 ///
 /// The single wires from a cabinet to a device of the project outside it are the rule's second form ([`field_pairs`]).
 #[derive(Clone, Copy, Debug)]
@@ -405,8 +405,8 @@ impl Rule for ExternalWithoutCable {
         }
         let partition = q.get::<PotentialPartition>(());
         let external_refs = q.external_refs();
-        // place → (point functions, inside devices, wire labels)
-        type Group = (BTreeSet<Id<Function>>, BTreeSet<Id<Device>>, Vec<String>);
+        // place → (wires at the points, inside devices, wire labels)
+        type Group = (Vec<Id<Connection>>, BTreeSet<Id<Device>>, Vec<String>);
         let mut groups: BTreeMap<Place, Group> = BTreeMap::new();
         for f in ips {
             let Some(function) = q.functions().get(f) else {
@@ -434,16 +434,19 @@ impl Rule for ExternalWithoutCable {
                 continue;
             };
             let wires = q.get::<PhysicalWiresOf>(potential);
-            for w in wires
-                .wires
-                .iter()
-                .filter(|w| w.ends.iter().any(|e| e.kind == EndKind::External && e.cp == cp))
-            {
+            for w in &wires.wires {
+                let Some(end) = (w.ends.iter()).position(|e| e.kind == EndKind::External && e.cp == cp)
+                else {
+                    continue;
+                };
                 if w.core.is_some() {
                     continue;
                 }
                 let group = groups.entry(location).or_default();
-                group.0.insert(f);
+                let wire = connection_at(w, end);
+                if !group.0.contains(&wire) {
+                    group.0.push(wire);
+                }
                 for e in w.ends.iter().filter(|e| e.kind == EndKind::Device) {
                     group.1.extend(inside_device(q, e.cp));
                 }
@@ -451,7 +454,7 @@ impl Rule for ExternalWithoutCable {
             }
         }
         let mut out = Vec::new();
-        for (place, (functions, devices, mut wires)) in groups {
+        for (place, (at_points, devices, mut wires)) in groups {
             let (at, target) = match place {
                 Place::Location(l) => (location_text(q, l), Target::new(Kind::StructureNode, l)),
                 Place::Reference(r) => (
@@ -477,7 +480,8 @@ impl Rule for ExternalWithoutCable {
             out.push(
                 Finding::new(
                     &EXTERNAL_WITHOUT_CABLE,
-                    std::iter::once(target).chain(functions.iter().map(|f| Target::new(Kind::Function, *f))),
+                    std::iter::once(target)
+                        .chain(at_points.iter().map(|c| Target::new(Kind::Connection, *c))),
                     "external",
                     subject.clone(),
                 )
@@ -488,7 +492,8 @@ impl Rule for ExternalWithoutCable {
                 .arg("wires", wires.join(", "))
                 .arg("count", count)
                 .keyed_on(&[target])
-                .on_page(page),
+                .on_page(page)
+                .with_fix(cable_fix(&at_points, count)),
             );
         }
         out.extend(field_pairs(q, page));
@@ -524,6 +529,21 @@ fn field_pair(q: &Q, w: &PhysicalWire) -> Option<(Pair, usize)> {
         inside_device(q, w.ends[1 - inside].cp)?,
     ];
     (pair[0] != pair[1]).then_some((pair, 1 - inside))
+}
+
+/// The fix that opens the Cable form on the wires `at`; `count` is `one` where the finding names one wire.
+fn cable_fix(at: &[Id<Connection>], count: &str) -> QuickFix {
+    QuickFix {
+        label: if count == "one" {
+            text!("fix-make-cable-one")
+        } else {
+            text!("fix-make-cable")
+        },
+        command: "cable.from_wires".to_owned(),
+        params: serde_json::json!({
+            "wires": at.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        }),
+    }
 }
 
 /// The connection of `w` at its end `i`.
@@ -652,17 +672,7 @@ fn field_pairs(q: &Q, page: Id<Page>) -> Vec<Finding> {
             .arg("wires", and_listed(labels))
             .keyed_on(&pair.map(|d| Target::new(Kind::Device, d)))
             .on_page(page)
-            .with_fix(QuickFix {
-                label: if count == "one" {
-                    text!("fix-make-cable-one")
-                } else {
-                    text!("fix-make-cable")
-                },
-                command: "cable.from_wires".to_owned(),
-                params: serde_json::json!({
-                    "wires": at.iter().map(ToString::to_string).collect::<Vec<_>>(),
-                }),
-            }),
+            .with_fix(cable_fix(&at, count)),
         );
     }
     out

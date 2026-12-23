@@ -737,6 +737,7 @@ fn a_changed_setting_is_checked() {
     });
     assert_eq!(rows.len(), 1, "{rows:?}");
     assert_eq!(rows[0].0, A::CheckSetting);
+    assert!(rows[0].1.contains("Trip current"), "{rows:?}");
     assert!(rows[0].1.ends_with(" 4 A → 6 A"), "{rows:?}");
 }
 

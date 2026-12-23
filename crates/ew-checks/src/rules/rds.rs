@@ -328,7 +328,22 @@ pub const LETTER_AGAINST_FUNCTION: RuleMeta = RuleMeta {
 /// shipped value is the rule's own (warning for frozen and new tags alike).
 pub const FROZEN_SEVERITY: Severity = Severity::Warning;
 
-/// EW-RDS-003: a device whose letter code (`TagSpec.letter`) is neither the letter nor an accepted alternative of its
+/// The letter a device's tag shows: in a tag of its own the letters after its last `-` and the page's digits, else, and
+/// where such a tag has none there, its letter code.
+fn shown_letter(tag: &ew_schema::TagSpec) -> String {
+    let own = tag.frozen.as_ref().map_or("", |f| f.text.as_str());
+    let last = own.rsplit('-').next().unwrap_or_default();
+    let letters: String = (last.chars().skip_while(char::is_ascii_digit))
+        .take_while(char::is_ascii_alphabetic)
+        .collect();
+    if letters.is_empty() {
+        tag.letter.to_string()
+    } else {
+        letters
+    }
+}
+
+/// EW-RDS-003: a device whose letter ([`shown_letter`]) is neither the letter nor an accepted alternative of its
 /// category (its part's where the part has one and its main function is no black box, else its main function's) in the
 /// project's identifier set (`IdentifierSet::check_letter`), with the set's letter as
 /// the suggestion (FR-CHK-026, STD RD-03; D-03, EF-18). A frozen tag reports at [`FROZEN_SEVERITY`]. Left out: a
@@ -378,8 +393,8 @@ impl Rule for LetterAgainstFunction {
         if category.as_str() == "Assembly" {
             return Vec::new();
         }
-        let letter = d.tag.letter.as_str();
-        let LetterCheck::Mismatch(row) = set.check_letter(category.as_str(), Some(group.as_str()), letter)
+        let letter = shown_letter(&d.tag);
+        let LetterCheck::Mismatch(row) = set.check_letter(category.as_str(), Some(group.as_str()), &letter)
         else {
             return Vec::new();
         };
@@ -397,8 +412,7 @@ impl Rule for LetterAgainstFunction {
                 tag.clone(),
             )
             .arg("device", tag)
-            .arg("letter", letter.to_string())
-            .arg("category", category.as_str())
+            .arg("letter", letter)
             .arg("set", set.key().to_string())
             .arg("suggested", row.letter().as_str())
             .arg("verified", if row.verified() { "yes" } else { "no" })

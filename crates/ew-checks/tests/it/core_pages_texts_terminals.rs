@@ -713,7 +713,7 @@ fn rds003_reports_a_letter_against_the_function_category() {
     assert_eq!(f[0].discriminator, "letter");
     assert!(
         f[0].message().contains(
-            "the letter code T does not match its function category SensingTemperature; the identifier set \
+            "the letter T does not fit what the device is; the identifier set \
              EN81346-2:2009 suggests B"
         ),
         "{}",
@@ -721,10 +721,19 @@ fn rds003_reports_a_letter_against_the_function_category() {
     );
     assert!(findings_of(&letter_fx("B", "SensingTemperature").build(), "EW-RDS-003").is_empty());
     assert!(findings_of(&letter_fx("U", "Assembly").build(), "EW-RDS-003").is_empty());
+    // A name typed on the device is judged by its own letter: "B1" is right whatever letter it was numbered by, "T1"
+    // is not.
+    let named = |letter: &str, name: &str| {
+        let mut fx = letter_fx(letter, "SensingTemperature");
+        fx.rec_mut(&us(0x111))["tag"]["frozen"] = json!({"text": name});
+        findings_of(&fx.build(), "EW-RDS-003").len()
+    };
+    assert_eq!((named("T", "101B1"), named("B", "101T1"), named("T", "1")), (0, 1, 1));
 }
 
 /// EW-RDS-003 judges a device by its part's category where the part has one, as the device browser files and letters
-/// it: a contactor's main function is its coil, of category Relay, but the part is SwitchingPower, letter Q.
+/// it: a contactor's main function is its coil, of category Relay, but the part is SwitchingPower, letter Q. A contactor
+/// placed from its coil or a contact takes the relay's K, which is accepted too.
 #[test]
 fn rds003_reads_the_parts_category_before_the_functions() {
     let contactor = |letter: &str| {
@@ -738,7 +747,8 @@ fn rds003_reads_the_parts_category_before_the_functions() {
         fx.build()
     };
     assert!(findings_of(&contactor("Q"), "EW-RDS-003").is_empty());
-    let f = findings_of(&contactor("K"), "EW-RDS-003");
+    assert!(findings_of(&contactor("K"), "EW-RDS-003").is_empty());
+    let f = findings_of(&contactor("F"), "EW-RDS-003");
     assert_eq!(f.len(), 1, "{f:#?}");
     assert!(f[0].message().contains("suggests Q"), "{}", f[0].message());
 }

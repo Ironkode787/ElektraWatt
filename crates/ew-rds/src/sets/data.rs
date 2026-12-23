@@ -14,7 +14,7 @@ const fn l(code: &'static str) -> LetterCode {
     LetterCode::from_static(code)
 }
 
-static ROWS_EN81346_2_2009: [Mapping; 50] = [
+static ROWS_EN81346_2_2009: [Mapping; 51] = [
     Mapping::from_static("ProtectionOvercurrent", None, l("F"), &[], false, "Protects a circuit against overcurrent: miniature circuit breakers, fuses, electronic circuit breakers"),
     Mapping::from_static("ProtectionResidualCurrent", None, l("F"), &[], false, "Disconnects a circuit on residual current to earth: RCDs and RCBOs"),
     Mapping::from_static("ProtectionOvervoltage", None, l("F"), &[], false, "Limits transient overvoltages: surge protective devices"),
@@ -23,6 +23,7 @@ static ROWS_EN81346_2_2009: [Mapping; 50] = [
     Mapping::from_static("FrequencyConverter", None, l("T"), &[], false, "Feeds a motor with variable voltage and frequency: frequency converters and drives"),
     Mapping::from_static("SwitchingMain", None, l("Q"), &[l("S")], false, "Isolates or switches the main supply by hand: main switches, disconnectors, load-break switches"),
     Mapping::from_static("SwitchingPower", None, l("Q"), &[], false, "Switches a load circuit under remote control: contactors and power circuit breakers"),
+    Mapping::from_static("SwitchingPower", Some("Contactor"), l("Q"), &[l("K")], false, "Switches a load circuit by a coil: contactors"),
     Mapping::from_static("Relay", None, l("K"), &[], false, "Relays a control signal: auxiliary, coupling and time relays"),
     Mapping::from_static("Controller", None, l("K"), &[], false, "Processes signals and data: PLC CPUs, I/O modules, bus couplers and gateways"),
     Mapping::from_static("NetworkSwitch", None, l("K"), &[], false, "Forwards data between network segments: industrial Ethernet switches"),
@@ -67,7 +68,7 @@ static ROWS_EN81346_2_2009: [Mapping; 50] = [
     Mapping::from_static("Assembly", None, l("A"), &[], false, "Combines several main functions in one unit that no single category describes"),
 ];
 
-static ROWS_IEC81346_2_2019: [Mapping; 49] = [
+static ROWS_IEC81346_2_2019: [Mapping; 50] = [
     Mapping::from_static("ProtectionOvercurrent", None, l("FC"), &[], false, "Protects a circuit against overcurrent: miniature circuit breakers, fuses, electronic circuit breakers"),
     Mapping::from_static("ProtectionResidualCurrent", None, l("FB"), &[], false, "Disconnects a circuit on residual current to earth: RCDs and RCBOs"),
     Mapping::from_static("ProtectionOvervoltage", None, l("FA"), &[], false, "Limits transient overvoltages: surge protective devices"),
@@ -76,6 +77,7 @@ static ROWS_IEC81346_2_2019: [Mapping; 49] = [
     Mapping::from_static("FrequencyConverter", None, l("TA"), &[], false, "Feeds a motor with variable voltage and frequency: frequency converters and drives"),
     Mapping::from_static("SwitchingMain", None, l("QB"), &[], false, "Isolates or switches the main supply by hand: main switches, disconnectors, load-break switches"),
     Mapping::from_static("SwitchingPower", None, l("QA"), &[], false, "Switches a load circuit under remote control: contactors and power circuit breakers"),
+    Mapping::from_static("SwitchingPower", Some("Contactor"), l("QA"), &[l("KF")], false, "Switches a load circuit by a coil: contactors"),
     Mapping::from_static("Relay", None, l("KF"), &[], false, "Relays a control signal: auxiliary, coupling and time relays"),
     Mapping::from_static("Controller", None, l("KE"), &[], false, "Processes signals and data: PLC CPUs, I/O modules, bus couplers and gateways"),
     Mapping::from_static("NetworkSwitch", None, l("KF"), &[], false, "Forwards data between network segments: industrial Ethernet switches"),
@@ -119,7 +121,7 @@ static ROWS_IEC81346_2_2019: [Mapping; 49] = [
     Mapping::from_static("Resistor", None, l("RA"), &[], false, "Limits a current or dissipates energy: resistors and braking resistors"),
 ];
 
-static ROWS_IEC60750_LEGACY: [Mapping; 48] = [
+static ROWS_IEC60750_LEGACY: [Mapping; 49] = [
     Mapping::from_static("ProtectionOvercurrent", None, l("F"), &[], false, "Protects a circuit against overcurrent: miniature circuit breakers, fuses, electronic circuit breakers"),
     Mapping::from_static("ProtectionResidualCurrent", None, l("F"), &[], false, "Disconnects a circuit on residual current to earth: RCDs and RCBOs"),
     Mapping::from_static("ProtectionOvervoltage", None, l("F"), &[], false, "Limits transient overvoltages: surge protective devices"),
@@ -128,6 +130,7 @@ static ROWS_IEC60750_LEGACY: [Mapping; 48] = [
     Mapping::from_static("FrequencyConverter", None, l("U"), &[], false, "Feeds a motor with variable voltage and frequency: frequency converters and drives"),
     Mapping::from_static("SwitchingMain", None, l("Q"), &[], false, "Isolates or switches the main supply by hand: main switches, disconnectors, load-break switches"),
     Mapping::from_static("SwitchingPower", None, l("K"), &[], false, "Switches a load circuit under remote control: contactors and power circuit breakers"),
+    Mapping::from_static("SwitchingPower", Some("Contactor"), l("K"), &[], false, "Switches a load circuit by a coil: contactors"),
     Mapping::from_static("Relay", None, l("K"), &[], false, "Relays a control signal: auxiliary, coupling and time relays"),
     Mapping::from_static("Controller", None, l("A"), &[l("K")], false, "Processes signals and data: PLC CPUs, I/O modules, bus couplers and gateways"),
     Mapping::from_static("NetworkSwitch", None, l("A"), &[l("K")], false, "Forwards data between network segments: industrial Ethernet switches"),

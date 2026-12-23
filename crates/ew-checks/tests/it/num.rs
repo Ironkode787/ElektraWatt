@@ -55,7 +55,7 @@ fn num001_cases() {
                         "case {c}"
                     );
                     assert!(
-                        f[0].message().contains("frozen, deviates from scheme"),
+                        f[0].message().contains("a name of its own, kept as it is"),
                         "case {c}: {}",
                         f[0].message()
                     );

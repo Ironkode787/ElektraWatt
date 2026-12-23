@@ -798,9 +798,9 @@ rule-ew-lay-011 = { $form ->
     .title = Verouderde loop
     .hint = Routeer op de paneelpagina van de kast: dat legt deze draden opnieuw en geeft ze hun lengte.
 
-rule-ew-num-001 = { $frozen }: vastgezet, wijkt af van het nummeringsschema (berekende waarde { $derived })
+rule-ew-num-001 = { $frozen }: een eigen naam, die zo blijft; het nummeringsschema zou { $derived } geven
     .title = Kenmerk wijkt af van het nummeringsschema
-    .hint = Maak het kenmerk los om de berekende waarde over te nemen, of laat het vastgezet als de afwijking bedoeld is.
+    .hint = Er is niets te doen als de naam zo bedoeld is. Maak het kenmerk los om dat van het schema over te nemen.
 
 rule-ew-plc-001 = { $form ->
         [alignment] { $channel }: het adres { $address } begint niet op een veelvoud van { $align } bytes, de woorduitlijning van het profiel (een niet-geverifieerde conventie)
@@ -1350,12 +1350,12 @@ rule-ew-rds-002 = de structuurcode { $code } bevat scheidingstekens; programma's
     .title = Scheidingsteken in een structuurcode
     .hint = Verwijder het scheidingsteken uit de code, of gebruik in plaats daarvan een structuurniveau.
 
-rule-ew-rds-003 = { $device }: de lettercode { $letter } past niet bij de functiecategorie { $category }; de identificatieset { $set } stelt { $suggested } voor{ $verified ->
+rule-ew-rds-003 = { $device }: de letter { $letter } past niet bij wat het apparaat is; de identificatieset { $set } stelt { $suggested } voor{ $verified ->
         [yes] {""}
        *[no] {" "}(de set is niet getoetst aan de norm)
     }
     .title = Lettercode tegen functie
-    .hint = Gebruik de voorgestelde lettercode, of behoud het kenmerk als de classificatie bedoeld is.
+    .hint = Typ de voorgestelde letter in de naam van het apparaat in Eigenschappen, of houd de naam als de letter zo bedoeld is.
 
 rule-ew-rds-004 = “{ $tag }” wordt afgedrukt door { $count } apparaten
     .title = Dubbel kenmerk

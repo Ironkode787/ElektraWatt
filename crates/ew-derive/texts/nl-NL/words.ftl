@@ -118,7 +118,7 @@ text-style-data-small = Kleine tekst
 text-style-cp-small = Aansluitcodering
 text-style-pin = Pintekst
 text-style-xref-device = Kruisverwijzing
-text-style-marker = Adermarkering
+text-style-marker = Draadmerker
 text-style-terminal = Klemnummer
 text-style-text-normal = Normale tekst
 text-style-field-label = Veldlabel
@@ -168,7 +168,7 @@ prop-via-override = overschreven
 
 ## Where a length comes from, as the wire list, the tube list and the cable overview print it
 
-length-source-typed = getypt
+length-source-typed = met de hand ingevuld
 length-source-cable = kabel
 length-source-from-part = uit artikel
 length-source-missing = ontbreekt

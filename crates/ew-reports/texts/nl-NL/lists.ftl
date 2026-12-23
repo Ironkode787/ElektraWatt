@@ -246,7 +246,7 @@ read-head = Zo leest u deze papieren
 read-length = Lengte mm is de lengte om af te knippen: { $p0 }.
 read-length-routed = gerouteerd, de weg langs de kabelgoten met { $p0 } mm aan elk eind
 read-length-routed-door = gerouteerd, de weg langs de kabelgoten met { $p0 } mm aan elk eind en { $p1 } mm over een deurscharnier
-read-length-typed = getypt, zoals getypt
+read-length-typed = met de hand ingevuld, zoals ingevuld
 read-length-stale = Een lengte na ≈ is gelegd langs een weg die sindsdien veranderd is: controleer hem.
 read-length-missing = Bij — is er geen lengte: de monteur meet de draad.
 read-marker-destination = De merker van een draad noemt zijn andere eind; zijn twee regels staan hier met /.
@@ -289,7 +289,8 @@ list-cut-left-out = { $what ->
        *[tubes] Slangen met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de slangenlijst noemt ze. Een bestellengte telt ze mee.
     }
 list-consumables-lengths-left-out = Draden naar een andere locatie, of naar een extern punt (ext.), worden ter plaatse gelegd: hun lengtes tellen hier niet mee, wat hun einden vragen wel. De draadlijst noemt ze.
-list-consumables-left-out = Draden met een eind buiten de kast worden ter plaatse gelegd: hun lengtes, en de adereindhulzen en kabelschoenen van hun einden buiten de kast, tellen hier niet mee. De draadlijst noemt deze draden. Adermarkeringen tellen mee voor elk eind, zoals de labelbestanden ze afdrukken.
+list-consumables-left-out = Draden met een eind buiten de kast worden ter plaatse gelegd: hun lengtes, en de adereindhulzen en kabelschoenen van hun einden buiten de kast, tellen hier niet mee. De draadlijst noemt deze draden. Draadmerkers tellen mee voor elk eind, zoals de labelbestanden ze afdrukken.
+list-tube-allowance = Slang is geteld zoals zij wordt geknipt: de lengte van elke slang en { $p0 } mm extra aan elk eind.
 list-cut-allowance = Een stuk slang is haar lengte met een kniptoeslag van { $p0 } mm aan elk eind.
 read-order = Werk in deze volgorde: boren (boortekeningen, gatentabel), monteren (montagelijsten), knippen (afkortlijst), bedraden (draadlijst), merken (labelbestanden).
 cell-structure = Structuur
@@ -631,9 +632,16 @@ cell-counted-ducts = { $count ->
        *[other] { $count } kabelgoten, lengtes opgeteld
     }
 cell-counted-cable = lengte van { $cables }
+# $mm is the cut allowance in millimetres, "0" for none.
 cell-counted-tubes = { $count ->
-        [one] 1 slang, zijn lengte
-       *[other] { $count } slangen, lengtes opgeteld
+        [one] 1 slang, haar lengte{ $mm ->
+            [0] { "" }
+           *[other] {" "}en { $mm } mm extra aan elk eind
+        }
+       *[other] { $count } slangen, lengtes opgeteld{ $mm ->
+            [0] { "" }
+           *[other] {" "}en { $mm } mm extra aan elk eind
+        }
     }
 cell-counted-glands = { $count ->
         [one] 1 kabel die zijn kast verlaat

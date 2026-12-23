@@ -172,7 +172,7 @@ prop-via-override = override
 
 ## Where a length comes from, as the wire list, the tube list and the cable overview print it
 
-length-source-typed = typed
+length-source-typed = entered by hand
 length-source-cable = cable
 length-source-from-part = from part
 length-source-missing = missing

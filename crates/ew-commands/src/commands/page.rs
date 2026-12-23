@@ -449,7 +449,8 @@ pub enum PageScope {
 /// `page.renumber`: renumbers folio numbers (FR-PAG-007). References are by ID, so every xref, tag and
 /// TOC row follows without further ops.
 ///
-/// The pages in scope are ordered by (section number, folio number, label in natural order, ID); pages
+/// A page in scope takes its sub-pages along, listed or not (105 to 106 makes 105.1 the page 106.1). The pages in scope
+/// are ordered by (section number, folio number, label in natural order, ID); pages
 /// sharing a folio number (sub-pages) keep their labels and move together. With `keep_gaps`, a page gets
 /// `start + (old − first_old) × step`; without, the i-th distinct old number (from 0) becomes
 /// `start + i × step`. `step` is at least 1. A new folio that equals the folio of a page outside the scope
@@ -505,6 +506,23 @@ impl Command for RenumberPages {
         if scope.is_empty() {
             return tx.reject(text!("refusal-page-renumber-no-pages"));
         }
+        // A page takes its sub-pages along (`105.1` of 105), named or not: number and label move together.
+        let parents: BTreeSet<(Option<Id<Section>>, String)> = scope
+            .iter()
+            .filter(|p| p.folio.label.as_ref().is_none_or(|l| !l.as_str().contains('.')))
+            .map(|p| (p.folio.section, p.folio.number.to_string()))
+            .collect();
+        let of_parent = |p: &Page| {
+            (p.folio.label.as_ref())
+                .and_then(|l| l.as_str().split_once('.'))
+                .is_some_and(|(head, _)| parents.contains(&(p.folio.section, head.to_owned())))
+        };
+        let named: BTreeSet<Id<Page>> = scope.iter().map(|p| p.id).collect();
+        scope.extend(tx.iter::<Page>().into_iter().filter(|p| {
+            !named.contains(&p.id)
+                && of_parent(p)
+                && parents.contains(&(p.folio.section, p.folio.number.to_string()))
+        }));
         let section_number = |p: &Page| {
             p.folio
                 .section
@@ -578,7 +596,9 @@ impl Command for RenumberPages {
             .filter(|(p, (_, new))| p.folio.number != *new)
             .map(|(p, &(_, new))| ((p.folio.section, p.folio.number.to_string()), new))
             .collect();
-        let relabel = labels_following(tx, &moves)?;
+        let mut relabel = labels_following(tx, &moves)?;
+        // A sub-page renumbered without its page leaves the other sub-pages as they are.
+        relabel.retain(|(id, _)| in_scope.contains(id) || tx.get::<Page>(*id).is_some_and(|p| of_parent(&p)));
         // A page whose printed folio changes may not take the section's divider folio or
         // a folio a page-oriented report block of the section generates, as `page.create` refuses it.
         let new_number: BTreeMap<Id<Page>, u32> = new_numbers.iter().copied().collect();

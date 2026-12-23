@@ -16,7 +16,7 @@ use std::ops::Range;
 
 use ew_ids::Id;
 use ew_schema::{
-    ContactKind, Device, FluidPortRole, FnDef, Page, Primitive, Representation, SlotKind, SymbolDef,
+    ContactKind, Device, FluidPortRole, FnDef, Page, Part, Primitive, Representation, SlotKind, SymbolDef,
 };
 use ew_units::{Grid, Nm, Pt2};
 
@@ -90,6 +90,18 @@ pub fn fits_terminal<'a>(defs: impl IntoIterator<Item = &'a FnDef>) -> bool {
         }
     }
     valve
+}
+
+/// Whether `part`, whose template makes functions on the FnDefs `defs`, is a valve for a valve terminal: it names the
+/// solenoids the terminal drives (a hand-operated valve fits no position), has no PLC section and
+/// [`fits_terminal`]. The one rule for what a position offers, what a terminal proposes and what the command takes.
+pub fn part_fits_terminal<'a>(part: &Part, defs: impl IntoIterator<Item = &'a FnDef>) -> bool {
+    let solenoids = part
+        .sections
+        .fluid
+        .as_ref()
+        .is_some_and(|f| !f.solenoids.is_empty());
+    solenoids && part.sections.plc.is_none() && fits_terminal(defs)
 }
 
 /// Whether a FnDef is a valve terminal's supply (the supply plate's, filed under `ValveTerminal`): its ports 1, 3 and 5

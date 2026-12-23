@@ -131,6 +131,17 @@ trade = "electrical"
 "IEC81346-2:2019" = { letter = "QA", verified = false }
 "IEC60750-legacy" = { letter = "K", verified = false }
 
+# A contactor is drawn by its coil and contacts, which are a relay's functions: a device placed from one of them takes
+# the relay's letter, and that is no mistake.
+[[category]]
+key = "SwitchingPower"
+group = "Contactor"
+description = "Switches a load circuit by a coil: contactors"
+[category.letters]
+"EN81346-2:2009" = { letter = "Q", alternatives = ["K"], verified = false }
+"IEC81346-2:2019" = { letter = "QA", alternatives = ["KF"], verified = false }
+"IEC60750-legacy" = { letter = "K", verified = false }
+
 [[category]]
 key = "Relay"
 description = "Relays a control signal: auxiliary, coupling and time relays"
