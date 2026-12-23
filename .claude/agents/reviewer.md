@@ -53,7 +53,13 @@ When you are told which findings are yours (minor ones; a major is the author's)
    it by the documented route, after you looked at the page, and the report names the files.
 4. Run `cargo xtask check -p <the crates you changed>` once at the end and quote its summary.
 
-A fix is not reviewed again.
+A fix of yours is not reviewed again.
+
+## A second pass
+
+When an author has mended a major of yours, you are asked to judge the mend: is it closed for the class, not the
+named case alone; what did the mend break; is there a new major. Minors are not listed again. Say CLOSED or NOT
+CLOSED for each major, with what you ran and saw.
 
 ## Report
 
