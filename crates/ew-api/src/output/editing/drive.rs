@@ -136,12 +136,12 @@ pub struct MadeDevices {
 }
 
 /// How the devices of one part stand in the ports of another device.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct MadeJoint {
     /// Whether they are pushed in, not screwed in.
     pub pushed: bool,
-    /// Whether the ports are the valve's, not the actuator's.
-    pub valve: bool,
+    /// The tag of the device whose ports they go into: the actuator, a throttle's valve.
+    pub on: String,
 }
 
 /// What a column makes and changes (rule 13), read from its preview's records: what the Drive card's Details say
@@ -153,8 +153,8 @@ pub struct DriveMade {
     /// What does not go together where one of them stands in a port ("The G1/8 thread of OWN-FCV-7 does not fit port A
     /// of EW-GEN-CYL-4 (G1/4)."): said before Apply and no refusal, since the part may be corrected afterwards.
     pub misfits: Vec<crate::Text>,
-    /// The tubes it draws, a joint being none, grouped by their own tube part (its copy and number; `None` for the tube the project's
-    /// default gives), with how many.
+    /// The tubes it draws, a joint being none, grouped by their own tube part (its copy and number; `None` for the tube
+    /// the project's default gives), with how many.
     pub tubes: Vec<(Option<(Uuid, String)>, usize)>,
     /// Where its actuator and the pieces that stand with it stand, where that is not the page's location: their tags in
     /// the order made and the location; `None` for the page's own.
@@ -670,7 +670,9 @@ impl Session {
                         if let Some(i) = groups.iter().position(|g| *g == copy) {
                             out.parts[i].mounted = Some(MadeJoint {
                                 pushed: j.pushed,
-                                valve: ew_derive::port_device(&after, j.port) == named_valve(&after, cmd),
+                                on: ew_derive::port_device(&after, j.port)
+                                    .map(|d| ew_derive::short_tag(&after, d))
+                                    .unwrap_or_default(),
                             });
                         }
                         out.misfits.extend(joint_misfit_words(&after, j));
@@ -722,19 +724,33 @@ impl Session {
     }
 }
 
-/// Why the end and the port of joint `j` do not fit by their sizes, naming both parts (doc 11 §2.8 rule 20).
+/// Why the end and the port of joint `j` do not fit, by what they are or by their sizes, naming both parts (doc 11 §2.8
+/// rule 20).
 fn joint_misfit_words(q: &Q, j: ew_derive::Joint) -> Option<crate::Text> {
     let end = |at: ew_derive::CpRef| ew_derive::port_end(q, at.function, &ew_derive::port_name(q, at));
-    let ew_derive::JointMisfit::Size(a, b) = ew_derive::joint_misfit(&end(j.end), &end(j.port))? else {
-        return None;
-    };
+    let (from, into) = (end(j.end), end(j.port));
+    let misfit = ew_derive::joint_misfit(&from, &into)?;
     let part = |at: ew_derive::CpRef| {
         let device = q.devices().get(ew_derive::port_device(q, at)?)?;
         let part = ew_derive::printed_part(q, &device.own_part()?.part)?;
         Some(part.item.part_number.as_str().to_owned())
     };
     let (goes, on, port) = (part(j.end)?, part(j.port)?, ew_derive::port_name(q, j.port));
-    let (a, b) = (a.measure(), b.measure());
+    let (a, b) = match misfit {
+        ew_derive::JointMisfit::Size(a, b) => (a.measure(), b.measure()),
+        ew_derive::JointMisfit::Kind => {
+            let goes = match ew_derive::end_form(&from) {
+                "stem" => text!("drive-end-stem", goes),
+                _ => text!("drive-end-external", goes),
+            };
+            let into = match ew_derive::end_form(&into) {
+                "push_in" => text!("drive-port-push-in", port, on),
+                "barb" => text!("drive-port-barb", port, on),
+                _ => text!("drive-port-internal", port, on),
+            };
+            return Some(text!("drive-misfit-kind", goes, into));
+        }
+    };
     Some(if j.pushed {
         text!("drive-misfit-stem", a, goes, port, on, b)
     } else {

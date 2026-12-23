@@ -395,6 +395,7 @@ reason-no-electrical-page-plug = No electrical page to draw the plug on: make a 
 reason-no-electrical-page-sensor = No electrical page to draw the sensor on: make a multi-line page first
 reason-sensor-select-actuator = Select a cylinder, a gripper or a drive first
 reason-drive-select-valve = Select a valve or a position of a valve terminal first
+reason-drive-part = Choose a part that this list of the card offers
 reason-screw-in-select = Select a tube with one end that screws into the port at its other end
 reason-turn-round-select = Select one device with two ports
 reason-drive = A movement is drawn above its valve

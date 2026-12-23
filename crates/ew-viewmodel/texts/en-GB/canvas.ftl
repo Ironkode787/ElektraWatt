@@ -1004,15 +1004,13 @@ drive-next-terminal = Next position steps through a valve terminal's positions.
 drive-details-adds = Adds { $p0 }
 drive-details-with = { $p0 } ({ $p1 })
 drive-details-screwed = { $p0 ->
-        [one] { $p1 }, screwed into its port
-       *[other] { $p1 }, screwed into its ports
+        [one] { $p1 } ({ $p2 }, screwed into the port of { $p3 })
+       *[other] { $p1 } ({ $p2 }, screwed into the ports of { $p3 })
     }
-drive-details-screwed-valve = { $p0 }, screwed into the valve
 drive-details-pushed = { $p0 ->
-        [one] { $p1 }, pushed into its port
-       *[other] { $p1 }, pushed into its ports
+        [one] { $p1 } ({ $p2 }, pushed into the port of { $p3 })
+       *[other] { $p1 } ({ $p2 }, pushed into the ports of { $p3 })
     }
-drive-details-pushed-valve = { $p0 }, pushed into the valve
 drive-details-tubes = { $p0 ->
         [one] 1 tube ({ $p1 })
        *[other] { $p0 } tubes ({ $p1 })

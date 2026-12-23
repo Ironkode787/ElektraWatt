@@ -498,7 +498,13 @@ impl Area<State> {
                 let part = match value {
                     Value::Null => Value::Null,
                     Value::String(s) if s.is_empty() => Value::Null,
-                    _ => json!(or_return!(self.record_param(p, name)).to_string()),
+                    _ => {
+                        let part = or_return!(self.record_param(p, name));
+                        if !self.drive_offers_part(&drive, name, part) {
+                            return Outcome::refused(key!("reason-drive-part"));
+                        }
+                        json!(part.to_string())
+                    }
                 };
                 fields.insert(name.to_owned(), part);
                 retarget |= name == "fill";
@@ -535,6 +541,22 @@ impl Area<State> {
             Err(_) => return failed(key!("error-bad-param"), &["extends, speed"]),
         };
         self.show_drive(drive, retarget)
+    }
+
+    /// Whether the list of field `name` ([`PART_FIELDS`]) of the card `drive` offers `part`, the lists read again: a
+    /// part made since the card was shown is in them.
+    fn drive_offers_part(&self, drive: &DriveCard, name: &str, part: Uuid) -> bool {
+        let Some(session) = self.project_session() else {
+            return false;
+        };
+        let speed = |k: DriveKind| matches!(k, DriveKind::FlowControl | DriveKind::Throttle);
+        match name {
+            "sensor_part" => session.sensor_parts().iter().any(|(id, ..)| *id == part),
+            // The valves an empty position is filled with, which go with the position chosen.
+            "fill" => drive.valves.iter().any(|(id, _)| *id == part),
+            _ => (session.drive_offers(strings::rule_language()).iter())
+                .any(|o| o.part == part && speed(o.kind) == (name == "speed_part")),
+        }
     }
 
     /// `fluid.drive_next` (Next position, Ctrl+Enter, rule 16): the column placed, the card again on the terminal's
@@ -922,27 +944,19 @@ impl Area<State> {
                         None => tag.into(),
                     })
                     .collect();
-                let words: ew_api::TextArg = match &part.number {
-                    Some(n) => {
-                        strings::keyed(key!("drive-details-with"), vec![list(devices), n.into()]).into()
-                    }
-                    None => list(devices),
+                let devices = list(devices);
+                let Some(number) = &part.number else {
+                    return devices;
                 };
-                let Some(m) = part.mounted else {
-                    return words;
+                let Some(m) = &part.mounted else {
+                    return strings::keyed(key!("drive-details-with"), vec![devices, number.into()]).into();
                 };
-                let n = part.devices.len();
-                match (m.pushed, m.valve) {
-                    (false, false) => {
-                        strings::counted(crate::count_key!("drive-details-screwed"), n, vec![words])
-                    }
-                    (true, false) => {
-                        strings::counted(crate::count_key!("drive-details-pushed"), n, vec![words])
-                    }
-                    (false, true) => strings::keyed(key!("drive-details-screwed-valve"), vec![words]),
-                    (true, true) => strings::keyed(key!("drive-details-pushed-valve"), vec![words]),
-                }
-                .into()
+                let words = vec![devices, number.into(), m.on.clone().into()];
+                let key = match m.pushed {
+                    false => crate::count_key!("drive-details-screwed"),
+                    true => crate::count_key!("drive-details-pushed"),
+                };
+                strings::counted(key, part.devices.len(), words).into()
             })
             .collect();
         let offers = self.tube_offers();

@@ -35,7 +35,8 @@ fn details(s: &ShellModel) -> Vec<String> {
 }
 
 /// Rules 19 and 20: the Details say that the flow controls are screwed into the cylinder's ports and count two tubes,
-/// in both languages; where the thread is another than the port's they say so, and Apply stays.
+/// in both languages; where the thread is another than the port's, or the port another kind, they say so, and Apply
+/// stays.
 #[test]
 fn the_details_say_what_is_screwed_in_and_what_does_not_fit() {
     let tmp = Tmp::new("joint-details");
@@ -43,14 +44,14 @@ fn the_details_say_what_is_screwed_in_and_what_does_not_fit() {
     drive_with(&mut s, "EW-GEN-CYL-1", "EW-GEN-FCV-2");
     let en = details(&s);
     assert!(
-        en[0].contains(" (EW-GEN-FCV-2), screwed into its ports and 2 tubes ("),
+        en[0].contains(" (EW-GEN-FCV-2, screwed into the ports of -") && en[0].contains(") and 2 tubes ("),
         "{en:?}"
     );
     assert!(!en.iter().any(|l| l.contains("does not fit")), "{en:?}");
     done(&mut s, "view.language", json!({ "value": "nl" }));
     let nl = details(&s);
     assert!(
-        nl[0].contains(" (EW-GEN-FCV-2), in zijn poorten geschroefd en 2 slangen ("),
+        nl[0].contains(" (EW-GEN-FCV-2, in de poorten van -") && nl[0].contains(" geschroefd) en 2 slangen ("),
         "{nl:?}"
     );
     done(&mut s, "view.language", json!({ "value": "en" }));
@@ -68,6 +69,64 @@ fn the_details_say_what_is_screwed_in_and_what_does_not_fit() {
         "{}",
         toast(&s)
     );
+}
+
+/// Rule 20: a flow control of one's own with a stem, made from the card's list, at a cylinder whose ports have a
+/// thread: the Details say what each is, in both languages.
+#[test]
+fn the_details_say_that_a_stem_does_not_go_into_a_thread() {
+    let tmp = Tmp::new("joint-kinds");
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
+    drive_with(&mut s, "EW-GEN-CYL-1", "EW-GEN-FCV-2");
+    done(&mut s, "fluid.drive_part_new", json!({ "list": "speed_part" }));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-FCV-8"),
+        ("sections.fluid.ports[0].connection", "push_in"),
+        ("sections.fluid.ports[0].push_in_od", "6"),
+        ("sections.fluid.ports[1].connection", "stem"),
+        ("sections.fluid.ports[1].push_in_od", "6"),
+    ] {
+        done(&mut s, "parts.field", json!({ "field": field, "value": value }));
+    }
+    done(&mut s, "parts.save", json!({}));
+    let en = details(&s);
+    let words = "OWN-FCV-8 has a stem for a push-in port and port A of EW-GEN-CYL-1 has an internal thread: it does not go \
+                 in.";
+    assert!(en.iter().any(|l| l == words), "{en:?}");
+    done(&mut s, "view.language", json!({ "value": "nl" }));
+    let nl = details(&s);
+    let words = "OWN-FCV-8 heeft een steeknippel en poort A van EW-GEN-CYL-1 heeft een binnendraad: dat past niet in \
+                 elkaar.";
+    assert!(nl.iter().any(|l| l == words), "{nl:?}");
+}
+
+/// The card takes no part its lists do not offer (rule 15): a sentence, and the choice stands.
+#[test]
+fn the_card_refuses_a_part_its_list_does_not_offer() {
+    let tmp = Tmp::new("drive-part");
+    let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
+    drive_with(&mut s, "EW-GEN-CYL-1", "EW-GEN-FCV-2");
+    let before = details(&s);
+    let offers = card(&s).offers;
+    let of = |number: &str| {
+        let o = offers.iter().find(|o| o.words.ends_with(number));
+        o.expect(number).part.to_string()
+    };
+    // A part no list has, and one that another list of the card has.
+    let unknown = "00000000-0000-4000-8000-000000000001".to_owned();
+    for (field, part) in [
+        ("actuator", unknown.clone()),
+        ("speed_part", unknown),
+        ("actuator", of("EW-GEN-FCV-2")),
+        ("speed_part", of("EW-GEN-CYL-1")),
+    ] {
+        assert_eq!(
+            refused(&mut s, "fluid.drive_set", json!({ field: part })),
+            "reason-drive-part"
+        );
+        assert_eq!(details(&s), before, "{field}");
+    }
 }
 
 /// Rules 10, 13 and 15 on what a column drew: the line at the cylinder is no tube and offers no Screw it in; with a
