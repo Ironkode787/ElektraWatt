@@ -63,6 +63,11 @@ pub const MARK_PITCH: Tick = 2 * TICKS_PER_STEP;
 pub const MARK_LEAD: Tick = 2 * TICKS_PER_STEP;
 /// The placer: between two footprints in a row.
 pub const ROW_GAP: Tick = TICKS_PER_STEP;
+/// A row of function texts (06a-texts-window §5.6 rule 6): the furthest one symbol stands from the next. Further apart,
+/// a text of usual width stands on one line between them.
+pub const TEXT_ROW_PITCH: Tick = 12 * TICKS_PER_STEP;
+/// The most lines a function text is broken into (06a-texts-window §5.6 rule 6).
+pub const TEXT_LINES: usize = 3;
 /// The placer: a part joins a common line when within this.
 pub const ROW_PULL: Tick = 6 * TICKS_PER_STEP;
 /// The placer: what a move has to earn on the routed page, per part, in steps.

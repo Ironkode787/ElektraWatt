@@ -371,3 +371,79 @@ fn the_lines_of_a_symbol_close_up() {
         assert!(top(&sheet, "C").expect("the data") > first, "own {own}: an open column");
     }
 }
+
+/// Three lamps in a row, ten steps apart, each with its function text: drawn with a starter lamp or an own one.
+fn lamps(seed: u64, own: bool, texts: [&str; 3]) -> (Sheet, [Uuid; 3]) {
+    let mut sheet = Sheet::new(seed);
+    let symbol =
+        own.then(|| own_symbol(&mut sheet.s, "example.lamp", false, &own_slots(&["function_text", "tech_data"])));
+    let reps = [20, 30, 40].map(|x| match &symbol {
+        Some(id) => sheet.draw_copy(id, (x, 15), &new_device("P"), Vec::new()),
+        None => sheet.draw("ew.iec.lamp", (x, 15), &new_device("P")),
+    });
+    for (rep, text) in reps.into_iter().zip(texts) {
+        sheet.set(rep, "function_text", text);
+    }
+    (sheet, reps)
+}
+
+/// The lines a symbol's function text prints, joined by a stroke, and the top of the first.
+fn lines(sheet: &Sheet, rep: Uuid, words: &str) -> (String, i64) {
+    let found: Vec<Printed> = (sheet.texts(rep).into_iter())
+        .filter(|t| words.contains(t.text.as_str()))
+        .collect();
+    let text: Vec<&str> = found.iter().map(|t| t.text.as_str()).collect();
+    (text.join(" / "), found.first().expect("the text").top)
+}
+
+/// Rule 6: three lamps whose texts are wider than their pitch stand at one height, each text broken into as few and as
+/// even lines as its room allows and clear of the next lamp. The first, with free paper beside it, breaks like the
+/// others.
+#[test]
+fn a_function_text_is_as_wide_as_its_row_allows() {
+    let words = ["Running (green lamp)", "Motor fault (red lamp)", "Oil level in tank too low"];
+    for own in [false, true] {
+        let (mut sheet, reps) = lamps(47, own, words);
+        let printed = [0, 1, 2].map(|i| lines(&sheet, reps[i], words[i]));
+        assert_eq!(
+            printed.each_ref().map(|p| p.0.as_str()),
+            ["Running / (green lamp)", "Motor fault / (red lamp)", "Oil level in / tank too low"],
+            "own {own}"
+        );
+        assert!(printed.iter().all(|p| p.1 == printed[0].1), "own {own}: one height, {printed:?}");
+        let found = sheet.s.layout_report(Some("1")).expect("the page");
+        assert_eq!(
+            (found[0].labels_moved, found[0].texts_on_texts.len() + found[0].texts_on_symbols.len()),
+            (0, 0),
+            "own {own}: every text at its own place, on nothing"
+        );
+        if own {
+            // The line under a broken text moves on, and keeps the author's order.
+            sheet.set(reps[0], "tech_data", json!([{"key": "curve", "value": "C"}]));
+            let data = (sheet.texts(reps[0]).into_iter()).find(|t| t.text == "C").expect("the data");
+            let last = (sheet.texts(reps[0]).into_iter()).find(|t| t.text == "(green lamp)").expect("its last line");
+            assert!(data.top > last.top, "{data:?} under {last:?}");
+        }
+        // A person's own place keeps the line as it was typed.
+        let slot = sheet.slot(reps[0], "function_text");
+        sheet.run(
+            "rep.text_set",
+            json!({"rep": reps[0].to_string(), "slot": slot, "pos": [at(-20), at(40)]}),
+        );
+        assert_eq!(lines(&sheet, reps[0], words[0]).0, words[0], "own {own}");
+    }
+}
+
+/// A word wider than the room is not broken, nor is a text that would need more than three lines: it stays on its line
+/// and the page finds its place. A lamp that stands alone, or further than twelve steps away, keeps its line.
+#[test]
+fn a_text_that_does_not_fit_stays_as_it_is() {
+    let words = ["Transportbandaandrijving links", "one two three four five six seven eight nine ten", "Motor fault (red lamp)"];
+    let (mut sheet, reps) = lamps(48, false, words);
+    for (rep, words) in reps.into_iter().zip(words).take(2) {
+        assert_eq!(lines(&sheet, rep, words).0, words);
+    }
+    assert_eq!(lines(&sheet, reps[2], words[2]).0, "Motor fault / (red lamp)");
+    sheet.run("rep.move", json!({"reps": [reps[2].to_string()], "steps": [12, 0]}));
+    assert_eq!(lines(&sheet, reps[2], words[2]).0, words[2], "twenty-two steps on");
+}

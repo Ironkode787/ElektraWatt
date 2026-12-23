@@ -43,7 +43,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_dl::{EntityRef, Item, Link, Path};
-use ew_drafting::consts::{CABLE_TEXT_GAP, CABLE_TICK, MARKER_GAP, MARKER_REACH, TICKS_PER_STEP};
+use ew_drafting::consts::{
+    CABLE_TEXT_GAP, CABLE_TICK, LABEL_CLEAR, MARKER_GAP, MARKER_REACH, TEXT_LINES, TEXT_ROW_PITCH,
+    TICKS_PER_STEP,
+};
 use ew_drafting::{
     Anchor, DraftPage, End, FixedText, Follow, Junction, JunctionId, Label, LabelId, LabelKind, Letters,
     Mark, MarkAt, MarkId, Owner, Part, PartId, Piece, Pin, PinId, Places, Role, Settled, Side, TextAlign,
@@ -55,10 +58,12 @@ use ew_text::TextStyle;
 use ew_units::{Angle2, Nm, Orient2, Pt2, Rect};
 
 use crate::forms::FrameGeometry;
+use crate::line_break::broken;
 use crate::page::{
     Builder, CABLE_KIND_STYLE, CABLE_TAG_STYLE, CellRoom, ItemLink, LineRule, MarkerText, PageFinding,
-    PageView, PrintedText, Printer, SlotTextBox, TextSpec, bottom_align, cp_owners, drawing_area,
-    layout_bounds, page_rect, pin_texts, polyline_of, sorted_connections, sorted_reps, up_by, wire_stroke,
+    PageView, PrintedText, Printer, RepView, SlotTextBox, SlotValue, TextSpec, bottom_align, cp_owners,
+    drawing_area, layout_bounds, page_rect, pin_texts, polyline_of, sorted_connections, sorted_reps, up_by,
+    wire_stroke,
 };
 use crate::symbol;
 use crate::ticks::Ticks;
@@ -191,6 +196,34 @@ pub(crate) struct Slot {
     conflict: bool,
 }
 
+/// The texts of one symbol's slots before the placer ([`Builder::rep_texts`]).
+struct RepTexts<'v> {
+    rv: &'v RepView,
+    def: &'v ew_schema::SymbolDef,
+    frame: ew_derive::TextFrame,
+    texts: Vec<SlotText<'v>>,
+}
+
+/// One of them, with its slot.
+struct SlotText<'v> {
+    value: &'v SlotValue,
+    slot: &'v ew_schema::TextSlot,
+    text: Text,
+    /// An override moves or turns it.
+    moved: bool,
+    /// The style its slot names and the project does not know.
+    unknown: Option<String>,
+    conflict: bool,
+}
+
+impl SlotText<'_> {
+    /// Whether its lines follow its row ([`Builder::fit_rows`]): it stands where its symbol puts it, reads level and has
+    /// no value line, which the fit of a drive's column measures.
+    fn breaks(&self) -> bool {
+        !self.moved && !self.value.fit.value && self.text.angle.normalized() == Angle2::ZERO
+    }
+}
+
 /// How a label prints from where the placer sets its box.
 #[derive(Clone, Debug)]
 pub(crate) struct Placed {
@@ -262,36 +295,28 @@ impl Builder<'_> {
         }
     }
 
-    /// `t` with each line wider than `width` wrapped at its words.
+    /// `t` with each line wider than `width` wrapped at its words ([`broken`]).
     fn wrapped(&self, t: Text, width: Nm) -> Text {
-        let wide = |text: &str| {
-            let probe = Text {
-                text: text.to_owned(),
-                ..t.clone()
-            };
-            self.box_of(&probe).is_some_and(|b| b.width() > width)
-        };
-        let mut lines: Vec<String> = Vec::new();
-        for line in t.text.lines() {
-            let mut current = String::new();
-            for word in line.split_whitespace() {
-                if current.is_empty() {
-                    word.clone_into(&mut current);
-                    continue;
-                }
-                let next = format!("{current} {word}");
-                if wide(&next) {
-                    lines.push(std::mem::replace(&mut current, word.to_owned()));
-                } else {
-                    current = next;
-                }
-            }
-            lines.push(current);
-        }
+        let lines: Vec<String> = (t.text.lines())
+            .flat_map(|line| {
+                broken(line, width.0, |text| {
+                    self.line_box(&t, text).map_or(0, |b| b.width().0)
+                })
+            })
+            .collect();
         Text {
             text: lines.join("\n"),
             ..t
         }
+    }
+
+    /// The box of `line` printed as `t` prints.
+    fn line_box(&self, t: &Text, line: &str) -> Option<Rect> {
+        self.box_of(&Text {
+            text: line.to_owned(),
+            lines: LineRule::About,
+            ..t.clone()
+        })
     }
 
     /// The box of `t` as it prints.
@@ -921,12 +946,285 @@ impl Builder<'_> {
         });
     }
 
+    /// The texts of `rv`'s slots as its symbol and its overrides place them, by slot.
+    fn rep_texts<'v>(&self, rv: &'v RepView) -> Option<RepTexts<'v>> {
+        let def: &'v ew_schema::SymbolDef = rv.symbol.as_deref()?;
+        let rep = &rv.rep;
+        let frame = ew_derive::text_frame(rep, def);
+        let mut values: Vec<_> = rv.slots.iter().collect();
+        values.sort_by_key(|v| v.slot);
+        // What each slot prints where its symbol puts it (`ew_derive::slot_places`).
+        let places = symbol::slot_places(def, frame.orient, |i| {
+            let n = u16::try_from(i).unwrap_or(u16::MAX);
+            let prints = ew_derive::slot_shown(rep, def, n)
+                && rv.slots.iter().any(|v| v.slot == n && !v.text.is_empty());
+            ew_derive::slot_line(rep, n, prints)
+        });
+        // The mark's name, for the reference that stands left of it (a symbol that sets the name after the reference
+        // keeps the reference at its slot).
+        let mut name_box: Option<Rect> = None;
+        let mut texts = Vec::new();
+        for value in values {
+            let Some(slot) = def.text_slots.get(usize::from(value.slot)) else {
+                continue;
+            };
+            if value.text.is_empty() || !ew_derive::slot_shown(rep, def, value.slot) {
+                continue;
+            }
+            let ov = rep.text_slots.iter().find(|o| o.slot == value.slot);
+            let moved = ov.and_then(|o| o.pos).is_some();
+            let turned = ov.and_then(|o| o.angle).is_some();
+            let (place, align) = places[usize::from(value.slot)].clone();
+            let rot = ov.and_then(|o| o.angle).unwrap_or(slot.rot);
+            let (style_key, unknown) = symbol::slot_style_key(rv.terminal, slot, self.styles);
+            let conflict = value.link.is_some() && !value.item_links.is_empty();
+            let text = Text {
+                text: value.text.clone(),
+                at: match ov.and_then(|o| o.pos) {
+                    Some(pos) => frame.origin + frame.orient.apply(pos),
+                    None if turned => frame.origin + frame.orient.apply(slot.pos),
+                    None => frame.origin + place,
+                },
+                angle: if turned {
+                    symbol::upright_angle(rot)
+                } else {
+                    symbol::slot_angle(def, rot, frame.orient)
+                },
+                // An angle a person set (or an import) is the sheet's: the text keeps its own alignment.
+                align: if turned {
+                    symbol::placed_align(&slot.align, rot, Orient2::R0)
+                } else {
+                    align
+                },
+                style_key: style_key.to_owned(),
+                entity: EntityRef(rep.id.as_uuid()),
+                link: value.link.filter(|_| !conflict).map(Link::Source),
+                items: value.item_links.clone(),
+                lines: match value.fit.grows {
+                    Some((way, further)) => LineRule::Grown(way, further),
+                    None if matches!(slot.kind, SlotKind::Xref) && !moved => LineRule::FirstLine,
+                    None => LineRule::About,
+                },
+                overfull: value.fit.overfull,
+                set: (moved || turned) && !ov.is_some_and(|o| o.by_program),
+                cramped: false,
+                size: None,
+                of_mark: false,
+                printer: None,
+            };
+            let text = match name_box.filter(|_| value.before_name && !moved && !turned) {
+                Some(name) => Text {
+                    at: Pt2::new(
+                        name.min().x - BEFORE_NAME,
+                        Nm((name.min().y.0 + name.max().y.0) / 2),
+                    ),
+                    align: Align::MiddleRight,
+                    lines: LineRule::About,
+                    ..text
+                },
+                None => text,
+            };
+            if matches!(slot.kind, SlotKind::FunctionText) {
+                name_box = self.box_of(&text);
+            }
+            texts.push(SlotText {
+                value,
+                slot,
+                text,
+                moved: moved || turned,
+                unknown: unknown.map(str::to_owned),
+                conflict,
+            });
+        }
+        Some(RepTexts {
+            rv,
+            def,
+            frame,
+            texts,
+        })
+    }
+
+    /// **A function text is as wide as its row allows** (docs/design/06a-texts-window.md §5.6 rule 6). Symbols with the
+    /// same pins that stand level, each at most [`TEXT_ROW_PITCH`] from the next, are a row, whatever they are. The room
+    /// of a text that stands where its symbol puts it runs from its edge at the symbol to the next symbol on its side,
+    /// the numbers of that one's pins with it, less [`LABEL_CLEAR`] at both ends; of a text centred on its symbol it is
+    /// the distance to the next less the same. The smallest room of the row is every one's: a line wider than it is
+    /// broken ([`broken`]).
+    ///
+    /// Out of it: a drawn box, a bus symbol, an interruption point (its function text is its name) and a sensor's mark.
+    fn fit_rows(&self, view: &PageView, ctx: &Ctx<'_>, all: &mut [RepTexts<'_>]) {
+        /// A symbol of a row: where it stands, how far it reaches, and its function texts as (rep, text) indexes.
+        struct Stands {
+            x: Tick,
+            reach: (Tick, Tick),
+            texts: Vec<(usize, usize)>,
+        }
+        let parts: BTreeMap<ew_ids::Uuid, &Part> = ctx.page.parts.iter().map(|p| (p.id.0, p)).collect();
+        let width_of = |b: Option<Rect>| b.map_or(0, |b| i64::from(ctx.ticks.outward(b).w()));
+        let mut levels: BTreeMap<_, Vec<Stands>> = BTreeMap::new();
+        for (r, texts) in all.iter().enumerate() {
+            let id = texts.rv.rep.id.as_uuid();
+            let Some(part) = parts.get(&id).filter(|p| !p.pins.is_empty()) else {
+                continue;
+            };
+            let left_out = texts.rv.rep.box_.is_some()
+                || ew_derive::is_bus_symbol(texts.def)
+                || (view.draft.parts.get(&id))
+                    .is_some_and(|f| f.ip.is_some() || f.role == Some(Role::SensorMark));
+            if left_out {
+                continue;
+            }
+            let mut reach = (part.bounds().x0, part.bounds().x1);
+            let mut own = Vec::new();
+            for (t, text) in texts.texts.iter().enumerate() {
+                match text.slot.kind {
+                    SlotKind::CpDesignation(_) => {
+                        if let Some(b) = self.box_of(&text.text).map(|b| ctx.ticks.outward(b)) {
+                            reach = (reach.0.min(b.x0), reach.1.max(b.x1));
+                        }
+                    }
+                    SlotKind::FunctionText if text.breaks() => own.push((r, t)),
+                    _ => {}
+                }
+            }
+            levels.entry(part.row_key()).or_default().push(Stands {
+                x: part.at.x,
+                reach,
+                texts: own,
+            });
+        }
+        for mut level in levels.into_values() {
+            level.sort_by_key(|s| s.x);
+            for row in level.chunk_by(|a, b| b.x - a.x <= TEXT_ROW_PITCH) {
+                let texts_of: &[RepTexts<'_>] = all;
+                let rooms = row.iter().flat_map(|s| {
+                    let before = row.iter().rev().find(|o| o.x < s.x);
+                    let after = row.iter().find(|o| o.x > s.x);
+                    s.texts.iter().filter_map(move |&(r, t)| {
+                        let text = &texts_of[r].texts[t].text;
+                        let b = ctx.ticks.outward(self.box_of(text)?);
+                        match symbol::align_parts(&text.align)?.0 {
+                            1 => before.map(|o| b.x1 - o.reach.1),
+                            -1 => after.map(|o| o.reach.0 - b.x0),
+                            _ => (before.map(|o| s.x - o.x).into_iter())
+                                .chain(after.map(|o| o.x - s.x))
+                                .min(),
+                        }
+                    })
+                });
+                let Some(room) = rooms.min().map(|room| i64::from(room - 2 * LABEL_CLEAR)) else {
+                    continue;
+                };
+                let texts: Vec<(usize, usize)> = row.iter().flat_map(|s| s.texts.iter().copied()).collect();
+                for (r, t) in texts {
+                    let text = &all[r].texts[t].text;
+                    let measure = |line: &str| width_of(self.line_box(text, line));
+                    if text.text.split_whitespace().any(|word| measure(word) > room) {
+                        continue;
+                    }
+                    let lines: Vec<String> = (text.text.lines())
+                        .flat_map(|line| match measure(line) > room {
+                            true => broken(line, room, measure),
+                            false => vec![line.to_owned()],
+                        })
+                        .collect();
+                    if lines.len() <= TEXT_LINES && lines.len() > text.text.lines().count() {
+                        self.set_lines(ctx.ticks, &mut all[r].texts, t, &lines);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Prints text `t` of a symbol's `texts` in `lines`. The line it stood on stays and the others grow away from the
+    /// symbol's tag; what stands in one column with it that way moves on by as much.
+    fn set_lines(&self, ticks: Ticks, texts: &mut [SlotText<'_>], t: usize, lines: &[String]) {
+        use ew_derive::Growth;
+        let was = texts[t].text.clone();
+        let further = lines.len() - 1;
+        let grown = |way| Text {
+            text: lines.join("\n"),
+            lines: LineRule::Grown(way, further),
+            overfull: true,
+            ..was.clone()
+        };
+        let tag = (texts.iter())
+            .find(|o| o.slot.kind == SlotKind::Tag)
+            .and_then(|o| self.box_of(&o.text));
+        let (Some(b), v) = (
+            self.box_of(&was),
+            symbol::align_parts(&was.align).map_or(0, |(_, v)| v),
+        ) else {
+            return;
+        };
+        let middle = |r: Rect| (r.min().y.0, r.max().y.0);
+        let up = match v {
+            0 => tag.is_some_and(|tag| middle(tag) > middle(b)),
+            _ => v > 0,
+        };
+        let on_tag = |text: &Text| {
+            tag.zip(self.box_of(text)).is_some_and(|(a, b)| {
+                a.min().x < b.max().x
+                    && b.min().x < a.max().x
+                    && a.min().y < b.max().y
+                    && b.min().y < a.max().y
+            })
+        };
+        let ways = if up {
+            [Growth::Up, Growth::Down]
+        } else {
+            [Growth::Down, Growth::Up]
+        };
+        let way = ways
+            .into_iter()
+            .find(|way| !on_tag(&grown(*way)))
+            .unwrap_or(ways[0]);
+        let text = grown(way);
+        let more = self.box_of(&text).map_or(0, |n| n.height().0 - b.height().0);
+        texts[t].text = text;
+        // The lines of its column past it, each at most a column's pitch from the one before.
+        let down = |p: Pt2| match way {
+            Growth::Down => ticks.point(p).0.y,
+            Growth::Up => -ticks.point(p).0.y,
+        };
+        let mut column: Vec<(Tick, usize)> = (texts.iter().enumerate())
+            .filter(|(i, o)| {
+                *i != t
+                    && !o.moved
+                    && !matches!(o.slot.kind, SlotKind::Tag | SlotKind::CpDesignation(_))
+                    && (o.text.at.x, &o.text.align, o.text.angle) == (was.at.x, &was.align, was.angle)
+                    && down(o.text.at) > down(was.at)
+            })
+            .map(|(i, o)| (down(o.text.at), i))
+            .collect();
+        column.sort_unstable();
+        let mut last = down(was.at);
+        for (at, i) in column {
+            if at - last > TICKS_PER_STEP * 3 / 2 {
+                break;
+            }
+            last = at;
+            texts[i].text.at.y += Nm(match way {
+                Growth::Down => more,
+                Growth::Up => -more,
+            });
+        }
+    }
+
     /// The slot texts of every representation, by representation and slot.
     fn slot_texts(&self, view: &PageView, ctx: &mut Ctx<'_>) {
-        for rv in sorted_reps(view) {
-            let Some(def) = &rv.symbol else { continue };
+        let mut all: Vec<RepTexts<'_>> = (sorted_reps(view).into_iter())
+            .filter_map(|rv| self.rep_texts(rv))
+            .collect();
+        self.fit_rows(view, ctx, &mut all);
+        for RepTexts {
+            rv,
+            def,
+            frame,
+            texts,
+        } in all
+        {
             let rep = &rv.rep;
-            let entity = EntityRef(rep.id.as_uuid());
             let black_box = def.cps.is_empty() && rep.box_.is_some();
             // A drawn box's outline on the page.
             let outline = rep.box_.as_ref().filter(|_| black_box).and_then(|b| {
@@ -939,108 +1237,40 @@ impl Builder<'_> {
             let terminal = rv.terminal;
             // A bus symbol's texts stand where it puts them, inside its body (doc 10 §2.7): never moved onto a cable.
             let bus = ew_derive::is_bus_symbol(def);
-            let frame = ew_derive::text_frame(rep, def);
             let origin = ctx.origins.get(&rep.id.as_uuid()).copied().unwrap_or_default();
-            let mut values: Vec<_> = rv.slots.iter().collect();
-            values.sort_by_key(|v| v.slot);
-            // What each slot prints where its symbol puts it (`ew_derive::slot_places`).
-            let places = symbol::slot_places(def, frame.orient, |i| {
-                let n = u16::try_from(i).unwrap_or(u16::MAX);
-                let prints = ew_derive::slot_shown(rep, def, n)
-                    && rv.slots.iter().any(|v| v.slot == n && !v.text.is_empty());
-                ew_derive::slot_line(rep, n, prints)
-            });
             let sensor_mark = view
                 .draft
                 .parts
                 .get(&rep.id.as_uuid())
                 .is_some_and(|f| f.role == Some(Role::SensorMark));
             let first_label = ctx.page.labels.len();
-            // The mark's name, for the reference that stands left of it (a symbol that sets the name after the reference
-            // keeps the reference at its slot).
-            let mut name_box: Option<Rect> = None;
-            for value in values {
-                let Some(slot) = def.text_slots.get(usize::from(value.slot)) else {
-                    continue;
-                };
-                if value.text.is_empty() || !ew_derive::slot_shown(rep, def, value.slot) {
-                    continue;
-                }
-                let ov = rep.text_slots.iter().find(|o| o.slot == value.slot);
-                let moved = ov.and_then(|o| o.pos).is_some();
-                let turned = ov.and_then(|o| o.angle).is_some();
-                let (place, align) = places[usize::from(value.slot)].clone();
-                let rot = ov.and_then(|o| o.angle).unwrap_or(slot.rot);
-                let (style_key, unknown) = symbol::slot_style_key(rv.terminal, slot, self.styles);
-                let conflict = value.link.is_some() && !value.item_links.is_empty();
+            for SlotText {
+                value,
+                slot,
+                text,
+                moved,
+                unknown,
+                conflict,
+            } in texts
+            {
                 let xref = matches!(slot.kind, SlotKind::Xref);
-                let text = Text {
-                    text: value.text.clone(),
-                    at: match ov.and_then(|o| o.pos) {
-                        Some(pos) => frame.origin + frame.orient.apply(pos),
-                        None if turned => frame.origin + frame.orient.apply(slot.pos),
-                        None => frame.origin + place,
-                    },
-                    angle: if turned {
-                        symbol::upright_angle(rot)
-                    } else {
-                        symbol::slot_angle(def, rot, frame.orient)
-                    },
-                    // An angle a person set (or an import) is the sheet's: the text keeps its own alignment.
-                    align: if turned {
-                        symbol::placed_align(&slot.align, rot, Orient2::R0)
-                    } else {
-                        align
-                    },
-                    style_key: style_key.to_owned(),
-                    entity,
-                    link: value.link.filter(|_| !conflict).map(Link::Source),
-                    items: value.item_links.clone(),
-                    lines: match value.fit.grows {
-                        Some((way, further)) => LineRule::Grown(way, further),
-                        None if xref && !moved => LineRule::FirstLine,
-                        None => LineRule::About,
-                    },
-                    overfull: value.fit.overfull,
-                    set: (moved || turned) && !ov.is_some_and(|o| o.by_program),
-                    cramped: false,
-                    size: None,
-                    of_mark: false,
-                    printer: None,
-                };
-                let text = match name_box.filter(|_| value.before_name && !moved && !turned) {
-                    Some(name) => Text {
-                        at: Pt2::new(
-                            name.min().x - BEFORE_NAME,
-                            Nm((name.min().y.0 + name.max().y.0) / 2),
-                        ),
-                        align: Align::MiddleRight,
-                        lines: LineRule::About,
-                        ..text
-                    },
-                    None => text,
-                };
-                if matches!(slot.kind, SlotKind::FunctionText) {
-                    name_box = self.box_of(&text);
-                }
                 let record = Slot {
                     rep: rep.id.as_uuid(),
                     slot: value.slot,
-                    moved: moved || turned,
+                    moved,
                     kept: (rep.kept_texts.iter())
                         .find(|k| k.slot == value.slot)
                         .and_then(|k| ctx.ticks.kept(k.rect.into(), rep.pos)),
-                    stored: (!moved && !turned)
-                        .then(|| symbol::slot_align(def, slot, slot.rot, frame.orient)),
+                    stored: (!moved).then(|| symbol::slot_align(def, slot, slot.rot, frame.orient)),
                     own: slot.align.clone(),
                     frame,
                     tag: matches!(slot.kind, SlotKind::Tag),
                     pin: matches!(slot.kind, SlotKind::CpDesignation(_)),
                     symbol: rep.symbol.as_uuid(),
-                    unknown: unknown.map(str::to_owned),
+                    unknown,
                     conflict,
                 };
-                if moved || turned || bus {
+                if moved || bus {
                     self.fixed(ctx, text, Some(record));
                     continue;
                 }

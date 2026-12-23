@@ -989,6 +989,8 @@ pub struct FieldFit {
     /// The way its further lines grow and how many they are, where the text set about its place would lie on the
     /// symbol's tag; `None`: it stands about its place, as its alignment says.
     pub grows: Option<(Growth, usize)>,
+    /// Its last line is the device's value: the text keeps its lines, which the fit of a column measures.
+    pub value: bool,
 }
 
 /// How `text` stands in the place of text slot `i` of `symbol` on `rep` (doc 11 §8.4 rule 3). A place holds one line,
@@ -1040,6 +1042,7 @@ pub fn field_fit(
         } else {
             None
         },
+        value: text.value,
     }
 }
 

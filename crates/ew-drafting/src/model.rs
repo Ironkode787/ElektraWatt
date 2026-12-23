@@ -469,6 +469,11 @@ impl Part {
         self.body.moved(self.at)
     }
 
+    /// What parts that stand level in one row share: the line of their origins and their pins.
+    pub fn row_key(&self) -> (Tick, Vec<(Pt, Option<Side>)>) {
+        (self.at.y, self.pins.iter().map(|p| (p.at, p.side)).collect())
+    }
+
     /// Each of its pins with its point on the page.
     pub(crate) fn pin_points(&self) -> impl Iterator<Item = (&Pin, Pt)> {
         self.pins.iter().map(|pin| (pin, self.at.plus(pin.at)))

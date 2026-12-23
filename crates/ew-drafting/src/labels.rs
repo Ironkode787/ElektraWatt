@@ -652,8 +652,8 @@ fn places_of(
 /// a text of the two-rows rule (wider than its row's pitch: staggered) and a sensor mark's block (it goes above its
 /// mark only where its own place is taken) are no row's.
 fn like_rows(ground: &Ground<'_>, units: &[Unit]) -> Vec<Vec<usize>> {
-    // A row's key: the kind, the label number, the block's size in labels, the line its parts stand on, their shape.
-    type Key = (LabelKind, u32, usize, Tick, (Rect, Vec<(Pt, Option<Side>)>));
+    // A row's key: the kind, the label number, the block's size in labels, the parts' body, their line and their pins.
+    type Key = (LabelKind, u32, usize, Rect, (Tick, Vec<(Pt, Option<Side>)>));
     let mut rows: BTreeMap<Key, Vec<(Tick, usize)>> = BTreeMap::new();
     for (u, unit) in units.iter().enumerate() {
         let Owner::Part(p) = unit.owner else { continue };
@@ -663,9 +663,8 @@ fn like_rows(ground: &Ground<'_>, units: &[Unit]) -> Vec<Vec<usize>> {
         let Some(part) = ground.parts.get(&p) else {
             continue;
         };
-        let pins = part.pins.iter().map(|x| (x.at, x.side)).collect();
         let n = ground.page.labels[unit.members[0].0].id.n;
-        rows.entry((unit.kind, n, unit.members.len(), part.at.y, (part.body, pins)))
+        rows.entry((unit.kind, n, unit.members.len(), part.body, part.row_key()))
             .or_default()
             .push((part.at.x, u));
     }
@@ -695,7 +694,6 @@ fn row_places(ground: &Ground<'_>, units: &[Unit], u: usize) -> Vec<Rect> {
     let Some(mine) = part(unit.owner).filter(|_| in_rows(unit)) else {
         return Vec::new();
     };
-    let shape = |p: &Part| -> Vec<(Pt, Option<Side>)> { p.pins.iter().map(|x| (x.at, x.side)).collect() };
     let (lead, offset) = unit.members[0];
     let lead = &ground.page.labels[lead];
     let mut row: Vec<(u32, Rect)> = (units.iter())
@@ -705,9 +703,8 @@ fn row_places(ground: &Ground<'_>, units: &[Unit], u: usize) -> Vec<Rect> {
             if label.kind != lead.kind
                 || label.id.n != lead.id.n
                 || other.id == mine.id
-                || other.at.y != mine.at.y
                 || other.body != mine.body
-                || shape(other) != shape(mine)
+                || other.row_key() != mine.row_key()
             {
                 return None;
             }
