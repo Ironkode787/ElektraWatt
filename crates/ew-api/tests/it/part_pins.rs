@@ -708,7 +708,7 @@ fn r20_a_pin_gives_what_its_conductor_can() {
     let Err((_, PartDraftError::Refused(why))) = s.own_parts_save(&[&opened]) else {
         panic!("saved unchanged it writes nothing")
     };
-    assert_eq!(why.key(), "reason-part-unchanged");
+    assert_eq!(why, "reason-part-unchanged");
 }
 
 /// A part drawn with symbols says what its pins carry and give as one drawn as a box does, whatever its symbols say; the

@@ -863,13 +863,12 @@ fn to_write(how: &How, reading: &Reading, now: &InfeedPlace) -> Vec<(String, Val
             if (typed.voltage, &typed.ac_dc) != (was.voltage, &was.ac_dc) {
                 out.extend(volts());
             }
-            if now.defined && now.given.as_deref() != Some(reading.name.as_str()) {
-                out.push(name(&reading.name));
-            } else if !now.defined && out.iter().any(|(_, v)| !v.is_null()) {
-                out.push(name(&reading.name));
-            } else if !now.defined {
+            if !now.defined && out.iter().all(|(_, v)| v.is_null()) {
                 // What the potential has without a definition cannot be taken away here.
                 return Vec::new();
+            }
+            if !now.defined || now.given.as_deref() != Some(reading.name.as_str()) {
+                out.push(name(&reading.name));
             }
         }
     }

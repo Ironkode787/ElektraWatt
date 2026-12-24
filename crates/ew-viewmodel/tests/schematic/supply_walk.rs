@@ -220,8 +220,8 @@ fn bring(
         Way::Points => {
             let t = tables(s);
             let mut points: Vec<TableRep> = Vec::new();
-            for i in 0..act.names.len() {
-                let wires = clamps(s, &at[i])[0].connections.clone();
+            for terminal in &at[..act.names.len()] {
+                let wires = clamps(s, terminal)[0].connections.clone();
                 let of = |r: &&TableRep| {
                     r.ip.is_some()
                         && t.cps
@@ -375,7 +375,7 @@ fn cell(way: Way, (system, names): &(String, Vec<String>), join: Join, common: u
     for d in &stands {
         assert!(after.contains(d), "{cell}: {d:?} is as it was");
     }
-    for i in 0..shown.len() {
+    for (i, name) in shown.iter().enumerate() {
         let at = inlet(&s, way, &second, i);
         let both = joined && i == common;
         let want = match (both, way) {
@@ -383,7 +383,7 @@ fn cell(way: Way, (system, names): &(String, Vec<String>), join: Join, common: u
             (true, _) => format!("{X0}, {G9}"),
             (false, _) => G9.to_owned(),
         };
-        assert_eq!(fed_from(&mut s, &at), want, "{cell}: {}", names[i]);
+        assert_eq!(fed_from(&mut s, &at), want, "{cell}: {}", name);
     }
     assert_eq!(errors(&tmp, &mut s), Vec::<String>::new(), "{cell}");
     for _ in 0..steps {

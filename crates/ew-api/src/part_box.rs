@@ -923,7 +923,7 @@ impl Session {
             if gives_text(held.as_ref()) == row.gives {
                 return Ok(held);
             }
-            read_gives(&row.gives).map_err(&bad)
+            read_gives(&row.gives).map_err(bad)
         };
         for row in rows.iter().filter(|r| !r.gives.is_empty()) {
             draft.check_gives(row).map_err(PartDraftError::Field)?;

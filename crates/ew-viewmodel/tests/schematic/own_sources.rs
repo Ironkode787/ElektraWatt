@@ -216,7 +216,7 @@ fn offered(tmp: &Tmp, s: &mut ShellModel, pin: &str) -> (String, bool) {
 fn found(tmp: &Tmp, s: &mut ShellModel, rule: &str) -> Vec<String> {
     let session = saved(tmp, s);
     let report = session.check(session.online_scheme(), CheckMode::Online);
-    let of = report.findings.iter().filter(|f| f.is_open() && &*f.rule == rule);
+    let of = report.findings.iter().filter(|f| f.is_open() && f.rule == rule);
     of.map(ew_api::checks::Finding::message).collect()
 }
 

@@ -50,6 +50,9 @@ pub(crate) fn output_voltage(q: &Q, device: Id<Device>) -> Option<Dec3> {
     }
 }
 
+/// A voltage in V, and its AC or DC where that is said.
+type Stated = (Dec3, Option<AcDc>);
+
 /// The number `word` begins with and what follows it: the one reader of a voltage in a name. `None` where it begins with
 /// none.
 fn number_in(word: &str) -> Option<(Dec3, &str)> {
@@ -122,7 +125,7 @@ pub fn name_of_conductor(ptype: &PotentialType, voltage: Option<Dec3>) -> Option
 /// The voltage the name of an output states, in V, and its current where the name says it: `+12V`, `24 V`, `5VDC`,
 /// `-12 V DC`, `24V'`. A sign says DC. `None` for a name without a voltage and for a 0 V, which is the return of its
 /// circuit.
-fn stated_voltage(name: &str) -> Option<(Dec3, Option<AcDc>)> {
+fn stated_voltage(name: &str) -> Option<Stated> {
     let name = name.trim();
     let bare = name.strip_prefix(['+', '-', '\u{2212}']);
     let (value, unit) = number_in(bare.unwrap_or(name).trim_start())?;
@@ -147,13 +150,13 @@ pub(crate) fn output_returns(c: &Cp) -> bool {
 }
 
 /// The voltage the output `c` itself says: what its part's pin gives, else what its name states.
-fn own_voltage(c: &Cp) -> Option<(Dec3, Option<AcDc>)> {
+fn own_voltage(c: &Cp) -> Option<Stated> {
     let named = stated_voltage(&c.designation);
     let Some(gives) = &c.output else {
         return named;
     };
     let current = gives.ac_dc.clone().or(named.and_then(|(_, current)| current));
-    (gives.voltage > Dec3::ZERO).then(|| (gives.voltage, current))
+    (gives.voltage > Dec3::ZERO).then_some((gives.voltage, current))
 }
 
 /// What a source's output gives: see [`output_at`].
@@ -201,10 +204,10 @@ pub fn output_at(q: &Q, cp: CpRef) -> Option<OutputVoltage> {
 
 /// The voltage all outputs of `device` but its returns say, with the first of them; `None` where one says none or
 /// another.
-fn circuit_voltage(q: &Q, device: Id<Device>) -> Option<((Dec3, Option<AcDc>), CpRef)> {
+fn circuit_voltage(q: &Q, device: Id<Device>) -> Option<(Stated, CpRef)> {
     let mut functions: Vec<Id<Function>> = q.idx().functions_of_device(device).collect();
     functions.sort_unstable();
-    let mut said: Vec<(Option<(Dec3, Option<AcDc>)>, CpRef)> = Vec::new();
+    let mut said: Vec<(Option<Stated>, CpRef)> = Vec::new();
     for f in functions {
         let cps = q.get::<FunctionCps>(f);
         let outputs = cps.iter().filter(|c| c.source_output && !output_returns(c));
