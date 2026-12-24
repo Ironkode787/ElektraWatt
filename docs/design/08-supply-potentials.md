@@ -64,7 +64,7 @@ terminals L1.2 and N.2 are bare. What comes in there is a UPS that stands elsewh
 | R16 | A name the program makes (the new potential of an offer; a type typed alone in Properties or in the Potentials table) is `name_of_conductor` of the type and of the voltage the potential has, with `-2`, `-3` where another potential bears it. A name a person chose is never made again: the names of the form's systems, and every name a project holds | On the plus of a 24 V power supply the offer reads New potential 24V?, and the type L+ chosen in Properties names the potential 24V. Without a known voltage it is L+. A project that holds L+ shows L+, and its second 24 V supply is offered Potential L+? |
 | R17 | A pin is an output where its part's pin says what it gives (`CpData.output`), else where the definition's pin is one (Source output of a symbol's pin) | A UPS of one's own drawn as a box, its pins L' and N' giving 230 V AC and 0 V: the wire at L' is fed from the UPS, and a breaker behind it is not in EW-POT-023 |
 | R18 | An output carries what its part's pin says it carries (Carries), else what the definition's pin at its place carries | A power supply of one's own with +24V, +12V and +5V, the third at the place of a minus and set to carry L+: its wire has the colour of L+, the offer reads New potential 5V?, and EW-FL-009 judges a coil on it |
-| R19 | The voltage of an output is the first of: what its part's pin gives; the voltage its name states; the Output voltage of its device, the device's own over its part's. A return (a pin that gives 0 V, or carries N, M or L−) has the Output voltage of its device, which is the voltage of its circuit, else the highest voltage the device's other pins of its current give, or state by their names. AC or DC is what the pin carries says, else what it gives says, else what its name says | Outputs +V1 and +V2 that give 24 V DC and 12 V DC read so, whatever their names. +12V without a statement reads 12 V DC. +A and +B read the device's voltage, and 48 V typed at the device reaches both. The 0 V of a part whose outputs give 24 V DC and 12 V DC reads 24 V DC without an Output voltage, and its wire has the colour the project gives a DC return |
+| R19 | The voltage of an output is the first of: what its part's pin gives; the voltage its name states; the Output voltage of its device, the device's own over its part's. A return (a pin that gives 0 V, or carries N, M or L−) has the voltage of its circuit by [§14.13](#1413-a-voltage-at-an-end): the highest of the device's other outputs of its current, else the Output voltage of its device. AC or DC is what the pin carries says, else what it gives says, else what its name says | Outputs +V1 and +V2 that give 24 V DC and 12 V DC read so, whatever their names. +12V without a statement reads 12 V DC. +A and +B read the device's voltage, and 48 V typed at the device reaches both. The 0 V of a part whose outputs give 24 V DC and 12 V DC reads 24 V DC without an Output voltage, and its wire has the colour the project gives a DC return |
 | R20 | Parts refuses a pin that gives a voltage above 0 V and carries a return (S23), and a voltage typed AC on a pin that carries a DC conductor, or DC on an AC one (S24). A part saved before this rule states nothing and reads by the "else" of R17 to R19, so saving it unchanged writes nothing | 5 V DC typed at a pin that carries 0V: S23. The sample's power supply opened and saved: no file changes |
 | R21 | Two outputs that give different voltages, or one AC and one DC, neither a return, on one potential are a conflict of EW-POT-001 with its sentence for two voltages. So are an output and a definition of the potential, the one an infeed made among them, that state two. The potential shows the definition's voltage, else that of the first output in printed order. A return is never held against anything | +24V and +12V of one supply joined by a wire: one finding that names both pins. A supply that gives 24 V DC wired to an infeed of 12 V DC: one finding, as the infeed placed on that supply's wire is refused. The minus of a 24 V and of a 12 V supply on one 0V: none. Two 24 V supplies in parallel: none |
 | R22 | A name joins nothing: two infeeds are of one potential where the drawing joins their places, by a wire, a bridge or a pair of interruption points, and supply marks do not pair by name. A conductor that comes in new under a name another potential bears is placed, and is said: S25 under the form's rows before Place, and as the message after the tool's click | L1, N, PE clicked at a strip that nothing joins to the first: three marks, each name now on two potentials, and S25 names L1, N and PE with the place and the page the first come in at |
@@ -525,3 +525,88 @@ cross-section changes by these rules alone. What reads differently is said where
 | A part of one's own without Gives | As before. It says more once a person types Gives | Parts |
 | The form opened where the potential comes in elsewhere | It adds an infeed here and changes no mark elsewhere | S15 before Place |
 | An output on a potential whose definition states another voltage | The definition's voltage, as before, and now a finding | EW-POT-001 |
+
+### 14.13 A voltage at an end
+
+Two questions, one function each. This section holds over §14.6 rule 1, R4, R6, R21, §14.11 and §14.12 where they say
+otherwise of a return's voltage or of two voltages that meet; the build corrects those sentences.
+
+**1. Which voltage and kind does an end in a supply's circuit have?** `output_at` answers for an output; every other end
+has what its wire brings. An output that is no return stays as R19 says. A return (it gives 0 V, or carries N, M or L−)
+whose own name states a voltage has that one. Any other return takes the first of these steps that gives a voltage:
+
+1. **The outputs beside it.** Of the device's outputs that are no return, each with its own answer of `output_at`, those of
+   the other current than the return's are left out; the highest voltage of the rest counts, since the return is
+   sized and coloured for the most it carries. A return that says neither AC nor DC takes the current of that output; where
+   the outputs are then of both, this step gives nothing.
+2. **The device's Output voltage.**
+3. **The names beside it, for a return that carries M or L− alone:** the highest voltage stated by the name of a pin that
+   carries L+. A name does not say whether its pin is an input. On DC that changes no wire up to 120 V; on AC it would
+   make a 24 V return a 230 V one, so N gets nothing here.
+
+A pin that is no output never counts in steps 1 and 2. Else the voltage is **unknown**: the row Voltage is empty, no
+finding speaks of the return, and its wire takes what its type alone gives. It is said where a person can mend it:
+EW-CORE-086 names the wired outputs without a voltage (S11), and a wire without a type says S4.
+
+| Case | Properties at the return | Its wire, in the profiles of the starter content | Finding |
+|---|---|---|---|
+| 230/24 V AC transformer: 230V, 0V in; 24V gives 24 V AC, 0V' gives 0 V and carries N | 24 V AC (today 230 V AC) | BU 0.75 (today 1.5) | none |
+| 48/24 V DC converter: +48V, -48V in; +24V gives 24 V DC, 0V gives 0 V and carries M | 24 V DC (today 48 V DC) | WH 0.75 | none |
+| 24 V DC supply, Carries empty at 0V, 230V and N in | 24 V DC, no type (today 230 V AC) | BK 0.75 (today 1.5), with S4 | none |
+| Outputs of 24, 12 and 5 V DC on one COM | 24 V DC | WH 0.75 | none |
+| UPS: L' gives 230 V AC, +24V gives 24 V DC, Output voltage 24 V; N' and 0V give 0 V | N' 230 V AC (today 24 V AC), 0V 24 V DC | N' BU 1.5 (today 0.75), 0V WH 0.75 | none |
+| The same without an Output voltage, Carries empty at 0V | unknown, no type | BK 0.75, with S4 | none |
+| Outputs give 24 V DC, 48 V typed as Output voltage | 24 V DC, as its outputs (today 48 V DC) | WH 0.75 | none |
+| +24V and +12V carry L+ and give nothing, only 0V gives 0 V (step 3) | 24 V DC | WH 0.75 | none |
+| The same with +48V in and +24V out | 48 V DC: its only wrong number, gone once +24V says what it gives | WH 0.75, the right wire | none |
+| The transformer with Gives at 0V' alone | unknown | BU 1.5, as every N without a voltage | none |
+| No voltage stated anywhere; the 0V carries M | unknown | BU 0.75, the default of M | EW-CORE-086, for the outputs |
+| Own part with pin names alone, drawn as a box | it has no output: no voltage, no type | BK 0.75, with S3 and S4 | none |
+| The same drawn as a power supply's piece: +24V, 0V | 24 V DC | WH 0.75 | none |
+| A supply behind a breaker, or a breaker behind it | as without the breaker | as without it | none |
+| Two 24 V supplies in parallel, their 0V joined | 24 V DC | WH 0.75 | none |
+
+**2. May these two voltages meet at this point?** `voltages_meet(a, b)`, beside `role_compatible`, which answers for types.
+Each side is a type, a voltage and AC or DC, any of them not known; a side without a type of its own has its potential's.
+The answer does not depend on the order of the two. The first that fits decides:
+
+1. A side is a return (`is_return`, or an output that gives 0 V): yes.
+2. One says AC and the other DC: no.
+3. A side states no voltage, or both state the same: yes.
+4. The higher is that of L1, L2 or L3, and is √3 times the lower within 5 %: yes, one system, as the coil check reads it.
+5. Else no.
+
+It is asked at two places, of voltages **stated** there: by a definition or an output, never one the flow brought.
+**On one potential:** each definition and output against the one that applies. **Across one device that passes a potential
+on** (breaker, fuse, contact, disconnect terminal): the voltages of its two sides, as `FlowBfs` holds their types. A conductor
+that comes in is held against the same: what is stated on the potential of its place, else what is stated on the other side
+of each device at that place. So a wire drawn afterwards is EW-POT-001 where the infeed placed afterwards is S18.
+
+| Case | Infeed placed last | Wire drawn last |
+|---|---|---|
+| 24 V DC supply and 12 V DC infeed at one terminal, over a bridge, or over two pages by interruption points | S18 | EW-POT-001 |
+| The same with one breaker, fuse or contact between | S18 | EW-POT-001, naming the device (today silent) |
+| The same with two devices in a row between | placed (today S18) | none |
+| 24 V and 12 V at the two throws of a changeover contact, a lamp at its common pin | placed (today S18) | none |
+| L 230 V AC and L1 400 V AC on the two sides of a breaker, wired or at its free pin | placed (today S18) | none |
+| L1 230 V AC and L1 400 V AC on one potential | comes in again; the potential keeps its voltage (today S18) | none (today EW-POT-001) |
+| L 400 V AC with L1 230 V AC, or L 110 V AC with L1 400 V AC, across a breaker | S18 | EW-POT-001 (today silent) |
+| 24 V AC onto 24 V DC, at one terminal or across one device | S18 | EW-POT-001 |
+| 24 V that says neither AC nor DC onto 24 V DC | placed | none |
+| 0V of 24 V DC and 0V of 12 V DC | comes in again | none (today EW-POT-001 where both are defined) |
+| Two 24 V DC supplies | placed | none |
+
+A device whose types do not meet gets the finding for the types alone. For voltages the same sentence reads "-F1 carries
+24 V DC through to 12 V DC: …", and its end becomes, for both, "Correct the side that is wrong, or put a power supply or a
+transformer between them." / "Verbeter de kant die niet klopt, of zet er een voeding of een transformator tussen." At a free
+pin S17 and S18 name as { there } the potential on the other side of the device. The coil check and the offer
+ask other questions (what a coil takes, which name fits) and stay.
+
+**For the builder.** Question 1: `output_at` stays; `circuit_voltage`, its private step, asks the outputs alone, and other pins in step 3 only.
+Question 2: `voltages_meet` is new; the comparisons of voltage and of AC with DC in `InfeedPlace::takes`, `def_attr` and
+`output_attrs` go. `is_near` moves from the coil check to `ew-derive` for both. Each row of the two tables is a test's case.
+
+**Decided.** (1) Two voltages are held against each other across one device, as the check holds types, not along a
+chain of them: a fault behind two devices is silent in both orders. (2) A contact counts as a breaker does: an electrician
+expects two supplies joined by a closing contact to be a fault, and a changeover stays silent since its common pin states
+nothing. (3) A return follows its outputs before the device's Output voltage: the two poles of one circuit read alike.
