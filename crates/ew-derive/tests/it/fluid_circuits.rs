@@ -1145,3 +1145,31 @@ fn stale_closure_on_lined_port_is_not_counted_in_bom() {
         "a lined port is open, so its stale closure must not enter the BOM"
     );
 }
+
+/// `medium_words` carries the medium's multi-language name so Properties and menus render it in the reader's language
+/// instead of locking it to the project's print language.
+#[test]
+fn medium_words_renders_in_the_reader_language() {
+    let mut fx = base();
+    fx.push(json!({
+        "$k": "medium", "id": uid(0x829), "code": "AIR",
+        "name": {"en-GB": "Compressed air", "nl-NL": "Perslucht"},
+        "discipline": "pneumatic", "p_nom": "6",
+    }));
+    fx.push(json!({
+        "$k": "medium", "id": uid(0x82a), "code": "EXH",
+        "name": {"en-GB": "Exhaust air", "nl-NL": "Afvoerlucht"},
+        "discipline": "pneumatic", "p_nom": "0",
+    }));
+    let m = fx.build();
+    let q = Q::new(&m);
+    let media = q.table::<ew_schema::Medium>();
+    let nl: ew_mltext::LangTag = "nl-NL".parse().expect("nl-NL");
+    let en: ew_mltext::LangTag = "en-GB".parse().expect("en-GB");
+    let air = ew_derive::text::in_languages(&ew_derive::medium_words(&q, media.get(id(0x829)).expect("air")));
+    assert_eq!(ew_derive::text_in(&air, Some(&en)), "Compressed air, 6 bar");
+    assert_eq!(ew_derive::text_in(&air, Some(&nl)), "Perslucht, 6 bar");
+    let exh = ew_derive::text::in_languages(&ew_derive::medium_words(&q, media.get(id(0x82a)).expect("exh")));
+    assert_eq!(ew_derive::text_in(&exh, Some(&en)), "Exhaust air");
+    assert_eq!(ew_derive::text_in(&exh, Some(&nl)), "Afvoerlucht");
+}

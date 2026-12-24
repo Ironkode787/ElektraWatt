@@ -105,10 +105,11 @@ impl MediumKey {
 /// mark of the language read, and once where the name ends in it ("Air 6 bar", "Lucht 2,5 bar").
 pub fn medium_words(q: &Q, m: &Medium) -> Text {
     let name = crate::printed_text(q, &m.name);
+    let ml = TextArg::Ml(m.name.clone());
     if m.p_nom == Dec3::ZERO || without_pressure(name, m.p_nom).is_some() {
-        Text::bare(name)
+        Text::bare(ml)
     } else {
-        crate::text::medium_at(name, m.p_nom)
+        crate::text::medium_at(ml, m.p_nom)
     }
 }
 

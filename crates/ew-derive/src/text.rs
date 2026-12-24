@@ -1156,7 +1156,8 @@ pub fn tube_end_junction() -> Text {
 }
 
 /// The medium `name` at the pressure `bar` ("Compressed air, 6 bar").
-pub fn medium_at(name: &str, bar: ew_units::Dec3) -> Text {
+pub fn medium_at(name: impl Into<TextArg>, bar: ew_units::Dec3) -> Text {
+    let name: TextArg = name.into();
     text!("medium-at", name, bar.to_string())
 }
 

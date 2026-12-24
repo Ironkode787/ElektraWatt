@@ -268,13 +268,13 @@ fn a_mediums_pressure_reads_with_a_comma_in_dutch() {
         "props.set",
         json!({"row": "medium/p_nom", "value": "5,5"}),
     );
-    assert_eq!(choices(&mut s)[0], "Compressed air, 5,5 bar");
+    assert_eq!(choices(&mut s)[0], "Perslucht, 5,5 bar");
     let id = {
         let sheet = s.property_grid().sheet().expect("a sheet");
         let mut rows = sheet.sections.iter().flat_map(|x| &x.rows);
         let medium = rows.find(|r| r.key == "device/derived.medium").expect("the row");
         let words: Vec<String> = medium.words.iter().map(ew_viewmodel::strings::render).collect();
-        assert_eq!(words, ["Compressed air, 5,5 bar"]);
+        assert_eq!(words, ["Perslucht, 5,5 bar"]);
         let of = sheet.sections.iter().find(|x| x.kind == "medium");
         of.expect("its topic").targets[0].to_string()
     };

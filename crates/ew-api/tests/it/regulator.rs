@@ -449,7 +449,7 @@ fn a_medium_s_words_write_its_pressure_in_the_language_read() {
         ew_api::catalogue().text_or_english(&first, lang)
     };
     assert_eq!(carried(&s, "en-GB"), "Compressed air, 6 bar → 2.5 bar");
-    assert_eq!(carried(&s, "nl-NL"), "Compressed air, 6 bar → 2,5 bar");
+    assert_eq!(carried(&s, "nl-NL"), "Perslucht, 6 bar → 2,5 bar");
     let listed = |s: &Session, lang: &str| -> String {
         let q = s.query();
         let port = ew_model::EndpointKey::Cp(Id::from_uuid(function(s, cylinder)), 0);
