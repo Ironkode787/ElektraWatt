@@ -31,6 +31,7 @@ mod greyed;
 mod icons;
 mod licence;
 mod mints;
+mod project_writes;
 mod raw_read;
 mod reexports;
 mod repo;
@@ -471,6 +472,11 @@ const RULES: &[(&str, &str, Rule)] = &[
         "mints",
         "a new ID made beside a session's source without its reason (doc 16 §3.11)",
         |_, ws| Ok(mints::check(&ws.files)),
+    ),
+    (
+        "project-writes",
+        "a write of the open project past the ways out's question (doc 16 §4.9.3)",
+        |_, ws| Ok(project_writes::check(&ws.files)),
     ),
     (
         "csa-forms",

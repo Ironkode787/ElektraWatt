@@ -135,6 +135,9 @@ const RANDOM_REASON: &str = "no randomness in model, derive, format or export pa
 /// of gif 0.14.2, image-webp 0.2.4 and imagesize 0.14.0 rest on these paths never being reached.
 const KRILLA_DECODER_REASON: &str = "krilla's GIF and WebP decoders were audited as unreachable for 0.1.0: only PNG and JPEG reach krilla, after ew_render_cpu::decode_image; a new format needs a decision and a new audit";
 
+/// The reason clippy prints with a text or number field made outside the window's one module of them.
+const FIELD_REASON: &str = "a text field of the window is made in crates/ew-ui/src/fields.rs alone (doc 16 §4.9.3): a typed field, a kept field or a field of view text, so that no typed text is lost";
+
 /// The randomly keyed hasher of the std hash containers, the generator of their iteration order: a `disallowed-types`
 /// entry after [`DISALLOWED_TYPES`]. A use is a justified site.
 pub const RANDOM_STATE: &str = "std::hash::RandomState";
@@ -161,9 +164,9 @@ pub const OPTIONAL_METHODS: [(&str, &str); 5] = [
 /// Not listed, because they do not resolve under the workspace's feature sets: `Uuid::new_v4` and
 /// `Uuid::now_v7` (`uuid` has the `v5` feature only) and `rand::random`, `rand::rng` and `rand::random_range`
 /// (`rand` 0.10 without its `thread_rng` feature, which only `proptest` loads). A crate that enables a generator
-/// feature adds its path here. The last two entries are not about determinism: krilla's GIF and WebP image constructors, whose decoders the audit
-/// of the decoders assumes unreachable.
-pub const DISALLOWED_METHODS: [(&str, &str); 13] = [
+/// feature adds its path here. The last entries are not about determinism: krilla's GIF and WebP image constructors, whose decoders the audit
+/// of the decoders assumes unreachable, and egui's text and number fields, which `ew-ui` makes in one module.
+pub const DISALLOWED_METHODS: [(&str, &str); 19] = [
     ("std::time::SystemTime::now", CLOCK_REASON),
     ("std::time::Instant::now", CLOCK_REASON),
     ("std::env::var", ENV_REASON),
@@ -177,6 +180,12 @@ pub const DISALLOWED_METHODS: [(&str, &str); 13] = [
     ("getrandom::u64", RANDOM_REASON),
     ("krilla::image::Image::from_gif", KRILLA_DECODER_REASON),
     ("krilla::image::Image::from_webp", KRILLA_DECODER_REASON),
+    ("egui::TextEdit::singleline", FIELD_REASON),
+    ("egui::TextEdit::multiline", FIELD_REASON),
+    ("egui::DragValue::new", FIELD_REASON),
+    ("egui::Ui::text_edit_singleline", FIELD_REASON),
+    ("egui::Ui::text_edit_multiline", FIELD_REASON),
+    ("egui::Ui::code_editor", FIELD_REASON),
 ];
 
 /// The lint the guard rests on (the item of every suppression finding).
