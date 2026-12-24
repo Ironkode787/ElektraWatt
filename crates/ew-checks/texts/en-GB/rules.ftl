@@ -466,7 +466,11 @@ rule-ew-core-086 = { $form ->
         } { $count ->
             [one] has
            *[many] have
-        } no voltage, so the check does not judge the project for { $rules }. Type it at Voltage in the potential's Properties.
+        } no voltage, so the check does not judge the project for { $rules }. { $how ->
+            [gives] Set what the output gives in Parts, at the card's pins.
+            [both] Type it at Voltage in the potential's Properties, or set what the output gives in Parts.
+           *[voltage] Type it at Voltage in the potential's Properties.
+        }
        *[device] { $device } has no location: it is in no cabinet's layout, and the check does not judge it for { $rules }. Give it one in its Properties, or with Location… in the Devices list.
     }
     .title = Not judged

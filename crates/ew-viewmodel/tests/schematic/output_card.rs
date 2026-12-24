@@ -61,10 +61,12 @@ fn an_output_card_says_what_its_outputs_give() {
     assert_eq!(asked(&mut s, silent), Some(format!("not given at {silent}")));
     assert_ne!(wire_row(&mut s, silent, COLOUR).0, signal);
     let said = found(&tmp, &mut s, "EW-CORE-086");
-    assert_eq!(
-        said.iter().filter(|m| m.contains("no voltage")).count(),
-        1,
-        "{said:?}"
+    let voltage: Vec<&String> = said.iter().filter(|m| m.contains("no voltage")).collect();
+    assert_eq!(voltage.len(), 1, "{said:?}");
+    assert!(
+        voltage[0].ends_with("Set what the output gives in Parts, at the card's pins."),
+        "{}",
+        voltage[0]
     );
     done(&mut s, "potential.show", json!({ "at": silent }));
     done(&mut s, "props.follow", json!({ "row": GIVES }));

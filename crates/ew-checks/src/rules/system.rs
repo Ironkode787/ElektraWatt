@@ -121,7 +121,7 @@ const SHOWN_POTENTIALS: usize = 3;
 fn without_voltage(q: &Q) -> Option<Finding> {
     let part = q.get::<PotentialPartition>(());
     let flow = q.get::<FlowBfs>(());
-    let mut lacking: Vec<(String, PotentialId, Id<Function>)> = part
+    let mut lacking: Vec<(String, PotentialId, Id<Function>, bool)> = part
         .potentials()
         .filter_map(|p| {
             let entry = flow.entries.get(&p.id)?;
@@ -131,14 +131,14 @@ fn without_voltage(q: &Q) -> Option<Finding> {
             }
             // Only a potential that comes in or is made here: what lies behind it takes its voltage.
             let silent = || p.cps.iter().find(|cp| ew_derive::silent_channel(q, **cp));
-            let from = match ew_derive::fed_from(q, p.id) {
-                None => silent()?.function,
+            let (from, part_output) = match ew_derive::fed_from(q, p.id) {
+                None => (silent()?.function, true),
                 Some(_) if entry.distance != Some(0) => return None,
                 Some(ew_derive::FedFrom::Feeds(feeds)) => match feeds.first()? {
-                    ew_derive::Feed::Mark(mark) => *mark,
+                    ew_derive::Feed::Mark(mark) => (*mark, false),
                     // The 0 V of a source is a return, though nothing says of which kind.
                     ew_derive::Feed::Output(cp) if ew_derive::is_return_output(q, *cp) => return None,
-                    ew_derive::Feed::Output(cp) => cp.function,
+                    ew_derive::Feed::Output(cp) => (cp.function, false),
                 },
                 Some(ew_derive::FedFrom::Through { .. }) => return None,
             };
@@ -150,26 +150,38 @@ fn without_voltage(q: &Q) -> Option<Finding> {
                         .is_some_and(|c| matches!(c.kind, ConnectionKind::Wire | ConnectionKind::Core(_)))
                 })
             });
-            wired.then(|| (super::pot::potential_name(q, p.id), p.id, from))
+            wired.then(|| (super::pot::potential_name(q, p.id), p.id, from, part_output))
         })
         .collect();
-    lacking.sort_by(|(a, ia, _), (b, ib, _)| {
+    lacking.sort_by(|(a, ia, _, _), (b, ib, _, _)| {
         ew_mltext::natural_cmp(a, b)
             .then_with(|| a.cmp(b))
             .then_with(|| ia.cmp(ib))
     });
-    let (_, first, from) = lacking.first()?.clone();
+    let (_, first, from, _) = lacking.first()?.clone();
     let target = match first {
         PotentialId::Def(d) => Target::new(Kind::PotentialDef, d),
         PotentialId::Cp(_) => Target::new(Kind::Function, from),
     };
+    let how = match (
+        lacking.iter().all(|(_, _, _, o)| *o),
+        lacking.iter().any(|(_, _, _, o)| *o),
+    ) {
+        (true, _) => "gives",
+        (false, true) => "both",
+        (false, false) => "voltage",
+    };
     let more = lacking.len().saturating_sub(SHOWN_POTENTIALS);
-    let shown = lacking.iter().take(SHOWN_POTENTIALS).map(|(n, _, _)| n.clone());
+    let shown = lacking
+        .iter()
+        .take(SHOWN_POTENTIALS)
+        .map(|(n, _, _, _)| n.clone());
     Some(
         Finding::new(&NOT_JUDGED, [target], "voltage", text!("word-the-project"))
             // One finding for the project: a waiver of it does not follow which potential prints first.
             .keyed_on(&[])
             .arg("form", "voltage")
+            .arg("how", how)
             .arg("potentials", named(shown, more))
             .arg("count", one_or_many(lacking.len()))
             .arg("more", counted(more))

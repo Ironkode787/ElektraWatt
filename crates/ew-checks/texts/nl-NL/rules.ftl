@@ -470,7 +470,11 @@ rule-ew-core-086 = { $form ->
         } { $count ->
             [one] heeft
            *[many] hebben
-        } geen spanning, dus de controle beoordeelt het project niet op { $rules }. Vul die in bij Spanning in de Eigenschappen van de potentiaal.
+        } geen spanning, dus de controle beoordeelt het project niet op { $rules }. { $how ->
+            [gives] Vul in Artikelen bij de pennen van de kaart in wat de uitgang levert.
+            [both] Vul die in bij Spanning in de Eigenschappen van de potentiaal, of geef in Artikelen op wat de uitgang levert.
+           *[voltage] Vul die in bij Spanning in de Eigenschappen van de potentiaal.
+        }
        *[device] { $device } heeft geen locatie: het staat in de layout van geen enkele kast, en de controle beoordeelt het niet op { $rules }. Geef het er een in zijn Eigenschappen, of met Locatie… in de lijst Apparaten.
     }
     .title = Niet beoordeeld
