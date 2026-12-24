@@ -857,13 +857,13 @@ const fn integrity(
 
 /// EW-CORE-008 "Dangling reference" (doc 15 §4.2): integrity, n r, error, project. The store reports the dangling
 /// references of opening a project ([`INTEGRITY`]); the registered rule
-/// [`DanglingReference`](crate::rules::device::DanglingReference) reports the frame defaults that name a form copy the
-/// project does not hold and the channels whose module is not a PLC module.
+/// [`DanglingReference`](crate::rules::device::DanglingReference) reports those a loaded model can hold. Its `n` is the
+/// window's online check, as [`MERGE_COLLISION`]'s: `o r`.
 pub const DANGLING_REFERENCE: RuleMeta = integrity(
     "EW-CORE-008",
     key!("rule-ew-core-008"),
     "100008",
-    "r",
+    "or",
     Severity::Error,
 );
 

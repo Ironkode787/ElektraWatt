@@ -40,7 +40,7 @@ rule-ew-core-007 =
 rule-ew-core-008 = { $form ->
         [duplicate_number] { $module } holds a second channel numbered { $number }; the module keeps one channel per number, so this one prints nowhere
         [channel] channel { $channel } belongs to { $module }, which is not a PLC module; delete the channel or make { $module } a module again
-        [end] a line ends at { $device }, at a pin it does not have: the line is in no net and is not drawn; delete it and draw it again
+        [end] a line ends at { $device }, at a pin it does not have: the line is not drawn; delete it and draw it again
        *[form] folio { $page }: { $names ->
             [both] the frame for page type { $type } names form copy { $type_copy }, and the default frame names form copy { $default_copy }
             [type] the frame for page type { $type } names form copy { $type_copy }

@@ -632,7 +632,6 @@ fn a_module_without_a_station_stays_ew_core_044s() {
 fn ew_core_008_reports_a_duplicate_channel_number() {
     let mut fx = fixture();
     fx.push(json!({"$k": "channel", "id": us(0xC0), "module": us(M2), "number": 2, "kind": "do"}));
-    // EW-CORE-008 is a release-mode rule
     let m = fx.build();
     let q = ew_derive::Q::new(&m);
     let f: Vec<ew_checks::Finding> = ew_checks::run(&q, &ew_checks::FULL, ew_checks::CheckMode::Release)

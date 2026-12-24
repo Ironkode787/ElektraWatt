@@ -977,7 +977,11 @@ fn core008_reports_frame_defaults_naming_a_missing_form() {
         "{}",
         f[0].message()
     );
-    assert!(findings_of(&m, "EW-CORE-008").is_empty(), "release mode only");
+    assert_eq!(
+        findings_of(&m, "EW-CORE-008"),
+        f,
+        "the window's check says the same"
+    );
     assert!(release_findings_of(&Fx::base().build(), "EW-CORE-008").is_empty());
 }
 

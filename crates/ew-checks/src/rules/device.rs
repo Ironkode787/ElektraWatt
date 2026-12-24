@@ -698,8 +698,8 @@ impl Rule for OrderCodesCover {
 // ---------------------------------------------------------------------------------------------------------
 // EW-CORE-008, the `form` and `channel` halves
 
-/// EW-CORE-008, the dangling references a loaded model can hold. An integrity rule of release mode: it runs in `ew
-/// check` and the release gate, not online. By discriminator:
+/// EW-CORE-008, the dangling references a loaded model can hold. An integrity rule, online and at a release. By
+/// discriminator:
 ///
 /// - **`form`**: a page without a form of its own whose frame defaults (`settings.frames`, doc 03 §5.1)
 ///   name a form copy the project does not hold, so its frame falls through to the next rule. A page's own

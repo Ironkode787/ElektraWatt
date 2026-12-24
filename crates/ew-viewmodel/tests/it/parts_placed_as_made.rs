@@ -1442,6 +1442,11 @@ fn a_line_at_a_pin_that_is_not_there_is_named_and_can_be_deleted() {
         "{said}"
     );
     let (session, _) = ew_api::Session::open_read_only(&dir, "test").expect("the project");
+    let drafting = session.check(&ew_api::checks::DRAFTING, CheckMode::Online);
+    assert!(
+        drafting.findings.iter().any(|f| f.message() == *said),
+        "Check project in the window names it too"
+    );
     let bytes = (session
         .package_job(&ew_api::PackageAsk::default())
         .expect("a package"))

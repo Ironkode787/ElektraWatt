@@ -371,8 +371,8 @@ part. No part the program ships reads otherwise for it (every shipped entry with
 or a mark). A project changes only where a part made in Parts has pins and a piece on a function with points that
 names none (beside a named piece, or beside pins that wait) and a device of it is placed: that piece printed the
 part's other pins and now prints its function's, and its wires keep their places. Nothing is rewritten on open. A line
-at a pin that is not there comes only from a file edited by hand or merged: it stays in the file, is in no net, is not
-drawn, and EW-CORE-008 names it.
+at a pin that is not there comes only from a file edited by hand or merged: it stays in the file and is not
+drawn, and EW-CORE-008 names it, in the window as in `ew check`.
 
 **Words.** `{piece}` and `{theirs}` are a piece by its function's name and its pins, "NO contact (13, 14)". A
 function is named by its name wherever it is held, the program's own too; only one no library holds is "a piece

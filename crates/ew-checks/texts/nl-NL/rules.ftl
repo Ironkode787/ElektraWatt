@@ -35,7 +35,7 @@ rule-ew-core-007 =
 rule-ew-core-008 = { $form ->
         [duplicate_number] { $module } heeft een tweede kanaal met nummer { $number }; de module houdt één kanaal per nummer, dus dit kanaal wordt nergens afgedrukt
         [channel] kanaal { $channel } hoort bij { $module }, dat geen PLC-module is; verwijder het kanaal of maak van { $module } weer een module
-        [end] een lijn eindigt op { $device }, aan een aansluiting die het niet heeft: de lijn zit in geen net en wordt niet getekend; verwijder haar en teken haar opnieuw
+        [end] een lijn eindigt op { $device }, aan een aansluiting die het niet heeft: de lijn wordt niet getekend; verwijder haar en teken haar opnieuw
        *[form] folio { $page }: { $names ->
             [both] het kader voor paginatype { $type } noemt formulierkopie { $type_copy }, en het standaardkader noemt formulierkopie { $default_copy }
             [type] het kader voor paginatype { $type } noemt formulierkopie { $type_copy }
