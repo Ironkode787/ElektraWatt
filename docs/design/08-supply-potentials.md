@@ -168,8 +168,9 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    next terminal stands in the line of a side that faces up or down: the wire turns after one step, and the mark stands
    two steps to the left.
 3. The group's origin ("+Supply / -X0") prints once: of a row, level or in steps, left of the first mark's name; of a
-   column under the last mark, as a column of points prints it. Marks more than 30 mm apart are no row, and each prints
-   its own.
+   column under the last mark, as a column of points prints it. Marks more than 30 mm apart, or more than two grid steps
+   higher or lower than one another, are no row, and each prints its own: so does the mark of a group that stands on the
+   other side of the strip.
 4. The free side is the side without a wire; where both are free, the side that faces up or left. A terminal with a wire on
    both sides is refused (§14.7, S5), before anything is placed. A symbol stands for the level it draws: on a block of
    two levels ([§6.3](08-terminals.md#63-multi-level-and-twin-terminals)) each level is an end of its own, with its own

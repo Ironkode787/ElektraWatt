@@ -439,6 +439,46 @@ fn supply_marks_in_a_row_print_where_they_come_from_once() {
     d.shell_mut().shutdown();
 }
 
+/// The mark of a group that stands on the other side of the strip is not of the row there: it prints where it comes from
+/// itself (doc 08 §14.3 rule 3).
+#[test]
+fn a_supply_mark_across_the_strip_prints_where_it_comes_from() {
+    use ew_viewmodel::shell::Outcome;
+    let tmp = Tmp::new();
+    let mut d = new_project(&tmp);
+    d.input(&click(d.find("Interruption").unwrap()));
+    d.settle();
+    for (name, at) in [("L1", (800, 400)), ("N", (880, 400)), ("PE", (960, 520))] {
+        crate::wires_and_cables::fill(&mut d, "Interruption point name", name);
+        d.input(&Input::Hover { at });
+        d.settle();
+        d.input(&click(at));
+        d.settle();
+    }
+    d.input(&key("escape"));
+    d.settle();
+    let ips: Vec<String> = (tables(&mut d).reps.iter())
+        .filter(|r| r.ip.is_some())
+        .map(|r| r.id.to_string())
+        .collect();
+    let shell = d.shell_mut();
+    assert_eq!(
+        shell.dispatch("select.set", &json!({ "ids": ips })),
+        Outcome::Done
+    );
+    let from = json!({"system": "supply_own", "names": "L1, N, PE", "location": "Mains", "device": "-X0"});
+    assert_eq!(shell.dispatch("ip.supply_in", &from), Outcome::Done);
+    d.settle();
+    let texts = crate::own_parts::page_texts(&mut d);
+    let printed: Vec<&String> = texts.iter().filter(|t| t.contains("-X0")).collect();
+    assert_eq!(
+        printed,
+        ["+Mains / -X0", "+Mains / -X0"],
+        "the row, and the mark across"
+    );
+    d.shell_mut().shutdown();
+}
+
 /// Place clicked while a voltage is being typed takes the text typed, in the form's own field and in a conductor's cell
 /// (doc 16a §6.8: a field that is left is taken before the button acts).
 #[test]

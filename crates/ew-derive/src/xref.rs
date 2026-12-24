@@ -980,7 +980,8 @@ const ROW_REACH: ew_units::Nm = ew_units::Nm(30_000_000);
 
 /// Where the external point drawn by `rep` prints its place, once per group (`IpSpec::group`) of points of the reference
 /// `e` that stand together on a page (doc 08 §14.3 rule 3): a column of points (within 1 mm sideways) under its last
-/// point; a row, level or in steps, left of its first.
+/// point; a row, level or in steps, left of its first. A point on the other side of the strip is not of that row and
+/// prints it by its own name.
 fn origin_at(q: &Q, rep: Id<Representation>, e: Id<ExternalRef>) -> OriginAt {
     let group_of = |r: &Representation| {
         let f = q.functions().get(*r.functions.first()?)?;
@@ -1008,8 +1009,10 @@ fn origin_at(q: &Q, rep: Id<Representation>, e: Id<ExternalRef>) -> OriginAt {
             OriginAt::ByName
         };
     }
-    // A row's marks stand level, or each two steps farther out than the one before.
-    let mut row = (mates.iter()).filter(|(dx, dy)| dx.abs() <= ROW_REACH && dy.abs().0 <= 2 * dx.abs().0);
+    // A row's marks stand level, or each two grid steps farther out than the one before.
+    let three_steps = crate::page_grid(q, me.page).at(3);
+    let beside = |dy: ew_units::Nm| three_steps.is_some_and(|out| dy.abs() < out);
+    let mut row = (mates.iter()).filter(|(dx, dy)| dx.abs() <= ROW_REACH && beside(*dy));
     match row.clone().any(|(dx, _)| *dx < ew_units::Nm::ZERO) {
         true => OriginAt::Elsewhere,
         false if row.next().is_some() => OriginAt::BeforeName,
