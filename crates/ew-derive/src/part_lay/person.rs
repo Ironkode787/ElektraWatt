@@ -37,13 +37,21 @@ pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> 
         }
     }
     loop {
-        let theirs_of = |k: &usize| ours[*k].pins.iter().filter_map(|(i, _)| pins.get(&(*i)?).copied());
+        let theirs_of = |k: &usize| {
+            ours[*k]
+                .pins
+                .iter()
+                .filter_map(|(i, _)| pins.get(&(*i)?).copied())
+        };
         let of_kept: BTreeSet<u16> = kept.iter().flat_map(theirs_of).collect();
         let shares = |m: &usize| {
             !kept.iter().any(|k| pair[*k] == Some(*m))
                 && !out.contains(m)
                 && !theirs[*m].has_every()
-                && theirs[*m].pins.iter().any(|(i, _)| i.is_some_and(|i| of_kept.contains(&i)))
+                && theirs[*m]
+                    .pins
+                    .iter()
+                    .any(|(i, _)| i.is_some_and(|i| of_kept.contains(&i)))
         };
         let Some(m) = (0..theirs.len()).find(shares) else {
             break;
@@ -52,6 +60,19 @@ pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> 
             Some(k) => kept.insert(k),
             None => out.insert(m),
         };
+    }
+
+    // The pieces he gave other pins.
+    for (k, m) in pair.iter().enumerate().filter_map(|(k, m)| Some((k, (*m)?))) {
+        let was: Vec<Option<u16>> = (ours[k].entry.cps.iter()).map(|i| pins.get(i).copied()).collect();
+        let now = &theirs[m].entry.cps;
+        if !kept.contains(&k) && !(was.len() == now.len() && was.iter().zip(now).all(|(a, b)| *a == Some(*b)))
+        {
+            lines.push(LayLine::HasPins {
+                piece: ours[k].laid(),
+                pins: theirs[m].names(),
+            });
+        }
     }
 
     let mut part = new.clone();
@@ -77,9 +98,17 @@ pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> 
         }
         // Another pin stands at its index: it takes the next free one, and its piece follows it.
         if let Some(other) = pattern_now.remove(idx) {
-            let free = pattern_now.keys().chain(&back).max().map_or(0, |i| i.saturating_add(1));
+            let free = pattern_now
+                .keys()
+                .chain(&back)
+                .max()
+                .map_or(0, |i| i.saturating_add(1));
             pattern_now.insert(free, CpData { idx: free, ..other });
-            for i in template.iter_mut().flat_map(|t| t.cps.iter_mut()).filter(|i| *i == idx) {
+            for i in template
+                .iter_mut()
+                .flat_map(|t| t.cps.iter_mut())
+                .filter(|i| *i == idx)
+            {
                 *i = free;
             }
         }
@@ -110,7 +139,9 @@ pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> 
             t.main = false;
         }
     }
-    let pieces = (0..ours.len()).map(|k| placed.iter().position(|(_, p)| *p == Some(k))).collect();
+    let pieces = (0..ours.len())
+        .map(|k| placed.iter().position(|(_, p)| *p == Some(k)))
+        .collect();
     if !kept.is_empty() && !placed.iter().any(|(t, _)| t.main) {
         if let Some((t, _)) = placed.first_mut() {
             t.main = true;
@@ -118,6 +149,10 @@ pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> 
     }
     part.function_template = placed.into_iter().map(|(t, _)| t).collect();
     part.cp_pattern = pattern(pattern_now.into_values().collect());
+    // A card's channels and supply name the pins of its box: with a pin kept they stay as held.
+    if kept.iter().any(|k| ours[*k].is_box()) {
+        part.sections.plc = held.sections.plc.clone();
+    }
     let pins = (pins.into_iter())
         .map(|(i, at)| (i, if back.contains(&i) { i } else { at }))
         .chain(back.iter().map(|i| (*i, *i)))
@@ -146,5 +181,7 @@ fn same_pins(old: &Part, new: &Part) -> BTreeMap<u16, u16> {
         new.cp_pattern.iter().map(end).collect(),
     );
     let to = follow_ends(&a, &b, false);
-    (a.iter().zip(to)).filter_map(|(x, to)| Some((x.idx, b[to?].idx))).collect()
+    (a.iter().zip(to))
+        .filter_map(|(x, to)| Some((x.idx, b[to?].idx)))
+        .collect()
 }

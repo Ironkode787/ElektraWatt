@@ -6,7 +6,7 @@
 //! documents; the commands never read a library, so a command log replays on a machine with no library installed.
 //! Also the library status of the held copies and the update plan the card shows.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_commands::commands::{
     AssignModeParam, AssignPart, ChangeClass, EmbedLibraryCopies, FieldChange, UpdateLibraryCopies,
@@ -21,6 +21,7 @@ use ew_units::Dec3;
 
 use ew_derive::Q;
 
+use crate::part_store::{Lines, Word};
 use crate::{AnyCommand, CmdError, DerivedDiff, Session, library};
 
 /// Why a library operation of the session could not compose its command.
@@ -50,6 +51,9 @@ pub enum ApiError {
     NotAMacro(Uuid),
     /// Nothing to do: the project holds every document already, or every copy is current.
     NothingToDo,
+    /// An update changes nothing, as something is attached to every pin it would take away: each piece that stays, with
+    /// what is attached (doc 14 §5.2.3 rule 8).
+    InUse(Vec<ew_l10n::Text>),
     /// The command was refused (the update plan's preview).
     Cmd(CmdError),
     /// The strip cell's compile refused the chosen part ([`Session::part_pick_command`]).
@@ -69,6 +73,13 @@ impl std::fmt::Display for ApiError {
             ApiError::NotAMacro(c) => write!(f, "{c} is not a macro"),
             ApiError::NothingToDo => {
                 f.write_str("nothing to do: the project holds the documents as they are")
+            }
+            ApiError::InUse(lines) => {
+                let lines: Vec<String> = lines
+                    .iter()
+                    .map(|l| crate::catalogue().text_for(l, None))
+                    .collect();
+                f.write_str(&lines.join("; "))
             }
             ApiError::Cmd(e) => write!(f, "{e}"),
             ApiError::Strip(crate::output::StripEditError::Refused(key)) => f.write_str(key),
@@ -205,8 +216,16 @@ pub struct CopyUpdate {
     /// Why the change is major.
     pub major_reasons: Vec<String>,
     /// What changes in it, one line per thing: its pins by their names, its other members, why the change is major
-    /// where no pin's line says it.
+    /// where no pin's line says it; then what became of its pieces, and what stays as it is ([`UpdatePlan::stays`]).
     pub summary: Vec<ew_l10n::Text>,
+}
+
+/// A copy of the project and the document it becomes.
+struct Update {
+    held: LibDocument,
+    new: LibDocument,
+    /// What a lay did and left, in words ([`Session::put_over`]).
+    lines: Lines,
 }
 
 /// What [`Session::update_from_library`] would change (the card): the command to preview and commit, the copies with
@@ -251,6 +270,9 @@ pub struct UpdatePlan {
     /// The added parts already on the devices that the part no longer names under Goes with it: they stay, and each
     /// sentence says so with how many devices carry it ([`crate::part_replace::added_kept`]).
     pub added_kept: Vec<crate::Text>,
+    /// What stays of the project's parts where the new ones say otherwise, one sentence each (doc 14 §5.2.3 *Words*): a
+    /// piece with something attached to a pin it would lose stays whole.
+    pub stays: Vec<crate::Text>,
     /// The devices whose pins take other names on their pages, with the wires on them and the cross-references that
     /// follow, read from the preview the command makes, in device order.
     pub pins: Vec<(Id<Device>, crate::PinChange)>,
@@ -270,7 +292,7 @@ pub struct UpdatePlan {
 
 impl UpdatePlan {
     /// The plan, or [`ApiError::Cmd`] where the project refuses its change ([`UpdatePlan::refused`]).
-    fn accepted(self) -> Result<UpdatePlan, ApiError> {
+    pub(crate) fn accepted(self) -> Result<UpdatePlan, ApiError> {
         match self.refused {
             Some(e) => Err(ApiError::Cmd(e)),
             None => Ok(self),
@@ -280,12 +302,12 @@ impl UpdatePlan {
     /// Whether Save of a part of My parts asks first (doc 07 §5.4): the project's change to it alters what is drawn or
     /// connected ([`crate::part_editor::asks_first`]), or a cabinet keeps its sizes apart from its part.
     pub fn asks_first(&self) -> bool {
-        self.keeps || self.changes_devices()
+        self.keeps || !self.stays.is_empty() || self.changes_devices()
     }
 
-    /// Whether Save asks only to say that a cabinet keeps its sizes ([`crate::PartEditPlan::keeps_only`]).
+    /// Whether Save asks only to say what stays: a cabinet its sizes, a piece in use its pins ([`crate::PartEditPlan::keeps_only`]).
     pub fn keeps_only(&self) -> bool {
-        self.keeps && !self.changes_devices()
+        self.asks_first() && !self.changes_devices()
     }
 
     /// [`Self::asks_first`] but for a cabinet that keeps its sizes.
@@ -817,16 +839,18 @@ impl Session {
                 if func.kind != ew_schema::FunctionKind::Normal {
                     continue;
                 }
-                let uses = (device.parts.iter())
-                    .filter_map(|u| q.parts().get(u.part.copy).map(|p| (u.part.copy, u.added, &p.item)));
-                let follows = ew_schema::template_entry_of_function(uses, func.added, func.template_entry, |t| {
-                    entry_def(t) == func.def
+                let uses = (device.parts.iter()).filter_map(|u| {
+                    q.parts()
+                        .get(u.part.copy)
+                        .map(|p| (u.part.copy, u.added, &p.item))
                 });
+                let follows =
+                    ew_schema::template_entry_of_function(uses, func.added, func.template_entry, |t| {
+                        entry_def(t) == func.def
+                    });
                 let Some((copy, _, was)) = follows else { continue };
                 let pairs = (q.parts().get(copy))
-                    .filter(|c| {
-                        of == Some(copy.as_uuid()) || ew_derive::part_lay::is_version_of(c, part)
-                    })
+                    .filter(|c| of == Some(copy.as_uuid()) || ew_derive::part_lay::is_version_of(c, part))
                     .map(|c| ew_derive::part_lay::pairs(&c.item, part, &defs));
                 // A function of another part whose FnDef the part still draws keeps its symbols.
                 if pairs.is_none() && template.iter().any(|t| entry_def(t) == func.def) {
@@ -1040,7 +1064,7 @@ impl Session {
     /// downgrade, a connected CP left unmapped).
     pub fn update_from_library(&self, copies: &[Uuid], cp_maps: &[CpMap]) -> Result<UpdatePlan, ApiError> {
         let q = self.query();
-        let mut pairs: Vec<(LibDocument, LibDocument)> = Vec::new();
+        let mut updates: Vec<Update> = Vec::new();
         let mut embed: Vec<LibDocument> = Vec::new();
         let mut embed_seen: BTreeSet<Uuid> = BTreeSet::new();
         for copy in copies {
@@ -1076,9 +1100,10 @@ impl Session {
                     embed.push(d);
                 }
             }
-            pairs.push((held_doc, lib));
+            updates.push(self.laid_update(&q, held_doc, lib, cp_maps));
         }
-        self.update_plan(&q, pairs, &embed, &[], cp_maps)?.accepted()
+        self.update_plan(&q, updates, &embed, (&[], Vec::new()), cp_maps)?
+            .accepted()
     }
 
     /// The plan of "update the project's copy" from documents: as
@@ -1096,36 +1121,44 @@ impl Session {
         docs: &[LibDocument],
         cp_maps: &[CpMap],
     ) -> Result<UpdatePlan, ApiError> {
-        self.update_keeping(docs, &[], &[], cp_maps)?.accepted()
+        self.update_keeping((docs, &BTreeMap::new()), &[], &[], cp_maps)?
+            .accepted()
     }
 
     /// [`Session::update_from_documents`] that also keeps parts in My parts (doc 07 §3.1): the copies `forced` (among
     /// `docs`, the parts kept) come into the project with what they name, and each of the project's copies `keep`
     /// names moves its uses to its kept copy in the same step. A change the project refuses is a plan with
-    /// [`UpdatePlan::refused`], so that Save can say it before anything is written.
+    /// [`UpdatePlan::refused`], so that Save can say it before anything is written. `laid` is what the lay of a part of
+    /// `docs` that was laid before says, by its copy.
     pub(crate) fn update_keeping(
         &self,
-        docs: &[LibDocument],
+        (docs, laid): (&[LibDocument], &BTreeMap<Uuid, Lines>),
         forced: &[Uuid],
         keep: &[(Uuid, Uuid)],
         cp_maps: &[CpMap],
     ) -> Result<UpdatePlan, ApiError> {
         let q = self.query();
-        let mut pairs: Vec<(LibDocument, LibDocument)> = Vec::new();
+        let mut updates: Vec<Update> = Vec::new();
         let mut lacking: Vec<LibDocument> = Vec::new();
         for doc in docs {
             let Some((kind, copy, _, _, _, sha)) = identity(doc) else {
                 continue;
             };
             match held(&q, kind, copy) {
-                Some(h) if identity(&h).is_some_and(|i| i.5 != sha) => pairs.push((h, doc.clone())),
+                Some(h) if identity(&h).is_some_and(|i| i.5 != sha) => {
+                    let mut update = self.laid_update(&q, h, doc.clone(), cp_maps);
+                    if let Some(said) = laid.get(&copy) {
+                        update.lines = said.clone();
+                    }
+                    updates.push(update);
+                }
                 Some(_) => {}
                 None if kind != Kind::Macro => lacking.push(doc.clone()),
                 None => {}
             }
         }
         // What the new versions name, and in turn what a lacking document they name names (an end plate's maker).
-        let mut named: BTreeSet<Uuid> = pairs.iter().flat_map(|(_, new)| named_items(new)).collect();
+        let mut named: BTreeSet<Uuid> = updates.iter().flat_map(|u| named_items(&u.new)).collect();
         named.extend(forced.iter().copied());
         let is_named = |d: &LibDocument, named: &BTreeSet<Uuid>| {
             identity(d).is_some_and(|(_, c, ..)| named.contains(&c))
@@ -1141,8 +1174,52 @@ impl Session {
             }
             named.extend(more);
         }
-        let embed: Vec<LibDocument> = lacking.into_iter().filter(|d| is_named(d, &named)).collect();
-        self.update_plan(&q, pairs, &embed, keep, cp_maps)
+        let mut embed: Vec<LibDocument> = lacking.into_iter().filter(|d| is_named(d, &named)).collect();
+        let kept = self.lay_kept(&mut embed, keep);
+        self.update_plan(&q, updates, &embed, (keep, kept), cp_maps)
+    }
+
+    /// The copy `held` and the document `new` it becomes: a part laid over it as a person's word, whose pieces with
+    /// something attached to a pin they would lose stay whole. A pin `cp_maps` gives another place is not lost.
+    fn laid_update(&self, q: &Q, held: LibDocument, new: LibDocument, cp_maps: &[CpMap]) -> Update {
+        let (LibDocument::Part(h), LibDocument::Part(n)) = (&held, &new) else {
+            return Update {
+                held,
+                new,
+                lines: Lines::default(),
+            };
+        };
+        let mapped: Vec<u16> = (cp_maps.iter())
+            .filter(|m| m.copy == h.id.as_uuid())
+            .flat_map(|m| m.map.iter().map(|(old, _)| *old))
+            .collect();
+        let (item, lines) = self.put_over(q, h, &n.item, (Word::Person, &mapped));
+        let new = if item == n.item {
+            new
+        } else {
+            LibDocument::Part(crate::part_new::finish(
+                LibCopy { item, ..n.clone() },
+                LibDocument::Part,
+            ))
+        };
+        Update { held, new, lines }
+    }
+
+    /// Lays each part of `docs` that takes the uses of a copy of the project (`keep`: the copy, the kept one) over that
+    /// copy, as an update lays one, with what stays in words.
+    pub(crate) fn lay_kept(&self, docs: &mut [LibDocument], keep: &[(Uuid, Uuid)]) -> Vec<ew_l10n::Text> {
+        let q = self.query();
+        let mut lines = Vec::new();
+        for (from, to) in keep {
+            let held = q.parts().get(Id::from_uuid(*from)).map(|c| (**c).clone());
+            let doc = docs.iter_mut().find(|d| identity(d).is_some_and(|i| i.1 == *to));
+            if let (Some(held), Some(doc)) = (held, doc) {
+                let update = self.laid_update(&q, LibDocument::Part(held), doc.clone(), &[]);
+                *doc = update.new;
+                lines.extend(update.lines.stays);
+            }
+        }
+        lines
     }
 
     /// [`Session::update_from_documents`] with the copies of a pasted fragment (`edit.paste`'s `fragment` member, as
@@ -1163,15 +1240,15 @@ impl Session {
         self.update_from_documents(&docs, &[])
     }
 
-    /// The update plan of the pairs (held copy, new version) with the closure documents `embed`: the
+    /// The update plan of the updates (held copy, new version) with the closure documents `embed`: the
     /// `library.update` command, each copy's class and field diff, and what a preview on a throwaway engine changes; a
     /// command the preview refuses gives the plan with [`UpdatePlan::refused`] and nothing read from a preview.
     fn update_plan(
         &self,
         q: &Q,
-        pairs: Vec<(LibDocument, LibDocument)>,
+        updates: Vec<Update>,
         embed: &[LibDocument],
-        keep: &[(Uuid, Uuid)],
+        (keep, mut stays): (&[(Uuid, Uuid)], Vec<ew_l10n::Text>),
         cp_maps: &[CpMap],
     ) -> Result<UpdatePlan, ApiError> {
         let mut docs = Vec::new();
@@ -1181,7 +1258,17 @@ impl Session {
         let mut redraw = Vec::new();
         // The symbols a part that draws otherwise now draws its devices with, where the project lacks them.
         let mut embed: Vec<LibDocument> = embed.to_vec();
-        for (held_doc, lib) in pairs {
+        for Update {
+            held: held_doc,
+            new: lib,
+            lines,
+        } in updates
+        {
+            // Nothing but what stays: the copy is as it was.
+            if item_json(&held_doc) == item_json(&lib) {
+                stays.extend(lines.stays);
+                continue;
+            }
             let (kind, copy, _, _, from, _) = identity(&held_doc).expect("a held copy");
             // A part whose box was arranged anew draws its boxes anew.
             if let (LibDocument::Part(before), LibDocument::Part(after)) = (&held_doc, &lib) {
@@ -1204,7 +1291,10 @@ impl Session {
             devices.extend(d);
             reps.extend(rp);
             let major_reasons: Vec<String> = diff.major_reasons.iter().map(crate::Text::english).collect();
-            let summary = self.copy_changes(q, &held_doc, &lib, &diff.fields, &diff.major_reasons);
+            let mut summary = self.copy_changes(q, &held_doc, &lib, &diff, &lines);
+            summary.extend(lines.laid);
+            summary.extend(lines.stays.iter().cloned());
+            stays.extend(lines.stays);
             plan_copies.push(CopyUpdate {
                 kind,
                 copy,
@@ -1219,7 +1309,11 @@ impl Session {
             docs.push(lib);
         }
         if docs.is_empty() {
-            return Err(ApiError::NothingToDo);
+            return Err(if stays.is_empty() {
+                ApiError::NothingToDo
+            } else {
+                ApiError::InUse(stays)
+            });
         }
         let cmd = UpdateLibraryCopies {
             copies: docs.iter().map(to_value).collect(),
@@ -1272,6 +1366,7 @@ impl Session {
                     drawn: Vec::new(),
                     kept: Vec::new(),
                     added_kept: Vec::new(),
+                    stays,
                     pins: Vec::new(),
                     cabinet: Vec::new(),
                     rail: Vec::new(),
@@ -1314,6 +1409,7 @@ impl Session {
             drawn,
             kept,
             added_kept,
+            stays,
             pins,
             cabinet,
             rail,
@@ -1469,6 +1565,14 @@ fn part_value_fields() -> impl Iterator<Item = &'static ew_derive::part_fields::
     })
 }
 
+/// The places of the pins of a part in its `lib/` JSON form.
+fn pin_places(part: &serde_json::Value) -> BTreeSet<u64> {
+    let pins = part.get("cp_pattern").and_then(serde_json::Value::as_array);
+    (pins.into_iter().flatten())
+        .filter_map(|p| p["idx"].as_u64())
+        .collect()
+}
+
 /// The declared columns of a part's lists (`accessories[].qty`) as (list, member, field), the pins' and the technical
 /// values' aside, which are said by their pin and by their key.
 fn part_list_fields() -> impl Iterator<
@@ -1511,14 +1615,14 @@ impl Session {
     /// inside; then how many other values change ("2 other values change too"), never by a member's path: a value
     /// whose words stay the same while its file's differs is no change a person sees and is not listed, one that has
     /// no words before nor after is counted with them; then why the change is major, but for a pin renamed or gone, which its pin's line says already, and for
-    /// a part's pieces, which their rows and the drawing's line say.
+    /// a part's pieces, which their rows and the drawing's line say. What `lines` says already of a pin is not said twice.
     fn copy_changes(
         &self,
         q: &Q,
         held: &LibDocument,
         lib: &LibDocument,
-        fields: &[FieldChange],
-        reasons: &[ew_l10n::Text],
+        diff: &ew_commands::commands::CopyDiff,
+        lines: &Lines,
     ) -> Vec<ew_l10n::Text> {
         use ew_derive::part_fields::{word, word_in};
         let (mut before, mut after) = (item_json(held), item_json(lib));
@@ -1537,12 +1641,19 @@ impl Session {
             }
             None
         };
+        let said_by_a_lay = |pin: &serde_json::Value| {
+            let name = pin.get("designation").and_then(serde_json::Value::as_str);
+            name.is_some_and(|n| lines.pins.iter().any(|p| p == n))
+        };
         // The pins, by their place.
         let pins = named_pins(held).zip(named_pins(lib));
         if let Some(((member, old), (_, new))) = &pins {
             let part = matches!(held, LibDocument::Part(_));
             for (idx, n) in new {
                 let Some(o) = old.get(idx) else {
+                    if said_by_a_lay(n) {
+                        continue;
+                    }
                     out.push(text!("library-diff-cp-added", pin_words(n)));
                     continue;
                 };
@@ -1578,7 +1689,7 @@ impl Session {
                 }
             }
             for (idx, o) in old {
-                if !new.contains_key(idx) {
+                if !new.contains_key(idx) && !said_by_a_lay(o) {
                     out.push(text!("library-diff-cp-removed", pin_words(o)));
                 }
             }
@@ -1606,10 +1717,17 @@ impl Session {
                 said.push(f.path.to_owned());
             }
             // What it is drawn as, whole: a piece by its name and the symbol chosen for it.
-            if let (LibDocument::Part(o), LibDocument::Part(n)) = (held, lib) {
+            if let (LibDocument::Part(o), LibDocument::Part(n)) = (held, lib)
+                && !lines.say_the_pieces(&o.item, &n.item)
+            {
                 out.extend(crate::part_pieces::redrawn(Some(self), &o.item, &n.item));
             }
-            said.extend(["fndef", "symbol"].map(|m| format!("function_template[].{m}")));
+            said.extend(["fndef", "symbol", "cps"].map(|m| format!("function_template[].{m}")));
+            // Where a part's data came from is nothing a person reads.
+            said.push("meta".to_owned());
+            if lines.described {
+                said.push("cp_pattern".to_owned());
+            }
             // Each declared column of a list, row by row.
             for (list, member, f) in part_list_fields() {
                 if said.iter().any(|s| s == f.path) {
@@ -1692,6 +1810,20 @@ impl Session {
                 }
             }
         }
+        // A pin that comes or goes is said whole.
+        let (a, b) = (pin_places(&before), pin_places(&after));
+        for v in [&mut before, &mut after] {
+            if let Some(serde_json::Value::Array(pins)) = v.get_mut("cp_pattern") {
+                pins.retain(|p| {
+                    p["idx"]
+                        .as_u64()
+                        .is_some_and(|i| a.contains(&i) && b.contains(&i))
+                });
+                if pins.is_empty() {
+                    strip(v, "cp_pattern");
+                }
+            }
+        }
         // What else changes, by its members.
         for path in &said {
             strip(&mut before, path);
@@ -1700,7 +1832,8 @@ impl Session {
         bare(&mut before);
         bare(&mut after);
         let other = unworded
-            + fields
+            + diff
+                .fields
                 .iter()
                 .filter(|f| before.get(&f.member) != after.get(&f.member))
                 .count();
@@ -1712,7 +1845,7 @@ impl Session {
             pins.is_some() && matches!(r.key(), "refusal-major-cp-designation" | "refusal-major-cp-gone")
                 || matches!(held, LibDocument::Part(_)) && r.key() == "refusal-major-template"
         };
-        out.extend(reasons.iter().filter(|r| !said_by_line(r)).cloned());
+        out.extend(diff.major_reasons.iter().filter(|r| !said_by_line(r)).cloned());
         out
     }
 }

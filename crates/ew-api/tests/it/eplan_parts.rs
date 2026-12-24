@@ -649,7 +649,7 @@ fn a_re_import_lays_the_file_s_cylinder_sizes_over_what_the_held_part_lacks() {
 
 /// Doc 14 §5.2.1 rule 12: parts an earlier importer left as black boxes, read again, come in as the file's reading
 /// gives them: the sensor its mark alone with its wires waiting (a clamp typed on a wire going over to it), the tube
-/// with no piece and no pin (the clamp typed on its pin named in a note, EW-IMP-211); a sensor whose black box a person
+/// with no piece and no pin (a line names the pin that goes with the clamp typed on it); a sensor whose black box a person
 /// replaced by a function keeps that function; made-up parts.
 #[test]
 fn a_re_import_repairs_the_black_boxes_an_earlier_import_left() {
@@ -769,14 +769,18 @@ fn a_re_import_repairs_the_black_boxes_an_earlier_import_left() {
     let tube = held(&reg, "TUB-1").item;
     assert_eq!(tube.kind, ew_schema::PartKind::Tube);
     assert!(tube.function_template.is_empty() && tube.cp_pattern.iter().next().is_none());
-    let note = (again.import.report.entries.iter())
-        .find(|e| e.code == ew_api::import::Code::imp(211))
-        .expect("the note on the typed pin");
-    assert!(format!("{:?}", note.say).contains("BU") && format!("{:?}", note.say).contains("TUB-1"));
+    let row = (again.import.rows.iter())
+        .find(|r| r.part_number == "TUB-1")
+        .expect("its row");
+    let said: Vec<String> = row.laid.iter().map(ew_api::import::said_by_default).collect();
+    assert!(
+        said.iter().any(|l| l.contains("Pin BU goes")),
+        "the pin that went with its clamp: {said:?}"
+    );
     // The function a person chose stays on the wires.
     let chosen = held(&reg, "SNS-2").item;
     let keys: Vec<&str> = chosen.function_template.iter().map(key).collect();
-    assert_eq!(keys, ["ew.fn.cylinder-sensor", "ew.fn.proximity-sensor-pnp"]);
+    assert_eq!(keys, ["ew.fn.proximity-sensor-pnp", "ew.fn.cylinder-sensor"]);
 }
 
 /// An imported proximity switch (doc 14 §5.2.1 rule 8, doc 07 §5.14.5): its sheet shows the mark alone and its wires
@@ -1268,8 +1272,9 @@ fn the_update_of_a_project_finds_a_part_held_under_the_short_code() {
     assert!(update.plan.is_some(), "its description changes");
 }
 
-/// Doc 11 §3.2, "by every way there": the parts of an EDZ laid over the project's copy of a valve that stands on a
-/// terminal are refused in words where the file gives it a coil with pins to wire, and so is a correction of the copy.
+/// Doc 11 §3.2, "by every way there": a correction of the project's copy of a valve that stands on a terminal is refused
+/// in words where it gives the valve a coil with pins to wire; the parts of an EDZ laid over that copy leave the
+/// internal coil a person gave it (doc 14 §5.2.3 rule 5) and say what they read.
 #[test]
 fn no_change_of_a_seated_valve_s_part_leaves_a_coil_to_wire_on_a_terminal() {
     use crate::valve_count as vt;
@@ -1353,18 +1358,25 @@ fn no_change_of_a_seated_valve_s_part_leaves_a_coil_to_wire_on_a_terminal() {
     assert!(e.contains("V1 has a coil with pins of its own"), "{e}");
     // The file's data laid over it.
     let import = s.eplan_parts(&input, &fndefs, None).unwrap();
-    let e = s
-        .update_parts_from_import(&import)
-        .expect_err("laid over")
-        .to_string();
-    assert!(e.contains("V1 has a coil with pins of its own"), "{e}");
+    let plan = (s.update_parts_from_import(&import).expect("laid over").plan).expect("its order number comes in");
+    let stays: Vec<String> = plan.stays.iter().map(|l| ew_api::catalogue().text_for(l, None)).collect();
+    assert!(
+        stays.iter().any(|l| l.contains("internal coil") && l.contains("(A1, A2)")),
+        "{stays:?}"
+    );
+    let done = s.preview(&plan.command).and_then(|p| s.commit(p));
+    done.unwrap_or_else(|e| panic!("{e}"));
+    let q = s.query();
+    let held = &q.parts().get(ew_ids::Id::from_uuid(id(part))).expect("held").item;
+    let keys: Vec<String> = drawn(held).into_iter().map(|(k, _)| k).collect();
+    assert_eq!(keys, ["ew.fn.valve-3-2-sol-spring", "ew.fn.valve-solenoid"]);
 }
 
-/// Doc 14 §5.2.1 rule 12: a valve whose coil a person made the internal one (its terminal drives it) keeps it over a
-/// file that draws a coil with pins; a black box gives way to the file's piece; and where the file's piece has other
-/// ports it comes in, named in what the import prints and in the update of a project's copy.
+/// Doc 14 §5.2.3 rule 5: whatever a person made a valve (its coil the internal one, a valve of fewer ports, a black
+/// box) stays over a file that reads it otherwise, in My parts and in a project's copy; what the import says and the
+/// update's lines name what the file reads.
 #[test]
-fn an_import_keeps_a_chosen_piece_on_the_same_ports_and_names_one_it_replaces() {
+fn an_import_keeps_what_a_person_made_a_part_and_names_what_the_file_reads() {
     let fndefs = eplan::fndef_map(None).unwrap();
     let input = ImportInput::new(
         "v.xml",
@@ -1375,21 +1387,12 @@ fn an_import_keeps_a_chosen_piece_on_the_same_ports_and_names_one_it_replaces() 
             .to_vec(),
     )
     .unwrap();
-    let own = |k: &str, pins: &[&str]| (k.to_owned(), pins.iter().map(|p| (*p).to_owned()).collect());
     let ports = ["4", "2", "5", "1", "3"];
-    let valve: (String, Vec<String>) = own("ew.fn.valve-5-2-sol-spring", &ports);
-    let of_the_file = |p: &ew_schema::Part| {
-        let keys: Vec<String> = drawn(p).into_iter().map(|(k, _)| k).collect();
-        assert!(keys.contains(&valve.0) && keys.contains(&"ew.fn.valve-coil".to_owned()));
-        assert_eq!(keys.len(), 2, "{keys:?}");
-    };
-    for (made, stays) in [
-        (
-            ["ew.fn.valve-5-2-sol-spring", "ew.fn.valve-solenoid"].as_slice(),
-            true,
-        ),
-        (&["ew.fn.valve-3-2-sol-spring"], false),
-    ] {
+    let made: [&[&str]; 2] = [
+        &["ew.fn.valve-5-2-sol-spring", "ew.fn.valve-solenoid"],
+        &["ew.fn.valve-3-2-sol-spring"],
+    ];
+    for made in made {
         let root = Dir(ew_testdir::fresh_dir("eplan-own-piece"));
         let mut s = new_session(&root);
         make_part(&mut s, "Acme", "V1", made);
@@ -1403,32 +1406,20 @@ fn an_import_keeps_a_chosen_piece_on_the_same_ports_and_names_one_it_replaces() 
             after.order_number.as_ref().map(ToString::to_string),
             Some("77".into())
         );
-        let said: Vec<String> = done
-            .redrawn
-            .iter()
-            .map(|(n, t)| format!("{n}: {}", t.english()))
+        let keys = |p| drawn(p).into_iter().map(|(k, _)| k).collect::<Vec<_>>();
+        assert_eq!(keys(&after), keys(&before), "{made:?}");
+        let said: Vec<String> = (done.import.report.entries.iter())
+            .filter(|e| e.code == ew_api::import::Code::imp(211))
+            .map(|e| ew_api::import::said_by_default(&e.say))
             .collect();
-        if stays {
-            assert_eq!(drawn(&after), drawn(&before));
-            assert_eq!(
-                pins_and_ports(&after),
-                pins_and_ports(&before),
-                "no pin of the file's coil"
-            );
-            assert!(said.is_empty(), "{said:?}");
-        } else {
-            of_the_file(&after);
-            assert!(
-                matches!(said.as_slice(), [s] if s.starts_with("V1: What it is: 3/2") && s.contains("\u{2192} ") && s.contains("5/2") && s.contains("Coil")),
-                "{said:?}"
-            );
-        }
+        let theirs = if made.len() == 2 { "(A1, A2)" } else { "5/2 valve" };
+        assert!(said.iter().any(|l| l.contains(theirs)), "{made:?}: {said:?}");
     }
-    // The project's own copy, by the update: the same rule, and the plan's lines name what changes.
-    for (key, stays) in [
-        ("ew.fn.blackbox", false),
-        ("ew.fn.valve-3-2-sol-spring", false),
-        ("ew.fn.valve-5-2-lever", true),
+    // The project's own copy, by the update: the same rule, and the plan's lines name what the file reads.
+    for key in [
+        "ew.fn.blackbox",
+        "ew.fn.valve-3-2-sol-spring",
+        "ew.fn.valve-5-2-lever",
     ] {
         let (project, records, mut lib) = common::sample_records();
         let own = project.id.to_string();
@@ -1464,22 +1455,23 @@ fn an_import_keeps_a_chosen_piece_on_the_same_ports_and_names_one_it_replaces() 
         let update = s.update_parts_from_import(&import).unwrap();
         let plan = update.plan.expect("its order number comes in");
         let lines: Vec<String> = plan.copies[0].summary.iter().map(ew_api::Text::english).collect();
-        let piece = lines.iter().find(|l| l.starts_with("What it is: "));
-        assert_eq!(piece.is_none(), stays, "{key}: {lines:?}");
-        if key == "ew.fn.blackbox" {
-            assert!(
-                piece.unwrap().starts_with("What it is: Black box \u{2192} "),
-                "{lines:?}"
-            );
-        }
+        assert!(
+            !lines.iter().any(|l| l.starts_with("What it is: ")),
+            "{key}: {lines:?}"
+        );
+        assert!(
+            plan.stays.iter().any(|l| ew_api::catalogue().text_for(l, None).contains("5/2 valve")),
+            "{key}: {:?}",
+            plan.stays
+        );
     }
 }
 
-/// Doc 14 §5.2.1 rule 12, for each kind of piece: a held piece goes only where a piece of the file takes its pins, and
-/// then with its pins and its ports. Pins without a name count by their function's; a piece with other names stays with
-/// them; a mark, a coil and a contact keep the symbol a person drew for them, also where the file's contact comes in.
+/// Doc 14 §5.2.3 rules 1, 3 to 5, 7 and 9, for each kind of piece a person made: it stays, a piece whose pins he left
+/// unnamed takes their names from the file, and what the file has beside it comes in, with its ports. A piece with
+/// other names stays with them; each keeps its place and the symbol he drew for it.
 #[test]
-fn a_held_piece_goes_only_where_a_piece_of_the_file_takes_its_pins() {
+fn a_piece_a_person_made_stays_and_the_file_adds_what_the_part_lacks() {
     let fndefs = eplan::fndef_map(None).unwrap();
     let (mark, pnp) = ("ew.fn.cylinder-sensor", "ew.fn.proximity-sensor-pnp");
     let (coil, contact) = ("ew.fn.coil", "ew.fn.contact-no");
@@ -1494,8 +1486,8 @@ fn a_held_piece_goes_only_where_a_piece_of_the_file_takes_its_pins() {
         (
             &[("*mark", ""), ("pnp", "")],
             wires,
-            &[("*mark", ""), ("pnp", "")],
-            "",
+            &[("*mark", ""), ("pnp", "BN BK BU")],
+            "BN BK BU",
             "",
         ),
         (
@@ -1509,26 +1501,32 @@ fn a_held_piece_goes_only_where_a_piece_of_the_file_takes_its_pins() {
             &[("mark", ""), ("pnp", "")],
             "603.99.1: 1302.1.1:BK 1302.1.1:BN 1302.1.1:BU 1302.1.1:WH",
             &[("mark", ""), ("pnp", "BN BK BU")],
-            "WH BN BK BU",
+            "BN BK BU WH",
             "",
         ),
         (
             &[("pnp", "BN BK BU")],
             sensor,
-            &[("mark", ""), ("pnp", "BN BK BU")],
+            &[("pnp", "BN BK BU"), ("mark", "")],
             "BN BK BU",
             "",
         ),
-        // A relay: its coil by its name, unnamed and by other names; a contact the file has more of; another function
-        // on the same pins, which the file cannot know.
+        // A relay: its coil by its name, unnamed and by other names; a contact the file has beside his; another
+        // function on the same pins.
         (
             &[("*coil", "A1 A2"), ("*contact", "13 14")],
-            "4.1.1:A1,A2 4.2.1:13,14,23,24",
-            &[("*coil", "A1 A2"), ("*contact", "13 14 23 24")],
+            "4.1.1:A1,A2 4.2.1:13,14 4.2.1:23,24",
+            &[("*coil", "A1 A2"), ("*contact", "13 14"), ("contact", "23 24")],
             "A1 A2 13 14 23 24",
             "",
         ),
-        (&[("*coil", "")], "4.1.1:1,2", &[("*coil", "")], "", ""),
+        (
+            &[("*coil", "")],
+            "4.1.1:1,2",
+            &[("*coil", "1 2")],
+            "1 2",
+            "",
+        ),
         (
             &[("*coil", "X1 X2")],
             "4.1.1:A1,A2",
@@ -1543,30 +1541,17 @@ fn a_held_piece_goes_only_where_a_piece_of_the_file_takes_its_pins() {
             "A1 A2",
             "",
         ),
-        // A contact the person did not make comes in beside, and the coil without a name names its pins.
+        // A contact the person did not make comes in beside, and the coil without a name takes its names.
         (
             &[("coil", "")],
             "4.1.1:A1,A2 4.2.1:13,14",
             &[("coil", "A1 A2"), ("contact", "13 14")],
-            "13 14 A1 A2",
+            "A1 A2 13 14",
             "",
         ),
-        // A cylinder of one port that the file gives two: port A goes with its piece.
-        (
-            &[("single", "")],
-            "5500.2.1:1,2",
-            &[("double", "1 2")],
-            "1 2",
-            "1 2",
-        ),
-        (
-            &[("single", "A")],
-            "5500.2.1:1,2",
-            &[("double", "1 2")],
-            "1 2",
-            "1 2",
-        ),
-        (&[("double", "")], "5500.2.1:1,2", &[("double", "")], "", "A B"),
+        // A cylinder of one port that the file gives two stays one; one of two takes the file's names.
+        (&[("single", "A")], "5500.2.1:1,2", &[("single", "A")], "A", ""),
+        (&[("double", "")], "5500.2.1:1,2", &[("double", "1 2")], "1 2", "1 2"),
     ];
     let key = |short: &str| match short.trim_start_matches('*') {
         "mark" => mark,

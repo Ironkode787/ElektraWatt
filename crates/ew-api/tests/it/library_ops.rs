@@ -967,7 +967,9 @@ fn the_update_plan_says_each_changed_member_by_its_declared_word() {
         {"key": "max_temp", "value": "T85"},
         {"key": "rated_voltage", "value": {"value": "800", "unit": "V"}}
     ]);
+    // Where its data came from, which nobody reads, and a member the program does not know.
     doc["meta"]["sources"] = serde_json::json!(["ew.original", "maker"]);
+    doc["acme.shelf"] = serde_json::json!("B4");
     let doc = LibDocument::from_value(with_hash(doc)).expect("a part document");
     let plan = s.update_from_documents(&[doc], &[]).expect("a plan");
     let c = plan

@@ -60,6 +60,9 @@ pub(in crate::shell) fn api_refusal(e: ApiError) -> Outcome {
         ApiError::NotHeld(_) => failed(key!("error-lib-not-held"), &[]),
         ApiError::NotAPart(_) => failed(key!("error-lib-not-part"), &[]),
         ApiError::NotAMacro(_) => failed(key!("error-lib-not-macro"), &[]),
+        ApiError::InUse(lines) => Outcome::Refused {
+            reason: ew_api::Text::bare(strings::joined(lines.into_iter().map(Into::into).collect(), "; ")),
+        },
         ApiError::NothingToDo => Outcome::refused(key!("reason-lib-nothing-to-do")),
         ApiError::Strip(e) => strip_refusal(e),
     }

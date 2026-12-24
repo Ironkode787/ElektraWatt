@@ -360,13 +360,14 @@ pub struct PartCard {
     /// What the change does on the layout where a device's size or mounting changes (what moves or leaves its place),
     /// then where the rail cannot make room, marked: each a sentence of the command's preview.
     pub cabinet: (Vec<ew_api::Text>, Vec<ew_api::Text>),
-    /// Whether Save asks only to say that a cabinet keeps the sizes it was set with (doc 12 §2.8): nothing of the
+    /// Whether Save asks only to say what stays, a cabinet's sizes (doc 12 §2.8) or a piece in use (doc 14 §5.2.3 rule 8): nothing of the
     /// devices changes, so its question and its yes say Save, not Save and change.
     pub keeps_only: bool,
     /// The parts only in this project that the Save keeps in My parts with it, by maker and number: Apply writes them
     /// and moves their uses in this project to them.
     pub kept: Vec<String>,
-    /// The added parts already on the devices that stay though the part no longer names them under Goes with it,
+    /// The pieces that stay as something is attached to a pin they would lose (`ew_api::UpdatePlan::stays`), then
+    /// the added parts already on the devices that stay though the part no longer names them under Goes with it,
     /// each a sentence with how many devices carry it (`ew_api::UpdatePlan::added_kept`).
     pub stays: Vec<ew_api::Text>,
     /// Whether saving forks the copy.
@@ -383,6 +384,30 @@ pub struct PartCard {
 }
 
 impl PartCard {
+    /// The card `title` that changes nothing.
+    pub(crate) fn of(title: ew_api::Text) -> PartCard {
+        PartCard {
+            title,
+            fields: Vec::new(),
+            devices: Vec::new(),
+            pins: Vec::new(),
+            removed: Vec::new(),
+            added: Vec::new(),
+            changed: Vec::new(),
+            lost: Vec::new(),
+            drawn: Vec::new(),
+            boxes: Vec::new(),
+            cabinet: (Vec::new(), Vec::new()),
+            keeps_only: false,
+            kept: Vec::new(),
+            stays: Vec::new(),
+            fork: false,
+            saves: Vec::new(),
+            held: Vec::new(),
+            blocked: None,
+        }
+    }
+
     /// The project's refusal of a Save's change as Save's question says it ([`PartCard::blocked`]): the command's words in
     /// the window's language, a sentence that starts with a capital; `None` where the project takes the change.
     pub fn blocked_words(&self) -> Option<String> {

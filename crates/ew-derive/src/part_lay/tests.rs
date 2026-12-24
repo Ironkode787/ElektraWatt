@@ -12,12 +12,37 @@ const FUNCTIONS: &[(&str, [&str; 3], &str, &[&str])] = &[
     ("coil", ["Coil", "Contactor", "Generic"], "coil", &["A1", "A2"]),
     ("no", ["Contact", "Auxiliary", "NO"], "no", &["13", "14"]),
     ("nc", ["Contact", "Auxiliary", "NC"], "nc", &["11", "12"]),
-    ("cylinder", ["CylinderFluid", "Double", "Plain"], "other", &["A", "B"]),
-    ("cushioned", ["CylinderFluid", "Double", "Cushioned"], "other", &["A", "B"]),
-    ("valve", ["ValveDirectional", "Way52", "Mono"], "other", &["1", "2", "3", "4", "5"]),
+    (
+        "cylinder",
+        ["CylinderFluid", "Double", "Plain"],
+        "other",
+        &["A", "B"],
+    ),
+    (
+        "cushioned",
+        ["CylinderFluid", "Double", "Cushioned"],
+        "other",
+        &["A", "B"],
+    ),
+    (
+        "valve",
+        ["ValveDirectional", "Way52", "Mono"],
+        "other",
+        &["1", "2", "3", "4", "5"],
+    ),
     ("valve-coil", ["Coil", "Valve", "Own"], "coil", &["x1", "x2"]),
-    ("inside-coil", ["Coil", "Valve", "Inside"], "coil", &["!x1", "!x2"]),
-    ("pnp", ["Proximity", "ThreeWire", "Pnp"], "other", &["BN", "BK", "BU"]),
+    (
+        "inside-coil",
+        ["Coil", "Valve", "Inside"],
+        "coil",
+        &["!x1", "!x2"],
+    ),
+    (
+        "pnp",
+        ["Proximity", "ThreeWire", "Pnp"],
+        "other",
+        &["BN", "BK", "BU"],
+    ),
     ("mark", ["SensingPosition", "CylinderSensor", "Mark"], "pole", &[]),
     ("box", ["Assembly", "BlackBox", "Generic"], "black_box", &[]),
 ];
@@ -39,7 +64,10 @@ fn defs(r: &LibRef) -> Option<FnDef> {
     let cps: Vec<Value> = (points.iter().enumerate())
         .map(|(i, p)| json!({"idx": i, "designation": p.trim_start_matches('!'), "physical": !p.starts_with('!')}))
         .collect();
-    Some(serde_json::from_value(json!({"category": category, "contact_kind": kind, "cps": cps})).expect("a FnDef"))
+    Some(
+        serde_json::from_value(json!({"category": category, "contact_kind": kind, "cps": cps}))
+            .expect("a FnDef"),
+    )
 }
 
 /// A part of `pieces`, each its function and its pins ("no 13 14"; "coil" alone: unnamed), and of the pins `loose`
@@ -80,7 +108,9 @@ fn said(p: &Part) -> Vec<String> {
     let pieces = read(p, &defs);
     let key = |p: &Piece<'_>| {
         (FUNCTIONS.iter())
-            .find(|f| serde_json::from_value::<LibRef>(fndef_ref(f.0)).is_ok_and(|r| same_item(&r, &p.entry.fndef)))
+            .find(|f| {
+                serde_json::from_value::<LibRef>(fndef_ref(f.0)).is_ok_and(|r| same_item(&r, &p.entry.fndef))
+            })
             .map_or("?", |f| f.0)
     };
     let mut out: Vec<String> = (pieces.iter())
@@ -105,7 +135,12 @@ fn file(held: &Part, new: &Part) -> Laid {
     let again = lay(laid.part(), new, Word::File, &[], &defs);
     assert_eq!(again.part(), laid.part(), "the same file again changes nothing");
     let left = |l: &Laid| -> usize { l.lines().iter().filter(|l| l.stays()).count() };
-    assert!(left(&again) >= left(&laid), "{:?} then {:?}", laid.lines(), again.lines());
+    assert!(
+        left(&again) >= left(&laid),
+        "{:?} then {:?}",
+        laid.lines(),
+        again.lines()
+    );
     assert!(again.lines().iter().all(LayLine::stays), "{:?}", again.lines());
     // Rule 9, on every case: a pin that stays keeps its index, and a part has one main piece.
     for (was, is) in laid.pins() {
@@ -138,7 +173,10 @@ fn rule_1_an_unnamed_piece_has_its_functions_points() {
     let p = part(&["coil", "no 13 14"], "");
     let names = |n: usize| -> Vec<(u16, String)> {
         let def = defs(&p.function_template[n].fndef);
-        ends(&p, n, def.as_ref()).into_iter().map(|e| (e.idx, e.name)).collect()
+        ends(&p, n, def.as_ref())
+            .into_iter()
+            .map(|e| (e.idx, e.name))
+            .collect()
     };
     assert_eq!(names(0), [(0, "A1".to_owned()), (1, "A2".to_owned())]);
     assert_eq!(names(1), [(0, "13".to_owned()), (1, "14".to_owned())]);
@@ -148,8 +186,14 @@ fn rule_1_an_unnamed_piece_has_its_functions_points() {
 #[test]
 fn rule_3_pieces_pair_by_names_then_function_then_kind() {
     let pair = |a: &[&str], b: &[&str]| pairs(&part(a, ""), &part(b, ""), &defs);
-    assert_eq!(pair(&["no 13 14", "no 23 24"], &["no 23 24", "no 13 14"]), [Some(1), Some(0)]);
-    assert_eq!(pair(&["no 13 14", "no 33 34"], &["no 43 44", "no 13 14"]), [Some(1), Some(0)]);
+    assert_eq!(
+        pair(&["no 13 14", "no 23 24"], &["no 23 24", "no 13 14"]),
+        [Some(1), Some(0)]
+    );
+    assert_eq!(
+        pair(&["no 13 14", "no 33 34"], &["no 43 44", "no 13 14"]),
+        [Some(1), Some(0)]
+    );
     assert_eq!(pair(&["cushioned"], &["cylinder 1 2"]), [Some(0)]);
     assert_eq!(pair(&["inside-coil"], &["valve-coil y1 y2"]), [Some(0)]);
     assert_eq!(pair(&["nc 11 12"], &["no 13 14"]), [Some(0)]);
@@ -163,14 +207,31 @@ fn rule_3_pieces_pair_by_names_then_function_then_kind() {
 fn rule_4_a_file_s_pin_is_a_held_pin() {
     let laid = becomes(&part(&["box L+ M"], ""), &part(&["box M L+"], ""), &["box L+ M"]);
     assert!(laid.lines().is_empty());
-    let named = becomes(&part(&["mark", "pnp"], ""), &part(&["mark"], "BK BN BU"), &["mark", "pnp BN BK BU"]);
+    let named = becomes(
+        &part(&["mark", "pnp"], ""),
+        &part(&["mark"], "BK BN BU"),
+        &["mark", "pnp BN BK BU"],
+    );
     assert!(matches!(named.lines(), [LayLine::Named { pins, .. }] if *pins == ["BN", "BK", "BU"]));
-    let plug = becomes(&part(&["mark", "pnp 1 4 3"], ""), &part(&["mark"], "BK BN BU"), &["mark", "pnp 1 4 3"]);
+    let plug = becomes(
+        &part(&["mark", "pnp 1 4 3"], ""),
+        &part(&["mark"], "BK BN BU"),
+        &["mark", "pnp 1 4 3"],
+    );
     assert_eq!(plug.name_of("BK"), Some("4"));
     assert!(matches!(plug.lines(), [LayLine::ReadPins { pins, .. }] if *pins == ["BN", "BK", "BU"]));
     // A kind's own names: a cylinder's ports are the file's 1 and 2.
-    let laid = becomes(&part(&["cushioned"], ""), &part(&["cylinder 1 2"], ""), &["cushioned 1 2"]);
-    assert_eq!(laid.lines().len(), 2, "named, and read otherwise: {:?}", laid.lines());
+    let laid = becomes(
+        &part(&["cushioned"], ""),
+        &part(&["cylinder 1 2"], ""),
+        &["cushioned 1 2"],
+    );
+    assert_eq!(
+        laid.lines().len(),
+        2,
+        "named, and read otherwise: {:?}",
+        laid.lines()
+    );
 }
 
 /// Rule 5: a person's piece stays whole, with a line where the file reads it otherwise.
@@ -188,7 +249,11 @@ fn rule_5_a_persons_piece_stays_whole() {
     let nc = becomes(&part(&["nc 11 12"], ""), &part(&["no 13 14"], ""), &["nc 11 12"]);
     assert!(matches!(nc.lines(), [LayLine::ReadAs { .. }]));
     // A file that does not know what the part is brings no piece and no pin, and says which it names.
-    let laid = becomes(&part(&["mark", "pnp 1 4 3"], ""), &part(&["box 1 2 3 4"], ""), &["mark", "pnp 1 4 3"]);
+    let laid = becomes(
+        &part(&["mark", "pnp 1 4 3"], ""),
+        &part(&["box 1 2 3 4"], ""),
+        &["mark", "pnp 1 4 3"],
+    );
     assert!(matches!(laid.lines(), [LayLine::NotKnown { pins, .. }] if *pins == ["2"]));
 }
 
@@ -212,12 +277,22 @@ fn rule_6_the_files_own_piece_becomes_what_the_file_says_now() {
     pins[3].max_conductors = Some(1);
     held.cp_pattern = pattern(pins);
     let laid = becomes(&held, &part(&["coil A1 A2"], ""), &["coil A1 A2"]);
-    assert!(matches!(laid.lines(), [LayLine::Goes(p), LayLine::TypedPinGoes(c)]
-        if p.pins == ["13", "14"] && c.designation.as_str() == "14"));
+    assert!(
+        matches!(laid.lines(), [LayLine::Goes(p), LayLine::TypedPinGoes(c)]
+        if p.pins == ["13", "14"] && c.designation.as_str() == "14")
+    );
     assert_eq!(laid.pieces(), [Some(0), None]);
-    becomes(&part(&["coil A1 A2", "no 13 14"], ""), &part(&["coil A1 A2"], ""), &["coil A1 A2", "no 13 14"]);
+    becomes(
+        &part(&["coil A1 A2", "no 13 14"], ""),
+        &part(&["coil A1 A2"], ""),
+        &["coil A1 A2", "no 13 14"],
+    );
     // Its pins under other names: the same pins, named anew.
-    let laid = becomes(&from_file(&["cylinder A B"], ""), &part(&["cylinder 1 2"], ""), &["cylinder 1 2"]);
+    let laid = becomes(
+        &from_file(&["cylinder A B"], ""),
+        &part(&["cylinder 1 2"], ""),
+        &["cylinder 1 2"],
+    );
     assert_eq!(laid.part().function_template[0].cps, [0, 1]);
 }
 
@@ -228,22 +303,44 @@ fn rule_7_what_the_part_lacks_comes_in() {
     let two = part(&["coil A1 A2", "no 13 14", "no 23 24"], "");
     let laid = becomes(&relay, &two, &["coil A1 A2", "no 13 14", "no 23 24"]);
     assert!(matches!(laid.lines(), [LayLine::ComesIn(p)] if p.pins == ["23", "24"]));
-    becomes(&part(&["box L+ M PE"], ""), &part(&["box 1 2"], ""), &["box L+ M PE 1 2"]);
+    becomes(
+        &part(&["box L+ M PE"], ""),
+        &part(&["box 1 2"], ""),
+        &["box L+ M PE 1 2"],
+    );
     let every = part(&["box"], "L+ M PE");
     becomes(&every, &part(&["box 1 2"], ""), &["box L+ M PE 1 2"]);
     let sensor = part(&["mark", "pnp BN BK BU"], "");
-    let laid = becomes(&sensor, &part(&["mark"], "BN BK BU WH"), &["mark", "pnp BN BK BU", "waits WH"]);
+    let laid = becomes(
+        &sensor,
+        &part(&["mark"], "BN BK BU WH"),
+        &["mark", "pnp BN BK BU", "waits WH"],
+    );
     assert!(matches!(laid.lines(), [LayLine::PinWaits(p)] if p == "WH"));
     // One of whose pins a held piece has.
-    let laid = becomes(&part(&["coil A1 A2", "nc 13 24"], ""), &two, &["coil A1 A2", "nc 13 24"]);
-    assert_eq!(laid.lines().iter().filter(|l| matches!(l, LayLine::NotTaken { .. })).count(), 1);
+    let laid = becomes(
+        &part(&["coil A1 A2", "nc 13 24"], ""),
+        &two,
+        &["coil A1 A2", "nc 13 24"],
+    );
+    assert_eq!(
+        laid.lines()
+            .iter()
+            .filter(|l| matches!(l, LayLine::NotTaken { .. }))
+            .count(),
+        1
+    );
     // Taken once and taken out.
     let mut held = from_file(&["coil A1 A2", "no 13 14"], "");
     let mut pins = held.cp_pattern.clone().into_vec();
     (held.function_template.remove(1), pins.truncate(2));
     held.cp_pattern = pattern(pins);
     let laid = becomes(&held, &two, &["coil A1 A2", "no 23 24"]);
-    assert!(laid.lines().iter().any(|l| matches!(l, LayLine::StaysOut(p) if p.pins == ["13", "14"])));
+    assert!(
+        laid.lines()
+            .iter()
+            .any(|l| matches!(l, LayLine::StaysOut(p) if p.pins == ["13", "14"]))
+    );
     // A box with every pin of the part takes no piece beside it.
     let laid = becomes(&every, &two, &["box L+ M PE"]);
     assert!(matches!(laid.lines(), [LayLine::ReadAs { theirs, .. }] if theirs.len() == 3));
@@ -259,18 +356,32 @@ fn rule_8_a_pin_in_use_never_leaves_its_piece() {
     assert_eq!(said(laid.part()), ["coil A1 A2", "no 13 14 23 24"]);
     assert!(matches!(laid.lines(), [LayLine::InUse { used, .. }] if **used == at_23));
     // The next reading, once the wire is off, takes it.
-    assert_eq!(said(lay(laid.part(), &two, Word::File, &[], &defs).part()), ["coil A1 A2", "no 13 14", "no 23 24"]);
+    assert_eq!(
+        said(lay(laid.part(), &two, Word::File, &[], &defs).part()),
+        ["coil A1 A2", "no 13 14", "no 23 24"]
+    );
     // His own: the contact with a wire on it that he took out of the part.
     let relay = part(&["coil A1 A2", "no 13 14", "no 23 24"], "");
     let without = part(&["coil A1 A2", "no 13 14"], "");
     let at_24 = used(2, Some(5), 1, "24");
-    let laid = lay(&relay, &without, Word::Person, std::slice::from_ref(&at_24), &defs);
+    let laid = lay(
+        &relay,
+        &without,
+        Word::Person,
+        std::slice::from_ref(&at_24),
+        &defs,
+    );
     assert_eq!(said(laid.part()), ["coil A1 A2", "no 13 14", "no 23 24"]);
     assert_eq!(laid.pieces(), [Some(0), Some(1), Some(2)]);
     assert!(matches!(laid.lines(), [LayLine::InUse { .. }]));
     // An unnamed piece's own point is in use as much as a pin.
-    let laid = lay(&part(&["coil", "no 13 14"], ""), &part(&["no 13 14"], ""), Word::Person,
-        &[used(0, None, 0, "A1")], &defs);
+    let laid = lay(
+        &part(&["coil", "no 13 14"], ""),
+        &part(&["no 13 14"], ""),
+        Word::Person,
+        &[used(0, None, 0, "A1")],
+        &defs,
+    );
     assert_eq!(said(laid.part()), ["coil", "no 13 14"]);
 }
 
@@ -278,9 +389,11 @@ fn rule_8_a_pin_in_use_never_leaves_its_piece() {
 #[test]
 fn rule_9_places_hold() {
     let held = part(&["no 13 14", "coil A1 A2"], "");
-    let laid = becomes(&held, &part(&["coil A1 A2", "no 13 14", "nc 21 22"], ""), &[
-        "no 13 14", "coil A1 A2", "nc 21 22",
-    ]);
+    let laid = becomes(
+        &held,
+        &part(&["coil A1 A2", "no 13 14", "nc 21 22"], ""),
+        &["no 13 14", "coil A1 A2", "nc 21 22"],
+    );
     let mains: Vec<bool> = laid.part().function_template.iter().map(|t| t.main).collect();
     assert_eq!(mains, [true, false, false]);
     let laid = file(&part(&[], ""), &part(&["coil A1 A2"], ""));
@@ -317,8 +430,9 @@ fn a_file_without_a_piece_takes_nothing_away() {
 #[test]
 fn what_names_a_pin_follows_its_new_name() {
     let mut held = part(&["cylinder"], "");
-    held.sections = serde_json::from_value(json!({"fluid": {"ports": [{"designation": "A", "thread": "G1/8"}]}}))
-        .expect("sections");
+    held.sections =
+        serde_json::from_value(json!({"fluid": {"ports": [{"designation": "A", "thread": "G1/8"}]}}))
+            .expect("sections");
     let laid = file(&held, &part(&["cylinder 1 2"], ""));
     let ports = &laid.part().sections.fluid.as_ref().expect("ports").ports;
     assert_eq!(ports[0].designation.as_str(), "1");

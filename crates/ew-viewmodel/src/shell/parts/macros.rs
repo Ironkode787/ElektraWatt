@@ -827,6 +827,9 @@ impl Area<State> {
             rows.push(notice(ew_api::Text::bare(copy.title.as_str()), false));
             rows.extend(copy.summary.iter().map(|t| notice(t.clone(), true)));
         }
+        // What stays of a copy that does not change.
+        let said = |t: &ew_api::Text| plan.copies.iter().any(|c| c.summary.contains(t));
+        rows.extend((plan.stays.iter().filter(|t| !said(t))).map(|t| notice(t.clone(), false)));
         // The devices it draws otherwise: anew, or still as before and why.
         rows.extend(
             self.drawing_lines(plan.drawn.iter().map(|(d, c)| (d.as_uuid(), c)), &plan.kept)

@@ -263,6 +263,17 @@ impl Area<State> {
             let card = self.own_save_card(sheets, title, plan, &save.with);
             return Ok(self.ask_save(card, confirm));
         }
+        // The project's copy stays whole as something is attached to it: said before My parts is written.
+        if save.plan.is_none() && !save.stays.is_empty() && !confirm {
+            let card = PartCard {
+                stays: save.stays.clone(),
+                keeps_only: true,
+                kept: save.with.clone(),
+                saves: sheets.iter().map(|s| s.text("part_number").to_owned()).collect(),
+                ..PartCard::of(title.clone())
+            };
+            return Ok(self.ask_save(card, confirm));
+        }
         // A project open read-only would refuse its step after My parts was written: refused before, in words.
         if (save.plan.is_some() || save.command.is_some()) && self.has_project() && !self.is_writable() {
             return Ok(Outcome::refused(key!("reason-parts-save-read-only")));
@@ -303,6 +314,7 @@ impl Area<State> {
                 .chain(
                     (save.plan.iter())
                         .flat_map(|p| &p.added_kept)
+                        .chain(&save.stays)
                         .map(strings::render),
                 )
                 .collect::<Vec<_>>()
@@ -375,7 +387,7 @@ impl Area<State> {
             keeps_only: plan.keeps_only(),
             lost: plan.lost.clone(),
             kept: with.to_vec(),
-            stays: plan.added_kept.clone(),
+            stays: [plan.stays.clone(), plan.added_kept.clone()].concat(),
             fork: false,
             saves: sheets.iter().map(|s| s.text("part_number").to_owned()).collect(),
             held: (sheets.iter())

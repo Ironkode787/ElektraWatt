@@ -252,6 +252,12 @@ fn arg_of(kind: &str, name: &str, arg: &Arg) -> ew_l10n::TextArg {
                 None => t.as_str().into(),
             }
         }
+        Arg::Text(t) if Say::arg_class(kind, name) == Some(ew_interop_api::ArgClass::Named) => {
+            match ew_interop_api::Named::read(t) {
+                Some(name) => ew_l10n::TextArg::Ml(name),
+                None => t.as_str().into(),
+            }
+        }
         Arg::Text(t) => t.as_str().into(),
     }
 }

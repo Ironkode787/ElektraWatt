@@ -20,11 +20,13 @@ pub use ew_schema::{Date, DateFormat};
 use ew_schema::{Kind, LibCopy, LibDocument, LibRef, Manufacturer, Part};
 
 pub use ew_import_catalog::{
-    CatalogTarget, ColumnMap, IMPORTER_ID, MapError, Member, PartsImport, RowCounts, RowOutcome, RowRefusal,
-    RowStatus, SourceFormat, TableColumn, check_source_key, parse_parts, table_columns, table_limits,
+    CatalogTarget, ColumnMap, IMPORTER_ID, Lay, MapError, Member, PartsImport, RowCounts, RowOutcome,
+    RowRefusal, RowStatus, SourceFormat, TableColumn, check_source_key, parse_parts, table_columns,
+    table_limits,
 };
 
 use crate::commands::ImportParts;
+use crate::part_store::{Functions, Word, put};
 use crate::{Session, library};
 
 /// The directory of the saved column maps below the configuration directory.
@@ -350,13 +352,15 @@ pub fn import_into_library(
         (input.name(), input.bytes().len() as u64),
         &table_limits(),
         (as_of, bump, take_over),
-        &|target, master| parse_parts(input, map, master, target),
+        Word::Table,
+        &|target, master, lay| parse_parts(input, map, master, target, lay),
     )
 }
 
-/// What reads a source into the parts of a target: the target and the manufacturer master in, the import out.
+/// What reads a source into the parts of a target: the target, the manufacturer master and how a part is laid over the
+/// one the target holds in, the import out.
 pub type PartsReader<'a> =
-    dyn Fn(&CatalogTarget<'_>, &[LibCopy<Manufacturer>]) -> Result<PartsImport, ImportError> + 'a;
+    dyn Fn(&CatalogTarget<'_>, &[LibCopy<Manufacturer>], &Lay<'_>) -> Result<PartsImport, ImportError> + 'a;
 
 /// [`import_into_library`] for any source of parts: `parse` reads the source into the parts of the target (the
 /// library's held parts and its limits are the target's), `source` is the file's name and size, `write` is the import
@@ -372,10 +376,11 @@ pub fn import_parts_into_library(
     source: (&str, u64),
     limits: &Limits,
     write: (Option<Date>, bool, bool),
+    word: Word,
     parse: &PartsReader<'_>,
 ) -> Result<LibraryImport, CatalogError> {
     let (as_of, bump, take_over) = write;
-    let part = LibraryPart::take(reg, library)?;
+    let part = LibraryPart::take(reg, library, word)?;
     let import = part.parse(source, limits, (as_of, bump), parse)?;
     part.write(reg, import, take_over)
 }
@@ -391,15 +396,23 @@ pub struct LibraryPart {
     held: std::collections::BTreeMap<ew_ids::Uuid, LibCopy<Part>>,
     /// The same parts as an import finds them ([`by_maker_and_number`]).
     found: std::collections::BTreeMap<ew_ids::Uuid, LibCopy<Part>>,
+    /// The function definitions of those parts, which a part is laid over them by.
+    functions: Functions,
+    /// Whose word the source is.
+    word: Word,
 }
 
 impl LibraryPart {
-    /// The registry's part for an import into the writable library `library`.
+    /// The registry's part for an import into the writable library `library` of a source whose word is `word`.
     ///
     /// # Errors
     ///
     /// [`CatalogError::Library`] for a library that is not installed (`NotFound`) or read-only.
-    pub fn take(reg: &library::Registry, library: ew_ids::Uuid) -> Result<LibraryPart, CatalogError> {
+    pub fn take(
+        reg: &library::Registry,
+        library: ew_ids::Uuid,
+        word: Word,
+    ) -> Result<LibraryPart, CatalogError> {
         let info = reg
             .libraries()
             .into_iter()
@@ -417,6 +430,8 @@ impl LibraryPart {
             // names that library; else the import writes a copy of the record into the target, and the part names
             // the copy.
             shared: reg.depends(library),
+            functions: Functions::of(reg, held.values().map(|h| &h.item)),
+            word,
             held,
         })
     }
@@ -449,7 +464,7 @@ impl LibraryPart {
             };
             let sizes = [source.1];
             crate::import::front_door(source.0, &sizes, &target.limits, None, || {
-                parse(&target, &self.master)
+                parse(&target, &self.master, &self.functions.lay(self.word))
             })?
         };
         let stale: Vec<crate::Text> = import
@@ -476,8 +491,8 @@ impl LibraryPart {
 
     /// Writes `import` (of [`LibraryPart::parse`]) into the library through [`library::Registry::write`] (the lock,
     /// the shards, the manifest last), the library as it is now: a part whose held copy changed since the part was
-    /// taken takes its version from the copy held now (the held version for the same content, its next patch version
-    /// for other content), so a write meanwhile is never written under. `take_over` takes a stale lock over first.
+    /// taken is laid again over the copy held now, as that copy's next patch version (its own for the same content), so
+    /// a write meanwhile is never written over nor under. `take_over` takes a stale lock over first.
     ///
     /// # Errors
     ///
@@ -491,6 +506,7 @@ impl LibraryPart {
     ) -> Result<LibraryImport, CatalogError> {
         let library = self.library;
         let now = held_parts(reg, library);
+        let functions = Functions::of(reg, now.values().map(|h| &h.item));
         let mut stale = Vec::new();
         let mut redrawn = Vec::new();
         for doc in &mut import.parts {
@@ -499,28 +515,37 @@ impl LibraryPart {
             };
             let item = p.item_id.as_uuid();
             let (then, held) = (self.held.get(&item), now.get(&item));
+            let mark = |c: &LibCopy<Part>| (c.version.clone(), c.sha256);
+            let since = held.filter(|h| then.map(mark) != Some(mark(h)));
+            if let (Some(h), Some(read)) = (since, import.read.get(&item)) {
+                let over = put(Some(&h.item), read, self.word, &[], &functions).over(&functions);
+                let copy = LibCopy {
+                    item: over.part,
+                    ..p.clone()
+                };
+                *p = crate::part_new::finish(copy, LibDocument::Part);
+                if let Some(row) = import.rows.iter_mut().find(|r| r.item == Some(item)) {
+                    (row.laid, row.stays) = (over.laid, over.stays);
+                }
+            }
             if let Some(h) = held
                 && let Some(line) = crate::part_pieces::redrawn(None, &h.item, &p.item)
             {
                 redrawn.push((p.item.part_number.to_string(), line));
             }
-            let mark = |c: &LibCopy<Part>| (c.version.clone(), c.sha256);
-            match held {
-                Some(h) if then.map(mark) != Some(mark(h)) => {
-                    if h.sha256 == p.sha256 {
-                        p.version.clone_from(&h.version);
-                    } else if let Some(next) = ew_schema::next_patch(&h.version) {
-                        p.version = next;
-                    } else {
-                        // A part and its version are data: no words of the program.
-                        stale.push(crate::Text::bare(format!(
-                            "{} ({})",
-                            p.item.part_number.as_str(),
-                            h.version
-                        )));
-                    }
+            if let Some(h) = since {
+                if h.sha256 == p.sha256 {
+                    p.version.clone_from(&h.version);
+                } else if let Some(next) = ew_schema::next_patch(&h.version) {
+                    p.version = next;
+                } else {
+                    // A part and its version are data: no words of the program.
+                    stale.push(crate::Text::bare(format!(
+                        "{} ({})",
+                        p.item.part_number.as_str(),
+                        h.version
+                    )));
                 }
-                _ => {}
             }
         }
         if !stale.is_empty() {
@@ -608,7 +633,8 @@ impl Session {
         };
         let sizes = [input.bytes().len() as u64];
         let import = crate::import::front_door(input.name(), &sizes, &target.limits, None, || {
-            parse_parts(input, map, master, &target)
+            let functions = self.functions_of(&query, held.values().map(|h| &h.item));
+            parse_parts(input, map, master, &target, &functions.lay(Word::Table))
         })?;
         let new: std::collections::BTreeSet<_> = import
             .rows

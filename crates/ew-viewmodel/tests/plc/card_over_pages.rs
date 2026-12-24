@@ -8,7 +8,7 @@
 use crate::common::{Tmp, done, page_id, save_asked, tables};
 use ew_viewmodel::area::StationTab;
 use ew_viewmodel::ew_api::output::Uuid;
-use ew_viewmodel::shell::{Mode, ShellModel};
+use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
 
 /// Makes the card of one's own `number` in Parts with the PLC fields `fields`.
@@ -160,8 +160,8 @@ fn the_pins_a_card_part_gains_wait_for_draw_the_rest() {
 }
 
 /// WIDE-32 over four pages, its supply pins taken away: the first share's box loses them, the other shares keep their
-/// own pins and take none of another's. Fewer channels are refused in words while the channels stand, and nothing
-/// changes.
+/// own pins and take none of another's. Fewer channels go to My parts alone while the project's channels stand on
+/// their pins: its box keeps every pin, and the Save says so.
 #[test]
 fn a_pin_a_card_part_loses_leaves_its_share_only() {
     let tmp = Tmp::new("card-over-pages-save-fewer");
@@ -181,9 +181,11 @@ fn a_pin_a_card_part_loses_leaves_its_share_only() {
         json!({"field": "plc.count", "value": "24"}),
     );
     let out = s.dispatch("parts.save", &json!({"confirm": true}));
+    assert_eq!(out, Outcome::Done);
+    let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(
-        format!("{out:?}").contains("takes away pins that something is connected to"),
-        "{out:?}"
+        toast.contains("(1, 2, 3 \u{2026} 32) stays as it is in this project") && toast.contains("channel 24"),
+        "{toast}"
     );
     done(&mut s, "parts.back", json!({"discard": true}));
     assert_eq!(pins_on(&mut s, &pages, card), [8, 8, 8, 8]);

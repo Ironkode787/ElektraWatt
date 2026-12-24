@@ -607,6 +607,9 @@ pub struct PartEditPlan {
     /// The added parts already on the devices that the part no longer names under Goes with it: they stay
     /// ([`crate::part_replace::added_kept`]).
     pub added_kept: Vec<crate::Text>,
+    /// What stays of the part where something is attached to a pin the correction takes away
+    /// ([`crate::UpdatePlan::stays`]).
+    pub stays: Vec<crate::Text>,
     /// The devices whose pins take other names on their pages, with the wires on them and the cross-references that
     /// follow ([`pin_changes`]), read from the preview the command makes, in device order.
     pub pins: Vec<(Id<Device>, PinChange)>,
@@ -633,13 +636,13 @@ impl PartEditPlan {
     /// anew; a socket a bus line ends at; something on the layout that moves, leaves or does not fit), or a cabinet
     /// keeps its sizes apart from its part. Else Save does it at once.
     pub fn asks_first(&self) -> bool {
-        self.keeps || self.changes_devices()
+        self.keeps || !self.stays.is_empty() || self.changes_devices()
     }
 
-    /// Whether Save asks only to say that a cabinet keeps the sizes it was set with: nothing of the devices changes,
+    /// Whether Save asks only to say what stays (a cabinet its sizes, a piece in use its pins): nothing of the devices changes,
     /// so its question says Save alone, not Save and change.
     pub fn keeps_only(&self) -> bool {
-        self.keeps && !self.changes_devices()
+        self.asks_first() && !self.changes_devices()
     }
 
     /// [`Self::asks_first`] but for a cabinet that keeps its sizes.
@@ -1727,6 +1730,12 @@ impl Session {
     /// [`PartDraftError::Field`] for the first field that does not parse; [`PartDraftError::Refused`]
     /// (`reason-part-unchanged`) when the part equals the copy's.
     pub fn part_edit_command(&self, draft: &PartSheet) -> Result<AnyCommand, PartDraftError> {
+        self.part_edit(draft).map(|(command, _)| command)
+    }
+
+    /// [`Session::part_edit_command`], with what stays of the copy where something is attached to a pin the draft takes
+    /// away, in words ([`Session::put_over`]).
+    fn part_edit(&self, draft: &PartSheet) -> Result<(AnyCommand, Vec<crate::Text>), PartDraftError> {
         // A starter part, or a part of a library he cannot write, is never changed: he makes his own from it. A part of
         // My parts changes there, as its next version (`own_parts_save`), never forked inside the project.
         match self.sheet_lives(draft) {
@@ -1751,13 +1760,28 @@ impl Session {
         if part == draft.original {
             return Err(PartDraftError::Refused(key!("reason-part-unchanged")));
         }
+        let mut stays = Vec::new();
+        if let Some(held) = self.query().parts().get(Id::from_uuid(draft.copy)) {
+            let (laid, lines) =
+                self.put_over(&self.query(), held, &part, (crate::part_store::Word::Person, &[]));
+            (part, stays) = (laid, lines.stays);
+            // Nothing is left of the change but what stays.
+            if part == held.item
+                && let Some(line) = stays.first()
+            {
+                return Err(PartDraftError::Field(said("part", line.clone())));
+            }
+        }
         // The symbols that draw the devices that use it anew, where it draws otherwise now.
         let mut copies = copies;
         let users: Vec<Uuid> = (self.query().devices().iter())
             .filter(|(_, d)| d.parts.iter().any(|u| u.part.copy.as_uuid() == draft.copy))
             .map(|(id, _)| id.as_uuid())
             .collect();
-        copies.extend((self.drawing_docs(&part, Some(draft.copy), &users).iter()).filter_map(|d| serde_json::to_value(d).ok()));
+        copies.extend(
+            (self.drawing_docs(&part, Some(draft.copy), &users).iter())
+                .filter_map(|d| serde_json::to_value(d).ok()),
+        );
         let cmd = EditPartCopy {
             copy: Id::from_uuid(draft.copy),
             part: serde_json::to_value(&part).expect("a part has a JSON form"),
@@ -1765,7 +1789,9 @@ impl Session {
             copies,
             redraw: self.box_redraws(draft.copy, &draft.original, &part),
         };
-        AnyCommand::of(&cmd).map_err(|_| PartDraftError::Field(said("part", text!("error-part-internal"))))
+        let command = AnyCommand::of(&cmd)
+            .map_err(|_| PartDraftError::Field(said("part", text!("error-part-internal"))))?;
+        Ok((command, stays))
     }
 
     /// [`Session::part_edit_command`] with what the card shows: the field diff, the devices that use the copy
@@ -1776,7 +1802,7 @@ impl Session {
     /// As [`Session::part_edit_command`]. A preview the project refuses gives the plan with
     /// [`PartEditPlan::refused`], so that Save can say it before anything is done.
     pub fn part_edit_plan(&self, draft: &PartSheet) -> Result<PartEditPlan, PartDraftError> {
-        let command = self.part_edit_command(draft)?;
+        let (command, stays) = self.part_edit(draft)?;
         let q = self.query();
         let held = q
             .parts()
@@ -1824,6 +1850,7 @@ impl Session {
             drawn: Vec::new(),
             kept: Vec::new(),
             added_kept: Vec::new(),
+            stays,
             pins: Vec::new(),
             cabinet: Vec::new(),
             rail: Vec::new(),

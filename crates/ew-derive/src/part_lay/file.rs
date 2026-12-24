@@ -51,9 +51,8 @@ pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> 
     // A file whose only piece is the reader's fall-back does not say what the part is: where a person said it, the box
     // is no piece, its pins are pins of no piece, and no held piece gives way to it.
     let known = (ours.iter().enumerate()).any(|(k, p)| persons(k) && !p.is_mark() && !p.is_unknown());
-    let unknown = known
-        && theirs.iter().filter(|p| !p.is_mark()).count() == 1
-        && theirs.iter().any(Piece::is_unknown);
+    let unknown =
+        known && theirs.iter().filter(|p| !p.is_mark()).count() == 1 && theirs.iter().any(Piece::is_unknown);
     let box_at = theirs.iter().position(|p| unknown && p.is_unknown());
     if let Some(n) = box_at {
         theirs.remove(n);
@@ -83,9 +82,13 @@ pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> 
 /// Which held pieces are the file's own: those `as_read` still has as they were taken (its function, its pins' names in
 /// order, no symbol chosen), each by its entry; and of a part no file was read into since it remembers what it takes, a
 /// piece with more pins than its function has points, which only an earlier reading made.
-fn own_pieces(held: &Part, ours: &[Piece<'_>]) -> Vec<Option<Option<usize>>> {
-    let mut entries: Vec<Option<&AsReadPiece>> =
-        held.as_read.iter().flat_map(|r| r.pieces.iter()).map(Some).collect();
+pub(super) fn own_pieces(held: &Part, ours: &[Piece<'_>]) -> Vec<Option<Option<usize>>> {
+    let mut entries: Vec<Option<&AsReadPiece>> = held
+        .as_read
+        .iter()
+        .flat_map(|r| r.pieces.iter())
+        .map(Some)
+        .collect();
     (ours.iter())
         .map(|p| {
             let taken = |e: &AsReadPiece| {
@@ -136,14 +139,16 @@ impl Lay<'_> {
         for (k, n) in self.pairs() {
             for i in self.of_piece(n) {
                 let name = self.pins[i].data.designation.clone();
-                let at = (self.ours[k].pins.iter()).find(|(p, d)| p.is_some_and(|p| self.free(p)) && same(d, &name));
+                let at = (self.ours[k].pins.iter())
+                    .find(|(p, d)| p.is_some_and(|p| self.free(p)) && same(d, &name));
                 self.pins[i].held = at.and_then(|(p, _)| *p);
             }
         }
         for i in 0..self.pins.len() {
             if self.pins[i].held.is_none() {
                 let name = &self.pins[i].data.designation;
-                let at = (self.held.cp_pattern.iter()).find(|c| self.free(c.idx) && same(&c.designation, name));
+                let at =
+                    (self.held.cp_pattern.iter()).find(|c| self.free(c.idx) && same(&c.designation, name));
                 self.pins[i].held = at.map(|c| c.idx);
             }
         }
@@ -163,7 +168,9 @@ impl Lay<'_> {
     }
 
     fn pairs(&self) -> Vec<(usize, usize)> {
-        (self.pair.iter().enumerate()).filter_map(|(k, n)| n.map(|n| (k, n))).collect()
+        (self.pair.iter().enumerate())
+            .filter_map(|(k, n)| n.map(|n| (k, n)))
+            .collect()
     }
 
     fn by_place(&mut self, k: usize, theirs: &[usize]) {
@@ -180,7 +187,8 @@ impl Lay<'_> {
     /// Whether point `at` of piece `k` takes a wire or a tube.
     fn takes(&self, k: usize, at: usize) -> bool {
         let def = self.ours[k].def.as_ref();
-        def.and_then(|d| d.cps.as_slice().get(at)).is_some_and(|c| c.physical)
+        def.and_then(|d| d.cps.as_slice().get(at))
+            .is_some_and(|c| c.physical)
     }
 
     /// The pins `theirs` on the points of the unnamed piece `k`: each on the point of its name, then (`rest`) on the
@@ -214,7 +222,9 @@ impl Lay<'_> {
     /// their name of an unnamed one, on the pin that stands on that point of one whose pins have other names; else,
     /// where one such piece alone takes as many, by their places.
     fn find_loose(&mut self) {
-        let loose: Vec<usize> = (0..self.pins.len()).filter(|i| self.pins[*i].piece.is_none()).collect();
+        let loose: Vec<usize> = (0..self.pins.len())
+            .filter(|i| self.pins[*i].piece.is_none())
+            .collect();
         let open: Vec<usize> = (0..self.ours.len())
             .filter(|k| {
                 let p = &self.ours[*k];
@@ -236,7 +246,9 @@ impl Lay<'_> {
             for &i in &loose {
                 let name = self.pins[i].data.designation.clone();
                 let at = points.iter().position(|p| same_name(p, name.as_str()));
-                let pin = at.and_then(|at| self.ours[k].pins[at].0).filter(|p| self.free(*p));
+                let pin = at
+                    .and_then(|at| self.ours[k].pins[at].0)
+                    .filter(|p| self.free(*p));
                 if !self.placed(i) {
                     self.pins[i].held = pin;
                 }
@@ -325,8 +337,12 @@ impl Lay<'_> {
 
     fn finish(mut self, used: &[UsedPin], unknown: bool, box_at: Option<usize>) -> Laid {
         let (fate, in_use) = self.fates(used, unknown);
-        let memory: Vec<AsReadPiece> =
-            self.held.as_read.iter().flat_map(|r| r.pieces.iter().cloned()).collect();
+        let memory: Vec<AsReadPiece> = self
+            .held
+            .as_read
+            .iter()
+            .flat_map(|r| r.pieces.iter().cloned())
+            .collect();
         // The entries of what it took that no held piece is any more, as it was taken: a person changed or removed them.
         let mut left: Vec<bool> = vec![true; memory.len()];
         for at in self.own.iter().flatten().flatten() {
@@ -337,12 +353,16 @@ impl Lay<'_> {
                 left[i]
                     && same_item(&e.fndef, &p.entry.fndef)
                     && (e.pins.is_empty() && p.pins.is_empty()
-                        || (e.pins.iter()).any(|a| p.pins.iter().any(|(_, b)| same_name(a.as_str(), b.as_str()))))
+                        || (e.pins.iter())
+                            .any(|a| p.pins.iter().any(|(_, b)| same_name(a.as_str(), b.as_str()))))
             })
         };
         let mut remembers: Vec<AsReadPiece> = Vec::new();
         let mut remembers_pins: Vec<Ident> = Vec::new();
-        let mut next = (self.held.cp_pattern.iter()).map(|c| c.idx.saturating_add(1)).max().unwrap_or(0);
+        let mut next = (self.held.cp_pattern.iter())
+            .map(|c| c.idx.saturating_add(1))
+            .max()
+            .unwrap_or(0);
         let mut fresh = || {
             let idx = next;
             next = next.saturating_add(1);
@@ -378,7 +398,13 @@ impl Lay<'_> {
                             Some(idx) => idx,
                             None => {
                                 let idx = fresh();
-                                pattern_now.insert(idx, CpData { idx, ..pin.data.clone() });
+                                pattern_now.insert(
+                                    idx,
+                                    CpData {
+                                        idx,
+                                        ..pin.data.clone()
+                                    },
+                                );
                                 idx
                             }
                         };
@@ -395,6 +421,14 @@ impl Lay<'_> {
                     if !same_item(&entry.fndef, &theirs.entry.fndef) {
                         entry.fndef = theirs.entry.fndef.clone();
                         entry.symbol = None;
+                    }
+                    if cps != ours.entry.cps {
+                        lines.push(LayLine::HasPins {
+                            piece: ours.laid(),
+                            pins: (cps.iter())
+                                .map(|i| pattern_now[i].designation.to_string())
+                                .collect(),
+                        });
                     }
                     entry.cps = cps;
                     taken[n] = true;
@@ -461,9 +495,10 @@ impl Lay<'_> {
             (entry.main, entry.symbol, entry.cps) = (false, None, Vec::new());
             for i in self.of_piece(n) {
                 let idx = self.pins[i].held.unwrap_or_else(&mut fresh);
-                pattern_now
-                    .entry(idx)
-                    .or_insert_with(|| CpData { idx, ..self.pins[i].data.clone() });
+                pattern_now.entry(idx).or_insert_with(|| CpData {
+                    idx,
+                    ..self.pins[i].data.clone()
+                });
                 self.pins[i].held = Some(idx);
                 entry.cps.push(idx);
             }
@@ -477,14 +512,22 @@ impl Lay<'_> {
             && !boxed.is_empty()
         {
             let piece = self.ours[k].laid();
-            match lines.iter_mut().find(|l| matches!(l, LayLine::ReadAs { piece: p, .. } if *p == piece)) {
+            match lines
+                .iter_mut()
+                .find(|l| matches!(l, LayLine::ReadAs { piece: p, .. } if *p == piece))
+            {
                 Some(LayLine::ReadAs { theirs, .. }) => theirs.append(&mut boxed),
                 _ => lines.push(LayLine::ReadAs { piece, theirs: boxed }),
             }
         }
 
         // The pins the file has in no piece.
-        let took_pins: Vec<Ident> = self.held.as_read.iter().flat_map(|r| r.pins.iter().cloned()).collect();
+        let took_pins: Vec<Ident> = self
+            .held
+            .as_read
+            .iter()
+            .flat_map(|r| r.pins.iter().cloned())
+            .collect();
         let took = |name: &Ident| took_pins.iter().any(|p| same_name(p.as_str(), name.as_str()));
         let mut not_known: Vec<String> = Vec::new();
         for i in 0..self.pins.len() {
@@ -512,7 +555,10 @@ impl Lay<'_> {
                 .find(|(k, p)| self.persons(*k) && !p.is_mark() && !p.is_unknown())
                 .map(|(_, p)| p.laid())
         {
-            lines.push(LayLine::NotKnown { piece: p, pins: not_known });
+            lines.push(LayLine::NotKnown {
+                piece: p,
+                pins: not_known,
+            });
         }
         // The person's piece whose pins the file has under other names, in no piece.
         for (k, ours) in self.ours.iter().enumerate() {
@@ -529,7 +575,10 @@ impl Lay<'_> {
                     .filter_map(|(at, _)| self.pins.iter().find(|p| p.held.is_some() && p.held == *at))
                     .map(|p| p.data.designation.to_string())
                     .collect();
-                lines.push(LayLine::ReadPins { piece: ours.laid(), pins });
+                lines.push(LayLine::ReadPins {
+                    piece: ours.laid(),
+                    pins,
+                });
             }
         }
 
@@ -539,12 +588,16 @@ impl Lay<'_> {
         let named_now: BTreeSet<u16> = self.pins.iter().filter_map(|p| p.held).collect();
         for c in self.held.cp_pattern.iter() {
             let of_own = (self.ours.iter().zip(&fate)).any(|(p, f)| *f != Fate::Stays && p.has(c.idx));
-            let own_loose = !unknown && took(&c.designation) && !self.ours.iter().any(|p| !p.has_every() && p.has(c.idx));
+            let own_loose =
+                !unknown && took(&c.designation) && !self.ours.iter().any(|p| !p.has_every() && p.has(c.idx));
             if !(of_own || own_loose) || stays.contains(&c.idx) || named_now.contains(&c.idx) {
                 continue;
             }
             if let Some(u) = used.iter().find(|u| u.pin == Some(c.idx)) {
-                lines.push(LayLine::InUse { piece: None, used: Box::new(u.clone()) });
+                lines.push(LayLine::InUse {
+                    piece: None,
+                    used: Box::new(u.clone()),
+                });
                 remembers_pins.extend(own_loose.then(|| c.designation.clone()));
                 continue;
             }
@@ -560,7 +613,11 @@ impl Lay<'_> {
                 continue;
             };
             names.insert(p.data.designation.to_string(), c.designation.to_string());
-            let own = self.ours.iter().zip(&fate).any(|(o, f)| matches!(f, Fate::Becomes(_)) && o.has(c.idx));
+            let own = self
+                .ours
+                .iter()
+                .zip(&fate)
+                .any(|(o, f)| matches!(f, Fate::Becomes(_)) && o.has(c.idx));
             let mut more = false;
             for (key, value) in &p.data.extra {
                 if (own || !c.extra.contains_key(key)) && c.extra.get(key) != Some(value) {
@@ -576,21 +633,55 @@ impl Lay<'_> {
             lines.push(LayLine::PinData(described));
         }
 
+        // The pins a box gained.
+        for (k, ours) in self.ours.iter().enumerate().filter(|(_, p)| p.is_box()) {
+            let Some(at) = pieces[k].filter(|_| fate[k] == Fate::Stays) else {
+                continue;
+            };
+            let now: Vec<u16> = if ours.has_every() {
+                pattern_now.keys().copied().collect()
+            } else {
+                template[at].cps.clone()
+            };
+            if now.iter().any(|i| !ours.has(*i)) {
+                lines.push(LayLine::HasPins {
+                    piece: ours.laid(),
+                    pins: now
+                        .iter()
+                        .map(|i| pattern_now[i].designation.to_string())
+                        .collect(),
+                });
+            }
+        }
+
         // Rule 9: a file's main piece is main only in a part without one.
         let theirs_main = |n: &usize| self.theirs[*n].entry.main;
         if !template.is_empty() && !template.iter().any(|t| t.main) {
             let had = self.ours.iter().any(|p| p.entry.main);
             let at = (0..self.theirs.len()).find(theirs_main).and_then(|n| place_of[n]);
-            if let Some(at) = at.filter(|at| had || *at >= pieces.iter().flatten().count()).or(had.then_some(0)) {
+            if let Some(at) = at
+                .filter(|at| had || *at >= pieces.iter().flatten().count())
+                .or(had.then_some(0))
+            {
                 template[at].main = true;
             }
         }
 
         // What it took before that the file still has, or that no one asked about.
         if unknown {
-            remembers.extend((memory.iter().zip(&left)).filter(|(_, l)| **l).map(|(e, _)| e.clone()));
+            remembers.extend(
+                (memory.iter().zip(&left))
+                    .filter(|(_, l)| **l)
+                    .map(|(e, _)| e.clone()),
+            );
         }
-        let still = |n: &&Ident| unknown || self.pins.iter().any(|p| same_name(p.data.designation.as_str(), n.as_str()));
+        let still = |n: &&Ident| {
+            unknown
+                || self
+                    .pins
+                    .iter()
+                    .any(|p| same_name(p.data.designation.as_str(), n.as_str()))
+        };
         let mut pins: Vec<Ident> = took_pins.iter().filter(still).cloned().collect();
         for p in remembers_pins {
             if !pins.contains(&p) {
@@ -611,23 +702,36 @@ impl Lay<'_> {
             f.ports.retain(|p| p.position.is_some() || !gone(&p.designation));
         }
         follow_names(&mut part, &|n| {
-            renamed.iter().find(|(was, _)| was == n).map(|(_, now)| now.clone())
+            renamed
+                .iter()
+                .find(|(was, _)| was == n)
+                .map(|(_, now)| now.clone())
         });
         let kept: BTreeSet<u16> = part.cp_pattern.iter().map(|c| c.idx).collect();
         if let Some(b) = &mut part.box_ {
-            b.pins.retain(|p| kept.contains(&p.idx) || !self.held.cp_pattern.iter().any(|c| c.idx == p.idx));
+            b.pins
+                .retain(|p| kept.contains(&p.idx) || !self.held.cp_pattern.iter().any(|c| c.idx == p.idx));
         }
         if part != *self.held {
             let was = self.held.as_read.clone().unwrap_or_default();
-            let now = AsRead { pieces: remembers, pins, extra: was.extra };
-            part.as_read = (!now.pieces.is_empty() || !now.pins.is_empty() || !now.extra.is_empty()).then_some(now);
+            let now = AsRead {
+                pieces: remembers,
+                pins,
+                extra: was.extra,
+            };
+            part.as_read =
+                (!now.pieces.is_empty() || !now.pins.is_empty() || !now.extra.is_empty()).then_some(now);
         }
         // As the file numbers its pieces.
         if let Some(n) = box_at {
             taken.insert(n, false);
         }
         Laid {
-            pins: (self.held.cp_pattern.iter()).map(|c| c.idx).filter(|i| kept.contains(i)).map(|i| (i, i)).collect(),
+            pins: (self.held.cp_pattern.iter())
+                .map(|c| c.idx)
+                .filter(|i| kept.contains(i))
+                .map(|i| (i, i))
+                .collect(),
             part,
             pieces,
             ports: names,
@@ -639,7 +743,10 @@ impl Lay<'_> {
     /// Piece `k`, which stays as it is (rule 5): an unnamed one takes the names the file gives its points; the pins of
     /// its pair that it lacks come in on a box of the same function, and wait beside another piece of it; where the
     /// file reads it otherwise a line says so.
-    #[allow(clippy::too_many_arguments, reason = "the parts of one result, written in one pass")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the parts of one result, written in one pass"
+    )]
     fn person_s(
         &mut self,
         k: usize,
@@ -654,7 +761,11 @@ impl Lay<'_> {
     ) {
         let was = self.ours[k].laid();
         let mut names: Vec<String> = was.pins.clone();
-        if self.pins.iter().any(|p| matches!(p.point, Some((j, _)) if j == k)) {
+        if self
+            .pins
+            .iter()
+            .any(|p| matches!(p.point, Some((j, _)) if j == k))
+        {
             names.clear();
             for (at, (_, own)) in self.ours[k].pins.clone().into_iter().enumerate() {
                 let from = self.pins.iter().position(|p| p.point == Some((k, at)));
@@ -663,7 +774,10 @@ impl Lay<'_> {
                     None => {
                         let data = from.map(|i| self.pins[i].data.clone());
                         let idx = fresh();
-                        pattern_now.insert(idx, data.map_or_else(|| pin(idx, own.clone()), |d| CpData { idx, ..d }));
+                        pattern_now.insert(
+                            idx,
+                            data.map_or_else(|| pin(idx, own.clone()), |d| CpData { idx, ..d }),
+                        );
                         idx
                     }
                 };
@@ -677,20 +791,29 @@ impl Lay<'_> {
                 names.push(name.to_string());
                 entry.cps.push(idx);
             }
-            lines.push(LayLine::Named { piece: was.clone(), pins: names.clone() });
+            lines.push(LayLine::Named {
+                piece: was.clone(),
+                pins: names.clone(),
+            });
         }
         let Some(n) = self.pair[k].filter(|_| !in_use && self.persons(k)) else {
             return;
         };
-        let now = LaidPiece { pins: names, ..was };
+        let mut now = LaidPiece { pins: names, ..was };
         let theirs = self.of_piece(n);
         let new: Vec<usize> = theirs.iter().copied().filter(|i| !self.placed(*i)).collect();
         let named = |i: &usize| self.pins[*i].data.designation.to_string();
         if !same_item(&entry.fndef, &self.theirs[n].entry.fndef) {
             if !self.theirs[n].is_unknown() {
-                lines.push(LayLine::ReadAs { piece: now, theirs: vec![self.theirs[n].laid()] });
+                lines.push(LayLine::ReadAs {
+                    piece: now,
+                    theirs: vec![self.theirs[n].laid()],
+                });
             } else if !new.is_empty() {
-                lines.push(LayLine::NotKnown { piece: now, pins: new.iter().map(named).collect() });
+                lines.push(LayLine::NotKnown {
+                    piece: now,
+                    pins: new.iter().map(named).collect(),
+                });
             }
             return;
         }
@@ -698,15 +821,17 @@ impl Lay<'_> {
             let at = self.pins[*i].held.and_then(|p| pattern_now.get(&p));
             at.is_some_and(|c| !same_name(c.designation.as_str(), &named(i)))
         };
-        let lacks = !theirs.is_empty()
-            && (self.ours[k].pins.iter()).any(|(p, _)| p.is_some_and(|p| self.free(p)));
-        if theirs.iter().any(other) || lacks {
-            lines.push(LayLine::ReadPins { piece: now, pins: theirs.iter().map(named).collect() });
-        }
+        let lacks =
+            !theirs.is_empty() && (self.ours[k].pins.iter()).any(|(p, _)| p.is_some_and(|p| self.free(p)));
+        let reads: Option<Vec<String>> =
+            (theirs.iter().any(other) || lacks).then(|| theirs.iter().map(named).collect());
         for i in new {
             let data = self.pins[i].data.clone();
             let took = self.held.as_read.iter().flat_map(|r| r.pins.iter()).chain(
-                memory.iter().filter(|e| same_item(&e.fndef, &entry.fndef)).flat_map(|e| e.pins.iter()),
+                memory
+                    .iter()
+                    .filter(|e| same_item(&e.fndef, &entry.fndef))
+                    .flat_map(|e| e.pins.iter()),
             );
             let name = data.designation.clone();
             if took.into_iter().any(|p| same_name(p.as_str(), name.as_str())) {
@@ -717,6 +842,7 @@ impl Lay<'_> {
             pattern_now.insert(idx, CpData { idx, ..data });
             self.pins[i].held = Some(idx);
             if self.ours[k].is_box() {
+                now.pins.push(name.to_string());
                 if !self.ours[k].has_every() {
                     entry.cps.push(idx);
                 }
@@ -724,6 +850,9 @@ impl Lay<'_> {
                 lines.push(LayLine::PinWaits(name.to_string()));
             }
             remembers_pins.push(name);
+        }
+        if let Some(pins) = reads {
+            lines.push(LayLine::ReadPins { piece: now, pins });
         }
     }
 }

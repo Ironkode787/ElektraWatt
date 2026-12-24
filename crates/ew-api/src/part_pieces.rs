@@ -262,21 +262,24 @@ pub(crate) fn redrawn(session: Option<&Session>, held: &Part, new: &Part) -> Opt
     (was != is).then(|| text!("library-diff-field", ew_derive::part_fields::word(what), was, is))
 }
 
+/// The starter function that is item `item` in words, a mark's too, which has no pin; `None` for a function the starter
+/// has not.
+pub(crate) fn function_words(item: ew_ids::Uuid) -> Option<Text> {
+    let key = crate::output::starter_fndef_key(item)?;
+    if key == ew_schema::starter::FN_BLACKBOX {
+        return Some(text!("kind-words-black-box"));
+    }
+    kind_of((key, crate::output::starter_fndef_by_key(key)?)).map(|k| k.words)
+}
+
 /// What a part with the template `template` (its JSON form) is drawn as, in words: each piece by what it is, a black box
 /// as one, a piece with a symbol of its own choice with that symbol's name; `None` where it is drawn as nothing. The one
 /// wording of a part's pieces where what changes in it is told; the pins are told apart from it.
 pub fn drawn_as(session: Option<&Session>, template: Option<&serde_json::Value>) -> Option<Text> {
     let template: Vec<TemplateFn> = serde_json::from_value(template?.clone()).ok()?;
     let words = |t: &TemplateFn| -> Text {
-        let key = crate::output::starter_fndef_key(t.fndef.item.as_uuid());
-        let what = match key {
-            Some(ew_schema::starter::FN_BLACKBOX) => text!("kind-words-black-box"),
-            // Of every starter function, a mark's too, which has no pin.
-            _ => (key
-                .and_then(|k| Some((k, crate::output::starter_fndef_by_key(k)?)))
-                .and_then(kind_of))
-            .map_or_else(|| text!("library-diff-piece-other"), |k| k.words),
-        };
+        let what =
+            function_words(t.fndef.item.as_uuid()).unwrap_or_else(|| text!("library-diff-piece-other"));
         let Some(symbol) = &t.symbol else {
             return what;
         };

@@ -383,7 +383,8 @@ pub(super) fn as_it_will_be(ui: &mut Ui, shown: &ImportSet) {
                 });
             // A changed row: what changes, what it holds now and what it will hold.
             let changes = ew_viewmodel::shell::parts::row_changes(row);
-            if !changes.is_empty() {
+            let laid = row.laid_said(strings::rule_language());
+            if !changes.is_empty() || !laid.is_empty() {
                 ui.add_space(t.space_3);
                 ui.label(
                     RichText::new(strings::text(key!("parts-set-changes"))).font(theme::font(&t.type_label)),
@@ -404,6 +405,11 @@ pub(super) fn as_it_will_be(ui: &mut Ui, shown: &ImportSet) {
                             ui.end_row();
                         }
                     });
+                // What became of its pieces and what stays as it was made, a sentence each.
+                for line in laid {
+                    ui.add_space(t.space_2);
+                    ui.add(egui::Label::new(components::body(&t, line)).wrap());
+                }
             }
         });
     ui.add_space(t.space_4);

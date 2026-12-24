@@ -814,7 +814,7 @@ fn a_tab_in_a_catalogue_cell_is_refused_with_its_reason_in_both_languages() {
                  Example;T-4;;;99999999999999999999 A\n";
     let input = ImportInput::new("parts.csv", table.as_bytes().to_vec()).expect("an input");
     let target = CatalogTarget::new(Uuid::from_u128(1));
-    let import = parse_parts(&input, &map, &[], &target).expect("the import");
+    let import = parse_parts(&input, &map, &[], &target, &ew_api::part_store::Functions::default().lay(ew_api::part_store::Word::Table)).expect("the import");
     let entries: Vec<ReportEntry> = import.report.entries.clone();
     let en: Vec<String> = stored_words(&entries, "en-GB")
         .into_iter()

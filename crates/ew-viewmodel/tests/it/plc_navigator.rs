@@ -483,7 +483,8 @@ fn a_device_wired_to_two_card_pins_asks_which() {
 /// Attachable: a valve not wired to a valve terminal (the sample's valve terminal module part EW-GEN-VTM-1, which
 /// has a solenoid-position map) is attached to it at its first free position and bound where it was dropped: one command,
 /// one undo step, both named by the toast, which offers Undo. A valve whose coil is one to wire is refused there with
-/// the reason, and nothing is attached (doc 11 §3.2).
+/// the reason, and nothing is attached (doc 11 §3.2); and a Save in Parts that would give the attached one such a coil is
+/// refused in the same words, asked or confirmed, with nothing written to My parts or the project.
 #[test]
 fn a_valve_is_attached_to_a_valve_terminal_and_bound() {
     let tmp = Tmp::new("plcnav-ft753-attach");
@@ -507,6 +508,14 @@ fn a_valve_is_attached_to_a_valve_terminal_and_bound() {
         "command.run",
         json!({"cmd": "library.embed", "params": {"copies": [part]}}),
     );
+    // A valve of one's own, as the program's one for a terminal.
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-VLV-3"}));
+    done(&mut s, "parts.new", json!({"like": true}));
+    for (f, v) in [("manufacturer", "Acme"), ("part_number", "OWN-VLV")] {
+        done(&mut s, "parts.field", json!({"field": f, "value": v}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
     // The card drawn as the generic output card, then given the sub-base's part (`plc.set_module_part`): the part has
     // no CP pattern for the black-box tool to draw.
     black_box(&mut s, "EW-GEN-CPU-1", (10, 10), (16, 18));
@@ -523,7 +532,7 @@ fn a_valve_is_attached_to_a_valve_terminal_and_bound() {
     );
     // The wired coil on the schematic page, the valve made for a terminal on a fluid page.
     for (folio, pick, at) in [
-        ("102", json!({"part": "EW-GEN-VLV-3", "template": 0}), (30, 10)),
+        ("102", json!({"part": "OWN-VLV", "template": 0}), (30, 10)),
         (
             "101",
             json!({"part": "EW-GEN-VLV-1", "template": 1, "letter": "Y"}),
@@ -589,6 +598,25 @@ fn a_valve_is_attached_to_a_valve_terminal_and_bound() {
     done(&mut s, "navigator.bind", bind);
     assert_eq!(s.revision(), rev.map(|r| r + 1), "attached again");
     assert!(s.toast().unwrap().text.starts_with(&format!("Attached {valve}")));
+    // Unbound, with its place on the terminal, and its internal coil made one to wire, in Parts.
+    let free = json!({"cmd": "plc.bind_channel", "params": {"channel": ch0, "endpoint": null}});
+    done(&mut s, "command.run", free);
+    done(&mut s, "parts.open", json!({"part": "OWN-VLV"}));
+    let coil = json!({"field": "pieces[1].what", "value": "ew.fn.valve-coil"});
+    done(&mut s, "parts.field", coil);
+    // The user's folder, wherever the test's libraries stand.
+    let mine = |tmp: &Tmp| {
+        let mut held = common::files(&tmp.0);
+        held.retain(|p, _| p.contains("user-parts.ewlib"));
+        assert!(!held.is_empty(), "My parts is there");
+        held
+    };
+    let before = (s.revision(), mine(&tmp));
+    for params in [json!({}), json!({"confirm": true})] {
+        let words = common::failed(&mut s, "parts.save", params);
+        assert!(words.contains("OWN-VLV has a coil with pins of its own"), "{words}");
+    }
+    assert_eq!((s.revision(), mine(&tmp)), before, "nothing is written");
 }
 
 /// The PLC grid's key column is the address and the target follows it, so a narrow grid shows what a

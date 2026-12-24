@@ -35,6 +35,8 @@ pub enum ArgClass {
     Word,
     /// A size in bytes ([`Bytes`]): worded as a size in the reader's language ("32 MiB").
     Size,
+    /// A name in several languages ([`Named`]): shown in the reader's language.
+    Named,
 }
 
 /// The type of an argument of a message kind. An argument is one of: a number or text taken from the file ([`Datum`]),
@@ -203,6 +205,30 @@ impl ArgType for ReportMember {
     const NAME: &'static str = "report_member";
     fn arg(self) -> Arg {
         Arg::Text(self.0.to_owned())
+    }
+}
+
+/// A name in several languages: a piece of a part by its function and its pins, what is attached to a pin. The host that
+/// holds the names makes it (an importer has none), so there is no conversion from a string.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Named(String);
+
+impl Named {
+    /// The name `name` in each of its languages.
+    pub fn of(name: &ew_mltext::MlText) -> Named {
+        Named(serde_json::to_string(name).unwrap_or_default())
+    }
+
+    /// The name an argument stores as `text`.
+    pub fn read(text: &str) -> Option<ew_mltext::MlText> {
+        serde_json::from_str(text).ok()
+    }
+}
+
+impl ArgType for Named {
+    const CLASS: ArgClass = ArgClass::Named;
+    fn arg(self) -> Arg {
+        Arg::Text(self.0)
     }
 }
 
@@ -1501,6 +1527,43 @@ says! {
         CollectionElementTwice { path } = "qet-collection-element-twice",
     }
 
+    /// What became of a part's pieces and pins where a part was laid over the one held (doc 14 §5.2.3): a line of What
+    /// changes. A piece is named by its function and its pins.
+    pub enum PartSay {
+        /// A piece of the file comes in.
+        PieceComesIn { piece: Named } = "part-piece-comes-in",
+        /// A piece has other pins now.
+        PieceHasPins { piece: Named, pins } = "part-piece-has-pins",
+        /// A piece the part took from its file goes: the file no longer has it.
+        PieceGoes { piece: Named } = "part-piece-goes",
+        /// A pin goes with what was typed on it (`fields`, the words of the fields).
+        TypedPinGoes { pin, fields: Named } = "part-typed-pin-goes",
+        /// A pin comes in that no piece has.
+        PinWaits { pin } = "part-pin-waits",
+        /// The pins of an unnamed piece take their names from the file.
+        PieceNamed { piece: Named, pins } = "part-piece-named",
+        /// Pins take the file's description, which they lacked.
+        PinsDescribed { pins } = "part-pins-described",
+        /// A person's piece stays, which the file reads as another function.
+        PieceReadAs { piece: Named, theirs: Named } = "part-piece-read-as",
+        /// A person's piece stays, whose pins the file names otherwise.
+        PieceReadPins { piece: Named, pins } = "part-piece-read-pins",
+        /// A person's piece stays; the file does not say what the part is and names pins it has not.
+        PieceNotKnown { piece: Named, pins } = "part-piece-not-known",
+        /// The part stays of its kind, which its pieces need; the file reads it as another.
+        KindStays { kind: Named, theirs: Named } = "part-kind-stays",
+        /// A piece of the file is not taken: a piece that stays has pins of it.
+        PieceNotTaken { theirs: Named, pins, piece: Named } = "part-piece-not-taken",
+        /// A piece of the file stays out: a person took it out of the part.
+        PieceStaysOut { theirs: Named } = "part-piece-stays-out",
+        /// A pin of the file stays out: a person took it out of the part.
+        PinStaysOut { pin } = "part-pin-stays-out",
+        /// A piece stays as it is in the project: something is attached to a pin it would lose.
+        PieceInUse { piece: Named, device: Named, what: Named, pin } = "part-piece-in-use",
+        /// A pin of no piece stays in the project: something is attached to it.
+        PinInUse { device: Named, what: Named, pin } = "part-pin-in-use",
+    }
+
     /// The findings of the EPLAN imports (EW-IMP-201 to 211): the Data Portal parts files (EDZ, part XML) and the
     /// report spreadsheets. A designation or a name is the source's own.
     pub enum EplanSay {
@@ -1525,9 +1588,9 @@ says! {
         /// A sensor part comes in as its cylinder sensor mark, plugged only, its wires `pins` held until a person
         /// chooses its electrical piece (EW-IMP-210).
         SensorMarkOnly { part, pins } = "eplan-sensor-mark-only",
-        /// A part read again no longer has its pins `pins`, on which clamp data was typed: the file gives them no
-        /// place (EW-IMP-211).
-        TypedPinsDropped { part, pins } = "eplan-typed-pins-dropped",
+        /// A part read again keeps what a person made of it where its file says otherwise: `line` says what
+        /// (EW-IMP-211).
+        LeftAsMade { part, line: Say } = "eplan-left-as-made",
         /// The EDZ is a ZIP archive, not a 7-Zip archive.
         EdzIsZip = "eplan-edz-is-zip",
         /// 3D model files of an EDZ are ignored.

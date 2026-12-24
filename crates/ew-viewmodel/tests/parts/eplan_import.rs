@@ -270,8 +270,8 @@ fn the_list_for_a_sensor_s_wires_begins_with_what_fits_a_sensor() {
 
 /// A part is one part in Parts however it came (doc 07 §5.9): a file's part that only the project holds, there under the
 /// maker's short code as an earlier import made it, is no second one: its row says to keep it in My parts first, and
-/// kept there the file changes it. What changes names the piece that another takes the place of (doc 14 §5.2.1 rule
-/// 12); made-up part.
+/// kept there the file changes it. What changes names the piece that comes in, and of a piece he made what the file
+/// reads it as (doc 14 §5.2.3 rule 5); made-up part.
 #[test]
 fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece() {
     use ew_viewmodel::ew_api::parts_set::SetStatus;
@@ -319,7 +319,7 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     assert!(piece.2.contains("5/2"), "{piece:?}");
     done(&mut s, "parts.save", json!({}));
     assert_eq!(rows(&mut s).len(), 1);
-    // Made by hand with another piece, of other ports: the file's comes in, named beside what it was.
+    // Made by hand with another piece, of other ports: his stays, and the file's is named.
     std::fs::write(&file, xml.replace("1001", "1002")).unwrap();
     done(&mut s, "parts.new", json!({"start": "device"}));
     let field = |s: &mut ShellModel, f: &str, v: &str| {
@@ -333,10 +333,18 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     done(&mut s, "parts.save", json!({}));
     let row = read(&mut s);
     let changes = ew_viewmodel::shell::parts::row_changes(&row);
-    let piece = (changes.iter())
-        .find(|(what, _, _)| what == "What it is")
-        .expect("the piece");
-    assert!(piece.1.contains("3/2") && piece.2.contains("5/2"), "{piece:?}");
+    let drawn = |(what, old, new): &(String, String, String)| what == "What it is" && old != new;
+    assert!(
+        !changes.iter().any(|c| drawn(c) && !c.2.starts_with(&c.1)),
+        "{changes:?}"
+    );
+    let says = |lines: &[String]| {
+        lines
+            .iter()
+            .any(|l| l.contains("3/2 valve") && l.contains("stays") && l.contains("5/2 valve"))
+    };
+    let laid = row.laid_said("en-GB");
+    assert!(says(&laid), "{laid:?}");
     // The project took it when it was saved: the set says that its copy would change, with the maker held in both.
     assert_eq!(s.import_set().and_then(|i| i.project), Some((1, 1)));
     done(&mut s, "parts.import", json!({"update": true}));
@@ -344,15 +352,10 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
         panic!("the update's card");
     };
     let lines: Vec<String> = lines.iter().map(|l| l.words()).collect();
-    assert!(
-        lines
-            .iter()
-            .any(|l| l.starts_with("What it is: 3/2") && l.contains("5/2")),
-        "{lines:?}"
-    );
+    assert!(says(&lines), "{lines:?}");
     done(&mut s, "preview.cancel", json!({}));
     let sentence = ew_viewmodel::shell::parts::row_sentence(&row).expect("a sentence");
-    assert!(sentence.contains("What it is"), "{sentence}");
+    assert!(sentence.contains("Order number"), "{sentence}");
     s.shutdown();
 }
 
@@ -383,10 +386,11 @@ fn held(s: &mut ShellModel, dir: &Path, numbers: &[&str]) -> (Vec<Held>, serde_j
     (copies, json!(ends))
 }
 
-/// Doc 14 §5.2.1 rule 12 on the project's own copy: two sensors a person made (as the card begins them, and with the
-/// numbers of their plug) that stand wired to each other keep their electrical piece and their wires when their maker's
-/// file updates the project; a cylinder of one port that the file gives two is drawn with both, the port its tube is on
-/// under its name, and what changes says so. One Undo takes the update back; made-up parts.
+/// Doc 14 §5.2.3 rules 4, 5 and 8 on the project's own copy: two sensors a person made (as the card begins them, and
+/// with the numbers of their plug) that stand wired to each other keep their electrical piece and their wires when their
+/// maker's file updates the project, the first under the file's pin names; a cylinder he made one of one port stays one
+/// with its tube, under the file's name of its port, and a line says what the file reads. One Undo takes the update
+/// back; made-up parts.
 #[test]
 fn an_update_keeps_wired_sensors_and_the_port_a_tube_is_on() {
     use ew_viewmodel::shell::CardOrigin;
@@ -495,22 +499,22 @@ fn an_update_keeps_wired_sensors_and_the_port_a_tube_is_on() {
     };
     let lines: Vec<String> = rows.iter().map(|l| l.words()).collect();
     let says = |text: &str| lines.iter().filter(|l| l.contains(text)).count();
-    assert_eq!(says("What it is: "), 1, "{lines:#?}");
-    assert_eq!(says("What it is: Cylinder, single-acting"), 1, "{lines:#?}");
-    assert_eq!(says("Pin A"), 1, "the port the tube is on: {lines:#?}");
+    assert_eq!(says("What it is: "), 0, "{lines:#?}");
+    assert_eq!(says("other value"), 0, "none is a count of others: {lines:#?}");
+    assert_eq!(says("take their names from the file"), 2, "{lines:#?}");
+    assert_eq!(says("double-acting"), 1, "{lines:#?}");
     done(&mut s, "preview.apply", json!({}));
     let updated = held(&mut s, &dir, &numbers);
-    assert_eq!(updated.0[..2], before.0[..2]);
     let words = |t: &str| -> Vec<String> { t.split(' ').map(str::to_owned).collect() };
-    assert_eq!(
-        updated.0[2],
-        (words("ew.fn.cylinder-double-acting"), words("A 2"))
-    );
+    let pieces = |h: &[Held]| -> Vec<Vec<String>> { h.iter().map(|(p, _)| p.clone()).collect() };
+    assert_eq!(pieces(&updated.0), pieces(&before.0), "every piece as he made it");
+    assert_eq!(updated.0[0].1, words("BN BK BU"));
+    assert_eq!(updated.0[1], before.0[1], "the numbers of its plug");
+    assert_eq!(updated.0[2].1, words("1"));
     let after = pins(&mut s);
     assert_eq!(after[0], drawn[0], "the sensors as they were drawn");
-    let mut ports: Vec<&str> = after[1].iter().filter_map(|p| p.rsplit(':').next()).collect();
-    ports.sort_unstable();
-    assert_eq!(ports, ["2", "2", "A", "A"], "the cylinders with both ports");
+    let ports: Vec<&str> = after[1].iter().filter_map(|p| p.rsplit(':').next()).collect();
+    assert_eq!(ports, ["1", "1"], "each cylinder with its one port");
     assert_eq!(updated.1, before.1, "every wire and the tube on their pins");
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(held(&mut s, &dir, &numbers), before);
@@ -549,7 +553,7 @@ fn what_changes_names_no_source_and_the_programs_own_mark_by_its_name() {
     };
     let first = read("first.xml", "7");
     let (_, was, is) = (first.iter().find(|(what, _, _)| what == "What it is")).expect("the mark comes in");
-    assert_eq!(*is, format!("Cylinder sensor mark; {was}"));
+    assert_eq!(*is, format!("{was}; Cylinder sensor mark"));
     let second = read("second.xml", "8");
     assert_eq!(
         second,

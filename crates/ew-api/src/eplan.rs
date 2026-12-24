@@ -12,16 +12,13 @@
 //!   the parts a file holds (FR-PRT-014). An import never creates a part in a project; the copies the file
 //!   names (by manufacturer and normalised part number) are updated, field by field, through `library.update`.
 
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use ew_format::library_copy_hash;
 use ew_ids::{Id, Uuid};
 use ew_import_eplan::{IMPORTER_ID, IMPORTER_VERSION};
 use ew_interop_api::pn_norm;
-use ew_schema::{
-    FreeProp, LibCopy, LibDocument, LibRef, Manufacturer, MechData, Part, PartKind, Sha256, starter,
-};
+use ew_schema::{LibCopy, LibDocument, LibRef, Manufacturer, Sha256, starter};
 
 pub use ew_import_eplan::{FndefMap, PartsRead, is_edz};
 
@@ -31,8 +28,8 @@ use crate::catalog::{
 };
 use crate::import::MapFileError;
 use crate::library_ops::{ApiError, UpdatePlan};
-use crate::part_merge::{lay_pieces, typed};
-use crate::{Q, Session, library};
+use crate::part_store::Word;
+use crate::{Session, library};
 
 /// The file of the user's own function-definition rows below the configuration directory's `imports` folder.
 pub const FNDEF_MAP_FILE: &str = "fndef-map.toml";
@@ -203,8 +200,8 @@ ElektraWatt reads this file from your disk only, never downloads or shares it, a
 Make sure your terms allow this use; prefer the manufacturer's own download.";
 
 /// Reads `input` (an EDZ, an EPLAN parts XML or a part XML) into the parts of `target`, resolving manufacturers through
-/// `master`. The file's findings and the placer's make one report, whose source is the file as `ew-import-eplan`
-/// detected it.
+/// `master`, each laid over the one the target holds by `lay`. The file's findings and the placer's make one report,
+/// whose source is the file as `ew-import-eplan` detected it.
 ///
 /// # Errors
 ///
@@ -214,6 +211,7 @@ pub fn parts_import(
     fndefs: &FndefMap,
     master: &[LibCopy<Manufacturer>],
     target: &CatalogTarget<'_>,
+    lay: &crate::catalog::Lay<'_>,
 ) -> Result<PartsImport, ImportError> {
     let read = ew_import_eplan::read_parts(input, fndefs, &target.limits)?;
     let mut report = ImportReport::new(
@@ -230,7 +228,7 @@ pub fn parts_import(
     );
     report.entries = read.entries;
     report.stats.suppressed = read.suppressed;
-    let mut placer = ew_import_catalog::Placer::new(report, input.name(), master, target).merging(merged);
+    let mut placer = ew_import_catalog::Placer::new(report, input.name(), master, target, lay);
     for draft in &read.drafts {
         placer.place(draft);
     }
@@ -253,7 +251,7 @@ pub fn import_into_library(
     terms: bool,
 ) -> Result<LibraryImport, CatalogError> {
     let (as_of, bump, take_over) = write;
-    let part = crate::catalog::LibraryPart::take(reg, library)?;
+    let part = crate::catalog::LibraryPart::take(reg, library, Word::File)?;
     let import = parse_for_library(&part, input, fndefs, (as_of, bump), terms)?;
     part.write(reg, import, take_over)
 }
@@ -277,7 +275,7 @@ pub fn parse_for_library(
         (input.name(), input.bytes().len() as u64),
         &Limits::default(),
         read,
-        &|target, master| parts_import(input, fndefs, master, target),
+        &|target, master, lay| parts_import(input, fndefs, master, target, lay),
     )?;
     if terms {
         import.report.entries.insert(0, terms_entry(input.name()));
@@ -446,124 +444,9 @@ pub struct PartUpdates {
     pub unmatched: Vec<String>,
     /// The part numbers of the file that two or more of the project's copies carry: left alone.
     pub ambiguous: Vec<String>,
-}
-
-/// The held copy `held` with what the imported part `new` knows laid over it: the description, the numbers, the
-/// pieces and the pins by the one rule of [`lay_pieces`], the free properties, the size, the importer's own members and
-/// its provenance; of its pneumatic section (doc 14 §5.2.1 rule 12) a cylinder's piston and stroke, a port's thread and
-/// a tube's colour where the held part has none, so what a person typed stays. What the file does not carry (technical
-/// data, category, contacts, the other sections, the potential roles of unchanged pins) stays; a pin a person typed
-/// clamp data on that goes is named in a note (rule 12, EW-IMP-211).
-fn merged(held: &Part, new: &Part) -> (Part, Vec<ReportEntry>) {
-    let out = merged_part(held, new, &BTreeSet::new());
-    let gone: Vec<&str> = (held.cp_pattern.iter())
-        .filter(|c| typed(c) && !out.cp_pattern.iter().any(|o| o.designation == c.designation))
-        .map(|c| c.designation.as_str())
-        .collect();
-    let mut notes = Vec::new();
-    if !gone.is_empty() {
-        notes.push(ReportEntry::new(
-            crate::import::Code::imp(211),
-            Severity::Warning,
-            ew_interop_api::EplanSay::TypedPinsDropped {
-                part: ew_interop_api::Datum::from_file(new.part_number.as_str()),
-                pins: ew_interop_api::Datum::from_file(gone.join(", ")),
-            },
-        ));
-    }
-    (out, notes)
-}
-
-/// [`merged`]'s part, where the pins `used` names have something attached on a device ([`lay_pieces`]).
-pub(crate) fn merged_part(held: &Part, new: &Part, used: &BTreeSet<String>) -> Part {
-    let mut out = held.clone();
-    if !new.description.is_empty() {
-        out.description = new.description.clone();
-    }
-    if new.type_designation.is_some() {
-        out.type_designation = new.type_designation.clone();
-    }
-    if new.order_number.is_some() {
-        out.order_number = new.order_number.clone();
-    }
-    if new.kind != PartKind::Device {
-        out.kind = new.kind.clone();
-    }
-    let fluid = new.sections.fluid.clone().unwrap_or_default();
-    let laid = lay_pieces(held, new, used);
-    if let Some(laid) = &laid {
-        out.cp_pattern = laid.pins.clone();
-        out.function_template = laid.template.clone();
-        if let Some(f) = &mut out.sections.fluid {
-            f.ports.retain(|p| {
-                p.position.is_some() || !laid.ports_gone.iter().any(|g| g == p.designation.as_str())
-            });
-        }
-        // A valve's solenoids are its pieces' coils (doc 07 §5.14 rule 4): they come with them.
-        let held = (out.sections.fluid.iter()).any(|f| !f.solenoids.is_empty());
-        if laid.solenoids && (held || !fluid.solenoids.is_empty()) {
-            out.sections.fluid.get_or_insert_with(Default::default).solenoids = fluid.solenoids.clone();
-        }
-    }
-    if let Some(sizes) = fluid.cylinder {
-        let kept = (out.sections.fluid.get_or_insert_with(Default::default).cylinder)
-            .get_or_insert_with(Default::default);
-        kept.piston = kept.piston.or(sizes.piston);
-        kept.stroke = kept.stroke.or(sizes.stroke);
-    }
-    // A port's thread and a tube's colour where the held part has none: what a person typed stays (rule 12).
-    for port in &fluid.ports {
-        let mut port = port.clone();
-        // On the port the file's is here.
-        if let Some(name) = (laid.as_ref()).and_then(|l| l.port(port.designation.as_str()).parse().ok()) {
-            port.designation = name;
-        }
-        let ports = &mut out.sections.fluid.get_or_insert_with(Default::default).ports;
-        match ports
-            .iter_mut()
-            .find(|p| p.designation == port.designation && p.position.is_none())
-        {
-            Some(p) => p.thread = p.thread.take().or(port.thread),
-            None => ports.push(port),
-        }
-    }
-    if let Some(colour) = fluid.tube.and_then(|t| t.colour) {
-        let tube = (out.sections.fluid.get_or_insert_with(Default::default).tube)
-            .get_or_insert_with(Default::default);
-        tube.colour = tube.colour.take().or(Some(colour));
-    }
-    if fluid.fitting.is_some() {
-        (out.sections.fluid.get_or_insert_with(Default::default).fitting)
-            .get_or_insert_with(Default::default);
-    }
-    for f in &new.free_props {
-        let f: FreeProp = f.clone();
-        out.free_props.insert(f);
-    }
-    if let Some(n) = &new.mech {
-        let mut m: MechData = out.mech.clone().unwrap_or_default();
-        m.width = n.width.or(m.width);
-        m.height = n.height.or(m.height);
-        m.depth = n.depth.or(m.depth);
-        out.mech = Some(m);
-    }
-    out.extra.extend(new.extra.clone());
-    for s in &new.meta.sources {
-        if !out.meta.sources.contains(s) {
-            out.meta.sources.push(s.clone());
-        }
-    }
-    out.meta.as_of = new.meta.as_of.or(held.meta.as_of);
-    if new.meta.licence.is_some() {
-        out.meta.licence = new.meta.licence.clone();
-    }
-    out.meta.foreign_terms |= new.meta.foreign_terms;
-    // A file that brings nothing is no source of the part: it is the same.
-    let own = Part {
-        meta: held.meta.clone(),
-        ..out.clone()
-    };
-    if own == *held { own } else { out }
+    /// The part numbers of the file whose copies stay as they are where the file says otherwise, each with what stays,
+    /// in words; a copy that changes says it in its lines of the plan.
+    pub stays: Vec<(String, Vec<crate::Text>)>,
 }
 
 impl Session {
@@ -602,33 +485,6 @@ impl Session {
     }
 }
 
-/// The names of the pins of part copy `held` that something is attached to on a device that uses it: a wire or a tube, a
-/// potential, a medium, a bond or a channel.
-fn pins_in_use(q: &Q, held: &LibCopy<Part>) -> BTreeSet<String> {
-    let ends = (q.connections().iter())
-        .flat_map(|(_, c)| [&c.a, &c.b])
-        .chain(q.table::<ew_schema::PotentialDef>().iter().map(|(_, p)| &p.at))
-        .chain(q.table::<ew_schema::MediumDef>().iter().map(|(_, m)| &m.at))
-        .chain(
-            q.table::<ew_schema::Bond>()
-                .iter()
-                .flat_map(|(_, b)| [&b.a, &b.b]),
-        )
-        .chain((q.table::<ew_schema::Channel>().iter()).filter_map(|(_, c)| c.binding.as_ref()));
-    let attached: Vec<&ew_schema::Endpoint> = ends.collect();
-    let idx = q.idx();
-    (q.devices().iter())
-        .filter(|(_, d)| d.parts.iter().any(|u| u.part.copy == held.id))
-        .flat_map(|(d, _)| idx.functions_of_device(d))
-        .flat_map(|f| {
-            (attached.iter()).filter_map(move |e| match e {
-                ew_schema::Endpoint::Cp(g, idx) if *g == f => ew_derive::base_cp_designation(q, f, *idx),
-                _ => None,
-            })
-        })
-        .collect()
-}
-
 /// The read of [`Session::eplan_parts`] without the session: the manufacturers it resolves through and the project the
 /// parts are local to ([`Session::eplan_parts_read`]).
 #[derive(Clone, Debug)]
@@ -657,7 +513,9 @@ impl EplanPartsRead {
         };
         let sizes = [input.bytes().len() as u64];
         crate::import::front_door(input.name(), &sizes, &target.limits, None, || {
-            parts_import(input, fndefs, &self.master, &target)
+            // Laid over the project's copies when they are updated ([`Session::update_parts_from_import`]).
+            let lay = crate::part_store::Functions::default();
+            parts_import(input, fndefs, &self.master, &target, &lay.lay(Word::File))
         })
     }
 }
@@ -665,7 +523,7 @@ impl EplanPartsRead {
 impl Session {
     /// The previewed update of this project's part copies from the parts of `import` (an EDZ or parts XML read by
     /// [`parts_import`]; FR-PRT-014): each part of the import is matched to the project's copy of the same
-    /// manufacturer and normalised part number, laid over it ([`merged`]) as the copy's next patch version, and the plan of the
+    /// manufacturer and normalised part number, laid over it ([`Session::put_over`]) as the copy's next patch version, and the plan of the
     /// differing copies is made as [`Session::update_from_documents`] makes it (the card's field diff, the devices and
     /// the BOM rows touched). A part the project holds no copy of is listed, never created; a part number two copies
     /// carry is left alone.
@@ -679,6 +537,8 @@ impl Session {
         let mut unmatched = Vec::new();
         let mut ambiguous = Vec::new();
         let mut docs: Vec<LibDocument> = Vec::new();
+        let mut laid = std::collections::BTreeMap::new();
+        let mut stays = Vec::new();
         // The keys of the manufacturers a part may name (the project's copies, the installed libraries' records and
         // those the import creates), by library and item: one maker has one key whichever record names it.
         let mut maker_keys: std::collections::BTreeMap<(Uuid, Uuid), String> =
@@ -732,11 +592,14 @@ impl Session {
                 }
                 continue;
             };
-            matched.push((number, held.id.as_uuid()));
-            let item = merged_part(&held.item, &new.item, &pins_in_use(&q, held));
+            matched.push((number.clone(), held.id.as_uuid()));
+            let new = import.read.get(&new.item_id.as_uuid()).unwrap_or(&new.item);
+            let (item, said) = self.put_over(&q, held, new, (Word::File, &[]));
             if item == held.item {
+                stays.extend((!said.stays.is_empty()).then_some((number, said.stays)));
                 continue;
             }
+            laid.insert(held.id.as_uuid(), said);
             let Some(version) = ew_schema::next_patch(&held.version) else {
                 continue;
             };
@@ -761,6 +624,8 @@ impl Session {
                 named.extend(c.item.function_template.iter().map(|t| t.fndef.clone()));
             }
         }
+        named.sort_by_key(|r| (r.library.as_uuid(), r.item.as_uuid()));
+        named.dedup_by_key(|r| (r.library.as_uuid(), r.item.as_uuid()));
         for r in named {
             let held: Id<ew_schema::FnDef> =
                 Id::from_uuid(ew_ids::v5::lib_copy_id::<()>(r.library.as_uuid(), r.item.as_uuid()).as_uuid());
@@ -770,8 +635,8 @@ impl Session {
                 docs.push(doc);
             }
         }
-        let plan = match self.update_from_documents(&docs, &[]) {
-            Ok(plan) => Some(plan),
+        let plan = match self.update_keeping((&docs, &laid), &[], &[], &[]) {
+            Ok(plan) => Some(plan.accepted()?),
             Err(ApiError::NothingToDo) => None,
             Err(e) => return Err(e),
         };
@@ -780,6 +645,7 @@ impl Session {
             matched,
             unmatched,
             ambiguous,
+            stays,
         })
     }
 }

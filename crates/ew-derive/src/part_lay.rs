@@ -55,6 +55,13 @@ pub struct LaidPiece {
 pub enum LayLine {
     /// The file's piece comes in.
     ComesIn(LaidPiece),
+    /// A piece has other pins now.
+    HasPins {
+        /// The piece as it was.
+        piece: LaidPiece,
+        /// The names of its pins now.
+        pins: Vec<String>,
+    },
     /// The file's own piece goes: its file no longer has it.
     Goes(LaidPiece),
     /// A pin goes with what was typed on it.
@@ -92,7 +99,12 @@ pub enum LayLine {
         pins: Vec<String>,
     },
     /// The part stays of its kind, which a person's piece needs, where the file reads another.
-    KindStays(PartKind),
+    KindStays {
+        /// The kind it stays.
+        kind: PartKind,
+        /// What the file reads.
+        theirs: PartKind,
+    },
     /// A piece of the file is not taken: pins of it are in a piece that stays.
     NotTaken {
         /// The file's piece.
@@ -121,6 +133,7 @@ impl LayLine {
     pub fn stays(&self) -> bool {
         match self {
             LayLine::ComesIn(_)
+            | LayLine::HasPins { .. }
             | LayLine::Goes(_)
             | LayLine::TypedPinGoes(_)
             | LayLine::PinWaits(_)
@@ -129,7 +142,7 @@ impl LayLine {
             LayLine::ReadAs { .. }
             | LayLine::ReadPins { .. }
             | LayLine::NotKnown { .. }
-            | LayLine::KindStays(_)
+            | LayLine::KindStays { .. }
             | LayLine::NotTaken { .. }
             | LayLine::StaysOut(_)
             | LayLine::PinStaysOut(_)
@@ -228,6 +241,11 @@ pub fn taken(p: &Part, defs: Defs<'_>) -> Option<AsRead> {
     (!out.pieces.is_empty() || !out.pins.is_empty()).then_some(out)
 }
 
+/// Whether part `p` has a piece that is a person's: one it does not hold as it took it from a file.
+pub fn has_persons_piece(p: &Part, defs: Defs<'_>) -> bool {
+    file::own_pieces(p, &read(p, defs)).iter().any(Option::is_none)
+}
+
 /// A pin of a piece: its index in the part's pattern (`None`: a point of its function) and its name.
 type Pin = (Option<u16>, Ident);
 
@@ -259,7 +277,11 @@ impl Piece<'_> {
 
     /// The generic black box: what a reader makes of a function it does not know.
     fn is_unknown(&self) -> bool {
-        self.is_box() && self.def.as_ref().is_some_and(|d| d.contact_kind == ContactKind::BlackBox)
+        self.is_box()
+            && self
+                .def
+                .as_ref()
+                .is_some_and(|d| d.contact_kind == ContactKind::BlackBox)
     }
 
     /// Its entry names no pin, and it has its function's points.
@@ -298,12 +320,21 @@ impl Piece<'_> {
         cps.map(|c| c.designation.as_str()).collect()
     }
 
-    /// Rule 3's last step: the two functions' categories agree in their first two levels, or their points have the
+    /// Rule 3's third step: the two functions' categories agree in their first two levels, or their points have the
     /// same names. A mark is only a mark's kind.
     fn is_kind_of(&self, other: &Piece<'_>) -> bool {
         self.is_mark() == other.is_mark()
             && (self.category().is_some() && self.category() == other.category()
                 || !self.points().is_empty() && self.points() == other.points())
+    }
+
+    /// Rule 3's last step: a function of one trade and of one kind of contact, as a cylinder of one port and one of two.
+    fn is_family_of(&self, other: &Piece<'_>) -> bool {
+        let family = |p: &Piece<'_>| {
+            let def = p.def.as_ref()?;
+            Some((def.category.0.clone(), def.contact_kind.clone()))
+        };
+        self.is_mark() == other.is_mark() && family(self).is_some() && family(self) == family(other)
     }
 }
 
@@ -356,7 +387,7 @@ fn shared(a: &[Pin], b: &[Pin], same: &dyn Fn(&Pin, &Pin) -> bool) -> usize {
 }
 
 /// The piece of `b` each piece of `a` pairs with (rule 3): by the most pins they share, then by the same function, then
-/// by the same kind, each piece once; within a step the pieces of `a` go in order, each to the first free one.
+/// by the same kind, then by the same family, each piece once; within a step the pieces of `a` go in order, each to the first free one.
 fn pair_pieces(a: &[Piece<'_>], b: &[Piece<'_>], same: &dyn Fn(&Pin, &Pin) -> bool) -> Vec<Option<usize>> {
     let mut out = vec![None; a.len()];
     let mut free = vec![true; b.len()];
@@ -374,9 +405,10 @@ fn pair_pieces(a: &[Piece<'_>], b: &[Piece<'_>], same: &dyn Fn(&Pin, &Pin) -> bo
         }
     }
     type Step = fn(&Piece<'_>, &Piece<'_>) -> bool;
-    let steps: [Step; 2] = [
+    let steps: [Step; 3] = [
         |x, y| same_item(&x.entry.fndef, &y.entry.fndef),
         |x, y| x.is_kind_of(y),
+        |x, y| x.is_family_of(y),
     ];
     for step in steps {
         for (i, x) in a.iter().enumerate() {
@@ -469,7 +501,9 @@ pub fn follow_ends(old: &[End], new: &[End], one_function: bool) -> Vec<Option<u
     let mut free = vec![true; new.len()];
     type Step = fn(&End, &End) -> bool;
     let steps: [(bool, Step); 4] = [
-        (true, |a, b| a.pin == b.pin && a.pin.is_some() && same_name(&a.name, &b.name)),
+        (true, |a, b| {
+            a.pin == b.pin && a.pin.is_some() && same_name(&a.name, &b.name)
+        }),
         (one_function, |a, b| {
             (a.pin.is_none() || b.pin.is_none()) && a.def.is_some() && a.def == b.def
         }),
@@ -502,9 +536,15 @@ fn follow_names(p: &mut Part, to: &dyn Fn(&Ident) -> Option<Ident>) {
             .iter_mut()
             .filter(|p| p.position.is_none())
             .for_each(|p| follow(&mut p.designation));
-        f.galleries.iter_mut().filter_map(|g| g.tap.as_mut()).for_each(follow);
+        f.galleries
+            .iter_mut()
+            .filter_map(|g| g.tap.as_mut())
+            .for_each(follow);
     }
-    p.contacts.iter_mut().flat_map(|c| c.cps.iter_mut()).for_each(follow);
+    p.contacts
+        .iter_mut()
+        .flat_map(|c| c.cps.iter_mut())
+        .for_each(follow);
     for g in p.sections.plc.iter_mut().flat_map(|p| p.supply_groups.iter_mut()) {
         follow(&mut g.cps.l_plus);
         follow(&mut g.cps.m);

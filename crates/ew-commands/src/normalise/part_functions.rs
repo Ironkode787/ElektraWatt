@@ -304,8 +304,7 @@ pub fn entry_after(
 ) -> Option<usize> {
     let pair = pairs.and_then(|p| p.get(was).copied().flatten());
     pair.or_else(|| {
-        entry_for(template, main, Some(was), added)
-            .filter(|n| pairs.is_none_or(|p| !p.contains(&Some(*n))))
+        entry_for(template, main, Some(was), added).filter(|n| pairs.is_none_or(|p| !p.contains(&Some(*n))))
     })
 }
 

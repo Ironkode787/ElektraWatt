@@ -7,7 +7,8 @@
 
 use ew_ids::{Id, v5};
 use ew_schema::{
-    Actuator, ContactKind, CylinderActing, Discipline, FnDef, Part, PartKind, PiecePins, TemplateFn, listed_under,
+    Actuator, ContactKind, CylinderActing, Discipline, FnDef, Part, PartKind, PiecePins, TemplateFn,
+    listed_under,
 };
 
 /// The function definitions of a part's template entries, in the template's order, each where a library holds it

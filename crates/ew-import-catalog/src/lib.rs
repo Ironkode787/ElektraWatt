@@ -36,8 +36,8 @@ mod xlsx;
 
 pub use map::{ColumnMap, MapError, Member, check_source_key};
 pub use parts::{
-    Build, Built, CatalogTarget, FIRST_VERSION, IMPORTER_ID, IMPORTER_VERSION, PartsImport, Placer,
-    RowCounts, RowOutcome, RowRefusal, RowStatus, manufacturer_item, namespace, parse_parts,
+    Build, Built, CatalogTarget, FIRST_VERSION, IMPORTER_ID, IMPORTER_VERSION, Lay, Over, PartsImport,
+    Placer, RowCounts, RowOutcome, RowRefusal, RowStatus, manufacturer_item, namespace, parse_parts,
     parse_parts_built, part_item,
 };
 /// The readers of the parts import as the table round trip uses them: a

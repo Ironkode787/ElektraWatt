@@ -608,6 +608,8 @@ impl Session {
             sources: held.original.meta.sources.clone(),
             ..Default::default()
         };
+        // What it took from a file is the other part's too: all of the new one is its person's.
+        original.as_read = None;
         let mut sheet = PartSheet {
             // Who it is and where it comes from are a new part's: a new item and version, from no library, used by no
             // device yet (so no device draws its pins), saved to My parts.

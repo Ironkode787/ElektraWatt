@@ -103,7 +103,6 @@ fn patch_members(doc: &LibDocument) -> &'static [&'static str] {
             "free_props",
             "alternatives",
             "macros",
-            "as_read",
         ],
         LibDocument::Symbol(_) => &["meta", "name", "keywords", "iec60617_ref", "iso1219_ref"],
         LibDocument::Fndef(_) => &["meta"],
@@ -189,6 +188,8 @@ pub fn classify_update(old: &LibDocument, new: &LibDocument) -> CopyDiff {
     let fields: Vec<FieldChange> = members
         .into_iter()
         .filter(|m| a.get(*m) != b.get(*m))
+        // What a part took from a file is no value of it (doc 14 §5.2.3 *Stored*).
+        .filter(|m| m.as_str() != "as_read")
         .map(|m| FieldChange {
             member: m.clone(),
             old: a.get(m).cloned(),
@@ -605,7 +606,9 @@ fn piece_moves(
     let func = tx.get::<Function>(f)?;
     let device = tx.get::<Device>(func.device?)?;
     let (_, was) = followed(tx, &device.parts, &func, None).filter(|(copy, _)| *copy == held.id)?;
-    let added = func.added.is_some_and(|n| device.parts.iter().any(|u| u.added == Some(n)));
+    let added = func
+        .added
+        .is_some_and(|n| device.parts.iter().any(|u| u.added == Some(n)));
     let main = func.role == ew_schema::FnRole::Main;
     let n = entry_after(&new.function_template, Some(pairs), was, main, added);
     let FollowedEnds {
@@ -848,6 +851,13 @@ pub(crate) fn attached(tx: &TxBuilder<'_>, f: Id<Function>, ep: u16) -> Vec<Text
             .map(|c| crate::words::channel(tx, c)),
     );
     out
+}
+
+/// [`attached`] on `model` as it stands: what a part laid over a project's copy names at a pin that stays for it.
+pub fn attached_to(model: &ew_model::Model, f: Id<Function>, ep: u16) -> Vec<Text> {
+    // mint: a transaction that only reads (what is attached to a pin); it makes no new ID.
+    let mut ids = ew_ids::SystemSource;
+    attached(&TxBuilder::new(model, &mut ids), f, ep)
 }
 
 /// The function CPs an update moves: (function, old endpoint) → new endpoint.

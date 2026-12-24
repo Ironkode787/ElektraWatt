@@ -1803,7 +1803,10 @@ fn saving_or_updating_a_part_says_what_follows() {
                 part_change!(plan, Some(plan.derived.clone()))
             }
             // A refused update has no plan: the card says why, and the command is refused too.
-            Err(ew_api::ApiError::Cmd(_)) => {
+            Err(ew_api::ApiError::InUse(lines)) => {
+                assert_eq!(case, "a wired pin taken away");
+                let line = ew_api::catalogue().text_for(&lines[0], None);
+                assert!(line.contains("102.1") && line.contains("pin 2"), "{case}: {line}");
                 let mut a = Audit::new("Update library", case);
                 let cmd = AnyCommand {
                     name: "library.update".into(),
@@ -2771,7 +2774,8 @@ fn the_copy_and_cabinet_cards_say_what_follows() {
 
 /// The part a device of the small project uses drawn otherwise: Update library of his own 1-pole breaker to a version
 /// drawn as a 3-pole one, its wires on pins 1 and 2 (it follows), without them (it follows), its pins named anew under
-/// the wires (each wire stays at its pin), its wired pins taken away (refused); and Save in Parts of the breaker made in this project, its piece made a 3-pole one (it
+/// the wires (each wire stays at its pin), its wired pins taken away (its piece stays
+/// whole beside the pins that come in, and a line says so); and Save in Parts of the breaker made in this project, its piece made a 3-pole one (it
 /// follows).
 #[test]
 fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
@@ -2787,7 +2791,7 @@ fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
             serde_json::to_value(&c.cp_pattern).unwrap(),
         )
     };
-    for (case, unwired, renamed, refused) in [
+    for (case, unwired, renamed, lacks) in [
         ("wired on pins it has", false, false, false),
         ("unwired", true, false, false),
         ("its pins named anew", false, true, false),
@@ -2822,7 +2826,7 @@ fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
                     cp["designation"] = json!(format!("L{}", i + 1));
                 }
             }
-            if refused {
+            if lacks {
                 // Other pins, at indices of their own.
                 for cp in d["cp_pattern"].as_array_mut().expect("pins") {
                     cp["idx"] = json!(cp["idx"].as_u64().expect("an index") + 20);
@@ -2836,23 +2840,25 @@ fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
         });
         match s.update_from_documents(std::slice::from_ref(&doc), &[]) {
             Ok(plan) => {
-                assert!(!refused, "{case}: refused before anything is written");
-                assert!(
-                    plan.drawn.iter().all(|(_, c)| c.anew) && !plan.drawn.is_empty(),
-                    "{case}: {:?}",
-                    plan.drawn
-                );
+                if lacks {
+                    assert!(
+                        plan.asks_first() && plan.stays.iter().any(|l| ew_api::catalogue().text_for(l, None).contains("take that off first")),
+                        "{case}: {:?}",
+                        plan.stays
+                    );
+                } else {
+                    assert!(
+                        plan.drawn.iter().all(|(_, c)| c.anew) && !plan.drawn.is_empty(),
+                        "{case}: {:?}",
+                        plan.drawn
+                    );
+                }
                 audits.push(audit_part_change(
                     &mut s,
                     "Update library",
                     case,
                     &part_change!(plan, Some(plan.derived.clone())),
                 ));
-            }
-            Err(ew_api::ApiError::Cmd(e)) => {
-                let mut a = Audit::new("Update library", case);
-                a.says("refused", refused, e.to_string());
-                audits.push(a);
             }
             Err(e) => panic!("{case}: {e}"),
         }

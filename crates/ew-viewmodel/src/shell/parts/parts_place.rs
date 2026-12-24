@@ -1907,7 +1907,7 @@ impl Area<State> {
                 cabinet: (plan.cabinet.clone(), plan.rail.clone()),
                 keeps_only: plan.keeps_only(),
                 kept: Vec::new(),
-                stays: plan.added_kept.clone(),
+                stays: [plan.stays.clone(), plan.added_kept.clone()].concat(),
                 fork: plan.fork.is_some(),
                 saves: Vec::new(),
                 held: Vec::new(),

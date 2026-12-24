@@ -261,6 +261,7 @@ fn into_library(
             for (number, change) in &done.redrawn {
                 outln!(io, "{number}: {}", change.english());
             }
+            super::print_laid(&done.import, io);
             let written = super::written_line(done.write.as_ref());
             outln!(
                 io,
@@ -364,6 +365,11 @@ fn update_session(
         }
         if !plan.devices.is_empty() {
             outln!(io, "devices using the changed copies: {}", plan.devices.len());
+        }
+    }
+    for (number, lines) in &updates.stays {
+        for line in lines {
+            outln!(io, "{number}: {}", ew_api::catalogue().text_for(line, None));
         }
     }
     for (what, list) in [

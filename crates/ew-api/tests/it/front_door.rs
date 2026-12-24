@@ -26,7 +26,7 @@ fn parts(name: &str, bytes: Vec<u8>, limits: Limits) -> Result<usize, Refusal> {
     };
     let sizes = [input.bytes().len() as u64];
     front_door(name, &sizes, &limits, None, || {
-        parse_parts(&input, &map(), &[], &target)
+        parse_parts(&input, &map(), &[], &target, &ew_api::part_store::Functions::default().lay(ew_api::part_store::Word::Table))
     })
     .map(|i| i.rows.len())
 }

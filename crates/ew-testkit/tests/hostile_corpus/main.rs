@@ -312,7 +312,13 @@ fn eplan_part_inputs() {
             let input = ImportInput::new(name, bytes.to_vec()).expect("a file name");
             let sizes = [bytes.len() as u64];
             let run = ew_api::import::front_door(name, &sizes, &sha_target.limits, None, || {
-                ew_api::eplan::parts_import(&input, &ew_api::eplan::FndefMap::shipped(), &[], &sha_target)
+                ew_api::eplan::parts_import(
+                    &input,
+                    &ew_api::eplan::FndefMap::shipped(),
+                    &[],
+                    &sha_target,
+                    &ew_api::part_store::Functions::default().lay(ew_api::part_store::Word::File),
+                )
             });
             match run {
                 Ok(i) => format!("parts: {}", i.rows.len()),
@@ -375,7 +381,13 @@ fn xlsx_parts_tables() {
                 CatalogTarget::new(ew_ids::Uuid::from_u128(0x0190_d8a4_6d3e_7c41_8f00_0000_0000_0001));
             let sizes = [bytes.len() as u64];
             match front_door(name, &sizes, &target.limits, None, || {
-                parse_parts(&input, &map, &[], &target)
+                parse_parts(
+                    &input,
+                    &map,
+                    &[],
+                    &target,
+                    &ew_api::part_store::Functions::default().lay(ew_api::part_store::Word::File),
+                )
             }) {
                 Ok(p) => format!("imported {} parts", p.parts.len()),
                 Err(r) => r.said_by_default(),

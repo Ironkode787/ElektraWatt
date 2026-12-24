@@ -8,8 +8,8 @@
 use std::collections::BTreeMap;
 
 use ew_import_catalog::{
-    CatalogTarget, ColumnMap, Member, PartsImport, RowStatus, SourceFormat, manufacturer_item, parse_parts,
-    part_item,
+    CatalogTarget, ColumnMap, Member, Over, PartsImport, RowStatus, SourceFormat, manufacturer_item,
+    parse_parts, part_item,
 };
 use ew_interop_api::ew_ids::Uuid;
 use ew_interop_api::ew_schema::{Date, LibCopy, LibDocument, Manufacturer, Part, PartKind};
@@ -80,7 +80,16 @@ fn date() -> Date {
 
 fn import_bytes(name: &str, bytes: Vec<u8>, target: &CatalogTarget<'_>) -> Result<PartsImport, ImportError> {
     let input = ImportInput::new(name, bytes).unwrap();
-    parse_parts(&input, &map(), &master(), target)
+    parse_parts(&input, &map(), &master(), target, &as_read)
+}
+
+/// A host that lays a row as the reader built it over the held part.
+fn as_read(_: Option<&LibCopy<Part>>, row: &Part) -> Over {
+    Over {
+        part: row.clone(),
+        laid: Vec::new(),
+        stays: Vec::new(),
+    }
 }
 
 fn target() -> CatalogTarget<'static> {
@@ -267,7 +276,7 @@ fn another_header_dialect_through_its_own_map_gives_the_same_parts() {
     )
     .unwrap();
     let input = ImportInput::new("liste.csv", english.as_bytes().to_vec()).unwrap();
-    let a = parse_parts(&input, &map, &master(), &target()).unwrap();
+    let a = parse_parts(&input, &map, &master(), &target(), &as_read).unwrap();
     let b = import_bytes("liste.csv", LIST.as_bytes().to_vec(), &target()).unwrap();
     assert_eq!(a.parts[0], b.parts[0]);
 }
@@ -803,13 +812,13 @@ fn a_named_sheet_is_read_and_a_missing_one_refuses_the_file() {
     let mut m = map();
     m.sheet = Some("Teile".into());
     let input = ImportInput::new("liste.xlsx", book.clone()).unwrap();
-    let i = parse_parts(&input, &m, &master(), &target()).unwrap();
+    let i = parse_parts(&input, &m, &master(), &target(), &as_read).unwrap();
     assert_eq!(i.counts().new, 5);
     // The first sheet has no mapped columns.
-    let first = parse_parts(&input, &map(), &master(), &target()).unwrap_err();
+    let first = parse_parts(&input, &map(), &master(), &target(), &as_read).unwrap_err();
     assert_eq!(first.say().kind, "refused-map-column-missing", "{first:?}");
     m.sheet = Some("Parts".into());
-    let err = parse_parts(&input, &m, &master(), &target()).unwrap_err();
+    let err = parse_parts(&input, &m, &master(), &target(), &as_read).unwrap_err();
     assert_eq!(err.say().kind, "refused-workbook-no-sheet-named", "{err:?}");
 }
 
@@ -895,7 +904,7 @@ fn oversized_inputs_are_refused_before_parsing() {
 fn a_map_that_does_not_fit_the_table() {
     let text = "Maker,Article\nSchneider,A9P52610\n";
     let input = ImportInput::new("x.csv", text.as_bytes().to_vec()).unwrap();
-    let err = parse_parts(&input, &map(), &master(), &target()).unwrap_err();
+    let err = parse_parts(&input, &map(), &master(), &target(), &as_read).unwrap_err();
     assert!(
         err.say()
             .to_string()
@@ -911,7 +920,7 @@ fn a_map_that_does_not_fit_the_table() {
         ],
     )
     .unwrap();
-    let i = parse_parts(&input, &m, &master(), &target()).unwrap();
+    let i = parse_parts(&input, &m, &master(), &target(), &as_read).unwrap();
     assert_eq!(i.counts().new, 1);
     assert!(i.report.entries.iter().any(|e| e.severity == Severity::Warning
         && e.say
@@ -1009,7 +1018,7 @@ fn the_plain_reader_refuses_a_member_it_cannot_place_and_leaves_no_cell_out() {
         [("manufacturer", "M"), ("part_number", "P"), ("mech.width", "W")],
     )
     .unwrap();
-    match parse_parts(&input, &wide, &master(), &target()) {
+    match parse_parts(&input, &wide, &master(), &target(), &as_read) {
         Err(ImportError::Said { say, .. }) => assert_eq!(say.kind, "refused-map-member-needs-fields"),
         other => panic!("{other:?}"),
     }

@@ -1546,6 +1546,8 @@ library-diff-other = { $count ->
        *[many] Nog { $n } andere waarden veranderen
     }
 library-diff-piece-other = een deel uit een andere bibliotheek
+part-piece-function-missing = een deel waarvan de functie hier ontbreekt
+part-piece-with-pins = { $p0 } ({ $p1 })
 library-diff-piece-symbol = { $p0 } met het symbool { $p1 }
 library-diff-piece-own-symbol = { $p0 } met een zelfgekozen symbool
 library-diff-value-none = niet opgegeven

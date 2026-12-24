@@ -101,7 +101,7 @@ pub use import::{
     name_rows, plan_reimport,
 };
 pub use join::{JoinClass, JoinWay, slot_order, takes_no_function};
-pub use library_update::{ChangeClass, CopyDiff, FieldChange, classify_update};
+pub use library_update::{ChangeClass, CopyDiff, FieldChange, attached_to, classify_update};
 pub use macro_insert::{binding_field_ok, coerce_value, instantiate};
 #[cfg(debug_assertions)]
 pub use merge::record_file_of;

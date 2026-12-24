@@ -72,7 +72,7 @@ fn a_write_after_a_change_meanwhile_bumps_against_the_library_as_it_is_then() {
     let before = held(&reg).version;
 
     // The read starts: the registry's part is taken and the file parsed against it.
-    let part = LibraryPart::take(&reg, lib).unwrap();
+    let part = LibraryPart::take(&reg, lib, ew_api::part_store::Word::Table).unwrap();
     let parsed = eplan::parse_for_library(
         &part,
         &part_xml("Power supply, mine"),

@@ -22,12 +22,24 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 use sha2::Digest;
 
-/// How a source that does not carry the whole part lays it over the part held ([`Placer::merging`]): the held part,
-/// the source's; the merged and the notes on it.
-pub type Merge = fn(&Part, &Part) -> (Part, Vec<ReportEntry>);
-
 use crate::map::{ColumnMap, Member};
 use crate::table::{self, Cell, Sheet, SourceFormat};
+
+/// What a source knows of a part laid over the part the target holds of its maker and number ([`Lay`]).
+#[derive(Clone, PartialEq, Debug)]
+pub struct Over {
+    /// The part as the target will hold it.
+    pub part: Part,
+    /// What became of the held part's pieces and pins.
+    pub laid: Vec<ew_interop_api::Say>,
+    /// What stays as a person made it where the source says otherwise, which the report says of the row (EW-IMP-211).
+    pub stays: Vec<ew_interop_api::Say>,
+}
+
+/// How a source's part is laid over the part the target holds of its maker and number (`None`: the target holds none),
+/// which the host says: every part a [`Placer`] places goes through it, so that no part stands in a held one's place by
+/// default.
+pub type Lay<'a> = dyn Fn(Option<&LibCopy<Part>>, &Part) -> Over + 'a;
 
 /// The importer's ID: the `ImportLineage.importer` of its namespace and the report's importer.
 pub const IMPORTER_ID: &str = "catalog";
@@ -210,6 +222,10 @@ pub struct RowOutcome {
     /// The filled cells of the row that the host left out of the part ([`Built::left_out`]), as the report says them of
     /// the row; empty for a part of a row the host did not build and for one that is not taken.
     pub left_out: Vec<ew_interop_api::Say>,
+    /// What became of the held part's pieces and pins ([`Over::laid`]).
+    pub laid: Vec<ew_interop_api::Say>,
+    /// What stays of it as a person made it ([`Over::stays`]).
+    pub stays: Vec<ew_interop_api::Say>,
 }
 
 impl RowOutcome {
@@ -248,6 +264,9 @@ pub struct PartsImport {
     /// The parts a holder may have under the source's own words ([`PartDraft::known_as`]), by item ID: every
     /// manufacturer key and normalised number that is the part, the one it has here first.
     pub forms: BTreeMap<Uuid, Vec<Form>>,
+    /// Each part as the source has it, before it was laid over a held one, by item ID: to lay it again where the held
+    /// part changed since.
+    pub read: BTreeMap<Uuid, Part>,
     /// The report: unmapped columns, rejected rows, split part numbers, aliases and new manufacturers.
     pub report: ImportReport,
 }
@@ -939,8 +958,7 @@ fn body(
     if let Some(k) = kind(
         &col(&Member::field("kind")),
         get("kind").map_or("", String::as_str),
-    )? && k != "device"
-    {
+    )? {
         out.insert("kind".into(), json!(k));
     }
     for name in ["type_designation", "order_number"] {
@@ -988,16 +1006,43 @@ fn body(
     if let Some(u) = unit(
         &col(&Member::field("unit")),
         get("unit").map_or("", String::as_str),
-    )? && u != "piece"
-    {
+    )? {
         out.insert("unit".into(), json!(u));
     }
     Ok(out)
 }
 
-/// Whether two parts are equal but for their import date and source.
+/// A row's plain members `body` over the part held of its maker and number: each filled cell in its place, a description
+/// by its language and a technical value and a free property by its key; every other value of the held part stays.
+fn row_over(held: Option<&LibCopy<Part>>, body: &Map<String, Value>) -> Map<String, Value> {
+    let Some(Value::Object(mut out)) = held.and_then(|h| serde_json::to_value(&h.item).ok()) else {
+        return body.clone();
+    };
+    for (member, value) in body {
+        match (out.get_mut(member), value) {
+            (Some(Value::Object(held)), Value::Object(langs)) => {
+                held.extend(langs.iter().map(|(l, t)| (l.clone(), t.clone())));
+            }
+            (Some(Value::Array(held)), Value::Array(rows)) => {
+                for row in rows {
+                    match held.iter_mut().find(|h| h.get("key") == row.get("key")) {
+                        Some(h) => *h = row.clone(),
+                        None => held.push(row.clone()),
+                    }
+                }
+            }
+            _ => {
+                out.insert(member.clone(), value.clone());
+            }
+        }
+    }
+    out
+}
+
+/// Whether two parts are equal but for their import date and source and what they remember of a file.
 fn same_content(new: &Part, held: &Part) -> bool {
     let mut a = new.clone();
+    a.as_read = held.as_read.clone();
     a.meta.as_of = held.meta.as_of;
     a.meta.sources = held.meta.sources.clone();
     a == *held
@@ -1014,7 +1059,8 @@ fn same_content(new: &Part, held: &Part) -> bool {
 /// library and item; with [`CatalogTarget::local_manufacturers`] a record of another library is copied into the target
 /// and the reference names the copy, which is returned in [`PartsImport::manufacturers`] too.
 ///
-/// Rows: **new**; **updated** (the target holds the item with other content: the held version, or its next patch
+/// Rows: **new**; **updated** (the row's values over the part the target holds of its maker and number, whose other
+/// values, pieces, pins and sources stay, make other content: the held version, or its next patch
 /// version with `target.bump`); **unchanged** (the held document is returned as it is); **duplicate** (an earlier row
 /// with the same manufacturer and `pn_norm` and the same content); **rejected**, with the reason: no part number, no
 /// manufacturer, an unknown kind or order unit, a value that does not parse, an error cell, a duplicate with other
@@ -1034,8 +1080,9 @@ pub fn parse_parts(
     map: &ColumnMap,
     master: &[LibCopy<Manufacturer>],
     target: &CatalogTarget<'_>,
+    lay: &Lay<'_>,
 ) -> Result<PartsImport, ImportError> {
-    parse_parts_built(input, map, master, target, None)
+    parse_parts_built(input, map, master, target, lay, None)
 }
 
 /// What the host built of a row.
@@ -1069,6 +1116,7 @@ pub fn parse_parts_built(
     map: &ColumnMap,
     master: &[LibCopy<Manufacturer>],
     target: &CatalogTarget<'_>,
+    lay: &Lay<'_>,
     build: Option<&Build<'_>>,
 ) -> Result<PartsImport, ImportError> {
     let bytes = input.bytes();
@@ -1102,7 +1150,7 @@ pub fn parse_parts_built(
         .iter()
         .map(|(m, i)| (m.clone(), sheet.headers[*i].clone()))
         .collect();
-    let mut placer = Placer::new(report, &file, master, target);
+    let mut placer = Placer::new(report, &file, master, target, lay);
     for row in &sheet.rows {
         if row
             .cells
@@ -1134,35 +1182,26 @@ pub fn parse_parts_built(
             placer.reject(row.line, &pn, false, RowRefusal::NoManufacturer);
             continue;
         };
-        if let Some(build) = build {
-            placer.place_built(
-                &PartDraft {
-                    line: row.line,
-                    part_number: pn,
-                    manufacturer: maker_text,
-                    sources: vec![file.clone()],
-                    ..PartDraft::default()
-                },
-                &v,
-                build,
-            );
-            continue;
-        }
-        let body = match body(&v, &headers) {
-            Ok(b) => b,
-            Err(why) => {
-                placer.reject(row.line, &pn, false, RowRefusal::Value(why));
-                continue;
-            }
-        };
-        placer.place(&PartDraft {
+        let draft = PartDraft {
             line: row.line,
-            part_number: pn,
+            part_number: pn.clone(),
             manufacturer: maker_text,
-            body,
             sources: vec![file.clone()],
             ..PartDraft::default()
-        });
+        };
+        if let Some(build) = build {
+            placer.place_built(&draft, &v, build);
+            continue;
+        }
+        match body(&v, &headers) {
+            Ok(body) => placer.place_built(&draft, &v, &|_, held| {
+                Ok(Built {
+                    part: row_over(held, &body),
+                    left_out: Vec::new(),
+                })
+            }),
+            Err(why) => placer.reject(row.line, &pn, false, RowRefusal::Value(why)),
+        }
     }
     Ok(placer.finish())
 }
@@ -1180,20 +1219,20 @@ pub struct Placer<'a> {
     /// (manufacturer key, pn_norm) → (line, the part as first read).
     seen: BTreeMap<Form, (u32, Part)>,
     forms: BTreeMap<Uuid, Vec<Form>>,
+    read: BTreeMap<Uuid, Part>,
     report: ImportReport,
-    /// How a part the target holds takes what the source knows of it: the held part and the source's, the merged
-    /// and its notes, which the row's place is given.
-    merge: Option<Merge>,
+    lay: &'a Lay<'a>,
 }
 
 impl<'a> Placer<'a> {
     /// A placer into `target` for the source `file` (its name, for locations), with the manufacturer master `master`
-    /// and the report `report` the source's reader began.
+    /// and the report `report` the source's reader began; `lay` lays each part over the one the target holds.
     pub fn new(
         report: ImportReport,
         file: &str,
         master: &'a [LibCopy<Manufacturer>],
         target: &'a CatalogTarget<'a>,
+        lay: &'a Lay<'a>,
     ) -> Placer<'a> {
         Placer {
             file: file.to_owned(),
@@ -1203,18 +1242,10 @@ impl<'a> Placer<'a> {
             parts: Vec::new(),
             seen: BTreeMap::new(),
             forms: BTreeMap::new(),
+            read: BTreeMap::new(),
             report,
-            merge: None,
+            lay,
         }
-    }
-
-    /// A source that does not carry the whole part (EPLAN's) lays what it knows over the part the target holds with
-    /// `merge` (the held part, the source's) instead of replacing it: what a user added to the held part stays; the
-    /// notes it gives stand at the row.
-    #[must_use]
-    pub fn merging(mut self, merge: Merge) -> Placer<'a> {
-        self.merge = Some(merge);
-        self
     }
 
     /// The report so far, for the reader's own findings.
@@ -1244,6 +1275,8 @@ impl<'a> Placer<'a> {
             candidate,
             status: RowStatus::Rejected(why),
             left_out: Vec::new(),
+            laid: Vec::new(),
+            stays: Vec::new(),
         });
     }
 
@@ -1372,6 +1405,9 @@ impl<'a> Placer<'a> {
                             part.insert(m.into(), v.clone());
                         }
                     }
+                    if let (Some(d), Some(Value::Object(meta))) = (target.as_of, part.get_mut("meta")) {
+                        meta.insert("as_of".into(), json!(d));
+                    }
                 }
                 None => {
                     if let Err(e) = name.parse::<Ident>() {
@@ -1415,6 +1451,8 @@ impl<'a> Placer<'a> {
                         candidate: split,
                         status: RowStatus::Duplicate { of_line: first },
                         left_out: Vec::new(),
+                        laid: Vec::new(),
+                        stays: Vec::new(),
                     });
                 } else {
                     self.reject(line, &name, split, RowRefusal::Repeats { line: first });
@@ -1423,16 +1461,16 @@ impl<'a> Placer<'a> {
             }
             self.seen.insert(dedupe, (line, part.clone()));
             let held = held_first.or_else(find);
-            let part = match (&held, self.merge) {
-                (Some(h), Some(merge)) => {
-                    let (merged, notes) = merge(&h.item, &part);
-                    for n in notes {
-                        self.report.push(n.at(self.at(line, Some(&name))));
-                    }
-                    merged
-                }
-                _ => part,
-            };
+            let over = (self.lay)(held.as_ref(), &part);
+            for stays in &over.stays {
+                let say = ew_interop_api::EplanSay::LeftAsMade {
+                    part: ew_interop_api::Datum::from_file(&name),
+                    line: stays.clone(),
+                };
+                let entry = ReportEntry::new(Code::imp(211), Severity::Info, say);
+                self.report.push(entry.at(self.at(line, Some(&name))));
+            }
+            let (read, part) = (part, over.part);
             let (status, doc) = match held {
                 None => (RowStatus::New, copy(library, item, FIRST_VERSION, part)),
                 Some(held) if same_content(&part, &held.item) => (RowStatus::Unchanged, held),
@@ -1461,6 +1499,7 @@ impl<'a> Placer<'a> {
                 }
             };
             let item = doc.item_id.as_uuid();
+            self.read.insert(item, read);
             if !forms.is_empty() {
                 let mut forms = forms.clone();
                 // The maker it resolved to first: a master record may have the name under another key.
@@ -1482,6 +1521,8 @@ impl<'a> Placer<'a> {
                 candidate: split,
                 status,
                 left_out,
+                laid: over.laid,
+                stays: over.stays,
             });
             self.parts.push(LibDocument::Part(doc));
         }
@@ -1494,6 +1535,7 @@ impl<'a> Placer<'a> {
             rows,
             parts,
             forms,
+            read,
             mut report,
             ..
         } = self;
@@ -1514,6 +1556,7 @@ impl<'a> Placer<'a> {
             manufacturers: manufacturers.into_iter().map(LibDocument::Manufacturer).collect(),
             rows,
             forms,
+            read,
             report,
         }
     }

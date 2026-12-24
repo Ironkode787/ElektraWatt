@@ -5,7 +5,7 @@
 //! a module part that nothing draws is listed greyed in the next project's station catalogue. Not here: making parts
 //! in the window by clicks and keys, placing them and their buses (`ew-ui`'s `own_parts.rs`).
 
-use crate::common::{Tmp, cursor, done, failed, grid_point, new_project as blank_project, tables};
+use crate::common::{Tmp, cursor, done, files, grid_point, tables};
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
@@ -142,7 +142,7 @@ fn a_variant_row_left_without_its_name_is_refused_naming_it() {
 }
 
 /// A part of his own, the input card DI-4S, placed with its supply pin L+ wired to a pushbutton, opened in Parts with its
-/// supply pins taken away: a Save the project refuses (the wire would lose its pin).
+/// supply pins taken away: the wire would lose its pin.
 fn take_a_wired_pin_away(s: &mut ShellModel) {
     done(s, "parts.new", json!({"start": "module"}));
     for (field, value) in [
@@ -185,79 +185,33 @@ fn take_a_wired_pin_away(s: &mut ShellModel) {
     done(s, "parts.field", json!({"field": "plc.m", "value": ""}));
 }
 
-/// FT-2370: a Save in Parts refused by the project's update command reports the command's refusal in window words,
-/// never `" could not be written: command ..."` or with a missing library/file name.
+/// Doc 14 §5.2.3 rule 8: a Save that takes away a pin a wire is on asks first and says what stays: the project's card
+/// keeps its box whole with the wire, named by its device, the wire and the pin; My parts takes the change. A script is
+/// refused in the same words until it confirms, and then the toast says them.
 #[test]
-fn refused_part_save_reports_refusal_in_window_words_without_unnamed_write() {
-    let tmp = Tmp::new("own-parts-save-refusal");
-    let mut s = blank_project(&tmp);
-    take_a_wired_pin_away(&mut s);
-    let words = failed(&mut s, "parts.save", json!({}));
-    assert!(!words.starts_with(' '), "leading space / missing name: {words:?}");
-    assert!(
-        !words.contains("could not be written") && !words.contains("command `"),
-        "raw write/command leak: {words:?}"
-    );
-    assert!(
-        words.starts_with("The update takes away pins that something is connected to;")
-            || words.starts_with("the update takes away pins that something is connected to;"),
-        "{words:?}"
-    );
-    s.shutdown();
-}
-
-/// Every file under `dir` with its bytes, in a fixed order: what My parts holds on disk.
-fn files(dir: &std::path::Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
-    let mut out = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(d) = stack.pop() {
-        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
-            let p = e.path();
-            if p.is_dir() {
-                stack.push(p);
-            } else {
-                out.push((p.clone(), std::fs::read(&p).unwrap_or_default()));
-            }
-        }
-    }
-    out.sort();
-    out
-}
-
-/// Save and change is all or nothing (doc 07 §5.4): where the project would refuse the change (a pin that goes while a
-/// wire is on it), the question says it in the error colour, naming the pin, and its button stands greyed; a confirmed
-/// Save is refused in the same words; nothing is written to My parts or the project. Save was refused on the sheet,
-/// with no question that said what the change was.
-#[test]
-fn a_save_the_project_refuses_asks_greyed_and_writes_nothing() {
-    let tmp = Tmp::new("own-parts-save-blocked");
+fn a_save_that_takes_a_wired_pin_keeps_the_project_s_piece_and_says_so() {
+    let tmp = Tmp::new("own-parts-save-stays");
     let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
     let mut s = new_project(&tmp, mine, "p.ew");
     take_a_wired_pin_away(&mut s);
     let before = (s.revision(), files(&tmp.0.join("data")));
-    assert!(matches!(
-        s.dispatch("parts.save", &json!({})),
-        Outcome::Refused { .. }
-    ));
+    done(&mut s, "parts.save", json!({}));
     let dialog = s.dialog().expect("Save asks first");
     let spec = ew_viewmodel::dialogs::spec(dialog, &s);
-    let why = spec
-        .primary
-        .disabled
-        .clone()
-        .expect("Save and change stands greyed");
-    assert!(why.contains(":L+"), "names the pin: {why}");
-    assert_eq!(
-        s.dialog_refusal().as_deref(),
-        Some(why.as_str()),
-        "said in the error colour"
-    );
-    let words = failed(&mut s, "parts.save", json!({"confirm": true}));
-    assert_eq!(words, why, "a confirmed Save is refused in the same words");
-    assert_eq!(
-        (s.revision(), files(&tmp.0.join("data"))),
-        before,
-        "nothing is written"
-    );
+    assert!(spec.primary.disabled.is_none(), "{:?}", spec.primary);
+    let Some(ew_viewmodel::shell::Dialog::Parts(ew_viewmodel::shell::parts::dialogs::PartsDialog::SavePart(card))) =
+        s.dialog()
+    else {
+        panic!("Save's question");
+    };
+    let said = ew_viewmodel::shell::parts::dialogs::save_part_lines(card).join(" ");
+    let stays = |t: &str| t.contains("stays as it is in this project") && t.contains("at pin L+");
+    assert!(stays(&said) && said.contains("A1 has wire"), "{said}");
+    assert_eq!((s.revision(), files(&tmp.0.join("data"))), before, "nothing yet");
+    done(&mut s, "parts.save", json!({"confirm": true}));
+    assert_eq!(s.revision(), before.0, "the project's copy is as it was");
+    assert_ne!(files(&tmp.0.join("data")), before.1, "My parts has the change");
+    let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(stays(&toast), "{toast}");
     s.shutdown();
 }

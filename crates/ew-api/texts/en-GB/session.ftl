@@ -1580,6 +1580,8 @@ library-diff-other = { $count ->
        *[many] { $n } other values change too
     }
 library-diff-piece-other = a piece of another library
+part-piece-function-missing = a piece whose function is not held here
+part-piece-with-pins = { $p0 } ({ $p1 })
 library-diff-piece-symbol = { $p0 } with the symbol { $p1 }
 library-diff-piece-own-symbol = { $p0 } with a symbol of your choice
 library-diff-value-none = not given

@@ -53,18 +53,23 @@ pub fn used_pins(q: &Q, held: &LibCopy<Part>) -> Vec<UsedPin> {
             let Some(function) = q.functions().get(f) else {
                 continue;
             };
-            let at: Vec<u16> = (attached.range((f, 0)..=(f, u16::MAX))).map(|(_, i)| *i).collect();
+            let at: Vec<u16> = (attached.range((f, 0)..=(f, u16::MAX)))
+                .map(|(_, i)| *i)
+                .collect();
             if at.is_empty() {
                 continue;
             }
             let uses = (device.parts.iter())
                 .filter_map(|u| parts.get(u.part.copy).map(|p| (u.part.copy, u.added, &p.item)));
-            let follows =
-                template_entry_of_function(uses, function.added, function.template_entry, |t: &TemplateFn| {
-                    let copy: Id<FnDef> =
-                        v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid());
+            let follows = template_entry_of_function(
+                uses,
+                function.added,
+                function.template_entry,
+                |t: &TemplateFn| {
+                    let copy: Id<FnDef> = v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid());
                     copy == function.def
-                });
+                },
+            );
             // A function of another part of its device.
             if follows.as_ref().is_some_and(|(copy, _, _)| *copy != held.id) {
                 continue;

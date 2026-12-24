@@ -254,6 +254,21 @@ pub(super) fn report_rows(report: &ew_api::catalog::ImportReport) -> Vec<results
     report.entries.iter().map(results::ReportRow::from).collect()
 }
 
+/// Prints what became of the pieces and the pins of each part an import laid over a held one, a line each; what stays as
+/// it was made is in the report.
+pub(super) fn print_laid(import: &ew_api::catalog::PartsImport, io: &mut Io<'_>) {
+    for row in &import.rows {
+        for say in &row.laid {
+            outln!(
+                io,
+                "{}: {}",
+                row.part_number,
+                ew_api::import::said_by_default(say)
+            );
+        }
+    }
+}
+
 /// Prints the report of a catalogue import, one line per finding (unmapped columns, rejected rows, split part
 /// numbers, aliases, new manufacturers, symbols not converted): `<code> <severity>: <where>: <message>`, where is
 /// the table line when the finding has one, else its file.

@@ -480,6 +480,7 @@ pub(super) fn run_lib(a: &LibCli, io: &mut Io<'_>) -> i32 {
                         return 0;
                     }
                     print_catalog_rows(&done.import.report, io);
+                    super::print_laid(&done.import, io);
                     let written = written_line(done.write.as_ref());
                     outln!(
                         io,

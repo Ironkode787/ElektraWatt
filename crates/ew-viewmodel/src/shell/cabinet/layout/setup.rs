@@ -655,12 +655,11 @@ impl Area<State> {
         });
         lines.extend(plan.plate_kept.iter().cloned());
         lines.extend(plan.stands_out.iter().cloned());
+        let title = strings::keyed(
+            key!("enclosure-part-card-title"),
+            vec![plan.tag.as_str().into(), plan.number.as_str().into()],
+        );
         let card = crate::properties::PartCard {
-            blocked: None,
-            title: strings::keyed(
-                key!("enclosure-part-card-title"),
-                vec![plan.tag.as_str().into(), plan.number.as_str().into()],
-            ),
             fields: (plan.cabinet.iter().cloned())
                 .chain(plan.sizes.iter().map(|(w, old, new)| {
                     (
@@ -671,20 +670,8 @@ impl Area<State> {
                 }))
                 .collect(),
             devices: vec![plan.tag.clone()],
-            pins: Vec::new(),
-            removed: Vec::new(),
-            added: Vec::new(),
-            changed: Vec::new(),
-            cabinet: (Vec::new(), Vec::new()),
-            keeps_only: false,
-            lost: Vec::new(),
-            drawn: Vec::new(),
             boxes: lines,
-            kept: Vec::new(),
-            stays: Vec::new(),
-            fork: false,
-            saves: Vec::new(),
-            held: Vec::new(),
+            ..crate::properties::PartCard::of(title)
         };
         self.preview_host_card_as(
             &plan.command,

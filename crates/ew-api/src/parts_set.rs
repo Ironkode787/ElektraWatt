@@ -26,6 +26,7 @@ use crate::catalog::{
 use crate::eplan::FndefMap;
 use crate::part_cable::{PRE_ASSEMBLED, TickAndUnit};
 use crate::part_editor::{PartDraftError, PartSheet};
+use crate::part_store::{Functions, Word, put};
 use crate::{Session, library};
 
 /// The words a column names a size by that several kinds share: each goes to the field of that name the row's kind has
@@ -238,6 +239,9 @@ pub struct SetRow {
     /// An EPLAN file's notes on the row's part (doc 14 §5.2.1: where its pieces came from, what it comes in without),
     /// those of what its design leaves out left out; empty for a table's row ([`SetRow::notes_said`] words them).
     pub notes: Vec<Say>,
+    /// What became of the pieces and the pins of the part it was laid over, and what stays as it was made (doc 14 §5.2.3
+    /// *Words*): lines of What changes ([`SetRow::laid_said`] words them).
+    pub laid: Vec<Say>,
 }
 
 impl PartsSet {
@@ -267,6 +271,14 @@ impl SetRow {
     /// The cells the row leaves out ([`SetRow::left_out`]) in the words of `lang` (`en-GB` or `nl-NL`), one sentence each.
     pub fn left_out_said(&self, lang: &str) -> Vec<String> {
         self.left_out
+            .iter()
+            .map(|say| crate::import::said(say, lang))
+            .collect()
+    }
+
+    /// What became of the part's pieces and pins ([`SetRow::laid`]) in the words of `lang`, one sentence each.
+    pub fn laid_said(&self, lang: &str) -> Vec<String> {
+        self.laid
             .iter()
             .map(|say| crate::import::said(say, lang))
             .collect()
@@ -334,6 +346,7 @@ pub struct SetTarget {
     library: Uuid,
     master: Vec<LibCopy<Manufacturer>>,
     shared: Vec<Uuid>,
+    functions: Functions,
     held: BTreeMap<Uuid, LibCopy<Part>>,
 }
 
@@ -360,6 +373,7 @@ impl SetTarget {
                 reg.depends(library)
             },
             master,
+            functions: Functions::of(reg, held.values().map(|h| &h.item)),
             held,
         }
     }
@@ -395,7 +409,13 @@ impl SetTarget {
         let target = self.target(&held, Limits::default());
         let sizes = [input.bytes().len() as u64];
         crate::import::front_door(input.name(), &sizes, &target.limits, None, || {
-            crate::eplan::parts_import(input, fndefs, &self.master, &target)
+            crate::eplan::parts_import(
+                input,
+                fndefs,
+                &self.master,
+                &target,
+                &self.functions.lay(Word::File),
+            )
         })
     }
 }
@@ -493,7 +513,14 @@ impl Session {
         let target = at.target(&held, table_limits());
         let sizes = [input.bytes().len() as u64];
         let import = crate::import::front_door(input.name(), &sizes, &target.limits, None, || {
-            ew_import_catalog::parse_parts_built(input, map, &at.master, &target, Some(build))
+            ew_import_catalog::parse_parts_built(
+                input,
+                map,
+                &at.master,
+                &target,
+                &at.functions.lay(Word::Table),
+                Some(build),
+            )
         })?;
         Ok((import, host.into_inner(), likes_unused.into_inner()))
     }
@@ -883,7 +910,8 @@ impl Session {
             .filter(|(_, norm)| norms.contains(norm))
             .find_map(|(maker, norm)| self.part_by_maker_number(maker, norm))
             .filter(|(_, lives, _)| *lives != crate::parts::Lives::Mine)?;
-        if crate::eplan::merged_part(&other.item, new, &Default::default()) == other.item {
+        let functions = self.functions_of(&self.query(), [&other.item, new]);
+        if put(Some(&other.item), new, Word::File, &[], &functions).part() == &other.item {
             return Some(HostRow::Same(Box::new(other.item)));
         }
         Some(HostRow::Refused(SetRefusal::NotHis {
@@ -1027,6 +1055,8 @@ impl Session {
                     notes: (import.report.entries.iter())
                         .filter(|_| matches!(source, SetSource::Eplan { .. }))
                         .filter(|e| e.code != crate::import::Code::DROPPED_BY_DESIGN)
+                        // What stays as made is a line of What changes.
+                        .filter(|e| e.code != crate::import::Code::imp(211))
                         .filter(|e| e.location.as_ref().and_then(|l| l.line) == Some(r.line))
                         .map(|e| e.say.clone())
                         .collect(),
@@ -1036,6 +1066,7 @@ impl Session {
                         .unwrap_or_default(),
                     part,
                     changes,
+                    laid: [r.laid.clone(), r.stays.clone()].concat(),
                 }
             })
             .collect();

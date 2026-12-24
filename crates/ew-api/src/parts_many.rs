@@ -122,6 +122,9 @@ pub struct OwnSave {
     pub with: Vec<String>,
     /// Each project's copy kept, and the kept copy that takes its uses.
     pub moved: Vec<(Uuid, Uuid)>,
+    /// Without a card: what stays of the parts kept where something in the project is attached to a pin their sheet
+    /// takes away, one sentence each ([`crate::UpdatePlan::stays`]).
+    pub stays: Vec<crate::Text>,
     /// The documents to write, per library.
     writes: BTreeMap<Uuid, Vec<LibDocument>>,
     /// The human-readable name of each library in `writes`, captured while the registry holds it.
@@ -293,31 +296,34 @@ impl Session {
             .map(|i| ew_ids::v5::lib_copy_id::<Part>(lib, *i).as_uuid())
             .collect();
         let target = writes.keys().next().copied().unwrap_or(lib);
-        let (plan, command) = if held_new.is_empty() {
-            let command = kept
-                .moves
-                .split_first()
-                .map(|(first, also)| {
-                    let copies: Result<Vec<serde_json::Value>, _> =
-                        docs.iter().map(serde_json::to_value).collect();
-                    AnyCommand::of(&crate::parts::keep_command(
-                        *first,
-                        also,
-                        copies.map_err(|e| crate::CmdError::internal(e.to_string()))?,
-                    ))
-                })
-                .transpose()
+        let mut stays = Vec::new();
+        let plan = if held_new.is_empty() {
+            None
+        } else {
+            match self.update_keeping((&docs, &BTreeMap::new()), &forced, &kept.moves, &[]) {
+                Ok(plan) => Some(plan),
+                // The project's copies keep all of what they are: the parts are saved, and these lines say it.
+                Err(crate::ApiError::InUse(lines)) => {
+                    stays = lines;
+                    docs.retain(|d| !held_new.contains(d));
+                    None
+                }
+                Err(e) => return Err((0, self.save_error(target, &e))),
+            }
+        };
+        let mut command = None;
+        if let (None, Some((first, also))) = (&plan, kept.moves.split_first()) {
+            stays.extend(self.lay_kept(&mut docs, &kept.moves));
+            let copies: Result<Vec<serde_json::Value>, _> = docs.iter().map(serde_json::to_value).collect();
+            let made = copies
+                .map_err(|e| crate::CmdError::internal(e.to_string()))
+                .and_then(|copies| AnyCommand::of(&crate::parts::keep_command(*first, also, copies)))
                 .map_err(|_| {
                     let words = crate::part_editor::said("part", text!("error-part-internal"));
                     (0, PartDraftError::Field(words))
                 })?;
-            (None, command)
-        } else {
-            let plan = self
-                .update_keeping(&docs, &forced, &kept.moves, &[])
-                .map_err(|e| (0, self.save_error(target, &e)))?;
-            (Some(plan), None)
-        };
+            command = Some(made);
+        }
         let names: BTreeMap<Uuid, String> = (writes.keys())
             .filter_map(|l| Some((*l, self.libraries().library_name(*l)?)))
             .collect();
@@ -330,6 +336,7 @@ impl Session {
                 .map(|(_, w)| w)
                 .collect(),
             moved: kept.moves,
+            stays,
             writes,
             names,
         })
