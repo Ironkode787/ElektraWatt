@@ -808,10 +808,9 @@ fn by_name(pins: &[PinOf], points: &[String]) -> Option<Vec<usize>> {
 }
 
 /// The pins of the main variant's functions (its templates, or its schematic macro's functions; doc 14 §5.2.1 rules 4
-/// to 10): one piece per function definition a row maps, the device connections and the pilot on the main piece,
-/// one piece per coil of a valve. A valve part's main piece is its valve, whose solenoids its coils reach (doc 07
-/// §5.14 rule 4, as Parts draws them); a cylinder part's type gives its sizes; the first variant's connection
-/// designations give the main piece's threads.
+/// to 10): one piece per function a row maps (§5.2.3 rule 2), the device connections and the pilot on the main piece. A
+/// valve part's main piece is its valve, whose solenoids its coils reach (doc 07 §5.14 rule 4, as Parts draws them); a
+/// cylinder part's type gives its sizes; the first variant's connection designations give the main piece's threads.
 fn pins(
     article: &Article,
     templates: &[Template],
@@ -880,8 +879,15 @@ fn pins(
                 (starter::FN_BLACKBOX.to_owned(), None)
             }
         };
-        // Each coil is a piece of its own.
-        let slot = match groups.iter().position(|g| g.0 == fndef).filter(|_| !coil) {
+        // Each coil is a piece of its own. A function joins the piece of its definition while that has a point free for
+        // each of its pins (doc 14 §5.2.3 rule 2: a file that names one point per function); a definition without points
+        // (a box) has room for all.
+        let room = |g: &Group| {
+            let points = (fndefs.points)(&g.0).len();
+            points == 0 || g.2.len() + found.len() <= points
+        };
+        let last = groups.iter().rposition(|g| g.0 == fndef);
+        let slot = match last.filter(|&i| !coil && room(&groups[i])) {
             Some(i) => i,
             None => {
                 groups.push((fndef, kind, Vec::new()));

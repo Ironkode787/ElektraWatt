@@ -302,6 +302,69 @@ fn a_valve_takes_its_coils_and_a_cylinder_its_sizes() {
     assert!(c2.body.get("sections").is_none());
 }
 
+/// Rule 2 of doc 14 §5.2.3: a file's function is a piece; it joins the piece of its definition only while that has a
+/// point free for each of its pins, as a file that names one point per function needs.
+#[test]
+fn each_function_of_a_file_is_a_piece_and_joins_only_free_points() {
+    fn points(key: &str) -> Vec<String> {
+        let of: &[&str] = match key {
+            "ew.fn.coil" => &["A1", "A2"],
+            "ew.fn.contact-no" => &["13", "14"],
+            _ => &[],
+        };
+        of.iter().map(|s| (*s).to_owned()).collect()
+    }
+    let map = FndefMap::shipped().points_by(points);
+    let pieces = |templates: &[(&str, &str)]| -> Vec<(String, Vec<String>)> {
+        let t: String = (templates.iter())
+            .map(|(pins, def)| {
+                format!(r#"<functiontemplate connectionDesignation="{pins}" functiondefinition="{def}"/>"#)
+            })
+            .collect();
+        let xml = format!(r#"<part P_ARTICLE_PARTNR="R1" P_ARTICLE_MANUFACTURER="Acme">{t}</part>"#);
+        let edz = zip_of(&[Entry::stored("a.part.xml", xml.as_bytes())], None);
+        let read = read_parts(&input("a.edz", &edz), &map, &Limits::default()).unwrap();
+        let body = &read.drafts[0].body;
+        let names = designations(&read.drafts[0]);
+        (body["function_template"].as_array().unwrap().iter())
+            .map(|f| {
+                let pins = f["cps"].as_array().into_iter().flatten();
+                let named = pins.map(|i| {
+                    let at = (body["cp_pattern"].as_array().unwrap().iter()).position(|c| c["idx"] == *i);
+                    names[at.unwrap()].clone()
+                });
+                (f["fndef"]["key"].as_str().unwrap().to_owned(), named.collect())
+            })
+            .collect()
+    };
+    let piece =
+        |key: &str, pins: &[&str]| (key.to_owned(), pins.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>());
+    assert_eq!(
+        pieces(&[
+            ("A1&#10;A2", "4.1.1"),
+            ("13&#10;14", "4.2.1"),
+            ("23&#10;24", "4.2.1")
+        ]),
+        [
+            piece("ew.fn.coil", &["A1", "A2"]),
+            piece("ew.fn.contact-no", &["13", "14"]),
+            piece("ew.fn.contact-no", &["23", "24"]),
+        ]
+    );
+    assert_eq!(
+        pieces(&[
+            ("13", "4.2.1"),
+            ("14", "4.2.1"),
+            ("23", "4.2.1"),
+            ("24", "4.2.1")
+        ]),
+        [
+            piece("ew.fn.contact-no", &["13", "14"]),
+            piece("ew.fn.contact-no", &["23", "24"]),
+        ]
+    );
+}
+
 /// The pins of a terminal are sorted naturally within their function definition ("10" after "3"); a lettered
 /// group keeps the template's order.
 #[test]
