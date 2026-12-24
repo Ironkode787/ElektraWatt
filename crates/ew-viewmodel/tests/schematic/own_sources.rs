@@ -324,6 +324,28 @@ fn r13_a_source_shares_its_return_with_a_supply_that_comes_in() {
     s.shutdown();
 }
 
+/// A potential that is named 24V alone is one of 24 V: it is not offered to an output that gives 12 V DC, and is to one
+/// that gives 24 V DC (doc 08 §14.6 rule 3).
+#[test]
+fn an_offer_reads_the_voltage_a_name_states() {
+    let tmp = Tmp::new("own-source-offer");
+    let mut s = project(&tmp);
+    make(&mut s, &SOURCES[1]);
+    while s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    let tag = place(&mut s, "TWO", (40, 16));
+    strip(&mut s, &["1", "2", "3"], (12, 40), (4, 0), 0);
+    let ends: Vec<_> = terminals(&s).iter().map(|r| clamps(&s, r)).collect();
+    crate::infeeds::point(&mut s, "24V", &ends[0][0], "target");
+    for (pin, to, offer) in [("V2", 1, ("12V", true)), ("V1", 2, ("24V", false))] {
+        let pin = format!("{tag}:{pin}");
+        wire(&mut s, &[&pin, &ends[to][0].label]);
+        assert_eq!(offered(&tmp, &mut s, &pin), (offer.0.to_owned(), offer.1));
+    }
+    s.shutdown();
+}
+
 /// A project as it stood before these rules (doc 08 §14.12): a potential named L+, two marks on one potential, a supply
 /// whose outputs are named +24V and +12V and whose part says nothing of what they give. It opens and saves without a
 /// changed file, keeps every name, reads both origins, gives each output the voltage of its name, and offers its next

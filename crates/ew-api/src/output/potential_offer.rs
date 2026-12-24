@@ -153,11 +153,17 @@ impl Session {
         if reasons.iter().any(|(_, t, _)| *t != ptype) {
             return None;
         }
-        // The voltage it has, where it feeds: a return's is never compared (doc 08 §14.6 rule 3).
+        // The voltage it has, else the one its name states, where it feeds: a return's is never compared (doc 08 §14.6
+        // rule 3).
         let volts = |id| {
             let flow = q.get::<PotentialFlow>(id);
-            let entry = flow.as_ref().as_ref()?;
-            entry.voltage.as_ref().map(|v| v.value)
+            let has = (flow.as_ref().as_ref()).and_then(|e| e.voltage.as_ref().map(|v| v.value));
+            let said = || {
+                conductor_of_name(&q.get::<PotentialNameOf>(id).name.text)?
+                    .1
+                    .map(|(v, _)| v)
+            };
+            has.or_else(said)
         };
         let own = volts(p.id).filter(|_| !ew_derive::is_return(&ptype));
         let names: BTreeSet<String> = partition
