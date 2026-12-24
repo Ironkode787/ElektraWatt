@@ -61,6 +61,8 @@ def main() -> int:
     args.add_argument("--effort", help="replaces the ladder's effort")
     args.add_argument("--conversation", help="continue this conversation instead of starting one")
     opt = args.parse_args()
+    # A pipe on Windows takes the console's code page, and an answer holds characters outside it.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     agy = find_agy()
     if subprocess.run([agy, "login", "--status"], capture_output=True).returncode != 0:
