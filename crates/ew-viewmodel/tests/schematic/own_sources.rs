@@ -95,6 +95,14 @@ const SOURCES: &[Source] = &[
     },
 ];
 
+/// A supply whose part does not say what its outputs give.
+const QUIET: &Source = &Source {
+    number: "QUIET",
+    of: None,
+    inputs: &[],
+    outputs: &[out("+24V", "l_plus", "", ""), out("0V", "m", "", "")],
+};
+
 /// A project with My parts of its own under `tmp`.
 fn project(tmp: &Tmp) -> ShellModel {
     let mut s = shell(tmp);
@@ -288,6 +296,69 @@ fn r16_r17_r18_a_source_of_ones_own_feeds_what_is_wired_to_it() {
         );
         s.shutdown();
     }
+}
+
+/// Save in Parts of a part in use says what its Gives did to the wires, for a part of My parts and for one that is in
+/// the project alone (doc 08 §14.4 rule 9): the wires changed their colour without a word.
+#[test]
+fn a_save_that_changes_wires_says_so() {
+    let tmp = Tmp::new("own-source-save-wires");
+    let mut s = project(&tmp);
+    done(&mut s, "project.colour_profile", json!({"profile": "sample"}));
+    make(&mut s, QUIET);
+    while s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    let tag = place(&mut s, "QUIET", (40, 16));
+    strip(&mut s, &["1", "2"], (12, 30), (4, 0), 0);
+    for (r, pin) in terminals(&s).iter().zip(["+24V", "0V"]) {
+        let to = clamps(&s, r)[1].label.clone();
+        wire(&mut s, &[&format!("{tag}:{pin}"), &to]);
+    }
+    let gives = |s: &mut ShellModel, volts: &str| {
+        done(s, "parts.open", json!({"part": "QUIET"}));
+        for (idx, text) in [(0, volts), (1, if volts.is_empty() { "" } else { "0 V" })] {
+            done(s, "part.pin", json!({"pin": idx, "gives": text}));
+        }
+        done(s, "parts.save", json!({}));
+        let said = toast(s);
+        while s.parts_place().is_some() {
+            done(s, "parts.back", json!({}));
+        }
+        said
+    };
+    let mine = gives(&mut s, "24 V DC");
+    assert!(
+        mine.contains("My parts") && mine.contains(" changed from "),
+        "{mine}"
+    );
+    // Where Save asks first, as a pin with a wire takes another name, the question names what the pin gives too.
+    done(&mut s, "parts.open", json!({"part": "QUIET"}));
+    done(
+        &mut s,
+        "part.pin",
+        json!({"pin": 0, "name": "P24", "gives": "12 V DC"}),
+    );
+    let asked = common::save_asked(&mut s).join(" ");
+    assert!(
+        asked.contains("P24 \u{b7} Gives: 24 V DC \u{2192} 12 V DC"),
+        "{asked}"
+    );
+    assert!(!asked.contains("Carries"), "{asked}");
+    while s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    done(&mut s, "file.save", json!({}));
+    s.shutdown();
+    // On another computer, whose My parts does not have it.
+    let other = Tmp::new("own-source-save-wires-other");
+    let mut s = project_at(&other, &tmp.0.join("new.ew"));
+    let here = gives(&mut s, "");
+    assert!(
+        here.contains("saved in this project") && here.contains(" changed from "),
+        "{here}"
+    );
+    s.shutdown();
 }
 
 /// A source shares its 0 V with a supply that comes in: Fed from of that potential reads both, and the 24 V of the two

@@ -761,6 +761,11 @@ toast-potential-wires = { $p1 }: { $p0 ->
         [one] 1 wire
        *[other] { $p0 } wires
     } changed from { $p2 } to { $p3 }.
+# A part saved in Parts gives or carries something else at a pin, which changed the wires there.
+toast-part-wires = { $p0 ->
+        [one] 1 wire
+       *[other] { $p0 } wires
+    } changed from { $p1 } to { $p2 }.
 toast-potential-wires-more = { $p0 ->
         [one] 1 more wire
        *[other] { $p0 } more wires

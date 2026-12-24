@@ -926,19 +926,26 @@ pub(crate) fn merged_pins(held: &[PinRow], formed: &[CpData]) -> Vec<PinRow> {
 
 /// The pins of a part as a draft's rows.
 pub(crate) fn pin_rows(part: &Part) -> Vec<PinRow> {
-    part.cp_pattern
-        .iter()
-        .map(|cp| PinRow {
-            idx: cp.idx,
-            name: cp.designation.as_str().to_owned(),
-            role: cp
-                .potential_role
-                .as_ref()
-                .map(crate::part_editor::stored_word)
-                .unwrap_or_default(),
-            gives: gives_text(cp.output.as_ref()),
-        })
-        .collect()
+    part.cp_pattern.iter().map(pin_row).collect()
+}
+
+/// The pins of the stored CP pattern `pattern`, as a change of a part names it ([`crate::FieldChange`]), as rows.
+pub fn pattern_rows(pattern: Option<&serde_json::Value>) -> Vec<PinRow> {
+    let cps: Option<Vec<CpData>> = pattern.and_then(|v| serde_json::from_value(v.clone()).ok());
+    cps.unwrap_or_default().iter().map(pin_row).collect()
+}
+
+fn pin_row(cp: &CpData) -> PinRow {
+    PinRow {
+        idx: cp.idx,
+        name: cp.designation.as_str().to_owned(),
+        role: cp
+            .potential_role
+            .as_ref()
+            .map(crate::part_editor::stored_word)
+            .unwrap_or_default(),
+        gives: gives_text(cp.output.as_ref()),
+    }
 }
 
 impl Session {

@@ -1966,6 +1966,7 @@ impl Area<State> {
             };
             return self.ask_save(card, confirm);
         }
+        let looks = self.wire_looks();
         let out = self.run_commit(&plan.command);
         if out != Outcome::Done {
             return out;
@@ -1983,8 +1984,10 @@ impl Area<State> {
                 ],
             ))
         };
-        // An added part the part no longer names stays on the devices that carry it: the toast says so.
+        // What the change did to the wires, and an added part the part no longer names, which stays on the devices that
+        // carry it: the toast says so.
         let said = std::iter::once(said)
+            .chain(self.wires_changed(&looks, &[]))
             .chain(plan.added_kept.iter().map(strings::render))
             .collect::<Vec<_>>()
             .join(" ");

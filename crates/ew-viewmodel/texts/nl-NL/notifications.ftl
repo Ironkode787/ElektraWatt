@@ -702,6 +702,10 @@ toast-potential-wires = { $p1 }: { $p0 ->
         [one] 1 draad is
        *[other] { $p0 } draden zijn
     } van { $p2 } naar { $p3 } gegaan.
+toast-part-wires = { $p0 ->
+        [one] 1 draad is
+       *[other] { $p0 } draden zijn
+    } van { $p1 } naar { $p2 } gegaan.
 toast-potential-wires-more = { $p0 ->
         [one] Nog 1 draad is
        *[other] Nog { $p0 } draden zijn

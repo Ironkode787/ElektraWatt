@@ -223,7 +223,9 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 8. A wire's Properties keeps its topic Potential, now on every wire, open while the potential has no type or, for a
    conductor other than N, PE, PEN and FE, no voltage. It holds the same rows.
 9. A change of a potential that changes the colour or the size of wires says so once, with Undo (S9): the change most
-   wires have, and how many others changed. The action is `potential.show {at?, potential?}`.
+   wires have, and how many others changed. The action is `potential.show {at?, potential?}`. Save in Parts says the
+   same, without a potential's name, of a part whose pins carry or give something else; where it asks first, The part
+   lists each such pin ("+24V · Gives: Not set → 24 V DC").
 
 ### 14.5 While no supply reaches the wires
 
@@ -321,6 +323,7 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 | S7 | Between the phases, such as 400 V AC. | Tussen de fasen, zoals 400 V AC. |
 | S8 | Such as 230 V AC or 24 V DC. | Zoals 230 V AC of 24 V DC. |
 | S9 | { potential }: { n } wires changed from { old } to { new }. | { potential }: { n } draden zijn van { old } naar { new } gegaan. |
+| S9, Save in Parts | { n } wires changed from { old } to { new }. | { n } draden zijn van { old } naar { new } gegaan. |
 | S10 | No supply reaches { devices }. Their ratings size no wire and the voltage there is not judged. Say what comes in with Supply comes in here… at the terminals that feed them. | Geen voeding bereikt { devices }. Hun nominale stroom bepaalt geen draaddoorsnede en de spanning daar wordt niet beoordeeld. Geef op wat er binnenkomt met Voeding komt hier binnen… op de klemmen die ze voeden. |
 | S11 | { potentials } have no voltage, so the check does not judge the project for { rules }. Type it at Voltage in the potential's Properties. | { potentials } hebben geen spanning, dus de controle beoordeelt het project niet op { rules }. Vul die in bij Spanning in de Eigenschappen van de potentiaal. |
 | S12 | { device }: the coil is for { voltage }, but { feeds } feeds it. / … feed it. | { device }: de spoel is voor { voltage }, maar { feeds } voedt hem. / … voeden hem. |

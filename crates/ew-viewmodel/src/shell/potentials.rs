@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What a change of a potential does to its wires, said once wherever the change is made (doc 08 §14.4 rule 9):
-//! Properties, the Potentials table, F2 on its row, the card that offers a name, the form What comes in here.
+//! Properties, the Potentials table, F2 on its row, the card that offers a name, the form What comes in here, and Save
+//! in Parts of a part whose pins give or carry something else.
 //!
 //! Not here: the change itself (`Session::potential_command`); where a potential is picked (`schematic/bond.rs`).
 
@@ -17,16 +18,18 @@ use crate::shell::whole::Whole;
 use crate::{count_key, key, strings};
 
 impl Frame {
-    /// The size and colour of every wire, read before a change of a potential for [`Self::wires_changed`].
-    pub(super) fn wire_looks(&self) -> Vec<WireLook> {
+    /// The size and colour of every wire, read before a change of a potential or of a part for
+    /// [`Self::wires_changed`].
+    pub(in crate::shell) fn wire_looks(&self) -> Vec<WireLook> {
         self.project_session()
             .map(ew_api::Session::wire_looks)
             .unwrap_or_default()
     }
 
     /// What the change of `potentials` did to the wires, `before` their looks before it: the most frequent change in
-    /// words and the count of the others; `None` where no wire changed.
-    pub(super) fn wires_changed(&self, before: &[WireLook], potentials: &[Uuid]) -> Option<String> {
+    /// words and the count of the others; `None` where no wire changed. Without a potential, a part's change, it names
+    /// none.
+    pub(in crate::shell) fn wires_changed(&self, before: &[WireLook], potentials: &[Uuid]) -> Option<String> {
         let was: BTreeMap<Uuid, &WireLook> = before.iter().map(|w| (w.wire, w)).collect();
         let now = self.wire_looks();
         let mut changes: BTreeMap<(String, String), usize> = BTreeMap::new();
@@ -55,11 +58,15 @@ impl Frame {
             .filter_map(|p| session.potential_name(*p))
             .collect();
         names.dedup();
-        let mut said = strings::format_counted(
-            count_key!("toast-potential-wires"),
-            n,
-            &[&names.join(", "), &old, &new],
-        );
+        let mut said = if potentials.is_empty() {
+            strings::format_counted(count_key!("toast-part-wires"), n, &[&old, &new])
+        } else {
+            strings::format_counted(
+                count_key!("toast-potential-wires"),
+                n,
+                &[&names.join(", "), &old, &new],
+            )
+        };
         if total > n {
             said.push(' ');
             said.push_str(&strings::format_count(

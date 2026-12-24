@@ -289,6 +289,7 @@ impl Area<State> {
             .as_ref()
             .map(|p| p.command.clone())
             .or_else(|| save.command.clone());
+        let looks = self.wire_looks();
         let out = command.as_ref().map_or(Outcome::Done, |c| self.run_commit(c));
         if out == Outcome::Done {
             let devices: Vec<String> = (save.plan.iter())
@@ -310,8 +311,10 @@ impl Area<State> {
                 )),
                 _ => said,
             };
-            // An added part the part no longer names stays on the devices that carry it: the toast says so.
+            // What the change did to the wires, and an added part the part no longer names, which stays on the devices
+            // that carry it: the toast says so.
             let said = std::iter::once(said)
+                .chain(self.wires_changed(&looks, &[]))
                 .chain(
                     (save.plan.iter())
                         .flat_map(|p| &p.added_kept)

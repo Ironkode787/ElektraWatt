@@ -19,6 +19,7 @@ use super::State;
 use crate::shell::parts::dialogs::PartsDialog;
 use ew_api::commands::{AssignPart, KindName, OnRail, SetFields};
 use ew_api::output::{Id, NavKind, Uuid};
+use ew_api::part_box::{PinRow, pattern_rows};
 use ew_api::{
     AnyCommand, AssignMode, Fit, OfferView, PartDraftError, PartOffer, PartOfferQuery, PartPick, PartTarget,
 };
@@ -28,6 +29,7 @@ use crate::key;
 use crate::shell::part_chooser::PartChooser;
 use crate::shell::parts_place_state::{BusPart, declared_text, declared_word, field_label};
 use crate::shell::refusals::api_refusal;
+use crate::shell::symbol_document::role_words;
 use crate::shell::whole::Area;
 use crate::shell::{Dialog, Outcome, failed, flag, string_param};
 use crate::strings;
@@ -1678,7 +1680,8 @@ impl Area<State> {
 /// A part card's changed members in words, the one place that words a card's rows (never as JSON, never by an
 /// identifier): each declared field that changes by its word on the sheet with its values as the sheet shows them
 /// ("Mounts on: TS 35 × 7.5", a part by its number, [`declared_changes`]); the sections' interfaces and PLC fields as
-/// [`section_changes`] says them; the pins made again as their designations; the pieces as what the part is drawn as
+/// [`section_changes`] says them; the pins made again as their designations, and what a pin carries and gives where
+/// that changes ([`pin_changes`]); the pieces as what the part is drawn as
 /// ([`ew_api::part_pieces::drawn_as`]: pins alone that changed are the pins' row); any other member by its label. `session` words a reference to a part by its number.
 pub(super) fn card_fields(
     session: Option<&ew_api::Session>,
@@ -1695,11 +1698,13 @@ pub(super) fn card_fields(
         .iter()
         .flat_map(|f| {
             if f.member == "cp_pattern" {
-                return vec![(
+                let mut rows = vec![(
                     strings::keyed(key!("part-field-cps"), Vec::new()),
                     ew_api::Text::bare(designations(f.old.as_ref())),
                     ew_api::Text::bare(designations(f.new.as_ref())),
                 )];
+                rows.extend(pin_changes(f.old.as_ref(), f.new.as_ref()));
+                return rows;
             }
             if f.member == "function_template" {
                 let drawn = |v: &Option<Value>| {
@@ -1724,6 +1729,44 @@ pub(super) fn card_fields(
         // A value that reads the same before and after is no change a person sees.
         .filter(|(_, old, new)| old != new)
         .collect()
+}
+
+/// What each pin carries and gives, `old` and `new` the stored pins: a row per value ("+24V \u{b7} Gives"). Both choose
+/// the colour of the wires at the pin.
+fn pin_changes(old: Option<&Value>, new: Option<&Value>) -> Vec<(ew_api::Text, ew_api::Text, ew_api::Text)> {
+    let words = |text: Option<String>| {
+        let text = text.filter(|t| !t.is_empty());
+        text.map_or_else(
+            || strings::keyed(key!("symbol-role-none"), Vec::new()),
+            ew_api::Text::bare,
+        )
+    };
+    let role = |p: &PinRow| (!p.role.is_empty()).then(|| role_words(&p.role));
+    let held = pattern_rows(old);
+    let mut out = Vec::new();
+    for pin in pattern_rows(new) {
+        let was = held.iter().find(|p| p.idx == pin.idx);
+        for (field, old, new) in [
+            (
+                key!("part-field-cp-pattern-potential-role"),
+                was.and_then(role),
+                role(&pin),
+            ),
+            (
+                key!("part-field-cp-pattern-output-voltage"),
+                was.map(|p| p.gives.clone()),
+                Some(pin.gives.clone()),
+            ),
+        ] {
+            let of = vec![pin.name.as_str().into(), strings::keyed(field, Vec::new()).into()];
+            out.push((
+                strings::keyed(key!("part-card-field-of"), of),
+                words(old),
+                words(new),
+            ));
+        }
+    }
+    out
 }
 
 /// The declared fields of part member `member` that differ between its values `old` and `new`, each by its word with
