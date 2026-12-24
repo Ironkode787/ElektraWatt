@@ -564,6 +564,11 @@ fn a_colour_and_a_size_set_by_hand_stay_when_the_supply_becomes_known() {
     select(&mut s, &supply);
     done(&mut s, "ip.supply_in", json!({"system": "supply_dc"}));
     assert_eq!(s.submit_form(), Outcome::Done);
+    let said = toast(&s);
+    assert!(
+        said.contains(" changed from ") && said.contains(" to WH"),
+        "{said}"
+    );
     let now = wire_row(&mut s, a, COLOUR);
     assert!(
         now.0.starts_with("WH") && now != before,

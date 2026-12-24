@@ -226,7 +226,8 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    conductor other than N, PE, PEN and FE, no voltage. It holds the same rows.
 9. A change of a potential that changes the colour or the size of wires says so once, with Undo (S9): the change most
    wires have, and how many others changed. The action is `potential.show {at?, potential?}`. Save in Parts says the
-   same, without a potential's name, of a part whose pins carry or give something else; where it asks first, The part
+   same, without a potential's name, of a part whose pins carry or give something else, and so does Place of What comes in
+   here; where it asks first, The part
    lists each such pin ("+24V · Gives: Not set → 24 V DC").
 
 ### 14.5 While no supply reaches the wires

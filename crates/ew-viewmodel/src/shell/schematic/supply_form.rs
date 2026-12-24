@@ -517,7 +517,8 @@ impl Area<State> {
         let mut begun = false;
         let page = self.canvas().map(|c| std::sync::Arc::clone(&c.page().tables));
         let before = self.history_cursor();
-        let said = self.supply_said(&act, shown);
+        let mut said = self.supply_said(&act, shown);
+        let looks = self.wire_looks();
         match self.supply_steps(&mut begun, &act, copies) {
             Ok(()) => {
                 // What follows a commit is said and done for the whole act: a new terminal turns to its mark's wire as
@@ -531,6 +532,7 @@ impl Area<State> {
                         key!("step-supply-place")
                     }),
                 );
+                said.extend(self.wires_changed(&looks, &[]));
                 if !said.is_empty() {
                     self.notify(said.join(" "), true);
                 }

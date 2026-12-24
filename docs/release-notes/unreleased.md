@@ -30,3 +30,4 @@ change here.
 - behaviour-change: A new order in Junction sequence… turns the junction's bevel with it.
 - behaviour-change: A click with the Wire or Tube tool one grid step beside a pin always says so; at some places it was refused as a click in free space.
 - behaviour-change: Say what comes in… of No supply (EW-POT-023) also works while a layout or a list is on show: it goes to the page of the terminals.
+- behaviour-change: Placing a supply says how many wires took another size or colour, as a change of a potential does.
