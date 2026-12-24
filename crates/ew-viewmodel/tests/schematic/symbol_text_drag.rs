@@ -182,6 +182,43 @@ fn a_tag_drags_alone_without_its_symbol_selected_and_its_menu_puts_it_back() {
     shell.shutdown();
 }
 
+/// A bus symbol holds its texts in their places inside its body (doc 10 §2.7): a drag at its tag moves the symbol,
+/// selected or not. The tag was grabbed as a text of its own, and the drop was refused ("the symbol has no text 0").
+#[test]
+fn a_drag_at_a_bus_symbols_tag_moves_the_symbol() {
+    let tmp = Tmp::new("bus-symbol-tag-drag");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "105");
+    for selected in [true, false] {
+        let page = shell.canvas().unwrap().page().clone();
+        let rep = (page.tables.reps.iter())
+            .find(|r| r.device.is_some() && r.tag_at.is_some())
+            .expect("a bus symbol with a tag")
+            .clone();
+        assert!(page.texts.iter().all(|t| t.rep != rep.id), "it holds its texts");
+        let ids = if selected {
+            vec![rep.id.to_string()]
+        } else {
+            Vec::new()
+        };
+        done(&mut shell, "select.set", json!({ "ids": ids }));
+        let grab = page.snapper.page_to_sheet(rep.tag_at.unwrap());
+        let to = (grab.0, grab.1 + 20 * MM);
+        done(&mut shell, "canvas.press", at(grab, json!({})));
+        done(&mut shell, "canvas.pointer", at(to, json!({})));
+        done(&mut shell, "canvas.release", at(to, json!({})));
+        let now = shell.canvas().unwrap().page().clone();
+        let after = now.tables.reps.iter().find(|r| r.id == rep.id).unwrap();
+        assert!(
+            after.pos.1 > rep.pos.1 + 15 * MM,
+            "{:?} → {:?}",
+            rep.pos,
+            after.pos
+        );
+        done(&mut shell, "edit.undo", json!({}));
+    }
+    shell.shutdown();
+}
+
 /// The tag of a symbol turned a quarter is placed anew round its body, with another alignment than its slot's own, which
 /// a stored position prints with: dropped, it lands where its ghost showed it, and stays there.
 #[test]

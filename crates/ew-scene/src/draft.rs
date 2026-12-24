@@ -191,6 +191,8 @@ pub(crate) struct Slot {
     frame: ew_derive::TextFrame,
     tag: bool,
     pin: bool,
+    /// Whether the symbol holds the text in its place (a bus symbol's, doc 10 §2.7): no drag grabs it alone.
+    held: bool,
     symbol: ew_ids::Uuid,
     unknown: Option<String>,
     conflict: bool,
@@ -512,7 +514,9 @@ impl Builder<'_> {
             if s.tag {
                 self.out.tags.entry(s.rep).or_insert(text.at);
             }
-            if let Some(rect) = self.box_of(&text) {
+            if !s.held
+                && let Some(rect) = self.box_of(&text)
+            {
                 // The anchor that, with the alignment a stored position prints with, gives the same box; its lines
                 // stand about it there.
                 let align = s.stored.as_ref().unwrap_or(&text.align);
@@ -1266,6 +1270,7 @@ impl Builder<'_> {
                     frame,
                     tag: matches!(slot.kind, SlotKind::Tag),
                     pin: matches!(slot.kind, SlotKind::CpDesignation(_)),
+                    held: bus,
                     symbol: rep.symbol.as_uuid(),
                     unknown,
                     conflict,
@@ -1743,6 +1748,7 @@ impl Builder<'_> {
             },
             tag: false,
             pin: false,
+            held: false,
             symbol: ew_ids::Uuid::nil(),
             unknown: None,
             conflict: false,

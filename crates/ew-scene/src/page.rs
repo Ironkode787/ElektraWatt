@@ -798,7 +798,8 @@ pub struct LayerList {
     /// `crate::panel`), by placement ID: what a drag of the label grabs. Empty in the other layers and pages.
     pub panel_labels: BTreeMap<Uuid, Rect>,
     /// The labels layer's slot texts where they print, in print order: what a drag of a symbol's text grabs; a cable
-    /// mark's tag is one too, of its wire marker (slot 0). Empty in the other layers.
+    /// mark's tag is one too, of its wire marker (slot 0), and a bus symbol's texts, which it holds in place, are none.
+    /// Empty in the other layers.
     pub slot_texts: Vec<SlotTextBox>,
     /// The labels layer's texts of representations, each by the items of `list` that print it and what printed it, in
     /// print order. Empty in the other layers.
