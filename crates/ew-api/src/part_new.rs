@@ -167,6 +167,7 @@ impl Session {
             followed: None,
             ports_drawn: Vec::new(),
             type_read: None,
+            type_filled: [false, false],
             cable: crate::part_cable::CableRows::new_cable(),
             terminal: crate::part_terminal::TerminalRows::default(),
             followed_terminal: false,
@@ -636,6 +637,7 @@ impl Session {
             users: new.users,
             drawn_faces: new.drawn_faces,
             to_library: new.to_library,
+            type_filled: [false, false],
             original,
             // Everything else as the other part's sheet holds it: what a member left out here would be lost.
             ..held.clone()

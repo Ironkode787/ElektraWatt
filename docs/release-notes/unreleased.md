@@ -174,3 +174,4 @@ change here.
 - behaviour-change: A fluid medium can be deleted from the Medium table (its menu or Delete on its Medium column) and from the Fluid navigator (its menu or Delete), previewed and undoable; a medium that nothing uses no longer appears on the Air consumption and force tab or page.
 - behaviour-change: Air consumption and force offers Load N under List columns… and under Columns on its tab, and carries it in its CSV export.
 - behaviour-change: In the device browser, a valve terminal names its positions, inputs and module capacity and no longer offers Arrange….
+- behaviour-change: In Parts, a cylinder's "Read from its type" tip now shows only when the piston diameter or stroke was actually filled from the type, not for copied or hand-typed values.

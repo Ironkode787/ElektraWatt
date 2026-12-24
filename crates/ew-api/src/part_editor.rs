@@ -190,6 +190,9 @@ pub struct PartSheet {
     /// it follows the next reading, as one that is empty does. Kept through a type typed letter by letter, which reads
     /// nothing half typed.
     pub(crate) type_read: Option<(u32, u32)>,
+    /// Which of a cylinder's piston and stroke (`[PISTON, STROKE]`) currently hold a value that [`Session::read_type`]
+    /// filled in from the type: "Read from its type …" shows only when true, never for copied or hand-typed values.
+    pub(crate) type_filled: [bool; 2],
     /// Which of a cable's tick Pre-assembled and its Sold by the last change of the other set
     /// ([`Session::keep_tick_and_unit_apart`]).
     pub(crate) followed: Option<crate::part_cable::Followed>,
@@ -1259,6 +1262,7 @@ impl Session {
             followed: None,
             ports_drawn: Vec::new(),
             type_read: None,
+            type_filled: [false, false],
             drawn_with: None,
             drawn_faces: drawn_faces(q, copy, p),
             fndef: None,
@@ -1445,6 +1449,11 @@ impl Session {
             return result;
         }
         if let Some(result) = self.set_row_text(draft, field, text) {
+            if field == crate::part_pneumatic::PISTON {
+                draft.type_filled[0] = false;
+            } else if field == crate::part_pneumatic::STROKE {
+                draft.type_filled[1] = false;
+            }
             if crate::part_terminal::follows(field) && result.is_ok() {
                 draft.terminal_follows();
                 if let Some(why) = draft.message(field) {

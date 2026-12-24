@@ -60,18 +60,24 @@ impl PartSheet {
             .then(|| (text.to_owned(), CylinderData::sizes_of_type(text)))
     }
 
-    /// The mark of a cylinder's piston or stroke at `path` (§5.14.3 rule 6): "Read from its type …" where the size is
-    /// what the type reads, "Its type … reads 32 mm." where it is another; where the type reads nothing and the size is
-    /// empty, the sentence that says how a type is read. `None` elsewhere.
+    /// The mark of a cylinder's piston or stroke at `path` (§5.14.3 rule 6): "Read from its type …" only where the
+    /// field holds a value filled from the type ([`PartSheet::type_filled`]), "Its type … reads 32 mm." where it holds
+    /// another value; where the type reads nothing and the size is empty, the sentence that says how a type is read.
+    /// `None` elsewhere.
     pub fn type_says(&self, path: &str) -> Option<crate::Text> {
         let (text, reading) = self.type_reading()?;
         let size = crate::output::parse_mm(self.row_text(path)?);
+        let filled = match path {
+            PISTON => self.type_filled[0],
+            STROKE => self.type_filled[1],
+            _ => false,
+        };
         match reading {
             Some(sizes) => {
                 let read = at(path, sizes)?;
                 match size {
                     None => None,
-                    Some(s) if s == i128::from(read) * MM => Some(text!("part-type-read", text)),
+                    Some(s) if s == i128::from(read) * MM => filled.then(|| text!("part-type-read", text)),
                     Some(_) => Some(text!("part-type-reads", text, format!("{read} mm"))),
                 }
             }
@@ -333,15 +339,18 @@ impl Session {
             return;
         }
         let nm = |s: Option<(u32, u32)>, path| s.and_then(|s| at(path, s)).map(|v| i128::from(v) * MM);
-        for path in [PISTON, STROKE] {
+        for (i, path) in [PISTON, STROKE].into_iter().enumerate() {
             let held = draft.row_text(path).and_then(crate::output::parse_mm);
-            if (held.is_none() || held == nm(before, path)) && held != nm(sizes, path) {
+            if (held.is_none() || (draft.type_filled[i] && held == nm(before, path)))
+                && held != nm(sizes, path)
+            {
                 let read = sizes
                     .and_then(|s| at(path, s))
                     .map(|v| v.to_string())
                     .unwrap_or_default();
                 // A size of the usual form reads; a message would stay at its field.
                 let _ = self.set_row_text(draft, path, &read);
+                draft.type_filled[i] = sizes.is_some();
             }
         }
     }

@@ -210,6 +210,44 @@ fn a_cylinder_reads_its_piston_and_stroke_from_its_type() {
     assert!(gripper.text(PISTON).is_empty() && gripper.type_reading().is_none());
 }
 
+/// R2-24: "Read from its type …" is shown only when the field's value actually came from reading the type, never
+/// when the field kept a value copied from another part or typed by hand.
+#[test]
+fn read_from_its_type_shows_only_for_values_read_from_the_type() {
+    let s = crate::common::sample();
+    let cyl_id = s
+        .query()
+        .parts()
+        .iter()
+        .find(|(_, p)| p.item.part_number.as_str() == "EW-GEN-CYL-3")
+        .map(|(id, _)| id.as_uuid())
+        .expect("EW-GEN-CYL-3");
+    let says = |d: &ew_api::PartSheet, path| d.type_says(path).map(|t| t.english());
+
+    // Cloned from EW-GEN-CYL-3 (32 mm piston, 100 mm stroke): typing a number that reads 32-100 must not claim the
+    // copied values were read from the type.
+    let origin = s.part_draft(cyl_id).expect("EW-GEN-CYL-3 draft");
+    let mut cloned = s.new_part_draft_copying(&origin).expect("clone cylinder");
+    assert_eq!((cloned.text(PISTON), cloned.text(STROKE)), ("32", "100"));
+    s.set_draft_field(&mut cloned, "part_number", "EX-CLAMP-32-100")
+        .unwrap();
+    assert_eq!(says(&cloned, PISTON), None);
+    assert_eq!(says(&cloned, STROKE), None);
+
+    // Typing a number that reads 50-80 keeps 32 and 100 and notes what the type reads; once the user types 50 and 80
+    // by hand, neither field says "Read from its type".
+    s.set_draft_field(&mut cloned, "part_number", "EX-CLAMP-50-80")
+        .unwrap();
+    assert_eq!(
+        says(&cloned, PISTON).as_deref(),
+        Some("Its type EX-CLAMP-50-80 reads 50 mm.")
+    );
+    s.set_draft_field(&mut cloned, PISTON, "50").unwrap();
+    s.set_draft_field(&mut cloned, STROKE, "80").unwrap();
+    assert_eq!(says(&cloned, PISTON), None);
+    assert_eq!(says(&cloned, STROKE), None);
+}
+
 /// Rule 4: a stand-alone valve's coil pieces follow its function: a 5/2 valve with two solenoids has two coils and
 /// shows Solenoids 14, 12; back to one solenoid, one coil and 14.
 #[test]
