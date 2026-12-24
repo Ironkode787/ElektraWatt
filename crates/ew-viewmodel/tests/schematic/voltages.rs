@@ -66,6 +66,68 @@ const RETURNS: &[Case] = &[
         finding: "",
     },
     Case {
+        says: "a transformer with a winding of 24 V and one of 230 V",
+        of: None,
+        pins: &[
+            ("400V", "l", ""),
+            ("0V", "n", ""),
+            ("24V", "l", "24 V AC"),
+            ("0V1", "n", "0 V"),
+            ("230V'", "l", "230 V AC"),
+            ("0V2", "n", "0 V"),
+        ],
+        output_voltage: "",
+        returns: &[("0V1", "", "n", "BU 1.5", ""), ("0V2", "", "n", "BU 1.5", "")],
+        finding: "",
+    },
+    Case {
+        says: "the same with an Output voltage",
+        of: None,
+        pins: &[
+            ("400V", "l", ""),
+            ("0V", "n", ""),
+            ("24V", "l", "24 V AC"),
+            ("0V1", "n", "0 V"),
+            ("230V'", "l", "230 V AC"),
+            ("0V2", "n", "0 V"),
+        ],
+        output_voltage: "230 V",
+        returns: &[("0V1", "", "n", "BU 1.5", ""), ("0V2", "", "n", "BU 1.5", "")],
+        finding: "",
+    },
+    Case {
+        says: "a transformer with two windings of 24 V",
+        of: None,
+        pins: &[
+            ("400V", "l", ""),
+            ("0V", "n", ""),
+            ("24V", "l", "24 V AC"),
+            ("0V1", "n", "0 V"),
+            ("24V'", "l", "24 V AC"),
+            ("0V2", "n", "0 V"),
+        ],
+        output_voltage: "",
+        returns: &[
+            ("0V1", "24 V AC", "n", "BU 0.75", ""),
+            ("0V2", "24 V AC", "n", "BU 0.75", ""),
+        ],
+        finding: "",
+    },
+    Case {
+        says: "outputs of 24 and 230 V AC on one return",
+        of: None,
+        pins: &[
+            ("400V", "l", ""),
+            ("0V", "n", ""),
+            ("24V", "l", "24 V AC"),
+            ("0V1", "n", "0 V"),
+            ("230V'", "l", "230 V AC"),
+        ],
+        output_voltage: "",
+        returns: &[("0V1", "230 V AC", "n", "BU 1.5", "")],
+        finding: "",
+    },
+    Case {
         says: "a 48/24 V DC converter",
         of: None,
         pins: &[
@@ -384,7 +446,8 @@ fn a_return_has_the_voltage_of_its_circuit() {
 fn a_breaker_and_a_second_source_change_no_return() {
     let tmp = Tmp::new("voltage-return-parallel");
     let mut s = with_parts(&tmp);
-    make(&mut s, &RETURNS[1], "SOURCE");
+    let converter = RETURNS.iter().find(|c| c.says == "a 48/24 V DC converter");
+    make(&mut s, converter.expect("the row"), "SOURCE");
     let (one, two) = (
         place(&mut s, &json!({"part": "SOURCE"}), (16, 16)),
         place(&mut s, &json!({"part": "SOURCE"}), (40, 16)),

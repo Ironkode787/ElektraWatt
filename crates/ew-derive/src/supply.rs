@@ -189,15 +189,15 @@ pub struct OutputVoltage {
 /// What the source output `cp` gives (doc 08 §14.6 rule 1 and §14.13), the one answer for every reader: what its part's
 /// pin gives, else the voltage its name states, else its device's Output voltage. A return without a voltage in its name
 /// has that of its circuit: of the outputs beside it, else its device's Output voltage, else, where it carries M or L−,
-/// the highest the names of the pins that carry L+ state. DC at a pin that carries L+, L− or M, AC at one that carries L,
-/// a phase or N, else as what it gives or its name says. `None` where nothing states a voltage.
+/// the highest the names of the pins that carry L+ state; one of several AC returns has none where the outputs differ.
+/// DC at a pin that carries L+, L− or M, AC at one that carries L, a phase or N, else as what it gives or its name says.
+/// `None` where nothing states a voltage.
 pub fn output_at(q: &Q, cp: CpRef) -> Option<OutputVoltage> {
     let cps = q.get::<FunctionCps>(cp.function);
     let point = cps.iter().find(|c| c.idx == cp.idx)?;
     let device = q.functions().get(cp.function)?.device;
     let returns = output_returns(point);
-    let of_pin = || point.output.as_ref().and_then(|o| o.ac_dc.clone());
-    let current = role_current(point).or_else(of_pin);
+    let current = said_current(point);
     let of = |voltage, ac_dc, source| OutputVoltage {
         voltage,
         ac_dc,
@@ -210,9 +210,10 @@ pub fn output_at(q: &Q, cp: CpRef) -> Option<OutputVoltage> {
         point.potential_role,
         Some(PotentialType::M | PotentialType::LMinus)
     );
+    let beside = || circuit.map_or(Ok(None), |d| circuit_voltage(q, d, current.as_ref()));
     let found = if let Some((voltage, said)) = own_voltage(point) {
         of(voltage, said, AttrSource::OutputPin(cp))
-    } else if let Some(beside) = circuit.and_then(|d| circuit_voltage(q, d, current.as_ref())) {
+    } else if let Some(beside) = beside().ok()? {
         beside
     } else if let Some(voltage) = device.and_then(|d| output_voltage(q, d)) {
         of(voltage, None, AttrSource::Output(cp))
@@ -237,6 +238,11 @@ fn role_current(c: &Cp) -> Option<AcDc> {
     }
 }
 
+/// AC or DC by what the pin `c` carries, else by what its part's pin gives.
+fn said_current(c: &Cp) -> Option<AcDc> {
+    role_current(c).or_else(|| c.output.as_ref()?.ac_dc.clone())
+}
+
 /// The connection points of `device`, by function and index.
 fn device_cps(q: &Q, device: Id<Device>) -> Vec<(CpRef, Cp)> {
     let mut functions: Vec<Id<Function>> = q.idx().functions_of_device(device).collect();
@@ -250,24 +256,38 @@ fn device_cps(q: &Q, device: Id<Device>) -> Vec<(CpRef, Cp)> {
     cps.collect()
 }
 
+/// A return of which nothing says whose it is: its source has more than one, and outputs of different voltages.
+struct Unpaired;
+
 /// The voltage of the circuit a return of `device` closes, by the outputs beside it: the highest of those that are no
 /// return, since the return is sized for the most it carries. One of the other current than `current` is of another
-/// circuit; where the return says neither and the outputs are of both, it is not known whose return it is.
-fn circuit_voltage(q: &Q, device: Id<Device>, current: Option<&AcDc>) -> Option<OutputVoltage> {
-    let outputs = device_cps(q, device).into_iter();
-    let given: Vec<OutputVoltage> = outputs
-        .filter(|(_, c)| c.source_output && !output_returns(c))
+/// circuit; where the return says neither and the outputs are of both, they say nothing. Where they differ and the device
+/// has a second return for them (two windings of a transformer), each could be the return of either: [`Unpaired`]. On DC
+/// the highest counts there too, since the wire is the same.
+fn circuit_voltage(
+    q: &Q,
+    device: Id<Device>,
+    current: Option<&AcDc>,
+) -> Result<Option<OutputVoltage>, Unpaired> {
+    let (returns, outputs): (Vec<_>, Vec<_>) = (device_cps(q, device).into_iter())
+        .filter(|(_, c)| c.source_output)
+        .partition(|(_, c)| output_returns(c));
+    let given: Vec<OutputVoltage> = (outputs.into_iter())
         .filter_map(|(cp, _)| output_at(q, cp))
         .filter(|o| !currents_differ(o.ac_dc.as_ref(), current))
         .collect();
     let says = |current: AcDc| given.iter().any(|o| o.ac_dc.as_ref() == Some(&current));
-    let of_both = says(AcDc::Ac) && says(AcDc::Dc);
+    if says(AcDc::Ac) && says(AcDc::Dc) {
+        return Ok(None);
+    }
+    let dc = current == Some(&AcDc::Dc) || says(AcDc::Dc);
+    let differ = given.iter().any(|o| o.voltage != given[0].voltage);
+    let shared = (returns.iter()).filter(|(_, c)| said_current(c) != Some(AcDc::Dc));
+    if !dc && differ && shared.count() > 1 {
+        return Err(Unpaired);
+    }
     // The first of the highest, so that the pin named does not follow from the last read.
-    given
-        .into_iter()
-        .rev()
-        .max_by_key(|o| o.voltage)
-        .filter(|_| !of_both)
+    Ok(given.into_iter().rev().max_by_key(|o| o.voltage))
 }
 
 /// The highest voltage the name of a pin of `device` that carries L+ states, with the pin.
