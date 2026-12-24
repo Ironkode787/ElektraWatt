@@ -188,6 +188,8 @@ preview shows:
      pattern.
    - Unmatched existing functions stay and are reported by FR-CHK-036 if they exceed the part's contacts.
    - Unmatched template functions are created unplaced.
+   - The drawing stays: a representation keeps its symbol, with a pin map where the indices differ. How a device drawn
+     or imported before its part takes one: [14-qet-content](14-qet-content.md) §4.18.
 4. **Derived texts.** Part text slots (manufacturer, part number, type), technical data defaults and the
    description default refresh in the same commit (FR-DEV-016). The device's own `tech_data` wins over the part's.
 5. **Quantity** is in the part's order unit: the sample's cable -101W1 uses EW-GEN-CBL-17 in metres. A cable's conductors are

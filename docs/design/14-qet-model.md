@@ -109,6 +109,9 @@ map one to one:
   3. a shipped table from QET collection category paths (`10_electric/…/switches`) to EW categories;
   4. otherwise a generic black box (EW-IMP-119).
 
+  What steps 2 to 4 find is written as the program's own function, and a person can say it afterwards
+  ([14-qet-content](14-qet-content.md) §4.18).
+
   Rules such as EW-POT-013 need `PassThrough` semantics, which steps 1–3 must resolve for a switch's element.
 - **Link type.** `simple` and `master` form devices; `slave` forms auxiliary functions; `next_report` and
   `previous_report` become interruption points (the built-in FnDef `ew.fn.ip`, §4.3, not generated); `terminal`

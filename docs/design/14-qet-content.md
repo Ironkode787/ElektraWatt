@@ -351,6 +351,69 @@ does not take (a number on a coil); two rows of one element. Each refusal names 
 set uses.
 
 **What it does not do:** change the drawing; make parts, or exchange the symbol for a starter symbol (the "C" rows of
-[23](23-symbol-coverage-pilot-corpus.md)); bind other kinds (motors, breakers, black boxes, cables); map element
+[23](23-symbol-coverage-pilot-corpus.md)); bind other kinds (motors, breakers, black boxes, cables: §4.18); map element
 information or title-block values to fields.
 
+
+---
+
+### 4.18 What an imported element is
+
+**An imported element is one of the program's own functions.** It keeps its drawing, its place, its texts and its pin
+names; what it *is* (a coil, a contact, a lamp, a terminal) is said in the words the parts, the supply form and the
+checks read. Before, the generated FnDef said it in words of its own (`Coil/QET/Coil`), which no part names: every part
+was refused as one of another kind, no free contact was offered, and an imported terminal had no sides, so it took no
+supply. The fit rule was right; what it was given was wrong. It does not change ([07](07-concepts.md) §4.3).
+
+**The one record** is the definition's generated FnDef, one for all elements of that symbol. **The one function** that
+fills it: `ew_schema::starter::stands_for(&FnDef) -> Option<key>`, beside `form_stands_for`: which starter function
+QElectroTech's kind, state, path and number of points tell. The FnDef then takes that function's category, contact kind
+and inner links, and each point the side and level of its pin. A point keeps its index, so no wire moves, and a name the
+element gives it; a point without a name takes the pin's. Points pair with pins by name; where none has a name, by
+order. The symbol map (§4.17) still comes first and binds as it did.
+
+| QElectroTech says | It is |
+|---|---|
+| a master coil; a path of coils, relays or contactors | `ew.fn.coil` |
+| a slave, or a contact, NO or NC with two points; SW with three whose names end in 1, 2 and 4 | `ew.fn.contact-no`, `-nc`, `-co` |
+| a terminal; one with function PE, or a ground terminal | `ew.fn.terminal`; `ew.fn.terminal-pe` |
+| a path of lamps, heaters, fuses or switches, two points; of breakers, two, four or six | `ew.fn.lamp`, `heater`, `fuse`, `switch-1p`, `mcb-1p`, `-2p`, `-3p` |
+| a fuse, sectional or diode terminal | its own function as now, its two points with the sides of a terminal |
+| anything else (a thermostat, NO or NC not told; a protection; a plug; no kind at all, EW-IMP-119) | a box, `Assembly/BlackBox/Generic`, with its own pins and inner links, until a person says what it is |
+
+**A person says it in the window:** **What it is…** ("Wat het is…") in the Properties of an imported element, and as a
+link in the part dialog where no part can stand because of its kind. A small form: the list of the symbol editor's What
+it is (`symbol_kinds`), one row per point with its pin, and "for all 6 elements drawn with this symbol". Apply is one
+new command, `symbol.set_function`, one undo step; it writes the same record by the same filling. The library commands
+refuse a project's own copies, hence the new one. A pin given twice is refused in words, and so is a terminal made of
+something else or the reverse: a terminal stands on a strip, and the symbol map at the import does that.
+
+**Free contacts come with the part.** Rule 3 of [07](07-behaviour-libraries.md) §3.3 is specified and built for valves only.
+`part_functions` does it for every device that gets a part of its own where it had none: each function takes the entry
+of its category and contact kind whose pin names are its own, else the first left; what the part has more is made
+undrawn, and so offered. Its drawing stays, with a pin map where the indices differ. Two contacts then never print one
+entry's 13-14 twice.
+
+**Who asks today, and what each becomes.** `fndef::resolve` and its `CATEGORY_TABLE` (ew-import-qet) name starter
+functions; their `…/QET/…` categories go, but for the special terminals and the thumbnail. `function_compat` and
+`held_fit` (part_offers.rs), the catalogue's `part_tier`, `PageTables::levels` (supply.rs), `unplaced_slots` and
+`join_candidates` read the FnDef as before.
+
+**An older project** gets the same once, as a step on open (`steps_on_open`): each generated FnDef of its `qet-import`
+library that still has a `QET` category is filled by the same function, no undo step; tags, wires and drawings stay as they
+are. The step writes what the importer writes, so a re-import finds no difference. A part assigned before stays; its
+free contacts come when it is chosen again. A device that is now known as a coil or a lamp is judged for its letter
+(EW-RDS-003) like one drawn here.
+
+**Left out:** guessing from texts or graphics; a kind for one element of several with the same symbol; making parts.
+
+| What a person does | The window says |
+|---|---|
+| Import a relay with coil and two linked NO contacts; Choose part… on the coil | relays with a coil can stand there, a lamp cannot, with the reason |
+| Choose a relay with two NO and two NC | the contacts print two different pairs; the two NC are offered as free contacts |
+| The same with a relay he made himself in Parts | the same |
+| Select imported terminals, give them a supply; choose a terminal part | both taken; the terminals keep their numbers |
+| An unknown element with five points; What it is… ▸ Power supply, a pin per point | all with that symbol are supplies; supply parts can stand; one Undo takes it back |
+| A box of his own with pins 1 to 5; choose his own part with a box and those pins | it can stand; with pin 5 wired and a part without it, refused by that pin |
+| Open a project imported by 0.4.5; choose a part for its lamp | it can stand; the page looks as before |
+| Re-import the same file after What it is… | nothing new; what he said is kept |
