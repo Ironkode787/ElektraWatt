@@ -306,13 +306,13 @@ fn a_valve_takes_its_coils_and_a_cylinder_its_sizes() {
 /// point free for each of its pins, as a file that names one point per function needs.
 #[test]
 fn each_function_of_a_file_is_a_piece_and_joins_only_free_points() {
-    fn points(key: &str) -> Vec<String> {
+    fn points(key: &str) -> Vec<ew_import_eplan::PointOf> {
         let of: &[&str] = match key {
             "ew.fn.coil" => &["A1", "A2"],
             "ew.fn.contact-no" => &["13", "14"],
             _ => &[],
         };
-        of.iter().map(|s| (*s).to_owned()).collect()
+        of.iter().map(|s| ((*s).to_owned(), None)).collect()
     }
     let map = FndefMap::shipped().points_by(points);
     let pieces = |templates: &[(&str, &str)]| -> Vec<(String, Vec<String>)> {

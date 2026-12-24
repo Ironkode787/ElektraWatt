@@ -139,7 +139,10 @@ is a second format, read as narrowly as the part file: a few attributes of one v
    are its points in natural order (a cylinder's 1 and 2 are A and B). The pins keep the file's names. A piece's entry
    binds its pins to the points in order, so a point the file leaves unnamed before a named one (a valve's 3 between
    its ports 1, 2 and 4) is a pin named as its function definition names it; rule 10's lines go to the ports the file
-   names.
+   names. **What a pin carries is never guessed.** Where the points carry different potentials (a power supply's L, N,
+   PE, + and −) and the pins are not those points by name and fewer, or one has the name of a point it would not stand
+   on, the piece is a generic black box of the file's pins, and EW-IMP-202 says so; what each carries is set in Parts. A
+   supply with one + and one − is such a box: its function has two of each.
 10. **Threads.** `P_ARTICLE_CONNECTIONDESIGNATION` of the part's first `<variant>`, one line per connection, gives the
     threads of a drawn fluid part's ports: the k-th line is the thread of the main piece's k-th port in the order of
     rule 9, written as `fluid.ports[] {designation: the pin's name, thread}`, where the lines are exactly as many as
@@ -228,6 +231,7 @@ becomes a generic pin, and for a valve whose actuation no function names alone. 
 | EW-IMP-209, not readable | the schematic macro “{macro}” of part “{part}” cannot be read: it comes in without pieces; choose what it is in Parts | de schemamacro “{macro}” van artikel “{part}” kan niet worden gelezen: het komt binnen zonder delen; kies in Artikelen wat het is |
 | EW-IMP-210 | sensor part “{part}” comes in as its cylinder sensor mark, plugged only: its file does not say which electrical piece its wires {pins} are (PNP or NPN, normally open or closed); choose its electrical piece in Parts, and it takes those wires by their names | sensorartikel “{part}” komt binnen als zijn cilindersensormarkering, alleen ingestoken: het bestand zegt niet welk elektrisch deel zijn draden {pins} zijn (PNP of NPN, maakcontact of verbreekcontact); kies in Artikelen zijn elektrische deel, dan neemt het die draden op hun naam over |
 | EW-IMP-211 | part “{part}” keeps what was made in Parts where its file says otherwise: {lines} | artikel “{part}” houdt wat in Artikelen is gemaakt waar het bestand iets anders zegt: {lines} |
+| EW-IMP-202, what a pin carries | part “{part}” comes in as a box: its file does not say what each of its pins {pins} carries; say it in Parts, under Carries | artikel “{part}” komt binnen als kader: het bestand zegt niet wat elk van zijn aansluitingen {pins} voert; vul dat in Artikelen in, onder Voert |
 | EW-IMP-202, a valve's actuation | valve part “{part}” has {coils} coils and {pilots} pilot ports, which no valve function of its way names alone: it keeps the function of its row, with its solenoids as far as the coils go; choose its valve function in Parts, or name it in a row of your own | ventielartikel “{part}” heeft {coils} spoelen en {pilots} stuurpoorten, die geen enkele ventielfunctie van zijn wegen alleen noemt: het houdt de functie van zijn regel, met zijn spoelnummers zover de spoelen reiken; kies in Artikelen zijn ventielfunctie, of noem die in een eigen regel |
 
 `{macro}` is the macro's file name, without its folders. In the window, What was read says for each row of an EPLAN

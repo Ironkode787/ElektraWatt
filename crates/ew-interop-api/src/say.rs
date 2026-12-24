@@ -1571,6 +1571,9 @@ says! {
         TermsNoticeShown = "eplan-terms-notice-shown",
         /// A part's function definition is not in the function-definition table: its pins are generic.
         FnDefNotMapped { definition, part } = "eplan-fndef-not-mapped",
+        /// The pins of a part's piece are not those of its function, and its file does not say what each carries: the
+        /// piece is a black box of them (EW-IMP-202).
+        PinsNotKnown { part, pins } = "eplan-pins-not-known",
         /// A valve part has coils and pilot ports that no valve function of its way names alone: it keeps the
         /// function of its row, with its solenoids as far as the coils go.
         ValveCoilsKept { part, coils, pilots } = "eplan-valve-coils-kept",

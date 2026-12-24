@@ -431,3 +431,4 @@ change here.
 - text-change: A tube's Smallest bend radius reads Minimum bend radius.
 - behaviour-change: EW-LAY-018 also names a gland chosen for a cable whose clamping range does not hold the cable's outer diameter, with both sizes, and a line under the cable's Gland row says the same; the papers printed the gland and nothing said that it does not fit.
 - behaviour-change: Change its cabinet… lists the sizes that change under What follows, before its card; it said "Nothing on the layout moves" for a wider cabinet. The cabinet's own part, saved with other sizes since, is not greyed there.
+- behaviour-change: A power supply of an EPLAN file that does not say which pin is which (one + and one −, or numbered pins) comes in as a box with its pins, and a note says so; its − could stand on a + and carry L+. What each pin carries is set in Parts, which also saves a part already imported so; it asked for names of pins the device does not have.

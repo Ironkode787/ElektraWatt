@@ -14,7 +14,7 @@
 use std::collections::BTreeMap;
 
 use ew_interop_api::ew_ids::v5;
-use ew_interop_api::ew_schema::starter;
+use ew_interop_api::ew_schema::{PotentialType, starter};
 use ew_interop_api::{
     Code, EplanSay, ImportError, ImportInput, Limits, PartDraft, RefuseSay, ReportEntry, Severity,
     SourceLocation, pn_norm,
@@ -134,6 +134,9 @@ pub enum FluidFn {
 /// definitions (category, group, id) the row's piece is composed of (rule 6).
 type RowTo = (String, Option<String>, Vec<(String, String, String)>);
 
+/// A point of an EW function definition: its designation and the potential it carries.
+pub type PointOf = (String, Option<PotentialType>);
+
 /// Where a row of the function-definition table stands: EPLAN's category, group and id, `None` for a row without id.
 type RowAt = (String, String, Option<String>);
 
@@ -147,8 +150,8 @@ pub struct FndefMap {
     rows: BTreeMap<RowAt, RowTo>,
     /// What an EW function definition is to the fluid rules, by its key.
     fluid: fn(&str) -> Option<FluidFn>,
-    /// The designations of an EW function definition's points, in its order, by its key.
-    points: fn(&str) -> Vec<String>,
+    /// An EW function definition's points, in its order, by its key.
+    points: fn(&str) -> Vec<PointOf>,
 }
 
 /// A definition written `"c.g.i"`, each part trimmed and none empty.
@@ -205,10 +208,10 @@ impl FndefMap {
         Ok(self)
     }
 
-    /// This table, with `points` giving the designations of an EW function definition's points in its order (doc 14
-    /// §5.2.1 rule 9): the caller that knows the function definitions gives it.
+    /// This table, with `points` giving an EW function definition's points in its order (doc 14 §5.2.1 rule 9): the
+    /// caller that knows the function definitions gives it.
     #[must_use]
-    pub fn points_by(mut self, points: fn(&str) -> Vec<String>) -> FndefMap {
+    pub fn points_by(mut self, points: fn(&str) -> Vec<PointOf>) -> FndefMap {
         self.points = points;
         self
     }
@@ -794,17 +797,40 @@ fn named_pins(t: &Template, held: &mut usize, notes: &mut Notes, skipped: &mut u
     out
 }
 
+/// Whether a file's pin `pin` has the name of `point`, a minus written as a hyphen or as a minus sign.
+fn named_as(pin: &PinOf, point: &PointOf) -> bool {
+    pin.0.replace('\u{2212}', "-") == point.0
+}
+
 /// `pins` in the order of the points of their names, where every pin's name is a point of `points` (each point taken
 /// once); else `None` (rule 9).
-fn by_name(pins: &[PinOf], points: &[String]) -> Option<Vec<usize>> {
+fn by_name(pins: &[PinOf], points: &[PointOf]) -> Option<Vec<usize>> {
     let mut used = vec![false; points.len()];
     let mut at = Vec::with_capacity(pins.len());
-    for (d, _) in pins {
-        let i = (0..points.len()).find(|&i| !used[i] && points[i] == *d)?;
+    for p in pins {
+        let i = (0..points.len()).find(|&i| !used[i] && named_as(p, &points[i]))?;
         used[i] = true;
         at.push(i);
     }
     (!pins.is_empty()).then_some(at)
+}
+
+/// Whether binding `pins` to `points` would guess what a pin carries (rule 9): the points carry different potentials,
+/// and the pins are not those points by name (of two alike, a supply's `+` and `+`, the file has one) and are fewer, or
+/// one has the name of a point it does not stand on.
+fn guessed(pins: &[PinOf], points: &[PointOf]) -> bool {
+    if pins.is_empty() || points.iter().all(|p| p.1 == points[0].1) {
+        return false;
+    }
+    match by_name(pins, points) {
+        Some(at) => (0..at.iter().copied().max().unwrap_or(0))
+            .any(|k| !at.contains(&k) && pins.iter().any(|p| named_as(p, &points[k]))),
+        None => {
+            pins.len() < points.len()
+                || (pins.iter().zip(points))
+                    .any(|(p, at)| !named_as(p, at) && points.iter().any(|q| named_as(p, q)))
+        }
+    }
 }
 
 /// The pins of the main variant's functions (its templates, or its schematic macro's functions; doc 14 §5.2.1 rules 4
@@ -993,9 +1019,25 @@ fn pins(
     // ("1", "2", "10"); lettered pins (L, N, PE, +, −) keep the file's order (rule 9). An entry binds its pins to the
     // points by position: a point the file leaves unnamed before a named one becomes a pin named as the function
     // definition names it (after the threads, which go to the ports the file names), so each pin stands on its point.
+    // Where that would guess what a pin carries, the piece is a black box of its pins.
     let mut gaps: Vec<Vec<(usize, String)>> = vec![Vec::new(); groups.len()];
     for ((fndef, _, group), gap) in groups.iter_mut().zip(&mut gaps) {
-        let points = (fndefs.points)(fndef);
+        let mut points = (fndefs.points)(fndef);
+        if guessed(group, &points) {
+            let pins: Vec<&str> = group.iter().map(|(d, _)| d.as_str()).collect();
+            notes.push(
+                Code::imp(202),
+                Severity::Warning,
+                EplanSay::PinsNotKnown {
+                    part: part(),
+                    pins: ew_interop_api::Datum::from_file(pins.join(", ")),
+                },
+                Some(member),
+                Some(article.line),
+            );
+            starter::FN_BLACKBOX.clone_into(fndef);
+            points.clear();
+        }
         match by_name(group, &points) {
             Some(at) => {
                 let mut order: Vec<(usize, PinOf)> = at.into_iter().zip(std::mem::take(group)).collect();
@@ -1003,7 +1045,7 @@ fn pins(
                 let last = order.last().map_or(0, |(i, _)| *i);
                 *gap = (0..last)
                     .filter(|k| !order.iter().any(|(i, _)| i == k))
-                    .map(|k| (k, points[k].clone()))
+                    .map(|k| (k, points[k].0.clone()))
                     .collect();
                 *group = order.into_iter().map(|(_, p)| p).collect();
             }

@@ -1018,12 +1018,14 @@ impl Session {
     /// its pins (the first the main one), a terminal's levels one entry of the starter terminal with every pin, each
     /// pin at its level. A sheet whose rows are as opened leaves the template as it was.
     pub(crate) fn apply_pieces(&self, draft: &PartSheet, p: &mut Part) -> Result<(), PartDraftError> {
-        // A piece with some of its pins named and not all is refused: its function would fall back silently.
+        // A piece with some of its pins named and not all is refused: its function would fall back silently. One the
+        // part holds so (a file named fewer) is no mistake of this sheet.
         if draft.drawn_as_pieces() {
+            let held = pieces_of(&draft.original);
             for (i, row) in draft.pieces.iter().enumerate() {
                 let slots = piece_pins(&row.what).len();
                 let named = row.named().count();
-                if named > 0 && named < slots {
+                if named > 0 && named < slots && !held.contains(row) {
                     return Err(PartDraftError::Field(message(
                         &format!("pieces[{i}].pins"),
                         key!("error-part-piece-half-named"),

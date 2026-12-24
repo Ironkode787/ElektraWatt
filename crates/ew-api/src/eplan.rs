@@ -72,11 +72,11 @@ fn fluid_of(key: &str) -> Option<ew_import_eplan::FluidFn> {
     }
 }
 
-/// The designations of starter function definition `key`'s points, in its order (doc 14 §5.2.1 rule 9).
-fn points_of(key: &str) -> Vec<String> {
+/// The points of starter function definition `key`, in its order (doc 14 §5.2.1 rule 9).
+fn points_of(key: &str) -> Vec<ew_import_eplan::PointOf> {
     crate::output::starter_fndef_by_key(key).map_or_else(Vec::new, |d| {
         (d.item.cps.iter())
-            .map(|c| c.designation.as_str().to_owned())
+            .map(|c| (c.designation.as_str().to_owned(), c.potential_role.clone()))
             .collect()
     })
 }

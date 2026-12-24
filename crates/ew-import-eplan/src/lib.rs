@@ -20,7 +20,7 @@ mod seven;
 pub mod slk;
 
 pub use parts::{
-    FluidFn, FndefMap, FndefMapError, FndefMapWhy, IMPORTER_ID, IMPORTER_VERSION, PartsRead, is_edz,
+    FluidFn, FndefMap, FndefMapError, FndefMapWhy, IMPORTER_ID, IMPORTER_VERSION, PartsRead, PointOf, is_edz,
     read_parts,
 };
 pub use report::{

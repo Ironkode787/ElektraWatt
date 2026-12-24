@@ -372,6 +372,7 @@ import-qet-collection-element-twice = { $path }: the same element as an earlier 
 
 import-eplan-terms-notice-shown = the EPLAN Data Portal terms notice was shown before this EDZ import
 import-eplan-fndef-not-mapped = the function definition “{ $definition }” of part “{ $part }” is not in the function-definition table: its pins are generic
+import-eplan-pins-not-known = part “{ $part }” comes in as a box: its file does not say what each of its pins { $pins } carries; say it in Parts, under Carries
 import-eplan-valve-coils-kept = valve part “{ $part }” has { $coils ->
         [one] 1 coil
        *[other] { $coils } coils

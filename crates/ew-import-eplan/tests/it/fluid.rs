@@ -38,7 +38,7 @@ fn fluid(key: &str) -> Option<FluidFn> {
 }
 
 /// The points of the starter function definitions the tests meet, in their order.
-fn points(key: &str) -> Vec<String> {
+fn points(key: &str) -> Vec<ew_import_eplan::PointOf> {
     let p: &[&str] = match key {
         "ew.fn.valve-5-2-sol-spring" => &["1", "2", "3", "4", "5"],
         "ew.fn.valve-5-2-pilot-spring" => &["1", "2", "3", "4", "5", "14"],
@@ -46,7 +46,7 @@ fn points(key: &str) -> Vec<String> {
         "ew.fn.flow-control-one-way" => &["2", "1"],
         _ => &[],
     };
-    p.iter().map(|s| (*s).to_owned()).collect()
+    p.iter().map(|s| ((*s).to_owned(), None)).collect()
 }
 
 fn table() -> FndefMap {

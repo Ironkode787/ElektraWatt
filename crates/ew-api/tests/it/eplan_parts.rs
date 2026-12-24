@@ -44,6 +44,11 @@ fn copy(mut doc: serde_json::Value) -> LibDocument {
 /// description, two technical data and the potential roles of its seven CPs. The sample's power supply -101G1 uses it
 /// in place of its generic part.
 fn with_held_2904602() -> Session {
+    with_held_2904602_of(&[0, 1, 2, 3, 4, 5, 6])
+}
+
+/// The same, its one piece naming the pins `cps` alone.
+fn with_held_2904602_of(cps: &[u16]) -> Session {
     const STARTER: &str = "d76f5765-c456-5393-935c-4cec32a87b01";
     // Replaced by the copy's own hash in `copy`.
     const PLACEHOLDER: &str = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
@@ -101,7 +106,7 @@ fn with_held_2904602() -> Session {
         "function_template": [{
             "fndef": {"library": fndef.library_id.to_string(), "item": fndef.item_id.to_string(),
                 "version_req": "^0.1", "key": "ew.fn.psu-ac-dc"},
-            "main": true, "cps": [0, 1, 2, 3, 4, 5, 6]
+            "main": true, "cps": cps
         }],
         "mech": {"width": 70000000, "height": 130000000, "depth": 125000000, "mount_kind": "ts35x7_5"}
     })));
@@ -544,6 +549,111 @@ fn the_fluid_rows_give_a_cylinders_sizes_and_a_valves_coil() {
         (read.entries.iter()).any(|e| e.say.kind == "eplan-valve-coils-kept"),
         "{:?}",
         read.entries
+    );
+}
+
+/// Rule 9 of doc 14 §5.2.1: a power supply whose pins are not the points of its function by name, nor as many, is a box
+/// of them and a note says so, as no pin may carry L+ by a guess; what each carries is then set in Parts. The pins of
+/// a file that has them all stand on their points, and a function whose points carry nothing keeps its piece.
+#[test]
+fn a_supply_whose_pins_the_file_does_not_tell_apart_is_a_box_that_parts_can_name() {
+    let part = |number: &str, pins: &str, definition: &str| {
+        format!(
+            r#"<part P_ARTICLE_PARTNR="{number}" P_ARTICLE_MANUFACTURER="Acme"><functiontemplate
+            connectionDesignation="{pins}" functiondefinition="{definition}"/></part>"#,
+            pins = pins.replace(' ', "&#10;")
+        )
+    };
+    let cases = [
+        ("PSU-1", "L N PE + \u{2212}", "2.1.1", starter::FN_BLACKBOX),
+        ("PSU-2", "L N PE + -", "2.1.1", starter::FN_BLACKBOX),
+        ("PSU-3", "1 2 3 4 5", "2.1.1", starter::FN_BLACKBOX),
+        ("PSU-4", "L N PE + - 13 14", "2.1.1", starter::FN_BLACKBOX),
+        (
+            "PSU-5",
+            "L N PE + + \u{2212} \u{2212}",
+            "2.1.1",
+            "ew.fn.psu-ac-dc",
+        ),
+        ("PSU-6", "+ + - - L N PE", "2.1.1", "ew.fn.psu-ac-dc"),
+        ("REL-1", "13", "4.2.1", "ew.fn.contact-no"),
+    ];
+    let parts: String = (cases.iter()).map(|(n, pins, d, _)| part(n, pins, d)).collect();
+    let xml = format!("<partsmanagement>{parts}</partsmanagement>");
+    let input = ImportInput::new("p.xml", xml.into_bytes()).unwrap();
+    let fndefs = eplan::fndef_map(None).unwrap();
+    let read = ew_import_eplan::read_parts(&input, &fndefs, &Default::default()).unwrap();
+    for (draft, (number, pins, _, key)) in read.drafts.iter().zip(&cases) {
+        let template = &draft.body["function_template"];
+        assert_eq!(template[0]["fndef"]["key"], *key, "{number}");
+        let count = draft.body["cp_pattern"].as_array().unwrap().len();
+        assert_eq!(
+            count,
+            pins.split(' ').count(),
+            "{number} has the file's pins alone"
+        );
+    }
+    let said = (read.entries.iter()).filter(|e| e.say.kind == "eplan-pins-not-known");
+    assert_eq!(
+        said.count(),
+        cases.iter().filter(|c| c.3 == starter::FN_BLACKBOX).count()
+    );
+
+    let root = Dir(ew_testdir::fresh_dir("eplan-supply-box"));
+    let tiers = common::tiers(&root.0);
+    let mut reg = Registry::open(&tiers).unwrap();
+    let lib = (reg.create(
+        &tiers.user.join("my-parts.ewlib"),
+        eplan::USER_PARTS_KEY,
+        "My parts",
+        "NOASSERTION",
+    ))
+    .unwrap();
+    let done =
+        eplan::import_into_library(&mut reg, lib, &input, &fndefs, (None, true, false), false).unwrap();
+    let item = (done.import.parts.iter())
+        .find_map(|d| match d {
+            LibDocument::Part(p) if p.item.part_number.as_str() == "PSU-1" => Some(p.item_id.as_uuid()),
+            _ => None,
+        })
+        .expect("the supply");
+    drop(reg);
+    let mut s = Session::libraries_only(
+        SessionOptions {
+            libraries: Some(tiers),
+            ..SessionOptions::default()
+        },
+        None,
+    );
+    let mut d = s.library_part_draft(lib, item).expect("its sheet");
+    d.set_pin(3, None, Some("l_plus"), Some("24 V DC")).unwrap();
+    d.set_pin(4, None, Some("m"), Some("0 V")).unwrap();
+    s.own_parts_save(&[&d])
+        .expect("Parts takes what each pin carries");
+}
+
+/// A piece the part holds with fewer pins than its function has points, as an earlier import made it, is no mistake of
+/// the sheet: what a pin carries is mended there and saved, where Save asked for names of pins the device has not.
+#[test]
+fn a_held_piece_with_fewer_pins_than_points_does_not_stop_a_save() {
+    let mut s = with_held_2904602_of(&[0, 1, 2, 3, 4]);
+    let copy = held_part(&s, "2904602").id.as_uuid();
+    let mut d = s.part_draft(copy).expect("its sheet");
+    d.set_pin(4, None, Some("m"), None).unwrap();
+    let plan = s.part_edit_plan(&d).expect("Save takes it");
+    let p = s.preview(&plan.command).expect("a preview");
+    s.commit(p).expect("saved");
+    let role = |p: &ew_schema::Part| {
+        p.cp_pattern
+            .iter()
+            .find(|c| c.idx == 4)
+            .unwrap()
+            .potential_role
+            .clone()
+    };
+    assert_eq!(
+        role(&held_part(&s, "2904602").item),
+        Some(ew_schema::PotentialType::M)
     );
 }
 
