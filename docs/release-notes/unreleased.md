@@ -20,3 +20,4 @@ change here.
 - behaviour-change: The symbol on the pointer shows the number of each of its pins.
 - behaviour-change: A wire that taps a line is wired before the rest of that line, so the wire list follows the order in which the taps stand on it, not the order in which they were drawn; Junction sequence… still changes it, and a junction drawn before keeps its order.
 - behaviour-change: Junction sequence… stands in a junction's right-click menu and opens from its Wiring and Sequence rows in Properties.
+- behaviour-change: Terminal… asks for Tag of a new strip only for a new strip.
