@@ -192,7 +192,7 @@ fn the_cut_increment_rounds_each_piece_once() {
     assert!(
         lines(&s, "assembly_list")
             .iter()
-            .any(|l| l.starts_with("heading,-X1011 · on rail 1 from 30 to 78.2 mm · rail cut to 475 mm · ")),
+            .any(|l| l.starts_with("heading,-X1011 · on rail 1 · Mounting plate · from 30 to 78.2 mm · rail cut to 475 mm · ")),
         "the heading"
     );
 }
@@ -590,7 +590,9 @@ fn the_shop_lists_name_the_enclosure_of_a_place_where_the_project_has_two() {
     let mut s = common::sample();
     let headings = |s: &Session| -> Vec<String> {
         (lines(s, "assembly_list").into_iter().chain(lines(s, "cut_list")))
-            .filter(|l| l.contains("Rail 1 ·") || l.contains(" · devices without a rail"))
+            .filter(|l| {
+                ["Rail 1 ·", " · devices without a rail", " · on rail "].iter().any(|w| l.contains(w))
+            })
             .collect()
     };
     let one = headings(&s);
@@ -971,7 +973,7 @@ fn the_assembly_lists_count_from_a_datum_corner_on_the_right() {
         .expect("-X1011 on its rail");
     assert!(strip.contains(",391.8–440,"), "{strip}");
     assert!(
-        row("heading,-X1011 ").contains("on rail 1 from 391.8 to 440 mm"),
+        row("heading,-X1011 ").contains("on rail 1 · Mounting plate · from 391.8 to 440 mm"),
         "{all:#?}"
     );
     let terminals: Vec<String> = all

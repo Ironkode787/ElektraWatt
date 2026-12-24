@@ -31,7 +31,7 @@ the Output tab.
    line at Y 580 mm, from X 25 to 495 mm, measured from the bottom-left corner · positions from its left end", then
    everything on it in the order the fitter mounts it, each device with its part, its width and where it stands
    ("48.2–102.2"), the gaps between them, and each strip as one row. The strips on that rail follow, each with a line
-   that says where it goes and how long it is, such as "-X1011 · on rail 1 from 0 to 48.2 mm · rail cut to 470 mm · 5
+   that says where it goes and how long it is, such as "-X1011 · on rail 1 · Mounting plate · from 0 to 48.2 mm · rail cut to 470 mm · 5
    terminals · 48.2 mm with its end brackets", then every item in mounting order: end bracket, terminals with their
    part, colour and marker, end plate, end bracket; then its bridges. A device in the door or on the plate without a
    rail is listed under its surface with its centre ("X 270, Y 480", measured as the hole table measures) and the hole

@@ -500,12 +500,13 @@ cell-label-does-not-fit = does not fit its marker part
 
 ## The workshop lists (doc 13 §3.6, §6, §9.3)
 
-# A strip's heading in the assembly list: $rail the rail's number (0: on no rail), $from and $to where the strip starts
-# and ends on it, $cut the rail's cut length ("none": not known), $abuts the strip it abuts ("none": none), $turned
+# A strip's heading in the assembly list: $rail the rail's number (0: on no rail), $surface the surface it lies on,
+# $from and $to where the strip starts and ends on it, $cut the rail's cut length ("none": not known), $abuts the strip
+# it abuts ("none": none), $turned
 # "yes" when it is turned, $form how its length reads.
 cell-assembly-heading = { $strip } · { $rail ->
         [0] on no rail
-       *[other] on rail { $rail } from { $from } to { $to } mm{ $cut ->
+       *[other] on rail { $rail } · { $surface } · from { $from } to { $to } mm{ $cut ->
             [none] {""}
            *[other] {" · "}rail cut to { $cut } mm
         }{ $abuts ->
