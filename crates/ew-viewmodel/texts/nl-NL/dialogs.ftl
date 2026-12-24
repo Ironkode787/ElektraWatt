@@ -375,6 +375,14 @@ package-stood-infos = { $p0 ->
         [one] 1 is een melding
        *[other] { $p0 } zijn meldingen
     }
+package-stood-alone = { $p0 ->
+        [one] Project controleren toont er 1 van niet
+       *[other] Project controleren toont er { $p0 } van niet
+    }.
+package-stood-raised = { $p0 ->
+        [one] Project controleren toont er 1 van als minder ernstig
+       *[other] Project controleren toont er { $p0 } van als minder ernstig
+    }.
 package-check-note = De vrijgavecontrole: de vrijgave voert dezelfde controle uit. Een fout houdt een vrijgavepakket tegen; een waarschuwing of een melding wordt getoond en houdt niets tegen.
 package-stops = houdt een vrijgave tegen
 package-revision = Revisie

@@ -381,6 +381,14 @@ package-stood-infos = { $p0 ->
         [one] 1 is an info
        *[other] { $p0 } are infos
     }
+package-stood-alone = { $p0 ->
+        [one] Check project does not show 1 of them
+       *[other] Check project does not show { $p0 } of them
+    }.
+package-stood-raised = { $p0 ->
+        [one] Check project shows 1 of them as less serious
+       *[other] Check project shows { $p0 } of them as less serious
+    }.
 package-check-note = The release check, which the release runs too. An error stops a release package; a warning or an info is shown and stops nothing.
 package-stops = stops a release
 package-revision = Revision

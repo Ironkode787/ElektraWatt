@@ -12,7 +12,7 @@
 use std::path::PathBuf;
 
 use ew_api::PackageMember;
-use ew_api::checks::Severity;
+use ew_api::checks::{CheckMode, FindingState, Severity};
 use serde_json::{Map, Value, json};
 
 use super::State;
@@ -111,7 +111,8 @@ impl PackageFinding {
 pub struct PackageDialog {
     /// The members, in the package's order.
     pub rows: Vec<PackageRow>,
-    /// The check's line: "Ready: nothing stands in the way." or what stood.
+    /// The check's line: "Ready: nothing stands in the way." or what stood, and what of it Check project does not show
+    /// or shows as less serious.
     pub ready: String,
     /// Whether nothing stood.
     pub clean: bool,
@@ -283,11 +284,29 @@ impl Area<State> {
                     parts.push(strings::format_count(k, count(s)));
                 }
             }
-            strings::format_counted(
+            let mut line = strings::format_counted(
                 crate::count_key!("package-stood"),
                 findings.len(),
                 &[&parts.join(", ")],
-            )
+            );
+            // The release check asks more than Check project: said, so that its number does not read as another project's.
+            let project = session.check(session.online_scheme(), CheckMode::Online);
+            let there = |f: &PackageFinding| {
+                (project.findings.iter())
+                    .find(|p| p.fingerprint == f.finding.fingerprint && matches!(p.state, FindingState::Open))
+                    .map(|p| p.severity)
+            };
+            let (shown, alone): (Vec<_>, Vec<_>) = findings.iter().partition(|f| there(f).is_some());
+            let raised = shown.iter().filter(|f| there(f) != Some(f.severity)).count();
+            for (n, k) in [
+                (alone.len(), crate::count_key!("package-stood-alone")),
+                (raised, crate::count_key!("package-stood-raised")),
+            ] {
+                if n > 0 {
+                    line = format!("{line} {}", strings::format_count(k, n));
+                }
+            }
+            line
         };
         let label = plan.revision.clone().unwrap_or_default();
         let mark = |label: &str| {

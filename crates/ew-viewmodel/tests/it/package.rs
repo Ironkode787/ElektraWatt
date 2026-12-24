@@ -82,6 +82,48 @@ fn a_member_that_fails_says_why_in_the_windows_language() {
     }
 }
 
+/// The release check asks more than Check project, so the box says of how many of its findings Check project shows
+/// nothing, and of how many it thinks less.
+#[test]
+fn the_dialog_says_what_check_project_does_not_show() {
+    let tmp = Tmp::new("package-two-checks");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    let line = |s: &mut ew_viewmodel::shell::ShellModel| {
+        done(s, "package.export", json!({}));
+        let line = package(s).ready.clone();
+        done(s, "ui.dismiss", json!({}));
+        line
+    };
+    let before = line(&mut s);
+    assert!(!before.contains("Check project"), "{before}");
+    // A part of his own whose description repeats its rating: a finding of the release check alone.
+    common::import_parts(
+        &mut s,
+        &tmp,
+        "OWN-1,Generic,OWN-1,device,,Breaker 16 A,piece,,,,,,,,,,,\n",
+    );
+    let alone = line(&mut s);
+    assert!(
+        alone.ends_with(". Check project does not show 1 of them."),
+        "{alone}"
+    );
+    // An empty cell of the title page is an info there and a warning here.
+    done(&mut s, "props.project", json!({}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "project/master.drawing_id", "value": ""}),
+    );
+    let both = line(&mut s);
+    assert!(
+        both.ends_with(
+            " Check project does not show 1 of them. Check project shows 1 of them as less serious."
+        ),
+        "{both}"
+    );
+    s.shutdown();
+}
+
 /// The dialog on a copy whose -X1031 turned half round after its wires were laid: what goes in, each row ticked; the
 /// check names the way that no longer holds first, as an error; its fix closes the dialog and opens Route's card; the
 /// draft's revision line; a file that exists is asked about before it is replaced.
