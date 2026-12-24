@@ -1108,3 +1108,80 @@ fn a_row_over_a_cylinder_of_his_own_types_its_piston_and_stroke() {
         Some(ew_derive::part_fields::PneuKind::Cylinder)
     );
 }
+
+/// My parts as an earlier program could leave it, with one maker twice, once as a table's and once as a sheet's, and a
+/// part under each: a new part of the maker is saved, a table of it reads both parts as the ones he has, and what comes
+/// in new names the same maker as the new part.
+#[test]
+fn a_maker_my_parts_has_twice_is_one_again() {
+    let tmp = ew_testdir::Tmp::new("parts-set-maker-twice");
+    let mut s = project(&tmp.0);
+    let terminal = |s: &Session, maker: &str, number: &str| {
+        let mut sheet = s.new_part_draft().expect("a new part");
+        for (f, v) in [
+            ("manufacturer", maker),
+            ("part_number", number),
+            ("kind", "terminal"),
+        ] {
+            s.set_draft_field(&mut sheet, f, v).expect(f);
+        }
+        sheet
+    };
+    let first = terminal(&s, "Other", "FT-0");
+    let (lib, _) = s.new_part_in_my_parts(&first).expect("My parts is made");
+    let id = |n: u8| format!("019a0000-0000-4000-8000-0000000000{n:02}");
+    let doc = |kind: &str, n: u8, version: &str, mut item: serde_json::Value| {
+        let copy: ew_ids::Id<()> = ew_ids::v5::lib_copy_id(lib, id(n).parse().expect("an ID"));
+        for (k, v) in [
+            ("$k", kind.to_owned()),
+            ("id", copy.to_string()),
+            ("library_id", lib.to_string()),
+            ("item_id", id(n)),
+            ("version", version.to_owned()),
+            ("sha256", format!("sha256:{}", "0".repeat(64))),
+        ] {
+            item[k] = serde_json::json!(v);
+        }
+        item["v"] = serde_json::json!(1);
+        let parsed = ew_schema::LibDocument::from_value(item.clone()).expect("a document");
+        let hash = ew_format::library_copy_hash(&parsed).expect("its hash");
+        item["sha256"] = serde_json::json!(ew_schema::Sha256(hash).to_string());
+        ew_schema::LibDocument::from_value(item).expect("a document")
+    };
+    let maker = |key: &str| serde_json::json!({"key": key, "name": "Example"});
+    let part = |number: &str, maker: u8, req: &str| {
+        serde_json::json!({"meta": {"key": number}, "kind": "terminal", "part_number": number,
+            "manufacturer": {"library": lib.to_string(), "item": id(maker), "version_req": req}})
+    };
+    let docs = [
+        doc("manufacturer", 1, "1.0.0", maker("EXAMPLE")),
+        doc("manufacturer", 2, "0.1.0", maker("Example")),
+        doc("part", 3, "1.0.0", part("FT-1", 1, "^1")),
+        doc("part", 4, "0.1.0", part("FT-2", 2, "^0.1")),
+    ];
+    s.libraries_mut().write(lib, &docs).expect("My parts as it was");
+    let new = terminal(&s, "Example", "FT-3");
+    s.new_part_command(&new).expect("saved into My parts");
+    let table = "Maker;Article;Kind\nExample;FT-1;terminal\nExample;FT-2;terminal\nExample;FT-4;terminal\n";
+    let input = ImportInput::new("list.csv", table.as_bytes().to_vec()).expect("an input");
+    let map = ColumnMap::new(
+        None,
+        [
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("kind", "Kind"),
+        ],
+    )
+    .expect("the map");
+    let set = s.table_set(&input, &map).expect("the set");
+    let read: Vec<&SetStatus> = set.rows.iter().map(|r| &r.status).collect();
+    assert_eq!(read, [&SetStatus::Same, &SetStatus::Same, &SetStatus::New]);
+    s.save_set(&set).expect("saved");
+    let maker_of = |number: &str| {
+        let parts = s.library_parts();
+        let part = parts.iter().find(|c| c.item.part_number.as_str() == number);
+        part.map(|c| c.item.manufacturer.item)
+    };
+    assert!(maker_of("FT-3").is_some());
+    assert_eq!(maker_of("FT-3"), maker_of("FT-4"));
+}

@@ -217,6 +217,14 @@ impl Session {
                     item,
                     ..held
                 },
+                if item.manufacturer.library.as_uuid() != lib
+                    && item.manufacturer != draft.original.manufacturer
+                {
+                    let maker = self.library_manufacturer(&item.manufacturer);
+                    item.manufacturer = self
+                        .my_maker(lib, &maker, &item.meta, &mut kept.written)
+                        .map_err(|e| (i, e))?;
+                }
                 LibDocument::Part,
             );
             let doc = LibDocument::Part(copy);

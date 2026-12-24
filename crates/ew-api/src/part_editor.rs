@@ -1053,7 +1053,7 @@ impl Session {
             kinds: vec![Kind::Manufacturer],
             ..ItemQuery::default()
         }) {
-            let name = if h.key.is_empty() { h.name } else { h.key };
+            let name = if h.name.is_empty() { h.key } else { h.name };
             if !names.iter().any(|n| n.eq_ignore_ascii_case(&name)) {
                 names.push(name);
             }

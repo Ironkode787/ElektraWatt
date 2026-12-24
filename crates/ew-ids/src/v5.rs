@@ -34,7 +34,6 @@
 //! | [`conflict_file_id`] | `v5(NS_CONFLICT, path)` | `"pages/<id>.jsonl"` |
 //! | [`library_item_id`] | `v5(library, key)` | `"ew.fn.coil"` |
 //! | [`kind_item_id`] | `v5(library, kind ‖ key)` | `"macro\u{1F}<key>"` |
-//! | [`manufacturer_item_id`] | `v5(library, "manufacturer:" name)` | `"manufacturer:siemens ag"` |
 //! | [`fork_item_id`] | `v5(copy, "fork")`, `v5(copy, "fork", n)` | `"fork"`, `"fork\u{1F}2"` |
 //! | [`macro_instance_id`] | `v5(copy, "instance")`, `v5(copy, "instance", n)` | `"instance"`, `"instance\u{1F}2"` |
 //! | [`macro_thumbnail_instance_id`] | `v5(copy, "thumbnail")` | `"thumbnail"` |
@@ -44,9 +43,8 @@
 //! | [`valve_glyph_entity`] | `v5(representation, device)` | the device UUID's 16 bytes |
 //! | [`valve_position_entity`] | `v5(representation, "position", n)` | `"position\u{1F}1"` |
 //!
-//! U+001F cannot occur in a UUID or a decimal integer, so the joined name is unambiguous. Two schemes keep a
-//! form of their own: [`manufacturer_item_id`] lower-cases the name and joins with a colon, and
-//! [`valve_glyph_entity`] hashes the device UUID's bytes, not its text. The module's
+//! U+001F cannot occur in a UUID or a decimal integer, so the joined name is unambiguous. One scheme keeps a
+//! form of its own: [`valve_glyph_entity`] hashes the device UUID's bytes, not its text. The module's
 //! constants are [`NS_LIBCOPY`], [`NS_IMPORT`] and [`NS_CONFLICT`]; [`LineageAnchor`] and [`LineageNameError`]
 //! belong to [`lineage_namespace`].
 //!
@@ -295,15 +293,6 @@ pub fn kind_item_id(library: Uuid, kind: &str, key: &str) -> Uuid {
     Uuid::new_v5(&library, format!("{kind}{SEP}{key}").as_bytes())
 }
 
-/// The item ID of the manufacturer `name` made in `library`: `v5(library, "manufacturer:" name)`, the name in
-/// lower case (Unicode's mapping) after a colon.
-pub fn manufacturer_item_id(library: Uuid, name: &str) -> Uuid {
-    Uuid::new_v5(
-        &library,
-        format!("manufacturer:{}", name.to_lowercase()).as_bytes(),
-    )
-}
-
 /// The item ID of a fork of the held copy `copy`: `v5(copy, "fork")` for `None`, `v5(copy, "fork", n)` for
 /// `Some(n)`.
 pub fn fork_item_id(copy: Uuid, n: Option<u64>) -> Uuid {
@@ -518,10 +507,6 @@ mod tests {
         assert_eq!(
             s(kind_item_id(library, "symbol", "my.sym.x1")),
             "4e4c9530-5c93-5c2d-8020-ea9815fb787e"
-        );
-        assert_eq!(
-            s(manufacturer_item_id(library, "Siemens AG")),
-            "a6e479ee-8c67-5878-8058-60cfa6ff117b"
         );
         assert_eq!(
             s(fork_item_id(copy, None)),

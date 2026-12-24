@@ -10,7 +10,8 @@ use ew_interop_api::ew_ids::v5::{self, LineageAnchor};
 use ew_interop_api::ew_ids::{Id, Uuid};
 use ew_interop_api::ew_mltext::Ident;
 use ew_interop_api::ew_schema::{
-    Cause, Date, LibCopy, LibDocument, LibItem, Library, Manufacturer, Part, Sha256, Unit, normalize_nfc,
+    Cause, Date, LibCopy, LibDocument, LibItem, LibRef, Library, Manufacturer, Part, Sha256, Unit,
+    normalize_nfc,
 };
 use ew_interop_api::ew_units::Dec3;
 use ew_interop_api::pn_norm;
@@ -384,6 +385,48 @@ fn ml_texts(v: &Value) -> Vec<String> {
     }
 }
 
+/// What the manufacturer a person names `name` is in library `library`: the reference a part of it carries there and the
+/// record to write with the part where the library has none yet. The one answer for every way a part comes into a
+/// library, a file ([`Placer`]) or a sheet: the library's own record of that key or name (case aside; the first in
+/// `master`'s order where an earlier program left several), else a copy of the record another library of `master` has,
+/// else a new one: its key the name in capitals without spaces and punctuation, item [`manufacturer_item`], version
+/// [`FIRST_VERSION`]. The records of the libraries `shared` are named directly.
+///
+/// # Errors
+///
+/// [`RowRefusal`] for a name that several records of other libraries have under different keys, or that no record can
+/// have.
+pub fn maker_in(
+    library: Uuid,
+    shared: &[Uuid],
+    master: &[LibCopy<Manufacturer>],
+    name: &str,
+) -> Result<(LibRef, Option<LibCopy<Manufacturer>>), RowRefusal> {
+    let mut makers = Makers::new(master, library, true, shared);
+    let maker = match makers.named(name)? {
+        Some(maker) => maker,
+        None => makers.made(name, None)?.0,
+    };
+    Ok((maker.reference(), makers.emitted.remove(&maker.item)))
+}
+
+/// The names manufacturer `m` is found by: its key and its name in every language, case and white space aside.
+fn maker_names(m: &Manufacturer) -> Vec<String> {
+    let mut names = ml_texts(&serde_json::to_value(&m.name).unwrap_or_default());
+    names.push(m.key.to_string());
+    names.iter().map(|n| fold(n)).collect()
+}
+
+/// Whether `name` names manufacturer `m`, as [`maker_in`] finds one.
+pub fn is_maker(m: &Manufacturer, name: &str) -> bool {
+    maker_names(m).contains(&fold(name))
+}
+
+/// The reference to the manufacturer record `m`, at the versions compatible with the one it has.
+pub fn maker_ref(m: &LibCopy<Manufacturer>) -> LibRef {
+    Maker::of(m).reference()
+}
+
 /// How a manufacturer cell resolved.
 #[derive(Clone)]
 struct Maker {
@@ -391,6 +434,26 @@ struct Maker {
     library: Uuid,
     item: Uuid,
     version: String,
+}
+
+impl Maker {
+    fn of(m: &LibCopy<Manufacturer>) -> Maker {
+        Maker {
+            key: m.item.key.to_string(),
+            library: m.library_id.as_uuid(),
+            item: m.item_id.as_uuid(),
+            version: m.version.clone(),
+        }
+    }
+
+    fn reference(&self) -> LibRef {
+        LibRef {
+            library: Id::from_uuid(self.library),
+            item: Id::from_uuid(self.item),
+            version_req: caret(&self.version),
+            extra: Default::default(),
+        }
+    }
 }
 
 /// The manufacturer master as lookup tables, plus the manufacturers this import creates.
@@ -425,11 +488,8 @@ impl<'m> Makers<'m> {
         let mut direct: BTreeMap<String, Vec<usize>> = BTreeMap::new();
         let mut alias: BTreeMap<String, Vec<usize>> = BTreeMap::new();
         for (i, m) in master.iter().enumerate() {
-            let name = serde_json::to_value(&m.item.name).unwrap_or_default();
-            let mut names: Vec<String> = ml_texts(&name);
-            names.push(m.item.key.to_string());
-            for n in names {
-                let v = direct.entry(fold(&n)).or_default();
+            for n in maker_names(&m.item) {
+                let v = direct.entry(n).or_default();
                 if !v.contains(&i) {
                     v.push(i);
                 }
@@ -463,12 +523,7 @@ impl<'m> Makers<'m> {
         let key = m.item.key.to_string();
         let lib = m.library_id.as_uuid();
         if !self.local || lib == self.library || self.shared.contains(&lib) {
-            return Maker {
-                key,
-                library: m.library_id.as_uuid(),
-                item: m.item_id.as_uuid(),
-                version: m.version.clone(),
-            };
+            return Maker::of(m);
         }
         if let Some(made) = self.copied.get(&i) {
             return made.clone();
@@ -525,45 +580,15 @@ impl<'m> Makers<'m> {
         &mut self,
         text: &str,
         code: Option<&str>,
-        library: Uuid,
         report: &mut ImportReport,
         at: &SourceLocation,
     ) -> Result<Maker, RowRefusal> {
         let f = fold(text);
-        let own = self.library;
-        let shared = self.shared;
-        let local = self.local;
-        let pick = |hits: &[usize], master: &[LibCopy<Manufacturer>]| -> Result<usize, RowRefusal> {
-            // The target's own record wins over another library's of the same name (the copy a first import
-            // wrote into the target beside the master record it copies), then a single record of a library the
-            // target depends on; when the parts name a copy anyway and every hit has the same key, the first hit
-            // in master order is copied (the copies other imports wrote are not a choice the user has to make).
-            let of = |keep: &dyn Fn(Uuid) -> bool| -> Vec<usize> {
-                hits.iter()
-                    .copied()
-                    .filter(|i| keep(master[*i].library_id.as_uuid()))
-                    .collect()
-            };
-            let mine = of(&|l| l == own);
-            let depended = of(&|l| shared.contains(&l));
-            let one_key = hits
-                .windows(2)
-                .all(|w| master[w[0]].item.key == master[w[1]].item.key);
-            match (hits, mine.as_slice(), depended.as_slice()) {
-                ([one], _, _) | (_, [one], _) | (_, [], [one]) => Ok(*one),
-                ([first, ..], [], []) if local && one_key => Ok(*first),
-                _ => Err(RowRefusal::Ambiguous {
-                    maker: text.to_owned(),
-                    keys: hits.iter().map(|i| master[*i].item.key.to_string()).collect(),
-                }),
-            }
-        };
-        if let Some(hits) = self.direct.get(&f) {
-            let i = pick(hits, self.master)?;
-            return Ok(self.maker(i));
+        if let Some(maker) = self.named(text)? {
+            return Ok(maker);
         }
         if let Some(hits) = (self.alias.get(&f)).or_else(|| code.and_then(|c| self.by_code(c))) {
-            let i = pick(hits, self.master)?;
+            let i = self.pick(text, hits)?;
             let m = self.maker(i);
             if self.reported.insert(format!("alias|{f}"), ()).is_none() {
                 let name = self.master[i].item.name.clone();
@@ -589,6 +614,79 @@ impl<'m> Makers<'m> {
         if let Some(m) = self.created.get(&f) {
             return Ok(m.clone());
         }
+        let (maker, new) = self.made(text, code)?;
+        if new {
+            report.push(
+                ReportEntry::new(
+                    Code::imp(5),
+                    Severity::Warning,
+                    CatalogSay::MakerNew {
+                        name: ew_interop_api::Datum::from_file(clean(text)),
+                        key: ew_interop_api::Datum::from_file(&maker.key),
+                    },
+                )
+                .at(at.clone()),
+            );
+            report.stats.inferred += 1;
+        }
+        self.created.insert(f, maker.clone());
+        Ok(maker)
+    }
+
+    /// The manufacturer whose key or name `text` is; `None` where no record has it.
+    fn named(&mut self, text: &str) -> Result<Option<Maker>, RowRefusal> {
+        let Some(hits) = self.direct.get(&fold(text)) else {
+            return Ok(None);
+        };
+        let i = self.pick(text, hits)?;
+        Ok(Some(self.maker(i)))
+    }
+
+    /// The one of the records `hits` that `text` names.
+    fn pick(&self, text: &str, hits: &[usize]) -> Result<usize, RowRefusal> {
+        let master = self.master;
+        let own = self.library;
+        // The target's own record wins over another library's of the same name (the copy a first import
+        // wrote into the target beside the master record it copies; the first where an earlier program left the target
+        // the maker twice), then a single record of a library the target depends on; when the parts name a copy anyway
+        // and every hit has the same key, the first hit in master order is copied (the copies other imports wrote are
+        // not a choice the user has to make).
+        let of = |keep: &dyn Fn(Uuid) -> bool| -> Vec<usize> {
+            hits.iter()
+                .copied()
+                .filter(|i| keep(master[*i].library_id.as_uuid()))
+                .collect()
+        };
+        let mine = of(&|l| l == own);
+        let depended = of(&|l| self.shared.contains(&l));
+        let one_key = hits
+            .windows(2)
+            .all(|w| master[w[0]].item.key == master[w[1]].item.key);
+        match (hits, mine.as_slice(), depended.as_slice()) {
+            ([one], _, _) | (_, [one, ..], _) | (_, [], [one]) => Ok(*one),
+            ([first, ..], [], []) if self.local && one_key => Ok(*first),
+            _ => Err(RowRefusal::Ambiguous {
+                maker: text.to_owned(),
+                keys: hits.iter().map(|i| master[*i].item.key.to_string()).collect(),
+            }),
+        }
+    }
+
+    /// The keys under which the target may hold parts of `maker`, which `text` names: its own, and those of the target's
+    /// other records of that name.
+    fn held_keys(&self, maker: &str, text: &str) -> Vec<String> {
+        let twins = (self.direct.get(&fold(text)).into_iter().flatten())
+            .map(|i| &self.master[*i])
+            .filter(|m| m.library_id.as_uuid() == self.library)
+            .map(|m| m.item.key.to_string())
+            .filter(|k| k != maker);
+        std::iter::once(maker.to_owned()).chain(twins).collect()
+    }
+
+    /// The manufacturer `text` that no record names, made in the target with its short code `code` as an alias, and
+    /// whether it is new: the target's record of the same letters and digits (`A-B`, `AB`) is the same one.
+    fn made(&mut self, text: &str, code: Option<&str>) -> Result<(Maker, bool), RowRefusal> {
+        let library = self.library;
         let name = clean(text);
         let key = pn_norm(&name);
         if key.is_empty() {
@@ -601,19 +699,14 @@ impl<'m> Makers<'m> {
             }));
         }
         let item = manufacturer_item(library, &key);
-        let maker = Maker {
-            key: key.clone(),
-            library,
-            item,
-            version: FIRST_VERSION.to_owned(),
-        };
-        if self.emitted.contains_key(&item) {
-            // Another text with the same key (`A-B`, `AB`): the copy made for it.
-            self.created.insert(f, maker.clone());
-            return Ok(maker);
+        let held = (self.master.iter())
+            .find(|m| m.library_id.as_uuid() == library && m.item_id.as_uuid() == item)
+            .or_else(|| self.emitted.get(&item));
+        if let Some(m) = held {
+            return Ok((Maker::of(m), false));
         }
         let mut record = json!({"key": key, "name": name});
-        if let Some(c) = code.filter(|c| fold(c) != f && Ident::from_input(c).is_ok()) {
+        if let Some(c) = code.filter(|c| fold(c) != fold(text) && Ident::from_input(c).is_ok()) {
             record["aliases"] = json!([c]);
         }
         let doc: Manufacturer = serde_json::from_value(record).map_err(|e| {
@@ -629,21 +722,10 @@ impl<'m> Makers<'m> {
                 },
             })
         })?;
-        report.push(
-            ReportEntry::new(
-                Code::imp(5),
-                Severity::Warning,
-                CatalogSay::MakerNew {
-                    name: ew_interop_api::Datum::from_file(&name),
-                    key: ew_interop_api::Datum::from_file(&key),
-                },
-            )
-            .at(at.clone()),
-        );
-        report.stats.inferred += 1;
-        self.emitted.insert(item, copy(library, item, FIRST_VERSION, doc));
-        self.created.insert(f, maker.clone());
-        Ok(maker)
+        let record = copy(library, item, FIRST_VERSION, doc);
+        let maker = Maker::of(&record);
+        self.emitted.insert(item, record);
+        Ok((maker, true))
     }
 }
 
@@ -1334,14 +1416,10 @@ impl<'a> Placer<'a> {
                 key.clone(),
                 serde_json::to_value(&h.item.manufacturer).unwrap_or_default(),
             ),
-            _ => match (self.makers).resolve(&src.manufacturer, code, library, &mut self.report, &at_pn) {
+            _ => match (self.makers).resolve(&src.manufacturer, code, &mut self.report, &at_pn) {
                 Ok(m) => (
-                    m.key,
-                    json!({
-                        "library": m.library.hyphenated().to_string(),
-                        "item": m.item.hyphenated().to_string(),
-                        "version_req": caret(&m.version),
-                    }),
+                    m.key.clone(),
+                    serde_json::to_value(m.reference()).unwrap_or_default(),
                 ),
                 Err(why) => {
                     self.reject(line, pn, false, why);
@@ -1349,6 +1427,7 @@ impl<'a> Placer<'a> {
                 }
             },
         };
+        let held_keys = self.makers.held_keys(&maker_key, &src.manufacturer);
         if split {
             self.report.push(
                 ReportEntry::new(
@@ -1381,7 +1460,11 @@ impl<'a> Placer<'a> {
                 meta.insert("as_of".into(), json!(d));
             }
             // A built part lays the row over the held part, whose identity (its facts, maker and number) it keeps.
-            let find = || (held_as.as_ref().map(|(_, h)| h.clone())).or_else(|| (target.existing)(item));
+            let find = || {
+                (held_as.as_ref().map(|(_, h)| h.clone())).or_else(|| {
+                    (held_keys.iter()).find_map(|key| (target.existing)(part_item(library, key, &norm)))
+                })
+            };
             let held_first = built.and_then(|_| find());
             let mut left_out = Vec::new();
             let mut part = match built {

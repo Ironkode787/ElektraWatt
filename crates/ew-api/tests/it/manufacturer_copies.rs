@@ -20,7 +20,10 @@ fn before_part_3(lib: &[LibDocument]) -> Vec<LibDocument> {
     let names: Vec<(ew_ids::Uuid, String)> = old
         .iter()
         .filter_map(|d| match d {
-            LibDocument::Manufacturer(m) => Some((m.item_id.as_uuid(), m.item.key.as_str().to_owned())),
+            LibDocument::Manufacturer(m) => {
+                let name = (m.item.name.as_neutral()).unwrap_or(m.item.key.as_str());
+                Some((m.item_id.as_uuid(), name.to_owned()))
+            }
             _ => None,
         })
         .collect();
@@ -68,8 +71,8 @@ fn the_sample_holds_its_manufacturer_copy_and_no_reference_keeps_a_key() {
     names.sort_unstable();
     assert_eq!(
         names,
-        ["Example", "Generic"],
-        "the starter's maker and the maker of the valve terminal made in Parts"
+        ["EXAMPLE", "Generic"],
+        "the keys of the starter's maker and of the maker of the valve terminal made in Parts"
     );
     let parts: Vec<_> = lib
         .iter()

@@ -408,7 +408,11 @@ CSV reader (UTF-8 with or without a BOM, comma or semicolon from the header line
 XLSX reader, and rows into part copies with item IDs `v5(lineage(catalog, library), parts|<maker key>|<pn_norm>)`,
 deduplicated on manufacturer and normalised part number, so reading the same table again changes its parts in
 place. Manufacturers resolve through the libraries' master list (every tier's, the starter parts' "Generic"
-included), an alias reported EW-IMP-007, an unknown name EW-IMP-005, "A / B" split into two flagged candidates,
+included) by the one function that also gives a part saved on its sheet, or kept, its maker
+(`ew_import_catalog::maker_in`): the library's own record of that key or name, else a copy of the record another
+library has, else a new one; so a maker is one item of My parts whichever way it came in, and where an earlier version
+left two records of one name, the first is the maker and the parts under both are found as his. In a table an alias is
+read too, an alias reported EW-IMP-007, an unknown name EW-IMP-005, "A / B" split into two flagged candidates,
 unmapped columns EW-IMP-004. A map's member is a declared field by its path (`Member::Field`), a description per
 language, a technical value, a free property or Like; the reader reads the identity's plain members itself, and in
 the window hands each row's texts to the session, which types them into the sheet of the part the row lays over (My

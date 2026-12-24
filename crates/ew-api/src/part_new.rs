@@ -22,8 +22,8 @@
 use ew_commands::commands::{EmbedLibraryCopies, ImportParts};
 use ew_format::library_copy_hash;
 use ew_ids::{Id, Uuid, v5};
+use ew_import_catalog::{is_maker, maker_in, maker_ref};
 use ew_library::starter;
-use ew_mltext::Ident;
 use ew_schema::{ItemMeta, Kind, LibCopy, LibDocument, LibRef, Manufacturer, Part, Sha256, TemplateFn};
 use serde_json::{Value, json};
 
@@ -358,28 +358,25 @@ impl Session {
     }
 
     /// Whether part `number` of manufacturer `maker` is among `parts` (part number and name compared without regard to
-    /// case). A maker the project does not hold is read in its library.
+    /// case).
     pub(crate) fn same_part<'a>(
         &self,
         parts: impl IntoIterator<Item = &'a Part>,
         number: &str,
         maker: &str,
     ) -> bool {
-        let q = self.query();
-        let in_library = |r: &LibRef| {
-            let makers = self
-                .libraries()
-                .documents(r.library.as_uuid(), Kind::Manufacturer);
-            makers.iter().any(|d| match d {
-                LibDocument::Manufacturer(c) => c.item_id == r.item && maker_named(c, maker),
-                _ => false,
-            })
-        };
         parts.into_iter().any(|p| {
-            p.part_number.as_str().eq_ignore_ascii_case(number)
-                && (ew_derive::manufacturer_name(&q, &p.manufacturer).eq_ignore_ascii_case(maker)
-                    || in_library(&p.manufacturer))
+            p.part_number.as_str().eq_ignore_ascii_case(number) && self.names_maker(&p.manufacturer, maker)
         })
+    }
+
+    /// Whether the manufacturer record `r` names, held by its library or by the project, is the one called `maker`
+    /// ([`is_maker`]).
+    pub(crate) fn names_maker(&self, r: &LibRef, maker: &str) -> bool {
+        let any = crate::part_offers::lib_ref(r.library.as_uuid(), r.item.as_uuid());
+        let held: Id<Manufacturer> = v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+        matches!(self.libraries().resolve(&any), Ok(LibDocument::Manufacturer(c)) if is_maker(&c.item, maker))
+            || (self.query().manufacturers().get(held.cast())).is_some_and(|c| is_maker(&c.item, maker))
     }
 
     /// Saves a new part (see the module documentation): into My parts and the command that embeds it, or the
@@ -513,8 +510,8 @@ impl Session {
         Ok((name, copy))
     }
 
-    /// The manufacturer named `maker` in library `lib`: its record there or among `written`, else a new one made with
-    /// the part whose facts are `with` ([`new_maker`]), added to `written`.
+    /// The manufacturer named `maker` in My parts `lib`, as a table's row of it would name it ([`maker_in`]): the record
+    /// there or among `written`, else the one it is given with the part whose facts are `with`, added to `written`.
     pub(crate) fn my_maker(
         &self,
         lib: Uuid,
@@ -522,20 +519,13 @@ impl Session {
         with: &ItemMeta,
         written: &mut Vec<LibDocument>,
     ) -> Result<LibRef, PartDraftError> {
-        if let Some(r) = (self.libraries().documents(lib, Kind::Manufacturer).iter())
-            .chain(written.iter())
-            .find_map(|d| match d {
-                LibDocument::Manufacturer(c) if maker_named(c, maker) => {
-                    Some(lib_ref(c.library_id.as_uuid(), c.item_id.as_uuid()))
-                }
-                _ => None,
-            })
-        {
-            return Ok(r);
-        }
-        let copy = new_maker(lib, maker, with)?;
-        let r = lib_ref(lib, copy.item_id.as_uuid());
-        written.push(LibDocument::Manufacturer(copy));
+        let mut master = crate::catalog::manufacturer_master(self.libraries());
+        master.extend(written.iter().filter_map(|d| match d {
+            LibDocument::Manufacturer(c) => Some(c.clone()),
+            _ => None,
+        }));
+        let (r, new) = maker_of(lib, &self.libraries().depends(lib), &master, maker, with)?;
+        written.extend(new.map(LibDocument::Manufacturer));
         Ok(r)
     }
 
@@ -658,21 +648,17 @@ impl Session {
         let q = self.query();
         let project = q.project().id.as_uuid();
         let mut copies = Vec::new();
-        let held = q.manufacturers().iter().find_map(|(_, c)| {
-            let r = lib_ref(c.library_id.as_uuid(), c.item_id.as_uuid());
-            ew_derive::manufacturer_name(&q, &r)
-                .eq_ignore_ascii_case(maker)
-                .then_some(r)
-        });
+        let held = (q.manufacturers().iter())
+            .find(|(_, c)| is_maker(&c.item, maker))
+            .map(|(_, c)| maker_ref(c));
         part.manufacturer = match held {
             Some(r) => r,
             None => {
-                let copy = new_maker(project, maker, &part.meta)?;
-                let r = lib_ref(project, copy.item_id.as_uuid());
-                copies.push(
+                let (r, new) = maker_of(project, &[], &[], maker, &part.meta)?;
+                copies.extend(new.map(|copy| {
                     serde_json::to_value(LibDocument::Manufacturer(copy))
-                        .expect("a manufacturer has a JSON form"),
-                );
+                        .expect("a manufacturer has a JSON form")
+                }));
                 r
             }
         };
@@ -703,63 +689,27 @@ impl Session {
     }
 }
 
-/// A reference to item `item` of library `library`.
-fn lib_ref(library: Uuid, item: Uuid) -> LibRef {
-    LibRef {
-        library: Id::from_uuid(library),
-        item: Id::from_uuid(item),
-        version_req: "^0.1".to_owned(),
-        extra: Default::default(),
-    }
-}
-
-/// Whether manufacturer copy `c` is named `name` (its key or a name, without regard to case).
-fn maker_named(c: &LibCopy<Manufacturer>, name: &str) -> bool {
-    c.item.key.as_str().eq_ignore_ascii_case(name)
-        || c.item
-            .name
-            .languages()
-            .any(|l| c.item.name.get(l).is_some_and(|n| n.eq_ignore_ascii_case(name)))
-        || c.item
-            .name
-            .as_neutral()
-            .is_some_and(|n| n.eq_ignore_ascii_case(name))
-}
-
-/// A new manufacturer record `name` in library `library`: item `v5(library, "manufacturer:<name>")`. It is made
-/// together with a new part whose facts are `with`, and takes that part's licence and sources: the maker's name comes
-/// from the same place as the part.
-fn new_maker(library: Uuid, name: &str, with: &ItemMeta) -> Result<LibCopy<Manufacturer>, PartDraftError> {
-    let key = Ident::from_input(name).map_err(|e| {
-        PartDraftError::Field(crate::part_editor::said(
-            "manufacturer",
-            crate::ident_error_text(&e),
-        ))
+/// What the manufacturer `name` typed on a sheet is in library `library` ([`maker_in`]). A record made for it takes the
+/// licence and the sources of the part whose facts are `with`: the maker's name comes from the same place as the part.
+fn maker_of(
+    library: Uuid,
+    shared: &[Uuid],
+    master: &[LibCopy<Manufacturer>],
+    name: &str,
+    with: &ItemMeta,
+) -> Result<(LibRef, Option<LibCopy<Manufacturer>>), PartDraftError> {
+    let (r, new) = maker_in(library, shared, master, name).map_err(|why| {
+        let words = ew_checks::rules::imp::import_text(&why.say().into());
+        PartDraftError::Field(said("manufacturer", words))
     })?;
-    let item = v5::manufacturer_item_id(library, name);
-    Ok(finish(
-        LibCopy {
-            id: v5::lib_copy_id(library, item),
-            v: 1,
-            library_id: Id::from_uuid(library),
-            item_id: Id::from_uuid(item),
-            version: "0.1.0".to_owned(),
-            sha256: Sha256([0; 32]),
-            item: Manufacturer {
-                meta: ItemMeta {
-                    licence: with.licence.clone(),
-                    sources: with.sources.clone(),
-                    ..Default::default()
-                },
-                key,
-                name: ew_mltext::MlText::neutral(name),
-                aliases: Vec::new(),
-                brands: Vec::new(),
-                extra: Default::default(),
-            },
-        },
-        LibDocument::Manufacturer,
-    ))
+    let new = new.map(|mut copy| {
+        if copy.item.meta == ItemMeta::default() {
+            copy.item.meta.licence = with.licence.clone();
+            copy.item.meta.sources = with.sources.clone();
+        }
+        finish(copy, LibDocument::Manufacturer)
+    });
+    Ok((r, new))
 }
 
 /// A copy with its hash (EW-CORE-014); `doc` makes the library document the hash is taken of.

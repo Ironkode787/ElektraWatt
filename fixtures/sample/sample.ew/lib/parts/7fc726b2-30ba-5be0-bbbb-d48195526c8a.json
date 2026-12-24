@@ -4,12 +4,12 @@
   "library_id": "019b76da-aa6c-7000-8000-00000000026c",
   "item_id": "019b76da-aa6b-7000-8000-00000000026b",
   "version": "0.1.1",
-  "sha256": "sha256:b94cfb09c0d9ee8de14283bdeed47c02ef4aef9ac4f55cf9658379028f3e87d0",
+  "sha256": "sha256:b8f6180dfb0aebfe76531c1831c06e9167777ebf634aa020e20e74ca94bb8d51",
   "meta": {"key": "EX-VTM-8", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "manufacturer": {
     "library": "019b76da-aa6c-7000-8000-00000000026c",
-    "item": "d2457a19-effe-5550-aa09-2a761402f317",
-    "version_req": "^0.1"
+    "item": "6a5a563c-142a-59b3-be07-b278ef170827",
+    "version_req": "^1"
   },
   "part_number": "EX-VTM-8",
   "description": {

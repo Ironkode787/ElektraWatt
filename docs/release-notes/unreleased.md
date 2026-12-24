@@ -449,3 +449,5 @@ change here.
 - behaviour-change: The potential overview prints every size the profile gives the wires of a potential ("0.75, 2.5"); it printed one wire's size for all of them.
 - behaviour-change: The potential overview gives the pages of a bond whose wire is a piece of a longer one; the cell was empty.
 - behaviour-change: Without a cut allowance, Counted from on the parts and order lists says "4 tubes, lengths summed" and no more; it added "and 0 mm more at each end".
+- behaviour-change: After a maker's table was imported, a new part of that maker is saved: a maker is one item of My parts, whether a table, a sheet or Keep in my parts brought it. The Save was refused, for every new part of that maker. A My parts folder that has a maker twice needs nothing: new parts and tables take the first of the two.
+- api-break: `ew_ids::v5::manufacturer_item_id` is gone; `ew_import_catalog::maker_in` makes a library's manufacturer.
