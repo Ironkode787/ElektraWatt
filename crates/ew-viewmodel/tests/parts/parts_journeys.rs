@@ -11,7 +11,7 @@ use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::ew_api::part_fields::Feature;
 use ew_viewmodel::shell::parts_place_state::Asking;
-use ew_viewmodel::shell::{ConfirmAnswer, Mode, ShellModel};
+use ew_viewmodel::shell::{ConfirmAnswer, Mode, Outcome, ShellModel};
 use serde_json::json;
 
 /// A shell in the window's mode on a new project from the built-in template with a schematic page 101, the person's
@@ -868,7 +868,7 @@ fn back_with_changes_not_saved_asks_save_discard_or_stay() {
 }
 
 /// Whatever takes the place of the open part or of an import's set asks what Back asks: Stay leaves what was typed and
-/// mapped, Discard goes on. Another row of the list and New part… dropped the part, and a second import the set with its
+/// mapped, Save saves it and goes on, Discard goes on. Another row of the list and New part… dropped the part, and a second import the set with its
 /// mapping, without a word; New part… over a set showed nothing.
 #[test]
 fn whatever_takes_the_place_of_the_unsaved_in_parts_asks_first() {
@@ -908,17 +908,34 @@ fn whatever_takes_the_place_of_the_unsaved_in_parts_asks_first() {
     for (action, params) in ways {
         let way = format!("{action} {params}");
         done(&mut s, "parts.open", json!({"part": "SW-7"}));
-        fill(&mut s, &[("description", "Typed")]);
+        fill(&mut s, &[("description", &way)]);
         done(&mut s, "parts.open", json!({"part": "SW-7"}));
-        assert_eq!(typed(&s).as_deref(), Some("Typed"), "its own row leaves it open");
-        done(&mut s, action, params);
+        assert_eq!(typed(&s).as_ref(), Some(&way), "its own row leaves it open");
+        done(&mut s, action, params.clone());
         assert!(asks(&s), "{way}");
         s.answer_confirm(ConfirmAnswer::Cancel);
-        assert_eq!(typed(&s).as_deref(), Some("Typed"), "{way}: Stay keeps it");
-        done(&mut s, "parts.discard", json!({}));
-        fill(&mut s, &[("description", "Typed")]);
+        assert_eq!(typed(&s).as_ref(), Some(&way), "{way}: Stay keeps it");
+        for answer in [ConfirmAnswer::Discard, ConfirmAnswer::Save] {
+            done(&mut s, "parts.open", json!({"part": "SW-7"}));
+            fill(&mut s, &[("description", &way)]);
+            done(&mut s, action, params.clone());
+            assert!(asks(&s), "{way}");
+            assert_eq!(s.answer_confirm(answer), Outcome::Done, "{way}, {answer:?}");
+            assert_eq!(s.dialog(), None, "{way}, {answer:?}");
+            let place = s.parts_place().expect("Parts");
+            let shown = place.sheet.as_ref();
+            assert!(
+                shown.is_none_or(|o| o.sheet.text("part_number") != "SW-7"),
+                "{way}, {answer:?}: it goes on"
+            );
+            if place.set.is_some() {
+                done(&mut s, "parts.discard", json!({}));
+            }
+            done(&mut s, "parts.open", json!({"part": "SW-7"}));
+            let saved = typed(&s).as_ref() == Some(&way);
+            assert_eq!(saved, answer == ConfirmAnswer::Save, "{way}, {answer:?}");
+        }
     }
-    done(&mut s, "parts.discard", json!({}));
     let set = |s: &ShellModel| Some(s.parts_place()?.set.as_deref()?.file.clone());
     for (action, params) in [("parts.import", second), ("parts.new", json!({}))] {
         done(&mut s, "parts.import", first.clone());

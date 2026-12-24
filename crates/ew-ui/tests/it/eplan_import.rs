@@ -240,6 +240,13 @@ fn one_import_goes_on_by_what_the_file_is() {
         h.state().shell().import_set().is_some_and(|s| s.map.is_none()),
         "a parts XML: its set in Parts"
     );
+    support::dispatch(&mut h, "parts.back", json!({}));
+    settle(&mut h);
+    let asks = h.query_by_label_contains("The parts read from the file are not saved yet.");
+    assert!(asks.is_some(), "Back asks for the set");
+    let mapped = h.query_by_label_contains("columns you mapped");
+    assert!(mapped.is_none(), "which has no columns");
+    support::dispatch(&mut h, "ui.dismiss", json!({}));
     support::dispatch(&mut h, "parts.discard", json!({}));
     import_menu(&mut h);
     assert!(

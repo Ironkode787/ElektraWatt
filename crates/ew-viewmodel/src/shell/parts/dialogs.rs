@@ -89,7 +89,13 @@ impl Area<State> {
         match dialog {
             PartsDialog::ConfirmRemovePart { number } => remove_part_spec(number),
             PartsDialog::ConfirmLeavePart { number, set, next } => {
-                leave_part_spec(number, *set, next.as_ref())
+                let text = match (*set, self.import_set().is_some_and(|s| s.map.is_some())) {
+                    (false, _) => key!("confirm-part-leave-text"),
+                    (true, true) => key!("confirm-set-leave-text"),
+                    // An EPLAN parts file has no columns to map.
+                    (true, false) => key!("confirm-set-leave-text-read"),
+                };
+                leave_part_spec(number, *set, strings::text(text), next.as_ref())
             }
             PartsDialog::SavePart(card) => save_part_spec(card),
             // Choose (Enter, the active row) and Cancel; the list and the filters are the dialog's.
@@ -148,12 +154,12 @@ fn remove_part_spec(number: &str) -> DialogSpec {
 }
 
 /// Leaving Parts, or the project, with the open part `number`'s changes not saved, or (`set`) the parts read from the
-/// file `number`: Save the Primary, Stay, and Discard apart.
-fn leave_part_spec(number: &str, set: bool, next: Option<&Pending>) -> DialogSpec {
-    let (title, text) = if set {
-        (key!("confirm-set-leave-title"), key!("confirm-set-leave-text"))
+/// file `number`: `text` says what Discard drops; Save the Primary, Stay, and Discard apart.
+fn leave_part_spec(number: &str, set: bool, text: &str, next: Option<&Pending>) -> DialogSpec {
+    let title = if set {
+        key!("confirm-set-leave-title")
     } else {
-        (key!("confirm-part-leave-title"), key!("confirm-part-leave-text"))
+        key!("confirm-part-leave-title")
     };
     let answer = |back: Value, then: ConfirmAnswer| match next {
         None => DialogAnswer::Action("parts.back", back),
@@ -161,7 +167,7 @@ fn leave_part_spec(number: &str, set: bool, next: Option<&Pending>) -> DialogSpe
     };
     DialogSpec {
         title: strings::format(title, &[number]),
-        body: vec![strings::text(text).to_owned()],
+        body: vec![text.to_owned()],
         primary: DialogButton::new(
             key!("dialog-save"),
             answer(json!({ "save": true }), ConfirmAnswer::Save),

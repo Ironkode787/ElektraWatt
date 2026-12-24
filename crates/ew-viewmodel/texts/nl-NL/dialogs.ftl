@@ -76,6 +76,7 @@ confirm-part-leave-title = De wijzigingen aan { $p0 } opslaan?
 confirm-part-leave-text = Het artikel heeft wijzigingen die niet zijn opgeslagen. Weggaan zonder opslaan laat ze vervallen.
 confirm-set-leave-title = De artikelen uit { $p0 } opslaan in Mijn artikelen?
 confirm-set-leave-text = De artikelen uit het bestand zijn nog niet opgeslagen. Weggaan zonder opslaan laat ze vervallen, met de kolommen die u hebt toegewezen.
+confirm-set-leave-text-read = De artikelen uit het bestand zijn nog niet opgeslagen. Weggaan zonder opslaan laat ze vervallen.
 box-confirm-title = De kast van { $p0 } opslaan?
 box-confirm-text = De kast heeft wijzigingen die niet zijn opgeslagen. Weggaan zonder opslaan laat ze vervallen.
 dialog-stay = Blijven

@@ -779,11 +779,14 @@ impl Area<State> {
         })
     }
 
-    /// Whether a Save of the sheet that was done asks first, its question open over the sheet, or left a new part unsaved.
+    /// Whether a Save of the sheet that was done leaves something in front that what comes next would drop: its question
+    /// over the sheet, the form that took the part it made, or a new part not saved.
     fn save_waits(&self) -> bool {
-        matches!(self.dialog, Some(Dialog::Parts(PartsDialog::SavePart(_))))
-            || (self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()))
-                .is_some_and(|o| o.changed && o.sheet.new)
+        matches!(
+            self.dialog,
+            Some(Dialog::Parts(PartsDialog::SavePart(_)) | Dialog::Form(_))
+        ) || (self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()))
+            .is_some_and(|o| o.changed && o.sheet.new)
     }
 
     /// What Parts holds and has not saved, as its question names it: the sheet's part or parts, else one that waits under

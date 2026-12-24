@@ -567,6 +567,7 @@ fn ask(&mut self, question: Dialog) -> Outcome;
 | W5, headless, at a holder that stops | “{ $p0 }” is not finished; the step needs "discard": true. | “{ $p0 }” is nog niet afgerond; de stap vraagt om "discard": true. |
 | The question of an import's set, title (`$p0` the file) | Save the parts of { $p0 } to My parts? | De artikelen uit { $p0 } opslaan in Mijn artikelen? |
 | the same, text | The parts read from the file are not saved yet. Leaving without saving drops them, with the columns you mapped. | De artikelen uit het bestand zijn nog niet opgeslagen. Weggaan zonder opslaan laat ze vervallen, met de kolommen die u hebt toegewezen. |
+| the same, text for an EPLAN file, which has no columns to map | The parts read from the file are not saved yet. Leaving without saving drops them. | De artikelen uit het bestand zijn nog niet opgeslagen. Weggaan zonder opslaan laat ze vervallen. |
 | The question of a part's box, title (`$p0` the part) | Save the box of { $p0 }? | De kast van { $p0 } opslaan? |
 | the same, text | The box has changes that are not saved. Leaving without saving drops them. | De kast heeft wijzigingen die niet zijn opgeslagen. Weggaan zonder opslaan laat ze vervallen. |
 | The question of a symbol, text (the title stays; "before you quit" goes, as every way out asks it) | The symbol has changes that are not in a library. Leaving without saving drops them. | Het symbool heeft wijzigingen die niet in een bibliotheek staan. Weggaan zonder opslaan laat ze vervallen. |

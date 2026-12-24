@@ -39,6 +39,49 @@ fn title(d: &mut Driver) -> String {
     }
 }
 
+/// The Cable form filled in, New cable type…, then another row of Parts' list and Save in its question: the form is back
+/// with what was typed in it and the new type chosen. It went without a word.
+#[test]
+fn a_cable_form_under_parts_is_back_when_another_row_saves_the_new_type() {
+    let tmp = Tmp::new();
+    let mut d = new_project(&tmp);
+    let pixel = two_wires(&mut d);
+    select_both(&mut d, &pixel);
+    d.input(&click(d.find("Cable").expect("Cable on the Draw tab")));
+    shown(&mut d);
+    d.shell_mut().set_form_field("tag", "-W77");
+    let entry = match d.shell_mut().dialog() {
+        Some(Dialog::Form(f)) => f.fields[0].options.last().cloned().expect("a list of types"),
+        other => panic!("not the Cable form: {other:?}"),
+    };
+    d.shell_mut().set_form_field("part", &entry.0);
+    shown(&mut d);
+    fill(&mut d, "Maker", "Generic");
+    fill(&mut d, "Part number", "CTRL-2X1");
+    let numbers: Vec<String> = (d.shell_mut().parts_place().expect("Parts").found.iter())
+        .map(|f| f.offer.part_number.clone())
+        .collect();
+    let row = |label: &str| numbers.iter().any(|n| label.starts_with(n.as_str()));
+    let labels = d.labels();
+    let (_, at) = labels.iter().find(|(l, _)| row(l)).expect("a row of the list");
+    d.input(&click(*at));
+    shown(&mut d);
+    let asks = matches!(
+        d.shell_mut().dialog(),
+        Some(Dialog::Parts(PartsDialog::ConfirmLeavePart { .. }))
+    );
+    assert!(asks, "{:?}", d.shell_mut().dialog());
+    crate::own_parts::press(&mut d, "Save");
+    match d.shell_mut().dialog() {
+        Some(Dialog::Form(f)) => {
+            let value = |n: &str| f.fields.iter().find(|x| x.name == n).map(|x| x.value.clone());
+            assert_eq!(value("part").as_deref(), Some("CTRL-2X1"));
+            assert_eq!(value("tag").as_deref(), Some("-W77"));
+        }
+        other => panic!("not the Cable form: {other:?}"),
+    }
+}
+
 /// Two wires selected, Cable…, and New cable type… at the end of the list of types: the small form takes the
 /// series once (its maker, its type, four numbered cores with green-yellow, 1.5 mm²) and reads it as it will show;
 /// Save and add another size keeps everything but the part number and the size; Save comes back to the Cable form with
