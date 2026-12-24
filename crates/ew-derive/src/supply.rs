@@ -11,9 +11,12 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
 use ew_model::EndpointKey;
-use ew_schema::{AcDc, ConnectionKind, Device, Function, FunctionKind, PotentialType, TechVal, Unit};
+use ew_schema::{
+    AcDc, Channel, ChannelKind, ConnectionKind, Device, Function, FunctionKind, PotentialType, TechVal, Unit,
+};
 use ew_units::Dec3;
 
+use crate::channel_index::ChannelsByCp;
 use crate::cps::Cp;
 use crate::flow::{FlowBfs, PotentialFlow};
 use crate::links::FunctionLinksOf;
@@ -159,6 +162,19 @@ pub(crate) fn role_at(q: &Q, cp: CpRef) -> Option<PotentialType> {
 pub fn is_return_output(q: &Q, cp: CpRef) -> bool {
     let cps = q.get::<FunctionCps>(cp.function);
     (cps.iter().find(|c| c.idx == cp.idx)).is_some_and(output_returns)
+}
+
+/// Whether the pin `cp` is a digital output of a PLC card whose part does not say what it gives: nothing feeds its wire,
+/// and nobody says so. The supply such a pin switches is not read from the card's other pins, since a relay output's
+/// is another one.
+pub fn silent_channel(q: &Q, cp: CpRef) -> bool {
+    let channels = q.get::<ChannelsByCp>(());
+    // A channel may also be bound to what it switches (a coil): the pin meant is the card's own.
+    let card = q.functions().get(cp.function).and_then(|f| f.device);
+    let digital = |c: &Channel| c.kind == ChannelKind::Do && Some(c.module) == card;
+    (channels.at_cp(cp.function, cp.idx)).any(|c| q.table::<Channel>().get(c).is_some_and(|c| digital(c)))
+        && (q.get::<FunctionCps>(cp.function).iter())
+            .any(|c| c.idx == cp.idx && c.pin.is_some() && !c.source_output)
 }
 
 /// The voltage the output `c` itself says: what its part's pin gives, else what its name states.
@@ -408,7 +424,8 @@ pub struct UnfedDevice {
 /// `unfed_devices()`: the protective devices and the devices with a source output that have a wire and that no supply
 /// reaches at any input pin, in drawing order (page, row, column), then by tag. An earth pin is no input: the
 /// protective conductor feeds nothing. A source's inputs are the pins that are no outputs of its functions without a
-/// contact (its "DC OK" contact is no input); a source without an input (a battery) is a supply of its own. Policy
+/// contact (its "DC OK" contact is no input); a source without an input (a battery) is a supply of its own. An output of
+/// a PLC card makes no source of it: what waits for a supply there is said of the breakers and supplies. Policy
 /// Memo: it runs once per change of the topology, the flow or a wire, when the check or the window asks.
 #[derive(Debug)]
 pub struct UnfedDevices;
@@ -435,9 +452,10 @@ struct Judged {
 fn unfed_devices(q: &Q) -> Vec<UnfedDevice> {
     let part = q.get::<PotentialPartition>(());
     let flow = q.get::<FlowBfs>(());
+    let channels = q.get::<ChannelsByCp>(());
     let mut judged: BTreeMap<Id<Device>, Judged> = BTreeMap::new();
     for (f, links) in part.functions() {
-        let source = !links.source_outputs.is_empty();
+        let source = (links.source_outputs.iter()).any(|idx| !channels.is_bound(f, *idx));
         if !links.protection && !source {
             continue;
         }

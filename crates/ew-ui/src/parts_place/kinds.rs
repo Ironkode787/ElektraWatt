@@ -38,11 +38,12 @@ pub(super) fn pins_section(
         }
     });
     // A card's or a station's pins: those of its channels and its supply listed with where they come from, then the
-    // person's own (PE beside them) as a box's pins, added, named and removed here.
+    // person's own (PE beside them) as a box's pins, added, named and removed here. What a digital output gives is typed
+    // at its pin.
     let channels = d.pins_from() == Some(PinsFrom::Channels);
     if let Some(from) = d.pins_from() {
         let names: Vec<&str> = (d.pins.iter())
-            .filter(|p| !channels || d.given_by_form(&p.name))
+            .filter(|p| !channels || (d.given_by_form(&p.name) && !d.is_channel_output(&p.name)))
             .map(|p| p.name.as_str())
             .collect();
         ui.add(
@@ -64,7 +65,8 @@ pub(super) fn pins_section(
             return;
         }
     }
-    let own = (d.pins.iter()).filter(|p| !channels || !d.given_by_form(&p.name));
+    let own =
+        (d.pins.iter()).filter(|p| !channels || !d.given_by_form(&p.name) || d.is_channel_output(&p.name));
     pins_table(ui, shell, d, &own.collect::<Vec<_>>(), (true, true), events);
     ui.horizontal(|ui| {
         if crate::components::button(
@@ -82,8 +84,8 @@ pub(super) fn pins_section(
 }
 
 /// The table of the pins `pins`: Name, Carries and Gives (doc 08 §14.6 rule 1), a row each. The names are typed and the
-/// pins removed here where they are `named` here; a sheet that is not `editable` shows texts. Where the part says nothing
-/// of what a pin carries, what its definition says stands muted.
+/// pins removed here where they are `named` here (a card's outputs are named by its PLC form); a sheet that is not
+/// `editable` shows texts. Where the part says nothing of what a pin carries, what its definition says stands muted.
 pub(super) fn pins_table(
     ui: &mut Ui,
     shell: &ShellModel,
@@ -119,6 +121,7 @@ pub(super) fn pins_table(
             }
             ui.end_row();
             for pin in pins {
+                let named = named && !d.is_channel_output(&pin.name);
                 let of_definition = d.carries_unsaid(pin);
                 let carries = match &of_definition {
                     Some(word) => RichText::new(role_words(word)).color(t.text_secondary.color32()),

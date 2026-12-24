@@ -366,8 +366,8 @@ fn fed_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId]) -> Built {
     built
 }
 
-/// The pin of a box on the potential `p` whose part says that it carries L+, L or a phase and not what it gives, with the
-/// part. A PLC card's are its supply pins.
+/// The pin on the potential `p` whose part does not say what it gives, with the part: a box's that says it carries L+, L
+/// or a phase, or a PLC card's digital output. A card's pins that carry L+ are its supply pins.
 fn silent_pin(q: &Q, p: PotentialId) -> Option<(CpRef, Id<Part>)> {
     use PotentialType::{L, L1, L2, L3, LPlus};
     let part = ew_derive::potential_part(q, p);
@@ -380,7 +380,7 @@ fn silent_pin(q: &Q, p: PotentialId) -> Option<(CpRef, Id<Part>)> {
             && matches!(pin.potential_role, Some(L | L1 | L2 | L3 | LPlus))
             && !pin.source_output
             && copy.item.sections.plc.is_none();
-        silent.then_some((*cp, copy.id))
+        (silent || ew_derive::silent_channel(q, *cp)).then_some((*cp, copy.id))
     })
 }
 

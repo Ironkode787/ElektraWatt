@@ -405,6 +405,12 @@ impl PartSheet {
         self.formed.iter().any(|n| n == name)
     }
 
+    /// Whether the pin named `name` is a digital output of a card: the PLC form names it, and what it carries and gives is
+    /// typed at the pin, as at any source's output.
+    pub fn is_channel_output(&self, name: &str) -> bool {
+        self.given_by_form(name) && self.plc.output_pins().iter().any(|n| n == name)
+    }
+
     /// The pins follow the PLC form (doc 07 §5.4) after a field of it changed, once it reads: a pin it gave when it last
     /// read and gives no more goes, a pin it gives that the sheet lacks comes ([`merged_pins`]), and every other pin a
     /// person gave stays with what it carries; the Connections table follows.
@@ -445,6 +451,14 @@ impl PartSheet {
             }
         }
         self.pins.retain(|p| !before.contains(&p.name) || gives(&p.name));
+        // An output made an input gives nothing any more.
+        let input = |p: &PinRow| {
+            (formed.iter()).any(|c| c.designation.as_str() == p.name && c.potential_role.is_none())
+        };
+        for p in self.pins.iter_mut().filter(|p| p.role == "signal" && input(p)) {
+            p.role.clear();
+            p.gives.clear();
+        }
         let had = self.pins.len();
         self.pins = merged_pins(&self.pins, formed);
         // A terminal's new pin takes no index a pin of the part as opened has: what is wired to that one, before Kind

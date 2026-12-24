@@ -106,7 +106,7 @@ EW-CORE-086 "Not judged" (info, project) says where a rule cannot judge for want
 to do, and names the rules that need the datum (each rule declares its needs, `Rule::needs`). A location: in a project
 that has an own one (an external reference's location is another installation's), each page without a location whose devices take theirs from it, naming those devices, and each other
 device without one; a device in no location is in no cabinet, and EW-LAY-001 never reports it. A voltage: the
-potentials with a supply mark or a source output that are no return and have no voltage by the flow, in one finding for
+potentials with a supply mark, a source output or a PLC output whose part does not say what it gives, that are no return and have no voltage by the flow, in one finding for
 the project that names the first three ([08](08-supply-potentials.md) §14.5; EW-FL-009 compares a coil with no voltage).
 A datum a part lacks is not said here: Parts lists what each part lacks
 for each feature.

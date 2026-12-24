@@ -87,7 +87,8 @@ pub const NOT_JUDGED: RuleMeta = RuleMeta {
 ///   and one per other device without one (target the device, discriminator `location`). A terminal and a child-tag
 ///   device take their strip's or parent's, a cable runs between locations, an earth connection is nothing to mount,
 ///   and a device with neither a function nor a part is nothing yet: none of them is named for itself.
-/// - **A voltage** (doc 08 §14.5): the potentials that hold a supply mark or a source output, are no return and have no
+/// - **A voltage** (doc 08 §14.5): the potentials that hold a supply mark, a source output or a PLC output whose part
+///   does not say what it gives (`ew_derive::silent_channel`), are no return and have no
 ///   voltage by the flow, in one finding for the project (discriminator `voltage`) that names the first three in natural
 ///   order and targets the first: its definition, else the function of its mark or its source.
 ///
@@ -124,24 +125,22 @@ fn without_voltage(q: &Q) -> Option<Finding> {
         .potentials()
         .filter_map(|p| {
             let entry = flow.entries.get(&p.id)?;
-            // Only a potential that comes in or is made here: what lies behind it takes its voltage.
-            if entry.distance != Some(0)
-                || entry.voltage.is_some()
-                || entry
-                    .ptype
-                    .as_ref()
-                    .is_some_and(|t| ew_derive::is_return(&t.value))
-            {
+            let returns = |t: &ew_derive::Attr<_>| ew_derive::is_return(&t.value);
+            if entry.voltage.is_some() || entry.ptype.as_ref().is_some_and(returns) {
                 return None;
             }
-            let from = match ew_derive::fed_from(q, p.id)? {
-                ew_derive::FedFrom::Feeds(feeds) => match feeds.first()? {
+            // Only a potential that comes in or is made here: what lies behind it takes its voltage.
+            let silent = || p.cps.iter().find(|cp| ew_derive::silent_channel(q, **cp));
+            let from = match ew_derive::fed_from(q, p.id) {
+                None => silent()?.function,
+                Some(_) if entry.distance != Some(0) => return None,
+                Some(ew_derive::FedFrom::Feeds(feeds)) => match feeds.first()? {
                     ew_derive::Feed::Mark(mark) => *mark,
                     // The 0 V of a source is a return, though nothing says of which kind.
                     ew_derive::Feed::Output(cp) if ew_derive::is_return_output(q, *cp) => return None,
                     ew_derive::Feed::Output(cp) => cp.function,
                 },
-                ew_derive::FedFrom::Through { .. } => return None,
+                Some(ew_derive::FedFrom::Through { .. }) => return None,
             };
             // A tube's or a bus line's point has no voltage to judge: a wire or a core stands on the potential.
             let wired = p.cps.iter().any(|cp| {

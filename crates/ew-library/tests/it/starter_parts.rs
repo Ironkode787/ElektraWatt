@@ -110,7 +110,10 @@ const VERSION: &str = "0.1.0";
 /// 0.34.0 since the flow and logic valves say what their ports are and the flow control EW-GEN-FCV-2, which screws into
 /// the cylinder, was added, with the union EW-GEN-FIT-U-6, the T EW-GEN-FIT-T-6 and the fitting with an internal thread
 /// EW-GEN-FIT-I-G18-6.
-const LIBRARY_VERSION: &str = "0.34.0";
+/// 0.35.0 since the white 2.5 mm² wire EW-GEN-WIRE-2.5-WH was added: the 0 V that returns a circuit behind a C16 breaker.
+/// 0.35.1 since the output card EW-GEN-DO-1 says what its outputs carry and give, as a supply does: their wires had
+/// neither a type nor a voltage and took the default colour.
+const LIBRARY_VERSION: &str = "0.35.1";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -127,7 +130,8 @@ const PART_VERSION: &str = "0.1.1";
 /// their description (0.28.0); the valve terminals with a bus node since they take modules, EW-GEN-VTM-2 since it is
 /// made in a range, and EW-GEN-VTP-1 since its Dutch description says "ventielposities" (0.29.0); the solenoid valves
 /// since their coil's voltage is their pneumatic section's and the stand-alone ones' coil pins have a clamp, the 5/3 for
-/// a valve terminal also since it has its size (0.30.0); the blanking plug since it says its thread (0.32.0).
+/// a valve terminal also since it has its size (0.30.0); the blanking plug since it says its thread (0.32.0); the output
+/// card since its outputs say what they give (0.35.1).
 const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SEL-1", "0.1.3"),
     ("EW-GEN-EP-1", "0.1.2"),
@@ -150,7 +154,7 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-SW-3", "0.1.2"),
     ("EW-GEN-PSU-1", "0.1.4"),
     ("EW-GEN-DI-1", "0.1.3"),
-    ("EW-GEN-DO-1", "0.1.3"),
+    ("EW-GEN-DO-1", "0.1.4"),
     ("EW-GEN-TRM-1", "0.1.4"),
     ("EW-GEN-TRM-2", "0.1.4"),
     ("EW-GEN-TRM-3", "0.1.3"),
@@ -546,6 +550,12 @@ fn part_version(number: &str) -> &'static str {
         .map_or(PART_VERSION, |(_, v)| v)
 }
 
+/// What the pin `designation` of part `number` gives (doc 08 §14.6 rule 1): the channels of the output card.
+fn gives(number: &str, designation: &str) -> Option<Value> {
+    (number == "EW-GEN-DO-1" && designation.parse::<u8>().is_ok())
+        .then(|| json!({"voltage": "24", "ac_dc": "dc"}))
+}
+
 /// The manufacturer of every generic part.
 const GENERIC: &str = "Generic";
 
@@ -621,6 +631,9 @@ fn parts() -> Vec<LibDocument> {
                     let mut cp = json!({"idx": i, "designation": des});
                     if let Some(r) = role {
                         cp["potential_role"] = json!(r);
+                    }
+                    if let Some(gives) = gives(d.number, des) {
+                        cp["output"] = gives;
                     }
                     if let Some((level, side, clamp)) = level_pattern(d.number).and_then(|p| p.get(i).copied()) {
                         cp["level"] = json!(level);
@@ -1058,7 +1071,7 @@ fn the_dimensioned_parts_read_back_from_the_shipped_files() {
         ("EW-GEN-PSU-1", "0.1.4", 60000000, 90000000, 110000000),
         ("EW-GEN-CPU-1", "0.1.4", 100000000, 100000000, 75000000),
         ("EW-GEN-DI-1", "0.1.3", 25000000, 100000000, 75000000),
-        ("EW-GEN-DO-1", "0.1.3", 25000000, 100000000, 75000000),
+        ("EW-GEN-DO-1", "0.1.4", 25000000, 100000000, 75000000),
         ("EW-GEN-TRM-1", "0.1.4", 5200000, 45000000, 40000000),
         ("EW-GEN-TRM-2", "0.1.4", 5200000, 45000000, 40000000),
     ];

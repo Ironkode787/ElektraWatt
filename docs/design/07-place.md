@@ -220,7 +220,8 @@ record. **A pin is named here, once,** where the part is drawn; Connection point
   closed until a pin says one of the two), and for an arranged box the Edge and the distance
   from the corner; Add pin under it. The picture shows the box; Arrange… opens it as a drawing (§5.6). The pins of a
   PLC card or station are its channels and its supply pins: they are named under PLC and shown here as cells that
-  are not typed into, with the way there. Its other pins (PE beside them) are the person's, a row each with Add pin, as
+  are not typed into, with the way there; a digital output has its row in the table of three columns, its name not typed,
+  since what the card switches is said there. Its other pins (PE beside them) are the person's, a row each with Add pin, as
   a box's: a role never drops a pin a person gave. The pins follow the PLC form as it is typed: a pin of a name the
   part holds keeps its index, what it carries and its clamp values; a pin the form gave and gives no more goes; one
   named anew in the place of one it gave (L+ typed as 24V) is that pin renamed, so what is wired to it stays. A pin

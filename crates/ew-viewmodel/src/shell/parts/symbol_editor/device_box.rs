@@ -194,9 +194,12 @@ impl Area<State> {
             let names = p.get("add") == Some(&Value::Bool(true))
                 || p.contains_key("remove")
                 || text("name").is_some();
-            // What a pin carries and gives is the part's, whatever symbol draws it; a card's form says it of its pins.
+            // What a pin carries and gives is the part's, whatever symbol draws it; a card's form says it of its pins but
+            // its digital outputs.
             let says = text("role").is_some() || text("gives").is_some();
-            let of_symbol = says && !names && from == PinsFrom::Symbol;
+            let output = index("pin")
+                .is_some_and(|i| (draft.pins.iter()).any(|x| x.idx == i && draft.is_channel_output(&x.name)));
+            let of_symbol = says && !names && (from == PinsFrom::Symbol || output);
             let names = names || says;
             // A card's or a station's own pins (PE beside its channels) are the person's: added, named and removed here.
             let pin = index("pin").or_else(|| index("remove"));

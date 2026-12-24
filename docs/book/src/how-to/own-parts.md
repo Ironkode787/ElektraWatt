@@ -52,9 +52,11 @@ beside Save: the next size opens with everything but the number and the cross-se
 2. The **Pin pattern** gives the pin of channel n: `{n+1}` gives the pins 1 to 8, `X2:{n+1}` gives X2:1 to X2:8. The
    line under it shows the first and the last pin ("Channel 0 → pin 1 … channel 7 → pin 8"), so that a wrong pattern
    shows before you save, and the next line the input or output bits the card occupies.
-3. Type the supply pins (**Supply L+ pin**, **Supply M pin**) when the card has them, and the **Allowed slots**
+3. For outputs, type at **Gives** in the table of the pins what each output switches, such as `24 V DC`: its wires then
+   take the colour of a signal of that voltage.
+4. Type the supply pins (**Supply L+ pin**, **Supply M pin**) when the card has them, and the **Allowed slots**
    (`1-8, 10`) when the data sheet restricts them. **Save**.
-4. Place the card beside the CPU from the device browser: it stands as a box with its pins, joins the project's CPU,
+5. Place the card beside the CPU from the device browser: it stands as a box with its pins, joins the project's CPU,
    and its channels are addressed and bound to their pins. The catalogue of a station's rack (**Rack…**) offers it as
    a module.
 

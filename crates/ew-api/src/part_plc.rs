@@ -147,6 +147,15 @@ impl PlcRows {
         (0..n).map(|c| channel_pin(&pattern, c).map(|p| (c, p))).collect()
     }
 
+    /// The pins of the digital outputs, in channel order: what each gives is said at the pin (doc 08 §14.6 rule 1).
+    pub fn output_pins(&self) -> Vec<String> {
+        let first = self.channel_count().unwrap_or(0);
+        let kind = |n: u16| if n < first { &self.kind } else { &self.kind2 };
+        let pins = self.pins().unwrap_or_default();
+        let output = |(n, _): &(u16, String)| kind(*n).trim() == "do";
+        pins.into_iter().filter(output).map(|(_, pin)| pin).collect()
+    }
+
     /// The pin names member `m` (`l_plus` or `m`) lists, split at commas and spaces.
     fn supply_list(&self, m: &str) -> Vec<&str> {
         self.text(m)
@@ -591,8 +600,9 @@ pub(crate) fn plc_section(rows: &PlcRows) -> Option<(PlcSection, Vec<CpData>)> {
         let idx = u16::try_from(cps.len()).unwrap_or(u16::MAX);
         cps.push(cp_data(idx, designation, role));
     };
+    let outputs = rows.output_pins();
     for (_, pin) in &pins {
-        add_cp(pin, None);
+        add_cp(pin, outputs.contains(pin).then_some(PotentialType::Signal));
     }
     // A supply group of each pair of the lists, its pins after the channels' pins, each pin once.
     let supply: Vec<(Ident, Ident)> = rows
