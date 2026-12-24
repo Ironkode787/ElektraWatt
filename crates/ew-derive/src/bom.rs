@@ -323,11 +323,9 @@ impl Query for DevicePartLines {
         let mut functions: Vec<Id<ew_schema::Function>> = q.idx().functions_of_device(*key).collect();
         functions.sort();
         for f in functions.clone() {
-            if let Some(func) = q.functions().get(f) {
-                for o in &func.cp_overrides {
-                    if let Some(part) = o.closure.as_ref().and_then(|c| c.part.as_ref()) {
-                        push(part, Dec3::ONE, LineSource::Closure, false, Counted::PerDevice);
-                    }
+            for closed in crate::closed_ports(q, f) {
+                if let Some(part) = &closed.part {
+                    push(part, Dec3::ONE, LineSource::Closure, false, Counted::PerDevice);
                 }
             }
         }

@@ -1125,3 +1125,23 @@ fn a_device_not_fitted_or_covered_by_an_order_code_keeps_its_tubes_in_the_summar
     let covered = q.get::<BomRows>(BomMode::Assembly);
     assert!(covered.iter().all(|r| r.key.part != id(REG_PART)), "{covered:?}");
 }
+
+/// A stale port closure left in `cp_overrides` on a port that carries a fluid line is not closed (`closed_ports`) and
+/// contributes no closure line to the BOM.
+#[test]
+fn stale_closure_on_lined_port_is_not_counted_in_bom() {
+    let mut fx = base();
+    dev(&mut fx, V, "Q", 1, VALVE);
+    dev(&mut fx, C1, "M", 1, CYL);
+    fx.record(V + 0x100)["cp_overrides"] =
+        json!([{"idx": 3, "closure": {"kind": "plug", "part": {"copy": uid(PLUG_PART)}}}]);
+    line(&mut fx, 0xb90, at(V, 3), at(C1, 0), json!({}));
+    let m = fx.build();
+    let q = Q::new(&m);
+    assert!(
+        fluid_lines(&q, V)
+            .iter()
+            .all(|(_, src, _)| *src != LineSource::Closure),
+        "a lined port is open, so its stale closure must not enter the BOM"
+    );
+}
