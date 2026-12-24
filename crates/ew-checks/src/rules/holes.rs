@@ -361,7 +361,8 @@ pub const CABLE_GLAND: RuleMeta = RuleMeta {
 };
 
 /// EW-LAY-018: a cable that leaves a cabinet whose gland is not placed (form `unplaced`), whose gland is not known
-/// (`no_diameter`: its part gives no outer diameter; `none_seals`: no stock gland seals it), whose placed hole is not
+/// (`no_diameter`: its part gives no outer diameter; `none_seals`: no stock gland seals it), whose chosen gland does not
+/// clamp its outer diameter (`misfit`, said beside the hole's own finding), whose placed hole is not
 /// its gland's thread (`differs`), and a hole made for a cable that serves none any more (`no_cable`). A pre-assembled
 /// cable is asked for none; a gland chosen or placed for it is judged as any cable's.
 #[derive(Clone, Copy, Debug)]
@@ -401,6 +402,13 @@ impl Rule for CableGland {
                     .arg("cable", cable.clone())
                     .arg("cabinet", cabinet.clone())
                 };
+                // Choose gland…: the cable's Gland row in Properties, where a gland of the project is typed.
+                let choose = || QuickFix {
+                    label: text!("fix-choose-gland"),
+                    command: "props.edit".to_owned(),
+                    params: serde_json::json!({"row": "device/derived.gland"}),
+                };
+                let mm = |n: ew_units::Nm| ew_derive::mm_tenth_short(i128::from(n.0));
                 let section = match &g.part {
                     Err(ew_derive::layout::NoGland::NoDiameter) => {
                         // What the cable's part lacks for a gland, which Edit part… opens it at.
@@ -419,22 +427,28 @@ impl Rule for CableGland {
                         continue;
                     }
                     Err(ew_derive::layout::NoGland::NoneSeals { od }) => {
-                        let od = ew_derive::mm_tenth_short(i128::from(od.0));
-                        // Choose gland…: the cable's Gland row in Properties, where a gland of the project is typed.
                         out.push(
                             base("none_seals", "none_seals".to_owned())
-                                .arg("od", od)
-                                .with_fix(QuickFix {
-                                    label: text!("fix-choose-gland"),
-                                    command: "props.edit".to_owned(),
-                                    params: serde_json::json!({"row": "device/derived.gland"}),
-                                }),
+                                .arg("od", mm(*od))
+                                .with_fix(choose()),
                         );
                         continue;
                     }
                     // None is asked for a pre-assembled cable (doc 08 §7.3).
                     Err(ew_derive::layout::NoGland::PreAssembled) => continue,
-                    Ok(p) => ew_derive::layout::gland_section(q, p),
+                    Ok(p) => {
+                        if let Some((range, od)) = g.misfit(q) {
+                            out.push(
+                                base("misfit", "misfit".to_owned())
+                                    .arg("gland", ew_derive::printed_number(q, p))
+                                    .arg("min", mm(range.clamp_min))
+                                    .arg("max", mm(range.clamp_max))
+                                    .arg("od", mm(od))
+                                    .with_fix(choose()),
+                            );
+                        }
+                        ew_derive::layout::gland_section(q, p)
+                    }
                 };
                 let Some(f) = g.placed.and_then(|id| features.get(id)) else {
                     let mut f = base("unplaced", "unplaced".to_owned()).at_release(Severity::Error);

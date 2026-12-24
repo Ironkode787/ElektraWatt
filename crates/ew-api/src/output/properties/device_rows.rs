@@ -65,20 +65,29 @@ pub(crate) fn gland_part(q: &Q, g: &ew_derive::layout::CableGland) -> (String, O
 
 /// Why the cable `d` has no gland, in words with what to do (doc 12 §3.9): one that leaves a cabinet without a gland
 /// part (its part gives no outer diameter, no gland of the stock seals it, or it is pre-assembled), one that stays inside its cabinet, one
-/// with an end open or on a device without a location, one with no end in a cabinet. `None` for a cable with its
-/// gland, a device that is no cable, and a project without a cabinet.
+/// with an end open or on a device without a location, one with no end in a cabinet; and of a gland chosen for it that
+/// does not clamp it ([`ew_derive::layout::CableGland::misfit`]), both sizes. `None` for a cable with a gland that
+/// does, a device that is no cable, and a project without a cabinet.
 pub(crate) fn no_gland_why(q: &Q, d: Id<Device>) -> Option<crate::Text> {
     q.devices().get(d)?.aspects.cable.as_ref()?;
     let tag = ew_derive::short_tag(q, d);
     if let Some(g) = cable_gland(q, d) {
+        let mm = |n: ew_units::Nm| crate::output::layout_edit::mm_text(q, i128::from(n.0));
+        if let Some((range, od)) = g.misfit(q) {
+            return Some(text!(
+                "gland-why-misfit",
+                tag,
+                mm(od),
+                mm(range.clamp_min),
+                mm(range.clamp_max)
+            ));
+        }
         return match g.part {
             Ok(_) => None,
             Err(ew_derive::layout::NoGland::NoDiameter) => Some(text!("gland-why-no-diameter", tag)),
-            Err(ew_derive::layout::NoGland::NoneSeals { od }) => Some(text!(
-                "gland-why-none-seals",
-                tag,
-                crate::output::layout_edit::mm_text(q, i128::from(od.0))
-            )),
+            Err(ew_derive::layout::NoGland::NoneSeals { od }) => {
+                Some(text!("gland-why-none-seals", tag, mm(od)))
+            }
             Err(ew_derive::layout::NoGland::PreAssembled) => Some(text!("gland-why-pre-assembled", tag)),
         };
     }
@@ -796,7 +805,8 @@ impl Session {
                 provenance: via.map_or(Provenance::Authored, |via| Provenance::Derived { via }),
                 actions: vec![RowAction::Edit],
             });
-            // Without a gland part the reason stands under the row, with what to do.
+            // Without a gland part, or with one chosen that does not clamp the cable, the reason stands under the row,
+            // with what to do.
             row.row.note = no_gland_why(q, *one);
             out.push(row);
             let hole = g.placed.and_then(|f| {

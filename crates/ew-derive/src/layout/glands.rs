@@ -216,6 +216,23 @@ pub struct CableGland {
     pub placed: Option<Id<SurfaceFeature>>,
 }
 
+impl CableGland {
+    /// Where the gland chosen for the cable does not clamp it: the gland's section, whose range does not hold the
+    /// cable's outer diameter, and that diameter. `None` for a proposal, which is taken by the range, and for a cable
+    /// whose part gives no diameter. EW-LAY-018 and the cable's Gland row say it from here.
+    pub fn misfit(&self, q: &Q) -> Option<(GlandSection, Nm)> {
+        let (true, Ok(part), Some(od)) = (self.chosen, &self.part, self.od) else {
+            return None;
+        };
+        gland_section(q, part).filter(|g| !clamps(g, od)).map(|g| (g, od))
+    }
+}
+
+/// Whether the clamping range of the gland `g` holds a cable `od` across.
+fn clamps(g: &GlandSection, od: Nm) -> bool {
+    g.clamp_min <= od && od <= g.clamp_max
+}
+
 /// The gland section of a part copy.
 pub fn gland_section(q: &Q, part: &PartRef) -> Option<GlandSection> {
     q.table::<LibCopy<Part>>()
@@ -378,7 +395,7 @@ fn propose(q: &Q, stock: &[PartRef], od: Option<Nm>) -> Result<PartRef, NoGland>
     let od = od.ok_or(NoGland::NoDiameter)?;
     stock
         .iter()
-        .find(|p| gland_section(q, p).is_some_and(|g| g.clamp_min <= od && od <= g.clamp_max))
+        .find(|p| gland_section(q, p).is_some_and(|g| clamps(&g, od)))
         .cloned()
         .ok_or(NoGland::NoneSeals { od })
 }

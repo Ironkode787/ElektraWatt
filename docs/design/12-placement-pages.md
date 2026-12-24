@@ -751,7 +751,7 @@ no function and no schematic symbol.
   needs none.
 - **What a placed gland stores** is a `SurfaceFeature` with its `cable`, `for_cable` and its `hole`, the hole of its
   gland's thread when he placed it: a hole he has drilled is a fact, so it does not change behind him when the cable
-  does (a value frozen on purpose, which the check holds against the derived one).
+  does (frozen on purpose; the check holds it against the derived one).
 - **The day after.** A cable that comes to leave the cabinet is one more gland to place, and EW-LAY-018 says so. A
   cable whose gland changes (a thicker cable: M32 now) keeps its hole, and EW-LAY-018 says "The gland hole of -103W1 on
   the bottom is M25; its gland is now M32", with Take M32. A cable deleted, or no longer leaving the cabinet, leaves its
@@ -759,12 +759,12 @@ no function and no schematic symbol.
   Keep it as a hole (it becomes one by hand). Moving the cable's end does not move its gland.
 - **A gland by hand** (Add hole here…, Kind Gland) stays possible: a spare entry, a breather. It has no cable and no
   part in the parts list.
-- **Where he sees it.** The cable's Properties, under Part, have the row Gland: the gland part with its chip
-  "proposed for 12.5 mm" (or none: chosen), typed over with another gland part of the project to choose it and emptied
-  to take the proposal back; without one the chip says why ("no gland of the stock seals 23 mm"). The row Gland hole
-  names its hole, such as "H7" with "on page 905", or is empty with "not placed" (EW-LAY-018's Place on the bottom and the
-  bar's Place cable glands place it). A cable that does not leave the cabinet has neither row. On the page
-  a placed gland is drawn as its hole with its cable's tag as its label; the hole table's For column names the cable.
+- **Where he sees it.** The cable's Properties have the row Gland: the gland part with its chip "proposed for 12.5 mm"
+  (or none: chosen), typed over with another gland of the project and emptied to take the proposal back; without one it
+  says why ("no gland of the stock seals 23 mm"). A chosen gland stays when the cable changes; where it does not clamp
+  the cable, EW-LAY-018 and a line under the row say both sizes. The row Gland hole names its hole, such as "H7" with
+  "on page 905", or is empty with "not placed" (Place on the bottom and Place cable glands place it). On
+  the page a placed gland is drawn as its hole with its cable's tag as its label; the hole table's For column names the cable.
 
 ---
 
@@ -795,7 +795,7 @@ show their revision stamp.
 | EW-LAY-015 | Wire in a duct whose class set excludes its segregation class (manual or pinned paths) | warning / error by policy | online | 1.0 | FR-LAY-048 | re-route |
 | EW-LAY-016 | Assembly or rack members not contiguous or not in physical order on their carrier (FR-LAY-061) | warning | online | MVP | `carrier_order` vs `Device.position` | reorder by position |
 | EW-LAY-017 | Holes not known: a part placed in a cut-out or screwed to a surface has no holes, or the device placed there has no part; one finding per part, naming its devices ([12](12-surface-features.md) §10.5) | warning | online, release | — | `surface_features` | Edit part… (Parts at the part's Holes); for a device without a part, Choose part… |
-| EW-LAY-018 | Cable gland: a cable that leaves the cabinet has no gland placed (error at release; a pre-assembled cable only where a gland is chosen for it, §3.9); its gland is not known (no outer diameter, no stock gland seals it); a placed gland's hole differs from its gland's; a gland hole serves no cable (its cable gone, or no longer leaving the hole's cabinet); one finding per cable and cabinet | warning; error at release for one not placed | online, release | — | `cable_glands` | one per finding: Place on the bottom (not placed); Edit part… (no outer diameter); Choose gland… (none seals it: the cable's Gland row); Take M32 (differs); Remove the hole (serves no cable); Keep it as a hole is the selected gland hole's context menu entry (`layout.feature.edit {for_cable: false}`), as a valve's other offers are its own menu's |
+| EW-LAY-018 | Cable gland: a cable that leaves the cabinet has no gland placed (error at release; a pre-assembled cable only where a gland is chosen for it, §3.9); its gland is not known (no outer diameter, no stock gland seals it); a gland chosen for it does not clamp it; a placed gland's hole differs from its gland's; a gland hole serves no cable (gone, or no longer leaving its cabinet); one finding per cable, cabinet and fault | warning; error at release for one not placed | online, release | — | `cable_glands` | one per finding: Place on the bottom (not placed); Edit part… (no outer diameter); Choose gland… (none seals or clamps it: the cable's Gland row); Take M32 (differs); Remove the hole (serves no cable); Keep it as a hole is the selected gland hole's context menu entry (`layout.feature.edit {for_cable: false}`) |
 | EW-LAY-021 … 026 | Placement rules (FR-LAY-033/034): thermal zoning, EMC segregation distance, operator height, door mass, cable-entry zone, handle-axis alignment; EW-LAY-020 (depth containment) is retired, the closed door being EW-LAY-006's ([12-3d](12-3d-routing-thermal.md) §7) | warning | online | 1.0 (Could) | rhai/Rust rules with constants as data, `verified` flag | — |
 
 Rule constants (fill limits, clearances, heights, segregation distances) ship with a `verified` flag; an

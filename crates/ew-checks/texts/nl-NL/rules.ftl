@@ -809,6 +809,7 @@ rule-ew-lay-017 = { $form ->
 rule-ew-lay-018 = { $form ->
         [no_diameter] de wartel van { $cable } is niet bekend: zijn kabelartikel geeft geen buitendiameter; geef er een, of kies de wartel in de eigenschappen van de kabel
         [none_seals] geen wartel van de werkplaatsvoorraad dicht { $cable } af, { DECIMAL($od) } mm dik: voeg er een toe aan de voorraad, of kies de wartel in de eigenschappen van de kabel
+        [misfit] de wartel { $gland } die voor { $cable } gekozen is, klemt { DECIMAL($min) } tot { DECIMAL($max) } mm, en de kabel is { DECIMAL($od) } mm dik: kies een andere wartel in de eigenschappen van de kabel
         [differs] het wartelgat van { $cable } in { $surface } is { $hole }; zijn wartel is nu { $gland }
         [no_cable] het gat { $hole } in { $surface } is gemaakt voor een kabel die weg is: verwijder het gat, of houd het als gat
         [inside] het wartelgat { $hole } van { $cable } in { $surface } dient een kabel die zijn kast niet meer verlaat: verwijder het gat, of houd het als gat

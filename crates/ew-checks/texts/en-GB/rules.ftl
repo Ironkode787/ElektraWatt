@@ -818,6 +818,7 @@ rule-ew-lay-017 = { $form ->
 rule-ew-lay-018 = { $form ->
         [no_diameter] the gland of { $cable } is not known: its cable part gives no outer diameter; give it one, or choose the gland in the cable's Properties
         [none_seals] no gland of the workshop stock seals { $cable }, { DECIMAL($od) } mm across: add one to the stock, or choose the gland in the cable's Properties
+        [misfit] the gland { $gland } chosen for { $cable } clamps { DECIMAL($min) } to { DECIMAL($max) } mm, and the cable is { DECIMAL($od) } mm across: choose another gland in the cable's Properties
         [differs] the gland hole of { $cable } on { $surface } is { $hole }; its gland is now { $gland }
         [no_cable] the hole { $hole } on { $surface } was made for a cable that is gone: remove the hole, or keep it as a hole
         [inside] the gland hole { $hole } of { $cable } on { $surface } serves a cable that no longer leaves its cabinet: remove the hole, or keep it as a hole

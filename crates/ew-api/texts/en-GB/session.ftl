@@ -992,6 +992,7 @@ via-gland-hole-placed = placed
 via-gland-hole-not-placed = not placed
 via-cabinet-set = as it was set
 gland-why-no-diameter = { $p0 } has no gland: its cable part gives no outer diameter. Give the part one in Parts (Edit part…).
+gland-why-misfit = { $p0 } is { $p1 } mm across, and the gland chosen for it clamps { $p2 } to { $p3 } mm. Choose another gland, or empty the row to take one of the workshop stock.
 gland-why-none-seals = { $p0 } has no gland: no gland of the workshop stock seals its outer diameter of { $p1 } mm. Choose one in its Gland row, or add a gland to the stock.
 gland-why-pre-assembled = { $p0 } is pre-assembled, so no gland is asked for it. Choose one in its Gland row where it takes its own.
 gland-why-inside = { $p0 } stays inside { $p1 }: it needs no gland.

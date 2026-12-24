@@ -141,3 +141,70 @@ fn a_cable_s_gland_rows_say_how_in_texts() {
         ("via-gland-hole-on-page", vec!["905".to_owned()])
     );
 }
+
+/// A gland chosen for a cable is held against the cable's outer diameter: M16 (4.5 to 10 mm) for -101W1 (11 mm) is
+/// named by EW-LAY-018 with both sizes, beside the hole that differs, and under the cable's Gland row, which stays the
+/// person's own; M20 chosen says nothing, nor does M16 for a cable whose part gives no diameter. The papers printed the
+/// M16 and nothing said that it does not close round the cable.
+#[test]
+fn a_chosen_gland_that_does_not_clamp_its_cable_is_named_with_both_sizes() {
+    let mut s = common::sample();
+    let cable: ew_ids::Uuid = s.resolve_reference("tag:-101W1").expect("-101W1");
+    let copy = |s: &ew_api::Session, number: &str| {
+        (s.query().parts().iter())
+            .find(|(_, c)| c.item.part_number.as_str() == number)
+            .map(|(id, _)| id.as_uuid())
+            .unwrap_or_else(|| panic!("{number} is held"))
+    };
+    let choose = |s: &mut ew_api::Session, number: &str| {
+        let gland = copy(s, number).to_string();
+        common::run_cmd(
+            s,
+            "fields.set",
+            json!({"kind": "device", "path": "gland", "targets": [cable.to_string()], "value": {"copy": gland}}),
+        );
+    };
+    let said = |s: &ew_api::Session| -> Vec<ew_api::checks::Finding> {
+        (s.check(&PRE_DELIVERY, CheckMode::Release).findings.into_iter())
+            .filter(|f| f.rule == "EW-LAY-018" && f.discriminator.starts_with("misfit"))
+            .collect()
+    };
+    let gland_row = |s: &ew_api::Session| {
+        (s.property_sheet(&[cable]).sections.into_iter())
+            .flat_map(|x| x.rows)
+            .find(|r| r.key == "device/derived.gland")
+            .expect("the Gland row")
+    };
+    choose(&mut s, "EW-GEN-GLD-M20");
+    assert!(said(&s).is_empty(), "M20 clamps it");
+    assert_eq!(gland_row(&s).note, None);
+
+    choose(&mut s, "EW-GEN-GLD-M16");
+    let found = said(&s);
+    let [one] = found.as_slice() else {
+        panic!("one finding: {found:#?}")
+    };
+    assert_eq!(one.severity, Severity::Warning);
+    for part in ["EW-GEN-GLD-M16", "-101W1", "4.5 to 10 mm", "11 mm across"] {
+        assert!(one.message().contains(part), "{part}: {}", one.message());
+    }
+    assert_eq!(one.fix.as_ref().expect("Choose gland…").command, "props.edit");
+    let row = gland_row(&s);
+    let note = row.note.expect("a line under the row");
+    assert_eq!(note.key(), "gland-why-misfit");
+    assert!(matches!(row.provenance, ew_api::output::Provenance::Authored));
+
+    // The cable's part gives no outer diameter: there is nothing to hold the choice against.
+    let (project, records, mut lib) = common::sample_records();
+    for doc in &mut lib {
+        if let ew_schema::LibDocument::Part(c) = doc
+            && let Some(section) = c.item.sections.cable.as_mut()
+        {
+            section.outer_diameter = None;
+        }
+    }
+    let mut bare = common::session_of(project, records, lib);
+    choose(&mut bare, "EW-GEN-GLD-M16");
+    assert!(said(&bare).is_empty());
+    assert_eq!(gland_row(&bare).note, None);
+}
