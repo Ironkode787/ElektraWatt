@@ -1,11 +1,11 @@
 ---
 name: gemini-lane
 description: >-
-  Run one brief as a builder lane or as a reviewer with Google's Antigravity command-line agent (`agy`,
-  Gemini models) instead of a Claude subagent. Use it whenever the main session hands a build, a fix, a
-  backlog row or a new review to a Gemini or Antigravity agent, continues one for a mend or a next pass, or
-  is asked to "use Gemini", "use Antigravity" or "an agy lane" in this repository. Not for design work, which
-  stays with Claude, and not for persona runs.
+  Run one brief as a builder lane, as a reviewer or as a persona with Google's Antigravity command-line
+  agent (`agy`, Gemini models) instead of a Claude subagent. Use it whenever the main session hands a build,
+  a fix, a backlog row, a new review or a persona run to a Gemini or Antigravity agent, continues one for a
+  mend or a next pass, or is asked to "use Gemini", "use Antigravity" or "an agy lane" in this repository.
+  Not for design work, which stays with Claude.
 ---
 
 # A Gemini lane or reviewer
@@ -20,7 +20,7 @@ rule files by itself, and no Claude hook guards it.
 
 ```sh
 python -I .claude/skills/gemini-lane/scripts/agy_lane.py <worktree> <brief file> --difficulty <1..5> \
-    [--role reviewer]
+    [--role reviewer|persona]
 ```
 
 Run it in the background: it ends when the agent's turn ends, and its last lines are the report.
@@ -28,6 +28,8 @@ Run it in the background: it ends when the agent's turn ends, and its last lines
 - **The role** is `lane` unless `--role reviewer` is given. The script's opening words send the agent to
   `CLAUDE.md` and to its role's file in `.claude/agents/` first, so the brief does not repeat them. The brief
   is written as for a Claude agent of that role.
+- **A persona** (`--role persona`) is sent to its brief alone: no rule file and no source, as a person at the
+  program. Its brief is the sheet a Claude persona gets; it runs at D4.
 - **Model and effort** follow from the brief's difficulty. Score it D1 to D5 by the rubric of
   `.claude/workflows/routed-tasks.js`; the script's `LADDER` gives the pair and prints it. A review runs at
   D5. `--model` or `--effort` replaces one of the two for a run; `agy models` lists what there is. Carbon, the

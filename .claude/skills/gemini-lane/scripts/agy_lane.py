@@ -1,6 +1,6 @@
-"""Run one brief as a builder lane or a reviewer with the Antigravity command-line agent (`agy`).
+"""Run one brief as a builder lane, a reviewer or a persona with the Antigravity command-line agent (`agy`).
 
-    python -I agy_lane.py <worktree> <brief file> --difficulty <1..5> [--role reviewer]
+    python -I agy_lane.py <worktree> <brief file> --difficulty <1..5> [--role reviewer|persona]
         [--model <name>] [--effort <level>] [--conversation <id>]
 
 The difficulty picks the model and the effort from `LADDER`; `--model` and `--effort` each replace one of the
@@ -34,6 +34,12 @@ they name a tool you do not have, use your own. Your brief is the file `{brief}`
 Work only in this folder. Start no subagents, and run one cargo command at a time.
 End with the report the brief asks for, as your last message."""
 
+# A persona works as a person at the program, so it reads no rule file and no source: only its brief.
+PERSONA = """Your brief is the file `{brief}`: read it whole, then do what it says, as the person it describes.
+Read and open only what the brief names: nothing else in this folder, no source code, no notes.
+Start no subagents. Change no file of the repository and commit nothing.
+End with the hand-back the brief asks for, as your last message."""
+
 
 def find_agy() -> str:
     found = shutil.which("agy")
@@ -49,7 +55,7 @@ def main() -> int:
     args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     args.add_argument("worktree", type=pathlib.Path)
     args.add_argument("brief", type=pathlib.Path)
-    args.add_argument("--role", choices=["lane", "reviewer"], default="lane", help="whose rule file it reads")
+    args.add_argument("--role", choices=["lane", "reviewer", "persona"], default="lane", help="whose rule file it reads")
     args.add_argument("--difficulty", type=int, choices=sorted(LADDER), required=True)
     args.add_argument("--model", help="replaces the ladder's model")
     args.add_argument("--effort", help="replaces the ladder's effort")
@@ -66,7 +72,8 @@ def main() -> int:
 
     model, effort = LADDER[opt.difficulty]
     model = f"{opt.model or model}-{opt.effort or effort}"
-    prompt = PROMPT.format(role=opt.role, brief=opt.brief.resolve().as_posix())
+    words = PERSONA if opt.role == "persona" else PROMPT
+    prompt = words.format(role=opt.role, brief=opt.brief.resolve().as_posix())
     command = [agy, "--print", prompt, "--output-format", "json", "--dangerously-skip-permissions"]
     command += ["--model", model]
     if opt.conversation:
