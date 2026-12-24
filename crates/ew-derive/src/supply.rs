@@ -455,16 +455,18 @@ fn unfed_devices(q: &Q) -> Vec<UnfedDevice> {
     let channels = q.get::<ChannelsByCp>(());
     let mut judged: BTreeMap<Id<Device>, Judged> = BTreeMap::new();
     for (f, links) in part.functions() {
-        let source = (links.source_outputs.iter()).any(|idx| !channels.is_bound(f, *idx));
+        let Some(d) = q.functions().get(f).and_then(|x| x.device) else {
+            continue;
+        };
+        let plc = crate::part_text::main_part(q, d).is_some_and(|c| c.item.sections.plc.is_some());
+        let source = !plc && (links.source_outputs.iter()).any(|idx| !channels.is_bound(f, *idx));
         if !links.protection && !source {
             continue;
         }
-        if let Some(d) = q.functions().get(f).and_then(|x| x.device) {
-            let of = judged.entry(d).or_default();
-            of.functions.insert(f);
-            of.source |= source;
-            of.protects |= links.protection;
-        }
+        let of = judged.entry(d).or_default();
+        of.functions.insert(f);
+        of.source |= source;
+        of.protects |= links.protection;
     }
     let mut out: Vec<(Place, UnfedDevice)> = Vec::new();
     for (device, mut of) in judged {

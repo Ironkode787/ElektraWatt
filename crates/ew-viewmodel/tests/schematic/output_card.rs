@@ -88,3 +88,45 @@ fn an_output_card_says_what_its_outputs_give() {
     );
     s.shutdown();
 }
+
+/// Unbinding an output channel of a PLC output card whose L+/M are not fed must not report the card under EW-POT-023.
+#[test]
+fn an_output_card_with_an_unbound_channel_is_not_an_unfed_source() {
+    let tmp = Tmp::new("output-card-unbound");
+    let mut s = tmp.sample_in(ew_viewmodel::shell::Mode::Headless, true, "104");
+    let supply_wires: Vec<String> = (common::tables(&s).cps.iter())
+        .filter(|c| matches!(c.label.as_str(), "-104A1-A2:L+" | "-104A1-A2:M"))
+        .flat_map(|c| c.connections.iter().map(ToString::to_string))
+        .collect();
+    assert!(!supply_wires.is_empty());
+    done(&mut s, "select.set", json!({"ids": supply_wires}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    done(&mut s, "navigator.show", json!({"kind": "plc"}));
+    let ch = s
+        .nav(ew_viewmodel::navigators::NavKind::Plc)
+        .and_then(|n| n.table())
+        .expect("PLC table")
+        .nodes
+        .iter()
+        .find(|n| n.role == ew_viewmodel::navigators::NavRole::Channel && n.label == "Q1.1")
+        .map(|n| n.records[0].to_string())
+        .expect("channel Q1.1 of -104A1-A2");
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "plc.bind_channel", "params": {"channel": ch, "endpoint": null}}),
+    );
+    done(&mut s, "messages.show", json!({"on": true}));
+    done(&mut s, "messages.check", json!({}));
+    let unfed: Vec<String> = s
+        .nav(ew_viewmodel::navigators::NavKind::Messages)
+        .and_then(|n| n.table())
+        .expect("Messages table")
+        .nodes
+        .iter()
+        .filter(|n| n.role == ew_viewmodel::navigators::NavRole::Finding && n.cells[1] == "EW-POT-023")
+        .map(|n| n.label.clone())
+        .collect();
+    assert!(unfed.iter().all(|m| !m.contains("-104A1-A2")), "{unfed:?}");
+    s.shutdown();
+}
