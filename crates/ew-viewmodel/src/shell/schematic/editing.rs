@@ -479,13 +479,13 @@ impl Area<State> {
             Some(cell) => strings::format(key!("toast-placed"), &[&tag, &cell]),
             None => strings::format(key!("toast-placed-no-cell"), &[&tag]),
         };
-        // A symbol dropped on a wire is split into it (normaliser 7) and drew no wire of its own: the
+        // A symbol dropped on a wire or tube is split into it (normaliser 7) and drew no wire of its own: the
         // toast says that it is in the circuit, where a connection of the page now ends on it.
         let ends_on_rep = |e: &ew_api::output::TableEnd| matches!(e, ew_api::output::TableEnd::Cp { function, .. } if rep.functions.contains(function));
-        let in_wire = now
+        let in_line = now
             .connections
             .iter()
-            .any(|c| ends_on_rep(&c.a) || ends_on_rep(&c.b));
+            .find(|c| ends_on_rep(&c.a) || ends_on_rep(&c.b));
         // The wires it made, after what it placed: the one by its two pins, two or more by their count and the
         // first; then the way to place without them, its key from the keymap as the interruption point's
         // toast takes it.
@@ -516,8 +516,13 @@ impl Area<State> {
                     &[placed, &count, own, to, &more],
                 )
             }
-            None if in_wire && joints.is_empty() => {
-                strings::format(key!("toast-placed-in-wire"), &[strings::without_stop(&placed)])
+            None if in_line.is_some() && joints.is_empty() => {
+                let key = if in_line.is_some_and(|c| c.line_kind.is_some()) {
+                    key!("toast-placed-in-tube")
+                } else {
+                    key!("toast-placed-in-wire")
+                };
+                strings::format(key, &[strings::without_stop(&placed)])
             }
             None => placed,
         };

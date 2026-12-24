@@ -240,6 +240,7 @@ toast-paste-moved-terminal = 1 klem van { $p1 } verplaatst naar { $p2 }.
 toast-paste-moved = { $p0 } symbolen verplaatst naar { $p2 }.
 toast-paste-moved-symbol = 1 symbool verplaatst naar { $p2 }.
 toast-placed-in-wire = { $p0 }, verbonden in de draad waarop het is neergezet.
+toast-placed-in-tube = { $p0 }, verbonden in de slang waarop het is neergezet.
 toast-placed-moved = { $p1 } rasterstappen naar rechts: { $p0 } heeft een klem op het klikpunt.
 toast-placed-moved-down = { $p1 } rasterstappen naar beneden: { $p0 } heeft een klem op het klikpunt.
 toast-placed-and-moved = { $p0 }, { $p1 }.

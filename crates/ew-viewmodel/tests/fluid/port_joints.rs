@@ -4,7 +4,7 @@
 //! An end that goes into another part's port, in the window (doc 11 §2.8): what the Drive card's Details say of a flow
 //! control that screws into the cylinder, and Screw it in and Turn it round where a person meets them.
 
-use crate::common::{Tmp, done, refused, tables, toast};
+use crate::common::{Tmp, cursor, done, refused, tables, toast};
 use crate::drive_cylinder::card;
 
 use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
@@ -236,4 +236,62 @@ fn a_tube_offers_screw_it_in_and_a_device_with_two_ports_turn_it_round() {
     let tag = toast(&s).split(' ').next().expect("its tag").to_owned();
     done(&mut s, "select.set", json!({ "refs": [format!("tag:{tag}")] }));
     done(&mut s, "fluid.turn_round", json!({}));
+}
+
+/// Dropping a fluid part onto an existing tube splits the tube and says "tube" ("slang") in the placement toast,
+/// never "wire" ("draad").
+#[test]
+fn a_flow_control_dropped_on_a_tube_says_tube() {
+    let tmp = Tmp::new("drop-on-tube-toast");
+    let mut s = ShellModel::new(Mode::Headless, tmp.config());
+    crate::common::make_project(&mut s, &tmp.0.join("p.ew"), &[("201", "fluid", "Pneumatics")]);
+    done(&mut s, "page.goto", json!({ "folio": "201" }));
+    // Two 5/2 valves facing each other 16 grid steps apart so autoconnect draws long vertical tubes.
+    done(
+        &mut s,
+        "place.pick",
+        json!({ "part": "EW-GEN-VLV-1", "template": 0 }),
+    );
+    let p1 = crate::common::grid_point(&s, (20, 35));
+    cursor(&mut s, p1);
+    done(&mut s, "canvas.activate", json!({}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({ "part": "EW-GEN-VLV-1", "template": 0 }),
+    );
+    done(&mut s, "tool.mirror_y", json!({}));
+    let p2 = crate::common::grid_point(&s, (20, 19));
+    cursor(&mut s, p2);
+    done(&mut s, "canvas.activate", json!({}));
+    let mid = {
+        let t = tables(&s);
+        let tube = t
+            .connections
+            .iter()
+            .find(|c| c.line_kind.is_some() && c.polyline.len() == 2 && c.polyline[0].0 == c.polyline[1].0)
+            .expect("a vertical fluid tube between the valves");
+        let sn = &s.canvas().unwrap().page().snapper;
+        let x_idx = sn.snap_grid(sn.page_to_sheet(tube.polyline[0])).grid_index.0 + 2;
+        let y0 = sn.snap_grid(sn.page_to_sheet(tube.polyline[0])).grid_index.1;
+        let y1 = sn.snap_grid(sn.page_to_sheet(tube.polyline[1])).grid_index.1;
+        (sn.page_of_index(x_idx), sn.page_of_index((y0 + y1) / 2 - 2))
+    };
+    for (lang, ending) in [
+        ("en", ", connected into the tube it was dropped on."),
+        ("nl", ", verbonden in de slang waarop het is neergezet."),
+    ] {
+        done(&mut s, "view.language", json!({ "value": lang }));
+        done(
+            &mut s,
+            "place.pick",
+            json!({ "part": "EW-GEN-FCV-1", "template": 0 }),
+        );
+        done(&mut s, "tool.rotate_cw", json!({}));
+        cursor(&mut s, mid);
+        done(&mut s, "canvas.activate", json!({}));
+        let said = toast(&s);
+        assert!(said.ends_with(ending), "{lang}: {said}");
+        done(&mut s, "edit.undo", json!({}));
+    }
 }
