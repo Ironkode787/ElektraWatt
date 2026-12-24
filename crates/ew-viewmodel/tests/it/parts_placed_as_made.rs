@@ -1099,7 +1099,9 @@ fn a_waiting_pin_is_taken_away_and_stays_out() {
     let mut s = project(&tmp);
     let read = |s: &mut ShellModel| {
         let wires: String = ["BN", "BK", "BU", "WH"]
-            .map(|n| format!(r#"<functiontemplate connectionDesignation="{n}" functiondefinition="1302.1.1"/>"#))
+            .map(|n| {
+                format!(r#"<functiontemplate connectionDesignation="{n}" functiondefinition="1302.1.1"/>"#)
+            })
             .concat();
         let path = tmp.0.join("sensor.xml");
         std::fs::write(

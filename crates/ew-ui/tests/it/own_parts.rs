@@ -198,7 +198,11 @@ fn what_it_is_narrows_to_what_is_typed_in_its_list() {
     };
     let first = rows(&mut d).first().expect("a coil").key.clone();
     press(&mut d, "Type to narrow the list");
-    assert_eq!(filter(&mut d), Some((0, "coil".to_owned())), "the list stays open");
+    assert_eq!(
+        filter(&mut d),
+        Some((0, "coil".to_owned())),
+        "the list stays open"
+    );
     d.input(&key("Enter"));
     d.settle();
     assert_eq!(draft(&mut d).pieces[0].what, first);
