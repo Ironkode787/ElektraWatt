@@ -172,3 +172,4 @@ change here.
 - behaviour-change: An EPLAN report in which a column of the mapping stands twice is refused, naming the column; the first of the two was read.
 - behaviour-change: A symbol imported from an EPLAN macro has a pin for each connection point its function names (A1 and A2), below one another for you to move; it had one pin called "A1;A2". Of a parts file with variants the symbol takes the pins of the first, as the part does.
 - behaviour-change: A fluid medium can be deleted from the Medium table (its menu or Delete on its Medium column) and from the Fluid navigator (its menu or Delete), previewed and undoable; a medium that nothing uses no longer appears on the Air consumption and force tab or page.
+- behaviour-change: Air consumption and force offers Load N under List columns… and under Columns on its tab, and carries it in its CSV export.

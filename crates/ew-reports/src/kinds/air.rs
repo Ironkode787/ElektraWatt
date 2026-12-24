@@ -179,6 +179,9 @@ impl ReportKindDef for AirConsumption {
             ColumnDef::new("pressure", CellType::Qty, text!("column-pressure-bar")).weighted(23),
             ColumnDef::new("force_adv", CellType::Qty, text!("column-force-adv")).weighted(23),
             ColumnDef::new("force_retr", CellType::Qty, text!("column-force-retr")).weighted(22),
+            ColumnDef::new("load", CellType::Qty, text!("column-load"))
+                .weighted(18)
+                .offered(),
             ColumnDef::new("cycles", CellType::Qty, text!("column-cycles")).weighted(20),
             ColumnDef::new("cylinder_nl", CellType::Qty, text!("column-cylinder-nl"))
                 .weighted(18)
@@ -498,6 +501,9 @@ fn actuator_row(q: &Q, columns: &[ColumnDef], a: &ActuatorAir) -> Row {
         put(columns, &mut cells, "cylinder", ml_cell(in_languages(&t)));
     }
     pressure_and_force(q, columns, &mut cells, a);
+    if let Some(load) = a.load {
+        put(columns, &mut cells, "load", number(load));
+    }
     if let Some(c) = a.cycles {
         put(columns, &mut cells, "cycles", number(c));
     }

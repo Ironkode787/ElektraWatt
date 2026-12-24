@@ -629,3 +629,30 @@ fn a_cushioned_magnetic_cylinder_counts_as_the_plain_double_acting_one() {
     );
     assert_eq!(tables("ew.fn.cylinder-double-acting-cushioned-magnetic"), plain);
 }
+
+/// R2-23: Air consumption and force offers Load N as an offered column under List columns… and prints each
+/// actuator's typed load in the Air table and CSV.
+#[test]
+fn air_consumption_offers_the_typed_load_as_a_column() {
+    let mut s = sample();
+    give_medium(&mut s);
+    let m1 = device(&s, "-201M1");
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [m1.to_string()], "path": "duty.load", "value": "120"}),
+    );
+    let table = s.navigator_table(NavKind::Air);
+    assert_eq!(cell(&table, row(&table, "-201M1"), "load"), "120");
+    assert_eq!(cell(&table, row(&table, "-201M2"), "load"), "");
+
+    let columns = ew_reports::Registry::builtin()
+        .get(&ew_schema::ReportKind::AirConsumption)
+        .expect("air_consumption")
+        .columns();
+    let load = columns
+        .iter()
+        .find(|c| c.key == "load")
+        .expect("Load column offered");
+    assert!(load.offered, "Load starts unticked because the page width is full");
+}
