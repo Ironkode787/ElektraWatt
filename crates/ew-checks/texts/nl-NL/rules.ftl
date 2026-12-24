@@ -504,10 +504,11 @@ rule-ew-fl-006 = { $form ->
         [stem] slang { $tube }: koppeling { $part } bij { $port } heeft een steeknippel van { $fitting_thread } mm, de poort neemt { $port_thread } mm
         [holds] slang { $tube }: koppeling { $part } bij { $port } neemt { $fitting_thread } mm, de steeknippel van de poort is { $port_thread } mm
         [fitting_od] slang { $tube }: koppeling { $part } bij { $port } neemt een slang van { DECIMAL($fitting_od) } mm, de slang is { DECIMAL($od) } mm
+        [tee] het T-stuk van slangen { $tubes }: { $part } is geen koppeling voor slangen van { $sizes } mm
        *[rating] slang { $tube } is berekend op { DECIMAL($rating) } bar, minder dan de { DECIMAL($pressure) } bar in zijn net
     }
     .title = Slang past niet
-    .hint = Kies een slang die bij de poort en bij de druk van het medium past, of wijzig de koppeling in de slangentabel.
+    .hint = Kies een slang die bij de poort en bij de druk van het medium past, of wijzig de koppeling in de slangentabel, die van een T-stuk in zijn eigenschappen.
 
 rule-ew-fl-007 = { $missing ->
         [material] slang { $tube } is { DECIMAL($size) } mm maar heeft geen materiaal; geef de standaardslang van haar medium of van het project een materiaal, of stel het in op de slang

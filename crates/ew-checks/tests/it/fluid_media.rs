@@ -523,6 +523,54 @@ fn ew_fl_006_compares_a_fitting_with_its_port_and_its_tube() {
     );
 }
 
+/// EW-FL-006 at a tee (doc 11 §2.8 rule 24): the part of a tee takes the tubes that meet there or is found at the tee, by
+/// its tubes: a T of 6 mm at three tubes of 6 mm reports nothing, at three of 8 mm one finding, and so do a fitting for
+/// one tube and one with a thread. A tee whose tube has no size, and a part without fitting data, report nothing.
+#[test]
+fn ew_fl_006_asks_whether_the_part_of_a_tee_takes_its_tubes() {
+    let circuit = |tube: Value, fitting: Value| {
+        let mut fx = base();
+        part_of(&mut fx, SRC, "AS", 1, (ONE_DEF, ONE_SYM));
+        part_of(&mut fx, CYL, "M", 1, (CYL_DEF, CYL_SYM));
+        fx.part(0x657, "TEE-1", &json!({"sections": {"fluid": fitting}}));
+        let lines = [at(SRC, 0), at(CYL, 0), at(CYL, 1)];
+        for (n, end) in (0u128..).zip(lines) {
+            let more =
+                json!({"kind": {"fluid": {"tube": tube}}, "number": {"frozen": format!("201.{}", 3 + n)}});
+            fx.conn(0x4001 + n, P1, Ep::J(TEE), end, &more);
+        }
+        fx.junction(TEE, P1, &[0x4001, 0x4002, 0x4003]);
+        fx.rec_mut(&us(TEE))["fitting"] = json!({"copy": us(0x657)});
+        fx
+    };
+    let of = |od: i64| json!({"od": od, "id": od - 2_000_000, "material": "pu"});
+    let takes = |ods: [i64; 3]| json!({"fitting": {"tube_od": ods[0], "further_tubes": ods[1..].to_vec()}});
+    let t6 = || takes([6_000_000; 3]);
+    let none = Vec::<String>::new();
+    assert_eq!(messages(&circuit(of(6_000_000), t6()), "EW-FL-006"), none);
+    let wrong = circuit(of(8_000_000), t6());
+    assert_eq!(
+        messages(&wrong, "EW-FL-006"),
+        ["the tee of tubes 201.3, 201.4 and 201.5: TEE-1 is no fitting for tubes of 8, 8 and 8 mm"]
+    );
+    assert_eq!(
+        dutch(&wrong.build(), "EW-FL-006"),
+        [
+            "het T-stuk van slangen 201.3, 201.4 en 201.5: TEE-1 is geen koppeling voor slangen van 8, 8 en 8 mm"
+        ]
+    );
+    let found = findings_of(&wrong.build(), "EW-FL-006");
+    assert_eq!(found[0].targets.len(), 1);
+    assert_eq!(found[0].targets[0].id.to_string(), us(TEE));
+    let mut threaded = t6();
+    threaded["fitting"]["port_thread"] = json!("G1/8");
+    for other in [json!({"fitting": {"tube_od": 6_000_000}}), threaded] {
+        assert_eq!(messages(&circuit(of(6_000_000), other), "EW-FL-006").len(), 1);
+    }
+    assert_eq!(messages(&circuit(json!({}), t6()), "EW-FL-006"), none);
+    assert_eq!(messages(&circuit(of(8_000_000), json!({})), "EW-FL-006"), none);
+}
+
 /// EW-FL-006 on a fitting by what each of the two is (doc 11 §2.8 rules 21 and 28): a fitting with a stem in a push-in
 /// port of another size, and a union on a stem of another size; of one size neither reports.
 #[test]

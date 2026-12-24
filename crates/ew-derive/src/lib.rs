@@ -148,7 +148,8 @@ pub use assembly::{
     overview_rep, overview_start_page,
 };
 pub use bom::{
-    BomMode, BomRow, BomRows, Counted, CountedFrom, DevicePartLines, LineSource, PartLine, TubePart, TubePartLines,
+    BomMode, BomRow, BomRows, Counted, CountedFrom, DevicePartLines, LineSource, PartLine, TubePart,
+    TubePartLines,
 };
 pub use cell::{
     Cell, CellOf, FrameGridOf, FrameSettings, FrameSettingsValue, RepAnchorCell, anchor_point,
@@ -217,9 +218,9 @@ pub use fluid::{
     valve_count, valve_functions, valve_positions,
 };
 pub use fluid_fittings::{
-    FittingFrom, ListedEnd, NotProposed, OpenEnd, OpenTee, fits, fits_tee, fitting_data, fitting_end,
-    fitting_misfit, fitting_order, open_tees, port_data, port_disagreements, tube_end_line, tube_ends,
-    wants_fitting,
+    FittingFrom, ListedEnd, NotProposed, OpenEnd, OpenTee, TubeTee, fits, fits_tee, fitting_data,
+    fitting_end, fitting_misfit, fitting_order, open_tees, port_data, port_disagreements, tube_end_line,
+    tube_ends, tube_tees, wants_fitting,
 };
 pub use fluid_media::{
     Effective, MediumKey, MediumOrigin, MediumTransform, MediumZones, Overruled, TubePropsOf, TubeSource,
@@ -357,8 +358,9 @@ pub use valve_cells::{
     BREAK_ZIGZAG, CELL_STEPS, GALLERY_PORTS, PartFlow, PartRoom, PlugPin, SlotFrame, TerminalPart, box_frame,
     box_part_frame, cell_extents, cell_part, cell_place, device_fits_terminal, drawn_at, drawn_parts,
     first_slotted_box, fits_terminal, flow_parts, graphics_x_extent, is_fluid_terminal, is_multipin_terminal,
-    is_split, is_supply_def, part_cells, part_fits_terminal, part_positions, plug_pins, seated_symbol,
-    plug_pin, seated_tag_at, solenoid_pin, terminal_cells, terminal_parts, terminal_supply, wired_solenoid_channel,
+    is_split, is_supply_def, part_cells, part_fits_terminal, part_positions, plug_pin, plug_pins,
+    seated_symbol, seated_tag_at, solenoid_pin, terminal_cells, terminal_parts, terminal_supply,
+    wired_solenoid_channel,
 };
 pub use wire_profile::{
     Attrs, ColourProfile, ProfileKey, ProfileRowFor, SizeProfile, WireProfilesQ, csa_short_of,

@@ -502,10 +502,11 @@ rule-ew-fl-006 = { $form ->
         [stem] tube { $tube }: fitting { $part } at { $port } has a stem of { $fitting_thread } mm, the port takes { $port_thread } mm
         [holds] tube { $tube }: fitting { $part } at { $port } takes { $fitting_thread } mm, the stem of the port is { $port_thread } mm
         [fitting_od] tube { $tube }: fitting { $part } at { $port } takes a tube of { DECIMAL($fitting_od) } mm, the tube is { DECIMAL($od) } mm
+        [tee] the tee of tubes { $tubes }: { $part } is no fitting for tubes of { $sizes } mm
        *[rating] tube { $tube } is rated { DECIMAL($rating) } bar, below the { DECIMAL($pressure) } bar its net carries
     }
     .title = Tube does not fit
-    .hint = Choose a tube that matches the port and the pressure of its medium, or change the fitting in the Tube table.
+    .hint = Choose a tube that matches the port and the pressure of its medium, or change the fitting in the Tube table, a tee's in its Properties.
 
 rule-ew-fl-007 = { $missing ->
         [material] tube { $tube } is { DECIMAL($size) } mm but has no material; give the default tube of its medium or of the project a material, or set it on the tube

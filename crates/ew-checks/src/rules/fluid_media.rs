@@ -15,7 +15,7 @@ use ew_derive::{
     is_fluid, is_fluid_terminal, node_net, parent_chain, solenoid_coil, valve_functions, valve_solenoids,
 };
 use ew_ids::Id;
-use ew_mltext::natural_key;
+use ew_mltext::{Ident, natural_key};
 use ew_model::EndpointKey;
 use ew_schema::{
     AcDc, ContactKind, CpOverride, Device, DeviceState, FluidPortRole, Function, Kind, LineTagScheme,
@@ -175,7 +175,8 @@ meta!(
 /// at an end with a fitting the fitting's thread, stem or tube size other than the port's thread, push-in size or stem
 /// ([`ew_derive::fitting_misfit`]: `thread`, `stem`, `holds`) or its tube size other than the tube's outer diameter
 /// (`fitting_od`). A value the port, the fitting or the tube does not name is not compared. One
-/// finding per misfit, target the tube.
+/// finding per misfit, target the tube. At a tee whose part does not take the tubes that meet there
+/// ([`ew_derive::fits_tee`], doc 11 §2.8 rule 24) one finding, target the tee (`tee`).
 #[derive(Clone, Copy, Debug)]
 pub struct TubeMisfit;
 
@@ -268,8 +269,38 @@ impl Rule for TubeMisfit {
                 }
             }
         }
+        out.extend(tee_misfits(q));
         out
     }
+}
+
+/// The findings of EW-FL-006 at the tees: a tee's part that does not take its tubes. A tee with a tube without a size
+/// (EW-FL-007's) and a part without fitting data are not judged.
+fn tee_misfits(q: &Q) -> Vec<Finding> {
+    let rows = q.get::<TubeRows>(());
+    let found = ew_derive::tube_tees(q).into_iter().filter_map(|tee| {
+        let set = q.junctions().get(tee.junction)?.fitting.as_ref()?.copy;
+        let copy = q.parts().get(set)?;
+        let (fitting, ods) = (ew_derive::fitting_data(&copy.item)?, tee.ods?);
+        let mut sorted = ods.clone();
+        sorted.sort_unstable();
+        if ew_derive::fits_tee(fitting, &sorted) {
+            return None;
+        }
+        let tubes = and_listed(tee.tubes.iter().map(|i| rows[*i].name_arg()));
+        let sizes = ods
+            .into_iter()
+            .map(|od| TextArg::Measured(ew_derive::mm_micro(od)));
+        let at = Target::new(Kind::Junction, tee.junction);
+        Some(
+            Finding::new(&TUBE_MISFIT, [at], "tee", tubes.english())
+                .arg("form", "tee")
+                .arg("tubes", tubes)
+                .arg("part", copy.item.part_number.as_str().to_owned())
+                .arg("sizes", and_listed(sizes)),
+        )
+    });
+    found.collect()
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -702,43 +733,60 @@ fn misfits(q: &Q, pins: &[Feed], voltage: Dec3, env: Option<&AcDc>) -> Vec<Strin
         .collect()
 }
 
-/// The load supply pins (`L+` of a supply group of kind `load`) of the first device of the module's parent chain whose
-/// part has one.
-fn load_supply(q: &Q, module: Id<Device>) -> Vec<CpRef> {
+/// The pins that feed solenoid `solenoid` of the valve `valve` inside its valve terminal (doc 11 §3.2, "What feeds a
+/// solenoid"): on a multipin the plug pin it is wired through ([`ew_derive::solenoid_pin`]); with a bus node the L+ of a
+/// `load` supply group, of the bound channel's module or the first device above it, and where none is named the pins of
+/// the terminal that carry L+.
+fn solenoid_feed(q: &Q, valve: Id<Device>, solenoid: &Ident) -> Vec<CpRef> {
+    if let Some((terminal, pin)) = ew_derive::solenoid_pin(q, valve, solenoid.as_str()) {
+        return pins_of(q, terminal, |c| c.designation == pin);
+    }
+    let Some(coil) = solenoid_coil(q, valve, solenoid) else {
+        return Vec::new();
+    };
     let parts = q.parts();
-    for d in parent_chain(q, module) {
-        let Some(dev) = q.devices().get(d) else { continue };
-        let pins: Vec<String> = dev
-            .parts
-            .iter()
-            .filter_map(|u| parts.get(u.part.copy)?.item.sections.plc.clone())
-            .flat_map(|plc| plc.supply_groups)
-            .filter(|g| g.kind == SupplyKind::Load)
-            .map(|g| g.cps.l_plus.as_str().to_owned())
-            .collect();
-        if pins.is_empty() {
+    let channels = q.table::<ew_schema::Channel>();
+    let bound = q.get::<ew_derive::ChannelsByCp>(());
+    for ch in bound.at_cp(coil.function, coil.idx) {
+        let Some(module) = channels.get(ch).map(|c| c.module) else {
             continue;
+        };
+        let above = parent_chain(q, module);
+        for d in &above {
+            let Some(dev) = q.devices().get(*d) else { continue };
+            let load: Vec<String> = (dev.parts.iter())
+                .filter_map(|u| parts.get(u.part.copy)?.item.sections.plc.clone())
+                .flat_map(|plc| plc.supply_groups)
+                .filter(|g| g.kind == SupplyKind::Load)
+                .map(|g| g.cps.l_plus.as_str().to_owned())
+                .collect();
+            if !load.is_empty() {
+                return pins_of(q, *d, |c| load.contains(&c.designation));
+            }
         }
-        let mut functions: Vec<Id<Function>> = q.idx().functions_of_device(d).collect();
-        functions.sort();
-        return functions
-            .into_iter()
-            .flat_map(|f| {
-                q.get::<FunctionCps>(f)
-                    .iter()
-                    .filter(|c| pins.contains(&c.designation))
-                    .map(|c| CpRef::new(f, c.idx))
-                    .collect::<Vec<_>>()
-            })
-            .collect();
+        if let Some(terminal) = above.into_iter().find(|d| is_fluid_terminal(q, *d)) {
+            return pins_of(q, terminal, |c| c.potential_role == Some(PotentialType::LPlus));
+        }
     }
     Vec::new()
 }
 
+/// The connection points of `device` that `is` holds for, its functions in the order of their IDs.
+fn pins_of(q: &Q, device: Id<Device>, is: impl Fn(&ew_derive::Cp) -> bool) -> Vec<CpRef> {
+    let mut functions: Vec<Id<Function>> = q.idx().functions_of_device(device).collect();
+    functions.sort();
+    let mut out = Vec::new();
+    for f in functions {
+        let cps = q.get::<FunctionCps>(f);
+        out.extend(cps.iter().filter(|c| is(c)).map(|c| CpRef::new(f, c.idx)));
+    }
+    out
+}
+
 /// EW-FL-009 (FR-FLU-019): a device whose part's coil voltage does not fit the potential that feeds the coil
-/// ([`misfits`]): at a physical coil, the potentials at its CPs; at a valve's internal coil, the potential at the load
-/// supply pin of the module of the channel bound to it (or the first device above that module with one, the valve
-/// terminal's valve supply; doc 11 §6). One finding per device listing the feeding points; target the device.
+/// ([`misfits`]): at a physical coil, the potentials at its CPs; at a valve's coil inside a valve terminal, the
+/// potentials at the pins that feed it ([`solenoid_feed`]), of which one that fits is enough, since the program does not
+/// know which of several feeds the valves. One finding per device listing the feeding points; target the device.
 #[derive(Clone, Copy, Debug)]
 pub struct CoilVoltage;
 
@@ -792,17 +840,12 @@ impl Rule for CoilVoltage {
                 .collect();
             wrong.extend(misfits(q, &feeds_at(q, physical), voltage, env.as_ref()));
         }
-        let bound = q.get::<ew_derive::ChannelsByCp>(());
         for s in &solenoids {
-            let Some(cp) = solenoid_coil(q, d, s) else {
-                continue;
-            };
-            for ch in bound.at_cp(cp.function, cp.idx) {
-                if let Some(module) = q.table::<ew_schema::Channel>().get(ch).map(|c| c.module) {
-                    for pin in feeds_at(q, load_supply(q, module)) {
-                        wrong.extend(misfits(q, &[pin], voltage, env.as_ref()));
-                    }
-                }
+            let found: Vec<Vec<String>> = (feeds_at(q, solenoid_feed(q, d, s)).iter())
+                .map(|pin| misfits(q, std::slice::from_ref(pin), voltage, env.as_ref()))
+                .collect();
+            if found.iter().all(|m| !m.is_empty()) {
+                wrong.extend(found.into_iter().flatten());
             }
         }
         let mut wrong: Vec<String> = wrong.into_iter().collect();

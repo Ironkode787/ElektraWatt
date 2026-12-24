@@ -312,6 +312,41 @@ pub fn tube_end_line(q: &Q, r: &TubeRow, end: &TubeEnd) -> Option<(Id<Connection
     })
 }
 
+/// A tee of tubes: a junction more than two tube ends meet at.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct TubeTee {
+    /// The tee.
+    pub junction: Id<Junction>,
+    /// The tubes that end there by their place in [`TubeRows`], one per end, in its order.
+    pub tubes: Vec<usize>,
+    /// The outer diameters of `tubes`, in their order; `None` where one has none.
+    pub ods: Option<Vec<Nm>>,
+}
+
+/// Every tee of the project's tubes, by its record: the one reading of the tees and the sizes that meet there, for Propose
+/// fittings… ([`open_tees`]) and the check of a tee's part (EW-FL-006, doc 11 §2.8 rule 24).
+pub fn tube_tees(q: &Q) -> Vec<TubeTee> {
+    let rows = q.get::<TubeRows>(());
+    let mut at: BTreeMap<Id<Junction>, Vec<usize>> = BTreeMap::new();
+    for (i, r) in rows.iter().enumerate() {
+        for end in [&r.from, &r.to] {
+            if let EndpointKey::Junction(j) = end.at {
+                at.entry(j).or_default().push(i);
+            }
+        }
+    }
+    (at.into_iter())
+        .filter(|(_, ends)| ends.len() > 2)
+        .map(|(junction, tubes)| TubeTee {
+            junction,
+            ods: (tubes.iter())
+                .map(|i| rows[*i].props.od.as_ref().map(|o| o.value))
+                .collect(),
+            tubes,
+        })
+        .collect()
+}
+
 /// A tee without a part (doc 11 §2.8 rule 21).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct OpenTee {
@@ -325,32 +360,22 @@ pub struct OpenTee {
 /// the tubes without a size at such a tee, by their names: a tee they end at is not among the first.
 pub fn open_tees(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenTee>, Vec<ew_l10n::TextArg>) {
     let rows = q.get::<TubeRows>(());
-    let mut at: BTreeMap<Id<Junction>, Vec<usize>> = BTreeMap::new();
-    for (i, r) in rows.iter().enumerate() {
-        for end in [&r.from, &r.to] {
-            if let EndpointKey::Junction(j) = end.at {
-                at.entry(j).or_default().push(i);
-            }
-        }
-    }
-    at.retain(|j, ends| {
-        ends.len() > 2
-            && ends
-                .iter()
-                .any(|i| tubes.is_empty() || tubes.contains(&rows[*i].id))
-            && q.junctions().get(*j).is_some_and(|j| j.fitting.is_none())
+    let mut open = tube_tees(q);
+    open.retain(|t| {
+        (t.tubes.iter()).any(|i| tubes.is_empty() || tubes.contains(&rows[*i].id))
+            && q.junctions().get(t.junction).is_some_and(|j| j.fitting.is_none())
     });
-    let od = |i: usize| rows[i].props.od.as_ref().map(|o| o.value);
-    let unsized_tubes: BTreeSet<usize> = at
-        .values()
-        .flatten()
+    let unsized_tubes: BTreeSet<usize> = (open.iter().flat_map(|t| &t.tubes))
         .copied()
-        .filter(|i| od(*i).is_none())
+        .filter(|i| rows[*i].props.od.is_none())
         .collect();
-    let tees = at.into_iter().filter_map(|(junction, ends)| {
-        let mut ods = ends.into_iter().map(od).collect::<Option<Vec<Nm>>>()?;
+    let tees = open.into_iter().filter_map(|t| {
+        let mut ods = t.ods?;
         ods.sort_unstable();
-        Some(OpenTee { junction, ods })
+        Some(OpenTee {
+            junction: t.junction,
+            ods,
+        })
     });
     (
         tees.collect(),
