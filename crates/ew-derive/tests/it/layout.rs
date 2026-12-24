@@ -458,14 +458,18 @@ fn ducts_butt_joint_with_vertical_longest_and_horizontal_shortest() {
     assert_eq!(holes(DUCT_U)[4..], [at(800, 395), at(800, 125)]);
 
     // The surface's holes, which the hole table prints, are those: none of a duct stands under another duct.
-    let owners = [(DUCT_V, &v), (DUCT_H_CORNER, &hc), (DUCT_H_TEE, &ht), (DUCT_U, &u)];
+    let owners = [
+        (DUCT_V, &v),
+        (DUCT_H_CORNER, &hc),
+        (DUCT_H_TEE, &ht),
+        (DUCT_U, &u),
+    ];
     for (n, geom) in owners {
         for at in holes(n) {
             assert!(
-                geom.outline.iter().any(|r| r.min().x < at.x
-                    && at.x < r.max().x
-                    && r.min().y < at.y
-                    && at.y < r.max().y),
+                geom.outline
+                    .iter()
+                    .any(|r| r.min().x < at.x && at.x < r.max().x && r.min().y < at.y && at.y < r.max().y),
                 "{at:?} of {n:x}"
             );
         }

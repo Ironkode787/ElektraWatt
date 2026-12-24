@@ -426,7 +426,14 @@ fn a_length_typed_for_three_wires_is_set_on_each() {
     drop(session);
     let wires: Vec<String> = ["101.8", "102.8", "103.2"]
         .iter()
-        .map(|n| numbers.iter().find(|(_, w)| w == n).expect("a wire").0.to_string())
+        .map(|n| {
+            numbers
+                .iter()
+                .find(|(_, w)| w == n)
+                .expect("a wire")
+                .0
+                .to_string()
+        })
         .collect();
     let of_each = |s: &mut ShellModel| -> Vec<String> {
         wires
@@ -444,7 +451,11 @@ fn a_length_typed_for_three_wires_is_set_on_each() {
     let before = of_each(&mut s);
     common::select_ids(&mut s, &wires);
     let steps = s.recorded_commands().len();
-    done(&mut s, "props.set", json!({"row": "connection/derived.length", "value": "1350"}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "connection/derived.length", "value": "1350"}),
+    );
     assert_eq!(s.recorded_commands().len(), steps + 1, "one undo step");
     assert!(
         toasts(&s).iter().any(|t| t.contains("on 3 connections")),
