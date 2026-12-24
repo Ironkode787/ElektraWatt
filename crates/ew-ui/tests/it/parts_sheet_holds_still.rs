@@ -162,6 +162,54 @@ fn add_a_piece_leaves_the_pieces_where_they_stand_and_gives_the_new_one_the_keys
     assert!(new.accesskit_node().is_focused(), "the new piece has the keys");
 }
 
+/// A voltage that a return cannot give is refused on the form's line, under fields that stand where they stood; the
+/// banner over the place would move them all.
+#[test]
+fn the_fields_stand_while_a_pin_refuses_what_it_gives() {
+    let tmp = Tmp::new();
+    let mut d = new_project(&tmp);
+    new_part(&mut d, "box");
+    done(&mut d, "part.pin", json!({ "add": true, "name": "0V" }));
+    done(&mut d, "part.pin", json!({ "pin": 0, "role": "m" }));
+    let shown = ["Name of pin 0V", "Width", "Height", "Depth"];
+    let before = heights(&d, &shown);
+    assert!(before.iter().all(|(_, y)| y.is_some()), "{before:?}");
+    let out = d
+        .shell_mut()
+        .dispatch("part.pin", &json!({ "pin": 0, "gives": "5 V DC" }));
+    assert!(matches!(out, Outcome::Failed { .. }), "{out:?}");
+    d.input(&Input::Hover { at: (4, 4) });
+    d.settle();
+    assert_eq!(heights(&d, &shown), before, "nothing moved");
+    let said = "0V carries M, a return, so it gives 0 V.";
+    assert!(d.texts().iter().any(|t| t.contains(said)), "{:?}", d.texts());
+    d.shell_mut().shutdown();
+}
+
+/// The fields of a pin show what is typed in them whole: a name of the data sheet and the voltage the pin gives. In a
+/// grid a field takes the width its column had, which started at that of an icon.
+#[test]
+fn a_pins_fields_show_a_name_and_a_voltage_whole() {
+    use crate::support::{Scripted, dispatch, harness, settle};
+    let tmp = Tmp::new();
+    let mut h = harness(&tmp, Scripted::default(), None);
+    settle(&mut h);
+    dispatch(
+        &mut h,
+        "file.new",
+        json!({"dir": tmp.0.join("p.ew"), "template": "builtin"}),
+    );
+    dispatch(&mut h, "parts.open", json!({}));
+    dispatch(&mut h, "parts.new", json!({"start": "box"}));
+    dispatch(&mut h, "part.pin", json!({"add": true, "name": "+24V"}));
+    settle(&mut h);
+    for label in ["Name of pin +24V", "Voltage pin +24V gives"] {
+        let field = crate::support::off_chrome(&h, label).unwrap_or_else(|| panic!("no {label}"));
+        let width = field.rect().width();
+        assert!(width >= 100.0, "{label}: {width} points");
+    }
+}
+
 #[test]
 fn ready_for_stands_while_the_front_picture_comes() {
     let tmp = Tmp::new();

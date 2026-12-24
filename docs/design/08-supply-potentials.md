@@ -351,7 +351,8 @@ How the new sentences fill their places:
   rows. The sentence names its conductor and its place, so it stands as it is, in the words the tool says it in.
 - S21 is the chip of a Voltage that an output's pin or name gives. The chip of the device's Output voltage stays ("the
   output voltage of { device }").
-- S22 is the line of Gives in Parts. S23 and S24 stand on the table's line, as a refused pin name does.
+- S22 is the line of Gives in Parts. S23 and S24 stand on the line of On the schematic, with the mark in the cell; the
+  voltage stays as it was typed, Save refuses it, and it is judged again when the pin carries another conductor.
 
 Words: What comes in here / Wat hier binnenkomt; Stands at / Staat bij; Fed from / Gevoed uit; nothing / niets; Potential… /
 Potentiaal…; No supply / Geen voeding; Gives / Levert.

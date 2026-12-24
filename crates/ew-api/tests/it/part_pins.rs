@@ -711,6 +711,42 @@ fn r20_a_pin_gives_what_its_conductor_can() {
     assert_eq!(why, "reason-part-unchanged");
 }
 
+/// On the sheet of Parts a voltage the pin cannot give stays as it was typed, with its message: Save refuses it, and it
+/// is judged again with another conductor. It was dropped in silence where the next change of the pin went through.
+#[test]
+fn r20_a_refused_voltage_stays_on_the_sheet_until_it_is_mended() {
+    let tmp = ew_testdir::Tmp::new("part-pins-gives-sheet");
+    let mut s = project(&tmp.0);
+    let pins = [("24V", "l_plus", "24 V DC"), ("0V", "m", "0 V")];
+    let mut d = own_supply(&s, "PSU-4", &pins);
+    let words = |d: &PartSheet| {
+        d.message(&ew_api::part_box::gives_field(1))
+            .map(|m| m.text.english())
+    };
+    let row = |d: &PartSheet| (d.pins[1].role.clone(), d.pins[1].gives.clone());
+    let why = refusal(d.type_pin(1, None, None, Some("5 V DC")));
+    assert_eq!(words(&d), Some(why.clone()), "the line says it");
+    assert_eq!(row(&d), ("m".into(), "5 V DC".into()), "as typed");
+    let Err(PartDraftError::Field(m)) = s.new_part_command(&d) else {
+        panic!("saved with a voltage it cannot give")
+    };
+    assert_eq!(m.text.english(), why);
+    // Another pin's change leaves it; the pin named anew is said by its new name.
+    d.type_pin(0, None, None, Some("12 V DC")).expect("another pin");
+    refusal(d.type_pin(1, Some("COM"), None, None));
+    assert!(words(&d).is_some_and(|w| w.starts_with("COM carries M")));
+    // Carries set to the conductor it is mends it, and so does the voltage of a return.
+    let mut other = d.clone();
+    other.type_pin(1, None, Some("l_plus"), None).expect("an output");
+    assert_eq!(
+        (words(&other), row(&other)),
+        (None, ("l_plus".into(), "5 V DC".into()))
+    );
+    d.type_pin(1, None, None, Some("0 V")).expect("a return");
+    assert_eq!((words(&d), row(&d)), (None, ("m".into(), "0 V".into())));
+    s.new_part_command(&d).expect("it saves");
+}
+
 /// A part drawn with symbols says what its pins carry and give as one drawn as a box does, whatever its symbols say; the
 /// rest of the pins stays (R17, R18).
 #[test]

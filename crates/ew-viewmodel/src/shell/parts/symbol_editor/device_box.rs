@@ -14,7 +14,7 @@ use crate::shell::symbol_document::{
 use crate::shell::whole::Area;
 use crate::{key, strings};
 use ew_api::PartSheet;
-use ew_api::part_box::{Dir4, EDIT_STEP, PinRow, PinsFrom};
+use ew_api::part_box::{Dir4, EDIT_STEP, PinRow, PinsFrom, gives_field};
 use serde_json::{Map, Value, json};
 
 fn side_of(word: &str) -> Option<Dir4> {
@@ -247,7 +247,13 @@ impl Area<State> {
             let idx = index("pin").ok_or_else(|| why(key!("box-pin-unknown"), &[]))?;
             if text("name").is_some() || text("role").is_some() || text("gives").is_some() {
                 let role = text("role").map(|r| if r == "none" { "" } else { r });
-                d.set_pin(idx, text("name"), role, text("gives"))
+                // The drawing of the box undoes a step; the sheet keeps what was typed with its message.
+                let set = if in_box {
+                    PartSheet::set_pin
+                } else {
+                    PartSheet::type_pin
+                };
+                set(d, idx, text("name"), role, text("gives"))
                     .map_err(|e| crate::shell::parts::part_dialog::draft_why(&e))?;
             }
             if let Some(word) = text("side") {
@@ -286,9 +292,14 @@ impl Area<State> {
             result
         } else {
             let result = change(draft);
+            // What a pin cannot give is said on the form's line, which is always there: the sheet stands still.
+            let said = index("pin").is_some_and(|i| draft.message(&gives_field(i)).is_some());
             // Ready for and the lacks follow the pins as they follow every other field.
-            if result.is_ok() {
+            if result.is_ok() || said {
                 self.sheet_changed();
+            }
+            if result.is_err() && said {
+                self.said_at(crate::shell::said::Said::Sheet);
             }
             result
         };

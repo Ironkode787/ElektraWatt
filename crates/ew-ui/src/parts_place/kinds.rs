@@ -5,6 +5,7 @@
 //! carries, a PLC part's role and channels, a cable's cores, a plug, and the bus interfaces.
 
 use super::*;
+use ew_viewmodel::ew_api::part_box::gives_field;
 use ew_viewmodel::shell::parts_place_state::Says;
 
 /// The part's pins: each with its name and the potential it carries, added and removed here, and Arrange…, which
@@ -90,16 +91,23 @@ pub(super) fn pins_table(
     let t = theme::current(ui.ctx());
     let mut roles = vec![String::new()];
     roles.extend(ew_viewmodel::ew_api::part_box::pin_roles());
+    // A field in a grid is no wider than its column was: the heads hold the columns of the fields open.
+    let (name_width, gives_width) = (t.size_dialog_label - t.space_3, t.size_control * 4.0);
     egui::Grid::new(("part-pins", named))
         .num_columns(4)
         .spacing(vec2(t.space_3, t.space_2))
         .show(ui, |ui| {
-            for head in [
-                key!("box-pin-name"),
-                key!("box-pin-carries"),
-                key!("box-pin-gives"),
+            for (head, width, field) in [
+                (key!("box-pin-name"), name_width, named && editable),
+                (key!("box-pin-carries"), 0.0, false),
+                (key!("box-pin-gives"), gives_width, editable),
             ] {
-                super::table_header(ui, strings::text(head));
+                ui.horizontal(|ui| {
+                    if field {
+                        ui.set_min_width(width);
+                    }
+                    super::table_header(ui, strings::text(head));
+                });
             }
             ui.end_row();
             for pin in pins {
@@ -116,14 +124,13 @@ pub(super) fn pins_table(
                 if named && editable {
                     let mut name = pin.name.clone();
                     let label = strings::format(key!("part-pin-name"), &[&pin.name]);
-                    let width = t.size_dialog_label - t.space_3;
                     if crate::components::committed_text(
                         ui,
                         ("name", pin.idx),
                         &label,
                         None,
                         &mut name,
-                        width,
+                        name_width,
                         false,
                     ) {
                         send("name", &name);
@@ -157,19 +164,23 @@ pub(super) fn pins_table(
                 if let Some(role) = picked.filter(|r| *r != pin.role) {
                     send("role", if role.is_empty() { "none" } else { &role });
                 }
-                let mut gives = pin.gives.clone();
+                let mut typed = pin.gives.clone();
                 let label = strings::format(key!("part-pin-gives"), &[&pin.name]);
-                let width = t.size_control * 4.0;
-                if crate::components::committed_text(
-                    ui,
-                    ("gives", pin.idx),
-                    &label,
-                    None,
-                    &mut gives,
-                    width,
-                    true,
-                ) {
-                    send("gives", &gives);
+                let field = ui.scope(|ui| {
+                    crate::components::committed_text(
+                        ui,
+                        ("gives", pin.idx),
+                        &label,
+                        None,
+                        &mut typed,
+                        gives_width,
+                        true,
+                    )
+                });
+                // A voltage the pin cannot give carries the mark of a refused cell.
+                crate::parts_sheet::cell(ui, &gives_field(pin.idx), &field.response);
+                if field.inner {
+                    send("gives", &typed);
                 }
                 if named {
                     let remove = strings::format(key!("part-pin-remove"), &[&pin.name]);

@@ -272,6 +272,12 @@ impl OpenSheet {
     /// empty, the members named first. Under On the schematic the coil pieces that went with a valve function come
     /// first (doc 07 §5.14 rule 4), what else it says after them in the whole.
     pub fn form_says(&self, group: Group) -> Option<Says> {
+        // What a pin cannot give stands before all else (doc 08 §14.6 rule 1).
+        let refused =
+            (self.sheet.messages.iter()).find(|m| group == Group::Schematic && m.field.starts_with("pins["));
+        if let Some(m) = refused {
+            return Some(Says::error(&m.text));
+        }
         let says = self.lacks_of_form(group);
         let gone: Vec<String> = (self.sheet.coils_gone.iter())
             .filter(|_| group == Group::Schematic)
@@ -945,6 +951,9 @@ pub fn field_label(field: &str) -> String {
     if let Some(member) = field.strip_prefix("cable.") {
         let member = member.split('.').next().unwrap_or_default();
         return cable_label(member).to_owned();
+    }
+    if field.starts_with("pins[") {
+        return strings::text(key!("box-pin-gives")).to_owned();
     }
     if let Some((_, member)) = field.strip_prefix("bus.").and_then(|r| r.split_once('.')) {
         return bus_label(member).to_owned();

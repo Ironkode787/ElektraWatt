@@ -67,6 +67,11 @@ fn read_gives(text: &str) -> Result<Option<PinOutput>, crate::Text> {
     }))
 }
 
+/// The field of the sheet at which what pin `idx` gives is refused.
+pub fn gives_field(idx: u16) -> String {
+    format!("pins[{idx}].gives")
+}
+
 /// What a pin gives as Gives shows it; empty for a pin that is no output.
 fn gives_text(output: Option<&PinOutput>) -> String {
     output.map_or_else(String::new, |o| {
@@ -598,6 +603,7 @@ impl PartSheet {
     pub fn remove_pin(&mut self, idx: u16) -> bool {
         let before = self.pins.len();
         self.pins.retain(|p| p.idx != idx);
+        self.set_message(&gives_field(idx), None);
         if let Some(b) = &mut self.box_ {
             b.pins.retain(|p| p.idx != idx);
         }
@@ -726,13 +732,12 @@ impl PartSheet {
             if let Some(role) = role {
                 role.clone_into(&mut said.role);
             }
-            if let Some(gives) = gives {
-                let read = read_gives(gives)
-                    .map_err(|why| PartDraftError::Field(crate::part_editor::said("pins", why)))?;
-                said.gives = gives_text(read.as_ref());
-            }
+            let read = read_gives(gives.unwrap_or(&said.gives))
+                .map_err(|why| PartDraftError::Field(crate::part_editor::said("pins", why)))?;
+            said.gives = gives_text(read.as_ref());
             self.check_gives(&said).map_err(PartDraftError::Field)?;
             self.pins[at] = said;
+            self.set_message(&gives_field(idx), None);
         }
         let pin = &mut self.pins[at];
         let mut renamed = None;
@@ -750,6 +755,46 @@ impl PartSheet {
         }
         self.pins_to_table();
         Ok(())
+    }
+
+    /// [`PartSheet::set_pin`] as the sheet of Parts takes it (doc 07 §5.4): a voltage the pin cannot give stays as it was
+    /// typed, with its message, and Save refuses it until it is mended. It is judged again when the pin carries another
+    /// conductor or takes another name.
+    ///
+    /// # Errors
+    ///
+    /// As [`PartSheet::set_pin`].
+    pub fn type_pin(
+        &mut self,
+        idx: u16,
+        name: Option<&str>,
+        role: Option<&str>,
+        gives: Option<&str>,
+    ) -> Result<(), PartDraftError> {
+        if name.is_some() {
+            self.set_pin(idx, name, None, None)?;
+        }
+        let field = gives_field(idx);
+        if role.is_none() && gives.is_none() && self.message(&field).is_none() {
+            return Ok(());
+        }
+        let stood = self.pins.iter().find(|p| p.idx == idx).map(|p| p.gives.clone());
+        let gives = gives.map(str::to_owned).or(stood).unwrap_or_default();
+        let result = self.set_pin(idx, None, role, Some(&gives));
+        // A conductor that is none of the list is a caller's mistake: nothing of it stays.
+        let known = role.is_none_or(|r| r.is_empty() || pin_roles().iter().any(|k| k == r));
+        if let Err(PartDraftError::Field(m)) = &result
+            && known
+            && let Some(pin) = self.pins.iter_mut().find(|p| p.idx == idx)
+        {
+            if let Some(role) = role {
+                role.clone_into(&mut pin.role);
+            }
+            pin.gives = gives;
+            self.set_message(&field, Some(crate::part_editor::said(&field, m.text.clone())));
+            self.pins_to_table();
+        }
+        result
     }
 
     /// Puts pin `idx` on the edge `side` at `at` nanometres along it (rounded to the grid, kept clear of the corners
