@@ -84,9 +84,9 @@ the Output tab.
     wire, a cable or a tube still reaches where a device it ends at moved further than your shop's **Reserve per end**,
     or, for a wire that Route laid, where the duct it lay in no longer runs within that distance or the hinge it crossed
     moved further. Smaller moves count together where they pull it apart by more than both its reserves. Where its new
-    length is known and too long, the row is a Replace. A rail or a duct that got longer, shorter or wider gives no such row while the wires still lie where they lay. Check setting names a value to set on a
-    device, such as a set pressure or a bus address, before and after. A hole that only got another number is no work
-    and has no row.
+    length is known and too long, the row is a Replace. A rail or a duct that got longer, shorter or wider gives no
+    such row while the wires still lie where they lay. Check setting names a value to set on a device, such as a set
+    pressure or a bus address, before and after. A hole that only got another number is no work and has no row.
 
     Work the list from top to bottom. Where something still stands on the spot, **Because** says what to take off first,
     such as "-104E2 is still there: take it off first".
