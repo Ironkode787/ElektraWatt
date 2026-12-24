@@ -393,7 +393,10 @@ impl PartSheet {
             .then(|| crate::part_plc::formed_pins(&self.plc))
             .flatten()
         {
-            Some(formed) => merged_pins(&self.pins, &formed),
+            Some(formed) => {
+                let outputs = self.plc.output_pins();
+                merged_pins(&self.pins, &formed, |name| !outputs.iter().any(|o| o == name))
+            }
             None => self.pins.clone(),
         }
     }
@@ -451,16 +454,18 @@ impl PartSheet {
             }
         }
         self.pins.retain(|p| !before.contains(&p.name) || gives(&p.name));
-        // An output made an input gives nothing any more.
+        // An output made an input carries and gives nothing any more. A terminal's plug clears only what the
+        // form itself gave (a signal): what a person typed for a pin of it stays.
+        let card = self.terminal.kind.is_empty();
         let input = |p: &PinRow| {
             (formed.iter()).any(|c| c.designation.as_str() == p.name && c.potential_role.is_none())
         };
-        for p in self.pins.iter_mut().filter(|p| p.role == "signal" && input(p)) {
+        for p in self.pins.iter_mut().filter(|p| input(p) && (card || p.role == "signal")) {
             p.role.clear();
             p.gives.clear();
         }
         let had = self.pins.len();
-        self.pins = merged_pins(&self.pins, formed);
+        self.pins = merged_pins(&self.pins, formed, |_| true);
         // A terminal's new pin takes no index a pin of the part as opened has: what is wired to that one, before Kind
         // took it away, is never wired to another.
         if !self.terminal.kind.is_empty()
@@ -939,7 +944,11 @@ impl PartSheet {
 /// holds in its order, with what the form gives it to carry where it carries nothing, then each pin the form gives
 /// that the sheet lacks with the next free index, in the form's order; so the pins stand in their indexes' order, as
 /// Save stores them.
-pub(crate) fn merged_pins(held: &[PinRow], formed: &[CpData]) -> Vec<PinRow> {
+pub(crate) fn merged_pins(
+    held: &[PinRow],
+    formed: &[CpData],
+    fill_role: impl Fn(&str) -> bool,
+) -> Vec<PinRow> {
     let carries = |cp: &CpData| {
         cp.potential_role
             .as_ref()
@@ -950,7 +959,7 @@ pub(crate) fn merged_pins(held: &[PinRow], formed: &[CpData]) -> Vec<PinRow> {
         .iter()
         .map(
             |p| match formed.iter().find(|c| c.designation.as_str() == p.name) {
-                Some(cp) if p.role.is_empty() => PinRow {
+                Some(cp) if p.role.is_empty() && fill_role(&p.name) => PinRow {
                     role: carries(cp),
                     ..p.clone()
                 },

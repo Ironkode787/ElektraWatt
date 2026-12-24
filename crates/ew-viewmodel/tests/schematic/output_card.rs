@@ -130,3 +130,43 @@ fn an_output_card_with_an_unbound_channel_is_not_an_unfed_source() {
     assert!(unfed.iter().all(|m| !m.contains("-104A1-A2")), "{unfed:?}");
     s.shutdown();
 }
+
+/// Clearing Carries on a digital output pin survives Save, and switching a digital output card to inputs clears both
+/// Carries and Gives even when Carries was changed away from Signal.
+#[test]
+fn output_pin_keeps_cleared_carries_on_save_and_clears_when_made_an_input() {
+    let tmp = Tmp::new("output-card-pin-edits");
+    let mut s = project(&tmp);
+    own_open(&mut s, "EW-GEN-DO-1", "OUT-EDIT");
+    done(&mut s, "part.pin", json!({"pin": 0, "role": "none"}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "parts.open", json!({"part": "OUT-EDIT"}));
+    let pin0 = |s: &ShellModel| {
+        let p = s
+            .parts_place()
+            .and_then(|p| p.sheet.as_ref())
+            .expect("the open part")
+            .sheet
+            .pins
+            .iter()
+            .find(|p| p.idx == 0)
+            .expect("pin 0");
+        (p.role.clone(), p.gives.clone())
+    };
+    assert_eq!(pin0(&s).0, "", "cleared Carries survives Save");
+
+    done(
+        &mut s,
+        "part.pin",
+        json!({"pin": 0, "role": "l_plus", "gives": "24 V DC"}),
+    );
+    assert_eq!(pin0(&s), ("l_plus".to_owned(), "24 V DC".to_owned()));
+    done(&mut s, "parts.field", json!({"field": "plc.kind", "value": "di"}));
+    assert_eq!(
+        pin0(&s),
+        (String::new(), String::new()),
+        "switching do to di clears both Carries and Gives"
+    );
+    s.shutdown();
+}
