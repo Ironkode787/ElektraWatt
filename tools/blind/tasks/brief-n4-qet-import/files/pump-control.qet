@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 The ElektraWatt contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- A small QElectroTech project written for the persona brief brief-n4-qet-import: made-up content, no element of
+     QElectroTech's own collection. -->
+<project version="0.100" title="Pump control">
+  <properties/>
+  <newdiagrams><border cols="17" colsize="60" rows="8" rowsize="80" displaycols="true" displayrows="true"/><report label="%F-%l%c"/></newdiagrams>
+  <diagram order="1" folio="1" title="Pump control 24 V" cols="17" colsize="60" rows="8" rowsize="80" height="660" author="" date="" indexrev="" version="0.100.0">
+    <elements>
+      <element type="embed://import/pump/terminal.elmt" uuid="00000000-0000-4000-8000-000000000100" x="160" y="100" z="10" orientation="0" prefix="" freezeLabel="false">
+        <terminals><terminal x="0" y="-10" orientation="n" id="1"/><terminal x="0" y="10" orientation="s" id="2"/></terminals>
+        <inputs/>
+        <elementInformations><elementInformation name="label" show="1">X1:1</elementInformation><elementInformation name="comment" show="1">24 V DC</elementInformation></elementInformations>
+        <dynamic_texts><dynamic_elmt_text x="8" y="-8" rotation="0" uuid="00000000-0000-4000-8000-000000001011" font="Sans Serif,9,-1,5,50,0,0,0,0,0" text_from="ElementInfo" Halignment="AlignLeft" Valignment="AlignTop" text_width="-1" frame="false" keep_visual_rotation="false"><text>X1:1</text><info_name>label</info_name></dynamic_elmt_text></dynamic_texts>
+        <texts_groups/>
+        <links_uuids/>
+      </element>
+      <element type="embed://import/pump/circuit_breaker.elmt" uuid="00000000-0000-4000-8000-000000000101" x="160" y="170" z="10" orientation="0" prefix="" freezeLabel="false">
+        <terminals><terminal x="0" y="-20" orientation="n" id="3"/><terminal x="0" y="20" orientation="s" id="4"/></terminals>
+        <inputs/>
+        <elementInformations><elementInformation name="label" show="1">F1</elementInformation><elementInformation name="comment" show="1">C2</elementInformation></elementInformations>
+        <dynamic_texts><dynamic_elmt_text x="8" y="-8" rotation="0" uuid="00000000-0000-4000-8000-000000002011" font="Sans Serif,9,-1,5,50,0,0,0,0,0" text_from="ElementInfo" Halignment="AlignLeft" Valignment="AlignTop" text_width="-1" frame="false" keep_visual_rotation="false"><text>F1</text><info_name>label</info_name></dynamic_elmt_text></dynamic_texts>
+        <texts_groups/>
+        <links_uuids/>
+      </element>
+      <element type="embed://import/pump/switch.elmt" uuid="00000000-0000-4000-8000-000000000102" x="160" y="290" z="10" orientation="0" prefix="" freezeLabel="false">
+        <terminals><terminal x="0" y="-20" orientation="n" id="5"/><terminal x="0" y="20" orientation="s" id="6"/></terminals>
+        <inputs/>
+        <elementInformations><elementInformation name="label" show="1">S1</elementInformation><elementInformation name="comment" show="1">Pump on</elementInformation></elementInformations>
+        <dynamic_texts><dynamic_elmt_text x="8" y="-8" rotation="0" uuid="00000000-0000-4000-8000-000000003011" font="Sans Serif,9,-1,5,50,0,0,0,0,0" text_from="ElementInfo" Halignment="AlignLeft" Valignment="AlignTop" text_width="-1" frame="false" keep_visual_rotation="false"><text>S1</text><info_name>label</info_name></dynamic_elmt_text></dynamic_texts>
+        <texts_groups/>
+        <links_uuids/>
+      </element>
+      <element type="embed://import/pump/coil.elmt" uuid="00000000-0000-4000-8000-000000000103" x="160" y="410" z="10" orientation="0" prefix="" freezeLabel="false">
+        <terminals><terminal x="0" y="-20" orientation="n" id="7"/><terminal x="0" y="20" orientation="s" id="8"/></terminals>
+        <inputs/>
+        <elementInformations><elementInformation name="label" show="1">K1</elementInformation><elementInformation name="comment" show="1">Pump relay</elementInformation></elementInformations>
+        <dynamic_texts><dynamic_elmt_text x="20" y="-8" rotation="0" uuid="00000000-0000-4000-8000-000000004011" font="Sans Serif,9,-1,5,50,0,0,0,0,0" text_from="ElementInfo" Halignment="AlignLeft" Valignment="AlignTop" text_width="-1" frame="false" keep_visual_rotation="false"><text>K1</text><info_name>label</info_name></dynamic_elmt_text></dynamic_texts>
+        <texts_groups/>
+        <links_uuids><link_uuid uuid="00000000-0000-4000-8000-000000000104"/></links_uuids>
+      </element>
+      <element type="embed://import/pump/contact_no.elmt" uuid="00000000-0000-4000-8000-000000000104" x="340" y="290" z="10" orientation="0" prefix="" freezeLabel="false">
+        <terminals><terminal x="0" y="-20" orientation="n" id="9"/><terminal x="0" y="20" orientation="s" id="10"/></terminals>
+        <inputs/>
+        <elementInformations><elementInformation name="label" show="1">K1</elementInformation></elementInformations>
+        <dynamic_texts><dynamic_elmt_text x="8" y="-8" rotation="0" uuid="00000000-0000-4000-8000-000000005011" font="Sans Serif,9,-1,5,50,0,0,0,0,0" text_from="ElementInfo" Halignment="AlignLeft" Valignment="AlignTop" text_width="-1" frame="false" keep_visual_rotation="false"><text>K1</text><info_name>label</info_name></dynamic_elmt_text></dynamic_texts>
+        <texts_groups/>
+        <links_uuids><link_uuid uuid="00000000-0000-4000-8000-000000000103"/></links_uuids>
+      </element>
+      <element type="embed://import/pump/lamp.elmt" uuid="00000000-0000-4000-8000-000000000105" x="340" y="410" z="10" orientation="0" prefix="" freezeLabel="false">
+        <terminals><terminal x="0" y="-20" orientation="n" id="11"/><terminal x="0" y="20" orientation="s" id="12"/></terminals>
+        <inputs/>
+        <elementInformations><elementInformation name="label" show="1">H1</elementInformation><elementInformation name="comment" show="1">Pump runs</elementInformation></elementInformations>
+        <dynamic_texts><dynamic_elmt_text x="12" y="-8" rotation="0" uuid="00000000-0000-4000-8000-000000006011" font="Sans Serif,9,-1,5,50,0,0,0,0,0" text_from="ElementInfo" Halignment="AlignLeft" Valignment="AlignTop" text_width="-1" frame="false" keep_visual_rotation="false"><text>H1</text><info_name>label</info_name></dynamic_elmt_text></dynamic_texts>
+        <texts_groups/>
+        <links_uuids/>
+      </element>
+      <element type="embed://import/pump/terminal.elmt" uuid="00000000-0000-4000-8000-000000000106" x="160" y="530" z="10" orientation="0" prefix="" freezeLabel="false">
+        <terminals><terminal x="0" y="-10" orientation="n" id="13"/><terminal x="0" y="10" orientation="s" id="14"/></terminals>
+        <inputs/>
+        <elementInformations><elementInformation name="label" show="1">X1:2</elementInformation><elementInformation name="comment" show="1">0 V</elementInformation></elementInformations>
+        <dynamic_texts><dynamic_elmt_text x="8" y="-8" rotation="0" uuid="00000000-0000-4000-8000-000000001011" font="Sans Serif,9,-1,5,50,0,0,0,0,0" text_from="ElementInfo" Halignment="AlignLeft" Valignment="AlignTop" text_width="-1" frame="false" keep_visual_rotation="false"><text>X1:2</text><info_name>label</info_name></dynamic_elmt_text></dynamic_texts>
+        <texts_groups/>
+        <links_uuids/>
+      </element>
+    </elements>
+    <conductors>
+      <conductor element1="00000000-0000-4000-8000-000000000100" terminal1="00000000-0000-4000-8000-000000001002" element2="00000000-0000-4000-8000-000000000101" terminal2="00000000-0000-4000-8000-000000002001" num="24V" function="" tension_protocol="" conductor_color="" conductor_section="" type="multi" x="0" y="0" freezeLabel="false"/>
+      <conductor element1="00000000-0000-4000-8000-000000000101" terminal1="00000000-0000-4000-8000-000000002002" element2="00000000-0000-4000-8000-000000000102" terminal2="00000000-0000-4000-8000-000000003001" num="1" function="" tension_protocol="" conductor_color="" conductor_section="" type="multi" x="0" y="0" freezeLabel="false"/>
+      <conductor element1="00000000-0000-4000-8000-000000000101" terminal1="00000000-0000-4000-8000-000000002002" element2="00000000-0000-4000-8000-000000000104" terminal2="00000000-0000-4000-8000-000000005001" num="1" function="" tension_protocol="" conductor_color="" conductor_section="" type="multi" x="0" y="0" freezeLabel="false"/>
+      <conductor element1="00000000-0000-4000-8000-000000000102" terminal1="00000000-0000-4000-8000-000000003002" element2="00000000-0000-4000-8000-000000000103" terminal2="00000000-0000-4000-8000-000000004001" num="2" function="" tension_protocol="" conductor_color="" conductor_section="" type="multi" x="0" y="0" freezeLabel="false"/>
+      <conductor element1="00000000-0000-4000-8000-000000000104" terminal1="00000000-0000-4000-8000-000000005002" element2="00000000-0000-4000-8000-000000000105" terminal2="00000000-0000-4000-8000-000000006001" num="3" function="" tension_protocol="" conductor_color="" conductor_section="" type="multi" x="0" y="0" freezeLabel="false"/>
+      <conductor element1="00000000-0000-4000-8000-000000000103" terminal1="00000000-0000-4000-8000-000000004002" element2="00000000-0000-4000-8000-000000000106" terminal2="00000000-0000-4000-8000-000000001001" num="0V" function="" tension_protocol="" conductor_color="" conductor_section="" type="multi" x="0" y="0" freezeLabel="false"/>
+    </conductors>
+  </diagram>
+  <collection>
+    <category name="import"><names><name lang="en">Imported elements</name></names><category name="pump"><names><name lang="en">Pump</name></names>
+      <element name="terminal.elmt">
+        <definition type="element" version="0.100.0" link_type="terminal" width="40" height="60" hotspot_x="20" hotspot_y="30">
+          <uuid uuid="00000000-0000-4000-8000-000000001000"/><names><name lang="en">Terminal</name></names>
+          <kindInformations><kindInformation name="type" show="1">generic</kindInformation></kindInformations>
+          <informations/>
+          <description>
+            <circle x="-3" y="-3" diameter="6" antialias="true" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="0" y1="-10" x2="0" y2="-3" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="0" y1="3" x2="0" y2="10" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <terminal x="0" y="-10" orientation="n" name="1" type="Generic" uuid="00000000-0000-4000-8000-000000001001"/>
+            <terminal x="0" y="10" orientation="s" name="2" type="Generic" uuid="00000000-0000-4000-8000-000000001002"/>
+            <dynamic_text x="8" y="-8" rotation="0" uuid="00000000-0000-4000-8000-000000001011" font="Sans Serif,9,-1,5,50,0,0,0,0,0" text_from="ElementInfo" Halignment="AlignLeft" Valignment="AlignTop" text_width="-1" frame="false" z="5"><text></text><info_name>label</info_name></dynamic_text>
+          </description>
+        </definition>
+      </element>
+      <element name="circuit_breaker.elmt">
+        <definition type="element" version="0.100.0" link_type="simple" width="40" height="60" hotspot_x="20" hotspot_y="30">
+          <uuid uuid="00000000-0000-4000-8000-000000002000"/><names><name lang="en">Circuit breaker, one pole</name></names>
+          <informations/>
+          <description>
+            <line x1="0" y1="-20" x2="0" y2="-8" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="-3" y1="-11" x2="3" y2="-5" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="3" y1="-11" x2="-3" y2="-5" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="0" y1="8" x2="-7" y2="-8" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="0" y1="8" x2="0" y2="20" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <terminal x="0" y="-20" orientation="n" name="1" type="Generic" uuid="00000000-0000-4000-8000-000000002001"/>
+            <terminal x="0" y="20" orientation="s" name="2" type="Generic" uuid="00000000-0000-4000-8000-000000002002"/>
+            <dynamic_text x="8" y="-8" rotation="0" uuid="00000000-0000-4000-8000-000000002011" font="Sans Serif,9,-1,5,50,0,0,0,0,0" text_from="ElementInfo" Halignment="AlignLeft" Valignment="AlignTop" text_width="-1" frame="false" z="5"><text></text><info_name>label</info_name></dynamic_text>
+          </description>
+        </definition>
+      </element>
+      <element name="switch.elmt">
+        <definition type="element" version="0.100.0" link_type="simple" width="40" height="60" hotspot_x="20" hotspot_y="30">
+          <uuid uuid="00000000-0000-4000-8000-000000003000"/><names><name lang="en">Switch</name></names>
+          <informations/>
+          <description>
+            <line x1="0" y1="-20" x2="0" y2="-8" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="-7" y1="-8" x2="0" y2="8" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="0" y1="8" x2="0" y2="20" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="-14" y1="-4" x2="-14" y2="4" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="-14" y1="0" x2="-4" y2="0" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <terminal x="0" y="-20" orientation="n" name="1" type="Generic" uuid="00000000-0000-4000-8000-000000003001"/>
+            <terminal x="0" y="20" orientation="s" name="2" type="Generic" uuid="00000000-0000-4000-8000-000000003002"/>
+            <dynamic_text x="8" y="-8" rotation="0" uuid="00000000-0000-4000-8000-000000003011" font="Sans Serif,9,-1,5,50,0,0,0,0,0" text_from="ElementInfo" Halignment="AlignLeft" Valignment="AlignTop" text_width="-1" frame="false" z="5"><text></text><info_name>label</info_name></dynamic_text>
+          </description>
+        </definition>
+      </element>
+      <element name="coil.elmt">
+        <definition type="element" version="0.100.0" link_type="master" width="40" height="60" hotspot_x="20" hotspot_y="30">
+          <uuid uuid="00000000-0000-4000-8000-000000004000"/><names><name lang="en">Relay coil</name></names>
+          <kindInformations><kindInformation name="type" show="1">coil</kindInformation></kindInformations>
+          <informations/>
+          <description>
+            <rect x="-15" y="-8" width="30" height="16" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="0" y1="-20" x2="0" y2="-8" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="0" y1="8" x2="0" y2="20" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <terminal x="0" y="-20" orientation="n" name="A1" type="Generic" uuid="00000000-0000-4000-8000-000000004001"/>
+            <terminal x="0" y="20" orientation="s" name="A2" type="Generic" uuid="00000000-0000-4000-8000-000000004002"/>
+            <dynamic_text x="20" y="-8" rotation="0" uuid="00000000-0000-4000-8000-000000004011" font="Sans Serif,9,-1,5,50,0,0,0,0,0" text_from="ElementInfo" Halignment="AlignLeft" Valignment="AlignTop" text_width="-1" frame="false" z="5"><text></text><info_name>label</info_name></dynamic_text>
+          </description>
+        </definition>
+      </element>
+      <element name="contact_no.elmt">
+        <definition type="element" version="0.100.0" link_type="slave" width="40" height="60" hotspot_x="20" hotspot_y="30">
+          <uuid uuid="00000000-0000-4000-8000-000000005000"/><names><name lang="en">Contact, normally open</name></names>
+          <kindInformations><kindInformation name="type" show="1">simple</kindInformation><kindInformation name="state" show="1">NO</kindInformation><kindInformation name="number" show="1">1</kindInformation></kindInformations>
+          <informations/>
+          <description>
+            <line x1="0" y1="-20" x2="0" y2="-8" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="-7" y1="-8" x2="0" y2="8" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="0" y1="8" x2="0" y2="20" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <terminal x="0" y="-20" orientation="n" name="13" type="Generic" uuid="00000000-0000-4000-8000-000000005001"/>
+            <terminal x="0" y="20" orientation="s" name="14" type="Generic" uuid="00000000-0000-4000-8000-000000005002"/>
+            <dynamic_text x="8" y="-8" rotation="0" uuid="00000000-0000-4000-8000-000000005011" font="Sans Serif,9,-1,5,50,0,0,0,0,0" text_from="ElementInfo" Halignment="AlignLeft" Valignment="AlignTop" text_width="-1" frame="false" z="5"><text></text><info_name>label</info_name></dynamic_text>
+          </description>
+        </definition>
+      </element>
+      <element name="lamp.elmt">
+        <definition type="element" version="0.100.0" link_type="simple" width="40" height="60" hotspot_x="20" hotspot_y="30">
+          <uuid uuid="00000000-0000-4000-8000-000000006000"/><names><name lang="en">Lamp</name></names>
+          <informations/>
+          <description>
+            <circle x="-8" y="-8" diameter="16" antialias="true" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="-6" y1="-6" x2="6" y2="6" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="6" y1="-6" x2="-6" y2="6" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="0" y1="-20" x2="0" y2="-8" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <line x1="0" y1="8" x2="0" y2="20" antialias="false" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+            <terminal x="0" y="-20" orientation="n" name="X1" type="Generic" uuid="00000000-0000-4000-8000-000000006001"/>
+            <terminal x="0" y="20" orientation="s" name="X2" type="Generic" uuid="00000000-0000-4000-8000-000000006002"/>
+            <dynamic_text x="12" y="-8" rotation="0" uuid="00000000-0000-4000-8000-000000006011" font="Sans Serif,9,-1,5,50,0,0,0,0,0" text_from="ElementInfo" Halignment="AlignLeft" Valignment="AlignTop" text_width="-1" frame="false" z="5"><text></text><info_name>label</info_name></dynamic_text>
+          </description>
+        </definition>
+      </element>
+    </category></category>
+  </collection>
+</project>

@@ -1,0 +1,10 @@
+# The hints, from where to look to what to do, in the user's words; `hint` gives them one at a time.
+
+[[hint]]
+text = "The import is in the File menu. It shows what it will make before it makes it, and the new project opens with a list of what is worth a look. When the same number stands on several wires of one potential, there is a switch for numbering wires that way in the Draw menu."
+
+[[hint]]
+text = "The missing wire is at a pin that has no wire: click each symbol, or let the program check the project. An imported device takes a part as any other does: select it and choose the part in its properties."
+
+[[hint]]
+text = "A second contact of the relay is a contact symbol that you join to K1 while you place it, or by giving it K1's name; look at its pin numbers afterwards. A wire that goes on at another page ends in an interruption point with the same name on both pages."
