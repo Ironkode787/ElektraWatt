@@ -31,12 +31,13 @@
 //!
 //! **What a copy drops**: an import lineage (`source_ref`: a pasted record is new, not imported), a
 //! PLC station aspect (its configuration project is not copied; the station's own module stays with its settings, and
-//! the paste is a station again by normaliser N0, which joins it to the project's configuration project), a cable core (the copy is a plain wire), a bus
-//! line's cable, an assembly cover outside the copy and a junction's sequence entries outside the copy. A page item
-//! of a kind this version does not know, and an image (its asset is not in the fragment), is dropped as `page_item`, and a wire marker that keeps none of its copied
-//! connections as `wire_marker`. Bonds, cables and conductors are listed in [`CopiedFragment::skipped`]. The
-//! fragment's records keep their source IDs; it is data, not machine text, so the shell's ID alias does not apply to
-//! it.
+//! the paste is a station again by normaliser N0, which joins it to the project's configuration project), an assembly
+//! cover outside the copy and a junction's sequence entries outside the copy. Cable cores and bus-line cables stay on
+//! the fragment's connections so that a cut and its paste move them as a move does (and a copy clears them on paste).
+//! A page item of a kind this version does not know, and an image (its asset is not in the fragment), is dropped as
+//! `page_item`, and a wire marker that keeps none of its copied connections as `wire_marker`. Bonds and cables are
+//! listed in [`CopiedFragment::skipped`]. The fragment's records keep their source IDs; it is data, not machine text,
+//! so the shell's ID alias does not apply to it.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -600,6 +601,15 @@ fn carried_name(q: &Q, kind: Kind, id: Uuid) -> Option<String> {
             .name
             .as_str()
             .to_owned(),
+        Kind::Conductor => {
+            let c = q.conductors().get(Id::from_uuid(id))?;
+            let tag = ew_derive::short_tag(q, c.cable);
+            if tag.is_empty() {
+                c.core.as_str().to_owned()
+            } else {
+                format!("{tag}:{}", c.core)
+            }
+        }
         _ => return None,
     };
     (!name.is_empty()).then_some(name)
@@ -862,6 +872,22 @@ impl Session {
             .map(|c| c.id)
             .collect();
         let dropped_connections = sel_conns.iter().filter(|c| !connections.contains(c)).count();
+        // A person's wire annotation whose wires all come along goes with them, by the move's one rule.
+        for id in q.idx().page_items_by_page(page_id) {
+            if sel_items.contains(&id) {
+                continue;
+            }
+            if let Some(item) = q.page_items().get(id)
+                && let PageItemKind::WireMarker(m) = &item.kind
+                && ew_commands::commands::annotation_follows(
+                    m,
+                    ew_derive::cable_mark(&q, item).is_some(),
+                    |c| connections.contains(&c),
+                )
+            {
+                sel_items.insert(id);
+            }
+        }
         // 4. Selected page items: graphics and free texts as they are, a wire marker only with its copied connections;
         //    an unknown variant and a marker left without a connection are counted, not copied.
         let mut items: Vec<PageItem> = Vec::new();
@@ -979,7 +1005,6 @@ impl Session {
         };
         let mut lines: Vec<(RecordKey, Record)> = Vec::new();
         let rank = |k: Kind| k.rank().unwrap_or(u8::MAX);
-        let mut conductors = 0usize;
         let mut stations = 0usize;
         for d in &devices {
             let Some(dev) = q.devices().get(*d) else { continue };
@@ -1043,20 +1068,12 @@ impl Session {
             };
             let mut con = (*ew_derive::read_connection(con, grid)).clone();
             con.source_ref = None;
-            match &mut con.kind {
+            if let ConnectionKind::Fluid(line) = &mut con.kind
+                && let Some(length) = carried_length(&q, *c, &connections)
+            {
                 // Of a tube through interruption points only a part may be copied: the length typed for the whole goes
                 // with the first line copied, so that the part cut and pasted back brings it (doc 11 §2.4 rule 9).
-                ConnectionKind::Fluid(line) => {
-                    if let Some(length) = carried_length(&q, *c, &connections) {
-                        line.length = ew_schema::LengthSource::Manual(length);
-                    }
-                }
-                ConnectionKind::Core(_) => {
-                    con.kind = ConnectionKind::Wire;
-                    conductors += 1;
-                }
-                ConnectionKind::Bus(b) => b.cable = None,
-                _ => {}
+                line.length = ew_schema::LengthSource::Manual(length);
             }
             let key = (rank(Kind::Connection), key_of(pos_of_end(&con.a)), c.as_uuid());
             lines.push((key, Record::Connection(con)));
@@ -1113,9 +1130,6 @@ impl Session {
                 b.id.as_uuid(),
             );
             lines.push((key, Record::StructureBox(b.clone())));
-        }
-        if conductors > 0 {
-            skipped.insert("conductor".into(), conductors);
         }
         if stations > 0 {
             skipped.insert("plc_station".into(), stations);

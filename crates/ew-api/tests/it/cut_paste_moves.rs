@@ -317,3 +317,331 @@ fn a_cut_wire_keeps_its_counter_and_a_copy_takes_the_next_free() {
         "the copy's wire takes the next free number"
     );
 }
+
+/// Two 3-pole breakers on page 1 joined by a 3-core cable (marked on page 1), plus an empty page 2.
+fn two_devices_three_core_cable(seed: u64) -> (Session, Id<Device>, Vec<Uuid>, Uuid, Uuid) {
+    let mut s = common::new_project(seed);
+    let p1 = common::first_page(&s);
+    let p2 = common::made(&run_cmd_in(&mut s, "page.create", json!({"number": 2})));
+    if let Some(embed) = s.starter_embed("ew.iec.mcb-3p@qet10") {
+        run_cmd_in(&mut s, "library.embed", json!(embed));
+    }
+    let sym = s
+        .starter_symbol_copy("ew.iec.mcb-3p@qet10")
+        .expect("mcb-3p")
+        .to_string();
+    let grid = ew_units::Grid::QET_10PX;
+    let at = |col: i64, row: i64| json!([grid.at(col).unwrap().0, grid.at(row).unwrap().0]);
+    let mut reps = Vec::new();
+    let mut fns = Vec::new();
+    for row in [10, 30] {
+        let r = run_cmd_in(
+            &mut s,
+            "device.place",
+            json!({"page": p1.to_string(), "symbol": sym, "pos": at(20, row), "target": {"new_device": {"letter": "F"}}}),
+        );
+        let rep = r
+            .created
+            .iter()
+            .find(|k| k.0 == ew_schema::Kind::Representation)
+            .expect("rep")
+            .1
+            .as_uuid();
+        let func = r
+            .created
+            .iter()
+            .find(|k| k.0 == ew_schema::Kind::Function)
+            .expect("fn")
+            .1
+            .as_uuid();
+        reps.push(rep);
+        fns.push(func);
+    }
+    let tables = s.page_tables("1").expect("page 1");
+    let pin = |f: Uuid, idx: u16| {
+        let c = tables
+            .cps
+            .iter()
+            .find(|c| c.function == f && c.idx == idx)
+            .expect("pin");
+        json!([c.at.0, c.at.1])
+    };
+    let mut cores = Vec::new();
+    for (n, (a_idx, b_idx)) in [(1u16, 0u16), (3, 2), (5, 4)].into_iter().enumerate() {
+        let wire = common::made(&run_cmd_in(
+            &mut s,
+            "connection.draw",
+            json!({
+                "page": p1.to_string(),
+                "a": {"cp": {"function": fns[0].to_string(), "idx": a_idx}},
+                "b": {"cp": {"function": fns[1].to_string(), "idx": b_idx}},
+                "route": [pin(fns[0], a_idx), pin(fns[1], b_idx)],
+            }),
+        ));
+        cores.push(json!({"core": (n + 1).to_string(), "wires": [wire.to_string()]}));
+    }
+    let cable = Id::from_uuid(common::made(&run_cmd_in(
+        &mut s,
+        "cable.create",
+        json!({"conductors": cores}),
+    )));
+    (s, cable, reps, p1, p2)
+}
+
+fn run_cmd_in(s: &mut Session, name: &str, params: serde_json::Value) -> ew_api::Receipt {
+    common::run_cmd(s, name, params)
+}
+
+/// The connections that are cores of `cable` on page `page`.
+fn cores_on(s: &Session, cable: Id<Device>, page: Id<Page>) -> usize {
+    let q = s.query();
+    let own: BTreeSet<_> = q.idx().conductors_of_cable(cable).collect();
+    q.idx()
+        .connections_by_page(page)
+        .filter(|c| {
+            q.connections()
+                .get(*c)
+                .is_some_and(|c| matches!(c.kind, ew_schema::ConnectionKind::Core(k) if own.contains(&k)))
+        })
+        .count()
+}
+
+/// The cable marks of `cable` on page `page`.
+fn cable_marks_on(s: &Session, cable: Id<Device>, page: Id<Page>) -> usize {
+    let q = s.query();
+    let own: BTreeSet<_> = q.idx().conductors_of_cable(cable).collect();
+    q.idx()
+        .page_items_by_page(page)
+        .filter_map(|id| q.page_items().get(id))
+        .filter_map(|item| ew_derive::cable_mark(&q, item))
+        .filter(|m| {
+            m.cores.iter().all(|(c, _)| {
+                q.connections().get(*c).is_some_and(|c| match &c.kind {
+                    ew_schema::ConnectionKind::Core(k) => own.contains(k),
+                    ew_schema::ConnectionKind::Bus(b) => b.cable == Some(cable),
+                    _ => false,
+                })
+            })
+        })
+        .count()
+}
+
+/// Major B: two devices with a three-core cable, cut and pasted on the same page and on another page, keep all three
+/// cores on their cable and get their cable's mark via `mark_cores`; undoing once takes the paste back cleanly.
+/// Neighbours: a copy (not a cut) makes plain wires without the old cable's cores; a bus line cut and pasted keeps
+/// its bus cable and mark.
+#[test]
+fn cut_and_paste_of_a_three_core_cable_keeps_its_cores_and_mark() {
+    let grid = ew_units::Grid::QET_10PX;
+
+    // 1. Cut and paste on the same page, then undo once.
+    let (mut s, cable, reps, p1, _) = two_devices_three_core_cable(7101);
+    assert_eq!(cores_on(&s, cable, Id::from_uuid(p1)), 3);
+    assert_eq!(cable_marks_on(&s, cable, Id::from_uuid(p1)), 1);
+    let fragment = cut(&mut s, &reps);
+    let ax = fragment["anchor"][0].as_i64().unwrap();
+    let ay = fragment["anchor"][1].as_i64().unwrap();
+    let shifted = json!([grid.at(grid.snap(ew_units::Nm(ax)) + 15).unwrap().0, ay]);
+    run_cmd_in(
+        &mut s,
+        "edit.paste",
+        json!({"page": p1.to_string(), "at": shifted, "fragment": fragment}),
+    );
+    assert_eq!(
+        cores_on(&s, cable, Id::from_uuid(p1)),
+        3,
+        "same page: 3 cores on cable"
+    );
+    assert_eq!(
+        cable_marks_on(&s, cable, Id::from_uuid(p1)),
+        1,
+        "same page: cable mark placed"
+    );
+    s.undo(&ew_api::Origin::Gui).expect("undo paste");
+    assert_eq!(
+        s.page_tables("1").unwrap().reps.len(),
+        0,
+        "undone paste removes reps"
+    );
+
+    // 2. Cut and paste on another page, then a second paste must not steal the cores, then undo once.
+    let (mut s, cable, reps, p1, p2) = two_devices_three_core_cable(7102);
+    let fragment = cut(&mut s, &reps);
+    let at = fragment["anchor"].clone();
+    run_cmd_in(
+        &mut s,
+        "edit.paste",
+        json!({"page": p2.to_string(), "at": at, "fragment": fragment}),
+    );
+    assert_eq!(cores_on(&s, cable, Id::from_uuid(p1)), 0);
+    assert_eq!(
+        cores_on(&s, cable, Id::from_uuid(p2)),
+        3,
+        "other page: 3 cores on cable"
+    );
+    assert_eq!(
+        cable_marks_on(&s, cable, Id::from_uuid(p2)),
+        1,
+        "other page: cable mark placed"
+    );
+    let beside = json!([
+        grid.at(grid.snap(ew_units::Nm(at[0].as_i64().unwrap())) + 15)
+            .unwrap()
+            .0,
+        at[1]
+    ]);
+    run_cmd_in(
+        &mut s,
+        "edit.paste",
+        json!({"page": p2.to_string(), "at": beside, "fragment": fragment}),
+    );
+    assert_eq!(
+        cores_on(&s, cable, Id::from_uuid(p2)),
+        3,
+        "second paste after cut makes plain wires and does not steal cores"
+    );
+    assert_eq!(
+        s.query().idx().connections_by_page(Id::from_uuid(p2)).count(),
+        6,
+        "3 cores from first paste + 3 plain wires from second paste"
+    );
+    s.undo(&ew_api::Origin::Gui).expect("undo second paste");
+    s.undo(&ew_api::Origin::Gui).expect("undo first paste");
+    assert_eq!(cores_on(&s, cable, Id::from_uuid(p2)), 0);
+    assert_eq!(cable_marks_on(&s, cable, Id::from_uuid(p2)), 0);
+
+    // 3. Neighbour: Copy (not Cut) and paste makes plain wires without the old cable's cores.
+    let (mut s, cable, reps, p1, p2) = two_devices_three_core_cable(7103);
+    let copy = ew_api::window::parse_fragment(&s.copy_fragment(&reps).expect("copied").text)
+        .expect("reads")
+        .params;
+    run_cmd_in(
+        &mut s,
+        "edit.paste",
+        json!({"page": p2.to_string(), "at": copy["anchor"], "fragment": copy}),
+    );
+    assert_eq!(
+        cores_on(&s, cable, Id::from_uuid(p1)),
+        3,
+        "original cable untouched"
+    );
+    assert_eq!(
+        cores_on(&s, cable, Id::from_uuid(p2)),
+        0,
+        "copy has no cores of old cable"
+    );
+    assert_eq!(
+        s.query().idx().connections_by_page(Id::from_uuid(p2)).count(),
+        3,
+        "copy made 3 plain wires"
+    );
+    assert_eq!(cable_marks_on(&s, cable, Id::from_uuid(p2)), 0);
+
+    // 4. Neighbour: bus line with a cable, cut and pasted on another bus page.
+    let mut s = common::sample();
+    let p105 = page(&s, "105");
+    let bus_line = s
+        .query()
+        .idx()
+        .connections_by_page(p105)
+        .find(|c| {
+            s.query()
+                .connections()
+                .get(*c)
+                .is_some_and(|c| matches!(c.kind, ew_schema::ConnectionKind::Bus(_)))
+        })
+        .expect("a bus line on 105");
+    let bus_cable = Id::from_uuid(common::made(&run_cmd_in(
+        &mut s,
+        "bus.cable.set",
+        json!({"lines": [bus_line.to_string()], "create": {"letter": "W"}}),
+    )));
+    assert_eq!(cable_marks_on(&s, bus_cable, p105), 1);
+    let bus_reps: Vec<Uuid> = s.page_tables("105").unwrap().reps.iter().map(|r| r.id).collect();
+    let bus_page2 = Id::from_uuid(common::made(&run_cmd_in(
+        &mut s,
+        "page.create",
+        json!({"kind": "bus_topology", "after": p105.to_string()}),
+    )));
+    let fragment = cut(&mut s, &bus_reps);
+    run_cmd_in(
+        &mut s,
+        "edit.paste",
+        json!({"page": bus_page2.to_string(), "at": fragment["anchor"], "fragment": fragment}),
+    );
+    let has_bus_cable = s.query().idx().connections_by_page(bus_page2).any(|c| {
+        s.query().connections().get(c).is_some_and(
+            |c| matches!(&c.kind, ew_schema::ConnectionKind::Bus(b) if b.cable == Some(bus_cable)),
+        )
+    });
+    assert!(has_bus_cable, "pasted bus line keeps its bus cable");
+    assert_eq!(
+        cable_marks_on(&s, bus_cable, bus_page2),
+        1,
+        "pasted bus line gets its cable mark"
+    );
+
+    // 5. Cut and paste of devices whose wires carry a person's wire annotation (unselected): the annotation follows.
+    let mut s = common::sample();
+    let p102 = page(&s, "102");
+    let p103 = page(&s, "103");
+    let f1 = s.resolve_reference("tag:-103F1").expect("-103F1");
+    let q1 = s.resolve_reference("tag:-102Q1").expect("-102Q1");
+    let reps_103 = reps_of(&s, "103", &[f1, q1]);
+    let fns_103: BTreeSet<Uuid> = s
+        .page_tables("103")
+        .unwrap()
+        .reps
+        .iter()
+        .filter(|r| reps_103.contains(&r.id))
+        .flat_map(|r| r.functions.iter().copied())
+        .collect();
+    let t103 = s.page_tables("103").unwrap();
+    let wires_103: Vec<Uuid> = t103
+        .connections
+        .iter()
+        .filter(|c| {
+            let of = |e: &ew_api::output::TableEnd| match e {
+                ew_api::output::TableEnd::Cp { function, .. } => fns_103.contains(function),
+                _ => false,
+            };
+            of(&c.a) && of(&c.b)
+        })
+        .map(|c| c.id)
+        .collect();
+    assert_eq!(wires_103.len(), 3);
+    let mid = t103
+        .connections
+        .iter()
+        .find(|c| c.id == wires_103[1])
+        .expect("mid");
+    let at_mid = [
+        (mid.polyline[0].0 + mid.polyline[1].0) / 2,
+        (mid.polyline[0].1 + mid.polyline[1].1) / 2,
+    ];
+    run_cmd_in(
+        &mut s,
+        "marker.place",
+        json!({
+            "page": p103.to_string(),
+            "connections": wires_103.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            "at": at_mid,
+            "csa": "2.5",
+            "colours": [["BK"], ["BU"], ["WH"]],
+        }),
+    );
+    let fragment = cut(&mut s, &reps_103);
+    run_cmd_in(
+        &mut s,
+        "edit.paste",
+        json!({"page": p102.to_string(), "at": fragment["anchor"], "fragment": fragment}),
+    );
+    assert!(
+        s.page_tables("102")
+            .unwrap()
+            .items
+            .iter()
+            .any(|i| i.kind == "wire_marker" && i.text.as_deref() == Some("2.5 BK BU WH")),
+        "wire annotation follows its cut wires onto page 102"
+    );
+}

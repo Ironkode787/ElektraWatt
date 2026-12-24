@@ -1,7 +1,7 @@
-﻿// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A cut and a paste on another page are a move (doc 06 Â§3.6): the sample's strip -X1021, its terminals cut on folio
+//! A cut and a paste on another page are a move (doc 06 §3.6): the sample's strip -X1021, its terminals cut on folio
 //! 102 and pasted on folio 101, is the same strip, and the paste's toast says that its tag followed the page.
 
 use crate::common;
@@ -49,7 +49,7 @@ fn terminals_cut_and_pasted_on_another_page_keep_their_strip_and_the_toast_names
     shell.shutdown();
 }
 
-/// Major A through the window's Move to pageâ€¦ action: selecting -103F1, -102Q1 and an annotation across their three
+/// Major A through the window's Move to page… action: selecting -103F1, -102Q1 and an annotation across their three
 /// wires on page 103 does NOT claim the annotation stays on 103 in the preview card; Apply moves the annotation to 102.
 #[test]
 fn move_to_page_keeps_a_wire_annotation_and_preview_does_not_say_it_stays() {
@@ -130,6 +130,89 @@ fn move_to_page_keeps_a_wire_annotation_and_preview_does_not_say_it_stays() {
             .iter()
             .any(|i| i.id == marker && i.text.as_deref() == Some("2.5 BK BU WH")),
         "annotation moved to page 102"
+    );
+    shell.shutdown();
+}
+
+/// Major B through the window's Cut and Paste actions: cutting -104B1, -X1041:1, -X1041:2 with their cable mark on 104
+/// and pasting on 102 keeps the cores on cable -104W1 and places the cable mark on 102 without EW-CORE-034.
+#[test]
+fn cut_and_paste_in_window_keeps_cable_cores_and_mark() {
+    let tmp = Tmp::new("cut-paste-cable-window");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "104");
+    let mut ids: Vec<String> = Vec::new();
+    let mut fns = std::collections::BTreeSet::new();
+    for tag in ["-104B1", "-X1041:1", "-X1041:2"] {
+        done(&mut shell, "select.set", json!({"refs": [format!("tag:{tag}")]}));
+        let dev = shell.selection().items[0].0;
+        let rep = common::tables(&shell)
+            .reps
+            .iter()
+            .find(|r| r.device == Some(dev))
+            .expect("rep")
+            .clone();
+        fns.extend(rep.functions.iter().copied());
+        ids.push(rep.id.to_string());
+    }
+    let t104 = common::tables(&shell);
+    let my_cores: std::collections::BTreeSet<_> = t104
+        .connections
+        .iter()
+        .filter(|c| {
+            let of = |e: &ew_api::output::TableEnd| match e {
+                ew_api::output::TableEnd::Cp { function, .. } => fns.contains(function),
+                _ => false,
+            };
+            of(&c.a) && of(&c.b)
+        })
+        .map(|c| c.id)
+        .collect();
+    let mark = t104
+        .items
+        .iter()
+        .find(|i| {
+            i.kind == "wire_marker"
+                && !i.connections.is_empty()
+                && i.connections.iter().all(|c| my_cores.contains(c))
+        })
+        .expect("cable mark on 104 for -104B1")
+        .id;
+    ids.push(mark.to_string());
+    done(&mut shell, "select.set", json!({"ids": ids}));
+    done(&mut shell, "edit.cut", json!({}));
+    done(&mut shell, "pages.open", json!({"folio": "102"}));
+    done(&mut shell, "edit.paste_in_place", json!({}));
+    let t102 = common::tables(&shell);
+    let cores: Vec<ew_api::output::Uuid> = t102
+        .connections
+        .iter()
+        .filter(|c| c.kind == "core")
+        .map(|c| c.id)
+        .collect();
+    assert!(
+        cores.len() >= 2,
+        "pasted wires stay cores on their cable: {:?}",
+        t102.connections
+            .iter()
+            .map(|c| c.kind.as_str())
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        t102.items
+            .iter()
+            .any(|i| i.kind == "wire_marker" && cores.iter().all(|c| i.connections.contains(c))),
+        "cable mark placed on page 102 across the pasted cores"
+    );
+    done(&mut shell, "messages.show", json!({"on": true}));
+    done(&mut shell, "messages.check", json!({}));
+    let findings: Vec<String> = shell
+        .shown_rows(ew_viewmodel::navigators::NavKind::Messages)
+        .into_iter()
+        .map(|r| r.label.clone())
+        .collect();
+    assert!(
+        !findings.iter().any(|l| l.contains("EW-CORE-034")),
+        "no EW-CORE-034 after cut+paste: {findings:?}"
     );
     shell.shutdown();
 }
