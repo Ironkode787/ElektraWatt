@@ -678,3 +678,27 @@ fn the_order_lists_toast_opens_parts_on_the_parts_without_an_order_number() {
     done(&mut s, "parts.find", json!({"lacking": false}));
     assert_eq!(s.parts_place().unwrap().lacking, Lacking::Off);
 }
+
+/// A wire of a table that has its colour and no column for its cross-section: What was read names the field he has to
+/// give by its word, and no column, as the file has none.
+#[test]
+fn a_row_refused_at_a_field_without_a_column_names_the_field_by_its_word() {
+    let tmp = Tmp::new("retest-no-column");
+    let mut s = with_my_parts(&tmp);
+    new_project(&mut s, &tmp, "p.ew");
+    let table = tmp.0.join("wires.csv");
+    std::fs::write(&table, "Maker;Part number;Kind;Colour\nExample;W-BU;wire;BU\n").unwrap();
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.import", json!({"path": table.to_string_lossy()}));
+    let set = (s.parts_place().and_then(|p| p.set.as_deref()))
+        .and_then(|s| s.set.as_ref())
+        .expect("the set");
+    assert_eq!(
+        ew_viewmodel::shell::parts::row_sentence(&set.rows[0]).as_deref(),
+        Some(
+            "Row 2 is refused: Cross-section: Give cross-section too: the part cannot be saved with the other values \
+             and without it."
+        )
+    );
+    s.shutdown();
+}

@@ -30,7 +30,7 @@ use serde_json::{Map, Value};
 use super::State;
 use crate::key;
 use crate::shell::parts_map::{MapColumn, MapKind, PartsMap};
-use crate::shell::parts_place_state::ImportSet;
+use crate::shell::parts_place_state::{ImportSet, field_label};
 use crate::shell::refusals::{catalog_error_text, catalog_error_words};
 use crate::shell::whole::Area;
 use crate::shell::{Dialog, EplanStep, Outcome, Prompt, failed, flag, string_param};
@@ -54,10 +54,17 @@ fn set_refusal_words(why: &SetRefusal) -> String {
             // What the reader or the host said of the row (its column, its cell and why).
             R::Value(_) | R::Host(_) => ew_api::import::rejected_row_said(r, strings::rule_language()),
         },
-        SetRefusal::Field { column, why } => strings::format(
-            key!("parts-set-field"),
-            &[column, &super::part_dialog::draft_words(why)],
-        ),
+        SetRefusal::Field { column, why } => {
+            let said = super::part_dialog::draft_words(why);
+            match (column, why.as_ref()) {
+                (Some(column), _) => strings::format(key!("parts-set-field"), &[column, &said]),
+                // A field the file has no column for, by its word.
+                (None, ew_api::PartDraftError::Field(m)) => {
+                    strings::format(key!("part-form-message"), &[&field_label(&m.field), &said])
+                }
+                (None, _) => said,
+            }
+        }
         SetRefusal::Like(number) => strings::format(key!("parts-set-like"), &[number]),
         // A part he can read that is not his: the way in, in the words of the sheet of several parts.
         SetRefusal::NotHis { number, lives } => match lives {

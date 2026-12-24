@@ -169,7 +169,7 @@ fn a_row_whose_length_does_not_read_is_refused_at_its_column() {
             let ew_api::PartDraftError::Field(message) = why.as_ref() else {
                 panic!("{why:?}")
             };
-            assert_eq!(column, "W");
+            assert_eq!(column.as_deref(), Some("W"));
             assert_eq!(message.text.key(), "error-part-length");
         }
         other => panic!("{other:?}"),
@@ -206,7 +206,7 @@ fn a_refused_row_says_why_in_either_language_and_names_no_column() {
                     panic!("{why:?}")
                 };
                 let said = |lang| ew_api::catalogue().text_or_english(&m.text, lang);
-                (column.clone(), said("en-GB"), said("nl-NL"))
+                (column.clone().unwrap_or_default(), said("en-GB"), said("nl-NL"))
             }
             other => panic!("{other:?}"),
         })

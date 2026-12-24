@@ -168,8 +168,8 @@ pub enum SetRefusal {
     /// A text of the row does not read as its field: the column's header and the sheet's refusal, which says why
     /// without naming the column.
     Field {
-        /// The column's header (the member's name where the column is not known).
-        column: String,
+        /// The column's header; `None` where the file has no column for the field.
+        column: Option<String>,
         /// The sheet's refusal (boxed: a command's error is large).
         why: Box<PartDraftError>,
     },
@@ -467,8 +467,12 @@ impl Session {
         let likes_unused: RefCell<Vec<String>> = RefCell::new(Vec::new());
         let refuse = |why: SetRefusal| {
             let say = match &why {
-                SetRefusal::Field { column, .. } => CatalogSay::RejectFieldRefused {
-                    column: ew_interop_api::Datum::from_file(column.as_str()),
+                SetRefusal::Field { column, why } => CatalogSay::RejectFieldRefused {
+                    column: ew_interop_api::Datum::from_file(match (column, why.as_ref()) {
+                        (Some(header), _) => header.as_str(),
+                        (None, PartDraftError::Field(m)) => m.field.as_str(),
+                        (None, _) => "part",
+                    }),
                 },
                 SetRefusal::Like(n) => CatalogSay::RejectLikeUnknown {
                     part: ew_interop_api::Datum::from_file(n.as_str()),
@@ -536,7 +540,7 @@ impl Session {
         let q = self.query();
         let column = |m: &Member| headers.get(m).cloned().unwrap_or_else(|| m.name());
         let refused = |m: &Member, why: PartDraftError| SetRefusal::Field {
-            column: column(m),
+            column: headers.get(m).cloned(),
             why: Box::new(why),
         };
         // The kind as a table spells it: any case, spaces or `-` for `_`.
