@@ -220,6 +220,11 @@ impl Session {
     /// (see the module documentation); the manufacturer is the caller's.
     fn new_part_item(&self, draft: &PartSheet) -> Result<Part, PartDraftError> {
         let mut p = self.sectioned_item(draft)?;
+        if !p.function_template.is_empty()
+            && p.sections.fluid.as_ref() == Some(&ew_schema::FluidSection::default())
+        {
+            p.sections.fluid = None;
+        }
         p.meta.key = Some(p.part_number.clone());
         Ok(p)
     }

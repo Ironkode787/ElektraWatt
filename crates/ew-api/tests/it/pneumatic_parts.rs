@@ -550,3 +550,33 @@ fn editing_port_designation_does_not_reinsert_original_port() {
         .expect("renamed");
     assert_eq!(names(&d), ["P", "2"]);
 }
+
+/// A cylinder sensor started from the fluid Sensor card with only a moulded lead and no fluid data must not save an
+/// empty `sections.fluid: {}` object.
+#[test]
+fn moulded_sensor_omits_empty_fluid_section() {
+    let tmp = ew_testdir::Tmp::new("sensor-empty-fluid");
+    let mut s = sample_with_my_parts(&tmp);
+    let mut d = s
+        .start_sheet(ew_api::parts::start_named("sensor").expect("sensor"))
+        .expect("its sheet");
+    for (f, v) in [
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-SENS-MLD"),
+        ("sections.lead.moulded", "true"),
+    ] {
+        s.set_draft_field(&mut d, f, v).expect(f);
+    }
+    let made = s.new_part_command(&d).expect("its command");
+    run(&mut s, &made.command);
+    let q = s.query();
+    let (_, c) = (q.parts().iter())
+        .find(|(_, c)| c.item.part_number.as_str() == "OWN-SENS-MLD")
+        .expect("saved");
+    assert!(
+        c.item.sections.fluid.is_none(),
+        "empty fluid section must be omitted: {:?}",
+        c.item.sections.fluid
+    );
+    assert!(c.item.sections.lead.as_ref().is_some_and(|l| l.moulded));
+}
