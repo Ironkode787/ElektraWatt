@@ -172,7 +172,7 @@ pub struct OutputVoltage {
 
 /// What the source output `cp` gives (doc 08 §14.6 rule 1), the one answer for every reader: what its part's pin gives,
 /// else the voltage its name states, else its device's Output voltage. A return (a 0 V) has the voltage of its circuit:
-/// the device's Output voltage, else the one its other outputs all give. DC at a pin that carries L+, L− or M, AC at one
+/// the device's Output voltage, else the highest its other outputs give. DC at a pin that carries L+, L− or M, AC at one
 /// that carries L, a phase or N, else as what it gives or its name says. `None` where nothing states a voltage.
 pub fn output_at(q: &Q, cp: CpRef) -> Option<OutputVoltage> {
     use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N};
@@ -190,7 +190,7 @@ pub fn output_at(q: &Q, cp: CpRef) -> Option<OutputVoltage> {
     } else if let Some(v) = device.and_then(|d| output_voltage(q, d)) {
         (v, None, AttrSource::Output(cp))
     } else if output_returns(point) {
-        let ((v, said), other) = circuit_voltage(q, device?)?;
+        let ((v, said), other) = circuit_voltage(q, device?, of_role.as_ref().or(of_pin.as_ref()))?;
         (v, said, AttrSource::OutputPin(other))
     } else {
         return None;
@@ -202,20 +202,25 @@ pub fn output_at(q: &Q, cp: CpRef) -> Option<OutputVoltage> {
     })
 }
 
-/// The voltage all outputs of `device` but its returns say, with the first of them; `None` where one says none or
-/// another.
-fn circuit_voltage(q: &Q, device: Id<Device>) -> Option<(Stated, CpRef)> {
+/// The highest voltage the outputs of `device` but its returns say, with the first of them that says it; one of the other
+/// current than `current` is of another circuit. `None` where none says one. The return of several circuits is one
+/// conductor, so what its voltage bounds has to do for the highest.
+fn circuit_voltage(q: &Q, device: Id<Device>, current: Option<&AcDc>) -> Option<(Stated, CpRef)> {
     let mut functions: Vec<Id<Function>> = q.idx().functions_of_device(device).collect();
     functions.sort_unstable();
-    let mut said: Vec<(Option<Stated>, CpRef)> = Vec::new();
+    let mut highest: Option<(Stated, CpRef)> = None;
     for f in functions {
-        let cps = q.get::<FunctionCps>(f);
-        let outputs = cps.iter().filter(|c| c.source_output && !output_returns(c));
-        said.extend(outputs.map(|c| (own_voltage(c), CpRef::new(f, c.idx))));
+        for c in q.get::<FunctionCps>(f).iter() {
+            let Some(said) = own_voltage(c).filter(|_| c.source_output && !output_returns(c)) else {
+                continue;
+            };
+            let higher = highest.as_ref().is_none_or(|((v, _), _)| said.0 > *v);
+            if higher && !currents_differ(said.1.as_ref(), current) {
+                highest = Some((said, CpRef::new(f, c.idx)));
+            }
+        }
     }
-    let (first, cp) = said.first()?.clone();
-    let one = said.iter().all(|(v, _)| *v == first);
-    first.filter(|_| one).map(|v| (v, cp))
+    highest
 }
 
 /// One thing that feeds a potential at its own point.

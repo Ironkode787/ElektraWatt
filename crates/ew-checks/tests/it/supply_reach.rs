@@ -401,7 +401,7 @@ fn r18_an_output_carries_what_its_part_says() {
 }
 
 /// R19: the voltage of an output is what its pin gives, else what its name states, else its device's Output voltage; a
-/// return has its device's, else the one all its other outputs give.
+/// return has its device's, else the highest its other outputs of its current give.
 #[test]
 fn r19_the_voltage_of_an_output_is_the_first_that_is_said() {
     let zero = || json!({"voltage": "0"});
@@ -413,19 +413,26 @@ fn r19_the_voltage_of_an_output_is_the_first_that_is_said() {
             .collect::<Vec<_>>()
     };
     let dc = |v: &str| stated(v, AcDc::Dc);
-    // Its pin, whatever its name; the 0 V of two voltages has none.
+    // Its pin, whatever its name; the 0 V of two voltages is the return of the higher, and DC.
     let two = [
         ("+V1", "l_plus", gives("24", "dc")),
         ("+V2", "l_plus", gives("12", "dc")),
         ("COM", "m", zero()),
     ];
-    assert_eq!(all(&two, None), [dc("24"), dc("12"), (None, None)]);
+    assert_eq!(all(&two, None), [dc("24"), dc("12"), dc("24")]);
     assert_eq!(all(&two, Some("24")), [dc("24"), dc("12"), dc("24")]);
     let against = [("+12V", "", gives("5", "dc")), ("0V", "m", zero())];
     assert_eq!(all(&against, Some("24")), [dc("5"), dc("24")]);
     // One other output that gives a voltage: the return's circuit.
     let one = [("OUT", "l_plus", gives("24", "dc")), ("0V", "m", zero())];
     assert_eq!(all(&one, None), [dc("24"), dc("24")]);
+    // An AC output beside it is another circuit's.
+    let both = [
+        ("L", "l", gives("230", "ac")),
+        ("+24V", "l_plus", gives("24", "dc")),
+        ("0V", "m", zero()),
+    ];
+    assert_eq!(all(&both, None)[2], dc("24"));
     // AC or DC: what it carries, else what it gives; neither says it, neither has it.
     let ac = [
         ("2U1", "l", json!({"voltage": "24"})),
@@ -461,7 +468,7 @@ fn r19_a_silent_part_reads_by_its_names_and_its_device() {
     };
     let v = |v: &str| Some(v.to_owned());
     assert_eq!(read(Some("48")), [v("24"), v("12"), v("48"), v("48")]);
-    assert_eq!(read(None), [v("24"), v("12"), None, None]);
+    assert_eq!(read(None), [v("24"), v("12"), v("24"), None]);
 }
 
 /// R21: two outputs of different voltages, or one AC and one DC, joined by a wire are one finding that names both pins with
