@@ -464,6 +464,29 @@ rule-ew-core-086 = { $form ->
     .title = Not judged
     .hint = Give the project what the check needs: a location for a page or a device, a voltage for a potential.
 
+# The piece of a device by the symbol it is drawn with, and one drawn with none.
+word-piece-drawn = piece “{ $p0 }”
+word-piece = piece
+word-a-junction = a junction
+
+rule-ew-core-087 = { $device }: part { $part } names pins, but none for its { $piece }, which stands with the standard { $names }; name them in Parts
+    .title = Piece with standard pin names
+    .hint = Give the piece its pins under Pins of its row in Parts, then take the part's new version into the project.
+
+rule-ew-core-088 = { $device }: { $what ->
+        [wire] the wire to { $name }
+        [tube] the tube to { $name }
+        [potential] potential { $name }
+        [medium] the medium { $name }
+        [channel] { $name }
+       *[bond] an earth connection
+    } is at { $named ->
+        [yes] pin { $pin }, which its { $piece } does not have
+       *[no] a pin that its { $piece } does not have
+    }; put it on a pin of the piece
+    .title = Attached at no pin
+    .hint = It is in no net until it is on a pin: take it off, and draw it again on a pin of the piece.
+
 ## EW-FL: fluid power
 
 rule-ew-fl-001 = { $form ->

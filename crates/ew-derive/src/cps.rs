@@ -107,8 +107,9 @@ impl ClampData {
 /// - A function is *template-origin* when a part use of its device (in `Device.parts` order) has a part copy
 ///   whose `function_template` has an entry naming the function's FnDef copy (the copy of the entry's `fndef`
 ///   reference). The entry is the one at `Function.template_entry` when a part use has one there naming the
-///   FnDef copy, else the first naming it. Its CPs start from that part's CP pattern: the entries
-///   named by the entry's `cps` (CP indices, `CpData.idx`; empty means the whole pattern). When `cps` lists as
+///   FnDef copy, else the first naming it. Its CPs are the pins the entry has ([`ew_schema::TemplateFn::pins`],
+///   doc 14 §5.2.3 rule 1): the pattern entries its `cps` names, for a box that names none the whole pattern, and
+///   else none, which leaves the CPs of the function definition. When the entry has as
 ///   many pattern entries as the FnDef has CPs, they pair with the FnDef's CPs by position and each function CP
 ///   keeps the FnDef CP's `idx`; otherwise they are taken in `idx` order with their own `idx` and pair with the
 ///   FnDef CP of the same `idx`. Each takes its designation from the pattern, level, side, clamp and the potential

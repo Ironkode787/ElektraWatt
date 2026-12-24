@@ -132,7 +132,7 @@ is a second format, read as narrowly as the part file: a few attributes of one v
    in its pin list (`cp_pattern`), each with the description the file gives it, as every imported pin keeps one
    (`eplan.description`); the mark's entry names none of them, so none is drawn and none is wired. On the card the row
    Its electrical piece: choose… waits (doc 07 §5.14.5); the piece chosen there takes the file's wires by their names
-   and their descriptions stay on them. EW-IMP-210 says what to do. Nothing of the file is lost; its descriptions show
+   and their descriptions stay on them. EW-IMP-210 says what to do. It is not said of a part that has its electrical piece. Nothing of the file is lost; its descriptions show
    nowhere in the window, as no imported pin's does.
 9. **Pins go to the points of their name.** Within a piece, where every pin's name is a point of its function
    definition, each pin is that point (a valve's 1 to 5 and 14, in whatever order the file gives them); else the pins
@@ -378,10 +378,10 @@ middle column goes with the build.
 part. No part the program ships reads otherwise for it (every shipped entry without pins beside a pin list is a box
 or a mark). A project changes only where a part made in Parts has pins and a piece on a function with points that
 names none (beside a named piece, or beside pins that wait) and a device of it is placed: that piece printed the
-part's other pins and now prints its function's. Nothing is rewritten on open, and two checks of the core family,
-with its next free numbers, name it: one (info) on each such piece of a device, one (error) where something is
-attached under an index its piece no longer has. That end stays in the file, is in no net until it is attached anew,
-and no reader fails on it.
+part's other pins and now prints its function's. Nothing is rewritten on open, and two checks name it: EW-CORE-087
+(info) on each such piece of a device, EW-CORE-088 (error) where something is attached under an index its piece no
+longer has. That end stays in the file, is in no net until it is taken off and drawn anew, and no reader fails on it;
+naming the piece's pins in Parts leaves it where it is.
 
 **Words.** `{piece}` and `{theirs}` are a piece by its function's name and its pins, "NO contact (13, 14)". A
 function is named by its name wherever it is held, the program's own too; only one no library holds is "a piece
@@ -407,9 +407,10 @@ in these words, never a key.
 | in use (rule 8) | Piece {piece} stays as it is in this project: {device} has {what} at pin {pin}; take that off first to take the change | Deel {piece} blijft in dit project zoals het is: {device} heeft {what} aan aansluiting {pin}; maak dat eerst los om de wijziging over te nemen |
 | a pin in use that no piece has | Pin {pin} stays in this project: {device} has {what} at it; take that off first to take the change | Aansluiting {pin} blijft in dit project: {device} heeft er {what} aan; maak dat eerst los om de wijziging over te nemen |
 | the sheet, pins that wait on a part with an electrical piece | Pins {pins} are of no piece: give them to one… | Aansluitingen {pins} horen bij geen deel: aan een deel geven… |
-| check (info) | {device}: part {part} names pins, but none for its {piece}, which stands with the standard {names}; name them in Parts | {device}: artikel {part} benoemt aansluitingen, maar geen voor zijn {piece}, dat met de standaard {names} staat; benoem ze in Artikelen |
-| check (error) | {device}: {what} is at pin {pin}, which its {piece} does not have; put it on a pin of the piece | {device}: {what} zit aan aansluiting {pin}, die zijn {piece} niet heeft; zet het op een aansluiting van het deel |
+| EW-CORE-087 (info) | {device}: part {part} names pins, but none for its {piece}, which stands with the standard {names}; name them in Parts | {device}: artikel {part} benoemt aansluitingen, maar geen voor zijn {piece}, dat met de standaard {names} staat; benoem ze in Artikelen |
+| EW-CORE-088 (error) | {device}: {what} is at pin {pin}, which its {piece} does not have; put it on a pin of the piece | {device}: {what} zit aan aansluiting {pin}, die zijn {piece} niet heeft; zet het op een aansluiting van het deel |
 
+The two checks name a piece by the symbol it is drawn with (piece “Coil, rectangular”).
 "Pin … is added", "Pin … goes", "Pin … is named …" and "What it is: … → …" stay as they are. EW-IMP-211 (§5.2.1)
 is one of these lines each: what stayed as made, was not taken or stays out. A piece with many pins is named by its
 first three and its last.

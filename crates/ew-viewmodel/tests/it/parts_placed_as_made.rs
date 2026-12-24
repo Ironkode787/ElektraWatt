@@ -1016,6 +1016,152 @@ fn a_part_of_every_card_keeps_its_pieces_under_a_table_and_its_wires_under_a_sav
     assert!(found.is_empty(), "{} findings:\n{}", found.len(), found.join("\n"));
 }
 
+/// A relay made in Parts with two named contacts and an unnamed coil, placed and wired, as a build before doc 14 §5.2.3
+/// rule 1 left it: the coil took every pin of the part, and a wire and a potential stand at two of them that it has no
+/// more. The project opens and is edited as any; the two checks name the piece and what is attached, in both languages;
+/// every list, every page and the package read it; the coil is named in Parts and the wire put on it.
+#[test]
+fn a_project_of_the_old_reading_opens_and_two_checks_name_it() {
+    use ew_api::checks::{CheckMode, FULL};
+    let tmp = Tmp::new("old-reading");
+    let mut s = project(&tmp);
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    field(&mut s, "manufacturer", "Walk");
+    field(&mut s, "part_number", "OLD-1");
+    let pieces = [("ew.fn.coil", ""), ("ew.fn.contact-no", "13, 14"), ("ew.fn.contact-no", "23, 24")];
+    for (i, (what, pins)) in pieces.into_iter().enumerate() {
+        if sheet(&s).pieces.len() == i {
+            done(&mut s, "parts.row", json!({"table": "pieces"}));
+        }
+        field(&mut s, &format!("pieces[{i}].what"), what);
+        if !pins.is_empty() {
+            field(&mut s, &format!("pieces[{i}].pins"), pins);
+        }
+    }
+    done(&mut s, "parts.save", json!({"confirm": true}));
+    done(&mut s, "parts.back", json!({}));
+    for (piece, x) in [(0, 10), (1, 40), (2, 70)] {
+        place(&mut s, "the Place tool", "OLD-1", Some(piece), (x, 12), false).expect("placed");
+    }
+    let cps: Vec<(String, u16, String)> = (tables(&s).cps.iter())
+        .map(|c| (c.function.to_string(), c.idx, c.label.clone()))
+        .collect();
+    let at = |pin: &str| {
+        let c = cps.iter().find(|c| c.2.ends_with(pin)).unwrap_or_else(|| panic!("{pin}: {cps:?}"));
+        json!({"cp": {"function": c.0, "idx": c.1}})
+    };
+    let page = crate::common::page_id(&s, "1");
+    let draw = json!({"cmd": "connection.draw", "params": {
+        "a": at("A1"), "b": at("13"), "page": page, "kind": "wire"}});
+    done(&mut s, "command.run", draw);
+    let define = json!({"cmd": "potential.define", "params": {
+        "at": at("A2"), "name": "24V1", "ptype": "l_plus"}});
+    done(&mut s, "command.run", define);
+    done(&mut s, "file.save", json!({}));
+    s.shutdown();
+    // The build before: the coil's points by the part's pins 23 and 24, the third and the fourth of its list.
+    let dir = tmp.0.join("p.ew");
+    let coil = cps.iter().find(|c| c.2.ends_with("A1")).expect("the coil").0.clone();
+    let mut moved = 0;
+    for (name, bytes) in crate::common::files(&dir) {
+        let Ok(text) = String::from_utf8(bytes) else { continue };
+        if !name.ends_with(".jsonl") && !name.ends_with(".json") || name == "manifest.json" {
+            continue;
+        }
+        let mut now = text.clone();
+        for (from, to) in [(0, 2), (1, 3)] {
+            now = now.replace(&format!(r#"["{coil}",{from}]"#), &format!(r#"["{coil}",{to}]"#));
+        }
+        moved += usize::from(now != text);
+        std::fs::write(dir.join(name), now).unwrap();
+    }
+    assert!(moved > 0, "the ends are in the project's files");
+
+    let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let mut s = ShellModel::new(Mode::Gui, tmp.config().with_libraries(Some(mine)));
+    done(&mut s, "file.open", json!({"dir": dir.to_string_lossy()}));
+    assert!(s.dialog().is_none(), "{:?}", s.dialog());
+    let findings = |dir: &std::path::Path, rule: &str, mode: CheckMode| -> Vec<(String, String)> {
+        let (session, _) = ew_api::Session::open_read_only(dir, "test").expect("the project");
+        (session.check(&FULL, mode).findings.iter())
+            .filter(|f| f.rule == rule)
+            .map(|f| (f.message(), ew_api::catalogue().text_or_english(&f.text, "nl-NL")))
+            .collect()
+    };
+    for mode in [CheckMode::Online, CheckMode::Release] {
+        let named = findings(&dir, "EW-CORE-087", mode);
+        assert_eq!(named.len(), 1, "{named:?}");
+        assert_eq!(
+            named[0].0,
+            "-1K1: part OLD-1 names pins, but none for its piece “Coil, rectangular”, which stands with the standard A1, A2; name them in Parts"
+        );
+        assert_eq!(
+            named[0].1,
+            "-1K1: artikel OLD-1 benoemt aansluitingen, maar geen voor zijn deel “Spoel, rechthoekig”, dat met de standaard A1, A2 staat; benoem ze in Artikelen"
+        );
+        let mut lost = findings(&dir, "EW-CORE-088", mode);
+        lost.sort();
+        let en: Vec<&str> = lost.iter().map(|l| l.0.as_str()).collect();
+        assert_eq!(
+            en,
+            [
+                "-1K1: potential 24V1 is at pin 24, which its piece “Coil, rectangular” does not have; put it on a pin of the piece",
+                "-1K1: the wire to -1K1:13 is at pin 23, which its piece “Coil, rectangular” does not have; put it on a pin of the piece",
+            ]
+        );
+    }
+    // Every page, every list, the queries and the package read it.
+    let (session, _) = ew_api::Session::open_read_only(&dir, "test").expect("the project");
+    let bytes = (session.package_job(&ew_api::PackageAsk::default()).expect("a package"))
+        .run(None)
+        .expect("the package is written")
+        .bytes;
+    assert!(bytes.starts_with(b"PK"));
+    for kind in ew_api::output::NavKind::ALL.into_iter().filter(|k| k.has_table()) {
+        let _ = session.navigator_table(kind);
+    }
+    drop(session);
+    let view = |s: &ShellModel| (tables(s).cps.len(), tables(s).reps.len());
+    assert_eq!(view(&s).0, 6, "three pieces of two points");
+    // Edited as any project: a page, the device's pieces named in Parts, one Undo each.
+    let page_create = json!({"cmd": "page.create", "params": {"number": 9, "title": "More", "kind": "multi_line",
+        "grid": {"num": 4_000_000, "den": 1}}});
+    done(&mut s, "command.run", page_create);
+    done(&mut s, "parts.open", json!({"part": "OLD-1"}));
+    field(&mut s, "pieces[0].pins", "A1, A2");
+    done(&mut s, "parts.save", json!({"confirm": true}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "file.save", json!({}));
+    assert!(findings(&dir, "EW-CORE-087", CheckMode::Online).is_empty(), "the coil is named");
+    assert_eq!(findings(&dir, "EW-CORE-088", CheckMode::Online).len(), 2, "its ends are where they were");
+    // What the finding asks, on the page: each taken off, and the wire drawn again on the coil's pin.
+    let (session, _) = ew_api::Session::open_read_only(&dir, "test").expect("the project");
+    let wire = session.query().connections().iter().next().expect("the wire").0.to_string();
+    drop(session);
+    let potential = (crate::common::files(&dir).values())
+        .flat_map(|b| String::from_utf8_lossy(b).lines().map(str::to_owned).collect::<Vec<_>>())
+        .filter_map(|l| serde_json::from_str::<Value>(&l).ok())
+        .find(|r| r["name"] == json!("24V1"))
+        .expect("the potential")["id"]
+        .clone();
+    done(&mut s, "page.goto", json!({"folio": "1"}));
+    done(&mut s, "select.set", json!({"ids": [wire]}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    let gone = json!({"targets": [{"kind": "potential_def", "id": potential}]});
+    done(&mut s, "command.run", json!({"cmd": "edit.delete", "params": gone}));
+    let end = |pin: &str| {
+        let page = tables(&s);
+        let c = (page.cps.iter()).find(|c| c.label == format!("-1K1:{pin}")).expect(pin);
+        json!({"cp": {"function": c.function.to_string(), "idx": c.idx}})
+    };
+    let draw = json!({"cmd": "connection.draw", "params": {
+        "a": end("A1"), "b": end("13"), "page": page, "kind": "wire"}});
+    done(&mut s, "command.run", draw);
+    done(&mut s, "file.save", json!({}));
+    assert!(findings(&dir, "EW-CORE-088", CheckMode::Online).is_empty());
+    s.shutdown();
+}
+
 /// A station of one's own set up in the PLC station view, for every start that heads a station, with a card of one's
 /// own (channels, supply and a pin added by hand): the card drawn on its page from there draws every pin.
 #[test]

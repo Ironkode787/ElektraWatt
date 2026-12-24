@@ -32,6 +32,8 @@ pub mod mfg;
 // The rules of a cabinet's ways and room (doc 12 §7 to §9): EW-LAY-007, 008, 011 and EW-MFG-001
 pub mod num;
 pub mod page;
+// The pins of a device's pieces (doc 14 §5.2.3 rule 1)
+pub mod piece_pins;
 pub mod plc;
 pub mod ways;
 // The EW-PLC rules of the pack's 1.0 content
