@@ -481,7 +481,7 @@ toast-table-imported = { $p0 ->
 # The toast of one cell, the refusal with several tables shown and none focused, and the link preview's line
 # when `nav.follow` has no key (the command by its menu path, as the menu table holds it).
 toast-check-qualified = Check · { $p1 }: { $p0 }.
-toast-section-new = Section { $p0 } { $p1 } made, folios { $p2 } to { $p3 }. A new page with a folio in that range joins it.
+toast-section-new = Section { $p0 } { $p1 } made, pages { $p2 } to { $p3 }. A new page with a number in that range joins it.
 toast-page-new-section = Page { $p0 } is made: { $p1 }.
 history-header = { $p0 ->
         [one] { $p0 } step · cursor at { $p1 }
@@ -607,12 +607,12 @@ toast-cable-wires = Cable { $p0 } made from { $p1 }.
 toast-cable-wires-changed = Cable { $p0 } now carries { $p1 }.
 toast-bus-cable = Cable { $p0 } carries { $p1 }.
 toast-cable-deleted = Deleted cable { $p0 } (kept its wires).
-toast-report-block-new = Added the report block { $p0 } from folio { $p1 }.
-toast-report-block-empty = Added the report block { $p0 } at { $p1 }. { $p2 } It is not printed until it has rows.
+toast-report-block-new = Added the report block { $p0 } from page { $p1 }.
+toast-report-block-empty = Added the report block { $p0 } at page { $p1 }. { $p2 } It is not printed until it has rows.
 toast-wire-standard-cover = Added the wire colour and size table on the cover page.
 toast-wire-standard-held-cover = The wire colour and size table is on the cover page.
 toast-wire-standard-held-page = The wire colour and size table is on page { $p0 }.
-toast-report-block-had = Added the report block { $p0 } from folio { $p1 }. The set already had one on page { $p2 }: go to it, or undo this one.
+toast-report-block-had = Added the report block { $p0 } from page { $p1 }. The set already had one on page { $p2 }: go to it, or undo this one.
 toast-parts-unlisted = { $p0 ->
         [one] 1 device has no part and is not in the parts list. Select it, then Edit ▸ Choose part… gives it one, or Type not known yet… lists it by a description until it is known
        *[other] { $p0 } devices have no part and are not in the parts list. Select them, then Edit ▸ Choose part… gives them one, or Type not known yet… lists them by a description until it is known

@@ -370,7 +370,7 @@ fn a_page_the_program_makes_is_refused_by_what_it_is() {
     let mut s = sample_with_a_place(&tmp);
     let divider = "A divider page stands at the first folio of its section; Edit section… on the section's row moves it.";
     let report =
-        "A report page takes its number from its report block: change First folio in the block's properties.";
+        "A report page takes its number from its report block: change First page in the block's properties.";
     let reorder = |folio: &str| json!({"pages": [folio], "section": ""});
     assert_eq!(common::failed(&mut s, "pages.reorder", reorder("100")), divider);
     assert_eq!(common::failed(&mut s, "pages.reorder", reorder("960")), report);

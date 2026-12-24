@@ -22,11 +22,11 @@ drawn: EW generates them from the schematic, so they follow every change.
    the revision overview, the workshop lists (the assembly lists 912, the cut list 913 and the consumables 914) and
    the order list (915). Click one, such as 903, to see it.
 3. Choose **Output ▸ Report block…** (on the Page or the Output tab: **Report**). In the form, choose the report **Parts list**,
-   type the first folio `916`, the first free one after the order list, type the title `Parts list`, and choose
+   type the first page `916`, the first free one after the order list, type the title `Parts list`, and choose
    **Create**.
-   The toast says "Added the report block Parts list from folio 916". The Pages navigator lists the new pages 916 to
+   The toast says "Added the report block Parts list from page 916". The Pages navigator lists the new pages 916 to
    916.2: the parts list device by device, where the Parts Summary on 901 sums the parts up.
-4. Choose **Output ▸ Report block…** again, choose **Terminal overview**, the first folio `917` and the title
+4. Choose **Output ▸ Report block…** again, choose **Terminal overview**, the first page `917` and the title
    `Terminal overview`, and choose **Create**.
    The page 917 lists every terminal strip of the project on one page.
 5. Choose **Output ▸ Export PDF…** (`Ctrl+Shift+E`). The dialog asks which pages; keep **All** and choose
@@ -43,7 +43,7 @@ drawn: EW generates them from the schematic, so they follow every change.
 ## What you learnt
 
 - A report block generates report pages from the project: a parts list, terminal diagrams, a cable list and more.
-  **Output ▸ Report block…** (the Output tab's **Report**) adds one, from the first folio you give: every list, a
+  **Output ▸ Report block…** (the Output tab's **Report**) adds one, from the first page you give: every list, a
   tube list or a PLC card list too, is made this way, and **Page ▸ New page…** offers the same lists among its page
   types. Without a title of your
   own, its pages take the report's name ("916 Tube list"). A block with nothing to list yet shows its page in

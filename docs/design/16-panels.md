@@ -53,7 +53,7 @@ the same step. On a row of a marking of several rows the entry names what the ma
 report block", the block's name only where the row is the whole marking), Copy pages… stands only while every marked
 row is a drawn page, and a marked divider page greys Delete. F2 renames the block's stored title, `{n}` included. Copy pages… is offered on drawn pages only; a
 reorder or a copy with a generated page marked is refused whole ("A report page takes its number from its report
-block: change First folio in the block's properties."). A section's divider page greys Delete: it goes with its
+block: change First page in the block's properties."). A section's divider page greys Delete: it goes with its
 section (Divider in the section's Properties). **Node keys** are path strings (`s:<n>`, `s:front`, and `<parent key>/p:<page uuid>`
 for a page, `p:<page uuid>` in the flat view), so a key is unique in every view. **Keys:** Up and Down move the row cursor, Left
 collapses (or moves to the parent), Right expands, Home and End go to the first and last row, Enter opens the page in
@@ -112,7 +112,7 @@ Pages and its background do ([12](12-placement-pages.md) §2.2). `Merge into…`
 shows its card before anything changes: what moves and "+CAB1 is deleted."; two locations that each have a layout are
 refused with "Both locations have a layout. Move one with Move layout to another location… first."; Properties has
 `Override`/`Reset`. **PLC:** a channel's label is its address, else its number; it opens at its pin on its
-card, ringed ([16](16-ux-ui.md) §3.5). **Report blocks:** an embedded block shows its host page as first folio, a page count of 0
+card, ringed ([16](16-ux-ui.md) §3.5). **Report blocks:** an embedded block shows its host page as First page, a page count of 0
 and no open target; a block's section is that of its first page. A block without rows shows its place's folio, a page
 count of 0 (the printed pages) and the badge `no rows yet`, and opens its place.
 

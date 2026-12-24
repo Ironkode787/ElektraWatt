@@ -464,7 +464,7 @@ error-nav-key = Er staat geen rij { $p0 } in de navigator { $p1 }.
 error-unknown-strip = Geen klemmenstrook { $p0 } in het project; de stroken zijn { $p1 }. Het kenmerk van een nieuwe strook (-X??) krijgt zijn teller bij de eerste klem
 error-nav-no-table = Het paneel { $p0 } heeft geen tabelmodus; zijn rijen zijn bevindingen.
 error-nav-value = Onbekend { $p0 } { $p1 }; gebruik een van { $p2 }.
-error-generated-page-order = Een rapportpagina krijgt haar nummer van haar rapportblok: wijzig Eerste folio in de eigenschappen van het blok.
+error-generated-page-order = Een rapportpagina krijgt haar nummer van haar rapportblok: wijzig Eerste pagina in de eigenschappen van het blok.
 error-divider-page-order = Een scheidingspagina staat op het eerste folio van haar sectie; Sectie bewerken… op de rij van de sectie verplaatst haar.
 error-macro-page = Opslaan als macro… neemt getekende pagina's: een rapportpagina en een scheidingspagina maakt het programma zelf.
 reason-no-pages-marked = Er is geen pagina gemarkeerd
@@ -652,7 +652,7 @@ reason-bus-no-lines = Kies de buslijnen die de kabel draagt
 error-bus-cable-length = “{ $p0 }” is geen lengte. Geef haar in meters, zoals 25 of 2,5.
 error-bus-plug = Geen stekker voor { $p1 } heeft het artikelnummer { $p0 }: kies er een uit de lijst.
 error-report-kind = “{ $p0 }” is geen rapport; gebruik een van: { $p1 }.
-error-first-folio = Het eerste folio moet een nummer zijn; “{ $p0 }” is dat niet.
+error-first-folio = De eerste pagina moet een nummer zijn; “{ $p0 }” is dat niet.
 
 # Een opdrachtfout in het venster, naar de reden.
 error-command-unknown = Er is geen opdracht { $p0 }
@@ -750,7 +750,7 @@ error-text-style-unknown = Het project heeft geen tekststijl “{ $p0 }”.
 error-text-style-height = “{ $p0 }” is geen hoogte: typ een aantal millimeters, zoals 2,5.
 error-text-style-height-range = Een hoogte ligt tussen { $p0 } mm en { $p1 } mm.
 error-section-missing = Het project heeft geen sectie { $p0 }: Nieuwe sectie… maakt die.
-error-section-range = De eerste folio, { $p0 }, komt na de laatste, { $p1 }: een sectie loopt van haar eerste folio tot haar laatste.
+error-section-range = De eerste pagina, { $p0 }, komt na de laatste, { $p1 }: een sectie loopt van haar eerste pagina tot haar laatste.
 reason-arrange = Schikken en routeren wordt getoond voordat er iets verandert
 reason-arrange-tick = Open eerst Schikken en routeren
 reason-route-card = Open eerst Routeren op een paneelpagina

@@ -37,3 +37,4 @@ change here.
 - behaviour-change: Drawing, deleting or cutting says which other wires took another size by it ("9 wires changed from 2.5 mm² to 0.75 mm²").
 - behaviour-change: The outputs of the starter output card EW-GEN-DO-1 give 24 V DC and carry a signal, so the wires to lamps and valves take the colour of the colour profile; they were black. What an output of your own card gives is typed in Parts in the table of its pins; an output that does not say it has the row Gives in Properties and is named by Not judged (EW-CORE-086).
 - behaviour-change: In a project with more than one enclosure the headings of the assembly lists name the enclosure ("Rail 1 · -UC2 mounting plate, page 920"), and so do the page references and the rework list; two cabinets both had a "Rail 1 · Mounting plate".
+- text-change: A report block's and a section's form say First page and Last page, as the window says page elsewhere; they said First folio and Last folio.

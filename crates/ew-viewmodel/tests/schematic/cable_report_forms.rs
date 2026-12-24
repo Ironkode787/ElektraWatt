@@ -292,7 +292,7 @@ fn a_report_block_from_its_form_adds_its_pages() {
     // The sample has a terminal diagram on 903 already, and the toast says so.
     assert_eq!(
         state(&s)["toast"]["text"],
-        "Added the report block Terminal diagram from folio 950. The set already had one on page 903: go to it, or \
+        "Added the report block Terminal diagram from page 950. The set already had one on page 903: go to it, or \
          undo this one."
     );
     done(&mut s, "edit.undo", json!({}));
@@ -303,7 +303,7 @@ fn a_report_block_from_its_form_adds_its_pages() {
     let Outcome::Failed { message } = s.submit_form() else {
         panic!("not a number")
     };
-    assert_eq!(message, "The first folio is a number: “9x” is not.");
+    assert_eq!(message, "The first page is a number: “9x” is not.");
     assert_eq!(
         form(&s)
             .error
@@ -325,12 +325,12 @@ fn report_block_refuses_a_bad_kind_and_a_bad_folio_in_both_languages() {
         (
             "en",
             "“bogus” is not a report; use one of: ",
-            "The first folio is a number: “9x” is not.",
+            "The first page is a number: “9x” is not.",
         ),
         (
             "nl",
             "“bogus” is geen rapport; gebruik een van: ",
-            "Het eerste folio moet een nummer zijn; “9x” is dat niet.",
+            "De eerste pagina moet een nummer zijn; “9x” is dat niet.",
         ),
     ] {
         done(&mut s, "view.language", json!({ "value": language }));

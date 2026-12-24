@@ -494,7 +494,7 @@ error-nav-key = No row { $p0 } is on show in the { $p1 } navigator.
 error-unknown-strip = No terminal strip { $p0 } in the project; its strips are { $p1 }. A new strip's tag (-X??) takes its counter with its first terminal
 error-nav-no-table = The { $p0 } pane has no table mode; its rows are findings.
 error-nav-value = Unknown { $p0 } { $p1 }; use one of { $p2 }.
-error-generated-page-order = A report page takes its number from its report block: change First folio in the block's properties.
+error-generated-page-order = A report page takes its number from its report block: change First page in the block's properties.
 error-divider-page-order = A divider page stands at the first folio of its section; Edit section… on the section's row moves it.
 error-macro-page = Save as macro… takes drawn pages: a report page and a divider page are made by the program.
 reason-no-pages-marked = No page is marked
@@ -690,7 +690,7 @@ reason-bus-no-lines = Select the bus lines the cable carries
 error-bus-cable-length = “{ $p0 }” is not a length. Give it in metres, as 25 or 2.5.
 error-bus-plug = No plug for { $p1 } has the part number { $p0 }: choose one from the list.
 error-report-kind = “{ $p0 }” is not a report; use one of: { $p1 }.
-error-first-folio = The first folio is a number: “{ $p0 }” is not.
+error-first-folio = The first page is a number: “{ $p0 }” is not.
 
 # A command error in the window, by its reason.
 error-command-unknown = There is no command { $p0 }
@@ -788,7 +788,7 @@ error-text-style-unknown = The project has no text style “{ $p0 }”.
 error-text-style-height = “{ $p0 }” is not a height: type a number of millimetres, such as 2.5.
 error-text-style-height-range = A height lies between { $p0 } mm and { $p1 } mm.
 error-section-missing = The project has no section { $p0 }: New section… makes it.
-error-section-range = The first folio, { $p0 }, comes after the last, { $p1 }: a section runs from its first folio to its last.
+error-section-range = The first page, { $p0 }, comes after the last, { $p1 }: a section runs from its first page to its last.
 reason-arrange = Arrange and route is shown before anything changes
 reason-arrange-tick = Open Arrange and route first
 reason-route-card = Open Route on a panel page first

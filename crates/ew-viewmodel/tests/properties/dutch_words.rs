@@ -954,7 +954,7 @@ fn the_w51_dutch_texts_read_word_for_word() {
         ],
         [
             "Title: hier “Bench”, in lamp-circuit.qet “Lamp and switch”",
-            "Het eerste folio moet een nummer zijn; “9x” is dat niet.",
+            "De eerste pagina moet een nummer zijn; “9x” is dat niet.",
             "Kabel -1W1 gemaakt met 5 aders.",
             "Kabel -1W1 gemaakt met 1 ader.",
             "Duwen",

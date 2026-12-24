@@ -1670,7 +1670,7 @@ fn round3_a_report_block_with_nothing_to_list_says_so() {
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
     assert_eq!(
         toast,
-        "Added the report block Valve-terminal configuration at 913. A valve terminal gives this list its rows; place \
+        "Added the report block Valve-terminal configuration at page 913. A valve terminal gives this list its rows; place \
          one from Device ▸ Valve terminals. It is not printed until it has rows."
     );
     let rows: Vec<String> = d
@@ -1685,7 +1685,7 @@ fn round3_a_report_block_with_nothing_to_list_says_so() {
     assert_eq!(d.shell_mut().dispatch("report_block.new", &report), Outcome::Done);
     d.settle();
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert_eq!(toast, "Added the report block Tube list from folio 912.");
+    assert_eq!(toast, "Added the report block Tube list from page 912.");
     d.shell_mut().shutdown();
 }
 

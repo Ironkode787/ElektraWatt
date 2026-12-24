@@ -353,7 +353,7 @@ fn the_report_block_form_offers_the_plc_bus_and_fluid_lists() {
         .map(|t| t.text.clone())
         .unwrap_or_default();
     assert!(
-        toast.starts_with("Added the report block Bus overview from folio "),
+        toast.starts_with("Added the report block Bus overview from page "),
         "{toast}"
     );
     h.state_mut().shell_mut().shutdown();
@@ -1808,7 +1808,7 @@ fn two_stations_and_a_bus_are_built_from_nothing() {
         .map(|t| t.text.clone())
         .unwrap_or_default();
     assert!(
-        toast.starts_with("Added the report block Network address list from folio "),
+        toast.starts_with("Added the report block Network address list from page "),
         "{toast}"
     );
     assert!(

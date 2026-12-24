@@ -427,7 +427,7 @@ toast-table-imported = { $p0 ->
        *[other] { $p0 } gewijzigde cellen geïmporteerd uit { $p1 }
     }.
 toast-check-qualified = Controle · { $p1 }: { $p0 }.
-toast-section-new = Sectie { $p0 } { $p1 } gemaakt, folio's { $p2 } tot en met { $p3 }. Een nieuwe pagina met een folio in dat bereik komt erin.
+toast-section-new = Sectie { $p0 } { $p1 } gemaakt, pagina's { $p2 } tot en met { $p3 }. Een nieuwe pagina met een nummer in dat bereik komt erin.
 toast-page-new-section = Pagina { $p0 } is gemaakt: { $p1 }.
 history-header = { $p0 ->
         [one] { $p0 } stap · cursor op { $p1 }
@@ -548,12 +548,12 @@ toast-cable-wires = Kabel { $p0 } gemaakt van { $p1 }.
 toast-cable-wires-changed = Kabel { $p0 } bevat nu { $p1 }.
 toast-bus-cable = Kabel { $p0 } draagt { $p1 }.
 toast-cable-deleted = Kabel { $p0 } verwijderd (draden behouden).
-toast-report-block-new = Rapportblok { $p0 } toegevoegd vanaf folio { $p1 }.
-toast-report-block-empty = Rapportblok { $p0 } toegevoegd op folio { $p1 }. { $p2 } Het wordt pas afgedrukt als het rijen heeft.
+toast-report-block-new = Rapportblok { $p0 } toegevoegd vanaf pagina { $p1 }.
+toast-report-block-empty = Rapportblok { $p0 } toegevoegd op pagina { $p1 }. { $p2 } Het wordt pas afgedrukt als het rijen heeft.
 toast-wire-standard-cover = Tabel met aderkleuren en -doorsneden toegevoegd op de voorpagina.
 toast-wire-standard-held-cover = De tabel met aderkleuren en -doorsneden staat op de voorpagina.
 toast-wire-standard-held-page = De tabel met aderkleuren en -doorsneden staat op pagina { $p0 }.
-toast-report-block-had = Rapportblok { $p0 } toegevoegd vanaf folio { $p1 }. De set had er al een op pagina { $p2 }: ga ernaartoe, of maak dit ongedaan.
+toast-report-block-had = Rapportblok { $p0 } toegevoegd vanaf pagina { $p1 }. De set had er al een op pagina { $p2 }: ga ernaartoe, of maak dit ongedaan.
 toast-parts-unlisted = { $p0 ->
         [one] 1 apparaat heeft geen artikel en staat niet in de stuklijst. Selecteer het; Bewerken ▸ Artikel kiezen… geeft het er een, of Type nog onbekend… zet het met een omschrijving in de lijst tot het bekend is
        *[other] { $p0 } apparaten hebben geen artikel en staan niet in de stuklijst. Selecteer ze; Bewerken ▸ Artikel kiezen… geeft ze er een, of Type nog onbekend… zet ze met een omschrijving in de lijst tot het bekend is

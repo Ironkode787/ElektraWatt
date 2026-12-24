@@ -1227,7 +1227,7 @@ fn a_section_is_made_from_the_pages_panel_and_from_the_trees_right_click_menu() 
     let toast = state(&mut d)["toast"].to_string();
     assert!(
         toast.contains(&format!(
-            "Section {number} Field wiring made, folios {first} to {last}."
+            "Section {number} Field wiring made, pages {first} to {last}."
         )),
         "{toast}"
     );
