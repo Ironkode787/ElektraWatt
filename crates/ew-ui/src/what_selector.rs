@@ -47,13 +47,16 @@ pub(crate) fn what_selector(
             .selected_text(spec.selected_text)
             .truncate()
             .width(spec.width)
-            .height(list_height + 3.0 * t.size_row),
+            .height(list_height + 3.0 * t.size_row)
+            // A click in the field at its top leaves the list open; a choice closes it below.
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
         |ui| {
             let choices = choices();
             let mut typed = spec.filter_text.to_owned();
-            let edit = view_field(ui, &mut typed, |ui, e| {
-                ui.add(e.hint_text(strings::text(key!("parts-piece-what-type"))))
-            });
+            let hint = strings::text(key!("parts-piece-what-type"));
+            let edit = view_field(ui, &mut typed, |ui, e| ui.add(e.hint_text(hint)));
+            // Every focusable node has a name (ADR-0014 amendment 2).
+            ui.ctx().accesskit_node_builder(edit.id, |n| n.set_label(hint));
             if !edit.has_focus() && typed.is_empty() {
                 edit.request_focus();
             }
@@ -85,6 +88,7 @@ pub(crate) fn what_selector(
                         };
                         if row.clicked() {
                             picked = Some(c.key.clone());
+                            close = true;
                         }
                     }
                     // Nothing found: how a piece is named, where the list stood empty, with the normally open contact

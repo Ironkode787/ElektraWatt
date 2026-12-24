@@ -237,7 +237,10 @@ pub(crate) fn choice<R>(
         .icon(combo_chevron)
         .height(room.max(t.size_control * 4.0))
         .show_ui(ui, |ui| {
-            take_typed(ui);
+            // A field in the list (What it is) has the keys for itself.
+            if !ui.ctx().text_edit_focused() {
+                take_typed(ui);
+            }
             let out = list(ui);
             // Typed letters that start no choice go nowhere.
             ui.ctx()

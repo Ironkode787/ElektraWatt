@@ -169,6 +169,42 @@ fn a_new_part_with_a_bus_interface_is_made_in_the_window_and_kept_in_my_parts() 
     );
 }
 
+/// The field at the top of What it is takes the keys typed: the list narrows to them, a click in the field leaves the
+/// list open, and Enter takes the first choice.
+#[test]
+fn what_it_is_narrows_to_what_is_typed_in_its_list() {
+    let tmp = Tmp::new();
+    let mut d = new_project(&tmp);
+    let done = d.shell_mut().dispatch("parts.new", &json!({"start": "device"}));
+    assert_eq!(done, Outcome::Done);
+    let done = d
+        .shell_mut()
+        .dispatch("parts.row", &json!({"table": "pieces", "add": true}));
+    assert_eq!(done, Outcome::Done);
+    d.settle();
+    d.input(&ew_ui::visual::Input::Wait { ms: 50 });
+    let filter = |d: &mut Driver| {
+        let open = d.shell_mut().parts_place().and_then(|p| p.sheet.as_ref());
+        open.and_then(|o| o.piece_filter.clone())
+    };
+    press(&mut d, "What piece 1 is");
+    d.input(&typed("coil"));
+    d.settle();
+    assert_eq!(filter(&mut d), Some((0, "coil".to_owned())));
+    let rows = |d: &mut Driver| {
+        let place = d.shell_mut().parts_place().expect("Parts");
+        let open = place.sheet.as_ref().expect("a sheet");
+        open.piece_choices(0)
+    };
+    let first = rows(&mut d).first().expect("a coil").key.clone();
+    press(&mut d, "Type to narrow the list");
+    assert_eq!(filter(&mut d), Some((0, "coil".to_owned())), "the list stays open");
+    d.input(&key("Enter"));
+    d.settle();
+    assert_eq!(draft(&mut d).pieces[0].what, first);
+    assert_eq!(filter(&mut d), None, "the list is closed");
+}
+
 /// Moves the keyboard cursor to the point at grid indices `k` of the page shown (the window's keyboard path).
 pub(crate) fn cursor_k(d: &mut Driver, k: (i64, i64)) {
     let (x, y) = {
