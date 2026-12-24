@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-FileCopyrightText: 2026 The ElektraWatt contributors -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
 <!-- A small QElectroTech project written for the persona brief brief-n4-qet-import: made-up content, no element of
      QElectroTech's own collection. -->
 <project version="0.100" title="Pump control">
