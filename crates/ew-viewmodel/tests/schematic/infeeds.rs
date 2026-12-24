@@ -469,6 +469,40 @@ fn r9_r10_the_form_shows_the_potential_and_keeps_its_origin() {
     s.shutdown();
 }
 
+/// The free pin of a breaker behind L2 is of L2, though no wire reaches it: L1 is refused there before it is placed (R6).
+#[test]
+fn r6_another_conductor_is_refused_at_a_free_pin_behind_a_breaker() {
+    let tmp = Tmp::new("infeeds-r6-pin");
+    let mut s = project(&tmp);
+    strip(&mut s, &["1"], (20, 16), (4, 0), 0);
+    let p = grid_point(&s, (20, 36));
+    cursor(&mut s, p);
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-MCB-3"}));
+    done(&mut s, "canvas.activate", json!({"alt": true}));
+    done(&mut s, "tool.select", json!({}));
+    let ends = clamps(&s, &terminals(&s)[0]);
+    wire(&mut s, &[&ends[1].label, "-101F1:3"]);
+    let phase = |n: &str| json!({"system": "supply_own", "conductors": [{"name": n, "conductor": n.to_lowercase(), "voltage": "230 V AC"}]});
+    assert_eq!(
+        float(&mut s, phase("L2"), ends[0].at),
+        Outcome::Done,
+        "{}",
+        toast(&s)
+    );
+    let rev = s.revision();
+    let free = tables(&s)
+        .cps
+        .iter()
+        .find(|c| c.label == "-101F1:4")
+        .expect("the pin")
+        .at;
+    let _ = float(&mut s, phase("L1"), free);
+    assert!(toast(&s).starts_with("L1 comes in as L1, but"), "{}", toast(&s));
+    assert_eq!(s.revision(), rev);
+    s.shutdown();
+}
+
 /// A new name typed over the infeed of a potential that comes in twice reaches the definition and both marks, in one
 /// step.
 #[test]

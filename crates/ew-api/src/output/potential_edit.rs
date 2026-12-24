@@ -10,8 +10,8 @@
 //! gathered (`table_edit.rs`); the reasoning of an offered name (`potential_offer.rs`).
 
 use ew_derive::{
-    CpRef, FunctionCps, NameSource, PotentialFlow, PotentialId, PotentialNameOf, PotentialPartition, Q,
-    is_fluid, name_of_conductor,
+    CpRef, FunctionCps, FunctionLinksOf, NameSource, PotentialFlow, PotentialId, PotentialNameOf,
+    PotentialPartition, Q, is_fluid, name_of_conductor,
 };
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
@@ -252,14 +252,19 @@ pub(crate) struct Said {
 }
 
 /// What the potential `id` at the point `cp` has, by a definition, a pin or the flow; at a point no wire reaches yet, what
-/// the pins that are one with it say.
+/// the pins that are one with it say, else what is on the other side of a breaker or a contact, as a wire there will have
+/// it.
 pub(crate) fn said_at(q: &Q, id: PotentialId, cp: CpRef) -> Said {
-    if let Some(e) = q.get::<PotentialFlow>(id).as_ref() {
-        return Said {
+    let flow = |id| {
+        let flow = q.get::<PotentialFlow>(id);
+        flow.as_ref().as_ref().map(|e| Said {
             ptype: e.ptype.as_ref().map(|a| a.value.clone()),
             voltage: e.voltage.as_ref().map(|a| a.value),
             ac_dc: e.env.as_ref().and_then(|a| a.value.ac_dc.clone()),
-        };
+        })
+    };
+    if let Some(said) = flow(id) {
+        return said;
     }
     let points = ew_derive::joined_points(q, cp);
     let role = |cp: &CpRef| {
@@ -271,11 +276,25 @@ pub(crate) fn said_at(q: &Q, id: PotentialId, cp: CpRef) -> Said {
         cps.iter().find(|c| c.idx == cp.idx && c.source_output)?;
         ew_derive::output_at(q, *cp)
     };
-    let given = points.iter().find_map(gives);
-    Said {
-        ptype: points.iter().find_map(role),
-        voltage: given.as_ref().map(|g| g.voltage),
-        ac_dc: given.and_then(|g| g.ac_dc),
+    let through = |cp: &CpRef| {
+        let links = q.get::<FunctionLinksOf>(cp.function);
+        let other = links.passes.iter().find_map(|(a, b)| match cp.idx {
+            i if i == *a => Some(*b),
+            i if i == *b => Some(*a),
+            _ => None,
+        })?;
+        let part = q.get::<PotentialPartition>(());
+        flow(part.potential_at(CpRef::new(cp.function, other).key())?.id)
+    };
+    let beyond = points.iter().find_map(through).unwrap_or_default();
+    let ptype = points.iter().find_map(role).or(beyond.ptype);
+    match points.iter().find_map(gives) {
+        Some(given) => Said {
+            ptype,
+            voltage: Some(given.voltage),
+            ac_dc: given.ac_dc,
+        },
+        None => Said { ptype, ..beyond },
     }
 }
 
