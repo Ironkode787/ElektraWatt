@@ -100,10 +100,7 @@ pub fn shorten(made: &[String], lines: Option<u8>, chars: Option<u8>) -> (Vec<St
     if fits(made) {
         return (made.to_vec(), true);
     }
-    let unsigned: Vec<String> = made
-        .iter()
-        .map(|l| l.strip_prefix('-').unwrap_or(l).to_owned())
-        .collect();
+    let unsigned = without_sign(made);
     if fits(&unsigned) {
         return (unsigned, true);
     }
@@ -159,22 +156,20 @@ pub fn chars_needed(made: &[String], lines: Option<u8>) -> Option<usize> {
         .or_else(|| (made.len() <= lines.map_or(usize::MAX, usize::from)).then_some(whole))
 }
 
-/// The texts a marker says, each whole: `lines`, what [`shorten`] made of `made`, with the pieces of a text it broke over
-/// two lines joined again ("+CAB-101G1:" and "+1" say "+CAB-101G1:+1"). Two lines of a marker are two texts (both ends)
-/// or one text broken, which the lines alone do not tell.
+/// The texts a marker says, each whole: the texts `made`, without the sign [`shorten`] drops where it made other `lines`
+/// of them. Two lines of a marker are two texts (both ends) or one text broken, which the lines alone do not tell, nor
+/// whether a space stood where it was broken.
 pub fn said(made: &[String], lines: &[String]) -> Vec<String> {
-    let mut pieces = lines.iter();
+    if made == lines {
+        return made.to_vec();
+    }
+    without_sign(made)
+}
+
+/// The lines `made`, each without the product sign it begins with.
+fn without_sign(made: &[String]) -> Vec<String> {
     made.iter()
-        .map(|m| {
-            let mut text = String::new();
-            while text != *m && Some(text.as_str()) != m.strip_prefix('-') {
-                match pieces.next() {
-                    Some(p) => text.push_str(p),
-                    None => break,
-                }
-            }
-            text
-        })
+        .map(|l| l.strip_prefix('-').unwrap_or(l).to_owned())
         .collect()
 }
 
@@ -273,6 +268,13 @@ mod tests {
             whole(&["-104A1-A2:L+", "-101Q1:1"], 3, 8),
             (3, v(&["104A1-A2:L+", "101Q1:1"]))
         );
+        // Broken between two words, the text keeps its space: one text, two texts, one over three lines.
+        assert_eq!(whole(&["Conveyor drive"], 2, 12), (2, v(&["Conveyor drive"])));
+        assert_eq!(
+            whole(&["Emergency stop", "-101Q1:1"], 3, 9),
+            (3, v(&["Emergency stop", "101Q1:1"]))
+        );
+        assert_eq!(whole(&["Pump motor left"], 3, 5), (3, v(&["Pump motor left"])));
     }
 
     /// Each step of the shortening of doc 13 §5.2, and a text that does not fit kept whole.

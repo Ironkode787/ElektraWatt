@@ -24,6 +24,7 @@ use ew_derive::{FunctionCps, Q, ReworkAction};
 use ew_ids::{Id, Uuid};
 use ew_schema::{Connection, Date, Device, Endpoint, Function, PartyRole, Record, Representation};
 use ew_units::{Dec3, Nm};
+use serde_json::json;
 
 fn expected() -> PathBuf {
     PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/expected/rework.csv"))
@@ -1248,4 +1249,49 @@ fn a_change_a_workshop_setting_made_names_it() {
         "{replaced}"
     );
     assert!(!csv.contains("Route laid its way again"), "{csv}");
+}
+
+/// A text of several words keeps its spaces in the labels and on the rework list: a wire's end marked by hand and a door
+/// device's plate, which their markers print on two lines, and a tube's number, whose marker holds one.
+#[test]
+fn a_text_broken_between_two_words_keeps_its_space() {
+    let base = ew_testdir::Tmp::new("ew-rework-words");
+    let file = base.join("before.ewz");
+    let mut s = common::sample();
+    let lamp = device(&s, "-102E1");
+    std::fs::write(&file, s.export_ewz().expect("exported").bytes).expect("written");
+    let (wire, at_a) = {
+        let q = s.query();
+        let wires = q.get::<ew_derive::WireRecordSet>(());
+        let r = (wires.iter()).find(|r| r.number.as_deref() == Some("101.1"));
+        r.and_then(|r| r.ends[0].hand_at).expect("wire 101.1")
+    };
+    let tube = {
+        let q = s.query();
+        let tubes = q.get::<ew_derive::TubeRows>(());
+        tubes.first().expect("a tube").id
+    };
+    let end = if at_a { "overrides.end_a" } else { "overrides.end_b" };
+    for (kind, target, path, value) in [
+        ("connection", wire.to_string(), end, json!({"marker": {"text": "Conveyor drive"}})),
+        ("connection", tube.to_string(), "number", json!({"frozen": "Clamp 2 open"})),
+        ("device", lamp.to_string(), "function_text", json!({"en": "Conveyor belt runs now"})),
+    ] {
+        let edit = json!({"kind": kind, "targets": [target], "path": path, "value": value});
+        common::run_cmd(&mut s, "fields.set", edit);
+    }
+    let rework = s.rework(&ReworkBase::File(file)).expect("the archive opens");
+    let list = s.rework_csv(&rework);
+    let q = s.query();
+    let labels = q.get::<ew_derive::LabelRows>(());
+    for (text, lines) in [("Conveyor drive", 2), ("Clamp 2 open", 1), ("Conveyor belt runs now", 2)] {
+        let label = (labels.iter()).find(|l| l.lines.concat().replace(' ', "") == text.replace(' ', ""));
+        let label = label.unwrap_or_else(|| panic!("no label of {text}"));
+        assert_eq!(label.lines.join(" "), text, "{:?}", label.set);
+        assert!(label.fits && label.lines.len() == lines, "{label:?}");
+        assert_eq!(label.said, [text], "{:?}", label.set);
+        // The plate is new: the list prints its lines.
+        let printed = if label.set == ew_derive::LabelSet::Plates { label.lines.join(" / ") } else { text.to_owned() };
+        assert!(list.contains(&printed), "{printed}: {list}");
+    }
 }
