@@ -854,6 +854,7 @@ fn walk_project(tmp: &Tmp) -> (Vec<Walked>, Vec<String>) {
 /// everything attached is where it was (rule 8), what differs is what the lines say (rule 11), the file read again
 /// changes nothing and says the same (rule 12), and one Undo gives the project back.
 #[test]
+#[ignore = "deep run: every start card under every file, two minutes"]
 fn a_part_of_every_card_stays_what_a_person_made_it_under_every_file() {
     let base = Tmp::new("parts-walk");
     let (parts, functions) = walk_project(&base);
@@ -1213,6 +1214,7 @@ fn a_save_after_a_newer_my_parts_keeps_what_my_parts_has() {
 }
 
 #[test]
+#[ignore = "deep run: every start card under a table and a save, three minutes"]
 fn a_part_of_every_card_keeps_its_pieces_under_a_table_and_its_wires_under_a_save() {
     let base = Tmp::new("parts-walk-own");
     let (parts, _) = walk_project(&base);
