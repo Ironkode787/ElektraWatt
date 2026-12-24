@@ -12,7 +12,8 @@
 use std::collections::BTreeMap;
 
 use ew_derive::{
-    ChannelsByModule, DevicePartLines, FrameSettings, LineSource, Q, folio_label, manufacturer_name,
+    ChannelsByModule, DevicePartLines, FrameSettings, FunctionCps, LineSource, Q, folio_label,
+    manufacturer_name,
 };
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
@@ -698,7 +699,7 @@ impl Rule for OrderCodesCover {
 // EW-CORE-008, the `form` and `channel` halves
 
 /// EW-CORE-008, the dangling references a loaded model can hold. An integrity rule of release mode: it runs in `ew
-/// check` and the release gate, not online. Two halves, by discriminator:
+/// check` and the release gate, not online. By discriminator:
 ///
 /// - **`form`**: a page without a form of its own whose frame defaults (`settings.frames`, doc 03 §5.1)
 ///   name a form copy the project does not hold, so its frame falls through to the next rule. A page's own
@@ -714,6 +715,9 @@ impl Rule for OrderCodesCover {
 ///   module (an import or a merge that bypassed the v5 rule of N1). The derivation and N1 keep one channel per
 ///   number, the one whose ID is `v5(module, "channel", number)`, else the lowest ID; every other channel of that
 ///   number is reported, with the channel and the module as targets and subject `<module tag>:<number>`.
+/// - **`end`**: a wire or a tube at a connection point its function does not have, which only a file edited by hand or
+///   merged holds: no command leaves one. The file keeps it, since a line dropped on open would be gone at the next
+///   save. Target the line, subject the device tag.
 #[derive(Clone, Copy, Debug)]
 pub struct DanglingReference;
 
@@ -729,8 +733,39 @@ impl Rule for DanglingReference {
         let mut out = dangling_frame_forms(q);
         out.extend(orphan_channels(q));
         out.extend(duplicate_numbers(q));
+        out.extend(ends_at_no_pin(q));
         out
     }
+}
+
+/// EW-CORE-008 `end`: the lines with an end at a connection point its function does not have. A function whose definition
+/// the project does not hold says nothing of its points.
+fn ends_at_no_pin(q: &Q) -> Vec<Finding> {
+    let mut out = Vec::new();
+    for (id, c) in q.connections().iter() {
+        for end in [&c.a, &c.b] {
+            let ew_schema::Endpoint::Cp(f, idx) = end else {
+                continue;
+            };
+            let Some(function) = q.functions().get(*f) else {
+                continue;
+            };
+            let Some(device) = function.device.filter(|_| q.fndefs().get(function.def).is_some()) else {
+                continue;
+            };
+            if q.get::<FunctionCps>(*f).iter().any(|cp| cp.idx == *idx) {
+                continue;
+            }
+            let tag = full_tag(q, device, ew_derive::text::record_name(Kind::Device));
+            let line = [Target::new(Kind::Connection, id)];
+            out.push(
+                Finding::new(&DANGLING_REFERENCE, line, "end", tag.clone())
+                    .arg("form", "end")
+                    .arg("device", tag),
+            );
+        }
+    }
+    out
 }
 
 /// EW-CORE-008 `duplicate_number`: the channels a module holds beside the one it keeps for their number, in module

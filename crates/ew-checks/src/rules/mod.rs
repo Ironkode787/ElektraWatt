@@ -33,7 +33,6 @@ pub mod mfg;
 pub mod num;
 pub mod page;
 // The pins of a device's pieces (doc 14 §5.2.3 rule 1)
-pub mod piece_pins;
 pub mod plc;
 pub mod ways;
 // The EW-PLC rules of the pack's 1.0 content

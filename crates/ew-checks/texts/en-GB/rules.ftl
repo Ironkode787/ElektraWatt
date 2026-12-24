@@ -40,6 +40,7 @@ rule-ew-core-007 =
 rule-ew-core-008 = { $form ->
         [duplicate_number] { $module } holds a second channel numbered { $number }; the module keeps one channel per number, so this one prints nowhere
         [channel] channel { $channel } belongs to { $module }, which is not a PLC module; delete the channel or make { $module } a module again
+        [end] a line ends at { $device }, at a pin it does not have: the line is in no net and is not drawn; delete it and draw it again
        *[form] folio { $page }: { $names ->
             [both] the frame for page type { $type } names form copy { $type_copy }, and the default frame names form copy { $default_copy }
             [type] the frame for page type { $type } names form copy { $type_copy }
@@ -463,29 +464,6 @@ rule-ew-core-086 = { $form ->
     }
     .title = Not judged
     .hint = Give the project what the check needs: a location for a page or a device, a voltage for a potential.
-
-# The piece of a device by the symbol it is drawn with, and one drawn with none.
-word-piece-drawn = piece “{ $p0 }”
-word-piece = piece
-word-a-junction = a junction
-
-rule-ew-core-087 = { $device }: part { $part } names pins, but none for its { $piece }, which stands with the standard { $names }; name them in Parts
-    .title = Piece with standard pin names
-    .hint = Give the piece its pins under Pins of its row in Parts, then take the part's new version into the project.
-
-rule-ew-core-088 = { $device }: { $what ->
-        [wire] the wire to { $name }
-        [tube] the tube to { $name }
-        [potential] potential { $name }
-        [medium] the medium { $name }
-        [channel] { $name }
-       *[bond] an earth connection
-    } is at { $named ->
-        [yes] pin { $pin }, which its { $piece } does not have
-       *[no] a pin that its { $piece } does not have
-    }; put it on a pin of the piece
-    .title = Attached at no pin
-    .hint = It is in no net until it is on a pin: take it off, and draw it again on a pin of the piece.
 
 ## EW-FL: fluid power
 
@@ -1718,7 +1696,6 @@ fix-reset-end = Reset to the rule
 fix-add-end-plate = Add the end plate { $p0 } after { $p1 }
 fix-plug-sensor = Plug into { $p0 } of { $p1 }
 fix-remove-mount = Remove the mount
-fix-take-off = Take it off
 fix-join-mark = Join the pin and the mark
 fix-plc-take-out = Take it out of the rack
 fix-plc-part-use-clear = Take the PLC data from the first part that has them

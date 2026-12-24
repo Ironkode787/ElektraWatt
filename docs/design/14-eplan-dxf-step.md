@@ -371,11 +371,9 @@ format section says it with its `format-variant` line. It is no declared field (
 part. No part the program ships reads otherwise for it (every shipped entry without pins beside a pin list is a box
 or a mark). A project changes only where a part made in Parts has pins and a piece on a function with points that
 names none (beside a named piece, or beside pins that wait) and a device of it is placed: that piece printed the
-part's other pins and now prints its function's. Nothing is rewritten on open, and two checks name it: EW-CORE-087
-(info) on each such piece of a device, EW-CORE-088 (error) where something is attached under an index its piece no
-longer has, with the quick fix Take it off / Losmaken for a line, a potential and a bond. That end stays in the file, is
-in no net and is not drawn until it is taken off and drawn anew, and no reader fails on it;
-naming the piece's pins in Parts leaves it where it is.
+part's other pins and now prints its function's, and its wires keep their places. Nothing is rewritten on open. A line
+at a pin that is not there comes only from a file edited by hand or merged: it stays in the file, is in no net, is not
+drawn, and EW-CORE-008 names it.
 
 **Words.** `{piece}` and `{theirs}` are a piece by its function's name and its pins, "NO contact (13, 14)". A
 function is named by its name wherever it is held, the program's own too; only one no library holds is "a piece
@@ -401,10 +399,7 @@ in these words, never a key.
 | in use (rule 8) | Piece {piece} stays as it is in this project: {device} has {what} at pin {pin}; take that off first to take the change | Deel {piece} blijft in dit project zoals het is: {device} heeft {what} aan aansluiting {pin}; maak dat eerst los om de wijziging over te nemen |
 | a pin in use that no piece has | Pin {pin} stays in this project: {device} has {what} at it; take that off first to take the change | Aansluiting {pin} blijft in dit project: {device} heeft er {what} aan; maak dat eerst los om de wijziging over te nemen |
 | the sheet, pins that wait on a part with an electrical piece; an × beside it removes them | Of no piece: {pins}. Give to one… | Bij geen deel: {pins}. Aan een deel geven… |
-| EW-CORE-087 (info) | {device}: part {part} names pins, but none for its {piece}, which stands with the standard {names}; name them in Parts | {device}: artikel {part} benoemt aansluitingen, maar geen voor zijn {piece}, dat met de standaard {names} staat; benoem ze in Artikelen |
-| EW-CORE-088 (error) | {device}: {what} is at pin {pin}, which its {piece} does not have; put it on a pin of the piece | {device}: {what} zit aan aansluiting {pin}, die zijn {piece} niet heeft; zet het op een aansluiting van het deel |
 
-The two checks name a piece by the symbol it is drawn with (piece “Coil, rectangular”).
 "Pin … is added", "Pin … goes", "Pin … is named …" and "What it is: … → …" stay as they are. EW-IMP-211 (§5.2.1)
 is one of these lines each: what stayed as made, was not taken or stays out. Where nothing of a file is left to do
 for a project's copy, its line stands under What was read, "The project's copy of {part}: {line}." / "De
@@ -427,10 +422,10 @@ pins and names (rules 5 and 9); everything attached is attached at the same pin 
 held and the laid part differ in exactly what the lines say (rule 11); the same reading again changes nothing (rule
 12); in the project one Undo gives back the bytes. A card that has no piece (a tube, a fitting) is walked for having
 none after. Beside it one test per row of the rules' table, on its case, and one that opens a project written with
-rule 1's old reading and finds both checks and no failure. The frames, at 1920 × 1080 and once at 2560 × 1440: What
+rule 1's old reading, finds no failure, and the line at no pin named. The frames, at 1920 × 1080 and once at 2560 × 1440: What
 changes for a relay made in Parts under a file with two contacts; its sheet after Save; its page in the project
 before and after Update them…, the wires on their pins; the Box with L+, M, PE under a file that names L+, M; a line
-of rule 8 in Update them…; the two checks in the list.
+of rule 8 in Update them….
 
 ### 5.3 Parts XML
 

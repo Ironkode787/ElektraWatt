@@ -35,6 +35,7 @@ rule-ew-core-007 =
 rule-ew-core-008 = { $form ->
         [duplicate_number] { $module } heeft een tweede kanaal met nummer { $number }; de module houdt één kanaal per nummer, dus dit kanaal wordt nergens afgedrukt
         [channel] kanaal { $channel } hoort bij { $module }, dat geen PLC-module is; verwijder het kanaal of maak van { $module } weer een module
+        [end] een lijn eindigt op { $device }, aan een aansluiting die het niet heeft: de lijn zit in geen net en wordt niet getekend; verwijder haar en teken haar opnieuw
        *[form] folio { $page }: { $names ->
             [both] het kader voor paginatype { $type } noemt formulierkopie { $type_copy }, en het standaardkader noemt formulierkopie { $default_copy }
             [type] het kader voor paginatype { $type } noemt formulierkopie { $type_copy }
@@ -467,28 +468,6 @@ rule-ew-core-086 = { $form ->
     }
     .title = Niet beoordeeld
     .hint = Geef het project wat de controle nodig heeft: een locatie voor een pagina of een apparaat, een spanning voor een potentiaal.
-
-word-piece-drawn = deel “{ $p0 }”
-word-piece = deel
-word-a-junction = een aftakking
-
-rule-ew-core-087 = { $device }: artikel { $part } benoemt aansluitingen, maar geen voor zijn { $piece }, dat met de standaard { $names } staat; benoem ze in Artikelen
-    .title = Deel met standaardnamen
-    .hint = Geef het deel zijn aansluitingen bij Aansluitingen van zijn rij in Artikelen, en neem de nieuwe versie van het artikel dan over in het project.
-
-rule-ew-core-088 = { $device }: { $what ->
-        [wire] de draad naar { $name }
-        [tube] de slang naar { $name }
-        [potential] potentiaal { $name }
-        [medium] het medium { $name }
-        [channel] { $name }
-       *[bond] een aardverbinding
-    } zit aan { $named ->
-        [yes] aansluiting { $pin }, die zijn { $piece } niet heeft
-       *[no] een aansluiting die zijn { $piece } niet heeft
-    }; zet het op een aansluiting van het deel
-    .title = Aan geen aansluiting
-    .hint = Het zit in geen net tot het aan een aansluiting zit: haal het weg, en teken het opnieuw op een aansluiting van het deel.
 
 rule-ew-fl-001 = { $form ->
         [many] { $valve }: werkpoorten { $ports } zijn open; sluit ze aan, zet er een blindstop op of blind ze af
@@ -1688,7 +1667,6 @@ fix-reset-end = Terugzetten op de regel
 fix-add-end-plate = Eindplaat { $p0 } toevoegen na { $p1 }
 fix-plug-sensor = In { $p0 } van { $p1 } steken
 fix-remove-mount = Montage verwijderen
-fix-take-off = Losmaken
 fix-join-mark = Pen en markering verbinden
 fix-plc-take-out = Uit het rek halen
 fix-plc-part-use-clear = De PLC-gegevens nemen van het eerste artikel dat ze heeft

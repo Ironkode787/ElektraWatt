@@ -68,8 +68,6 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::core::WaiverMatchesNothing,
     &shipped::system::RuleNotEvaluated,
     &shipped::system::NotJudged,
-    &shipped::piece_pins::StandardPinNames,
-    &shipped::piece_pins::AttachedAtNoPin,
     &shipped::fluid::WorkingPortOpen,
     &shipped::fluid::CoilBindings,
     &shipped::fluid::SparePositions,
