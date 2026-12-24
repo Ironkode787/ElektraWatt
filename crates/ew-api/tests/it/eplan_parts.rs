@@ -949,8 +949,29 @@ fn a_wire_the_chosen_piece_has_no_point_for_waits_on() {
     assert!(d.asks_electrical_piece());
     let save = s.own_parts_save(&[&d]).expect("planned");
     s.write_own_save(&save).expect("written");
-    let again = s.library_part_draft(lib, item).expect("saved");
+    let mut again = s.library_part_draft(lib, item).expect("saved");
     assert_eq!(again.waiting_pins(), ["WH"]);
+    assert!(again.has_electrical_piece());
+    // The file read again asks no more for the piece it has (EW-IMP-210), and what is left waits or is taken away.
+    let mut reg = Registry::open(&tiers).unwrap();
+    let read = |reg: &mut Registry| {
+        let import = eplan::import_into_library(reg, lib, &input, &fndefs, (None, true, false), false).unwrap();
+        import.import.report
+    };
+    assert!(done.import.report.entries.iter().any(|e| e.code == ew_api::import::Code::imp(210)));
+    let report = read(&mut reg);
+    assert!(!report.entries.iter().any(|e| e.code == ew_api::import::Code::imp(210)), "{:?}", report.entries);
+    let idx = again.pins.iter().find(|p| p.name == "WH").expect("WH").idx;
+    assert!(again.remove_pin(idx));
+    assert!(again.waiting_pins().is_empty());
+    let save = s.own_parts_save(&[&again]).expect("planned");
+    s.write_own_save(&save).expect("written");
+    // Taken away once, it stays out (doc 14 §5.2.3 rule 7).
+    let mut reg = Registry::open(&tiers).unwrap();
+    let said: Vec<String> = (read(&mut reg).entries.iter())
+        .map(|e| ew_api::import::said(&e.say, "en-GB"))
+        .collect();
+    assert!(said.iter().any(|l| l.contains("The file's pin WH stays out")), "{said:?}");
 }
 
 /// An imported cylinder whose pins are the maker's 1 and 2 (doc 07 §5.14.1 rule 1): its table Ports has one row per

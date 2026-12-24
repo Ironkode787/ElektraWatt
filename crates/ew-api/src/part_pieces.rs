@@ -359,6 +359,13 @@ pub fn wires_piece_order(key: &str, waiting: &[String]) -> (std::cmp::Reverse<us
     (std::cmp::Reverse(named), kind)
 }
 
+/// Whether part `part` has a piece with electrical pins ([`has_electrical_pins`]).
+pub(crate) fn has_electrical_piece(part: &ew_schema::Part) -> bool {
+    (part.function_template.iter())
+        .filter_map(|t| crate::output::starter_fndef_key(t.fndef.item.as_uuid()))
+        .any(has_electrical_pins)
+}
+
 /// Whether the starter function of key `key` has electrical pins: a point of the electrical discipline a wire is drawn
 /// to, as a sensor's electrical piece has (doc 07 §5.14.5 rule 1); a mark, a piece of ports alone or a coil inside its
 /// valve has none.
@@ -562,6 +569,11 @@ impl PartSheet {
     /// is yet being chosen ([`PartSheet::piece_takes_wires`]).
     pub fn asks_electrical_piece(&self) -> bool {
         !self.waiting_pins().is_empty() && !self.pieces.iter().any(|p| p.what.is_empty())
+    }
+
+    /// Whether the part has an electrical piece already, so that a pin that waits is not its wires' but one of no piece.
+    pub fn has_electrical_piece(&self) -> bool {
+        self.pieces.iter().any(|p| has_electrical_pins(&p.what))
     }
 
     /// Whether piece `i` (from 0) is the one chosen for the waiting pins: a row with nothing chosen while pins wait. Its

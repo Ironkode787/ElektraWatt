@@ -182,7 +182,14 @@ pub(super) fn pieces_section(
                 // opens its What it is on the functions with electrical pins, which takes them by their names.
                 if d.asks_electrical_piece() {
                     let waiting = d.waiting_pins();
-                    let choose = strings::text(key!("parts-piece-electrical-choose"));
+                    // Beside an electrical piece they are pins of no piece, to give to one or to take away.
+                    let of_none = d.has_electrical_piece();
+                    let pins = waiting.join(", ");
+                    let choose = if of_none {
+                        strings::format(key!("parts-piece-pins-of-none"), &[&pins])
+                    } else {
+                        strings::text(key!("parts-piece-electrical-choose")).to_owned()
+                    };
                     if editable {
                         if ui.link(choose).clicked() {
                             events.push(Event::Action("parts.row", json!({ "table": "pieces" })));
@@ -192,10 +199,17 @@ pub(super) fn pieces_section(
                     } else {
                         ui.label(RichText::new(choose).color(t.text_secondary.color32()));
                     }
-                    ui.label(components::small_secondary(
-                        &t,
-                        strings::format(key!("parts-piece-wires-wait"), &[&waiting.join(", ")]),
-                    ));
+                    if !of_none {
+                        let wait = strings::format(key!("parts-piece-wires-wait"), &[&pins]);
+                        ui.label(components::small_secondary(&t, wait));
+                    } else if editable {
+                        let remove = strings::format(key!("parts-piece-pins-remove"), &[&pins]);
+                        if ui.small_button("\u{d7}").on_hover_text(&remove).clicked() {
+                            for pin in d.pins.iter().filter(|p| waiting.contains(&p.name)) {
+                                events.push(Event::Action("part.pin", json!({ "remove": pin.idx })));
+                            }
+                        }
+                    }
                     ui.end_row();
                 }
             });

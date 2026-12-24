@@ -232,7 +232,24 @@ pub fn parts_import(
     for draft in &read.drafts {
         placer.place(draft);
     }
-    Ok(placer.finish())
+    let mut import = placer.finish();
+    // A sensor whose part, as laid, has its electrical piece has nothing left to choose (EW-IMP-210).
+    let chosen: Vec<u32> = (import.rows.iter())
+        .filter(|r| {
+            import.parts.iter().any(|d| match d {
+                LibDocument::Part(p) => {
+                    Some(p.item_id.as_uuid()) == r.item && crate::part_pieces::has_electrical_piece(&p.item)
+                }
+                _ => false,
+            })
+        })
+        .map(|r| r.line)
+        .collect();
+    (import.report.entries).retain(|e| {
+        let line = e.location.as_ref().and_then(|l| l.line);
+        e.code != crate::import::Code::imp(210) || !line.is_some_and(|l| chosen.contains(&l))
+    });
+    Ok(import)
 }
 
 /// Imports an EDZ or a parts XML into the writable library `library` ([`crate::catalog::import_parts_into_library`]):
