@@ -482,6 +482,29 @@ fn r10_apply_changes_no_origin_nobody_typed() {
     s.shutdown();
 }
 
+/// A bare terminal in the form beside the infeeds of two supplies: its new infeed has none of its own to keep, so it gets
+/// the origin the form starts with where no infeed stands, and the others keep theirs (R10).
+#[test]
+fn r10_a_new_infeed_beside_two_supplies_has_an_origin() {
+    let tmp = Tmp::new("infeeds-r10-beside");
+    let mut s = project(&tmp);
+    strip(&mut s, &["1", "2", "3"], (30, 20), (4, 0), 0);
+    let all = row(&s, 20);
+    for (name, location, device, at) in [("L1", "Supply", "-X0", &all[0]), ("L2", "UPS", "-G9", &all[1])] {
+        let supply = json!({"system": "supply_own", "names": name, "location": location, "device": device});
+        let first = clamps(&s, at)[0].at;
+        assert_eq!(float(&mut s, supply, first), Outcome::Done, "{}", toast(&s));
+    }
+    select(&mut s, &all);
+    done(&mut s, "ip.supply_in", json!({}));
+    assert_eq!(origin_field(&s, "location").1.as_deref(), Some("‹varies› (2)"));
+    s.set_form_table_cell(2, Some(0), "L3");
+    assert_eq!(s.submit_form(), Outcome::Done, "{:?}", form(&s).error);
+    let from = [("L1", X0), ("L2", G9), ("L3", X0)].map(|(n, o)| (n.to_owned(), o.to_owned()));
+    assert_eq!(origins(&mut s), from);
+    s.shutdown();
+}
+
 /// Two interruption points selected at the two sides of one terminal are one row, and both take the origin (R10).
 #[test]
 fn r10_every_point_selected_takes_the_origin() {

@@ -691,7 +691,9 @@ impl Area<State> {
         }
         let mut all = act.points.clone();
         all.extend(of_row.iter().filter(|p| !act.points.contains(p)));
-        for (source, points) in self.sources(act.form, &all) {
+        let comes = |(point, how): (&Uuid, &How)| matches!(how, How::Comes(..)).then_some(*point);
+        let new: Vec<Uuid> = of_row.iter().zip(&act.hows).filter_map(comes).collect();
+        for (source, points) in self.sources(act.form, &all, &new) {
             let known = |text: String| (!text.is_empty()).then_some(text);
             // The place and the device are typed: the engine reads and refuses them.
             let command = AnyCommand::named::<MarkSupplyIn>(json!({
@@ -726,13 +728,22 @@ impl Area<State> {
     }
 
     /// Where each of `points` comes from after the act, as location and device, with the points of one origin together:
-    /// what the form says, but its own where the form shows a field as differing (doc 08 §14.1, R10). An origin whose
-    /// points all have it already is left out.
-    fn sources(&self, form: &FormDialog, points: &[Uuid]) -> Vec<((String, String), Vec<Uuid>)> {
+    /// what the form says, but its own where the form shows a field as differing (doc 08 §14.1, R10); an infeed of `new`
+    /// has none of its own and gets what the form starts with where no infeed stands. An origin whose points all have it
+    /// already is left out.
+    fn sources(
+        &self,
+        form: &FormDialog,
+        points: &[Uuid],
+        new: &[Uuid],
+    ) -> Vec<((String, String), Vec<Uuid>)> {
         let mut out: Vec<((String, String), Vec<Uuid>)> = Vec::new();
         let now = |point: &Uuid| self.project_session()?.supply_source(*point);
         for point in points {
-            let own = now(point).unwrap_or_default();
+            let own = match now(point) {
+                None if new.contains(point) => self.supply_in_proposal(&[]).map(|(text, _)| text).into(),
+                own => own.unwrap_or_default(),
+            };
             let of = |name: &str, own: String| match origin_varies(form, name) {
                 Some(_) => own,
                 None => field(form, name).trim().to_owned(),
