@@ -357,7 +357,8 @@ impl Session {
         Ok(p)
     }
 
-    /// The part `number` of manufacturer `maker` among `parts` (part number and name compared without regard to case).
+    /// Whether part `number` of manufacturer `maker` is among `parts` (part number and name compared without regard to
+    /// case). A maker the project does not hold is read in its library.
     pub(crate) fn same_part<'a>(
         &self,
         parts: impl IntoIterator<Item = &'a Part>,
@@ -365,9 +366,19 @@ impl Session {
         maker: &str,
     ) -> bool {
         let q = self.query();
+        let in_library = |r: &LibRef| {
+            let makers = self
+                .libraries()
+                .documents(r.library.as_uuid(), Kind::Manufacturer);
+            makers.iter().any(|d| match d {
+                LibDocument::Manufacturer(c) => c.item_id == r.item && maker_named(c, maker),
+                _ => false,
+            })
+        };
         parts.into_iter().any(|p| {
             p.part_number.as_str().eq_ignore_ascii_case(number)
-                && ew_derive::manufacturer_name(&q, &p.manufacturer).eq_ignore_ascii_case(maker)
+                && (ew_derive::manufacturer_name(&q, &p.manufacturer).eq_ignore_ascii_case(maker)
+                    || in_library(&p.manufacturer))
         })
     }
 
@@ -450,8 +461,8 @@ impl Session {
 
     /// The new part `part` of `draft` as an item of My parts `lib`, its maker made there where it has none (into
     /// `kept`'s documents) and the parts only in this project that it names kept with it ([`Session::keep_named`]),
-    /// with the library's name as a person reads it; nothing is written. Refused on `part_number` (`error-part-exists`) where My parts holds
-    /// a part of that number and maker.
+    /// with the library's name as a person reads it; nothing is written. Refused on `part_number` (`error-part-exists`)
+    /// where My parts holds another part of that number and maker.
     fn my_part(
         &self,
         part: Part,
@@ -466,6 +477,8 @@ impl Session {
         let mine: Vec<Part> = docs
             .iter()
             .filter_map(|d| match d {
+                // Itself, where a Save is tried again whose step the project does not have.
+                LibDocument::Part(c) if c.item_id.as_uuid() == item => None,
                 LibDocument::Part(c) => Some(c.item.clone()),
                 _ => None,
             })

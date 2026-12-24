@@ -420,3 +420,18 @@ fn a_part_pasted_back_is_a_row_until_it_is_kept() {
     assert_eq!(rows(&mut p, "WALK-EP"), [MINE]);
     p.s.shutdown();
 }
+
+/// A part whose maker and number My parts holds as another part is not kept beside it, also where the project has
+/// another record of the maker than My parts.
+#[test]
+fn a_part_my_parts_has_as_another_is_not_kept() {
+    let mut p = Second::new("kept-other");
+    p.elsewhere(|s| made(s, "accessory", "WALK-EP", &[("order_number", "OWN")]));
+    let own = in_my_parts(&p.here.0);
+    let copy = p.copies("WALK-EP")[0].0.clone();
+    done(&mut p.s, "parts.open", json!({"part": format!("id:{copy}")}));
+    let refused = p.s.dispatch("parts.keep", &json!({}));
+    assert!(matches!(refused, Outcome::Failed { .. }), "{refused:?}");
+    assert_eq!(in_my_parts(&p.here.0), own, "My parts as it was");
+    p.s.shutdown();
+}

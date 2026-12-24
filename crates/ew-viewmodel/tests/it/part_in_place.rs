@@ -144,6 +144,19 @@ impl Second {
         Second { tmp, here, s }
     }
 
+    /// Another project of the second person's, in which `more` is done, and this one open again after it.
+    pub(crate) fn elsewhere(&mut self, more: impl Fn(&mut ShellModel)) {
+        let libraries = || tiers(&self.here.0, &[]);
+        done(&mut self.s, "file.save", json!({}));
+        self.s.shutdown();
+        let other = Tmp::new("elsewhere");
+        closed(project_in(&other, Mode::Gui));
+        let mut s = opened(&other, libraries());
+        more(&mut s);
+        closed(s);
+        self.s = opened(&self.tmp, libraries());
+    }
+
     /// The project as its file has it now.
     pub(crate) fn saved(&mut self) -> ew_api::Session {
         done(&mut self.s, "file.save", json!({}));
