@@ -204,12 +204,14 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 3. Typing in any of the three defines the potential at the point it was picked at, or changes the definition it has. No
    one is told that a definition already exists. Several rows at once are typed only where all are defined. A value on
    show that comes from elsewhere counts as typed when a person confirms it: chosen from the list, typed again, or taken
-   with Enter. A field left as it was by Tab or a click writes nothing, and a name the program made is not confirmed.
+   with Enter. A field left as it was by Tab or a click writes nothing, and a name the program made is taken only where
+   it is typed again. Where one of several rows has no definition the line under Type says so.
    A terminal's potential is read at its wired clamp, on the level its symbol draws; a clamp without a wire shows what the
    clamp joined with it is on. Every place that names the potential at a clamp reads it so (R14): this row, the pin's
    tooltip, the page's description, and the name the Interruption tool and P in the Wire tool propose.
 4. Where only a type is typed on a potential without a name, its name is the one the program makes of a conductor
    (§14.6 rule 7): `0V`, `N`, `L1`, and `24V` for L+ on a potential that has 24 V DC, with `-2` where another bears it.
+   A type that is no conductor's (Signal) leaves the name it prints: the wire of output Q0.0 is defined as `Q0.0`.
    Where only a voltage is typed, the name is the printed one if a person gave it (a definition or an interruption
    point, steps 1, 2 and 2c); otherwise the field refuses (S6).
 5. The Type and Voltage cells of the Potentials table follow rules 2 to 4, by the same function. A refused cell says so

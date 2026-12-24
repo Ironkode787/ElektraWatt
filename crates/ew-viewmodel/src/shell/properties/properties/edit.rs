@@ -596,7 +596,7 @@ impl Area<State> {
         let confirmed = (edit.typed || flag(p, "confirm"))
             && self
                 .props_find(&edit.row)
-                .is_some_and(|(section, row)| super::commit::confirms_potential(&section, &row));
+                .is_some_and(|(section, row)| super::commit::confirms_potential(&section, &row, edit.typed));
         let out = if edit.initial.as_deref() == Some(edit.buffer.as_str()) && !confirmed {
             self.act_props_cancel(&Map::new())
         } else {

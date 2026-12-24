@@ -66,17 +66,16 @@ impl DefineAt {
         })
     }
 
-    /// Whether `values`, typed on this potential, say its name: a name typed, the one a person gave it, or a type that
-    /// has a word of its own.
+    /// Whether `values`, typed on this potential, say its name: a name typed, the one a person gave it, or a type, which
+    /// names it by its word or, where it has none (Signal), by the name it prints.
     pub(crate) fn is_named_by(&self, values: &[(String, Value)]) -> bool {
-        self.given.is_some()
-            || typed_name(values).is_some()
-            || typed_type(values).is_some_and(|t| name_of_conductor(&t, None).is_some())
+        self.given.is_some() || typed_name(values).is_some() || typed_type(values).is_some()
     }
 
     /// The `potential.define` of `values` here (doc 08 §14.4 rule 4): under the name typed, else the one a person gave
     /// it, else the one the program makes of the type typed and the voltage typed or that the potential has, with `-2`…
-    /// where another potential bears it. `None` where nothing names it or nothing is set.
+    /// where another potential bears it; a type without a word (Signal) leaves the name it prints. `None` where nothing
+    /// names it or nothing is set.
     pub(crate) fn command(&self, q: &Q, values: &[(String, Value)]) -> Option<AnyCommand> {
         if values.iter().all(|(_, v)| v.is_null()) {
             return None;
@@ -89,7 +88,10 @@ impl DefineAt {
                     Some((_, v)) => serde_json::from_value(v.clone()).ok(),
                     None => self.said(q).voltage,
                 };
-                Some(free_name(q, &name_of_conductor(&typed_type(values)?, voltage)?))
+                match name_of_conductor(&typed_type(values)?, voltage) {
+                    Some(word) => Some(free_name(q, &word)),
+                    None => potential_title(q, self.cp().id().as_uuid()),
+                }
             })?;
         let mut params = json!({
             "at": {"cp": {"function": self.function.to_string(), "idx": self.idx}},
@@ -105,9 +107,14 @@ impl DefineAt {
         Some(AnyCommand::named::<DefinePotential>(params))
     }
 
+    /// The point itself.
+    fn cp(&self) -> CpRef {
+        CpRef::new(Id::from_uuid(self.function), self.idx)
+    }
+
     /// What the potential here has without a definition.
     fn said(&self, q: &Q) -> Said {
-        let cp = CpRef::new(Id::from_uuid(self.function), self.idx);
+        let cp = self.cp();
         let part = q.get::<PotentialPartition>(());
         let id = part
             .potential_at(cp.key())

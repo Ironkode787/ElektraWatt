@@ -32,3 +32,4 @@ change here.
 - behaviour-change: Say what comes in… of No supply (EW-POT-023) also works while a layout or a list is on show: it goes to the page of the terminals.
 - behaviour-change: Placing a supply says how many wires took another size or colour, as a change of a potential does.
 - behaviour-change: What comes in here starts 0 V alone with 24 V DC, not with 400 V AC and an empty row.
+- behaviour-change: The type Signal can be given to a wire nobody named: its potential is defined under the name it prints (Q0.0). That name typed again is taken too. With several wires selected, Type says why it does not open.

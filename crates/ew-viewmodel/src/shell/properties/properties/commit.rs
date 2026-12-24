@@ -36,12 +36,13 @@ use serde_json::{Map, Value, json};
 
 /// Whether the value on show of `row`, typed or chosen again, is still a change: a potential's name, type or voltage
 /// that comes from elsewhere (a pin's role, the flow) counts as typed when a person confirms it (doc 08 §14.4 rule 3).
-/// Of the names on show only an interruption point's was given by a person; one the program made is not confirmed.
-pub(super) fn confirms_potential(section: &SheetSection, row: &PropRow) -> bool {
+/// Of the names on show only an interruption point's was given by a person; one the program made counts only as
+/// `typed`.
+pub(super) fn confirms_potential(section: &SheetSection, row: &PropRow, typed: bool) -> bool {
     section.kind == "potential_def"
         && !matches!(&row.value, RowValue::Absent)
         && matches!(&row.provenance, Provenance::Derived { via }
-            if row.path != "name" || via.key() == "via-interruption-point")
+            if typed || row.path != "name" || via.key() == "via-interruption-point")
 }
 
 impl Area<State> {
@@ -447,7 +448,7 @@ impl Area<State> {
         let same_value =
             matches!(&row.value, RowValue::One { json: Value::String(v), .. } if v == text.trim());
         if (shown.as_deref().map(str::trim) == Some(text.trim()) || same_value)
-            && !confirms_potential(section, row)
+            && !confirms_potential(section, row, true)
         {
             self.property_grid.edit = None;
             self.property_grid.choices = None;

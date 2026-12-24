@@ -1054,6 +1054,8 @@ note-action-show-wire-numbers = Draadnummers tonen
 # Under the size and the colour of a wire no supply reaches (doc 08 §14.7, S2 to S4), with the link to the supply form.
 note-no-supply-device = Geen voeding bereikt { $p0 }, dus de nominale stroom ervan bepaalt de doorsnede van deze draad niet.
 note-no-supply = Geen voeding bereikt deze draad, dus bepaalt geen beveiligingsapparaat de doorsnede.
+# Under Type in Properties of several wires or potentials that cannot be changed together.
+note-potentials-apart = Een van deze potentialen heeft nog geen definitie. Selecteer alleen de draad ervan om naam, type of spanning in te stellen.
 note-colour-untyped = De potentiaal heeft geen type, dus dit is de standaardkleur.
 note-action-supply-in = Voeding komt hier binnen…
 note-wire-number-stays = Het blijft bij deze draad. Draden hernummeren… zet de nummers van een pagina terug in tekenvolgorde.

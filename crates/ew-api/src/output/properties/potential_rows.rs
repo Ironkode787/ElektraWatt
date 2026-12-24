@@ -176,7 +176,8 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
     let potentials = potentials_of(q, targets);
     let defined = |p: &PotentialId| matches!(p, PotentialId::Def(_));
     // Several potentials are changed together where each has a definition; one without is named on its own.
-    let route = if potentials.len() > 1 && !potentials.iter().all(defined) {
+    let apart = potentials.len() > 1 && !potentials.iter().all(defined);
+    let route = if apart {
         EditRoute::ReadOnly(FieldReadOnly::Narrowed {
             why: text!("narrowed-potentials"),
         })
@@ -275,6 +276,10 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
             voltages,
         ),
     ];
+    // Why none of them opens stands at the one a person comes for, not in a tooltip.
+    if apart && let Some(ptype) = out.iter_mut().find(|b| b.row.key == "potential_def/ptype") {
+        ptype.row.note = Some(text!("note-potentials-apart"));
+    }
     out.push(fed_row(q, cx, &potentials));
     if let [p] = potentials.as_slice() {
         out.extend(gives_row(q, *p));

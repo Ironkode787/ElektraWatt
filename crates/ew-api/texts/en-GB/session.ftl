@@ -1080,6 +1080,8 @@ note-action-show-wire-numbers = Show wire numbers
 # Under the size and the colour of a wire no supply reaches (doc 08 §14.7, S2 to S4), with the link to the supply form.
 note-no-supply-device = No supply reaches { $p0 }, so its rating does not size this wire.
 note-no-supply = No supply reaches this wire, so no protective device sizes it.
+# Under Type in Properties of several wires or potentials that cannot be changed together.
+note-potentials-apart = One of these potentials has no definition yet. Select its wire alone to set its name, type or voltage.
 note-colour-untyped = The potential has no type, so this is the default colour.
 note-action-supply-in = Supply comes in here…
 note-wire-number-stays = It stays with this wire. Renumber wires… puts a page's numbers back in drawing order.
