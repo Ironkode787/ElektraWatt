@@ -545,16 +545,16 @@ fn a_stored_way_over_a_front_the_ducts_spare_is_stale() {
     let mut fx = ringed(cabinet(false));
     wire(&mut fx, W7, cp(K6, 1), cp(K1, 1));
     wire(&mut fx, W8, cp(K6, 0), cp(K6, 1));
-    let end = |device: u128, idx: u16, v: i64, u: i64| {
-        json!({"at": [mm(u), mm(v)], "cp": [uid(f(device)), idx], "h": 37_500_000, "surface": uid(PLATE)})
-    };
+    let end = |device: u128, idx: u16, v: i64, u: i64| json!({"at": [mm(u), mm(v)], "cp": [uid(f(device)), idx], "h": 37_500_000, "surface": uid(PLATE)});
     let mut fx = routed(fx);
     let mut earlier = |w: u128, ends: [Value; 2], run: i64, way: Value| {
         let route: Id<ew_schema::CommittedRoute> = v5::route_id(id::<ew_schema::Connection>(w));
         let route = route.as_uuid().hyphenated().to_string();
         fx.records.retain(|r| r["id"] != json!(route));
-        fx.push(json!({"$k": "committed_route", "id": route, "space": uid(SPACE), "wire": uid(w), "ends": ends,
-                       "run": mm(run), "way": way}));
+        fx.push(
+            json!({"$k": "committed_route", "id": route, "space": uid(SPACE), "wire": uid(w), "ends": ends,
+                       "run": mm(run), "way": way}),
+        );
     };
     let duct_1 = json!([{"duct": {"carrier": uid(D1), "from": mm(100), "to": mm(300)}}]);
     earlier(W7, [end(K1, 1, 540, 100), end(K6, 1, 230, 300)], 525, duct_1);
