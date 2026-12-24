@@ -355,12 +355,13 @@ impl Field {
         actions::find(action).is_some_and(|a| a.takes_path(&text))
     }
 
-    /// Whether it stands in Parts, whose Discard lets what it holds go.
+    /// Whether it stands in Parts, whose Save and Discard act on what it holds as on any change of the sheet.
     pub fn in_parts(&self) -> bool {
         matches!(
             self,
             Field::SetSource
                 | Field::PinName { .. }
+                | Field::PinGives { .. }
                 | Field::DrawingText { .. }
                 | Field::DrawingLines { .. }
                 | Field::DrawingNumber { .. }

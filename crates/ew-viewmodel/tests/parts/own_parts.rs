@@ -5,8 +5,9 @@
 //! a module part that nothing draws is listed greyed in the next project's station catalogue. Not here: making parts
 //! in the window by clicks and keys, placing them and their buses (`ew-ui`'s `own_parts.rs`).
 
-use crate::common::{Tmp, cursor, done, files, grid_point, tables};
+use crate::common::{Tmp, cursor, done, files, grid_point, own_open, tables};
 use ew_viewmodel::ew_api::library::LibraryTiers;
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
 
@@ -214,5 +215,39 @@ fn a_save_that_takes_a_wired_pin_keeps_the_project_s_piece_and_says_so() {
     assert_ne!(files(&tmp.0.join("data")), before.1, "My parts has the change");
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(stays(&toast), "{toast}");
+    s.shutdown();
+}
+
+/// A text still in a field of the sheet that gives its text when it is left is something to save: Save and Discard are
+/// not greyed while it is the only change, and Save takes it (the first click on Save took the text alone, and
+/// Ctrl+Enter did nothing). Every other field of the sheet gives each keystroke (`parts.field`).
+#[test]
+fn a_text_still_in_a_pins_field_is_something_to_save() {
+    let tmp = Tmp::new("own-parts-typed");
+    let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let mut s = new_project(&tmp, mine, "p.ew");
+    own_open(&mut s, "EW-GEN-PSU-1", "PSU-T");
+    let greyed = |s: &ShellModel, id: &str| {
+        let action = ew_viewmodel::actions::find(id).expect("an action");
+        action.enabled_now(s).is_err()
+    };
+    for (field, text) in [
+        (Field::PinName { pin: 3 }, "+24V"),
+        (Field::PinGives { pin: 3 }, "24 V DC"),
+    ] {
+        assert!(
+            greyed(&s, "parts.save") && greyed(&s, "parts.discard"),
+            "as saved"
+        );
+        s.type_text(field, text, "Pin");
+        assert!(
+            !greyed(&s, "parts.save") && !greyed(&s, "parts.discard"),
+            "{text}"
+        );
+        done(&mut s, "parts.save", json!({}));
+    }
+    let sheet = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("a sheet");
+    let pin = sheet.sheet.pins.iter().find(|p| p.idx == 3).expect("the pin");
+    assert_eq!((pin.name.as_str(), pin.gives.as_str()), ("+24V", "24 V DC"));
     s.shutdown();
 }

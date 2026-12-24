@@ -321,8 +321,9 @@ lives (§5.8), and one sentence says it:
 
 Ctrl+S, the app menu's Save and the quick-access Save are this Save while the sheet holds something to save (the menu
 then reads Save part); with nothing changed on the sheet they save the project ([16a-layout](16a-layout.md) §5.2).
-After it the heading reads Saved, and Save and Discard stand greyed ("Nothing to save"). Nothing waits anywhere: no
-card, no second button, no line in the status bar. The lists of the project follow as they follow any change.
+After it the heading reads Saved, and Save and Discard stand greyed ("Nothing to save") until the sheet changes, by a
+text still being typed in a field too. Nothing waits anywhere: no card, no second button, no line in the status bar.
+The lists of the project follow as they follow any change.
 
 **Save asks first only where My parts and the project have one version of the part and differ (§5.8), or it changes what is drawn or
 connected in the project:** a pin that goes or takes

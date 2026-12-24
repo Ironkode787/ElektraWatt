@@ -1674,8 +1674,14 @@ pub(super) fn part_savable(m: &Whole) -> Result<(), Text> {
         };
     }
     part_editable(m)?;
+    sheet_changed(m)
+}
+
+/// Whether the sheet has something to save or to discard: a new part, one that was changed, or a text still in one of
+/// its fields that give theirs when they are left (a pin's name, what it gives).
+fn sheet_changed(m: &Whole) -> Result<(), Text> {
     let open = open_sheet(m)?;
-    if open.changed || open.sheet.new {
+    if open.changed || open.sheet.new || m.being_typed().is_some_and(|t| t.field.in_parts()) {
         Ok(())
     } else {
         Err(key!("reason-part-not-changed").into())
@@ -1740,12 +1746,7 @@ pub(super) fn part_changed(m: &Whole) -> Result<(), Text> {
             Err(key!("reason-part-not-changed").into())
         };
     }
-    let open = open_sheet(m)?;
-    if open.changed || open.sheet.new {
-        Ok(())
-    } else {
-        Err(key!("reason-part-not-changed").into())
-    }
+    sheet_changed(m)
 }
 
 /// Make my own from it: the open part is not his; on the drawing, the symbol.
