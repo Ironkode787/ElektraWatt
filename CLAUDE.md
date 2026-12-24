@@ -54,8 +54,8 @@ proof that the program works.
 - **One place.** No list kept in step by hand, and no committed copy of something the code can produce.
 - **Decisions.** A decision that changes how something works goes into the document that describes it. Open work
   is a row of `docs/plan/backlog.md`; a finished row is deleted.
-- **Commits.** Conventional subjects; the message says what changed and why. No AI `Signed-off-by`. Messages end
-  with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Commits.** Conventional subjects; the message says what changed and why. No AI `Signed-off-by` and no
+  co-author line.
 
 ## Build and disk
 
