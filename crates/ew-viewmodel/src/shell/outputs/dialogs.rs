@@ -193,6 +193,7 @@ fn rework_spec(d: &ReworkDialog) -> DialogSpec {
     };
     DialogSpec {
         form: true,
+        view: true,
         secondary: vec![close()],
         ..small(strings::text(key!("rework-title")).to_owned(), Vec::new(), export)
     }
@@ -214,6 +215,7 @@ fn labels_spec(d: &LabelsDialog) -> DialogSpec {
     };
     DialogSpec {
         form: true,
+        view: true,
         secondary: vec![close()],
         ..small(strings::text(key!("labels-title")).to_owned(), Vec::new(), export)
     }
@@ -249,6 +251,7 @@ fn package_spec(d: &PackageDialog) -> DialogSpec {
     }
     DialogSpec {
         form: true,
+        view: true,
         secondary: vec![cancel()],
         ..small(strings::text(key!("package-title")).to_owned(), body, write)
     }
@@ -270,6 +273,7 @@ fn print_spec(model: &Area<State>) -> DialogSpec {
     DialogSpec {
         secondary: vec![viewer, cancel()],
         form: true,
+        view: true,
         ..small(strings::text(key!("print-title")).to_owned(), Vec::new(), print)
     }
 }
@@ -287,6 +291,7 @@ fn export_pdf_spec(c: &PageChoice) -> DialogSpec {
     DialogSpec {
         secondary: vec![cancel()],
         form: true,
+        view: true,
         ..small(
             strings::text(key!("prompt-export-title")).to_owned(),
             Vec::new(),

@@ -27,7 +27,7 @@ use serde_json::json;
 
 use crate::app::Event;
 use crate::components::Tip as _;
-use crate::fields::kept_field;
+use crate::fields::view_field;
 
 /// The find pane's state between frames.
 #[derive(Default)]
@@ -259,7 +259,7 @@ impl FindPane {
                     } else {
                         ui.max_rect().width()
                     };
-                    let response = kept_field(ui, &mut self.folios, |ui, e| {
+                    let response = view_field(ui, &mut self.folios, |ui, e| {
                         ui.add(e.desired_width(width).hint_text(&name))
                     });
                     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &name));
@@ -291,7 +291,7 @@ impl FindPane {
         action: &'static str,
         shell: &ShellModel,
     ) -> egui::Response {
-        let response = kept_field(ui, text, |ui, e| ui.add(e.desired_width(width).hint_text(name)));
+        let response = view_field(ui, text, |ui, e| ui.add(e.desired_width(width).hint_text(name)));
         let label = name.to_owned();
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &label));
         if response.changed() {

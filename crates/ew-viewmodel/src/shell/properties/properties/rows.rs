@@ -1032,7 +1032,7 @@ impl Area<State> {
             return Some(Outcome::Done);
         }
         if self.property_grid.edit.is_some() || self.property_grid.error.is_some() {
-            return Some(self.act_props_cancel());
+            return Some(self.act_props_cancel(&Map::new()));
         }
         if self.property_grid.card.take().is_some() {
             return Some(Outcome::Done);

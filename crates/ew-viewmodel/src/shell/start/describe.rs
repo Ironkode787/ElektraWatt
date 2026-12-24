@@ -224,7 +224,7 @@ impl Area<State> {
                 lines.push(format!("  example \"{}\"", line.trim_start()));
             }
         }
-        if let Some(error) = w.error() {
+        if let Some(error) = w.error().or_else(|| self.wizard_text_refused()) {
             lines.push(format!("  error: {error}"));
         }
         let preview = match w.preview_content() {

@@ -193,6 +193,10 @@ status-findings-pending = { $p0 ->
 status-renderer-why = The canvas draws on the CPU
 status-bar-saved = Saved
 status-bar-unsaved = Unsaved changes
+status-bar-not-taken = { $p0 ->
+        [one] 1 text not taken
+       *[other] { $p0 } texts not taken
+    }
 status-revision-released = { $p0 } released { $p1 }
 status-revision-released-undated = { $p0 } released
 status-revision-open = { $p0 } open

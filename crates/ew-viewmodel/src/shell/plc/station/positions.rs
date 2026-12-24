@@ -508,12 +508,7 @@ impl Area<State> {
                     }
                     return Outcome::Done;
                 }
-                Line::Out(why) => {
-                    if let Some(tab) = self.station_tab_mut() {
-                        tab.part_cell = Some(text);
-                    }
-                    return self.rack_refuse(cursor, why);
-                }
+                Line::Out(why) => return self.rack_refuse(cursor, why),
                 Line::Holds(OccupancyParam::Valve { part, .. }) => OccupancyParam::Valve {
                     state: at.and_then(|a| a.state).unwrap_or(ValveStateParam::Used),
                     part,
@@ -540,7 +535,7 @@ impl Area<State> {
     /// `positions`, `order_code_1` or `order_code_2`): without `text` it opens with the value, `cancel` closes it, and
     /// `text` sets it. A new count is `valve_terminal.set_count`, previewed in the Preview tab (for a station not made
     /// yet it is the count Create gives it); an order code is one `fields.set` of the terminal's order codes. A value
-    /// refused stays in the field with the sentence under the rack.
+    /// refused leaves the field open, the sentence under the rack.
     pub(crate) fn act_plc_rack_fact(&mut self, p: &Map<String, Value>) -> Outcome {
         let fact = match string_param(p, "fact").ok().flatten() {
             Some("positions") => RackFact::Positions,
@@ -553,7 +548,7 @@ impl Area<State> {
         };
         if flag(p, "cancel") {
             if let Some(tab) = self.station_tab_mut() {
-                tab.fact = None;
+                tab.fact.take_if(|(open, _)| *open == fact);
             }
             return Outcome::Done;
         }
@@ -583,12 +578,7 @@ impl Area<State> {
             Err(e) => return e,
         };
         let head = Some(StationCursor::Head);
-        let keep = |s: &mut Self, why: String| {
-            if let Some(tab) = s.station_tab_mut() {
-                tab.fact = Some((fact, text.clone()));
-            }
-            s.rack_refuse(head, why)
-        };
+        let keep = |s: &mut Self, why: String| s.rack_refuse(head, why);
         let out = match fact {
             RackFact::Positions => {
                 let Some(count) = view.count.clone() else {

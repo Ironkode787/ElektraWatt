@@ -209,6 +209,10 @@ impl Whole {
     pub(crate) fn supply_places_selected(&self) -> bool {
         self.lens::<schematic::State>().supply_places_selected()
     }
+    /// schematic's `floating_supply`.
+    pub(in crate::shell) fn floating_supply(&self) -> Option<crate::shell::forms::FormDialog> {
+        self.lens::<schematic::State>().floating_supply()
+    }
     /// schematic's `supply_form_back`.
     pub(in crate::shell) fn supply_form_back(&mut self) -> bool {
         self.lens_mut::<schematic::State>().supply_form_back()

@@ -122,7 +122,7 @@ mod workspaces;
 mod keymaps;
 
 // The ways out of a project, and what they ask first.
-mod leave;
+pub mod leave;
 // The text a person types, held until its field takes it.
 pub mod typed;
 // The one-time tips, the glossary pane and the wire-colour view.
@@ -1182,6 +1182,10 @@ impl ShellModel {
                 form_target: None,
                 import: Box::default(),
                 dialog_gen: 0,
+                dialogs_opened: 0,
+                dialog_opened: None,
+                dialog_opening: false,
+                under: None,
                 dialog_refusal: None,
                 reported: said::Reported::default(),
                 prompt: None,
@@ -1225,6 +1229,7 @@ impl ShellModel {
                 epochs: 0,
                 tools: crate::tools::ToolHost::new(),
                 tool_epoch: 0,
+                tool_typed: None,
                 property_grid: crate::properties::PropertiesState::default(),
                 find: crate::find::FindState::default(),
                 clip: crate::clipboard::ClipboardState::default(),
@@ -1236,7 +1241,6 @@ impl ShellModel {
                 jobs: crate::jobs::JobsState::default(),
                 notes: crate::notifications::NotificationLog::default(),
                 markers: Vec::new(),
-                recovery_stash: None,
                 messages: crate::navigators::messages::MessagesState::default(),
                 preview: crate::preview::PreviewPane::default(),
                 history: crate::undo_history::HistoryPane::default(),
@@ -1258,7 +1262,7 @@ impl ShellModel {
                 last_station: None,
                 wire_colours: wire_colours::WireColourState::default(),
                 collab: collab::CollabState::default(),
-                typed: None,
+                typed: Vec::new(),
                 stopped_at: None,
                 #[cfg(test)]
                 test_dir: None,
@@ -1309,8 +1313,7 @@ impl ShellModel {
         if !self.before_action(action, params) {
             return Outcome::refused(key!("reason-dialog-open"));
         }
-        let owns = self.owns_typed(action, params);
-        let held = self.typed.take_if(|_| owns);
+        let held = self.owned_typed(action, params).map(|at| self.typed.remove(at));
         let slot = self.dispatch_log.as_mut().map(|log| {
             log.push(DispatchEntry {
                 action: action.to_owned(),
@@ -1368,6 +1371,12 @@ impl ShellModel {
             self.dialog_refusal = None;
         }
         self.dispatch_depth -= 1;
+        if self.dispatch_depth == 0 {
+            if std::mem::take(&mut self.dialog_opening) {
+                self.dialog_opened = self.dialog.clone();
+            }
+            self.under_back();
+        }
         if let Some(entry) = slot.and_then(|i| self.dispatch_log.as_mut()?.get_mut(i)) {
             (entry.outcome, entry.reason) = match &outcome {
                 Outcome::Done => ("done", None),
@@ -1542,7 +1551,10 @@ impl Whole {
     /// `text.input {text}`: the text typed into the tool.
     pub(crate) fn act_text_input(&mut self, p: &Map<String, Value>) -> Outcome {
         match string_param(p, "text") {
-            Ok(Some(t)) => self.send_tool(&crate::tools::CanvasEvent::Text(t.to_owned())),
+            Ok(Some(t)) => {
+                self.tool_takes_typed();
+                self.send_tool(&crate::tools::CanvasEvent::Text(t.to_owned()))
+            }
             Ok(None) => failed(key!("error-missing-param"), &["text"]),
             Err(e) => e,
         }
@@ -1640,11 +1652,27 @@ impl Whole {
 }
 
 impl Whole {
+    /// Opens `dialog`, and keeps it as it opened: what differs from that was typed or chosen in it ([`Whole::held`]).
     pub(crate) fn open_dialog(&mut self, dialog: Dialog) -> Outcome {
         self.palette = None;
-        self.dialog_gen += 1;
+        self.dialogs_opened += 1;
+        self.dialog_gen = self.dialogs_opened;
+        // A form that opens again over itself (a choice made in it gave it other rows) keeps what it is compared with.
+        let again = matches!((&self.dialog, &dialog), (Some(Dialog::Form(a)), Dialog::Form(b)) if a.action == b.action);
+        if !again {
+            self.dialog_opened = Some(dialog.clone());
+            self.dialog_opening = true;
+        }
         self.dialog = Some(dialog);
         Outcome::Done
+    }
+
+    /// Opens again a dialog that waited with what was typed in it.
+    pub(crate) fn return_dialog(&mut self, dialog: Dialog) -> Outcome {
+        let out = self.open_dialog(dialog);
+        self.dialog_opened = None;
+        self.dialog_opening = false;
+        out
     }
 
     /// The open dialog as it stands (its generation, itself and the path asked for) where a button of it answers it
@@ -1783,9 +1811,17 @@ impl Whole {
     /// link preview); with none open it sends `Escape` to the active tool, and when the tool was in its first state
     /// a tool other than Select is replaced by Select and Select's selection is cleared. A banner has a button of its
     /// own, [`Whole::dismiss_banner`].
-    pub(crate) fn act_dismiss(&mut self) -> Outcome {
+    ///
+    /// `close` is the Close button of a dialog that is a place to work in: it gives what is typed there, where Escape
+    /// discards it (doc 16 §4.9.1, T8).
+    pub(crate) fn act_dismiss(&mut self, p: &Map<String, Value>) -> Outcome {
         // A text being typed goes first (doc 16 §4.9.1, T4).
-        if let Some(outcome) = self.dismiss_typed() {
+        let typed = if flag(p, "close") {
+            self.close_typed()
+        } else {
+            self.dismiss_typed()
+        };
+        if let Some(outcome) = typed {
             return outcome;
         }
         // Escape in Parts with nothing over it is its way back (doc 07 §5.2), which asks first while the part has
@@ -1796,22 +1832,6 @@ impl Whole {
                 Screen::Wizard => return self.lens_mut::<start::State>().dismiss_wizard(),
                 _ => {}
             }
-        }
-        // Escape in the confirmation that Discard… opened returns to the recovery dialog.
-        // And Escape in the unsaved-changes question of the import card's Apply returns to the card.
-        if matches!(
-            self.dialog,
-            Some(
-                Dialog::Start(start::dialogs::StartDialog::ConfirmJournalDiscard)
-                    | Dialog::ConfirmDiscard { .. }
-                    | Dialog::Parts(parts::dialogs::PartsDialog::ConfirmRemovePart { .. })
-                    | Dialog::Parts(parts::dialogs::PartsDialog::ConfirmLeavePart { .. })
-            )
-        ) && let Some(stashed) = self.recovery_stash.take()
-        {
-            self.dialog_gen += 1;
-            self.dialog = Some(stashed);
-            return Outcome::Done;
         }
         // Escape in a parameter form returns to the palette's list.
         if self.close_palette_form() {
@@ -1927,12 +1947,13 @@ impl Whole {
             // The question about the earlier session's journal: Discard deletes it, anything else keeps it (and returns
             // to the recovery dialog it came from).
             self.dialog = None;
-            let stashed = self.recovery_stash.take();
             return match answer {
-                ConfirmAnswer::Discard => self.dispatch("file.discard_journal", &json!({ "confirm": true })),
+                ConfirmAnswer::Discard => {
+                    self.under = None;
+                    self.dispatch("file.discard_journal", &json!({ "confirm": true }))
+                }
                 ConfirmAnswer::Save | ConfirmAnswer::Cancel => {
-                    self.dialog_gen += 1;
-                    self.dialog = stashed;
+                    self.under_back();
                     Outcome::Done
                 }
             };
@@ -1944,7 +1965,7 @@ impl Whole {
             Some(Dialog::Parts(parts::dialogs::PartsDialog::ConfirmLeavePart {
                 next: Some(pending),
                 ..
-            })) => (Holder::Part, pending),
+            })) => (Holder::Parts, pending),
             _ => return Outcome::Done,
         };
         if actions::find(pending.action).is_some_and(|a| a.leaves_project) {
@@ -1953,6 +1974,7 @@ impl Whole {
         // An action of the drawing's own, which replaces the one in hand: Discard is the action's `discard`.
         self.dialog = None;
         let mut params = pending.params;
+        self.under_back();
         match answer {
             ConfirmAnswer::Cancel => return Outcome::Done,
             ConfirmAnswer::Discard => {

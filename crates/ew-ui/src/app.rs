@@ -315,6 +315,12 @@ pub struct App {
     /// The text field that held the keyboard at the end of the last frame and was typed in since it took it: egui
     /// drops a field's focus on Escape before the frame, so this says that Escape is the field's ([`App::route_keys`]).
     typed_in: Option<egui::Id>,
+    /// The text field that held the keyboard at the end of the last frame.
+    keyboard: Option<egui::Id>,
+    /// The text field that had the keyboard when a question opened, which has it again when none is left.
+    asked_from: Option<egui::Id>,
+    /// The number of the newest dialog shown: one with an older number came back, with its own first focus behind it.
+    dialog_seen: u64,
     /// Whether the window had the operating system's focus in the last frame.
     window_focused: Option<bool>,
     /// How many times the window regained the focus and asked for the frames that repaint it (tests).
@@ -399,6 +405,9 @@ impl App {
             options_rect: None,
             options_typing: false,
             typed_in: None,
+            keyboard: None,
+            asked_from: None,
+            dialog_seen: 0,
             window_focused: None,
             focus_repaints: 0,
             new_project_checked: 0.0,

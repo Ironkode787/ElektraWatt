@@ -11,6 +11,7 @@
 use egui::{RichText, Ui};
 use ew_viewmodel::dialogs::DialogAnswer;
 use ew_viewmodel::key;
+use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::shell::{NewProjectDialog, ShellModel, TemplatesDialog};
 use ew_viewmodel::strings;
@@ -56,7 +57,7 @@ fn text_field(
 ) -> bool {
     let t = components::tokens(ui);
     let mut text = value.to_owned();
-    let edit = kept_field(ui, &mut text, |ui, mut e| {
+    let edit = kept_field(ui, Some(Holder::Form), &mut text, |ui, mut e| {
         // Whose value it is stands in the field after the grey copy, which is cut short before it.
         if let Some((followed, whose)) = follows {
             e = e

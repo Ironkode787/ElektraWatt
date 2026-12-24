@@ -13,6 +13,7 @@ use egui::{ScrollArea, Ui};
 use ew_viewmodel::dialogs::DialogAnswer;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::fluid::dialogs::FluidDialog;
+use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use ew_viewmodel::shell::pages::dialogs::PagesDialog;
 use ew_viewmodel::shell::parts::dialogs::PartsDialog;
@@ -65,10 +66,23 @@ fn dialog_now_ms(ctx: &egui::Context) -> u64 {
         .unwrap_or_else(now_ms)
 }
 
+/// Where the frame in which a question gave the keyboard back to the field `field` is kept.
+fn given_back(field: egui::Id) -> egui::Id {
+    field.with("given-back")
+}
+
+/// Gives the keyboard back to `field`, which had it when a question opened: its caret stands where it stood.
+pub(crate) fn give_back(ctx: &egui::Context, field: egui::Id) {
+    let frame = ctx.cumulative_frame_nr();
+    ctx.data_mut(|d| d.insert_temp(given_back(field), frame));
+    ctx.memory_mut(|m| m.request_focus(field));
+}
+
 /// A pre-filled field selects its whole text when it takes the focus, as the Properties editor does,
 /// so that what is typed replaces the proposal instead of being appended to it.
 fn select_all_on_focus(ui: &Ui, field: &egui::Response, text: &str) {
-    if !field.gained_focus() || text.is_empty() {
+    let back = ui.data(|d| d.get_temp::<u64>(given_back(field.id))) == Some(ui.ctx().cumulative_frame_nr());
+    if !field.gained_focus() || back || text.is_empty() {
         return;
     }
     let mut state = egui::text_edit::TextEditState::load(ui.ctx(), field.id).unwrap_or_default();
@@ -89,7 +103,7 @@ fn name_field(
     let t = crate::theme::current(ui.ctx());
     let mut field = text.to_owned();
     // A dialog's only field fills the body's width, `size.control` high (doc 16a §6.5).
-    let edit = kept_field(ui, &mut field, |ui, e| {
+    let edit = kept_field(ui, Some(Holder::Form), &mut field, |ui, e| {
         ui.add(
             e.hint_text(strings::text(hint_key))
                 .desired_width(f32::INFINITY)
@@ -461,6 +475,10 @@ pub fn show(
     match clicked {
         Some(DialogAnswer::Action(action, params)) => events.push(Event::Action(action, params)),
         Some(DialogAnswer::Confirm(answer)) => events.push(Event::Confirm(answer)),
+        // Close of a dialog that is a place to work in is not its Escape: it gives what is typed there.
+        Some(DialogAnswer::Dismiss) if spec.primary.answer == DialogAnswer::Dismiss && !spec.asks => {
+            events.push(Event::Action("ui.dismiss", json!({ "close": true })));
+        }
         Some(DialogAnswer::Dismiss) => events.push(Event::Action("ui.dismiss", Value::Null)),
         Some(DialogAnswer::OpenPrivacy) => events.push(Event::OpenPrivacy),
         Some(DialogAnswer::Submit) | None => {}
@@ -651,7 +669,7 @@ fn form_fields(
                 });
                 // Its ID is its own, not its place in the form: a line that comes or goes above it (the line under Part)
                 // must not take the keys from it.
-                let edit = kept_field(ui, &mut text, |ui, e| {
+                let edit = kept_field(ui, Some(Holder::Form), &mut text, |ui, e| {
                     let mut e = e
                         .id(egui::Id::unique(("form-text", form.action, &f.name)))
                         .desired_width(ui.available_width() - unit_width)

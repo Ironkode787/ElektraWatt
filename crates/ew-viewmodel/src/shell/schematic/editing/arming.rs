@@ -9,6 +9,7 @@ use crate::key;
 use crate::shell::schematic::terminals::{
     TERMINAL_DESIGNATION, TERMINAL_ROW_MAX, TERMINAL_SPACING_MAX, terminal_designation,
 };
+use crate::shell::typed::Field;
 use crate::shell::whole::Area;
 use crate::shell::{Outcome, failed, string_param};
 use crate::strings;
@@ -756,14 +757,14 @@ impl Area<State> {
                 None => Outcome::refused(key!("reason-no-positions-field")),
             };
         };
-        if tool.set_positions(&text) {
+        let set = tool.set_positions(&text);
+        self.tool_takes_typed();
+        self.forget_typed(|f| *f == Field::Positions);
+        let Err(why) = set else {
             return Outcome::Done;
-        }
-        let why = tool
-            .positions_card()
-            .and_then(|c| c.refused)
-            .map(|(_, why)| why)
-            .unwrap_or_default();
+        };
+        let name = strings::text(key!("tool-positions-field"));
+        self.hold_refused(Field::Positions, &text, name, why.clone());
         self.said_at(crate::shell::said::Said::ToolField);
         Outcome::Failed { message: why }
     }

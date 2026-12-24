@@ -252,7 +252,13 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             &["Ctrl+S"],
             writable,
             slot_sep(Menu::File),
-            |s, _| s.lens_mut::<start::State>().act_save(),
+            |s, _| {
+                let out = s.lens_mut::<start::State>().act_save();
+                if out == Outcome::Done {
+                    s.say_unfinished();
+                }
+                out
+            },
         ),
     ),
     // While the symbol editor shows, Save is the symbol's and the File menu keeps Save project.

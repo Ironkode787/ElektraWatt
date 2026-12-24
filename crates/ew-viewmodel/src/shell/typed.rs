@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The text a person types, held by the shell from its first changed character until its field's own action takes it
-//! (doc 16 §4.9.1): [`Field`] says where a text belongs and which action takes it, [`Typed`] is the one text held
-//! ([`Frame::typed`]), and [`Whole::give_typed`] gives it before any action that does not leave it held
-//! ([`crate::actions::ActionMeta::keeps_typed`]).
+//! (doc 16 §4.9.1): [`Field`] says where a text belongs and which action takes it, [`Typed`] is a text held, one a field
+//! ([`Frame::typed_in`]): those their fields refused, and last the one being typed, which [`Whole::give_typed`] gives
+//! before any action that does not leave it held ([`crate::actions::ActionMeta::keeps_typed`]). No area keeps a copy.
 
 use ew_api::output::{NavKind, Uuid};
 use serde_json::{Map, Value, json};
 
+use super::leave::Holder;
 use super::whole::Whole;
 use super::{Frame, Mode, Outcome, flag};
 use crate::actions;
@@ -16,6 +17,8 @@ use crate::key;
 use crate::notifications::{Note, NoteTone};
 use crate::properties::ChoiceKind;
 use crate::strings;
+use crate::tools::{CanvasEvent, ToolOutput};
+use ew_api::Text;
 
 /// How a person left a typed field.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -352,23 +355,35 @@ impl Field {
         actions::find(action).is_some_and(|a| a.takes_path(&text))
     }
 
+    /// Whether it stands in Parts, whose Discard lets what it holds go.
+    pub fn in_parts(&self) -> bool {
+        matches!(
+            self,
+            Field::SetSource
+                | Field::PinName { .. }
+                | Field::DrawingText { .. }
+                | Field::DrawingLines { .. }
+                | Field::DrawingNumber { .. }
+                | Field::DrawnText { .. }
+        )
+    }
+
     /// Its action that closes it without the text, where it is opened in place; `None` for a field that always shows.
     pub fn cancel(&self) -> Option<(&'static str, Value)> {
         match self {
-            Field::TableCell { kind, .. } => {
-                Some(("table.commit", json!({ "kind": kind.word(), "cancel": true })))
+            Field::TableCell { .. }
+            | Field::RowName { .. }
+            | Field::RackFact { .. }
+            | Field::RackName { .. }
+            | Field::RackChannel { .. }
+            | Field::RackPart { .. }
+            | Field::TemplateName { .. } => {
+                let Taker { action, at, .. } = self.taker();
+                let mut params = at;
+                params["cancel"] = json!(true);
+                Some((action, params))
             }
-            Field::Property { .. } => Some(("props.cancel", json!({}))),
-            Field::RowName { kind, .. } => {
-                Some(("navigator.rename", json!({ "kind": kind.word(), "cancel": true })))
-            }
-            Field::RackFact { fact } => Some(("plc.rack_fact", json!({ "fact": fact, "cancel": true }))),
-            Field::RackName { .. } => Some(("plc.rack_rename", json!({ "cancel": true }))),
-            Field::RackChannel { .. } => Some(("plc.rack_channel", json!({ "cancel": true }))),
-            Field::RackPart { .. } => Some(("plc.rack_cell", json!({ "cancel": true }))),
-            Field::TemplateName { index } => {
-                Some(("templates.rename", json!({ "index": index, "cancel": true })))
-            }
+            Field::Property { row, .. } => Some(("props.cancel", json!({ "row": row }))),
             Field::PropertyLanguage { .. }
             | Field::MacroValue { .. }
             | Field::DriveText { .. }
@@ -403,8 +418,10 @@ impl Field {
         if action != own {
             return match self {
                 // A choice from the list under the field takes its text; `props.cancel` closes it.
-                Field::Property { .. } => {
-                    action == "props.cancel" || (action == "props.choose" && !params.contains_key("step"))
+                Field::Property { row, .. } => {
+                    (action == "props.cancel"
+                        && params.get("row").is_none_or(|r| r.as_str() == Some(row.as_str())))
+                        || (action == "props.choose" && !params.contains_key("step"))
                 }
                 Field::PropertyLanguage { .. } => action == "props.choose" && !params.contains_key("step"),
                 _ => false,
@@ -449,6 +466,11 @@ impl Field {
     /// of choices).
     pub fn area_follows(&self) -> bool {
         matches!(self, Field::TableCell { .. } | Field::Property { .. })
+    }
+
+    /// Whether the field opens with its text selected, so that what is typed replaces it: a cell, a value, a name (F2).
+    pub fn opens_selected(&self) -> bool {
+        self.area_follows() || matches!(self, Field::RowName { .. } | Field::TemplateName { .. })
     }
 
     /// What the field gives of `text`: without the blanks around it, where they mean nothing.
@@ -498,92 +520,176 @@ pub struct Typed {
     pub refused: Option<String>,
     /// Whether the refusal has been said: under the field, or in a toast where the field was not on screen.
     said: bool,
+    /// The surface it was typed on ([`Whole::surface_of`]).
+    on: Option<String>,
 }
 
 impl Typed {
-    /// `text`, typed in `field` announced as `name`.
-    fn new(field: Field, text: &str, name: &str) -> Typed {
-        Typed {
-            field,
-            text: text.to_owned(),
-            name: name.to_owned(),
-            refused: None,
-            said: false,
-        }
-    }
-
     /// The words of its refusal: the field's name, the text and why; `None` while it is not refused.
     fn not_taken(&self) -> Option<String> {
         let why = self.refused.as_deref()?;
-        Some(strings::format(
-            key!("typed-not-taken"),
-            &[&self.name, &self.text, why],
-        ))
+        Some(if self.text.trim().is_empty() {
+            strings::format(key!("typed-empty-not-taken"), &[&self.name, why])
+        } else {
+            strings::format(key!("typed-not-taken"), &[&self.name, &self.text, why])
+        })
     }
 }
 
 impl Frame {
-    /// The text held of what a person typed.
+    /// Something was typed or chosen for the tool in hand, which a way out of the project stops at until the tool commits
+    /// it or lets it go (doc 16 §4.9.2).
+    pub(in crate::shell) fn tool_takes_typed(&mut self) {
+        self.tool_typed = Some(self.tool_epoch);
+    }
+
+    /// The newest text held: the one being typed, else the last one refused.
     pub fn typed(&self) -> Option<&Typed> {
-        self.typed.as_ref()
+        self.typed.last()
     }
 
-    /// The text held for `field`, which the field draws in place of its value.
-    pub fn typed_in(&self, field: &Field) -> Option<&Typed> {
-        self.typed.as_ref().filter(|t| t.field == *field)
+    /// The text being typed, which the next action gives.
+    pub fn being_typed(&self) -> Option<&Typed> {
+        self.typed().filter(|t| t.refused.is_none())
     }
 
-    /// Says a refusal nobody has read yet in a toast that names the field and quotes the text (T5); whether there was
+    /// The texts their fields refused, the oldest first: each stands until the person changes or cancels it.
+    pub fn texts_refused(&self) -> impl Iterator<Item = &Typed> {
+        self.typed.iter().filter(|t| t.refused.is_some())
+    }
+
+    /// The texts not taken in words, each with its field and why; `None` while there is none.
+    pub fn refused_words(&self) -> Option<String> {
+        let words: Vec<String> = self.typed.iter().filter_map(Typed::not_taken).collect();
+        (!words.is_empty()).then(|| words.join(" "))
+    }
+
+    /// Lets the texts of the fields `gone` names go: their field took another value, or its form was let go.
+    pub(in crate::shell) fn forget_typed(&mut self, gone: impl Fn(&Field) -> bool) {
+        self.typed.retain(|t| !gone(&t.field));
+    }
+
+    /// Says the refusals nobody has read yet in a toast that names each field and quotes its text (T5); whether there was
     /// one.
-    fn say_not_taken(&mut self) -> bool {
-        if let Some(typed) = self.typed.as_mut().filter(|t| !t.said)
-            && let Some(words) = typed.not_taken()
-        {
-            typed.said = true;
-            self.notes
-                .push(Note::new("typed", words).toned(NoteTone::Warning));
-            return true;
+    fn say_not_taken(&mut self, drawn: &[Field]) -> bool {
+        let mut words = Vec::new();
+        for typed in &mut self.typed {
+            if typed.refused.is_some() && !typed.said {
+                typed.said = true;
+                words.extend(typed.not_taken().filter(|_| !drawn.contains(&typed.field)));
+            }
         }
-        false
-    }
-
-    /// The window's word, once a frame, whether it drew the field of the held text (`drawn`): a refusal stands under the
-    /// field where it was drawn, and is said in a toast where it was not. Whether it was said now.
-    pub fn typed_drawn(&mut self, drawn: bool) -> bool {
-        if drawn && let Some(typed) = self.typed.as_mut().filter(|t| t.refused.is_some()) {
-            typed.said = true;
+        if words.is_empty() {
+            return false;
         }
-        !drawn && self.say_not_taken()
+        self.notes
+            .push(Note::new("typed", words.join(" ")).toned(NoteTone::Warning));
+        true
     }
 
-    /// The refused text for the way out that stops at it (W4), which says it: the field's name, the text and why.
-    pub(super) fn refused_text(&mut self) -> Option<[String; 3]> {
-        let typed = self.typed.as_mut()?;
-        let why = typed.refused.clone()?;
-        typed.said = true;
-        Some([typed.name.clone(), typed.text.clone(), why])
+    /// The refused texts for the way out that stops at them (W4), which says them all.
+    pub(super) fn say_refused(&mut self) -> Text {
+        let words = self.refused_words().unwrap_or_default();
+        self.typed
+            .iter_mut()
+            .filter(|t| t.refused.is_some())
+            .for_each(|t| t.said = true);
+        Text::bare(words)
     }
 
-    /// Whether `action` was refused the held text just now: the window says it at the field or in the field's toast
+    /// Whether `action` was refused a held text just now: the window says it at the field or in the field's toast
     /// ([`Frame::typed_drawn`]), so no banner says it too.
     pub(super) fn says_typed(&self, action: Option<&str>) -> bool {
         self.mode == Mode::Gui
-            && self
-                .typed
-                .as_ref()
-                .is_some_and(|t| t.refused.is_some() && !t.said && action == Some(t.field.taker().action))
+            && (self.texts_refused()).any(|t| !t.said && action == Some(t.field.taker().action))
     }
 }
 
 impl Whole {
+    /// The surface `field` stands on now, where another of its kind can take its place (another part's sheet, the next
+    /// tool, a dialog opened again): a text is held for the one it was typed on. `None` where that surface is gone, and
+    /// for a field that names its record itself.
+    fn surface_of(&self, field: &Field) -> Option<String> {
+        match field {
+            Field::TableCell { .. }
+            | Field::RowName { .. }
+            | Field::Property { .. }
+            | Field::PropertyLanguage { .. }
+            | Field::RackName { .. }
+            | Field::RackChannel { .. }
+            | Field::RackPart { .. } => None,
+            Field::RackFact { .. } => self.station_tab().map(|t| format!("{:?}", t.station)),
+            Field::MacroValue { .. } | Field::DriveText { .. } => {
+                self.property_grid.card().map(|c| c.command().into_owned())
+            }
+            Field::MapSource => self.parts_map().map(|_| String::new()),
+            Field::SetSource => self.import_set().map(|s| s.file.clone()),
+            Field::PinName { .. } | Field::PinGives { .. } => {
+                let sheet = self.parts_place()?.sheet.as_ref()?;
+                Some(sheet.opened.to_string())
+            }
+            Field::DrawingText { .. }
+            | Field::DrawingLines { .. }
+            | Field::DrawingNumber { .. }
+            | Field::DrawnText { .. } => self.symbol_editor().map(|e| e.generation.to_string()),
+            Field::TemplateName { .. } | Field::StyleHeight { .. } => {
+                let under = self.under.as_ref().map(super::leave::Under::generation);
+                let open = self.dialog.as_ref().map(|_| self.dialog_gen);
+                under.or(open).map(|n| n.to_string())
+            }
+            Field::MarkerField { .. }
+            | Field::BoxField { .. }
+            | Field::DrawSize { .. }
+            | Field::LinkName
+            | Field::Positions => Some(self.tool_epoch.to_string()),
+            Field::WizardText { .. } | Field::WizardColour { .. } => self.wizard().map(|_| String::new()),
+        }
+    }
+
+    /// The text held for `field`, which the field draws in place of its value.
+    pub fn typed_in(&self, field: &Field) -> Option<&Typed> {
+        let held = self.typed.iter().find(|t| t.field == *field)?;
+        (held.on == self.surface_of(field)).then_some(held)
+    }
+
+    /// Why the text held for `field` was not taken.
+    pub fn refused_in(&self, field: &Field) -> Option<&str> {
+        self.typed_in(field)?.refused.as_deref()
+    }
+
+    /// Holds `text` of `field`, announced as `name`, as refused for `why`: what a place found in a file and cannot use, or
+    /// a script gave it.
+    pub(in crate::shell) fn hold_refused(&mut self, field: Field, text: &str, name: &str, why: String) {
+        self.typed.retain(|t| t.field != field);
+        let being_typed = usize::from(self.being_typed().is_some());
+        let typed = Typed {
+            on: self.surface_of(&field),
+            field,
+            text: text.to_owned(),
+            name: name.to_owned(),
+            refused: Some(why),
+            said: true,
+        };
+        let at = self.typed.len() - being_typed;
+        self.typed.insert(at, typed);
+    }
+
+    /// The window's word, once a frame, which fields it drew (`drawn`): a refusal stands under its field where that was
+    /// drawn, and is said in a toast where it was not. Whether one was said now.
+    pub fn typed_drawn(&mut self, drawn: impl Fn(&Field) -> bool) -> bool {
+        let shown: Vec<Field> = (self.texts_refused())
+            .filter(|t| drawn(&t.field) && self.typed_in(&t.field).is_some())
+            .map(|t| t.field.clone())
+            .collect();
+        self.say_not_taken(&shown)
+    }
+
     /// Holds `text`, typed in `field` announced as `name`: the one way a text becomes held. Where the field's area
     /// follows each keystroke (a table's cell, Properties' list of choices) it hears it here.
     pub fn type_text(&mut self, field: Field, text: &str, name: &str) {
-        // Another field typed in with no action between (two fields of one card): the first gives its text, and one it
-        // could not give is said before it goes.
-        if self.typed.as_ref().is_some_and(|t| t.field != field) {
+        // Another field typed in with no action between (two fields of one card): the first gives its text.
+        if self.being_typed().is_some_and(|t| t.field != field) {
             self.give_typed();
-            self.say_not_taken();
         }
         match &field {
             Field::TableCell { kind, row, column } => self.cell_typed(*kind, row, column, text),
@@ -598,49 +704,61 @@ impl Whole {
     /// [`Whole::type_text`] once the field's area has the text (`table.input`, `props.input`).
     pub(super) fn hold_typed(&mut self, field: Field, text: &str, name: &str) {
         self.stopped_at = None;
-        self.typed = Some(Typed::new(field, text, name));
+        self.typed.retain(|t| t.field != field);
+        let on = self.surface_of(&field);
+        self.typed.push(Typed {
+            field,
+            text: text.to_owned(),
+            name: name.to_owned(),
+            refused: None,
+            said: false,
+            on,
+        });
     }
 
-    /// Discards the text held for `field` and closes the field without it (Escape in it). A refusal nobody has read yet
-    /// (a press on Close left the field and discards its text) is said first.
+    /// Discards the text held for `field` and closes the field without it (Escape in it).
     pub fn drop_typed(&mut self, field: &Field) -> Outcome {
-        if self.typed_in(field).is_some() {
-            self.say_not_taken();
-        }
-        let refused = (self.typed.take_if(|t| t.field == *field)).is_some_and(|t| t.refused.is_some());
-        if let Some((action, params)) = field.cancel() {
-            return self.dispatch(action, &params);
-        }
-        // The place of these keeps the refused text too, and refuses what comes next by it: its value set again clears it.
-        let value = match field {
-            Field::Positions if refused => self.positions_card().map(|c| c.count.to_string()),
-            Field::WizardText { name } if refused => self.wizard().map(|w| w.draft().get(name).to_owned()),
-            _ => None,
-        };
-        match value {
-            Some(value) => {
-                let (action, params) = field.take(&value, None);
-                self.dispatch(action, &params)
-            }
+        self.typed.retain(|t| t.field != *field);
+        match field.cancel() {
+            Some((action, params)) => self.dispatch(action, &params),
             None => Outcome::Done,
         }
     }
 
-    /// Escape while a text is held: the first one discards it, closes its field and does nothing more (T4), or, in the
-    /// wizard, gives it. What lies over the window (a dialog, the command search, a popup) has its own Escape before a
-    /// field under it. `None` where nothing is held or it is not its turn.
-    pub(super) fn dismiss_typed(&mut self) -> Option<Outcome> {
-        let typed = self.typed.as_ref()?;
-        let (field, refused) = (typed.field.clone(), typed.refused.is_some());
-        let covered = self.palette.is_some()
+    /// The click or Enter that would place a valve terminal while its Positions field refused a text: nothing is placed,
+    /// and it says the range (doc 11 §3.2 rule 2).
+    pub(super) fn count_refused(&mut self, ev: &CanvasEvent) -> Option<Outcome> {
+        if !matches!(ev, CanvasEvent::Press { .. } | CanvasEvent::Activate) {
+            return None;
+        }
+        let why = self.refused_in(&Field::Positions)?.to_owned();
+        Some(self.apply_tool_output(ToolOutput::RefusedWith(key!("rack-count-range"), why)))
+    }
+
+    /// Whether something lies over the window: a dialog, the command search, a popup. Its Escape goes before that of a
+    /// field under it, and its keys are its own.
+    pub fn lies_over(&self) -> bool {
+        self.palette.is_some()
             || self.dialog.is_some()
             || self.notes.popup
             || self.history.changes.is_some()
             || self.tools.picker.is_some()
             || self.tools.chooser.is_some()
             || self.parts_map.is_some()
-            || self.tools.junction_editor.is_some();
-        if covered && !field.over_the_window() {
+            || self.tools.junction_editor.is_some()
+            || self.text_popup().is_some()
+            || self.frame_cell_editor().is_some()
+    }
+
+    /// Escape while a text is being typed: the first one discards it, closes its field and does nothing more (T4), or, in
+    /// the wizard, gives it. What lies over the window has its own Escape before a field under it. A refused text's
+    /// Escape is its field's, which the window sends ([`Whole::drop_typed`]); a script has no field, so it is the last
+    /// one's. `None` where nothing is held or it is not its turn.
+    pub(super) fn dismiss_typed(&mut self) -> Option<Outcome> {
+        let headless = self.mode == Mode::Headless;
+        let typed = self.being_typed().or_else(|| self.typed().filter(|_| headless))?;
+        let (field, refused) = (typed.field.clone(), typed.refused.is_some());
+        if self.lies_over() && !field.over_the_window() {
             return None;
         }
         if field.takes_at_escape() && !refused {
@@ -650,15 +768,30 @@ impl Whole {
         Some(self.drop_typed(&field))
     }
 
-    /// Gives the held text to its field's own action, as leaving the field does; one refused stays held and is not given
-    /// again.
+    /// Close of a dialog that is a place to work in (T8): it gives the text, and stops once at one refused in it. `None`
+    /// where the dialog closes, without what it refused.
+    pub(super) fn close_typed(&mut self) -> Option<Outcome> {
+        const CLOSE: &str = "ui.dismiss";
+        self.give_typed();
+        let here = |t: &Typed| t.refused.is_some() && t.field.over_the_window();
+        if self.typed.iter().any(here) && self.stopped_at.is_none_or(|(by, _)| by != CLOSE) {
+            let words = self.say_refused();
+            let close = strings::text(key!("dialog-close"));
+            return Some(self.stop_once(Holder::Text, CLOSE, close, words));
+        }
+        self.typed.retain(|t| !here(t));
+        None
+    }
+
+    /// Gives the text being typed to its field's own action, as leaving the field does; one refused stays held and is not
+    /// given again.
     pub fn give_typed(&mut self) {
-        let Some(typed) = self.typed.as_ref().filter(|t| t.refused.is_none()) else {
+        let Some(typed) = self.being_typed() else {
             return;
         };
         let field = typed.field.clone();
         if field.keeps_when_empty() && typed.text.trim().is_empty() {
-            self.typed = None;
+            self.typed.pop();
             return;
         }
         let (action, params) = field.take(&typed.text, None);
@@ -669,13 +802,13 @@ impl Whole {
             // Still held and not refused: its action asks which of two readings is meant and has taken nothing.
             Some(strings::text(key!("typed-needs-choice")).to_owned())
         };
-        if let Some(typed) = self.typed.as_mut().filter(|t| t.field == field) {
+        if let Some(typed) = self.typed.iter_mut().find(|t| t.field == field) {
             typed.refused = typed.refused.take().or(why);
             typed.said = false;
         }
         // No window draws a field here, so the refusal is said at once.
         if self.mode == Mode::Headless {
-            self.say_not_taken();
+            self.say_not_taken(&[]);
         }
     }
 
@@ -687,6 +820,34 @@ impl Whole {
                 !self.shows_row_of(of, row)
             }
             _ => false,
+        }
+    }
+
+    /// Whether the refused text `typed` has no field left to mend it in (T6): its record or its row left the model, or
+    /// the card, the dialog or the tool it stood in is gone.
+    fn no_field_left(&self, typed: &Typed) -> bool {
+        let session = self.project_session();
+        let record = |id: &Uuid| !id.is_nil() && session.is_none_or(|s| !s.record_exists(*id));
+        let row = |kind: NavKind, row: &str| {
+            self.nav(kind)
+                .is_some_and(|n| n.table().is_some() && n.node_of(row).is_none())
+        };
+        match &typed.field {
+            Field::TableCell { kind, row: key, .. } | Field::RowName { kind, row: key } => row(*kind, key),
+            Field::Property { of, .. } | Field::PropertyLanguage { of, .. } => of.iter().any(record),
+            Field::RackName { device: id }
+            | Field::RackChannel { channel: id, .. }
+            | Field::RackPart { module: id, .. } => record(id),
+            // Another station's view is not the end of this one's.
+            Field::RackFact { .. } => (self.area.as_ref()).is_none_or(|a| {
+                let mut stations = a
+                    .groups
+                    .iter()
+                    .flat_map(|g| &g.tabs)
+                    .filter_map(|t| t.station.as_ref());
+                !stations.any(|t| typed.on == Some(format!("{:?}", t.station)))
+            }),
+            field => typed.on != self.surface_of(field),
         }
     }
 
@@ -710,7 +871,15 @@ impl Whole {
         let Some(meta) = actions::find(action).filter(|a| !a.keeps_typed) else {
             return true;
         };
-        if self.owns_typed(action, params) {
+        // A refused text that was said and has no field left goes here (T6); a way out stops at it first.
+        if !meta.leaves_project {
+            let gone: Vec<Field> = (self.texts_refused())
+                .filter(|t| t.said && self.no_field_left(t))
+                .map(|t| t.field.clone())
+                .collect();
+            self.typed.retain(|t| !gone.contains(&t.field));
+        }
+        if self.owned_typed(action, params).is_some() {
             return true;
         }
         let dialog = self.dialog_gen;
@@ -726,11 +895,26 @@ impl Whole {
         !(meta.leaves_project && self.dialog.is_some() && self.dialog_gen != dialog)
     }
 
-    /// Whether `action` with `params` is the held text's own ([`Field::is_own`]).
-    pub(super) fn owns_typed(&self, action: &str, params: &Value) -> bool {
+    /// The held text that `action` with `params` is the own one of ([`Field::is_own`]), by its place among them. An action
+    /// that names no row is that of the row or the cell open for typing.
+    pub(super) fn owned_typed(&self, action: &str, params: &Value) -> Option<usize> {
         let empty = Map::new();
         let params = params.as_object().unwrap_or(&empty);
-        (self.typed.as_ref()).is_some_and(|t| t.field.is_own(action, params))
+        let named = params.contains_key("row");
+        let here = |field: &Field| match field {
+            Field::Property { of, row } | Field::PropertyLanguage { of, row, .. } => {
+                self.shows_row_of(of, row)
+                    && (named || self.property_grid.edit.as_ref().is_none_or(|e| e.row == *row))
+            }
+            Field::TableCell { kind, row, column } => {
+                let open = self.nav(*kind).and_then(|n| n.table_mode()?.edit());
+                named || open.is_none_or(|e| e.row == *row && e.column == *column)
+            }
+            field => self.typed_in(field).is_some(),
+        };
+        self.typed
+            .iter()
+            .rposition(|t| t.field.is_own(action, params) && here(&t.field))
     }
 
     /// After the held text's own action ran with `params` to `outcome`: a text taken, or a field closed without it, is
@@ -745,16 +929,22 @@ impl Whole {
             Outcome::Failed { message } => Some(strings::sentence(message)),
             Outcome::Refused { reason } => Some(strings::sentence_of(reason)),
         };
-        if self.typed.is_some() {
+        if self.typed_in(&held.field).is_some_and(|t| t.refused.is_none()) {
             return;
         }
         let text = params.get(&held.field.taker().text).and_then(Value::as_str);
-        self.typed = Some(Typed {
-            text: text.map_or_else(|| held.text.clone(), str::to_owned),
-            refused: why,
-            // Headless the outcome says it, where a person's script gave the field's own action.
-            said: self.mode == Mode::Headless,
-            ..held
-        });
+        let text = text.map_or_else(|| held.text.clone(), str::to_owned);
+        match why {
+            Some(why) => {
+                self.hold_refused(held.field.clone(), &text, &held.name, why);
+                // Headless the outcome says it, where a person's script gave the field's own action.
+                if self.mode == Mode::Gui
+                    && let Some(typed) = self.typed.iter_mut().find(|t| t.field == held.field)
+                {
+                    typed.said = false;
+                }
+            }
+            None => self.typed.push(Typed { text, ..held }),
+        }
     }
 }

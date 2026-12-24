@@ -553,8 +553,13 @@ impl Area<State> {
         }
     }
 
-    /// `props.cancel` (Escape in the field): the stored value comes back.
-    pub(crate) fn act_props_cancel(&mut self) -> Outcome {
+    /// `props.cancel {row?}` (Escape in the field, of row `row`): the stored value comes back.
+    pub(crate) fn act_props_cancel(&mut self, p: &Map<String, Value>) -> Outcome {
+        let row = p.get("row").and_then(Value::as_str);
+        let other = |open: &str| row.is_some_and(|row| row != open);
+        if self.property_grid.edit.as_ref().is_some_and(|e| other(&e.row)) {
+            return Outcome::Done;
+        }
         self.property_grid.edit = None;
         self.property_grid.error = None;
         self.property_grid.tag_proposal = None;
@@ -593,7 +598,7 @@ impl Area<State> {
                 .props_find(&edit.row)
                 .is_some_and(|(section, row)| super::commit::confirms_potential(&section, &row));
         let out = if edit.initial.as_deref() == Some(edit.buffer.as_str()) && !confirmed {
-            self.act_props_cancel()
+            self.act_props_cancel(&Map::new())
         } else {
             self.commit_text(&edit.row, &edit.buffer, None)
         };

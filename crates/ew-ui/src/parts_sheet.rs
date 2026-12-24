@@ -7,6 +7,7 @@
 //! [`crate::parts_place`] is made of them.
 
 use egui::{Align, Layout, RichText, Sense, Ui, vec2};
+use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::parts_place_state::{Says, SaysKind};
 use serde_json::json;
 
@@ -199,7 +200,7 @@ pub(crate) fn field_edit(
     } else {
         6
     };
-    let edit = kept_field(ui, text, |ui, e| {
+    let edit = kept_field(ui, Some(Holder::Parts), text, |ui, e| {
         ui.add(
             e.hint_text(hint)
                 .frame(

@@ -203,6 +203,10 @@ fn one_import_goes_on_by_what_the_file_is() {
         "a parts table: its set, which column is what first"
     );
     support::dispatch(&mut h, "parts.back", json!({}));
+    let asks = h.state().shell().dialog().is_some();
+    assert!(asks, "Back asks for the set, which is saved nowhere");
+    support::dispatch(&mut h, "parts.back", json!({"discard": true}));
+    settle(&mut h);
     import_menu(&mut h);
     assert!(matches!(
         h.state().shell().dialog(),

@@ -11,6 +11,7 @@ use crate::common::{Tmp, click_at, done, failed, grid_point, make_project, refus
 use ew_viewmodel::area::{RackFact, StationCursor, StationKind};
 use ew_viewmodel::ew_api::commands::ValveStateParam;
 use ew_viewmodel::ew_api::output::Uuid;
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::shell::{CardOrigin, Mode, ShellModel};
 use ew_viewmodel::tools::Ghost;
 use serde_json::json;
@@ -129,11 +130,14 @@ fn a_new_station_takes_the_count_typed_in_its_header() {
         words,
         "EW-GEN-VTM-2 takes 4 to 24 positions: type a whole number in that range."
     );
-    assert_eq!(
-        s.station_tab().and_then(|t| t.fact.clone()),
-        Some((RackFact::Positions, "30".to_owned())),
-        "the refused count stays in the field"
-    );
+    // Typed by a person it stays in the field with that sentence.
+    let field = Field::RackFact {
+        fact: "positions".to_owned(),
+    };
+    s.type_text(field.clone(), "30", "Positions");
+    s.give_typed();
+    let held = s.typed_in(&field).expect("the refused count stays in the field");
+    assert_eq!((held.text.as_str(), held.refused.as_ref()), ("30", Some(&words)));
     done(&mut s, "plc.rack_fact", json!({"fact": "positions", "text": "6"}));
     done(&mut s, "plc.rack_create", json!({}));
     let terminal = s.station_tab().and_then(|t| t.station).expect("made");
@@ -392,10 +396,13 @@ fn the_part_and_state_cells_are_typed_in_place() {
     );
     let words = failed(&mut s, "plc.rack_cell", json!({"text": "NOPE-7"}));
     assert_eq!(words, "NOPE-7 is no part of the project or its libraries.");
-    assert_eq!(
-        s.station_tab().and_then(|t| t.part_cell.clone()),
-        Some("NOPE-7".to_owned())
-    );
+    let field = Field::RackPart {
+        module: terminal,
+        position: 1,
+    };
+    s.type_text(field.clone(), "NOPE-7", "Part");
+    s.give_typed();
+    assert_eq!(s.refused_in(&field), Some(words.as_str()));
     done(&mut s, "plc.rack_cell", json!({"text": VALVE, "down": true}));
     assert_eq!(holds(&s, terminal), [VALVE, "-", "-", "-"].map(str::to_owned));
     assert_eq!(
@@ -430,17 +437,16 @@ fn placing_a_terminal_asks_its_count() {
         json!({"part": "EW-GEN-VTM-2", "template": 0}),
     );
     let card = s.positions_card().expect("the card asks the count");
-    assert_eq!((card.count, card.range, card.refused), (4, (4, 24), None));
+    assert_eq!((card.count, card.range), (4, (4, 24)));
     let words = failed(&mut s, "fluid.positions", json!({"text": "30"}));
     assert_eq!(
         words,
         "EW-GEN-VTM-2 takes 4 to 24 positions: type a whole number in that range."
     );
-    assert_eq!(
-        s.positions_card().and_then(|c| c.refused),
-        Some(("30".to_owned(), words))
-    );
+    let held = s.typed_in(&Field::Positions).expect("it stays in the field");
+    assert_eq!((held.text.as_str(), held.refused.as_ref()), ("30", Some(&words)));
     done(&mut s, "fluid.positions", json!({"text": "8"}));
+    assert_eq!(s.typed_in(&Field::Positions), None);
     assert_eq!(s.positions_card().map(|c| c.count), Some(8));
     assert!(
         matches!(s.tool_ghost(), Some(Ghost::Box { plan: Some(p), .. }) if p == "8 positions"),
@@ -491,7 +497,7 @@ fn a_refused_count_is_said_under_its_field_alone() {
         |_| false,
     );
     assert!(matches!(typed, ew_viewmodel::shell::Outcome::Failed { .. }));
-    let sentence = s.positions_card().and_then(|c| c.refused).map(|(_, why)| why);
+    let sentence = s.refused_in(&Field::Positions).map(str::to_owned);
     assert!(sentence.is_some(), "the field says it");
     assert_eq!(s.banner(), None, "no banner repeats it");
     let at = grid_point(&s, (10, 10));
@@ -507,10 +513,7 @@ fn a_refused_count_is_said_under_its_field_alone() {
     );
     assert_eq!(s.banner(), None);
     assert_eq!(s.tool_notice(), None, "the status bar does not repeat it");
-    assert_eq!(
-        s.positions_card().and_then(|c| c.refused).map(|(_, why)| why),
-        sentence
-    );
+    assert_eq!(s.refused_in(&Field::Positions).map(str::to_owned), sentence);
 }
 
 /// Doc 10 "the station's view": a multipin terminal, which is no station, opens the same view under Positions…: it

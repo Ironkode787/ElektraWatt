@@ -13,6 +13,7 @@ use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::ew_api::part_fields::Group;
 use ew_viewmodel::ew_api::parts::{Lives, PartFound, PartScope};
 use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::parts::parts_place::{group_hint, group_line, lives_words, table_hint, table_title};
 use ew_viewmodel::shell::parts_place_state::{Asking, LIST_ROWS, OpenSheet, PartsPlace};
 use ew_viewmodel::{count_key, key, strings};
@@ -21,7 +22,7 @@ use serde_json::json;
 use crate::app::Event;
 use crate::components;
 use crate::components::Tip as _;
-use crate::fields::kept_field;
+use crate::fields::{kept_field, view_field};
 use crate::icons::IconId;
 use crate::part_dialog::elide_to;
 use crate::theme;
@@ -1241,7 +1242,7 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
             let stock = place.scope == PartScope::Stock && !place.shelf_symbols;
             if !stock {
                 let mut query = place.query.clone();
-                let r = kept_field(ui, &mut query, |ui, e| {
+                let r = view_field(ui, &mut query, |ui, e| {
                     ui.add(
                         e.hint_text(strings::text(key!("parts-search-hint")))
                             .desired_width(f32::INFINITY),
@@ -2624,7 +2625,7 @@ pub(crate) fn pin_cell(
 ) -> Option<String> {
     let t = theme::current(ui.ctx());
     let mut text = value.to_owned();
-    let edit = kept_field(ui, &mut text, |ui, e| {
+    let edit = kept_field(ui, Some(Holder::Parts), &mut text, |ui, e| {
         ui.add(
             e.hint_text(RichText::new(standard).color(t.text_disabled.color32()))
                 .align(egui::Align2::CENTER_CENTER)
@@ -2677,7 +2678,7 @@ pub(crate) fn pin_cell(
 pub(crate) fn table_text(ui: &mut Ui, value: &str, name: &str, width: f32) -> Option<String> {
     let t = theme::current(ui.ctx());
     let mut text = value.to_owned();
-    let edit = kept_field(ui, &mut text, |ui, e| {
+    let edit = kept_field(ui, Some(Holder::Parts), &mut text, |ui, e| {
         ui.add(e.frame(egui::Frame::NONE).desired_width(width))
     });
     edit.widget_info(|| named_edit(value, &text, name));

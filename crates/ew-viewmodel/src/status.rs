@@ -641,6 +641,17 @@ pub fn bar(model: &Whole, hide_job: bool) -> Vec<StatusField> {
                     Tone::Warning,
                 )
             },
+            _ if model.refused_words().is_some() => StatusField {
+                tip: model.refused_words().unwrap_or_default(),
+                ..field(
+                    StatusKind::Save,
+                    strings::format_count(
+                        crate::count_key!("status-bar-not-taken"),
+                        model.texts_refused().count(),
+                    ),
+                    Tone::Warning,
+                )
+            },
             _ if model.is_dirty() => field(
                 StatusKind::Save,
                 strings::text(key!("status-bar-unsaved")).to_owned(),

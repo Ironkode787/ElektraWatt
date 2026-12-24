@@ -839,7 +839,7 @@ fn opener(tmp: &Tmp, kind: FieldKind) -> (Window, On, Way) {
             let h = sample("102");
             let way = Way {
                 open: Box::new(move |h, _| run(h, "text_styles.open", json!({"style": "marker"}))),
-                name: |_| Some("The height of a capital letter"),
+                name: |_| Some("Height: "),
                 good: ["4.5", "7.5"],
                 refused: Some("tall"),
             };

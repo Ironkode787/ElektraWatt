@@ -14,6 +14,7 @@ use ew_ui::visual::{Driver, Input};
 use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::navigators::{NavKind, NavRole};
 use ew_viewmodel::shell::Outcome;
+use ew_viewmodel::shell::typed::Field;
 use serde_json::json;
 
 /// The terminal tool took a first and a second click, each made a terminal, the two
@@ -1250,8 +1251,10 @@ fn count_typed(tmp: &Tmp, digits: &str) -> Driver {
 
 /// The count of the placing card's field, and the text it refused.
 fn card(d: &mut Driver) -> (u16, Option<String>) {
-    let c = d.shell_mut().positions_card().expect("the Positions field");
-    (c.count, c.refused.map(|(typed, _)| typed))
+    let s = d.shell_mut();
+    let count = s.positions_card().expect("the Positions field").count;
+    let refused = s.refused_in(&Field::Positions).and(s.typed_in(&Field::Positions));
+    (count, refused.map(|t| t.text.clone()))
 }
 
 /// What a test found: a count typed while the terminal hung on the pointer (a digit typed on the page goes into the
@@ -1288,13 +1291,8 @@ fn a_count_refused_places_nothing_and_keeps_the_field() {
     assert_eq!(d.shell_mut().tool().name(), "black_box", "nothing placed");
     let banner = crate::relays_paste_and_ip_wires::state(&mut d)["banner"].clone();
     assert_eq!(banner, serde_json::Value::Null, "said under the field alone");
-    let why = d
-        .shell_mut()
-        .positions_card()
-        .and_then(|c| c.refused)
-        .map(|(_, why)| why);
     assert_eq!(
-        why.as_deref(),
+        d.shell_mut().refused_in(&Field::Positions),
         Some("EW-GEN-VTM-2 takes 4 to 24 positions: type a whole number in that range.")
     );
     assert_eq!(card(&mut d), (4, Some("40".to_owned())));
@@ -1415,10 +1413,12 @@ fn the_headers_count_is_taken_by_a_click_elsewhere() {
     d.settle();
     d.input(&click(elsewhere));
     d.settle();
-    assert_eq!(
-        fact(&mut d),
-        Some((ew_viewmodel::area::RackFact::Positions, "40".to_owned()))
-    );
+    let refused = |d: &mut Driver| {
+        let fact = "positions".to_owned();
+        let s = d.shell_mut();
+        s.typed_in(&Field::RackFact { fact }).map(|t| t.text.clone())
+    };
+    assert_eq!(refused(&mut d).as_deref(), Some("40"));
     let error = d.shell_mut().station_tab().and_then(|t| t.error.clone());
     assert!(
         error
@@ -1433,7 +1433,7 @@ fn the_headers_count_is_taken_by_a_click_elsewhere() {
     d.settle();
     d.input(&click(elsewhere));
     d.settle();
-    assert_eq!(fact(&mut d), None, "taken");
+    assert_eq!((fact(&mut d), refused(&mut d)), (None, None), "taken");
     // Taken, the new count waits in the Preview tab.
     assert_eq!(d.shell_mut().dispatch("preview.apply", &json!({})), Outcome::Done);
     let count = d.shell_mut().rack_view(station).and_then(|v| v.count);

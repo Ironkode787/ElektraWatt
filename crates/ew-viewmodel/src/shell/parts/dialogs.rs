@@ -31,8 +31,10 @@ pub enum PartsDialog {
     /// values typed into several parts are not saved, or a way out of the project: Save saves the values and Discard
     /// drops them, each then running the action.
     ConfirmLeavePart {
-        /// The open part's heading: its number, or New part.
+        /// The open part's heading, its number or New part; the file's name for the set an import brought.
         number: String,
+        /// Whether it asks about the set an import brought.
+        set: bool,
         /// The action that asked, when it was another part's opening or a way out of the project.
         next: Option<Pending>,
     },
@@ -86,7 +88,9 @@ impl Area<State> {
     pub(crate) fn dialog_spec(&self, dialog: &PartsDialog) -> DialogSpec {
         match dialog {
             PartsDialog::ConfirmRemovePart { number } => remove_part_spec(number),
-            PartsDialog::ConfirmLeavePart { number, next } => leave_part_spec(number, next.as_ref()),
+            PartsDialog::ConfirmLeavePart { number, set, next } => {
+                leave_part_spec(number, *set, next.as_ref())
+            }
             PartsDialog::SavePart(card) => save_part_spec(card),
             // Choose (Enter, the active row) and Cancel; the list and the filters are the dialog's.
             // An empty search is said once, in the list (not here); Choose is disabled while the list is
@@ -143,8 +147,14 @@ fn remove_part_spec(number: &str) -> DialogSpec {
     }
 }
 
-/// Back of Parts with the open part `number`'s changes not saved: Save the Primary, Stay, and Discard apart.
-fn leave_part_spec(number: &str, next: Option<&Pending>) -> DialogSpec {
+/// Leaving Parts, or the project, with the open part `number`'s changes not saved, or (`set`) the parts read from the
+/// file `number`: Save the Primary, Stay, and Discard apart.
+fn leave_part_spec(number: &str, set: bool, next: Option<&Pending>) -> DialogSpec {
+    let (title, text) = if set {
+        (key!("confirm-set-leave-title"), key!("confirm-set-leave-text"))
+    } else {
+        (key!("confirm-part-leave-title"), key!("confirm-part-leave-text"))
+    };
     let answer = |back: Value, card: &str, of_way_out: ConfirmAnswer| match next {
         None => DialogAnswer::Action("parts.back", back),
         Some(next) if crate::actions::find(next.action).is_some_and(|a| a.leaves_project) => {
@@ -159,8 +169,8 @@ fn leave_part_spec(number: &str, next: Option<&Pending>) -> DialogSpec {
         }
     };
     DialogSpec {
-        title: strings::format(key!("confirm-part-leave-title"), &[number]),
-        body: vec![strings::text(key!("confirm-part-leave-text")).to_owned()],
+        title: strings::format(title, &[number]),
+        body: vec![strings::text(text).to_owned()],
         primary: DialogButton::new(
             key!("dialog-save"),
             answer(json!({ "save": true }), "apply", ConfirmAnswer::Save),
@@ -173,6 +183,7 @@ fn leave_part_spec(number: &str, next: Option<&Pending>) -> DialogSpec {
         start: Vec::new(),
         asks: true,
         form: false,
+        view: false,
     }
 }
 
@@ -394,6 +405,7 @@ fn save_part_spec(card: &crate::properties::PartCard) -> DialogSpec {
         start: Vec::new(),
         asks: true,
         form: true,
+        view: false,
     }
 }
 
@@ -420,6 +432,7 @@ fn part_choose_spec(c: &crate::shell::part_chooser::PartChooser) -> DialogSpec {
     DialogSpec {
         secondary: vec![cancel()],
         form: true,
+        view: true,
         ..small(c.title(), Vec::new(), choose)
     }
 }

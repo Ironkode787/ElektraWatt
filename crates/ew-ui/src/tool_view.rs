@@ -12,6 +12,7 @@ use egui::Ui;
 use ew_render2d::overlay::{Dash, MarkerKind, ToolMark, ToolToken};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use ew_viewmodel::tools::{self, BINDABLE, Overlay, OverlayItem};
@@ -373,7 +374,8 @@ fn card_field(
 }
 
 /// The Structure box tool's fields in the tool strip: the style (`structure_box.fields` at once), the
-/// caption and location (typed fields, as the Wire marker's) and the external reference by printed text (a choice sends its ID, "none" clears it).
+/// caption and location (typed fields, as the Wire marker's) and the external reference by printed text (a choice sends
+/// its ID, "none" clears it).
 pub(crate) fn structure_box_fields(
     ui: &mut Ui,
     shell: &ShellModel,
@@ -474,12 +476,13 @@ pub(crate) fn focus_selected(ctx: &egui::Context, id: egui::Id, text: &str) {
     state.store(ctx, id);
 }
 
-/// The IP tool's fields in the tool strip: the name (a typed field, `ip.name`) and the external reference, offered by printed text
-/// (a choice sends `ip.external` with its ID, "none" with `null`).
+/// The IP tool's fields in the tool strip: the name (a typed field, `ip.name`) and the external reference, offered by
+/// printed text (a choice sends `ip.external` with its ID, "none" with `null`).
 ///
 /// The field shows `typed`, the name typed that is still to be used (`Whole::ip_typed_name`), so it keeps the name after
-/// a point placed without its partner (the partner takes it too), and empties once it is taken. Empty, it shows `proposal` (the HUD's name of the ghost) as its hint; with no proposal, no hint. With `focus` the field
-/// takes the keyboard focus in this frame.
+/// a point placed without its partner (the partner takes it too), and empties once it is taken. Empty, it shows
+/// `proposal` (the HUD's name of the ghost) as its hint; with no proposal, no hint. With `focus` the field takes the
+/// keyboard focus in this frame.
 pub(crate) fn ip_fields(ui: &mut Ui, shell: &ShellModel, shown: &IpFields<'_>, events: &mut Vec<Event>) {
     let IpFields {
         typed,
@@ -584,7 +587,7 @@ pub(crate) fn place_fields(
         if let Some(s) = started {
             text.clone_from(s);
         }
-        let edit = kept_field(ui, &mut text, |ui, e| {
+        let edit = kept_field(ui, Some(Holder::Tool), &mut text, |ui, e| {
             ui.add(e.id(place_field_id(field)).desired_width(56.0))
         });
         edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));
@@ -616,10 +619,11 @@ pub(crate) fn positions_fields(
     start: Option<String>,
     events: &mut Vec<Event>,
 ) {
+    let refused = shell.refused_in(&Field::Positions);
     ui.vertical(|ui| {
         ui.horizontal(|ui| {
             ui.label(strings::text(key!("tool-positions")));
-            if card.refused.is_some() && !ui.ctx().text_edit_focused() {
+            if refused.is_some() && !ui.ctx().text_edit_focused() {
                 ui.memory_mut(|m| m.request_focus(field_id(&Field::Positions)));
             }
             let name = strings::text(key!("tool-positions-field"));
@@ -633,7 +637,7 @@ pub(crate) fn positions_fields(
                 &[&min.to_string(), &max.to_string()],
             ));
         });
-        if let Some((_, why)) = &card.refused {
+        if let Some(why) = refused {
             ui.label(egui::RichText::new(why).color(ui.visuals().error_fg_color));
         }
     });
@@ -835,7 +839,7 @@ fn draw_coord_field(
     if let Some(s) = started {
         s.clone_into(&mut text);
     }
-    let edit = kept_field(ui, &mut text, |ui, e| {
+    let edit = kept_field(ui, Some(Holder::Tool), &mut text, |ui, e| {
         ui.add(e.id(draw_field_id(field)).desired_width(52.0))
     });
     edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));

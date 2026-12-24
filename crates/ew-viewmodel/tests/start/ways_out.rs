@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The ways out of a project and the text being typed (doc 16 §4.9): what a way out asks about, one thing at a time and
-//! in which order (W2), what each answer does (W3), the two things it stops at once (W4), a script's refusals (W5), an
-//! end nobody can answer (W6), and a held text whose row is gone (T6).
+//! The ways out of a project and what is typed or chosen and in no project (doc 16 §4.9): each way out asks one function
+//! about every [`Holder`], one thing at a time and in order (W2), does what each answer says (W3), stops once at what has
+//! a button of its own (W4), refuses a script (W5), and an end nobody can answer keeps the project's changes (W6).
 
 use std::path::Path;
 
 use ew_viewmodel::ew_api::Session;
 use ew_viewmodel::navigators::{NavKind, NavRole};
+use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::shell::{ConfirmAnswer, Dialog, Mode, Outcome, ShellModel};
@@ -16,25 +17,11 @@ use serde_json::{Value, json};
 
 use crate::common::{Tmp, done, failed, refused, row_key, toast};
 
-/// What can hold something not saved, in the order in which a way out comes to it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Held {
-    /// A page type its cell refuses.
-    Text,
-    /// The box of the part in Parts, or a symbol where no part is typed.
-    Drawing,
-    /// A part typed in Parts.
-    Part,
-    /// A tag change of two devices in its card.
-    Card,
-    /// A function text of the project.
-    Project,
-}
-
-const ORDER: [Held; 5] = [Held::Text, Held::Drawing, Held::Part, Held::Card, Held::Project];
-
-/// The function text [`Held::Project`] is.
+/// The function text [`Holder::Project`] is.
 const CHANGED: &str = "Changed by the test";
+
+/// An EPLAN terminal report whose columns a person maps.
+const REPORT: &str = "Terminal strip,Terminal,Level,Part number\n-X1,1,1,\n-X1,2,1,\n";
 
 /// The field of the name of -102F1 in the device list.
 fn name_of_f1(s: &mut ShellModel) -> Field {
@@ -45,38 +32,51 @@ fn name_of_f1(s: &mut ShellModel) -> Field {
     }
 }
 
-/// The window on a copy of the sample that holds each of `held`.
-fn holding(tmp: &Tmp, held: &[Held]) -> ShellModel {
+/// The window on a copy of the sample that holds something at each of `held`.
+fn holding(tmp: &Tmp, held: &[Holder]) -> ShellModel {
     let mut s = tmp.sample_in(Mode::Gui, true, "102");
-    let has = |h: Held| held.contains(&h);
+    let has = |h: Holder| held.contains(&h);
     let row = page_table(&mut s);
-    if has(Held::Project) {
+    if has(Holder::Map) {
+        let file = tmp.path("report.csv");
+        std::fs::write(&file, REPORT).expect("the report");
+        let file = file.to_string_lossy().into_owned();
+        done(&mut s, "file.import_eplan", json!({"file": file, "how": "map"}));
+        let strip = json!({"column": "Terminal strip", "member": "strip"});
+        done(&mut s, "parts.map", strip);
+    }
+    if has(Holder::Project) {
         done(&mut s, "select.set", json!({"refs": ["tag:-102F1"]}));
         let text = json!({"row": "device/function_text", "value": CHANGED});
         done(&mut s, "props.set", text);
     }
-    if has(Held::Card) {
-        done(
-            &mut s,
-            "select.set",
-            json!({"refs": ["tag:-101F1", "tag:-102F1"]}),
-        );
-        done(
-            &mut s,
-            "props.set",
-            json!({"row": "device/tag.letter", "value": "XF"}),
-        );
-        assert!(s.property_grid().card().is_some(), "the change waits in its card");
+    if has(Holder::Station) {
+        done(&mut s, "plc.new_station", json!({}));
+        done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-CPU-1"}));
+        done(&mut s, "tab.activate", json!({"group": 0, "index": 0}));
     }
-    if has(Held::Part) {
+    if has(Holder::Tool) {
+        done(&mut s, "tool.text", json!({}));
+        let at = json!({"x_mm": 50.0, "y_mm": 50.0});
+        done(&mut s, "canvas.press", at.clone());
+        done(&mut s, "canvas.release", at);
+        done(&mut s, "text.input", json!({"text": "Typed on the page"}));
+    }
+    if has(Holder::Card) {
+        let both = json!({"refs": ["tag:-101F1", "tag:-102F1"]});
+        done(&mut s, "select.set", both);
+        let letter = json!({"row": "device/tag.letter", "value": "XF"});
+        done(&mut s, "props.set", letter);
+    }
+    if has(Holder::Parts) {
         done(&mut s, "parts.new", json!({"start": "box"}));
         for (field, value) in [("manufacturer", "Example"), ("part_number", "OWN-1")] {
             done(&mut s, "parts.field", json!({"field": field, "value": value}));
         }
         done(&mut s, "part.pin", json!({"add": true, "name": "L+"}));
     }
-    if has(Held::Drawing) {
-        if has(Held::Part) {
+    if has(Holder::Drawing) {
+        if has(Holder::Parts) {
             done(&mut s, "parts.draw", json!({"what": "box"}));
             done(&mut s, "part.box_size", json!({"width": 28, "height": 16}));
         } else {
@@ -87,74 +87,160 @@ fn holding(tmp: &Tmp, held: &[Held]) -> ShellModel {
             done(&mut s, "symbol.draw", square);
         }
     }
-    if has(Held::Text) {
+    if has(Holder::Text) {
         let column = "type".to_owned();
         let kind = NavKind::Pages;
         s.type_text(Field::TableCell { kind, row, column }, "nonsense", "Type");
         s.give_typed();
-        let typed = s.typed().expect("it is still held");
-        assert!(typed.refused.is_some(), "refused: {typed:?}");
     }
-    assert_eq!(
-        s.is_dirty(),
-        has(Held::Project),
-        "{held:?}: only what is asked for"
+    if has(Holder::Form) {
+        done(&mut s, "page.title_block", json!({}));
+        let Some(Dialog::Form(form)) = s.dialog() else {
+            panic!("{:?}", s.dialog());
+        };
+        let field = form.fields[0].name.clone();
+        s.set_form_field(&field, FORM_TEXT);
+    }
+    for holder in Holder::ALL {
+        assert_eq!(s.held(*holder).is_some(), has(*holder), "{held:?}: {holder:?}");
+    }
+    s
+}
+
+/// The text typed in the form of [`Holder::Form`].
+const FORM_TEXT: &str = "Typed in a form";
+
+/// Whether the open form has the text typed in it.
+fn form_typed(s: &ShellModel) -> bool {
+    matches!(s.dialog(), Some(Dialog::Form(f)) if f.fields.iter().any(|f| f.value == FORM_TEXT))
+}
+
+/// Whether `held` is asked about: the others have a button of their own, and a way out stops at them once.
+fn is_asked(held: Holder) -> bool {
+    matches!(held, Holder::Drawing | Holder::Parts | Holder::Project)
+}
+
+/// Whether the shell asks the question about `held`.
+fn asks(s: &ShellModel, held: Holder) -> bool {
+    match (held, s.dialog()) {
+        (Holder::Drawing, Some(Dialog::ConfirmDiscard { symbol, .. })) => *symbol,
+        (Holder::Project, Some(Dialog::ConfirmDiscard { symbol, .. })) => !symbol,
+        (Holder::Parts, Some(Dialog::Parts(PartsDialog::ConfirmLeavePart { .. }))) => true,
+        _ => false,
+    }
+}
+
+/// What a stop says now: beside the buttons of the open form, else in the toast.
+fn stop_words(s: &ShellModel) -> String {
+    s.dialog_refusal().unwrap_or_else(|| toast(s))
+}
+
+/// A way out: its action and what it is called with.
+type Way = (&'static str, Value);
+
+/// Whether the way out `way` went through: the program ends, or the project is another one or none.
+fn went(s: &ShellModel, way: &Way) -> bool {
+    match way.0 {
+        "app.quit" => s.should_quit(),
+        _ => s.project_name() != Some("sample.ew"),
+    }
+}
+
+/// Runs the way out `way` on a shell that holds `held`, answering each question with `answer`: it comes to each once, in
+/// order, and nothing closed before the last. A part saved is a change of the project it is saved in.
+fn leaves(tmp: &Tmp, held: &[Holder], way: &Way, answer: ConfirmAnswer) -> ShellModel {
+    let mut s = holding(tmp, held);
+    let mut held = held.to_vec();
+    let saves = answer == ConfirmAnswer::Save && held.contains(&Holder::Parts);
+    if saves && !held.contains(&Holder::Project) {
+        held.push(Holder::Project);
+    }
+    let label = ew_viewmodel::actions::find(way.0).expect("an action").label();
+    let mut out = s.dispatch(way.0, &way.1);
+    for (i, what) in held.iter().enumerate() {
+        let at = format!("{held:?}, {way:?}, {answer:?}, at {what:?}");
+        assert!(!went(&s, way), "{at}: nothing closed");
+        if !is_asked(*what) {
+            assert!(matches!(out, Outcome::Refused { .. }), "{at}: {out:?}");
+            let words = stop_words(&s);
+            assert!(words.contains(&format!("Choose {label} again")), "{at}: {words}");
+            out = s.dispatch(way.0, &way.1);
+            continue;
+        }
+        assert!(asks(&s, *what), "{at}: {:?}, {out:?}", s.dialog());
+        if answer == ConfirmAnswer::Cancel {
+            assert_eq!(s.answer_confirm(answer), Outcome::Done, "{at}");
+            assert_eq!(
+                form_typed(&s),
+                held.contains(&Holder::Form),
+                "{at}: what lay under it is back"
+            );
+            assert!(!went(&s, way), "{at}: Stay does nothing more");
+            for held in &held[i..] {
+                assert!(s.held(*held).is_some(), "{at}: {held:?} is still there");
+            }
+            // The same way out comes to it again, past what it stopped at.
+            out = s.dispatch(way.0, &way.1);
+            for _ in held[..i].iter().filter(|h| !is_asked(**h)) {
+                if !asks(&s, *what) {
+                    out = s.dispatch(way.0, &way.1);
+                }
+            }
+            assert!(asks(&s, *what), "{at}: it is asked again, {out:?}");
+            out = s.answer_confirm(ConfirmAnswer::Discard);
+        } else {
+            out = s.answer_confirm(answer);
+        }
+    }
+    assert!(
+        went(&s, way),
+        "{held:?}, {way:?}, {answer:?}: it goes through, {out:?}"
     );
     s
 }
 
-/// Whether the shell asks the question about `held`.
-fn asks(s: &ShellModel, held: Held) -> bool {
-    match held {
-        Held::Text | Held::Card => false,
-        Held::Drawing => matches!(s.dialog(), Some(Dialog::ConfirmDiscard { symbol: true, .. })),
-        Held::Part => matches!(
-            s.dialog(),
-            Some(Dialog::Parts(PartsDialog::ConfirmLeavePart { .. }))
-        ),
-        Held::Project => matches!(s.dialog(), Some(Dialog::ConfirmDiscard { symbol: false, .. })),
-    }
-}
-
-/// Runs `app.quit` on a shell that holds `held`, answering each question with `answer`: each is asked about once, in
-/// order, and nothing closed before the last. A part saved is a change of the project it is saved in.
-fn quits(tmp: &Tmp, held: &[Held], answer: ConfirmAnswer) -> ShellModel {
-    let mut s = holding(tmp, held);
-    let mut held = held.to_vec();
-    let saves = answer == ConfirmAnswer::Save && held.contains(&Held::Part);
-    if saves && !held.contains(&Held::Project) {
-        held.push(Held::Project);
-    }
-    let mut out = s.dispatch("app.quit", &json!({}));
-    for (i, what) in held.iter().enumerate() {
-        let at = format!("{held:?}, {answer:?}, at {what:?}");
-        assert!(!s.should_quit(), "{at}: nothing closed");
-        match what {
-            Held::Text | Held::Card => {
-                assert!(matches!(out, Outcome::Refused { .. }), "{at}: {out:?}");
-                assert_eq!(s.dialog(), None, "{at}: it asks nothing");
-                assert!(toast(&s).contains("Choose Quit again"), "{at}: {}", toast(&s));
-                out = s.dispatch("app.quit", &json!({}));
+/// Every holder on a project with nothing to save and on one with changes, with each answer where a question is asked.
+fn walk(way: impl Fn(&Tmp) -> Way) {
+    for holder in Holder::ALL {
+        for changed in [false, true] {
+            let mut held = vec![*holder];
+            if changed && *holder != Holder::Project {
+                held.push(Holder::Project);
             }
-            Held::Drawing | Held::Part | Held::Project => {
-                assert!(asks(&s, *what), "{at}: {:?}, {out:?}", s.dialog());
-                if answer == ConfirmAnswer::Cancel {
-                    assert_eq!(s.answer_confirm(answer), Outcome::Done, "{at}");
-                    assert_eq!(s.dialog(), None, "{at}: Stay does nothing more");
-                    assert!(!s.should_quit(), "{at}");
-                    done(&mut s, "app.quit", json!({}));
-                    assert!(asks(&s, *what), "{at}: it is still there");
-                    out = s.answer_confirm(ConfirmAnswer::Discard);
-                } else {
-                    out = s.answer_confirm(answer);
-                }
-                let stops = held.get(i + 1) == Some(&Held::Card);
-                assert_eq!(matches!(out, Outcome::Refused { .. }), stops, "{at}: {out:?}");
+            let answers: &[ConfirmAnswer] = match held.iter().any(|h| is_asked(*h)) {
+                true => &[ConfirmAnswer::Save, ConfirmAnswer::Discard, ConfirmAnswer::Cancel],
+                false => &[ConfirmAnswer::Discard],
+            };
+            for answer in answers {
+                let tmp = Tmp::new("ways-out-walk");
+                leaves(&tmp, &held, &way(&tmp), *answer).shutdown();
             }
         }
     }
-    assert!(s.should_quit(), "{held:?}, {answer:?}: it quits");
-    s
+}
+
+/// Quit comes to everything that is in no project.
+#[test]
+fn quit_comes_to_every_holder() {
+    walk(|_| ("app.quit", json!({})));
+}
+
+/// Close project comes to everything that is in no project.
+#[test]
+fn close_project_comes_to_every_holder() {
+    walk(|_| ("file.close", json!({})));
+}
+
+/// Another project opened comes to everything that is in no project.
+#[test]
+fn another_project_opened_comes_to_every_holder() {
+    walk(|tmp| {
+        let other = tmp.path("other.ew");
+        if !other.exists() {
+            ew_testdir::copy_dir(Path::new(ew_testdir::SAMPLE), &other);
+        }
+        ("file.open", json!({ "dir": other.to_string_lossy() }))
+    });
 }
 
 /// The project's folder as it was saved: whether it has the changed function text.
@@ -167,58 +253,22 @@ fn saved(dir: &Path) -> bool {
     })
 }
 
-/// Everything a way out can come to, at once and each two of them.
-fn sets() -> Vec<Vec<Held>> {
-    let mut out = vec![ORDER.to_vec()];
-    for (i, a) in ORDER.iter().enumerate() {
-        out.extend(ORDER[i + 1..].iter().map(|b| vec![*a, *b]));
-    }
-    out
-}
-
-/// Save at each question: the box, the part and the project are saved, in the order in which one is saved into the
-/// next, and the program ends.
+/// Everything at once but a form, which opens on no drawing: each is come to in order, Save saves the box, the part and
+/// the project, one into the next, Discard drops each, and Stay leaves each as it was.
 #[test]
-fn save_at_every_question_saves_each_and_quits() {
-    for held in sets() {
-        let tmp = Tmp::new("ways-out-save");
-        let mut s = quits(&tmp, &held, ConfirmAnswer::Save);
-        s.shutdown();
-        if held.contains(&Held::Project) {
-            assert!(saved(&tmp.sample_copy()), "{held:?}: the project");
-        }
+fn everything_at_once_is_come_to_in_order() {
+    let quit = ("app.quit", json!({}));
+    let mut all = Holder::ALL.to_vec();
+    all.retain(|h| *h != Holder::Form);
+    for answer in [ConfirmAnswer::Save, ConfirmAnswer::Discard, ConfirmAnswer::Cancel] {
+        let tmp = Tmp::new("ways-out-all");
+        leaves(&tmp, &all, &quit, answer).shutdown();
+        let keeps = answer == ConfirmAnswer::Save;
+        assert_eq!(saved(&tmp.sample_copy()), keeps, "{answer:?}: the project");
         let mut again = tmp.sample_in(Mode::Gui, true, "102");
         let own = again.dispatch("parts.open", &json!({"part": "OWN-1"}));
-        assert_eq!(
-            own == Outcome::Done,
-            held.contains(&Held::Part),
-            "{held:?}: {own:?}"
-        );
+        assert_eq!(own == Outcome::Done, keeps, "{answer:?}: {own:?}");
         again.shutdown();
-    }
-}
-
-/// Discard at each question drops that thing alone, and the project closes without its changes.
-#[test]
-fn discard_at_every_question_drops_each_and_quits() {
-    for held in sets() {
-        let tmp = Tmp::new("ways-out-discard");
-        let mut s = quits(&tmp, &held, ConfirmAnswer::Discard);
-        s.shutdown();
-        assert!(!saved(&tmp.sample_copy()), "{held:?}: the project");
-        let mut again = tmp.sample_in(Mode::Gui, true, "102");
-        let own = again.dispatch("parts.open", &json!({"part": "OWN-1"}));
-        assert_ne!(own, Outcome::Done, "{held:?}: the part");
-        again.shutdown();
-    }
-}
-
-/// Stay at each question leaves everything as it was, and the same question comes again.
-#[test]
-fn stay_at_every_question_changes_nothing() {
-    for held in sets() {
-        let tmp = Tmp::new("ways-out-stay");
-        quits(&tmp, &held, ConfirmAnswer::Cancel).shutdown();
     }
 }
 
@@ -234,7 +284,7 @@ fn a_save_that_is_refused_ends_the_way_out_with_its_reason() {
         json!({"field": "manufacturer", "value": "Example"}),
     );
     done(&mut s, "file.close", json!({}));
-    assert!(asks(&s, Held::Part));
+    assert!(asks(&s, Holder::Parts));
     let out = s.answer_confirm(ConfirmAnswer::Save);
     assert_ne!(out, Outcome::Done, "a part without a number is not saved");
     assert_eq!(s.dialog(), None);
@@ -249,11 +299,11 @@ fn a_save_that_is_refused_ends_the_way_out_with_its_reason() {
 #[test]
 fn close_project_saves_the_part_and_leaves_parts_open() {
     let tmp = Tmp::new("ways-out-close");
-    let mut s = holding(&tmp, &[Held::Part]);
+    let mut s = holding(&tmp, &[Holder::Parts]);
     done(&mut s, "file.close", json!({}));
-    assert!(asks(&s, Held::Part));
+    assert!(asks(&s, Holder::Parts));
     assert_eq!(s.answer_confirm(ConfirmAnswer::Save), Outcome::Done);
-    assert!(asks(&s, Held::Project), "{:?}", s.dialog());
+    assert!(asks(&s, Holder::Project), "{:?}", s.dialog());
     assert_eq!(s.answer_confirm(ConfirmAnswer::Save), Outcome::Done);
     assert_eq!(s.project_name(), None, "closed");
     let place = s.parts_place().expect("Parts stays open");
@@ -266,12 +316,12 @@ fn close_project_saves_the_part_and_leaves_parts_open() {
 #[test]
 fn a_way_out_stops_again_after_anything_done_between() {
     let tmp = Tmp::new("ways-out-between");
-    let mut s = holding(&tmp, &[Held::Card]);
+    let mut s = holding(&tmp, &[Holder::Card]);
     let stops = |s: &mut ShellModel, action: &str| refused(s, action, json!({}));
-    assert_eq!(stops(&mut s, "app.quit"), "leave-card");
+    assert_eq!(stops(&mut s, "app.quit"), "leave-again");
     done(&mut s, "page.goto", json!({"folio": "101"}));
-    assert_eq!(stops(&mut s, "app.quit"), "leave-card", "a page shown between");
-    assert_eq!(stops(&mut s, "file.close"), "leave-card", "another way out");
+    assert_eq!(stops(&mut s, "app.quit"), "leave-again", "a page shown between");
+    assert_eq!(stops(&mut s, "file.close"), "leave-again", "another way out");
     // What the window sends without a press leaves it stopped.
     done(&mut s, "canvas.dwell", json!({"ms": 80}));
     assert!(s.property_grid().card().is_some(), "the card still waits");
@@ -284,7 +334,7 @@ fn a_way_out_stops_again_after_anything_done_between() {
 #[test]
 fn a_box_s_question_names_its_part() {
     let tmp = Tmp::new("ways-out-box");
-    let mut s = holding(&tmp, &[Held::Drawing, Held::Part]);
+    let mut s = holding(&tmp, &[Holder::Drawing, Holder::Parts]);
     done(&mut s, "file.close", json!({}));
     let spec = ew_viewmodel::dialogs::spec(s.dialog().expect("the question"), &s);
     assert_eq!(spec.title, "Save the box of OWN-1?");
@@ -351,7 +401,7 @@ fn a_script_s_quit_is_refused_once_at_a_waiting_card() {
     };
     let tmp = Tmp::new("ways-out-script-card");
     let mut s = with_card(&tmp);
-    assert_eq!(refused(&mut s, "app.quit", json!({})), "leave-card-script");
+    assert_eq!(refused(&mut s, "app.quit", json!({})), "leave-unfinished-script");
     assert!(!s.should_quit());
     done(&mut s, "app.quit", json!({}));
     assert!(s.should_quit(), "the same line again passes");

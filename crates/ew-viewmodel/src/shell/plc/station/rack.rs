@@ -1299,12 +1299,13 @@ impl Area<State> {
     /// Tag row of Properties changes it: the station's in the view's header, a card's in its row (`device`; absent,
     /// the device under the cursor, else the station). Without `text` the field opens on the tag; with `text` the typed
     /// tag goes through the Tag field's own path (properties' `tag_rename_commit`): taken, the field closes; refused
-    /// (a tag in use), the sentence stands under the rack and the field stays open on the text as typed. `cancel`
+    /// (a tag in use), the sentence stands under the rack and the field stays open. `cancel`
     /// closes the field.
     pub(crate) fn act_plc_rack_rename(&mut self, p: &Map<String, Value>) -> Outcome {
         if flag(p, "cancel") {
+            let named = p.get("device").and_then(Value::as_str);
             if let Some(tab) = self.station_tab_mut() {
-                tab.rename = None;
+                tab.rename.take_if(|r| named.is_none_or(|d| d == r.0.to_string()));
             }
             return Outcome::Done;
         }
@@ -1374,9 +1375,6 @@ impl Area<State> {
                 && s.join_proposal(device, &text).is_none()
         });
         if taken {
-            if let Some(tab) = self.station_tab_mut() {
-                tab.rename = Some((device, text.clone()));
-            }
             let why = strings::format(key!("rack-rename-taken"), &[text.trim()]);
             return self.rack_refuse(place, why);
         }
@@ -1401,16 +1399,13 @@ impl Area<State> {
             (None, Outcome::Refused { reason: reason_key }) => strings::render(&reason_key),
             (None, Outcome::Done) => String::new(),
         };
-        if let Some(tab) = self.station_tab_mut() {
-            tab.rename = Some((device, text));
-        }
         self.rack_refuse(place, why)
     }
 
     /// `plc.rack_rename {text?}` on the New station form (it had no tag): the tag the station gets, typed before
     /// Create, which gives it frozen. Without `text` the field opens (the nil ID standing for the station not made
     /// yet); an empty text leaves the tag to its page; a tag another device has, or one a tag cannot be, is refused in
-    /// a sentence under the rack, the field staying open on the text as typed.
+    /// a sentence under the rack, the field staying open.
     fn rename_draft(&mut self, p: &Map<String, Value>) -> Outcome {
         let text = match string_param(p, "text") {
             Ok(t) => t.map(str::to_owned),
@@ -1431,10 +1426,7 @@ impl Area<State> {
             return Outcome::Done;
         };
         let tag = text.trim().to_owned();
-        let refuse = |s: &mut Self, why: String| {
-            open(s, Some(text.clone()));
-            s.rack_refuse(Some(StationCursor::Head), why)
-        };
+        let refuse = |s: &mut Self, why: String| s.rack_refuse(Some(StationCursor::Head), why);
         if !tag.is_empty() {
             let session = &or_return!(crate::shell::gated(&self.project)).session;
             if session.resolve_reference(&tag).is_ok() {
@@ -1460,7 +1452,7 @@ impl Area<State> {
     /// `plc.rack_rename {plc: true, text?}`: the name of the PLC the station on show belongs to (its
     /// configuration project, `plc`), changed in place in the view's header as its Properties change it
     /// (`fields.set name`): without `text` the field opens on the name; a name another PLC of the project has, or one a
-    /// PLC's name cannot be, is refused in a sentence under the rack, the field staying open on the text as typed.
+    /// PLC's name cannot be, is refused in a sentence under the rack, the field staying open.
     fn rename_station_plc(&mut self, plc: Option<Uuid>, p: &Map<String, Value>) -> Outcome {
         let Some(plc) = plc else {
             return Outcome::refused(key!("reason-rack-draft"));
@@ -1490,10 +1482,7 @@ impl Area<State> {
             open(self, None);
             return Outcome::Done;
         }
-        let refuse = |s: &mut Self, why: String| {
-            open(s, Some(text.clone()));
-            s.rack_refuse(None, why)
-        };
+        let refuse = |s: &mut Self, why: String| s.rack_refuse(None, why);
         if self
             .plc_config_projects()
             .iter()
@@ -1538,15 +1527,17 @@ impl Area<State> {
     /// `text` the field opens on the
     /// cell; with it the cell takes the text, and with `next` the same cell of the next channel opens, so a card's
     /// channels are typed in one go. The function text is the wired device's (the PLC overview prints that): a channel
-    /// nothing is wired to has none, said in a sentence. A refusal is said under the rack, the field staying open on
-    /// the text as typed. Without `channel` it acts on the field open, else on the cell the keyboard cursor stands on
+    /// nothing is wired to has none, said in a sentence. A refusal is said under the rack, the field staying
+    /// open. Without `channel` it acts on the field open, else on the cell the keyboard cursor stands on
     /// (F2, `StationTab::channel_cursor`), which a cell of the module on show takes.
     pub(crate) fn act_plc_rack_channel(&mut self, p: &Map<String, Value>) -> Outcome {
         let open = self.station_tab().and_then(|t| t.channel.clone());
         let cursor = self.station_channel_cursor();
         if flag(p, "cancel") {
+            let named = p.get("channel").and_then(Value::as_str);
             if let Some(tab) = self.station_tab_mut() {
-                tab.channel = None;
+                tab.channel
+                    .take_if(|c| named.is_none_or(|n| n == c.0.to_string()));
             }
             return Outcome::Done;
         }
@@ -1616,7 +1607,6 @@ impl Area<State> {
             return Outcome::Done;
         };
         if let Err(why) = self.set_channel_text(row, column, &text) {
-            set(self, Some((channel, column, text.clone())));
             return self.rack_refuse(None, why);
         }
         if let Some(tab) = self.station_tab_mut() {

@@ -948,14 +948,9 @@ fn the_window_asks_for_the_fields_and_keeps_a_refusal_in_the_dialog() {
     let (nodes, refs) = saved_structure(&tmp);
     assert!(nodes.iter().any(|n| n.1 == "J-E-206"));
     assert_eq!(refs.len(), 1);
-    // A dialog left open when the project closes is dropped by its own Enter, which has nothing to create in.
+    // A form left open with nothing typed in it goes with the project.
     done(&mut shell, "page.new", json!({}));
     done(&mut shell, "file.close", json!({}));
-    shell.set_form_field("folio", "500");
-    assert!(matches!(
-        shell.submit_form(),
-        Outcome::Refused { reason: reason_key } if reason_key == key!("reason-no-project")
-    ));
     assert!(shell.dialog().is_none());
     shell.shutdown();
 }

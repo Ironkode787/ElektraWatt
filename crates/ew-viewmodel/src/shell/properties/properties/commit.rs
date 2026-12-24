@@ -16,6 +16,7 @@ use crate::shell::navigation::bump;
 use crate::shell::properties::State;
 use crate::shell::properties::dialogs::PropertiesCardOrigin;
 use crate::shell::tools::Kept;
+use crate::shell::typed::Field;
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Outcome, failed};
 use crate::strings;
@@ -1043,10 +1044,17 @@ impl Area<State> {
             if let Some(toast) = toast {
                 self.notify(toast, true);
             }
-            // The proposal of a device row's F2 rename closes its inline field.
-            if self.rename.as_ref().is_some_and(|r| r.tag) {
-                self.rename = None;
-            }
+            // The proposal takes the place of the text it was made for, in the field of Properties or of a device row's
+            // F2, which it closes.
+            let renamed = self.rename.take_if(|r| r.tag);
+            let targets = section.map(|s| s.targets).unwrap_or_default();
+            self.forget_typed(|f| match f {
+                Field::Property { of, row } => *of == targets && *row == proposal.row,
+                Field::RowName { kind, row } => {
+                    (renamed.as_ref()).is_some_and(|r| r.kind == *kind && r.key == *row)
+                }
+                _ => false,
+            });
         }
         outcome
     }

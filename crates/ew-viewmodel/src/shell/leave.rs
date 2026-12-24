@@ -2,58 +2,173 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The ways out of a project (doc 16 §4.9.2): every path that closes or replaces the open project, or ends the program,
-//! asks [`Whole::leave_project`] about everything that is not saved and goes on only with the [`Leave`] it returns. The
-//! two functions that write `Frame::project`, [`Whole::put_project`] and [`Whole::take_project`], take one, and
-//! `cargo xtask rules` refuses a write of it anywhere else.
+//! asks [`Whole::leave_project`] about everything that is neither in the project nor on disk ([`Whole::held`], the one
+//! question about each [`Holder`]) and goes on only with the [`Leave`] it returns. The two functions that write
+//! `Frame::project`, [`Whole::put_project`] and [`Whole::take_project`], take one, and `cargo xtask rules` refuses a
+//! write of it anywhere else.
 
+use ew_api::{Text, TextArg};
 use serde_json::{Map, Value};
 
 use super::said::Said;
 use super::whole::Whole;
-use super::{ConfirmAnswer, Dialog, Mode, Outcome, Pending, Project, failed, flag};
+use super::{ConfirmAnswer, Dialog, Mode, Outcome, PaletteState, Pending, Project, failed, flag};
+use crate::dialogs::{DialogAnswer, DialogSpec, spec};
 use crate::key;
 use crate::layout::PaneKind;
 use crate::notifications::{Note, NoteTone};
 use crate::strings;
 
-/// The word that a way out may close or replace the project: made by [`Whole::leave_project`], and by
-/// [`Whole::end_project`] for an end nobody can answer.
+/// The word that a way out, the action it holds, may close or replace the project: made by [`Whole::leave_project`], and
+/// by [`Whole::end_project`] for an end nobody can answer.
 #[derive(Debug)]
-pub(in crate::shell) struct Leave(());
+pub(in crate::shell) struct Leave(&'static str);
 
-/// What holds something not saved, in the order in which one is saved into the next: the held text, the drawing, the
-/// part or parts of Parts, a preview card, the project.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-pub enum Holder {
-    /// A text its field refused.
+/// [`Holder`] with its list, from one list.
+macro_rules! holders {
+    ($($(#[$doc:meta])* $name:ident),* $(,)?) => {
+        /// Where something typed or chosen waits that is neither in the project nor on disk, in the order in which a way
+        /// out comes to each: one is saved into the next.
+        #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+        pub enum Holder {
+            $($(#[$doc])* $name),*
+        }
+
+        impl Holder {
+            /// Every holder, in that order.
+            pub const ALL: &'static [Holder] = &[$(Holder::$name),*];
+        }
+    };
+}
+
+holders! {
+    /// The texts their fields refused.
     Text,
+    /// A form: the open dialog, one that waits, the command search's, a table's pattern fill.
+    Form,
+    /// What is typed or chosen for the tool in hand.
+    Tool,
     /// The drawing in hand: a symbol, or a part's box.
     Drawing,
-    /// The part, or the several parts, typed in Parts.
-    Part,
+    /// What Parts holds: a part, several, an import's set.
+    Parts,
+    /// A station not made yet.
+    Station,
+    /// The column map of an EPLAN report.
+    Map,
     /// A preview card that waits for Apply.
     Card,
     /// The project's own changes.
     Project,
 }
 
-impl Holder {
-    /// The one a way out asks about after this one.
-    fn next(self) -> Option<Holder> {
-        match self {
-            Holder::Text => Some(Holder::Drawing),
-            Holder::Drawing => Some(Holder::Part),
-            Holder::Part => Some(Holder::Card),
-            Holder::Card => Some(Holder::Project),
-            Holder::Project => None,
-        }
+/// What a question stands over, which is there again as it was when none is left.
+#[derive(Debug)]
+pub(in crate::shell) struct Under {
+    dialog: Option<Dialog>,
+    opened: Option<Dialog>,
+    generation: u64,
+    palette: Option<PaletteState>,
+}
+
+impl Under {
+    /// The number of the opening of the dialog that waits.
+    pub(in crate::shell) fn generation(&self) -> u64 {
+        self.generation
     }
 }
 
 impl Whole {
+    /// The one question about `holder`: the name of what it holds now, in words; `None` where it holds nothing.
+    pub fn held(&self, holder: Holder) -> Option<String> {
+        let words = |key| strings::text(key).to_owned();
+        match holder {
+            Holder::Text => self.texts_refused().next().map(|t| t.name.clone()),
+            Holder::Form => self.form_held(),
+            Holder::Tool => self.tool_typed_for(),
+            Holder::Drawing => self.drawing_unsaved().then(|| words(key!("symbol-title"))),
+            Holder::Parts => self.part_unsaved(),
+            Holder::Station => (self.area.as_ref()?.unmade_station()).map(|_| words(key!("rack-new-title"))),
+            Holder::Map => self.parts_map().map(|_| words(key!("parts-map-title"))),
+            Holder::Card => {
+                let card = self.property_grid.card()?;
+                Some(strings::format(key!("preview-title"), &[&card.command()]))
+            }
+            Holder::Project => self
+                .is_dirty()
+                .then(|| self.project_name().unwrap_or_default().to_owned()),
+        }
+    }
+
+    /// The title of the form that differs from how it opened, or that waits. Only a question, a dialog whose Primary is
+    /// Close and one that says what to look for or to print ([`DialogSpec::view`]) hold nothing: a dialog added without
+    /// a thought stops a way out once too often and loses nothing.
+    fn form_held(&self) -> Option<String> {
+        let title = |dialog: &Dialog, opened: Option<&Dialog>| {
+            let spec = spec(dialog, self);
+            (holds(&spec) && opened != Some(dialog)).then_some(spec.title)
+        };
+        let under = self.under.as_ref();
+        let palette = self
+            .palette
+            .as_ref()
+            .or_else(|| under.and_then(|u| u.palette.as_ref()));
+        (self.dialog.as_ref())
+            .and_then(|d| title(d, self.dialog_opened.as_ref()))
+            .or_else(|| under.and_then(|u| title(u.dialog.as_ref()?, u.opened.as_ref())))
+            .or_else(|| {
+                let form = self.form_under_parts().or_else(|| self.floating_supply())?;
+                Some(spec(&Dialog::Form(form), self).title)
+            })
+            .or_else(|| Some(way_out(palette?.form.as_ref()?.action).to_owned()))
+            .or_else(|| {
+                let pattern = |n: &crate::navigators::Navigator| n.table_mode()?.pattern().map(|_| ());
+                (self.navs.values().chain(&self.pages_table))
+                    .find_map(pattern)
+                    .map(|()| strings::text(key!("table-pattern-title")).to_owned())
+            })
+    }
+
+    /// What the text or the choice typed for the tool in hand belongs to: its popup, else the tool itself.
+    fn tool_typed_for(&self) -> Option<String> {
+        self.tool_typed.filter(|epoch| *epoch == self.tool_epoch)?;
+        let popup = (self.text_popup().map(|p| p.title_key))
+            .or_else(|| self.frame_cell_editor().map(|_| key!("tool-frame")));
+        match (popup, self.tools.tool.name()) {
+            (Some(title), _) => Some(strings::text(title).to_owned()),
+            // The popup closed: its text went into the drawing, or with it.
+            (None, "text" | "text_edit" | "box_pin" | "frame" | "select") => None,
+            (None, tool) => Some(crate::tools::tool_label(tool)),
+        }
+    }
+
+    /// Brings `holder` on screen, behind its question or its stop.
+    fn show_holder(&mut self, holder: Holder) {
+        match holder {
+            // A refused text's field shows it, and the toast names it; an open form, popup or map lies over the window.
+            // The question about Parts brings its part to the front itself.
+            Holder::Text | Holder::Form | Holder::Tool | Holder::Parts | Holder::Map | Holder::Project => {}
+            Holder::Drawing => self.show_drawing_in_hand(),
+            Holder::Station => {
+                self.step_aside();
+                if let Some(area) = &mut self.area
+                    && let Some((group, tab)) = area.unmade_station()
+                {
+                    let _ = area.activate(group, tab);
+                }
+                self.sync_tool_context();
+            }
+            Holder::Card => {
+                self.step_aside();
+                let layout = self.panes.layout.showing(PaneKind::Preview);
+                self.replace_layout(layout);
+            }
+        }
+    }
+
     /// Asks about everything that is not saved before the way out `action`, called with `p`, closes the project: one
     /// thing at a time, in [`Holder`]'s order (W2). `Err` is the way out's outcome where it does not go on now: a
-    /// question is open, or it stopped once at a refused text or a waiting card (W4). `discard: true` passes all.
+    /// question is open, or it stopped once at what has a button of its own (W4). `discard: true` passes all.
     pub(in crate::shell) fn leave_project(
         &mut self,
         action: &'static str,
@@ -66,101 +181,135 @@ impl Whole {
         // An end that no action started (a report's read) finds a text nobody gave.
         self.give_typed();
         if flag(p, "discard") {
-            return Ok(Leave(()));
+            return Ok(Leave(action));
         }
         let passed = self.stopped_at.filter(|(by, _)| *by == action).map(|(_, h)| h);
-        let mut next = Some(Holder::Text);
-        while let Some(holder) = next {
-            next = holder.next();
-            if passed.is_none_or(|passed| holder > passed)
-                && let Some(out) = self.asks_about(holder, action, p)
+        // The way out that a dialog's or the map's own button is does not stop at that dialog.
+        let own = match holder_of(action) {
+            None if self.dialog_answered_by(action) => Some(Holder::Form),
+            own => own,
+        };
+        for holder in Holder::ALL {
+            if passed.is_none_or(|passed| *holder > passed)
+                && own != Some(*holder)
+                && let Some(name) = self.held(*holder)
             {
-                return Err(out);
+                return Err(self.stop_or_ask(*holder, name, action, p));
             }
         }
-        Ok(Leave(()))
+        Ok(Leave(action))
     }
 
-    /// What the way out `action` does about `holder`: `None` where it holds nothing. A script and the headless mode get
-    /// a refusal, never a question (W5).
-    fn asks_about(
+    /// Whether a button of the open dialog, or of the one a question stands over, answers it with `action`.
+    fn dialog_answered_by(&self, action: &str) -> bool {
+        let under = self.under.as_ref().and_then(|u| u.dialog.as_ref());
+        (self.dialog.iter().chain(under)).any(|d| spec(d, self).answered_by(action))
+    }
+
+    /// What the way out `action` does about `holder`, which holds `name`: it asks where a Save of its own answers, and
+    /// stops once elsewhere. A script and the headless mode get a refusal, never a question (W5).
+    fn stop_or_ask(
         &mut self,
         holder: Holder,
+        name: String,
         action: &'static str,
         p: &Map<String, Value>,
-    ) -> Option<Outcome> {
-        let headless = self.mode == Mode::Headless;
-        let pending = || Pending {
+    ) -> Outcome {
+        let pending = Pending {
             action,
             params: Value::Object(p.clone()),
             cancelled: None,
         };
-        match holder {
-            Holder::Text => {
-                let [name, text, why] = self.refused_text()?;
-                let words = vec![name.into(), text.into(), why.into(), way_out(action).into()];
-                Some(self.stop_once(holder, action, strings::keyed(key!("leave-text-refused"), words)))
+        // First, as what showing it says (a tool that ends as another page shows) must not stand over its stop.
+        if self.mode == Mode::Gui {
+            self.show_holder(holder);
+        }
+        match (holder, self.mode) {
+            (Holder::Drawing, Mode::Headless) => failed(key!("symbol-unsaved"), &[]),
+            (Holder::Parts, Mode::Headless) => Outcome::refused(key!("reason-parts-unsaved")),
+            (Holder::Project, Mode::Headless) => failed(key!("error-unsaved"), &[]),
+            (Holder::Parts, Mode::Gui) => self.ask_leave_part(name, pending),
+            (Holder::Drawing | Holder::Project, Mode::Gui) => self.ask(Dialog::ConfirmDiscard {
+                pending,
+                symbol: holder == Holder::Drawing,
+            }),
+            (Holder::Text, _) => {
+                let words = self.say_refused();
+                self.stop_once(holder, action, way_out(action), words)
             }
-            Holder::Drawing => {
-                if !self.drawing_unsaved() {
-                    return None;
+            (_, Mode::Headless) => {
+                self.stopped_at = Some((action, holder));
+                Outcome::Refused {
+                    reason: strings::keyed(key!("leave-unfinished-script"), vec![name.into()]),
                 }
-                if headless {
-                    return Some(failed(key!("symbol-unsaved"), &[]));
-                }
-                self.show_drawing_in_hand();
-                self.stash_import_card();
-                Some(self.open_dialog(Dialog::ConfirmDiscard {
-                    pending: pending(),
-                    symbol: true,
-                }))
             }
-            Holder::Part => {
-                let number = self.part_unsaved()?;
-                if headless {
-                    return Some(Outcome::refused(key!("reason-parts-unsaved")));
-                }
-                self.stash_import_card();
-                Some(self.ask_leave_part(number, pending()))
-            }
-            Holder::Card => {
-                self.property_grid.card()?;
-                let words = if headless {
-                    key!("leave-card-script").into()
-                } else {
-                    self.step_aside();
-                    let layout = self.panes.layout.showing(PaneKind::Preview);
-                    self.replace_layout(layout);
-                    strings::keyed(key!("leave-card"), vec![way_out(action).into()])
-                };
-                Some(self.stop_once(holder, action, words))
-            }
-            Holder::Project => {
-                if !self.is_dirty() {
-                    return None;
-                }
-                if headless {
-                    return Some(failed(key!("error-unsaved"), &[]));
-                }
-                self.stash_import_card();
-                Some(self.open_dialog(Dialog::ConfirmDiscard {
-                    pending: pending(),
-                    symbol: false,
-                }))
-            }
+            (_, Mode::Gui) => self.stop_once(holder, action, way_out(action), unfinished(name)),
         }
     }
 
-    /// Stops the way out `action` at `holder`, which it passes when it is chosen again with nothing done between, and
-    /// says `words`: in a toast, headless as its reason alone.
-    fn stop_once(&mut self, holder: Holder, action: &'static str, words: ew_api::Text) -> Outcome {
+    /// Stops the way out `action`, named `command`, at `holder`, which it passes when it is chosen again with nothing
+    /// done between: `words` with that, beside the buttons of the open dialog, else in a toast; headless as its reason
+    /// alone.
+    pub(super) fn stop_once(
+        &mut self,
+        holder: Holder,
+        action: &'static str,
+        command: &str,
+        words: Text,
+    ) -> Outcome {
         self.stopped_at = Some((action, holder));
+        let words = strings::keyed(key!("leave-again"), vec![TextArg::Text(words), command.into()]);
         if self.mode == Mode::Gui {
-            self.notes
-                .push(Note::new("leave", strings::render(&words)).toned(NoteTone::Warning));
+            let said = strings::render(&words);
+            if self.dialog.is_some() {
+                self.say_refusal(said);
+            } else {
+                // The key of the toast that says a refused text (T5): the one takes the other's place.
+                self.notes.push(Note::new("typed", said).toned(NoteTone::Warning));
+            }
             self.said_at(Said::Toast);
         }
         Outcome::Refused { reason: words }
+    }
+
+    /// After Ctrl+S: a form or a popup that lies over what was saved is not in it, which a toast says.
+    pub(crate) fn say_unfinished(&mut self) {
+        let open = [Holder::Form, Holder::Tool];
+        if self.mode == Mode::Gui
+            && let Some(name) = open.into_iter().find_map(|h| self.held(h))
+        {
+            let words = strings::render(&unfinished(name));
+            self.notes
+                .push(Note::new("typed", words).toned(NoteTone::Warning));
+        }
+    }
+
+    /// Opens `question` over what is open, which is there again when no question is left ([`Whole::under_back`]). One
+    /// question takes the place of another.
+    pub(in crate::shell) fn ask(&mut self, question: Dialog) -> Outcome {
+        let asked = (self.dialog.as_ref())
+            .is_some_and(|d| matches!(spec(d, self).primary.answer, DialogAnswer::Confirm(_)));
+        if !asked && self.under.is_none() && (self.dialog.is_some() || self.palette.is_some()) {
+            self.under = Some(Under {
+                dialog: self.dialog.take(),
+                opened: self.dialog_opened.take(),
+                generation: self.dialog_gen,
+                palette: self.palette.take(),
+            });
+        }
+        self.open_dialog(question)
+    }
+
+    /// Where no question is left, what it stood over is open again, as it was.
+    pub(super) fn under_back(&mut self) {
+        if self.dialog.is_none()
+            && let Some(under) = self.under.take()
+        {
+            self.dialog = under.dialog;
+            self.dialog_opened = under.opened;
+            self.dialog_gen = under.generation;
+            self.palette = under.palette;
+        }
     }
 
     /// The answer to a way out's question about `holder` (W3): Save runs the Save that Ctrl+S runs for that thing, Discard
@@ -173,8 +322,6 @@ impl Whole {
         pending: Pending,
     ) -> Outcome {
         self.dialog = None;
-        // The import card that the question replaced comes back, for Cancel and for the Apply that follows.
-        let card = self.recovery_stash.take();
         // An answer is part of its way out: what it stopped at before stays passed.
         let stopped = self.stopped_at;
         let mut params = pending.params.as_object().cloned().unwrap_or_default();
@@ -186,56 +333,66 @@ impl Whole {
                 Some(Outcome::Done)
             }
             (ConfirmAnswer::Save, Holder::Drawing) => self.save_drawing_in_hand(),
-            (ConfirmAnswer::Save, Holder::Part) => self.save_part_typed(),
-            (ConfirmAnswer::Save, Holder::Project) => {
-                let out = self.save_project();
-                // A save that asks first (an older format's upgrade) has written nothing yet.
-                (out != Outcome::Done || self.is_dirty()).then_some(out)
-            }
+            (ConfirmAnswer::Save, Holder::Parts) => self.save_part_typed(),
             (ConfirmAnswer::Discard, Holder::Drawing) => {
                 self.drop_drawing_in_hand();
                 None
             }
-            (ConfirmAnswer::Discard, Holder::Part) => {
+            (ConfirmAnswer::Discard, Holder::Parts) => {
                 self.drop_part_typed();
                 None
             }
+            (ConfirmAnswer::Save, _) => {
+                let out = self.save_project();
+                // A save that asks first (an older format's upgrade) has written nothing yet.
+                (out != Outcome::Done || self.is_dirty()).then_some(out)
+            }
             // The project's changes go with it, when the way out closes it.
-            (ConfirmAnswer::Discard, Holder::Project) => {
+            (ConfirmAnswer::Discard, _) => {
                 params.insert("discard".to_owned(), Value::Bool(true));
                 None
             }
-            // No question is asked about these two.
-            (_, Holder::Text | Holder::Card) => None,
         };
+        if ends.is_none() {
+            self.dialog = None;
+        }
+        self.under_back();
         if let Some(out) = ends {
-            self.return_import_card(card);
             return out;
         }
-        self.dialog = None;
-        self.return_import_card(card);
         self.stopped_at = stopped;
         self.dispatch(pending.action, &Value::Object(params))
     }
 
     /// Makes `project` the open one.
-    pub(in crate::shell) fn put_project(&mut self, _leave: &Leave, project: Project) {
-        self.typed = None;
-        self.stopped_at = None;
+    pub(in crate::shell) fn put_project(&mut self, leave: &Leave, project: Project) {
+        self.drop_waiting(leave);
         self.project = Some(project);
     }
 
-    /// Takes the open project out of the shell; a text or a card its way out passed goes with it.
-    pub(in crate::shell) fn take_project(&mut self, _leave: &Leave) -> Option<Project> {
-        self.typed = None;
-        self.stopped_at = None;
+    /// Takes the open project out of the shell.
+    pub(in crate::shell) fn take_project(&mut self, leave: &Leave) -> Option<Project> {
+        self.drop_waiting(leave);
         self.project.take()
+    }
+
+    /// What the way out passed goes with the project: the texts, and the forms but the one whose button it is.
+    fn drop_waiting(&mut self, leave: &Leave) {
+        self.typed.clear();
+        self.stopped_at = None;
+        self.under = None;
+        if let Some(dialog) = &self.dialog {
+            let spec = spec(dialog, self);
+            if holds(&spec) && !spec.answered_by(leave.0) {
+                self.dialog = None;
+            }
+        }
     }
 
     /// The project at an end nobody can answer (the window destroyed, a log-off): a clean one is closed, one with changes
     /// keeps its journal, which the next start offers (W6).
     pub(in crate::shell) fn end_project(&mut self) {
-        match self.take_project(&Leave(())) {
+        match self.take_project(&Leave("")) {
             Some(p) if p.session.is_dirty() => drop(p),
             Some(p) => p.session.close(),
             None => {}
@@ -243,7 +400,22 @@ impl Whole {
     }
 }
 
-/// The way out as the person chose it: its command's label.
+/// Whether a dialog of this specification can hold something that is not in the project.
+fn holds(spec: &DialogSpec) -> bool {
+    !spec.asks && !spec.view && !spec.primary.cancels()
+}
+
+/// The holder whose own button the way out `action` is.
+fn holder_of(action: &str) -> Option<Holder> {
+    (action == "parts.map_import").then_some(Holder::Map)
+}
+
+/// The words of what `name` is and what to do with it.
+fn unfinished(name: String) -> Text {
+    strings::keyed(key!("leave-unfinished"), vec![name.into()])
+}
+
+/// The action as the person chose it: its command's label.
 fn way_out(action: &str) -> &'static str {
     crate::actions::find(action).map_or("", |a| a.label())
 }

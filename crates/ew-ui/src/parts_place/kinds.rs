@@ -7,6 +7,7 @@
 use super::*;
 use crate::fields::TypedField;
 use ew_viewmodel::ew_api::part_box::gives_field;
+use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::parts_place_state::Says;
 use ew_viewmodel::shell::typed::Field;
 
@@ -514,7 +515,7 @@ pub(super) fn cable_section(
                         let name =
                             strings::format(key!("part-cable-row"), &[&label(m), &(i + 1).to_string()]);
                         let mut text = value.clone();
-                        let edit = kept_field(ui, &mut text, |ui, e| {
+                        let edit = kept_field(ui, Some(Holder::Parts), &mut text, |ui, e| {
                             ui.add(e.desired_width(width).hint_text(label(m)))
                         });
                         edit.widget_info(|| named_edit(value, &text, &name));
@@ -739,7 +740,7 @@ pub(super) fn bus_section(
                                 "ports" => "1",
                                 _ => "",
                             };
-                            let edit = kept_field(ui, &mut text, |ui, e| {
+                            let edit = kept_field(ui, Some(Holder::Parts), &mut text, |ui, e| {
                                 ui.add_sized(vec2(cell, t.size_control), e.hint_text(hint))
                             });
                             edit.widget_info(|| named_edit(value, &text, &name));

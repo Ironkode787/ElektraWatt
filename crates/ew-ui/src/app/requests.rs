@@ -47,7 +47,7 @@ impl App {
     /// Gives what is typed in a field that no click left (it is not on screen), before a press that no action of the
     /// shell's is.
     pub(super) fn give_typed(&mut self) {
-        if self.shell.typed().is_some_and(|t| t.refused.is_none()) {
+        if self.shell.being_typed().is_some() {
             self.apply(Event::Typing(Typing::given()));
         }
     }

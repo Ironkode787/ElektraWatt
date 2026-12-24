@@ -137,7 +137,7 @@ fn review_field(
     let mut text: String = ui
         .data(|d| d.get_temp::<String>(id))
         .unwrap_or_else(|| value.to_owned());
-    let response = kept_field(ui, &mut text, |ui, e| {
+    let response = kept_field(ui, None, &mut text, |ui, e| {
         ui.add(e.desired_width(width).min_size(Vec2::new(0.0, t.size_control)))
             .labelled_by(caption)
     });
@@ -295,9 +295,7 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
         return;
     }
     for meta in fields_of(step) {
-        // A refused text stays in its field, with why under it.
-        let refused = wizard.refused().filter(|(f, _)| *f == meta.key);
-        let value = refused.map_or_else(|| wizard.draft().get(meta.key).to_owned(), |(_, t)| t.to_owned());
+        let value = wizard.draft().get(meta.key).to_owned();
         match meta.kind {
             FieldKind::Choice(choices) => choice_field(ui, events, meta, choices, &value),
             FieldKind::Text | FieldKind::Multiline => {
@@ -312,17 +310,15 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
             ui.add_space(t.space_3);
             xref_comparison_cards(ui, &value, events);
         }
-        if refused.is_some()
-            && let Some(error) = wizard.error()
-        {
+        // A refused text stays in its field, with why under it.
+        let name = meta.key.to_owned();
+        if let Some(error) = shell.refused_in(&Field::WizardText { name }) {
             ui.add_space(t.space_1);
             ui.add(egui::Label::new(RichText::new(error).color(t.error.color32())).wrap());
         }
         ui.add_space(t.space_5);
     }
-    if wizard.refused().is_none()
-        && let Some(error) = wizard.error()
-    {
+    if let Some(error) = wizard.error() {
         ui.colored_label(t.error.color32(), error);
         ui.add_space(t.space_4);
     }

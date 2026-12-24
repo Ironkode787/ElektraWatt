@@ -393,10 +393,8 @@ impl Area<State> {
                 }
             })
             .collect();
-        self.palette = None;
         self.collab.collisions_shown = true;
-        self.dialog_gen += 1;
-        self.dialog = Some(Dialog::Start(StartDialog::ExternalChange { rows }));
+        let _ = self.open_dialog(Dialog::Start(StartDialog::ExternalChange { rows }));
     }
 
     /// `external.choose {row, take}`: the side of one row of the collision dialog (from 1).
@@ -584,12 +582,9 @@ impl Area<State> {
             return Outcome::refused(key!("reason-not-in-git"));
         };
         if !confirm {
-            self.palette = None;
-            self.dialog_gen += 1;
-            self.dialog = Some(Dialog::Start(StartDialog::ConfirmGitSetup {
+            return self.open_dialog(Dialog::Start(StartDialog::ConfirmGitSetup {
                 folder: crate::shell::dir_name(&dir),
             }));
-            return Outcome::Done;
         }
         let Some(ew) = self.collab.ew_exe.clone().or_else(ew_beside_program) else {
             return Outcome::refused(key!("reason-no-ew"));
@@ -625,12 +620,9 @@ impl Area<State> {
 
     /// The first save of a project of an older format: the dialog that asks once (a save refused for the consent).
     pub(in crate::shell) fn ask_upgrade(&mut self, from: &str) -> Outcome {
-        self.palette = None;
-        self.dialog_gen += 1;
-        self.dialog = Some(Dialog::Start(StartDialog::ConfirmUpgrade {
+        self.ask(Dialog::Start(StartDialog::ConfirmUpgrade {
             from: from.to_owned(),
-        }));
-        Outcome::Done
+        }))
     }
 
     /// `file.upgrade` (the upgrade dialog's Upgrade and save): the consent, then the save, which writes the backup
@@ -721,15 +713,10 @@ impl Area<State> {
             .unwrap_or_default();
         match string_param(p, "how") {
             Err(e) => e,
-            Ok(None) => {
-                self.palette = None;
-                self.dialog_gen += 1;
-                self.dialog = Some(Dialog::Start(StartDialog::OpenEwz {
-                    path: path.to_string_lossy().into_owned(),
-                    name,
-                }));
-                Outcome::Done
-            }
+            Ok(None) => self.open_dialog(Dialog::Start(StartDialog::OpenEwz {
+                path: path.to_string_lossy().into_owned(),
+                name,
+            })),
             Ok(Some("read_only")) => {
                 let leave = or_return!(self.leave_project("file.open_ewz", p));
                 self.dialog = None;

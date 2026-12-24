@@ -40,6 +40,7 @@ use ew_viewmodel::ew_api::output::NavTable;
 use ew_viewmodel::key;
 use ew_viewmodel::navigators::table::cell_reason;
 use ew_viewmodel::navigators::{NavKind, NavRole, Navigator, SortBy, VisRow};
+use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
@@ -157,10 +158,12 @@ impl TableUi {
         };
         let edit = mode.edit();
         let edit_cell = edit.and_then(|e| place(&e.row, &e.column));
-        let held_cell = shell.typed().and_then(|t| match &t.field {
-            Field::TableCell { kind: k, row, column } if *k == kind => place(row, column),
-            _ => None,
-        });
+        let held_cells = (shell.texts_refused().chain(shell.being_typed()))
+            .filter_map(|t| match &t.field {
+                Field::TableCell { kind: k, row, column } if *k == kind => place(row, column),
+                _ => None,
+            })
+            .collect();
         // The cursor cell is scrolled into view when it moved, also when its row moved under it (an edit that re-sorts
         // the rows keeps the edited row in view), and when its edit opens: what is typed goes to a field on screen.
         let cursor_cell = cursor_key.clone().zip(cursor_col).map(|c| (c, cursor_row));
@@ -238,7 +241,7 @@ impl TableUi {
             marked: nav.marked(),
             sort,
             edit: edit_cell,
-            held: held_cell,
+            held: held_cells,
             edited: edit.map_or("", |e| &e.buffer),
             error: mode.error().is_some(),
             commit_hint: shell.table_edit_hint(kind),
@@ -571,7 +574,7 @@ impl TableUi {
             let escape = ui.input(|i| i.key_pressed(Key::Escape));
             let enter = ui.input(|i| i.key_pressed(Key::Enter));
             let label = strings::text(key!("table-pattern-hint"));
-            let response = kept_field(ui, &mut self.pattern, |ui, e| {
+            let response = kept_field(ui, Some(Holder::Form), &mut self.pattern, |ui, e| {
                 ui.add(e.hint_text(label).desired_width(f32::INFINITY))
             });
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));
@@ -837,7 +840,7 @@ struct Delegate<'a> {
     /// The edited cell: (row position, column position).
     edit: Option<(usize, usize)>,
     /// The cell of the text the shell holds, which is the edited one until its text was refused and the cursor moved on.
-    held: Option<(usize, usize)>,
+    held: Vec<(usize, usize)>,
     /// The edited cell's text as it opened.
     edited: &'a str,
     /// Whether the table says over its rows why the edited cell's text was refused.
@@ -1217,7 +1220,7 @@ impl TableDelegate for Delegate<'_> {
         } else if self.edit.or(self.cursor) == Some((at, cell.col_nr)) {
             self.cursor_cell = Some(rect);
         }
-        if [self.edit, self.held].contains(&Some((at, cell.col_nr))) {
+        if self.edit == Some((at, cell.col_nr)) || self.held.contains(&(at, cell.col_nr)) {
             self.editor(ui, &name, (at, cell.col_nr));
             return;
         }

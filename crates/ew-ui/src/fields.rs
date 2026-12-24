@@ -7,13 +7,15 @@
 //! - a **typed field** ([`TypedField`], and [`number_field`] for a number) takes its text when it is left. The shell
 //!   holds the text while it is typed ([`ew_viewmodel::shell::typed`]): the field draws the shell's text, else its value,
 //!   and says what the person did in it as a [`Typing`], which nothing else can make;
-//! - a **kept field** ([`kept_field`]) gives the shell every keystroke (a sheet, a form, a dialog, a tool's measure);
-//! - a **field of view text** ([`view_field`]) holds what only the window shows by (a filter, a search).
+//! - a **kept field** ([`kept_field`]) gives the shell every keystroke (a sheet, a form, a tool's measure) and names the
+//!   [`Holder`] its text waits in, which a way out of the project asks about;
+//! - a **field of view text** ([`view_field`]) holds what is only looked for or shown by (a filter, a search).
 
 use egui::text::{CCursor, CCursorRange};
 use egui::text_edit::TextEditState;
 use egui::{DragValue, Id, Key, Modifiers, Response, TextEdit, Ui};
 use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::typed::{Field, LeftBy};
 use ew_viewmodel::wizard::{FieldKind, Step};
 
@@ -47,6 +49,11 @@ impl Typing {
         Typing(Did::Given)
     }
 
+    /// The held text of `field` is to be dropped, its field closed without it.
+    pub(crate) fn dropped(field: Field) -> Typing {
+        Typing(Did::Dropped { field })
+    }
+
     /// What was done.
     pub(crate) fn did(self) -> Did {
         self.0
@@ -76,14 +83,15 @@ pub(crate) fn field_id(field: &Field) -> Id {
     Id::unique(("typed-field", format!("{field:?}")))
 }
 
-/// Where the frame in which the held text's field was last on screen is kept.
-fn drawn_key() -> Id {
-    Id::unique("typed-field-on-screen")
+/// Where the frame in which the field `field` was last on screen is kept.
+fn drawn_key(field: Id) -> Id {
+    field.with("on-screen")
 }
 
-/// Whether the field of the text the shell holds is on screen in this frame ([`ew_viewmodel::shell::Frame::typed_drawn`]).
-pub(crate) fn on_screen(ctx: &egui::Context) -> bool {
-    ctx.data(|d| d.get_temp::<u64>(drawn_key())) == Some(ctx.cumulative_frame_nr())
+/// Whether a field is on screen in this frame ([`ew_viewmodel::shell::whole::Whole::typed_drawn`]).
+pub(crate) fn on_screen(ctx: &egui::Context) -> impl Fn(&Field) -> bool {
+    let (ctx, frame) = (ctx.clone(), ctx.cumulative_frame_nr());
+    move |field| ctx.data(|d| d.get_temp::<u64>(drawn_key(field_id(field)))) == Some(frame)
 }
 
 /// Where the frame in which a field opened in place was last drawn is kept.
@@ -206,9 +214,9 @@ impl<'a> TypedField<'a> {
         let mut text = (self.start)
             .or_else(|| held.map(|t| t.text.clone()))
             .unwrap_or_else(|| self.value.to_owned());
-        // A cell opened on its own text has it selected, so that what is typed replaces it; one opened by a typed
+        // A cell or a name opened on its own text has it selected, so that what is typed replaces it; one opened by a typed
         // character has the caret behind it; one back on screen keeps the caret where it was.
-        if opened && held.is_none() && self.field.area_follows() && !text.is_empty() {
+        if opened && held.is_none() && self.field.opens_selected() && !text.is_empty() {
             crate::tool_view::focus_selected(&ctx, id, &text);
         } else if started || (opened && held.is_some_and(|t| was.is_none_or(|(_, len)| len != t.text.len())))
         {
@@ -237,9 +245,11 @@ impl<'a> TypedField<'a> {
         // Every focusable node has a name (ADR-0014 amendment 2), given after `place`: naming the field by the caption
         // beside it (`labelled_by`) takes the node's own name off it.
         ctx.accesskit_node_builder(response.id, |n| n.set_label(self.name));
+        // A refused text's field stays drawn without the keyboard, whose Escape is not its own then.
+        let has_keyboard = response.has_focus() || response.lost_focus();
         ctx.data_mut(|d| {
             d.insert_temp(last, (frame, text.len()));
-            if in_place {
+            if in_place && (refused.is_none() || has_keyboard) {
                 d.insert_temp(in_place_key(), frame);
             }
         });
@@ -257,7 +267,7 @@ impl<'a> TypedField<'a> {
             })));
         }
         if (held.is_some() || changed) && ui.is_rect_visible(response.rect) {
-            ctx.data_mut(|d| d.insert_temp(drawn_key(), frame));
+            ctx.data_mut(|d| d.insert_temp(drawn_key(id), frame));
         }
         let tab = tab_of(&ctx, id, &response, frame);
         let enter = key(Key::Enter) || ends;
@@ -434,17 +444,20 @@ fn number_text(v: f64) -> String {
 }
 
 /// A field whose every keystroke the shell takes (a sheet, a form, a dialog, a tool's measure): the caller sends `text`
-/// where the response says that it changed. `place` gives it its look and puts it where it stands.
+/// where the response says that it changed. What is typed is in `_waits_in` until it is in the project
+/// ([`ew_viewmodel::shell::whole::Whole::held`] says so there); `None` for the wizard's last step, which nothing asks
+/// about. `place` gives it its look and puts it where it stands.
 #[must_use]
 pub(crate) fn kept_field(
     ui: &mut Ui,
+    _waits_in: Option<Holder>,
     text: &mut String,
     place: impl FnOnce(&mut Ui, TextEdit<'_>) -> Response,
 ) -> Response {
     place(ui, TextEdit::singleline(text))
 }
 
-/// A field of text that only the window shows by (a filter, a search, a tool's next name), which no project holds.
+/// A field of text that is only looked for or shown by (a filter, a search, a tool's next name), which no project holds.
 pub(crate) fn view_field(
     ui: &mut Ui,
     text: &mut String,

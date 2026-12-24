@@ -587,6 +587,7 @@ impl Area<State> {
         ) else {
             return Outcome::refused(key!("reason-layout-no-ghost"));
         };
+        self.tool_takes_typed();
         let Some(mm) = ew_api::output::parse_mm(&text) else {
             self.tools.layout_measure = Some((field, text));
             return Outcome::Done;

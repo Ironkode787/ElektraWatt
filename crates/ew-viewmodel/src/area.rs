@@ -68,10 +68,10 @@ pub struct StationTab {
     /// The last refusal of a change, with the place it was refused at; `None` after a change went through.
     pub error: Option<(Option<StationCursor>, crate::strings::Kept)>,
     /// The tag being changed in place: the device (the station in the header, a card in its row) and the
-    /// text the field opens with, which is the typed text after a refusal.
+    /// text the field opened with.
     pub rename: Option<(ew_api::output::Uuid, String)>,
     /// The channel cell being typed in: the channel, its column (`symbol` or `function_text`, the PLC grid's
-    /// keys) and the text the field opens with, which is the typed text after a refusal.
+    /// keys) and the text the field opened with.
     pub channel: Option<(ew_api::output::Uuid, &'static str, String)>,
     /// The channel cell the keyboard cursor stands on (the channel and its column), as a table's cell cursor: a click
     /// on a cell or Tab puts it there, and it stays when the field closes; F2 opens it and the arrows walk the cells,
@@ -80,10 +80,9 @@ pub struct StationTab {
     /// The far end of a range of a valve terminal's positions (Shift+click, Shift+arrows, a drag): the range runs from
     /// the cursor to it in the rack's order; `None` for the cursor's place alone.
     pub to: Option<StationCursor>,
-    /// A field of a valve terminal's header being typed in, with the text it opens with, which is the typed text after
-    /// a refusal.
+    /// A field of a valve terminal's header being typed in, with the text it opened with.
     pub fact: Option<(RackFact, String)>,
-    /// The Part cell of the position under the cursor being typed in, with its text.
+    /// The Part cell of the position under the cursor being typed in, with the text it opened with.
     pub part_cell: Option<String>,
 }
 
@@ -298,6 +297,19 @@ impl CanvasArea {
         g.active += 1;
         self.changed();
         Ok(())
+    }
+
+    /// The tab (group, index) of a station not made yet that something was chosen for: the one on show first.
+    pub fn unmade_station(&self) -> Option<(usize, usize)> {
+        let begun =
+            |t: &Tab| (t.station.as_ref()).is_some_and(|s| s.draft.as_ref().is_some_and(StationDraft::begun));
+        let shown = Some((self.focused, self.groups.get(self.focused)?.active));
+        let all = (self.groups.iter().enumerate())
+            .flat_map(|(g, group)| (0..group.tabs.len()).map(move |i| (g, i)));
+        shown
+            .into_iter()
+            .chain(all)
+            .find(|(g, i)| begun(&self.groups[*g].tabs[*i]))
     }
 
     /// Leaves a station's view for a page: when the active tab of `group` shows a station, the nearest tab of the
@@ -666,6 +678,11 @@ impl StationDraft {
     /// Why Create is greyed ([`Self::NO_HEAD`]); `None` once the head is chosen.
     pub fn create_reason(&self) -> Option<Key<'static>> {
         self.head.is_none().then_some(Self::NO_HEAD)
+    }
+
+    /// Whether a part was chosen for it, which closing its tab or the project loses.
+    pub fn begun(&self) -> bool {
+        self.head.is_some() || !self.modules.is_empty()
     }
 }
 

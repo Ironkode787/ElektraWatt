@@ -448,7 +448,7 @@ fn an_f2_refusal_shows_under_the_field_and_raises_no_banner() {
 }
 
 /// In the window: F2 on a Potentials row opens the inline editor on its name with the focus;
-/// typing (appended at the end) and Enter rename the definition; Delete on a row opens the delete card.
+/// typing (which replaces the name, selected as a table's cell is) and Enter rename the definition; Delete on a row opens the delete card.
 #[test]
 fn f2_renames_a_potential_and_delete_opens_the_card() {
     let tmp = Tmp::new();
@@ -471,7 +471,7 @@ fn f2_renames_a_potential_and_delete_opens_the_card() {
     let field = h.get_by_role_and_label(egui::Role::TextInput, "Rename 24V");
     assert!(field.accesskit_node().is_focused(), "the editor has the focus");
     h.get_by_role_and_label(egui::Role::TextInput, "Rename 24V")
-        .type_text("9");
+        .type_text("24V9");
     h.run_ok();
     h.key_press(egui::Key::Enter);
     settle(&mut h);

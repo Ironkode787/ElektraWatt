@@ -242,6 +242,7 @@ impl Area<State> {
             return Outcome::refused(key!("reason-no-panel-page"));
         };
         let before = self.tools.tool.status_hint();
+        self.tool_takes_typed();
         let out = {
             let host = &mut self.tools;
             let cx = crate::tools::ToolCx {

@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 
 use crate::app::Event;
 use crate::components::{self, Kind, Tip as _};
-use crate::fields::kept_field;
+use crate::fields::view_field;
 use crate::icons::IconId;
 use crate::theme;
 
@@ -293,7 +293,7 @@ fn pages_field(ui: &mut Ui, d: &PageChoice, action: &'static str, events: &mut V
     let enabled = d.pages_reason().is_none();
     ui.indent("print-pages", |ui| {
         let mut text = d.pages.clone();
-        let edit = kept_field(ui, &mut text, |ui, e| {
+        let edit = view_field(ui, &mut text, |ui, e| {
             ui.add_enabled(
                 enabled,
                 e.desired_width(ui.available_width())

@@ -22,11 +22,12 @@ use ew_viewmodel::actions::{PaletteEntry, PaletteRun};
 use ew_viewmodel::key;
 use ew_viewmodel::palette::{self, PaletteForm};
 use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::strings;
 
 use crate::app::Event;
 use crate::components::Tip as _;
-use crate::fields::kept_field;
+use crate::fields::{kept_field, view_field};
 use crate::icons::{self, IconId};
 use crate::theme::shares::PALETTE_SHARE;
 use crate::theme::{self, Tokens};
@@ -226,7 +227,7 @@ pub fn show(
                 let mut query = state.query.clone();
                 // The close button at the row's right end.
                 let field_w = ui.available_width() - t.size_control_inline - ui.spacing().item_spacing.x;
-                let edit = kept_field(ui, &mut query, |ui, e| {
+                let edit = view_field(ui, &mut query, |ui, e| {
                     ui.add(
                         e.hint_text(strings::text(key!("palette-hint")))
                             .frame(egui::Frame::NONE)
@@ -316,7 +317,7 @@ fn form_rows(ui: &mut egui::Ui, t: &Tokens, form: &PaletteForm, opened: bool, ev
                 r
             } else if choices.is_empty() {
                 let mut text = f.value.clone();
-                let r = kept_field(ui, &mut text, |ui, e| {
+                let r = kept_field(ui, Some(Holder::Form), &mut text, |ui, e| {
                     ui.add(
                         e.desired_width(ui.available_width() - t.space_3)
                             .min_size(Vec2::new(0.0, t.size_control)),

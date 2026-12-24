@@ -230,14 +230,7 @@ impl Whole {
     /// Whether the active tool's options card shows `text` under its field (a valve terminal's Positions it refused):
     /// said there, which is recorded, so that neither the banner nor the status bar says it again (P3).
     pub(super) fn said_in_tool_field(&mut self, text: &str) -> bool {
-        let shown = self
-            .tools
-            .tool
-            .as_any()
-            .and_then(|a| a.downcast_ref::<crate::tools::BlackBoxTool>())
-            .and_then(crate::tools::BlackBoxTool::positions_card)
-            .and_then(|c| c.refused)
-            .is_some_and(|(_, why)| why == text);
+        let shown = self.refused_in(&super::typed::Field::Positions) == Some(text);
         if shown {
             self.said_at(Said::ToolField);
         }
@@ -264,7 +257,8 @@ impl Whole {
         said: bool,
         drew_row: impl Fn(&str) -> bool,
     ) {
-        if self.nav_rename_error().is_some() || self.says_typed(action) {
+        let renames = action == Some("navigator.rename") && self.nav_rename_error().is_some();
+        if renames || self.says_typed(action) {
             return;
         }
         let ours = self.reported.message.is_some() && self.banner() == self.reported.message.as_deref();

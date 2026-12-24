@@ -23,7 +23,7 @@ use serde_json::json;
 
 use crate::app::Event;
 use crate::components::Tip as _;
-use crate::fields::{kept_field, view_field};
+use crate::fields::view_field;
 use crate::icons::IconId;
 use crate::theme;
 use crate::theme::shares::PART_LIST_SHARE;
@@ -58,7 +58,7 @@ pub(crate) fn chooser(
         set_active(&ctx, None);
     }
     let mut text = c.query.text.clone();
-    let search = kept_field(ui, &mut text, |ui, e| {
+    let search = view_field(ui, &mut text, |ui, e| {
         ui.add(
             e.hint_text(strings::text(key!("part-choose-search")))
                 .desired_width(ui.available_width())

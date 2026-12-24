@@ -651,13 +651,26 @@ impl NavigatorPane {
                     let renamed = renaming.as_ref().filter(|r| r.key == row.key);
                     // A name refused after its field was left is shown in it too, though the list closed it.
                     if renamed.is_some() || shell.typed_in(&field).is_some() {
-                        let error = renamed.and_then(|_| shell.nav_rename_error());
+                        // Under it stands why its text was refused, for a device's tag with the proposal of Properties.
+                        let refused = shell.refused_in(&field).map(str::to_owned);
+                        let grid = renamed.and_then(|_| shell.nav_rename_error());
+                        let (tag, proposal) = grid.map_or((None, None), |(m, p)| (Some(m), p));
+                        let error = refused.or(tag);
                         let value = renamed.map_or(row.label.as_str(), |r| &r.text);
-                        rename_ui(ui, shell, (row, field), (value, error.is_some()), events);
-                        // A refused device tag shows the Properties grid's refusal and proposal under it.
-                        if let Some((message, proposal)) = error {
-                            rename_error_ui(ui, row, &message, proposal, events);
+                        let id = crate::fields::field_id(&field).with("error-shown");
+                        let shown = ui.scope(|ui| {
+                            rename_ui(ui, shell, (row, field), (value, error.is_some()), events);
+                            if let Some(message) = &error {
+                                rename_error_ui(ui, row, message, proposal, events);
+                            }
+                        });
+                        // A new refusal brings its line and its button into view, as Properties does.
+                        if error.is_some()
+                            && ui.data(|d| d.get_temp::<Option<String>>(id)) != Some(error.clone())
+                        {
+                            ui.scroll_to_rect(shown.response.rect, None);
                         }
+                        ui.data_mut(|d| d.insert_temp(id, error));
                         continue;
                     }
                     row_ui(ui, kind, pages, row, &tree, events);

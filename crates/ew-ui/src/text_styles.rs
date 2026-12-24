@@ -310,7 +310,7 @@ fn height_field(
         style: row.key.clone(),
     };
     let label = strings::text(key!("text-styles-height"));
-    let name = format!("{label}: {}", row.name);
+    let name = format!("{}: {}", strings::text(key!("field-word-h")), row.name);
     TypedField::new(field, &name, &row.height)
         .said(true)
         .show(ui, shell, events, |ui, e| {

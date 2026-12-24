@@ -47,7 +47,7 @@ pub struct NavRename {
     pub kind: NavKind,
     /// The row's key.
     pub key: String,
-    /// The label's text when the editor opened (after a refused tag, the text as typed).
+    /// The label's text when the editor opened.
     pub text: String,
     /// The row is a device whose tag goes through the Properties Tag field's path; its refusal and proposal
     /// are `Whole::nav_rename_error`.
@@ -437,7 +437,13 @@ impl Whole {
     pub(crate) fn act_navigator_rename(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.open_kind(p));
         if flag(p, "cancel") {
-            self.rename = None;
+            let row = or_return!(string_param(p, "row"));
+            let key = row
+                .map(str::to_owned)
+                .or_else(|| Some(self.rename.as_ref()?.key.clone()));
+            if let Some(key) = key {
+                self.close_rename(kind, &key);
+            }
             return Outcome::Done;
         }
         let text = match string_param(p, "text") {
@@ -586,7 +592,7 @@ impl Whole {
         if let Some(potential) = undefined {
             let outcome = self.commit_potential(potential, &[("name".to_owned(), value)]);
             if outcome == Outcome::Done {
-                self.rename = None;
+                self.close_rename(kind, &key);
             }
             return outcome;
         }
@@ -594,13 +600,23 @@ impl Whole {
         let cmd = project.session.typed_edit(route_kind, path, &targets, &value);
         let outcome = self.commit_from_host(&cmd);
         if matches!(outcome, Outcome::Done) {
-            self.rename = None;
+            self.close_rename(kind, &key);
         }
         outcome
     }
 }
 
 impl Frame {
+    /// Closes the label editor of row `key` of navigator `kind`, where it is the one open; what Properties said of a tag
+    /// typed there goes with it.
+    fn close_rename(&mut self, kind: NavKind, key: &str) {
+        let open = self.rename.take_if(|r| r.kind == kind && r.key == key);
+        if open.is_some_and(|r| r.tag) {
+            self.property_grid.error = None;
+            self.property_grid.tag_proposal = None;
+        }
+    }
+
     /// The editable text of the sheet row `row` of `records` (one `Session::property_sheet` call); for a
     /// multi-language `MlText` object, the text of the language the field opens on and writes
     /// (`ew_api::output::table_edit::opened_language`), without `[+n]`.
@@ -627,8 +643,8 @@ impl Frame {
 impl Whole {
     /// F2 on a device row. Without `text` it opens the inline field on the whole tag (`-K12`, the
     /// Properties grid showing the device); with `text` the typed tag goes through the Properties Tag field's own
-    /// path (`Whole::tag_rename_commit`): committed, the field closes; refused, it stays open on the typed text
-    /// with the grid's refusal and proposal under it (`Whole::nav_rename_error`).
+    /// path (`Whole::tag_rename_commit`): committed, the field closes; refused, it stays open with the grid's refusal
+    /// and proposal under it (`Whole::nav_rename_error`).
     fn rename_tag(&mut self, kind: NavKind, key: String, device: Uuid, text: Option<String>) -> Outcome {
         let Some(text) = text else {
             let Some(label) = self.tag_rename_sheet(device) else {
@@ -643,15 +659,9 @@ impl Whole {
             return Outcome::Done;
         };
         let outcome = self.tag_rename_commit(device, &text);
-        self.rename = match &outcome {
-            Outcome::Done => None,
-            _ => Some(NavRename {
-                kind,
-                key,
-                text,
-                tag: true,
-            }),
-        };
+        if outcome == Outcome::Done {
+            self.close_rename(kind, &key);
+        }
         outcome
     }
 }

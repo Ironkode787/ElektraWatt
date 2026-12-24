@@ -20,6 +20,7 @@ use crate::key;
 use crate::notifications::NoteTone;
 use crate::settings::{CANVAS_BACKENDS, DENSITIES, KEYMAPS, ORIGINS, THEMES};
 use crate::shell::jobs::encode_path;
+use crate::shell::typed::Field;
 use crate::shell::whole::Area;
 use crate::shell::{DocRequest, Mode, Outcome, Prompt, dir_name, failed, open_error_text, string_param};
 use crate::strings;
@@ -50,6 +51,11 @@ fn bool_value(v: &Value) -> Option<bool> {
         Value::String(s) if s == "off" => Some(false),
         _ => None,
     }
+}
+
+/// Whether `field` is one of the wizard's.
+fn in_wizard(field: &Field) -> bool {
+    matches!(field, Field::WizardText { .. } | Field::WizardColour { .. })
 }
 
 impl Area<State> {
@@ -452,16 +458,21 @@ impl Area<State> {
         if step > at {
             wizard.furthest = step;
         }
+        self.forget_typed(in_wizard);
+        let mut held = None;
         if let Some((field, value, why)) = dropped {
             let message = strings::format(key!("wizard-notice-saved-dropped"), &[&value, &why.words()]);
-            wizard.error = Some(strings::Kept::said(message));
-            let choice = crate::wizard::field_meta(&field)
-                .is_some_and(|f| matches!(f.kind, crate::wizard::FieldKind::Choice(_)));
-            wizard.refused = (!choice).then_some((field, value));
+            held = Some((field, value, message));
         } else if lost {
             wizard.error = Some(strings::keyed(key!("wizard-notice-logo-gone"), Vec::new()).into());
         }
         self.state_mut().onboarding.wizard = Some(wizard);
+        if let Some((field, value, message)) = held
+            && !self.hold_wizard_text(&field, &value, &message)
+            && let Some(w) = &mut self.state_mut().onboarding.wizard
+        {
+            w.error = Some(strings::Kept::said(message));
+        }
         self.wizard_prepare_preview();
         Outcome::Done
     }
@@ -530,7 +541,7 @@ impl Area<State> {
         match w.draft.set(&field, &value) {
             Ok(()) => {
                 w.error = None;
-                w.refused = None;
+                self.forget_typed(|f| matches!(f, Field::WizardText { name } if *name == field));
                 self.persist_draft();
                 self.wizard_prepare_preview();
                 Outcome::Done
@@ -540,10 +551,12 @@ impl Area<State> {
             // person to another step. The draft keeps its value either way.
             Err(why) => {
                 let message = why.words();
-                w.error = Some(strings::Kept::said(message.clone()));
-                let choice = crate::wizard::field_meta(&field)
-                    .is_some_and(|f| matches!(f.kind, crate::wizard::FieldKind::Choice(_)));
-                w.refused = (!choice).then_some((field, value));
+                w.error = None;
+                if !self.hold_wizard_text(&field, &value, &message)
+                    && let Some(w) = &mut self.state_mut().onboarding.wizard
+                {
+                    w.error = Some(strings::Kept::said(message.clone()));
+                }
                 self.said_at(crate::shell::said::Said::Wizard);
                 Outcome::Failed { message }
             }
@@ -572,7 +585,7 @@ impl Area<State> {
         match w.draft.set_colour_row(row, &colour) {
             Ok(()) => {
                 w.error = None;
-                w.refused = None;
+                self.forget_typed(|f| *f == Field::WizardColour { row });
                 self.persist_draft();
                 self.wizard_prepare_preview();
                 Outcome::Done
@@ -601,7 +614,7 @@ impl Area<State> {
         match w.draft.reset_custom_colours(&preset) {
             Ok(()) => {
                 w.error = None;
-                w.refused = None;
+                self.forget_typed(|f| matches!(f, Field::WizardColour { .. }));
                 self.persist_draft();
                 self.wizard_prepare_preview();
                 Outcome::Done
@@ -615,16 +628,34 @@ impl Area<State> {
         }
     }
 
+    /// Holds `text` of the wizard's field `field` as refused for `why`: the field keeps showing it with why under it.
+    /// `false` for a choice, which is not kept (the field shows the draft's value).
+    fn hold_wizard_text(&mut self, field: &str, text: &str, why: &str) -> bool {
+        let Some(meta) = crate::wizard::field_meta(field)
+            .filter(|f| !matches!(f.kind, crate::wizard::FieldKind::Choice(_)))
+        else {
+            return false;
+        };
+        let name = field.to_owned();
+        self.hold_refused(
+            Field::WizardText { name },
+            text,
+            strings::text(meta.label_key),
+            why.to_owned(),
+        );
+        true
+    }
+
+    /// Why the wizard's field that holds a refused text did not take it.
+    pub(super) fn wizard_text_refused(&self) -> Option<String> {
+        let refused = self.texts_refused().find(|t| in_wizard(&t.field));
+        refused.and_then(|t| t.refused.clone())
+    }
+
     /// While a field's text is refused the wizard stays on its step, saying why under the field (a refused text was
     /// put back silently when Next followed the click that refused it).
     fn wizard_refused(&mut self) -> Option<Outcome> {
-        let w = self.state().onboarding.wizard.as_ref()?;
-        w.refused.as_ref()?;
-        let message = w
-            .error
-            .as_ref()
-            .and_then(strings::Kept::words)
-            .unwrap_or_default();
+        let message = self.wizard_text_refused()?;
         self.said_at(crate::shell::said::Said::Wizard);
         Some(Outcome::Failed { message })
     }
@@ -671,6 +702,7 @@ impl Area<State> {
     }
 
     pub(crate) fn act_wizard_reset(&mut self) -> Outcome {
+        self.forget_typed(in_wizard);
         if let Some(w) = &mut self.state_mut().onboarding.wizard {
             *w = Wizard::new(Draft::default(), Step::Company);
         }
@@ -713,6 +745,7 @@ impl Area<State> {
             Some(_) => return failed(key!("error-bad-param"), &["answer"]),
         }
         self.state_mut().onboarding.wizard = None;
+        self.forget_typed(in_wizard);
         Outcome::Done
     }
 

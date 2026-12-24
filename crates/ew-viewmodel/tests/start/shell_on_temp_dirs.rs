@@ -12,6 +12,7 @@ use crate::qet_import_in_the_shell::example_qet;
 use ew_testdir::SAMPLE;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::start::dialogs::StartDialog;
+use ew_viewmodel::shell::typed::Field;
 
 use std::path::Path;
 
@@ -549,7 +550,8 @@ fn the_wizard_keeps_a_draft_until_it_finishes() {
         Outcome::Failed { message } => assert!(message.contains("number above zero"), "{message}"),
         other => panic!("{other:?}"),
     }
-    assert!(shell.wizard().unwrap().error().is_some());
+    let name = "csa_mains".to_owned();
+    assert!(shell.refused_in(&Field::WizardText { name }).is_some());
     done(&mut shell, "wizard.cancel", json!({}));
     assert!(shell.wizard().is_none());
     assert!(
@@ -589,10 +591,16 @@ fn a_saved_format_now_refused_is_said_at_its_field() {
     done(&mut shell, "tools.company_standard", json!({}));
     let w = shell.wizard().unwrap();
     assert_eq!(w.step(), Step::Numbering);
-    assert_eq!(w.refused(), Some(("device_format", dotted)));
+    let field = |name: &str| Field::WizardText {
+        name: name.to_owned(),
+    };
+    let held = shell
+        .typed_in(&field("device_format"))
+        .expect("it is in its field");
+    assert_eq!(held.text, dotted);
     // The notice is a sentence of its own, the refusal after it as a value typed there is refused: it ran on after a
     // colon into the refusal's capital.
-    let said = w.error().unwrap_or_default();
+    let said = held.refused.clone().unwrap_or_default();
     let why = ew_viewmodel::strings::text(key!("wizard-error-format-designation"));
     assert_eq!(
         said,
@@ -639,15 +647,21 @@ fn a_refused_format_keeps_the_wizard_on_its_step() {
     }
     let w = shell.wizard().unwrap();
     assert_eq!(w.step(), Step::Numbering);
-    assert_eq!(w.refused(), Some(("strip_format", "{letter}{counter}")));
-    assert_eq!(w.error().as_deref(), Some(message.as_str()));
+    let field = Field::WizardText {
+        name: "strip_format".to_owned(),
+    };
+    let held = shell.typed_in(&field).expect("it stays in its field");
+    assert_eq!(
+        (held.text.as_str(), held.refused.as_ref()),
+        ("{letter}{counter}", Some(&message))
+    );
     assert_eq!(w.draft().get("strip_format"), "{letter}{page}{counter}");
     done(
         &mut shell,
         "wizard.set",
         json!({"field": "strip_format", "value": "{letter}-{page}{counter}"}),
     );
-    assert_eq!(shell.wizard().unwrap().refused(), None);
+    assert_eq!(shell.typed_in(&field), None);
     done(&mut shell, "wizard.next", json!({}));
     assert_eq!(shell.wizard().unwrap().step(), Step::Structure);
     done(&mut shell, "wizard.cancel", json!({}));

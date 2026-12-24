@@ -9,8 +9,9 @@ use super::*;
 impl App {
     /// The shell's shortcuts. Routing order: a focused text field, then an open popup or dialog, then the
     /// shortcuts; Escape closes the topmost popup or dialog and otherwise goes through `ui.dismiss` to what the screen
-    /// shows (the wizard's Close, Parts' Back, the active canvas tool). Help's keys are handled at the end of the frame, in every state. While a canvas has the
-    /// focus, `[` and `]` are matched as the physical keys (no AltGr on QWERTZ and AZERTY, doc 16 §4.4).
+    /// shows (the wizard's Close, Parts' Back, the active canvas tool). Help's keys are handled at the end of the frame,
+    /// in every state. While a canvas has the focus, `[` and `]` are matched as the physical keys (no AltGr on QWERTZ
+    /// and AZERTY, doc 16 §4.4).
     pub(super) fn route_keys(&mut self, ctx: &egui::Context, events: &mut Vec<Event>) {
         // The platform answers the last frame's request for the clipboard in this frame, or not at all.
         let pasting = self.pasting.take();
@@ -44,18 +45,22 @@ impl App {
     /// more while a dialog or a popup is open or a text field outside the palette has the focus. `true` when the routing
     /// ends here.
     fn popup_keys(&mut self, ctx: &egui::Context, palette_open: bool, events: &mut Vec<Event>) -> bool {
-        let dialog_open = self.shell.dialog().is_some();
-        // The junction sequence editor is a popup like the picker: Escape closes it, its own keys
-        // stay with it. The text popup is one too.
-        let picker_open = self.shell.picker().is_some()
-            // The Join chooser is a popup too.
-            || self.shell.chooser().is_some()
-            || self.shell.junction_editor().is_some()
-            || self.shell.text_popup().is_some()
-            || self.shell.frame_cell_editor().is_some()
-            // The notifications log is a popup too.
-            || self.shell.notifications().popup_open();
-        let overlay = palette_open || dialog_open || picker_open;
+        let overlay = self.shell.lies_over();
+        // Quit reaches the window from inside a field and from what lies over it, as the window's close button does.
+        if self.chord(ctx, "app.quit") {
+            events.push(Event::Action("app.quit", Value::Null));
+            return true;
+        }
+        // Escape in the field of a refused text cancels that text alone, wherever others wait.
+        let refused = (self.shell.texts_refused())
+            .find(|t| self.keyboard == Some(crate::fields::field_id(&t.field)))
+            .map(|t| t.field.clone());
+        if let Some(field) = refused
+            && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+        {
+            events.push(Event::Typing(crate::fields::Typing::dropped(field)));
+            return true;
+        }
         // Escape closes the app menu (with its submenus), then the collapsed bar's command-row popover.
         // Any open menu, a context menu among them, closes and nothing else (the selection stays).
         if egui::Popup::is_any_open(ctx) && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
@@ -75,7 +80,7 @@ impl App {
         }
         // Escape while a text is being typed discards the text and does nothing more; what lies over the window has its
         // own Escape first ([`ew_viewmodel::shell::Whole::act_dismiss`] decides).
-        if (overlay || self.shell.typed().is_some())
+        if (overlay || self.shell.being_typed().is_some())
             && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
         {
             events.push(Event::Action("ui.dismiss", Value::Null));
@@ -118,12 +123,19 @@ impl App {
             }
             return true;
         }
-        // Save from inside a text field, as its button does; the shell gives what is typed in the field first.
-        if !overlay
-            && ctx.text_edit_focused()
+        // Save from inside a text field, as its button does; the shell gives what is typed in the field first. From a
+        // form or a popup it saves what lies under it and says that the form is not finished; a question comes first.
+        let asks = (self.shell.dialog()).is_some_and(|d| ew_viewmodel::dialogs::spec(d, &self.shell).asks);
+        if (overlay || ctx.text_edit_focused())
+            && !asks
             && let Some(save) = self.save_chord(ctx)
         {
             events.push(Event::Action(save, Value::Null));
+            return true;
+        }
+        // The command search opens from inside a field too.
+        if !overlay && ctx.text_edit_focused() && self.chord(ctx, "tools.palette") {
+            events.push(Event::Action("tools.palette", Value::Null));
             return true;
         }
         // F6 and Shift+F6 leave a text field for the next pane: a function key types nothing, and a field is no trap
@@ -131,8 +143,7 @@ impl App {
         if !overlay && ctx.text_edit_focused() && self.focus_keys(ctx, events) {
             return true;
         }
-        dialog_open
-            || picker_open
+        (overlay && !palette_open)
             || (ctx.text_edit_focused() && !palette_open)
             || self.parts_widget_keys(ctx)
     }
@@ -154,6 +165,13 @@ impl App {
         }
         events.push(Event::Action(binding.action, Value::Null));
         true
+    }
+
+    /// Whether the chord of `action` was pressed, taken from the input.
+    fn chord(&self, ctx: &egui::Context, action: &str) -> bool {
+        (self.bindings.iter())
+            .filter(|b| b.action == action && !b.physical)
+            .any(|b| ctx.input_mut(|i| crate::keys::take_chord(i, &b.shortcut)))
     }
 
     /// The save whose chord was pressed, taken from the input: `file.save` (Ctrl+S), and while the symbol editor shows
@@ -187,8 +205,8 @@ impl App {
             })
     }
 
-    /// The keys a pane keeps before the shortcuts: Escape with a field open in place, Escape as `ui.dismiss`, the history panel's row keys, and Apply's keys for an open
-    /// parts import card. `true` when the routing ends here.
+    /// The keys a pane keeps before the shortcuts: Escape with a field open in place, Escape as `ui.dismiss`, the
+    /// history panel's row keys, and Apply's keys for an open parts import card. `true` when the routing ends here.
     fn pane_keys(&mut self, ctx: &egui::Context, palette_open: bool, events: &mut Vec<Event>) -> bool {
         // Escape with a field opened in place (a cell, a value of Properties, a name in a list) in which nothing was
         // typed is the field's, which closes, whether or not it still holds the focus: egui drops the focus on Escape

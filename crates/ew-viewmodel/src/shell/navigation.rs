@@ -1073,9 +1073,7 @@ impl Whole {
     /// `tab.close {confirm?}`: closes the focused group's active tab. The view of a station not made yet asks first
     /// (nothing of it is written before Create); `confirm` closes it without asking.
     pub(crate) fn act_tab_close(&mut self, p: &Map<String, Value>) -> Outcome {
-        let unmade = self
-            .station_draft()
-            .is_some_and(|d| d.head.is_some() || !d.modules.is_empty());
+        let unmade = (self.station_draft()).is_some_and(crate::area::StationDraft::begun);
         if unmade && !flag(p, "confirm") && self.mode == super::Mode::Gui {
             return self.open_dialog(super::Dialog::DiscardStation);
         }

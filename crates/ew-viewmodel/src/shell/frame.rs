@@ -49,9 +49,18 @@ pub struct Frame {
     /// The import and re-import cards and their jobs; on the heap, as the first-run flow's state, so that a shell
     /// moved by value (a test holds many) stays small.
     pub(in crate::shell) import: Box<imports::ImportState>,
-    /// Bumped on every opening of a dialog: the window gives a dialog opened again, even as the same kind, its first
-    /// focus.
+    /// The number of the open dialog's opening among all ([`Self::dialogs_opened`]): the window gives a dialog opened
+    /// again, even as the same kind, its first focus.
     pub(in crate::shell) dialog_gen: u64,
+    /// How many dialogs were opened.
+    pub(in crate::shell) dialogs_opened: u64,
+    /// The open dialog as it opened, against which a way out sees whether anything was typed or chosen in it; `None` for
+    /// one that came back with what was typed in it (doc 16 §4.9.2).
+    pub(in crate::shell) dialog_opened: Option<Dialog>,
+    /// Whether the open dialog was opened by the action that runs, which may fill it in before it is seen.
+    pub(in crate::shell) dialog_opening: bool,
+    /// What the open question stands over (doc 16 §4.9.2, W3).
+    pub(in crate::shell) under: Option<super::leave::Under>,
     /// Why the last action pressed in the open dialog did nothing, beside its buttons: the dialog's generation and
     /// the sentence. The next action that runs takes it away.
     pub(in crate::shell) dialog_refusal: Option<(u64, strings::Kept)>,
@@ -113,6 +122,8 @@ pub struct Frame {
     pub(in crate::shell) tools: crate::tools::ToolHost,
     /// Active-tool replacement generation, independent of the replaceable host.
     pub(in crate::shell) tool_epoch: u64,
+    /// The generation of the tool that something was typed or chosen for since it last committed (doc 16 §4.9.2).
+    pub(in crate::shell) tool_typed: Option<u64>,
     /// The property grid: the sheet, the row cursor, the edit, the card and the toast.
     pub(in crate::shell) property_grid: crate::properties::PropertiesState,
     /// The find pane: the query, the results, the cursor and the note.
@@ -138,10 +149,6 @@ pub struct Frame {
     pub(in crate::shell) notes: crate::notifications::NotificationLog,
     /// The history's marker lines of the open project session (exports, recoveries), by revision.
     pub(in crate::shell) markers: Vec<HistoryMarker>,
-    /// The recovery dialog that Discard… replaced with its confirmation, the import card that the unsaved-changes
-    /// question of its Apply replaced, or Parts that Remove from my parts library… replaced: Cancel returns
-    /// to it.
-    pub(in crate::shell) recovery_stash: Option<Dialog>,
     /// The message panel's view state: the editing page, the scheme of its table, the quick fixes' origin annotations.
     pub(in crate::shell) messages: crate::navigators::messages::MessagesState,
     /// The Preview tab's lists of the open card.
@@ -189,8 +196,9 @@ pub struct Frame {
     pub(in crate::shell) wire_colours: wire_colours::WireColourState,
     /// The cloud environment, the `ew` executable, the merge driver's status, a held change's banner.
     pub(in crate::shell) collab: collab::CollabState,
-    /// The text a person types, until its field's action takes it (doc 16 §4.9.1).
-    pub(in crate::shell) typed: Option<super::typed::Typed>,
+    /// The texts a person typed and no action took, one a field: those refused, and last the one being typed, if any
+    /// (doc 16 §4.9.1).
+    pub(in crate::shell) typed: Vec<super::typed::Typed>,
     /// The way out that stopped, and the last thing not saved that it stopped at: chosen again, with nothing done
     /// between, it goes on without that and what comes before it (doc 16 §4.9.2, W4).
     pub(in crate::shell) stopped_at: Option<(&'static str, super::leave::Holder)>,

@@ -112,6 +112,8 @@ pub struct DialogSpec {
     pub asks: bool,
     /// Whether the dialog is a form (640 px wide) rather than a small dialog (440 px).
     pub form: bool,
+    /// Whether it says only what to look for or to print: a way out does not stop at it (doc 16 §4.9.2).
+    pub view: bool,
 }
 
 impl DialogSpec {
@@ -182,6 +184,7 @@ pub(crate) fn small(title: String, body: Vec<String>, primary: DialogButton) -> 
         start: Vec::new(),
         asks: false,
         form: false,
+        view: false,
     }
 }
 
@@ -247,6 +250,7 @@ pub fn spec(dialog: &Dialog, model: &Whole) -> DialogSpec {
             ..
         } => recovery_spec(name, *transactions, *base_matches, failed.as_ref()),
         Dialog::GotoPage { .. } => DialogSpec {
+            view: true,
             secondary: vec![cancel()],
             ..small(
                 strings::text(key!("goto-title")).to_owned(),
@@ -353,6 +357,7 @@ fn symbol_discard_spec(pending: &crate::shell::Pending, model: &Whole) -> Dialog
         start: Vec::new(),
         asks: true,
         form: false,
+        view: false,
     }
 }
 
@@ -373,6 +378,7 @@ fn discard_spec(model: &Frame) -> DialogSpec {
         start: Vec::new(),
         asks: true,
         form: false,
+        view: false,
     }
 }
 
@@ -566,6 +572,7 @@ fn recovery_spec(
         start: Vec::new(),
         asks: true,
         form: false,
+        view: false,
     }
 }
 
@@ -707,6 +714,7 @@ fn revision_spec(form: &crate::shell::FormDialog, model: &Whole) -> DialogSpec {
         danger: None,
         start: Vec::new(),
         form: true,
+        view: false,
     };
     if form.action == "revision.incomplete" {
         // Completing an incomplete release asks, like a release: the confirmation of

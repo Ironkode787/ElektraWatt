@@ -1294,8 +1294,7 @@ impl Whole {
                 },
             );
             self.banner = Some(Banner::of(key!("banner-recovery"), &[]));
-            self.dialog_gen += 1;
-            self.dialog = Some(Dialog::Recovery {
+            let _ = self.open_dialog(Dialog::Recovery {
                 name,
                 transactions,
                 base_matches,

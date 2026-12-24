@@ -668,7 +668,7 @@ impl PropertiesPane {
         // lines and the row grows with it; only a longer one is cut, its whole text in the tooltip.
         // The row being edited, or the one whose text was refused after its edit was closed.
         let editing = props.edit().is_some_and(|e| e.row == row.key)
-            || shell.typed().is_some_and(|t| match &t.field {
+            || (shell.texts_refused().chain(shell.being_typed())).any(|t| match &t.field {
                 Field::Property { of, row: r } => *r == row.key && *of == shell.sheet_records(),
                 _ => false,
             });

@@ -1274,6 +1274,7 @@ mod tests {
             Dialog::Parts(crate::shell::parts::dialogs::PartsDialog::ConfirmRemovePart { number: text() }),
             Dialog::Parts(crate::shell::parts::dialogs::PartsDialog::ConfirmLeavePart {
                 number: text(),
+                set: false,
                 next: None,
             }),
             Dialog::ConfirmReplaceDxf {

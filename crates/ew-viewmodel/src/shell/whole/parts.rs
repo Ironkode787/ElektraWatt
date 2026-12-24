@@ -241,6 +241,10 @@ impl Whole {
     pub(in crate::shell) fn drop_part_typed(&mut self) {
         self.lens_mut::<parts::State>().drop_part_typed()
     }
+    /// parts' `form_under_parts`.
+    pub(in crate::shell) fn form_under_parts(&self) -> Option<crate::shell::forms::FormDialog> {
+        self.lens::<parts::State>().form_under_parts()
+    }
     /// parts' `part_unsaved`.
     pub(in crate::shell) fn part_unsaved(&self) -> Option<String> {
         self.lens::<parts::State>().part_unsaved()

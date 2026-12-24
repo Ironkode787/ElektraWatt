@@ -716,15 +716,17 @@ impl App {
         };
         self.toasts.show(ctx, &self.shell, tokens, &place, events);
         crate::notifications::show_log(ctx, &self.shell, events);
-        let opening = self.shell.dialog().map(|_| self.shell.dialog_generation());
-        about::show(
-            ctx,
-            &self.shell,
-            &mut self.preview_view,
-            crate::components::opened(ctx, egui::Id::unique("dialog-opened"), opening),
-            form_key,
-            events,
-        );
+        // Under a question lies what the person was in: it has the keyboard again when none is left.
+        let asks = (self.shell.dialog()).is_some_and(|d| ew_viewmodel::dialogs::spec(d, &self.shell).asks);
+        if asks {
+            self.asked_from = self.asked_from.or(self.keyboard);
+        } else if let Some(field) = self.asked_from.take() {
+            about::give_back(ctx, field);
+        }
+        let shown = self.shell.dialog().map_or(0, |_| self.shell.dialog_generation());
+        let opened = shown > self.dialog_seen;
+        self.dialog_seen = self.dialog_seen.max(shown);
+        about::show(ctx, &self.shell, &mut self.preview_view, opened, form_key, events);
         // The start-up offer, while no other dialog is open.
         if self.shell.dialog().is_none() {
             crate::startup::show(ctx, &self.shell, events);
@@ -830,7 +832,8 @@ impl App {
     /// The end of a frame: the dock's layout given to the shell and written when due, the window's title, the close.
     fn end_frame(&mut self, ctx: &egui::Context, new_layout: Option<ew_viewmodel::layout::Layout>) {
         // A field typed in keeps the mark while it holds the keyboard; another field, or none, starts without it.
-        if typing_field(ctx) != self.typed_in {
+        self.keyboard = typing_field(ctx);
+        if self.keyboard != self.typed_in {
             self.typed_in = None;
         }
         // The layout the user made is the shell's; it is written a second after the last change.

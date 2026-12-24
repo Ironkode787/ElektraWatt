@@ -712,7 +712,7 @@ impl Area<State> {
             return failed(key!("error-import-confirm"), &[file]);
         }
         // The project open now (it stayed editable while the importer ran) asks again before it closes; the
-        // question replaces the card, and Cancel returns to it.
+        // question opens over the card, and Cancel returns to it.
         let leave = or_return!(self.leave_project("file.import_qet_apply", p));
         self.dialog = None;
         let Some(pending) = self.import.pending.take() else {
@@ -734,25 +734,6 @@ impl Area<State> {
             let _ = self.act_messages_migration(&on);
         }
         outcome
-    }
-
-    /// Keeps the import card, where it is the open dialog, for the question that takes its place.
-    pub(in crate::shell) fn stash_import_card(&mut self) {
-        self.recovery_stash = self
-            .dialog
-            .take_if(|d| matches!(d, Dialog::Start(StartDialog::ImportQet { .. })));
-    }
-
-    /// The import card `card` that a question took the place of, open again; it waits where a Save asks something first.
-    pub(in crate::shell) fn return_import_card(&mut self, card: Option<Dialog>) {
-        let Some(card) = card else {
-            return;
-        };
-        if self.dialog.is_none() {
-            let _ = self.open_dialog(card);
-        } else if let Some(pending) = &mut self.import.pending {
-            pending.waiting = Some(card);
-        }
     }
 
     /// The question of a way out open now says `note` in a toast when it is cancelled.
@@ -1055,13 +1036,8 @@ impl Area<State> {
         if !flag(p, "confirm") {
             return match self.mode {
                 Mode::Headless => failed(key!("error-confirm-needed"), &[]),
-                Mode::Gui => {
-                    // Discard… of the recovery dialog; Cancel returns to it.
-                    if matches!(self.dialog, Some(Dialog::Recovery { .. })) {
-                        self.recovery_stash = self.dialog.take();
-                    }
-                    self.open_dialog(Dialog::Start(StartDialog::ConfirmJournalDiscard))
-                }
+                // Discard… of the recovery dialog, which Cancel returns to.
+                Mode::Gui => self.ask(Dialog::Start(StartDialog::ConfirmJournalDiscard)),
             };
         }
         let leave = or_return!(self.leave_project("file.discard_journal", p));
@@ -1069,7 +1045,6 @@ impl Area<State> {
         if matches!(self.dialog, Some(Dialog::Recovery { .. })) {
             self.dialog = None;
         }
-        self.recovery_stash = None;
         let Some(dir) = self.project.as_ref().map(|p| p.dir.clone()) else {
             return Outcome::refused(key!("reason-no-project"));
         };
@@ -1219,17 +1194,13 @@ impl Area<State> {
         self.epochs += 1;
         let epoch = self.epochs;
         // The read-only project of a leftover journal comes with the recovery dialog.
-        if let Some((transactions, base_matches, last_change_ms)) = recovery {
-            self.palette = None;
-            self.dialog_gen += 1;
-            self.dialog = Some(Dialog::Recovery {
-                name: name.clone(),
-                transactions,
-                base_matches,
-                last_change_ms,
-                failed: None,
-            });
-        }
+        let recovery = recovery.map(|(transactions, base_matches, last_change_ms)| Dialog::Recovery {
+            name: name.clone(),
+            transactions,
+            base_matches,
+            last_change_ms,
+            failed: None,
+        });
         self.put_project(
             leave,
             Project {
@@ -1243,6 +1214,9 @@ impl Area<State> {
                 sections: Vec::new(),
             },
         );
+        if let Some(dialog) = recovery {
+            let _ = self.open_dialog(dialog);
+        }
         // A project the start-up offer lists is no longer offered once it is open.
         self.opened_offered_project(dir);
         // The cloud-synced folder and the older format say so; the merge driver's status is read.

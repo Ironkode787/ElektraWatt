@@ -454,11 +454,11 @@ fn header(
             }
             // The station's tag changes in place: it looks like it (a pencil, an outline on hover), and a click on it
             // or F2 on its head opens it.
-            match (tab.station, &tab.rename) {
-                (Some(station), Some((device, text))) if *device == station => {
+            match (tab.station, renaming(shell, tab, tab.station, &view.tag)) {
+                (Some(station), Some(text)) => {
                     let name = strings::format(key!("rack-rename-field"), &[&view.tag]);
                     let font = if undrawn { &t.type_body } else { &t.type_title };
-                    tag_field(ui, t, shell, (station, &name), text, font, events);
+                    tag_field(ui, t, shell, tab, (station, &name), text, font, events);
                 }
                 (station, _) => {
                     let name = strings::format(key!("rack-rename-station"), &[&view.tag]);
@@ -523,10 +523,13 @@ fn header(
                     );
                     return;
                 }
-                match (view.plc_project, &tab.rename) {
-                    (Some(id), Some((renamed, text))) if *renamed == id => {
+                match (
+                    view.plc_project,
+                    renaming(shell, tab, view.plc_project, &view.plc),
+                ) {
+                    (Some(id), Some(text)) => {
                         let name = strings::format(key!("rack-rename-plc-field"), &[&view.plc]);
-                        tag_field(ui, t, shell, (id, &name), text, &t.type_small, events);
+                        tag_field(ui, t, shell, tab, (id, &name), text, &t.type_small, events);
                         let label = strings::format(key!("rack-belongs-to"), &[""]);
                         ui.add(
                             egui::Label::new(small(t, label.trim_end(), t.text_secondary)).selectable(false),
@@ -627,9 +630,19 @@ fn header(
                 .selectable(false),
         );
         let name = strings::text(key!("rack-draft-tag-field"));
-        match &tab.rename {
-            Some((device, text)) if device.is_nil() => {
-                tag_field(ui, t, shell, (*device, name), text, &t.type_small, events);
+        let tag = draft.tag.as_deref().unwrap_or_default();
+        match renaming(shell, tab, Some(Uuid::nil()), tag) {
+            Some(text) => {
+                tag_field(
+                    ui,
+                    t,
+                    shell,
+                    tab,
+                    (Uuid::nil(), name),
+                    text,
+                    &t.type_small,
+                    events,
+                );
             }
             _ => {
                 let (shown, colour) = match &draft.tag {
@@ -787,12 +800,17 @@ fn fact_value(
 ) {
     let word = fact_word(fact);
     let name = strings::format(key!("rack-fact-field"), &[label, owner]);
-    match &tab.fact {
-        Some((open, typed)) if *open == fact => {
-            let field = Field::RackFact {
-                fact: word.to_owned(),
-            };
-            let field = TypedField::new(field, &name, typed).said(true);
+    let field = Field::RackFact {
+        fact: word.to_owned(),
+    };
+    let open = (tab.fact.as_ref())
+        .filter(|(open, _)| *open == fact)
+        .map(|(_, text)| text.as_str())
+        .or_else(|| shell.typed_in(&field).map(|_| value.unwrap_or_default()));
+    match open {
+        Some(text) => {
+            let said = says_refusal(shell, tab, &field);
+            let field = TypedField::new(field, &name, text).said(said);
             let width = line(
                 ui,
                 field.text(shell),
@@ -878,18 +896,41 @@ fn editable(
     response.tip(tip)
 }
 
+/// The text the field of the tag of `device` opens on, or of the PLC's name, whose ID it then is: while it is open, and
+/// while it holds a refused text, on `now`; `None` while it is closed.
+fn renaming<'a>(
+    shell: &ShellModel,
+    tab: &'a StationTab,
+    device: Option<Uuid>,
+    now: &'a str,
+) -> Option<&'a str> {
+    let device = device?;
+    let open = tab.rename.as_ref().filter(|(open, _)| *open == device);
+    (open.map(|(_, text)| text.as_str())).or_else(|| shell.typed_in(&Field::RackName { device }).map(|_| now))
+}
+
+/// Whether the line under the rack says why the text of `field` was refused; else the field does.
+fn says_refusal(shell: &ShellModel, tab: &StationTab, field: &Field) -> bool {
+    let line = tab.error.as_ref().and_then(|(_, why)| why.words());
+    line.is_some_and(|line| shell.refused_in(field) == Some(strings::sentence(&line).as_str()))
+}
+
 /// The field a tag (or the PLC's name, whose ID `device` then is) is changed in (`plc.rack_rename`), in its place, named
 /// `name`, opened on `text`, in `font`.
+#[allow(clippy::too_many_arguments)]
 fn tag_field(
     ui: &mut Ui,
     t: &Tokens,
     shell: &ShellModel,
+    tab: &StationTab,
     (device, name): (Uuid, &str),
     text: &str,
     font: &TypeToken,
     events: &mut Vec<Event>,
 ) {
-    let field = TypedField::new(Field::RackName { device }, name, text).said(true);
+    let field = Field::RackName { device };
+    let said = says_refusal(shell, tab, &field);
+    let field = TypedField::new(field, name, text).said(said);
     let width = line(ui, field.text(shell), font, t.text_primary, f32::INFINITY)
         .size()
         .x;
@@ -907,6 +948,7 @@ fn channel_field(
     ui: &mut Ui,
     t: &Tokens,
     shell: &ShellModel,
+    tab: &StationTab,
     (channel, column, name): (Uuid, &str, &str),
     text: &str,
     events: &mut Vec<Event>,
@@ -917,8 +959,9 @@ fn channel_field(
     };
     // In a grid's editor look, which the cursor's ring is not (a field taken for one left open after Enter).
     // The text where the cell's stands at rest: `space.4` in from the whole cell (`whole`).
+    let said = says_refusal(shell, tab, &field);
     TypedField::new(field, name, text)
-        .said(true)
+        .said(said)
         .show(ui, shell, events, |ui, e| {
             let cell = ui.max_rect();
             cell_field(ui, t, cell, cell.left() + t.space_4, e)
@@ -1436,13 +1479,13 @@ fn table(
         } else {
             // A tag changes in place: a click on the tag of the row under the cursor, or F2; the station's
             // in the header.
-            match (p.device.filter(|_| tab.draft.is_none()), &tab.rename) {
-                (Some(device), Some((renamed, typed)))
-                    if *renamed == device && tab.station != Some(device) =>
-                {
+            let device = p.device.filter(|_| tab.draft.is_none());
+            let card = device.filter(|_| tab.station != device);
+            match (device, renaming(shell, tab, card, &p.tag)) {
+                (Some(device), Some(typed)) => {
                     in_cell(ui, module, |ui| {
                         let name = strings::format(key!("rack-rename-field"), &[&p.tag]);
-                        tag_field(ui, t, shell, (device, &name), typed, &t.type_small, events);
+                        tag_field(ui, t, shell, tab, (device, &name), typed, &t.type_small, events);
                     });
                 }
                 (Some(device), _) if selected => in_cell(ui, module, |ui| {
@@ -1545,16 +1588,20 @@ fn part_cell(
     events: &mut Vec<Event>,
 ) {
     let on_cursor = tab.cursor == Some(p.cursor);
-    if let (true, Some(typed), StationCursor::Position { module, position }) =
-        (on_cursor, &tab.part_cell, p.cursor)
+    let held = |module, position| shell.typed_in(&Field::RackPart { module, position }).is_some();
+    let open = (tab.part_cell.as_deref()).filter(|_| on_cursor);
+    if let StationCursor::Position { module, position } = p.cursor
+        && let Some(typed) = open.or_else(|| held(module, position).then_some(p.part.as_str()))
     {
         let name = strings::format(
             key!("rack-fact-field"),
             &[strings::text(key!("rack-part")), &p.slot],
         );
         in_cell(ui, cell, |ui| {
-            TypedField::new(Field::RackPart { module, position }, &name, typed)
-                .said(true)
+            let field = Field::RackPart { module, position };
+            let said = says_refusal(shell, tab, &field);
+            TypedField::new(field, &name, typed)
+                .said(said)
                 .show(ui, shell, events, |ui, e| cell_field(ui, t, cell, cell.left(), e));
         });
         return;
@@ -1808,10 +1855,18 @@ fn channels(
             let name = strings::format(name_key, &[&of]);
             // The whole cell, its padding with it: where the cursor's ring and the editor stand.
             let whole = Rect::from_min_max(pos2(cell.left() - t.space_4, row.top()), cell.max);
-            match &tab.channel {
-                Some((channel, open, typed)) if *channel == c.channel && *open == column => {
+            let held = Field::RackChannel {
+                channel: c.channel,
+                column: column.to_owned(),
+            };
+            let open = (tab.channel.as_ref())
+                .filter(|(channel, open, _)| *channel == c.channel && *open == column)
+                .map(|(.., text)| text.as_str())
+                .or_else(|| shell.typed_in(&held).map(|_| shown.as_str()));
+            match open {
+                Some(typed) => {
                     in_cell(ui, whole, |ui| {
-                        channel_field(ui, t, shell, (c.channel, column, &name), typed, events)
+                        channel_field(ui, t, shell, tab, (c.channel, column, &name), typed, events)
                     });
                 }
                 _ => {

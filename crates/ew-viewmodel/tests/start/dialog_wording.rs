@@ -71,11 +71,19 @@ fn every_dialog(tmp: &Tmp) -> (ShellModel, Vec<Dialog>) {
         // Leaving a part with changes not saved.
         Dialog::Parts(PartsDialog::ConfirmLeavePart {
             number: "SW-6".into(),
+            set: false,
+            next: None,
+        }),
+        // Leaving Parts with the parts read from a file not saved.
+        Dialog::Parts(PartsDialog::ConfirmLeavePart {
+            number: "own.csv".into(),
+            set: true,
             next: None,
         }),
         // Opening another part while the card of the open part's Save waits.
         Dialog::Parts(PartsDialog::ConfirmLeavePart {
             number: "SW-6".into(),
+            set: false,
             next: Some(ew_viewmodel::shell::Pending {
                 action: "parts.open",
                 params: serde_json::json!({}),
@@ -313,6 +321,8 @@ fn every_form_field_that_holds_a_path_is_typed_path() {
 /// The proper nouns, codes and acronyms that keep their case inside a sentence-case text (doc 16a §8).
 const PROPER: &[&str] = &[
     "PDF",
+    // The library My parts.
+    "My",
     "QET",
     "EPLAN",
     "IEC",

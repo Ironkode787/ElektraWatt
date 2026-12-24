@@ -318,8 +318,6 @@ pub struct PositionsCard {
     pub count: u16,
     /// The range its part is made in (fewest, most).
     pub range: (u16, u16),
-    /// A text the field refused, with the sentence under it; it stays in the field.
-    pub refused: Option<(String, String)>,
 }
 
 /// The tool's state.
@@ -354,8 +352,6 @@ pub struct BlackBoxTool {
     /// A valve terminal's part made in a range: its range and the count a click gives the terminal
     /// ([`Self::with_range`]).
     range: Option<((u16, u16), u16)>,
-    /// A Positions text the card refused, with the sentence under it.
-    refused: Option<(String, String)>,
     /// The pages after its first of the card the last click put down ([`Self::further_pages`]), which the host makes
     /// and draws in its commit's step.
     further: Vec<SharePage>,
@@ -382,7 +378,6 @@ impl BlackBoxTool {
             pins: false,
             drawn_as_box: false,
             range: None,
-            refused: None,
             further: Vec::new(),
             plan: None,
             pages_after: None,
@@ -412,19 +407,18 @@ impl BlackBoxTool {
     /// The Positions field of the tool options card; `None` unless the part is made in a range.
     pub fn positions_card(&self) -> Option<PositionsCard> {
         let (range, count) = self.range?;
-        Some(PositionsCard {
-            count,
-            range,
-            refused: self.refused.clone(),
-        })
+        Some(PositionsCard { count, range })
     }
 
     /// The count typed into the Positions field: a whole number in the range becomes the count a click gives, and the
-    /// box drawn as positions grows or shrinks with it; anything else stays in the field with the sentence that says
-    /// the range. `false` when it was refused.
-    pub fn set_positions(&mut self, text: &str) -> bool {
+    /// box drawn as positions grows or shrinks with it.
+    ///
+    /// # Errors
+    ///
+    /// The sentence that says the range, for anything else.
+    pub fn set_positions(&mut self, text: &str) -> Result<(), String> {
         let Some(((min, max), _)) = self.range else {
-            return false;
+            return Ok(());
         };
         match text
             .trim()
@@ -437,20 +431,17 @@ impl BlackBoxTool {
                 if self.slots.is_some() {
                     self.slots = Some(n);
                 }
-                self.refused = None;
-                true
+                Ok(())
             }
             None => {
                 let number = match &self.target {
                     BoxTarget::Part { number, .. } => number.clone(),
                     _ => String::new(),
                 };
-                let why = strings::format(
+                Err(strings::format(
                     key!("rack-count-range"),
                     &[&number, &min.to_string(), &max.to_string()],
-                );
-                self.refused = Some((text.to_owned(), why));
-                false
+                ))
             }
         }
     }
@@ -1014,10 +1005,6 @@ impl BlackBoxTool {
 
     fn click(&mut self, cx: &ToolCx<'_>) -> ToolOutput {
         self.dropped = false;
-        // A text the Positions field refused places nothing: the click says the range (doc 11 §3.2 rule 2).
-        if let Some((_, why)) = &self.refused {
-            return ToolOutput::RefusedWith(key!("rack-count-range"), why.clone());
-        }
         if self.one_click() {
             // A bus symbol, moved inside the drawing area where it fits, asks `bus.place_ports`, which refuses in its
             // words what does not fit or covers a device: one rule for the window and a script.

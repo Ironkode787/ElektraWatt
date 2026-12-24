@@ -74,6 +74,12 @@ impl Area<State> {
         out
     }
 
+    /// The form whose supply marks float, with what was typed in it.
+    pub(in crate::shell) fn floating_supply(&self) -> Option<crate::shell::FormDialog> {
+        let form = self.state().floating_supply.as_ref();
+        form.filter(|_| self.tools.tool.name() == "supply").cloned()
+    }
+
     /// Escape while the supply marks float: back to the form with what was typed. `false` where none float.
     pub(in crate::shell) fn supply_form_back(&mut self) -> bool {
         if self.mode != Mode::Gui || self.tools.tool.name() != "supply" {
@@ -83,7 +89,7 @@ impl Area<State> {
             return false;
         };
         let _ = run_handler!(self, "tool.select", &Map::new());
-        let _ = self.open_dialog(Dialog::Form(form));
+        let _ = self.return_dialog(Dialog::Form(form));
         true
     }
 }

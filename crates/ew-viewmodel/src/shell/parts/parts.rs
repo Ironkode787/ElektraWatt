@@ -550,7 +550,12 @@ impl Area<State> {
             return Outcome::refused(key!("reason-no-import-set"));
         };
         let Some(set) = shown.set.clone() else {
-            return Outcome::refused(key!("reason-no-import-set"));
+            // The columns do not read yet, which the mapping says under itself.
+            let why = shown.map.as_ref().and_then(PartsMap::error_text);
+            return why.map_or_else(
+                || Outcome::refused(key!("reason-no-import-set")),
+                |message| Outcome::Failed { message },
+            );
         };
         let map = shown.map.clone();
         let (Some(session), _) = self.parts_session_mut() else {

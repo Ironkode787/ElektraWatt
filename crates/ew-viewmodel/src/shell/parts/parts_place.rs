@@ -769,6 +769,7 @@ impl Area<State> {
                 crate::shell::Mode::Headless => Outcome::refused(key!("reason-parts-unsaved")),
                 crate::shell::Mode::Gui => self.open_dialog(Dialog::Parts(PartsDialog::ConfirmLeavePart {
                     number: numbers.join(", "),
+                    set: false,
                     next: Some(crate::shell::Pending {
                         action,
                         params: Value::Object(p.clone()),
@@ -786,14 +787,22 @@ impl Area<State> {
                 .is_some_and(|o| o.changed && o.sheet.new)
     }
 
-    /// The part or parts typed in Parts and not saved, as their question names them: the sheet's, else one that waits
-    /// under a part made in passing.
+    /// What Parts holds and has not saved, as its question names it: the sheet's part or parts, else one that waits under
+    /// a part made in passing, else the file of the set an import brought.
     pub(in crate::shell) fn part_unsaved(&self) -> Option<String> {
         let place = self.parts_place.as_deref()?;
         unsaved(place).or_else(|| {
-            let waits = place.under.iter().rev().find(|(open, _)| open.changed)?;
-            Some(waits.0.title())
+            let waits = place.under.iter().rev().find(|(open, _)| open.changed);
+            waits.map(|(open, _)| open.title()).or_else(|| set_unsaved(place))
         })
+    }
+
+    /// The form Parts was opened from for a part, with what was typed in it.
+    pub(in crate::shell) fn form_under_parts(&self) -> Option<crate::shell::forms::FormDialog> {
+        match &self.parts_place.as_deref()?.origin {
+            Origin::Form(form) => Some((**form).clone()),
+            _ => None,
+        }
     }
 
     /// The question of a way out about the part `number` (doc 16 §4.9.2), the part on screen behind it: a sheet with
@@ -808,18 +817,32 @@ impl Area<State> {
             editor.shown = false;
         }
         self.enter_place();
-        self.open_dialog(Dialog::Parts(PartsDialog::ConfirmLeavePart {
+        let set = self.set_shown();
+        self.ask(Dialog::Parts(PartsDialog::ConfirmLeavePart {
             number,
+            set,
             next: Some(pending),
         }))
     }
 
-    /// Brings the sheet that waits with changes under one without to the front.
+    /// Brings what has changes to the front: the sheet that waits under one without, else the set of an import.
     fn show_part_typed(&mut self) {
         while self.parts_place.as_deref().is_some_and(|p| unsaved(p).is_none())
             && let Some((waiting, field)) = self.parts_place.as_deref_mut().and_then(|p| p.under.pop())
         {
             let _ = self.back_to_waiting(waiting, &field, None);
+        }
+        self.show_set_unsaved();
+    }
+
+    /// Where the set of an import is all that is not saved, it shows in place of the part that was looked at.
+    fn show_set_unsaved(&mut self) {
+        if let Some(place) = self.parts_place.as_deref_mut()
+            && unsaved(place).is_none()
+            && set_unsaved(place).is_some()
+        {
+            place.sheet = None;
+            place.many = None;
         }
     }
 
@@ -1326,6 +1349,7 @@ impl Area<State> {
 
     /// `parts.discard`: the open part as it was opened (a new part's sheet closes).
     pub(crate) fn act_parts_discard(&mut self) -> Outcome {
+        self.forget_typed(crate::shell::typed::Field::in_parts);
         if self.symbol_editor().is_some() {
             return self.discard_drawing();
         }
@@ -1486,6 +1510,13 @@ fn unsaved(place: &crate::shell::parts_place_state::PartsPlace) -> Option<String
     }
 }
 
+/// The file of the set an import brought whose parts are not in My parts yet: some are to save, or its columns do not
+/// read yet.
+fn set_unsaved(place: &crate::shell::parts_place_state::PartsPlace) -> Option<String> {
+    let set = place.set.as_deref()?;
+    (set.set.is_none() || set.to_save() > 0).then(|| set.file.clone())
+}
+
 /// What uses a part, in words, for Save and use for ("-101W1", "3 devices", "-X1 and the workshop stock"): one device or
 /// strip by its tag, several counted; `None` where nothing uses it.
 fn used_words(uses: &ew_api::parts::PartUses) -> Option<String> {
@@ -1521,7 +1552,12 @@ impl Area<State> {
         let Some(place) = self.parts_place.as_deref() else {
             return Outcome::refused(key!("reason-no-parts-place"));
         };
-        if let Some(number) = unsaved(place) {
+        // The set of an import goes with the place, not with a part made in passing.
+        let set = || set_unsaved(place).filter(|_| place.under.is_empty());
+        let sheet = unsaved(place);
+        let then_set = sheet.is_some() && set().is_some();
+        if let Some(number) = sheet.or_else(set) {
+            self.show_set_unsaved();
             if flag(p, "save") {
                 // Save, then leave once it saved; a refusal stays on the sheet, said under it.
                 self.dialog = None;
@@ -1534,12 +1570,23 @@ impl Area<State> {
                     // Save and use for, or a form's part: the place gave way already.
                     return Outcome::Done;
                 }
-            } else if !flag(p, "discard") {
+                if then_set {
+                    return self.act_parts_back(&Map::new());
+                }
+            } else if flag(p, "discard") {
+                if then_set && self.mode == crate::shell::Mode::Gui {
+                    self.dialog = None;
+                    let _ = self.act_parts_discard();
+                    return self.act_parts_back(&Map::new());
+                }
+            } else {
                 return match self.mode {
                     crate::shell::Mode::Headless => Outcome::refused(key!("reason-parts-unsaved")),
                     crate::shell::Mode::Gui => {
+                        let set = self.set_shown();
                         self.open_dialog(Dialog::Parts(PartsDialog::ConfirmLeavePart {
                             number,
+                            set,
                             next: None,
                         }))
                     }
@@ -1564,13 +1611,11 @@ impl Area<State> {
             | Origin::Finding { .. }
             | Origin::Drive { .. } => {}
             Origin::Chooser(c) => {
-                self.dialog = Some(Dialog::Parts(PartsDialog::PartChoose(c)));
-                self.dialog_gen += 1;
+                let _ = self.open_dialog(Dialog::Parts(PartsDialog::PartChoose(c)));
                 self.part_refresh();
             }
             Origin::Form(f) => {
-                self.dialog = Some(Dialog::Form(*f));
-                self.dialog_gen += 1;
+                let _ = self.return_dialog(Dialog::Form(*f));
             }
         }
         // The heading's "-102Q1 uses it": the device on its page.
@@ -2017,8 +2062,7 @@ impl Area<State> {
                 self.parts_place = None;
                 chooser.query.text = number.clone();
                 chooser.cursor = None;
-                self.dialog = Some(Dialog::Parts(PartsDialog::PartChoose(chooser)));
-                self.dialog_gen += 1;
+                let _ = self.open_dialog(Dialog::Parts(PartsDialog::PartChoose(chooser)));
                 self.part_refresh();
                 let part = self.saved_copy(item).map_or(number, |c| c.to_string());
                 let pick = Map::from_iter([("part".to_owned(), Value::String(part))]);

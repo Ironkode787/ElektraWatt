@@ -972,15 +972,18 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         None,
         |s, _| s.act_window_only(),
     )))),
-    keeps_link_preview(answers_recovery(keeps_banner(hidden(keeps_typed(act(
-        "ui.dismiss",
-        View,
-        Menu::View,
-        &["Escape"],
-        always,
-        None,
-        |s, _| s.act_dismiss(),
-    )))))),
+    with_params(
+        "close?:bool",
+        keeps_link_preview(answers_recovery(keeps_banner(hidden(keeps_typed(act(
+            "ui.dismiss",
+            View,
+            Menu::View,
+            &["Escape"],
+            always,
+            None,
+            |s, p| s.act_dismiss(p),
+        )))))),
+    ),
     with_params(
         "key:text, value:json",
         hidden(act(

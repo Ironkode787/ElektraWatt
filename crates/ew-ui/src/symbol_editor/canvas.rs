@@ -740,7 +740,8 @@ impl EditorView {
     ) {
         let t = theme::current(ui.ctx());
         let nm = |mm: f64| (mm * 1e6).round() as i64;
-        let held = shell.typed().map(|t| &t.field);
+        let mut texts = shell.texts_refused().chain(shell.being_typed()).map(|t| &t.field);
+        let held = texts.find(|f| matches!(f, Field::DrawnText { .. }));
         let field = match (held, self.text_at) {
             (Some(Field::DrawnText { x_nm, y_nm }), _) => Field::DrawnText {
                 x_nm: *x_nm,

@@ -646,7 +646,7 @@ impl Whole {
         }
         // The IP tool's click on another interruption point, or an external point's on a pin, is refused in
         // words before it reaches the tool, and so is a Supply tool's mark there; the ghost stays.
-        if let Some(out) = self.ip_drop_refused(ev) {
+        if let Some(out) = self.ip_drop_refused(ev).or_else(|| self.count_refused(ev)) {
             return out;
         }
         match self.run_tool(ev) {
@@ -759,12 +759,17 @@ impl Whole {
                 match self.without_held_copies(cmd).and_then(|c| self.with_terminal(c)) {
                     Ok(cmd) => {
                         let follows = self.tools.tool.follows(cmd.as_ref());
-                        self.commit_tool(cmd.as_ref(), follows)
+                        let out = self.commit_tool(cmd.as_ref(), follows);
+                        if out == Outcome::Done {
+                            self.tool_typed = None;
+                        }
+                        out
                     }
                     Err(e) => self.apply_tool_step(ToolOutput::CommandFailed(e)),
                 }
             }
             ToolOutput::Cancel => {
+                self.tool_typed = None;
                 self.tools.overlay = Overlay::default();
                 self.tools.preview = None;
                 Outcome::Done
@@ -1910,6 +1915,7 @@ impl Whole {
         if self.supply_form_back() {
             return Outcome::Done;
         }
+        self.tool_typed = None;
         match self.run_tool(&CanvasEvent::Escape) {
             None => Outcome::Done,
             Some(ToolOutput::None) => {

@@ -465,15 +465,18 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.lens_mut::<properties::State>().act_props_commit(p),
         ))),
     )),
-    keeps_banner(hidden(in_properties(keeps_typed(act(
-        "props.cancel",
-        View,
-        Menu::Edit,
-        &[],
-        grid_shown,
-        None,
-        |s, _| s.lens_mut::<properties::State>().act_props_cancel(),
-    ))))),
+    with_params(
+        "row?:text",
+        keeps_banner(hidden(in_properties(keeps_typed(act(
+            "props.cancel",
+            View,
+            Menu::Edit,
+            &[],
+            grid_shown,
+            None,
+            |s, p| s.lens_mut::<properties::State>().act_props_cancel(p),
+        ))))),
+    ),
     keeps_banner(with_params(
         "row?:text, value?:text, choice?:uint",
         hidden(with_icon(

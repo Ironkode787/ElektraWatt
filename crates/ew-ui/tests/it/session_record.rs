@@ -1326,7 +1326,7 @@ fn a_text_typed_in_a_field_replays_as_it_was_held_dropped_and_given() {
         settle(h);
         let height = |n: &egui_kittest::Node<'_>| {
             let n = n.accesskit_node();
-            let label = "The height of a capital letter";
+            let label = "Height: ";
             n.role() == egui::Role::TextInput && n.label().is_some_and(|l| l.starts_with(label))
         };
         h.root()

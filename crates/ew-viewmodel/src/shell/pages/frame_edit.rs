@@ -1013,6 +1013,7 @@ impl Area<State> {
             .and_then(|t| t.downcast_mut::<FrameTool>())
         {
             tool.choose_shows(shows);
+            self.tool_takes_typed();
         }
         Outcome::Done
     }

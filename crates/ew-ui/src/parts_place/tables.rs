@@ -5,6 +5,7 @@
 //! cells by their value types, a row made in passing where the table names parts (New part… of Comes with).
 
 use egui::{RichText, Ui, vec2};
+use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::parts::parts_place::table_add_word;
 use ew_viewmodel::{key, strings};
 use serde_json::json;
@@ -139,7 +140,7 @@ pub(super) fn table_cell_scaled(
             let hint = RichText::new(mixed.unwrap_or_default())
                 .italics()
                 .color(t.text_disabled.color32());
-            let r = kept_field(ui, &mut value, |ui, e| {
+            let r = kept_field(ui, Some(Holder::Parts), &mut value, |ui, e| {
                 ui.add_sized(vec2(width, t.size_row), e.hint_text(hint))
             });
             r.widget_info(|| named_edit(text, &value, name));

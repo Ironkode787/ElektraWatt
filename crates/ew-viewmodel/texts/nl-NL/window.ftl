@@ -168,6 +168,10 @@ status-findings-pending = { $p0 ->
 status-renderer-why = Het tekenvlak tekent op de CPU
 status-bar-saved = Opgeslagen
 status-bar-unsaved = Niet-opgeslagen wijzigingen
+status-bar-not-taken = { $p0 ->
+        [one] 1 tekst niet overgenomen
+       *[other] { $p0 } teksten niet overgenomen
+    }
 status-revision-released = { $p0 } vrijgegeven { $p1 }
 status-revision-released-undated = { $p0 } vrijgegeven
 status-revision-open = { $p0 } open

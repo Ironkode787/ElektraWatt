@@ -219,7 +219,7 @@ impl App {
                     .is_some_and(|p| pane.contains(p) && !card.response.rect.contains(p))
         });
         if to_sheet
-            && !positions.as_ref().is_some_and(|c| c.refused.is_some())
+            && self.shell.refused_in(&Field::Positions).is_none()
             && ctx.text_edit_focused()
             && let Some(focused) = ctx.memory(|m| m.focused())
         {
