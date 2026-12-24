@@ -287,8 +287,6 @@
       - [EW-CORE-083](reference/rules/ew-core-083.md)
       - [EW-CORE-085](reference/rules/ew-core-085.md)
       - [EW-CORE-086](reference/rules/ew-core-086.md)
-      - [EW-CORE-087](reference/rules/ew-core-087.md)
-      - [EW-CORE-088](reference/rules/ew-core-088.md)
     - [EW-FL](reference/rules/ew-fl.md)
       - [EW-FL-001](reference/rules/ew-fl-001.md)
       - [EW-FL-002](reference/rules/ew-fl-002.md)
