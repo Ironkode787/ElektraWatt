@@ -143,16 +143,41 @@ fn a_card_drawn_one_box_at_a_time_is_finished_by_its_further_box() {
 /// fit, `CARD_PINS_MOST` at most.
 #[test]
 fn a_row_wider_than_the_drawing_area_is_split_into_boxes_of_the_most_pins_one_takes() {
-    use ew_api::drafting::consts::{CARD_PIN_PITCH, CARD_PINS_MOST, TICKS_PER_STEP};
+    use ew_api::drafting::consts::{CARD_PIN_PITCH, CARD_PIN_PITCH_CLOSE, CARD_PINS_MOST, TICKS_PER_STEP};
     use ew_api::part_box::card_share;
     let pitch = i64::from(CARD_PIN_PITCH / TICKS_PER_STEP);
     let room = |pins: i64| pins * pitch + 2;
     assert_eq!(card_share(20, room(20)), 20, "a row that fits is one box");
-    assert_eq!(card_share(40, room(40) - 1), CARD_PINS_MOST);
+    // Too wide at the closer pitch as well.
+    let close = i64::from(CARD_PIN_PITCH_CLOSE / TICKS_PER_STEP);
+    assert_eq!(card_share(40, 40 * close + 1), CARD_PINS_MOST);
     let few = CARD_PINS_MOST - 2;
     assert_eq!(
         card_share(16, room(i64::try_from(few).unwrap())),
         few,
         "a narrow sheet takes fewer"
     );
+}
+
+/// A row that passes the drawing area by little stands closer and stays one box: the eight channels of a card on the
+/// A4 page of a new project were seven on one page and one on the next. Every channel keeps its own place.
+#[test]
+fn a_row_a_little_wider_than_the_drawing_area_stands_closer_in_one_box() {
+    use ew_api::part_box::{Dir4, card_pitch, card_share};
+    // Eight channels need 66 steps at the usual pitch, 58 at the closer one.
+    let pins = ew_api::output::CardPins {
+        inputs: (0..8).collect(),
+        ..Default::default()
+    };
+    for (room, pitch, boxes) in [(66, 8, 1), (65, 7, 1), (58, 7, 1), (57, 8, 2)] {
+        assert_eq!(card_pitch(8, room), pitch, "{room} steps");
+        let drawn = pins.boxes(room);
+        assert_eq!(drawn.len(), boxes, "{room} steps");
+        for b in &drawn {
+            assert!(b.w <= room, "{room} steps: {}", b.w);
+            let at: Vec<i64> = (b.pins.iter().filter(|p| p.1 == Dir4::Up)).map(|p| p.2).collect();
+            assert!(at.windows(2).all(|w| w[1] - w[0] == pitch), "{at:?}");
+        }
+    }
+    assert_eq!(card_share(8, 65), 8);
 }

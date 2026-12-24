@@ -395,8 +395,9 @@ impl CardPins {
             if row.is_empty() {
                 continue;
             }
+            let pitch = crate::part_box::card_pitch(row.len(), room);
             for part in row.chunks(crate::part_box::card_share(row.len(), room)) {
-                out.push(crate::part_box::card_box(part, up, others));
+                out.push(crate::part_box::card_box(part, up, others, pitch));
                 others = &[];
             }
         }
@@ -445,7 +446,8 @@ impl CardPins {
     /// inputs (else the lower), its other pins down the left side ([`crate::part_box::card_box`]).
     pub fn one_box(&self) -> crate::part_box::BoxSteps {
         let row: Vec<u16> = self.inputs.iter().chain(&self.outputs).copied().collect();
-        crate::part_box::card_box(&row, !self.inputs.is_empty(), &self.others)
+        let pitch = crate::part_box::card_pitch(row.len(), i64::MAX);
+        crate::part_box::card_box(&row, !self.inputs.is_empty(), &self.others, pitch)
     }
 }
 

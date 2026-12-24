@@ -136,6 +136,9 @@ pub const GUIDE_CATCH_PT: u32 = 8;
 /// Cards drawn from the station view: their channel pins this far apart (a field device with its tag and address
 /// fits over each pin, and a card of eight channels beside the controller at the head of an A3 sheet).
 pub const CARD_PIN_PITCH: Tick = 8 * TICKS_PER_STEP;
+/// The same on a drawing area that the row passes at [`CARD_PIN_PITCH`] and not at this: eight channels on the A4 page
+/// of a new project (4 mm grid) stay one box.
+pub const CARD_PIN_PITCH_CLOSE: Tick = 7 * TICKS_PER_STEP;
 /// Cards drawn from the station view: their height.
 pub const CARD_HEIGHT: Tick = 6 * TICKS_PER_STEP;
 /// Cards drawn from the station view: the most channel pins of one box of a card wider than the drawing area.

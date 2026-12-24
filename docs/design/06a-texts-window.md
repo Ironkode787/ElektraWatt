@@ -544,7 +544,8 @@ program draws them on a box.
 
 - **What a card is.** A device of the station whose part's pin map gives its channels pins: inputs are digital and
   analogue inputs, counters, IO-Link and multi-function ports; outputs are digital and analogue outputs. Its box is
-  `pins × CARD_PIN_PITCH` and two steps wide, the row centred (half a step to the left), `CARD_HEIGHT` (6 steps)
+  `pins × CARD_PIN_PITCH` and two steps wide (`CARD_PIN_PITCH_CLOSE`, 7 steps, where only that keeps the whole row on
+  the drawing area: eight channels on an A4 page of 4 mm grid), the row centred (half a step to the left), `CARD_HEIGHT` (6 steps)
   high; its other pins (the supply) stand down its left side `MARK_PITCH` apart, the lowest that far above the lower
   edge of a card of inputs and the highest that far under the upper edge of a card of outputs. The CPU and any
   device without channel pins keep their box; so does a box a person draws (the Black box tool).

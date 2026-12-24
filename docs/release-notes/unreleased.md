@@ -22,3 +22,4 @@ change here.
 - behaviour-change: Junction sequence… stands in a junction's right-click menu and opens from its Wiring and Sequence rows in Properties.
 - behaviour-change: Terminal… asks for Tag of a new strip only for a new strip.
 - behaviour-change: An interruption point placed level with a free pin close by joins it with a wire, as a symbol does; Alt places it free.
+- behaviour-change: A PLC card whose channels just miss the width of the page is drawn with its channels closer together, so eight channels on an A4 page of 4 mm grid stay one box.
