@@ -511,6 +511,26 @@ pub(crate) fn keep_unshown(s: &mut PlcSection, held: Option<&PlcSection>, rows: 
     }
 }
 
+/// Pin `idx` of a form, named `designation` (checked), that carries `role`.
+pub(crate) fn cp_data(idx: u16, designation: &str, role: Option<PotentialType>) -> CpData {
+    CpData {
+        idx,
+        designation: Ident::from_input(designation).expect("checked"),
+        potential_role: role,
+        output: None,
+        level: None,
+        side: None,
+        clamp: None,
+        clamp_type: None,
+        csa_min: None,
+        csa_max: None,
+        max_conductors: None,
+        twin_ferrule: false,
+        face: None,
+        extra: Default::default(),
+    }
+}
+
 /// The PLC section and the CP pattern of a checked form; `None` without a role.
 pub(crate) fn plc_section(rows: &PlcRows) -> Option<(PlcSection, Vec<CpData>)> {
     // No role is no section (an empty word reads as a role of a newer format, which a form never makes).
@@ -569,22 +589,7 @@ pub(crate) fn plc_section(rows: &PlcRows) -> Option<(PlcSection, Vec<CpData>)> {
             return;
         }
         let idx = u16::try_from(cps.len()).unwrap_or(u16::MAX);
-        cps.push(CpData {
-            idx,
-            designation: Ident::from_input(designation).expect("checked"),
-            potential_role: role,
-            output: None,
-            level: None,
-            side: None,
-            clamp: None,
-            clamp_type: None,
-            csa_min: None,
-            csa_max: None,
-            max_conductors: None,
-            twin_ferrule: false,
-            face: None,
-            extra: Default::default(),
-        });
+        cps.push(cp_data(idx, designation, role));
     };
     for (_, pin) in &pins {
         add_cp(pin, None);

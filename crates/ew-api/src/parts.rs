@@ -1352,11 +1352,10 @@ pub static STARTS: &[Start] = &[
         ),
         &[VALVE_FIRST, ew_schema::starter::FN_VALVE_SOLENOID],
     ),
-    // The station a terminal's view starts (doc 11, valve terminals, §3.2): eight outputs for four positions of two
-    // solenoids, its PROFINET port, drawn as a box.
+    // The station a terminal's view starts (doc 11, valve terminals, §3.2): a bus node of four positions of two
+    // solenoids, whose PLC data, pins and PROFINET port follow its Kind (`PartSheet::terminal_follows`).
     Start {
         asks: PLC_ASKS,
-        port: Some("device"),
         section: Some(StartSection::Fluid),
         kind: Some(PneuKind::ValveTerminal),
         ..start(
@@ -1369,9 +1368,6 @@ pub static STARTS: &[Start] = &[
             ),
             &[
                 ("kind", "device"),
-                ("plc.role", "station"),
-                ("plc.kind", "do"),
-                ("plc.count", "8"),
                 ("sections.fluid.positions", "4"),
                 ("terminal.kind", "node"),
                 ("terminal.solenoids", "2"),

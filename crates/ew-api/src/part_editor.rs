@@ -132,6 +132,11 @@ pub struct PartSheet {
     pub cable: crate::part_cable::CableRows,
     /// A valve terminal's Kind and Solenoids per position as their texts, edited where the PLC section is.
     pub terminal: crate::part_terminal::TerminalRows,
+    /// Whether the terminal's PLC data and pins followed its rows in this edit
+    /// ([`PartSheet::terminal_follows`]).
+    pub(crate) followed_terminal: bool,
+    /// The PLC data and the network ports of a bus node that Kind took away, which come back with it.
+    pub(crate) node_aside: Option<(crate::part_plc::PlcRows, Vec<BusRow>)>,
     /// The name of the symbol a new part made from the symbol editor is drawn with ("Make a part for this symbol…").
     pub drawn_with: Option<String>,
     /// Per pin of the part's pins, in their order, the edge the drawing gives it where the part names none (doc 12
@@ -515,6 +520,14 @@ impl PartSheet {
         }
     }
 
+    /// After a field of the PLC form changed: the pins follow it, and its messages.
+    pub(crate) fn plc_changed(&mut self) {
+        self.pins_follow_plc();
+        self.messages
+            .retain(|x| crate::part_plc::plc_field(&x.field).is_none());
+        self.messages.extend(crate::part_plc::check_plc(&self.plc));
+    }
+
     /// Removes bus interface row `row` (0-based); `false` when there is none.
     pub fn remove_bus_row(&mut self, row: usize) -> bool {
         if row >= self.bus.len() {
@@ -527,7 +540,7 @@ impl PartSheet {
 
     /// The messages of every bus member again, after a row came or went (a row's messages follow its index), and the
     /// pairs given twice.
-    fn recheck_bus(&mut self) {
+    pub(crate) fn recheck_bus(&mut self) {
         self.messages.retain(|m| bus_field(&m.field).is_none());
         for i in 0..self.bus.len() {
             for m in bus_members() {
@@ -1235,6 +1248,8 @@ impl Session {
                 .unwrap_or_else(crate::part_plc::PlcRows::new_part),
             cable: crate::part_cable::rows_of_part(p),
             terminal: crate::part_terminal::rows_of(p),
+            followed_terminal: false,
+            node_aside: None,
             formed: (p.sections.plc.as_ref())
                 .map(crate::part_plc::section_pins)
                 .unwrap_or_default(),
@@ -1255,6 +1270,10 @@ impl Session {
         };
         if !sheet.formed.is_empty() {
             sheet.order_pins();
+        } else if sheet.terminal.kind == crate::part_terminal::MULTIPIN {
+            sheet.formed = (sheet.plug().unwrap_or_default().iter())
+                .map(|c| c.designation.as_str().to_owned())
+                .collect();
         }
         // The table Ports shows the ports the pieces draw, those with no data as rows of their port alone.
         sheet.ports_follow();
@@ -1329,11 +1348,7 @@ impl Session {
                 return Err(PartDraftError::Refused(key!("error-part-field")));
             };
             *slot = text.to_owned();
-            draft.pins_follow_plc();
-            draft
-                .messages
-                .retain(|x| crate::part_plc::plc_field(&x.field).is_none());
-            draft.messages.extend(crate::part_plc::check_plc(&draft.plc));
+            draft.plc_changed();
             return match draft.message(field) {
                 Some(m) => Err(PartDraftError::Field(m.clone())),
                 None => Ok(()),
@@ -1412,12 +1427,11 @@ impl Session {
             }
             draft.set_message(field, None);
             if m == "kind" && draft.terminal.kind != t {
-                t.clone_into(&mut draft.terminal.kind);
-                self.terminal_kind_changed(draft);
-            } else if m == "solenoids" {
+                draft.set_terminal_kind(t);
+            } else if m == "solenoids" && draft.terminal.solenoids != t {
                 t.clone_into(&mut draft.terminal.solenoids);
+                draft.terminal_follows();
             }
-            self.terminal_outputs(draft);
             return Ok(());
         }
         if let Some(result) = self.set_piece_field(draft, field, text) {
@@ -1428,8 +1442,11 @@ impl Session {
             return result;
         }
         if let Some(result) = self.set_row_text(draft, field, text) {
-            if field == "sections.fluid.positions" && result.is_ok() {
-                self.terminal_outputs(draft);
+            if crate::part_terminal::follows(field) && result.is_ok() {
+                draft.terminal_follows();
+                if let Some(why) = draft.message(field) {
+                    return Err(PartDraftError::Field(why.clone()));
+                }
             }
             return result;
         }

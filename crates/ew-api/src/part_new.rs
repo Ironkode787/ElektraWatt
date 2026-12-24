@@ -169,6 +169,8 @@ impl Session {
             type_read: None,
             cable: crate::part_cable::CableRows::new_cable(),
             terminal: crate::part_terminal::TerminalRows::default(),
+            followed_terminal: false,
+            node_aside: None,
             drawn_with: None,
             drawn_faces: Vec::new(),
             fndef: None,
@@ -264,7 +266,7 @@ impl Session {
             p.sections.plc = Some(section);
         }
         self.apply_plc_rows(draft, &mut p)?;
-        crate::part_terminal::apply(&draft.terminal, &crate::part_terminal::rows_of(original), &mut p);
+        crate::part_terminal::apply(draft, &mut p);
         // A part made for a symbol is drawn with it: its function definition is the main template entry.
         if p.function_template.is_empty()
             && let Some(r) = &draft.fndef

@@ -963,6 +963,11 @@ pub fn is_fluid_terminal(q: &Q, device: Id<Device>) -> bool {
     crate::is_valve_terminal(q, device) || is_multipin_terminal(q, device)
 }
 
+/// The plug pin a multipin terminal's map entry `pin` (`fluid.pins`) names at position index `index` (position − 1).
+pub fn plug_pin(pin: &ew_schema::MapSpec, index: u32) -> Option<u32> {
+    crate::plc::eval_map(pin, ew_plcaddr::MapVar::P, index)
+}
+
 /// The plug pin a solenoid of a valve on a multipin valve terminal is wired through: the terminal and the pin's
 /// designation, the part's `fluid.pins` entry of `solenoid` at the valve's position index (position − 1); `None` for a
 /// valve on no multipin terminal or a solenoid its plug does not name.
@@ -979,7 +984,7 @@ pub fn solenoid_pin(q: &Q, valve: Id<Device>, solenoid: &str) -> Option<(Id<Devi
             .iter()
             .find(|e| e.solenoid.as_str() == solenoid)?
             .clone();
-        crate::plc::eval_map(&entry.pin, ew_plcaddr::MapVar::P, index)
+        plug_pin(&entry.pin, index)
     })?;
     Some((terminal, pin.to_string()))
 }
@@ -1035,7 +1040,7 @@ pub fn plug_pins(q: &Q, terminal: Id<Device>) -> Vec<(String, PlugPin)> {
             _ => None,
         };
         for e in &fluid.pins {
-            let Some(pin) = crate::plc::eval_map(&e.pin, ew_plcaddr::MapVar::P, p - 1) else {
+            let Some(pin) = plug_pin(&e.pin, p - 1) else {
                 continue;
             };
             if slot.is_none() {

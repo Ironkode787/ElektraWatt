@@ -334,13 +334,15 @@ impl PartSheet {
     /// Where the pins come from when they are not edited here; `None` for a part whose pins are the person's to
     /// change: a part drawn as a box, or one with neither pins nor functions yet.
     pub fn pins_from(&self) -> Option<PinsFrom> {
-        // A section without a role is none (a part made by an earlier build's form may carry one).
+        // A section without a role is none (a part made by an earlier build's form may carry one), and a multipin
+        // terminal has none, whatever it was opened as.
         let card = self
             .original
             .sections
             .plc
             .as_ref()
-            .is_some_and(|s| !matches!(s.role, ew_schema::PlcRole::Unknown(_)));
+            .is_some_and(|s| !matches!(s.role, ew_schema::PlcRole::Unknown(_)))
+            && self.terminal.kind != crate::part_terminal::MULTIPIN;
         if card || !self.plc.role.trim().is_empty() {
             Some(PinsFrom::Channels)
         } else if self.fndef.is_some() || !(self.box_part || self.original.function_template.is_empty()) {
@@ -400,9 +402,21 @@ impl PartSheet {
     /// read and gives no more goes, a pin it gives that the sheet lacks comes ([`merged_pins`]), and every other pin a
     /// person gave stays with what it carries; the Connections table follows.
     pub(crate) fn pins_follow_plc(&mut self) {
-        let Some(formed) = crate::part_plc::formed_pins(&self.plc) else {
-            return;
-        };
+        if let Some(formed) = crate::part_plc::formed_pins(&self.plc) {
+            self.pins_follow(&formed);
+        }
+    }
+
+    /// Takes the pins the sheet gave away, each with its row of Connection points set aside.
+    pub(crate) fn drop_formed(&mut self) {
+        let formed = std::mem::take(&mut self.formed);
+        self.pins.retain(|p| !formed.contains(&p.name));
+        self.pins_to_table();
+    }
+
+    /// The pins follow `formed`, those the PLC form gives, or a multipin terminal's plug
+    /// ([`PartSheet::terminal_follows`]).
+    pub(crate) fn pins_follow(&mut self, formed: &[CpData]) {
         let gives = |n: &str| formed.iter().any(|c| c.designation.as_str() == n);
         let before = std::mem::take(&mut self.formed);
         // A pin the form names anew at the place of one it gave (L+ typed as 24V, X2:1 for 1) is that pin renamed: it
@@ -425,7 +439,18 @@ impl PartSheet {
         }
         self.pins.retain(|p| !before.contains(&p.name) || gives(&p.name));
         let had = self.pins.len();
-        self.pins = merged_pins(&self.pins, &formed);
+        self.pins = merged_pins(&self.pins, formed);
+        // A terminal's new pin takes no index a pin of the part as opened has: what is wired to that one, before Kind
+        // took it away, is never wired to another.
+        if !self.terminal.kind.is_empty()
+            && let Some(first) = self.pins.get(had).map(|p| p.idx)
+        {
+            let above = (self.original.cp_pattern.iter()).map(|c| c.idx + 1).max();
+            let up = above.unwrap_or(0).saturating_sub(first);
+            for p in &mut self.pins[had..] {
+                p.idx += up;
+            }
+        }
         // A pin the form gave back ("16" typed by way of "1") is the one it took: its index again where it is free.
         for k in had..self.pins.len() {
             let back = (self.set_aside.iter())

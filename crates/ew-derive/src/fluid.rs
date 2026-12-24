@@ -787,11 +787,7 @@ pub fn position_range_refusal(part: &ew_schema::Part) -> Option<(&'static str, e
         .max();
     if let Some(last) = last.filter(|_| !fluid.pins.is_empty()) {
         for e in &fluid.pins {
-            let Some(pin) = crate::plc::eval_map(
-                &e.pin,
-                ew_plcaddr::MapVar::P,
-                u32::from(range.max).saturating_sub(1),
-            ) else {
+            let Some(pin) = crate::plug_pin(&e.pin, u32::from(range.max).saturating_sub(1)) else {
                 continue;
             };
             if pin > last {

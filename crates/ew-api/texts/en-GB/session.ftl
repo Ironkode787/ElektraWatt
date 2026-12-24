@@ -525,6 +525,7 @@ error-part-piece-what = “{ $p0 }” is not one of the kinds of piece
 error-part-piece-symbol = “{ $p0 }” is not one of the symbols of this kind of piece
 error-part-terminal-kind = “{ $p0 }” is neither a bus node nor a multipin
 error-part-terminal-solenoids = “{ $p0 }” is no number of solenoids per position: one or two
+error-part-terminal-plug = With { $p0 } positions solenoid { $p1 } needs plug pin { $p2 }: a plug has at most { $p3 } pins
 error-part-pin-role = “{ $p0 }” is not one of the roles of a pin
 error-part-field = A part's sheet has no field { $p0 }
 macro-pages-copy = An internal error stopped the macro: its pages could not be copied

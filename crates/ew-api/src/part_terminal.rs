@@ -5,56 +5,177 @@
 //! 07 §5.14): what the terminal is driven through, a bus node or a plug, and how many solenoids the valve at each of its
 //! positions has, which write one of the two usual patterns: a bus node's positions map (`plc.positions`, its outputs
 //! that many per position) or a multipin's plug pins (`fluid.pins`, its common on a pin no entry names). A part whose
-//! map is neither pattern shows no Solenoids per position, and its map stays as it was until one is chosen.
+//! map is neither pattern shows no Solenoids per position, and its map stays as it was until one is chosen. What they
+//! make of the part's PLC data and pins is one function's, [`PartSheet::terminal_follows`].
+
+use std::collections::BTreeSet;
 
 use ew_mltext::Ident;
-use ew_schema::{MapSpec, Part, PlcRole, PositionMap, SolenoidChannel, SolenoidPin};
+use ew_schema::{
+    ChannelState, CpData, MapSpec, Part, PlcRole, PositionMap, PotentialType, SolenoidChannel, SolenoidPin,
+};
 
-use crate::Session;
-use crate::part_editor::{DraftMessage, PartSheet, message};
+use crate::part_editor::{DraftMessage, PartSheet, message, stored_word};
+use crate::part_plc::{MAX_CHANNELS, PlcRows, cp_data};
 
-impl Session {
-    /// Kind of a valve terminal's sheet changed: a multipin has no PLC station and no network port of its own (its
-    /// plug's pins are the part's), so the PLC form and the port the start gave go; a bus node is a station with
-    /// outputs, which its PLC form takes where it is empty.
-    pub(crate) fn terminal_kind_changed(&self, draft: &mut PartSheet) {
-        if draft.terminal.kind == MULTIPIN {
-            draft.plc = crate::part_plc::PlcRows::new_part();
-            draft.pins_follow_plc();
-            draft
-                .messages
-                .retain(|x| crate::part_plc::plc_field(&x.field).is_none());
-            if draft.port_as_started() {
-                draft.remove_bus_row(0);
+/// A terminal's count of positions.
+const POSITIONS: &str = "sections.fluid.positions";
+/// The most positions a terminal made in a range has.
+const MOST: &str = "sections.fluid.position_range.max";
+/// The common of the solenoids as a plug gets it, the person's to name as its data sheet does.
+const COMMON: &str = "COM";
+/// Where the starter's terminals are listed, by kind.
+const LISTED: [(&str, [&str; 3]); 2] = [
+    (NODE, ["ValveTerminalNode", "Station", "Generic"]),
+    (MULTIPIN, ["ValveTerminalNode", "Multipin", "Generic"]),
+];
+
+/// Whether `field` is one of the fields a terminal's PLC data and pins follow ([`PartSheet::terminal_follows`]).
+pub(crate) fn follows(field: &str) -> bool {
+    matches!(field, POSITIONS | MOST)
+}
+
+impl PartSheet {
+    /// Kind of a valve terminal's sheet becomes `kind` ([`PartSheet::terminal_follows`]): the pins the kind before gave
+    /// go, each with its row of Connection points set aside, and a bus node's PLC data and network ports with them,
+    /// which come back as they were with the bus node.
+    pub(crate) fn set_terminal_kind(&mut self, kind: &str) {
+        if self.terminal.kind == NODE {
+            // A supply pin the person renamed is set aside, and comes back, under the name it was given.
+            self.plc.pin_of.clear();
+            "L+".clone_into(&mut self.plc.l_plus);
+            "M".clone_into(&mut self.plc.m);
+            self.plc_changed();
+            let plc = std::mem::replace(&mut self.plc, PlcRows::new_part());
+            self.node_aside = Some((plc, std::mem::take(&mut self.bus)));
+            self.plc_changed();
+        }
+        self.drop_formed();
+        kind.clone_into(&mut self.terminal.kind);
+        if kind == NODE {
+            let (plc, bus) = self.node_aside.take().unwrap_or_else(|| {
+                let plc = PlcRows {
+                    role: "station".to_owned(),
+                    kind: "do".to_owned(),
+                    pin_of: String::new(),
+                    l_plus: "L+".to_owned(),
+                    m: "M".to_owned(),
+                    ..PlcRows::new_part()
+                };
+                (plc, Vec::new())
+            });
+            self.plc = plc;
+            if self.bus.is_empty() {
+                self.bus = bus;
             }
-        } else if draft.plc.role.trim().is_empty() {
-            for (field, text) in [("plc.role", "station"), ("plc.kind", "do")] {
-                // A message of the PLC form stays at its field.
-                let _ = self.set_draft_field(draft, field, text);
+            if self.bus.is_empty() {
+                self.add_bus_row();
             }
+        }
+        self.recheck_bus();
+        self.terminal_follows();
+    }
+
+    /// What a valve terminal's Kind, Positions, Most positions and Solenoids per position make of its PLC data and its
+    /// pins (doc 11 §3.2, "What Kind makes of the part"), after one of them changed: the shape the starter's terminals
+    /// have, so that no reader of a part needs a rule for a terminal made by hand.
+    ///
+    /// * A bus node's outputs, that many per position over the positions its PLC data is written for (the held map's
+    ///   count, which placing scales, rule 6), else over Positions; they have no pins, and its supply L+ and M where
+    ///   nothing on it carries L+.
+    /// * A multipin's plug pins ([`PartSheet::plug`]).
+    pub(crate) fn terminal_follows(&mut self) {
+        let Some((_, listed)) = LISTED.iter().find(|(kind, _)| *kind == self.terminal.kind) else {
+            return;
+        };
+        self.followed_terminal = true;
+        // Listed where the starter's terminal of the other kind is, it moves along; a place he chose stays.
+        let at = self.text("category").trim();
+        if LISTED.iter().any(|(_, l)| l.join("/") == at) {
+            self.set_text("category", &listed.join("/"));
+        }
+        if self.terminal.kind == MULTIPIN {
+            if let Some(plug) = self.plug() {
+                self.pins_follow(&plug);
+            }
+            return;
+        }
+        // The pins of outputs first, so that none of them becomes a supply pin in its place.
+        self.plc.pin_of.clear();
+        let written = (self.original.sections.plc.as_ref())
+            .and_then(|s| s.positions.as_ref())
+            .map(|m| m.count);
+        if let (Some(p), Some(n)) = (
+            written.or_else(|| self.count_at(POSITIONS)),
+            per_position(&self.terminal),
+        ) {
+            self.plc.count = (u32::from(p) * u32::from(n)).to_string();
+        }
+        self.plc_changed();
+        let carries = stored_word(&PotentialType::LPlus);
+        if self.plc.supply_pins().is_empty() && !self.pins.iter().any(|p| p.role == carries) {
+            "L+".clone_into(&mut self.plc.l_plus);
+            "M".clone_into(&mut self.plc.m);
+            self.plc_changed();
         }
     }
 
-    /// A bus node's outputs, that many per position (doc 11, valve terminals, "What Parts shows"): its PLC form's
-    /// count follows Solenoids per position over the positions its PLC data is written for (the held map's count,
-    /// which placing scales, rule 6), else over Positions, while both are given.
-    pub(crate) fn terminal_outputs(&self, draft: &mut PartSheet) {
-        let held = (draft.original.sections.plc.as_ref())
-            .and_then(|s| s.positions.as_ref())
-            .map(|m| m.count);
-        let positions = held.or_else(|| {
-            (draft.row_text("sections.fluid.positions")).and_then(|t| t.trim().parse::<u16>().ok())
+    /// The count above zero the row `field` holds.
+    fn count_at(&self, field: &str) -> Option<u16> {
+        (self.row_text(field)?.trim().parse().ok()).filter(|n| *n > 0)
+    }
+
+    /// The pins of a multipin's plug: those its solenoids take at every position up to the most it is made in, by their
+    /// numbers, then the common, given where the part has no pin of the person's that no solenoid takes (a protective
+    /// or functional earth is none) and kept until Kind changes. `None` without a count of positions. A count whose
+    /// solenoids need more pins than a plug can have gets a message at its field, and the pins stay.
+    pub(crate) fn plug(&mut self) -> Option<Vec<CpData>> {
+        let most = self
+            .count_at(MOST)
+            .filter(|m| Some(*m) > self.count_at(POSITIONS));
+        let (field, top) = match most {
+            Some(most) => (MOST, most),
+            None => (POSITIONS, self.count_at(POSITIONS)?),
+        };
+        let map: Vec<(String, MapSpec)> = match per_position(&self.terminal) {
+            Some(n) => (pattern(true, n).iter())
+                .map(|(s, e)| ((*s).to_owned(), MapSpec::Expr((*e).to_owned())))
+                .collect(),
+            None => (self.original.sections.fluid.iter().flat_map(|f| &f.pins))
+                .map(|e| (e.solenoid.as_str().to_owned(), e.pin.clone()))
+                .collect(),
+        };
+        let at = |e: &MapSpec, p: u16| ew_derive::plug_pin(e, u32::from(p));
+        let beyond = map.iter().find_map(|(s, e)| {
+            let pin = at(e, top - 1).filter(|pin| *pin > u32::from(MAX_CHANNELS))?;
+            let (top, pin, most) = (top.to_string(), pin.to_string(), MAX_CHANNELS.to_string());
+            Some(message(
+                field,
+                key!("error-part-terminal-plug"),
+                &[&top, s, &pin, &most],
+            ))
         });
-        if draft.terminal.kind == NODE
-            && draft.plc.role.trim() == "station"
-            && let (Some(p), Some(n)) = (positions, per_position(&draft.terminal))
-        {
-            let count = (u32::from(p) * u32::from(n)).to_string();
-            if draft.plc.count.trim() != count {
-                // A message of the PLC form stays at its field.
-                let _ = self.set_draft_field(draft, "plc.count", &count);
-            }
+        let too_many = beyond.is_some();
+        self.set_message(field, beyond);
+        if too_many {
+            return None;
         }
+        let numbers: BTreeSet<u32> = (0..top)
+            .flat_map(|p| map.iter().filter_map(move |(_, e)| at(e, p)))
+            .collect();
+        let numbers: Vec<String> = numbers.into_iter().map(|n| n.to_string()).collect();
+        let earth = [PotentialType::Pe, PotentialType::Fe].map(|t| stored_word(&t));
+        let his_common = self.pins.iter().any(|p| {
+            !numbers.contains(&p.name) && !self.formed.contains(&p.name) && !earth.contains(&p.role)
+        });
+        let common = !his_common || self.pins.iter().any(|p| p.name == COMMON);
+        let names = numbers.iter().map(String::as_str).chain(common.then_some(COMMON));
+        Some(
+            (0..)
+                .zip(names)
+                .map(|(idx, name)| cp_data(idx, name, None))
+                .collect(),
+        )
     }
 }
 
@@ -161,11 +282,24 @@ pub(crate) fn per_position(rows: &TerminalRows) -> Option<u8> {
     rows.solenoids.trim().parse().ok().filter(|n| matches!(n, 1 | 2))
 }
 
-/// The rows written into part `p` where they differ from those it was opened with (`held`): the pattern of the
+/// The sheet's rows written into part `p` where they differ from those it was opened with: the pattern of the
 /// solenoids per position into a bus node's positions map, written for the count its map held, else for the part's
 /// positions, or into a multipin's plug pins, the other kind's pattern gone. Nothing where the solenoids are not given
 /// (a map of another form stays).
-pub(crate) fn apply(rows: &TerminalRows, held: &TerminalRows, p: &mut Part) {
+pub(crate) fn apply(draft: &PartSheet, p: &mut Part) {
+    let (rows, held) = (&draft.terminal, &rows_of(&draft.original));
+    // A terminal that followed its Kind and its counts is the starter's in this too: an output no solenoid takes is
+    // deactivated, and it is listed with the valve terminals where he names no other place.
+    if draft.followed_terminal {
+        if let Some(plc) = p.sections.plc.as_mut().filter(|_| rows.kind == NODE) {
+            plc.unbound.get_or_insert(ChannelState::Deactivated);
+        }
+        let listed = LISTED.iter().find(|(kind, _)| *kind == rows.kind);
+        if let (None, Some((_, l))) = (&p.category, listed) {
+            let [a, b, c] = l.map(|w| Ident::from_input(w).expect("a category's level is a name"));
+            p.category = Some((a, b, c));
+        }
+    }
     let Some(n) = per_position(rows).filter(|_| rows != held) else {
         return;
     };
