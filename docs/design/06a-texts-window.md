@@ -49,7 +49,8 @@ A device's function text prints through its symbol's function-text slot, which e
 sets has ([07a](07a-symbol-design-standard.md), "Text"); which of a device's symbols print it is §5.6's to say. A slot
 hidden by Hide text stays hidden, and a symbol without a slot (an imported element) prints none.
 
-The texts of one part on one side are a block: they keep their order and stand line under line. Where tags of a
+The texts of one part on one side are a block: they keep their order and stand line under line. Lines set so close
+that their boxes share only the fonts' line gap are one block too, and move together. Where tags of a
 row are wider than the row's pitch, every second one takes its "one line lower" place: two rows, as a
 draughtsman staggers them.
 

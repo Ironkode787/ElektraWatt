@@ -397,7 +397,7 @@ rule-ew-core-075 = { $owner ->
        *[cell] at { $cell }
     }, so neither can be read. Move one of them.
     .title = Text on a text
-    .hint = Drag one of the texts to a free place, or move its symbol; a text you moved stays where you put it.
+    .hint = Drag one of the texts to a free place, or move its symbol; a text you moved stays where you put it. A wire's number and a cable's texts cannot be dragged: they take a free place when you move the wire or the other text.
 
 rule-ew-core-076 = { $owner ->
         [free-text] The free text “{ $text }”
@@ -414,7 +414,7 @@ rule-ew-core-076 = { $owner ->
        *[cell] at { $cell }
     }. Move the text or the symbol.
     .title = Text on a symbol
-    .hint = Drag the text to a free place, or move the symbol it lies on.
+    .hint = Drag the text to a free place, or move the symbol it lies on. A wire's number and a cable's texts cannot be dragged: move the symbol or the wire.
 
 rule-ew-core-077 = { $symbol ->
         [ip] Interruption point { $device }

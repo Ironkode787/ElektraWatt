@@ -108,10 +108,11 @@ pub(super) fn units(ground: &Ground<'_>, kept: bool) -> Vec<Unit> {
         for (_, _, _, i, r) in members {
             let joins = match block.iter().map(|(_, b)| *b).reduce(Rect::union) {
                 None => true,
-                // Line under line: beside none of the block, under or over it with at most a quarter step between.
+                // Line under line: beside none of the block, under or over it with at most a quarter step between, or
+                // sharing no more than the fonts' line gaps (lines set close, as a column that closed up is).
                 Some(u) => {
                     let line = LINE_GAP;
-                    !block.iter().any(|(_, b)| geom::texts_meet(*b, r))
+                    !(block.iter()).any(|(_, b)| geom::texts_meet(*b, r) && !geom::line_gaps_only(*b, r))
                         && r.x0 < u.x1
                         && u.x0 < r.x1
                         && r.y0 <= u.y1 + line

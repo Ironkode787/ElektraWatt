@@ -1685,10 +1685,12 @@ fn blocks_keep_to_the_rule(s: &Session, cylinders: &[Id<Device>; 2], sensors: &[
                 .map(|(_, p)| p)
                 .collect();
             assert!(free.is_empty(), "{who}: lies on another while {free:?} is free");
-            // The finding names the block's owner, or its tag or address as the text another lies on.
+            // The finding names the block's owner, or a line of it as the text another lies on.
             let names = |t: &String| {
                 t.contains(&format!(" of {}", words[0]))
-                    || words[..2].iter().any(|w| t.contains(&format!("“{w}”")))
+                    || words
+                        .iter()
+                        .any(|w| t.contains(&format!("{}”", w.trim_start_matches("∞ "))))
             };
             assert!(
                 named.iter().any(names),

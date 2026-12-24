@@ -398,7 +398,7 @@ rule-ew-core-075 = { $owner ->
        *[cell] in { $cell }
     }, zodat geen van beide te lezen is. Verplaats een van beide.
     .title = Tekst op een tekst
-    .hint = Sleep een van de teksten naar een vrije plek, of verplaats het symbool; een tekst die u verplaatst, blijft waar u hem zet.
+    .hint = Sleep een van de teksten naar een vrije plek, of verplaats het symbool; een tekst die u verplaatst, blijft waar u hem zet. Het nummer van een draad en de teksten van een kabel kunt u niet slepen: ze nemen een vrije plek als u de draad of de andere tekst verplaatst.
 
 rule-ew-core-076 = { $owner ->
         [free-text] De vrije tekst “{ $text }”
@@ -415,7 +415,7 @@ rule-ew-core-076 = { $owner ->
        *[cell] in { $cell }
     }. Verplaats de tekst of het symbool.
     .title = Tekst op een symbool
-    .hint = Sleep de tekst naar een vrije plek, of verplaats het symbool waar hij op staat.
+    .hint = Sleep de tekst naar een vrije plek, of verplaats het symbool waar hij op staat. Het nummer van een draad en de teksten van een kabel kunt u niet slepen: verplaats het symbool of de draad.
 
 rule-ew-core-077 = { $symbol ->
         [ip] Onderbrekingspunt { $device }

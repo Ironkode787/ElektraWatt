@@ -15,8 +15,8 @@ use crate::consts::{
 use crate::geom::{self, Seg};
 use crate::labels::{Settled, settle_labels};
 use crate::model::{
-    DraftPage, End, Junction, JunctionId, LabelId, LabelKind, Part, PartId, PinId, Pt, Rect, Side, Tick,
-    Wire, WireId,
+    DraftPage, End, Junction, JunctionId, LabelId, LabelKind, Part, PartId, PinId, Places, Pt, Rect, Side,
+    Tick, Wire, WireId,
 };
 
 /// What a wire runs through without ending there (F2).
@@ -528,8 +528,17 @@ fn texts(
         let l = page.labels.iter().find(|l| l.id == id)?;
         Some((l.kind, labels.iter().find(|s| s.id == id)?.rect, l.overfull))
     };
-    // Two texts of one owner both at their first places stand as the symbol's author set them, and so do two texts of
-    // a sensor mark's block wherever it stands: the block moves as one.
+    // How far a text stands from its first place.
+    let off = |id: LabelId| {
+        let l = page.labels.iter().find(|l| l.id == id)?;
+        let (Places::At(at), Some(p)) = (&l.places, owner_part(id)) else {
+            return None;
+        };
+        let first = parts.iter().find(|x| x.id == p)?.at.plus(*at.first()?);
+        Some(settled(id)?.1.top_left().minus(first))
+    };
+    // Two texts of one owner both at their first places stand as the symbol's author set them, and so do two that stand
+    // as far from them (a block moves as one), and two texts of a sensor mark's block wherever it stands.
     let authors = |a: LabelId, t: &TextRef| match t {
         TextRef::Label(b) => {
             let (x, y) = (settled(a), settled(*b));
@@ -537,7 +546,9 @@ fn texts(
                 .iter()
                 .all(|s| s.is_some_and(|(kind, ..)| kind == LabelKind::SensorMark));
             a.owner == b.owner
-                && (block || (rank.get(&a) == Some(&0) && rank.get(b) == Some(&0)))
+                && (block
+                    || (rank.get(&a) == Some(&0) && rank.get(b) == Some(&0))
+                    || off(a).is_some_and(|d| off(*b) == Some(d)))
                 && x.zip(y).is_some_and(|(x, y)| crate::labels::authors_layout(x, y))
         }
         TextRef::Fixed(..) => false,
