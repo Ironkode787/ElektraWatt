@@ -83,8 +83,8 @@ the Output tab.
     and its end brackets; Move terminal and Add terminal name the terminal it comes after. Check length asks whether a
     wire, a cable or a tube still reaches where a device it ends at moved further than your shop's **Reserve per end**,
     or, for a wire that Route laid, where the duct it lay in no longer runs within that distance or the hinge it crossed
-    moved further; where its new length is known and too long, the row is a Replace. A rail or a duct that got longer,
-    shorter or wider gives no such row while the wires still lie where they lay. Check setting names a value to set on a
+    moved further. Smaller moves count together where they pull it apart by more than both its reserves. Where its new
+    length is known and too long, the row is a Replace. A rail or a duct that got longer, shorter or wider gives no such row while the wires still lie where they lay. Check setting names a value to set on a
     device, such as a set pressure or a bus address, before and after. A hole that only got another number is no work
     and has no row.
 
