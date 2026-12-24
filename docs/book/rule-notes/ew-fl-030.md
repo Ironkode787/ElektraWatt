@@ -1,8 +1,9 @@
 ## What it checks
 
 A tube drawn to a port that has a thread, while no fitting is set at that end of the tube. One finding per device, naming
-the ports. A push-in port takes the tube itself and is no finding, and neither is the port of a part that screws into
-another port, such as a silencer.
+the ports. A push-in port takes the tube itself and is no finding, and an end that goes
+into another part's port itself, such as a silencer's, is
+[EW-FL-031](ew-fl-031.md)'s.
 
 ## Why
 

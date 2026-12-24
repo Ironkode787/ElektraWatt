@@ -69,7 +69,7 @@ fn valve_ends(s: &Session) -> Vec<(String, bool, bool)> {
     let mut out: Vec<(String, bool, bool)> = (rows.iter())
         .flat_map(|r| [&r.from, &r.to])
         .filter(|e| e.text.contains("-Q") && (e.port == "2" || e.port == "4"))
-        .map(|e| (e.text.clone(), e.push_in, e.fitting.is_some()))
+        .map(|e| (e.text.clone(), e.what.push_in().is_some(), e.fitting.is_some()))
         .collect();
     out.sort();
     out.dedup();
@@ -130,8 +130,8 @@ fn a_valve_s_own_thread_asks_a_fitting_on_the_terminal() {
 fn a_valve_and_its_terminal_that_disagree_about_a_port_are_named() {
     let s = threaded(true);
     assert!(
-        valve_ends(&s).iter().all(|(_, push_in, _)| !push_in),
-        "the valve's own port decides: {:?}",
+        valve_ends(&s).iter().all(|(_, push_in, _)| *push_in),
+        "the terminal's part decides: {:?}",
         valve_ends(&s)
     );
     let said = findings(&s, "EW-FL-029");

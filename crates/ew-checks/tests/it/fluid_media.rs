@@ -420,25 +420,39 @@ fn ew_fl_006_reads_a_terminal_s_row_without_position_at_any_other_position() {
     );
 }
 
-/// Doc 11 §2.6 rule 7a: a port the valve's own part and the valve terminal's name differently is EW-FL-029's, and the
-/// valve's part counts, so its thread without a fitting is EW-FL-030's; where the two agree or one of them is silent,
-/// EW-FL-029 is.
+/// Doc 11 §2.6 rule 7a: a port the valve's own part and the valve terminal's say to be another thing, in kind or in size,
+/// is EW-FL-029's, and the terminal's part counts; a valve's thread the terminal says nothing of is without a fitting
+/// EW-FL-030's, but an end that goes into a port itself is not; where the two agree or one of them is silent, EW-FL-029
+/// is.
 #[test]
 fn ew_fl_029_names_a_port_two_parts_give_and_ew_fl_030_a_thread_without_a_fitting() {
-    let module = json!({"ports": [{"designation": "2", "push_in_od": 6_000_000}]});
-    let threaded = json!({"ports": [{"designation": "2", "thread": "G1/8"}]});
+    let port = |more: Value| {
+        let mut port = json!({"designation": "2"});
+        port.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        json!({"ports": [port]})
+    };
+    let module = port(json!({"push_in_od": 6_000_000}));
+    let threaded = port(json!({"thread": "G1/8"}));
     let fx = valve_on_module(&threaded, &module, 1);
     assert_eq!(
         messages(&fx, "EW-FL-029"),
         [
-            "-1Q1: its own part says port thread G1/8 for port 2, the part of -?U1 says a push-in port of 6 mm; the lists take the valve's part"
+            "-1Q1: its own part says port thread G1/8 for port 2, the part of -?U1 says a push-in port of 6 mm; the lists take what that part says"
         ]
     );
-    let open = messages(&fx, "EW-FL-030");
-    assert!(
-        open.iter().any(|m| m.starts_with("-1Q1: the tube at port 2 ")),
-        "{open:?}"
-    );
+    let at_valve = |fx: &Fx| -> Vec<String> {
+        let open = messages(fx, "EW-FL-030").into_iter();
+        open.filter(|m| m.starts_with("-1Q1: ")).collect()
+    };
+    assert_eq!(at_valve(&fx), Vec::<String>::new(), "the terminal's push-in takes the tube");
+    let external = port(json!({"thread": "G1/8", "connection": "external_thread"}));
+    let said = messages(&valve_on_module(&external, &threaded, 1), "EW-FL-029");
+    assert_eq!(said.len(), 1, "one size, another kind: {said:?}");
+    assert!(said[0].contains("says external thread G1/8 for port 2"), "{said:?}");
+    let alone = |own: &Value| at_valve(&valve_on_module(own, &json!({}), 1));
+    assert_eq!(alone(&threaded).len(), 1);
+    assert!(alone(&threaded)[0].starts_with("-1Q1: the tube at port 2 "), "{:?}", alone(&threaded));
+    assert_eq!(alone(&external), Vec::<String>::new(), "an end that goes in is EW-FL-031's");
     for (valve, module) in [(&module, &module), (&json!({}), &module), (&threaded, &json!({}))] {
         let fx = valve_on_module(valve, module, 1);
         assert_eq!(

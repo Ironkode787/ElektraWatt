@@ -469,6 +469,11 @@ const OTHER_SENSES: &[(&str, &str, &str)] = &[
         "the piece whose port it goes into (onderdeel), no article",
     ),
     (
+        "rule-ew-fl-029",
+        "connection",
+        "what a port of a part is, the column Connection (Aansluiting)",
+    ),
+    (
         "rule-ew-fl-031",
         "connection",
         "what a port of a part is, the column Connection (Aansluiting)",

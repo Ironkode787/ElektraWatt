@@ -102,7 +102,8 @@ pub fn port_disagreements(q: &Q, f: Id<Function>) -> Vec<(String, PortEnd, PortE
         })
         .filter_map(|cp| {
             let (own, module) = port_entries(q, f, &cp.designation)?;
-            let read = |d: Option<FluidPortData>| d.filter(names_port).map(|d| PortEnd::read(Some(&d), false));
+            let read =
+                |d: Option<FluidPortData>| d.filter(names_port).map(|d| PortEnd::read(Some(&d), false));
             let (own, module) = (read(own)?, read(module)?);
             let sizes = (own.size(), module.size());
             let differ = own.what != module.what || matches!(sizes, (Some(a), Some(b)) if a != b);

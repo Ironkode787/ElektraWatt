@@ -517,13 +517,14 @@ follows its kind ([07](07-pneumatic-parts.md) §5.14).
 
    **7a. Which part speaks for a port of a valve on a terminal** (`ew_derive::port_data`, the one reader). A working
    port is physically on the base (a sub-base with push-in or threaded ports) or on the valve (a manifold rail with
-   in-line valves). The part that has the port names its connection, so **the valve's own part speaks for the
-   connection, thread or push-in size as one datum, where it names one; else the terminal's part does**, its entry for
-   the valve's position before its entry without a position. The nominal flow is the terminal's where it gives one, else
-   the valve's. The tube list, Propose fittings…, the closed ports' plugs and the checks all read a port so. Where both
-   parts name a connection of one working port and the two differ, one of the parts is wrong: EW-FL-029 names the
-   valve, its ports and both sizes; the valve's ports 1, 3 and 5 face the terminal and are not the terminal's own of
-   these numbers. A tube at a threaded port without a fitting is EW-FL-030's, a tube without a size EW-FL-007's.
+   in-line valves). **The terminal's part speaks for the connection** (what the port is and its size, one datum,
+   [11](11-port-ends.md) §2.8 rule 3) where its entry names one, the entry for the valve's position before the one
+   without a position; **else the valve's own part does**, so a rail's part names none. The nominal flow is read the
+   same way, by itself. The tube list, Propose fittings…, the closed ports' plugs and the checks all read a port so.
+   Where both parts say of one working port what it is and the two differ, in kind or in size, one of the parts is
+   wrong: EW-FL-029 names the valve, its ports and what each part says; the valve's ports 1, 3 and 5 face the terminal
+   and are not the terminal's own of these numbers. A tube at a threaded port without a fitting is EW-FL-030's, one at
+   an end that goes into a port itself EW-FL-031's, a tube without a size EW-FL-007's.
 8. **The starter parts carry them**, consistent with one another: the cylinders and the rotary drive G1/8 at A and B, the gripper M5; the
    stand-alone valves G1/8 at every port (the piloted valve's pilot port 14 M5), 700 l/min at 2 and 4, a 5/3 valve
    600; the terminal's valves 400 (5/2) and 350 (5/3) l/min; the terminals push-in 6 mm at 2 and 4, the supply

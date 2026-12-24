@@ -889,7 +889,8 @@ pub const PORT_WITHOUT_FITTING: RuleMeta = RuleMeta {
 
 /// EW-FL-030 (doc 11 §2.4 rule 8): a tube that ends at a threaded port without a fitting there ([`ew_derive::tube_ends`],
 /// which Propose fittings… reads too), so that no parts list has the fitting. A tube without an outer diameter is
-/// EW-FL-007's alone: Propose fittings… has no fitting for it. One finding per device, naming its ports; target the
+/// EW-FL-007's alone: Propose fittings… has no fitting for it; one at an end that goes into a port itself
+/// ([`ew_derive::OpenEnd::external`]) is EW-FL-031's. One finding per device, naming its ports; target the
 /// device. No quick fix: the parts come from Propose fittings…, which knows the libraries.
 #[derive(Clone, Copy, Debug)]
 pub struct PortWithoutFitting;
@@ -903,7 +904,8 @@ impl Rule for PortWithoutFitting {
         if *scope != Scope::Project {
             return Vec::new();
         }
-        let (open, _) = ew_derive::tube_ends(q, &[]);
+        let (mut open, _) = ew_derive::tube_ends(q, &[]);
+        open.retain(|e| !e.external);
         let mut devices: BTreeMap<Id<Device>, BTreeSet<String>> = BTreeMap::new();
         for (d, port) in open.into_iter().map(|e| e.at) {
             devices.entry(d).or_default().insert(port);
