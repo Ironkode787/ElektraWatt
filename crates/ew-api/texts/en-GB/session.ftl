@@ -236,6 +236,7 @@ props-supply-no-mark = The point has no supply mark: right-click it and choose S
 refusal-layout-length = Type a length in millimetres, such as 158.5.
 refusal-variant-no-part = The device has no part with variants.
 refusal-variant-unknown = { $p0 } has no variant { $p1 }; choose one of the list.
+refusal-length-no-holder = No length is set: a bridge, a cable's core and a stretch that several wires share have no length of their own. Select wires only.
 refusal-end-no-holder = This wire has no connection of its own to hold its end: every connection of it is shared with another wire.
 refusal-end-treatment-unknown = { $p0 } is no end treatment; choose ferrule, twin ferrule, ring lug or bare.
 refusal-end-part-unknown = The project holds no ferrule or ring lug part { $p0 }; choose one of the list.

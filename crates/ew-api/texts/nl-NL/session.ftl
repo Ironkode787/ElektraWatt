@@ -229,6 +229,7 @@ props-supply-no-mark = Het punt heeft geen voedingsmarkering: klik er met rechts
 refusal-layout-length = Typ een lengte in millimeters, zoals 158.5.
 refusal-variant-no-part = Het apparaat heeft geen artikel met varianten.
 refusal-variant-unknown = { $p0 } heeft geen variant { $p1 }; kies er een uit de lijst.
+refusal-length-no-holder = Er is geen lengte ingesteld: een brug, een ader van een kabel en een stuk dat meer draden delen hebben geen eigen lengte. Selecteer alleen draden.
 refusal-end-no-holder = Deze draad heeft geen eigen verbinding voor zijn einde: elke verbinding ervan deelt hij met een andere draad.
 refusal-end-treatment-unknown = { $p0 } is geen afwerking; kies adereindhuls, twin-adereindhuls, ringkabelschoen of kaal.
 refusal-end-part-unknown = Het project bevat geen artikel van een adereindhuls of ringkabelschoen { $p0 }; kies er een uit de lijst.

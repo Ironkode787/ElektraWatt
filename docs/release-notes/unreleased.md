@@ -51,3 +51,4 @@ change here.
 - behaviour-change: A cable's Gland row in Properties is a list of the project's cable glands instead of a text field.
 - behaviour-change: Create enclosure's list of parts ends in New enclosure…, which makes one in Parts and returns with it chosen.
 - behaviour-change: Make my own from a part looked up in Parts has Save as its main button and Save and use for beside it; opened from Edit part… or a finding it stays the other way round.
+- behaviour-change: A length typed in Properties for several selected wires is set on each of them; it was set on the first only while the message counted all.

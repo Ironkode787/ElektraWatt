@@ -68,7 +68,7 @@ pub struct LayoutEdit {
     pub kind: String,
     /// The record.
     pub target: Uuid,
-    /// The selection's other records of the kind, for a row that sets them all at once (a tube's medium); empty for
+    /// The selection's other records of the kind, for a row that sets them all at once (a wire's length); empty for
     /// the others.
     pub others: Vec<Uuid>,
     /// The row's path (`derived.position`).
@@ -637,25 +637,27 @@ impl Session {
                 };
                 typed(&CentreThings { things, x, y })
             }
-            // A wire's length typed in Properties (doc 13 §3.3), from any connection of the wire: where the Connections
-            // table writes it, the wire's first own connection (`WireRecord::own`); an empty text clears it there.
+            // The length typed in Properties for each wire selected (doc 13 §3.3), from any connection of the wire:
+            // where the Connections table writes it, the wire's first own connection (`WireRecord::own`); an empty text
+            // clears it there. A connection without a length of its own (a bridge, a cable's core) refuses the edit.
             ("connection", "length") => {
                 let records = q.get::<ew_derive::WireRecordSet>(());
                 let selection: Vec<Id<ew_schema::Connection>> = std::iter::once(edit.target)
                     .chain(edit.others.iter().copied())
                     .map(Id::from_uuid)
                     .collect();
-                let Some(holder) = super::properties::wire_of_selection(
-                    &q,
-                    &records,
-                    &selection,
-                    Id::from_uuid(edit.target),
-                )
-                .ok()
-                .flatten()
-                .and_then(|r| r.own().first().copied()) else {
-                    return invalid(text!("refusal-end-no-holder"));
+                let holder = |c: &Id<ew_schema::Connection>| {
+                    super::properties::wire_of_selection(&q, &records, &selection, *c)
+                        .ok()
+                        .flatten()
+                        .filter(|r| !matches!(r.length, ew_derive::WireLength::WithCable(_)))
+                        .and_then(|r| r.own().first().map(|own| own.cast()))
                 };
+                let Some(mut targets) = selection.iter().map(holder).collect::<Option<Vec<_>>>() else {
+                    return invalid(text!("refusal-length-no-holder"));
+                };
+                targets.sort();
+                targets.dedup();
                 let value = if text.is_empty() {
                     Value::Null
                 } else {
@@ -669,7 +671,7 @@ impl Session {
                 };
                 typed(&SetFields {
                     kind: KindName::Connection,
-                    targets: vec![holder.cast()],
+                    targets,
                     path: "overrides.length".to_owned(),
                     value,
                     copies: Vec::new(),

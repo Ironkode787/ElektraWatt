@@ -416,6 +416,47 @@ fn routes_preview_names_the_wire_on_every_row() {
     shell.shutdown();
 }
 
+/// Three wires selected and one length typed: each has it, in one undo step, as the message says.
+#[test]
+fn a_length_typed_for_three_wires_is_set_on_each() {
+    let tmp = Tmp::new("vm-length-of-three");
+    let mut s = tmp.sample_in(Mode::Headless, true, "902");
+    let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").expect("the sample");
+    let numbers = session.wire_numbers();
+    drop(session);
+    let wires: Vec<String> = ["101.8", "102.8", "103.2"]
+        .iter()
+        .map(|n| numbers.iter().find(|(_, w)| w == n).expect("a wire").0.to_string())
+        .collect();
+    let of_each = |s: &mut ShellModel| -> Vec<String> {
+        wires
+            .iter()
+            .map(|w| {
+                common::select_ids(s, std::slice::from_ref(w));
+                let sheet = s.property_grid().sheet().expect("a sheet");
+                let row = (sheet.sections.iter().flat_map(|x| &x.rows))
+                    .find(|r| r.key == "connection/derived.length")
+                    .expect("the row");
+                ew_viewmodel::properties::value_text(row)
+            })
+            .collect()
+    };
+    let before = of_each(&mut s);
+    common::select_ids(&mut s, &wires);
+    let steps = s.recorded_commands().len();
+    done(&mut s, "props.set", json!({"row": "connection/derived.length", "value": "1350"}));
+    assert_eq!(s.recorded_commands().len(), steps + 1, "one undo step");
+    assert!(
+        toasts(&s).iter().any(|t| t.contains("on 3 connections")),
+        "{:?}",
+        toasts(&s)
+    );
+    assert_eq!(of_each(&mut s), ["1350 mm"; 3]);
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(of_each(&mut s), before);
+    s.shutdown();
+}
+
 /// The lamp of page 102 moved to page 104: nothing moved in the cabinet, so each of its wires keeps the length and the
 /// way Route gave it (the move lost both, and the wire list printed no length); one Undo brings back what was.
 #[test]
