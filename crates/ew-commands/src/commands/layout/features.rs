@@ -261,7 +261,7 @@ impl Command for HoleChoiceEdit {
             (None, Some(c)) => {
                 let carrier = tx.get::<Carrier>(c).ok_or_else(gone)?;
                 (
-                    ew_derive::layout::carrier_fixings(&carrier, &q.project().settings.workshop).len(),
+                    ew_derive::layout::carrier_fixings(&q, c).len(),
                     carrier.hole_choices.clone(),
                     None,
                 )

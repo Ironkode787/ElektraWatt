@@ -196,6 +196,52 @@ fn a_changed_fixing_resets_the_holes_moved_on_its_rails_and_says_so() {
     assert_eq!(choices(&s, duct), [1], "the middle hole stays where it was");
 }
 
+/// A duct that comes to meet another cuts it shorter: a horizontal one of 470 mm that starts on a new vertical one's
+/// centreline is cut to 450 mm. Its Length says so, its fixing holes go to where they fit the piece, and the holes moved
+/// or left out on it are reset, which the new duct's preview says; Undo brings them back.
+#[test]
+fn a_duct_cut_by_another_says_its_cut_length_and_resets_the_holes_that_moved() {
+    let mut s = common::sample();
+    let duct = own_carrier(&mut s, "duct", 15);
+    let note = |s: &Session| {
+        let sheet = s.property_sheet(&[duct.as_uuid()]);
+        let rows = sheet.sections.iter().flat_map(|x| &x.rows);
+        let row = rows
+            .clone()
+            .find(|r| r.key == "carrier/derived.length")
+            .expect("Length");
+        row.note.as_ref().map(ew_api::Text::english)
+    };
+    let first = |s: &Session| ew_derive::layout::carrier_fixings(&s.query(), duct)[0].0.x.0;
+    assert_eq!((note(&s), first(&s)), (None, 35 * MM));
+    let meets = AnyCommand {
+        name: "layout.carrier.add".into(),
+        params: json!({"surface": plate(&s), "kind": "duct", "path": [[10 * MM, 15 * MM], [10 * MM, 215 * MM]],
+                       "params": {"duct": {"width": 40 * MM, "height": 60 * MM}}}),
+    };
+    let preview = s.preview(&meets).expect("a preview");
+    let notices: Vec<String> = (preview.outcome().notices.iter())
+        .map(ew_api::Text::english)
+        .collect();
+    assert!(
+        notices
+            .iter()
+            .any(|n| n.starts_with("2 holes moved or left out on duct ")
+                && n.ends_with(" are reset: the fixing holes stand elsewhere now")),
+        "{notices:?}"
+    );
+    s.commit(preview).expect("applied");
+    assert_eq!(note(&s).as_deref(), Some("Cut to 450 mm: it meets other ducts"));
+    assert_eq!(
+        first(&s),
+        55 * MM,
+        "25 mm into the piece, clear of the other duct"
+    );
+    assert_eq!(choices(&s, duct), Vec::<u16>::new());
+    s.undo(&Origin::Gui).expect("undo");
+    assert_eq!((choices(&s, duct), first(&s)), (vec![0, 1], 35 * MM));
+}
+
 /// Measured from changes where the hole table measures from, not where a hole is: the plate's holes and their numbers
 /// stay, the table's X and Y change.
 #[test]

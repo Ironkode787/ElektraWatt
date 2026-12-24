@@ -188,6 +188,39 @@ impl DuctLine {
             .collect()
     }
 
+    /// Two opposite corners of the stretch from position `from` to `to` across the duct's width, as the duct is cut
+    /// (doc 12 §5.2): an end of the stretch at a point of the path lies where the piece cut there ends. `None` where
+    /// nothing of the duct is left.
+    pub fn as_cut(&self, from: i128, to: i128) -> Option<[(i128, i128); 2]> {
+        let half = self.width / 2;
+        let stretch = self.stretch(from, to);
+        let boxes = stretch.windows(2).flat_map(|w| {
+            let along_x = w[0].1 == w[1].1;
+            let (a, b) = (w[0].min(w[1]), w[0].max(w[1]));
+            let axes = move |p: (i128, i128)| if along_x { p } else { (p.1, p.0) };
+            let ((lo, line), (hi, _)) = (axes(a), axes(b));
+            self.outline.iter().filter_map(move |r| {
+                let of = |p: Pt2| axes((i128::from(p.x.0), i128::from(p.y.0)));
+                let ((r_lo, low), (r_hi, high)) = (of(r.min()), of(r.max()));
+                if (low, high) != (line - half, line + half) || r_lo >= hi || r_hi <= lo {
+                    return None;
+                }
+                let from = if self.path.contains(&a) {
+                    r_lo
+                } else {
+                    lo.max(r_lo)
+                };
+                let to = if self.path.contains(&b) {
+                    r_hi
+                } else {
+                    hi.min(r_hi)
+                };
+                Some([axes((from, low)), axes((to, high))])
+            })
+        });
+        boxes.reduce(|[a, b], [c, d]| [(a.0.min(c.0), a.1.min(c.1)), (b.0.max(d.0), b.1.max(d.1))])
+    }
+
     /// The points that hold what lies in the duct from position `from` to `to` (doc 13-rework-cabinet §3.5.9, rule 1):
     /// the two ends of each straight piece of the stretch ([`DuctLine::stretch`]), each with whether the piece runs along
     /// X; of a stretch of no length its one point, the way the duct runs there.

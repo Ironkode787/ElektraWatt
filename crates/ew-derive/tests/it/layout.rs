@@ -445,6 +445,28 @@ fn ducts_butt_joint_with_vertical_longest_and_horizontal_shortest() {
     assert!(!interior_overlap(u.outline[0], u.outline[1]));
     assert!(!interior_overlap(u.outline[1], u.outline[2]));
 
+    // The fixing holes stand on the pieces as they are cut, 25 mm from their ends, each piece in the path's direction.
+    let holes = |n: u128| -> Vec<Pt2> {
+        ew_derive::layout::carrier_fixings(&q, id(n))
+            .into_iter()
+            .map(|(at, _)| at)
+            .collect()
+    };
+    let at = |u: i64, v: i64| Pt2::new(Nm(mm(u)), Nm(mm(v)));
+    assert_eq!(holes(DUCT_H_CORNER), [at(155, 500), at(375, 500)]);
+    assert_eq!(holes(DUCT_V), [at(100, 125), at(100, 310), at(100, 495)]);
+    assert_eq!(holes(DUCT_U)[4..], [at(800, 395), at(800, 125)]);
+
+    // A stretch from the path's start to its middle, and up to its end: the piece's own ends, a cut between them.
+    let cut = |n: u128, from: i64, to: i64| {
+        let line = ew_derive::layout::DuctLine::of(&q, id(n)).unwrap();
+        line.as_cut(i128::from(mm(from)), i128::from(mm(to)))
+    };
+    let corners =
+        |a: (i64, i64), b: (i64, i64)| Some([a, b].map(|(u, v)| (i128::from(mm(u)), i128::from(mm(v)))));
+    assert_eq!(cut(DUCT_H_CORNER, 0, 150), corners((130, 480), (250, 520)));
+    assert_eq!(cut(DUCT_V, 200, 400), corners((70, 300), (130, 520)));
+
     // Cut list reflects the butt-jointed duct cut lengths.
     let rows = ew_derive::cut_rows(&q);
     let duct_cuts: Vec<Option<i128>> = rows

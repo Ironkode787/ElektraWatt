@@ -308,22 +308,12 @@ impl Session {
                 let fill = q.get::<DuctFill>(c).as_ref().clone()?;
                 let piece = fill.fullest.and_then(|i| fill.pieces.get(i))?;
                 let line = ew_derive::layout::DuctLine::of(&q, c)?;
-                let pts = line.stretch(piece.from, piece.to);
-                let half = i128::from(d.width.0) / 2;
-                let (x0, x1) = (
-                    pts.iter().map(|p| p.0).min()? - half,
-                    pts.iter().map(|p| p.0).max()? + half,
-                );
-                let (y0, y1) = (
-                    pts.iter().map(|p| p.1).min()? - half,
-                    pts.iter().map(|p| p.1).max()? + half,
-                );
                 let (_, mid) = line.at((piece.from + piece.to) / 2)?;
                 Some(DuctMark {
                     carrier: *id,
-                    piece: [on_page(projection, (x0, y0)), on_page(projection, (x1, y1))],
+                    piece: line.as_cut(piece.from, piece.to)?.map(|p| on_page(projection, p)),
                     // The chip stands above the piece, clear of its hatch.
-                    chip: on_page(projection, (mid.0, mid.1 + 2 * half)),
+                    chip: on_page(projection, (mid.0, mid.1 + i128::from(d.width.0))),
                     percent: fill.percent(),
                     limit: fill.limit,
                     over: fill.over(),

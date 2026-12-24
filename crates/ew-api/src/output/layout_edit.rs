@@ -1013,10 +1013,7 @@ impl Session {
                     let pattern = if edit.kind == "placement" {
                         ew_derive::layout::placement_holes(&q, Id::from_uuid(edit.target))
                     } else {
-                        q.table::<Carrier>()
-                            .get(Id::from_uuid(edit.target))
-                            .map(|c| ew_derive::layout::carrier_fixings(c, &q.project().settings.workshop))
-                            .unwrap_or_default()
+                        ew_derive::layout::carrier_fixings(&q, Id::from_uuid(edit.target))
                     };
                     let Some((at, _)) = pattern.get(usize::from(index)) else {
                         return invalid(text!("refusal-layout-hole-row"));

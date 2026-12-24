@@ -73,7 +73,8 @@ diameters a gland seals are not this table's: they are each gland part's data ([
   or the bottom it is a through hole: the screw goes through the sheet.
 - **A rail** is fixed on its axis and **a duct** on its centreline as the workshop's Rail fixing and Duct fixing say
   (a screw size, at most how far apart, how far from each end; absent: M5, 300 mm, 25 mm for a rail and M4, 300 mm,
-  25 mm for a duct, the program's assumption, unchecked): along each straight piece of length `L`, one hole at the
+  25 mm for a duct, the program's assumption, unchecked): along each straight piece, a duct's as its butt joints cut
+  it ([12](12-panel-pages.md) §5.2), of length `L`, one hole at the
   given distance `e` from each end and `n − 2` between them, evenly spaced, `n = ⌈(L − 2e) / p⌉ + 1`, each place
   rounded to the whole millimetre (half up). A piece shorter than `2e` gets one hole at its middle. The sample's
   470 mm rails and duct have three holes each, at 25, 235 and 445 mm from their start.
@@ -84,10 +85,11 @@ diameters a gland seals are not this table's: they are each gland part's data ([
   defaults is stored as none, so a project reads as it did until he changes one. A value that cannot be is refused in
   words: a web or a pitch of nothing or less ("0 mm is no web between holes"), a pitch longer than the project's longest
   rail or straight run of duct (its holes would stand at the ends only), a distance from the ends below nothing.
-- **A changed fixing moves the holes of every rail or duct of its kind.** A hole he moved or left out is a choice by
+- **A changed fixing moves the holes of every rail or duct of its kind**, and a duct that comes to meet another, or no
+  longer does, moves the holes of the pieces it cuts. A hole he moved or left out is a choice by
   its index along the path (§10.4); where the hole at that index no longer stands where it stood, the choice is reset in
   the same undo step, and the card of the change says so before Apply: "1 hole moved or left out on rail 2 is reset:
-  the new fixing puts the holes elsewhere". A choice whose hole stays (the first hole, a new screw) is kept. A hole
+  the fixing holes stand elsewhere now". A choice whose hole stays (the first hole, a new screw) is kept. A hole
   moved or left out never lands on another fixing hole in silence.
 
 ### 10.4 The features of a surface

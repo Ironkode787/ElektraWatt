@@ -476,8 +476,8 @@ face: the one measure Properties, the ghost, the hole table and the assembly lis
   **Place**, after which `Length` or `End X`/`End Y` places the next segment. Typed values stand across pointer movement
   over the canvas until `Escape`, a click, or **Place**.
 - **A rail's and a duct's fixing holes** follow the workshop's rail and duct fixing, along the axis and the centreline
-  ([12](12-surface-features.md) §10.3). Lengthening a carrier adds holes; a carrier edit that changes how many
-  holes it has drops its hole choices, and its preview says so.
+  ([12](12-surface-features.md) §10.3). Lengthening a carrier adds holes; a carrier edit that changes the
+  lengths of its cut pieces drops its hole choices. Where a duct meets another, its Length says what it is cut to.
 - **Moving a carrier moves everything on it**, because placement poses are carrier-relative. A move that makes a
   rail overlap a duct is a finding, never an automatic correction.
 - **Free length.** The rail's Properties show its free length `L − Σ occupied intervals` from `rail_occupancy`.

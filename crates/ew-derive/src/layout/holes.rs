@@ -11,11 +11,11 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_schema::{
     Carrier, CarrierFixing, CarrierKind, FixingRule, Hole, HoleChoice, MountingSurface, Placement, Screw,
-    SurfaceFeature, SurfaceKind, WorkshopSettings,
+    SurfaceFeature, SurfaceKind,
 };
 use ew_units::{Nm, Pt2};
 
-use super::queries::PlacementGeometry;
+use super::queries::{CarrierGeometry, PlacementGeometry};
 use crate::Q;
 use crate::query::{Policy, Query};
 
@@ -212,18 +212,22 @@ pub fn fixings(l: i128, e: i128, p: i128) -> Vec<i128> {
     (0..n).map(|i| mm(e + span * i / (n - 1))).collect()
 }
 
-/// The fixing holes of a rail on its axis and of a duct on its centreline (doc 12 §10.3), piece by piece along its
-/// path, as the workshop's Rail fixing and Duct fixing say (else [`rail_fixing_default`], [`duct_fixing_default`]); a
-/// carrier of a newer kind has none.
-pub fn carrier_fixings(carrier: &Carrier, settings: &WorkshopSettings) -> Vec<(Pt2, Hole)> {
+/// The fixing holes of a rail on its axis and of a duct on its centreline (doc 12 §10.3), piece by piece as it is cut
+/// ([`super::queries::CarrierGeom::pieces`]), as the workshop's Rail fixing and Duct fixing say (else
+/// [`rail_fixing_default`], [`duct_fixing_default`]); a missing carrier and one of a newer kind have none.
+pub fn carrier_fixings(q: &Q, id: Id<Carrier>) -> Vec<(Pt2, Hole)> {
+    let settings = &q.project().settings.workshop;
+    let geom = q.get::<CarrierGeometry>(id);
+    let Some(carrier) = geom.as_ref() else {
+        return Vec::new();
+    };
     let fixing = match carrier.kind {
         CarrierKind::Rail => settings.rail_fixing.clone().unwrap_or_else(rail_fixing_default),
         CarrierKind::Duct => settings.duct_fixing.clone().unwrap_or_else(duct_fixing_default),
         CarrierKind::Unknown(_) => return Vec::new(),
     };
     let mut out = Vec::new();
-    for w in carrier.path.windows(2) {
-        let (a, b) = (w[0], w[1]);
+    for [a, b] in carrier.pieces.iter().copied() {
         let (dx, dy) = (
             i128::from(b.x.0) - i128::from(a.x.0),
             i128::from(b.y.0) - i128::from(a.y.0),
@@ -429,7 +433,7 @@ fn surface_features(q: &Q, surface: Id<MountingSurface>) -> Vec<Feature> {
         let Some(carrier) = carrier_table.get(c) else {
             continue;
         };
-        for (i, (at, hole)) in carrier_fixings(carrier, workshop).into_iter().enumerate() {
+        for (i, (at, hole)) in carrier_fixings(q, c).into_iter().enumerate() {
             let choice = choice_for(&carrier.hole_choices, i, None);
             if let (Some(at), Ok(index)) = (chosen(at, choice), u16::try_from(i)) {
                 raw.push((at, hole, Owner::Carrier { c, index }));

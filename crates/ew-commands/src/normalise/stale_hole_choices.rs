@@ -7,15 +7,18 @@
 //!
 //! - **Trigger.** A placement whose realised part (`ew_derive::layout::realisation`) has other holes than in the base snapshot, by the part's `mech.holes`: the placement or its device changed, or
 //!   the part's copy changed (Front view and holes saved on an own part, a library update replacing the copy), the
-//!   base copy read from the base snapshot; a carrier whose path's pieces have other lengths (a lengthened rail gets
-//!   another fixing hole); the project's Rail fixing or Duct fixing changed (doc 12 §10.3). A moved placement or
+//!   base copy read from the base snapshot; a changed carrier whose pieces, as they are cut, have other lengths (a
+//!   lengthened rail gets another fixing hole); a carrier whose fixing holes something else moved: the project's Rail
+//!   fixing or Duct fixing (doc 12 §10.3), or another duct that meets it now or no longer does. A moved placement or
 //!   carrier keeps its choices.
-//! - **Effect.** The triggered placement's choices without a named hole and the triggered carrier's choices go; of a
-//!   changed fixing, a carrier's choice goes where the hole at its index no longer stands where it stood, and the
+//! - **Effect.** The triggered placement's choices without a named hole and the changed carrier's choices go; of holes
+//!   something else moved, a carrier's choice goes where the hole at its index no longer stands where it stood, and the
 //!   outcome says how many went and on which rails and ducts, so that a hole moved or left out never lands on another
 //!   fixing hole in silence.
 //!
 //! Idempotent: an owner without such choices is left alone.
+
+use std::collections::BTreeSet;
 
 use ew_ids::Id;
 use ew_schema::{Carrier, Device, HoleChoice, Kind, LibCopy, Part, PartHole, Placement};
@@ -82,46 +85,48 @@ impl Normaliser for StaleHoleChoices {
             tx.update::<Placement>(p, |x| x.hole_choices.retain(|c: &HoleChoice| c.hole.is_some()))?;
             changed = true;
         }
-        let mut carriers: Vec<Id<Carrier>> = Vec::new();
-        for key in tx.changed_of(Kind::Carrier) {
-            let Some(now) = tx.get::<Carrier>(key.1.cast()) else {
-                continue;
-            };
-            let before = tx.base_row(&key).and_then(|r| r.get::<Carrier>().cloned());
-            if !now.hole_choices.is_empty() && before.is_some_and(|b| pieces(&b) != pieces(&now)) {
-                carriers.push(now.id);
-            }
-        }
-        for c in carriers {
-            tx.update::<Carrier>(c, |x| x.hole_choices.clear())?;
-            changed = true;
-        }
-        changed |= fixing_changed(tx)?;
+        changed |= fixings_moved(tx)?;
         Ok(changed)
     }
 }
 
-/// The choices of the rails and ducts whose fixing the project's settings changed: a choice stays where the hole at its
-/// index stands where it stood, else it goes, with the notice of how many went on which carriers. Whether one went.
-fn fixing_changed(tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
-    let before = tx.base_model().project().settings.workshop.clone();
-    let now = tx.project().settings.workshop.clone();
-    if before.rail_fixing == now.rail_fixing && before.duct_fixing == now.duct_fixing {
+/// The choices of the rails and ducts whose fixing holes moved. A changed carrier's go when its pieces are cut to other
+/// lengths; of one that the project's settings or another duct changed, a choice stays where the hole at its index
+/// stands where it stood, else it goes, with the notice of how many went on which carriers. Whether one went.
+fn fixings_moved(tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
+    let changed: BTreeSet<Id<Carrier>> = (tx.changed_of(Kind::Carrier).iter())
+        .map(|k| k.1.cast())
+        .collect();
+    let (before, now) = (&tx.base_model().project().settings, &tx.project().settings);
+    let fixing = before.workshop.rail_fixing != now.workshop.rail_fixing
+        || before.workshop.duct_fixing != now.workshop.duct_fixing;
+    let mut chosen = tx.iter::<Carrier>();
+    chosen.retain(|c| !c.hole_choices.is_empty());
+    if (changed.is_empty() && !fixing) || chosen.is_empty() {
         return Ok(false);
     }
-    let q = ew_derive::Q::new(tx.base_model());
-    let (mut went, mut on) = (0usize, Vec::new());
-    for c in tx.iter::<Carrier>() {
-        if c.hole_choices.is_empty() {
-            continue;
+    let now_model = tx.planning_model()?.clone();
+    let (q, q_now) = (ew_derive::Q::new(tx.base_model()), ew_derive::Q::new(&now_model));
+    let (mut cleared, mut went, mut on) = (false, 0usize, Vec::new());
+    for c in chosen {
+        if changed.contains(&c.id) {
+            if q.table::<Carrier>().contains(c.id) && pieces(&q, c.id) != pieces(&q_now, c.id) {
+                tx.update::<Carrier>(c.id, |x| x.hole_choices.clear())?;
+                cleared = true;
+                continue;
+            }
+            // Moved whole, its holes went with it.
+            if !fixing {
+                continue;
+            }
         }
-        let at = |settings| -> Vec<Pt2> {
-            ew_derive::layout::carrier_fixings(&c, settings)
+        let at = |q: &ew_derive::Q| -> Vec<Pt2> {
+            ew_derive::layout::carrier_fixings(q, c.id)
                 .into_iter()
                 .map(|(at, _)| at)
                 .collect()
         };
-        let (was, is) = (at(&before), at(&now));
+        let (was, is) = (at(&q), at(&q_now));
         let kept: Vec<HoleChoice> = c
             .hole_choices
             .iter()
@@ -142,7 +147,7 @@ fn fixing_changed(tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
         tx.update::<Carrier>(c.id, move |x| x.hole_choices = kept)?;
     }
     if went == 0 {
-        return Ok(false);
+        return Ok(cleared);
     }
     let on = crate::words::and_list(on);
     tx.notice(if went == 1 {
@@ -175,13 +180,14 @@ fn pattern(tx: &TxBuilder<'_>, p: &Placement, base: bool) -> Vec<PartHole> {
     realised.and_then(|r| holes(r.copy)).unwrap_or_default()
 }
 
-/// The lengths of a carrier's pieces, along the axes.
-fn pieces(c: &Carrier) -> Vec<i128> {
-    c.path
-        .windows(2)
-        .map(|w| {
-            let dx = (i128::from(w[1].x.0) - i128::from(w[0].x.0)).abs();
-            let dy = (i128::from(w[1].y.0) - i128::from(w[0].y.0)).abs();
+/// The lengths of a carrier's pieces as they are cut, along the axes.
+fn pieces(q: &ew_derive::Q, c: Id<Carrier>) -> Vec<i128> {
+    let geom = q.get::<ew_derive::layout::CarrierGeometry>(c);
+    (geom.as_ref().iter())
+        .flat_map(|g| &g.pieces)
+        .map(|[a, b]| {
+            let dx = (i128::from(b.x.0) - i128::from(a.x.0)).abs();
+            let dy = (i128::from(b.y.0) - i128::from(a.y.0)).abs();
             dx.max(dy)
         })
         .collect()

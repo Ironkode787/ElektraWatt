@@ -1128,6 +1128,12 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
         }
         _ => {}
     }
+    // A duct that meets another is cut longer or shorter than it is typed (doc 12 §5.2).
+    if let Some(cut) = ew_derive::layout::carrier_length(q, id).filter(|cut| *cut != length)
+        && let Some(row) = rows.iter_mut().find(|r| r.key == "carrier/derived.length")
+    {
+        row.note = Some(text!("duct-cut-length", mm_sheet_with_unit(cut, comma(q))));
+    }
     rows.push(bool_row(
         k,
         "pe_bond",
@@ -1136,7 +1142,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
         EditCarrier::NAME,
     ));
     if let Some(s) = q.table::<MountingSurface>().get(c.surface) {
-        let pattern = ew_derive::layout::carrier_fixings(c, &q.project().settings.workshop);
+        let pattern = ew_derive::layout::carrier_fixings(q, id);
         rows.extend(hole_rows(
             q,
             k,

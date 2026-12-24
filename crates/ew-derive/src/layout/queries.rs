@@ -1357,12 +1357,17 @@ pub struct CarrierGeom {
     /// on the surface (vertical segments extend to the outer edge of meeting horizontal ducts; horizontal segments
     /// retract flush to the vertical duct's side wall). Empty when the width or path is unknown.
     pub outline: Vec<Rect>,
+    /// The straight pieces it is cut into, each from its start to its end on the axis or the centreline, in the path's
+    /// direction: a duct's as its butt joints cut it, a rail's path. What its fixing holes are spaced on.
+    pub pieces: Vec<[Pt2; 2]>,
 }
 
 /// One axis-parallel segment of a valid duct in surface coordinates (i128 nanometres).
 #[derive(Clone, Copy)]
 struct DuctSeg {
     horizontal: bool,
+    /// Whether the path runs from `hi` to `lo`.
+    back: bool,
     fixed: i128,
     lo: i128,
     hi: i128,
@@ -1390,6 +1395,7 @@ impl DuctSeg {
                 if ay == by {
                     DuctSeg {
                         horizontal: true,
+                        back: bx < ax,
                         fixed: ay,
                         lo: ax.min(bx),
                         hi: ax.max(bx),
@@ -1398,6 +1404,7 @@ impl DuctSeg {
                 } else {
                     DuctSeg {
                         horizontal: false,
+                        back: by < ay,
                         fixed: ax,
                         lo: ay.min(by),
                         hi: ay.max(by),
@@ -1409,12 +1416,12 @@ impl DuctSeg {
     }
 }
 
-/// Computes the butt-jointed outline rectangles and total cut length of a valid duct `c` among all valid ducts on
-/// `c.surface`. Vertical segments are continuous across 4-way through-crossings and extend across corners to the outer
+/// Computes the butt-jointed outline rectangles, the total cut length and the pieces ([`CarrierGeom::pieces`]) of a
+/// valid duct `c` among all valid ducts on `c.surface`. Vertical segments are continuous across 4-way through-crossings and extend across corners to the outer
 /// edge of meeting horizontal ducts (even when drawn to the near wall rather than the centreline). Horizontal segments
 /// retract flush against vertical ducts' side walls and split across 4-way through-crossings; a vertical branch ending
 /// on a continuous horizontal duct stops flush against that horizontal duct's wall.
-fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
+fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128, Vec<[Pt2; 2]>) {
     let segs = DuctSeg::of_carrier(c);
     let carriers = q.table::<Carrier>();
     let mut all_segs: Vec<DuctSeg> = Vec::new();
@@ -1424,6 +1431,7 @@ fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
         }
     }
     let mut rects = Vec::with_capacity(segs.len());
+    let mut pieces = Vec::with_capacity(segs.len());
     let mut length = 0i128;
     for seg in segs {
         if seg.horizontal {
@@ -1462,6 +1470,7 @@ fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
                 }
                 spans = next;
             }
+            let mut along = Vec::with_capacity(spans.len());
             for (a, b) in spans {
                 if a >= b {
                     continue;
@@ -1470,10 +1479,19 @@ fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
                 let Some(rect) = pt(a, seg.fixed - seg.half)
                     .and_then(|p0| pt(b, seg.fixed + seg.half).map(|p1| Rect::from_points(p0, p1)))
                 else {
-                    return (Vec::new(), length);
+                    return (Vec::new(), length, Vec::new());
                 };
                 rects.push(rect);
+                along.extend(pt(a, seg.fixed).zip(pt(b, seg.fixed)));
             }
+            if seg.back {
+                along.reverse();
+            }
+            pieces.extend(
+                along
+                    .into_iter()
+                    .map(|(a, b)| if seg.back { [b, a] } else { [a, b] }),
+            );
         } else {
             let (mut new_lo, mut new_hi) = (seg.lo, seg.hi);
             for h in all_segs.iter().filter(|o| o.horizontal) {
@@ -1509,12 +1527,16 @@ fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128) {
             let Some(rect) = pt(seg.fixed - seg.half, new_lo)
                 .and_then(|p0| pt(seg.fixed + seg.half, new_hi).map(|p1| Rect::from_points(p0, p1)))
             else {
-                return (Vec::new(), length);
+                return (Vec::new(), length, Vec::new());
             };
             rects.push(rect);
+            pieces.extend(
+                (pt(seg.fixed, new_lo).zip(pt(seg.fixed, new_hi)))
+                    .map(|(a, b)| if seg.back { [b, a] } else { [a, b] }),
+            );
         }
     }
-    (rects, length)
+    (rects, length, pieces)
 }
 
 /// `carrier_geometry(carrier)`: the axis check, length, rail axis and outline of a carrier (doc 12 §2.4). `None`
@@ -1540,10 +1562,11 @@ impl Query for CarrierGeometry {
             (CarrierKind::Rail, CarrierParams::Rail(r)) => Profile::of(&r.profile).map(Profile::width),
             _ => None,
         };
-        let (outline, length) = match width.filter(|_| valid) {
+        let path = || c.path.windows(2).map(|s| [s[0], s[1]]).collect::<Vec<_>>();
+        let (outline, length, pieces) = match width.filter(|_| valid) {
             Some(_) if c.kind == CarrierKind::Duct => {
-                let (outline, len) = duct_butt_geometry(q, &c);
-                (outline, Some(len))
+                let (outline, len, pieces) = duct_butt_geometry(q, &c);
+                (outline, Some(len), pieces)
             }
             Some(w) => {
                 let outline = c
@@ -1566,9 +1589,9 @@ impl Query for CarrierGeometry {
                     })
                     .collect::<Option<Vec<_>>>()
                     .unwrap_or_default();
-                (outline, Some(path_length(&c.path)))
+                (outline, Some(path_length(&c.path)), path())
             }
-            None => (Vec::new(), valid.then(|| path_length(&c.path))),
+            None => (Vec::new(), valid.then(|| path_length(&c.path)), path()),
         };
         Arc::new(Some(CarrierGeom {
             surface: c.surface,
@@ -1579,6 +1602,7 @@ impl Query for CarrierGeometry {
                 .then(|| RailAxis::of(&c.path))
                 .flatten(),
             outline,
+            pieces,
         }))
     }
 }

@@ -972,6 +972,7 @@ via-gland-hole-placed = geplaatst
 via-gland-hole-not-placed = niet geplaatst
 via-cabinet-set = zoals ingesteld
 gland-why-no-diameter = { $p0 } heeft geen wartel: zijn kabelartikel geeft geen buitendiameter. Geef het artikel er een in Artikelen (Artikel bewerken…).
+duct-cut-length = Op { $p0 } gezaagd: sluit aan op andere kabelgoten
 gland-why-misfit = { $p0 } is { $p1 } mm dik, en de wartel die ervoor gekozen is, klemt { $p2 } tot { $p3 } mm. Kies een andere wartel, of maak de rij leeg om er een van de werkvoorraad te nemen.
 gland-why-none-seals = { $p0 } heeft geen wartel: geen wartel van de werkvoorraad dicht zijn buitendiameter van { $p1 } mm af. Kies er een in zijn rij Wartel, of voeg een wartel aan de voorraad toe.
 gland-why-pre-assembled = { $p0 } is voorgemonteerd, dus er wordt geen wartel voor gevraagd. Kies er een in zijn rij Wartel als hij een eigen wartel neemt.
