@@ -80,9 +80,9 @@ change he typed is the change he asked for, so it is made at once and the toast 
 part; only where the update changes what is drawn or connected in the project (it is major by §4.5, or it draws a
 box or a symbol anew) does Save ask first, naming the devices and what changes at each. A person sees no version
 number to manage: the sheet says when the part was last changed. Another project that holds an older copy keeps it
-until it is opened, where the part's sheet, the list and the Libraries navigator say "Changed in My parts since
-this project took it" and Update… shows what would change before it is applied: nothing in a project that is not
-open changes unseen. A part only in the project is corrected in place, by the same rule.
+until it is opened and he updates it: the part's sheet shows My parts' own item, the Libraries navigator says that
+the library has a newer version, and Update… shows what would change before it is applied. Nothing in a project that
+is not open changes unseen. A part only in the project is corrected in place, by the same rule.
 
 **Update from library** (FR-SYM-016, FR-PRT-014, FR-MAC-010) is a `Cost::Bulk` command previewed on a fork. The
 preview shows:

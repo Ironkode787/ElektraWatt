@@ -590,8 +590,8 @@ one row, Mine, and the project's copy it was kept from is not listed beside it; 
 part is one row, "Only in this project · also in My parts", with Keep in my parts as the way (§3.1). A part that names
 a part no one holds says so over Ready for, by the field's word, with the way.
 
-A part of My parts that was changed since the open project took it says so on its sheet and in the list ("Changed in
-My parts since this project took it. See changes…"); nothing changes in the project until he says so (§3.1).
+The sheet of a part of My parts shows My parts' own item, also where the open project holds an older copy; a Save
+brings that copy to it (§3.1).
 
 ### 5.9 Many at once
 

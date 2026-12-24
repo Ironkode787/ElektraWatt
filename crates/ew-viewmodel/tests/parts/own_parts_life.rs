@@ -724,17 +724,17 @@ fn a_save_of_his_part_writes_my_parts_and_the_project_in_one_step() {
     );
     one_row_mine(&mut s, "EX-EP-1");
     assert_eq!(my_parts_accessories(&tmp, "EX-TB-M"), ["EX-EP-1"]);
-    let named = |s: &mut ShellModel| {
-        done(s, "parts.open", json!({"part": "EX-TB-M"}));
-        let o = s.parts_place().and_then(|p| p.sheet.as_ref()).unwrap();
-        o.sheet
-            .table("accessories")
-            .map(|t| t.rows.len())
+    // The project's copy itself: the sheet is My parts' own.
+    let named = |s: &ShellModel| {
+        (record_lines(s).iter())
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .find(|v| v["part_number"] == "EX-TB-M")
+            .and_then(|v| v["accessories"].as_array().map(Vec::len))
             .unwrap_or_default()
     };
-    assert_eq!(named(&mut s), 1, "the project's terminal names its end plate");
+    assert_eq!(named(&s), 1, "the project's terminal names its end plate");
     done(&mut s, "edit.undo", json!({}));
-    assert_eq!(named(&mut s), 0, "one Undo takes the project's step back");
+    assert_eq!(named(&s), 0, "one Undo takes the project's step back");
     s.shutdown();
 }
 

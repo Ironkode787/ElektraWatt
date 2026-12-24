@@ -172,19 +172,18 @@ impl Session {
                 continue;
             }
             let in_project = held.is_some();
-            let held = match (held, draft.source) {
-                (Some(h), _) => h,
-                (None, Some((library, item))) => {
-                    match self
-                        .libraries()
-                        .resolve(&crate::part_offers::lib_ref(library, item))
-                    {
-                        Ok(LibDocument::Part(c)) => c,
-                        _ => return Err(target()),
-                    }
-                }
-                (None, None) => return Err(target()),
-            };
+            // The library's own version of the item, one written since the project took its copy too, is the base of
+            // the next.
+            let named = held
+                .as_ref()
+                .map(|h| (h.library_id.as_uuid(), h.item_id.as_uuid()));
+            let current = named.or(draft.source).and_then(|(lib, item)| {
+                (self.libraries().documents(lib, Kind::Part).into_iter()).find_map(|d| match d {
+                    LibDocument::Part(c) if c.item_id.as_uuid() == item => Some(c),
+                    _ => None,
+                })
+            });
+            let held = current.or(held).ok_or_else(target)?;
             let lib = held.library_id.as_uuid();
             // The parts only in this project that a part of My parts names go into My parts with it.
             let mut item = item;
@@ -201,17 +200,7 @@ impl Session {
                 item = serde_json::from_value(value).map_err(bad)?;
             }
             let failed = |e: String| (i, PartDraftError::Field(self.library_failed(lib, &e)));
-            // The library's own version of the item: a later one written meanwhile is the base of the next.
-            let current = self
-                .libraries()
-                .documents(lib, Kind::Part)
-                .into_iter()
-                .find_map(|d| match d {
-                    LibDocument::Part(c) if c.item_id == held.item_id => Some(c.version),
-                    _ => None,
-                })
-                .unwrap_or_else(|| held.version.clone());
-            let version = ew_schema::next_patch(&current).ok_or_else(|| failed(current.clone()))?;
+            let version = ew_schema::next_patch(&held.version).ok_or_else(|| failed(held.version.clone()))?;
             let copy: LibCopy<Part> = crate::part_new::finish(
                 LibCopy {
                     version,

@@ -1066,7 +1066,9 @@ impl Session {
         names
     }
 
-    /// The draft of a held part copy: its editable members as texts and the read-only ones.
+    /// The draft of a held part copy: its editable members as texts and the read-only ones. A copy of a part of My
+    /// parts gives My parts' own item, which may be newer than the project's copy: a Save writes the sheet there, and
+    /// the update that follows it brings the copy to it (doc 14 §5.2.3).
     ///
     /// # Errors
     ///
@@ -1078,8 +1080,12 @@ impl Session {
             .get(Id::from_uuid(copy))
             .ok_or(crate::ApiError::NotHeld(copy))?)
         .clone();
-        let mut draft = self.draft_of(&q, c, copy);
-        draft.functions = self.part_offer_functions(&PartPick::Held(copy));
+        let (library, item) = (c.library_id.as_uuid(), c.item_id.as_uuid());
+        let (mut draft, pick) = match self.own_part(library, item) {
+            Some(mine) => (self.unheld_draft(&q, mine), PartPick::Library { library, item }),
+            None => (self.draft_of(&q, c, copy), PartPick::Held(copy)),
+        };
+        draft.functions = self.part_offer_functions(&pick);
         Ok(draft)
     }
 
@@ -1103,7 +1109,7 @@ impl Session {
         Ok(draft)
     }
 
-    /// The draft of a library's part `c` that the project does not hold, without the names of its functions; a
+    /// The draft of a library's part `c` as the library has it, without the names of its functions; a
     /// manufacturer the project does not hold either is named by its library's record.
     pub(crate) fn unheld_draft(&self, q: &Q, c: LibCopy<Part>) -> PartSheet {
         let copy = ew_ids::v5::lib_copy_id::<Part>(c.library_id.as_uuid(), c.item_id.as_uuid());

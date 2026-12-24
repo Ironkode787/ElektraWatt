@@ -1048,6 +1048,80 @@ fn a_copy_that_stays_whole_for_a_pin_in_use_says_so_in_what_was_read() {
     }
 }
 
+/// The sheet of a part of My parts is My parts' own (doc 14 §5.2.3), where the open project holds an older copy: a Save
+/// after a file taken into My parts alone keeps what the file brought, and a Save after a contact taken out, which the
+/// project keeps for the wire on it, does not bring the contact back.
+#[test]
+fn a_save_after_a_newer_my_parts_keeps_what_my_parts_has() {
+    let tmp = Tmp::new("parts-sheet-is-mine");
+    let mut s = project(&tmp);
+    let of = |tmp: &Tmp| in_my_parts(&tmp.0)["WALK-RL"].clone();
+    let pins = |p: &Value| list(p, "function_template").len();
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    field(&mut s, "manufacturer", "Walk");
+    field(&mut s, "part_number", "WALK-RL");
+    for (i, (what, names)) in [
+        ("ew.fn.coil", "A1, A2"),
+        ("ew.fn.contact-no", "13, 14"),
+        ("ew.fn.contact-no", "23, 24"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        done(&mut s, "parts.row", json!({"table": "pieces"}));
+        field(&mut s, &format!("pieces[{i}].what"), what);
+        field(&mut s, &format!("pieces[{i}].pins"), names);
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    place(&mut s, "the Place tool", "WALK-RL", Some(2), (20, 20), false).expect("its second contact");
+    let end = (tables(&s).cps.iter())
+        .find(|c| c.label.ends_with(":23"))
+        .map(|c| json!({"cp": {"function": c.function.to_string(), "idx": c.idx}}))
+        .expect("the contact draws 23");
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "potential.define", "params": {"at": end, "name": "L1", "ptype": "l"}}),
+    );
+    // A file with a third contact and an order number, into My parts and not into the project.
+    let path = tmp.0.join("relay.xml");
+    std::fs::write(
+        &path,
+        r#"<partsmanagement><part P_ARTICLE_PARTNR="WALK-RL" P_ARTICLE_MANUFACTURER="Walk" P_ARTICLE_ORDERNR="O-RL"><functiontemplate connectionDesignation="A1&#10;A2" functiondefinition="4.1.1"/><functiontemplate connectionDesignation="13&#10;14" functiondefinition="4.2.1"/><functiontemplate connectionDesignation="23&#10;24" functiondefinition="4.2.1"/><functiontemplate connectionDesignation="33&#10;34" functiondefinition="4.2.1"/></part></partsmanagement>"#,
+    )
+    .unwrap();
+    done(&mut s, "parts.import", json!({"path": path.to_string_lossy()}));
+    s.wait_jobs();
+    done(&mut s, "parts.save", json!({}));
+    let brought = of(&tmp);
+    assert_eq!((pins(&brought), &brought["order_number"]), (4, &json!("O-RL")));
+    done(&mut s, "parts.open", json!({"part": "WALK-RL"}));
+    assert_eq!(sheet(&s).text("order_number"), "O-RL", "the sheet is My parts'");
+    field(&mut s, "description", "A word of mine");
+    done(&mut s, "parts.save", json!({"confirm": true}));
+    let saved = of(&tmp);
+    for member in ["function_template", "cp_pattern", "order_number", "as_read"] {
+        assert_eq!(saved[member], brought[member], "{member}");
+    }
+    assert_ne!(saved["description"], brought["description"]);
+    // The wired contact out: the project keeps it, My parts does not, at the next Save either.
+    done(&mut s, "parts.row", json!({"table": "pieces", "remove": 3}));
+    done(&mut s, "parts.save", json!({"confirm": true}));
+    let out = of(&tmp);
+    assert_eq!(pins(&out), 3);
+    field(&mut s, "description", "Another word of mine");
+    done(&mut s, "parts.save", json!({"confirm": true}));
+    let after = of(&tmp);
+    assert_eq!(after["function_template"], out["function_template"]);
+    done(&mut s, "file.save", json!({}));
+    let (held, _) = in_project(&tmp.0.join("p.ew"));
+    let kept = &held["WALK-RL"];
+    assert_eq!(pins(kept), 4, "the wired contact stays in the project");
+    assert_eq!(kept["description"], after["description"], "the rest follows");
+    s.shutdown();
+}
+
 #[test]
 fn a_part_of_every_card_keeps_its_pieces_under_a_table_and_its_wires_under_a_save() {
     let base = Tmp::new("parts-walk-own");

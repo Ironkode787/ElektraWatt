@@ -530,6 +530,12 @@ impl Session {
     /// The part number of part `item` when My parts, the person's own writable library, is `library` and holds it:
     /// what [`Session::remove_own_part`] can take out; `None` for any other.
     pub fn own_part_number(&self, library: Uuid, item: Uuid) -> Option<String> {
+        self.own_part(library, item)
+            .map(|c| c.item.part_number.as_str().to_owned())
+    }
+
+    /// Part `item` as My parts holds it, when My parts is `library`; `None` for any other library.
+    pub(crate) fn own_part(&self, library: Uuid, item: Uuid) -> Option<LibCopy<Part>> {
         let registry = self.libraries();
         registry
             .libraries()
@@ -540,9 +546,7 @@ impl Session {
                     .documents(library, Kind::Part)
                     .into_iter()
                     .find_map(|d| match d {
-                        LibDocument::Part(c) if c.item_id.as_uuid() == item => {
-                            Some(c.item.part_number.as_str().to_owned())
-                        }
+                        LibDocument::Part(c) if c.item_id.as_uuid() == item => Some(c),
                         _ => None,
                     })
             })
