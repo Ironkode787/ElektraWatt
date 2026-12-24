@@ -115,7 +115,8 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    0V; Own names. No title or label says "mains", so that a control voltage from elsewhere is not hidden.
 4. Every row is filled before the person types. Voltage starts as the project's supply voltage where the project has
    one of that system (for one phase of a three-phase supply the phase's: 230 V AC of 400 V AC), else 400 V AC for three
-   phases, 230 V AC for one and 24 V DC for 24 V DC. It fills the rows of L, L1, L2, L3,
+   phases, 230 V AC for one and 24 V DC for 24 V DC. Own names that are poles of a direct current without a phase or an
+   N beside them (0V alone) start with the voltage a pole states, else as 24 V DC does. It fills the rows of L, L1, L2, L3,
    L+, L− and M whose current it is; the rows of N, PE, PEN and FE stay empty. The row 0V holds the voltage of its
    circuit, 24 V DC. On marks and potentials that stand, Voltage starts as what they hold. A Voltage typed later goes to
    every row whose current it is and that has no voltage of its own (typed in the row, told by its name, or held by the

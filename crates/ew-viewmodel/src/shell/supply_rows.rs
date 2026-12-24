@@ -239,6 +239,35 @@ pub(super) fn system_voltage(system: &str, project: Option<&(&'static str, Strin
     usual.to_owned()
 }
 
+/// The voltage the form starts the conductors `rows` of `system` with. Own names tell a current where the system tells
+/// none: poles of a direct current without a phase or an N beside them (0 V alone) take the one a pole states, else the
+/// usual of a direct supply. `rows` hold the voltages of their own, not the form's.
+pub(super) fn start_voltage(
+    system: &str,
+    rows: &[Conductor],
+    project: Option<&(&'static str, String)>,
+) -> String {
+    let any = |kinds: &[&str]| rows.iter().any(|c| kinds.contains(&c.kind.as_str()));
+    if system != OWN || !any(&["l_plus", "l_minus", "m"]) || any(&["l", "l1", "l2", "l3", "n"]) {
+        return system_voltage(system, project);
+    }
+    let stated = rows.iter().map(|c| &c.voltage).find(|v| is_dc(v));
+    stated.map_or_else(|| system_voltage("supply_dc", project), Clone::clone)
+}
+
+/// [`start_voltage`] for the form's own names, now that its conductors are `rows`, unless a person typed a voltage.
+fn restart_voltage(form: &mut FormDialog, rows: &[Conductor], project: Option<&(&'static str, String)>) {
+    if field(form, "system") != OWN || form.table.as_ref().is_some_and(|t| t.supply.typed) {
+        return;
+    }
+    let voltage = start_voltage(OWN, rows, project);
+    // One phase voltage is as good as another: what the places hold stays.
+    if is_dc(&voltage) || is_dc(field(form, "voltage")) {
+        set_field(form, "voltage", voltage);
+        spread_voltage(form);
+    }
+}
+
 /// The system whose names `names` are, in any order; own names for any others.
 pub(super) fn system_of(names: &[String]) -> &'static str {
     let mut mine: Vec<String> = names.iter().map(|n| n.to_uppercase()).collect();
@@ -254,15 +283,20 @@ pub(super) fn system_of(names: &[String]) -> &'static str {
         .unwrap_or(OWN)
 }
 
-/// Whether the voltage of `c` is not the one the form's Voltage `voltage` gives its conductor.
-fn has_own(c: &Conductor, voltage: &str) -> bool {
-    c.voltage != voltage_for_kind(&c.kind, "", voltage)
+/// Whether the voltage of `c` is its own in the form of `system`, whose Voltage is `voltage`: not the one that gives its
+/// conductor, or, of own names, the one its name states, which the form's may only equal by taking it over.
+fn has_own(c: &Conductor, system: &str, voltage: &str) -> bool {
+    let named = || system == OWN && is_dc(&c.voltage) && Conductor::named(&c.name, "").voltage == c.voltage;
+    c.voltage != voltage_for_kind(&c.kind, "", voltage) || named()
 }
 
 /// Reads which rows of `form`, just filled, have a voltage of their own.
 pub(super) fn remember(form: &mut FormDialog) {
     let voltage = field(form, "voltage").to_owned();
-    let own = conductors(form).iter().map(|c| has_own(c, &voltage)).collect();
+    let system = field(form, "system").to_owned();
+    let own = (conductors(form).iter())
+        .map(|c| has_own(c, &system, &voltage))
+        .collect();
     if let Some(table) = &mut form.table {
         table.supply.own = own;
     }
@@ -357,6 +391,7 @@ pub(super) fn rows_at_places(table: &mut FormTable, n: usize) {
 /// name more than there are places gets a row without one. A row that has its name already keeps what it holds.
 pub(super) fn name_rows(form: &mut FormDialog, names: &[String]) {
     let voltage = field(form, "voltage").to_owned();
+    let system = field(form, "system").to_owned();
     let Some(table) = &mut form.table else {
         return;
     };
@@ -395,7 +430,7 @@ pub(super) fn name_rows(form: &mut FormDialog, names: &[String]) {
         if !table.supply.keeps(i) {
             *c = filled;
         }
-        *own = *own || has_own(c, &voltage);
+        *own = *own || has_own(c, &system, &voltage);
     }
     table.supply.own = rows.iter().map(|(_, own)| *own).collect();
     if at {
@@ -497,7 +532,11 @@ pub(super) fn follow_field(form: &mut FormDialog, name: &str, project: Option<&(
         "system" => {
             let system = field(form, "system").to_owned();
             own_names_field(form);
-            set_field(form, "voltage", system_voltage(&system, project));
+            set_field(
+                form,
+                "voltage",
+                start_voltage(&system, &conductors(form), project),
+            );
             if let Some(t) = &mut form.table {
                 t.supply.typed = false;
             }
@@ -522,6 +561,13 @@ pub(super) fn follow_field(form: &mut FormDialog, name: &str, project: Option<&(
         }
         "names" => {
             let names = typed_names(field(form, "names"));
+            let kept = conductors(form).into_iter().enumerate();
+            let mut rows: Vec<Conductor> = kept
+                .filter(|(i, _)| form.table.as_ref().is_some_and(|t| t.supply.keeps(*i)))
+                .map(|(_, c)| c)
+                .collect();
+            rows.extend(names.iter().map(|name| Conductor::named(name, "")));
+            restart_voltage(form, &rows, project);
             name_rows(form, &names);
         }
         "voltage" => {
@@ -534,30 +580,40 @@ pub(super) fn follow_field(form: &mut FormDialog, name: &str, project: Option<&(
     }
 }
 
-/// The form's Voltage to the rows whose current it is and that have none of their own; the voltage a named potential has
-/// is its own.
+/// The form's Voltage to the rows whose current it is and that have none of their own, and a pole it does not suit takes
+/// that of a pole beside it ([`fill_dc`]); the voltage a named potential has is its own.
 fn spread_voltage(form: &mut FormDialog) {
     let voltage = field(form, "voltage").to_owned();
     let Some(table) = &mut form.table else {
         return;
     };
     let at = stands_at(table);
-    for i in 0..table.rows.len() {
-        let has = table.supply.shows(i) && table.supply.places[i].voltage.is_some();
-        if has || table.supply.own.get(i) != Some(&false) {
-            continue;
-        }
-        let mut c = conductor_of(table, &table.rows[i]);
-        c.voltage = voltage_for_kind(&c.kind, "", &voltage);
-        set_conductor(at, &mut table.rows[i], c);
+    let mut rows: Vec<Conductor> = table.rows.iter().map(|r| conductor_of(table, r)).collect();
+    let follows = |i: &usize| {
+        let has = table.supply.shows(*i) && table.supply.places[*i].voltage.is_some();
+        !has && table.supply.own.get(*i) == Some(&false)
+    };
+    let follows: Vec<usize> = (0..rows.len()).filter(follows).collect();
+    for i in &follows {
+        rows[*i].voltage = voltage_for_kind(&rows[*i].kind, "", &voltage);
+    }
+    fill_dc(&mut rows);
+    for i in follows {
+        set_conductor(at, &mut table.rows[i], rows[i].clone());
     }
 }
 
 /// What row `row` takes from its cell just set, `was` being the row before: another name brings its conductor and its
 /// voltage unless the person set them; another conductor its voltage. A new name of a potential that has one leaves what
 /// it is, and what is typed over a potential that comes in here is judged as it stands (doc 08 §14.2 rule 7).
-pub(super) fn follow_cell(form: &mut FormDialog, row: usize, was: &FormRow) {
+pub(super) fn follow_cell(
+    form: &mut FormDialog,
+    row: usize,
+    was: &FormRow,
+    project: Option<&(&'static str, String)>,
+) {
     let voltage = field(form, "voltage").to_owned();
+    let system = field(form, "system").to_owned();
     let Some(table) = &mut form.table else {
         return;
     };
@@ -590,9 +646,16 @@ pub(super) fn follow_cell(form: &mut FormDialog, row: usize, was: &FormRow) {
     for i in same {
         set_conductor(at, &mut table.rows[i], now.clone());
         if let Some(own) = table.supply.own.get_mut(i) {
-            *own = has_own(&now, &voltage);
+            *own = has_own(&now, &system, &voltage);
         }
     }
+    let own = table.supply.own.clone();
+    let rows = conductors(form).into_iter().zip(own).map(|(c, own)| match own {
+        true => c,
+        false => Conductor::held(&c.name, c.kind, String::new(), ""),
+    });
+    let rows: Vec<Conductor> = rows.collect();
+    restart_voltage(form, &rows, project);
 }
 
 #[cfg(test)]

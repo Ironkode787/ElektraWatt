@@ -798,6 +798,8 @@ impl Frame {
     /// Sets the first-column text (`column` `None`, a rename) or a cell of row `row` of the open form's table, and
     /// clears the last refusal; a row or column the table does not have changes nothing.
     pub fn set_form_table_cell(&mut self, row: usize, column: Option<usize>, value: &str) {
+        let supply = matches!(&self.dialog, Some(Dialog::Form(form)) if is_supply_form(form));
+        let project = (self.project_session().filter(|_| supply)).and_then(ew_api::Session::project_supply);
         if let Some(Dialog::Form(form)) = &mut self.dialog
             && let Some(table) = &mut form.table
             && let Some(r) = table.rows.get_mut(row)
@@ -811,7 +813,7 @@ impl Frame {
                 value.clone_into(slot);
                 form.error = None;
                 if is_supply_form(form) {
-                    follow_cell(form, row, &was);
+                    follow_cell(form, row, &was, project.as_ref());
                 }
             }
         }

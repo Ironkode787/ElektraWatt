@@ -215,7 +215,11 @@ impl Area<State> {
             system_of(&names)
         };
         // The voltage the marks and the potentials there hold, where it is of the system's current, else the system's.
-        let volts_now = system_voltage(system, project.as_ref());
+        let held = |(end, name): (&SupplyEnd, &String)| {
+            Conductor::held(name, end.place.kind(), end.place.volts(), "")
+        };
+        let held: Vec<Conductor> = ends.iter().zip(&names).map(held).collect();
+        let volts_now = start_voltage(system, &held, project.as_ref());
         let volts_now = (ends.iter().map(|end| end.place.volts()))
             .find(|v| !v.is_empty() && is_dc(v) == is_dc(&volts_now))
             .unwrap_or(volts_now);

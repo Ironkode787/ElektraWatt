@@ -326,6 +326,43 @@ fn own_names_fill_the_rows_and_what_is_typed_stays() {
     s.shutdown();
 }
 
+/// A pole of a direct current alone (0 V, the only conductor of a supply that comes in on another page) starts with a
+/// direct voltage, by the terminal's designation, by Names and by a name typed in the row; beside a phase or with a
+/// voltage typed the form's stays.
+#[test]
+fn a_pole_alone_starts_with_a_direct_voltage() {
+    let tmp = Tmp::new("supply-pole");
+    let mut s = project(&tmp);
+    strip(&mut s, &["0V", "1"], (20, 20), (4, 0), 0);
+    let ends = terminals(&s);
+    select(&mut s, &ends[..1]);
+    done(&mut s, "ip.supply_in", json!({}));
+    assert_eq!(field(&s, "voltage"), "24 V DC");
+    assert_eq!(rows(&s)[0][1..], ["0V", "m", "24 V DC"]);
+    done(&mut s, "ui.dismiss", json!({}));
+    select(&mut s, &ends[1..]);
+    done(&mut s, "ip.supply_in", json!({}));
+    s.set_form_table_cell(0, Some(0), "0V");
+    assert_eq!(rows(&s)[0][1..], ["0V", "m", "24 V DC"]);
+    done(&mut s, "ui.dismiss", json!({}));
+
+    select_ids(&mut s, &[]);
+    done(&mut s, "supply.place", json!({}));
+    s.set_form_field("system", "supply_own");
+    s.set_form_field("names", "0V");
+    assert_eq!(field(&s, "voltage"), "24 V DC");
+    assert_eq!(rows(&s), [["0V", "m", "24 V DC"]]);
+    s.set_form_field("names", "0V, 48V");
+    assert_eq!(rows(&s), [["0V", "m", "48 V DC"], ["48V", "l_plus", "48 V DC"]]);
+    s.set_form_field("names", "0V, L1");
+    assert_eq!(field(&s, "voltage"), "400 V AC");
+    assert_eq!(rows(&s)[1], ["L1", "l1", "400 V AC"]);
+    s.set_form_field("voltage", "12 V DC");
+    s.set_form_field("names", "0V");
+    assert_eq!(field(&s, "voltage"), "12 V DC", "typed");
+    s.shutdown();
+}
+
 /// A voltage that does not read is refused by its row, the form stays open and nothing is placed.
 #[test]
 fn a_voltage_that_does_not_read_keeps_the_form() {
