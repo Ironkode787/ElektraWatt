@@ -704,12 +704,13 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
     function and of its device or strip, `end_rating`), so it is never proposed below the line conductors it goes with
     (EW-POT-006 sizes a PE wire equal to them up to 16 mm²; above, this proposal is larger than EW-POT-006 asks). A bond
     wire keeps its rule.
-  - *The return* (N, M, L−) has no protective device upstream, and carries the current of the circuit it closes. Where one
-    device protects what feeds every load of the return, all its wires take that device's rating (`ReturnRating`); a
-    load's potential of the other current is left out (the 24 V DC control pins of a 400 V drive). A return that
-    collects the circuits of several devices, or of a load whose feeder has no known device (a lamp on a PLC output),
-    keeps the size of its class: it is not sized as their sum, and not wire by wire, since a chain would then bring two
-    sizes to a clamp for one conductor (EW-POT-010).
+  - *The return* (N, M, L−) has no protective device upstream, and carries the current of the circuits it closes. All its
+    wires take the rating of the largest feeder among the circuits whose device is known (`ReturnRating`), so a load
+    more keeps their size or raises it. A load whose feeder has no known device (a lamp on a PLC output) is left out; so
+    is a load's potential of the other current (the 24 V DC control pins of a 400 V drive). The circuits' sum is not
+    computed: the size's source says that several circuits return in it and that their sum is not checked. A size a
+    person chose, by hand or by a cable's core, is not held against such a return's rating (`required_rating`):
+    nothing says whose current that one wire carries.
   - *What wins.* The rating only raises the size the size profile's row or the built-in default gives (a wire whose
     class's size carries the rating keeps it); a potential definition's cross-section, a cable core's and the wire's
     own override win over it. So it is a proposal the person changes in Properties, whose chip

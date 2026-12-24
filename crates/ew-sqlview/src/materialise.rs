@@ -453,16 +453,12 @@ fn source_words(q: &Q, s: &PropSource) -> String {
                 },
             ..
         } => {
+            let (tag, amps) = (tag(*device), current.to_string());
             let basis = ew_derive::current_table_basis();
-            if *returns {
-                ew_derive::text!(
-                    "prop-source-rating-return",
-                    tag(*device),
-                    current.to_string(),
-                    basis
-                )
-            } else {
-                ew_derive::text!("prop-source-rating", tag(*device), current.to_string(), basis)
+            match returns {
+                Some(true) => ew_derive::text!("prop-source-rating-returns", tag, amps, basis),
+                Some(false) => ew_derive::text!("prop-source-rating-return", tag, amps, basis),
+                None => ew_derive::text!("prop-source-rating", tag, amps, basis),
             }
         }
         PropSource::SizeRow { profile, .. } => ew_derive::text!("prop-source-size-profile", profile.as_str()),

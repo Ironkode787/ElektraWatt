@@ -537,6 +537,7 @@ impl Area<State> {
                     }),
                 );
                 said.extend(self.wires_changed(&looks, &[]));
+                self.tools.looks_before = None;
                 if !said.is_empty() {
                     self.notify(said.join(" "), true);
                 }

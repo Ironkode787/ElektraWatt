@@ -186,7 +186,8 @@ fn named_and_typed_drawn_potentials_colour_their_wires() {
     // are behind the 16 A breaker -101F1, which their class's 1.5 mm² does not carry.
     assert_eq!(before_101, "2.5 BK BU");
     // The pins of the power supply -101G1 type 24 V and 0 V, and its output voltage is known.
-    assert_eq!(before_102, "0.75 DBU WH WH");
+    // The 0 V is the size of its largest feeder, behind the 16 A of -102F1; -102F1:1 stands before that breaker.
+    assert_eq!(before_102, "0.75/2.5 DBU WH WH");
     done(&mut shell, "navigator.show", json!({"kind": "potentials"}));
     for name in [&l, &n, &plus, &zero] {
         assert_eq!(
@@ -235,7 +236,7 @@ fn named_and_typed_drawn_potentials_colour_their_wires() {
         assert_eq!(row(&shell, name, "Colour").2, colour, "{name}");
     }
     assert_eq!(marker_text(&mut shell, "101", &W4_W5), "2.5 BK BU");
-    assert_eq!(marker_text(&mut shell, "102", &W20_TO_W23), "0.75 DBU WH WH");
+    assert_eq!(marker_text(&mut shell, "102", &W20_TO_W23), "0.75/2.5 DBU WH WH");
     shell.shutdown();
 }
 

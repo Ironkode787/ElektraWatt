@@ -61,8 +61,9 @@ pub enum SizeRule {
         device: Id<Device>,
         /// Its rated current in A.
         current: ew_units::Dec3,
-        /// Whether the wire is the return of the circuit the device protects ([`ReturnRating`]), not behind it.
-        returns: bool,
+        /// Of a return, whose largest feeder the device protects ([`ReturnRating`]): whether it carries other circuits
+        /// too ([`Returned::several`]). `None` of a wire behind the device.
+        returns: Option<bool>,
     },
 }
 
@@ -389,25 +390,42 @@ fn feeder_rating(q: &Q, load: Id<Function>, back: PotentialId) -> Option<(ew_uni
         .max()
 }
 
-/// `return_rating(potential)`: the one device that protects every circuit the return `potential` (N, M, L−) carries back,
-/// with its rated current: the same current flows in the return as in the feeder (doc 08 §4.2). `None` for another
-/// potential, and where the loads stand behind several devices or one of them behind none that is known (a lamp on a PLC
-/// output). Policy Memo.
+/// The largest feeder whose circuit a return carries back ([`ReturnRating`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Returned {
+    /// The device that protects it.
+    pub device: Id<Device>,
+    /// Its rated current in A.
+    pub current: ew_units::Dec3,
+    /// Whether the return carries other circuits too: of other devices, or of a load whose feeder has no device that is
+    /// known (a lamp on a PLC output). Their sum is not known here.
+    pub several: bool,
+}
+
+/// `return_rating(potential)`: the largest feeder among the circuits that the return `potential` (N, M, L−) carries back
+/// (doc 08 §4.2): the current of each flows in the return as in its feeder, so a load more keeps the size of its wires
+/// or raises it. `None` for another potential and where no load stands behind a device that is known. Policy Memo.
 #[derive(Debug)]
 pub struct ReturnRating;
 
 impl Query for ReturnRating {
     type Key = PotentialId;
-    type Value = Option<(ew_units::Dec3, Id<Device>)>;
+    type Value = Option<Returned>;
     const FAMILY: &'static str = "return_rating";
     const POLICY: Policy = Policy::Memo;
 
     fn run(q: &Q, key: &PotentialId) -> Arc<Self::Value> {
         let flow = q.get::<crate::PotentialFlow>(*key);
         let loads = flow.as_ref().as_ref().map_or(&[][..], |f| &f.loads);
-        let mut rated = loads.iter().map(|l| feeder_rating(q, l.function, *key));
-        let first = rated.next().flatten();
-        Arc::new(first.filter(|one| rated.all(|other| other.as_ref() == Some(one))))
+        let rated: Vec<_> = (loads.iter())
+            .map(|l| feeder_rating(q, l.function, *key))
+            .collect();
+        let largest = rated.iter().flatten().max().copied();
+        Arc::new(largest.map(|(current, device)| Returned {
+            device,
+            current,
+            several: (rated.iter()).any(|r| r.is_none_or(|(_, other)| other != device)),
+        }))
     }
 }
 
@@ -427,8 +445,9 @@ fn potentials_of_functions(q: &Q, functions: impl IntoIterator<Item = Id<Functio
 }
 
 /// The rating a wire's size must carry: for a wire of its class, its potential's protecting device and
-/// rated current, else those of the circuit it returns ([`ReturnRating`]); for a PE wire, the highest rating at its two ends (the potentials of each end's function and
-/// [`EndRating`] of its device or strip), as the PE rule reads the class there. `None` without a rated device.
+/// rated current, else those of the largest feeder it returns ([`ReturnRating`]); for a PE wire, the highest rating at its
+/// two ends (the potentials of each end's function and [`EndRating`] of its device or strip), as the PE rule reads the
+/// class there. `None` without a rated device.
 fn rating(
     q: &Q,
     wire: &PhysicalWire,
@@ -437,8 +456,8 @@ fn rating(
 ) -> Option<(Id<Device>, ew_units::Dec3)> {
     match rule {
         SizeRule::Class => protection(q, key).or_else(|| {
-            let (rated, device) = (*q.get_value_part::<ReturnRating>(key))?;
-            Some((device, rated))
+            let returned = (*q.get_value_part::<ReturnRating>(key))?;
+            Some((returned.device, returned.current))
         }),
         SizeRule::PeHighestAtEnds => wire
             .ends
@@ -469,7 +488,7 @@ fn rating(
 
 /// The protecting device of `wire` (a physical wire of the potential `key`) and its rated current, as the wire's size
 /// reads them ([`rating`]: the potential's for a wire of its class, the highest at its ends for a PE wire); `None` for
-/// a bond wire and without a rated device. EW-POT-022 holds a size set by hand against it.
+/// a bond wire and without a rated device.
 pub fn wire_rating(q: &Q, key: PotentialId, wire: &PhysicalWire) -> Option<(Id<Device>, ew_units::Dec3)> {
     if wire.bond.is_some() {
         return None;
@@ -481,6 +500,13 @@ pub fn wire_rating(q: &Q, key: PotentialId, wire: &PhysicalWire) -> Option<(Id<D
         SizeRule::Class
     };
     rating(q, wire, key, rule)
+}
+
+/// The rating a size that a person chose is held against, set by hand (EW-POT-022) or by a cable's core (EW-POT-024):
+/// [`wire_rating`], but none for a return of several circuits, of which nothing says whose current this wire carries.
+pub fn required_rating(q: &Q, key: PotentialId, wire: &PhysicalWire) -> Option<(Id<Device>, ew_units::Dec3)> {
+    let shared = || q.get_value_part::<ReturnRating>(key).is_some_and(|r| r.several);
+    wire_rating(q, key, wire).filter(|_| protection(q, key).is_some() || !shared())
 }
 
 /// The protective device at an end of the connection `conn` whose rating no size takes because no supply feeds its
@@ -520,28 +546,25 @@ pub enum Unrated {
 }
 
 /// Why no protective device's rating sizes the connection `conn` (doc 08 §4.2): a protective device at an end that no
-/// supply feeds, else no supply reaching its potential, else no protective device upstream; `None` where one stands
-/// upstream (its rating sizes the wire, or its device states none), and for the return of a circuit whose device's rating
-/// sizes it.
+/// supply feeds, else no supply reaching its potential, else no protective device upstream; `None` where a rating sizes
+/// the wire ([`wire_rating`], a return's largest feeder too), and where the device upstream states none.
 pub fn unrated(q: &Q, conn: Id<Connection>) -> Option<Unrated> {
-    if let Some(device) = unfed_protection(q, conn) {
-        return Some(Unrated::UnfedProtection(device));
-    }
     let c = q.connections().get(conn)?;
     let potential = [&c.a, &c.b]
         .into_iter()
         .filter_map(EndpointKey::of)
         .find_map(|at| potential_id_at(q, at))?;
+    let wires = q.get::<PhysicalWiresOf>(potential);
+    if (wires.wires.iter()).any(|w| w.constituents.contains(&conn) && wire_rating(q, potential, w).is_some())
+    {
+        return None;
+    }
+    if let Some(device) = unfed_protection(q, conn) {
+        return Some(Unrated::UnfedProtection(device));
+    }
     let flow = q.get::<crate::PotentialFlow>(potential);
     match (*flow).as_ref() {
-        Some(f) if f.distance.is_some() => {
-            let wires = q.get::<PhysicalWiresOf>(potential);
-            let rated = || {
-                (wires.wires.iter())
-                    .any(|w| w.constituents.contains(&conn) && wire_rating(q, potential, w).is_some())
-            };
-            (f.protected_by.is_none() && !rated()).then_some(Unrated::NoProtection)
-        }
+        Some(f) if f.distance.is_some() => f.protected_by.is_none().then_some(Unrated::NoProtection),
         _ => Some(Unrated::NoSupply),
     }
 }
@@ -797,7 +820,9 @@ impl Ctx<'_> {
                     rule: SizeRule::Rating {
                         device,
                         current,
-                        returns: rule == SizeRule::Class && protection(q, key).is_none(),
+                        returns: (rule == SizeRule::Class && protection(q, key).is_none())
+                            .then(|| (*q.get_value_part::<ReturnRating>(key)).map(|r| r.several))
+                            .flatten(),
                     },
                 },
             ))

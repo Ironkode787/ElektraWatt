@@ -857,11 +857,35 @@ impl Area<State> {
 
     /// A command of the host on the active selection (Delete): the tool's commit path with the after-commit duties.
     pub(in crate::shell) fn commit_from_host(&mut self, cmd: &dyn ew_api::DynCommand) -> Outcome {
-        self.tools.before_commit = self.canvas().map(|c| Arc::clone(&c.page().tables));
+        self.mark_before_commit();
         let out = self.run_commit(cmd);
         self.tools.overlay = crate::tools::Overlay::default();
         self.tools.preview = None;
         out
+    }
+
+    /// What the after-commit duties compare with, read before a drawing step commits: the page as drawn, and the wires
+    /// as they are before the first commit of the step.
+    pub(in crate::shell) fn mark_before_commit(&mut self) {
+        self.tools.before_commit = self.canvas().map(|c| Arc::clone(&c.page().tables));
+        if self.tools.looks_before.is_none() {
+            self.tools.looks_before = Some(self.wire_looks());
+        }
+    }
+
+    /// Says which wires that stood already took another size by the drawing step just committed (a load behind a larger
+    /// breaker on their return), as a change of a part does. A wire made a cable's core took the size of the cable the
+    /// person chose, which is not said.
+    fn say_resized(&mut self, mut before: Vec<ew_api::output::WireLook>) {
+        let now = self.wire_looks();
+        let wires = now.iter().filter(|w| !w.core).map(|w| (w.wire, &w.csa));
+        let sizes: std::collections::BTreeMap<_, _> = wires.collect();
+        before.retain(|w| sizes.get(&w.wire).is_some_and(|csa| **csa != w.csa));
+        if let Some(said) = self.wires_changed(&before, &[]) {
+            let undo = self.undo_offer();
+            self.notes
+                .push_beneath(Note::new("resized", said).offering([undo]));
+        }
     }
 
     /// The after-commit duties, at the end of a dispatch: a committed record the page tables no longer
@@ -881,6 +905,9 @@ impl Area<State> {
         // A sticky join target fills the next slot, then makes new auxiliary functions.
         self.refresh_join_target();
         self.cancel_stale_move();
+        if let Some(looks) = self.tools.looks_before.take() {
+            self.say_resized(looks);
+        }
         let Some(before) = self.tools.before_commit.take() else {
             self.tools.result_note = None;
             return;

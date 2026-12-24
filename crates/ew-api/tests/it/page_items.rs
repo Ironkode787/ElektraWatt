@@ -608,7 +608,7 @@ fn a_group_marker_prints_once_for_its_connections() {
         json!({"page": p102.to_string(), "connections": group, "at": [60_000_000, 40_000_000], "angle": 90_000}),
     );
     let labels = texts(&s.query(), p102, Layer::Labels);
-    assert!(labels.iter().any(|t| t == "2.5/0.75 DBU DBU WH WH"), "{labels:?}");
+    assert!(labels.iter().any(|t| t == "2.5 DBU DBU WH WH"), "{labels:?}");
 }
 
 // ---------------------------------------------------------------------------------------------------------

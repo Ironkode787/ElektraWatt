@@ -1022,10 +1022,10 @@ pub(super) fn prop_via(
         } => {
             let (tag, amps) = (device_tag_text(q, *device), current.to_string());
             let basis = ew_derive::current_table_basis();
-            if *returns {
-                ew_derive::text!("prop-via-rating-return", potential, tag, amps, basis)
-            } else {
-                ew_derive::text!("prop-via-rating", potential, tag, amps, basis)
+            match returns {
+                Some(true) => ew_derive::text!("prop-via-rating-returns", potential, tag, amps, basis),
+                Some(false) => ew_derive::text!("prop-via-rating-return", potential, tag, amps, basis),
+                None => ew_derive::text!("prop-via-rating", potential, tag, amps, basis),
             }
         }
         PropSource::SizeRow {

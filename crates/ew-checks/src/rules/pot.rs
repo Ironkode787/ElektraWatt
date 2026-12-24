@@ -20,7 +20,7 @@ use ew_derive::{
     PageRef, PhysicalWire, PhysicalWiresOf, PotentialAttrsOf, PotentialFlow, PotentialId, PotentialNameOf,
     PotentialPartition, Q, RailLocation, RailTerminalOf, UnfedDevices, WireNumbers, bonds_of_potential,
     colour_text, cp_label, cp_point, cp_text, csa_short_of, csa_with_unit, device_location, potential_id_at,
-    potential_part, ranked_defs, wire_props_below_overrides, wire_rating,
+    potential_part, ranked_defs, required_rating, wire_props_below_overrides,
 };
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
@@ -2241,7 +2241,7 @@ pub const CSA_BELOW_PROTECTION: RuleMeta = RuleMeta {
 
 /// EW-POT-022: a wire whose cross-section set by hand (level 7, in any unit, by its area) is below what the rating of its protecting
 /// device needs by the current table (doc 08 §4.2, §8.1): the size the derivation proposes for that rating
-/// (`wire_rating`, `csa_short_of`; a size below the table's first row falls short of a rating above that row's
+/// (`required_rating`, `csa_short_of`; a size below the table's first row falls short of a rating above that row's
 /// current). A core takes its cable's size (EW-POT-024 checks that) and a bond wire no rating, so neither is checked
 /// here. One finding per wire,
 /// target the connection that carries the override, with the fix "Take the proposed size": the override goes where
@@ -2270,7 +2270,7 @@ impl Rule for CsaBelowProtection {
             if w.core.is_some() {
                 continue;
             }
-            let Some((device, current)) = wire_rating(q, p, &w) else {
+            let Some((device, current)) = required_rating(q, p, &w) else {
                 continue;
             };
             let Some(needed) = csa_short_of(size, current) else {

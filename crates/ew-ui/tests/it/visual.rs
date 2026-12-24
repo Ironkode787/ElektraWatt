@@ -524,11 +524,13 @@ fn a_toast_has_gone_to_the_bells_list_after_the_turns_a_person_takes_to_read_it(
     // The window shows it in the input's frames, as a person's Ctrl+X would.
     d.input(&Input::Hover { at: (900, 500) });
     turn(&mut d, 1, true);
-    assert_eq!(shown(&mut d), 1, "the cut's toast in the turn's picture");
+    // The cut's toast, and the one that says which wires took another size without what was cut.
+    let toasts = shown(&mut d);
+    assert!(toasts >= 1, "the cut's toast in the turn's picture");
     turn(&mut d, 1, false);
     turn(&mut d, 1, false);
     d.input(&Input::Hover { at: (300, 300) });
-    assert_eq!(shown(&mut d), 1, "looks take no time");
+    assert_eq!(shown(&mut d), toasts, "looks take no time");
     turn(&mut d, 2, true);
     d.input(&Input::Hover { at: (310, 300) });
     turn(&mut d, 3, true);

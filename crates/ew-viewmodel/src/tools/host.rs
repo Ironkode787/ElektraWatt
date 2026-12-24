@@ -167,6 +167,9 @@ pub(crate) struct ToolHost {
     pub last_primary: Option<String>,
     /// The page tables before the last commit, for dropping deleted records from the selection.
     pub before_commit: Option<Arc<PageTables>>,
+    /// The size and colour of every wire before a drawing step, for what the step did to the size of the wires it did not
+    /// draw; `None` where the step says that itself.
+    pub looks_before: Option<Vec<ew_api::output::WireLook>>,
     /// The junction sequence editor popup, while open.
     pub junction_editor: Option<JunctionEditor>,
     /// The text of a canvas key the host or a tool refused (C, connect on move; an inside-out grip): the status bar

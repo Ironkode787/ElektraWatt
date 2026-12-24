@@ -66,10 +66,10 @@ fn assert_equals_cold(s: &Session) -> Vec<u8> {
     memo.bytes
 }
 
-/// A colour override on a wire of folio 102: the wires and labels of that page may run again, the generated wire
-/// list prints the new colour, and no frame (title block) and no symbol layer runs again. The colour, WH, is one the
-/// sample's wires of each size of folio 102 (0.75 and 2.5 mm²) have already, so the cut list and the consumables keep
-/// their rows: a row more may add a page to them, and every page's cross-references would then run again.
+/// A colour override on wire 102.1: the wires and labels of its page may run again, the generated wire list prints the
+/// new colour, and no frame (title block) and no symbol layer runs again. The colour, BK, is one the sample's wires of
+/// its size have already, so the cut list and the consumables keep their rows: a row more may add a page to them, and
+/// every page's cross-references would then run again.
 #[test]
 fn a_wire_edit_rebuilds_no_title_block() {
     let mut s = crate::common::sample();
@@ -83,23 +83,12 @@ fn a_wire_edit_rebuilds_no_title_block() {
         .export_pdf(&ExportOptions::default())
         .expect("the first export")
         .bytes;
-    let q = s.query();
-    let order = q.get::<PageOrder>(());
-    let page = order
-        .entries
-        .iter()
-        .find_map(|e| match e.page {
-            PageRef::Drawn(p) if e.folio == "102" => Some(p),
-            _ => None,
-        })
-        .expect("folio 102 is drawn");
-    let wire = q
-        .idx()
-        .connections_by_page(page)
-        .next()
-        .expect("folio 102 has a wire");
-    drop(q);
-    let candidates: Vec<AnyCommand> = [json!(["WH"]), json!("WH")]
+    let wires = s.navigator_table(ew_api::output::NavKind::Connections);
+    let wire = (wires.nodes.iter())
+        .find(|n| n.table_row && n.label == "102.1")
+        .map(|n| n.records[0])
+        .expect("wire 102.1");
+    let candidates: Vec<AnyCommand> = [json!(["BK"]), json!("BK")]
         .into_iter()
         .map(|value| AnyCommand {
             name: "fields.set".into(),

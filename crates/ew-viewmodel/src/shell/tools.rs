@@ -870,7 +870,7 @@ impl Whole {
         let any = AnyCommand::of(cmd).ok();
         // A drop into a valve terminal's box says where the device sits now.
         let into = any.as_ref().is_some_and(seats_into);
-        self.tools.before_commit = self.canvas().map(|c| Arc::clone(&c.page().tables));
+        self.mark_before_commit();
         // The wires a placement draws by its autoconnect hints, said in the toast, and the far hits it offers.
         let (connects, far) = match &follows.placed {
             Some(p) if p.autoconnect => match &any {

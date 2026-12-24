@@ -379,6 +379,8 @@ pub struct WireLook {
     pub csa: Option<String>,
     /// Its colour, `BN`.
     pub colour: Option<String>,
+    /// Whether it is a cable's core, whose size and colour are its cable's.
+    pub core: bool,
 }
 
 impl Session {
@@ -391,6 +393,7 @@ impl Session {
                 wire: r.wire.id.as_uuid(),
                 csa: r.csa.as_ref().and_then(|c| ew_derive::csa_with_unit(&c.value)),
                 colour: r.colour.as_ref().map(|c| ew_derive::colour_text(&c.value)),
+                core: r.wire.core.is_some(),
             })
             .collect()
     }

@@ -149,6 +149,10 @@ impl Whole {
     pub(in crate::shell) fn join_device_ref(&self, text: &str) -> Result<Uuid, String> {
         self.lens::<schematic::State>().join_device_ref(text)
     }
+    /// schematic's `mark_before_commit`.
+    pub(in crate::shell) fn mark_before_commit(&mut self) {
+        self.lens_mut::<schematic::State>().mark_before_commit()
+    }
     /// schematic's `marker_fields`.
     pub fn marker_fields(&self) -> Option<(String, String)> {
         self.lens::<schematic::State>().marker_fields()

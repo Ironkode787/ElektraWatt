@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_derive::{
     CpRef, DeviceTag, DrawnPageOrder, EndKind, FunctionCps, IpInfoOf, Member, PageRef, PhysicalWire,
     PhysicalWiresOf, PotentialPartition, Q, SettingsMember, WireNumbers, company_codes, csa_short_of,
-    csa_with_unit, potential_id_at, wire_rating,
+    csa_with_unit, potential_id_at, required_rating,
 };
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
@@ -996,7 +996,7 @@ pub const CORES_BELOW_PROTECTION: RuleMeta = RuleMeta {
 type Shortfall = (Csa, Csa, Dec3, Id<Device>);
 
 /// EW-POT-024: a cable with a core whose cross-section is below what the rating of the device that protects its wire
-/// needs by the current table, read as EW-POT-022 reads a wire's size set by hand (`wire_rating`, `csa_short_of`): a
+/// needs by the current table, read as EW-POT-022 reads a wire's size set by hand (`required_rating`, `csa_short_of`): a
 /// core takes its size from the cable a person chose, not from the rating, so nothing else says it is too small. One
 /// finding per cable, on the core that falls furthest short (the first in printed order of equal ones), whatever the
 /// number of its cores and their potentials; it names every core that is as thin behind the same device, a PE core
@@ -1032,7 +1032,7 @@ impl Rule for CoresBelowProtection {
                 let Some(wire) = wires.wires.iter().find(|x| x.id == w) else {
                     continue;
                 };
-                let Some((device, current)) = wire_rating(q, p, wire) else {
+                let Some((device, current)) = required_rating(q, p, wire) else {
                     continue;
                 };
                 let Some(needed) = csa_short_of(area, current) else {

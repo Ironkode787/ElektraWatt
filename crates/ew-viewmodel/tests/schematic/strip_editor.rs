@@ -332,9 +332,12 @@ fn insert_delete_and_move_rows() {
     let (cmd, params) = last(&shell);
     assert_eq!(cmd, "fields.set", "{params}");
     assert_eq!(params["path"], "strip.accessories");
+    // Beside what the Delete of the two terminals did to the wires they fed.
+    let toasts = lines_with(&shell, "toast ");
     assert_eq!(
-        lines_with(&shell, "toast "),
-        ["toast \"Removed 1 accessory.\" undo"]
+        toasts.last().map(String::as_str),
+        Some("toast \"Removed 1 accessory.\" undo"),
+        "{toasts:?}"
     );
     assert_eq!(strip_texts(&shell, "Pos"), SEQ_1_TO_8);
     // A mix: refused.
@@ -367,8 +370,8 @@ fn insert_delete_and_move_rows() {
         assert_eq!(last(&shell).0, "terminal.move");
     }
     assert_eq!(
-        lines_with(&shell, "toast "),
-        ["toast \"Moved terminal 8 of -X1021.\" undo"]
+        lines_with(&shell, "toast ").last().map(String::as_str),
+        Some("toast \"Moved terminal 8 of -X1021.\" undo")
     );
     let terminals = strip_texts(&shell, "Terminal");
     assert_eq!(terminals[3..8], ["4", "8", "5", "6", "7"]);
