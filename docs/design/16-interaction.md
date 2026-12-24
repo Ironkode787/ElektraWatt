@@ -364,9 +364,9 @@ the device navigator" (06 §8, D-10).
 
 ### 4.9 Typed text and the ways out of a project
 
-A text a person typed is never lost without a word. Two things make that so: the shell, not the widget, holds a
-text while it is typed (rules T), and every way out of a project asks one function about everything that is not
-saved (rules W).
+What a person typed or chose is never lost without a word. Two things make that so: the shell, not the widget, holds a
+text while it is typed (rules T), and every way out of a project asks one function about everything that is neither in
+the project nor on disk (rules W).
 
 **Why the shell.** A widget that is not drawn sees nothing: egui drops the focus of a widget it did not draw, without
 a lost focus for anyone. A row scrolls out of a list, a pane stands behind another tab, a column is collapsed, Parts
@@ -379,29 +379,52 @@ every kind. Each rule has the case that shows it.
 
 | # | Rule | Case |
 |---|---|---|
-| T1 | **One owner.** From the first changed character the shell holds the text (`Frame::typed`: the field, its text, its name). The window keeps no copy from one frame to the next: a typed field draws the shell's text, else the value. | Pages table, F2 on the title of 101, type `Hall 2`, wheel the row out of view and back: the field shows `Hall 2`. |
+| T1 | **One owner.** From the first changed character the shell holds the text (`Frame::typed`: the field, its text, its name, why it was refused). Neither the window nor an area keeps a copy, of a refused text neither: an area knows which field is open and the value it opened on. A typed field draws the shell's text, else the value; a field opened in place is open where its area says so or where a text is held for it. | Pages table, F2 on the title of 101, type `Hall 2`, wheel the row out of view and back: the field shows `Hall 2`. |
 | T2 | **Given before what comes next.** Before any action runs, the shell gives the held text to its field's own action, as leaving the field does, whether or not the field is drawn. Only an action whose row in the action table says `keeps_typed` leaves it held: what the window sends without a press or a key (the pointer's move and rest and the wheel over a page, the window's size, the pane that egui's focus came to), the field's own keystroke, choice and cancel actions, Escape, the command search opening (the command found there gives), and what only reads (a describe line). What the shell does by itself (a job's end, the disk poll) gives nothing. | As T1 without wheeling back, then Ctrl+S: the file has `Hall 2`. The same with a click on another cell instead: 101 is `Hall 2` and the clicked cell has the cursor. The same after F2 in the device list. Typing, then moving the pointer across every pane: the text is still held. |
 | T3 | **A field left gives it itself**, first in its frame, with the text and how it was left (`fields::Did::Left`: Enter goes down, Tab goes on). The held text is then settled: taken or refused (T5). | The last characters and Enter in one frame stay in their cell. Type, click Apply: Apply acts on what was typed. |
-| T4 | **Escape discards.** In the field nothing is given and the field shows the value again. With the field not drawn, the first Escape discards the held text, closes its field and does nothing else. What lies over the window (a dialog, the command search, a popup) has its Escape before a field under it. The wizard's fields take their text at Escape, as §6.3 says. | F2 on a device, type, Escape, Ctrl+S: the tag is the old one. The same with the row wheeled out of view before Escape. |
-| T5 | **A refusal is said and the text stays.** Under the field; where the field is not on screen, in a toast that names the field and quotes the text (§4.9.5). The text stays held, marked refused, and is not given again until it changes or the person leaves the field. A text that can be read in two ways is held the same way, with the choice asked under the field. The action that came next runs. | F2 on -K1 in the device list, type the tag of -K2, wheel the row away, Ctrl+S: the toast, "Saved", the file has -K1. Wheel back: the field with the text and its reason. |
-| T6 | **A field whose place is gone** (its row left the model while its text was held) is refused as T5 with the words of the row that is gone. It is never dropped silently. | A held cell text, its row deleted through the session (a test's own hand), `file.save`: refused in words, the text still held. |
-| T7 | **One field at a time.** Opening another field is an action, so it gives the first (T2); a character typed in another field does too. | A title typed in Properties with its tab behind another, then F2 in a list: the title is in the project. |
+| T4 | **Escape discards** the text being typed, or the refused text of the field that has the keyboard, and no other. In the field nothing is given and the field shows the value again. With the field not drawn, the first Escape discards the text being typed, closes its field and does nothing else. What lies over the window (a dialog, the command search, a popup) has its Escape before a field under it. The wizard's fields take their text at Escape, as §6.3 says. | F2 on a device, type, Escape, Ctrl+S: the tag is the old one. The same with the row wheeled out of view before Escape. A refused name in the list, then Escape in the Text tool's popup: the popup closes, the name stays refused. |
+| T5 | **A refusal is said and the text stays**, shown in its field with its reason, until the person changes it, or cancels it with Escape in that field. Typing in another field, Save and Undo leave it as it is. The field with its reason and its button is scrolled into view; where the field is not on screen, a toast names the field and quotes the text (§4.9.5). It is not given again until it changes or the person leaves its field. A text that can be read in two ways is held the same way, with the choice asked under the field. The action that came next runs. While one stands the status bar never says "Saved": it counts the texts not taken, and names them in its tip. | F2 on -K1 in the device list, type the tag of -K2, then a function text in Properties, Ctrl+S: the file has the function text and -K1, the row shows the typed tag and its reason, the status bar "1 text not taken". Quit stops (W4). |
+| T6 | **A field whose place is gone** (its row left the model while its text was held) is refused as T5 with the words of the row that is gone. No field is left to mend it in, so the next action that gives, other than a way out, lets it go. | A held cell text, its row deleted through the session (a test's own hand), `file.save`: refused in words that quote it. `app.quit` instead: stopped once. |
+| T7 | **One text at a time is being typed.** Opening another field is an action, so it gives the first (T2); a character typed in another field does too. Beside it any number of refused texts may stand. | A title typed in Properties with its tab behind another, then F2 in a list: the title is in the project. |
+| T8 | **Close is not Escape.** Close of a dialog that is a place to work in (its Primary is Close: Text styles, Company standards) gives the text (T2), and stops once at one refused in it: the dialog stays with the reason in view, the same Close again goes on without the text. | Text styles, `large` typed as a height, Close: the dialog stands with the reason under the field. Close: closed, the height is the old one. |
 
-Ctrl+S gives (T2) and then saves what is in front; a refused text does not stop it. Ctrl+Q in a field does nothing.
+Ctrl+S gives (T2) and then saves what is in front; a refused text does not stop it. Ctrl+Q reaches the window from
+everywhere, a field, a dialog and a popup too, and is a way out like the window's X. Ctrl+S from a form or a popup saves
+and says that the form is not finished (§4.9.5). Ctrl+K reaches the window from a field, not from a dialog or a popup.
 
 #### 4.9.2 Rules for a way out
 
 A *way out* is every path that closes or replaces the open project, or ends the program: the actions whose rows say
-`leaves_project`, and `shutdown` (W6).
+`leaves_project`, and `shutdown` (W6). A *holder* is a place where something typed or chosen waits that is neither in
+the project nor on disk (`leave::Holder`).
 
 | # | Rule | Case |
 |---|---|---|
-| W1 | **One function.** Every way out calls `leave_project(action, params)` and goes on only with the `Leave` it returns; the two functions that write `Frame::project` take a `Leave`. It is called with or without a project open, at the step that closes it: a way out that first asks for a file asks about what is not saved when the file is chosen. | A part typed in Parts, then each way out in turn: each asks W2's question 3. |
-| W2 | **What it asks**, one thing at a time, in the order in which one is saved into the next: 1. the held text is given (T2), and a refusal stops once (W4); 2. the drawing with changes (a symbol, or a part's box): a question; 3. the part or parts typed in Parts: a question; 4. a preview card that waits for Apply: stops once (W4); 5. the project's own unsaved changes: a question. Each answer runs the way out again, which finds what is next. The thing asked about is on screen behind its question. A part saved is saved into the project too, whose question follows. Parts stays open when the project closes, on the libraries alone. | The box of own part OWN-1 changed, a pin name typed on its sheet, a tag change waiting in a card, the project changed, Quit: the box's question, the part's question, the stop at the card, Quit again, the project's question, closed. |
-| W3 | **The buttons.** *Save* runs the Save that Ctrl+S runs for that thing, then the way out again; a symbol drawn for a page is saved and not placed there, on a page about to close. It ends in exactly one of three: the way out goes on; the Save's refusal stands where that Save says it; the Save's own question shows (a part's Save that changes the project) and the way out ends there. *Discard* drops that thing's changes alone, then the way out again. *Stay* and Escape do nothing more. | Quit from the box drawing of BOX-1, Save: the box is saved and Quit goes on. Close project from Parts opened over the start page with a part typed, Save: saved and closed, or the sheet's reason. |
-| W4 | **Stop once.** At a refused text and at a waiting card nothing is asked: the way out stops, shows the field's reason or the card (the Preview tab in front, Parts aside) and says in a toast that the same command again goes on without it (§4.9.5). The same way out again, with nothing done between but what `keeps_typed` names, goes on, and the text or the card goes with the project. Anything else done between starts over. | A new tag letter on two devices waits in its card, Quit: the card and the toast, nothing closed. Quit: the project's question. Instead: Quit, click a page, Quit: stopped again. |
-| W5 | **A script and the headless mode** get no question: each of W2's five refuses the way out with its reason (1 and 4 in W4's words, and the same line again passes). `discard: true` passes all five at once. | `table.input`, then `app.quit`: the text is given, then `error-unsaved`. A script's `app.quit` with a card open: refused, exit 1; with `discard`: 0. |
-| W6 | **An end nobody can answer** (the window destroyed, a log-off: `shutdown`) gives the held text; what was taken is in the journal the next start offers. Nothing else is asked. | A title typed, the window destroyed: the recovery of the next start has the title. |
+| W1 | **One function.** Every way out calls `leave_project(action, params)` and goes on only with the `Leave` it returns; the two functions that write `Frame::project` take a `Leave`. It is called with or without a project open and whether or not the project changed, at the step that closes it: a way out that first asks for a file asks about what is not saved when the file is chosen. | A part typed in Parts, then each way out in turn: each asks the part's question. |
+| W2 | **What it asks**, one holder at a time, in `Holder`'s order, in which one is saved into the next: the refused texts, after the held one was given (T2); an open form; what is typed for a tool; the drawing (a symbol, or a part's box); what Parts holds (a part, several, an import's set); a station not made yet; a report's column map; a preview card; the project. The three with a Save of their own that Ctrl+S runs (drawing, Parts, project) ask a **question**; every other holder has its own button and **stops** the way out once (W4). Each answer runs the way out again, which finds what is next. The holder is on screen behind its question or its stop. A part saved is saved into the project too, whose question follows. Parts stays open when the project closes, on the libraries alone. | The box of own part OWN-1 changed, a pin name typed on its sheet, a tag change waiting in a card, the project changed, Quit: the box's question, the part's question, the stop at the card, Quit again, the project's question, closed. |
+| W3 | **The buttons.** *Save* runs the Save that Ctrl+S runs for that thing, then the way out again; a symbol drawn for a page is saved and not placed there, on a page about to close. It ends in exactly one of three: the way out goes on; the Save's refusal stands where that Save says it; the Save's own question shows (a part's Save that changes the project) and the way out ends there. *Discard* drops that thing's changes alone, then the way out again. *Stay* and Escape do nothing more: **a question stands over what is open and never replaces it**, so the form, the popup or the field under it is there again as it was, with its text, the caret where it stood and the keyboard. | Quit from the box drawing of BOX-1, Save: the box is saved and Quit goes on. "Title block fields…" with a title typed on a changed project, Quit twice, Escape, then a letter: it is added to the typed title. |
+| W4 | **Stop once.** At a holder without a question the way out stops, shows it (its page, tab or pane in front, Parts aside where it lies over it) and says what waits and that the same command again goes on (§4.9.5): beside the buttons of an open dialog, else in a toast. It stops once for all refused texts together, in the toast of T5 with that sentence added, never a second one. The same way out again, with nothing done between but what `keeps_typed` names, goes on, and what waited goes with the project. Anything else done between starts over. | A new tag letter on two devices waits in its card, Quit: the card and the toast, nothing closed. Quit: the project's question. Instead: Quit, click a page, Quit: stopped again. |
+| W5 | **A script and the headless mode** get no question: each holder refuses the way out with its reason (where it stops, the same line again passes). `discard: true` passes all at once. | `table.input`, then `app.quit`: the text is given, then `error-unsaved`. A script's `app.quit` with a card open: refused, exit 1; with `discard`: 0. |
+| W6 | **An end nobody can answer** (the window destroyed, a log-off: `shutdown`) gives the held text; what was taken is in the journal the next start offers. Nothing else is asked, and what the other holders hold is lost. | A title typed, the window destroyed: the recovery of the next start has the title. |
+
+**The surfaces with an Apply, Enter or Save of their own.** Every way out reads alike here, as each runs W1's function
+(Tutorials opens beside an open project and closes nothing). "Stops" is W4: the same command again closes a clean
+project, and asks a changed one's question: Save saves the project without what waits, Discard drops both, Stay returns
+to the surface.
+
+| Surface | Holds | A way out |
+|---|---|---|
+| Every form (`Dialog::Form`: Title block fields…, the revision's, New page…, the supply's), New project, Save layout as, a list of proposals or collisions with ticks or sides, the command search's form, a table's pattern fill | what differs from how it opened; proposals nobody touched are nothing | stops. New project's own Create is the way out it stands for and is not stopped by it |
+| A form that waits: under a question, under Parts (New cable type…), while its supply marks hang on the pointer | always | stops, the form in front |
+| Text styles, Company standards, Keyboard shortcuts, the junction's popup | nothing: each change is in the project or on disk at once | passes; a refused height or name is a refused text |
+| Go to page, Print, Export PDF, Package, Labels, the rework list, the part dialog, Find and Replace | nothing: it says what to look for or to print | passes |
+| The Text tool's popup, a box pin's name, the title-block cell editor, a measure typed for what hangs on the pointer or is being drawn, a valve terminal's Positions | what was typed or chosen since the tool was armed and is not placed | stops. A wire half drawn, a symbol on the pointer and the options for the next one (marker, structure box, duct size, link name) are nothing: they pass |
+| A part, several parts, a drawing | as before | question |
+| The set an import brought, with its mapping and "Saved as" | while it has a part to save, or a mapping that cannot be read yet | question: Save writes the set into My parts, and an unusable map refuses there; Discard drops it. Back in Parts asks the same |
+| The EPLAN report's column map | while open | stops |
+| A station not made yet, on any tab | with a head or a module chosen, as its tab's Close asks | stops, its tab in front |
+| Every preview card (a macro's and Drive a cylinder's too) | while open | stops |
+| The company standard's wizard | nothing: every answer is written to its draft as it is given, and the next start opens it. That is the rule ([16](16-onboarding-access.md) §9.2); the last step's Name and Folder become typed fields as its others are, and they and "New projects start from this" join the draft, which leaves them out today | passes; a refused answer is a refused text |
 
 #### 4.9.3 Types and call sites
 
@@ -415,8 +438,11 @@ impl Field {
     pub fn take(&self, text: &str, left: Option<LeftBy>) -> (&'static str, Value);
     /// Its action that closes it without the text, where it is opened in place.
     pub fn cancel(&self) -> Option<(&'static str, Value)>;
+    /// The holder in which a text it took waits; `None` where it is in the project or on disk, or an option of a tool.
+    pub fn waits_in(&self) -> Option<Holder>;
 }
 pub struct Typed { pub field: Field, pub text: String, pub name: String, pub refused: Option<String>, /* said */ }
+/// `Frame::typed: Vec<Typed>`, one entry a field: the refused ones, and last the one being typed, if any.
 impl Whole {
     pub fn type_text(&mut self, field: Field, text: &str, name: &str);
     pub fn give_typed(&mut self);
@@ -428,14 +454,15 @@ impl Whole {
   It carries the place (the row's key and the column, the record), not the cursor, so a text is given where it was
   typed after the cursor moved on.
 - `type_text` is the one way a text becomes held: the window's `Did::Typed`, and `table.input` and `props.input`
-  for a script. Where an area follows each keystroke (a table cell, Properties' list of choices) it runs that area's
-  input inside; the area may keep what it shows, and gives from `Frame::typed` alone.
+  for a script. Where an area follows each keystroke (Properties' list of choices, a cell's) it hears it inside and
+  keeps what it makes of it (the choices, the proposal of another tag), never the text or its refusal.
 - **Who gives, and when:** `ShellModel::dispatch`, before `dispatch_unlogged`, for every action but one marked
   `keeps_typed` (a wrapper of the row, as `keeps_banner`) and but the field's own (`Field::take`'s and `cancel`'s
   id, which settles the text itself). The give is a dispatch of `take(text, None)`; Done forgets the text, anything
   else keeps it with `refused`. The window says once a frame whether it drew the field (`Frame::typed_drawn`): the
-  refusal stands under the field where it did, and in T5's toast where it did not. `act_dismiss` begins with the held
-  text: it drops it and runs `cancel`.
+  refusal stands under the field where it did, and in T5's toast where it did not.
+- `Whole::lies_over()` is the one answer to "does something lie over the window" (T4's order), read by `ui.dismiss` and
+  by the window's key routing.
 - `name` is the name the field is announced by (each has one for the screen reader); `table.input` and `props.input`
   build theirs from the column and the row.
 
@@ -448,37 +475,59 @@ pub(crate) struct TypedField<'a> { /* field, name, value and how it opens */ }
 /// A number that is typed in as a typed field, or dragged: a drag gives the number at its end.
 pub(crate) fn number_field(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>, (field, name): (Field, &str),
     value: Option<f64>, look: NumberLook<'_>);
-/// A field whose every keystroke the shell takes (a sheet, a form, a dialog, a tool).
-#[must_use] pub(crate) fn kept_field(ui: &mut Ui, text: &mut String, place: impl FnOnce(&mut Ui, TextEdit<'_>) -> Response) -> Response;
-/// A field of view text (a filter, a search).
-pub(crate) fn view_field(/* as kept_field */) -> Response;
+/// A field whose every keystroke the shell takes, and the holder in which it waits.
+#[must_use] pub(crate) fn kept_field(ui: &mut Ui, waits_in: Holder, text: &mut String,
+    place: impl FnOnce(&mut Ui, TextEdit<'_>) -> Response) -> Response;
+/// A field that only says what to look for, to show or to print (a filter, a search, a range of pages).
+pub(crate) fn view_field(ui: &mut Ui, text: &mut String,
+    place: impl FnOnce(&mut Ui, TextEdit<'_>) -> Response) -> Response;
 ```
 
 - A typed field sends one event, `Event::Typing`, whose payload `fields.rs` alone can make: `Did::Typed` at a change,
   `Did::Left` when it is left with another text or by Enter, `Did::Dropped` when it is left without one. It is applied
   before every other event of its frame. `Did::Given` is a press that reaches no action of the shell (a tab of the
-  dock, a dialog's Close), which gives a text whose field is not on screen.
+  dock), which gives a text whose field is not on screen. A dialog's Close sends `ui.dismiss` with `close: true`, which
+  gives (T8); Escape and Cancel send it without.
 - **A field added later** must be one of these: the lint refuses another. A typed one needs a `Field` variant, and the
-  variant does not compile until `take`, `cancel` and the walking test (§4.9.6) name it.
+  variant does not compile until `take`, `cancel`, `waits_in` and the walking test (§4.9.6) name it.
 
 **The ways out** (`shell/leave.rs`, the shell's, asking the areas through their faces):
 
 ```rust
 pub struct Leave(());                    // made by leave_project, and by end_project for shutdown
-pub enum Holder { Text, Drawing, Part, Card, Project }       // W2's order; matched without a wildcard
+/// Where something waits that is neither in the project nor on disk, in W2's order (one list, with `Holder::ALL`).
+pub enum Holder { Text, Form, Tool, Drawing, Parts, Station, Map, Card, Project }
+/// The one question about a holder: the name of what it holds now, in words; `None` where it holds nothing.
+pub fn held(&self, holder: Holder) -> Option<String>;
+/// Brings the holder on screen, behind its question or its stop.
+fn show_holder(&mut self, holder: Holder);
 fn leave_project(&mut self, action: &'static str, p: &Map<String, Value>) -> Result<Leave, Outcome>;
 fn put_project(&mut self, leave: &Leave, project: Project);
 fn take_project(&mut self, leave: &Leave) -> Option<Project>;
+/// Opens a question over the open dialog, which waits in `Frame::under` and is back when no question is left.
+fn ask(&mut self, question: Dialog) -> Outcome;
 ```
 
+- **The set of holders is read from the code.** `held` and `show_holder` match `Holder` without a wildcard, and each way
+  in to a surface is bound to it. A *field* cannot be drawn without naming its holder (`waits_in`). A *dialog* needs
+  nothing: `open_dialog` keeps the dialog as it opened, and `held(Form)` compares; only a question (`asks`), a dialog
+  whose Primary is Close, and one whose specification says `view` hold nothing, so a dialog added without a thought
+  stops once too often and loses nothing. What the program itself writes into an open dialog (New project's look at the
+  folders) goes into both. A *tool* needs nothing: the host notes what `text.input`, a measure or a cell's choice typed
+  for it, until its command commits, Escape or another tool. What is left to a reviewer: a surface that is no dialog,
+  card or tool and has choices but no field at all. None is known today.
+- `held(Form)` also answers for the forms that wait: `Frame::under`, Parts' `Origin` (matched without a wildcard) and
+  the floating supply's. A dialog whose own button is the way out (`DialogSpec::answered_by`) is passed.
 - The rule `project-writes` of `cargo xtask rules` refuses a write of `Frame::project` outside this file, so **a way
   out added later** cannot close a project without a `Leave`.
 - The answers of the three questions run one function (`answer_leave(holder, answer)`): it saves or drops that
   holder and dispatches the way out again with its parameters unchanged. No way out has a parameter for an answer.
+- The window notes the field that had the keyboard when a question opens and gives it back when none is left, its caret
+  as it was: a form's "select all at the first focus" is for its opening alone.
 - `Frame::stopped_at: Option<(&'static str, Holder)>` is W4's memory: the way out that stopped and the last holder
   it stopped at; that holder and those before it pass, the next one stops in its turn. `dispatch` clears it before
   every action that gives (T2) and is not that way out. An answer is part of its way out, and keeps it. Passing drops
-  nothing: the text and the card go when the project does.
+  nothing: what waits goes when the project does. T8's Close stops by the same memory.
 - A way out's row in the action table says `leaves_project`; a debug build fails a dispatch that asked for a `Leave`
   from a row without it. The walking test reads the ways out from those rows.
 
@@ -498,28 +547,31 @@ fn take_project(&mut self, leave: &Leave) -> Option<Project>;
   `{"event":"typed_dropped","in":…}`; and `Did::Given` as `{"event":"typed_given"}`.
 - **A field that opens comes on screen**: F2 on a row scrolled away, or a character typed on a cell scrolled away,
   scrolls its list to it, so every character goes into a field with the keyboard.
-- **A place that keeps what it cannot use** (the Drive card, a macro's card) takes every text and shows its reason
-  under the field, so its field holds no refused text; the card is what a way out stops at.
+- **A card that keeps what it cannot use** (Drive a cylinder, a macro's) takes every text and shows its reason under the
+  field, so its field holds no refused text; the card is what a way out stops at.
+- **Two texts refused in one list** (F2 on a second row): both rows show their field, the keyboard is in the last.
 - **Not drawn** covers every way alike, since none is asked about: scrolled away, its tab behind another, its
   column collapsed, its row filtered out or sorted elsewhere, Parts or a dialog over it. A filter typed or a tab
   clicked is itself an action or a press on a pane, which gives.
-- **What stays outside**, as §6.3 says: what a dialog, a form, the Text tool's popup or a tool's measure holds
-  before its own Apply or Enter is not held text, and a way out drops it. So are the draft of the company standard's
-  wizard, which its Close asks about, and the set a file brought into Parts, which is read again from its file. Parts'
-  sheet is W2's question 3.
+- **Escape, Cancel and a click beside a popup** close a form or a popup without a question, also with text in it: the
+  person's own cancel, not a way out.
 
 #### 4.9.5 Wording
 
 | Where | English | Dutch |
 |---|---|---|
 | T5, T6: the toast of a refused text whose field is not on screen (`$p0` the field's name, `$p1` the text, `$p2` the reason) | { $p0 }: “{ $p1 }” was not taken. { $p2 } | { $p0 }: “{ $p1 }” is niet overgenomen. { $p2 } |
+| the same where the text is empty | { $p0 }: an empty text was not taken. { $p2 } | { $p0 }: een lege tekst is niet overgenomen. { $p2 } |
 | T5: the reason of a text whose choice is not made yet | It can be read in more than one way: choose one under the field. | Dit kan op meer dan één manier worden gelezen: kies er een onder het veld. |
-| W4 at a refused text (`$p3` the way out's command, "Quit") | { $p0 }: “{ $p1 }” was not taken. { $p2 } Choose { $p3 } again to go on without it. | { $p0 }: “{ $p1 }” is niet overgenomen. { $p2 } Kies opnieuw { $p3 } om zonder deze tekst verder te gaan. |
-| W4 at a waiting card (`$p0` the command) | A preview waits for Apply: apply it or cancel it. Choose { $p0 } again to go on without it. | Een voorbeeld wacht op Toepassen: pas het toe of annuleer het. Kies opnieuw { $p0 } om zonder het voorbeeld verder te gaan. |
-| W2 question 2 for a part's box, title (`$p0` the part) | Save the box of { $p0 }? | De kast van { $p0 } opslaan? |
+| T5: the status bar in place of "Saved" and "Unsaved changes" (`$p0` how many) | 1 text not taken; { $p0 } texts not taken | 1 tekst niet overgenomen; { $p0 } teksten niet overgenomen |
+| W4 at every holder but the refused texts, and Ctrl+S from a form or a popup (`$p0` its title: "Title block fields", "Text", "Map columns", "New station", the card's) | “{ $p0 }” is not finished: finish it or cancel it. | “{ $p0 }” is nog niet afgerond: rond het af of annuleer het. |
+| W4: the sentence after it, and after the toast of the refused texts (`$p0` the way out's command, "Quit"; T8: "Close") | Choose { $p0 } again to go on anyway. | Kies opnieuw { $p0 } om toch verder te gaan. |
+| W5, headless, at a holder that stops | “{ $p0 }” is not finished; the step needs "discard": true. | “{ $p0 }” is nog niet afgerond; de stap vraagt om "discard": true. |
+| The question of an import's set, title (`$p0` the file) | Save the parts of { $p0 } to My parts? | De artikelen uit { $p0 } opslaan in Mijn artikelen? |
+| the same, text | The parts read from the file are not saved yet. Leaving without saving drops them, with the columns you mapped. | De artikelen uit het bestand zijn nog niet opgeslagen. Weggaan zonder opslaan laat ze vervallen, met de kolommen die u hebt toegewezen. |
+| The question of a part's box, title (`$p0` the part) | Save the box of { $p0 }? | De kast van { $p0 } opslaan? |
 | the same, text | The box has changes that are not saved. Leaving without saving drops them. | De kast heeft wijzigingen die niet zijn opgeslagen. Weggaan zonder opslaan laat ze vervallen. |
-| W2 question 2 for a symbol, text (the title stays; "before you quit" goes, as every way out asks it) | The symbol has changes that are not in a library. Leaving without saving drops them. | Het symbool heeft wijzigingen die niet in een bibliotheek staan. Weggaan zonder opslaan laat ze vervallen. |
-| W5, headless, at a waiting card | A preview waits for Apply; the step needs "discard": true. | Een voorbeeld wacht op Toepassen; de stap vraagt om "discard": true. |
+| The question of a symbol, text (the title stays; "before you quit" goes, as every way out asks it) | The symbol has changes that are not in a library. Leaving without saving drops them. | Het symbool heeft wijzigingen die niet in een bibliotheek staan. Weggaan zonder opslaan laat ze vervallen. |
 
 The questions of the part and of the project keep their words and their buttons (Save, Discard or Don't save,
 Stay or Cancel).
@@ -528,11 +580,24 @@ Stay or Cancel).
 
 - **The walk** (`crates/ew-ui/tests/it/typed_text_walk.rs`): every kind of field (`FieldKind::ALL`), on screen,
   scrolled away, its tab behind another, its column collapsed, Parts over it, its row filtered out, then every way out
-  (the rows of the action table that say `leaves_project`) and Save. The text is in its place or still held, and
-  nothing closed without a question. Escape discards in each kind, its field drawn or not (T4); a refused text stops
-  each way out once. It has no list of its own: a new kind does not compile without its opener, and a new way out is
-  walked by its row. Beside it, a part typed and every way out in turn (W1).
-- **Each rule in its own case**: T1, T2, T5, T7 and the wire in hand in `typed_text_rules.rs`, T3 in
-  `field_gives_text.rs` beside it; W2 to W6, T6 and Undo in `crates/ew-viewmodel/tests/start/ways_out.rs`, where
-  everything not saved at once and each two of the five are quit with Save, Discard and Stay at each question.
+  (the rows of the action table that say `leaves_project`) and Save, on a changed **and on a clean project**. The text
+  is in its place, still held, or in the holder `waits_in` names, and nothing closed without a question or a stop.
+  Escape discards in each kind, its field drawn or not (T4); a refused text stops each way out once. It has no list of
+  its own: a new kind does not compile without its opener, and a new way out is walked by its row.
+- **The walk of the holders** (beside it): each of `Holder::ALL` filled by its opener with real keys and clicks, on a
+  clean and on a changed project, then every way out twice, with Save, Discard and Stay at each question. Nothing closes
+  before the first word, and a letter typed after Stay lands in the same field. The kinds of dialog come from the census
+  (`DialogKind`): in each with a field a character is typed, and the first Quit stops, or its specification says `view`.
+- **Each rule in its own case**: T1, T2, T5 (a first text refused, then a second field typed in; two refused in one
+  list), T7, T8 and the wire in hand in `typed_text_rules.rs`, T3 in `field_gives_text.rs` beside it; W2 to W6, T6 and
+  Undo in `crates/ew-viewmodel/tests/start/ways_out.rs`, where everything not saved at once and each two of the holders
+  are quit with Save, Discard and Stay at each question.
 - **The record**: `session_record.rs` replays a text held, one dropped and one given to the same project.
+
+**What the build of the holders takes away.** The areas' copies of a refused text and its reason: in `NavRename`,
+`StationTab` (`rename`, `channel`, `fact`, `part_cell`, `error`), a table's `CellEdit` and `TableMode::error`,
+Properties' `EditBuffer` and `error`, the Positions card and the wizard, with the case in `drop_typed` that set the last
+two back.
+`asks_about` (its arms become `held` and `show_holder`) and `Holder::next`. `recovery_stash`, `stash_import_card` and
+`return_import_card`: `Frame::under` holds every dialog a question stands over. The two lists of what lies over the
+window. The texts `leave-card`, `leave-card-script` and `leave-text-refused`. The backlog row of the Text popup's text.

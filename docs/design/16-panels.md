@@ -353,9 +353,8 @@ Every state is distinguished by icon and text, not by colour (FR-UI-025).
 - **A typed text is never lost without a word.** The shell holds the text of such a field while it is typed and gives
   it before whatever comes next, whether or not the field is drawn, and every way out of a project asks one function
   about what is not saved: the rules, the types and the proof are [16-interaction](16-interaction.md) §4.9. A text that
-  is refused shows its reason; it does not stop Save, and it stops a way out once. What a dialog, a form, the Text
-  tool's popup or a tool's measure holds before its own Apply or Enter is not part of the project, and a way out
-  drops it.
+  is refused shows its reason until it is mended or cancelled; it does not stop Save, and it stops a way out once. So
+  does what a dialog, a form, the Text tool's popup or a tool's measure holds before its own Apply or Enter.
 - **Validation.** A refused commit (prevent rule, structural invariant) leaves the model unchanged, keeps the typed
   text in an error state and shows the reason and rule ID under the field.
 - **Multi-selection.** The grid shows the fields common to the selection, `‹varies›` where values differ; an edit
