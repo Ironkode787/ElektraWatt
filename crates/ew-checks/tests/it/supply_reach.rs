@@ -422,7 +422,11 @@ fn r19_the_voltage_of_an_output_is_the_first_that_is_said() {
     assert_eq!(all(&two, None), [dc("24"), dc("12"), dc("24")]);
     assert_eq!(all(&two, Some("24")), [dc("24"), dc("12"), dc("24")]);
     let against = [("+12V", "", gives("5", "dc")), ("0V", "m", zero())];
-    assert_eq!(all(&against, Some("24")), [dc("5"), dc("5")], "a return follows its outputs");
+    assert_eq!(
+        all(&against, Some("24")),
+        [dc("5"), dc("5")],
+        "a return follows its outputs"
+    );
     // One other output that gives a voltage: the return's circuit.
     let one = [("OUT", "l_plus", gives("24", "dc")), ("0V", "m", zero())];
     assert_eq!(all(&one, None), [dc("24"), dc("24")]);
