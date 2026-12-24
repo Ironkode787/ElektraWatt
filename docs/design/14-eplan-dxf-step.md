@@ -328,31 +328,19 @@ format section says it with its `format-variant` line. It is no declared field (
    `part_functions` follows `part_lay`'s pairing of the old and the new copy, not the bare index, and a command that
    would leave something attached on no pin is refused as before, whatever built it.
 
-**Who reads and writes a part's pieces and pins.** Six readings of a piece's pins, eleven writers, nine paths;
-twenty-six further files read a piece's function, main tick or symbol and never its pins, and stay as they are. The
-middle column goes with the build.
+**Who reads and writes a part's pieces and pins.**
 
-| Place | What it does until this is built | Then |
-|---|---|---|
-| reader: `ew_schema::template::pair_template_cps` (placing, the CP derivation, `function_kind`, `part_functions`, `library.update`) | an unnamed piece takes the whole pin list | rule 1 |
-| reader: `ew_derive::part_fields::pneumatic::Pieces` (`waits`, `clamped_piece`, `unnamed_pins`) | its own test of an empty list | `TemplateFn::pins` |
-| reader: `ew_api::part_pieces` (`piece_entries`, `waiting_pins`, `piece_standards`), the sheet | rule 1 already, by its own test | `TemplateFn::pins` |
-| reader: `ew_api::part_merge::pieces` | an unnamed piece takes the pins no other names, else its function's | removed |
-| reader: `ew_library::index` (`cp_count`), `ew_api::piece_symbols::parts_with_piece` | count the listed pins: an unnamed piece has none | `TemplateFn::pins` |
-| writer: `ew_import_eplan::parts::pins` | joins every function of one definition | rule 2 |
-| writer: `ew_api::part_merge` (`lay_pieces`, `Laid`, `weighed`, `Sort`), `eplan::merged` | ports by their count, other pins by their sum; a black box always goes; the file's main piece is put first | removed; `part_lay` |
-| writer: `ew_api::eplan::merged_part`, `pins_in_use` | the values and the pieces | stay, for the values and for `used` |
-| writer: `ew_import_catalog::parts::Placer` | without a merge the row's part replaces the held one whole | a required argument |
-| writers: the sheet (`part_pieces::apply_pieces`, `pins_from_rows`, `part_box::apply_pins`), the start cards (`part_new::sectioned_item`), `piece_symbols::use_symbol_for_pieces` | a person's writers | stay; `as_read` carried |
-| writer: `ew_import_tables::emit::parts` | the parts of an imported project, never over a held one | stays |
-| writers: `part.edit_copy`, `library.update` | the copy replaced whole; functions follow by index | take a `Put`; follow the pairing |
-| path: Import… of an EPLAN file into My parts; `ew import edz` into a library (`Session::parts_import`) | `merged` | `put`, a file |
-| path: `ew import edz --project`; Update them… after an import (`update_parts_from_import`) | `merged_part` with the pins in use | `put`, a file |
-| path: a table in the window (`parts_set::row_part`, through the held part's sheet); a table into a project (`catalog_parts`, new parts only) | pieces stay | `put`, a table |
-| path: `ew lib import parts` (`catalog::import_into_library`) | **the held part is replaced whole: its pieces, pins, order number and sources go** | `put`, a table |
-| path: Save in Parts (`LibraryPart::write`, `part.edit_copy`; `parts_set::elsewhere` compares by `merged_part`) | the sheet's part | `put`, a person's |
-| path: a library's update of a project's copies (`library.update`) | the library's part | `put`, a person's |
-| What changes: `library_ops`' field diff, `part_pieces::drawn_as` ("What it is: … → …"), `ew_derive::part_fields::declared` | pieces before and after, pins by index | stay; the lines of *Words* beside them |
+| Place | How |
+|---|---|
+| readers of a piece's pins: `ew_schema::template::pair_template_cps` (placing, the CP derivation, `function_kind`, `part_functions`, `library.update`), `ew_derive::part_fields::pneumatic::Pieces`, `ew_api::part_pieces` (the sheet), `ew_library::index` (`cp_count`), `ew_api::piece_symbols::parts_with_piece` | `TemplateFn::pins` |
+| the reader of a file, `ew_import_eplan::parts::pins` | rule 2 |
+| a person's writers: the sheet (`part_pieces::apply_pieces`, `pins_from_rows`, `part_box::apply_pins`), the start cards (`part_new::sectioned_item`), `piece_symbols::use_symbol_for_pieces` | write the part; `as_read` carried |
+| `ew_import_tables::emit::parts`, the parts of an imported project | never over a held one |
+| `part.edit_copy`, `library.update` | take a `Put`; the functions follow the pairing |
+| Import… of an EPLAN file into My parts; `ew import edz` into a library (`Session::parts_import`); `ew import edz --project` and Update them… after an import (`update_parts_from_import`) | `put`, a file |
+| a table in the window (`parts_set::row_part`), a table into a project (`catalog_parts`), `ew lib import parts` (`catalog::import_into_library`) | `put`, a table |
+| Save in Parts (`LibraryPart::write`, `part.edit_copy`), a library's update of a project's copies (`library.update`) | `put`, a person's |
+| What changes: `library_ops`' field diff, `part_pieces::drawn_as` ("What it is: … → …"), `ew_derive::part_fields::declared` | pieces before and after, pins by index; the lines of *Words* beside them |
 
 **The edges.**
 
@@ -406,7 +394,7 @@ in these words, never a key.
 | a pin taken out by a person | The file's pin {pin} stays out: it was taken out of this part in Parts; add it there to have it again | Aansluiting {pin} uit het bestand blijft weg: ze is in Artikelen uit dit artikel gehaald; voeg haar daar toe om haar terug te krijgen |
 | in use (rule 8) | Piece {piece} stays as it is in this project: {device} has {what} at pin {pin}; take that off first to take the change | Deel {piece} blijft in dit project zoals het is: {device} heeft {what} aan aansluiting {pin}; maak dat eerst los om de wijziging over te nemen |
 | a pin in use that no piece has | Pin {pin} stays in this project: {device} has {what} at it; take that off first to take the change | Aansluiting {pin} blijft in dit project: {device} heeft er {what} aan; maak dat eerst los om de wijziging over te nemen |
-| the sheet, pins that wait on a part with an electrical piece | Pins {pins} are of no piece: give them to one… | Aansluitingen {pins} horen bij geen deel: aan een deel geven… |
+| the sheet, pins that wait on a part with an electrical piece; an × beside it removes them | Pins {pins} are of no piece: give them to one… | Aansluitingen {pins} horen bij geen deel: aan een deel geven… |
 | EW-CORE-087 (info) | {device}: part {part} names pins, but none for its {piece}, which stands with the standard {names}; name them in Parts | {device}: artikel {part} benoemt aansluitingen, maar geen voor zijn {piece}, dat met de standaard {names} staat; benoem ze in Artikelen |
 | EW-CORE-088 (error) | {device}: {what} is at pin {pin}, which its {piece} does not have; put it on a pin of the piece | {device}: {what} zit aan aansluiting {pin}, die zijn {piece} niet heeft; zet het op een aansluiting van het deel |
 

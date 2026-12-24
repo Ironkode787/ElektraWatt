@@ -100,13 +100,14 @@ lists last:
    the project uses, §5.4; Update library, [07-algorithms](07-algorithms.md) §4.5), by the same normaliser in the same undo step. Only a wired pin the
    new drawing lacks differs: Replace by a part of another definition keeps the device as it was, with the line that
    says why; Replace by a part of the same definition, whose pins follow the part by themselves, is refused in words
-   with the pin and the wire, as it would leave the wire on no pin; Save and Update, one step over every device that
-   uses the part, are refused in words with the device, the pin and the wire, as a pin that goes is. A function that
+   with the pin and the wire, as it would leave the wire on no pin; at Save and Update, one step over every device that
+   uses the part, the piece that would lose the pin stays in the project as it is, and a line of What changes names the
+   device, what is attached and the pin ([14](14-eplan-dxf-step.md) §5.2.3 rule 8). A function that
    follows another part of its device (two parts that share a definition) does not follow this one: a replacement of
    the device's own part follows its own functions only, one of an added part only that part's functions, entry by
    entry whatever an entry's main flag. **A renamed pin** belongs to the pin, never to the name it replaced: Replace,
-   Save and Update find a pin by the name its part gives it, so a rename never blocks the change and stays on its pin
-   through it; it goes only with its pin, which the outcome then says.
+   Save and Update find a pin by the name its part gives it, Save and Update a pin the part itself names anew by its
+   place in the part, so a rename never blocks the change and stays on its pin through it; it goes only with its pin, which the outcome then says.
    **A part of another kind** for a device's own part keeps its reason, and the right side offers **Add it to -Q1
    instead** (the same `part.assign` mode `append`): an auxiliary block is added, never put in the main switch's
    place by mistake. A cabinet, its plate and a cable take a part of their own kind only, by its kind or by the

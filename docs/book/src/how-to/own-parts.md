@@ -151,7 +151,9 @@ copy. **Back** returns to where you came from.
   next table of that source is read the same way.
 - **An EPLAN parts file** (an EDZ, or a parts XML): before the first EDZ of a session a notice says that the EPLAN Data
   Portal's terms restrict its data to EPLAN products. Where the open project holds copies of the file's parts, a line
-  says how many and how many would change, and **Update them…** shows the changed fields before anything changes.
+  says how many and how many would change, and **Update them…** shows the changed fields before anything changes. A
+  part you already have keeps every piece you made or changed in Parts, with its symbol and its pins; the file adds what
+  the part lacks, and **What changes** says where the file reads a piece otherwise.
 - **An outline drawing** (DXF) gives the open part its front outline, as **Import outline…** does.
 - **A symbol file**, on the **Symbols** shelf or on the drawing: a QElectroTech element, an EPLAN symbol file or a DXF
   drawing opens as a drawing of your own.

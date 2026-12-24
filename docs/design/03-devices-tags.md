@@ -232,7 +232,8 @@ project saved before marks holds no mark, so it reads every pin as before.
 **Pin names and their three homes.** A pin prints the device's rename (`cp_overrides[idx].designation`), else the
 name its part gives it (the CP pattern), else the function definition's. A rename belongs to the pin (the function
 and its index), never to the name it replaced: Replace part, Save in Parts and Update library find a pin by the name
-its part gives it (`ew_derive::base_cp_designation`), so the rename stays on its pin through them and goes only when
+its part gives it (`ew_derive::base_cp_designation`), and the last two a pin the part itself names anew by its index
+([14](14-eplan-dxf-step.md) §5.2.3 rule 10), so the rename stays on its pin through them and goes only when
 the pin goes, which the outcome says. **The default on attaching:** where a part added to a device (Add part…, the
 join of a whole device, a part's entry placed onto a device) or a function joined without a part brings a pin name the
 device prints already (ASCII case-insensitive), the arriving group (the functions of one arriving part use, or the one
