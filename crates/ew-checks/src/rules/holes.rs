@@ -402,7 +402,7 @@ impl Rule for CableGland {
                     .arg("cable", cable.clone())
                     .arg("cabinet", cabinet.clone())
                 };
-                // Choose gland…: the cable's Gland row in Properties, where a gland of the project is typed.
+                // Choose gland…: the cable's Gland row in Properties, where a gland of the project is picked.
                 let choose = || QuickFix {
                     label: text!("fix-choose-gland"),
                     command: "props.edit".to_owned(),

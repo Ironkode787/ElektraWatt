@@ -39,6 +39,17 @@ pub(crate) fn cable_gland(q: &Q, d: Id<Device>) -> Option<ew_derive::layout::Cab
     })
 }
 
+/// What the Gland row of a cable offers: the project's gland parts by their number, or none (the proposal again).
+fn gland_choice(q: &Q) -> FieldType {
+    let mut options: Vec<String> = (q.parts().iter())
+        .filter(|(_, c)| c.item.sections.gland.is_some())
+        .map(|(_, c)| c.item.part_number.as_str().to_owned())
+        .collect();
+    options.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+    options.dedup();
+    FieldType::Optional(Box::new(FieldType::Enum { options }))
+}
+
 /// The Gland row's value of a cable's gland, on the cable's sheet and on its hole's: the gland's part number, and how
 /// it is had in words the window renders (`None`: chosen for the cable; "proposed for 11 mm" where the program took it
 /// by the cable's outer diameter; why there is none).
@@ -770,7 +781,7 @@ impl Session {
                     false,
                 )),
                 category: Category::Part,
-                ty: FieldType::Optional(Box::new(FieldType::Text)),
+                ty: gland_choice(q),
                 value: RowValue::One {
                     json: Value::String(String::new()),
                     text: String::new(),
@@ -797,7 +808,7 @@ impl Session {
                     false,
                 )),
                 category: Category::Part,
-                ty: FieldType::Optional(Box::new(FieldType::Text)),
+                ty: gland_choice(q),
                 value: RowValue::One {
                     json: Value::String(part.clone()),
                     text: part,

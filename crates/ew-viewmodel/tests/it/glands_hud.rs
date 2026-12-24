@@ -179,6 +179,40 @@ fn unplaced_lists_the_glands_a_drop_places_them_and_the_cable_names_its_gland() 
     s.shutdown();
 }
 
+/// A cable's Gland row is a list of the project's gland parts, his own among them and nothing else; the one picked is
+/// the cable's, and the row made empty takes the proposal back.
+#[test]
+fn a_cables_gland_is_picked_from_the_projects_glands() {
+    let tmp = Tmp::new("gland-list");
+    let mut s = tmp.sample_in(Mode::Gui, true, "905");
+    common::own_of(&mut s, "EW-GEN-GLD-M32", "MY-GLAND-32");
+    done(&mut s, "select.set", json!({"refs": ["tag:-103W1"]}));
+    done(&mut s, "props.edit", json!({"row": "device/derived.gland"}));
+    let offered: Vec<String> = (s.property_grid().choices().expect("a list").items.iter())
+        .map(|(t, _)| t.clone())
+        .collect();
+    for part in ["EW-GEN-GLD-M20", "MY-GLAND-32"] {
+        assert!(offered.iter().any(|o| o == part), "{part}: {offered:?}");
+    }
+    assert!(
+        !offered.iter().any(|o| o.contains("CBL")),
+        "a cable is no gland: {offered:?}"
+    );
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "device/derived.gland", "value": "MY-GLAND-32"}),
+    );
+    assert_eq!(row_value(&s, "device/derived.gland").0, "MY-GLAND-32");
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "device/derived.gland", "value": ""}),
+    );
+    assert_eq!(row_value(&s, "device/derived.gland").0, "EW-GEN-GLD-M20");
+    s.shutdown();
+}
+
 /// The value text and the JSON of row `key` of the window's property sheet.
 fn row_value(shell: &ew_viewmodel::shell::ShellModel, key: &str) -> (String, serde_json::Value) {
     let sheet = shell.property_grid().sheet().expect("a sheet");

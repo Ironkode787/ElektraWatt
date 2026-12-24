@@ -733,9 +733,7 @@ no function and no schematic symbol.
   - *No stock gland seals the cable (`NoGland::NoneSeals { od }`)*: names the cable and outer diameter (`"No gland in workshop stock seals -103W1 (23 mm): add a matching gland to stock or choose one in Properties."`).
   - *Location mismatch*: when the project has cables but none crosses the cabinet's location boundary (`"No cable enters or leaves +CAB: check the locations of the devices at each cable's ends."`).
   - *Pre-assembled cables only*: `"The cables that leave +CAB are pre-assembled, so no gland is asked for them: choose
-    one in a cable's Properties (Gland) where it takes its own."` / `"De kabels die +CAB verlaten zijn voorgemonteerd,
-    dus er wordt geen wartel voor gevraagd: kies er een in de eigenschappen van een kabel (Wartel) als die een eigen
-    wartel neemt."`
+    one in a cable's Properties (Gland) where it takes its own."`
   - *Already placed*: when every crossing cable already has a placed gland (`"Every cable gland for +CAB is already placed."`).
   - *No cables in project*: `"This project has no cables yet."`
   When several cables are blocked for different reasons, the toast/tooltip states the first with a count of the rest ([16a](16a-components.md) §6.10).
@@ -745,7 +743,8 @@ no function and no schematic symbol.
   name each such cable with its reason, with the way to its cure, Edit part… at the cable's outer diameter for a cable
   without one, New cable gland… (a gland's sheet in Parts) for a diameter no gland of the stock seals. Where no cable
   leaves the cabinet the HUD and the line say that.
-- **A cable's Gland row** in Properties says, under the row, why the cable has no gland, in the same words: its part
+- **A cable's Gland row** in Properties is a list of the project's gland parts, and says, under the row, why the
+  cable has no gland, in the same words: its part
   gives no outer diameter, no gland of the stock seals it, it is pre-assembled and none is asked for, it stays inside
   its cabinet and needs none, an end of it is open or on a device without a location, or it has no end in a cabinet and
   needs none.

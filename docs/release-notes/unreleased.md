@@ -48,3 +48,4 @@ change here.
 - behaviour-change: On a door's page the cable glands that wait are no longer counted as waiting for the door: it says how many are to place and offers the bottom.
 - behaviour-change: Route's card no longer draws the wires between two devices of one door on the plate's page, where their lines ended in nothing; their lengths stay on the card and in the lists.
 - behaviour-change: A duct's fixing holes stand on its pieces as they are cut where it meets other ducts (the hole table and the drilling output had holes under the other duct); its Length says the length it is cut to, its fill hatch follows the cut piece, and holes moved or left out on it are reset, with a message, when another duct moves them.
+- behaviour-change: A cable's Gland row in Properties is a list of the project's cable glands instead of a text field.
