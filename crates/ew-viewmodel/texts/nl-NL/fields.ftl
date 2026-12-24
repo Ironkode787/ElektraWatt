@@ -894,6 +894,7 @@ field-help-word-route = De hoeken van het pad van de draad op de pagina, als ras
 field-help-potential-def-name = De naam van de potentiaal (L1, 24VDC). Draden en punten op de potentiaal worden ermee aangeduid.
 field-help-potential-def-ptype = Het soort signaal dat de potentiaal voert: een fase, nul, PE, DC plus of min, of een signaal. Het kleurprofiel kiest de aderkleur ermee.
 field-help-potential-def-voltage = De spanning van de potentiaal in volt. Het kleur- en maatprofiel kiezen ermee, en de controles lezen haar.
+field-help-potential-def-derived-gives = Wat een aansluiting op deze potentiaal levert, is op het artikel niet ingevuld. Is dat apparaat de bron, vul dan Levert in bij de aansluiting in Artikelen: die spanning voedt dan de potentiaal. Is het een verbruiker, laat het dan zo.
 field-help-potential-def-derived-fed-from = Wat de potentiaal voedt: een voedingspunt, de uitgang van een voeding, of een andere potentiaal via een apparaat; “niets” waar geen voeding hem bereikt.
 field-help-potential-def-derived-protected-by = Het beveiligingsapparaat vóór de potentiaal, waarvan de nominale stroom de draden ervan bepaalt.
 field-help-potential-def-env = Of de potentiaal wissel- of gelijkspanning is, de frequentie en de aarding.

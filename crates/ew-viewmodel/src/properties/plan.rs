@@ -670,6 +670,7 @@ pub static POTENTIAL: Face = Face {
         Line::key(At::Only("potential_def/ptype")),
         Line::key(At::Only("potential_def/voltage")),
         Line::key(At::Only("potential_def/derived.fed_from")),
+        Line::key(At::Only("potential_def/derived.gives")),
         Line::key(At::Only("potential_def/derived.protected_by")),
         Line::summary("electrical", At::Only("potential_def/env.ac_dc")),
         Line::summary("electrical", At::Only("potential_def/props.csa")),

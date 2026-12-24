@@ -2,18 +2,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The rows of a potential, defined or not (doc 08 §14.4): Name, Type and Voltage, typed in place, each with where the
-//! value comes from when no definition gives it; Fed from and Protected by, which the flow gives.
+//! value comes from when no definition gives it; Fed from and Protected by, which the flow gives; and Gives, where a
+//! part may be the source and does not say so.
 //!
 //! Not here: the command a typed text becomes (`potential_edit.rs`); the Potential row of a wire
 //! (`connection_rows.rs`); the other rows of a definition, its fields' own.
 
 use ew_commands::Command as _;
 use ew_derive::{
-    Attr, AttrSource, CpRef, FedFrom, Feed, NameSource, PotentialFlow, PotentialId, PotentialNameOf,
-    PotentialPartition, Q, cp_label, fed_from,
+    Attr, AttrSource, CpRef, FedFrom, Feed, FunctionCps, NameSource, PotentialFlow, PotentialId,
+    PotentialNameOf, PotentialPartition, Q, cp_label, fed_from,
 };
 use ew_ids::{Id, Uuid};
-use ew_schema::Function;
+use ew_schema::{Function, FunctionKind, Part, PotentialType};
 use serde_json::Value;
 
 use super::context::SheetCx;
@@ -102,7 +103,7 @@ fn bare_pin(q: &Q, p: PotentialId) -> bool {
     };
     let terminal =
         (function.device.and_then(|d| q.devices().get(d))).is_some_and(|d| d.aspects.terminal.is_some());
-    !terminal && !matches!(function.kind, ew_schema::FunctionKind::Ip(_))
+    !terminal && !matches!(function.kind, FunctionKind::Ip(_))
 }
 
 /// The output `cp` of a source in words: its device and what it gives.
@@ -275,6 +276,9 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
         ),
     ];
     out.push(fed_row(q, cx, &potentials));
+    if let [p] = potentials.as_slice() {
+        out.extend(gives_row(q, *p));
+    }
     let protected = potentials
         .iter()
         .map(|p| {
@@ -355,4 +359,60 @@ fn fed_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId]) -> Built {
         built.row.words.truncate(1);
     }
     built
+}
+
+/// The pin of a box on the potential `p` whose part says that it carries L+, L or a phase and not what it gives, with the
+/// part. A PLC card's are its supply pins.
+fn silent_pin(q: &Q, p: PotentialId) -> Option<(CpRef, Id<Part>)> {
+    use PotentialType::{L, L1, L2, L3, LPlus};
+    let part = ew_derive::potential_part(q, p);
+    part.get(p)?.cps.iter().find_map(|cp| {
+        let function = q.functions().get(cp.function)?;
+        let copy = ew_derive::main_part(q, function.device?)?;
+        let cps = q.get::<FunctionCps>(cp.function);
+        let pin = cps.iter().find(|c| c.idx == cp.idx && c.pin.is_some())?;
+        let silent = matches!(function.kind, FunctionKind::BlackBox)
+            && matches!(pin.potential_role, Some(L | L1 | L2 | L3 | LPlus))
+            && !pin.source_output
+            && copy.item.sections.plc.is_none();
+        silent.then_some((*cp, copy.id))
+    })
+}
+
+/// Gives, under Fed from while nothing feeds the potential `p` and a part of one's own may be what does (doc 08 §14.4
+/// rule 7): the pin that does not say what it gives, with the way to say it in Parts.
+fn gives_row(q: &Q, p: PotentialId) -> Option<Built> {
+    if fed_from(q, p).is_some() {
+        return None;
+    }
+    let (cp, part) = silent_pin(q, p)?;
+    let words = text!("gives-not-given", cp_label(q, cp));
+    let mut built = derived(DerivedRow {
+        kind: "potential_def",
+        name: "gives",
+        label: text!("field-word-gives").into(),
+        partner: None,
+        category: Category::Electrical,
+        ty: FieldType::Text,
+        value: RowValue::One {
+            json: Value::Null,
+            text: words.english(),
+        },
+        provenance: Provenance::Derived {
+            via: text!("via-part"),
+        },
+        actions: Vec::new(),
+    });
+    built.row.words = vec![words];
+    built.row.link = Some(super::RowLink {
+        label: text!("air-link-edit-part"),
+        actions: vec![(
+            "parts.open",
+            serde_json::json!({
+                "part": format!("id:{}", part.as_uuid()),
+                "field": "cp_pattern[].output.voltage",
+            }),
+        )],
+    });
+    Some(built)
 }

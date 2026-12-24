@@ -903,6 +903,7 @@ field-help-word-route = The corners of the wire's path on the page, as grid cell
 field-help-potential-def-name = The potential's name (L1, 24VDC). Wires and points on the potential are known by it.
 field-help-potential-def-ptype = The kind of signal the potential carries: a phase, neutral, PE, DC plus or minus, or a signal. The colour profile chooses the wire colour by it.
 field-help-potential-def-voltage = The potential's voltage in volts. The colour and size profiles choose by it, and the checks read it.
+field-help-potential-def-derived-gives = What a pin on this potential gives is not filled in on its part. If that device is the source, set Gives at the pin in Parts: its voltage then feeds the potential. If it is a load, leave it.
 field-help-potential-def-derived-fed-from = What feeds the potential: a supply mark, a power supply's output, or another potential through a device; “nothing” where no supply reaches it.
 field-help-potential-def-derived-protected-by = The protective device upstream of the potential, whose rating sizes its wires.
 field-help-potential-def-env = Whether the potential is AC or DC, its frequency and its earthing.

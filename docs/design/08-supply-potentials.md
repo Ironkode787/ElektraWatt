@@ -219,7 +219,9 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    reads each, in the order of the drawing and separated by commas: "+Supply / -X0, +UPS / -G9" (R13); an origin two
    infeeds share is said once. Its link opens the form on the infeed at the place the potential was picked at, else on
    the first in that order. A device's pin that no wire reaches says so instead ("nothing yet: no wire reaches this
-   pin"), without the chip and the link: a supply would not help it.
+   pin"), without the chip and the link: a supply would not help it. While nothing feeds the potential and a box on it
+   has a pin whose part carries L+, L or a phase and does not say what it gives, the row Gives stands below ("not given
+   at -101G1:+24V") with the link Edit part…: the box may be the source, or a load that waits for its supply.
 8. A wire's Properties keeps its topic Potential, now on every wire, open while the potential has no type or, for a
    conductor other than N, PE, PEN and FE, no voltage. It holds the same rows.
 9. A change of a potential that changes the colour or the size of wires says so once, with Undo (S9): the change most

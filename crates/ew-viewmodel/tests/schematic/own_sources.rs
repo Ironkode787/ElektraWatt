@@ -361,6 +361,51 @@ fn a_save_that_changes_wires_says_so() {
     s.shutdown();
 }
 
+/// An output of a box whose part does not say what it gives (every own supply made before Gives) reads as fed from
+/// nothing, and Properties offers Gives in Parts beside the supply that could come in; its return does not (doc 08 §14.4
+/// rule 7). Once given, the potential is fed by it and the offer is gone.
+#[test]
+fn an_output_that_does_not_say_what_it_gives_offers_gives() {
+    let tmp = Tmp::new("own-source-silent");
+    let mut s = project(&tmp);
+    make(&mut s, QUIET);
+    while s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    let tag = place(&mut s, "QUIET", (40, 16));
+    strip(&mut s, &["1", "2"], (12, 30), (4, 0), 0);
+    for (r, pin) in terminals(&s).iter().zip(["+24V", "0V"]) {
+        let to = clamps(&s, r)[1].label.clone();
+        wire(&mut s, &[&format!("{tag}:{pin}"), &to]);
+    }
+    const GIVES: &str = "potential_def/derived.gives";
+    let offers = |s: &mut ShellModel, pin: &str| {
+        done(s, "potential.show", json!({"at": format!("{tag}:{pin}")}));
+        find_row(s.property_grid().sheet().expect("a sheet"), GIVES).is_some()
+    };
+    assert!(!offers(&mut s, "0V"));
+    assert!(offers(&mut s, "+24V"));
+    assert_eq!(shown(&s, "potential_def/derived.fed_from"), "nothing");
+    assert_eq!(shown(&s, GIVES), format!("not given at {tag}:+24V"));
+    done(&mut s, "props.follow", json!({"row": GIVES}));
+    let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
+    assert_eq!(
+        (open.sheet.text("part_number"), open.field),
+        ("QUIET", Some("cp_pattern[].output.voltage"))
+    );
+    done(&mut s, "part.pin", json!({"pin": 0, "gives": "24 V DC"}));
+    save(&mut s);
+    while s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    assert!(!offers(&mut s, "+24V"));
+    assert_eq!(
+        shown(&s, "potential_def/derived.fed_from"),
+        format!("{tag}, output 24 V DC")
+    );
+    s.shutdown();
+}
+
 /// A source shares its 0 V with a supply that comes in: Fed from of that potential reads both, and the 24 V of the two
 /// are two potentials.
 #[test]
