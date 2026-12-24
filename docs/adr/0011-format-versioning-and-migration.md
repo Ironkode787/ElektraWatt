@@ -165,6 +165,9 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
    project of 0.4.0 has neither and reads exactly as before. `Function.part_use`, a position in `Device.parts` that a
    build after 0.4.0 wrote and never released, leaves the typed members: a newer build keeps it verbatim as an unknown
    member and reads it as nothing, so such a function follows the device's own parts as at 0.4.0.
+   Applied again in 0.5.0 (doc 08 §14.6) to the optional member `CpData.output`, what a part's pin gives (a voltage,
+   and AC or DC), appended after the released members and written only when typed: a part without it reads as before,
+   by its definition's pins, its pins' names and its Output voltage. An older build keeps it in `extra`.
 5. **The project fragment widens within v1 for macros** (2026-10-30, WP-S1.19 part 5, cycle 36; lead programmer,
    delegated; [architecture](../design/04-architecture.md) §5.5, [project format](../design/05-project-format-and-persistence.md)
    §12, [symbols, parts and macros](../design/07-symbols-parts-macros.md) §2.7). WP-S1.19 D12 makes a macro variant a

@@ -229,10 +229,15 @@ tube's end.
 A circuit protector, a power supply, a drive: a device the program has no symbol for is drawn as a box with its pins on
 the edges. The part says which pins it has and where they stand.
 
-1. Under **On the schematic**, **Pins** lists the part's pins, each with its name and the potential it carries. **Add
-   pin** adds one, the cross at a row's end removes it; each pin has its row under **Connection points** for its
-   clamp. A PLC card's pins come from its channels and a part drawn with a symbol takes that symbol's connections: the
-   group lists them and says so.
+1. Under **On the schematic**, **Pins** lists the part's pins, each with its name, the potential it carries and the
+   voltage it gives. **Add pin** adds one, the cross at a row's end removes it; each pin has its row under **Connection
+   points** for its clamp. A PLC card's pins come from its channels and a part drawn with a symbol takes that symbol's
+   connections: the group lists them and says so.
+
+   **Gives** makes the pin an output, such as those of a power supply, a transformer or a UPS: type `24 V DC` or
+   `230 V AC`, and `0 V` at the return. The wires on it are then fed from this device and have that voltage, each
+   output its own. Leave it empty at every other pin. A part drawn with symbols has the same two columns under **What
+   the pins carry and give**.
 2. Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin along its edge or onto another edge, drag
    the box's edges to size it, choose **Done**, then **Save** the part
    ([The box of a part](../reference/symbol-editor.md#the-box-of-a-part)).

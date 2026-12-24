@@ -20,8 +20,8 @@ connection points and prints a name made from them until you give it one.
    The page marks every wire of the potential, and Properties shows its **Name**, **Type**, **Voltage**, **Fed from**
    and **Protected by**.
 2. Type the **Name** (`24VDC-1`) and press Enter.
-3. Choose the **Type** from its list: `L+`, `L-`, `L1`, `N`, `PE` and so on. A type typed first names the potential by
-   its own word where it has no name yet.
+3. Choose the **Type** from its list: `L+`, `L-`, `L1`, `N`, `PE` and so on. A type typed first names the potential where
+   it has no name yet: `N` or `L1` by its word, and `L+` by its voltage where that is known (`24V`).
 4. Type the **Voltage** as the pages print it: `24 V DC` or `230 V AC`. The field shows an example. The voltage of L1,
    L2 and L3 is the one between the phases, such as `400 V AC`.
 
@@ -51,14 +51,29 @@ Until a supply is drawn, a line above the tools under the page says which breake
 device gives its wires no size yet. Its button **Supply…** opens the form at the terminals that lead there. The same
 form changes marks that stand: select them and choose **Supply comes in here…** again.
 
+### A second supply with a common conductor
+
+A potential may come in at more than one place. The PE of a UPS that stands elsewhere is the PE of the mains too:
+
+1. Join the terminal of the second supply to the PE that you have: by a wire, a bridge, or an interruption point `PE` on
+   each page.
+2. Select the terminals of the second supply and choose **Supply comes in here…**. The row of the joined terminal reads
+   `PE` already, and a line under the rows says where PE comes in and from what.
+3. Give the other conductors names of their own (`L1.2`, `N.2`), type where this supply comes from, and press Enter. PE
+   gets a mark here with its own origin, and the potential stays as it is. **Fed from** in its Properties names both.
+
+Another conductor, another type or another voltage on that terminal is refused, with what stands there. A name that a
+potential elsewhere bears, with nothing that joins the two, is placed, and a line says that they are two potentials.
+
 ## Accept a reasoned potential
 
 A selected wire whose potential has no name yet may show a small card beside it: "Potential 0VDC?" with the reason,
 such as "-K1:A2 returns a coil fed from 24VDC". The window offers a name only where it is safe to reason: a pin whose
 part or function definition gives its role (the − of a DC supply, an N or PE pin), or the A2 of a coil whose A1 is on
 L+ (then A2 is the 0 V) or on one phase (then A2 is the N). The name is the project's named potential of that type;
-where there is none, the card offers a new one ("New potential 0V?"). **Accept** gives it the name in one step;
-**Decline** hides the card for that wire until the project is opened again. Nothing is set without your Accept.
+where there is none, the card offers a new one ("New potential 0V?"; at an output of 12 V DC "New potential 12V?").
+**Accept** gives it the name in one step; **Decline** hides the card for that wire until the project is opened again.
+Nothing is set without your Accept.
 
 ## Check the result
 

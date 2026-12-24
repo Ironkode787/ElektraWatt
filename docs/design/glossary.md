@@ -273,6 +273,7 @@ The IEC 81346 prefixes that appear in tags:
 | **Import lineage (`ImportLineage`)** | The identity anchor of one imported source, so re-importing keeps the IDs of unchanged records. | — | — | [03 §5](03-domain-model.md), [14 §2.3](14-interop.md) |
 | **Import run (`ImportRun`)** | One persisted import with its report entries, options and record hashes; written in the import transaction. | — | — | [14 §2.4](14-interop.md) |
 | **Importer contract** | The permissive API by which importers emit format-level records, not model commands, so third parties can import without GPL code. | — | — | [14 §2.1](14-interop.md), [ADR-0021](../adr/0021-importers-emit-format-level-records.md) |
+| **Infeed** | One place where one conductor of a supply comes into the drawings, drawn by its supply mark and with its own origin. A potential has any number of them. | — | — | [08 §14.1](08-supply-potentials.md) |
 | **Installation site (`++`)** | IEC 81346 location aspect for a plant or building, above the mounting location. | Installation site | — | [03 §5](03-domain-model.md) |
 | **Interruption point (IP)** | A named point at which a connection leaves a page and continues on another. Partners are paired by name in star or chain order. | Interruption point | Folio report (`next_report`, `previous_report`) | [03 §10](03-domain-model.md), [06 §3.5](06-schematic-editor.md) |
 | **Invariant (S and P)** | A model rule checked on the candidate snapshot at transaction end. S (structural) always rejects a violation; P (prevent) is configurable by strictness. | — | — | [04 §4.6](04-architecture.md), [ADR-0009](../adr/0009-invariant-catalogue.md) |
@@ -362,6 +363,7 @@ The IEC 81346 prefixes that appear in tags:
 | **Oracle mode** | A test and debug mode that recomputes sampled queries cold after each transaction and compares them with the memoised results. | — | — | [04 §6](04-architecture.md), [ADR-0002](../adr/0002-derived-data-engine-ew-memo.md) |
 | **Orient2** | The eight orientations of a symbol: four rotations, each optionally mirrored. | Placement angle and mirror | Rotation and flip | [03 §3.1](03-domain-model.md) |
 | **Origin (of a command)** | The front end that submitted it (gui, cli, script, plugin, mcp), recorded in the transaction. | — | — | [ADR-0020](../adr/0020-extensibility-tiers-and-security-model.md) |
+| **Output (of a source)** | A pin of a power supply, a transformer, a UPS or a battery at which it gives a voltage, or the return of one. The part's pin says what it gives (`CpData.output`), else its name or the device's Output voltage. | — | — | [08 §14.6](08-supply-potentials.md) |
 | **Overview (representation)** | A representation type for single-line style drawings and assembly overviews; its connections join no potentials. | Overview representation | — | [06 §2.2](06-schematic-editor.md) |
 | **Owner (PLC data)** | The side that owns a field group of PLC data (EW or the PLC software), which decides who wins on re-import. | — | — | [10 §3.9](10-plc-and-bus.md) |
 

@@ -9,6 +9,9 @@ wire to carry the bond, its message asks you to declare the bond yourself.
 Some roles accept each other and are no conflict, on one wire or through a breaker or a contact: an L pin (a single-phase input) on any one phase L1, L2 or L3; an FE
 pin on PE or PEN (EW-POT-003 checks that one); a PE or N pin on PEN. An L pin on N, or a + pin on −, stays an error.
 
+Two outputs of power supplies on one potential that give different voltages, or one AC and one DC, are a conflict too.
+Two outputs of the same voltage in parallel are none, and neither are the 0 V of supplies of different voltages.
+
 ## Why
 
 A potential is one electrical node: everything on it has one type and one voltage. A conflict means two circuits that

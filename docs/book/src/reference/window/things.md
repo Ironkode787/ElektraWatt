@@ -99,6 +99,11 @@ refused. On a block of two levels each level takes a mark of its own. Two marks 
 terminals that a bridge or a wire joins already: with fewer free terminals than conductors the others are not placed,
 and a message names them.
 
+One conductor may come in at more than one place: the PE of a second supply joins the PE that you have, each mark with
+its own origin, and **Fed from** in the potential's Properties names them all. The form shows such a terminal's own name
+and says where it comes in already. Another conductor, type or voltage on that terminal is refused, with what stands
+there. A line under the rows says which names other potentials bear that nothing joins to this place.
+
 Or choose **Supply** on the Draw tab, beside Interruption, with nothing selected: the same form, and the marks follow the
 pointer as one group until you click. Point at a free side of a terminal and each mark goes to its own terminal, from
 that one on along the strip. A mark near another pin lands on it and joins it; the bar under the page names the pin

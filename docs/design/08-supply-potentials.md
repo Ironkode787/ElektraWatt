@@ -130,7 +130,9 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    designation where that is a conductor's word. What comes in is then the system whose names the rows have, else Own
    names. Two places on one potential give one row (R7): that of the place with an infeed, else the first in the order of
    the drawing. A conductor more than there are places has a row that says "not placed" at Stands at; it gets no mark,
-   and the message after Place names it.
+   and the message after Place names it. A mark pairs with no point (R22), so the row of a selected interruption point
+   is judged by what its wire joins and not by what its pair on another page brings: that pair ends as the point
+   becomes the mark (`Session::infeed_place` asks the project with that point a mark).
 7. What a row does follows from what stands at its place (`Session::infeed_place`), and from nothing else.
    - *An infeed stands there.* The row shows that infeed and its potential, and changes both (rule 10).
    - *No infeed stands there and a person named the potential.* The row shows the potential's name, type and voltage.
@@ -162,7 +164,9 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 2. The name stands at the left of its own arrow. Where a name does not fit between two terminals, each mark
    stands two steps farther out than its left neighbour, so no wire crosses another mark or name. At a terminal that
    faces right a mark in its line would point away from it or stand on it: it stands one step above the line, as far
-   right as the longest name of the group needs, and its wire turns once under the tip.
+   right as the longest name of the group needs, and its wire turns once under the tip. In a strip drawn as a column the
+   next terminal stands in the line of a side that faces up or down: the wire turns after one step, and the mark stands
+   two steps to the left.
 3. The group's origin ("+Supply / -X0") prints once: of a row, level or in steps, left of the first mark's name; of a
    column under the last mark, as a column of points prints it. Marks more than 30 mm apart are no row, and each prints
    its own.
@@ -246,11 +250,12 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 ### 14.6 Voltage, type and the coil check
 
 1. **What an output gives is said by its part.** A pin of a part says in Parts what it carries (Carries) and, in the
-   column beside it, what it gives (Gives: "24 V DC", "230 V AC", and "0 V" at the return), in the grid of a part's pins
-   and in the table of a box's pins alike ([07](07-place.md)). A pin that gives something is an output,
-   and a root of the flow, whatever draws the part: its pieces or a box (R17). One function, `output_at`, answers for an
-   output its voltage and its AC or DC, and every reader asks it (the potential's attributes, the offer, Fed from). It
-   takes the first of:
+   column beside it, what it gives (Gives: "24 V DC", "230 V AC", and "0 V" at the return), in the table of a box's pins
+   and, for a part drawn as pieces, in the table What the pins carry and give under them ([07](07-place.md)). There a pin
+   that says nothing shows in grey what its piece's definition carries. A pin that gives something is an output, and a
+   root of the flow, whatever draws the part: its pieces or a box (R17). One function, `output_at`, answers for an output
+   its voltage and its AC or DC, and every reader asks it (the potential's attributes, the offer, Fed from). It takes
+   the first of:
    - what the part's pin gives;
    - the voltage its name states (`+12V`, `24 V DC`), for a part that says nothing: a supply with several outputs has
      only one Output voltage to fill;
@@ -333,16 +338,17 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 
 How the new sentences fill their places:
 
-- A place is named as the page prints it: `-X1021:PE`, and with its level on a block (`-X1:2/a`). A conductor and a
-  potential are named by their names; a potential nobody named by its printed name. A type is said in its word (`L1`,
-  `PE`, `0V` for M) and a voltage as the form shows it (`24 V DC`). No sentence holds an identifier or a key.
+- A place is named by the number the page prints at it: `-X1021:PE`, and on a block the level's own (`-X1:2`), without
+  the clamp's letter. A conductor and a potential are named by their names; a potential nobody named by its printed name.
+  A type is said in the word its list shows (`L1`, `PE`, `M`) and a voltage as the form shows it (`24 V DC`). No sentence
+  holds an identifier or a key.
 - S15 leaves out ", from { origin }" where the infeed has no origin, and "at { place }" where its mark joins nothing.
   Where the potential comes in at more places than one, it names the first in the order of the drawing and ends its
   first sentence with "and at { n } more places" / "en op nog { n } plekken". It has one line per row it speaks of.
 - S19 takes the place of the sentence of `notice-supply-other-mark`, whose key stays: that key said "comes in on that
   potential already" of any mark on the potential, and now speaks of an infeed at the very place alone.
 - S16 to S18 are one refusal each. Where more than one row is refused, the form shows the first in the order of the
-  rows, at its row (`supply-row-refused`).
+  rows. The sentence names its conductor and its place, so it stands as it is, in the words the tool says it in.
 - S21 is the chip of a Voltage that an output's pin or name gives. The chip of the device's Output voltage stays ("the
   output voltage of { device }").
 - S22 is the line of Gives in Parts. S23 and S24 stand on the table's line, as a refused pin name does.
@@ -630,7 +636,7 @@ the voltages are equal or they are not.
 | A bridge | Bridged terminals are one potential. One act gives them one mark, at the first with a free clamp (R7). A later act may bring the same conductor in at another of them (R1); another conductor is refused there (S16 to S18) |
 | A block of two or three levels | Each level is a place of its own, with its own free clamp, its own potential and at most one infeed. A block selected by its record gives a row per level. An infeed at one level says nothing of the others. A level wired at both clamps takes no infeed (S5) |
 | A mark that joins nothing | It is an infeed without a place. R2 and R4 to R6 hold for it from the moment its wire joins a point, and S15 names its page alone |
-| A mark made of a selected interruption point | Its place is what its wire joins. R2 and R4 to R6 hold for it as for a new mark |
+| A mark made of a selected interruption point | Its place is what its wire joins. R2 and R4 to R6 hold for it as for a new mark; its pair on another page ends with it, so what that pair brought is not held against it (§14.2 rule 6) |
 | Undo | Place is one step: the marks, their symbols and wires, the origin, the group, the definitions it made and the terminals it turned. Undo takes all of it back, and the origin it made with them; Redo gives the same marks again. An infeed that came in again leaves the potential as it was at both |
 | Remove the supply mark | Takes one infeed away. The potential keeps its definition and its other infeeds; where it was the last, the potential is unfed and §14.5 speaks |
 | The Potentials table | A potential is one row however often it comes in; its members count every mark. The row's Properties read every origin at Fed from. Two potentials of one name are two rows |

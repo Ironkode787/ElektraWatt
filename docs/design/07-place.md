@@ -213,8 +213,9 @@ same pins after it.
   data: no one types a function, a key or a template. A piece whose pins are not named yet is drawn with the
   standard's numbers and has no clamps: the table's line names the lists and the checks that need them.
 - *Drawn as a box.* A table of its pins, a row each: Name, Carries, Gives (the voltage an output gives, which makes the
-  pin a source's output: [08 §14.6](08-supply-potentials.md#146-voltage-type-and-the-coil-check) rule 1; the grid of a
-  part drawn as pieces has the same column), and for an arranged box the Edge and the distance
+  pin a source's output: [08 §14.6](08-supply-potentials.md#146-voltage-type-and-the-coil-check) rule 1; a part
+  drawn as pieces has the same three columns in a table of its own under its pieces, What the pins carry and give,
+  closed until a pin says one of the two), and for an arranged box the Edge and the distance
   from the corner; Add pin under it. The picture shows the box; Arrange… opens it as a drawing (§5.6). The pins of a
   PLC card or station are its channels and its supply pins: they are named under PLC and shown here as cells that
   are not typed into, with the way there. Its other pins (PE beside them) are the person's, a row each with Add pin, as

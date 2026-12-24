@@ -128,8 +128,8 @@ actions = ["supply.place", "ip.supply_in", "tool.ip"]
 en-GB = "Supply point"
 nl-NL = "Voedingspunt"
 [term.definition]
-en-GB = "Where the supply enters the drawing: an interruption point per conductor (L1, N, PE), marked with Supply comes in here and where it comes from."
-nl-NL = "Waar de voeding de tekening binnenkomt: een onderbrekingspunt per geleider (L1, N, PE), gemarkeerd met Voeding komt hier binnen en waar zij vandaan komt."
+en-GB = "Where the supply enters the drawing: an interruption point per conductor (L1, N, PE), marked with Supply comes in here and where it comes from. A potential, such as PE, may have several."
+nl-NL = "Waar de voeding de tekening binnenkomt: een onderbrekingspunt per geleider (L1, N, PE), gemarkeerd met Voeding komt hier binnen en waar zij vandaan komt. Een potentiaal, zoals PE, kan er meer hebben."
 [term.words]
 en-GB = ["supply", "incoming", "incoming supply", "feed", "mains"]
 nl-NL = ["voeding", "inkomend", "inkomende voeding", "invoeding", "net", "netvoeding"]
