@@ -9004,7 +9004,7 @@ msgstr ""
 "artikel dat met een symbool wordt getekend, neemt de aansluitingen van dat "
 "symbool: de groep noemt ze en zegt dat."
 
-#: src/how-to/own-parts.md:237
+#: src/how-to/own-parts.md:239
 msgid ""
 "**Gives** makes the pin an output, such as those of a power supply, a "
 "transformer or a UPS: type `24 V DC` or `230 V AC`, and `0 V` at the return. "
@@ -9019,7 +9019,7 @@ msgstr ""
 "artikel dat met symbolen wordt getekend, heeft dezelfde twee kolommen onder "
 "**Wat de pennen voeren en leveren**."
 
-#: src/how-to/own-parts.md:241
+#: src/how-to/own-parts.md:243
 msgid ""
 "Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin "
 "along its edge or onto another edge, drag the box's edges to size it, choose "
@@ -9032,7 +9032,7 @@ msgstr ""
 "artikel ([Het blok van een "
 "artikel](../reference/symbol-editor.md#the-box-of-a-part))."
 
-#: src/how-to/own-parts.md:244
+#: src/how-to/own-parts.md:246
 msgid ""
 "**Draw ▸ Place ▸ Device from part…** then places the part's box with one "
 "click, laid out as you drew it. On the page the box's edges and pins can "
@@ -9055,7 +9055,7 @@ msgstr ""
 "pennamen van de boven- en onderzijde staan een kwartslag gedraaid, van onder "
 "naar boven te lezen; die van de linker- en rechterzijde staan horizontaal."
 
-#: src/how-to/own-parts.md:250
+#: src/how-to/own-parts.md:252
 msgid ""
 "To change the box of a device already drawn, choose **Arrange its box…** in "
 "its menu. Where boxes of the part are drawn already, Save asks first and "
@@ -9066,11 +9066,11 @@ msgstr ""
 "zijn, vraagt Opslaan het eerst en noemt het elk blok dat het opnieuw tekent, "
 "en **Opslaan en wijzigen** tekent ze opnieuw."
 
-#: src/how-to/own-parts.md:253
+#: src/how-to/own-parts.md:255
 msgid "A part drawn with your own symbol"
 msgstr "Een artikel getekend met uw eigen symbool"
 
-#: src/how-to/own-parts.md:255
+#: src/how-to/own-parts.md:257
 msgid ""
 "A piece's **Symbol** cell, under **On the schematic ▸ Drawn as**, offers the "
 "symbols of what the piece is; **Draw a new symbol…** draws one for it, its "
@@ -9089,7 +9089,7 @@ msgstr ""
 "**Nieuw artikel dat ermee getekend wordt…** aan onder zijn naam ([Een "
 "symbool tekenen](../reference/symbol-editor.md))."
 
-#: src/how-to/own-parts.md:260
+#: src/how-to/own-parts.md:262
 msgid ""
 "The PLC exchange with PLC software exports the stations of a configuration "
 "project; a switch or a device without a PLC section is not in the exported "

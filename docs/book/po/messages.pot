@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-24T11:08:12+01:00\n"
+"POT-Creation-Date: 2026-12-24T14:59:05+01:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -6920,7 +6920,7 @@ msgid ""
 "group lists them and says so."
 msgstr ""
 
-#: src/how-to/own-parts.md:237
+#: src/how-to/own-parts.md:239
 msgid ""
 "**Gives** makes the pin an output, such as those of a power supply, a "
 "transformer or a UPS: type `24 V DC` or `230 V AC`, and `0 V` at the return. "
@@ -6929,7 +6929,7 @@ msgid ""
 "has the same two columns under **What the pins carry and give**."
 msgstr ""
 
-#: src/how-to/own-parts.md:241
+#: src/how-to/own-parts.md:243
 msgid ""
 "Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin "
 "along its edge or onto another edge, drag the box's edges to size it, choose "
@@ -6937,7 +6937,7 @@ msgid ""
 "part](../reference/symbol-editor.md#the-box-of-a-part))."
 msgstr ""
 
-#: src/how-to/own-parts.md:244
+#: src/how-to/own-parts.md:246
 msgid ""
 "**Draw ▸ Place ▸ Device from part…** then places the part's box with one "
 "click, laid out as you drew it. On the page the box's edges and pins can "
@@ -6950,18 +6950,18 @@ msgid ""
 "left and right sides are horizontal."
 msgstr ""
 
-#: src/how-to/own-parts.md:250
+#: src/how-to/own-parts.md:252
 msgid ""
 "To change the box of a device already drawn, choose **Arrange its box…** in "
 "its menu. Where boxes of the part are drawn already, Save asks first and "
 "names each box it draws anew, and **Save and change** redraws them."
 msgstr ""
 
-#: src/how-to/own-parts.md:253
+#: src/how-to/own-parts.md:255
 msgid "A part drawn with your own symbol"
 msgstr ""
 
-#: src/how-to/own-parts.md:255
+#: src/how-to/own-parts.md:257
 msgid ""
 "A piece's **Symbol** cell, under **On the schematic ▸ Drawn as**, offers the "
 "symbols of what the piece is; **Draw a new symbol…** draws one for it, its "
@@ -6972,7 +6972,7 @@ msgid ""
 "symbol](../reference/symbol-editor.md))."
 msgstr ""
 
-#: src/how-to/own-parts.md:260
+#: src/how-to/own-parts.md:262
 msgid ""
 "The PLC exchange with PLC software exports the stations of a configuration "
 "project; a switch or a device without a PLC section is not in the exported "
