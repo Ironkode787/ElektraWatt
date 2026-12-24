@@ -164,6 +164,7 @@ mend.
 - FT-2686 `ew-viewmodel, ew-reports` (deep persona round): One page kind has two names: New project's page title is "Device Tag Overview" and the list is called "Structure overview".
 - FT-2687 `ew-checks` (deep persona round): No check says that a part does not fit the port it is screwed into, such as a G1/8 silencer in a G1/4 port.
 - FT-2688 `ew-viewmodel` (review of the easy batch): The offer of a potential takes its name from the output's role alone. On a supply of one's own with a 24 V and a 12 V output, the wire at "+12V" is offered "Potential 24V?". Wanted: the offered name follows the output's own voltage or name, or the offer is left out where they disagree.
+- FT-2700 `ew-viewmodel` (the long fuzz's mends): In a Dutch window the page's Verbindingsraster row and the status bar show the grid as "2.65 mm" with a point, where the page's tab and the page list show "2,65 mm".
 - FT-2710 `ew-derive` (second review pass, rework list): A strip set Not fitted gives no row in the rework list, though its brackets leave the parts list.
 - FT-2711 `ew-derive` (second review pass, rework list): A strip whose terminals are all gone also reads Re-label "-X1041 → -X?1".
 - FT-2712 `ew-derive` (second review pass, rework list): A device that only loses its part gives a Slide row, though it does not move.

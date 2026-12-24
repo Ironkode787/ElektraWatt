@@ -173,7 +173,7 @@ pub use medium::{FluidSettings, LengthEstimate, LineKindTube, LineTagScheme, Med
 pub use page::{
     AddedRow, BoxCp, BoxSlots, BoxSpec, ContinuationPolicy, EmbedSpec, EmptyPolicy, Folio, GroupBreak,
     GroupSpec, KeptText, ManualSelection, Page, PageType, PinMapEntry, ReportBlock, ReportColumn, ReportKind,
-    ReportSource, Representation, Scale, SlotOverride, SortKey, SqlQuery,
+    ReportSource, Representation, Scale, SlotOverride, SortKey, SqlQuery, page_grid,
 };
 pub use page_item::{
     BoxStyle, FreeText, Graphic, GraphicShape, GraphicStroke, ImageItem, LayoutLabels, LineDash, MarkerField,

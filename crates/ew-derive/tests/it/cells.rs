@@ -157,9 +157,8 @@ fn off_grid_points_near_a_boundary_stay_in_their_cell() {
 
 #[test]
 fn rounding_left_of_the_boundary_stays_in_the_right_cell() {
-    // Step 5/2 nm on both the page grid and the frame: boundary 1 is at 2.5 nm, whose stored nm value
-    // rounds (ties toward zero) to 2 nm, 0.5 nm left of the boundary. A plain floor on the stored value
-    // would answer column 0.
+    // Step 7 937 500 / 3 nm on both the page grid and the frame: boundary 1 is at 2 645 833.33 nm, whose stored nm
+    // value rounds to 2 645 833 nm, left of the boundary. A plain floor on the stored value would answer column 0.
     let mut fx = Fx::new();
     fx.lib_item(
         "form",
@@ -168,29 +167,29 @@ fn rounding_left_of_the_boundary_stays_in_the_right_cell() {
             "kind": "frame",
             "sheet": {"width": 297_000_000, "height": 210_000_000},
             "grid": {
-                "columns": {"count": 4, "width": {"num": 5, "den": 2}},
-                "rows": {"count": 3, "height": {"num": 5, "den": 2}},
+                "columns": {"count": 4, "width": {"num": 7_937_500, "den": 3}},
+                "rows": {"count": 3, "height": {"num": 7_937_500, "den": 3}},
             },
         }),
     );
     fx.page(PAGE, 101, None, "multi_line", &[], "Power");
     fx.record(PAGE)["form"] = json!(uid(0x600));
-    fx.record(PAGE)["grid"] = json!({"num": 5, "den": 2});
+    fx.record(PAGE)["grid"] = json!({"num": 7_937_500, "den": 3});
     let m = fx.build();
-    let g = Grid::new(5, 2).unwrap();
-    assert_eq!(g.at(1), Some(Nm(2)));
+    let g = Grid::QET_10PX;
+    assert_eq!(g.at(1), Some(Nm(2_645_833)));
     assert_eq!(
-        g.cell(Nm(2), Nm(0)),
+        g.cell(Nm(2_645_833), Nm(0)),
         0,
         "the plain floor on the stored value is the pitfall"
     );
-    assert_eq!(cell_str(&m, PAGE, pt(2, 2)).as_deref(), Some("B1"));
-    assert_eq!(cell_str(&m, PAGE, pt(2, 0)).as_deref(), Some("A1"));
-    assert_eq!(cell_str(&m, PAGE, pt(0, 0)).as_deref(), Some("A0"));
+    assert_eq!(cell_str(&m, PAGE, qet_at(1, 1)).as_deref(), Some("B1"));
+    assert_eq!(cell_str(&m, PAGE, qet_at(1, 0)).as_deref(), Some("A1"));
+    assert_eq!(cell_str(&m, PAGE, qet_at(0, 0)).as_deref(), Some("A0"));
     // Right of the last column (k = 4 starts column 4) and below the last row.
-    assert_eq!(cell_str(&m, PAGE, pt(10, 0)), None);
-    assert_eq!(cell_str(&m, PAGE, pt(0, 8)), None);
-    assert_eq!(cell_str(&m, PAGE, pt(8, 5)).as_deref(), Some("C3"));
+    assert_eq!(cell_str(&m, PAGE, qet_at(4, 0)), None);
+    assert_eq!(cell_str(&m, PAGE, qet_at(0, 3)), None);
+    assert_eq!(cell_str(&m, PAGE, qet_at(3, 2)).as_deref(), Some("C3"));
 }
 
 #[test]

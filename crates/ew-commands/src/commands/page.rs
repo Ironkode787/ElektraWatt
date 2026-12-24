@@ -13,7 +13,7 @@ use ew_model::ModelError;
 use ew_schema::{
     Connection, ContinuationPolicy, Device, Endpoint, Extra, Folio, FormDef, Function, Junction, Kind,
     LayoutLabels, MountingSurface, Page, PageItem, PageItemKind, PageType, ReportBlock, Representation,
-    Scale, Section, StructureAssignment, SurfaceLabelMode, SurfaceView,
+    Scale, Section, StructureAssignment, SurfaceLabelMode, SurfaceView, page_grid,
 };
 use ew_units::{Grid, Pt2};
 use schemars::JsonSchema;
@@ -332,7 +332,7 @@ impl Command for CreatePage {
             title: self.title.clone(),
             description_override: None,
             scale: Scale::default(),
-            grid: self.grid,
+            grid: page_grid(self.grid),
             user_props: Vec::new(),
             source_ref: None,
             extra: Extra::new(),
@@ -1081,13 +1081,13 @@ impl Command for SetPageGrid {
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
         let page = tx.require::<Page>(self.page)?;
         let outcome = Outcome::primary((Kind::Page, self.page.cast()));
-        if page.grid == self.grid {
+        let grid = page_grid(self.grid);
+        if page.grid == grid {
             return Ok(outcome);
         }
         let folio = printed_folio(page.folio.number, page.folio.label.as_ref());
         let out_of_range =
             |tx: &TxBuilder<'_>| tx.reject::<()>(text!("refusal-page-grid-out-of-range", folio.clone()));
-        let grid = self.grid;
         tx.update::<Page>(self.page, |p| p.grid = grid)?;
         // The symbols and the junctions fitted together (`geometry::fit`), so that none ends on another.
         let reps: Vec<Arc<Representation>> = tx

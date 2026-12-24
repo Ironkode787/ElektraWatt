@@ -201,7 +201,9 @@ Frames are assigned by project default, page-type default and page override (FR-
 **Snap grids per page.** The active connection grid is shown in the status bar and as a page badge; QET-grid pages
 carry a "10 px" marker (FR-PAG-021, FR-UI-018). CPs of symbols are always on the page's connection grid
 (FR-SYM-009). Graphics and texts snap to the fine grid: on native pages 0.5 mm for graphics and 1 mm for texts
-(ADR-0027 recommendation 1), on QET pages 1 px (`793_750/3` nm); Alt suppresses snapping for them. Converting a QET
+(ADR-0027 recommendation 1), on QET pages 1 px (`793_750/3` nm); Alt suppresses snapping for them. A page's connection
+grid is at least 1 mm and at most 100 mm: a finer or coarser one from a file or a command is read as the nearer of the
+two (`page_grid` in `ew-schema`), and stored so when the page is next written. Converting a QET
 page to the native grid is a 1.x command (FR-PAG-022).
 
 ### 2.5 Representations: variants, orientation, text slots

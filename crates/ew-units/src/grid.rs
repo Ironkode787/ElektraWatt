@@ -140,6 +140,18 @@ impl Grid {
         den: 1,
     };
 
+    /// A 1 mm step, `1_000_000 / 1` nm.
+    pub const MM1: Grid = Grid {
+        num: 1_000_000,
+        den: 1,
+    };
+
+    /// A 100 mm step, `100_000_000 / 1` nm.
+    pub const MM100: Grid = Grid {
+        num: 100_000_000,
+        den: 1,
+    };
+
     /// The step `num / den` nm, reduced to lowest terms.
     ///
     /// # Errors
@@ -396,7 +408,7 @@ mod tests {
 
     #[test]
     fn constants_are_reduced_and_exact() {
-        for g in [Grid::QET_10PX, Grid::QET_1PX, Grid::MM4] {
+        for g in [Grid::QET_10PX, Grid::QET_1PX, Grid::MM4, Grid::MM1, Grid::MM100] {
             assert_eq!(Grid::new(g.num(), g.den()), Ok(g));
             assert_eq!(arith::gcd(u128::from(g.num()), u128::from(g.den())), 1);
         }

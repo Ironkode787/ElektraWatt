@@ -5,7 +5,7 @@
 //! sample's PLC page 104, whose cards stand down to the drawing area's foot, gets its CPU's box inside the drawing
 //! area, not below the frame.
 
-use crate::common::{Tmp, done};
+use crate::common::{Tmp, done, page_id};
 use ew_viewmodel::shell::Mode;
 use serde_json::json;
 
@@ -72,6 +72,46 @@ fn a_cpu_drawn_on_a_full_page_stands_inside_its_drawing_area() {
             }
         }
     }
+}
+
+/// A project file that gives a page a grid of a nanometre opens with 1 mm there, and Draw on that page draws; the other
+/// pages keep the grid of their file.
+#[test]
+fn a_station_draws_on_a_page_whose_file_gives_a_grid_of_a_nanometre() {
+    let tmp = Tmp::new("station-draw-fine-grid");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    let own = s.canvas().unwrap().page().snapper.grid();
+    let page = page_id(&s, "103");
+    s.shutdown();
+    let file = std::fs::read_dir(tmp.sample_copy().join("pages"))
+        .unwrap()
+        .map(|f| f.unwrap().path())
+        .find(|f| {
+            std::fs::read_to_string(f)
+                .unwrap()
+                .contains(&format!(r#""$k":"page","id":"{page}""#))
+        })
+        .expect("the page's file");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let fine = text.replacen(
+        r#""grid":{"num":7937500,"den":3}"#,
+        r#""grid":{"num":1,"den":1}"#,
+        1,
+    );
+    assert_ne!(fine, text);
+    std::fs::write(&file, fine).unwrap();
+
+    let mut s = tmp.open_sample(true);
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    assert_eq!(s.canvas().unwrap().page().snapper.grid(), own);
+    done(&mut s, "page.goto", json!({"folio": "103"}));
+    assert_eq!(s.canvas().unwrap().page().snapper.grid(), (1_000_000, 1));
+    let before = s.canvas().unwrap().page().tables.reps.len();
+    done(&mut s, "plc.new_station", json!({}));
+    done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-CPU-1"}));
+    done(&mut s, "plc.rack_create", json!({}));
+    done(&mut s, "plc.rack_next", json!({"step": "draw", "folio": "103"}));
+    assert!(s.canvas().unwrap().page().tables.reps.len() > before);
 }
 
 /// Draw on a page naming a page that is no schematic page is refused in words, not as a bad parameter: the sample's

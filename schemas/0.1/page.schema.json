@@ -369,7 +369,7 @@
     },
     "grid": {
       "$ref": "#/$defs/Grid",
-      "description": "The page's snap grid."
+      "description": "The page's snap grid, at least 1 mm and at most 100 mm."
     },
     "id": {
       "$ref": "#/$defs/Uuid",

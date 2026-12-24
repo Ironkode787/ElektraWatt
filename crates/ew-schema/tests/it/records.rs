@@ -208,6 +208,37 @@ fn a_function_template_entry_is_optional_appended_and_round_trips() {
     }
 }
 
+/// A page's grid is read as at least 1 mm and at most 100 mm; a grid between them stays as it is stored, and what is no grid
+/// is refused.
+#[test]
+fn a_page_grid_is_read_between_1_mm_and_100_mm() {
+    let read = |grid: &str| {
+        let line = fill(r#"{"$k":"page","id":"@P103","folio":{"number":3},"kind":"multi_line","grid":GRID}"#);
+        serde_json::from_str::<Record>(&line.replace("GRID", grid)).map(|r| match r {
+            Record::Page(p) => (p.grid.num(), p.grid.den()),
+            r => panic!("{r:?}"),
+        })
+    };
+    for (stored, taken) in [
+        ((1, 1), (1_000_000, 1)),
+        ((7, 1), (1_000_000, 1)),
+        ((900_000, 1), (1_000_000, 1)),
+        ((1_000_000, 1), (1_000_000, 1)),
+        ((7_937_500, 3), (7_937_500, 3)),
+        ((4_000_000, 1), (4_000_000, 1)),
+        ((5_000_000, 1), (5_000_000, 1)),
+        ((100_000_000, 1), (100_000_000, 1)),
+        ((100_000_001, 1), (100_000_000, 1)),
+        ((9_007_199_254_740_991_u64, 1), (100_000_000, 1)),
+    ] {
+        let grid = format!(r#"{{"num":{},"den":{}}}"#, stored.0, stored.1);
+        assert_eq!(read(&grid).unwrap(), taken, "{grid}");
+    }
+    for bad in [r#"{"num":0,"den":1}"#, r#"{"num":"4 mm","den":1}"#, "null"] {
+        assert!(read(bad).is_err(), "{bad}");
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Unknown content
 

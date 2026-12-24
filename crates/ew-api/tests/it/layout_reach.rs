@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A page the format allows draws, however far its points lie in the layout's ticks (docs/design/06a-measure-model.md
-//! §2.1, the layout's reach): a page given the finest grid, and a symbol placed far out inside the drawable range. Both
+//! §2.1, the layout's reach): a page asked for a grid of one nanometre, and a symbol placed far out inside the drawable range. Both
 //! once overflowed the text placer (the command fuzzer's long run, seed 11). And no plan is worked out from a point
 //! beyond the reach: Arrange, Route, a move's re-solve and the Wire tool leave such a symbol and its wire as they stand
 //! and say so.
@@ -106,10 +106,10 @@ fn end_at(t: &PageTables, e: &TableEnd) -> Option<(i64, i64)> {
     }
 }
 
-/// A page given a grid of one nanometre, the format's finest, draws with its coil: a tick is a sixteenth of a
-/// nanometre there, and the coil stands far beyond the layout's reach.
+/// A page asked for a grid of one nanometre takes 1 mm, the finest a page has, and draws with its coil; a new page
+/// takes it too.
 #[test]
-fn a_page_of_the_finest_grid_draws() {
+fn a_page_asked_for_a_grid_of_a_nanometre_takes_1_mm_and_draws() {
     let (mut s, page_id, coil) = project();
     place(&mut s, &page_id, &coil, 60, 30);
     run(
@@ -117,6 +117,13 @@ fn a_page_of_the_finest_grid_draws() {
         "page.set_grid",
         json!({"page": page_id, "grid": {"num": 1, "den": 1}}),
     );
+    run(
+        &mut s,
+        "page.create",
+        json!({"number": 77, "grid": {"num": 1, "den": 1}}),
+    );
+    let grids: Vec<_> = (s.query().pages().iter()).map(|(_, p)| p.grid.num()).collect();
+    assert!(grids.iter().all(|g| *g == 1_000_000), "{grids:?}");
     let svg = s.export_svg(&ExportOptions::default()).expect("the pages");
     assert!(!svg.files.is_empty());
 }

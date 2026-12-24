@@ -14,7 +14,7 @@ use ew_ids::Id;
 use ew_mltext::{Ident, MlText};
 use ew_units::{Angle2, Grid, Nm, Orient2, Pt2};
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::json::{Extra, de_extra, is_default, is_false, is_v1, v1};
@@ -27,6 +27,25 @@ use crate::{Function, Section, UserPropValue};
 
 // ---------------------------------------------------------------------------------------------------------
 // Page
+
+/// The connection grid a page takes for the grid `grid`: at least 1 mm, since a finer step makes every loop over a
+/// page's grid points endless, and at most 100 mm. Whatever gives a page a grid passes here: the reader of a [`Page`],
+/// and the commands with a grid of their own.
+pub fn page_grid(grid: Grid) -> Grid {
+    let at = |mm: u128| u128::from(grid.den()) * mm * 1_000_000;
+    let step = u128::from(grid.num());
+    if step < at(1) {
+        Grid::MM1
+    } else if step > at(100) {
+        Grid::MM100
+    } else {
+        grid
+    }
+}
+
+fn de_page_grid<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Grid, D::Error> {
+    Grid::deserialize(deserializer).map(page_grid)
+}
 
 /// One drawn sheet (doc 03 §6, rank 30). It stores no revision, Prev/Next or title-block text (D-05, D-06);
 /// `title` is the page description and `description_override` the rare override of the project
@@ -61,7 +80,8 @@ pub struct Page {
     /// Drawing scale; default not to scale.
     #[serde(default, skip_serializing_if = "is_default")]
     pub scale: Scale,
-    /// The page's snap grid.
+    /// The page's snap grid, at least 1 mm and at most 100 mm.
+    #[serde(deserialize_with = "de_page_grid")]
     #[schemars(with = "GridS")]
     pub grid: Grid,
     /// Import provenance.
