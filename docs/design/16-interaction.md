@@ -424,7 +424,7 @@ to the surface.
 | The EPLAN report's column map | while open | stops |
 | A station not made yet, on any tab | with a head or a module chosen, as its tab's Close asks | stops, its tab in front |
 | Every preview card (a macro's and Drive a cylinder's too) | while open | stops |
-| The company standard's wizard | nothing: every answer is written to its draft as it is given, and the next start opens it. That is the rule ([16](16-onboarding-access.md) §9.2); the last step's Name and Folder become typed fields as its others are, and they and "New projects start from this" join the draft, which leaves them out today | passes; a refused answer is a refused text |
+| The company standard's wizard | nothing: every answer is written to its draft as it is given, and the next start opens it ([16](16-onboarding-access.md) §9.2). The last step's Name, Folder and "New projects start from this" are not in the draft and are asked again | passes; a refused answer is a refused text |
 
 #### 4.9.3 Types and call sites
 
@@ -438,8 +438,6 @@ impl Field {
     pub fn take(&self, text: &str, left: Option<LeftBy>) -> (&'static str, Value);
     /// Its action that closes it without the text, where it is opened in place.
     pub fn cancel(&self) -> Option<(&'static str, Value)>;
-    /// The holder in which a text it took waits; `None` where it is in the project or on disk, or an option of a tool.
-    pub fn waits_in(&self) -> Option<Holder>;
 }
 pub struct Typed { pub field: Field, pub text: String, pub name: String, pub refused: Option<String>, /* said */ }
 /// `Frame::typed: Vec<Typed>`, one entry a field: the refused ones, and last the one being typed, if any.
@@ -459,7 +457,7 @@ impl Whole {
 - **Who gives, and when:** `ShellModel::dispatch`, before `dispatch_unlogged`, for every action but one marked
   `keeps_typed` (a wrapper of the row, as `keeps_banner`) and but the field's own (`Field::take`'s and `cancel`'s
   id, which settles the text itself). The give is a dispatch of `take(text, None)`; Done forgets the text, anything
-  else keeps it with `refused`. The window says once a frame whether it drew the field (`Frame::typed_drawn`): the
+  else keeps it with `refused`. The window says once a frame which fields it drew (`Whole::typed_drawn`): the
   refusal stands under the field where it did, and in T5's toast where it did not.
 - `Whole::lies_over()` is the one answer to "does something lie over the window" (T4's order), read by `ui.dismiss` and
   by the window's key routing.
@@ -475,8 +473,8 @@ pub(crate) struct TypedField<'a> { /* field, name, value and how it opens */ }
 /// A number that is typed in as a typed field, or dragged: a drag gives the number at its end.
 pub(crate) fn number_field(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>, (field, name): (Field, &str),
     value: Option<f64>, look: NumberLook<'_>);
-/// A field whose every keystroke the shell takes, and the holder in which it waits.
-#[must_use] pub(crate) fn kept_field(ui: &mut Ui, waits_in: Holder, text: &mut String,
+/// A field whose every keystroke the shell takes, and the holder in which it waits (`None`: the wizard's last step).
+#[must_use] pub(crate) fn kept_field(ui: &mut Ui, waits_in: Option<Holder>, text: &mut String,
     place: impl FnOnce(&mut Ui, TextEdit<'_>) -> Response) -> Response;
 /// A field that only says what to look for, to show or to print (a filter, a search, a range of pages).
 pub(crate) fn view_field(ui: &mut Ui, text: &mut String,
@@ -489,12 +487,12 @@ pub(crate) fn view_field(ui: &mut Ui, text: &mut String,
   dock), which gives a text whose field is not on screen. A dialog's Close sends `ui.dismiss` with `close: true`, which
   gives (T8); Escape and Cancel send it without.
 - **A field added later** must be one of these: the lint refuses another. A typed one needs a `Field` variant, and the
-  variant does not compile until `take`, `cancel`, `waits_in` and the walking test (§4.9.6) name it.
+  variant does not compile until `take`, `cancel` and the walking test (§4.9.6) name it.
 
 **The ways out** (`shell/leave.rs`, the shell's, asking the areas through their faces):
 
 ```rust
-pub struct Leave(());                    // made by leave_project, and by end_project for shutdown
+pub struct Leave(&'static str);          // the way out; made by leave_project, and by end_project for shutdown
 /// Where something waits that is neither in the project nor on disk, in W2's order (one list, with `Holder::ALL`).
 pub enum Holder { Text, Form, Tool, Drawing, Parts, Station, Map, Card, Project }
 /// The one question about a holder: the name of what it holds now, in words; `None` where it holds nothing.
@@ -509,7 +507,7 @@ fn ask(&mut self, question: Dialog) -> Outcome;
 ```
 
 - **The set of holders is read from the code.** `held` and `show_holder` match `Holder` without a wildcard, and each way
-  in to a surface is bound to it. A *field* cannot be drawn without naming its holder (`waits_in`). A *dialog* needs
+  in to a surface is bound to it. A *kept field* cannot be drawn without naming its holder. A *dialog* needs
   nothing: `open_dialog` keeps the dialog as it opened, and `held(Form)` compares; only a question (`asks`), a dialog
   whose Primary is Close, and one whose specification says `view` hold nothing, so a dialog added without a thought
   stops once too often and loses nothing. What the program itself writes into an open dialog (New project's look at the
@@ -580,24 +578,15 @@ Stay or Cancel).
 
 - **The walk** (`crates/ew-ui/tests/it/typed_text_walk.rs`): every kind of field (`FieldKind::ALL`), on screen,
   scrolled away, its tab behind another, its column collapsed, Parts over it, its row filtered out, then every way out
-  (the rows of the action table that say `leaves_project`) and Save, on a changed **and on a clean project**. The text
-  is in its place, still held, or in the holder `waits_in` names, and nothing closed without a question or a stop.
-  Escape discards in each kind, its field drawn or not (T4); a refused text stops each way out once. It has no list of
-  its own: a new kind does not compile without its opener, and a new way out is walked by its row.
-- **The walk of the holders** (beside it): each of `Holder::ALL` filled by its opener with real keys and clicks, on a
-  clean and on a changed project, then every way out twice, with Save, Discard and Stay at each question. Nothing closes
-  before the first word, and a letter typed after Stay lands in the same field. The kinds of dialog come from the census
-  (`DialogKind`): in each with a field a character is typed, and the first Quit stops, or its specification says `view`.
-- **Each rule in its own case**: T1, T2, T5 (a first text refused, then a second field typed in; two refused in one
-  list), T7, T8 and the wire in hand in `typed_text_rules.rs`, T3 in `field_gives_text.rs` beside it; W2 to W6, T6 and
-  Undo in `crates/ew-viewmodel/tests/start/ways_out.rs`, where everything not saved at once and each two of the holders
-  are quit with Save, Discard and Stay at each question.
+  (the rows of the action table that say `leaves_project`) and Save. The text is in its place, still held, or in the
+  holder it waits in, and nothing closed without a question or a stop. Escape discards in each kind, its field drawn or
+  not (T4); a refused text stops each way out once. It has no list of its own: a new kind does not compile without its
+  opener, and a new way out is walked by its row.
+- **The walk of the holders** (`crates/ew-viewmodel/tests/start/ways_out.rs`): each of `Holder::ALL`, on a clean and on
+  a changed project, then Quit, Close project and Open, with Save, Discard and Stay at each question; and everything not
+  saved at once. Nothing closes before the first word. W3 to W6, T6 and Undo have their cases beside it.
+- **By a person's steps** (`typed_text_ways_out.rs`): the Text popup, a form, an import's set and a refused name, each at
+  the window's close button; a letter typed after Stay lands in the same field.
+- **The rules of a text** in their own cases: T1, T2, T5, T7 and the wire in hand in `typed_text_rules.rs`, T3 in
+  `field_gives_text.rs`, T4 and T8 in `typed_text_ways_out.rs`.
 - **The record**: `session_record.rs` replays a text held, one dropped and one given to the same project.
-
-**What the build of the holders takes away.** The areas' copies of a refused text and its reason: in `NavRename`,
-`StationTab` (`rename`, `channel`, `fact`, `part_cell`, `error`), a table's `CellEdit` and `TableMode::error`,
-Properties' `EditBuffer` and `error`, the Positions card and the wizard, with the case in `drop_typed` that set the last
-two back.
-`asks_about` (its arms become `held` and `show_holder`) and `Holder::next`. `recovery_stash`, `stash_import_card` and
-`return_import_card`: `Frame::under` holds every dialog a question stands over. The two lists of what lies over the
-window. The texts `leave-card`, `leave-card-script` and `leave-text-refused`. The backlog row of the Text popup's text.

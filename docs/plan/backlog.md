@@ -186,7 +186,6 @@ mend.
 - FT-2754 `ew-checks, ew-reports` (second review pass, pneumatics): EW-FL-014 and the tube list's Location change print an empty place for an end without a location ("crosses from  to +FLD").
 - FT-2755 `ew-viewmodel` (second review pass, pneumatics): Undo and Redo of Propose fittings with plugs, of Plug ports and of Set spare read "Fix all of a kind".
 - FT-2756 `xtask` (second review pass, development tools): `gen` builds the guide's pages before it writes the schemas, so after a schema change the record's page comes only with the second `gen`; a new record kind would leave `SUMMARY.md` stale the same way.
-- FT-2725 `ew-viewmodel` (typed text): A text typed in the Text tool's popup and not confirmed is dropped by a way out without a word; the popup holds it as a dialog does (doc 16 §4.9.4).
 
 ## M6
 
