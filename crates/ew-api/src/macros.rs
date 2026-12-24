@@ -455,7 +455,15 @@ impl Session {
         fragment.names.clear();
         let q = self.query();
         let open_ends = self.open_ends(&q, &fragment);
-        // Records: page-relative structure, frozen tags.
+        // A macro names no cable: it drops cable marks and holds plain wires (unlike a clipboard cut, which keeps
+        // cable core and bus-cable links for its paste).
+        fragment.records.retain(|r| {
+            let Ok(Record::PageItem(item)) = Record::from_value(r.clone()) else {
+                return true;
+            };
+            ew_derive::cable_mark(&q, &item).is_none()
+        });
+        // Records: page-relative structure, frozen tags, plain wires.
         let page_of = |r: &Value| -> Option<&Page> {
             let p = r.get("page").and_then(Value::as_str)?.parse::<Uuid>().ok()?;
             pages.iter().find(|page| page.id.as_uuid() == p)
@@ -483,6 +491,17 @@ impl Session {
                     }
                     true
                 }
+                Record::Connection(c) => match &mut c.kind {
+                    ew_schema::ConnectionKind::Core(_) => {
+                        c.kind = ew_schema::ConnectionKind::Wire;
+                        true
+                    }
+                    ew_schema::ConnectionKind::Bus(b) if b.cable.is_some() => {
+                        b.cable = None;
+                        true
+                    }
+                    _ => false,
+                },
                 _ => false,
             };
             if changed {

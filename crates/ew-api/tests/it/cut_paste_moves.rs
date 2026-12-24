@@ -645,3 +645,351 @@ fn cut_and_paste_of_a_three_core_cable_keeps_its_cores_and_mark() {
         "wire annotation follows its cut wires onto page 102"
     );
 }
+
+/// Row 7: copying and pasting (in-project) devices with a three-core cable makes plain wires with no cable mark, and
+/// the "Left unbound" notice names each core by its cable tag and core name (`-1W1:1`), never "a conductor".
+#[test]
+fn copy_and_paste_of_cable_names_cores_in_unbound_notice() {
+    let (mut s, cable, reps, p1, p2) = two_devices_three_core_cable(7108);
+    let cable_tag = ew_derive::short_tag(&s.query(), cable);
+    let copy = ew_api::window::parse_fragment(&s.copy_fragment(&reps).expect("copied").text)
+        .expect("reads")
+        .params;
+    let receipt = run_cmd_in(
+        &mut s,
+        "edit.paste",
+        json!({"page": p2.to_string(), "at": copy["anchor"], "fragment": copy}),
+    );
+    assert_eq!(cores_on(&s, cable, Id::from_uuid(p1)), 3, "originals untouched");
+    assert_eq!(
+        cores_on(&s, cable, Id::from_uuid(p2)),
+        0,
+        "copy has plain wires only"
+    );
+    assert_eq!(
+        cable_marks_on(&s, cable, Id::from_uuid(p2)),
+        0,
+        "no cable mark on copy"
+    );
+    let en: Vec<String> = receipt
+        .outcome
+        .notices
+        .iter()
+        .map(ew_api::Text::english)
+        .collect();
+    let nl: Vec<String> = receipt
+        .outcome
+        .notices
+        .iter()
+        .map(|t| ew_api::catalogue().text_or_english(t, "nl-NL"))
+        .collect();
+    let want_core = format!("{cable_tag}:1");
+    assert!(
+        en.iter()
+            .any(|m| m.contains(&want_core) && !m.contains("a conductor")),
+        "English unbound notice names {want_core}, not 'a conductor': {en:?}"
+    );
+    assert!(
+        nl.iter()
+            .any(|m| m.contains(&want_core) && !m.contains("een ader")),
+        "Dutch unbound notice names {want_core}, not 'een ader': {nl:?}"
+    );
+}
+
+/// Macro flaw: saving a macro of two devices and a three-core cable strips cable core IDs and cable marks so
+/// inserting the macro produces plain wires with no cable mark and nothing "left unbound".
+#[test]
+fn saved_macro_of_cabled_devices_inserts_plain_wires_with_nothing_unbound() {
+    let root = common::Dir(ew_testdir::fresh_dir("ew-api-macro-plain-wires"));
+    let tiers = common::tiers(&root.0);
+    let lib = ew_api::library::Registry::open(&tiers)
+        .unwrap()
+        .create(&tiers.user.join("mine.ewlib"), "mine", "Mine", "CC0-1.0")
+        .unwrap();
+    let (s, cable, reps, p1, p2) = two_devices_three_core_cable(7109);
+    // Re-open the same model with the writable user library attached so `save_macro` can write to it.
+    let mut s = Session::new(
+        s.world().model.clone(),
+        ew_api::SessionOptions {
+            libraries: Some(tiers),
+            ..ew_api::SessionOptions::default()
+        },
+    );
+    let mark = s
+        .query()
+        .idx()
+        .page_items_by_page(Id::from_uuid(p1))
+        .find(|id| {
+            s.query()
+                .page_items()
+                .get(*id)
+                .is_some_and(|i| i.kind.wire_marker().is_some())
+        })
+        .expect("cable mark on page 1")
+        .as_uuid();
+    let mut scope_ids = reps.clone();
+    scope_ids.push(mark);
+    let spec = ew_api::MacroSpec {
+        key: "cabled-pair".into(),
+        name: ew_mltext::MlText::neutral("Cabled pair"),
+        description: ew_mltext::MlText::neutral(""),
+        scope: ew_api::MacroScope::Window(scope_ids),
+        origin: None,
+        keep_tags: Vec::new(),
+        variables: Vec::new(),
+        groups: Vec::new(),
+        value_sets: Vec::new(),
+    };
+    let saved = s.save_macro(lib, &spec).expect("macro saved");
+    let cmd = s
+        .insert_macro(
+            &saved.reference,
+            &ew_api::InsertAt {
+                page: p2,
+                at: Some(ew_units::Pt2::new(
+                    ew_units::Nm(52_916_667),
+                    ew_units::Nm(26_458_333),
+                )),
+                orient: ew_units::Orient2::R0,
+            },
+            &ew_api::MacroValues::default(),
+            Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_7109),
+        )
+        .expect("macro insertion compiles");
+    let receipt = s.execute(&cmd).expect("macro inserted");
+    assert_eq!(cores_on(&s, cable, Id::from_uuid(p2)), 0, "macro has plain wires");
+    assert_eq!(
+        s.query().idx().connections_by_page(Id::from_uuid(p2)).count(),
+        3,
+        "macro inserted 3 plain wires"
+    );
+    assert_eq!(
+        cable_marks_on(&s, cable, Id::from_uuid(p2)),
+        0,
+        "no stale cable mark"
+    );
+    let unbound: Vec<String> = receipt
+        .outcome
+        .notices
+        .iter()
+        .filter(|n| ew_api::lost_work(n))
+        .map(ew_api::Text::english)
+        .collect();
+    assert!(
+        unbound.is_empty(),
+        "macro insertion must say nothing is left unbound: {unbound:?}"
+    );
+}
+
+/// Window-like Cut (plain devices + reps + wires all deleted so `kept` is empty): Paste #1 brings back all three
+/// cores under their own wire IDs with their cable mark, Paste #2 makes plain wires without stealing cores and names
+/// the core in its unbound notice, and Row 18: a cut core already held by another wire comes back as a plain wire
+/// without EW-CORE-036.
+#[test]
+fn cut_paste_with_empty_kept_and_taken_core_and_two_cable_annotation() {
+    let grid = ew_units::Grid::QET_10PX;
+
+    // 1. Cut deleting reps, plain devices and wires (`kept` empty): Paste #1 keeps cores, Paste #2 copies plainly.
+    let (mut s, cable, reps, p1, p2) = two_devices_three_core_cable(7110);
+    let fragment = ew_api::window::parse_fragment(&s.copy_fragment(&reps).expect("copied").text)
+        .expect("reads")
+        .params;
+    let mut targets: Vec<serde_json::Value> = reps
+        .iter()
+        .map(|r| json!({"kind": "representation", "id": r.to_string()}))
+        .collect();
+    for r in s.page_tables("1").unwrap().reps {
+        if let Some(d) = r.device {
+            targets.push(json!({"kind": "device", "id": d.to_string()}));
+        }
+    }
+    for c in s.query().idx().connections_by_page(Id::from_uuid(p1)) {
+        targets.push(json!({"kind": "connection", "id": c.to_string()}));
+    }
+    run_cmd_in(&mut s, "edit.delete", json!({"targets": targets}));
+    assert_eq!(s.page_tables("1").unwrap().reps.len(), 0);
+    let at = fragment["anchor"].clone();
+    run_cmd_in(
+        &mut s,
+        "edit.paste",
+        json!({"page": p2.to_string(), "at": at, "fragment": fragment}),
+    );
+    assert_eq!(
+        cores_on(&s, cable, Id::from_uuid(p2)),
+        3,
+        "Paste #1 keeps all 3 cores"
+    );
+    assert_eq!(
+        cable_marks_on(&s, cable, Id::from_uuid(p2)),
+        1,
+        "Paste #1 marks cable"
+    );
+    let cable_tag = ew_derive::short_tag(&s.query(), cable);
+    let beside = json!([
+        grid.at(grid.snap(ew_units::Nm(at[0].as_i64().unwrap())) + 15)
+            .unwrap()
+            .0,
+        at[1]
+    ]);
+    let r2 = run_cmd_in(
+        &mut s,
+        "edit.paste",
+        json!({"page": p2.to_string(), "at": beside, "fragment": fragment}),
+    );
+    assert_eq!(
+        cores_on(&s, cable, Id::from_uuid(p2)),
+        3,
+        "Paste #2 does not steal cores"
+    );
+    assert_eq!(
+        s.query().idx().connections_by_page(Id::from_uuid(p2)).count(),
+        6,
+        "Paste #2 adds 3 plain wires"
+    );
+    let notices2: Vec<String> = r2.outcome.notices.iter().map(ew_api::Text::english).collect();
+    assert!(
+        notices2.iter().any(|n| n.contains(&format!("{cable_tag}:1"))),
+        "Paste #2 names the core in its unbound notice: {notices2:?}"
+    );
+    s.undo(&ew_api::Origin::Gui).expect("undo paste 2");
+    s.undo(&ew_api::Origin::Gui).expect("undo paste 1");
+    assert_eq!(cores_on(&s, cable, Id::from_uuid(p2)), 0);
+
+    // 2. Row 18: a cut core held by another wire before Paste comes back as a plain wire (no EW-CORE-036).
+    let (mut s, cable, reps, p1, p2) = two_devices_three_core_cable(7111);
+    let cond1 = s.query().idx().conductors_of_cable(cable).next().expect("core 1");
+    let fragment = ew_api::window::parse_fragment(&s.copy_fragment(&reps).expect("copied").text)
+        .expect("reads")
+        .params;
+    let mut del: Vec<serde_json::Value> = reps
+        .iter()
+        .map(|r| json!({"kind": "representation", "id": r.to_string()}))
+        .collect();
+    for c in s.query().idx().connections_by_page(Id::from_uuid(p1)) {
+        del.push(json!({"kind": "connection", "id": c.to_string()}));
+    }
+    run_cmd_in(&mut s, "edit.delete", json!({"targets": del}));
+    // Draw another wire on page 1 and bind it to `cond1` before pasting the cut fragment on page 2.
+    let sym = s
+        .starter_symbol_copy("ew.iec.mcb-3p@qet10")
+        .expect("mcb-3p")
+        .to_string();
+    let pt_at = |col: i64, row: i64| json!([grid.at(col).unwrap().0, grid.at(row).unwrap().0]);
+    let mut extra_fns = Vec::new();
+    for row in [10, 30] {
+        let r = run_cmd_in(
+            &mut s,
+            "device.place",
+            json!({"page": p1.to_string(), "symbol": sym, "pos": pt_at(45, row), "target": {"new_device": {"letter": "F"}}}),
+        );
+        extra_fns.push(
+            r.created
+                .iter()
+                .find(|k| k.0 == ew_schema::Kind::Function)
+                .expect("fn")
+                .1
+                .as_uuid(),
+        );
+    }
+    let t1 = s.page_tables("1").unwrap();
+    let pin = |f: Uuid, idx: u16| {
+        let c = t1
+            .cps
+            .iter()
+            .find(|c| c.function == f && c.idx == idx)
+            .expect("pin");
+        json!([c.at.0, c.at.1])
+    };
+    let other_wire = common::made(&run_cmd_in(
+        &mut s,
+        "connection.draw",
+        json!({
+            "page": p1.to_string(),
+            "a": {"cp": {"function": extra_fns[0].to_string(), "idx": 1}},
+            "b": {"cp": {"function": extra_fns[1].to_string(), "idx": 0}},
+            "route": [pin(extra_fns[0], 1), pin(extra_fns[1], 0)],
+        }),
+    ));
+    run_cmd_in(
+        &mut s,
+        "fields.set",
+        json!({"kind": "connection", "targets": [other_wire.to_string()], "path": "kind", "value": {"core": cond1.to_string()}}),
+    );
+    let r = run_cmd_in(
+        &mut s,
+        "edit.paste",
+        json!({"page": p2.to_string(), "at": fragment["anchor"], "fragment": fragment}),
+    );
+    assert_eq!(
+        cores_on(&s, cable, Id::from_uuid(p2)),
+        2,
+        "only the 2 free cores come back"
+    );
+    assert_eq!(
+        s.query().idx().connections_by_page(Id::from_uuid(p2)).count(),
+        3,
+        "the taken core came back as a plain wire"
+    );
+    assert!(
+        r.outcome.notices.iter().any(ew_api::lost_work),
+        "taken core reported as left unbound: {:?}",
+        r.outcome.notices
+    );
+    let run = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Online);
+    assert!(
+        !run.findings.iter().any(|f| f.rule == "EW-CORE-036"),
+        "no core held twice: {:?}",
+        run.findings
+    );
+
+    // 3. Cross-project Copy of a person's wire annotation spanning cores of TWO different cables is NOT dropped.
+    let (mut s, _cable1, reps, p1, _) = two_devices_three_core_cable(7112);
+    let conns: Vec<Id<Connection>> = s.query().idx().connections_by_page(Id::from_uuid(p1)).collect();
+    assert_eq!(conns.len(), 3);
+    // Put the third wire onto a second cable so the three wires belong to two different cables.
+    run_cmd_in(
+        &mut s,
+        "fields.set",
+        json!({"kind": "connection", "targets": [conns[2].to_string()], "path": "kind", "value": "wire"}),
+    );
+    run_cmd_in(
+        &mut s,
+        "cable.create",
+        json!({"conductors": [{"core": "1", "wires": [conns[2].to_string()]}]}),
+    );
+    let mid_route = s.query().connections().get(conns[1]).unwrap().route.clone();
+    let at_mid = [
+        (mid_route[0].x.0 + mid_route[1].x.0) / 2,
+        (mid_route[0].y.0 + mid_route[1].y.0) / 2,
+    ];
+    run_cmd_in(
+        &mut s,
+        "marker.place",
+        json!({
+            "page": p1.to_string(),
+            "connections": conns.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            "at": at_mid,
+            "csa": "2.5",
+            "colours": [["BK"], ["BU"], ["WH"]],
+        }),
+    );
+    let copy = ew_api::window::parse_fragment(&s.copy_fragment(&reps).expect("copied").text)
+        .expect("reads")
+        .params;
+    let mut other = common::new_project(7113);
+    let other_p1 = common::first_page(&other);
+    run_cmd_in(
+        &mut other,
+        "edit.paste",
+        json!({"page": other_p1.to_string(), "at": copy["anchor"], "fragment": copy}),
+    );
+    assert!(
+        other
+            .page_tables("1")
+            .unwrap()
+            .items
+            .iter()
+            .any(|i| i.kind == "wire_marker" && i.text.as_deref() == Some("2.5 BK BU WH")),
+        "2-cable wire annotation survived cross-project paste"
+    );
+}
