@@ -5,12 +5,15 @@
 //! terminals' order and what is set on a device, on a cabinet of its own with made-up parts. Each row is read by its
 //! action and its words, and beside it what must give no row.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use crate::common;
 use crate::rework_parts::work_on;
 
 use common::{Fx, LIBRARY, uid};
-use ew_derive::layout::Quarter;
-use ew_derive::{LengthOf, Q, ReworkAction as A, ReworkItem, ReworkReason, ReworkSubject};
+use ew_derive::layout::{Planned, Quarter, RouteScope, plan_routes, routed_length};
+use ew_derive::{CarrierFate, LengthOf, Q, ReworkAction as A, ReworkItem, ReworkReason, ReworkSubject};
+use ew_schema::{CommittedRoute, WayStep};
 use serde_json::{Value, json};
 
 const MM: i64 = 1_000_000;
@@ -21,7 +24,7 @@ pub(crate) const BOX: u128 = 0xa02;
 pub(crate) const ENCLOSURE: u128 = 0xa03;
 pub(crate) const PLATE: u128 = 0xa04;
 const DOOR: u128 = 0xa05;
-const RAIL: u128 = 0xa06;
+pub(crate) const RAIL: u128 = 0xa06;
 const RAIL_2: u128 = 0xa07;
 pub(crate) const DUCT: u128 = 0xa08;
 pub(crate) const STUD: u128 = 0xa09;
@@ -49,7 +52,7 @@ const NEW: u128 = 0xa50; // a device a test adds
 const AT: u128 = 0x100;
 const HINGED: &str = "door";
 
-fn pose(x: i64, y: i64, k: u8) -> Value {
+pub(crate) fn pose(x: i64, y: i64, k: u8) -> Value {
     json!({"t": [x, y, 0], "q": Quarter::new(k).quat()})
 }
 
@@ -1223,4 +1226,265 @@ fn a_wire_part_that_is_only_named_now_is_no_work() {
     assert_eq!(rows(None, Some(0xc50)), []);
     let other = rows(Some(0xc50), Some(0xc51));
     assert_eq!(other, [row(A::Replace, "wire part WIRE-A → WIRE-B")]);
+}
+
+const DUCT_2: u128 = 0xb40; // of no wire
+const DUCT_3: u128 = 0xb41; // upright, from the release's duct down past the heater
+const OTHER: u128 = 0xb42; // another part for a rail or a duct
+const LAID: u128 = 0xb60;
+
+/// `fx` with the ways Route lays in its cabinet, stored as Route stores them.
+fn laid(mut fx: Fx) -> Fx {
+    fx.records.retain(|r| r["$k"] != json!("committed_route"));
+    let plan = plan_routes(&Q::new(&fx.build()), common::id(SPACE), &RouteScope::All);
+    for w in plan.wires {
+        let Planned::Way(way) = w.planned else { continue };
+        let mut r = serde_json::to_value(way.record(common::id(SPACE), w.wire.wire.id)).expect("a record");
+        r["$k"] = json!("committed_route");
+        fx.push(r);
+    }
+    fx
+}
+
+/// The release with three ducts and its wires laid: along one duct and along two, into the door, along none; and one that
+/// has no way.
+fn laid_release() -> Fx {
+    let mut fx = release();
+    let maker = json!({"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1", "key": "Maker A"});
+    let other = json!({"meta": {}, "kind": "duct", "part_number": "OTHER-1", "manufacturer": maker});
+    fx.lib_item("part", OTHER, other);
+    straight(&mut fx, DUCT_2, "duct", 650, (50, 550));
+    straight(&mut fx, DUCT_3, "duct", 0, (0, 0));
+    fx.record(DUCT_3)["path"] = json!([[380 * MM, 40 * MM], [380 * MM, 350 * MM]]);
+    // Over the heater: its wires go down the upright duct.
+    put(&mut fx, PLAIN, 400, 150, 0);
+    fx.page(0xb21, 101, None, "multi_line", &[], "page");
+    let ends = [
+        ((F1, 2), (HEATER, 1)),
+        ((F1, 1), (F3, 2)),
+        ((F2, 1), (LAMP, 1)),
+        ((F2, 2), (F3, 1)),
+        ((PLAIN, 1), (F3, 2)),
+        ((T + 1, 1), (HEATER, 2)),
+    ];
+    for (n, (a, b)) in ends.into_iter().enumerate() {
+        let end = |(d, idx): (u128, u16)| json!({"cp": [uid(d + 0x1000), idx]});
+        fx.push(
+            json!({"$k": "connection", "id": uid(LAID + n as u128), "page": uid(0xb21), "kind": "wire",
+            "a": end(a), "b": end(b), "number": {"assigned": {"counter": n + 1}}}),
+        );
+    }
+    laid(fx)
+}
+
+/// The way of each wire of `fx` that Route laid, by the wire's ID.
+fn ways(fx: &Fx) -> BTreeMap<String, CommittedRoute> {
+    (records(fx, "committed_route").into_iter())
+        .map(|r| {
+            let way: CommittedRoute = serde_json::from_value(r).expect("a way");
+            (way.wire.to_string(), way)
+        })
+        .collect()
+}
+
+/// The rows of each wire, by the wire's ID.
+type WireRows = BTreeMap<String, Vec<ReworkItem>>;
+
+/// The rows between `base` and `now`: of the wires, and what the list says of each rail and duct.
+fn wire_rows(base: &Fx, now: &Fx) -> (WireRows, Vec<(Value, A)>) {
+    let (mut wires, mut carriers) = (WireRows::new(), Vec::new());
+    for i in work_on(base, |fx| *fx = now.clone()).0 {
+        match &i.subject {
+            ReworkSubject::Wire(w) => wires.entry(w.wire.id.to_string()).or_default().push(i),
+            ReworkSubject::Carrier(c) if !matches!(i.action, A::MakeHoles | A::Slide) => {
+                carriers.push((json!(c.to_string()), i.action));
+            }
+            _ => {}
+        }
+    }
+    (wires, carriers)
+}
+
+/// The wires that the rail or duct `carrier` carried in `fx`: those whose way ran in it, and those with an end on a device
+/// that stands on it.
+fn carried_by(fx: &Fx, carrier: &Value) -> BTreeSet<String> {
+    let of = |id: &Value| {
+        fx.records
+            .iter()
+            .find(|r| r["id"] == *id)
+            .expect("a record")
+            .clone()
+    };
+    let on_it = |cp: &Value| {
+        let device = of(&of(&cp["cp"][0])["device"]);
+        let stands = device["terminal"].get("strip").unwrap_or(&device["id"]);
+        (records(fx, "placement").iter())
+            .any(|p| p["device"] == *stands && p["carrier"].get("carrier") == Some(carrier))
+    };
+    let at_it = (records(fx, "connection").into_iter())
+        .filter(|c| on_it(&c["a"]) || on_it(&c["b"]))
+        .map(|c| c["id"].as_str().expect("an ID").to_owned());
+    let in_it = (ways(fx).into_iter())
+        .filter(|(_, w)| {
+            (w.way.iter()).any(|s| matches!(s, WayStep::Duct(d) if json!(d.carrier.to_string()) == *carrier))
+        })
+        .map(|(wire, _)| wire);
+    at_it.chain(in_it).collect()
+}
+
+/// The review's finding: a wire in a duct that went elsewhere had no row, or one that did not say it is too short. Every
+/// rail and every duct of the cabinet is walked, read from its records: moved, gone, and exchanged for another part, each
+/// before Route lays the wires again and after it. Whatever rail or duct the list then has a row of, every wire it carried
+/// has one row that says what became of it, or names the device that went along, and no other wire has one; after Route
+/// a wire that is longer than the reserve covers is cut anew.
+#[test]
+fn everything_a_rail_or_a_duct_carried_is_checked() {
+    let base = laid_release();
+    let was = ways(&base);
+    assert!(was.values().any(|w| w.way.len() > 1), "{was:?}");
+    let length = |fx: &Fx, w: &CommittedRoute| {
+        let door = w.way.iter().any(|s| matches!(s, WayStep::Door(_)));
+        routed_length(&Q::new(&fx.build()), w.run, door).0
+    };
+    let (mut carried, mut short) = (BTreeSet::new(), 0);
+    for c in records(&base, "carrier") {
+        let id = c["id"].clone();
+        let mut changed: Vec<(&str, Fx)> = ["moved", "gone", "exchanged"].map(|w| (w, base.clone())).into();
+        for (what, now) in &mut changed {
+            let at = now.records.iter().position(|r| r["id"] == id).expect("a carrier");
+            match *what {
+                "moved" => {
+                    for p in now.records[at]["path"].as_array_mut().expect("a path") {
+                        p[1] = json!(p[1].as_i64().expect("a number") - 70 * MM);
+                    }
+                }
+                // What stands on a rail that is gone has no place.
+                "gone" => (now.records).retain(|r| r["id"] != id && r["carrier"].get("carrier") != Some(&id)),
+                _ => now.records[at]["part"] = json!({"copy": uid(OTHER)}),
+            }
+        }
+        for (what, before) in changed {
+            for (routed, now) in [(false, before.clone()), (true, laid(before))] {
+                let at = format!("{id} {what}, routed {routed}");
+                let (rows, carriers) = wire_rows(&base, &now);
+                assert!(carriers.iter().any(|(c, _)| *c == id), "{at}: {carriers:?}");
+                let mut wires = BTreeSet::new();
+                for (c, action) in &carriers {
+                    let fate = match action {
+                        A::MoveCarrier => CarrierFate::Moved,
+                        A::ReplaceCarrier => CarrierFate::Replaced,
+                        A::TakeOut => CarrierFate::Removed,
+                        _ => continue,
+                    };
+                    for wire in carried_by(&base, c) {
+                        let of = rows.get(&wire).map_or(&[][..], Vec::as_slice);
+                        assert_eq!(of.len(), 1, "{at}: {wire} {of:?}");
+                        let said = of[0].reasons.iter().any(|r| match r {
+                            ReworkReason::Carrier(_, f) => *f == fate,
+                            ReworkReason::Moved(_) => fate != CarrierFate::Replaced,
+                            _ => false,
+                        });
+                        assert!(said, "{at}: {:?}", of[0].reasons);
+                        wires.insert(wire);
+                    }
+                }
+                let is = ways(&now);
+                for (wire, of) in &rows {
+                    // A wire that Route laid another way since says that, and nothing of a rail or duct.
+                    if !wires.contains(wire) {
+                        let why = &of[0].reasons;
+                        assert!(routed && why[..] == [ReworkReason::Rerouted], "{at}: {why:?}");
+                        continue;
+                    }
+                    let longer = routed
+                        && matches!((was.get(wire), is.get(wire)), (Some(b), Some(a))
+                            if length(&now, a) - length(&base, b) > 50 * MM);
+                    assert_eq!(of[0].action == A::Replace, longer, "{at}: {of:?}");
+                    short += usize::from(longer);
+                }
+                carried.extend(wires);
+            }
+        }
+    }
+    assert!(short > 0);
+    assert_eq!(carried.len(), records(&base, "connection").len());
+}
+
+/// What the row of a wire in a moved duct says, before Route and after it; a wire on one device goes along with its rail,
+/// and has a row all the same where its duct moved.
+#[test]
+fn a_wire_in_a_moved_duct_says_what_moved() {
+    let down = |fx: &mut Fx| {
+        fx.record(DUCT)["path"] = json!([[50 * MM, 250 * MM], [550 * MM, 250 * MM]]);
+    };
+    let of_first = |now: &Fx, base: &Fx| {
+        let rows = wire_rows(base, now).0;
+        let of = &rows[&uid(LAID + 1)][0];
+        let q = Q::new(&now.build());
+        (
+            of.action,
+            ew_derive::text::rework_reasons(&q, &of.reasons).english(),
+        )
+    };
+    let mut base = laid_release();
+    gone(&mut base, DUCT_2);
+    gone(&mut base, DUCT_3);
+    let mut base = laid(base);
+    let mut now = base.clone();
+    down(&mut now);
+    assert_eq!(
+        of_first(&now, &base),
+        (
+            A::CheckLength,
+            "Duct 1 is moved; the new way's length is not known: check that the wire reaches".to_owned()
+        )
+    );
+    let (action, words) = of_first(&laid(now), &base);
+    assert_eq!(action, A::Replace);
+    assert_eq!(
+        words,
+        "Duct 1 is moved; Route laid its way again; it is 200 mm too short to reach -F3:2: a new wire is cut"
+    );
+    // Both its ends on one breaker.
+    base.record(LAID + 1)["b"] = json!({"cp": [uid(F1 + 0x1000), 2]});
+    for r in &mut base.records {
+        if r["$k"] == json!("committed_route") && r["wire"] == json!(uid(LAID + 1)) {
+            r["ends"][1]["cp"] = json!([uid(F1 + 0x1000), 2]);
+        }
+    }
+    let mut now = base.clone();
+    now.record(RAIL)["part"] = json!({"copy": uid(OTHER)});
+    assert!(!wire_rows(&base, &now).0.contains_key(&uid(LAID + 1)));
+    down(&mut now);
+    assert_eq!(wire_rows(&base, &now).0[&uid(LAID + 1)][0].action, A::CheckLength);
+}
+
+/// A way runs over a door's hinge as it runs in a duct: another hinge side, another cabinet or no door any more is said
+/// of the wire that crosses there and of no other.
+#[test]
+fn a_wire_over_a_doors_hinge_is_checked() {
+    let base = laid_release();
+    let over: Vec<String> = (ways(&base).into_iter())
+        .filter(|(_, w)| w.way.iter().any(|s| matches!(s, WayStep::Door(_))))
+        .map(|(wire, _)| wire)
+        .collect();
+    assert!(!over.is_empty());
+    let says = |change: &dyn Fn(&mut Fx)| {
+        let mut now = base.clone();
+        change(&mut now);
+        let rows = wire_rows(&base, &now).0;
+        assert_eq!(rows.keys().collect::<Vec<_>>(), over.iter().collect::<Vec<_>>());
+        let q = Q::new(&now.build());
+        ew_derive::text::rework_reasons(&q, &rows[&over[0]][0].reasons).english()
+    };
+    let hinge = says(&|fx| fx.record(DOOR)["hinge"] = json!("right"));
+    assert!(hinge.starts_with("the hinge of -U1 door is moved; "), "{hinge}");
+    let other = says(&|fx| fx.record(BOX)["parts"][0]["part"] = json!({"copy": uid(P_BOX_2)}));
+    assert!(other.starts_with("-U1 is replaced"), "{other}");
+    let no_door = says(&|fx| {
+        for n in [DOOR, STUD, LAMP + AT] {
+            gone(fx, n);
+        }
+    });
+    assert!(no_door.contains("Door of +CAB1 is removed"), "{no_door}");
 }

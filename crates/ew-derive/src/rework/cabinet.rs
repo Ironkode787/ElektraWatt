@@ -11,28 +11,31 @@
 //! already is called new or moved, no hole is drilled for it, and the list names the face ([`left_out`]).
 //!
 //! [`Cabinet::of`] pairs the two states once; [`Cabinet::moves`] says where a kept device or terminal goes, placement by
-//! placement, [`Cabinet::stretched`] whether what ends at a device must be shown to reach, [`Cabinet::work`] gives the
-//! rows of the holes, the rails and the ducts, and [`Cabinet::wait`] names what must come off first.
+//! placement, [`Cabinet::stretched`] and [`Cabinet::carried`] whether what ends at a device, or ran through a duct, must
+//! be shown to reach, [`Cabinet::work`] gives the rows of the holes, the rails and the ducts, and [`Cabinet::wait`] names what must come off first.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
 use ew_l10n::Text;
 use ew_schema::{
-    Carrier, CarrierKind, CarrierParams, CarrierRef, Device, DeviceState, Enclosure, Function, HoleChoice,
-    LayoutSpace, MountingSurface, Placement, SurfaceFeature, SurfaceKind,
+    Carrier, CarrierKind, CarrierParams, CarrierRef, CommittedRoute, Device, DeviceState, Enclosure,
+    Function, HoleChoice, LayoutSpace, MountingSurface, Placement, SurfaceFeature, SurfaceKind, WayStep,
 };
 use ew_units::{Pt2, Rect};
 
 use super::reach::End;
 use super::words::{self, HoleGroup};
-use super::{PartKey, ReworkAction, ReworkChange, ReworkItem, ReworkReason, ReworkSubject, moved, part_key};
+use super::{
+    CarrierFate, PartKey, ReworkAction, ReworkChange, ReworkItem, ReworkReason, ReworkSubject, moved,
+    part_key,
+};
 use crate::Q;
 use crate::layout::{
     CarrierGeometry, DevicePlace, Feature, MEET, Made, Mounted, Owner, PlacementGeometry, StripItemKind,
     StripLayout, SurfaceFeatures, Unplaced, UnplacedUse, carrier_label, carrier_labels, carrier_length,
-    carriers_in_order, choice_for, device_placement, device_places, face_of, fitted_elsewhere, meets,
-    mounted_from, part_holes, place_of, placement_holes, placement_of_function, rail_assembly,
+    carriers_in_order, choice_for, device_placement, device_places, door_crossing, face_of, fitted_elsewhere,
+    meets, mounted_from, part_holes, place_of, placement_holes, placement_of_function, rail_assembly,
     strip_terminals, surface_page,
 };
 
@@ -784,14 +787,8 @@ impl<'a> Cabinet<'a> {
     /// where every end stands on one device, at one place of it, which takes them all along: the only case without one.
     pub(super) fn stretched(&self, ends: &[End]) -> Vec<(usize, Id<Device>)> {
         let reserve = i128::from(crate::layout::reserve(self.now).0);
-        let stands: Option<Vec<_>> = ends.iter().map(|e| self.stands_on(e)).collect();
-        if let Some(stands) = stands
-            && stands.windows(2).all(|w| w[0].0 == w[1].0)
-        {
-            let along = || stands.iter().map(|(_, s)| *s);
-            if along().max().unwrap_or(0) - along().min().unwrap_or(0) <= reserve {
-                return Vec::new();
-            }
+        if self.goes_along(ends) {
+            return Vec::new();
         }
         (ends.iter().enumerate())
             .filter_map(|(i, e)| {
@@ -803,6 +800,108 @@ impl<'a> Cabinet<'a> {
                 far.then_some((i, at))
             })
             .collect()
+    }
+
+    /// Whether every one of `ends` stands on one device, at one place of it, which takes them all along.
+    fn goes_along(&self, ends: &[End]) -> bool {
+        let reserve = i128::from(crate::layout::reserve(self.now).0);
+        let stands: Option<Vec<_>> = ends.iter().map(|e| self.stands_on(e)).collect();
+        stands.is_some_and(|stands| {
+            let along = || stands.iter().map(|(_, s)| *s);
+            stands.windows(2).all(|w| w[0].0 == w[1].0)
+                && along().max().unwrap_or(0) - along().min().unwrap_or(0) <= reserve
+        })
+    }
+
+    /// What carried a thing with the ends `ends` and the way `way` in the release and is not there as it was: the rail
+    /// that one of the ends (by its index) stands on, where another one took its place (one that moved took the end's
+    /// device along, [`Cabinet::stretched`]), and every duct and door of the way.
+    pub(super) fn carried(
+        &self,
+        ends: &[End],
+        way: Option<&CommittedRoute>,
+    ) -> Vec<(Option<usize>, ReworkReason)> {
+        let mut out = Vec::new();
+        if !self.goes_along(ends) {
+            let moved: BTreeSet<usize> = self.stretched(ends).into_iter().map(|(i, _)| i).collect();
+            for (i, e) in ends.iter().enumerate().filter(|(i, _)| !moved.contains(i)) {
+                let changed = self.rail_under(e).and_then(|b| self.carrier_fate(b));
+                out.extend(
+                    changed
+                        .filter(|(_, fate)| *fate == CarrierFate::Replaced)
+                        .map(|(name, fate)| (Some(i), ReworkReason::Carrier(name, fate))),
+                );
+            }
+        }
+        let Some(way) = way else { return out };
+        let plate = crate::layout::way_surface(self.base, &way.ends, &way.way);
+        out.extend(way.way.iter().filter_map(|step| {
+            let (name, fate) = match step {
+                WayStep::Duct(d) => self.carrier_fate(d.carrier),
+                WayStep::Door(door) => self.door_fate(plate?, *door),
+                WayStep::Unknown(_) => None,
+            }?;
+            Some((None, ReworkReason::Carrier(name, fate)))
+        }));
+        out
+    }
+
+    /// The rail of the release that the end `e` stands on in both states.
+    fn rail_under(&self, e: &End) -> Option<Id<Carrier>> {
+        let mut at = e.device?;
+        let mut function = e.function;
+        let mut seen = BTreeSet::new();
+        while let Some(on) = self.carried_by(at).filter(|_| seen.insert(at)) {
+            (at, function) = (on, None);
+        }
+        let was = self.placed.get(&self.place(self.now, at, function)?)?;
+        match self.base.table::<Placement>().get(*was)?.carrier {
+            CarrierRef::Carrier(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    /// What became of the rail or duct `b` of the release, with its name; `None` where it lies as it did.
+    fn carrier_fate(&self, b: Id<Carrier>) -> Option<(Text, CarrierFate)> {
+        let kept = self.carriers.iter().find(|(_, was)| **was == b).map(|(a, _)| *a);
+        let (label, fate) = match kept {
+            Some(a) => {
+                let fate = match self.carrier_changes(b, a)?.0 {
+                    ReworkAction::ReplaceCarrier => CarrierFate::Replaced,
+                    _ => CarrierFate::Moved,
+                };
+                (carrier_label(self.now, a), fate)
+            }
+            None => (carrier_label(self.base, b), CarrierFate::Removed),
+        };
+        Some((crate::text::carrier_label(label?), fate))
+    }
+
+    /// What became of the door `door` of the release, or of its hinge, over which a way came from `plate`.
+    fn door_fate(
+        &self,
+        plate: Id<MountingSurface>,
+        door: Id<MountingSurface>,
+    ) -> Option<(Text, CarrierFate)> {
+        if self.now.table::<MountingSurface>().get(door).is_none() {
+            return Some((
+                crate::text::surface_on_page(self.base, door),
+                CarrierFate::Removed,
+            ));
+        }
+        if metal(self.base, self.now, door) == Metal::New {
+            let tag = crate::short_tag(self.now, bearer(self.now, door)?);
+            return Some((Text::bare(tag), CarrierFate::Replaced));
+        }
+        let (was, is) = (
+            door_crossing(self.base, plate, door)?,
+            door_crossing(self.now, plate, door)?,
+        );
+        let same = was.iter().zip(is).all(|(b, a)| (b - a).abs() <= MEET);
+        (!same).then(|| {
+            let hinge = text!("rework-reason-hinge", crate::text::surface_words(self.now, door));
+            (hinge, CarrierFate::Moved)
+        })
     }
 
     /// The device that carries the end `e` ([`Cabinet::carried_by`]) with the place of it, and how far the end went along

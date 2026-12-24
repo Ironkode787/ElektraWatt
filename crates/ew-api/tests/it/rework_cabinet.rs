@@ -8,7 +8,7 @@ use std::path::Path;
 
 use ew_api::{LabelScope, LabelWhy, Recovery, ReworkBase, Session, SessionOptions};
 use ew_derive::LabelSet;
-use ew_schema::Record;
+use ew_schema::{Record, WayStep};
 use serde_json::{Value, json};
 
 use crate::common::{copy_dir, placement_of, run_cmd, sample_records, session_of};
@@ -184,4 +184,77 @@ fn a_changed_size_is_written_with_a_comma_in_dutch() {
     let words = row.join(" | ");
     assert!(words.contains("0,75 → 1,5"), "{words}");
     assert!(!words.contains("0.75 →") && !words.contains("→ 1.5"), "{words}");
+}
+
+/// The review's own case: the cabinet's duct goes 100 mm down. Every wire whose way ran in it has a row that says so,
+/// before Route lays the wires again; after it those that are too short now are cut anew and get both their markers.
+#[test]
+fn a_wire_in_a_duct_that_moved_is_checked_or_cut_anew() {
+    let dir = ew_testdir::Tmp::new("ew-rework-duct");
+    let (released, base) = archived(&dir, |_| ());
+    let (project, mut records, lib) = sample_records();
+    let ran_in = |records: &[Record], duct| -> Vec<String> {
+        let wires: Vec<_> = (records.iter())
+            .filter_map(|r| match r {
+                Record::CommittedRoute(w) => Some(w),
+                _ => None,
+            })
+            .filter(|w| (w.way.iter()).any(|s| matches!(s, WayStep::Duct(d) if d.carrier == duct)))
+            .map(|w| w.wire)
+            .collect();
+        (released.query().get::<ew_derive::WireRecordSet>(()).iter())
+            .filter(|r| wires.contains(&r.wire.id))
+            .filter_map(|r| r.number.clone())
+            .collect()
+    };
+    let duct = (records.iter())
+        .find_map(|r| match r {
+            Record::Carrier(c) if !ran_in(&records, c.id).is_empty() => Some(c.id),
+            _ => None,
+        })
+        .expect("a duct with wires");
+    let wires = ran_in(&records, duct);
+    for r in &mut records {
+        if let Record::Carrier(c) = r
+            && c.id == duct
+        {
+            c.path.iter_mut().for_each(|p| p.y.0 -= 100_000_000);
+        }
+    }
+    let mut now = session_of(project, records, lib);
+    let row_of = |list: &[String], wire: &str| -> String {
+        let of: Vec<_> = (list.iter())
+            .filter(|l| l.split(',').nth(2) == Some(wire) && l.contains("Duct 1 is moved"))
+            .collect();
+        assert_eq!(of.len(), 1, "{wire}: {list:?}");
+        of[0].clone()
+    };
+    let list = rows(&now, &base, "data,");
+    for wire in &wires {
+        let row = row_of(&list, wire);
+        assert!(row.starts_with("data,Check length,"), "{row}");
+    }
+    let labels = |s: &Session| {
+        s.label_files(&LabelScope::Changes(base.clone()), None, None)
+            .expect("the label files")
+            .iter()
+            .filter(|f| f.set == LabelSet::WireMarkers)
+            .map(|f| f.count)
+            .sum::<usize>()
+    };
+    assert_eq!(labels(&now), 0);
+
+    let space = now.cabinet_of_folio("902").expect("the cabinet's page");
+    run_cmd(&mut now, "layout.route", json!({"space": space}));
+    let list = rows(&now, &base, "data,");
+    let anew = (wires.iter())
+        .filter(|w| {
+            let row = row_of(&list, w);
+            let short = row.contains(" mm too short to reach ");
+            assert_eq!(row.starts_with("data,Replace,"), short, "{row}");
+            short
+        })
+        .count();
+    assert!(anew > 0, "{list:?}");
+    assert!(labels(&now) >= 2 * anew);
 }

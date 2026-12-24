@@ -330,6 +330,7 @@ pub(super) fn plug_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkI
                 of: LengthOf::Cable,
                 ends: &[end(Some(d)), end(module)],
                 landed: &[],
+                way: None,
                 was: Length::Unknown,
                 is: Length::Unknown,
             };
@@ -499,6 +500,7 @@ pub(super) fn bus_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec
                     bus_ends(a)
                 },
                 landed: &landed,
+                way: None,
                 was: length(base),
                 is: length(now),
             },

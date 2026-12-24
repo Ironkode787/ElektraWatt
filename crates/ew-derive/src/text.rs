@@ -924,7 +924,7 @@ pub fn rework_changes(changes: &[ReworkChange]) -> Text {
 /// Why a row of the rework list is there (doc 13 §3.5): "its twin ferrule's partner 104.4 at -104A1:L+ changed size",
 /// "-104E2 is removed", "its potential 24V sets its size". `now` is the project as it is, which a stale way names.
 pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason) -> Text {
-    use crate::{FollowedFrom, LengthOf, ReworkReason};
+    use crate::{CarrierFate, FollowedFrom, LengthOf, ReworkReason};
     match reason {
         ReworkReason::PartnerPulled { at, partner } => {
             text!("rework-reason-partner-pulled", partner.clone(), at.clone())
@@ -1014,6 +1014,9 @@ pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason) -> Text {
         ReworkReason::Rerouted => text!("rework-reason-rerouted"),
         ReworkReason::WayStale(why) => text!("rework-reason-way-stale", stale_why(now, *why)),
         ReworkReason::Moved(tag) => text!("rework-reason-moved", tag.clone()),
+        ReworkReason::Carrier(what, CarrierFate::Moved) => text!("rework-reason-moved", what.clone()),
+        ReworkReason::Carrier(what, CarrierFate::Replaced) => text!("rework-reason-replaced", what.clone()),
+        ReworkReason::Carrier(what, CarrierFate::Removed) => text!("rework-reason-device-gone", what.clone()),
         ReworkReason::StillThere(what) => text!("rework-reason-still-there", what.clone()),
         ReworkReason::LargerHole(true) => text!("rework-reason-larger-hole-thread"),
         ReworkReason::LargerHole(false) => text!("rework-reason-larger-hole"),

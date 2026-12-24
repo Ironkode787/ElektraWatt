@@ -3,14 +3,15 @@
 
 //! Whether a thing with a length still reaches (doc 13-rework-cabinet §3.5.3, rule 5): one rule for a wire, a cable, a
 //! bus cable, a tube and the lead of a plugged device. A thing an end of which stands on something that stands
-//! elsewhere has a row, whatever Route has done since: it is cut anew where its new length is known and exceeds the old
-//! one by more than the workshop's Reserve per end, else the fitter checks it. Only a thing whose ends all stand on one
-//! device goes along with it and has none.
+//! elsewhere or on a rail that is another one, or whose way of the release ran through a duct or over a door's hinge
+//! that moved, went or was replaced, has a row, whatever Route has done since: it is cut anew where its new length is
+//! known and exceeds the old one by more than the workshop's Reserve per end, else the fitter checks it. Only a thing
+//! whose ends all stand on one device, and whose way ran through nothing that changed, goes along with it and has none.
 
 use ew_ids::Id;
 use ew_l10n::Text;
 use ew_model::EndpointKey;
-use ew_schema::{Device, Function};
+use ew_schema::{CommittedRoute, Device, Function};
 use ew_units::Nm;
 
 use super::cabinet::Cabinet;
@@ -89,6 +90,8 @@ pub(super) struct Run<'r> {
     pub ends: &'r [End],
     /// The names of the ends that land elsewhere than in the release, which its row says itself.
     pub landed: &'r [Text],
+    /// The way it ran in the release; only a wire has one.
+    pub way: Option<&'r CommittedRoute>,
     /// Its length in the release.
     pub was: Length,
     /// Its length now.
@@ -98,7 +101,7 @@ pub(super) struct Run<'r> {
 /// What the rule says of a thing.
 #[derive(Default)]
 pub(super) struct Reach {
-    /// What moved under its ends.
+    /// What moved under its ends, and what became of the rails, ducts and doors that carried it.
     pub moved: Vec<ReworkReason>,
     /// That it is too short, or that its new length is not known.
     pub why: Option<ReworkReason>,
@@ -111,7 +114,7 @@ impl Reach {
     }
 
     /// What the fitter does: he cuts it anew (`replace`), whatever else its row says; else the first of its row's own
-    /// actions `own` and, where something moved under an end, Check length.
+    /// actions `own` and, where something moved under it, Check length.
     pub fn action(&self, replace: ReworkAction, own: Option<ReworkAction>) -> Option<ReworkAction> {
         if self.is_short() {
             return Some(replace);
@@ -134,6 +137,13 @@ pub(super) fn reach(cabinet: &Cabinet<'_>, run: &Run<'_>) -> Reach {
         let moved = ReworkReason::Moved(crate::short_tag(cabinet.now(), at));
         if !out.moved.contains(&moved) {
             out.moved.push(moved);
+        }
+    }
+    for (end, changed) in cabinet.carried(run.ends, run.way) {
+        // A way that is another one ends where the wire's ends are: it is cut to reach the last.
+        to = to.or(end.map_or(run.ends.last(), |i| run.ends.get(i)).map(|e| &e.name));
+        if !out.moved.contains(&changed) {
+            out.moved.push(changed);
         }
     }
     let Some(to) = to else { return out };

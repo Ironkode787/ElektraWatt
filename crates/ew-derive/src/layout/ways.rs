@@ -288,6 +288,24 @@ fn hinge_edges(q: &Q, plate: Id<MountingSurface>, door: Id<MountingSurface>) -> 
     Some((i128::from(edge(p)?.0), i128::from(hinge.x.0)))
 }
 
+/// What the run of a way from the plate `plate` into the door `door` depends on beside its ends and its ducts
+/// ([`door_rest`]): the plate's edge at the hinge, the hinge edge of the door, and how high the door hangs before the
+/// plate. `None` as [`hinge_edges`].
+pub(crate) fn door_crossing(
+    q: &Q,
+    plate: Id<MountingSurface>,
+    door: Id<MountingSurface>,
+) -> Option<[i128; 3]> {
+    let (edge, hinge) = hinge_edges(q, plate, door)?;
+    let origin = |s| super::to_enclosure(q, s, Pt2::default());
+    let (p, d) = (origin(plate)?, origin(door)?);
+    Some([
+        edge,
+        hinge - i128::from(d.x.0),
+        i128::from(d.y.0) - i128::from(p.y.0),
+    ])
+}
+
 /// The rest of a way into a door from the point `exit` of a duct of the plate `plate` (doc 12 §8.1): in free air
 /// across to the plate's edge on the door's hinge side, along the door from its hinge edge to the pin (across plus up,
 /// the door's points and the plate's in one front view by `to_enclosure`), and up to the pin (its height, half what

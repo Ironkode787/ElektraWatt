@@ -9,13 +9,15 @@
 use std::collections::BTreeSet;
 
 use crate::common;
-use crate::rework_cabinet::{DUCT, ENCLOSURE, HEATER, PLATE, STUD, cabinet};
+use crate::rework_cabinet::{DUCT, ENCLOSURE, HEATER, PLATE, RAIL, STUD, cabinet, pose};
 use crate::rework_parts::{
     BREAKER, CYLINDER, FITTING, FNDEF, NEW, OLD, PAGE, SYM, TUBE, VALVE, release, uses, work_on,
 };
 
 use common::{Fx, uid};
-use ew_derive::{NotListed, ReworkAction, ReworkItem, ReworkReason, ReworkSubject, rework_scope};
+use ew_derive::{
+    CarrierFate, NotListed, ReworkAction, ReworkItem, ReworkReason, ReworkSubject, rework_scope,
+};
 use ew_schema::{ConnectionKind, Kind};
 use serde_json::{Value, json};
 
@@ -49,6 +51,7 @@ const NITROGEN: u128 = 0x271;
 const MEDIUM_DEF: u128 = 0x272;
 const LINE_TUBE: u128 = 0x303;
 const TEE: u128 = 0x280;
+const ON_RAIL: u128 = 0x281; // a place on a rail
 
 fn at(device: u128, idx: u16) -> Value {
     json!({"cp": [uid(device + 0x1000), idx]})
@@ -335,30 +338,53 @@ fn everything_with_a_length_at_a_moved_device_is_checked() {
             _ => None,
         };
         walked.insert(serde_json::to_string(&c["kind"]).expect("a kind"));
-        let (items, rows) = work_on(&base, |fx| {
+        let its_row = |(items, rows): (Vec<ReworkItem>, Vec<(ReworkAction, String)>)| {
+            let of: Vec<ReworkItem> = (items.into_iter())
+                .filter(|i| i.action == ReworkAction::CheckLength)
+                .filter(|i| {
+                    let id = match &i.subject {
+                        ReworkSubject::Wire(w) => w.wire.id.to_string(),
+                        ReworkSubject::Tube(t) => t.id.to_string(),
+                        ReworkSubject::Bus(b) => b.id.to_string(),
+                        ReworkSubject::Device(d) => d.to_string(),
+                        _ => return false,
+                    };
+                    json!(id) == *cable.as_ref().unwrap_or(&c["id"])
+                })
+                .collect();
+            assert_eq!(of.len(), 1, "{c}: {rows:?}");
+            of[0].reasons.clone()
+        };
+        let moved = its_row(work_on(&base, |fx| {
             by_id(fx, &device)["structure"] = json!({"location": uid(FLD)});
-        });
-        let of: Vec<&ReworkItem> = (items.iter())
-            .filter(|i| i.action == ReworkAction::CheckLength)
-            .filter(|i| {
-                let id = match &i.subject {
-                    ReworkSubject::Wire(w) => w.wire.id.to_string(),
-                    ReworkSubject::Tube(t) => t.id.to_string(),
-                    ReworkSubject::Bus(b) => b.id.to_string(),
-                    ReworkSubject::Device(d) => d.to_string(),
-                    _ => return false,
-                };
-                json!(id) == *cable.as_ref().unwrap_or(&c["id"])
-            })
-            .collect();
-        assert_eq!(of.len(), 1, "{c}: {rows:?}");
+        }));
         assert!(
             matches!(
-                of[0].reasons[..],
+                moved[..],
                 [ReworkReason::Moved(_), ReworkReason::LengthUnknown(_)]
             ),
-            "{c}: {:?}",
-            of[0].reasons
+            "{c}: {moved:?}"
+        );
+        // The device on a rail that is exchanged for another one, where it stood.
+        let mut on_rail = base.clone();
+        let stands = by_id(&mut on_rail, &device)["terminal"].get("strip").cloned();
+        on_rail.records.retain(|r| r["id"] != json!(uid(ON_RAIL)));
+        on_rail.push(
+            json!({"$k": "placement", "id": uid(ON_RAIL), "device": stands.unwrap_or(device.clone()),
+            "carrier": {"carrier": uid(RAIL)}, "pose": pose(300_000_000, 0, 0)}),
+        );
+        let exchanged = its_row(work_on(&on_rail, |fx| {
+            fx.record(RAIL)["path"][1][0] = json!(580_000_000);
+        }));
+        assert!(
+            matches!(
+                exchanged[..],
+                [
+                    ReworkReason::Carrier(_, CarrierFate::Replaced),
+                    ReworkReason::LengthUnknown(_)
+                ]
+            ),
+            "{c}: {exchanged:?}"
         );
     }
     assert!(!walked.is_empty());

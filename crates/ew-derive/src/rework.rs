@@ -555,7 +555,7 @@ pub enum ReworkReason {
         of: LengthOf,
         /// How much longer.
         by: ew_units::Nm,
-        /// The end that moved.
+        /// The end it no longer reaches.
         to: Text,
     },
     /// The new length of a thing whose end moves is not known (no way, one that no longer holds, an estimate): the
@@ -571,12 +571,26 @@ pub enum ReworkReason {
     WayStale(crate::layout::StaleWhy),
     /// The device an end of the thing lands on, its strip or the device that carries it stands elsewhere, by its tag.
     Moved(String),
+    /// What carried the thing in the release, a duct or a door of its way or the rail an end stands on, by its name, and
+    /// what became of it.
+    Carrier(Text, CarrierFate),
     /// A thing goes, or a hole is made, where this one of the release stands, which comes out in a later step.
     Waits(Text),
     /// A thing goes, or a hole is made, where this one still stands, which goes elsewhere in the same step.
     StillThere(Text),
     /// A hole of another size is needed where a larger one is: nobody can drill it. Whether it needs a thread.
     LargerHole(bool),
+}
+
+/// What became of a rail, a duct or a door since the release ([`ReworkReason::Carrier`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CarrierFate {
+    /// It lies elsewhere.
+    Moved,
+    /// Another one is in its place.
+    Replaced,
+    /// It is gone.
+    Removed,
 }
 
 /// What a length is of ([`ReworkReason::TooShort`]).
@@ -674,12 +688,14 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
                 } else {
                     wire_ends(now, a)
                 };
+                let way = crate::layout::stored_way(base, &b.wire).filter(|_| a.wire.core.is_none());
                 let reach = reach(
                     &cabinet,
                     &Run {
                         of: LengthOf::Wire,
                         ends: &ends,
                         landed: &landed,
+                        way: way.as_deref(),
                         was: b.length.into(),
                         is: a.length.into(),
                     },
@@ -1314,6 +1330,7 @@ fn part_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec<ReworkIte
                 of: LengthOf::Cable,
                 ends: cables.get(&d).map_or(&[], Vec::as_slice),
                 landed: &[],
+                way: None,
                 was: cable_length(base, d),
                 is: cable_length(now, d),
             },
@@ -1488,6 +1505,7 @@ fn tube_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkItem> {
                 of: LengthOf::Tube,
                 ends: &ends_a.map(|e| reach::End::at(e.at, e.device, Text::bare(e.arg()))),
                 landed: &landed,
+                way: None,
                 was: b.length.into(),
                 is: a.length.into(),
             },

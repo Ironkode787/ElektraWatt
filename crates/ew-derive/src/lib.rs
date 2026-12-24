@@ -281,9 +281,9 @@ pub use query::{Changes, Policy, Query};
 pub use rep_row::{Quiet, QuietSlotsOf, RepRows, RepRowsOf, slot_line, slot_prints, slot_quiet, text_is_set};
 // The rework list between a release and now (doc 13 §3.5).
 pub use rework::{
-    BusCable, BusEnd, Closed, CoreAt, FollowedFrom, LeftOut, LengthOf, MovedEnd, NotListed, PlugAt,
-    ReworkAction, ReworkChange, ReworkItem, ReworkReason, ReworkScope, ReworkStep, ReworkSubject, Seat,
-    SeatAt, WirePair, WorkshopSetting, end_label, rework, rework_scope, tube_changes, tube_end_part,
+    BusCable, BusEnd, CarrierFate, Closed, CoreAt, FollowedFrom, LeftOut, LengthOf, MovedEnd, NotListed,
+    PlugAt, ReworkAction, ReworkChange, ReworkItem, ReworkReason, ReworkScope, ReworkStep, ReworkSubject,
+    Seat, SeatAt, WirePair, WorkshopSetting, end_label, rework, rework_scope, tube_changes, tube_end_part,
     wire_changes,
 };
 pub use settings::{
