@@ -196,11 +196,7 @@ impl Second {
             assert_eq!(item["order_number"], order);
             done(&mut self.s, "parts.open", json!({}));
             for scope in ["all", "project"] {
-                done(
-                    &mut self.s,
-                    "parts.find",
-                    json!({"text": number, "scope": scope}),
-                );
+                done(&mut self.s, "parts.find", json!({"text": number, "scope": scope}));
                 let rows: Vec<Lives> = (self.s.parts_place().expect("Parts").found.iter())
                     .filter(|f| f.offer.part_number == number)
                     .map(|f| f.lives.clone())
@@ -296,7 +292,10 @@ fn what_goes_with_a_devices_part_is_corrected_in_place() {
 #[test]
 fn an_accessory_a_device_chose_otherwise_is_corrected_in_place() {
     let mut p = Second::new("in-place-choice");
-    let (of, other) = (p.copies("WALK-EP")[0].0.clone(), p.copies("WALK-EP2")[0].0.clone());
+    let (of, other) = (
+        p.copies("WALK-EP")[0].0.clone(),
+        p.copies("WALK-EP2")[0].0.clone(),
+    );
     let strip = (p.saved().query().devices().iter())
         .find(|(_, d)| d.aspects.strip.is_some())
         .map(|(id, _)| id.to_string())
@@ -311,7 +310,9 @@ fn an_accessory_a_device_chose_otherwise_is_corrected_in_place() {
     p.corrected_twice("WALK-EP2", |p, order| has(&p.listed("WALK-EP2"), order));
     p.corrected_twice("WALK-EP", |p, _| has(&p.listed("WALK-EP2"), "O-2"));
     let kind = RowExport::Kind("parts_summary".to_owned());
-    let list = row_export(&p.saved().query(), &kind, None).expect("the parts list").csv;
+    let list = row_export(&p.saved().query(), &kind, None)
+        .expect("the parts list")
+        .csv;
     assert!(!list.contains("WALK-EP,"), "the choice holds: {list}");
     p.s.shutdown();
 }
@@ -328,7 +329,10 @@ fn a_cabinets_mounting_plate_is_corrected_in_place() {
             sheet(&p.s).text("sections.enclosure.plate")
         );
         let lacks = p.s.describe();
-        assert!(!lacks.lines().any(|l| l.trim_start().starts_with("missing ")), "{lacks}");
+        assert!(
+            !lacks.lines().any(|l| l.trim_start().starts_with("missing ")),
+            "{lacks}"
+        );
         done(&mut p.s, "parts.back", json!({}));
     });
     done(&mut p.s, "page.goto", json!({"folio": "301"}));
@@ -435,7 +439,9 @@ fn a_library_installed_after_the_corrections_offers_its_part_only_where_it_is_no
         let (session, _) =
             ew_api::Session::open(&dir, store, options, ew_api::Recovery::Keep).expect("the project");
         let status = session.library_status();
-        let row = (status.iter()).find(|r| r.copy.to_string() == held[0].0).expect("its row");
+        let row = (status.iter())
+            .find(|r| r.copy.to_string() == held[0].0)
+            .expect("its row");
         let offered = matches!(row.state, ew_api::CopyState::UpdateAvailable { .. });
         assert_eq!(offered, update, "{saves} saves: {:?}", row.state);
         done(&mut p.s, "parts.open", json!({"part": "WALK-RL"}));
@@ -444,4 +450,21 @@ fn a_library_installed_after_the_corrections_offers_its_part_only_where_it_is_no
         assert_eq!(p.copies("WALK-RL"), held);
         p.s.shutdown();
     }
+}
+
+/// Close project with Parts open on a part that only the project has: its sheet goes with the project.
+#[test]
+fn a_part_of_the_project_alone_closes_with_the_project() {
+    let mut p = Second::new("in-place-closed");
+    done(&mut p.s, "parts.open", json!({"part": "WALK-RL"}));
+    done(&mut p.s, "file.close", json!({}));
+    assert!(!p.s.has_project());
+    if let Some(place) = p.s.parts_place() {
+        assert!(
+            place.sheet.is_none(),
+            "{:?}",
+            place.sheet.as_ref().map(|o| o.title())
+        );
+    }
+    p.s.shutdown();
 }

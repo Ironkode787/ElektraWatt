@@ -862,19 +862,26 @@ impl Area<State> {
     }
 
     /// Parts after the project it was opened over closed: it stays, on the libraries alone. What it showed of the project
-    /// (its copies' sheets, the dialog or form it was opened from) goes with the project; every way out has asked about
-    /// what was typed there.
+    /// (the sheet of a part that no library has, the dialog or form it was opened from) goes with the project; every way
+    /// out has asked about what was typed there.
     pub(in crate::shell) fn parts_follow_project(&mut self) {
-        let Some(place) = self.parts_place.as_deref_mut() else {
+        if self.parts_place.is_none() {
             return;
-        };
-        place.sheet.take_if(|open| open.sheet.source.is_none());
-        place.many = None;
-        place.under.clear();
-        place.origin = Origin::Project;
-        if self.parts_alone.is_none() {
-            self.parts_alone = Some(self.libraries_alone());
         }
+        let alone = match self.parts_alone.take() {
+            Some(alone) => alone,
+            None => self.libraries_alone(),
+        };
+        if let Some(place) = self.parts_place.as_deref_mut() {
+            place.sheet.take_if(|open| {
+                (open.sheet.source)
+                    .is_none_or(|(library, item)| alone.library_part_draft(library, item).is_err())
+            });
+            place.many = None;
+            place.under.clear();
+            place.origin = Origin::Project;
+        }
+        self.parts_alone = Some(alone);
         self.parts_refresh();
     }
 
