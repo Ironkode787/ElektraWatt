@@ -1362,7 +1362,8 @@ fn set_beside(d: &mut Driver, device: Uuid, of: Uuid, steps: (i64, i64)) {
 /// cylinder right of the box at the first valve's height; the first valve and the cylinder.
 fn stacked_valves(d: &mut Driver) -> (Uuid, Uuid) {
     place_terminal(d, (760, 300));
-    place_from_browser(d, "valve-5-2-sol-spring", &[(900, 470), (900, 360)]);
+    // Clear of the Tube tool's list, which opens over the page while the project has no default tube.
+    place_from_browser(d, "valve-5-2-sol-spring", &[(944, 492), (944, 382)]);
     place_symbol(d, "ew.iso.cylinder-double-acting@qet10", (1500, 470));
     let valves = devices_drawn(d, "ew.iso.valve-5-2");
     let tables = std::sync::Arc::clone(&d.shell_mut().canvas().unwrap().page().tables);

@@ -16,3 +16,5 @@ from this file on both branches. From then on a fix to a candidate writes its li
 change here.
 
 - text-change: While a rubber band is drawn the hint line says what it takes: to the right only what lies wholly inside, to the left all it touches.
+- behaviour-change: The pointer holds a regulator, an air supply, a silencer and every other symbol without a pin's line through its insertion point by its middle; it hung right of and under the pointer.
+- behaviour-change: The symbol on the pointer shows the number of each of its pins.

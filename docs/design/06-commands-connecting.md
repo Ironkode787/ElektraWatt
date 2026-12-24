@@ -237,8 +237,12 @@ installed library's symbol by its key as well as by its address, before its firs
 - **A junction goes with its circuit**: on a move on one page, a junction moves when every wire at it leads, straight
   or over other junctions, to what moves; one that still holds a wire to something that stays, stays. The ghost, the
   routes of the window and `rep.move` ask the same function (`junctions_moved`).
-- **A floating symbol turns where it floats**: a symbol drawn beside its insertion point (a silencer) is turned and
-  mirrored about its own middle while the Place tool carries it, so it stays at the pointer.
+- **A floating symbol hangs by its middle**: the pointer holds a symbol by the middle of its body and pins, turned or
+  not (a regulator, a silencer, whose insertion point is a corner of the square it is drawn in). One with a pin's line
+  through its insertion point (a coil, a terminal) is held at that point, so that the pin lands on the wire under the
+  pointer. Over a valve terminal's box a symbol is held at its insertion point, which decides its cell, and the keyboard
+  cursor names the insertion point itself. The number of each pin stands beyond its end, none at a terminal, whose first
+  wire turns it ([08](08-terminals.md) §6.3).
 - **A turned or mirrored symbol stays where it stands**: `rep.transform` turns it about the grid point nearest
   the middle of its body (its graphics' bounding box, a black box's outline), not about its insertion point, so a
   turned cylinder does not land on its neighbour. Four quarter turns bring it back exactly; its wires and tubes

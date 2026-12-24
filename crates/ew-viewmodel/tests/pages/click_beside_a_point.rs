@@ -34,7 +34,7 @@ fn click(s: &mut ShellModel, q: (i64, i64)) {
     }
 }
 
-/// A part placed with its anchor at grid index `k`, joined to nothing.
+/// A part placed with the pointer at grid index `k`, joined to nothing.
 fn place(s: &mut ShellModel, part: &str, k: (i64, i64)) -> TableRep {
     let before = tables(s).reps.clone();
     done(s, "place.pick", json!({"part": part, "template": 0}));
@@ -155,8 +155,8 @@ fn the_tube_tool_takes_a_port_ten_points_off_and_says_a_click_beside_one() {
     let mut s = project(&tmp, "201", "fluid");
     let (one, two, three) = (
         place(&mut s, "EW-GEN-FCV-1", (20, 20)),
-        place(&mut s, "EW-GEN-FCV-1", (40, 30)),
-        place(&mut s, "EW-GEN-FCV-1", (40, 45)),
+        place(&mut s, "EW-GEN-FCV-1", (42, 30)),
+        place(&mut s, "EW-GEN-FCV-1", (42, 45)),
     );
     let (a, b, c) = (
         pin(&s, &one, Dir::Right),

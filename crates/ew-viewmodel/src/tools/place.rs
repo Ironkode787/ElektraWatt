@@ -6,7 +6,7 @@
 //!
 //! | State | Event | Next | Output |
 //! |---|---|---|---|
-//! | floating | `PointerMove` or `CursorMove` to p | floating | `Transient`: the shape's outline (`Paths`) at the grid point nearest to p (or its neighbour across a guide: see below), a `cp` marker per shape CP, a label with the variant letter, the target and a fresh preview's predicted tag, the guides |
+//! | floating | `PointerMove` or `CursorMove` to p | floating | `Transient`: the shape's outline (`Paths`) at the grid point nearest to p (or its neighbour across a guide: see below), a `cp` marker per shape CP with its pin number beyond it (none at a terminal), a label with the variant letter, the target and a fresh preview's predicted tag, the guides |
 //! | floating | `Key(RotateCw, RotateCcw, MirrorX, MirrorY)` | floating | orientation `orient_then(o, 1, false)`, `(3, false)`, `(0, true)`, `(2, true)`; `Transient` |
 //! | floating | `Key(NextVariant)` | floating | orientation A→B→…→H→A; `Transient` |
 //! | floating | `Dwell { ms ≥ 80 }` | floating | `Preview(device.place …)` |
@@ -39,7 +39,7 @@ use std::sync::Arc;
 
 use ew_api::AnyCommand;
 use ew_api::commands::{Command as _, PlaceSymbol};
-use ew_api::geometry::{orient_dir, orient_point, orient_then, orient_turn, variant_letter};
+use ew_api::geometry::{Dir, orient_dir, orient_point, orient_then, orient_turn, variant_letter};
 use ew_api::output::{PageTables, SymbolShape};
 use ew_dl::EntityRef;
 use serde_json::{Value, json};
@@ -807,6 +807,7 @@ impl PlaceTool {
             text: self.label(cx, pos),
             anchor: Anchor::Beside,
         });
+        items.extend(self.pin_numbers(cx, pos));
         items.extend(self.guides.iter().cloned());
         // The proposals: a dashed stub from the ghost CP to its target; a split's two stubs one grid step long.
         let step = super::wire::PageGridMap::new(cx.page.tables.grid).step();
@@ -887,12 +888,54 @@ impl PlaceTool {
         self.transient(cx)
     }
 
-    /// How far (whole grid steps) the insertion point stands from the pointer's for the symbol to keep its place as it is
-    /// turned: a symbol drawn beside its insertion point turns about its own middle, not about a point outside it, which
-    /// swung it away from the pointer. Zero for a symbol drawn around its insertion point, and at the keyboard cursor, which
-    /// names the insertion point itself.
-    fn turned_off(&self, cx: &ToolCx<'_>) -> (i64, i64) {
-        if self.by_cursor {
+    /// The number of each pin beyond its end with the insertion point at `pos`, so that a turned symbol shows which pin
+    /// lands where. None at a terminal: its first wire says which way it stands (doc 08 §6.3).
+    fn pin_numbers<'a>(
+        &'a self,
+        cx: &'a ToolCx<'_>,
+        pos: (i64, i64),
+    ) -> impl Iterator<Item = OverlayItem> + 'a {
+        const TOWARDS: i64 = 1_000_000;
+        let pins = if self.is_terminal() {
+            &[][..]
+        } else {
+            &self.shape.cps[..]
+        };
+        pins.iter()
+            .filter(|cp| !cp.designation.is_empty())
+            .map(move |cp| {
+                let o = orient_point(self.orient, cp.at);
+                let at = (pos.0 + o.0, pos.1 + o.1);
+                let (dx, dy) = orient_dir(self.orient, cp.dir).vector();
+                OverlayItem::Label {
+                    at: cx.snapper.page_to_sheet(at),
+                    text: cp.designation.clone(),
+                    anchor: Anchor::Beyond {
+                        towards: cx
+                            .snapper
+                            .page_to_sheet((at.0 + dx * TOWARDS, at.1 + dy * TOWARDS)),
+                    },
+                }
+            })
+    }
+
+    /// How far (whole grid steps) the insertion point stands from the pointer. The pointer holds a symbol at its insertion
+    /// point where the line of one of its connection points runs through it (a coil, a terminal), so that the point lands
+    /// on the wire it is clicked on; else by its middle, as it is turned (a regulator, whose insertion point is a corner of
+    /// the square it is drawn in). Zero at the keyboard cursor, which names the insertion point itself, and over a valve
+    /// terminal's box, where the insertion point decides the cell a valve takes (doc 11 §3.2).
+    fn held_off(&self, cx: &ToolCx<'_>) -> (i64, i64) {
+        let on_a_line = (self.shape.cps.iter()).any(|cp| match cp.dir {
+            Dir::Up | Dir::Down => cp.at.0 == 0,
+            Dir::Left | Dir::Right => cp.at.1 == 0,
+        });
+        let in_terminal = self.pointer.is_some_and(|p| {
+            let p = cx.snapper.sheet_to_page(p);
+            (cx.page.tables.reps.iter())
+                .filter_map(|r| r.black_box.as_ref())
+                .any(|b| b.valve_terminal && inside_polygon(p, &b.outline))
+        });
+        if self.by_cursor || on_a_line || in_terminal {
             return (0, 0);
         }
         let b = self.shape.body;
@@ -901,22 +944,19 @@ impl PlaceTool {
             lo = (lo.0.min(cp.at.0), lo.1.min(cp.at.1));
             hi = (hi.0.max(cp.at.0), hi.1.max(cp.at.1));
         }
-        if lo.0 <= 0 && lo.1 <= 0 && hi.0 >= 0 && hi.1 >= 0 {
-            return (0, 0);
-        }
         let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
         let middle = (grid.index(lo.0.midpoint(hi.0)), grid.index(lo.1.midpoint(hi.1)));
         let turned = orient_point(self.orient, middle);
-        (middle.0 - turned.0, middle.1 - turned.1)
+        (-turned.0, -turned.1)
     }
 
-    /// Sets the insertion point from the last move: the grid point nearest to the pointer (for a turned symbol moved by
-    /// [`Self::turned_off`]), or with a guide its neighbour (docs/design/06a-drafting.md §6), and the guides there; without
+    /// Sets the insertion point from the last move: the grid point nearest to the pointer, moved by
+    /// [`Self::held_off`], or with a guide its neighbour (docs/design/06a-drafting.md §6), and the guides there; without
     /// guides while Alt is held.
     fn hang(&mut self, cx: &ToolCx<'_>) {
         let Some(at) = self.pointer else { return };
         let mut s = cx.snapper.snap_grid(at);
-        let off = self.turned_off(cx);
+        let off = self.held_off(cx);
         s.grid_index = (s.grid_index.0 + off.0, s.grid_index.1 + off.1);
         let part = (!self.suppressed).then(|| {
             let b = self.shape.body;
