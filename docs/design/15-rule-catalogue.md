@@ -98,7 +98,8 @@ cross-file reconciliation after merges is FR-COL-016 (1.0).
 | EW-CORE-082 | Waiver expired | A waiver past its expiry date or release | hygiene | o r | warning | project | 1.0 | FR-CHK-049 | — | 15 |
 
 EW-CORE-047 implements the first half of the rule on unplaced devices (FR-REV-007): a device without any
-schematic representation always blocks release. The layout half is EW-LAY-001, which counts only where a layout
+schematic representation always blocks release. A cable it judges by its cores
+([08](08-numbering-terminals-cables.md) §7.8). The layout half is EW-LAY-001, which counts only where a layout
 space exists for the device's location.
 
 EW-CORE-086 "Not judged" (info, project) says where a rule cannot judge for want of a datum of the project, with what

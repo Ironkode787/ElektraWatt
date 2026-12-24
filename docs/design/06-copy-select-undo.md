@@ -137,7 +137,7 @@ and Arrange need no order any more.
 | 10 | the symbols of two of the three wires | another page | the two wires, without an annotation | A, on the third | the first sentence, for the page reached | |
 | 11 | the symbols at one end | another page | the ends, each wire cut into a pair of points | A or M, across the pieces that stay | the first sentence, only where a point found no place beyond the mark | the points' own rules (06a §6.1) |
 | 12 | the symbols of all or some cores, or both ends of a bus line | another page | the cores or the line, with a mark of the cable made there | M, on the cores that stay; without one it goes | as 5 | the cable itself |
-| 13 | one or both ends of a bond | same or another page | the bond | | that it no longer has its wire, when the move cut that wire | |
+| 13 | one or both ends of a bond | same or another page | the bond | | that the bond is gone, when the move cut its wire ([08](08-connectivity-wires.md) §3.7) | |
 | 14 | a symbol with texts of its own (§3.8) | same or another page | the texts | | nothing | |
 | 15 | all symbols, A or M selected or not | cut, pasted on the same or another page | the wires with their cores or their cable, a mark of the cable made there, and A; a terminal or another device the cut kept (§3.4) comes back itself | a device the cut deleted is made anew with its part and function text, without its typed tag and its place in the cabinet; a bond and an unselected text of a symbol do not come back | "Moved 6 symbols to page 2." | a wire to a symbol that was not cut goes with the cut, whose toast counts it |
 | 16 | the symbols of some cores | cut and pasted | those cores, with a mark of the cable made there | M, on the others | nothing | |

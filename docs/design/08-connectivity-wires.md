@@ -414,8 +414,7 @@ potential_flow(potential):                              // memo per potential; t
   nothing else reaches is a potential of its own, the bond's side, and a junction whose every connection is a via
   links the potentials of the vias that meet there. The wire list shows W27 with potential "0V ⇄ PE". `bond.create`
   refuses a `via` that does
-  not run between the bond's two ends, naming the two points it does join; a bond a saved project holds is read as it
-  is.
+  not run between the bond's two ends, naming the two points it does join.
 - **The drawn bond.** A wire drawn on a page from a 0 V point to a protective-earth point is the
   bond itself: whoever draws it has declared it, and no second declaration is asked. `page_local_nets` joins the page
   without the connections that end on a PE-role CP first; then such a connection with exactly one end on a PE-role CP
@@ -472,6 +471,39 @@ potential_flow(potential):                              // memo per potential; t
 - **Rail bonding at 1.0.** When a layout space exists for the location, the partition replaces the location node.
   A rail-bonded terminal then joins PE only through a carrier and surface that both declare `pe_bond` (FR-LAY-058).
   A difference between the two models is reported on migration.
+
+**A bond is its wire.** When is there a declared bond? While the wire it was declared on joins its two ends. So no `Bond`
+record stands without its wire (`via`), and the records of the project are its bonds.
+
+- **The one function:** `bond_index()`, whose `BondRec.via` is a wire and no option. The cut, the bond paths, the
+  partition (`bond_links`), and through it the Potential Overview, the wire list, the SQL views and EW-POT-002, read it.
+  What asks for the bonds at one pin (EW-POT-003, the PLC supply rule, Delete, the copy, a library update) reads the
+  same records and stays as it is.
+- **Each writer keeps it true.** The delete policy of `Bond.via` drops the record, as that of `a` and `b` does. The
+  normaliser `bond_wires` removes the record where it took the wire off. `bond.create` and the `bonds` table require
+  `via`, and a copy of pages takes a bond only with its wire. No command that takes, cuts or moves a wire knows of bonds.
+- **One wire is one bond.** `bond.create` on a wire that is a bond changes that bond's kind and adds none.
+- **An older project** is mended by one more step on open: a record without a wire goes, and of several on one wire all
+  but the first by ID. The next save that writes an edit writes that. A record whose wire stands off its ends stays.
+- **What goes from the code:** clearing `via`, the branches for a bond without a wire, "choose its conductor again".
+
+| Case, by what a person does | The Potential Overview and the check | Said |
+|---|---|---|
+| Delete the wire of the sample's bond; Undo | no bond row and no finding of a bond; the same bond again | nothing |
+| Delete it, draw it again, choose Bond | EW-POT-001 asks for the bond until it is chosen; then one row, no EW-POT-002 | |
+| Choose Bond again on that wire, with another kind | one row, of the new kind | |
+| Cut the wire: a wire drawn onto it, a terminal placed on it | no declared bond; EW-POT-001 where 0 V and PE are now one potential | S1 |
+| Move the terminal at one end to another page | no declared bond; one row where the wire to earth is a drawn bond, else EW-POT-001 | S1, in the preview too |
+| Re-route the wire, swap the terminal's sides, or replace a device whose pin keeps the wire | the bond as it was | nothing |
+| Name two points for Bond that no single wire of the page joins | nothing is made | S2 |
+| Open an older project with a leftover record | its row and its EW-POT-002 are gone, and the bonds after it move up a number | a release note line |
+
+S1: "the wire between { a } and { b } was a bond and joins them no more, so the bond is gone; if the check asks for one,
+choose Bond on the wire that joins the two potentials now" / "de draad tussen { a } en { b } was een potentiaalverbinding
+en verbindt die twee niet meer, dus de potentiaalverbinding is weg; vraagt de controle erom, kies dan
+Potentiaalverbinding op de draad die de twee potentialen nu verbindt". S2: "A bond is a wire: draw one wire between { a }
+and { b } and choose Bond on it" / "Een potentiaalverbinding is een draad: teken één draad tussen { a } en { b } en kies
+daarop Potentiaalverbinding".
 
 ### 3.8 Physical wires
 

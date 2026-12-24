@@ -411,6 +411,32 @@ signal runs, and the cores come in the order of the clamps they land on there. A
 `cable_rows(cable)` shared
 with other consumers is specified; not built.
 
+### 7.8 A cable that connects nothing
+
+Does a cable count while none of its cores is on a wire? Yes: a person may define a cable before he wires it, or lay a
+spare one, and a list that left it out would order too little. So the lists hold it as any cable, and the check names it.
+
+- **The one function:** `cable_connects(cable)`, new beside `cable_core_page` in `ew-derive`, which picks its page from
+  the same connections: a core of the cable, or a bus line it carries. The check and Delete ask it; no list does.
+- **EW-CORE-047** judges a cable by this answer alone: "{ cable } connects nothing: no wire is on its cores, and the lists
+  still count it. Put wires on its cores, or delete it." / "{ cable } verbindt niets: op zijn aders zit geen draad, en de
+  lijsten tellen hem nog mee. Leg draden op zijn aders, of verwijder hem." Its title becomes "Device not drawn or not
+  connected" / "Apparaat niet getekend of niet aangesloten". It stays a warning, and an error at a release; its page
+  allows a waiver for a spare cable. Its silence on a device without functions no longer covers a cable.
+- **Delete** on a page that takes a cable's last connection adds to its toast "{ cable } connects nothing now; it stays in
+  the project and its lists." / "{ cable } verbindt nu niets; hij blijft in het project en de lijsten." Remove from the
+  project, which the toast has for terminals left undrawn, takes the cable too: one more reading, the same command.
+
+| Case, by what a person does | The lists | The check | The toast |
+|---|---|---|---|
+| Delete the sensor at -W1 of 8 m, or the wires of all its cores | -W1 with its 8 m, its cores spare | EW-CORE-047 | names -W1, with Remove it from the project |
+| Then Remove it from the project; or Undo instead | without -W1; or as before the delete | none | |
+| Delete one of two devices at a cable, a core still on a wire | the cable whole | none | does not name it |
+| Cut the sensor, or delete it in the Devices tree | as the first case | EW-CORE-047 | names no cable |
+| New cable…, no core on a wire yet | the cable | EW-CORE-047, until a core is on a wire | |
+| A bus cable on its single line | the cable | none | |
+| Open an older project with such a cable | unchanged | EW-CORE-047 | |
+
 ---
 
 ## 8. Check rules

@@ -299,9 +299,9 @@ Every link field declares a delete policy, generated into `ew-model` (arch §4.6
   `ReportBlock`'s page, `PageItem.page` and `StructureBox.page`, and an IP
   function with its representation) and for `Function.device`. A connection
   cascades with either endpoint, a representation with any of its functions, a conductor with its cable.
-- **Unlink** for optional cross-references: `SupplySpec.origin.source`, `IpSpec.external`, the bus cable of a
-  `Connection.kind` and `Bond.via` are cleared; `Connection.kind = Core` reverts to `Wire`; a deleted connection
-  leaves `Junction.sequence` and, from part 4a, the list of every wire annotation (§6). `PotentialDef.at` and `Bond.a`/`b` drop the record.
+- **Unlink** for optional cross-references: `SupplySpec.origin.source`, `IpSpec.external` and the bus cable of a
+  `Connection.kind` are cleared; `Connection.kind = Core` reverts to `Wire`; a deleted connection
+  leaves `Junction.sequence` and, from part 4a, the list of every wire annotation (§6). `PotentialDef.at` and `Bond.a`/`b`/`via` drop the record.
 - **Forbid** for master data and structure (structure nodes, sections, forms, `Device.parent`, `Terminal.strip`),
   library copies (`Representation.symbol`, `Function.def`, `PartRef.copy`), `source_ref.lineage`,
   `Revision.withdraws`, and a `LibRef`
