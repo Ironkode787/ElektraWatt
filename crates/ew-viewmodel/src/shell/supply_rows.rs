@@ -53,6 +53,8 @@ pub struct SupplyRows {
     /// What stands at each place the form opened on, in the order of its rows: the rows after them have no place for a
     /// mark.
     places: Vec<InfeedPlace>,
+    /// In how many values the infeeds of its rows differ, by the field of the origin (`location`, `device`).
+    pub(super) origins: std::collections::BTreeMap<&'static str, usize>,
     /// Whether a person typed the form's Voltage: only then a voltage that no row takes is said.
     typed: bool,
     /// The lines under the rows ([`tell_lines`]).
@@ -461,6 +463,13 @@ pub(super) fn conductors(form: &FormDialog) -> Vec<Conductor> {
         .unwrap_or_default()
 }
 
+/// In how many values the infeeds the form stands at differ in the field `name` of their origin, while it is left empty:
+/// each keeps its own (doc 08 §14.1, R10). `None` for one value, or a text typed.
+pub(super) fn origin_varies(form: &FormDialog, name: &str) -> Option<usize> {
+    let count = form.table.as_ref()?.supply.origins.get(name)?;
+    (*count > 1 && field(form, name).trim().is_empty()).then_some(*count)
+}
+
 /// Whether `form` is What comes in here.
 pub(super) fn is_supply_form(form: &FormDialog) -> bool {
     [SUPPLY_PLACE, SUPPLY_IN].contains(&form.action)
@@ -566,11 +575,22 @@ pub(super) fn follow_cell(form: &mut FormDialog, row: usize, was: &FormRow) {
     } else if now.kind != before.kind {
         now.voltage = voltage_for_kind(&now.kind, &now.voltage, &voltage);
     }
-    if let Some(own) = table.supply.own.get_mut(row) {
-        *own = has_own(&now, &voltage);
-    }
-    if let Some(r) = table.rows.get_mut(row) {
-        set_conductor(at, r, now);
+    // Another infeed of the same potential shows the same potential.
+    let mark = |i: usize| Some(table.supply.place(i)?.here.as_ref()?.mark);
+    let of_one = |i: &usize| {
+        let others = table
+            .supply
+            .place(row)
+            .filter(|p| p.here.is_some())
+            .map(|p| &p.elsewhere);
+        *i == row || others.is_some_and(|all| all.iter().any(|f| Some(f.mark) == mark(*i)))
+    };
+    let same: Vec<usize> = (0..table.rows.len()).filter(of_one).collect();
+    for i in same {
+        set_conductor(at, &mut table.rows[i], now.clone());
+        if let Some(own) = table.supply.own.get_mut(i) {
+            *own = has_own(&now, &voltage);
+        }
     }
 }
 

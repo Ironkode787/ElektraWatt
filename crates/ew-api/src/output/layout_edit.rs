@@ -843,7 +843,7 @@ impl Session {
             // the point and the points of its group to it (a new place is made); a row emptied is not known (doc 06
             // §3.5: an address alone, or a far end not known).
             ("function", "supply_place" | "supply_device") => {
-                let Some((place, device)) = self.supply_source(&[edit.target]) else {
+                let Some((place, device)) = self.supply_source(edit.target) else {
                     return Err(LayoutEditError::Refused(text!("props-supply-no-mark")));
                 };
                 let (location, device) = if name == "supply_place" {

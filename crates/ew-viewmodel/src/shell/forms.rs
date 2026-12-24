@@ -19,7 +19,7 @@ use super::{Dialog, Mode, Outcome, failed};
 use crate::key;
 use crate::shell::Frame;
 use crate::shell::supply_rows::{
-    SupplyRows, follow_cell, follow_field, is_supply_form, says_untaken, tell_lines,
+    SupplyRows, follow_cell, follow_field, is_supply_form, origin_varies, says_untaken, tell_lines,
 };
 use crate::shell::whole::Whole;
 use crate::shell::whole::run_handler;
@@ -200,8 +200,11 @@ impl FormDialog {
     }
 
     /// What the empty text field `field` shows in grey: the value the program takes while it is empty (Fluid settings…'
-    /// Leakage allowance "10", doc 11 §7).
+    /// Leakage allowance "10", doc 11 §7), or that the infeeds the supply form stands at differ in it.
     pub fn placeholder(&self, field: &str) -> Option<String> {
+        if let Some(count) = origin_varies(self, field) {
+            return Some(strings::format(key!("props-varies"), &[&count.to_string()]));
+        }
         let absent = match (self.action, field) {
             ("fluid.settings", "leakage") => ew_api::AIR_LEAKAGE,
             ("fluid.settings", "load_warning") => ew_api::AIR_LOAD_WARNING,

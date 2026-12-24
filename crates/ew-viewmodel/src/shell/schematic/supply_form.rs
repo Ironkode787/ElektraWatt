@@ -32,7 +32,7 @@ use crate::shell::{FormDialog, FormField, FormTable, Outcome};
 use crate::strings;
 use crate::tools::supply_place::{MarkPlace, one_potential_words};
 
-/// A terminal or an interruption point the form opened on; two of them on one potential are one.
+/// A terminal or an interruption point the form opened on; two of them on one potential without an infeed are one.
 #[derive(Clone, Debug)]
 pub(super) struct SupplyEnd {
     /// Where it stands, in words (`-X1:L1`; a point that joins nothing by its name).
@@ -92,7 +92,8 @@ enum How {
 }
 
 impl Area<State> {
-    /// The terminals or the interruption points selected, in the order of the drawing, one per potential.
+    /// The terminals or the interruption points selected, in the order of the drawing: every infeed, and of the other
+    /// places one per potential.
     ///
     /// # Errors
     ///
@@ -150,7 +151,8 @@ impl Area<State> {
         } else {
             ends.sort_by_key(|(at, ..)| (at.1, at.0));
         }
-        // Two places on one potential are one row: the one with an infeed, else the first.
+        // An infeed is a row, once however it is selected; of the places without one a potential that comes in there, or
+        // that has its row, takes no other.
         let infeeds: std::collections::BTreeSet<Uuid> = (ends.iter())
             .filter(|(.., end)| matches!(end.at, EndAt::Infeed(_)))
             .map(|(_, node, _)| *node)
@@ -158,9 +160,9 @@ impl Area<State> {
         let mut seen = std::collections::BTreeSet::new();
         Ok(ends
             .into_iter()
-            .filter(|(_, node, end)| {
-                let first = matches!(end.at, EndAt::Infeed(_)) || !infeeds.contains(node);
-                first && seen.insert(*node)
+            .filter(|(_, node, end)| match end.at {
+                EndAt::Infeed(mark) => seen.insert(mark),
+                _ => !infeeds.contains(node) && seen.insert(*node),
             })
             .map(|(.., end)| end)
             .collect())
@@ -220,7 +222,7 @@ impl Area<State> {
         let marks: Vec<Uuid> = (ends.iter())
             .filter_map(|end| end.place.here.as_ref().map(|infeed| infeed.mark))
             .collect();
-        let (place, device) = self.supply_in_proposal(&marks);
+        let [(place, places), (device, devices)] = self.supply_in_proposal(&marks);
         let kinds = self.supply_kinds();
         let column = |k| (strings::text(k).to_owned(), String::new());
         let (conductor, volts) = (
@@ -294,6 +296,9 @@ impl Area<State> {
             set_field(&mut form, "voltage", c.voltage);
         }
         remember_places(&mut form, ends.iter().map(|end| end.place.clone()).collect());
+        if let Some(table) = &mut form.table {
+            table.supply.origins = [("location", places), ("device", devices)].into();
+        }
         own_names_field(&mut form);
         if ends.is_empty() {
             let names: Vec<String> = system_names(system).iter().map(|n| (*n).to_owned()).collect();
@@ -319,6 +324,9 @@ impl Area<State> {
             }
             if name == "names" && field(form, "system") != OWN {
                 continue;
+            }
+            if let Some(table) = &mut form.table {
+                table.supply.origins.remove(name);
             }
             let another = field(form, name) != value;
             set_field(form, name, value);
@@ -680,19 +688,16 @@ impl Area<State> {
         }
         let mut all = act.points.clone();
         all.extend(of_row.iter().filter(|p| !act.points.contains(p)));
-        let known = |name: &str| match field(act.form, name).trim() {
-            "" => Value::Null,
-            text => Value::from(text),
-        };
-        self.supply_step(
-            begun,
+        for (source, points) in self.sources(act.form, &all) {
+            let known = |text: String| (!text.is_empty()).then_some(text);
             // The place and the device are typed: the engine reads and refuses them.
-            &AnyCommand::named::<MarkSupplyIn>(json!({
-                "points": all.iter().map(Uuid::to_string).collect::<Vec<_>>(),
-                "location": known("location"),
-                "device": known("device"),
-            })),
-        )?;
+            let command = AnyCommand::named::<MarkSupplyIn>(json!({
+                "points": points.iter().map(Uuid::to_string).collect::<Vec<_>>(),
+                "location": known(source.0),
+                "device": known(source.1),
+            }));
+            self.supply_step(begun, &command)?;
+        }
         for ((point, how), reading) in of_row.iter().zip(&act.hows).zip(&act.readings) {
             let Some(session) = self.project_session() else {
                 return Err(Outcome::refused(key!("reason-no-project")));
@@ -715,6 +720,28 @@ impl Area<State> {
             self.supply_step(begun, &command)?;
         }
         Ok(())
+    }
+
+    /// Where each of `points` comes from after the act, as location and device, with the points of one origin together:
+    /// what the form says, but its own where the form shows a field as differing (doc 08 §14.1, R10). An origin whose
+    /// points all have it already is left out.
+    fn sources(&self, form: &FormDialog, points: &[Uuid]) -> Vec<((String, String), Vec<Uuid>)> {
+        let mut out: Vec<((String, String), Vec<Uuid>)> = Vec::new();
+        let now = |point: &Uuid| self.project_session()?.supply_source(*point);
+        for point in points {
+            let own = now(point).unwrap_or_default();
+            let of = |name: &str, own: String| match origin_varies(form, name) {
+                Some(_) => own,
+                None => field(form, name).trim().to_owned(),
+            };
+            let source = (of("location", own.0), of("device", own.1));
+            match out.iter_mut().find(|(s, _)| *s == source) {
+                Some((_, points)) => points.push(*point),
+                None => out.push((source, vec![*point])),
+            }
+        }
+        out.retain(|(source, points)| points.iter().any(|p| now(p).as_ref() != Some(source)));
+        out
     }
 
     /// The command that places `mark` under the name `name`: joined to its pin by its route, else free.
@@ -872,7 +899,7 @@ fn to_write(how: &How, reading: &Reading, now: &InfeedPlace) -> Vec<(String, Val
                 // What the potential has without a definition cannot be taken away here.
                 return Vec::new();
             }
-            if !now.defined || now.given.as_deref() != Some(reading.name.as_str()) {
+            if !now.defined || was.given.as_deref() != Some(reading.name.as_str()) {
                 out.push(name(&reading.name));
             }
         }

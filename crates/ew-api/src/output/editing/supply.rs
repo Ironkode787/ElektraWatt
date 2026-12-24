@@ -357,6 +357,17 @@ pub(super) fn infeed_place(q: &Q, cp: CpRef, point: bool) -> Option<InfeedPlace>
     })
 }
 
+/// The code of the location and the device the external reference `x` names, each empty for none.
+fn source_words(q: &Q, x: Id<ew_schema::ExternalRef>) -> Option<(String, String)> {
+    let x = q.external_refs().get(x).cloned()?;
+    let location = match x.location {
+        Some(l) => q.structure_nodes().get(l)?.code.to_string(),
+        None => String::new(),
+    };
+    let device = x.device.as_ref().map(ToString::to_string);
+    Some((location, device.unwrap_or_default()))
+}
+
 /// The number a terminal's clamp is printed with: `L1` of `-X1:L1/a`.
 fn terminal_number(label: &str) -> &str {
     let clamp = label.rsplit(':').next().unwrap_or_default();
@@ -616,33 +627,28 @@ impl Session {
         }
     }
 
-    /// Where the interruption points `points` (their functions) come from when every one names the same external
-    /// reference: its location's code and the device there (`+Supply`, `-X0`), each empty where the reference holds
-    /// none; `None` otherwise (the form shows it, to change it).
-    pub fn supply_source(&self, points: &[Uuid]) -> Option<(String, String)> {
+    /// Where the interruption point `point` (its function) comes from: its external reference's location by its code and the
+    /// device there (`Supply`, `-X0`), each empty where the reference holds none; `None` for a point without one.
+    pub fn supply_source(&self, point: Uuid) -> Option<(String, String)> {
         let q = self.query();
-        let mut shared = None;
-        for f in points {
-            let ew_schema::FunctionKind::Ip(ip) = &q.functions().get(Id::from_uuid(*f))?.kind else {
-                return None;
-            };
-            let x = ip.external?;
-            if *shared.get_or_insert(x) != x {
-                return None;
-            }
-        }
-        let x = q.external_refs().get(shared?).cloned()?;
-        let location = match x.location {
-            Some(l) => q.structure_nodes().get(l)?.code.as_str().to_owned(),
-            None => String::new(),
+        let ew_schema::FunctionKind::Ip(ip) = &q.functions().get(Id::from_uuid(point))?.kind else {
+            return None;
         };
-        Some((
-            location,
-            x.device
-                .as_ref()
-                .map(|d| d.as_str().to_owned())
-                .unwrap_or_default(),
-        ))
+        source_words(&q, ip.external?)
+    }
+
+    /// Where a new supply starts as coming from: the origin of the project's supply, else that of the first infeed in the
+    /// order of the drawing that names one, as [`Self::supply_source`] says it; `None` where neither does.
+    pub fn proposed_source(&self) -> Option<(String, String)> {
+        let q = self.query();
+        let supply = q.project().supply.clone();
+        if let Some(origin) = supply.and_then(|s| s.origin?.source) {
+            return source_words(&q, origin);
+        }
+        let marks = q.functions().iter().map(|(f, _)| f);
+        let named = marks.filter(|f| !supply_origin(&q, *f).is_empty());
+        let first = named.min_by_key(|f| (first_drawn_at(&q, *f), *f))?;
+        self.supply_source(first.as_uuid())
     }
 
     /// The other points of the group of the marked supply point `point` (`IpSpec::group`): the points of its

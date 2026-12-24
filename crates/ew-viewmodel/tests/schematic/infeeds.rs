@@ -476,6 +476,107 @@ fn origin_field(s: &ShellModel, name: &str) -> (String, Option<String>) {
     (field.expect("the field").value.clone(), shown.placeholder(name))
 }
 
+/// The form over the infeeds of two supplies has a row for each, shows a field of the origin in which they differ as
+/// differing, and Apply leaves each its own; a field typed goes to all of them and the other stays each its own (R10).
+#[test]
+fn r10_apply_changes_no_origin_nobody_typed() {
+    let tmp = Tmp::new("infeeds-r10");
+    let mut s = project(&tmp);
+    strip(&mut s, &["L1", "N", "PE"], (30, 20), (4, 0), 0);
+    strip(&mut s, &["1", "2", "PE"], (30, 40), (4, 0), 0);
+    let (upper, lower) = (row(&s, 20), row(&s, 40));
+    let ends = [&clamps(&s, &upper[2])[1], &clamps(&s, &lower[2])[1]].map(|c| c.label.clone());
+    wire(&mut s, &[&ends[0], &ends[1]]);
+    for (supply, at) in [(three(), &upper[0]), (ups(), &lower[0])] {
+        let first = clamps(&s, at)[0].at;
+        assert_eq!(float(&mut s, supply, first), Outcome::Done, "{}", toast(&s));
+    }
+    let stands = (origins(&mut s), potentials(&tmp, &mut s));
+    assert_eq!(stands.0.iter().filter(|(_, from)| from == X0).count(), 3);
+    assert_eq!(stands.0.iter().filter(|(_, from)| from == G9).count(), 3);
+    let marked: Vec<TableRep> = marks(&s).into_iter().map(|(r, _)| r).collect();
+    let earths: Vec<TableRep> = marked.iter().filter(|r| name(r) == "PE").cloned().collect();
+    let terminals: Vec<TableRep> = upper.iter().chain(&lower).cloned().collect();
+    for (picked, count) in [(&earths, 2), (&marked, 6), (&terminals, 6)] {
+        select(&mut s, picked);
+        done(&mut s, "ip.supply_in", json!({}));
+        assert_eq!(rows(&s).len(), count, "a row for each infeed");
+        for field in ["location", "device"] {
+            let differs = Some("‹varies› (2)".to_owned());
+            assert_eq!(origin_field(&s, field), (String::new(), differs));
+        }
+        let rev = s.revision();
+        assert_eq!(s.submit_form(), Outcome::Done, "{:?}", form(&s).error);
+        assert_eq!(s.revision(), rev, "applied unchanged it writes nothing");
+        assert_eq!((origins(&mut s), potentials(&tmp, &mut s)), stands);
+    }
+    // One place for both, each with its own device.
+    select(&mut s, &earths);
+    done(&mut s, "ip.supply_in", json!({}));
+    s.set_form_field("location", "Hall");
+    assert_eq!(origin_field(&s, "location"), ("Hall".to_owned(), None));
+    assert_eq!(s.submit_form(), Outcome::Done, "{:?}", form(&s).error);
+    let now = origins(&mut s);
+    for (mark, from) in [
+        ("PE", "+Hall / -X0"),
+        ("PE", "+Hall / -G9"),
+        ("L1", X0),
+        ("L1.2", G9),
+    ] {
+        assert!(
+            now.contains(&(mark.to_owned(), from.to_owned())),
+            "{mark} {from}: {now:?}"
+        );
+    }
+    s.shutdown();
+}
+
+/// Two interruption points selected at the two sides of one terminal are one row, and both take the origin (R10).
+#[test]
+fn r10_every_point_selected_takes_the_origin() {
+    let tmp = Tmp::new("infeeds-r10-points");
+    let mut s = project(&tmp);
+    strip(&mut s, &["1"], (30, 20), (4, 0), 0);
+    for (side, direction) in clamps(&s, &terminals(&s)[0]).iter().zip(["target", "source"]) {
+        point(&mut s, "24V", side, direction);
+    }
+    let points = |s: &ShellModel| -> Vec<TableRep> {
+        let t = tables(s);
+        t.reps.iter().filter(|r| r.ip.is_some()).cloned().collect()
+    };
+    let both = points(&s);
+    assert_eq!(both.len(), 2);
+    select(&mut s, &both);
+    done(&mut s, "ip.supply_in", json!({}));
+    assert_eq!(rows(&s).len(), 1);
+    s.set_form_field("location", "UPS");
+    s.set_form_field("device", "-G9");
+    assert_eq!(s.submit_form(), Outcome::Done, "{:?}", form(&s).error);
+    let all = origins(&mut s);
+    assert!(
+        all.len() == 2 && all.iter().all(|(_, from)| from == G9),
+        "{all:?}"
+    );
+    s.shutdown();
+}
+
+/// A new supply starts as coming from where the one drawn does, not from the program's word for it (R10).
+#[test]
+fn r10_a_new_supply_starts_from_the_origin_drawn() {
+    let tmp = Tmp::new("infeeds-r10-new");
+    let mut s = project(&tmp);
+    strip(&mut s, &["1", "2"], (30, 20), (4, 0), 0);
+    let first = clamps(&s, &row(&s, 20)[0])[0].at;
+    let supply = json!({"system": "supply_own", "names": "L1", "location": "UPS", "device": "-G9"});
+    assert_eq!(float(&mut s, supply, first), Outcome::Done, "{}", toast(&s));
+    let free = row(&s, 20);
+    select(&mut s, &free[1..]);
+    done(&mut s, "ip.supply_in", json!({}));
+    assert_eq!(origin_field(&s, "location"), ("UPS".to_owned(), None));
+    assert_eq!(origin_field(&s, "device"), ("-G9".to_owned(), None));
+    s.shutdown();
+}
+
 /// A mark whose wire ends in a T on a terminal's wire is the infeed of that terminal: the form finds it and the tool
 /// passes that terminal over (R2).
 #[test]

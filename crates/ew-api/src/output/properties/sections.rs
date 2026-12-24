@@ -1324,7 +1324,7 @@ impl Session {
                     // A marked supply point: where it comes from, the place and the device there, each changed in
                     // its row (`ip.supply_in`, its group with it).
                     if let [one] = targets
-                        && let Some((place, device)) = self.supply_source(&[*one])
+                        && let Some((place, device)) = self.supply_source(*one)
                     {
                         // The locations' codes in the one order of the structure, the Project structure panel's; a
                         // code two locations share stands once.

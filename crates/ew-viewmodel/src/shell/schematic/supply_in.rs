@@ -122,47 +122,29 @@ impl Area<State> {
         Some(item)
     }
 
-    /// The form's proposals: where the marks `marks` come from when that is one place, to change it; else where the
-    /// project supply's origin is, when it names one, else a location named after the supply; and the device there, the
-    /// origin's, else the feeder's terminal strip.
-    pub(super) fn supply_in_proposal(&self, marks: &[Uuid]) -> (String, String) {
-        let proposal = || {
-            (
-                strings::text(key!("supply-in-location-proposal")).to_owned(),
-                "-X0".to_owned(),
-            )
-        };
-        let Some(project) = &self.project else {
-            return proposal();
-        };
-        if let Some(now) = project.session.supply_source(marks) {
-            return now;
+    /// What the form starts Comes from and Device there with, each with how many values it has (doc 08 §14.1, R10): of the
+    /// infeeds `marks` at its rows the one they share, or nothing where they differ; without an infeed there the origin
+    /// the project has for a new supply, else a location named after the supply and the feeder's terminal strip.
+    pub(super) fn supply_in_proposal(&self, marks: &[Uuid]) -> [(String, usize); 2] {
+        let session = self.project_session();
+        let source = |mark: &Uuid| session?.supply_source(*mark);
+        let mut now: Vec<(String, String)> = marks.iter().filter_map(source).collect();
+        if now.is_empty() {
+            now.push(
+                session
+                    .and_then(ew_api::Session::proposed_source)
+                    .unwrap_or_else(|| {
+                        let location = strings::text(key!("supply-in-location-proposal"));
+                        (location.to_owned(), "-X0".to_owned())
+                    }),
+            );
         }
-        let q = project.session.query();
-        let origin = q
-            .project()
-            .supply
-            .as_ref()
-            .and_then(|s| s.origin.as_ref())
-            .and_then(|o| o.source)
-            .and_then(|x| q.external_refs().get(x).cloned());
-        match origin {
-            Some(x) => {
-                let location = x
-                    .location
-                    .and_then(|l| q.structure_nodes().get(l))
-                    .map(|n| n.code.as_str().to_owned())
-                    .unwrap_or_default();
-                (
-                    location,
-                    x.device
-                        .as_ref()
-                        .map(|d| d.as_str().to_owned())
-                        .unwrap_or_default(),
-                )
-            }
-            None => proposal(),
-        }
+        let one = |of: fn(&(String, String)) -> &String| {
+            let values: std::collections::BTreeSet<&String> = now.iter().map(of).collect();
+            let shared = values.first().filter(|_| values.len() == 1);
+            (shared.map(|v| (*v).clone()).unwrap_or_default(), values.len())
+        };
+        [one(|s| &s.0), one(|s| &s.1)]
     }
 
     /// `ip.supply_in {system?, names?, voltage?, conductors?, location?, device?, remove?, group?}` (see the module

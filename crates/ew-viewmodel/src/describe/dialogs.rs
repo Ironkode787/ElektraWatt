@@ -161,13 +161,19 @@ fn form_dialog_lines(
         }
     }
     for f in form.fields.iter().filter(|f| form.shows(&f.name)) {
+        // An empty field shows what stands in it in grey.
+        let absent = form.placeholder(&f.name).filter(|_| f.value.is_empty());
         // A run-time choice by its words, never its value (an ID).
         let value = f
             .options
             .iter()
             .find(|(v, _)| *v == f.value)
             .map_or(f.value.as_str(), |(_, w)| w.as_str());
-        lines.push(format!("  field \"{}\": \"{}\"", f.label_text(), value));
+        lines.push(format!(
+            "  field \"{}\": \"{}\"",
+            f.label_text(),
+            absent.as_deref().unwrap_or(value)
+        ));
     }
     if let Some(e) = form.error.as_ref().and_then(strings::Kept::words) {
         lines.push(format!("  error: {e}"));
