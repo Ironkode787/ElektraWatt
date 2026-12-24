@@ -999,11 +999,57 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     assert!(!says(&notes_nl(&neither), "ter plaatse"));
 }
 
+/// The sample with V1.0 released, its notes naming every other page, and two devices changed in the open V2.0 since: the
+/// revision overview then prints changed pages that its pagination could not count.
+fn revised() -> Session {
+    use ew_schema::Record;
+    let notes: Vec<Value> = (common::sample().query().get::<PageOrder>(()).entries.iter())
+        .step_by(2)
+        .map(|e| json!({"page": ew_api::output::page_uuid(e.page)}))
+        .collect();
+    let session = |digests: Value| {
+        let (project, mut records, lib) = common::sample_records();
+        for r in &mut records {
+            if let Record::Revision(rev) = r {
+                let mut v = serde_json::to_value(&*rev).expect("a revision");
+                v["state"] = json!("released");
+                v["page_notes"] = json!(notes);
+                v["release"] = json!({"page_digests": digests});
+                *rev = serde_json::from_value(v).expect("the released V1.0");
+            }
+        }
+        let open = json!({"id": ew_ids::Uuid::from_u128(0xB000), "label": "V2.0", "state": "open"});
+        records.push(Record::Revision(serde_json::from_value(open).expect("V2.0")));
+        common::session_of(project, records, lib)
+    };
+    let digests =
+        ew_api::output::page_digests(&session(json!({})).query(), ew_api::output::Parallelism::Serial);
+    let mut s = session(serde_json::to_value(digests).expect("the digests"));
+    for tag in ["-104B1", "-102F1"] {
+        let device = (s.query().devices().iter())
+            .find(|(id, _)| ew_derive::short_tag(&s.query(), *id) == tag)
+            .map(|(id, _)| id.to_string())
+            .expect("the device");
+        common::run_cmd(
+            &mut s,
+            "fields.set",
+            json!({"kind": "device", "targets": [device], "path": "function_text", "value": {"en": "Changed"}}),
+        );
+    }
+    s
+}
+
 /// Every generated list page of the sample prints every cell whole without an ellipsis or overflowing the page's list
-/// area (doc 09 §3.8), and a list prints all its texts at one size on all its pages (doc 09 §7 item 5).
+/// area (doc 09 §3.8), and a list prints all its texts at one size on all its pages (doc 09 §7 item 5): as it stands,
+/// and once revised, since the unrevised sample's overview has no changed pages to print.
 #[test]
 fn every_sample_list_page_fits_and_wraps_without_ellipsis() {
-    let s = common::sample();
+    for s in [common::sample(), revised()] {
+        fits_and_wraps(&s);
+    }
+}
+
+fn fits_and_wraps(s: &Session) {
     let q = s.query();
     let order = q.get::<PageOrder>(());
     let mut glyphs = Vec::new();

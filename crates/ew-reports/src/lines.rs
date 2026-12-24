@@ -127,8 +127,8 @@ impl<'s> PageForm<'s> {
 
 /// The column of `set` whose cell the pagination cannot know: the revision overview's Pages, the changed pages of a
 /// revision, which read the page order the pagination runs inside (`ew_api`'s `revision_pages`). The pagination
-/// measures it empty, and the page prints it on its row's first line, cut at the list's size where it does not fit: it
-/// never takes a line the pagination did not count.
+/// measures it empty; the page measures its list again with it, and folds the lines it takes beyond those its page has
+/// left, so that no row is lost.
 pub fn late_column(block: &ReportBlock, set: &RowSet) -> Option<usize> {
     matches!(block.source, ReportSource::Kind(ReportKind::RevisionOverview))
         .then(|| set.column("pages"))

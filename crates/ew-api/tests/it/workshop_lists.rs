@@ -190,9 +190,9 @@ fn the_cut_increment_rounds_each_piece_once() {
     );
     assert!(cut.iter().any(|l| l.contains(",103.8,1,800,0.8")), "{cut:#?}");
     assert!(
-        lines(&s, "assembly_list")
-            .iter()
-            .any(|l| l.starts_with("heading,-X1011 · on rail 1 · Mounting plate · from 30 to 78.2 mm · rail cut to 475 mm · ")),
+        lines(&s, "assembly_list").iter().any(|l| l.starts_with(
+            "heading,-X1011 · on rail 1 · Mounting plate · from 30 to 78.2 mm · rail cut to 475 mm · "
+        )),
         "the heading"
     );
 }
@@ -591,7 +591,9 @@ fn the_shop_lists_name_the_enclosure_of_a_place_where_the_project_has_two() {
     let headings = |s: &Session| -> Vec<String> {
         (lines(s, "assembly_list").into_iter().chain(lines(s, "cut_list")))
             .filter(|l| {
-                ["Rail 1 ·", " · devices without a rail", " · on rail "].iter().any(|w| l.contains(w))
+                ["Rail 1 ·", " · devices without a rail", " · on rail "]
+                    .iter()
+                    .any(|w| l.contains(w))
             })
             .collect()
     };

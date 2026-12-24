@@ -596,8 +596,9 @@ blocks, cover and report forms are data files of the program's content.
    the largest, up to its style's own, at which the widest text or header of every column stands on one line beside
    the others, and none below the 1.8 mm cap height. A column narrower than its text takes room from the columns that
    spare it; a text still too wide at the smallest size breaks onto further lines, and no cell shrinks alone. A
-   heading or a note across the table wraps and makes no cell smaller. A text the pagination cannot count (the
-   revision overview's Pages) is cut with an ellipsis at the list's size and reported.
+   heading or a note across the table wraps and makes no cell smaller. The one text the pagination cannot
+   count, the revision overview's changed pages, wraps as the others do over the lines its page has left; only on a
+   page full of revisions is it cut with an ellipsis and reported.
    The 35-character order code 2 in the 73 mm PART DATA box fits only on a value line of its own, as in the reference (estimate: ≈ 1.7 mm average advance per
    character at 8.88 pt gives ≈ 60 mm, while "Order Code 2: " plus the code needs ≈ 84 mm).
 6. **Language-dependent pagination** (§4.7): wrapping makes page sets differ between languages.

@@ -384,7 +384,27 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
     let line = |m: &MlText| (!m.is_empty()).then(|| in_lang(m));
     let caption = line(&block.caption);
     let legend = line(&block.legend);
-    let measure = q.get::<ew_reports::lines::ListMeasureQ>(g.block);
+    let opts = RenderOptions {
+        page: Some(page),
+        lang: lang.clone(),
+        ..RenderOptions::default()
+    };
+    // The cell the pagination cannot know (`ew_reports::lines::late_column`) is known here: the page measures the list
+    // again with it, so that the cell takes part in the list's one size and its columns, and wraps as any other.
+    let late = ew_reports::lines::late_column(block, &set);
+    let measure = match late {
+        None => q.get::<ew_reports::lines::ListMeasureQ>(g.block),
+        Some(late) => {
+            let cell = |r: &Row, i: usize| match revision_pages(q, r).filter(|_| i == late) {
+                Some(pages) => render(q, &pages, &opts),
+                None => r.cells.get(i).map(|c| render(q, c, &opts)).unwrap_or_default(),
+            };
+            let layouts = ew_reports::Layouts::of_block(q, block);
+            Arc::new(ew_reports::lines::ListMeasure::of(
+                q, block, &set, &layouts, &cell,
+            ))
+        }
+    };
     let columns = measure.table.columns().to_vec();
     if let Some(note) = &g.note {
         return TableView {
@@ -396,20 +416,11 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
             laid: None,
         };
     }
-    let opts = RenderOptions {
-        page: Some(page),
-        lang: lang.clone(),
-        ..RenderOptions::default()
-    };
     let end = (g.rows.end as usize).min(set.rows.len());
     let start = (g.rows.start as usize).min(end);
-    // The cell the pagination cannot know is measured empty, as the pagination measured it, and printed on its row's
-    // first line once the rows are broken (`ew_reports::lines::late_column`).
-    let late = ew_reports::lines::late_column(block, &set);
     let leads = measure.leads(&set, u32::try_from(start).unwrap_or(u32::MAX));
-    // Per printed line: its links, and the late cell it prints after the break (its column, its text, its links).
+    // The links of each printed line.
     let mut links: Vec<Vec<TableLink>> = Vec::new();
-    let mut late_cells: Vec<Option<(usize, String, Vec<TableLink>)>> = vec![None; leads.len()];
     for (r, lines) in set.rows[start..end].iter().zip(&measure.lines[start..end]) {
         let row_links = row_links(q, r);
         // A row that links to a placement is where Follow reference from that device lands (doc 12 §5.4): its first
@@ -418,7 +429,7 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
             LinkTarget::Placement(p) if !measure.per_end => Some(p),
             _ => None,
         });
-        for (k, (kind, sources)) in lines.iter().enumerate() {
+        for (_, sources) in lines {
             // The links of the printed cells, on the line and in the column that prints them.
             let mut line_links: Vec<TableLink> = row_links
                 .iter()
@@ -439,33 +450,13 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
                     });
                 }
             }
-            let late_cell = late
-                .filter(|_| k == 0 && *kind == TableRowKind::Data)
-                .and_then(|i| {
-                    let column = sources.iter().position(|s| *s == Some(i))?;
-                    let text = match revision_pages(q, r) {
-                        Some(pages) => render(q, &pages, &opts),
-                        None => r.cells.get(i).map(|c| render(q, c, &opts)).unwrap_or_default(),
-                    };
-                    let (moved, kept) = line_links.drain(..).partition(|l| l.column == column);
-                    line_links = kept;
-                    Some((column, text, moved))
-                });
             links.push(line_links);
-            late_cells.push(late_cell);
         }
     }
     let (sheet, area) = frame_sheet_and_area(q, page, caption.is_some(), legend.is_some());
     let (mut rows, edges) = measure.table.page(&leads, start..end, &links, &area, sheet);
-    // Each printed line is one row of the broken table and its continuations after it.
-    let mut late_cells = late_cells.into_iter();
-    for row in rows.iter_mut().filter(|r| !r.kind.is_continuation()) {
-        if let Some((column, text, links)) = late_cells.next().flatten() {
-            if let Some(c) = row.cells.get_mut(column) {
-                *c = text;
-            }
-            row.links.extend(links);
-        }
+    if late.is_some() {
+        fold_rows(&mut rows, usize::try_from(area.rows).unwrap_or(usize::MAX));
     }
     TableView {
         columns,
@@ -474,6 +465,32 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
         caption,
         legend,
         laid: Some((edges, measure.table.size())),
+    }
+}
+
+/// Folds `rows` into the `capacity` lines of their page where a cell the pagination could not count took more: the last
+/// line of the row of the most lines joins the line above it, which is then cut and reported as too long
+/// ([`ew_scene::table::TableFinding::Overflow`]), so that no row is lost.
+fn fold_rows(rows: &mut Vec<TableRow>, capacity: usize) {
+    while rows.len() > capacity {
+        let (mut first, mut longest) = (0, (0, 0));
+        for (i, row) in rows.iter().enumerate() {
+            if !row.kind.is_continuation() {
+                first = i;
+            }
+            if i - first > longest.0 {
+                longest = (i - first, i);
+            }
+        }
+        if longest.0 == 0 {
+            return;
+        }
+        let last = rows.remove(longest.1);
+        for (above, text) in rows[longest.1 - 1].cells.iter_mut().zip(last.cells) {
+            if !text.is_empty() {
+                *above = format!("{above} {text}");
+            }
+        }
     }
 }
 
