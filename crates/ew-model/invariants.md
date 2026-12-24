@@ -96,7 +96,7 @@ Every row has the class `Structural`, except EW-INV-021, which has the class `De
 | EW-INV-025 | Structural | A `drives` link targets neither the device it comes from nor an ancestor of that device (doc 11 §4.1 FI-06, ADR-0009 amendment 10). An older 0.1 build did not enforce it, so a loaded file is not judged: a link that broke the rule before the batch is skipped, as EW-INV-023 skips a stale entry. `device.link` refuses first with a sentence. | Edit path only: the touched `drives` links, and the `drives` links whose device or an ancestor of it the batch touches (a move changes its descendants' ancestors); of those, the links that kept the rule before the batch. | `inv025_loaded_violation_does_not_block_other_edits_ok`<br>`inv025_move_under_the_driven_device_rejected`<br>`cmd_fluid_media::a_drives_link_to_an_ancestor_fails_ew_inv_025` (ew-commands) |
 | EW-INV-026 | Structural | Every slot of a section's structure names a structure node of that slot's aspect. | Touched sections, and sections referring to touched structure nodes. | `inv026_section_structure_aspect_ok`<br>`inv026_section_structure_aspect_rejected` |
 | EW-INV-027 | Structural | The part uses of a device are told apart by their part copy and their added-part number (doc 12 §2.3): no two carry one number, and no two without a number use one copy. An older build did not enforce it, so a loaded file is not judged: the step on open numbers what it holds (`ew_commands::normalise::steps_on_open`), and the normaliser `part_numbers` numbers the second use of a copy that an edit makes. | Edit path only: touched devices. | `inv027_uses_of_one_copy_apart_by_number_ok`<br>`inv027_two_uses_of_one_copy_without_a_number_rejected`<br>`inv027_one_number_twice_rejected`<br>`inv027_a_loaded_file_is_not_judged` |
-| EW-INV-021 | Delete-time | An edit does not remove an embedded library copy that a record still names through a `LibRef` link (`symbol.fndef`, `part.function_template[].fndef`; section 4): the removal is `ModelError::Referenced`, the refusal of a forbid link, whatever the project's strictness. A state without the copy is valid (the `LibRef` names nothing, NFR-REL-11), so the history path does not evaluate the rule: the undo of `library.embed` restores the state before the embedding (ADR-0009 amendment 7), and redo embeds again. `Model::delete_plan` refuses the same removal before a delete command (`edit.delete`, the purge) builds its batch, with the same error. | Every key the batch removed (it existed before the batch and not after it), with its referrers through each `LibRef` link (generic referrer index). Edit path only. | `inv021_unnamed_copy_removed_by_an_edit_ok`<br>`inv021_undo_of_an_embedding_restores_the_state_before_ok`<br>`inv021_named_copy_removed_by_an_edit_referenced`<br>`ops::lib_ref_fndef_copy_in_use_is_referenced`<br>`ops::lib_ref_part_template_fndef_in_use_is_referenced` |
+| EW-INV-021 | Delete-time | An edit does not remove an embedded library copy that a record still names through a `LibRef` link (section 4): the removal is `ModelError::Referenced`, the refusal of a forbid link, whatever the project's strictness. A state without the copy is valid (the `LibRef` names nothing, NFR-REL-11), so the history path does not evaluate the rule: the undo of `library.embed` restores the state before the embedding (ADR-0009 amendment 7), and redo embeds again. `Model::delete_plan` refuses the same removal before a delete command (`edit.delete`, the purge) builds its batch, with the same error. | Every key the batch removed (it existed before the batch and not after it), with its referrers through each `LibRef` link (generic referrer index). Edit path only. | `inv021_unnamed_copy_removed_by_an_edit_ok`<br>`inv021_undo_of_an_embedding_restores_the_state_before_ok`<br>`inv021_named_copy_removed_by_an_edit_referenced`<br>`ops::lib_ref_fndef_copy_in_use_is_referenced`<br>`ops::lib_ref_part_template_fndef_in_use_is_referenced` |
 
 ## 4. Link table and delete policies
 
@@ -115,10 +115,12 @@ through `connection.a`/`b`, and its potential definitions and bonds are dropped.
 `delete_plan_page_cascades_page_owned_rows`, `delete_plan_ip_representation_cascades_its_function`,
 `delete_plan_ip_function_cascades_its_representation`, `delete_plan_device_rep_keeps_device_function`.
 
-**`LibRef` links.** `symbol.fndef` and `part.function_template[].fndef` are `LibRef{library, item}`. Within a project
-a `LibRef` resolves to the embedded copy of `(library, item)` (doc 07 §3.1), whose ID is `v5(NS_LIBCOPY, library ‖
-item)` (doc 05 §13.2). The link's target is that copy ID, computed from the referring row alone. The field is a link
-exactly while the copy is embedded (`LinkDecl::lib_ref`):
+**`LibRef` links.** A `LibRef{library, item}` by which one library copy names another: a symbol's definition; the
+definition and the symbol of a part's function row; a part's bus symbol, what comes with it and a cabinet's mounting
+plate. Within a project it resolves to the embedded copy of `(library, item)` (doc 07 §3.1), whose ID is
+`v5(NS_LIBCOPY, library ‖ item)` (doc 05 §13.2). The link's target is that copy ID, computed from the referring row
+alone. `device.accessory_choices[].of` stores the ID of the accessory a part declares, and is a `LibRef` link with it.
+The field is a link exactly while the copy is embedded (`LinkDecl::lib_ref`):
 
 - while the copy exists, an **edit** that removes it is `ModelError::Referenced`: the delete plan refuses it, and
   `Model::apply_with` rejects a batch that removes it anyway (EW-INV-021, a delete-time rule);
@@ -177,7 +179,7 @@ target is a dangling reference in any state: then no committed state holds a ref
 restore of a committed state (undo, redo) never removes a target that a referrer of that state names, and the
 forbid only chooses the refusal (`Referenced`, not a dangling `Invariant`) and keeps the delete plan from
 cascading. A forbid link is delete-time when its missing target is valid, so that a removal can be wrong while the
-state after it is right. Every forbid link stores its target's ID, except the two `LibRef` links:
+state after it is right. Every forbid link but a `LibRef` link is structural:
 
 | Forbid links | Target | Ruling | Why |
 |-------|--------|--------|-----|
@@ -189,13 +191,13 @@ state after it is right. Every forbid link stores its target's ID, except the tw
 | page.folio.section, report_block.section | section | structural | Stored IDs; folios and report placement derive from them |
 | device.parent, device.terminal.strip | device | structural | Stored IDs; the device and inheritance graphs (EW-INV-007, EW-INV-009, EW-INV-015) |
 | device.plc_station.config_project | plc_config_project | structural | A stored ID; the station's addressing derives from it |
-| device.parts[].part.copy, device.strip.accessories[].part.copy, device.accessory_choices[].of, device.accessory_choices[].part.copy, device.assembly.configs[].part.copy, connection.overrides.wire_part.copy, potential_def.props.wire_part.copy, carrier.part.copy, function.cp_overrides[].closure.part.copy, project.settings.workshop.stock[].copy | part | structural | `PartRef.copy` stores the copy ID; the command that uses a part embeds it in the same transaction (FR-PRT-013), so a part use never names an item that is not embedded |
+| device.parts[].part.copy, device.strip.accessories[].part.copy, device.accessory_choices[].part.copy, device.assembly.configs[].part.copy, connection.overrides.wire_part.copy, potential_def.props.wire_part.copy, carrier.part.copy, function.cp_overrides[].closure.part.copy, project.settings.workshop.stock[].copy | part | structural | `PartRef.copy` stores the copy ID; the command that uses a part embeds it in the same transaction (FR-PRT-013), so a part use never names an item that is not embedded |
 | function.def | fndef | structural | A stored copy ID; the function's CPs instantiate from it |
 | representation.symbol | symbol | structural | A stored copy ID; the representation draws it |
 | macro_instance.macro | macro | structural | A stored copy ID; the instance records which macro version was placed |
 | page.form, report_block.form, form.title_block, form.continuation | form | structural | Stored copy IDs; a form is embedded with the forms it names (the closure of `library.embed`), and a page or report block cannot render without its form |
 | revision.withdraws | revision | structural | History: a withdrawal record names the revision it withdraws (FR-REV-009) |
-| symbol.fndef.item, part.function_template[].fndef.item | fndef | delete-time (EW-INV-021) | `LibRef`: the target ID is computed from the referring row, and a `LibRef` to an item the project does not embed names nothing (NFR-REL-11) |
+| symbol.fndef.item, part.function_template[].fndef.item, part.function_template[].symbol.item, part.bus_symbol.item, part.accessories[].part.item, part.sections.enclosure.plate.item, device.accessory_choices[].of | fndef, symbol, part | delete-time (EW-INV-021) | `LibRef`: the target ID is computed from the referring row, and a `LibRef` to an item the project does not embed names nothing (NFR-REL-11) |
 
 ## 5. Structural invariants not evaluated in v0
 
