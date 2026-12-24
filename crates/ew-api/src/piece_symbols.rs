@@ -113,9 +113,9 @@ impl Session {
     }
 
     /// The parts Use it for every part with this piece… changes: his own (a library he can write holds them), not
-    /// `except` (the part being drawn, a library item), with a piece of function `fndef` and `pins` pins that
-    /// `symbol` does not draw yet. Never a starter part; a project's copy only through the library's update, which
-    /// its card names.
+    /// `except` (the part being drawn, a library item), with a piece of function `fndef` and `pins` pins (0: unnamed, as
+    /// many as its function has points) that `symbol` does not draw yet. Never a starter part; a project's copy only
+    /// through the library's update, which its card names.
     pub fn parts_with_piece(
         &self,
         fndef: &LibRef,
@@ -123,8 +123,17 @@ impl Session {
         symbol: &LibRef,
         except: Option<Uuid>,
     ) -> Vec<DrawnPart> {
+        let def = self.template_fndef(&self.query(), fndef);
+        let points = def.as_ref().map_or(0, |d| d.cps.len());
+        // An unnamed piece has its function's points.
+        let count = |t: &ew_schema::TemplateFn| match t.pins(def.as_ref()) {
+            ew_schema::PiecePins::Named(named) => named.len(),
+            _ => points,
+        };
         let mut out = self.parts_drawing(&|t| {
-            same(&t.fndef, fndef) && t.cps.len() == pins && t.symbol.as_ref().is_none_or(|s| !same(s, symbol))
+            same(&t.fndef, fndef)
+                && count(t) == if pins == 0 { points } else { pins }
+                && t.symbol.as_ref().is_none_or(|s| !same(s, symbol))
         });
         out.retain(|d| d.mine && Some(d.item) != except);
         out

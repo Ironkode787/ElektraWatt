@@ -33,9 +33,9 @@ pub const INDEX_FILE: &str = "library-index-v1.sqlite";
 
 /// The schema version (`PRAGMA user_version`); 2: a part's `descr` holds its description's JSON, its languages
 /// apart, the full-text table every language; 3: a part's `category` is where it is listed (`ew_schema::listed_under`:
-/// its own, else its main function's), `own_category` what was typed, an FnDef's `cat2` its third level. An index of
-/// an earlier version is deleted and built anew at its first open, so no earlier answer stays.
-const SCHEMA_VERSION: i64 = 3;
+/// its own, else its main function's), `own_category` what was typed, an FnDef's `cat2` its third level; 4: a
+/// part's function holds no pin count, which nothing read. An index of an earlier version is deleted and built anew at its first open, so no earlier answer stays.
+const SCHEMA_VERSION: i64 = 4;
 
 const SCHEMA: &str = "
 CREATE TABLE library(lib TEXT PRIMARY KEY, generation INTEGER NOT NULL, path TEXT NOT NULL);
@@ -51,7 +51,7 @@ CREATE VIRTUAL TABLE part_text USING fts5(pn, type, manufacturer, aliases, descr
   tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
 CREATE VIRTUAL TABLE part_pn USING fts5(pn_norm, tokenize = 'trigram');
 CREATE TABLE part_fn(part INTEGER NOT NULL, fn_idx INTEGER NOT NULL, fndef_lib TEXT NOT NULL,
-  fndef_item TEXT NOT NULL, cp_count INTEGER NOT NULL, main INTEGER NOT NULL);
+  fndef_item TEXT NOT NULL, main INTEGER NOT NULL);
 CREATE INDEX part_fn_part ON part_fn(part);
 CREATE TABLE item(id INTEGER PRIMARY KEY, lib TEXT NOT NULL, item TEXT NOT NULL, kind TEXT NOT NULL,
   version TEXT NOT NULL, sha256 BLOB NOT NULL, file TEXT NOT NULL, key TEXT NOT NULL, name TEXT NOT NULL,
@@ -1161,13 +1161,12 @@ fn insert_part(
     .map_err(|x| x.to_string())?;
     for (i, t) in part.function_template.iter().enumerate() {
         tx.execute(
-            "INSERT INTO part_fn(part, fn_idx, fndef_lib, fndef_item, cp_count, main) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            "INSERT INTO part_fn(part, fn_idx, fndef_lib, fndef_item, main) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
                 id,
                 i64::try_from(i).unwrap_or(i64::MAX),
                 t.fndef.library.as_uuid().hyphenated().to_string(),
                 t.fndef.item.as_uuid().hyphenated().to_string(),
-                i64::try_from(t.cps.len()).unwrap_or(i64::MAX),
                 t.main
             ],
         )

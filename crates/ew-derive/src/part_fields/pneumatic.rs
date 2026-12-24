@@ -7,7 +7,7 @@
 
 use ew_ids::{Id, v5};
 use ew_schema::{
-    Actuator, ContactKind, CylinderActing, Discipline, FnDef, Part, PartKind, TemplateFn, listed_under,
+    Actuator, ContactKind, CylinderActing, Discipline, FnDef, Part, PartKind, PiecePins, TemplateFn, listed_under,
 };
 
 /// The function definitions of a part's template entries, in the template's order, each where a library holds it
@@ -160,7 +160,7 @@ impl Pieces {
     /// shows greyed in the cells of Pins.
     pub(super) fn unnamed_pins<'a>(&'a self, p: &'a Part) -> impl Iterator<Item = &'a str> {
         self.entries(p)
-            .filter(|(t, _)| t.cps.is_empty())
+            .filter(|(t, d)| t.pins(*d) == PiecePins::Points)
             .filter_map(|(_, d)| d)
             .flat_map(|d| d.cps.iter().map(|c| c.designation.as_str()))
     }
@@ -177,12 +177,10 @@ impl Pieces {
         })
     }
 
-    /// Whether pin `idx` of `p` waits for a piece (doc 07 §5.14.5): the part has pieces and none takes it (an imported
-    /// sensor's wires beside its mark, which takes none; a box takes every pin).
+    /// Whether pin `idx` of `p` waits for a piece (doc 07 §5.14.5): the part has pieces and none has it
+    /// ([`TemplateFn::pins`]: an imported sensor's wires beside its mark, a pin beside pieces that name none).
     pub fn waits(&self, p: &Part, idx: u16) -> bool {
-        !p.function_template.is_empty()
-            && !(p.function_template.iter().enumerate())
-                .any(|(k, t)| t.cps.contains(&idx) || (t.cps.is_empty() && self.wired_piece(p, k)))
+        !p.function_template.is_empty() && !self.entries(p).any(|(t, d)| t.pins(d).has(idx))
     }
 
     /// Whether template entry `k` of `p` is a piece whose pins take wires: its function has a wired electrical point,
@@ -208,8 +206,8 @@ impl Pieces {
     /// Whether template entry `k` of `p` is a piece a wire is landed on: its pins take wires ([`Self::wired_piece`]) and
     /// not each of them is a wire of the cable moulded on the part, as those of a piece without named pins are.
     pub(super) fn clamped_piece(&self, p: &Part, k: usize) -> bool {
-        let takes =
-            |idx: u16| (p.function_template.get(k)).is_some_and(|t| t.cps.is_empty() || t.cps.contains(&idx));
+        let def = self.0.get(k).and_then(Option::as_ref);
+        let takes = |idx: u16| (p.function_template.get(k)).is_some_and(|t| t.pins(def).has(idx));
         let mut pins = p.cp_pattern.iter().filter(|c| takes(c.idx)).peekable();
         self.wired_piece(p, k)
             && match pins.peek() {

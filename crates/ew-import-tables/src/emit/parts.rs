@@ -521,6 +521,7 @@ pub(crate) fn emit(
             box_: None,
             bus_symbol: None,
             accessory_kind,
+            as_read: None,
             extra: Default::default(),
         };
         let item_id = record_id::<LibItem>("parts", &key);

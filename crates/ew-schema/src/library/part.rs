@@ -108,7 +108,42 @@ pub struct Part {
     /// optional member without cascade semantics (ADR-0011 amendment 8): an older build keeps it unread.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accessory_kind: Option<crate::AccessoryKind>,
+    /// What the part took from a maker's file, as it took it (doc 14 §5.2.3): a later reading corrects what still
+    /// stands as taken and leaves out what a person took out. Absent: nothing (a part made in Parts). No value of the
+    /// part: nothing prints or compares it. An optional member without cascade semantics (ADR-0011 amendment 8): an
+    /// older build keeps it unread.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub as_read: Option<AsRead>,
     /// Unknown members and plugin keys.
+    #[serde(flatten, deserialize_with = "de_extra")]
+    pub extra: Extra,
+}
+
+/// What a part took from the readings of a maker's file ([`Part::as_read`], doc 14 §5.2.3).
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct AsRead {
+    /// The pieces it took.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pieces: Vec<AsReadPiece>,
+    /// The names of the pins it took outside the pieces.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(with = "Vec<IdentS>")]
+    pub pins: Vec<Ident>,
+    /// Unknown members.
+    #[serde(flatten, deserialize_with = "de_extra")]
+    pub extra: Extra,
+}
+
+/// One piece a part took from a file ([`AsRead::pieces`]).
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct AsReadPiece {
+    /// Its function definition.
+    pub fndef: LibRef,
+    /// The names of its pins, in the piece's order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(with = "Vec<IdentS>")]
+    pub pins: Vec<Ident>,
+    /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
 }

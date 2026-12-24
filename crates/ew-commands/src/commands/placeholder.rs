@@ -171,6 +171,7 @@ fn placeholder_part(project: ew_ids::Uuid, kind: PartKind, description: MlText) 
         box_: None,
         bus_symbol: None,
         accessory_kind: None,
+        as_read: None,
         extra: Default::default(),
     }
 }

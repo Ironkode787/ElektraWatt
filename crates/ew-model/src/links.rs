@@ -1263,6 +1263,16 @@ const OWN_NOT_LINKS: &[(&str, &str, &str)] = &[
     ),
     (
         "part",
+        "as_read.pieces[].fndef.library",
+        "LibRef a part remembers of its maker's file (doc 14 §5.2.3): compared, never resolved to an embedded copy; the piece it was taken as may be gone",
+    ),
+    (
+        "part",
+        "as_read.pieces[].fndef.item",
+        "LibRef a part remembers of its maker's file (doc 14 §5.2.3): compared, never resolved to an embedded copy; the piece it was taken as may be gone",
+    ),
+    (
+        "part",
         "function_template[].symbol.library",
         "the library half of the LibRef link part.function_template[].symbol.item (the copy ID is v5(NS_LIBCOPY, library ‖ item))",
     ),

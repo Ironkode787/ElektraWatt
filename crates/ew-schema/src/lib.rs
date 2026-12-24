@@ -158,7 +158,7 @@ pub use library::{
     FnFlags, FormCell, FormDef, FormKind, FrameColumns, FrameGrid, FrameRows, FreeProp, FrontShape,
     HOUSE_ROW_HEIGHT, HOUSE_ROWS_PER_PAGE, ImagePrim, InternalKind, InternalLinkDef, ItemMeta, ItemStatus,
     LibCopy, LibItem, Library, LinePrim, MacroDef, MacroInstance, MacroKind, MacroLink, MacroVariant,
-    Manufacturer, MechData, MountKind, NamedPoint, OrderUnit, Overflow, PLACEHOLDER_PART_NUMBER, Part,
+    Manufacturer, MechData, MountKind, NamedPoint, OrderUnit, Overflow, PLACEHOLDER_PART_NUMBER, AsRead, AsReadPiece, Part,
     PartAccessory, PartBox, PartBoxPin, PartHole, PartKind, PartVariant, PassThroughSpec, Pen, PinFace,
     PinOutput, PlaceholderGroup, PlcAllocation, PlcAllocationStart, PlcAreaMnemonics, PlcMnemonics, PlcParse,
     PlcProfileDef, PlcProfilePin, PlcRender, PlcSizeMnemonics, PolygonPrim, PolylinePrim, Primitive,
@@ -210,7 +210,7 @@ pub use revision::{
 };
 pub use schema::{kind_schema, schema_file_name, schema_files};
 pub use set::{Keyed, KeyedList, Set};
-pub use template::{TemplateCp, pair_template_cps, template_entry_of_function};
+pub use template::{PiecePins, TemplateCp, pair_template_cps, template_entry_of_function};
 pub use text_style::{
     BUILTIN_TEXT_STYLES, CAP_RATIO_MILLI, EffectiveStyle, MARKER_STYLE, MIN_CAP_HEIGHT,
     NEW_PROJECT_TEXT_STYLES, TEXT_STYLE_MAX_SIZE, TEXT_STYLE_MIN_SIZE, TYPEFACES, TextStyleError,

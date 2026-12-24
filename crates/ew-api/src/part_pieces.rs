@@ -533,21 +533,22 @@ impl PartSheet {
         out
     }
 
-    /// The pins that wait for a piece (doc 07 §5.14.5): those of the part as it opened that no entry of its template
-    /// took (an imported sensor's wires beside its mark), which no row names yet, in their order. None where an entry
-    /// other than a mark names no pin: it takes the whole pattern (a black box, doc 03 CP instantiation).
+    /// The pins that wait for a piece (doc 07 §5.14.5): those of the part as it opened that no piece of it had
+    /// ([`TemplateFn::pins`]: an imported sensor's wires beside its mark), which no row names yet, in their order.
     pub fn waiting_pins(&self) -> Vec<String> {
-        let template = &self.original.function_template;
-        let mark = |t: &TemplateFn| {
-            let key = t.fndef.extra.get("key").and_then(|v| v.as_str()).unwrap_or("");
-            crate::output::starter_fndef_by_key(key).is_some_and(|d| d.item.cps.is_empty())
+        let had = |idx: u16| {
+            self.original.function_template.iter().any(|t| {
+                let key = t.fndef.extra.get("key").and_then(|v| v.as_str()).unwrap_or("");
+                let def = crate::output::starter_fndef_by_key(key).map(|d| &d.item);
+                t.pins(def).has(idx)
+            })
         };
-        if !self.drawn_as_pieces() || template.iter().any(|t| t.cps.is_empty() && !mark(t)) {
+        if !self.drawn_as_pieces() {
             return Vec::new();
         }
         let named = self.named_pins();
         (self.original.cp_pattern.iter())
-            .filter(|c| !template.iter().any(|t| t.cps.contains(&c.idx)))
+            .filter(|c| !had(c.idx))
             .map(|c| c.designation.as_str())
             .filter(|n| !named.iter().any(|m| m == n) && self.pins.iter().any(|p| p.name == *n))
             .map(str::to_owned)

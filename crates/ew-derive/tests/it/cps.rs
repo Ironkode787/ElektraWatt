@@ -277,7 +277,7 @@ fn with_terminals() -> Fx {
         part_json(
             "TERM",
             json!({"cp_pattern": pattern, "function_template": [
-                {"fndef": fndef_ref(FNDEF_TERM), "main": true},
+                {"fndef": fndef_ref(FNDEF_TERM), "main": true, "cps": [0, 1, 2, 3]},
             ]}),
         ),
     );

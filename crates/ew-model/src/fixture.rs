@@ -492,6 +492,7 @@ pub fn part(part_id: Id<Part>, part_number: &str) -> LibCopy<Part> {
         box_: None,
         bus_symbol: None,
         accessory_kind: None,
+        as_read: None,
         extra: Extra::new(),
     };
     lib_copy(part_id, item)

@@ -398,7 +398,7 @@ impl Session {
     }
 
     /// The FnDef item a template reference names: the held copy, else the libraries'.
-    fn template_fndef(&self, q: &Q, r: &LibRef) -> Option<FnDef> {
+    pub(crate) fn template_fndef(&self, q: &Q, r: &LibRef) -> Option<FnDef> {
         let copy: Id<FnDef> = v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
         if let Some(c) = q.fndefs().get(copy) {
             return Some(c.item.clone());

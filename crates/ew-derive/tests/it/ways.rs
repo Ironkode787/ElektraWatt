@@ -111,6 +111,7 @@ fn symbol(fx: &mut Fx, n: u128, dirs: [&str; 2]) {
 }
 
 fn part(fx: &mut Fx, n: u128, mech: Value, pattern: Value) {
+    let pins: Vec<Value> = pattern.as_array().unwrap().iter().map(|c| c["idx"].clone()).collect();
     fx.lib_item(
         "part",
         n,
@@ -118,7 +119,7 @@ fn part(fx: &mut Fx, n: u128, mech: Value, pattern: Value) {
             "meta": {"key": format!("P{n}")}, "part_number": format!("P{n}"),
             "manufacturer": {"library": uid(LIBRARY), "item": uid(0x9000), "version_req": "^1"},
             "mech": mech, "cp_pattern": pattern,
-            "function_template": [{"fndef": {"library": uid(LIBRARY), "item": uid(F2), "version_req": "^1"}, "main": true}],
+            "function_template": [{"fndef": {"library": uid(LIBRARY), "item": uid(F2), "version_req": "^1"}, "main": true, "cps": pins}],
         }),
     );
 }

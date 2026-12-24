@@ -101,6 +101,7 @@ fn patch_members(doc: &LibDocument) -> &'static [&'static str] {
             "free_props",
             "alternatives",
             "macros",
+            "as_read",
         ],
         LibDocument::Symbol(_) => &["meta", "name", "keywords", "iec60617_ref", "iso1219_ref"],
         LibDocument::Fndef(_) => &["meta"],

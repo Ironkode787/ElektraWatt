@@ -22,17 +22,52 @@ pub struct TemplateCp {
     pub def: Option<u16>,
 }
 
+/// The pins of its part a piece has ([`TemplateFn::pins`], doc 14 §5.2.3 rule 1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PiecePins<'a> {
+    /// The pins its entry names, by `CpData.idx`, in the piece's order.
+    Named(&'a [u16]),
+    /// None of the part's: its function's points, under the function's own names.
+    Points,
+    /// Every pin of the part: a box (a function without points) whose entry names none.
+    Every,
+    /// None at all: a mark.
+    None,
+}
+
+impl PiecePins<'_> {
+    /// Whether the piece has the pattern entry `idx`.
+    #[must_use]
+    pub fn has(&self, idx: u16) -> bool {
+        match self {
+            PiecePins::Named(pins) => pins.contains(&idx),
+            PiecePins::Every => true,
+            PiecePins::Points | PiecePins::None => false,
+        }
+    }
+}
+
 impl TemplateFn {
+    /// Which pins of its part the piece has, the one reader of [`TemplateFn::cps`] (doc 14 §5.2.3 rule 1): a mark
+    /// FnDef ([`FnDef::is_mark`]) none, whatever its entry names (the mark stands for its sensor beside the actuator,
+    /// and the sensor's other pieces take its pins, doc 11 §3.4 rule 2); else the pins its entry names; without a name
+    /// a function with points its own points and a box every pin. A piece whose FnDef copy is missing (`def` `None`)
+    /// reads as a box.
+    #[must_use]
+    pub fn pins(&self, def: Option<&FnDef>) -> PiecePins<'_> {
+        piece_pins(&self.cps, def)
+    }
+
     /// The CPs of a function following this entry, in function CP index order. `pattern` lists the part's
     /// `cp_pattern` indices (in any order) and `def` is the FnDef copy (`None` when the copy is missing).
     ///
-    /// A mark FnDef ([`FnDef::is_mark`]) takes none: the mark stands for its sensor beside the actuator, and the
-    /// sensor's other functions take its pins (doc 11 §3.4 rule 2). Otherwise, when `cps` is not empty, names as many pattern entries as the FnDef has CPs and every index it lists is in
-    /// the pattern, they pair **by position**: the FnDef's `k`-th CP (in `idx` order) is drawn as pattern entry
-    /// `cps[k]` and keeps the FnDef CP's `idx` (a relay's second changeover contact, pattern `[5, 6, 7]`, gets CPs
-    /// 0, 1 and 2). Otherwise (an empty `cps` for the whole pattern, another count, an index outside the pattern)
-    /// the selected pattern entries keep their own `idx`, in `idx` order, and stand for the FnDef CP of the same
-    /// `idx`. Where the pattern's indices are the FnDef's, both readings agree.
+    /// Of the pins the piece has ([`TemplateFn::pins`]): where it names as many pattern entries as the FnDef has CPs
+    /// and every index it lists is in the pattern, they pair **by position**: the FnDef's `k`-th CP (in `idx` order)
+    /// is drawn as pattern entry `cps[k]` and keeps the FnDef CP's `idx` (a relay's second changeover contact, pattern
+    /// `[5, 6, 7]`, gets CPs 0, 1 and 2). Otherwise (a box's whole pattern, another count, an index outside the
+    /// pattern) the selected pattern entries keep their own `idx`, in `idx` order, and stand for the FnDef CP of the
+    /// same `idx`. Where the pattern's indices are the FnDef's, both readings agree. A piece with its function's own
+    /// points is drawn as no pattern entry and gives none here: its CPs are the FnDef's.
     #[must_use]
     pub fn function_cps(&self, pattern: &[u16], def: Option<&FnDef>) -> Vec<TemplateCp> {
         pair_template_cps(&self.cps, pattern, def)
@@ -43,25 +78,34 @@ impl TemplateFn {
 /// shape, such as the tables importer).
 #[must_use]
 pub fn pair_template_cps(entry_cps: &[u16], pattern: &[u16], def: Option<&FnDef>) -> Vec<TemplateCp> {
-    if def.is_some_and(FnDef::is_mark) {
-        return Vec::new();
-    }
+    let named = match piece_pins(entry_cps, def) {
+        PiecePins::Named(pins) => Some(pins),
+        PiecePins::Every => None,
+        PiecePins::Points | PiecePins::None => return Vec::new(),
+    };
     let def_cps: Vec<u16> = def
         .map(|d| d.cps.iter().map(|c| c.idx).collect())
         .unwrap_or_default();
-    pair(entry_cps, pattern, &def_cps)
+    pair(named, pattern, &def_cps)
 }
 
-/// The pairing of [`TemplateFn::function_cps`] by the FnDef's CP indices.
-fn pair(entry_cps: &[u16], pattern: &[u16], def_cps: &[u16]) -> Vec<TemplateCp> {
+/// [`TemplateFn::pins`] for an entry given by its `cps` alone.
+fn piece_pins<'a>(entry_cps: &'a [u16], def: Option<&FnDef>) -> PiecePins<'a> {
+    match def {
+        Some(d) if d.is_mark() => PiecePins::None,
+        _ if !entry_cps.is_empty() => PiecePins::Named(entry_cps),
+        Some(d) if !d.cps.is_empty() => PiecePins::Points,
+        _ => PiecePins::Every,
+    }
+}
+
+/// The pairing of [`TemplateFn::function_cps`] by the FnDef's CP indices; `named` is `None` for the whole pattern.
+fn pair(named: Option<&[u16]>, pattern: &[u16], def_cps: &[u16]) -> Vec<TemplateCp> {
     let mut def: Vec<u16> = def_cps.to_vec();
     def.sort_unstable();
     def.dedup();
-    let positional = !entry_cps.is_empty()
-        && entry_cps.len() == def.len()
-        && entry_cps.iter().all(|i| pattern.contains(i));
-    if positional {
-        return entry_cps
+    if let Some(named) = named.filter(|n| n.len() == def.len() && n.iter().all(|i| pattern.contains(i))) {
+        return named
             .iter()
             .zip(&def)
             .map(|(p, d)| TemplateCp {
@@ -74,7 +118,7 @@ fn pair(entry_cps: &[u16], pattern: &[u16], def_cps: &[u16]) -> Vec<TemplateCp> 
     let mut selected: Vec<u16> = pattern
         .iter()
         .copied()
-        .filter(|c| entry_cps.is_empty() || entry_cps.contains(c))
+        .filter(|c| named.is_none_or(|n| n.contains(c)))
         .collect();
     selected.sort_unstable();
     selected.dedup();
@@ -156,7 +200,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{TemplateCp, pair, template_entry_of_function};
+    use super::{PiecePins, TemplateCp, pair, template_entry_of_function};
     use crate::library::{FnDef, Part, TemplateFn};
     use crate::value::LibRef;
 
@@ -218,25 +262,33 @@ mod tests {
     #[test]
     fn as_many_pattern_cps_as_fndef_cps_pair_by_position() {
         // a contactor's aux contact 13/14 at pattern 8 and 9 of a two-CP FnDef
-        let got = pair(&[8, 9], &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], &[1, 0]);
+        let got = pair(Some(&[8, 9]), &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], &[1, 0]);
         assert_eq!(got, vec![cp(8, 0, Some(0)), cp(9, 1, Some(1))]);
     }
 
     #[test]
     fn another_count_keeps_the_pattern_indices() {
-        let got = pair(&[3, 1], &[0, 1, 2, 3], &[0, 1, 2]);
+        let got = pair(Some(&[3, 1]), &[0, 1, 2, 3], &[0, 1, 2]);
         assert_eq!(got, vec![cp(1, 1, Some(1)), cp(3, 3, None)]);
     }
 
+    /// Doc 14 §5.2.3 rule 1: a piece that names no pin has its function's points and no pin of the part; its named
+    /// neighbour has its own.
     #[test]
-    fn an_empty_entry_takes_the_whole_pattern() {
-        let got = pair(&[], &[2, 0, 1], &[0, 1]);
-        assert_eq!(got, vec![cp(0, 0, Some(0)), cp(1, 1, Some(1)), cp(2, 2, None)]);
+    fn an_unnamed_piece_has_its_functions_points_and_no_pin_of_the_part() {
+        let coil: FnDef = serde_json::from_value(serde_json::json!({
+            "category": ["Coil", "Contactor", "Generic"], "contact_kind": "coil",
+            "cps": [{"idx": 0, "designation": "A1"}, {"idx": 1, "designation": "A2"}]
+        }))
+        .expect("a FnDef");
+        assert_eq!(entry(&[]).pins(Some(&coil)), PiecePins::Points);
+        assert_eq!(entry(&[]).function_cps(&[0, 1], Some(&coil)), vec![]);
+        assert_eq!(entry(&[0, 1]).pins(Some(&coil)), PiecePins::Named(&[0, 1]));
     }
 
     #[test]
     fn an_index_outside_the_pattern_falls_back() {
-        let got = pair(&[0, 7], &[0, 1], &[0, 1]);
+        let got = pair(Some(&[0, 7]), &[0, 1], &[0, 1]);
         assert_eq!(got, vec![cp(0, 0, Some(0))]);
     }
 

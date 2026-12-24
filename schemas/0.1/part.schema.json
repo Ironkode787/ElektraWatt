@@ -104,6 +104,48 @@
       ],
       "type": "object"
     },
+    "AsRead": {
+      "additionalProperties": true,
+      "description": "What a part took from the readings of a maker's file ([`Part::as_read`], doc 14 §5.2.3).",
+      "properties": {
+        "pieces": {
+          "description": "The pieces it took.",
+          "items": {
+            "$ref": "#/$defs/AsReadPiece"
+          },
+          "type": "array"
+        },
+        "pins": {
+          "description": "The names of the pins it took outside the pieces.",
+          "items": {
+            "$ref": "#/$defs/Ident"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "AsReadPiece": {
+      "additionalProperties": true,
+      "description": "One piece a part took from a file ([`AsRead::pieces`]).",
+      "properties": {
+        "fndef": {
+          "$ref": "#/$defs/LibRef",
+          "description": "Its function definition."
+        },
+        "pins": {
+          "description": "The names of its pins, in the piece's order.",
+          "items": {
+            "$ref": "#/$defs/Ident"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "fndef"
+      ],
+      "type": "object"
+    },
     "BusRate": {
       "description": "A bus data rate in bit/s (FR-BUS-009: 9 600 to 12 000 000 for PROFIBUS DP), an integer like every number of\nthe format.",
       "format": "uint32",
@@ -4248,6 +4290,17 @@
         "$ref": "#/$defs/AlternativeRef"
       },
       "type": "array"
+    },
+    "as_read": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AsRead"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "What the part took from a maker's file, as it took it (doc 14 §5.2.3): a later reading corrects what still\nstands as taken and leaves out what a person took out. Absent: nothing (a part made in Parts). No value of the\npart: nothing prints or compares it. An optional member without cascade semantics (ADR-0011 amendment 8): an\nolder build keeps it unread."
     },
     "box": {
       "anyOf": [
