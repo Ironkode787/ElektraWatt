@@ -873,6 +873,111 @@ fn a_tee_takes_the_t_that_fits_its_three_tubes() {
     );
 }
 
+/// Doc 11 §8.4 rule 24: three tees in a row make eight tubes, two of them from tee to tee. Propose fittings… gives each
+/// tee its T, and the parts summary, the order list and the parts list count every tube and every T once: the metres are
+/// those of the cut list. A tube between two tees whose length is taken off is a piece without one in both.
+#[test]
+fn the_tubes_between_the_tees_are_in_the_order_list_as_in_the_cut_list() {
+    let mut k = Kit::new(2612);
+    let copies = k.s.module_part_copies(library_part(&k.s, "EW-GEN-FIT-T-6"));
+    run(&mut k.s, "library.embed", json!({ "copies": copies })).expect("the T");
+    let tube = k.part("EW-GEN-TUB-6");
+    let fluid =
+        json!({"line_tags": "page_counter", "default_tube": {"part": tube}, "cut_allowance": 15_000_000});
+    let settings = json!({"member": "fluid", "value": fluid});
+    run(&mut k.s, "project.settings.set", settings).expect("a default tube");
+    let on = [2, 10, 18, 26, 34].map(|x| k.cylinder(0, x, 10));
+    let line = k.tube(0, (on[0], 0), (on[4], 0)).0;
+    let page = Id::from_uuid(k.pages[0]);
+    let at = |k: &Kit, f: Uuid| {
+        ew_derive::cp_point(&k.s.query(), Id::<Function>::from_uuid(f), 0, page).expect("drawn")
+    };
+    let (a, b) = (at(&k, on[0]), at(&k, on[4]));
+    let y = a.y.0 + 6 * STEP;
+    let route = json!([[a.x.0, a.y.0], [a.x.0, y], [b.x.0, y], [b.x.0, b.y.0]]);
+    let params = json!({"connection": line.to_string(), "route": route});
+    run(&mut k.s, "connection.route", params).expect("routed");
+    for f in &on[1..4] {
+        let x = at(&k, *f).x.0;
+        let under = {
+            let page = k.s.page_tables("201").expect("the page");
+            let runs = |c: &[(i64, i64)]| {
+                (c.windows(2)).any(|w| w[0].1 == y && w[1].1 == y && (w[0].0 < x) != (w[1].0 < x))
+            };
+            (page.connections.iter().find(|c| runs(&c.polyline)))
+                .expect("the line there")
+                .id
+        };
+        let params = json!({"a": {"on_connection": {"connection": under.to_string(), "at": [x, y]}},
+            "b": {"cp": {"function": f.to_string(), "idx": 0}}, "page": k.pages[0].to_string(),
+            "kind": {"fluid": {}}});
+        run(&mut k.s, "connection.draw", params).expect("a branch");
+    }
+    k.tube(0, (on[1], 1), (on[2], 1));
+
+    let tubes: Vec<(Uuid, bool)> = {
+        let rows = k.s.query().get::<ew_derive::TubeRows>(());
+        (rows.iter())
+            .map(|r| (r.id.as_uuid(), r.from.device.is_none() && r.to.device.is_none()))
+            .collect()
+    };
+    let between: Vec<Uuid> = tubes.iter().filter(|(_, tees)| *tees).map(|(t, _)| *t).collect();
+    assert_eq!(
+        (tubes.len(), between.len()),
+        (8, 2),
+        "eight tubes, two from tee to tee"
+    );
+    for (n, (tube, _)) in (1..).zip(&tubes) {
+        k.set(*tube, "tube_length", json!(n * M));
+    }
+    let proposal = k.s.propose_fittings(&[]);
+    let chosen = [
+        vec![None; proposal.groups.len()],
+        vec![Some(0); proposal.tees.len()],
+    ]
+    .concat();
+    k.s.execute(&proposal.command(&chosen).expect("a T"))
+        .expect("set");
+
+    let lines = |k: &Kit, kind: &str, part: &str| -> Vec<String> {
+        let kind = ew_api::output::RowExport::Kind(kind.to_owned());
+        let csv = ew_api::output::row_export(&k.s.query(), &kind, None)
+            .expect("the list")
+            .csv;
+        (csv.lines().filter(|l| l.contains(part)).map(str::to_owned)).collect()
+    };
+    let of = |k: &Kit, kind: &str, part: &str| {
+        let found = lines(k, kind, part);
+        let [one] = &found[..] else {
+            panic!("{kind}: {found:?}")
+        };
+        one.clone()
+    };
+    // 1 to 8 m, and 15 mm at each end of the eight.
+    let cut = lines(&k, "tube_cut_list", "Order length");
+    assert!(cut.len() == 1 && cut[0].contains(",8,,36.24,"), "{cut:?}");
+    for kind in ["parts_summary", "order_list"] {
+        let row = of(&k, kind, "EW-GEN-TUB-6");
+        assert!(row.contains(",36.24,m,"), "{kind}: {row}");
+        assert!(of(&k, kind, "EW-GEN-FIT-T-6").contains(",3,pc,"), "{kind}");
+    }
+    let summary = |part| of(&k, "parts_summary", part);
+    assert!(summary("EW-GEN-TUB-6").contains("8 tubes, lengths summed and 15 mm more at each end"));
+    assert!(
+        summary("EW-GEN-FIT-T-6").contains("3 tees"),
+        "{}",
+        summary("EW-GEN-FIT-T-6")
+    );
+    assert_eq!(lines(&k, "parts_list", "EW-GEN-TUB-6").len(), 8);
+    assert_eq!(lines(&k, "parts_list", "EW-GEN-FIT-T-6").len(), 3);
+
+    k.set(between[0], "tube_length", Value::Null);
+    for kind in ["parts_summary", "order_list"] {
+        let row = of(&k, kind, "EW-GEN-TUB-6");
+        assert!(row.contains("and 1 piece without a length"), "{kind}: {row}");
+    }
+}
+
 /// The EW-FL-022 findings of a check while drawing.
 fn one_number(s: &Session) -> Vec<ew_api::checks::Finding> {
     s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Online)

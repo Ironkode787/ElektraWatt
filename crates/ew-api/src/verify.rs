@@ -221,6 +221,7 @@ pub fn sweep(memo: &Q, cold: Option<&Q>) -> Sweep {
     check::<ew_derive::ChannelsByTarget>(memo, cold, [()], o);
     check::<ew_derive::PlcAddressText>(memo, cold, keys.functions.iter().copied(), o);
     check::<DevicePartLines>(memo, cold, keys.devices.iter().copied(), o);
+    check::<ew_derive::TubePartLines>(memo, cold, [()], o);
     check::<DeviceTag>(memo, cold, keys.devices.iter().copied(), o);
     check::<DevicesByStructure>(memo, cold, [()], o);
     // The drawing settings (crossings as hops).

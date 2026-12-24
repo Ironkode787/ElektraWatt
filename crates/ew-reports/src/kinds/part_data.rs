@@ -134,7 +134,7 @@ fn push_row(q: &Q, set: &mut RowSet, source: Id<Device>, lines: &[PartLine], ind
     if matches!(line.source, LineSource::Carrier | LineSource::Accessory { .. }) {
         return;
     }
-    let Some(copy) = q.parts().get(line.part) else {
+    let (Some(device), Some(copy)) = (line.device, q.parts().get(line.part)) else {
         return;
     };
     let [manufacturer, part_number, description] = part_cells(
@@ -143,11 +143,11 @@ fn push_row(q: &Q, set: &mut RowSet, source: Id<Device>, lines: &[PartLine], ind
     );
     let prefix = RowId(vec![
         RowKey::Entity(source.as_uuid()),
-        RowKey::Entity(line.device.as_uuid()),
+        RowKey::Entity(device.as_uuid()),
     ]);
     let id = line_id(prefix, lines, index);
     let mut r = Row::data(id, vec![label, manufacturer, part_number, description]);
-    r.sources = vec![line.device.cast()];
+    r.sources = vec![device.cast()];
     set.rows.push(r);
 }
 

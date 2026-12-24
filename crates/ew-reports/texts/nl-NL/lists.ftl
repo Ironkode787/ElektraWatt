@@ -648,6 +648,14 @@ cell-counted-glands = { $count ->
         [one] 1 kabel die zijn kast verlaat
        *[other] { $count } kabels die hun kast verlaten
     }
+cell-counted-tees = { $count ->
+        [one] 1 T-stuk
+       *[other] { $count } T-stukken
+    }
+cell-counted-tube-ends = { $count ->
+        [one] 1 slangeinde
+       *[other] { $count } slangeinden
+    }
 cell-counted-bridges-of = { $count ->
         [one] 1 brug
        *[other] { $count } bruggen

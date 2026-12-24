@@ -64,12 +64,10 @@ pub enum LineSource {
     /// The plug or silencer part of a closed fluid port of the device (`CpOverride.closure.part`), one piece each
     /// (FR-FLU-028).
     Closure,
-    /// The tube part of a physical tube the device owns (the device of its from end, else of its to end), by its cut
-    /// length in metres, not rounded (FR-FLU-014, doc 11 §8.2; an estimate marked, a tube without a length counts none,
-    /// its line's length missing).
+    /// The tube part of a physical tube ([`TubePartLines`]), by its cut length in metres, not rounded (FR-FLU-014, doc 11
+    /// §8.2; an estimate marked, a tube without a length counts none, its line's length missing).
     Tube,
-    /// The fitting part at a tube end on a port of the device, one piece each, and the tee part of a fluid junction,
-    /// owned by the owner of the junction's lowest tube that has one (FR-FLU-031).
+    /// The fitting part at a tube end and the part of a tee ([`TubePartLines`]), one piece each (FR-FLU-031).
     Fitting,
     /// The plug at a bus line's end on a port of the device (`BusLine.plug_a`, `plug_b`; doc 10 §2.7), one piece each.
     Plug,
@@ -82,7 +80,7 @@ pub enum LineSource {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Counted {
     /// Pieces of the device that names the part: a part use, an order code, a strip's accessory added by hand, a
-    /// closure, a fitting.
+    /// closure, a fitting at a port of it.
     PerDevice,
     /// What parts bring with them: the parts it comes with, per what, and what the rule counted (the pieces or metres of
     /// the part, the strip, the strip's end brackets).
@@ -111,6 +109,10 @@ pub enum Counted {
     CableLength,
     /// The length of a tube.
     Tube,
+    /// A fitting at a tube end that is no port of a device: at a tee, at an interruption point.
+    TubeEnd,
+    /// A tee of tubes.
+    Tee,
     /// A cable's gland where it enters the cabinet of this layout space.
     Gland(Id<ew_schema::LayoutSpace>),
     /// A bridge of the strip.
@@ -119,11 +121,11 @@ pub enum Counted {
     Plug(Option<Id<Device>>),
 }
 
-/// One part line of one device.
+/// One part line of one device, or of a tube, a fitting or a tee that no device stands at ([`TubePartLines`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct PartLine {
     /// The device that owns the line.
-    pub device: Id<Device>,
+    pub device: Option<Id<Device>>,
     /// The part copy.
     pub part: Id<Part>,
     /// The variant key.
@@ -168,7 +170,8 @@ impl PartLine {
 
 /// `device_part_lines(dev)`: the part lines of one device, in model order.
 ///
-/// A missing device and a device that is not fitted have no lines. Otherwise one line per part use of the
+/// A missing device has no lines, and a device that is not fitted those of the tubes at it alone ([`TubePartLines`]),
+/// which are cut all the same. Otherwise one line per part use of the
 /// device (`Device.parts` order; a cable with a length entered by hand counts its first part use, when that part is
 /// sold by the metre, by that length in metres exact to the millimetre; for a strip placed on a rail, the end-bracket
 /// part use of a project made before accessories ([`crate::strip_bracket`]) gives a
@@ -184,9 +187,8 @@ impl PartLine {
 /// 0. The carrier lines come in the legend order of their first carrier (surfaces by ID, then rails before
 /// ducts, each top to bottom then left to right; [`crate::layout::carrier_order`]), after the device's own
 /// lines, so a reader of the first line keeps the device's own part. Then the fluid lines (doc 11 §8.2, FR-FLU-014):
-/// the closure parts of its ports ([`LineSource::Closure`]), the tube parts of the tubes it owns (the device of the
-/// tube's from end, else of its to end; [`LineSource::Tube`]) and the fittings at its tube ends and the tees it owns ([`LineSource::Fitting`]), in that
-/// order. Then the plugs at the ends of the bus lines on its ports ([`LineSource::Plug`], by function, CP and line);
+/// the closure parts of its ports ([`LineSource::Closure`]), then its lines of [`TubePartLines`], the tubes before the
+/// fittings and the tees. Then the plugs at the ends of the bus lines on its ports ([`LineSource::Plug`], by function, CP and line);
 /// a plug at an end without a device (an interruption point, a port of no device yet) is its line's cable's, else the
 /// device's at the other end, so that every plug is in the lists once. Last the accessories its parts bring with them
 /// ([`LineSource::Accessory`], `part_accessories`: a part's, its carriers', a strip's end plates and end brackets). A
@@ -206,15 +208,15 @@ impl Query for DevicePartLines {
             return Arc::new(Vec::new());
         };
         if dev.state == DeviceState::NotFitted {
-            return Arc::new(Vec::new());
+            return Arc::new(tube_lines_of(q, *key));
         }
         let parts = q.parts();
-        // A cell, so that a tube's line is marked as an estimate after `push` made it.
+        // A cell, so that the tubes' lines go in between those `push` makes.
         let lines = std::cell::RefCell::new(Vec::new());
         let push = |part: &PartRef, qty: Dec3, source: LineSource, length_missing: bool, counted: Counted| {
             if let Some(copy) = parts.get(part.copy) {
                 lines.borrow_mut().push(PartLine {
-                    device: *key,
+                    device: Some(*key),
                     part: part.copy,
                     variant: part.variant.clone(),
                     qty,
@@ -329,62 +331,7 @@ impl Query for DevicePartLines {
                 }
             }
         }
-        let tubes = q.get::<crate::TubeRows>(());
-        for r in tubes.iter() {
-            if tube_owner(r) == Some(*key)
-                && let Some(part) = &r.props.part
-            {
-                // Its cut length, the allowance at both ends in it, not rounded (doc 11 §8.2).
-                let metres = r.cut_length.map(|n| metres_of_nm(i128::from(n.0)));
-                let before = lines.borrow().len();
-                push(
-                    &PartRef::new(part.value),
-                    metres.unwrap_or(Dec3::ZERO),
-                    LineSource::Tube,
-                    metres.is_none(),
-                    Counted::Tube,
-                );
-                let mut lines = lines.borrow_mut();
-                if lines.len() > before
-                    && let Some(l) = lines.last_mut()
-                {
-                    l.estimate = !r.length.exact();
-                }
-            }
-        }
-        for r in tubes.iter() {
-            for end in [&r.from, &r.to] {
-                if end.device == Some(*key)
-                    && let Some(f) = end.fitting
-                {
-                    push(
-                        &PartRef::new(f),
-                        Dec3::ONE,
-                        LineSource::Fitting,
-                        false,
-                        Counted::PerDevice,
-                    );
-                }
-            }
-            // A tee: owned by the owner of the lowest tube at the junction that has one.
-            if tube_owner(r) == Some(*key) {
-                for end in [&r.from, &r.to] {
-                    let ew_model::EndpointKey::Junction(j) = end.at else {
-                        continue;
-                    };
-                    let lowest = tubes
-                        .iter()
-                        .filter(|t| (t.from.at == end.at || t.to.at == end.at) && tube_owner(t).is_some())
-                        .map(|t| t.id)
-                        .min();
-                    if lowest == Some(r.id)
-                        && let Some(tee) = q.junctions().get(j).and_then(|x| x.fitting.clone())
-                    {
-                        push(&tee, Dec3::ONE, LineSource::Fitting, false, Counted::PerDevice);
-                    }
-                }
-            }
-        }
+        lines.borrow_mut().extend(tube_lines_of(q, *key));
         for f in functions {
             for (idx, mut conns) in q.idx().connected_cps_of_function(f) {
                 conns.sort();
@@ -488,10 +435,124 @@ fn plug_owner(q: &Q, conn: &ew_schema::Connection, end: &ew_schema::Endpoint) ->
     end_device(q, end).or(line.cable).or_else(|| end_device(q, other))
 }
 
-/// The device that owns a tube's BOM lines: the device of its from end, else of its to end (a tube from a tee), so a
-/// tube is in the BOM whichever way it was drawn; `None` for a tube between two tees.
+/// The device a tube's part is listed under: the device of its from end, else of its to end (a tube from a tee);
+/// `None` for a tube between two tees.
 fn tube_owner(r: &crate::TubeRow) -> Option<Id<Device>> {
     r.from.device.or(r.to.device)
+}
+
+/// One tube, fitting or tee the lists count ([`TubePartLines`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct TubePart {
+    /// The tube it is, or whose end it stands at.
+    pub tube: Id<ew_schema::Connection>,
+    /// The page it is drawn on: the tube's, a tee's own.
+    pub page: Option<Id<Page>>,
+    /// Its part line.
+    pub line: PartLine,
+}
+
+/// `tube_part_lines()`: what the lists count of the tubes, their fittings and the tees (doc 11 §8.4 rule 24): every tube
+/// of [`crate::TubeRows`] with a part by its cut length ([`LineSource::Tube`]), every fitting set at an end of one and
+/// every tee's part once ([`LineSource::Fitting`]), in the order of the tubes. The device of a line says where it is
+/// printed, never whether it is counted: a tube's is the device of its from end, else of its to end; a fitting's that of
+/// its end; a tee's that of the lowest tube at it that has one. A line whose part copy is missing is dropped.
+#[derive(Debug)]
+pub struct TubePartLines;
+
+impl Query for TubePartLines {
+    type Key = ();
+    type Value = Vec<TubePart>;
+    const FAMILY: &'static str = "tube_part_lines";
+    const POLICY: Policy = Policy::Memo;
+
+    fn run(q: &Q, _: &()) -> Arc<Vec<TubePart>> {
+        let parts = q.parts();
+        let tubes = q.get::<crate::TubeRows>(());
+        let mut out: Vec<TubePart> = Vec::new();
+        for r in tubes.iter() {
+            let line = |device, part: &PartRef, source, counted| {
+                let copy = parts.get(part.copy)?;
+                Some(PartLine {
+                    device,
+                    part: part.copy,
+                    variant: part.variant.clone(),
+                    qty: Dec3::ONE,
+                    source,
+                    configured: copy.item.kind == PartKind::Configured,
+                    length_missing: false,
+                    estimate: false,
+                    counted,
+                })
+            };
+            let mut push = |page, line: Option<PartLine>| {
+                out.extend(line.map(|line| TubePart {
+                    tube: r.id,
+                    page,
+                    line,
+                }));
+            };
+            if let Some(part) = &r.props.part {
+                // Its cut length, the allowance at both ends in it, not rounded (doc 11 §8.2).
+                let metres = r.cut_length.map(|n| metres_of_nm(i128::from(n.0)));
+                let tube = line(
+                    tube_owner(r),
+                    &PartRef::new(part.value),
+                    LineSource::Tube,
+                    Counted::Tube,
+                );
+                push(
+                    r.page,
+                    tube.map(|l| PartLine {
+                        qty: metres.unwrap_or(Dec3::ZERO),
+                        length_missing: metres.is_none(),
+                        estimate: !r.length.exact(),
+                        ..l
+                    }),
+                );
+            }
+            for end in [&r.from, &r.to] {
+                if let Some(f) = end.fitting {
+                    let counted = end.device.map_or(Counted::TubeEnd, |_| Counted::PerDevice);
+                    push(
+                        r.page,
+                        line(end.device, &PartRef::new(f), LineSource::Fitting, counted),
+                    );
+                }
+            }
+            for end in [&r.from, &r.to] {
+                // A tee stands at the lowest tube at it that has a device, else at the lowest.
+                let ew_model::EndpointKey::Junction(j) = end.at else {
+                    continue;
+                };
+                let first = (tubes.iter())
+                    .filter(|t| t.from.at == end.at || t.to.at == end.at)
+                    .min_by_key(|t| (tube_owner(t).is_none(), t.id));
+                if first.is_some_and(|t| t.id == r.id)
+                    && let Some(tee) = q.junctions().get(j)
+                    && let Some(part) = &tee.fitting
+                {
+                    push(
+                        Some(tee.page),
+                        line(tube_owner(r), part, LineSource::Fitting, Counted::Tee),
+                    );
+                }
+            }
+        }
+        Arc::new(out)
+    }
+}
+
+/// The lines of [`TubePartLines`] that `device` owns, the tubes before the fittings and the tees.
+fn tube_lines_of(q: &Q, device: Id<Device>) -> Vec<PartLine> {
+    let all = q.get::<TubePartLines>(());
+    let of = |tubes: bool| {
+        (all.iter())
+            .map(|t| &t.line)
+            .filter(move |l| l.device == Some(device) && (l.source == LineSource::Tube) == tubes)
+            .cloned()
+    };
+    of(true).chain(of(false)).collect()
 }
 
 /// Whether a line counts a strip's end brackets (its own end-bracket part use or the brackets its terminals' parts
@@ -585,13 +646,16 @@ fn carrier_groups(q: &Q, device: Id<Device>) -> Vec<CarrierGroup> {
 /// enclosure, its enclosures' plates; a line of the device of a surface (the plate), that surface. Empty for every
 /// other line.
 fn line_surfaces(q: &Q, line: &PartLine) -> BTreeSet<Id<MountingSurface>> {
+    let Some(device) = line.device else {
+        return BTreeSet::new();
+    };
     if is_bracket_line(line.source) {
-        return placed_brackets(q, line.device)
+        return placed_brackets(q, device)
             .map(|(_, surfaces)| surfaces)
             .unwrap_or_default();
     }
     if line.source == LineSource::Carrier {
-        return carrier_groups(q, line.device)
+        return carrier_groups(q, device)
             .into_iter()
             .find(|g| g.part.copy == line.part && g.part.variant == line.variant)
             .map(|g| g.surfaces)
@@ -602,7 +666,7 @@ fn line_surfaces(q: &Q, line: &PartLine) -> BTreeSet<Id<MountingSurface>> {
         let mut out = BTreeSet::new();
         for s in q.table::<ew_schema::LayoutSpace>().ids() {
             for g in q.get::<crate::layout::CableGlands>(s).iter() {
-                if g.cable == line.device
+                if g.cable == device
                     && g.part
                         .as_ref()
                         .is_ok_and(|p| p.copy == line.part && p.variant == line.variant)
@@ -615,11 +679,11 @@ fn line_surfaces(q: &Q, line: &PartLine) -> BTreeSet<Id<MountingSurface>> {
         }
         return out;
     }
-    let mut out: BTreeSet<Id<MountingSurface>> = enclosure_surfaces(q, line.device).into_iter().collect();
+    let mut out: BTreeSet<Id<MountingSurface>> = enclosure_surfaces(q, device).into_iter().collect();
     out.extend(
         q.table::<MountingSurface>()
             .iter()
-            .filter(|(_, s)| s.device == Some(line.device))
+            .filter(|(_, s)| s.device == Some(device))
             .map(|(id, _)| id),
     );
     out
@@ -630,11 +694,12 @@ fn line_surfaces(q: &Q, line: &PartLine) -> BTreeSet<Id<MountingSurface>> {
 /// the piece it belongs to (a gland's locknut those of its gland); every other line, and an accessory whose piece is no
 /// line of the device (a strip's end plate, named by its terminals' parts), itself.
 fn page_lines(q: &Q, line: &PartLine) -> Vec<PartLine> {
-    if line.source != (LineSource::Accessory { rail_group: false }) {
+    let Some(device) = (line.device).filter(|_| line.source == LineSource::Accessory { rail_group: false })
+    else {
         return vec![line.clone()];
-    }
+    };
     let with: BTreeSet<Id<Part>> = q
-        .get::<PartAccessories>(line.device)
+        .get::<PartAccessories>(device)
         .iter()
         .filter(|a| {
             a.per != AccessoryPer::RailGroup && a.part.copy == line.part && a.part.variant == line.variant
@@ -642,7 +707,7 @@ fn page_lines(q: &Q, line: &PartLine) -> Vec<PartLine> {
         .flat_map(|a| a.with.iter().copied())
         .collect();
     let pieces: Vec<PartLine> = q
-        .get::<DevicePartLines>(line.device)
+        .get::<DevicePartLines>(device)
         .iter()
         .filter(|l| with.contains(&l.part) && !matches!(l.source, LineSource::Accessory { .. }))
         .cloned()
@@ -766,6 +831,16 @@ pub enum CountedFrom {
         /// How many.
         n: usize,
     },
+    /// Fittings at tube ends that are no port of a device ([`Counted::TubeEnd`]).
+    TubeEnds {
+        /// How many.
+        n: usize,
+    },
+    /// Tees of tubes.
+    Tees {
+        /// How many.
+        n: usize,
+    },
     /// A gland for each cable that leaves a cabinet.
     Glands {
         /// How many cables.
@@ -791,11 +866,12 @@ pub enum CountedFrom {
 
 /// Sums a line's [`Counted`] fact into a row's facts.
 fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLine) {
-    let d = line.device;
     let same = |f: &CountedFrom| match (f, &line.counted) {
         (CountedFrom::Tags { .. }, Counted::PerDevice)
         | (CountedFrom::CableLength { .. }, Counted::CableLength)
         | (CountedFrom::Tubes { .. }, Counted::Tube)
+        | (CountedFrom::TubeEnds { .. }, Counted::TubeEnd)
+        | (CountedFrom::Tees { .. }, Counted::Tee)
         | (CountedFrom::Glands { .. }, Counted::Gland(_))
         | (CountedFrom::Bridges { .. }, Counted::Bridge)
         | (CountedFrom::Chosen { .. }, Counted::Chosen { .. })
@@ -822,6 +898,8 @@ fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLin
                 Counted::Carriers { rails, .. } => CountedFrom::Carriers { rails: *rails, n: 0 },
                 Counted::CableLength => CountedFrom::CableLength { cables: Vec::new() },
                 Counted::Tube => CountedFrom::Tubes { n: 0 },
+                Counted::TubeEnd => CountedFrom::TubeEnds { n: 0 },
+                Counted::Tee => CountedFrom::Tees { n: 0 },
                 Counted::Gland(_) => CountedFrom::Glands {
                     cables: 0,
                     spaces: Vec::new(),
@@ -844,10 +922,10 @@ fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLin
         }
     };
     let (fact, devices) = &mut out[at];
-    let new_device = devices.insert(d);
+    let new_device = line.device.filter(|d| devices.insert(*d));
     match (fact, &line.counted) {
         (CountedFrom::Tags { tags, each }, _) => {
-            if new_device {
+            if new_device.is_some() {
                 *tags += 1;
             }
             if *each != Some(line.qty) {
@@ -871,17 +949,15 @@ fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLin
                 }
             }
             *units = Dec3(units.0.saturating_add(u.0));
-            if new_device {
+            if new_device.is_some() {
                 *n += 1;
             }
         }
         (CountedFrom::Carriers { n, .. }, Counted::Carriers { n: m, .. }) => *n += m,
         (CountedFrom::CableLength { cables }, _) => {
-            if new_device {
-                cables.push(d);
-            }
+            cables.extend(new_device);
         }
-        (CountedFrom::Tubes { n }, _) => *n += 1,
+        (CountedFrom::Tubes { n } | CountedFrom::TubeEnds { n } | CountedFrom::Tees { n }, _) => *n += 1,
         (CountedFrom::Glands { cables, spaces }, Counted::Gland(s)) => {
             *cables += 1;
             if !spaces.contains(s) {
@@ -898,15 +974,11 @@ fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLin
         }
         (CountedFrom::Bridges { n, strips }, _) => {
             *n += 1;
-            if new_device {
-                strips.push(d);
-            }
+            strips.extend(new_device);
         }
         (CountedFrom::Chosen { strips, units }, Counted::Chosen { units: u }) => {
             *units = Dec3(units.0.saturating_add(u.0));
-            if new_device {
-                strips.push(d);
-            }
+            strips.extend(new_device);
         }
         _ => {}
     }
@@ -914,12 +986,13 @@ fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLin
 
 /// `bom_rows(mode)`: the bill of materials.
 ///
-/// 1. **Lines:** the `device_part_lines` of every device, in ID order.
+/// 1. **Lines:** the `device_part_lines` of every device, in ID order, without its tubes, fittings and tees, then every
+///    line of [`TubePartLines`].
 /// 2. **Mode filter.** Component mode drops configured lines (a part use of a part of kind `configured`).
 ///    Assembly mode (D-36): every device with an `assembly` aspect whose `bom_basis` is
 ///    `assembly` (the *head*) contributes one line of quantity 1 per config whose `part` copy exists
 ///    ([`LineSource::AssemblyConfig`], configured), and the devices that config `covers` lose all their
-///    own lines (part uses and strip accessories). Covers are explicit, not transitive: a child the configs
+///    own lines (part uses and strip accessories; never a tube, a fitting or a tee, which no product replaces). Covers are explicit, not transitive: a child the configs
 ///    do not name keeps its lines. A config without a part, or whose copy is missing, prints nothing and
 ///    covers nothing, so no part disappears silently; a `components` basis keeps the components. A cover
 ///    outside the head's subtree (neither the head nor a descendant by `Device.parent`, cycle-safe) is
@@ -932,7 +1005,7 @@ fn count_into(out: &mut Vec<(CountedFrom, BTreeSet<Id<Device>>)>, line: &PartLin
 ///    with a line other than an end-bracket line ([`LineSource::GroupAccessory`]) together with, for a line of a
 ///    layout object (the device of an enclosure or of a mounting surface, a carrier line, an end-bracket line), the
 ///    panel-layout pages whose surface view shows its surface, and for a plug at a bus line's end of no device, that
-///    line's page (-UC1's rows print folio 902;
+///    line's page, for a tube, a fitting or a tee of no device the page it is drawn on (-UC1's rows print folio 902;
 ///    An end-bracket line prints the panel pages of its rails and none of its strip's representation
 ///    pages, so row 26 prints 902), in page order. That is the Folios cell only: the order below
 ///    reads the representations alone. The covers of a configured row are the union of its configs' covers.
@@ -983,10 +1056,11 @@ impl Query for BomRows {
             e.qty = Dec3(e.qty.0.saturating_add(l.line.qty.0));
             e.length_missing = e.length_missing.saturating_add(u32::from(l.line.length_missing));
             e.estimate |= l.line.estimate;
-            e.devices.insert(l.line.device);
+            e.devices.extend(l.line.device);
+            e.line_pages.extend(l.page);
             for piece in page_lines(q, &l.line) {
                 if !is_bracket_line(piece.source) && piece.source != LineSource::Gland {
-                    e.drawn.insert(l.line.device);
+                    e.drawn.extend(l.line.device);
                 }
                 if !views.is_empty() {
                     e.surfaces.extend(line_surfaces(q, &piece));
@@ -994,14 +1068,13 @@ impl Query for BomRows {
             }
             e.covers.extend(l.covers.iter().copied());
             count_into(&mut e.counted, &l.line);
+            let Some(device) = l.line.device else { continue };
             if l.line.source == LineSource::Plug {
-                e.line_pages.extend(plug_pages(q, l.line.device, l.line.part));
+                e.line_pages.extend(plug_pages(q, device, l.line.part));
             }
             if l.line.source == LineSource::Device
-                && devices
-                    .get(l.line.device)
-                    .is_some_and(|d| d.aspects.cable.is_some())
-                && let Some(ps) = cable_pages.get_or_init(|| cable_pages_map(q)).get(&l.line.device)
+                && devices.get(device).is_some_and(|d| d.aspects.cable.is_some())
+                && let Some(ps) = cable_pages.get_or_init(|| cable_pages_map(q)).get(&device)
             {
                 e.line_pages.extend(ps.iter().copied());
             }
@@ -1121,7 +1194,8 @@ struct Acc {
     covers: BTreeSet<Id<Device>>,
     /// The surfaces the row's layout-object lines show (their panel pages print in the Folios cell).
     surfaces: BTreeSet<Id<MountingSurface>>,
-    /// The pages of the bus lines whose plugs at an end of no device the row counts: their place.
+    /// The pages of the bus lines whose plugs at an end of no device the row counts, and of the tubes, fittings and tees of
+    /// no device: their place.
     line_pages: BTreeSet<Id<Page>>,
     /// What the quantity is counted from, with the devices each fact counted.
     counted: Vec<(CountedFrom, BTreeSet<Id<Device>>)>,
@@ -1193,9 +1267,11 @@ fn cable_pages_map(q: &Q) -> BTreeMap<Id<Device>, BTreeSet<Id<Page>>> {
     out
 }
 
-/// A part line after the mode filter, with the devices it covers (a config line) or none.
+/// A part line after the mode filter, with the devices it covers (a config line) or none, and the page of a tube's part
+/// that no device stands at.
 struct Line {
     line: PartLine,
+    page: Option<Id<Page>>,
     covers: Vec<Id<Device>>,
 }
 
@@ -1318,7 +1394,7 @@ fn description_text(text: &MlText) -> String {
         .to_owned()
 }
 
-/// Steps 1 and 2: the part lines of every device, filtered for the mode.
+/// Steps 1 and 2: the part lines of every device, filtered for the mode, and those of the tubes.
 fn filtered_lines(q: &Q, mode: BomMode) -> Vec<Line> {
     let per_device: Vec<(Id<Device>, Arc<Vec<PartLine>>)> = q
         .devices()
@@ -1327,14 +1403,23 @@ fn filtered_lines(q: &Q, mode: BomMode) -> Vec<Line> {
         .collect();
     let plain = |line: &PartLine| Line {
         line: line.clone(),
+        page: None,
         covers: Vec::new(),
     };
+    let own = |l: &&PartLine| !matches!(l.source, LineSource::Tube | LineSource::Fitting);
+    let tubes = q.get::<TubePartLines>(());
+    let of_tubes = tubes.iter().map(|t| Line {
+        page: t.page.filter(|_| t.line.device.is_none()),
+        ..plain(&t.line)
+    });
     match mode {
         BomMode::Component => per_device
             .iter()
             .flat_map(|(_, lines)| lines.iter())
-            .filter(|l| !l.configured)
+            .filter(own)
             .map(plain)
+            .chain(of_tubes)
+            .filter(|l| !l.line.configured)
             .collect(),
         BomMode::Assembly => {
             let (configs, covered) = assembly_lines(q);
@@ -1342,7 +1427,9 @@ fn filtered_lines(q: &Q, mode: BomMode) -> Vec<Line> {
                 .iter()
                 .filter(|(d, _)| !covered.contains(d))
                 .flat_map(|(_, lines)| lines.iter())
+                .filter(own)
                 .map(plain)
+                .chain(of_tubes)
                 .collect();
             out.extend(configs);
             out
@@ -1396,8 +1483,9 @@ fn assembly_lines(q: &Q) -> (Vec<Line>, BTreeSet<Id<Device>>) {
         for (part, covers) in configs {
             covered.extend(covers.iter().copied());
             lines.push(Line {
+                page: None,
                 line: PartLine {
-                    device: *head,
+                    device: Some(*head),
                     part: part.copy,
                     variant: part.variant.clone(),
                     qty: Dec3::ONE,

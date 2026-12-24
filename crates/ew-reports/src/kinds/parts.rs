@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use ew_derive::{
-    BomMode, BomRows, CountedFrom, DevicePartLines, PageRef, PartLine, Q, manufacturer_copy,
+    BomMode, BomRows, CountedFrom, DevicePartLines, PageRef, PartLine, Q, TubePartLines, manufacturer_copy,
     manufacturer_name,
 };
 use ew_ids::Id;
@@ -233,7 +233,8 @@ fn rep_by_page(q: &Q, devices: &[Id<Device>]) -> BTreeMap<Id<Page>, Id<Represent
     out
 }
 
-/// The parts list, one row per device part line (EPLAN `.f01`).
+/// The parts list, one row per device part line (EPLAN `.f01`), and after the devices one per tube, fitting or tee that
+/// no device stands at, by the tube's name (doc 11 §8.4 rule 24).
 #[derive(Clone, Copy, Debug)]
 pub struct PartsList;
 
@@ -284,42 +285,62 @@ impl ReportKindDef for PartsList {
             let key = tag_key(q, device);
             let lines = q.get::<DevicePartLines>(device);
             for (i, line) in lines.iter().enumerate() {
-                let Some(copy) = q.parts().get(line.part) else {
+                let id = line_id(RowId::entity(device), &lines, i);
+                let Some(mut r) = part_row(q, id, Cell::Tag(device), line) else {
                     continue;
                 };
-                let part = copy.item.with_variant(line.variant.as_ref().map(|v| v.as_str()));
-                let [order_number, type_cell, gtin] = order_cells(Some(&part));
-                let mut r = Row::data(
-                    line_id(RowId::entity(device), &lines, i),
-                    vec![
-                        Cell::Tag(device),
-                        if line.length_missing {
-                            Cell::Missing(MissingReason::Length)
-                        } else {
-                            Cell::stale_if(qty_cell(line.qty), line.estimate)
-                        },
-                        unit_cell(&part.unit),
-                        part_maker_cell(q, &part.manufacturer, part.part_number.as_str()),
-                        part_number_cell(part.part_number.as_str()),
-                        Cell::Text(part.description.clone()),
-                        order_number,
-                        type_cell,
-                        gtin,
-                    ],
-                );
                 r.sources = vec![device.cast()];
-                r.links = vec![
-                    LinkRef::whole(0, LinkTarget::MainRep(device)),
-                    LinkRef::whole(6, LinkTarget::PartField(line.part)),
-                ];
+                r.links.insert(0, LinkRef::whole(0, LinkTarget::MainRep(device)));
                 keyed.push(((key.clone(), device, i), r));
             }
         }
         keyed.sort_by(|a, b| a.0.cmp(&b.0));
         let mut set = RowSet::new(self.columns());
         set.rows = keyed.into_iter().map(|(_, r)| r).collect();
+        // In the order of the tubes, which is that of their names.
+        let tubes = q.get::<TubePartLines>(());
+        for of_one in tubes.chunk_by(|a, b| a.tube == b.tube) {
+            let lines: Vec<PartLine> = (of_one.iter().map(|t| &t.line))
+                .filter(|l| l.device.is_none())
+                .cloned()
+                .collect();
+            for (i, line) in lines.iter().enumerate() {
+                let id = line_id(RowId::entity(of_one[0].tube), &lines, i);
+                if let Some(mut r) = part_row(q, id, Cell::Empty, line) {
+                    r.sources = vec![of_one[0].tube.cast()];
+                    set.rows.push(r);
+                }
+            }
+        }
         set
     }
+}
+
+/// The parts list's row `id` of the part line `line`, `tag` in its first cell; `None` without its part copy.
+fn part_row(q: &Q, id: RowId, tag: Cell, line: &PartLine) -> Option<Row> {
+    let copy = q.parts().get(line.part)?;
+    let part = copy.item.with_variant(line.variant.as_ref().map(|v| v.as_str()));
+    let [order_number, type_cell, gtin] = order_cells(Some(&part));
+    let mut r = Row::data(
+        id,
+        vec![
+            tag,
+            if line.length_missing {
+                Cell::Missing(MissingReason::Length)
+            } else {
+                Cell::stale_if(qty_cell(line.qty), line.estimate)
+            },
+            unit_cell(&part.unit),
+            part_maker_cell(q, &part.manufacturer, part.part_number.as_str()),
+            part_number_cell(part.part_number.as_str()),
+            Cell::Text(part.description.clone()),
+            order_number,
+            type_cell,
+            gtin,
+        ],
+    );
+    r.links = vec![LinkRef::whole(6, LinkTarget::PartField(line.part))];
+    Some(r)
 }
 
 /// What the metres of a tube part hold beside its tubes' lengths, where the project cuts with an allowance: the tube
@@ -544,6 +565,8 @@ fn counted_phrase(q: &Q, fact: &CountedFrom) -> ew_l10n::Text {
                     nm => ew_l10n::TextArg::Plain(ew_derive::mm_exact(i128::from(nm))),
                 },
             ),
+        CountedFrom::TubeEnds { n } => selecting(key!("cell-counted-tube-ends")).with("count", count_arg(*n)),
+        CountedFrom::Tees { n } => selecting(key!("cell-counted-tees")).with("count", count_arg(*n)),
         CountedFrom::Glands { cables, spaces } => match spaces.as_slice() {
             [one] => selecting(key!("cell-counted-glands-of"))
                 .with("count", count_arg(*cables))
@@ -599,7 +622,7 @@ mod tests {
 
     fn line(part: u128, source: LineSource) -> PartLine {
         PartLine {
-            device: Id::from_uuid(Uuid::from_u128(0x10)),
+            device: Some(Id::from_uuid(Uuid::from_u128(0x10))),
             part: Id::from_uuid(Uuid::from_u128(part)),
             variant: None,
             qty: Dec3::from_int(1).expect("1 is a Dec3"),
@@ -618,7 +641,7 @@ mod tests {
             line(0x601, LineSource::Device),
             line(0x601, LineSource::StripAccessory),
         ];
-        let prefix = RowId::entity(lines[0].device);
+        let prefix = RowId::entity(lines[0].device.expect("its device"));
         let a = line_id(prefix.clone(), &lines, 0);
         let b = line_id(prefix, &lines, 1);
         assert_ne!(a, b);

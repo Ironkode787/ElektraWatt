@@ -11,9 +11,10 @@ use crate::common;
 
 use common::{Fx, LIBRARY, id, uid};
 use ew_derive::{
-    CpRef, DevicePartLines, Effective, FittingFrom, FluidNets, FluidTubes, Galleries, JointMisfit,
-    LineSource, MediumKey, MediumOrigin, MediumZones, NotProposed, PortEnd, Q, TubeLength, TubePropsOf,
-    TubeRows, TubeSource, cp_label, fits, fits_tee, fitting_order, node_net, reached_device, tube_ends,
+    BomMode, BomRow, BomRows, CountedFrom, CpRef, DevicePartLines, Effective, FittingFrom, FluidNets,
+    FluidTubes, Galleries, JointMisfit, LineSource, MediumKey, MediumOrigin, MediumZones, NotProposed,
+    PageRef, PortEnd, Q, TubeLength, TubePropsOf, TubeRows, TubeSource, cp_label, fits, fits_tee,
+    fitting_order, node_net, reached_device, tube_ends,
 };
 use ew_model::EndpointKey;
 use ew_schema::{FittingData, FittingSide, FluidPortRole, Part};
@@ -1013,4 +1014,114 @@ fn the_open_ends_are_the_threaded_ports_without_a_fitting_and_the_rest_is_listed
     offers.sort_by(|a, b| a.1.cmp(&b.1));
     let order: Vec<&str> = offers.iter().map(|o| o.0).collect();
     assert_eq!(order, ["FIT-9", "FIT-10", "MINE-1", "LIB-1", "ELBOW-1"]);
+}
+
+const T1: u128 = 0xa10;
+const T2: u128 = 0xa11;
+const POINT: u128 = 0x920;
+
+/// A tee of the tubes `sequence` with its part.
+fn tee(fx: &mut Fx, n: u128, sequence: [u128; 3]) {
+    fx.push(json!({
+        "$k": "junction", "id": uid(n), "page": uid(PAGE), "at": [0, 0], "style": "dot",
+        "sequence": sequence.map(uid), "fitting": {"copy": uid(TEE_PART)},
+    }));
+}
+
+/// An interruption point into tee `T1`, whose two other tubes run to the tees `T2` and
+/// `TEE`; `T2`'s to the valve -Q1 and the cylinder -M1, `TEE`'s to -M1 and -M2: seven tubes of 1 to 7 m.
+fn between_tees() -> Fx {
+    let mut fx = base();
+    dev(&mut fx, V, "Q", 1, VALVE);
+    dev(&mut fx, C1, "M", 1, CYL);
+    dev(&mut fx, C2, "M", 2, CYL);
+    fx.push(json!({
+        "$k": "function", "id": uid(POINT + 0x100), "def": uid(ONE),
+        "kind": {"ip": {"name": "AIR", "direction": "target"}},
+    }));
+    fx.symbol(IP_SYM, ONE, json!("origin"), &[(0, 0, 0, 0)]);
+    fx.rep(POINT + 0x110, PAGE, IP_SYM, &[POINT + 0x100], 0, 0);
+    let j = |n: u128| json!({"junction": uid(n)});
+    let tubes = [
+        (at(POINT, 0), j(T1)),
+        (j(T1), j(T2)),
+        (j(T1), j(TEE)),
+        (at(V, 1), j(T2)),
+        (j(T2), at(C1, 0)),
+        (j(TEE), at(C1, 1)),
+        (j(TEE), at(C2, 0)),
+    ];
+    for (i, (a, b)) in (1u32..).zip(tubes) {
+        let nm = i64::from(i) * 1_000_000_000;
+        let kind = json!({"tube": {"part": {"copy": uid(TUBE_PART)}}, "length": {"manual": nm}});
+        line(&mut fx, 0xb10 + u128::from(i), a, b, kind);
+    }
+    tee(&mut fx, T1, [0xb11, 0xb12, 0xb13]);
+    tee(&mut fx, T2, [0xb12, 0xb14, 0xb15]);
+    tee(&mut fx, TEE, [0xb13, 0xb16, 0xb17]);
+    fx
+}
+
+/// The row of part `part` in the parts summary by `mode`.
+fn summed(q: &Q, mode: BomMode, part: u128) -> BomRow {
+    let rows = q.get::<BomRows>(mode);
+    (rows.iter().find(|r| r.key.part == id(part)).cloned()).expect("its row")
+}
+
+/// Doc 11 §8.4 rule 24: a tube from tee to tee, one from an interruption point to a tee and a tee with such tubes alone
+/// are in the parts summary as every other: all seven tubes by their length and three tees, on the page they are drawn
+/// on; and a tube between two tees without a length is a piece without one.
+#[test]
+fn every_tube_and_every_tee_is_in_the_parts_summary_once() {
+    let mut fx = between_tees();
+    let m = fx.build();
+    let q = Q::new(&m);
+    let whole = |n: i64| Dec3::from_int(n).expect("a number");
+    let tubes = summed(&q, BomMode::Component, TUBE_PART);
+    assert_eq!((tubes.qty, tubes.length_missing), (whole(28), 0));
+    let tees = summed(&q, BomMode::Component, TEE_PART);
+    assert_eq!(tees.qty, whole(3));
+    let page = PageRef::Drawn(id(PAGE));
+    assert_eq!((&tubes.pages[..], &tees.pages[..]), (&[page][..], &[page][..]));
+
+    assert_eq!(tees.counted, [CountedFrom::Tees { n: 3 }]);
+
+    // And a fitting set where that tube meets its first tee.
+    fx.record(0xb12)["kind"]["fluid"]["length"] = json!("missing");
+    fx.record(0xb12)["kind"]["fluid"]["fitting_a"] = json!({"copy": uid(FITTING_PART)});
+    let m = fx.build();
+    let q = Q::new(&m);
+    let tubes = summed(&q, BomMode::Component, TUBE_PART);
+    assert_eq!((tubes.qty, tubes.length_missing), (whole(26), 1));
+    let fitting = summed(&q, BomMode::Component, FITTING_PART);
+    assert_eq!(
+        (fitting.qty, &fitting.counted[..]),
+        (whole(1), &[CountedFrom::TubeEnds { n: 1 }][..])
+    );
+}
+
+/// Doc 11 §8.4 rule 24: the tubes, the fittings and the tees at a cylinder that is not fitted and at a valve an order
+/// code covers are cut and set all the same: only the part of the valve goes.
+#[test]
+fn a_device_not_fitted_or_covered_by_an_order_code_keeps_its_tubes_in_the_summary() {
+    let mut fx = between_tees();
+    fx.record(V)["parts"] = json!([{"part": {"copy": uid(REG_PART)}, "qty": "1"}]);
+    fx.record(V)["assembly"] = json!({"configs": [{"order_code": "SET-1", "part": {"copy": uid(EJECTOR_PART)}, "covers": [uid(V)]}]});
+    for (line, end) in [(0xb14, "fitting_a"), (0xb17, "fitting_b")] {
+        fx.record(line)["kind"]["fluid"][end] = json!({"copy": uid(FITTING_PART)});
+    }
+    fx.record(C2)["state"] = json!("not_fitted");
+    let m = fx.build();
+    let q = Q::new(&m);
+    let whole = |n: i64| Dec3::from_int(n).expect("a number");
+    for mode in [BomMode::Component, BomMode::Assembly] {
+        let of = |part| summed(&q, mode, part).qty;
+        assert_eq!(
+            (of(TUBE_PART), of(FITTING_PART), of(TEE_PART)),
+            (whole(28), whole(2), whole(3)),
+            "{mode:?}"
+        );
+    }
+    let covered = q.get::<BomRows>(BomMode::Assembly);
+    assert!(covered.iter().all(|r| r.key.part != id(REG_PART)), "{covered:?}");
 }

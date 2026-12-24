@@ -468,7 +468,7 @@ fn lines_follow_the_model_order_and_carry_the_configured_flag() {
     assert!(
         lines
             .iter()
-            .all(|l| l.device == id(0x2000) && l.source == LineSource::Device)
+            .all(|l| l.device == Some(id(0x2000)) && l.source == LineSource::Device)
     );
 }
 
