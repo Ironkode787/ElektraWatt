@@ -366,7 +366,8 @@ impl Whole {
     /// The action and parameters a keyboard shortcut bound to `action` runs with the current focus:
     /// Alt+Up and Alt+Down (`pages.move_up`, `pages.move_down`) run `strip.move {step: -1 | 1}` while the
     /// Terminal strips navigator has the focus; Delete and F2 (`table.clear`, `table.edit`) run `navigator.delete` and
-    /// `navigator.rename` with the focused navigator's `kind` while it is not in table mode;
+    /// `navigator.rename` with the focused navigator's `kind` while it is not in table mode, except Delete in Pages
+    /// with no row chosen there, which is the drawing's;
     /// every other binding runs its own action without parameters.
     pub fn shortcut_action(&self, action: &'static str) -> (&'static str, Value) {
         // Doc 16a P8: while the symbol editor shows, the main window's drawing keys choose its tools.
@@ -488,6 +489,15 @@ impl Whole {
         match action {
             "pages.move_up" if strips => ("strip.move", json!({ "step": -1 })),
             "pages.move_down" if strips => ("strip.move", json!({ "step": 1 })),
+            // The open page's row is where the cursor rests, not a choice: Delete goes to what the drawing shows as
+            // selected.
+            "table.clear"
+                if self.focused_navigator() == Some(NavKind::Pages)
+                    && self.as_built_pages(NavKind::Pages)
+                    && !self.navigator.has_choice() =>
+            {
+                ("edit.delete_selection", Value::Null)
+            }
             // In tree mode, Delete and F2 delete and rename the rows.
             "table.clear" | "table.edit"
                 if let Some(k) = self.focused_navigator()
@@ -1256,8 +1266,23 @@ impl Frame {
                     let key = first.key.clone();
                     self.navigator.set_row(&key);
                 }
+            } else {
+                // Something else was selected: a row chosen before is no longer the choice.
+                self.navigator.reset_row();
             }
             self.navigator.marked = marked;
+        }
+        // The card of a Delete goes with the rows it was asked for.
+        if self
+            .navigator
+            .asked
+            .as_ref()
+            .is_some_and(|asked| *asked != self.navigator.choice())
+        {
+            self.navigator.asked = None;
+            if (self.property_grid.card()).is_some_and(|c| c.reason == key!("reason-nav-delete")) {
+                self.property_grid.card = None;
+            }
         }
         for n in self.navs.values_mut().chain(self.pages_table.as_mut()) {
             if n.applied == Some(generation) {
@@ -2050,6 +2075,8 @@ impl Whole {
 
 impl Whole {
     /// `navigator.select {kind, keys, add?}`: marks the rows (`add`: to the marked ones) and synchronises the selection.
+    /// No keys in Pages is a click beside its rows: no row stays chosen, and what the drawing shows as selected stays
+    /// so.
     pub(crate) fn act_navigator_select(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.open_kind(p));
         let Some(Value::Array(list)) = p.get("keys") else {
@@ -2064,6 +2091,12 @@ impl Whole {
                 return failed(key!("error-nav-key"), &[k, kind.word()]);
             };
             keys.push(key);
+        }
+        if keys.is_empty() && self.as_built_pages(kind) {
+            self.navigator.reset_row();
+            if self.navigator.marked.is_empty() {
+                return Outcome::Done;
+            }
         }
         let mut marks = if flag(p, "add") {
             self.marks(kind)

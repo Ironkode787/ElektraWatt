@@ -427,7 +427,11 @@ impl Frame {
             lead: None,
             made: None,
         };
-        self.preview_host_card_as(&delete, key!("reason-nav-delete"), origin)
+        let outcome = self.preview_host_card_as(&delete, key!("reason-nav-delete"), origin);
+        if outcome == Outcome::Done && self.as_built_pages(kind) {
+            self.navigator.asked = Some(self.navigator.choice());
+        }
+        outcome
     }
 }
 

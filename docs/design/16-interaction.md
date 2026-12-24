@@ -49,7 +49,10 @@ collapsed to the rail, its dock or Properties closed, another workspace or the p
 own entry (Ctrl+1 to Ctrl+9, a click on it, the entry chosen in the command search) or by a panel's button whose
 navigator it holds; the bottom dock by Ctrl+J, whatever panes it holds; Properties, History, Jobs, Preview and the
 glossary by their own commands; a workspace returned to or reset. With a selection on the page, Delete after any of
-them is still the page's. **A command or a click that names a pane gives it the keyboard**: a focus command (F6, E and
+them is still the page's. **Delete in the Pages tree takes a page only where a person chose its row there** (a mark, or
+the cursor moved to it); the open page's row, where the cursor rests by itself, is no choice, and Delete then takes what
+the drawing shows as selected. A selection made elsewhere and a click beside the rows end the choice, and the waiting
+card of its Delete goes with it. **A command or a click that names a pane gives it the keyboard**: a focus command (F6, E and
 `props.focus`, `ui.focus`), Ctrl+F, `navigator.show` and `messages.show` and the commands that run them, a rail entry
 other than the column's own (with the column on show or collapsed: it brings another pane forward), a panel's button
 that brings its table forward over another tab, a click on a dock's tab, a click inside a pane. The one exception to
@@ -84,7 +87,7 @@ cross-reference follows it, as does F on the link under the grid cursor, else un
 slope separates a click from the start of a drag. **The mouse's back and forward buttons act on the focused group**
 (`nav.back`, `nav.forward`), which is not always the group under the pointer. The navigator's row cursor follows the focused tab's page until the user
 moves it with the arrow keys, and then stays on the row the user chose while that row is shown, also after a jump made
-from the canvas or a link. The transcript's `navigator.row` is `null` while the
+from the canvas or a link, until something else is selected. The transcript's `navigator.row` is `null` while the
 cursor follows the current page.
 
 In step 3 the active tool of the

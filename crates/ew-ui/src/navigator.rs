@@ -101,7 +101,7 @@ enum Stamp {
     Pages(
         u64,
         Option<u64>,
-        ew_viewmodel::navigator::PageNavigator,
+        Box<ew_viewmodel::navigator::PageNavigator>,
         Option<ew_viewmodel::canvas::PageId>,
     ),
     /// Another navigator: its state, and for Messages the editing page's folio, which marks the pending rows
@@ -189,7 +189,7 @@ impl NavigatorPane {
             NavKind::Pages if shell.nav(NavKind::Pages).is_none() => Some(Stamp::Pages(
                 shell.session_calls().page_rows,
                 shell.revision(),
-                shell.navigator().clone(),
+                Box::new(shell.navigator().clone()),
                 shell.page_on_show(),
             )),
             k => shell.nav(k).map(|n| {
@@ -678,6 +678,24 @@ impl NavigatorPane {
             });
         });
         self.painted = painted;
+        // A click beside the page rows chooses none of them and gives the pane the keyboard.
+        if pages {
+            let below = list_rect.with_min_y(list_rect.top() + visible.len() as f32 * row);
+            let room = ui.interact(below, list_id.with("below"), Sense::CLICK);
+            // A pointer's convenience only, as a row's gap is.
+            ui.ctx().accesskit_node_builder(room.id, |n| n.set_hidden());
+            if room.clicked() {
+                let kind = self.kind_word();
+                events.push(Event::Action(
+                    "ui.focus",
+                    json!({"area": "navigator", "kind": kind}),
+                ));
+                events.push(Event::Action(
+                    "navigator.select",
+                    json!({"kind": kind, "keys": []}),
+                ));
+            }
+        }
         if press.is_some() {
             self.pressed = under_press;
         }

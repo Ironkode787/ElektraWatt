@@ -141,6 +141,9 @@ pub struct NavRow {
     pub set_size: usize,
 }
 
+/// The rows a person chose in the page navigator: the marked rows' keys, and the row he moved the cursor to.
+pub(crate) type PageChoice = (BTreeSet<String>, Option<String>);
+
 /// The state of the page navigator.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct PageNavigator {
@@ -161,6 +164,8 @@ pub struct PageNavigator {
     pub(crate) anchor: Option<String>,
     /// The selection generation the navigator last applied or followed (the generation guard).
     pub(crate) applied: Option<u64>,
+    /// The choice a waiting Delete card was made for ([`PageNavigator::choice`]): the card goes with it.
+    pub(crate) asked: Option<PageChoice>,
     /// The section each number of a header key named when the keys were last brought up to date
     /// ([`PageNavigator::follow_sections`]).
     sections: BTreeMap<u32, String>,
@@ -230,6 +235,16 @@ impl PageNavigator {
     /// Puts the row cursor back on the current page.
     pub fn reset_row(&mut self) {
         self.row = None;
+    }
+
+    /// The rows the person chose here; the open page's row, on which the cursor rests by itself, is none.
+    pub(crate) fn choice(&self) -> PageChoice {
+        (self.marked.clone(), self.row.clone())
+    }
+
+    /// Whether the person chose a row here ([`PageNavigator::choice`]).
+    pub(crate) fn has_choice(&self) -> bool {
+        !self.marked.is_empty() || self.row.is_some()
     }
 
     /// The page order positions of `rows` in the chosen sort.
