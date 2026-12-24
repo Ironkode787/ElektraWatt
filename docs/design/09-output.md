@@ -35,7 +35,7 @@ only its own inputs, records are taken in ID order, a CP's position comes from t
 ID that draws it, and slot visibility is the override, else the arrangement, else the symbol default. The `revision`
 and `highlights` layers are empty so far; the `tables` layer draws the house report table of a generated page from a
 caller-filled `TableView` of printed texts (in its frame's list area, §3.8: x 16.31 to 277.27 mm on the starter A4
-frame; rows of 6.52 mm, header #C0C0C0, column widths by the kinds' weights, text shrunk to a printed cap height of 1.8 mm and then reported, never cut). A wire
+frame; rows of 6.52 mm, header #C0C0C0, column widths by the kinds' weights, one text size for the whole list, §7 item 5). A wire
 without a stored route is drawn as the unrouted dashed line. The `Session`
 export job (`ew_api::output`) owns the view's glue rules: a divider or a page without a form uses the no-grid frame,
 the wire-marker text is "csa colour" (both provisional), and the slots filled are the tag, the CP
@@ -66,8 +66,9 @@ every other kind is a boxed table, `EmbeddedContent::Table`. House values in pri
 box at 0.418 mm, a title band of 1.5 rows in style `box.title` when there is a title, flow columns split by a 4 mm
 gutter and filled in turn; with headers, a header row with the house fill, data rows of 6.52 mm and a 0.183 mm grid;
 without headers (PART DATA) no inner grid; a block without columns (a block whose rows do not derive) draws no header
-and prints its reason in one spanning row. Columns split by weight with the house cell rule shared with the generated
-pages' tables (`column_edges_in`; left aligned, shrunk to the 1.8 mm cap height, then reported, never clipped); rows
+and prints its reason in one spanning row. Columns split by weight as in the generated pages' tables
+(`column_edges_in`); a cell is left aligned and shrinks on its own to the 1.8 mm cap height, then is reported, never
+clipped (a list page has one text size instead, §7 item 5); rows
 beyond the capacity are not drawn and are reported (`TooManyRows`, FR-REP-039). PART DATA is drawn on 201, 202 and
 902, the legend on 902.
 
@@ -268,7 +269,8 @@ Every report block and navigator table exports from its `RowSet` with exactly th
 - **Language-independent pagination.** With the default fixed-height rows (§3.2), every language yields the same
   page set, folios, TOC and links, so AC-42 holds: only translated texts differ. A block with wrapping enabled may
   paginate differently per language; the export then warns and lists the page-count differences (FR-REP-049).
-- **Overflow per language.** Cells shrink to the minimum cap height and then report (FR-I18N-012). Colour names come
+- **Overflow per language.** A list takes the text size its texts need in each language (§7 item 5); a form's cells
+  shrink to the minimum cap height and then report (FR-I18N-012). Colour names come
   from the profile per language (FR-I18N-013).
 - **Cost.** Each additional language reuses the language-independent memos (geometry, rows) and costs at most the
   NFR-PERF-11 budget (NFR-I18N-05).
@@ -589,15 +591,14 @@ blocks, cover and report forms are data files of the program's content.
    A block under `one_page(text)`, such as an open items list for the release, prints one page with that text, so the
    release documentation proves the list was empty.
 5. **Text that does not fit.** Fixed-height cells shrink to the minimum cap height and then ellipsise with a
-   warning (EW-CORE-062, for a form from 1.0); never silent clipping (FR-REP-039). A report table's cell ellipsises at the floor
-   (two lines at the floor exceed its 6.52 mm row), so it never prints over its neighbour. A note across the table
-   (a footer row: the Air consumption's notes, a profile table's caption) never shrinks: too wide at the full size,
-   it wraps at that size, so a list's notes print at one size; a heading shrinks before it wraps, as a cell does.
-   Before that, a column whose text or heading would shrink takes the width it needs at the full size from the
-   columns with room to spare at that size; where a text would be cut and that room is not enough (the I/O list's 20
-   columns), the column that cuts takes what it lacks at the floor from the room the others spare at the floor, so
-   only a table whose texts do not all fit at the floor cuts one. The 35-character order code 2 in the 73 mm
-   PART DATA box fits only on a value line of its own, as in the reference (estimate: ≈ 1.7 mm average advance per
+   warning (EW-CORE-062, for a form from 1.0); never silent clipping (FR-REP-039). A printed list has one text size
+   for its headers, rows, headings and notes on all its pages, decided in one place (`MeasuredTable` in `ew-scene`):
+   the largest, up to its style's own, at which the widest text or header of every column stands on one line beside
+   the others, and none below the 1.8 mm cap height. A column narrower than its text takes room from the columns that
+   spare it; a text still too wide at the smallest size breaks onto further lines, and no cell shrinks alone. A
+   heading or a note across the table wraps and makes no cell smaller. A text the pagination cannot count (the
+   revision overview's Pages) is cut with an ellipsis at the list's size and reported.
+   The 35-character order code 2 in the 73 mm PART DATA box fits only on a value line of its own, as in the reference (estimate: ≈ 1.7 mm average advance per
    character at 8.88 pt gives ≈ 60 mm, while "Order Code 2: " plus the code needs ≈ 84 mm).
 6. **Language-dependent pagination** (§4.7): wrapping makes page sets differ between languages.
 7. **Floating point.** Platform `libm` differences and SIMD paths change last bits, so trig needs the controls of

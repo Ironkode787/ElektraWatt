@@ -393,7 +393,7 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
             note: Some(in_lang(note)),
             caption,
             legend,
-            edges: None,
+            laid: None,
         };
     }
     let opts = RenderOptions {
@@ -473,7 +473,7 @@ fn table_view(q: &Q, g: &GeneratedPage, page: PageRef) -> TableView {
         note: None,
         caption,
         legend,
-        edges: Some(edges),
+        laid: Some((edges, measure.table.size())),
     }
 }
 

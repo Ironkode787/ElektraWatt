@@ -17,14 +17,16 @@
 //! lines [`LINE_WIDTH`] (0.183 mm), text style `text.normal` (8.88 pt), left aligned and centred on the row's
 //! midline, inset by [`CELL_PADDING`]. Column widths split the table width by the columns' weights
 //! (the integer rounding of a cumulative share, so the edges are exact and the last edge is the right
-//! edge). Where a text or a header of the page would shrink (see "Overflow"), the columns with room to spare give it to
-//! the columns that shrink, up to the width their widest text takes at the full size ([`MeasuredTable::edges`]); a text
-//! that still does not fit at the smallest size breaks onto further lines ([`MeasuredTable::page`]), by the one measure
-//! the pagination counts the page's rows with ([`MeasuredTable`]).
+//! edge). Every header, row and heading of a list prints at one size, decided once for the whole list
+//! ([`MeasuredTable::size`]): the largest, up to the style's own, at which its columns fit beside each other, and none
+//! below a printed cap height of [`MIN_CAP_HEIGHT`]. Where a text or a header of the page is wider than its column, the
+//! columns with room to spare give it to that one ([`MeasuredTable::edges`]); a text that still does not fit breaks onto
+//! further lines ([`MeasuredTable::page`]), by the one measure the pagination counts the page's rows with
+//! ([`MeasuredTable`]).
 //!
 //! A caption ([`TableView::caption`]) stands in its own row above the header in style [`CAPTION_STYLE`], a legend
 //! ([`TableView::legend`]) in a row directly under the last row drawn, in the rows' style; both left aligned, without
-//! lines, shrunk, cut and reported as a cell is.
+//! lines; too wide, each shrinks to [`MIN_CAP_HEIGHT`] and is then cut and reported.
 //!
 //! # Paint order
 //!
@@ -35,10 +37,10 @@
 //!
 //! # Overflow
 //!
-//! Text that does not fit its cell shrinks to a printed cap height of [`MIN_CAP_HEIGHT`]; still too wide, it is cut
-//! with an ellipsis at that size (doc 09 §7 item 5) and reported ([`TableFinding::Overflow`], carried by
+//! Text that does not fit its cell on the lines it has is cut with an ellipsis at the list's size, never made smaller
+//! than its neighbours (doc 09 §7 item 5), and reported ([`TableFinding::Overflow`], carried by
 //! [`PageFinding::Table`](crate::page::PageFinding::Table)). A cell never prints over its neighbour, and never
-//! silently (FR-REP-039). A note across the table ([`MeasuredRowInput::note`]) does not shrink: too wide, it wraps.
+//! silently (FR-REP-039).
 //!
 //! # Row links
 //!
@@ -161,9 +163,10 @@ pub struct TableView {
     pub caption: Option<String>,
     /// The line under the last row drawn (the block's legend), `None` for none.
     pub legend: Option<String>,
-    /// The page's column edges in sheet coordinates (`columns.len() + 1`), as [`MeasuredTable::page`] broke the rows by them;
-    /// `None` lets [`lower_table`] take them from [`MeasuredTable::edges`] of the rows given.
-    pub edges: Option<Vec<Nm>>,
+    /// The page's column edges in sheet coordinates (`columns.len() + 1`) and the list's text size, as
+    /// [`MeasuredTable::page`] broke the rows by them; `None` lets [`lower_table`] take them from a [`MeasuredTable`] of
+    /// the rows given.
+    pub laid: Option<(Vec<Nm>, Nm)>,
 }
 
 /// What lowering a table found.
@@ -244,6 +247,22 @@ pub(crate) fn push_cell(
     at: (Option<usize>, usize),
     links: &[&TableLink],
 ) {
+    push_text(out, fonts, style, sheet, rect, s, at, links, true);
+}
+
+/// [`push_cell`]; without `shrinks`, a text that does not fit is cut at the size of `style`, as a list's cell is.
+#[allow(clippy::too_many_arguments)]
+fn push_text(
+    out: &mut LoweredTable,
+    fonts: &FontSet,
+    style: &TextStyle,
+    sheet: SheetMap,
+    rect: Rect,
+    s: &str,
+    at: (Option<usize>, usize),
+    links: &[&TableLink],
+    shrinks: bool,
+) {
     if s.is_empty() {
         return;
     }
@@ -262,11 +281,11 @@ pub(crate) fn push_cell(
         sheet,
         pixel: None,
     };
-    let mut laid = lay_out(fonts, s, style, &spec(&shrink));
+    let mut laid = lay_out(fonts, s, style, &spec(if shrinks { &shrink } else { &ellipsis }));
     // Still too wide at the smallest size: cut with an ellipsis at that size (doc 09 §7 item 5), so that a cell never
     // prints over its neighbour. Two lines are no way out: at the smallest size their pitch exceeds the row.
-    let cut = laid.overflow == Some(OverflowKind::ShrinkLimit);
-    if cut {
+    let cut = laid.overflow.is_some();
+    if laid.overflow == Some(OverflowKind::ShrinkLimit) {
         let floor = style.with_size(laid.shaped.run.size);
         laid = lay_out(fonts, s, &floor, &spec(&ellipsis));
     }
@@ -362,98 +381,34 @@ pub(crate) fn redistribute_widths(mut edges: Vec<Nm>, lacking: &[i64], spare: &[
     out
 }
 
-/// The column edges widened from precomputed column widths at full size (`need`), smallest size (`need_floor`),
-/// header smallest size (`header_floor`), whether a text or the header of the column would shrink at its weight's width
-/// (`shrinks`), and whether one would be cut there (`cuts`, a column that also shrinks): [`MeasuredTable::edges`].
-fn widened_from_needs(
-    columns: &[TableColumn],
-    mut edges: Vec<Nm>,
-    need: &[i64],
-    need_floor: &[i64],
-    header_floor: &[i64],
-    shrinks: &[bool],
-    cuts: &[bool],
-) -> Vec<Nm> {
-    let n = columns.len();
-    // Headers never wrap: satisfy every weighted column's header floor first, before wrapping body columns draw down
-    // the room.
-    let h_lacking: Vec<i64> = (0..n)
-        .map(|c| {
-            if columns[c].weight > 0 {
-                (header_floor[c] - (edges[c + 1].0 - edges[c].0)).max(0)
-            } else {
-                0
-            }
-        })
-        .collect();
-    let h_lack: i64 = h_lacking.iter().sum();
-    if h_lack > 0 {
-        let non_cut_spare = |floors: &[i64]| -> Vec<i64> {
-            (0..n)
-                .map(|c| {
-                    if columns[c].weight > 0 && !cuts[c] && h_lacking[c] == 0 {
-                        (edges[c + 1].0 - edges[c].0 - floors[c].max(header_floor[c])).max(0)
-                    } else {
-                        0
-                    }
-                })
-                .collect()
-        };
-        let mut h_spare = non_cut_spare(need);
-        if h_spare.iter().sum::<i64>() < h_lack {
-            h_spare = non_cut_spare(need_floor);
-        }
-        if h_spare.iter().sum::<i64>() < h_lack {
-            h_spare = (0..n)
-                .map(|c| {
-                    if columns[c].weight > 0 && h_lacking[c] == 0 {
-                        (edges[c + 1].0 - edges[c].0 - header_floor[c]).max(0)
-                    } else {
-                        0
-                    }
-                })
-                .collect();
-        }
-        edges = redistribute_widths(edges, &h_lacking, &h_spare);
-    }
+/// The printed width of a cell whose text is `adv` wide (page coordinates): its padding, and 64 nm of rounding headroom
+/// so that `unapply` of its edges never falls a nanometre short of the two.
+fn cell_width(adv: i64, sheet: SheetMap) -> i64 {
+    sheet.scale_len(Nm(adv + 2 * CELL_PADDING.0)).0 + 64
+}
 
-    let width = |c: usize| edges[c + 1].0 - edges[c].0;
-    let lacking_at = |target: &[i64], of: &[bool]| -> Vec<i64> {
-        (0..n)
-            .map(|c| if of[c] { (target[c] - width(c)).max(0) } else { 0 })
-            .collect()
-    };
-    let spare_at = |target: &[i64], of: &[bool]| -> Vec<i64> {
-        (0..n)
+/// `edges` with the columns narrower than their widest text or header (`need`) widened from the room the others spare,
+/// shared in proportion to what each lacks where it is not enough. A header never breaks, so the columns get the width
+/// of theirs (`header_need`) first, from the columns that break their texts too where the others spare too little.
+fn widened(columns: &[TableColumn], mut edges: Vec<Nm>, need: &[i64], header_need: &[i64]) -> Vec<Nm> {
+    let over = |edges: &[Nm], target: &[i64], sign: i64| -> Vec<i64> {
+        (0..columns.len())
             .map(|c| {
-                if columns[c].weight > 0 && !of[c] {
-                    (width(c) - target[c].max(header_floor[c])).max(0)
+                if columns[c].weight > 0 {
+                    (sign * (edges[c + 1].0 - edges[c].0 - target[c])).max(0)
                 } else {
                     0
                 }
             })
             .collect()
     };
-    // A column takes the width its texts and its header need at the full size before any of them shrinks, from the
-    // room the others spare at that size; where that room is not enough, it is shared in proportion to what each lacks.
-    let lacking = lacking_at(need, shrinks);
-    let lack: i64 = lacking.iter().sum();
-    if lack == 0 {
-        return edges;
+    let lacking = over(&edges, header_need, -1);
+    let mut spare = over(&edges, need, 1);
+    if spare.iter().sum::<i64>() < lacking.iter().sum() {
+        spare = over(&edges, header_need, 1);
     }
-    let spare = spare_at(need, shrinks);
-    if !cuts.contains(&true) || spare.iter().sum::<i64>() >= lack {
-        return redistribute_widths(edges, &lacking, &spare);
-    }
-    // A text would be cut and the room is not enough for every column: the columns that cut take it first, what they
-    // lack at the full size; where the others' room at that size is not enough either (a table of many columns, whose
-    // texts print smaller than the full size), what they lack at the smallest size from the room the others spare at
-    // that size: no text is cut while the columns hold them all at that size.
-    let (mut lacking, mut spare) = (lacking_at(need, cuts), spare_at(need, cuts));
-    if spare.iter().sum::<i64>() < lacking.iter().sum::<i64>() {
-        lacking = lacking_at(need_floor, cuts);
-        spare = spare_at(need_floor, cuts);
-    }
+    edges = redistribute_widths(edges, &lacking, &spare);
+    let (lacking, spare) = (over(&edges, need, -1), over(&edges, need, 1));
     redistribute_widths(edges, &lacking, &spare)
 }
 
@@ -476,23 +431,14 @@ fn breaks_at(s: &str, at: usize) -> bool {
     !unit
 }
 
-/// The lines `s` prints on in a cell whose text is `avail` wide (page coordinates), where it does not fit on one line at
-/// the smallest size (`floor_adv`, its advance at `floor`, is wider than `avail`): as many words on a line at the full
-/// size `style` as fit, words parted only where [`breaks_at`] allows; a word that fits only at a smaller size stands on
-/// a line of its own (the cell shrinks it), and one wider than the cell at `floor` is broken between its characters. One
+/// The lines `s` prints on in a cell whose text is `avail` wide (page coordinates): as many words on a line as fit in
+/// `style`, words parted only where [`breaks_at`] allows; one wider than the cell is broken between its characters. One
 /// line where the text fits, and where the cell has no room.
-fn break_lines(
-    s: &str,
-    fonts: &FontSet,
-    style: &TextStyle,
-    floor: &TextStyle,
-    avail: i64,
-    floor_adv: i64,
-) -> Vec<Range<usize>> {
-    if s.is_empty() || avail <= 0 || floor_adv <= avail {
+fn break_lines(s: &str, fonts: &FontSet, style: &TextStyle, avail: i64) -> Vec<Range<usize>> {
+    let fits = |r: &Range<usize>| fonts.shape(&s[r.clone()], style, None).advance().0 <= avail;
+    if s.is_empty() || avail <= 0 || fits(&(0..s.len())) {
         return std::iter::once(0..s.len()).collect();
     }
-    let fits = |r: &Range<usize>, st: &TextStyle| fonts.shape(&s[r.clone()], st, None).advance().0 <= avail;
     let mut words: Vec<Range<usize>> = Vec::new();
     let mut start = 0;
     for (i, ch) in s.char_indices() {
@@ -511,17 +457,17 @@ fn break_lines(
     for word in words {
         if let Some(l) = line.take() {
             let joined = l.start..word.end;
-            if fits(&joined, style) {
+            if fits(&joined) {
                 line = Some(joined);
                 continue;
             }
             out.push(l);
         }
-        if fits(&word, floor) {
+        if fits(&word) {
             line = Some(word);
             continue;
         }
-        // A word wider than the cell at the smallest size: as many characters on a line as fit at that size.
+        // A word wider than the cell: as many characters on a line as fit.
         let mut pos = word.start;
         while pos < word.end {
             let mut ends: Vec<usize> = s[pos..word.end]
@@ -533,7 +479,7 @@ fn break_lines(
             let (mut lo, mut hi) = (0usize, ends.len());
             while lo + 1 < hi {
                 let mid = (lo + hi) / 2;
-                if fits(&(pos..ends[mid]), floor) {
+                if fits(&(pos..ends[mid])) {
                     lo = mid;
                 } else {
                     hi = mid;
@@ -597,20 +543,17 @@ fn remap_links(
 pub struct MeasuredRowInput {
     /// Its printed lines before any break.
     pub sub_rows: Vec<(TableRowKind, Vec<String>)>,
-    /// Whether it is a note across the table (a footer under the list, doc 09 §7 item 5): its text wraps at the full
-    /// size and never shrinks, so that the notes of a list print at one size; a heading shrinks before it wraps.
-    pub note: bool,
 }
 
 /// One text of a [`MeasuredTable`], held once however many cells print it: an upper bound of its advance in font units
-/// ([`FontSet::advance_bounds`]; `None` where it has none), and its advance in font units, shaped once the first time a bound does not settle a question (a text that fits by its bound is never
-/// shaped); every size's advance follows from it ([`ew_text::units_to_nm`], as [`FontSet::shape`] gives it).
+/// ([`FontSet::advance_bounds`]; `None` where it has none), and its advance in font units, shaped once the first time a
+/// bound does not settle a question; every size's advance follows from it ([`ew_text::units_to_nm`], as [`FontSet::shape`] gives it).
 #[derive(Debug)]
 struct MeasuredCell {
     text: String,
     bound: Option<i64>,
-    /// Its advance in font units, and at the full and the smallest size of the table's sheet.
-    shaped: OnceLock<(i64, i64, i64)>,
+    /// Its advance in font units.
+    units: OnceLock<i64>,
 }
 
 impl PartialEq for MeasuredCell {
@@ -631,7 +574,6 @@ struct MeasuredSubRow {
 #[derive(Debug, PartialEq, Eq)]
 struct MeasuredRow {
     sub_rows: Vec<MeasuredSubRow>,
-    note: bool,
 }
 
 /// The lines of each cell of a printed line, by column ([`break_lines`]).
@@ -642,25 +584,24 @@ type LineCells = Vec<Vec<Range<usize>>>;
 struct BaseLines {
     area: ListArea,
     sheet: SheetMap,
-    /// Whether a header lacks room or is cut there.
+    /// Whether a header lacks room there.
     headers: bool,
-    /// Each row: whether a text of it is cut there, and its lines there (0 for a row with a cut text).
+    /// Each row: whether a text of it is wider than its column there, and its lines there (0 for such a row).
     rows: Vec<(bool, usize)>,
 }
 
 /// The one measure of a list's rows (doc 09 §3.2): the pagination asks it how many list-area rows the rows of a page
 /// take ([`MeasuredTable::lines`], [`MeasuredTable::lead_lines`]), and the page asks it where they break when it is
-/// drawn ([`MeasuredTable::page`]), both through one function, so a page draws the lines its pagination counted. A
-/// text is shaped only where its upper bound ([`FontSet::advance_bounds`]) does not show that it fits, and then once,
-/// at the full size and at the smallest of `sheet`; a page on another frame shapes it again at its own.
+/// drawn ([`MeasuredTable::page`]), both through one function and at the list's one size ([`MeasuredTable::size`]), so a
+/// page draws the lines its pagination counted. A text is shaped only where its upper bound
+/// ([`FontSet::advance_bounds`]) does not settle what is asked, and then once.
 #[derive(Debug)]
 pub struct MeasuredTable<'f> {
     columns: Vec<TableColumn>,
     fonts: &'f FontSet,
+    /// The style of its texts, at the list's one size.
     style: TextStyle,
-    floor: TextStyle,
     upem: u16,
-    sheet: SheetMap,
     headers: Vec<Arc<MeasuredCell>>,
     rows: Vec<MeasuredRow>,
     leads: Vec<Arc<MeasuredCell>>,
@@ -673,8 +614,6 @@ impl PartialEq for MeasuredTable<'_> {
         std::ptr::eq(self.fonts, other.fonts)
             && self.columns == other.columns
             && self.style == other.style
-            && self.floor == other.floor
-            && self.sheet == other.sheet
             && self.rows == other.rows
             && self.leads == other.leads
     }
@@ -684,17 +623,17 @@ impl Eq for MeasuredTable<'_> {}
 
 impl<'f> MeasuredTable<'f> {
     /// The measure of the headers of `columns`, the texts of `rows` and the heading texts `leads` (the lines a page may
-    /// print above its rows) in the default style of `styles`, at the full size and at the smallest size on `sheet`.
+    /// print above its rows) in the default style of `styles`, at the one size that serves the whole list on the pages
+    /// of `geometry` (the list area and the sheet map of each frame its pages take).
     pub fn new(
         columns: Vec<TableColumn>,
         rows: Vec<MeasuredRowInput>,
         leads: Vec<String>,
-        sheet: SheetMap,
+        geometry: &[(ListArea, SheetMap)],
         fonts: &'f FontSet,
         styles: &TextStyleTable,
     ) -> Self {
         let style = styles.resolve_or_default(DEFAULT_STYLE_KEY);
-        let floor = style.with_size(min_size(fonts, &style, MIN_CAP_HEIGHT, sheet).min(style.size));
         // Each text once: a cell that prints a text another cell prints shares its measure.
         let mut held: BTreeMap<String, Arc<MeasuredCell>> = BTreeMap::new();
         let mut bounds = fonts.advance_bounds(&style);
@@ -704,7 +643,7 @@ impl<'f> MeasuredTable<'f> {
                 Arc::new(MeasuredCell {
                     bound: bounds.units(text),
                     text: text.clone(),
-                    shaped: OnceLock::new(),
+                    units: OnceLock::new(),
                 })
             }))
         };
@@ -716,25 +655,77 @@ impl<'f> MeasuredTable<'f> {
                 let cells = cells.into_iter().map(&mut cell).collect();
                 sub_rows.push(MeasuredSubRow { kind, cells });
             }
-            measured.push(MeasuredRow {
-                sub_rows,
-                note: r.note,
-            });
+            measured.push(MeasuredRow { sub_rows });
         }
         let rows = measured;
         let leads = leads.into_iter().map(&mut cell).collect();
-        Self {
+        let mut table = Self {
             columns,
             fonts,
             style,
-            floor,
             upem,
-            sheet,
             headers,
             rows,
             leads,
             base: Mutex::new(Vec::new()),
+        };
+        table.style = table.style.with_size(table.fitting_size(geometry));
+        table
+    }
+
+    /// The one size of the list's texts (doc 09 §7 item 5): the largest, up to its style's own, at which the widest text
+    /// or header of every column stands on one line beside the others on every page of `geometry`; no smaller than the
+    /// printed cap height [`MIN_CAP_HEIGHT`], where a text that is still too wide breaks onto further lines. A heading
+    /// spans the columns and asks nothing of them.
+    fn fitting_size(&self, geometry: &[(ListArea, SheetMap)]) -> Nm {
+        let full = self.style.size;
+        let widest: Vec<i64> = (0..self.columns.len())
+            .filter(|c| self.columns[*c].weight > 0)
+            .map(|c| {
+                let cells = std::iter::once(&*self.headers[c]).chain(Self::column(&self.rows, c));
+                self.widest(cells)
+            })
+            .collect();
+        let fits = |size: Nm| {
+            geometry.iter().all(|(area, sheet)| {
+                let need: i64 = (widest.iter())
+                    .map(|units| cell_width(self.scaled(*units, size), *sheet))
+                    .sum();
+                need <= area.right.0 - area.left.0
+            })
+        };
+        let floor = (geometry.iter())
+            .map(|(_, sheet)| min_size(self.fonts, &self.style, MIN_CAP_HEIGHT, *sheet))
+            .max()
+            .unwrap_or(full)
+            .min(full);
+        if fits(full) || !fits(floor) {
+            return if fits(full) { full } else { floor };
         }
+        let (mut fitting, mut over) = (floor.0, full.0);
+        while fitting + 1 < over {
+            let mid = fitting + (over - fitting) / 2;
+            if fits(Nm(mid)) {
+                fitting = mid;
+            } else {
+                over = mid;
+            }
+        }
+        Nm(fitting)
+    }
+
+    /// The size every text of the list prints at.
+    pub fn size(&self) -> Nm {
+        self.style.size
+    }
+
+    /// The texts of `rows` in column `c`, the headings, which span the columns, left out.
+    fn column(rows: &[MeasuredRow], c: usize) -> impl Iterator<Item = &MeasuredCell> + Clone {
+        (rows.iter().flat_map(|r| &r.sub_rows))
+            .filter(|sub| !sub.kind.is_heading())
+            .filter_map(move |sub| sub.cells.get(c))
+            .map(|cell| &**cell)
+            .filter(|cell| !cell.text.is_empty())
     }
 
     /// The columns.
@@ -742,36 +733,12 @@ impl<'f> MeasuredTable<'f> {
         &self.columns
     }
 
-    /// The smallest size on `sheet`.
-    fn floor_for(&self, sheet: SheetMap) -> TextStyle {
-        if sheet == self.sheet {
-            self.floor
-        } else {
-            self.style
-                .with_size(min_size(self.fonts, &self.style, MIN_CAP_HEIGHT, sheet).min(self.style.size))
-        }
-    }
-
-    /// The shaped advances of `cell` at the full size and at the smallest size of the table's sheet.
-    fn shaped(&self, cell: &MeasuredCell) -> (i64, i64) {
-        if cell.text.is_empty() {
-            return (0, 0);
-        }
-        let (_, full, small) = self.units(cell);
-        (full, small)
-    }
-
-    /// The advance of `cell` in font units, and at the full and the smallest size of the table's sheet: shaped once at
-    /// an em of as many nanometres as the face has units, where [`FontSet::shape`] gives the units themselves.
-    fn units(&self, cell: &MeasuredCell) -> (i64, i64, i64) {
-        *cell.shaped.get_or_init(|| {
+    /// The advance of `cell` in font units, shaped once at an em of as many nanometres as the face has units, where
+    /// [`FontSet::shape`] gives the units themselves.
+    fn units(&self, cell: &MeasuredCell) -> i64 {
+        *cell.units.get_or_init(|| {
             let em = self.style.with_size(Nm(i64::from(self.upem)));
-            let units = self.fonts.shape(&cell.text, &em, None).advance().0;
-            (
-                units,
-                self.scaled(units, self.style.size),
-                self.scaled(units, self.floor.size),
-            )
+            self.fonts.shape(&cell.text, &em, None).advance().0
         })
     }
 
@@ -782,156 +749,74 @@ impl<'f> MeasuredTable<'f> {
         ew_text::units_to_nm(units as f32, size.0.max(0), self.upem)
     }
 
-    /// The advance of `cell` at the size `size` of the table's style ([`MeasuredTable::units`]).
-    fn advance(&self, cell: &MeasuredCell, size: Nm) -> i64 {
-        if cell.text.is_empty() {
-            return 0;
-        }
-        let (units, full, small) = self.units(cell);
-        if size == self.style.size {
-            full
-        } else if size == self.floor.size {
-            small
-        } else {
-            self.scaled(units, size)
-        }
+    /// The advance of `cell` at the list's size.
+    fn advance(&self, cell: &MeasuredCell) -> i64 {
+        self.scaled(self.units(cell), self.style.size)
     }
 
-    /// The upper bound of `cell`'s advance at the size `size` of the table's style (`i64::MAX` where it has none).
-    fn bound(&self, cell: &MeasuredCell, size: Nm) -> i64 {
-        cell.bound.map_or(i64::MAX, |units| self.scaled(units, size))
+    /// Whether `cell` fits `avail` (page coordinates) on one line: by its bound where that settles it, else shaped.
+    fn fits(&self, cell: &MeasuredCell, avail: i64) -> bool {
+        let bound = |units| self.scaled(units, self.style.size) <= avail;
+        cell.text.is_empty() || cell.bound.is_some_and(bound) || self.advance(cell) <= avail
     }
 
-    /// Whether `cell` fits `avail` (page coordinates) on one line at the size of `style` (the full size, or the smallest
-    /// on a sheet): by its bound where that settles it, else shaped.
-    fn fits(&self, cell: &MeasuredCell, style: &TextStyle, avail: i64) -> bool {
-        self.bound(cell, style.size) <= avail || self.advance(cell, style.size) <= avail
-    }
-
-    /// The widest of `cells` by `exact` (`None` for no cell): the cell of the greatest upper bound `bound` shaped
+    /// The advance in font units of the widest of `cells` (0 for none): the cell of the greatest upper bound shaped
     /// first, then only the cells whose bound passes the widest found.
-    fn widest<'c>(
-        cells: impl Iterator<Item = &'c MeasuredCell> + Clone,
-        bound: impl Fn(&MeasuredCell) -> i64,
-        exact: impl Fn(&MeasuredCell) -> i64,
-    ) -> Option<i64> {
-        let first = cells.clone().max_by_key(|c| bound(c))?;
-        let mut widest = exact(first);
+    fn widest<'c>(&self, cells: impl Iterator<Item = &'c MeasuredCell> + Clone) -> i64 {
+        let bound = |c: &MeasuredCell| c.bound.unwrap_or(i64::MAX);
+        let mut widest = (cells.clone().max_by_key(|c| bound(c))).map_or(0, |c| self.units(c));
         for cell in cells {
             if bound(cell) > widest {
-                widest = widest.max(exact(cell));
+                widest = widest.max(self.units(cell));
             }
         }
-        Some(widest)
+        widest
     }
 
     /// The column edges of a page that prints the rows `range` on `area` (sheet coordinates): the weights' edges, where
-    /// a header or a text of those rows would shrink the columns with room to spare give some of it to those that lack
-    /// it ([`widened_from_needs`]).
+    /// a header or a text of those rows is wider than its column the columns with room to spare give some of it to that
+    /// one ([`widened`]).
     pub fn edges(&self, range: Range<usize>, area: &ListArea, sheet: SheetMap) -> Vec<Nm> {
-        let n = self.columns.len();
-        let base_edges = column_edges_in(&self.columns, area.left, area.right);
-        if n < 2 {
-            return base_edges;
-        }
+        let edges = column_edges_in(&self.columns, area.left, area.right);
         let rows = &self.rows[range.start.min(self.rows.len())..range.end.min(self.rows.len())];
-        let floor = self.floor_for(sheet);
-        let pad = 2 * CELL_PADDING.0;
-        // Scaled to sheet coordinates, plus 64 nm of rounding headroom so that `unapply(edges)` never falls a
-        // nanometre short of the advance and its padding.
-        let width = |adv: i64| sheet.scale_len(Nm(adv + pad)).0 + 64;
-        let texts = |c: usize| {
-            rows.iter()
-                .flat_map(|r| &r.sub_rows)
-                .filter(|sub| !sub.kind.is_heading())
-                .filter_map(move |sub| sub.cells.get(c))
-                .map(|cell| &**cell)
-                .filter(|cell| !cell.text.is_empty())
+        let lacks = |c: usize| {
+            let avail = avail_page_width(edges[c], edges[c + 1], sheet);
+            Self::column(rows, c).any(|cell| !self.fits(cell, avail))
         };
-        let mut cuts = vec![false; n];
-        let mut shrinks = vec![false; n];
-        let mut header_lacks = false;
-        for (c, col) in self.columns.iter().enumerate() {
-            if col.weight == 0 {
-                continue;
-            }
-            let avail_base = avail_page_width(base_edges[c], base_edges[c + 1], sheet);
-            if !col.header.is_empty() {
-                let header = &self.headers[c];
-                let base_width = base_edges[c + 1].0 - base_edges[c].0;
-                let bound = self.bound(header, floor.size);
-                let settled = avail_base > 0 && bound <= avail_base && width(bound) <= base_width;
-                if !settled {
-                    let h_floor = self.advance(header, floor.size);
-                    header_lacks |= width(h_floor) > base_width;
-                    cuts[c] |= avail_base <= 0 || h_floor > avail_base;
-                }
-                shrinks[c] |= !self.fits(header, &self.style, avail_base);
-            }
-            cuts[c] |= texts(c).any(|cell| avail_base <= 0 || !self.fits(cell, &floor, avail_base));
-            shrinks[c] |= cuts[c] || texts(c).any(|cell| !self.fits(cell, &self.style, avail_base));
+        let n = self.columns.len();
+        if n < 2
+            || !(self.header_lacks(&edges, sheet) || (0..n).any(|c| self.columns[c].weight > 0 && lacks(c)))
+        {
+            return edges;
         }
-        // Without a text or a header that shrinks, the edges stay the weights' (as `widened_from_needs` leaves them):
-        // no widest text is asked for.
-        if !header_lacks && !shrinks.contains(&true) {
-            return base_edges;
-        }
-        let mut need = vec![0i64; n];
-        let mut need_floor = vec![0i64; n];
-        let mut header_floor = vec![0i64; n];
-        for (c, col) in self.columns.iter().enumerate() {
-            if col.weight == 0 {
-                continue;
-            }
-            let header = if col.header.is_empty() {
-                0
-            } else {
-                header_floor[c] = width(self.advance(&self.headers[c], floor.size));
-                width(self.shaped(&self.headers[c]).0)
-            };
-            let full = Self::widest(
-                texts(c),
-                |cell| self.bound(cell, self.style.size),
-                |cell| self.shaped(cell).0,
-            );
-            let small = Self::widest(
-                texts(c),
-                |cell| self.bound(cell, floor.size),
-                |cell| self.advance(cell, floor.size),
-            );
-            need[c] = header.max(full.map_or(0, width));
-            need_floor[c] = header_floor[c].max(small.map_or(0, width));
-        }
-        widened_from_needs(
-            &self.columns,
-            base_edges,
-            &need,
-            &need_floor,
-            &header_floor,
-            &shrinks,
-            &cuts,
-        )
+        let width = |units: i64| cell_width(self.scaled(units, self.style.size), sheet);
+        let header_need: Vec<i64> = self.headers.iter().map(|h| width(self.units(h))).collect();
+        let need: Vec<i64> = (0..n)
+            .map(|c| header_need[c].max(width(self.widest(Self::column(rows, c)))))
+            .collect();
+        widened(&self.columns, edges, &need, &header_need)
     }
 
-    /// The lines ([`break_lines`]) of `cell` in `avail` at `floor`, the smallest size on `sheet`: one where it fits.
-    fn breaks(&self, cell: &MeasuredCell, floor: &TextStyle, avail: i64) -> Vec<Range<usize>> {
-        if avail <= 0 || self.bound(cell, floor.size) <= avail {
+    /// Whether a header is wider than its column between `edges`.
+    fn header_lacks(&self, edges: &[Nm], sheet: SheetMap) -> bool {
+        self.columns.len() >= 2
+            && self
+                .columns
+                .iter()
+                .zip(&self.headers)
+                .enumerate()
+                .any(|(c, (col, h))| {
+                    let width = edges[c + 1].0 - edges[c].0;
+                    col.weight > 0 && !h.text.is_empty() && cell_width(self.advance(h), sheet) > width
+                })
+    }
+
+    /// The lines ([`break_lines`]) of `cell` in `avail`: one where it fits.
+    fn breaks(&self, cell: &MeasuredCell, avail: i64) -> Vec<Range<usize>> {
+        if avail <= 0 || self.fits(cell, avail) {
             return std::iter::once(0..cell.text.len()).collect();
         }
-        let floor_adv = self.advance(cell, floor.size);
-        break_lines(&cell.text, self.fonts, &self.style, floor, avail, floor_adv)
-    }
-
-    /// The lines of a heading's `cell` of `row` across the table, `across` wide: a note's broken at the full size, so
-    /// that none of its lines shrinks ([`MeasuredRowInput::note`]), a heading's at `floor` as any cell's.
-    fn across(
-        &self,
-        row: &MeasuredRow,
-        cell: &MeasuredCell,
-        floor: &TextStyle,
-        across: i64,
-    ) -> Vec<Range<usize>> {
-        self.breaks(cell, if row.note { &self.style } else { floor }, across)
+        break_lines(&cell.text, self.fonts, &self.style, avail)
     }
 
     /// The column edges of a page that prints the rows `range` on `area` ([`MeasuredTable::edges`]) and, for each
@@ -939,7 +824,6 @@ impl<'f> MeasuredTable<'f> {
     /// table, a data line's cells in their columns (a cell of a column without width on one line).
     fn laid(&self, range: Range<usize>, area: &ListArea, sheet: SheetMap) -> (Vec<Nm>, Vec<LineCells>) {
         let edges = self.edges(range.clone(), area, sheet);
-        let floor = self.floor_for(sheet);
         let avail: Vec<i64> = (0..self.columns.len())
             .map(|c| avail_page_width(edges[c], edges[c + 1], sheet))
             .collect();
@@ -947,19 +831,19 @@ impl<'f> MeasuredTable<'f> {
         let rows = &self.rows[range.start.min(self.rows.len())..range.end.min(self.rows.len())];
         let lines = rows
             .iter()
-            .flat_map(|r| r.sub_rows.iter().map(move |sub| (r, sub)))
-            .map(|(r, sub)| {
+            .flat_map(|r| &r.sub_rows)
+            .map(|sub| {
                 if sub.kind.is_heading() {
                     return vec![sub.cells.first().map_or_else(
                         || std::iter::once(0..0).collect(),
-                        |cell| self.across(r, cell, &floor, across),
+                        |cell| self.breaks(cell, across),
                     )];
                 }
                 sub.cells
                     .iter()
                     .enumerate()
                     .map(|(c, cell)| match self.columns.get(c) {
-                        Some(col) if col.weight > 0 => self.breaks(cell, &floor, avail[c]),
+                        Some(col) if col.weight > 0 => self.breaks(cell, avail[c]),
                         _ => std::iter::once(0..cell.text.len()).collect(),
                     })
                     .collect()
@@ -972,38 +856,27 @@ impl<'f> MeasuredTable<'f> {
     /// of the most lines breaks into, counted as [`MeasuredTable::page`] breaks them.
     pub fn lines(&self, range: Range<usize>, area: &ListArea, sheet: SheetMap) -> i64 {
         let rows = &self.rows[range.start.min(self.rows.len())..range.end.min(self.rows.len())];
-        let floor = self.floor_for(sheet);
         let across = avail_page_width(area.left, area.right, sheet);
-        // Where no header lacks room and no text of the rows is cut, each row has the lines it has at the weights' edges,
-        // counted once for every page: a column the page widens so that a text need not shrink breaks no line, and one
-        // that gives room keeps the full size of its texts.
+        // Where no header lacks room and no text of the rows is wider than its column, each row has the lines it has at
+        // the weights' edges, counted once for every page.
         let base = self.base(area, sheet);
         let at = range.start.min(self.rows.len());
         let rows_base = &base.rows[at..at + rows.len()];
-        let total: usize = if !base.headers && rows_base.iter().all(|(cut, _)| !cut) {
+        let total: usize = if !base.headers && rows_base.iter().all(|(wide, _)| !wide) {
             rows_base.iter().map(|(_, lines)| lines).sum()
         } else {
             let edges = self.edges(range.clone(), area, sheet);
             let avail: Vec<i64> = (0..self.columns.len())
                 .map(|c| avail_page_width(edges[c], edges[c + 1], sheet))
                 .collect();
-            rows.iter()
-                .map(|r| self.row_lines(r, &avail, across, &floor))
-                .sum()
+            rows.iter().map(|r| self.row_lines(r, &avail, across)).sum()
         };
         i64::try_from(total).unwrap_or(i64::MAX)
     }
 
     /// The lines `row` takes in columns of the widths `avail` (headings `across`): each printed line as many as its
     /// cell of the most lines breaks into.
-    fn row_lines(&self, row: &MeasuredRow, avail: &[i64], across: i64, floor: &TextStyle) -> usize {
-        let count = |cell: &MeasuredCell, avail: i64| {
-            if avail <= 0 || self.bound(cell, floor.size) <= avail {
-                1
-            } else {
-                self.breaks(cell, floor, avail).len()
-            }
-        };
+    fn row_lines(&self, row: &MeasuredRow, avail: &[i64], across: i64) -> usize {
         row.sub_rows
             .iter()
             .map(|sub| {
@@ -1011,13 +884,13 @@ impl<'f> MeasuredTable<'f> {
                     return sub
                         .cells
                         .first()
-                        .map_or(1, |cell| self.across(row, cell, floor, across).len());
+                        .map_or(1, |cell| self.breaks(cell, across).len());
                 }
                 sub.cells
                     .iter()
                     .enumerate()
                     .filter(|(c, _)| self.columns.get(*c).is_some_and(|col| col.weight > 0))
-                    .map(|(c, cell)| count(cell, avail[c]))
+                    .map(|(c, cell)| self.breaks(cell, avail[c]).len())
                     .max()
                     .unwrap_or(1)
                     .max(1)
@@ -1026,49 +899,37 @@ impl<'f> MeasuredTable<'f> {
     }
 
     /// The rows at the weights' edges of a page with `area` on `sheet`, worked out once for every page: whether a header
-    /// lacks room or is cut there, and each row's lines there and whether a text of it is cut (where the page then
-    /// widens its columns, [`MeasuredTable::edges`]).
+    /// lacks room there, and each row's lines there and whether a text of it is wider than its column (where the page
+    /// then widens its columns, [`MeasuredTable::edges`]).
     fn base(&self, area: &ListArea, sheet: SheetMap) -> Arc<BaseLines> {
         let mut held = self.base.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(b) = held.iter().find(|b| b.area == *area && b.sheet == sheet) {
             return Arc::clone(b);
         }
-        let floor = self.floor_for(sheet);
         let across = avail_page_width(area.left, area.right, sheet);
         let edges = column_edges_in(&self.columns, area.left, area.right);
         let avail: Vec<i64> = (0..self.columns.len())
             .map(|c| avail_page_width(edges[c], edges[c + 1], sheet))
             .collect();
-        let pad = 2 * CELL_PADDING.0;
-        let width = |adv: i64| sheet.scale_len(Nm(adv + pad)).0 + 64;
-        let headers = self.columns.len() >= 2
-            && self.columns.iter().enumerate().any(|(c, col)| {
-                col.weight > 0 && !col.header.is_empty() && {
-                    let header = &self.headers[c];
-                    let base_width = edges[c + 1].0 - edges[c].0;
-                    let fits = |adv: i64| avail[c] > 0 && adv <= avail[c] && width(adv) <= base_width;
-                    !fits(self.bound(header, floor.size)) && !fits(self.advance(header, floor.size))
-                }
-            });
+        let headers = self.header_lacks(&edges, sheet);
         let rows = self
             .rows
             .iter()
             .map(|r| {
-                let cut = self.columns.len() >= 2
+                let wide = self.columns.len() >= 2
                     && r.sub_rows.iter().filter(|sub| !sub.kind.is_heading()).any(|sub| {
                         sub.cells.iter().enumerate().any(|(c, cell)| {
                             self.columns.get(c).is_some_and(|col| col.weight > 0)
-                                && !cell.text.is_empty()
-                                && (avail[c] <= 0 || !self.fits(cell, &floor, avail[c]))
+                                && !self.fits(cell, avail[c])
                         })
                     });
-                // A row with a cut text is counted on the page's own edges.
+                // Such a row is counted on the page's own edges.
                 (
-                    cut,
-                    if cut {
+                    wide,
+                    if wide {
                         0
                     } else {
-                        self.row_lines(r, &avail, across, &floor)
+                        self.row_lines(r, &avail, across)
                     },
                 )
             })
@@ -1090,7 +951,7 @@ impl<'f> MeasuredTable<'f> {
             return 0;
         };
         let across = avail_page_width(area.left, area.right, sheet);
-        let n = self.breaks(cell, &self.floor_for(sheet), across).len();
+        let n = self.breaks(cell, across).len();
         i64::try_from(n).unwrap_or(1)
     }
 
@@ -1106,7 +967,6 @@ impl<'f> MeasuredTable<'f> {
         area: &ListArea,
         sheet: SheetMap,
     ) -> (Vec<TableRow>, Vec<Nm>) {
-        let floor = self.floor_for(sheet);
         let across = avail_page_width(area.left, area.right, sheet);
         let heading = |out: &mut Vec<TableRow>, text: &str, lines: &[Range<usize>], first: Vec<TableLink>| {
             for (li, r) in lines.iter().enumerate() {
@@ -1123,12 +983,7 @@ impl<'f> MeasuredTable<'f> {
         };
         let mut out = Vec::new();
         for cell in leads.iter().filter_map(|i| self.leads.get(*i)) {
-            heading(
-                &mut out,
-                &cell.text,
-                &self.breaks(cell, &floor, across),
-                Vec::new(),
-            );
+            heading(&mut out, &cell.text, &self.breaks(cell, across), Vec::new());
         }
         let (edges, laid) = self.laid(range.clone(), area, sheet);
         let rows = &self.rows[range.start.min(self.rows.len())..range.end.min(self.rows.len())];
@@ -1182,31 +1037,28 @@ pub fn lower_table(
     if view.columns.is_empty() {
         return out;
     }
-    let style = styles.resolve_or_default(DEFAULT_STYLE_KEY);
     let (left, right, top) = (area.left, area.right, area.header_top());
 
-    let edges: Vec<Nm> = view
-        .edges
-        .clone()
-        .filter(|e| e.len() == view.columns.len() + 1)
+    let (edges, size) = (view.laid.clone())
+        .filter(|(edges, _)| edges.len() == view.columns.len() + 1)
         .unwrap_or_else(|| {
-            if view.note.is_some() {
-                return column_edges_in(&view.columns, left, right);
-            }
-            let rows = view
-                .rows
-                .iter()
+            let rows: Vec<MeasuredRowInput> = (view.rows.iter())
                 .map(|r| MeasuredRowInput {
                     sub_rows: vec![(r.kind, r.cells.clone())],
-                    note: false,
                 })
                 .collect();
-            MeasuredTable::new(view.columns.clone(), rows, Vec::new(), sheet, fonts, styles).edges(
-                0..view.rows.len(),
-                area,
-                sheet,
-            )
+            let all = 0..rows.len();
+            let table = MeasuredTable::new(
+                view.columns.clone(),
+                rows,
+                Vec::new(),
+                &[(*area, sheet)],
+                fonts,
+                styles,
+            );
+            (table.edges(all, area, sheet), table.size())
         });
+    let style = styles.resolve_or_default(DEFAULT_STYLE_KEY).with_size(size);
     // The table never runs below the form's list area: rows beyond the page's capacity are not drawn and
     // reported, instead of relying on the pagination's row count (FR-REP-039).
     let given = if view.note.is_some() { 1 } else { view.rows.len() };
@@ -1284,32 +1136,24 @@ pub fn lower_table(
     }
 
     // Texts: the caption, the header, then the rows (or the note), then the legend.
-    let styled = |out: &mut LoweredTable,
-                  s: &str,
-                  style: &TextStyle,
-                  (x0, x1, y0): (Nm, Nm, Nm),
-                  at: (Option<usize>, usize),
-                  links: &[&TableLink]| {
-        let cell = rect(x0, y0, x1, Nm(y0.0 + ROW_HEIGHT.0));
-        push_cell(out, fonts, style, sheet, cell, s, at, links);
+    let across = |out: &mut LoweredTable, s: &str, style: &TextStyle, y0: Nm| {
+        let cell = rect(left, y0, right, Nm(y0.0 + ROW_HEIGHT.0));
+        push_cell(out, fonts, style, sheet, cell, s, (None, 0), &[]);
     };
+    // A text of the list: at its one size.
     let text = |out: &mut LoweredTable,
                 s: &str,
                 x0: Nm,
                 x1: Nm,
                 y0: Nm,
                 at: (Option<usize>, usize),
-                links: &[&TableLink]| styled(out, s, &style, (x0, x1, y0), at, links);
+                links: &[&TableLink]| {
+        let cell = rect(x0, y0, x1, Nm(y0.0 + ROW_HEIGHT.0));
+        push_text(out, fonts, &style, sheet, cell, s, at, links, false);
+    };
     if let Some(caption) = view.caption.as_deref().filter(|_| area.caption) {
         let caption_style = styles.resolve(CAPTION_STYLE).unwrap_or(style);
-        styled(
-            &mut out,
-            caption,
-            &caption_style,
-            (left, right, area.top),
-            (None, 0),
-            &[],
-        );
+        across(&mut out, caption, &caption_style, area.top);
     }
     for (c, col) in view.columns.iter().enumerate() {
         if col.weight > 0 {
@@ -1325,7 +1169,7 @@ pub fn lower_table(
         }
     }
     if let Some(note) = &view.note {
-        text(&mut out, note, left, right, row_y(1), (None, 0), &[]);
+        across(&mut out, note, &style, row_y(1));
     } else {
         for (r, row) in view.rows.iter().take(row_count).enumerate() {
             let y = row_y(r + 1);
@@ -1348,15 +1192,7 @@ pub fn lower_table(
         }
     }
     if let Some(legend) = &view.legend {
-        text(
-            &mut out,
-            legend,
-            left,
-            right,
-            row_y(row_count + 1),
-            (None, 0),
-            &[],
-        );
+        across(&mut out, legend, &style, row_y(row_count + 1));
     }
     out
 }
@@ -1712,12 +1548,11 @@ mod tests {
     fn a_cell_breaks_at_a_space_but_never_inside_a_tag_a_range_or_a_number_with_its_unit() {
         let fonts = ew_text::bundled();
         let style = TextStyle::regular(Nm::from_mm(2));
-        let floor = style.with_size(Nm::from_mm(1));
-        let adv = |s: &str, st: &TextStyle| fonts.shape(s, st, None).advance().0;
+        let adv = |s: &str| fonts.shape(s, &style, None).advance().0;
         let tags = "-X1011:L1 … L3, -X1021:1 … 8, -X1031:U … W, -X1041:1, 3RT2015-1BB41 2.5 mm² 16 A";
         // A cell about as wide as a range: the text breaks over several lines.
-        let avail = adv("-X1011:L1 … L3,", &style) + adv("-X", &style);
-        let lines: Vec<&str> = break_lines(tags, fonts, &style, &floor, avail, adv(tags, &floor))
+        let avail = adv("-X1011:L1 … L3,") + adv("-X");
+        let lines: Vec<&str> = break_lines(tags, fonts, &style, avail)
             .into_iter()
             .map(|r| &tags[r])
             .collect();
@@ -1736,47 +1571,72 @@ mod tests {
             assert!(!l.ends_with("2.5") && !l.ends_with("16"), "{lines:?}");
         }
         assert!(lines.iter().any(|l| l.contains("3RT2015-1BB41")), "{lines:?}");
-        // A word wider than the cell at the smallest size is broken between its characters, each piece fitting.
+        // A word wider than the cell is broken between its characters, each piece fitting.
         let word = "EW-GEN-WIRE-0.75-DBU-EW-GEN-WIRE-0.75-DBU";
-        let narrow = adv("EW-GEN", &floor);
-        let pieces = break_lines(word, fonts, &style, &floor, narrow, adv(word, &floor));
+        let narrow = adv("EW-GEN");
+        let pieces = break_lines(word, fonts, &style, narrow);
         assert!(pieces.len() > 2);
-        assert!(pieces.iter().all(|r| adv(&word[r.clone()], &floor) <= narrow));
+        assert!(pieces.iter().all(|r| adv(&word[r.clone()]) <= narrow));
     }
 
-    /// Doc 09 §7 item 5: a note across the table that is too wide at the full size wraps at that size, as a longer note
-    /// does, where it fitted at the smallest size and shrank before; so the notes under a list print at one size. A
-    /// heading of that width still shrinks onto one line. The pagination counts the lines the page prints.
+    /// Doc 09 §7 item 5: a list prints at one size, the largest at which its columns fit beside each other, whichever
+    /// cell asks for it; a text of one's own that fits at no readable size breaks onto further lines at the smallest,
+    /// and a heading across the table breaks and makes no cell smaller. The pagination counts the lines the page prints.
     #[test]
-    fn a_note_too_wide_at_the_full_size_wraps_and_a_heading_shrinks() {
+    fn a_list_prints_at_the_one_size_at_which_its_columns_fit() {
         let fonts = ew_text::bundled();
         let styles = ew_text::builtin();
-        let style = styles.resolve_or_default(DEFAULT_STYLE_KEY);
+        let full = styles.resolve_or_default(DEFAULT_STYLE_KEY);
         let (area, sheet) = (ListArea::house(false, false), SheetMap::IDENTITY);
-        let across = avail_page_width(area.left, area.right, sheet);
-        let adv = |s: &str, st: &TextStyle| fonts.shape(s, st, None).advance().0;
-        let mut text = "Average demand".to_owned();
-        while adv(&text, &style) <= across {
-            text.push_str(" at the cycles typed");
-        }
-        let printed = |note: bool| {
-            let rows = vec![MeasuredRowInput {
-                sub_rows: vec![(TableRowKind::Heading, vec![text.clone()])],
-                note,
-            }];
-            let table = MeasuredTable::new(cols(&[1, 1]), rows, Vec::new(), sheet, fonts, styles);
-            assert!(adv(&text, &table.floor) <= across, "it would fit shrunk");
-            let (printed, _) = table.page(&[], 0..1, &[], &area, sheet);
+        let floor = min_size(fonts, &full, MIN_CAP_HEIGHT, sheet);
+        let columns: Vec<TableColumn> = (["Part", "Description"].iter())
+            .map(|h| TableColumn {
+                header: (*h).to_owned(),
+                weight: 1,
+            })
+            .collect();
+        let laid = |kind: TableRowKind, text: &str| {
+            let row = |kind: TableRowKind, cells: &[&str]| MeasuredRowInput {
+                sub_rows: vec![(kind, cells.iter().map(|c| (*c).to_owned()).collect())],
+            };
+            let own = match kind {
+                TableRowKind::Heading => row(kind, &[text]),
+                _ => row(kind, &["OWN-1", text]),
+            };
+            let rows = vec![row(TableRowKind::Data, &["EW-GEN-CON-1", "Contactor"]), own];
+            let table =
+                MeasuredTable::new(columns.clone(), rows, Vec::new(), &[(area, sheet)], fonts, styles);
+            let (rows, edges) = table.page(&[], 0..2, &[], &area, sheet);
             assert_eq!(
-                table.lines(0..1, &area, sheet),
-                i64::try_from(printed.len()).unwrap()
+                table.lines(0..2, &area, sheet),
+                i64::try_from(rows.len()).unwrap()
             );
-            printed
+            let view = TableView {
+                columns: columns.clone(),
+                laid: Some((edges, table.size())),
+                rows: rows.clone(),
+                ..TableView::default()
+            };
+            let drawn = lower_table(&view, &area, sheet, fonts, styles);
+            assert_eq!(drawn.findings, []);
+            for i in &drawn.items {
+                if let ItemKind::Glyphs(run) = &i.kind {
+                    assert_eq!(run.size, table.size(), "{}", run.text);
+                }
+            }
+            (table.size(), rows.len())
         };
-        let note = printed(true);
-        let kinds: Vec<TableRowKind> = note.iter().map(|r| r.kind).collect();
-        assert_eq!(kinds, [TableRowKind::Heading, TableRowKind::HeadingContinuation]);
-        assert!(note.iter().all(|r| adv(&r.cells[0], &style) <= across));
-        assert_eq!(printed(false).len(), 1);
+        let words = |n: usize| ["contact"].repeat(n).join(" ");
+        assert_eq!(laid(TableRowKind::Data, &words(9)), (full.size, 2));
+        // A little wider than the page at the full size: the whole list is smaller.
+        let (size, rows) = (9..60)
+            .map(|n| laid(TableRowKind::Data, &words(n)))
+            .find(|(size, _)| *size < full.size)
+            .expect("a text too wide at the full size");
+        assert!(floor < size && rows == 2, "{floor:?} {size:?} {rows}");
+        let (size, rows) = laid(TableRowKind::Data, &words(60));
+        assert!(size == floor && rows > 2, "{size:?} {rows}");
+        let (size, rows) = laid(TableRowKind::Heading, &words(60));
+        assert!(size == full.size && rows > 2, "{size:?} {rows}");
     }
 }

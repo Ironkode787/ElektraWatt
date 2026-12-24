@@ -5,7 +5,7 @@
 //! once a medium reaches them: the typed duty, its refusals in words, its undo, the load share warned above the
 //! project's share (EW-FL-018) and the share of Fluid settings… that clears it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_api::output::{NavKind, NavNode, NavTable, PropertySheet, RowValue, page_layer};
 use ew_api::{AnyCommand, Origin, Session};
@@ -447,24 +447,12 @@ fn runs(items: &[Item]) -> Vec<(i64, String)> {
     out
 }
 
-/// The headings of the columns of `kind` in the language `tag`.
-fn headings(kind: &ew_schema::ReportKind, tag: &str) -> BTreeSet<String> {
-    let lang: ew_mltext::LangTag = tag.parse().expect("a language");
-    ew_reports::Registry::builtin()
-        .get(kind)
-        .expect("the kind")
-        .columns()
-        .iter()
-        .map(|c| ew_derive::text_in(&c.label, Some(&lang)).to_owned())
-        .collect()
-}
-
 /// Doc 11 §8.2 and doc 09 §3.8: on the sample with a medium, a second supply that nothing uses and the cylinders'
 /// duties typed but -201M2's cycles (its Note says why it is not counted), the Air consumption and the Actuator list
-/// made as blocks on folio 910's house table cut no text and print every heading and note at the size folio 910 prints
-/// its table at, in English and in Dutch; the Air consumption prints each supply as a heading across the table.
+/// made as blocks on folio 910's house table cut no text and print every heading, cell and note of a list at one size
+/// (doc 09 §7 item 5), in English and in Dutch; the Air consumption prints each supply as a heading across the table.
 #[test]
-fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
+fn the_printed_air_lists_cut_no_text_and_print_at_one_size() {
     let mut s = sample();
     give_medium(&mut s);
     run(
@@ -531,23 +519,8 @@ fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
         }
         let q = s.query();
         let order = q.get::<PageOrder>(());
-        let house = order
-            .entries
-            .iter()
-            .find(|e| e.folio == "910")
-            .expect("folio 910")
-            .page;
-        let house_sizes: BTreeSet<i64> = runs(&page_layer(&q, house, Layer::Tables).list.items)
-            .into_iter()
-            .map(|(size, _)| size)
-            .collect();
-        let lang: ew_mltext::LangTag = tag.parse().expect("a language");
-        let notes: Vec<String> = ew_reports::air::notes()
-            .iter()
-            .map(|t| ew_reports::words::text(t, Some(&lang)))
-            .collect();
-        for (kind, folio, _) in &lists {
-            let words = headings(kind, tag);
+        for (_, folio, _) in &lists {
+            let mut sizes: BTreeMap<i64, String> = BTreeMap::new();
             let first = folio.to_string();
             let pages: Vec<_> = order
                 .entries
@@ -563,20 +536,9 @@ fn the_printed_air_lists_cut_no_text_and_print_their_headings_at_one_size() {
                     .filter(|f| matches!(f, PageFinding::Table(TableFinding::Overflow { .. })))
                     .collect();
                 assert!(cut.is_empty(), "folio {} ({tag}): {cut:?}", e.folio);
-                // The headings, and the notes' lines (doc 09 §7 item 5: a note wraps, it never shrinks).
-                let shrunk: Vec<(i64, String)> = runs(&layer.list.items)
-                    .into_iter()
-                    .filter(|(size, text)| {
-                        let note = text.len() > 12 && notes.iter().any(|n| n.contains(text.as_str()));
-                        (words.contains(text) || note) && !house_sizes.contains(size)
-                    })
-                    .collect();
-                assert!(
-                    shrunk.is_empty(),
-                    "folio {} ({tag}): headings {shrunk:?} against {house_sizes:?}",
-                    e.folio
-                );
+                sizes.extend(runs(&layer.list.items));
             }
+            assert_eq!(sizes.len(), 1, "folio {first} ({tag}): {sizes:?}");
         }
     }
     // A supply prints as its group's header across the table.

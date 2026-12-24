@@ -127,8 +127,8 @@ impl<'s> PageForm<'s> {
 
 /// The column of `set` whose cell the pagination cannot know: the revision overview's Pages, the changed pages of a
 /// revision, which read the page order the pagination runs inside (`ew_api`'s `revision_pages`). The pagination
-/// measures it empty, and the page prints it on its row's first line, where it shrinks and is cut as any cell that
-/// does not fit: it never takes a line the pagination did not count.
+/// measures it empty, and the page prints it on its row's first line, cut at the list's size where it does not fit: it
+/// never takes a line the pagination did not count.
 pub fn late_column(block: &ReportBlock, set: &RowSet) -> Option<usize> {
     matches!(block.source, ReportSource::Kind(ReportKind::RevisionOverview))
         .then(|| set.column("pages"))
@@ -195,7 +195,6 @@ impl ListMeasure {
             lines.push(printed.iter().map(|l| (l.kind, l.sources.clone())).collect());
             rows.push(MeasuredRowInput {
                 sub_rows: printed.into_iter().map(|l| (l.kind, l.cells)).collect(),
-                note: r.kind == RowKind::GroupFooter,
             });
         }
         let mut leads: Vec<String> = crate::page_head(q, block)
@@ -218,7 +217,7 @@ impl ListMeasure {
             form.columns,
             rows,
             leads,
-            geometry.first().map_or(SheetMap::IDENTITY, |g| g.1),
+            &geometry,
             crate::fonts(q),
             &crate::text_style_table(q),
         );
@@ -283,7 +282,7 @@ impl Query for ListMeasureQ {
                     Vec::new(),
                     Vec::new(),
                     Vec::new(),
-                    SheetMap::IDENTITY,
+                    &[],
                     crate::fonts(q),
                     &crate::text_style_table(q),
                 ),

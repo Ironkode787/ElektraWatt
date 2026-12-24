@@ -7,6 +7,8 @@
 
 use crate::common;
 
+use std::collections::BTreeMap;
+
 use ew_api::Session;
 use ew_api::output::{PageFrameOf, PageTableOf, RowExport, page_layer, row_export};
 use ew_derive::{PageOrder, PageRef, text_in};
@@ -997,27 +999,28 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     assert!(!says(&notes_nl(&neither), "ter plaatse"));
 }
 
-/// Every generated list page of the sample prints every cell whole without shrinking to an ellipsis or overflowing the
-/// page's list area (doc 09 §3.8).
+/// Every generated list page of the sample prints every cell whole without an ellipsis or overflowing the page's list
+/// area (doc 09 §3.8), and a list prints all its texts at one size on all its pages (doc 09 §7 item 5).
 #[test]
 fn every_sample_list_page_fits_and_wraps_without_ellipsis() {
     let s = common::sample();
     let q = s.query();
     let order = q.get::<PageOrder>(());
     let mut glyphs = Vec::new();
-    fn collect_glyphs(items: &[Item], out: &mut Vec<String>) {
+    let mut sizes: BTreeMap<_, BTreeMap<i64, String>> = BTreeMap::new();
+    fn collect_glyphs(items: &[Item], out: &mut Vec<(i64, String)>) {
         for item in items {
             match &item.kind {
-                ItemKind::Glyphs(run) => out.push(run.text.clone()),
+                ItemKind::Glyphs(run) => out.push((run.size.0, run.text.clone())),
                 ItemKind::Group(g) => collect_glyphs(&g.items, out),
                 _ => {}
             }
         }
     }
     for entry in &order.entries {
-        if !matches!(entry.page, PageRef::Generated { .. }) {
+        let PageRef::Generated { block, .. } = entry.page else {
             continue;
-        }
+        };
         let layer = page_layer(&q, entry.page, Layer::Tables);
         let bad: Vec<_> = layer
             .findings
@@ -1035,8 +1038,20 @@ fn every_sample_list_page_fits_and_wraps_without_ellipsis() {
         assert!(bad.is_empty(), "folio {} findings: {bad:#?}", entry.folio);
         glyphs.clear();
         collect_glyphs(&layer.list.items, &mut glyphs);
-        let cut: Vec<_> = glyphs.iter().filter(|g| g.ends_with('…')).collect();
+        let cut: Vec<_> = glyphs.iter().filter(|(_, g)| g.ends_with('…')).collect();
         assert!(cut.is_empty(), "folio {} truncated glyphs: {cut:#?}", entry.folio);
+        // The wire colours and sizes print in the cover's arrangement, no list's table.
+        if q.get::<PageTableOf>(entry.page).is_some() {
+            sizes.entry(block).or_default().extend(glyphs.drain(..));
+        }
+    }
+    for (block, sizes) in sizes {
+        assert_eq!(
+            sizes.len(),
+            1,
+            "{:?}: {sizes:?}",
+            q.report_blocks().get(block).map(|b| b.source.clone())
+        );
     }
 }
 
