@@ -157,6 +157,15 @@ impl Place {
         }
     }
 
+    /// The place's tag, else its slot or position name (`Position 4` for a blanking plate without a tag).
+    fn label(&self) -> &str {
+        if self.tag.is_empty() {
+            &self.slot
+        } else {
+            &self.tag
+        }
+    }
+
     /// The parameters that put the cursor on the place (`plc.rack_select`).
     fn select(&self) -> Value {
         match self.cursor {
@@ -1767,10 +1776,11 @@ fn channels(
         );
         return;
     };
-    section(ui, t, &strings::format(key!("rack-channels-of"), &[&p.tag]));
+    let who = p.label();
+    section(ui, t, &strings::format(key!("rack-channels-of"), &[who]));
     let rows = shown.channels.as_slice();
     if rows.is_empty() {
-        let none = strings::format(key!("rack-channels-none"), &[&p.tag]);
+        let none = strings::format(key!("rack-channels-none"), &[who]);
         ui.add(egui::Label::new(small(t, none, t.text_tertiary)).selectable(false));
         return;
     }

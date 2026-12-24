@@ -175,3 +175,4 @@ change here.
 - behaviour-change: Air consumption and force offers Load N under List columns… and under Columns on its tab, and carries it in its CSV export.
 - behaviour-change: In the device browser, a valve terminal names its positions, inputs and module capacity and no longer offers Arrange….
 - behaviour-change: In Parts, a cylinder's "Read from its type" tip now shows only when the piston diameter or stroke was actually filled from the type, not for copied or hand-typed values.
+- behaviour-change: Selecting a blanking plate in a valve terminal's positions view names its position ("Channels of Position 4") instead of printing a blank name.
