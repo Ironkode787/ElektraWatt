@@ -1,0 +1,6 @@
+Maker;Article;What it is;Kind;Works like;Tube outside mm;Tube inside mm;Cores;Core mm²
+Example;EX-V52-24;Solenoid valve 5/2 with spring return;device;EW-GEN-VLV-1;;;;
+Example;EX-SNS-M8;Cylinder sensor, magnetic, PNP, three-wire;device;EW-GEN-CYS-1;;;;
+Example;EX-TUBE-6;Tube, polyurethane;tube;EW-GEN-TUB-6;8;5;;
+Example;EX-TRM-2;Feed-through terminal;terminal;EW-GEN-TRM-1;;;;
+Example;EX-CBL-3;Sensor cable, cores brown, black and blue;cable;EW-GEN-CBL-29;;;3;3.4

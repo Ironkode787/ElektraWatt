@@ -1,0 +1,136 @@
+# The acceptance list of the clamping fixture. `check-brief` decides each item on the reference solution, `stop` on the
+# tester's saved project and exports. The hard items are the parts in the drawing (the table's, the two corrected ones
+# and the tester's own), the circuit, the check and the deliveries; what stands in My parts no view of a project shows,
+# so the reviewer reads it from the hand-back. In the queries `w` holds every wire in both directions with its potential.
+
+[[item]]
+id = "A1"
+kind = "hard"
+what = "The tester read the table of parts into the program."
+how = "outcomes"
+actions = ["parts.import", "parts.save"]
+
+[[item]]
+id = "A2"
+kind = "hard"
+what = "The cylinder is a part of the tester's own with ports E and R, fed by the table's valve: 4 to E and 2 to R."
+how = "connections"
+query = "WITH t AS (SELECT from_tag a, from_port ap, to_tag b, to_port bp FROM api_v1_fluid_line UNION ALL SELECT to_tag, to_port, from_tag, from_port FROM api_v1_fluid_line) SELECT t.bp FROM t JOIN api_v1_device v ON v.tag = t.a AND v.part_number = 'EX-V52-24' JOIN api_v1_device m ON m.tag = t.b AND m.letter = 'M' AND m.has_part = 1 AND m.part_number NOT LIKE 'EW-GEN-%' WHERE (t.ap = '4' AND t.bp = 'E') OR (t.ap = '2' AND t.bp = 'R')"
+expect = "== 2"
+
+[[item]]
+id = "A3"
+kind = "hard"
+what = "Every tube is the table's tube with the corrected size, 6 mm outside and 4 mm inside, and carries air of 6 bar."
+how = "connections"
+query = "SELECT id FROM api_v1_fluid_line WHERE tube_part = 'EX-TUBE-6' AND od_nm = 6000000 AND id_nm = 4000000 AND medium LIKE '%6 bar%'"
+expect = ">= 3"
+
+[[item]]
+id = "A4"
+kind = "hard"
+what = "The tubes have their lengths: 1.5 m each to the cylinder, 3 m to the valve."
+how = "connections"
+query = "SELECT id FROM api_v1_fluid_line l WHERE length_nm IS NULL OR length_nm <> CASE WHEN EXISTS (SELECT 1 FROM api_v1_device m WHERE m.letter = 'M' AND m.tag IN (l.from_tag, l.to_tag)) THEN 1500000000 ELSE 3000000000 END"
+expect = "== 0"
+
+[[item]]
+id = "A5"
+kind = "hard"
+what = "The two sensors on the cylinder are the table's, and each has its three wires to terminals of the strip in a cable of its own of 2 m."
+how = "connections"
+query = "SELECT c.id FROM api_v1_cable c JOIN api_v1_wire w ON w.cable_id = c.id JOIN api_v1_device b ON b.tag IN (w.from_tag, w.to_tag) AND b.part_number = 'EX-SNS-M8' JOIN api_v1_function f ON f.device_tag = b.tag AND f.fndef = 'ew.fn.cylinder-sensor' JOIN api_v1_device t ON t.tag IN (w.from_tag, w.to_tag) AND t.kind = 'terminal' WHERE c.part_number = 'EX-CBL-3' AND c.length_nm = 2000000000 GROUP BY c.id HAVING COUNT(DISTINCT t.tag) = 3 AND COUNT(DISTINCT b.tag) = 1"
+expect = "== 2"
+
+[[item]]
+id = "A6"
+kind = "hard"
+what = "The sensor cable is corrected: its cores are 0.34 mm², brown, black and blue, each at the sensor's wire of that colour."
+how = "connections"
+query = "SELECT w.id FROM api_v1_wire w JOIN api_v1_cable c ON c.id = w.cable_id AND c.part_number = 'EX-CBL-3' WHERE w.csa = '0.34' AND w.colour IN (w.from_cp, w.to_cp) AND w.colour IN ('BN', 'BK', 'BU')"
+expect = "== 6"
+
+[[item]]
+id = "A7"
+kind = "hard"
+what = "The switch at the cabinet switches the 24 V to the valve's coil, and the coil has a cable of 2 m to the strip."
+how = "connections"
+query = "WITH w AS (SELECT from_tag a, from_cp ap, potential_id p FROM api_v1_wire UNION SELECT to_tag, to_cp, potential_id FROM api_v1_wire) SELECT DISTINCT s.a FROM w q JOIN api_v1_device v ON v.tag = q.a AND v.part_number = 'EX-V52-24' JOIN w s ON s.p = q.p JOIN api_v1_device d ON d.tag = s.a AND d.letter = 'S' JOIN w s2 ON s2.a = s.a AND s2.p <> s.p JOIN w b ON b.p = s2.p AND b.ap = 'BN' WHERE EXISTS (SELECT 1 FROM api_v1_cable c JOIN api_v1_wire x ON x.cable_id = c.id AND v.tag IN (x.from_tag, x.to_tag) WHERE c.length_nm = 2000000000 AND c.part_number IS NOT NULL)"
+expect = ">= 1"
+
+[[item]]
+id = "A8"
+kind = "hard"
+what = "The strip is made of the table's terminals: two for the supply, two for the valve, three for each sensor."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE kind = 'terminal' AND part_number = 'EX-TRM-2'"
+expect = ">= 10"
+
+[[item]]
+id = "A9"
+kind = "hard"
+what = "Every device, terminal and cable has a part."
+how = "bom"
+query = "SELECT tag FROM api_v1_device WHERE has_part = 0 AND aspects NOT LIKE '%strip%'"
+expect = "== 0"
+
+[[item]]
+id = "A10"
+kind = "hard"
+what = "The air consumption is a page of the project."
+how = "pages"
+query = "SELECT folio FROM api_v1_page WHERE generated = 1 AND title LIKE 'Air consumption%'"
+expect = ">= 1"
+
+# `check-brief` decides this item by the check's exit (no error).
+[[item]]
+id = "A11"
+kind = "hard"
+what = "The check report has no error, and every warning left is explained in the tester's hand-back."
+how = "check, handback"
+
+[[item]]
+id = "A12"
+kind = "hard"
+what = "The tester exported the parts list as a file."
+how = "outcomes"
+actions = ["lists.export or navigator.export_table"]
+
+[[item]]
+id = "A13"
+kind = "hard"
+what = "Delivered: the tester saved the project and exported the PDF itself."
+how = "pdf, work, outcomes"
+
+[[item]]
+id = "A14"
+kind = "soft"
+what = "The valve, the cylinder and the sensors stand on the fixture, another location than the strip's."
+how = "pages"
+query = "SELECT d.tag FROM api_v1_device d WHERE d.part_number IN ('EX-V52-24', 'EX-SNS-M8') AND COALESCE(d.structure_location, '') IN (SELECT COALESCE(t.structure_location, '') FROM api_v1_device t WHERE t.kind = 'terminal')"
+expect = "== 0"
+
+[[item]]
+id = "A15"
+kind = "soft"
+what = "The tubes have the fittings their ports need."
+how = "connections"
+query = "SELECT id FROM api_v1_fluid_line WHERE fitting_a IS NULL OR fitting_b IS NULL"
+expect = "== 0"
+
+# A text on a text (EW-CORE-075) is left out: the program sets the texts of a sensor it draws on an electrical page on
+# each other by itself.
+[[item]]
+id = "A16"
+kind = "soft"
+what = "The drawing reads well: no wire through a text, a symbol or along another wire, and no wire without a route."
+how = "check"
+query = "SELECT fingerprint FROM api_v1_message WHERE rule IN ('EW-CORE-067', 'EW-CORE-068', 'EW-CORE-069', 'EW-CORE-070', 'EW-CORE-072', 'EW-CORE-073')"
+expect = "== 0"
+
+[[item]]
+id = "A17"
+kind = "soft"
+what = "The hand-back says how the table came in and which parts stand in the tester's own parts for the next project, and gives the air in litres a minute and the force of the cylinder with what they mean for the job."
+how = "handback"
+infeasible = "decided by the reviewer from the hand-back: no api_v1 view holds the tester's own parts or his answer. The reference solution's figures at 6 bar and 10 cycles a minute are 5.2 Nl/min with 10 % leakage and 295 N advancing (the page Air consumption and force)"

@@ -1,0 +1,33 @@
+# A persona brief of the round before 0.5.0's second candidate, job 6: persona `qet-user`, picture-only, from an empty
+# project, with a table of parts in the work folder (`files/`). `check-brief brief-n6-parts-and-fixture` proves it
+# runnable by replaying `solution.uiscript` and deciding `acceptance.toml` on its exports. The solution makes the
+# cylinder before it reads the table and leaves the column "Works like" out: read in the sheet's order, the program
+# refuses both today, and the tester is meant to meet that.
+kind = "brief"
+grade = 3
+version = 1
+turn_budget = 220
+senses = ["text", "visual"]
+requires = [
+    "part: EW-GEN-VLV-1",
+    "part: EW-GEN-CYS-1",
+    "part: EW-GEN-TUB-6",
+    "part: EW-GEN-TRM-1",
+    "part: EW-GEN-CBL-29",
+    "part: EW-GEN-AIR-1",
+    "part: EW-GEN-SIL-1",
+    "part: EW-GEN-SEL-1",
+    "action: parts.import",
+    "action: parts.map",
+    "action: parts.new",
+    "action: fluid.add_sensors",
+    "action: fluid.draw_sensor",
+    "action: fluid.propose_fittings",
+    "action: cable.from_wires",
+    "action: report_block.new",
+    "action: lists.export",
+    "action: file.export_pdf",
+]
+areas = ["import parts", "own part", "correct a part", "My parts", "pneumatics", "sensors", "terminal strips", "cables", "air and force", "check", "lists", "save and export"]
+task_id = "N6"
+rounds = ["RC2"]
