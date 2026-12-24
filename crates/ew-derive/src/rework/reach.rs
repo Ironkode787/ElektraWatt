@@ -17,6 +17,7 @@ use ew_units::Nm;
 use super::cabinet::Cabinet;
 use super::{LengthOf, ReworkAction, ReworkReason};
 use crate::fluid_rows::TubeLength;
+use crate::layout::MEET;
 use crate::wire_record::WireLength;
 
 /// A length as the rule reads it.
@@ -128,7 +129,13 @@ impl Reach {
 pub(super) fn reach(cabinet: &Cabinet<'_>, run: &Run<'_>) -> Reach {
     let mut out = Reach::default();
     let mut to = run.landed.first();
-    for (i, at) in cabinet.stretched(run.ends) {
+    // Points that each moved less than the piece has to spare count together: each that went at all is named.
+    let least = if to.is_none() && cabinet.adds_up(run.ends, run.way) {
+        MEET
+    } else {
+        cabinet.spare()
+    };
+    for (i, at) in cabinet.stretched(run.ends, least) {
         let name = &run.ends[i].name;
         if run.landed.contains(name) {
             continue;
@@ -139,7 +146,7 @@ pub(super) fn reach(cabinet: &Cabinet<'_>, run: &Run<'_>) -> Reach {
             out.moved.push(moved);
         }
     }
-    for changed in cabinet.carried(run.way) {
+    for changed in cabinet.carried(run.way, least) {
         // A way that is another one ends where the wire's ends are: it is cut to reach the last.
         to = to.or(run.ends.last().map(|e| &e.name));
         if !out.moved.contains(&changed) {

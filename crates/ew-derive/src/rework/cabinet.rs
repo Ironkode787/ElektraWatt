@@ -780,15 +780,61 @@ impl<'a> Cabinet<'a> {
         i128::from(crate::layout::reserve(self.now).0).max(MEET)
     }
 
-    /// Whether a point of a thing with a length that went by this vector has moved: further than the piece has to spare.
-    /// The one measure of every point (doc 13-rework-cabinet §3.5.9, rule 2).
-    fn far(&self, (x, y): (i128, i128)) -> bool {
-        x * x + y * y > self.spare() * self.spare()
+    /// Whether the points of a thing went apart by more in all than both its ends spare together, though none of them
+    /// went that far (doc 13-rework-cabinet §3.5.9, rule 2). `ends` come in pairs, of a cable one for each core.
+    pub(super) fn adds_up(&self, ends: &[End], way: Option<&CommittedRoute>) -> bool {
+        (ends.chunks(2)).any(|pair| self.apart(pair, way).is_some_and(|by| by > 2 * self.spare()))
     }
 
-    /// Those of `ends` that have moved, each with the device that did. None where every end stands on one device, at one
-    /// place of it, which takes them all along.
-    pub(super) fn stretched(&self, ends: &[End]) -> Vec<(usize, Id<Device>)> {
+    /// What the moves of neighbouring points between two ends differ by, added up over X and Y: nothing where all went the
+    /// same way. A duct holds a point across its line only, and beyond its end along it too. `None` where no distance can
+    /// be taken.
+    fn apart(&self, ends: &[End], way: Option<&CommittedRoute>) -> Option<i128> {
+        let [a, b] = ends else { return None };
+        let went = |e: &End| match self.shifted(e) {
+            None => Some((0, 0)),
+            Some((_, Shift::By(x, y))) => Some((x, y)),
+            Some((_, Shift::Moved)) => None,
+        };
+        let mut at = [went(a)?, went(b)?];
+        let (mut xs, mut ys) = (Vec::new(), Vec::new());
+        if let Some(way) = way {
+            if a.function == Some(way.ends[1].cp.0) || b.function == Some(way.ends[0].cp.0) {
+                at.reverse();
+            }
+            for (i, step) in way.way.iter().enumerate() {
+                match step {
+                    WayStep::Duct(d) => {
+                        for (off, along_x) in self.held(d) {
+                            let (x, y) = off?;
+                            xs.extend((!along_x || x != 0).then_some(-x));
+                            ys.extend((along_x || y != 0).then_some(-y));
+                        }
+                    }
+                    // The wire runs on from the hinge along the door: the end in it goes as the hinge and the door do.
+                    WayStep::Door(door) => {
+                        let plate = crate::layout::way_surface(self.base, &way.ends, &way.way)?;
+                        let [was, is] = [self.base, self.now].map(|q| door_crossing(q, plate, *door));
+                        let ([e0, h0, y0], [e1, h1, y1]) = was.zip(is)?;
+                        xs.push(e1 - e0);
+                        let end = &mut at[usize::from(i > 0)];
+                        *end = (end.0 + (e1 - e0) - (h1 - h0), end.1 + y1 - y0);
+                    }
+                    WayStep::Unknown(_) => {}
+                }
+            }
+        }
+        let [a, b] = at;
+        let sum = |first: i128, between: Vec<i128>, last: i128| -> i128 {
+            let all: Vec<i128> = (std::iter::once(first).chain(between).chain([last])).collect();
+            all.windows(2).map(|w| (w[1] - w[0]).abs()).sum()
+        };
+        Some(sum(a.0, xs, b.0) + sum(a.1, ys, b.1))
+    }
+
+    /// Those of `ends` that went further than `least`, each with the device that did. None where every end stands on one
+    /// device, at one place of it, which takes them all along.
+    pub(super) fn stretched(&self, ends: &[End], least: i128) -> Vec<(usize, Id<Device>)> {
         if self.goes_along(ends) {
             return Vec::new();
         }
@@ -797,7 +843,7 @@ impl<'a> Cabinet<'a> {
                 let (at, shift) = self.shifted(e)?;
                 let far = match shift {
                     Shift::Moved => true,
-                    Shift::By(x, y) => self.far((x, y)),
+                    Shift::By(x, y) => far((x, y), least),
                 };
                 far.then_some((i, at))
             })
@@ -814,31 +860,35 @@ impl<'a> Cabinet<'a> {
         })
     }
 
-    /// What held a point of the way `way` of the release that has moved, a duct or the hinge of a door: the points of
-    /// every step are asked, never whether the duct or the door is the record it was. Without a way nothing is known.
-    pub(super) fn carried(&self, way: Option<&CommittedRoute>) -> Vec<ReworkReason> {
+    /// What held a point of the way `way` of the release that went further than `least`, a duct or the hinge of a door:
+    /// the points of every step are asked, never whether the duct or the door is the record it was. Without a way nothing
+    /// is known.
+    pub(super) fn carried(&self, way: Option<&CommittedRoute>, least: i128) -> Vec<ReworkReason> {
         let Some(way) = way else { return Vec::new() };
         let plate = crate::layout::way_surface(self.base, &way.ends, &way.way);
         (way.way.iter())
             .filter_map(|step| match step {
-                WayStep::Duct(d) => self.leaves(d).then(|| self.carrier_fate(d.carrier)),
-                WayStep::Door(door) => self.door_fate(plate?, *door),
+                WayStep::Duct(d) => (self.held(d).into_iter())
+                    .any(|(off, _)| off.is_none_or(|by| far(by, least)))
+                    .then(|| self.carrier_fate(d.carrier)),
+                WayStep::Door(door) => self.door_fate(plate?, *door, least),
                 WayStep::Unknown(_) => None,
             })
             .map(|(name, fate)| ReworkReason::Carrier(name, fate))
             .collect()
     }
 
-    /// Whether a point of the stretch `d` of the release has moved: no duct of now on its face runs by it the way the
-    /// stretch ran there, whichever duct it is.
-    fn leaves(&self, d: &DuctStretch) -> bool {
+    /// How far each point of the stretch `d` of the release lies from the nearest duct of now on its face that runs the
+    /// way the stretch ran there, whichever duct it is, and whether that is along X; `None` where none does.
+    fn held(&self, d: &DuctStretch) -> Vec<(Option<(i128, i128)>, bool)> {
         let face = self.base.table::<Carrier>().get(d.carrier).map(|c| c.surface);
         let Some((line, face)) = DuctLine::of(self.base, d.carrier).zip(face) else {
-            return false;
+            return Vec::new();
         };
         let ducts = self.now.get::<DuctGraph>(face);
-        let held = line.held(i128::from(d.from.0), i128::from(d.to.0));
-        (held.into_iter()).any(|(p, along_x)| ducts.off(p, along_x).is_none_or(|by| self.far(by)))
+        (line.held(i128::from(d.from.0), i128::from(d.to.0)).into_iter())
+            .map(|(p, along_x)| (ducts.off(p, along_x), along_x))
+            .collect()
     }
 
     /// The name of the duct `b` of the release that a point of a way has left, and what became of it: the word is that of
@@ -857,11 +907,12 @@ impl<'a> Cabinet<'a> {
     }
 
     /// What became of the door `door` of the release, or of its hinge, where a way crossed it from `plate` and the
-    /// crossing has moved: the plate's edge, or the door's edge and height.
+    /// crossing went further than `least`: the plate's edge, or the door's edge and height.
     fn door_fate(
         &self,
         plate: Id<MountingSurface>,
         door: Id<MountingSurface>,
+        least: i128,
     ) -> Option<(Text, CarrierFate)> {
         if self.now.table::<MountingSurface>().get(door).is_none() {
             return Some((
@@ -871,7 +922,7 @@ impl<'a> Cabinet<'a> {
         }
         let [edge, hinge, height] = door_crossing(self.base, plate, door)?;
         let holds = door_crossing(self.now, plate, door)
-            .is_some_and(|[e, h, y]| !self.far((e - edge, 0)) && !self.far((h - hinge, y - height)));
+            .is_some_and(|[e, h, y]| !far((e - edge, 0), least) && !far((h - hinge, y - height), least));
         if holds {
             return None;
         }
@@ -1478,6 +1529,12 @@ fn same_cut_place(b: &[Pt2], a: &[Pt2], length_b: Option<i128>, length_a: Option
             }
             _ => false,
         }
+}
+
+/// Whether a point of a thing with a length that went by this vector went further than `least`: the one measure of every
+/// point (doc 13-rework-cabinet §3.5.9, rule 2).
+fn far((x, y): (i128, i128), least: i128) -> bool {
+    x * x + y * y > least * least
 }
 
 /// How far a footprint went: the smaller of what its two far corners went, so that a strip that grew at one end did not

@@ -1852,6 +1852,84 @@ fn the_reserve_measures_a_point() {
     assert_eq!(up(120 * MM, 100 * MM), None);
 }
 
+/// Points that each moved less than the reserve add up where they went apart: the wires that need more than both their
+/// ends spare have a row that names what moved, and are cut anew once Route has given them a length. What went the same
+/// way, or less apart, asks nothing.
+#[test]
+fn moves_within_the_reserve_add_up() {
+    let base = laid_release();
+    let up = |fx: &mut Fx, n: u128, by: i64| {
+        for p in fx.record(n)["path"].as_array_mut().expect("a path") {
+            p[1] = json!(p[1].as_i64().expect("a number") + by * MM);
+        }
+    };
+    let hung = |fx: &mut Fx, by: i64| fx.record(DOOR)["frame"]["t"][1] = json!(by * MM);
+    let row = |n: u128, said: &[&str]| (uid(n), said.iter().map(|s| (*s).to_owned()).collect());
+    // Down over the upright duct it is cut shorter, so it is another one.
+    let duct = "Duct 2 · Mounting plate of +CAB1 is replaced";
+    let mut apart = base.clone();
+    up(&mut apart, RAIL, 40);
+    up(&mut apart, DUCT, -40);
+    let rows = Says::from([
+        row(LAID + 1, &["-F1 is moved", "-F3 is moved", duct]),
+        row(LAID + 2, &["-F2 is moved", duct]),
+        row(LAID + 4, &["-F3 is moved", duct]),
+    ]);
+    judge(
+        &base,
+        "the rail 40 mm up, the duct 40 mm down",
+        apart.clone(),
+        &rows,
+    );
+    let cut = &wire_rows(&base, &laid(apart))[&uid(LAID + 1)];
+    assert_eq!(cut[0].action, A::Replace, "{:?}", cut[0].reasons);
+
+    let mut alike = base.clone();
+    for n in [RAIL, RAIL_2, DUCT, DUCT_2, DUCT_3] {
+        up(&mut alike, n, 40);
+    }
+    put(&mut alike, HEATER, 400, 90, 0);
+    put(&mut alike, PLAIN, 400, 190, 0);
+    hung(&mut alike, 40);
+    judge(&base, "all of it 40 mm up", alike, &Says::new());
+    let mut one = base.clone();
+    up(&mut one, DUCT, -49);
+    judge(&base, "the duct alone 49 mm down", one, &Says::new());
+
+    // The door counts with the way into it, and so does a way stored from the wire's other end.
+    let door = says(&base, LAID + 2, |fx| {
+        up(fx, DUCT, -30);
+        hung(fx, 45);
+    });
+    let door = door.expect("a row");
+    assert!(
+        door.contains(duct) && door.contains("the hinge of -U1 door is moved"),
+        "{door}"
+    );
+    let edge = says(&base, LAID + 2, |fx| {
+        fx.record(DUCT_3)["path"] = through(&[(420, 40), (420, 350)]);
+        fx.record(PLATE)["usable"] = through(&[(0, 0), (560, 0), (560, 700), (0, 700)]);
+        put(fx, LAMP, 240, 500, 0);
+    });
+    assert!(edge.is_some_and(|e| e.contains("the hinge of -U1 door is moved")));
+    let mut turned = base.clone();
+    let route = (turned.records.iter_mut())
+        .find(|r| r["$k"] == json!("committed_route") && r["wire"] == json!(uid(LAID + 2)))
+        .expect("a way");
+    route["ends"].as_array_mut().expect("two ends").reverse();
+    let steps = route["way"].as_array_mut().expect("steps");
+    steps.reverse();
+    for d in steps.iter_mut().filter_map(|s| s.get_mut("duct")) {
+        let from = d["from"].take();
+        d["from"] = std::mem::replace(&mut d["to"], from);
+    }
+    let turned = says(&turned, LAID + 2, |fx| {
+        put(fx, F2, 158, 0, 0);
+        fx.record(DUCT_3)["path"] = through(&[(420, 40), (420, 350)]);
+    });
+    assert_eq!(turned, None);
+}
+
 /// A way over three ducts: one that only crosses the middle one at its joint lies in it all the same, and neither duct
 /// that it meets runs its way; where the middle one goes a step aside and the two follow it, nothing moved.
 #[test]
