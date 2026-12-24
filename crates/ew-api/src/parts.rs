@@ -164,6 +164,31 @@ impl Session {
         }
     }
 
+    /// The copy of part `item` of library `library` that leads where My parts and the project each hold one (doc 07
+    /// §5.8), and which it is: the newer of the two, My parts' on a tie; of any other library the project's copy, else
+    /// the library's. What the part's sheet shows and what a Save goes on from. `None` where nothing holds the part.
+    pub(crate) fn leading_part(&self, library: Uuid, item: Uuid) -> Option<(LibCopy<Part>, PartPick)> {
+        let held = (self.query().parts().iter())
+            .find(|(_, c)| c.library_id.as_uuid() == library && c.item_id.as_uuid() == item)
+            .map(|(_, c)| (**c).clone());
+        let own = self.own_part(library, item);
+        match (held, own) {
+            (Some(h), Some(m)) if !newer(&h.version, &m.version) => {
+                Some((m, PartPick::Library { library, item }))
+            }
+            (Some(h), _) => {
+                let id = h.id.as_uuid();
+                Some((h, PartPick::Held(id)))
+            }
+            (None, own) => own
+                .or_else(|| match self.libraries().resolve(&lib_ref(library, item)) {
+                    Ok(LibDocument::Part(c)) => Some(c),
+                    _ => None,
+                })
+                .map(|c| (c, PartPick::Library { library, item })),
+        }
+    }
+
     /// Whether library `library` is installed.
     pub(crate) fn installed(&self, library: Uuid) -> bool {
         self.libraries().libraries().iter().any(|l| l.id == library)
@@ -545,6 +570,7 @@ impl Session {
         Ok(KeptParts {
             command,
             with: kept.with.into_iter().map(|(_, w)| w).collect(),
+            as_there: kept.as_there,
         })
     }
 
@@ -614,7 +640,9 @@ impl Session {
 
     /// Keeps the project's copy of item `item` of library `library` (only in this project) in My parts `lib` with what
     /// it names: the item and version My parts holds it under then. My parts holding it already (kept before, or in
-    /// this keep) leaves it there; a part of its maker and number that My parts holds as another item refuses it.
+    /// this keep) leaves it there, a part said where it is otherwise ([`AsThere`]); but a part whose project's copy is
+    /// the newer one is written over it (doc 07 §5.8). A part of its maker and number that My parts holds as another
+    /// item refuses it.
     fn keep_item(
         &self,
         library: Uuid,
@@ -631,9 +659,10 @@ impl Session {
         let kind = doc.kind().unwrap_or(Kind::Part);
         let copy = doc.copy_meta().map(|c| (c.id, c.version.to_owned()));
         let mine = self.libraries().documents(lib, kind);
-        if let Some(c) = mine
-            .iter()
-            .find_map(|d| d.copy_meta().filter(|c| c.item_id.as_uuid() == item))
+        let leads = |c: &str| kind == Kind::Part && copy.as_ref().is_some_and(|(_, v)| newer(v, c));
+        if let Some((there, c)) = (mine.iter())
+            .find_map(|d| Some((d, d.copy_meta().filter(|c| c.item_id.as_uuid() == item)?)))
+            .filter(|(_, c)| !leads(c.version))
         {
             if let (LibDocument::Part(p), Some((from, _))) = (&doc, &copy) {
                 // Its uses move to My parts' copy, and the move is said by maker and number.
@@ -646,6 +675,22 @@ impl Session {
                 kept.versions.insert(item, c.version.to_owned());
                 if let Ok(mut value) = serde_json::to_value(&p.item) {
                     self.keep_named(&mut value, lib, kept)?;
+                    if let (LibDocument::Part(t), Ok(mut item)) =
+                        (there, serde_json::from_value::<Part>(value))
+                    {
+                        // The maker is the one it was found by.
+                        item.manufacturer = t.item.manufacturer.clone();
+                        let here = LibDocument::Part(LibCopy { item, ..p.clone() });
+                        let mut fields = crate::classify_update(&here, there).fields;
+                        fields.retain(|f| f.member != "meta");
+                        if !fields.is_empty() {
+                            kept.as_there.push(AsThere {
+                                part: p.item.part_number.as_str().to_owned(),
+                                newer: newer(c.version, &p.version),
+                                fields,
+                            });
+                        }
+                    }
                 }
             }
             return Ok((item, c.version.to_owned()));
@@ -683,7 +728,9 @@ impl Session {
         let number = c.item.part_number.as_str().to_owned();
         let parts: Vec<Part> = (self.libraries().documents(lib, Kind::Part).into_iter())
             .filter_map(|d| match d {
-                LibDocument::Part(c) => Some(c.item),
+                // Itself, which the newer copy is written over.
+                LibDocument::Part(m) if m.item_id == c.item_id && newer(&c.version, &m.version) => None,
+                LibDocument::Part(m) => Some(m.item),
                 _ => None,
             })
             .collect();
@@ -740,6 +787,16 @@ impl Session {
     /// back from it: the documents a command embeds. Where the closure cannot be read, what was written is taken out
     /// again and the refusal names the part in words.
     pub(crate) fn write_kept(&mut self, lib: Uuid, kept: &Kept) -> Result<Vec<Value>, PartDraftError> {
+        // What My parts holds of them now, to put back where the closure cannot be read.
+        let mut before: Vec<LibDocument> = Vec::new();
+        for d in &kept.written {
+            if let (Some(kind), Some(new)) = (d.kind(), d.copy_meta()) {
+                before.extend(
+                    (self.libraries().documents(lib, kind).into_iter())
+                        .filter(|d| d.copy_meta().is_some_and(|c| c.item_id == new.item_id)),
+                );
+            }
+        }
         if !kept.written.is_empty()
             && let Err(e) = self.libraries_mut().write(lib, &kept.written)
         {
@@ -760,6 +817,7 @@ impl Session {
                 for (k, items) in by_kind {
                     taken_back &= self.libraries_mut().remove(lib, k, &items).is_ok();
                 }
+                taken_back &= before.is_empty() || self.libraries_mut().write(lib, &before).is_ok();
                 if !taken_back {
                     // What could not be taken back stands in My parts: said by maker and number.
                     let standing: Vec<&str> = kept.with.iter().map(|(_, w)| w.as_str()).collect();
@@ -851,6 +909,11 @@ fn sheet_empty_identity(sheet: &PartSheet) -> Vec<&'static str> {
         .collect()
 }
 
+/// Whether version `a` is newer than version `b`, by their numbers.
+pub(crate) fn newer(a: &str, b: &str) -> bool {
+    ew_schema::semver_core(a.trim()) > ew_schema::semver_core(b.trim())
+}
+
 /// What the lists that offer parts leave out ([`Session::not_offered`]).
 #[derive(Clone, Debug, Default)]
 pub struct NotOffered {
@@ -882,6 +945,19 @@ pub struct KeptParts {
     pub command: AnyCommand,
     /// The parts kept with them, by maker and number, in the order they were kept.
     pub with: Vec<String>,
+    /// The parts My parts held already, otherwise than the project did: nothing was written over them.
+    pub as_there: Vec<AsThere>,
+}
+
+/// A part Keep in my parts found in My parts, otherwise than the project's copy whose uses move to it.
+#[derive(Clone, PartialEq, Debug)]
+pub struct AsThere {
+    /// Its number.
+    pub part: String,
+    /// Whether My parts' is the newer of the two; else they have one version.
+    pub newer: bool,
+    /// What differs: the project's value, then My parts'.
+    pub fields: Vec<crate::FieldChange>,
 }
 
 /// The parts only in this project that keeping a part in My parts brings with it (doc 07 §3.1): what is written into
@@ -897,6 +973,8 @@ pub(crate) struct Kept {
     pub(crate) with: Vec<(Uuid, String)>,
     /// The items of My parts the project takes: the parts kept, and those My parts held already.
     pub(crate) items: Vec<Uuid>,
+    /// The parts My parts held already, otherwise than the project's copy.
+    as_there: Vec<AsThere>,
     /// The version of each item kept in this write.
     versions: std::collections::BTreeMap<Uuid, String>,
 }

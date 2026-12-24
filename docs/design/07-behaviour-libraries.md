@@ -78,7 +78,7 @@ window says no more (§5.8). The same holds for a symbol.
 same step, brings the open project's copy to it by "update from library"; which of the two the sheet holds where they
 differ is one rule ([07-place](07-place.md) §5.8). **Save is one step** (§5.4): the change he typed is the change he
 asked for, so it is made at once and the toast names the devices that use the part; only where the update changes what is drawn or connected in the project (it is major by §4.5, or it draws a
-box or a symbol anew), or where Save replaces a value the sheet does not show, does it ask first, naming what
+box or a symbol anew), or where the two have one version and Save replaces a value the sheet does not show, does it ask first, naming what
 changes. A person sees no version number to manage: the sheet says when the part was last changed. Another project that holds an older copy keeps it
 until it is opened and he saves the part or updates it: the Libraries navigator says that the library has a newer
 version, and Update… shows what would change before it is applied. Nothing in a project that is not open changes

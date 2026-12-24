@@ -719,6 +719,8 @@ save-part-pins-xrefs = { $p0 ->
     }
 save-part-other-projects = another project that holds it keeps its copy until it is opened there and says Update
 save-part-lists-none = no line of the parts list changes
+save-part-replaces = This project has this otherwise than the sheet, and Save replaces it: { $p0 }
 reason-parts-save-asks = Save changes what is drawn or connected in this project. { $p0 } Save with confirm to make the change.
+reason-parts-save-replaces = Save replaces values that the sheet does not show. { $p0 } Save with confirm to replace them.
 parts-save-part = Save part
 reason-parts-save-read-only = This project holds the part and is open read-only, and Save changes its copy too: nothing is saved. Open the project to write, then save.

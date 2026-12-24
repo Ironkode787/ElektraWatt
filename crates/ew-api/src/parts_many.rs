@@ -125,6 +125,10 @@ pub struct OwnSave {
     /// Without a card: what stays of the parts kept where something in the project is attached to a pin their sheet
     /// takes away, one sentence each ([`crate::UpdatePlan::stays`]).
     pub stays: Vec<crate::Text>,
+    /// The project's copies of the parts saved that are not older than what the sheet was opened on and are otherwise,
+    /// each with what the sheet had otherwise when it was opened (doc 07 §5.8): a value of them that the Save replaces
+    /// is one the sheet did not show, which Save asks about.
+    pub otherwise: Vec<(Uuid, Vec<crate::FieldChange>)>,
     /// The documents to write, per library.
     writes: BTreeMap<Uuid, Vec<LibDocument>>,
     /// The human-readable name of each library in `writes`, captured while the registry holds it.
@@ -148,6 +152,7 @@ impl Session {
         let mut kept = crate::parts::Kept::default();
         let mut asked: Vec<Uuid> = Vec::new();
         let mut mine: Option<Uuid> = None;
+        let mut otherwise = Vec::new();
         let mut count = 0;
         for (i, draft) in sheets.iter().enumerate() {
             let item = self.sectioned_item(draft).map_err(|e| (i, e))?;
@@ -172,18 +177,23 @@ impl Session {
                 continue;
             }
             let in_project = held.is_some();
-            // The library's own version of the item, one written since the project took its copy too, is the base of
-            // the next.
-            let named = held
-                .as_ref()
-                .map(|h| (h.library_id.as_uuid(), h.item_id.as_uuid()));
-            let current = named.or(draft.source).and_then(|(lib, item)| {
-                (self.libraries().documents(lib, Kind::Part).into_iter()).find_map(|d| match d {
-                    LibDocument::Part(c) if c.item_id.as_uuid() == item => Some(c),
-                    _ => None,
-                })
-            });
-            let held = current.or(held).ok_or_else(target)?;
+            // The next version is one above the copy that leads, in both places.
+            let (leads, _) = (draft.source)
+                .and_then(|(lib, item)| self.leading_part(lib, item))
+                .ok_or_else(target)?;
+            if let Some(h) = held.filter(|h| !crate::parts::newer(&leads.version, &h.version)) {
+                let opened = LibCopy {
+                    item: draft.original.clone(),
+                    ..h.clone()
+                };
+                let mut fields =
+                    crate::classify_update(&LibDocument::Part(h), &LibDocument::Part(opened)).fields;
+                fields.retain(|f| f.member != "meta");
+                if !fields.is_empty() {
+                    otherwise.push((draft.copy, fields));
+                }
+            }
+            let held = leads;
             let lib = held.library_id.as_uuid();
             // The parts only in this project that a part of My parts names go into My parts with it.
             let mut item = item;
@@ -297,6 +307,11 @@ impl Session {
                     docs.retain(|d| !held_new.contains(d));
                     None
                 }
+                // They are what the sheets say already.
+                Err(crate::ApiError::NothingToDo) => {
+                    docs.retain(|d| !held_new.contains(d));
+                    None
+                }
                 Err(e) => return Err((0, self.save_error(target, &e))),
             }
         };
@@ -326,6 +341,7 @@ impl Session {
                 .collect(),
             moved: kept.moves,
             stays,
+            otherwise,
             writes,
             names,
         })

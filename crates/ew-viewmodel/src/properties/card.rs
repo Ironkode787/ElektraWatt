@@ -340,6 +340,9 @@ pub struct PartCard {
     /// them; each a text by key where it holds words of ours (a yes or no, a choice, a unit, a count), a name or a number
     /// as it is.
     pub fields: Vec<(ew_api::Text, ew_api::Text, ew_api::Text)>,
+    /// The members of the project's copy that the Save replaces though the sheet did not show its value, as
+    /// [`PartCard::fields`], which leaves them out (doc 07 §5.8).
+    pub replaces: Vec<(ew_api::Text, ew_api::Text, ew_api::Text)>,
     /// The tags of the devices that use the copy.
     pub devices: Vec<String>,
     /// Each device whose pins take other names on its pages, by its tag, with its line: the pins, the wires on them
@@ -360,8 +363,8 @@ pub struct PartCard {
     /// What the change does on the layout where a device's size or mounting changes (what moves or leaves its place),
     /// then where the rail cannot make room, marked: each a sentence of the command's preview.
     pub cabinet: (Vec<ew_api::Text>, Vec<ew_api::Text>),
-    /// Whether Save asks only to say what stays, a cabinet's sizes (doc 12 §2.8) or a piece in use (doc 14 §5.2.3 rule 8): nothing of the
-    /// devices changes, so its question and its yes say Save, not Save and change.
+    /// Whether Save asks only to say what stays, a cabinet's sizes (doc 12 §2.8) or a piece in use (doc 14 §5.2.3 rule 8), or what the
+    /// sheet did not show ([`PartCard::replaces`]): nothing of the devices changes, so its question and its yes say Save, not Save and change.
     pub keeps_only: bool,
     /// The parts only in this project that the Save keeps in My parts with it, by maker and number: Apply writes them
     /// and moves their uses in this project to them.
@@ -389,6 +392,7 @@ impl PartCard {
         PartCard {
             title,
             fields: Vec::new(),
+            replaces: Vec::new(),
             devices: Vec::new(),
             pins: Vec::new(),
             removed: Vec::new(),

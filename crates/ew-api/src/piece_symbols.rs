@@ -27,8 +27,6 @@ pub struct DrawnPart {
     pub mine: bool,
     /// Whether the project holds a copy of it.
     pub held: bool,
-    /// The template entries the symbol (or a symbol of that piece) draws.
-    pub entries: Vec<usize>,
 }
 
 /// Whether `a` and `b` name the same library item.
@@ -51,18 +49,12 @@ impl Session {
                 .unwrap_or_default()
                 .to_owned()
         };
-        let entries = |p: &Part| -> Vec<usize> {
-            (p.function_template.iter().enumerate())
-                .filter(|(_, t)| wanted(t))
-                .map(|(i, _)| i)
-                .collect()
-        };
+        let drawn = |p: &Part| p.function_template.iter().any(wanted);
         let mut out: Vec<DrawnPart> = Vec::new();
         for library in registry.libraries() {
             for doc in registry.documents(library.id, Kind::Part) {
                 let LibDocument::Part(c) = doc else { continue };
-                let found = entries(&c.item);
-                if found.is_empty() {
+                if !drawn(&c.item) {
                     continue;
                 }
                 let held = q
@@ -76,7 +68,6 @@ impl Session {
                     item: c.item_id.as_uuid(),
                     mine: library.writable,
                     held,
-                    entries: found,
                 });
             }
         }
@@ -84,8 +75,7 @@ impl Session {
             let in_library = out
                 .iter()
                 .any(|d| d.library == Some(c.library_id.as_uuid()) && d.item == c.item_id.as_uuid());
-            let found = entries(&c.item);
-            if in_library || found.is_empty() {
+            if in_library || !drawn(&c.item) {
                 continue;
             }
             out.push(DrawnPart {
@@ -95,7 +85,6 @@ impl Session {
                 item: id.as_uuid(),
                 mine: false,
                 held: true,
-                entries: found,
             });
         }
         out.sort_by(|a, b| (&a.number, &a.maker).cmp(&(&b.number, &b.maker)));
@@ -123,25 +112,36 @@ impl Session {
         symbol: &LibRef,
         except: Option<Uuid>,
     ) -> Vec<DrawnPart> {
-        let def = self.template_fndef(&self.query(), fndef);
-        let points = def.as_ref().map_or(0, |d| d.cps.len());
-        // An unnamed piece has its function's points.
-        let count = |t: &ew_schema::TemplateFn| match t.pins(def.as_ref()) {
-            ew_schema::PiecePins::Named(named) => named.len(),
-            _ => points,
-        };
-        let mut out = self.parts_drawing(&|t| {
-            same(&t.fndef, fndef)
-                && count(t) == if pins == 0 { points } else { pins }
-                && t.symbol.as_ref().is_none_or(|s| !same(s, symbol))
-        });
+        let mut out = self.parts_drawing(&self.piece_wanted(fndef, pins, symbol));
         out.retain(|d| d.mine && Some(d.item) != except);
         out
     }
 
-    /// Use it for every part with this piece…: each part of [`Session::parts_with_piece`] written into its library as
-    /// its next version, its pieces of that function and pin count naming `symbol`; and the `library.update` that
-    /// brings the project's copies of them to it, in one undo step (`None` when the project holds none of them).
+    /// Whether a piece is one of [`Session::parts_with_piece`].
+    fn piece_wanted<'a>(
+        &self,
+        fndef: &'a LibRef,
+        pins: usize,
+        symbol: &'a LibRef,
+    ) -> impl Fn(&ew_schema::TemplateFn) -> bool + use<'a> {
+        let def = self.template_fndef(&self.query(), fndef);
+        let points = def.as_ref().map_or(0, |d| d.cps.len());
+        move |t| {
+            // An unnamed piece has its function's points.
+            let count = match t.pins(def.as_ref()) {
+                ew_schema::PiecePins::Named(named) => named.len(),
+                _ => points,
+            };
+            same(&t.fndef, fndef)
+                && count == if pins == 0 { points } else { pins }
+                && t.symbol.as_ref().is_none_or(|s| !same(s, symbol))
+        }
+    }
+
+    /// Use it for every part with this piece…: each part of [`Session::parts_with_piece`] written into its library with
+    /// its pieces of that function and pin count naming `symbol`; and the `library.update` that gives the project's
+    /// copies of them the symbol too, in one undo step (`None` when the project holds none of them). Each keeps the
+    /// rest of what it is, and both take the version above the one that leads (doc 07 §5.8).
     ///
     /// # Errors
     ///
@@ -154,6 +154,15 @@ impl Session {
         except: Option<Uuid>,
     ) -> Result<Option<UpdatePlan>, String> {
         let parts = self.parts_with_piece(fndef, pins, symbol, except);
+        let piece = self.piece_wanted(fndef, pins, symbol);
+        let drawn = |c: LibCopy<Part>, version: &str| {
+            let mut item = c.item.clone();
+            for t in item.function_template.iter_mut().filter(|t| piece(t)) {
+                t.symbol = Some(symbol.clone());
+            }
+            let version = version.to_owned();
+            crate::part_new::finish(LibCopy { version, item, ..c }, LibDocument::Part)
+        };
         let mut held: Vec<LibDocument> = Vec::new();
         for d in &parts {
             let Some(library) = d.library else { continue };
@@ -166,21 +175,18 @@ impl Session {
                     _ => None,
                 });
             let Some(c) = current else { continue };
-            let mut item = c.item.clone();
-            for i in &d.entries {
-                if let Some(t) = item.function_template.get_mut(*i) {
-                    t.symbol = Some(symbol.clone());
-                }
-            }
-            let version = ew_schema::next_patch(&c.version).ok_or_else(|| c.version.clone())?;
-            let copy = crate::part_new::finish(LibCopy { version, item, ..c }, LibDocument::Part);
-            let doc = LibDocument::Part(copy);
+            let leads =
+                (self.leading_part(library, d.item)).map_or_else(|| c.version.clone(), |(l, _)| l.version);
+            let version = ew_schema::next_patch(&leads).ok_or(leads)?;
+            let in_project = (self.query().parts())
+                .get(ew_ids::v5::lib_copy_id(library, d.item))
+                .map(|h| (**h).clone())
+                .filter(|h| h.item.function_template.iter().any(&piece));
+            let doc = LibDocument::Part(drawn(c, &version));
             self.libraries_mut()
                 .write(library, std::slice::from_ref(&doc))
                 .map_err(|e| e.to_string())?;
-            if d.held {
-                held.push(doc);
-            }
+            held.extend(in_project.map(|h| LibDocument::Part(drawn(h, &version))));
         }
         if held.is_empty() {
             return Ok(None);

@@ -515,6 +515,7 @@ impl Area<State> {
         };
         found.truncate(LIST_ROWS);
         place.found = found;
+        read_again(session, place);
         if let Some(open) = &mut place.sheet
             && session.sheet_reads(&open.sheet)
         {
@@ -1471,11 +1472,31 @@ impl Area<State> {
                 self.open_sheet(sheet, None);
             }
             self.parts_refresh();
-            let toast = if kept.with.is_empty() {
+            let mut toast = if kept.with.is_empty() {
                 strings::format(key!("toast-part-kept"), &[&title])
             } else {
                 strings::format(key!("toast-part-kept-with"), &[&title, &kept.with.join(", ")])
             };
+            // My parts held it already, otherwise: nothing was written there, and the devices have what it says.
+            for there in &kept.as_there {
+                let fields: Vec<String> = (card_fields(self.parts_session(), &there.fields).iter())
+                    .map(super::dialogs::field_changed)
+                    .collect();
+                let said = if there.newer {
+                    key!("toast-part-kept-newer")
+                } else {
+                    key!("toast-part-kept-there")
+                };
+                if fields.is_empty() {
+                    continue;
+                }
+                let line = strings::format(said, &[&there.part, &fields.join("; ")]);
+                if there.part == title && kept.with.is_empty() {
+                    toast = line;
+                } else {
+                    toast = format!("{toast} {line}");
+                }
+            }
             self.notify(toast, true);
         }
         out
@@ -1530,6 +1551,30 @@ fn unsaved(place: &crate::shell::parts_place_state::PartsPlace) -> Option<String
 fn set_unsaved(place: &crate::shell::parts_place_state::PartsPlace) -> Option<String> {
     let set = place.set.as_deref()?;
     (set.set.is_none() || set.to_save() > 0).then(|| set.file.clone())
+}
+
+/// The open sheet, or the sheets of several, with nothing typed on them, read again where the part they show is
+/// otherwise now (after a Save, an Undo, an update; doc 07 §5.8), where they are scrolled to.
+fn read_again(session: &ew_api::Session, place: &mut PartsPlace) {
+    if let Some(open) = place.sheet.as_mut().filter(|o| !o.changed && !o.sheet.new)
+        && let Some(sheet) = session.draft_read_again(&open.sheet)
+    {
+        open.missing = missing_words(&session.names_missing(sheet.read()));
+        open.piece_symbols = piece_symbols_of(session, &sheet);
+        open.named = named_offers(session, &sheet);
+        open.proposed_category = session.proposed_category(&sheet);
+        open.saved = false;
+        open.sheet = sheet;
+    }
+    if let Some(many) = place.many.as_deref_mut().filter(|m| !m.changed) {
+        for (sheet, _) in &mut many.sheets {
+            if let Some(now) = session.draft_read_again(sheet) {
+                *sheet = now;
+            }
+        }
+        let plain: Vec<PartSheet> = many.sheets.iter().map(|(s, _)| s.clone()).collect();
+        many.fields = ew_api::parts_many::shared_fields(&plain);
+    }
 }
 
 /// What uses a part, in words, for Save and use for ("-101W1", "3 devices", "-X1 and the workshop stock"): one device or
@@ -1891,6 +1936,7 @@ impl Area<State> {
                 blocked: plan.refused.clone(),
                 title: title_text,
                 fields: card_fields(Some(session), &plan.fields),
+                replaces: Vec::new(),
                 devices: self.device_words(plan.devices.iter().map(|d| d.as_uuid())),
                 pins: self.pin_lines(plan.pins.iter().map(|(d, c)| (d.as_uuid(), c))),
                 removed: plan.bom_removed.clone(),

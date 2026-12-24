@@ -698,6 +698,8 @@ save-part-pins-xrefs = { $p0 ->
     }
 save-part-other-projects = een ander project dat het heeft, houdt zijn kopie tot het daar geopend wordt en Bijwerken kiest
 save-part-lists-none = geen regel van de stuklijst wijzigt
+save-part-replaces = Dit project heeft dit anders dan het blad, en Opslaan vervangt het: { $p0 }
 reason-parts-save-asks = Opslaan wijzigt wat in dit project getekend of verbonden is. { $p0 } Sla op met confirm om de wijziging te maken.
+reason-parts-save-replaces = Opslaan vervangt waarden die het blad niet toont. { $p0 } Sla op met confirm om ze te vervangen.
 parts-save-part = Artikel opslaan
 reason-parts-save-read-only = Dit project bevat het artikel en is alleen-lezen geopend, en Opslaan wijzigt ook zijn kopie: er is niets opgeslagen. Open het project om te schrijven en sla dan op.

@@ -240,7 +240,8 @@ impl Area<State> {
 
     /// One Save of parts of his own, one or several (doc 07 §3.1, §5.4): planned first
     /// ([`ew_api::Session::own_parts_save`]). Where the project's change alters what is drawn or connected
-    /// ([`ew_api::UpdatePlan::asks_first`]) and `confirm` is off, nothing is written: the window asks in a dialog
+    /// ([`ew_api::UpdatePlan::asks_first`]) or replaces what the sheet did not show ([`PartCard::replaces`]), and
+    /// `confirm` is off, nothing is written: the window asks in a dialog
     /// ([`PartsDialog::SavePart`](super::dialogs::PartsDialog::SavePart)) whose yes is this Save with `confirm`, and a script is refused in words that say what it
     /// would change. Else My parts is written and the project's step committed at once, one undo step; the toast says
     /// what was saved and which devices have the change. `title` heads the question, `said` is the toast of several.
@@ -257,11 +258,11 @@ impl Area<State> {
         let save = session.own_parts_save(&refs)?;
         // What the project would refuse is known from the plan before anything is written: the question says it, and
         // a confirmed Save is refused as well, so My parts and the project never differ.
-        if let Some(plan) =
-            (save.plan.as_ref()).filter(|p| p.asks_first() && (!confirm || p.refused.is_some()))
-        {
-            let card = self.own_save_card(sheets, title, plan, &save.with);
-            return Ok(self.ask_save(card, confirm));
+        if let Some(plan) = (save.plan.as_ref()).filter(|p| !confirm || p.refused.is_some()) {
+            let card = self.own_save_card(sheets, title, plan, &save);
+            if plan.asks_first() || !card.replaces.is_empty() {
+                return Ok(self.ask_save(card, confirm));
+            }
         }
         // The project's copy stays whole as something is attached to it: said before My parts is written.
         if save.plan.is_none() && !save.stays.is_empty() && !confirm {
@@ -343,34 +344,41 @@ impl Area<State> {
         sheets: &[PartSheet],
         title: &ew_api::Text,
         plan: &ew_api::UpdatePlan,
-        with: &[String],
+        save: &ew_api::parts_many::OwnSave,
     ) -> PartCard {
         let session = self.parts_session();
         // Where several copies change, each field is named with its part ("DL-2.5 · Mounts on").
         let several = plan.copies.len() > 1;
-        let fields = plan
-            .copies
-            .iter()
-            .flat_map(|c| {
-                let number = (sheets.iter())
-                    .find(|s| several && s.copy == c.copy)
-                    .map(|s| s.text("part_number").to_owned());
-                card_fields(session, &c.fields)
-                    .into_iter()
-                    .map(move |(word, old, new)| match &number {
-                        Some(n) => (
-                            strings::keyed(key!("part-card-field-of"), vec![n.as_str().into(), word.into()]),
-                            old,
-                            new,
-                        ),
-                        None => (word, old, new),
-                    })
-            })
-            .collect();
+        let (mut fields, mut replaces) = (Vec::new(), Vec::new());
+        for c in &plan.copies {
+            let number = (sheets.iter())
+                .find(|s| several && s.copy == c.copy)
+                .map(|s| s.text("part_number").to_owned());
+            // What the project's copy has otherwise than the sheet as it was opened: a value of it that goes is one he
+            // did not see (doc 07 §5.8). One it lacked comes in, as the sheet showed it.
+            let unshown: Vec<ew_api::Text> = (save.otherwise.iter())
+                .filter(|(copy, _)| *copy == c.copy)
+                .flat_map(|(_, fields)| card_fields(session, fields))
+                .map(|(word, ..)| word)
+                .collect();
+            for (word, old, new) in card_fields(session, &c.fields) {
+                let goes = unshown.contains(&word) && !strings::render(&old).is_empty();
+                let word = match &number {
+                    Some(n) => {
+                        strings::keyed(key!("part-card-field-of"), vec![n.as_str().into(), word.into()])
+                    }
+                    None => word,
+                };
+                if goes { &mut replaces } else { &mut fields }.push((word, old, new));
+            }
+        }
         PartCard {
             blocked: plan.refused.clone(),
             title: title.clone(),
             fields,
+            // Asked for these alone, it changes nothing that is drawn or connected.
+            keeps_only: plan.keeps_only() || !plan.asks_first(),
+            replaces,
             devices: self.device_words(plan.devices.iter().map(|d| d.as_uuid())),
             pins: self.pin_lines(plan.pins.iter().map(|(d, c)| (d.as_uuid(), c))),
             removed: plan.bom_removed.clone(),
@@ -384,9 +392,8 @@ impl Area<State> {
             ]
             .concat(),
             cabinet: (plan.cabinet.clone(), plan.rail.clone()),
-            keeps_only: plan.keeps_only(),
             lost: plan.lost.clone(),
-            kept: with.to_vec(),
+            kept: save.with.clone(),
             stays: [plan.stays.clone(), plan.added_kept.clone()].concat(),
             fork: false,
             saves: sheets.iter().map(|s| s.text("part_number").to_owned()).collect(),
@@ -432,7 +439,11 @@ impl Area<State> {
             (crate::shell::Mode::Headless, Some(why)) => Outcome::Failed { message: why },
             (crate::shell::Mode::Headless, None) => Outcome::Refused {
                 reason: strings::keyed(
-                    key!("reason-parts-save-asks"),
+                    if card.keeps_only && !card.replaces.is_empty() {
+                        key!("reason-parts-save-replaces")
+                    } else {
+                        key!("reason-parts-save-asks")
+                    },
                     vec![ew_api::TextArg::Plain(
                         super::dialogs::save_part_lines(&card).join(" "),
                     )],

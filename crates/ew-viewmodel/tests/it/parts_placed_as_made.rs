@@ -52,7 +52,7 @@ struct Made {
 }
 
 /// The open sheet.
-fn sheet(s: &ShellModel) -> &ew_api::PartSheet {
+pub(crate) fn sheet(s: &ShellModel) -> &ew_api::PartSheet {
     &s.parts_place()
         .and_then(|p| p.sheet.as_ref())
         .expect("a sheet open")
@@ -190,7 +190,7 @@ fn as_made(m: &Made, drawn: &[String]) -> bool {
 
 /// One way of placing part `number` (with the Place tool its piece `piece`, where one is named) at grid point `k` of the page on show: its actions, the last a click there (with
 /// Alt for a terminal, which starts a strip of its own there).
-fn place(
+pub(crate) fn place(
     s: &mut ShellModel,
     way: &str,
     number: &str,
@@ -572,7 +572,7 @@ fn shaped(shape: &str, w: &Walked, functions: &[String]) -> String {
 }
 
 /// The walk's parts by number, each in its JSON form.
-type Parts = std::collections::BTreeMap<String, Value>;
+pub(crate) type Parts = std::collections::BTreeMap<String, Value>;
 
 /// Each thing attached: the connection and its side, then the part's number, the piece of it, the pin (none: a point of
 /// its function) and the index an endpoint names.
@@ -609,7 +609,7 @@ fn in_project(dir: &std::path::Path) -> (Parts, Attached) {
 }
 
 /// The walk's parts in My parts of `tmp`.
-fn in_my_parts(tmp: &std::path::Path) -> Parts {
+pub(crate) fn in_my_parts(tmp: &std::path::Path) -> Parts {
     let tiers = LibraryTiers::under(&tmp.join("data"), &tmp.join("cache"), Vec::new(), Vec::new());
     let options = ew_api::SessionOptions {
         libraries: Some(tiers),

@@ -1179,6 +1179,7 @@ fn a_save_that_changes_a_size_says_what_moves_on_the_layout() {
         |cabinet: (Vec<Text>, Vec<Text>), pins: Vec<(String, Text)>| ew_viewmodel::properties::PartCard {
             title: Text::bare("MCB-OWN"),
             fields: Vec::new(),
+            replaces: Vec::new(),
             devices: vec!["-102F1".into()],
             pins,
             removed: Vec::new(),

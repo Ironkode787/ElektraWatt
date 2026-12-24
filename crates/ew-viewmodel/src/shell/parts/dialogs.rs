@@ -252,18 +252,15 @@ pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Ve
             &[&card.lost.join(", ")],
         )));
     }
-    let mut part: Vec<String> = (card.fields.iter())
-        .map(|(member, old, new)| {
-            strings::format(
-                key!("part-card-field"),
-                &[
-                    &strings::render(member),
-                    &strings::render(old),
-                    &strings::render(new),
-                ],
-            )
-        })
-        .collect();
+    let mut part: Vec<String> = (card.fields.iter()).map(field_changed).collect();
+    // First what goes that the sheet did not show.
+    if !card.replaces.is_empty() {
+        let fields: Vec<String> = card.replaces.iter().map(field_changed).collect();
+        part.insert(
+            0,
+            strings::format(key!("save-part-replaces"), &[&fields.join("; ")]),
+        );
+    }
     if !card.kept.is_empty() {
         part.push(strings::format(key!("part-card-kept"), &[&card.kept.join(", ")]));
     }
@@ -340,6 +337,18 @@ pub fn save_part_sections(card: &crate::properties::PartCard) -> Vec<(String, Ve
         .collect()
 }
 
+/// A member that changes in words ("Order number: O-1 → O-2").
+pub(super) fn field_changed((member, old, new): &(ew_api::Text, ew_api::Text, ew_api::Text)) -> String {
+    strings::format(
+        key!("part-card-field"),
+        &[
+            &strings::render(member),
+            &strings::render(old),
+            &strings::render(new),
+        ],
+    )
+}
+
 /// The lead of a Save that asks first: that nothing is saved yet, and what its yes writes.
 fn save_part_lead(card: &crate::properties::PartCard) -> String {
     if card.saves.is_empty() {
@@ -367,8 +376,8 @@ pub fn save_part_lines(card: &crate::properties::PartCard) -> Vec<String> {
 
 /// A Save that changes what is drawn or connected (doc 07 §5.4): headed by what its yes does, its body its lead, then
 /// the window draws [`save_part_sections`] as the part dialog draws what follows; Save and change… the Primary
-/// (`parts.save {confirm: true}`), Cancel beside it. A Save that asks only to say that a cabinet keeps its sizes
-/// changes nothing of the devices: its title and its yes say Save alone.
+/// (`parts.save {confirm: true}`), Cancel beside it. A Save that asks only to say that a cabinet keeps its sizes, or
+/// what it replaces that the sheet did not show, changes nothing of the devices: its title and its yes say Save alone.
 fn save_part_spec(card: &crate::properties::PartCard) -> DialogSpec {
     let devices = devices_named(card);
     let (title, yes) = if card.keeps_only {

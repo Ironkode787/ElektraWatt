@@ -21,7 +21,7 @@ use serde_json::Value;
 
 use crate::library::ItemQuery;
 use crate::output::FieldType;
-use crate::part_offers::{PartPick, kind_word, lib_ref};
+use crate::part_offers::{kind_word, lib_ref};
 use crate::{AnyCommand, Session};
 
 /// The identity fields of a draft in the sheet's order (`parts.field`'s `field`): the declaration's fields of
@@ -1066,55 +1066,56 @@ impl Session {
         names
     }
 
-    /// The draft of a held part copy: its editable members as texts and the read-only ones. A copy of a part of My
-    /// parts gives My parts' own item, which may be newer than the project's copy: a Save writes the sheet there, and
-    /// the update that follows it brings the copy to it (doc 14 §5.2.3).
+    /// The draft of a held part copy: its editable members as texts and the read-only ones. A copy of a part that My
+    /// parts holds too gives the one of the two that leads ([`Session::library_part_draft`]).
     ///
     /// # Errors
     ///
     /// [`crate::ApiError::NotHeld`] when the project holds no part copy `copy`.
     pub fn part_draft(&self, copy: Uuid) -> Result<PartSheet, crate::ApiError> {
         let q = self.query();
-        let c: LibCopy<Part> = (**q
-            .parts()
-            .get(Id::from_uuid(copy))
-            .ok_or(crate::ApiError::NotHeld(copy))?)
-        .clone();
-        let (library, item) = (c.library_id.as_uuid(), c.item_id.as_uuid());
-        let (mut draft, pick) = match self.own_part(library, item) {
-            Some(mine) => (self.unheld_draft(&q, mine), PartPick::Library { library, item }),
-            None => (self.draft_of(&q, c, copy), PartPick::Held(copy)),
-        };
+        let c = (q.parts().get(Id::from_uuid(copy))).ok_or(crate::ApiError::NotHeld(copy))?;
+        self.library_part_draft(c.library_id.as_uuid(), c.item_id.as_uuid())
+    }
+
+    /// The draft of part `item` of library `library` (the symbol editor's Device box for a part…, which lists the
+    /// parts the project does not hold too): the copy that leads ([`Session::leading_part`]), a library's document read as
+    /// a copy of it would be.
+    ///
+    /// # Errors
+    ///
+    /// [`crate::ApiError::NotHeld`] when neither the project nor an installed library holds that part.
+    pub fn library_part_draft(&self, library: Uuid, item: Uuid) -> Result<PartSheet, crate::ApiError> {
+        let (c, pick) = (self.leading_part(library, item)).ok_or_else(|| {
+            crate::ApiError::NotHeld(ew_ids::v5::lib_copy_id::<Part>(library, item).as_uuid())
+        })?;
+        let mut draft = self.unheld_draft(&self.query(), c);
         draft.functions = self.part_offer_functions(&pick);
         Ok(draft)
     }
 
-    /// The draft of part `item` of library `library` (the symbol editor's Device box for a part…, which lists the
-    /// parts the project does not hold too): the project's copy's ([`Session::part_draft`]) when it holds one, else
-    /// the library's document read as a copy of it would be, used by no device.
-    ///
-    /// # Errors
-    ///
-    /// [`crate::ApiError::NotHeld`] when no installed library holds that part.
-    pub fn library_part_draft(&self, library: Uuid, item: Uuid) -> Result<PartSheet, crate::ApiError> {
-        let copy = ew_ids::v5::lib_copy_id::<Part>(library, item).as_uuid();
-        if self.query().parts().get(Id::from_uuid(copy)).is_some() {
-            return self.part_draft(copy);
+    /// The sheet `draft`, with nothing typed on it, read again from the copy that leads now
+    /// ([`Session::library_part_draft`]); `None` where it reads as it did, and for a copy of a library that is not on
+    /// this computer, which no Save corrects itself.
+    pub fn draft_read_again(&self, draft: &PartSheet) -> Option<PartSheet> {
+        let (library, item) = draft.source?;
+        if draft.fork && self.only_here(library) {
+            return None;
         }
-        let Ok(LibDocument::Part(c)) = self.libraries().resolve(&lib_ref(library, item)) else {
-            return Err(crate::ApiError::NotHeld(copy));
-        };
-        let mut draft = self.unheld_draft(&self.query(), c);
-        draft.functions = self.part_offer_functions(&PartPick::Library { library, item });
-        Ok(draft)
+        let mut now = self.library_part_draft(library, item).ok()?;
+        if now.original == draft.original && now.version == draft.version {
+            return None;
+        }
+        self.reread(&mut now);
+        Some(now)
     }
 
     /// The draft of a library's part `c` as the library has it, without the names of its functions; a
     /// manufacturer the project does not hold either is named by its library's record.
     pub(crate) fn unheld_draft(&self, q: &Q, c: LibCopy<Part>) -> PartSheet {
-        let copy = ew_ids::v5::lib_copy_id::<Part>(c.library_id.as_uuid(), c.item_id.as_uuid());
+        let copy = c.id.as_uuid();
         let maker = c.item.manufacturer.clone();
-        let mut draft = self.draft_of(q, c, copy.as_uuid());
+        let mut draft = self.draft_of(q, c, copy);
         if draft.text("manufacturer").is_empty()
             && let Ok(LibDocument::Manufacturer(m)) = self.libraries().resolve(&maker)
             && let Some(slot) = draft.fields.iter_mut().find(|(f, _)| *f == "manufacturer")
