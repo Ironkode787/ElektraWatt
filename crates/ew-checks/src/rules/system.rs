@@ -137,6 +137,8 @@ fn without_voltage(q: &Q) -> Option<Finding> {
             let from = match ew_derive::fed_from(q, p.id)? {
                 ew_derive::FedFrom::Feeds(feeds) => match feeds.first()? {
                     ew_derive::Feed::Mark(mark) => *mark,
+                    // The 0 V of a source is a return, though nothing says of which kind.
+                    ew_derive::Feed::Output(cp) if ew_derive::is_return_output(q, *cp) => return None,
                     ew_derive::Feed::Output(cp) => cp.function,
                 },
                 ew_derive::FedFrom::Through { .. } => return None,

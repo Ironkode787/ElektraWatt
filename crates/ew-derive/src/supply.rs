@@ -142,21 +142,29 @@ fn stated_voltage(name: &str) -> Option<Stated> {
 }
 
 /// Whether the output `c` is a return: it gives 0 V, or its part says nothing of what it gives and it carries one.
-pub(crate) fn output_returns(c: &Cp) -> bool {
+fn output_returns(c: &Cp) -> bool {
     match &c.output {
         Some(gives) => gives.voltage == Dec3::ZERO,
         None => c.potential_role.as_ref().is_some_and(is_return),
     }
 }
 
+/// Whether the source output `cp` is a return ([`OutputVoltage::returns`]), also where nothing states its voltage.
+pub fn is_return_output(q: &Q, cp: CpRef) -> bool {
+    let cps = q.get::<FunctionCps>(cp.function);
+    (cps.iter().find(|c| c.idx == cp.idx)).is_some_and(output_returns)
+}
+
 /// The voltage the output `c` itself says: what its part's pin gives, else what its name states.
 fn own_voltage(c: &Cp) -> Option<Stated> {
     let named = stated_voltage(&c.designation);
-    let Some(gives) = &c.output else {
-        return named;
-    };
-    let current = gives.ac_dc.clone().or(named.and_then(|(_, current)| current));
-    (gives.voltage > Dec3::ZERO).then_some((gives.voltage, current))
+    match c.output.as_ref().filter(|gives| gives.voltage > Dec3::ZERO) {
+        Some(gives) => {
+            let current = gives.ac_dc.clone().or(named.and_then(|(_, current)| current));
+            Some((gives.voltage, current))
+        }
+        None => named,
+    }
 }
 
 /// What a source's output gives: see [`output_at`].
@@ -166,35 +174,50 @@ pub struct OutputVoltage {
     pub voltage: Dec3,
     /// AC or DC, where something says it.
     pub ac_dc: Option<AcDc>,
+    /// Whether it is a return, which has the voltage of its circuit.
+    pub returns: bool,
     /// What it is read from: a pin ([`AttrSource::OutputPin`]) or the device's Output voltage ([`AttrSource::Output`]).
     pub source: AttrSource,
 }
 
-/// What the source output `cp` gives (doc 08 §14.6 rule 1), the one answer for every reader: what its part's pin gives,
-/// else the voltage its name states, else its device's Output voltage. A return (a 0 V) has the voltage of its circuit:
-/// the device's Output voltage, else the highest its other pins give or their names state. DC at a pin that carries L+,
-/// L− or M, AC at one that carries L, a phase or N, else as what it gives or its name says. `None` where nothing states a
-/// voltage.
+/// What the source output `cp` gives (doc 08 §14.6 rule 1 and §14.13), the one answer for every reader: what its part's
+/// pin gives, else the voltage its name states, else its device's Output voltage. A return without a voltage in its name
+/// has that of its circuit: of the outputs beside it, else its device's Output voltage, else, where it carries M or L−,
+/// the highest the names of the pins that carry L+ state. DC at a pin that carries L+, L− or M, AC at one that carries L,
+/// a phase or N, else as what it gives or its name says. `None` where nothing states a voltage.
 pub fn output_at(q: &Q, cp: CpRef) -> Option<OutputVoltage> {
     let cps = q.get::<FunctionCps>(cp.function);
     let point = cps.iter().find(|c| c.idx == cp.idx)?;
-    let of_role = role_current(point);
-    let of_pin = point.output.as_ref().and_then(|o| o.ac_dc.clone());
     let device = q.functions().get(cp.function)?.device;
-    let (voltage, said, source) = if let Some((v, said)) = own_voltage(point) {
-        (v, said, AttrSource::OutputPin(cp))
-    } else if let Some(v) = device.and_then(|d| output_voltage(q, d)) {
-        (v, None, AttrSource::Output(cp))
-    } else if output_returns(point) {
-        let ((v, said), other) = circuit_voltage(q, device?, of_role.as_ref().or(of_pin.as_ref()))?;
-        (v, said, AttrSource::OutputPin(other))
+    let returns = output_returns(point);
+    let of_pin = || point.output.as_ref().and_then(|o| o.ac_dc.clone());
+    let current = role_current(point).or_else(of_pin);
+    let of = |voltage, ac_dc, source| OutputVoltage {
+        voltage,
+        ac_dc,
+        returns,
+        source,
+    };
+    // The device whose circuit a return closes.
+    let circuit = device.filter(|_| returns);
+    let direct = matches!(
+        point.potential_role,
+        Some(PotentialType::M | PotentialType::LMinus)
+    );
+    let found = if let Some((voltage, said)) = own_voltage(point) {
+        of(voltage, said, AttrSource::OutputPin(cp))
+    } else if let Some(beside) = circuit.and_then(|d| circuit_voltage(q, d, current.as_ref())) {
+        beside
+    } else if let Some(voltage) = device.and_then(|d| output_voltage(q, d)) {
+        of(voltage, None, AttrSource::Output(cp))
     } else {
-        return None;
+        let ((voltage, said), pin) = named_plus(q, circuit.filter(|_| direct)?)?;
+        of(voltage, said, AttrSource::OutputPin(pin))
     };
     Some(OutputVoltage {
-        voltage,
-        ac_dc: of_role.or(of_pin).or(said),
-        source,
+        ac_dc: current.or(found.ac_dc),
+        returns,
+        ..found
     })
 }
 
@@ -208,27 +231,45 @@ fn role_current(c: &Cp) -> Option<AcDc> {
     }
 }
 
-/// The highest voltage the pins of `device` say that are its outputs or carry a conductor, but no return, with the first
-/// of them that says it; one of the other current than `current` is of another circuit. `None` where none says one. The
-/// return of several circuits is one conductor, so what its voltage bounds has to do for the highest.
-fn circuit_voltage(q: &Q, device: Id<Device>, current: Option<&AcDc>) -> Option<(Stated, CpRef)> {
+/// The connection points of `device`, by function and index.
+fn device_cps(q: &Q, device: Id<Device>) -> Vec<(CpRef, Cp)> {
     let mut functions: Vec<Id<Function>> = q.idx().functions_of_device(device).collect();
     functions.sort_unstable();
-    let mut highest: Option<(Stated, CpRef)> = None;
-    for f in functions {
-        for c in q.get::<FunctionCps>(f).iter() {
-            let judged = (c.source_output || c.potential_role.is_some()) && !output_returns(c);
-            let Some((volts, said)) = own_voltage(c).filter(|_| judged) else {
-                continue;
-            };
-            let said = role_current(c).or(said);
-            let higher = highest.as_ref().is_none_or(|((v, _), _)| volts > *v);
-            if higher && !currents_differ(said.as_ref(), current) {
-                highest = Some(((volts, said), CpRef::new(f, c.idx)));
-            }
-        }
-    }
-    highest
+    let cps = functions.into_iter().flat_map(|f| {
+        let cps = q.get::<FunctionCps>(f);
+        cps.iter()
+            .map(|c| (CpRef::new(f, c.idx), c.clone()))
+            .collect::<Vec<_>>()
+    });
+    cps.collect()
+}
+
+/// The voltage of the circuit a return of `device` closes, by the outputs beside it: the highest of those that are no
+/// return, since the return is sized for the most it carries. One of the other current than `current` is of another
+/// circuit; where the return says neither and the outputs are of both, it is not known whose return it is.
+fn circuit_voltage(q: &Q, device: Id<Device>, current: Option<&AcDc>) -> Option<OutputVoltage> {
+    let outputs = device_cps(q, device).into_iter();
+    let given: Vec<OutputVoltage> = outputs
+        .filter(|(_, c)| c.source_output && !output_returns(c))
+        .filter_map(|(cp, _)| output_at(q, cp))
+        .filter(|o| !currents_differ(o.ac_dc.as_ref(), current))
+        .collect();
+    let says = |current: AcDc| given.iter().any(|o| o.ac_dc.as_ref() == Some(&current));
+    let of_both = says(AcDc::Ac) && says(AcDc::Dc);
+    // The first of the highest, so that the pin named does not follow from the last read.
+    given
+        .into_iter()
+        .rev()
+        .max_by_key(|o| o.voltage)
+        .filter(|_| !of_both)
+}
+
+/// The highest voltage the name of a pin of `device` that carries L+ states, with the pin.
+fn named_plus(q: &Q, device: Id<Device>) -> Option<(Stated, CpRef)> {
+    let pins = device_cps(q, device).into_iter().rev();
+    pins.filter(|(_, c)| c.potential_role == Some(PotentialType::LPlus))
+        .filter_map(|(cp, c)| Some((stated_voltage(&c.designation)?, cp)))
+        .max_by_key(|((voltage, _), _)| *voltage)
 }
 
 /// One thing that feeds a potential at its own point.

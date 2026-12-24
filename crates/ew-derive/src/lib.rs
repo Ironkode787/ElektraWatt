@@ -314,7 +314,8 @@ pub use structure::{
 };
 pub use supply::{
     FedFrom, Feed, OutputVoltage, UnfedDevice, UnfedDevices, conductor_of_name, currents_differ, fed_from,
-    first_drawn_at, is_return, is_supply_mark, name_of_conductor, output_at, supply_marks, supply_origin,
+    first_drawn_at, is_return, is_return_output, is_supply_mark, name_of_conductor, output_at, supply_marks,
+    supply_origin,
 };
 pub use tag::{
     DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource,

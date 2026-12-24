@@ -648,14 +648,9 @@ fn output_attrs(
     defined: (Option<&Attr<Dec3>>, Option<&Attr<PotentialEnv>>),
     conflicts: &mut Vec<AttrConflict>,
 ) -> (Option<Attr<Dec3>>, Option<Attr<PotentialEnv>>) {
-    let returns = |cp: CpRef| {
-        let cps = q.get::<FunctionCps>(cp.function);
-        let at = cps.iter().find(|c| c.idx == cp.idx);
-        at.is_some_and(crate::supply::output_returns)
-    };
     let mut rated: Vec<(bool, CpRef, OutputVoltage)> = crate::supply::source_outputs(q, p)
         .into_iter()
-        .filter_map(|cp| Some((returns(cp), cp, crate::supply::output_at(q, cp)?)))
+        .filter_map(|cp| crate::supply::output_at(q, cp).map(|given| (given.returns, cp, given)))
         .collect();
     // The pin's text reads its device's tag: only where there is more than one is it asked for.
     if rated.len() > 1 {

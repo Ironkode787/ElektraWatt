@@ -401,7 +401,7 @@ fn r18_an_output_carries_what_its_part_says() {
 }
 
 /// R19: the voltage of an output is what its pin gives, else what its name states, else its device's Output voltage; a
-/// return has its device's, else the highest its other pins of its current say.
+/// return has the highest its outputs of its current give, else its device's, else the highest its plus pins' names state.
 #[test]
 fn r19_the_voltage_of_an_output_is_the_first_that_is_said() {
     let zero = || json!({"voltage": "0"});
@@ -422,7 +422,7 @@ fn r19_the_voltage_of_an_output_is_the_first_that_is_said() {
     assert_eq!(all(&two, None), [dc("24"), dc("12"), dc("24")]);
     assert_eq!(all(&two, Some("24")), [dc("24"), dc("12"), dc("24")]);
     let against = [("+12V", "", gives("5", "dc")), ("0V", "m", zero())];
-    assert_eq!(all(&against, Some("24")), [dc("5"), dc("24")]);
+    assert_eq!(all(&against, Some("24")), [dc("5"), dc("5")], "a return follows its outputs");
     // One other output that gives a voltage: the return's circuit.
     let one = [("OUT", "l_plus", gives("24", "dc")), ("0V", "m", zero())];
     assert_eq!(all(&one, None), [dc("24"), dc("24")]);

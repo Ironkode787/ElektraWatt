@@ -263,9 +263,8 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
      only one Output voltage to fill;
    - the device's Output voltage (`output_voltage`, the device's own value over its part's).
 
-   A return has the device's Output voltage: the voltage of its circuit, as the row 0V of the form holds it (§14.2 rule
-   4); where the device has none, the highest voltage that its other outputs, and its other pins that carry a conductor,
-   give or state by their names, those of the other current left out. An output is DC where the pin
+   A return has the voltage of its circuit, as the row 0V of the form holds it (§14.2 rule 4): that of the outputs beside
+   it, else the device's Output voltage, by the steps of [§14.13](#1413-a-voltage-at-an-end). An output is DC where the pin
    carries L+, L− or M and AC where it carries L, L1, L2, L3 or N, else as what it gives says, else as its name says.
    What an output carries is what its part's pin says, else what the definition's pin at its place says (R18): a third
    output at the place of a minus is set to carry L+ and is no 0 V. A potential takes its output's voltage below a
@@ -520,7 +519,7 @@ cross-section changes by these rules alone. What reads differently is said where
 | A potential named `L+`, `L` or by any other name | The same name. Its next supply of that type and voltage is offered that name | The offer's card |
 | Two marks on one potential, drawn before | Two infeeds, each with its origin, as they printed before | Fed from |
 | A potential without a type whose name reads as a conductor (`24V`, `L1-EXT`, `PE-1`) | It is offered its type, and counts as the project's potential of that type for an offer and for a cable's PE core. Nothing is set until a person accepts | The card; the cable form |
-| A supply whose outputs are `+24V` and `+12V`, with one Output voltage | Each output's potential has the voltage of its name, where a project made before read the device's one Output voltage at both | The chip at Voltage (S21); EW-FL-009 where a coil no longer fits; the release notes |
+| A supply whose outputs are `+24V` and `+12V`, with one Output voltage | Each output's potential has the voltage of its name, and its return the higher, where a project made before read the device's one Output voltage at all of them | The chip at Voltage (S21); EW-FL-009 where a coil no longer fits; the release notes |
 | Two outputs of different voltage joined by a wire | The voltage of the first, as before, and now a finding | EW-POT-001 |
 | A part of one's own without Gives | As before. It says more once a person types Gives | Parts |
 | The form opened where the potential comes in elsewhere | It adds an infeed here and changes no mark elsewhere | S15 before Place |
