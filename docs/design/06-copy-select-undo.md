@@ -17,10 +17,12 @@ commands. A multi-format clipboard (fragment, TSV, PNG and a vector flavour at o
 input: it is schema-validated with the importer's size limits and never carries rule packs, reports or scripts.
 
 Paste (`edit.paste`, FR-DEV-029, FR-UI-036):
-1. **Identity.** Every pasted record gets a new UUIDv7, and references inside the fragment are remapped. What
-   the project no longer holds, or holds unplaced, is the exception: a cut and its paste are a move, and it comes back
-   itself ("What goes with what moves", below). What a step after the paste would otherwise make anew with defaults
-   comes with the copy: a station's own module with its settings (the station aspect is made again around it), a copied module's
+1. **Identity.** Every pasted record gets a new UUIDv7, and references inside the fragment are remapped. After a Cut
+   the devices the cut left unplaced are the exception: a cut and its paste are a move, and they come back with
+   their IDs (below). A PLC card whose module holds no setting (no slot, start, part use or integrated I/O) is not
+   left unplaced: it goes with its last symbol, its channels with it, and its paste makes a new card
+   ([10](10-plc-and-bus.md) §6). What a step after the paste would otherwise make anew with defaults comes with the
+   copy: a station's own module with its settings (the station aspect is made again around it), a copied module's
    channels and the device links between copied devices.
 2. **Numbering.** Tag counters are re-assigned by the target's scheme through the online-numbering normaliser, in
    the order of the fragment's anchor cells, so the result does not depend on record or creation order
@@ -45,97 +47,83 @@ Paste (`edit.paste`, FR-DEV-029, FR-UI-036):
 **Paste as representation** (paste special), specified and not built, creates new representations of the copied
 functions instead of new devices, for example to draw an existing device on an overview page.
 
-Copy, Cut, Paste, Duplicate and Copy tag list exist on the canvas (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D; Copy tag list on the Edit menu), with the fragment of [05](05-project-format-and-persistence.md) §12. Items 1, 3, 5 and 6 hold as written (item 1 with its exception); item 2's copies are numbered by online numbering in the order of their anchor cells (FR-NUM-028); item 4's three-way choice is not built, and a copy the project holds in another version is refused ("update from library first"). **Cut leaves the device unplaced** (decided): Cut is Copy and then the deletion of the selected representations (with the wires drawn to them, §3.4), so every device and its functions stay in the project, unplaced (FR-DEV-003), a plain device and a PLC card without settings too. **A cut and its paste are a move** ("What goes with what moves", below): `edit.paste` brings back a device of the project that the fragment's symbols drew and no symbol draws any more (effect 8), with its functions and the strip of such a terminal, and what the cut left of them goes in the paste's step (the fragment's wires and junctions the project still holds, a wire on another page left open at them); the paste's notice, in its preview's label and its toast beside Undo, says how many such wires go and on which page ("6 wires on page 102 that ended at the moved devices are removed"). On the page the paste lands on, a wire from a device the cut did not take to one that comes back follows its new pin in the same step as a dragged symbol's wires do (`rep.move`: the route's end moves with its pin, `geometry::follow_end`, a dog-leg where the end's segment would leave its axis), so no wire is drawn to the spot where the device stood; the router is not run. A paste after a Copy, whose devices are still drawn, makes new devices; a second paste after a cut too. Where the page changes a tag (a strip's `{page}`), the paste's label says so before the click ("-X1011 becomes -X1021: a tag follows the page its device is drawn on"), and the toast, which says first what the paste moved ("Moved 12 terminals of -X1021 to page 102.") in place of the Cut's toast, names the old and the new tag with Keep -X1011 beside Undo, which freezes the old tag (`fields.set_many` of `tag.frozen`, one step; Keep the old tags when several changed). A strip whose terminals a cut or a delete left behind is deleted with them, their wires and bridges from the Devices tree when none of them is drawn by a symbol of its own (such a wire is drawn on no page); otherwise `edit.delete` refuses in words, naming the terminal and the page that draws it. The identity-keeping move of a symbol across pages is `rep.move` (§3.4). On Windows, Shift+Delete also cuts (egui-winit turns it into the Cut event, §6). A fragment representation off its own grid is refused, a fragment of another grid than the page's is fitted to it (§8 item 3), and a paste on a page that takes no symbols is refused with its reason. The pasted fragment floats with its middle at the pointer, its anchor snapped to the grid, moved in to stand two grid steps inside the drawing area where it fits, its numbers clear of the frame; Duplicate starts two grid steps from the copied anchor. The clipboard is text through egui's clipboard (arboard), whose Wayland and X11 behaviour is a manual check.
+Copy, Cut, Paste, Duplicate and Copy tag list exist on the canvas (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D; Copy tag list on the Edit menu), with the fragment of [05](05-project-format-and-persistence.md) §12. Items 1, 3, 5 and 6 hold as written (item 1 with the move after a Cut); item 2's copies are numbered by online numbering in the order of their anchor cells (FR-NUM-028); item 4's three-way choice is not built, and a copy the project holds in another version is refused ("update from library first"). **What a cut leaves** (decided): Cut is Copy and then the deletion of the selected representations (with the wires drawn to them, §3.4), so a device with another role (a terminal, a strip, a cable, a PLC module with settings: §3.4) stays in the project, unplaced, with its functions (FR-DEV-003), and any other goes with its last symbol, as with Delete. **A cut and its paste are a move** (what goes with it: "What goes with what moves", below): `edit.paste` brings back a device of the project that the fragment's symbols drew and no symbol draws any more (effect 8): the device, its functions and the strip of such a terminal keep their IDs, parts, frozen tags, levels and data, nothing is made anew, and what the cut left of them goes in the paste's step (the fragment's wires and junctions the project still holds, a wire on another page left open at them); the paste's notice, in its preview's label and its toast beside Undo, says how many such wires go and on which page ("6 wires on page 102 that ended at the moved devices are removed"). On the page the paste lands on, a wire from a device the cut did not take to one that comes back follows its new pin in the same step as a dragged symbol's wires do (`rep.move`: the route's end moves with its pin, `geometry::follow_end`, a dog-leg where the end's segment would leave its axis), so no wire is drawn to the spot where the device stood; the router is not run. A paste after a Copy, whose devices are still drawn, makes new devices; a second paste after a cut too. Where the page changes a tag (a strip's `{page}`), the paste's label says so before the click ("-X1011 becomes -X1021: a tag follows the page its device is drawn on"), and the toast, which says first what the paste moved ("Moved 12 terminals of -X1021 to page 102.") in place of the Cut's toast, names the old and the new tag with Keep -X1011 beside Undo, which freezes the old tag (`fields.set_many` of `tag.frozen`, one step; Keep the old tags when several changed). A strip whose terminals a cut or a delete left behind is deleted with them, their wires and bridges from the Devices tree when none of them is drawn by a symbol of its own (such a wire is drawn on no page); otherwise `edit.delete` refuses in words, naming the terminal and the page that draws it. The identity-keeping move of a symbol across pages is `rep.move` (§3.4). On Windows, Shift+Delete also cuts (egui-winit turns it into the Cut event, §6). A fragment representation off its own grid is refused, a fragment of another grid than the page's is fitted to it (§8 item 3), and a paste on a page that takes no symbols is refused with its reason. The pasted fragment floats with its middle at the pointer, its anchor snapped to the grid, moved in to stand two grid steps inside the drawing area where it fits, its numbers clear of the frame; Duplicate starts two grid steps from the copied anchor. The clipboard is text through egui's clipboard (arboard), whose Wayland and X11 behaviour is a manual check.
 
 The fragment also carries page items and structure boxes (ranks 43/44); marker associations retain and remap copied connections, empty markers/unknown variants are skipped and counted, and cross-project structure-box paste clears `external`. Copy remains partial-selection tolerant; Cut refuses an incomplete selected page-item transfer before side effects. `CopiedFragment::incomplete_page_items` counts each selected page item omitted or copied with fewer marker associations once. Cut performs one copy and, when that count is nonzero, refuses with `reason-cut-incomplete-items` before any clipboard/outbox, selection, model or revision change: “Cut would lose page items or marker connections; include every marker wire or use Copy”. A complete Cut keeps one delete/undo step and the device-left-unplaced rule. The existing translated `reason-cut-incomplete-items` text is displayed through banner-if-none, preserving Failed precedence, other Refused behavior and the side-effect-free guard. Copy changes nothing on the page and its paste hangs on the pointer (over the original where the pointer still stands), so a toast says it: "Copied 1 symbol. Ctrl+V hangs the copy on the pointer; a click puts it down." (what it holds is counted as the paste's label counts what it puts down, by kinds: symbols, wires and other items, never the records behind them; the screen reader's announcement says the same) The shipped clipboard feature is enabled and guarded: on the Windows build, keyboard Ctrl+C and Edit ▸ Cut each publish the fragment to the OS clipboard, and Ctrl+V plus placement renders changed external fragment text. An incomplete Ctrl+X or Edit ▸ Cut shows the exact reason and preserves the marker, selection and OS clipboard; ordinary-text Ctrl+V stays quiet.
 
 #### What goes with what moves
 
-**The question.** When symbols are moved, what goes with them, and what is said about what stays? One rule answers it
-for every way of moving: **what belongs only to what moves goes with it; what also belongs to something that stays,
-stays, and the person is told what it lost.**
+**The question.** When symbols are moved, what goes with them, and what is said about what stays? **A mark belongs to
+the wires it names: where its wires go, it goes; where only some go, it stays with the others, and the program says
+which wires lost it.** A mark is a wire annotation or a cable's mark.
 
-| What | Belongs to |
-|---|---|
-| a device with its functions, tag, data, part and place in the cabinet | itself: it is the same device wherever its symbol stands |
-| a wire, a tube, a bus line, with its core or cable, its values and its typed number | its two ends |
-| a **mark**: a wire annotation or a cable's mark, with the place its tag was dragged to | the wires it names |
-| a bond | its two connection points; its wire is a wire |
-| a text of a symbol (§3.8) | its symbol |
-| a free text, a graphic, a structure box | nothing: it moves only when it is selected |
+**One function.** `cable_mark::follow_moves` (`ew-commands`) runs at the end of every command, before the normalisers.
+It takes the transaction and the wires the command reported with `TxBuilder::wire_moved(wire, by)`: `by` is the
+displacement of a wire whose two ends moved by it, none for a wire that was pulled along, cut or pasted. It writes the
+marks into the transaction and gives the places a drawn page may choose from ([06a](06a-by-hand.md) §6.1 rule 5). For
+each mark that names a reported wire:
 
-**Marks: one function.** `cable_mark::follow_moves` (`ew-commands`) runs at the end of every command, before the
-normalisers. It takes the transaction and the wires the command reported with `TxBuilder::wire_moved(wire, by)`: `by`
-is the displacement of a wire whose two ends moved by it, none for a wire that was only pulled along, cut or pasted. It
-writes the marks into the transaction, gives the places a drawn page may choose from
-([06a](06a-by-hand.md) §6.1 rule 5), and counts the wires that lost their mark. For each mark that names a reported wire:
+1. **On the same page**, all its wires moved whole by one displacement: the mark goes with them by that displacement,
+   its tag where it was dragged. One the command moved itself, because it was selected, is not moved a second time.
+2. **On the same page**, otherwise: it stands where it is when its line still crosses each of its wires that it crossed
+   before. Else it goes to the nearest place where it crosses all of these. Else it stays.
+3. **To another page** a wire annotation goes when all its wires go. Any other mark stays and lets go of the wires that
+   left; the cores among them get a mark of their cable on the page reached.
+4. A core or a cable's bus line that its cable's mark no longer crosses leaves that mark and gets a further one, by the
+   rule of [08](08-numbering-terminals-cables.md) §7.2 (`mark_cores`).
 
-1. All its wires moved whole, by one displacement and to one page: the mark goes with them by that displacement. One
-   the command moved itself, because it was selected, is not moved a second time.
-2. It lets go of the wires that are now on another page.
-3. It stands where it is when its line still crosses each of its wires that it crossed before. Else it goes to the
-   nearest place on its page where it crosses all of these. Else it stays.
-4. A core or a cable's bus line that its cable's mark no longer crosses leaves that mark, and one that no mark names
-   gets a mark of its cable, by the rule of [08](08-numbering-terminals-cables.md) §7.2 (`mark_cores`).
-5. A wire that crossed a mark before and crosses none now is counted, and so is a core for which rule 4 found no place.
-   The command says it, by page, in the sentence below.
+Once the places are settled the engine counts, by page, the wires that crossed a mark before and cross none now, and the
+cores rule 4 found no place for, and says the sentence below. A wire without a route is not asked. A command decides
+nothing about marks: `rep.move`, by steps or by a displacement, on one page or to another, reports every wire it
+writes, and `edit.paste` every wire that comes back.
 
-A wire without a route is not asked. A command decides nothing about marks: `rep.move`, by steps or by a displacement,
-on one page or to another, reports every wire it writes, and `edit.paste` every wire that comes back.
+**What a paste still answers itself**, before its wires are written, as no mark can tell it:
 
-**Cut and paste: the same records.** A cut takes symbols off the page and leaves every device in the project, unplaced.
-Its fragment carries all that belongs only to the cut symbols, selected or not: the wires between them, the marks whose
-wires all go, the texts of the symbols, and the bonds with both ends there, each as the project holds it. The paste asks
-one thing of each record, in the fragment's own project: **does the project still hold it?** A record it no longer holds
-comes back itself, with its ID and everything in it. A device it holds is drawn again, itself, when no symbol of the
-same kind (multi-line, overview, §2.2) draws the cut functions now. Anything else is copied. So a second paste of one
-cut makes copies, a paste after an Undo of the first is the move again, and no paste asks whether it follows a cut or a
-copy. A paste that brings records back reads its page as a move to another page does, and says its new faults
-([06a](06a-by-hand.md) §6.1 rule 7). A macro and a copy of pages always copy.
+- *Is this wire the cut one or a copy?* In the fragment's own project, and once effect 8 has taken away what the cut
+  left open: a wire the project no longer holds is the cut one. It comes back under its own ID with its cable's core or
+  as its cable's bus line, so a second paste finds it held and makes a copy. A core that another wire holds by then is
+  not taken back.
+- *Is its page read again?* When the project holds none of the fragment's symbols any more, as after a cut, the page is
+  judged as a move judges it (06a §6.1 rule 7).
+- *Is this a cable's mark?* It is left out, and `follow_moves` makes one where cores came back. Over a copy's plain
+  wires there is none.
 
-**A copy** has new devices and new wires. A new wire is no core of the old cable and a new bus line has no cable. A mark
-comes with its wires and prints what they are: over plain wires their size and colours. Over bus lines without a cable
-it would print nothing and is left out.
+**The cases.** A stands for a wire annotation across three wires, each between two symbols; M for a cable's mark. "To
+build" rows change what the program does; "today" rows are how it works and only need a test that they stay so.
 
-**The cases.** A stands for a wire annotation across three wires, each between two symbols; M for a cable's mark across
-its cores.
-
-| # | Selected | Moved | Goes along | Stays | Said | Must not change |
-|---|---|---|---|---|---|---|
-| 1 | all symbols of A's wires, A or not | same page: a drag, M and the arrows, `rep.move` | the wires, A by the same displacement, once | | nothing | A dragged alone stays where it is put, off its wires too, unsaid |
-| 2 | the symbols of two of the three wires | same page | the two wires | A, by rule 3; it names all three still | the sentence, when A then misses a wire it crossed | A does not move while its line crosses all three |
-| 3 | the symbols at one end of A's wires, or one symbol | same page | the ends of the wires | A, by rule 3 | as 2 | the wires follow and are solved as today ([06a](06a-texts-window.md) §7.4) |
-| 4 | none of its symbols | any | | A | nothing | |
-| 5 | all symbols, A or not | another page, a new page | the wires and A, which takes its place on the drawn page | | nothing about A | a selected free text or box stays and is counted in the preview |
-| 6 | the symbols of two of the three wires | another page | the two wires, which print their own values there | A, on the third | the sentence, for the page reached; with A selected also "1 selected text or box stays on page 1" | |
-| 7 | the symbols at one end | another page | the ends, each wire cut into a pair of points | A, across the pieces that stay | the sentence, only where a point found no place beyond A | the points' own rules (06a §6.1) |
-| 8 | all symbols of a cable's cores, M or not | same or another page | the cores and M, its tag where it was dragged | | nothing | the cable, its tag, its cores elsewhere and their marks |
-| 9 | the symbols of some cores | same page | those cores | M, by rule 3; a core it then misses gets a further mark | the sentence, only for a core without a place for a mark | a core M still crosses gets no second mark |
-| 10 | the symbols of some cores, or at one end | another page | those cores or their pieces, with a mark of the cable there | M, on the others | as 9 | |
-| 11 | both ends of a bus line | same or another page | the line, its cable, its mark | | nothing | the cable's other lines and their marks |
-| 12 | a bond's ends, one or both | same or another page | the bond, always | | "the bond between … no longer has its wire", when the move cut that wire | the two potentials stay two |
-| 13 | a symbol with texts of its own | any | the texts | | nothing | |
-| 14 | all symbols, A or M selected or not | cut, pasted on the same or another page | devices, wires, cores, cable, marks, texts and bonds, as themselves | | "Moved 6 symbols to page 2.", with the tags that follow the page | a wire to a symbol that was not cut goes with the cut, whose toast counts it: no pair of points |
-| 15 | a symbol whose device an overview page draws too | cut and pasted | the symbol, of the same device | the overview's symbol | nothing | a device drawn again by hand from Unplaced devices before the paste: the paste is a copy |
-| 16 | the symbols of two of A's three wires | cut and pasted | the two wires | A, on the third | the cut: "2 wires leave a wire annotation that stays on page 1." | with A selected the cut is refused, as today |
-| 17 | the symbols of some cores | cut and pasted | those cores, with a mark of the cable where they come | M, on the others | nothing | |
-| 18 | | the same cut pasted a second time | a copy, as 21 | what the first paste brought back | as 21 | |
-| 19 | | a cut core that another wire took before the paste | | | EW-CORE-036 refuses the paste or reports it, as the project's strictness says | the clipboard keeps the cut |
-| 20 | | cut, pasted into another project | a copy, as 21 | the devices, unplaced in the first project | as 21 | |
-| 21 | symbols, with their wires, marks and texts | copy, duplicate | new devices, plain wires, A and M over them, the texts, the bonds with both ends there | the originals, untouched | "Left unbound, because what they were bound to was not copied: wire 2.1 (bound to -1W1:BN) …" | a mark some of whose wires are not copied is copied only when it is selected, over those that are |
-| 22 | pages | a copy of pages | the cables whole, with cores of their own, and all marks as they stand | | the card, as today | below, "A copy of pages" |
-| 23 | symbols or pages | saved as a macro | plain wires, in the macro itself | | nothing, on saving and on inserting | a macro names no cable of the project it was made in |
+| # | | Selected | Moved | Goes along | Stays | Said | Must not change |
+|---|---|---|---|---|---|---|---|
+| 1 | to build | all symbols of A's wires, A or not | same page: a drag, M and the arrows, `rep.move` | the wires, A by the same displacement, once | | nothing | A dragged alone stays where it is put, off its wires too, unsaid |
+| 2 | to build | the symbols of two of the three wires | same page | the two wires | A, by rule 2; it names all three still | the first sentence, when A then misses a wire it crossed | A does not move while its line crosses all three |
+| 3 | to build | the symbols at one end, or one symbol | same page | the ends of the wires | A or M, by rule 2 | as 2 | the wires are solved as today ([06a](06a-texts-window.md) §7.4) |
+| 4 | to build | all symbols of a cable's cores, or both ends of its bus line; M or not | same page | the cores or the line, M with its tag | | nothing | the cable's cores and lines elsewhere, and their marks |
+| 5 | to build | the symbols of some cores | same page | those cores | M, by rule 2; a core it then misses gets a further mark | the first sentence, only for a core without a place for a mark | a core M still crosses gets no second mark |
+| 6 | to build | the symbols of two of A's three wires, not A | cut | the two wires | A, on the third | the second sentence, in the cut's toast | with A selected the cut is refused; Delete says what it says today |
+| 7 | to build | the symbols of a cable's cores | copy and paste, duplicate | new devices, plain wires | the originals with M | "Left unbound", with the core by its name | the copy's wires are no cores of the old cable, and have no mark of it |
+| 8 | today | none of A's symbols | any move | | A | nothing | |
+| 9 | today | all symbols, A or not | another page, a new page | the wires and A, which takes its place on the drawn page | | nothing about A | a selected free text or box stays and is counted in the preview |
+| 10 | today | the symbols of two of the three wires | another page | the two wires, without an annotation | A, on the third | the first sentence, for the page reached | |
+| 11 | today | the symbols at one end | another page | the ends, each wire cut into a pair of points | A or M, across the pieces that stay | the first sentence, only where a point found no place beyond the mark | the points' own rules (06a §6.1) |
+| 12 | today | the symbols of all or some cores, or both ends of a bus line | another page | the cores or the line, with a mark of the cable made there | M, on the cores that stay; without one it goes | as 5 | the cable itself |
+| 13 | today | one or both ends of a bond | same or another page | the bond | | that it no longer has its wire, when the move cut that wire | |
+| 14 | today | a symbol with texts of its own (§3.8) | same or another page | the texts | | nothing | |
+| 15 | today | all symbols, A or M selected or not | cut, pasted on the same or another page | the wires with their cores or their cable, a mark of the cable made there, and A; a terminal or another device the cut kept (§3.4) comes back itself | a device the cut deleted is made anew with its part and function text, without its typed tag and its place in the cabinet; a bond and an unselected text of a symbol do not come back | "Moved 6 symbols to page 2." | a wire to a symbol that was not cut goes with the cut, whose toast counts it |
+| 16 | today | the symbols of some cores | cut and pasted | those cores, with a mark of the cable made there | M, on the others | nothing | |
+| 17 | today | | the same cut pasted a second time | a copy: new devices, plain wires | what the first paste brought back, with the cores | as 7 | |
+| 18 | today | | a cut core that another wire holds before the paste, the other piece of its pair of points too | the wire, as a plain one | the core, on that other wire | as 7 | no core is held twice (EW-CORE-036) |
+| 19 | today | | cut or copied, pasted into another project | as 17 | | as 7 | |
+| 20 | today | symbols with their wires | copy and paste, duplicate | new devices and wires; a selected A over the wires that are copied, an unselected one when all are | the originals; a cable's mark, selected or not, and the bonds | nothing about marks | |
+| 21 | today | pages | a copy of pages | the cables whole, with cores of their own, all marks and the bonds with both ends there | | the card | "A copy of pages", below |
 
 One Undo takes back each move, each cut and each paste. Tubes are wires here, and a PLC card's shares and a valve
-terminal's parts move by `rep.move`. On a page of another grid a paste's wires are routed anew, and Route sets their
-marks ([06a](06a-routing.md) §3.10).
+terminal's parts move by `rep.move`.
 
 **The sentences.**
 
 | When | English | Dutch |
 |---|---|---|
 | a move left wires without their mark (as today) | "1 wire on page 102 no longer crosses a mark that names it: lead it across its mark, or draw a mark across it" / "2 wires on page 102 no longer cross a mark that names them: lead them across their mark, or draw a mark across them" | "1 draad op pagina 102 kruist geen markering meer die hem noemt: leid hem over zijn markering, of teken er een markering overheen" / "2 draden op pagina 102 kruisen geen markering meer die ze noemt: leid ze over hun markering, of teken er een markering overheen" |
-| a cut took some of an annotation's wires (new, in the cut's toast) | "1 wire leaves a wire annotation that stays on page 1." / "2 wires leave a wire annotation that stays on page 1." | "1 draad verlaat een draadaanduiding die op pagina 1 blijft." / "2 draden verlaten een draadaanduiding die op pagina 1 blijft." |
+| a cut took some of an annotation's wires (new) | "1 wire leaves a wire annotation that stays on page 1." / "2 wires leave a wire annotation that stays on page 1." | "1 draad verlaat een draadaanduiding die op pagina 1 blijft." / "2 draden verlaten een draadaanduiding die op pagina 1 blijft." |
 | a copy's wire was a core (the core by its name) | "wire 2.1 (bound to -1W1:BN)" | "draad 2.1 (gekoppeld aan -1W1:BN)" |
 
 A move on one page says the first sentence only: its new faults are left to the online checks, and it reads no page as
@@ -143,25 +131,27 @@ it prints.
 
 **What goes from the code.**
 
-- `cable_mark.rs`: `follow_moved_wires`, and the cable's exception in `annotation_follows`, whose one line (every wire
-  the mark names goes) the copy asks too; `annotation_places` gives the nearest place first.
+- `cable_mark.rs`: `follow_moved_wires`; its steps are rules 1 to 3. `tx.rs`: `annotation_moved` and its set, as the
+  marks are found from the wires.
 - `device.rs`: the branch of `run_move` that asks about marks for another page only. `run_move` and `run_steps` report
   their wires.
-- `tx.rs`: `annotation_moved` and its set. The marks are found from the wires.
-- `paste/insertion.rs`: `is_cut_move`, `used_cores`, `used_bus_cables`, `keep_cable_ref`, the test for a cable's mark
-  and the lists of moved wires and annotations. The one question above decides which records keep their IDs, and what a
-  copy clears (typed tag, counter, number) is cleared of copies only.
-- `move_points.rs`: `crossed`, `unmarked` and `Worse::unmarked`. The function counts.
-- `clipboard.rs`: the skipping of a bond with both ends copied. `page_copy.rs`: the loop that gives the cores back,
-  which the fragment now holds; its bonds are those between two pages. `PAGE_COPY_KINDS` names only what it adds to a
-  paste's kinds: conductors and report blocks.
-- `shell/delete.rs`: for a cut, the deletion of the devices left undrawn. Delete keeps it.
-- `macros.rs`, on saving, gets the line that makes a core a plain wire and a bus line one without a cable, which the
-  clipboard had.
+- `paste/insertion.rs`: `is_cut_move`, `used_cores`, `used_bus_cables`, `keep_cable_ref`, the inline test for a cable's
+  mark and the lists of moved wires and annotations, for the three questions above; the last is one call of
+  `is_cable_mark`, given the wires as the fragment holds them.
+- `move_points.rs`: `crossed`, `unmarked` and `Worse::unmarked`, for the one count.
 
-**Out.** The turn and the mirror of a symbol, and Route and Arrange, which set marks by 06a §3.10; a pair of
-interruption points for a wire a cut leaves open; the cabinet's routes of cut wires, which are routed anew there;
-joining a core's further mark with the first one when the core is moved back; a mark in the ghost of a drag.
+What stays: the devices a cut deletes, the fields of the clipboard's fragment, and the loop of `page_copy.rs` that gives
+the cores back.
+
+**Out.** The turn and the mirror of a symbol, and Route and Arrange, which set marks by
+[06a](06a-routing.md) §3.10; joining a core's further mark with the first one when the core is moved back.
+
+**Left for the hygiene pass**, not to be built from this section:
+
+- a cut that leaves every device in the project, unplaced, so that its paste brings the same device back;
+- a device's place in the cabinet and typed tag, its bonds and the texts of its symbol through a cut and its paste;
+- a copy that brings the cable's marks and the bonds between what is copied;
+- the loop of `page_copy.rs` that gives the cores back, which the fragment holds by itself.
 
 #### Paste in place
 
