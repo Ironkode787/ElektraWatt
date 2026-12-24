@@ -537,6 +537,52 @@ fn a_wire_no_duct_reaches_runs_over_the_front_and_says_so() {
     assert!(matches!(planned(&p, W7), Planned::NoWay(NoWay::NoDuct { .. })));
 }
 
+/// A way an earlier program laid over a device's front, kept as that program stored it, holds no more once the ducts
+/// spare it the front: Route's next run lays it again, and only it. One typed keeps the typed length, and a way over a
+/// front the ducts do not spare holds.
+#[test]
+fn a_stored_way_over_a_front_the_ducts_spare_is_stale() {
+    let mut fx = ringed(cabinet(false));
+    wire(&mut fx, W7, cp(K6, 1), cp(K1, 1));
+    wire(&mut fx, W8, cp(K6, 0), cp(K6, 1));
+    let end = |device: u128, idx: u16, v: i64, u: i64| {
+        json!({"at": [mm(u), mm(v)], "cp": [uid(f(device)), idx], "h": 37_500_000, "surface": uid(PLATE)})
+    };
+    let mut fx = routed(fx);
+    let mut earlier = |w: u128, ends: [Value; 2], run: i64, way: Value| {
+        let route: Id<ew_schema::CommittedRoute> = v5::route_id(id::<ew_schema::Connection>(w));
+        let route = route.as_uuid().hyphenated().to_string();
+        fx.records.retain(|r| r["id"] != json!(route));
+        fx.push(json!({"$k": "committed_route", "id": route, "space": uid(SPACE), "wire": uid(w), "ends": ends,
+                       "run": mm(run), "way": way}));
+    };
+    let duct_1 = json!([{"duct": {"carrier": uid(D1), "from": mm(100), "to": mm(300)}}]);
+    earlier(W7, [end(K1, 1, 540, 100), end(K6, 1, 230, 300)], 525, duct_1);
+    earlier(W8, [end(K6, 1, 230, 300), end(K6, 0, 310, 300)], 80, json!([]));
+    let m = fx.build();
+    let q = Q::new(&m);
+    for (w, run) in [(W7, 525), (W8, 80)] {
+        let was = RouteStatus::Stale {
+            run: Nm(mm(run)),
+            door: false,
+            why: StaleWhy::OverFront(id(K6)),
+        };
+        assert_eq!(status(&q, w), was);
+        assert!(matches!(length(&q, w), WireLength::Stale { .. }));
+    }
+    assert!(over(&q, W1), "K1 has no duct above it");
+    assert!(matches!(status(&q, W1), RouteStatus::Holds { .. }));
+    let due = plan(&q, &RouteScope::Due);
+    assert_eq!(planned(&due, W1), Planned::Kept);
+    let Planned::Way(again) = planned(&due, W7) else {
+        panic!("W7 is laid again")
+    };
+    assert_eq!(ducts_of(&again), [id(D1), id(D_RISE), id(D_LOW)]);
+
+    fx.record(W7)["overrides"]["length"] = json!(mm(1400));
+    assert_eq!(length(&Q::new(&fx.build()), W7), WireLength::Typed(Nm(mm(1400))));
+}
+
 /// Whether the stored way of `wire` runs over a device's front.
 fn over(q: &Q, wire: u128) -> bool {
     let set = q.get::<WireRecordSet>(());

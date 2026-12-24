@@ -864,6 +864,10 @@ rule-ew-lay-011 = { $form ->
             [one] De loop van 1 draad bij { $at } klopt niet meer: de aansluiting staat elders op het apparaat (het artikel of de tekening is veranderd). Routeren geeft een nieuwe.
            *[other] De lopen van { $count } draden bij { $at } kloppen niet meer: de aansluiting staat elders op het apparaat (het artikel of de tekening is veranderd). Routeren geeft nieuwe.
         }
+        [front] { $count ->
+            [one] De loop van 1 draad gaat over de voorkant van { $at }, terwijl de kabelgoten een andere geven. Routeren geeft een nieuwe.
+           *[other] De lopen van { $count } draden gaan over de voorkant van { $at }, terwijl de kabelgoten andere geven. Routeren geeft nieuwe.
+        }
         [door] { $count ->
             [one] De loop van 1 draad door { $at } naar { $door } klopt niet meer: de kabelgoot of de deur is veranderd. Routeren geeft een nieuwe.
            *[other] De lopen van { $count } draden door { $at } naar { $door } kloppen niet meer: de kabelgoot of de deur is veranderd. Routeren geeft nieuwe.

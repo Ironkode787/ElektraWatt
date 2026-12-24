@@ -199,7 +199,7 @@ length-source-estimate = schatting
 
 length-routed = Gerouteerd: { $p0 } draadloop, { $p1 } reserve aan elk eind, naar boven afgerond op { $p2 }
 length-routed-door = Gerouteerd: { $p0 } draadloop, { $p1 } reserve aan elk eind en een deurlus van { $p2 }, naar boven afgerond op { $p3 }
-length-over-front = { $p0 }. Hij loopt over de voorkant van een apparaat. Met kabelgoten die recht tegenover beide aansluitpunten liggen, legt Routeren hem daardoor.
+length-over-front = { $p0 }. Hij loopt over de voorkant van een apparaat: de kabelgoten geven geen andere loop.
 length-stale = Verouderd: { $p0 }. Routeren geeft een nieuwe loop
 length-no-way-yet = Nog geen loop: Routeren op pagina { $p0 } geeft er een, of typ de lengte hier
 length-no-way = Geen loop: { $p0 }
@@ -227,6 +227,7 @@ no-way-door-size = { $p0 } heeft geen maat, dus vindt Routeren geen scharnierkan
 no-way-open-end = zijn eind bij onderbrekingspunt { $p0 } is open: geef het punt zijn tegenhanger, of typ de lengte
 no-way-no-location = zijn eind { $p0 } zit aan een apparaat zonder locatie: geef het apparaat zijn locatie en routeer opnieuw
 way-pin-moved = { $p0 } staat elders op zijn apparaat: het artikel of de tekening is veranderd
+way-over-front = hij loopt over de voorkant van { $p0 }, terwijl de kabelgoten een andere loop geven
 way-duct-or-door = { $p0 } of { $p1 } is veranderd
 way-direct = direct
 way-door = deur

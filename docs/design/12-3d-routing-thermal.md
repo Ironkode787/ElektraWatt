@@ -314,14 +314,16 @@ amendment 4). It no longer holds (it is **stale**) when:
 - an end's device is no longer placed;
 - a duct on its way moved, changed its height, no longer reaches a stretch or a pin of the way, or is gone ("duct 1
   changed"). A duct only made wider keeps its ways: the way runs along its centreline, so its run is the same, and
-  the fill follows the new width at once.
+  the fill follows the new width at once;
+- it runs over the front of a device while the ducts give the wire a way over fewer fronts (§8.1): a duct was drawn
+  since, or an earlier version laid it ("it runs over the front of -101A2, while the ducts give it another way").
 
-Nothing else stales a way: not another wire, not a new duct (Route again uses it), not a renumbering, not the wire's
-size or colour (the fill follows them at once), and not the settings of §9 (the length follows them at once). A stale
-way keeps its length: the lists print it with "≈" ([09](09-output.md) §12 item 12), and the Connections table's
-Length from says "stale". EW-LAY-011 reports one finding per cause, a moved device or a changed duct, with its wires as
-targets: "The ways of 5 wires at -X1031 no longer hold: it moved. Route gives them new ones." (warning; error in
-release mode), with Route as its quick fix.
+Nothing else stales a way: not another wire, not any other new duct (Route again uses it), not a renumbering, not the
+wire's size or colour (the fill follows them at once), and not the settings of §9 (the length follows them at once). A
+stale way keeps its length: the lists print it with "≈" ([09](09-output.md) §12 item 12), and the Connections table's
+Length from says "stale". EW-LAY-011 reports one finding per cause, a moved device, a changed duct or a device whose
+front they run over, with its wires as targets: "The ways of 5 wires at -X1031 no longer hold: it moved. Route gives
+them new ones." (warning; error in release mode), with Route as its quick fix.
 
 **An edit on a page keeps the way.** A move to another page (which cuts the wire at a pair of interruption points), a
 junction made or gone and any other edit can make another connection the carrier of a wire. While the wire runs between
@@ -416,9 +418,8 @@ a wire of the cabinet has a length when Route has laid it or when one is typed.
 
 **What a person is told.** Properties of a wire explain its length as one text with its numbers: "Routed: 772.5 mm of
 way, 50 mm reserve at each end and a 300 mm door loop, rounded up to 1,175 mm", and of a way over a front (§8.1) "It
-runs over a device's front. With ducts that reach both its pins straight out, Route lays it through them";
-"Stale: -X1031 moved. Route gives it a new way"; "No way yet: Route on page 902 gives it one, or type its length
-here"; "No way: -102S1 is not placed".
+runs over a device's front: the ducts give it no other way."; "Stale: -X1031 moved. Route gives it a new way"; "No way
+yet: Route on page 902 gives it one, or type its length here"; "No way: -102S1 is not placed".
 
 **What reads the length.** The record is the one source (ADR-0018):
 

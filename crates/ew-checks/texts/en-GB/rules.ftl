@@ -873,6 +873,10 @@ rule-ew-lay-011 = { $form ->
             [one] The way of 1 wire at { $at } no longer holds: the pin stands elsewhere on its device (its part or its drawing changed). Route gives it a new one.
            *[other] The ways of { $count } wires at { $at } no longer hold: the pin stands elsewhere on its device (its part or its drawing changed). Route gives them new ones.
         }
+        [front] { $count ->
+            [one] The way of 1 wire runs over the front of { $at }, while the ducts give it another way. Route gives it a new one.
+           *[other] The ways of { $count } wires run over the front of { $at }, while the ducts give them other ways. Route gives them new ones.
+        }
         [door] { $count ->
             [one] The way of 1 wire through { $at } into { $door } no longer holds: the duct or the door changed. Route gives it a new one.
            *[other] The ways of { $count } wires through { $at } into { $door } no longer hold: the duct or the door changed. Route gives them new ones.

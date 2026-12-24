@@ -217,7 +217,7 @@ fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
     let (way, chip) = wire_row(&s, "101.9", "way").expect("a Way row");
     assert_eq!((way.as_str(), chip.as_str()), ("Duct 1", "routed"));
     // -101G1:L is at the top of -101G1 with no duct above it; the jumper runs along the bottom edge.
-    let front = "It runs over a device's front.";
+    let front = "It runs over a device's front: the ducts give it no other way.";
     let (_, chip) = wire_row(&s, "101.13", "length").unwrap();
     assert!(chip.starts_with("Routed: ") && chip.contains(front), "{chip}");
     let (_, chip) = wire_row(&s, "101.15", "length").unwrap();

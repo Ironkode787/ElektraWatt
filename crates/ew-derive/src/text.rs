@@ -2377,6 +2377,7 @@ pub fn stale_why(q: &crate::Q, why: crate::layout::StaleWhy) -> Text {
         },
         StaleWhy::DuctGone(_) => text!("way-duct-gone"),
         StaleWhy::PinMoved(cp) => text!("way-pin-moved", pin(cp)),
+        StaleWhy::OverFront(d) => text!("way-over-front", crate::short_tag(q, d)),
         StaleWhy::DuctOrDoor { duct, door } => match crate::layout::carrier_label(q, duct) {
             Some(l) => text!("way-duct-or-door", carrier_in_sentence(l), surface_words(q, door)),
             None => text!("way-duct-gone"),

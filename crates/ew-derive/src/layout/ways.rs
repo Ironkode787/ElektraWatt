@@ -683,6 +683,8 @@ pub enum StaleWhy {
     /// A pin of an end stands elsewhere on its device, which did not move: its part or its drawing gave it another
     /// edge or place.
     PinMoved((Id<Function>, u16)),
+    /// The way runs over the front of this device while the ducts give one over fewer fronts (doc 12 §8.1).
+    OverFront(Id<Device>),
     /// A way into a door measures another run, its stretches still on their ducts: the duct or the door changed.
     DuctOrDoor {
         /// The duct.
@@ -766,8 +768,9 @@ impl Query for LaidSpaces {
 }
 
 /// `route_status(wire)`: whether the wire's stored way holds (doc 12 §8.5): its ends are the pins as they are now, and
-/// its run, measured again along its steps over today's ducts, is the run it stored. The first cause found is named:
-/// an end that moved to another pin, a device no longer placed, a pin that moved, a duct gone, a duct changed.
+/// its run, measured again along its steps over today's ducts, is the run it stored, and it runs over no front the ducts
+/// spare it. The first cause found is named: an end that moved to another pin, a device no longer placed, a pin that
+/// moved, a duct gone, a duct changed, a front.
 pub fn route_status(q: &Q, wire: &PhysicalWire) -> RouteStatus {
     let Some(r) = stored_way(q, wire) else {
         return RouteStatus::None;
@@ -823,7 +826,10 @@ pub fn route_status(q: &Q, wire: &PhysicalWire) -> RouteStatus {
         }
     }
     match measure(q, &r.ends, &r.way) {
-        Ok(run) if run == r.run => RouteStatus::Holds { run: r.run, door },
+        Ok(run) if run == r.run => match needless_front(q, wire, &r) {
+            Some(d) => stale(StaleWhy::OverFront(d)),
+            None => RouteStatus::Holds { run: r.run, door },
+        },
         Ok(_) => {
             // A way into a door whose stretches all still lie on their ducts: the duct or the door (its size, its
             // hinge, where it hangs) changed, and the stored way does not say which.
@@ -1463,7 +1469,7 @@ pub fn plan_routes(q: &Q, space: Id<LayoutSpace>, scope: &RouteScope) -> RoutePl
         .iter()
         .map(|d| limit * inner_area(q, d.carrier).0)
         .collect();
-    let footprints: Vec<Rect> = footprints_on(q, plate).into_iter().map(|(_, r)| r).collect();
+    let footprints = footprints_on(q, plate);
     let on = Surfaces {
         plate,
         doors: doors_of(q, plate),
@@ -1499,7 +1505,7 @@ pub fn plan_routes(q: &Q, space: Id<LayoutSpace>, scope: &RouteScope) -> RoutePl
             CabinetWire::Routed if !planned(&r) => Planned::Kept,
             CabinetWire::Routed => {
                 let area = wire_area(q, &r).map_or(0, |a| a.0);
-                match lay(q, &r, &on, &graph, &footprints, &room, area, &caps) {
+                match lay(q, &r.wire, &on, &graph, &footprints, &room, area, &caps) {
                     Ok(way) => {
                         hold(&mut room, &graph, &way.steps, area);
                         Planned::Way(way)
@@ -1582,46 +1588,85 @@ fn resolve(q: &Q, cp: (Id<Function>, u16), on: &Surfaces) -> Result<End, NoWay> 
     })
 }
 
-/// Whether the straight way between two pins, across and along, runs over a front: neither of its two corners keeps
-/// it clear of the inside of every footprint. A jumper along one edge crosses none.
-fn direct_over_front(a: &RouteEnd, b: &RouteEnd, footprints: &[Rect]) -> bool {
+/// The placement whose front the straight way between two pins, across and along, runs over: `None` where one of its two
+/// corners keeps it clear of the inside of every footprint, as for a jumper along one edge.
+fn direct_front(a: &RouteEnd, b: &RouteEnd, footprints: &[(Id<Placement>, Rect)]) -> Option<Id<Placement>> {
     let at = |e: &RouteEnd| (i128::from(e.at.x.0), i128::from(e.at.y.0));
     let (a, b) = (at(a), at(b));
-    [(a.0, b.1), (b.0, a.1)].iter().all(|c| {
-        footprints
+    let over = |c: (i128, i128)| {
+        let hit = footprints
             .iter()
-            .any(|r| crosses(*r, a, *c) || crosses(*r, *c, b))
-    })
+            .find(|(_, r)| crosses(*r, a, c) || crosses(*r, c, b));
+        hit.map(|(p, _)| *p)
+    };
+    let drawn = over((b.0, a.1))?;
+    over((a.0, b.1)).map(|_| drawn)
 }
 
-/// Whether a stored way runs over the front of a device (doc 12 §8.1): from a pin back over its device to a duct behind
-/// it, or straight between two pins. What a wire's Length says of it.
-pub fn over_front(q: &Q, r: &CommittedRoute) -> bool {
-    let [first, last] = &r.ends;
+/// The placements over whose front a way runs (doc 12 §8.1): from a pin back over its device to a duct behind it, or
+/// straight between two pins; as many as its [`Cost`] counts.
+fn fronts(q: &Q, ends: &[RouteEnd; 2], way: &[WayStep]) -> Vec<Id<Placement>> {
+    let [first, last] = ends;
     let spot = |e: &RouteEnd| {
-        let spots = q.get::<PinSpots>(placement_of_function(q, e.cp.0)?);
-        spots.as_ref().as_ref()?.spot(e.cp).cloned()
+        let p = placement_of_function(q, e.cp.0)?;
+        Some((p, q.get::<PinSpots>(p).as_ref().as_ref()?.spot(e.cp)?.out))
     };
-    if r.way.is_empty() {
+    if way.is_empty() {
         // Two devices of one door are joined behind it: their pins have no way out of an edge.
-        let on_plate = spot(first).is_some_and(|s| s.out != (0, 0));
-        let footprints: Vec<Rect> = footprints_on(q, first.surface).into_iter().map(|f| f.1).collect();
-        return on_plate && direct_over_front(first, last, &footprints);
+        return match spot(first) {
+            Some((_, out)) if out != (0, 0) => {
+                Vec::from_iter(direct_front(first, last, &footprints_on(q, first.surface)))
+            }
+            _ => Vec::new(),
+        };
     }
     let back = |e: &RouteEnd, step: Option<&WayStep>, start: bool| {
         let Some(WayStep::Duct(d)) = step else {
-            return false;
+            return None;
         };
         let pos = i128::from(if start { d.from.0 } else { d.to.0 });
-        let foot = DuctLine::of(q, d.carrier).and_then(|l| l.at(pos));
-        let (Some((_, foot)), Some(s)) = (foot, spot(e)) else {
-            return false;
-        };
-        let along = (foot.0 - i128::from(e.at.x.0)) * i128::from(s.out.0)
-            + (foot.1 - i128::from(e.at.y.0)) * i128::from(s.out.1);
-        along < 0
+        let (_, foot) = DuctLine::of(q, d.carrier)?.at(pos)?;
+        let (p, out) = spot(e)?;
+        let along = (foot.0 - i128::from(e.at.x.0)) * i128::from(out.0)
+            + (foot.1 - i128::from(e.at.y.0)) * i128::from(out.1);
+        (along < 0).then_some(p)
     };
-    back(first, r.way.first(), true) || back(last, r.way.last(), false)
+    [back(first, way.first(), true), back(last, way.last(), false)]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// Whether a stored way runs over the front of a device (doc 12 §8.1): what a wire's Length says of it.
+pub fn over_front(q: &Q, r: &CommittedRoute) -> bool {
+    !fronts(q, &r.ends, &r.way).is_empty()
+}
+
+/// The device over whose front the stored way `r` of `wire` runs although Route lays the wire over fewer.
+fn needless_front(q: &Q, wire: &PhysicalWire, r: &CommittedRoute) -> Option<Id<Device>> {
+    let over = fronts(q, &r.ends, &r.way);
+    let front = *over.first()?;
+    let plate = plate_of_space(q, r.space)?;
+    let graph = q.get::<DuctGraph>(plate);
+    let on = Surfaces {
+        plate,
+        doors: doors_of(q, plate),
+    };
+    // Which fronts a way runs over does not hang on the room in the ducts: they count as empty.
+    let caps = vec![0; graph.ducts.len()];
+    let way = lay(
+        q,
+        wire,
+        &on,
+        &graph,
+        &footprints_on(q, plate),
+        &Room::new(),
+        0,
+        &caps,
+    )
+    .ok()?;
+    let fewer = fronts(q, &way.ends, &way.steps).len() < over.len();
+    fewer.then(|| q.table::<Placement>().get(front).map(|p| p.device))?
 }
 
 /// The steps of a way through the ducts of `graph`.
@@ -1644,15 +1689,15 @@ fn duct_steps(graph: &DuctGraphV, stretches: Stretches) -> Vec<WayStep> {
 #[allow(clippy::too_many_arguments)]
 fn lay(
     q: &Q,
-    r: &WireRecord,
+    wire: &PhysicalWire,
     on: &Surfaces,
     graph: &DuctGraphV,
-    footprints: &[Rect],
+    footprints: &[(Id<Placement>, Rect)],
     room: &Room,
     area: i128,
     caps: &[i128],
 ) -> Result<Way, NoWay> {
-    let [a, b] = r.wire.ends.map(|e| (e.cp.function, e.cp.idx));
+    let [a, b] = wire.ends.map(|e| (e.cp.function, e.cp.idx));
     let (ea, eb) = (resolve(q, a, on)?, resolve(q, b, on)?);
     let ends = [ea.record(), eb.record()];
     match (ea.surface == on.plate, eb.surface == on.plate) {
@@ -1670,15 +1715,14 @@ fn lay(
         (true, false) => return lay_door(q, &ea, &eb, false, on.plate, graph, footprints, room, area, caps),
         (false, true) => return lay_door(q, &eb, &ea, true, on.plate, graph, footprints, room, area, caps),
     }
+    let direct_over = direct_front(&ends[0], &ends[1], footprints);
+    let footprints: Vec<Rect> = footprints.iter().map(|f| f.1).collect();
     let direct = neighbours(q, ea.placement, eb.placement)
         .then(|| measure(q, &ends, &[]).ok())
         .flatten()
-        .map(|run| {
-            let front = direct_over_front(&ends[0], &ends[1], footprints);
-            (i128::from(front), false, i128::from(run.0))
-        });
-    let na = entries(graph, &ea.spot, ea.footprint, footprints);
-    let nb = entries(graph, &eb.spot, eb.footprint, footprints);
+        .map(|run| (i128::from(direct_over.is_some()), false, i128::from(run.0)));
+    let na = entries(graph, &ea.spot, ea.footprint, &footprints);
+    let nb = entries(graph, &eb.spot, eb.footprint, &footprints);
     let chosen = match (best_way(graph, &na, &nb, room, area, caps), direct) {
         (Some((s, c)), d) if d.is_none_or(|d| c <= d) => Some(duct_steps(graph, s)),
         (_, d) => d.map(|_| Vec::new()),
@@ -1715,13 +1759,14 @@ fn lay_door(
     door_first: bool,
     plate: Id<MountingSurface>,
     graph: &DuctGraphV,
-    footprints: &[Rect],
+    footprints: &[(Id<Placement>, Rect)],
     room: &Room,
     area: i128,
     caps: &[i128],
 ) -> Result<Way, NoWay> {
     let into = door_end.record();
-    let from = entries(graph, &plate_end.spot, plate_end.footprint, footprints);
+    let footprints: Vec<Rect> = footprints.iter().map(|f| f.1).collect();
+    let from = entries(graph, &plate_end.spot, plate_end.footprint, &footprints);
     // Every end and corner of a duct, with the rest from there as its stub.
     let exits: Vec<Entry> = graph
         .ducts

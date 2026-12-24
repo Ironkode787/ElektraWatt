@@ -203,7 +203,7 @@ length-source-estimate = estimate
 
 length-routed = Routed: { $p0 } of way, { $p1 } reserve at each end, rounded up to { $p2 }
 length-routed-door = Routed: { $p0 } of way, { $p1 } reserve at each end and a { $p2 } door loop, rounded up to { $p3 }
-length-over-front = { $p0 }. It runs over a device's front. With ducts that reach both its pins straight out, Route lays it through them.
+length-over-front = { $p0 }. It runs over a device's front: the ducts give it no other way.
 length-stale = Stale: { $p0 }. Route gives it a new way
 length-no-way-yet = No way yet: Route on page { $p0 } gives it one, or type its length here
 length-no-way = No way: { $p0 }
@@ -231,6 +231,7 @@ no-way-door-size = { $p0 } gives no size, so Route finds no hinge edge: type the
 no-way-open-end = its end at the interruption point { $p0 } is open: give the point its partner, or type the length
 no-way-no-location = its end { $p0 } is on a device without a location: give the device its location, then route again
 way-pin-moved = { $p0 } stands elsewhere on its device: its part or its drawing changed
+way-over-front = it runs over the front of { $p0 }, while the ducts give it another way
 way-duct-or-door = { $p0 } or { $p1 } changed
 way-direct = direct
 way-door = door
