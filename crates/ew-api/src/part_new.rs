@@ -699,7 +699,7 @@ fn maker_of(
     with: &ItemMeta,
 ) -> Result<(LibRef, Option<LibCopy<Manufacturer>>), PartDraftError> {
     let (r, new) = maker_in(library, shared, master, name).map_err(|why| {
-        let words = ew_checks::rules::imp::import_text(&why.say().into());
+        let words = ew_checks::rules::imp::rejected_row_reason(&why.say().into());
         PartDraftError::Field(said("manufacturer", words))
     })?;
     let new = new.map(|mut copy| {

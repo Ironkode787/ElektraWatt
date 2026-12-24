@@ -108,6 +108,24 @@ fn a_part_of_a_maker_whose_table_came_in_is_saved() {
     of_one_maker(&tmp, &["FT-4", "FT-5", "CON-5", "FT-6", "FT-7"]);
 }
 
+/// A maker's name without a letter or a digit is refused on the sheet by its reason, which speaks of no table's row.
+#[test]
+fn a_makers_name_without_letters_is_refused_in_the_sheets_words() {
+    let tmp = Tmp::new("makers-no-letters");
+    let mut s = project(&tmp, "p.ew");
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
+    for (field, value) in [("manufacturer", "--"), ("part_number", "FT-4")] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    assert_ne!(s.dispatch("parts.save", &json!({})), Outcome::Done);
+    let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the sheet");
+    assert_eq!(
+        open.foot_message().as_deref(),
+        Some("The manufacturer “--” has no letters or digits")
+    );
+    s.shutdown();
+}
+
 /// The other way round: the table of a maker whose part was saved on its sheet first names that maker, also where the
 /// table writes the name with other marks and capitals; and a sheet finds a name with capitals outside A to Z.
 #[test]
