@@ -442,3 +442,4 @@ change here.
 - behaviour-change: A cable's mark that was deleted stays away when one of its cores is moved on that page; it came back.
 - behaviour-change: Annotate takes the wires its line crosses and no tube, and says so where it crosses tubes alone; over a tube it stored an annotation that no page prints.
 - behaviour-change: Move to page… offers the pages of the kind the symbols stand on, so a fluid page's go to another fluid page and a bus page's to another bus page; it offered the schematics from every page.
+- behaviour-change: A drag at a bus symbol's tag moves the symbol, whose texts stand in fixed places; it was refused with "the symbol has no text 0".

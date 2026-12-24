@@ -121,38 +121,37 @@ Annotate go to the wires in the order the line was drawn across them, as today (
 the wires *are*, and the page then prints them where the wires stand. `annotation_places`, rule 2, Mirror, Turn, Route
 and Arrange need no order any more.
 
-**The cases.** A stands for a wire annotation across three wires, each between two symbols; M for a cable's mark. "To
-build" rows change what the program does; "today" rows are how it works and only need a test that they stay so.
+**The cases.** A stands for a wire annotation across three wires, each between two symbols; M for a cable's mark.
 
-| # | | Selected | Moved | Goes along | Stays | Said | Must not change |
-|---|---|---|---|---|---|---|---|
-| 1 | today | all symbols of A's wires, A or not | same page: a drag, M and the arrows, `rep.move` | the wires, A by the same displacement, once | | nothing | A dragged alone stays where it is put, off its wires too, unsaid |
-| 2 | today | the symbols of two of the three wires | same page | the two wires | A, by rule 2; it names all three still | the first sentence, when A then misses a wire it crossed | A does not move while its line crosses all three |
-| 3 | today | the symbols at one end, or one symbol | same page | the ends of the wires | A or M, by rule 2 | as 2 | the wires are solved as today ([06a](06a-texts-window.md) §7.4) |
-| 4 | today | all symbols of a cable's cores, or both ends of its bus line; M or not | same page | the cores or the line, M with its tag | | nothing | the cable's cores and lines elsewhere, and their marks |
-| 5 | today | the symbols of some cores | same page | those cores | M, by rule 2; a core it then misses gets a further mark | the first sentence, only for a core without a place for a mark | a core M still crosses gets no second mark |
-| 6 | today | the symbols of two of A's three wires, not A | cut | the two wires | A, on the third | the second sentence, in the cut's toast | with A selected the cut is refused; Delete says what it says today |
-| 7 | today | the symbols of a cable's cores | copy and paste, duplicate | new devices, plain wires | the originals with M | "Left unbound", with the core by its name | the copy's wires are no cores of the old cable, and have no mark of it |
-| 8 | today | none of A's symbols | any move | | A | nothing | |
-| 9 | today | all symbols, A or not | another page, a new page | the wires and A, which takes its place on the drawn page | | nothing about A | a selected free text or box stays and is counted in the preview |
-| 10 | today | the symbols of two of the three wires | another page | the two wires, without an annotation | A, on the third | the first sentence, for the page reached | |
-| 11 | today | the symbols at one end | another page | the ends, each wire cut into a pair of points | A or M, across the pieces that stay | the first sentence, only where a point found no place beyond the mark | the points' own rules (06a §6.1) |
-| 12 | today | the symbols of all or some cores, or both ends of a bus line | another page | the cores or the line, with a mark of the cable made there | M, on the cores that stay; without one it goes | as 5 | the cable itself |
-| 13 | today | one or both ends of a bond | same or another page | the bond | | that it no longer has its wire, when the move cut that wire | |
-| 14 | today | a symbol with texts of its own (§3.8) | same or another page | the texts | | nothing | |
-| 15 | today | all symbols, A or M selected or not | cut, pasted on the same or another page | the wires with their cores or their cable, a mark of the cable made there, and A; a terminal or another device the cut kept (§3.4) comes back itself | a device the cut deleted is made anew with its part and function text, without its typed tag and its place in the cabinet; a bond and an unselected text of a symbol do not come back | "Moved 6 symbols to page 2." | a wire to a symbol that was not cut goes with the cut, whose toast counts it |
-| 16 | today | the symbols of some cores | cut and pasted | those cores, with a mark of the cable made there | M, on the others | nothing | |
-| 17 | today | | the same cut pasted a second time | a copy: new devices, plain wires | what the first paste brought back, with the cores | as 7 | |
-| 18 | today | | a cut core that another wire holds before the paste, the other piece of its pair of points too | the wire, as a plain one | the core, on that other wire | as 7 | no core is held twice (EW-CORE-036) |
-| 19 | today | | cut or copied, pasted into another project | as 17 | | as 7 | |
-| 20 | today | symbols with their wires | copy and paste, duplicate | new devices and wires; a selected A over the wires that are copied, an unselected one when all are | the originals; a cable's mark, selected or not, and the bonds | nothing about marks | |
-| 21 | today | pages | a copy of pages | the cables whole, with cores of their own, all marks and the bonds with both ends there | | the card | "A copy of pages", below |
-| 22 | to build | one of several symbols of a device (a contactor's coil, a cylinder without its sensor's wiring symbol, a bus symbol) | cut, pasted on the same or another page | the symbol, of the same device; the wires between the symbols cut | the device's other symbols with all their wires, on every page | "Moved 1 symbol to page 107.", and nothing of wires | its wires to symbols that were not cut go with the cut, as in row 15 |
-| 23 | to build | the same, cut by a script that left the wires at the coil on its page | pasted on another page | the symbol | the wires at the other symbols | the fourth sentence, for the wires left open at the coil | a terminal's wires, bridges and strip, as today |
-| 24 | today | the last symbol of a device | cut and pasted | as row 15 | | as row 15 | a symbol whose function another symbol draws too makes a new device |
-| 25 | to build | the symbols of one of A's wires | dragged past the others, same page | the wire | A, which now prints the colours in their new order | nothing | which wire has which colour, in the wire list and Properties |
-| 26 | to build | symbols whose wires change sides | Mirror | | A, in the new order | nothing | A's place; a cable's mark |
-| 27 | to build | | Annotate drawn right to left, or down across level wires | | A, in the order the wires stand | nothing | the first colour typed goes to the first wire the line met |
+| # | Selected | Moved | Goes along | Stays | Said | Must not change |
+|---|---|---|---|---|---|---|
+| 1 | all symbols of A's wires, A or not | same page: a drag, M and the arrows, `rep.move` | the wires, A by the same displacement, once | | nothing | A dragged alone stays where it is put, off its wires too, unsaid |
+| 2 | the symbols of two of the three wires | same page | the two wires | A, by rule 2; it names all three still | the first sentence, when A then misses a wire it crossed | A does not move while its line crosses all three |
+| 3 | the symbols at one end, or one symbol | same page | the ends of the wires | A or M, by rule 2 | as 2 | the wires are solved as today ([06a](06a-texts-window.md) §7.4) |
+| 4 | all symbols of a cable's cores, or both ends of its bus line; M or not | same page | the cores or the line, M with its tag | | nothing | the cable's cores and lines elsewhere, and their marks |
+| 5 | the symbols of some cores | same page | those cores | M, by rule 2; a core it then misses gets a further mark | the first sentence, only for a core without a place for a mark | a core M still crosses gets no second mark |
+| 6 | the symbols of two of A's three wires, not A | cut | the two wires | A, on the third | the second sentence, in the cut's toast | with A selected the cut is refused; Delete says what it says today |
+| 7 | the symbols of a cable's cores | copy and paste, duplicate | new devices, plain wires | the originals with M | "Left unbound", with the core by its name | the copy's wires are no cores of the old cable, and have no mark of it |
+| 8 | none of A's symbols | any move | | A | nothing | |
+| 9 | all symbols, A or not | another page, a new page | the wires and A, which takes its place on the drawn page | | nothing about A | a selected free text or box stays and is counted in the preview |
+| 10 | the symbols of two of the three wires | another page | the two wires, without an annotation | A, on the third | the first sentence, for the page reached | |
+| 11 | the symbols at one end | another page | the ends, each wire cut into a pair of points | A or M, across the pieces that stay | the first sentence, only where a point found no place beyond the mark | the points' own rules (06a §6.1) |
+| 12 | the symbols of all or some cores, or both ends of a bus line | another page | the cores or the line, with a mark of the cable made there | M, on the cores that stay; without one it goes | as 5 | the cable itself |
+| 13 | one or both ends of a bond | same or another page | the bond | | that it no longer has its wire, when the move cut that wire | |
+| 14 | a symbol with texts of its own (§3.8) | same or another page | the texts | | nothing | |
+| 15 | all symbols, A or M selected or not | cut, pasted on the same or another page | the wires with their cores or their cable, a mark of the cable made there, and A; a terminal or another device the cut kept (§3.4) comes back itself | a device the cut deleted is made anew with its part and function text, without its typed tag and its place in the cabinet; a bond and an unselected text of a symbol do not come back | "Moved 6 symbols to page 2." | a wire to a symbol that was not cut goes with the cut, whose toast counts it |
+| 16 | the symbols of some cores | cut and pasted | those cores, with a mark of the cable made there | M, on the others | nothing | |
+| 17 | | the same cut pasted a second time | a copy: new devices, plain wires | what the first paste brought back, with the cores | as 7 | |
+| 18 | | a cut core that another wire holds before the paste, the other piece of its pair of points too | the wire, as a plain one | the core, on that other wire | as 7 | no core is held twice (EW-CORE-036) |
+| 19 | | cut or copied, pasted into another project | as 17 | | as 7 | |
+| 20 | symbols with their wires | copy and paste, duplicate | new devices and wires; a selected A over the wires that are copied, an unselected one when all are | the originals; a cable's mark, selected or not, and the bonds | nothing about marks | |
+| 21 | pages | a copy of pages | the cables whole, with cores of their own, all marks and the bonds with both ends there | | the card | "A copy of pages", below |
+| 22 | one of several symbols of a device (a contactor's coil, a cylinder without its sensor's wiring symbol, a bus symbol) | cut, pasted on the same or another page | the symbol, of the same device; the wires between the symbols cut | the device's other symbols with all their wires, on every page | "Moved 1 symbol to page 107.", and nothing of wires | its wires to symbols that were not cut go with the cut, as in row 15 |
+| 23 | the same, cut by a script that left the wires at the coil on its page | pasted on another page | the symbol | the wires at the other symbols | the fourth sentence, for the wires left open at the coil | a terminal's wires, bridges and strip, as today |
+| 24 | the last symbol of a device | cut and pasted | as row 15 | | as row 15 | a symbol whose function another symbol draws too makes a new device |
+| 25 | the symbols of one of A's wires | dragged past the others, same page | the wire | A, which now prints the colours in their new order | nothing | which wire has which colour, in the wire list and Properties |
+| 26 | symbols whose wires change sides | Mirror | | A, in the new order | nothing | A's place; a cable's mark |
+| 27 | | Annotate drawn right to left, or down across level wires | | A, in the order the wires stand | nothing | the first colour typed goes to the first wire the line met |
 
 One Undo takes back each move, each cut and each paste. Tubes are wires here, and a PLC card's shares and a valve
 terminal's parts move by `rep.move`.
