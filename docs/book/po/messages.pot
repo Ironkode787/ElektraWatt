@@ -3939,8 +3939,8 @@ msgstr ""
 #: src/how-to/define-supply-potential.md:23
 msgid ""
 "Choose the **Type** from its list: `L+`, `L-`, `L1`, `N`, `PE` and so on. A "
-"type typed first names the potential by its own word where it has no name "
-"yet."
+"type typed first names the potential where it has no name yet: `N` or `L1` "
+"by its word, and `L+` by its voltage where that is known (`24V`)."
 msgstr ""
 
 #: src/how-to/define-supply-potential.md:25
@@ -4015,10 +4015,49 @@ msgid ""
 msgstr ""
 
 #: src/how-to/define-supply-potential.md:54
-msgid "Accept a reasoned potential"
+msgid "A second supply with a common conductor"
 msgstr ""
 
 #: src/how-to/define-supply-potential.md:56
+msgid ""
+"A potential may come in at more than one place. The PE of a UPS that stands "
+"elsewhere is the PE of the mains too:"
+msgstr ""
+
+#: src/how-to/define-supply-potential.md:58
+msgid ""
+"Join the terminal of the second supply to the PE that you have: by a wire, a "
+"bridge, or an interruption point `PE` on each page."
+msgstr ""
+
+#: src/how-to/define-supply-potential.md:60
+msgid ""
+"Select the terminals of the second supply and choose **Supply comes in "
+"here…**. The row of the joined terminal reads `PE` already, and a line under "
+"the rows says where PE comes in and from what."
+msgstr ""
+
+#: src/how-to/define-supply-potential.md:62
+msgid ""
+"Give the other conductors names of their own (`L1.2`, `N.2`), type where "
+"this supply comes from, and press Enter. PE gets a mark here with its own "
+"origin, and the potential stays as it is. **Fed from** in its Properties "
+"names both."
+msgstr ""
+
+#: src/how-to/define-supply-potential.md:65
+msgid ""
+"Another conductor, another type or another voltage on that terminal is "
+"refused, with what stands there. A name that a potential elsewhere bears, "
+"with nothing that joins the two, is placed, and a line says that they are "
+"two potentials."
+msgstr ""
+
+#: src/how-to/define-supply-potential.md:68
+msgid "Accept a reasoned potential"
+msgstr ""
+
+#: src/how-to/define-supply-potential.md:70
 msgid ""
 "A selected wire whose potential has no name yet may show a small card beside "
 "it: \"Potential 0VDC?\" with the reason, such as \"-K1:A2 returns a coil fed "
@@ -4027,23 +4066,24 @@ msgid ""
 "an N or PE pin), or the A2 of a coil whose A1 is on L+ (then A2 is the 0 V) "
 "or on one phase (then A2 is the N). The name is the project's named "
 "potential of that type; where there is none, the card offers a new one "
-"(\"New potential 0V?\"). **Accept** gives it the name in one step; "
-"**Decline** hides the card for that wire until the project is opened again. "
-"Nothing is set without your Accept."
+"(\"New potential 0V?\"; at an output of 12 V DC \"New potential 12V?\"). "
+"**Accept** gives it the name in one step; **Decline** hides the card for "
+"that wire until the project is opened again. Nothing is set without your "
+"Accept."
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:63
+#: src/how-to/define-supply-potential.md:78
 msgid "Check the result"
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:65
+#: src/how-to/define-supply-potential.md:80
 msgid ""
 "Open the **Potentials** navigator: the potential's row carries the name you "
 "typed, with its type and voltage. In the navigator's table view you can "
 "change them in the **Potential**, **Type** and **Voltage** cells too."
 msgstr ""
 
-#: src/how-to/define-supply-potential.md:68
+#: src/how-to/define-supply-potential.md:83
 msgid ""
 "The command behind it is "
 "[`potential.define`](../reference/commands/potential.define.md)."
@@ -6806,12 +6846,24 @@ msgstr ""
 #: src/how-to/own-parts.md:204
 msgid ""
 "**Pneumatics** holds the table **Ports**, a row per port the pieces draw (A "
-"and B of a cylinder, 1 to 5 of a valve), with its thread, the tube its "
-"push-in takes and its flow. A row with nothing but its port is not saved. A "
-"port takes a tube, not a wire: it has no row under Connection points."
+"and B of a cylinder, 1 to 5 of a valve), with what it is (**Connection**), "
+"its thread, the tube its push-in takes and its flow. While **Connection** is "
+"empty it shows greyed what the size gives. A port with an **External "
+"thread** goes into another part's port itself, without a tube and a fitting: "
+"say so for a flow control that screws into a cylinder. A row with nothing "
+"but its port is not saved. A port takes a tube, not a wire: it has no row "
+"under Connection points."
 msgstr ""
 
-#: src/how-to/own-parts.md:207
+#: src/how-to/own-parts.md:210
+msgid ""
+"**A fitting** says the thread it screws in with, the tube it takes, and "
+"under **Thread is** whether that thread is external or internal. Type "
+"further tube sizes under **And for tubes of**, with a space between them, "
+"for a union (one more) or a T (two more): it needs no thread."
+msgstr ""
+
+#: src/how-to/own-parts.md:213
 msgid ""
 "**A valve's coils follow its function.** Choose the valve function under "
 "**What it is** (its row shows its symbol); a bistable valve gets a second "
@@ -6819,7 +6871,7 @@ msgid ""
 "reads 14, 12."
 msgstr ""
 
-#: src/how-to/own-parts.md:210
+#: src/how-to/own-parts.md:216
 msgid ""
 "**A cylinder's piston and stroke are read from its type.** A type written "
 "series-piston-stroke, such as CY-32-100-PPV-A, fills Piston diameter 32 and "
@@ -6828,14 +6880,14 @@ msgid ""
 "until you choose one."
 msgstr ""
 
-#: src/how-to/own-parts.md:213
+#: src/how-to/own-parts.md:219
 msgid ""
 "**A valve terminal** has its **Kind** (Bus node or Multipin), its "
 "**Positions**, **Fewest positions** and **Most positions**, and **Solenoids "
 "per position**, which writes the outputs or the plug pins of every position."
 msgstr ""
 
-#: src/how-to/own-parts.md:216
+#: src/how-to/own-parts.md:222
 msgid ""
 "After **Save**, the message offers **Use it now** for a part a page places "
 "by itself: Parts closes and the part hangs on the pointer on the fluid page, "
@@ -6844,27 +6896,37 @@ msgid ""
 "position of a terminal, Add sensors… on a cylinder, a tube's end."
 msgstr ""
 
-#: src/how-to/own-parts.md:221
+#: src/how-to/own-parts.md:227
 msgid "A device that is a box with pins"
 msgstr ""
 
-#: src/how-to/own-parts.md:223
+#: src/how-to/own-parts.md:229
 msgid ""
 "A circuit protector, a power supply, a drive: a device the program has no "
 "symbol for is drawn as a box with its pins on the edges. The part says which "
 "pins it has and where they stand."
 msgstr ""
 
-#: src/how-to/own-parts.md:226
+#: src/how-to/own-parts.md:232
 msgid ""
 "Under **On the schematic**, **Pins** lists the part's pins, each with its "
-"name and the potential it carries. **Add pin** adds one, the cross at a "
-"row's end removes it; each pin has its row under **Connection points** for "
-"its clamp. A PLC card's pins come from its channels and a part drawn with a "
-"symbol takes that symbol's connections: the group lists them and says so."
+"name, the potential it carries and the voltage it gives. **Add pin** adds "
+"one, the cross at a row's end removes it; each pin has its row under "
+"**Connection points** for its clamp. A PLC card's pins come from its "
+"channels and a part drawn with a symbol takes that symbol's connections: the "
+"group lists them and says so."
 msgstr ""
 
-#: src/how-to/own-parts.md:230
+#: src/how-to/own-parts.md:237
+msgid ""
+"**Gives** makes the pin an output, such as those of a power supply, a "
+"transformer or a UPS: type `24 V DC` or `230 V AC`, and `0 V` at the return. "
+"The wires on it are then fed from this device and have that voltage, each "
+"output its own. Leave it empty at every other pin. A part drawn with symbols "
+"has the same two columns under **What the pins carry and give**."
+msgstr ""
+
+#: src/how-to/own-parts.md:241
 msgid ""
 "Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin "
 "along its edge or onto another edge, drag the box's edges to size it, choose "
@@ -6872,7 +6934,7 @@ msgid ""
 "part](../reference/symbol-editor.md#the-box-of-a-part))."
 msgstr ""
 
-#: src/how-to/own-parts.md:233
+#: src/how-to/own-parts.md:244
 msgid ""
 "**Draw ▸ Place ▸ Device from part…** then places the part's box with one "
 "click, laid out as you drew it. On the page the box's edges and pins can "
@@ -6885,18 +6947,18 @@ msgid ""
 "left and right sides are horizontal."
 msgstr ""
 
-#: src/how-to/own-parts.md:239
+#: src/how-to/own-parts.md:250
 msgid ""
 "To change the box of a device already drawn, choose **Arrange its box…** in "
 "its menu. Where boxes of the part are drawn already, Save asks first and "
 "names each box it draws anew, and **Save and change** redraws them."
 msgstr ""
 
-#: src/how-to/own-parts.md:242
+#: src/how-to/own-parts.md:253
 msgid "A part drawn with your own symbol"
 msgstr ""
 
-#: src/how-to/own-parts.md:244
+#: src/how-to/own-parts.md:255
 msgid ""
 "A piece's **Symbol** cell, under **On the schematic ▸ Drawn as**, offers the "
 "symbols of what the piece is; **Draw a new symbol…** draws one for it, its "
@@ -6907,7 +6969,7 @@ msgid ""
 "symbol](../reference/symbol-editor.md))."
 msgstr ""
 
-#: src/how-to/own-parts.md:249
+#: src/how-to/own-parts.md:260
 msgid ""
 "The PLC exchange with PLC software exports the stations of a configuration "
 "project; a switch or a device without a PLC section is not in the exported "
@@ -7413,38 +7475,41 @@ msgid ""
 "Choose the **Actuator**, or make one with **New part…**. Under **Speed** "
 "choose **Flow controls** or **Exhaust throttles**, and under **Sensors** "
 "which ends get one. **Function**, **Cycles per minute** and **Load** may "
-"wait: they are in the actuator's Properties later."
+"wait: they are in the actuator's Properties later. A flow control whose part "
+"says **External thread** at one port is drawn with that port at the "
+"cylinder, screwed into it, without a tube between them: a cylinder with two "
+"of them takes two tubes."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:205
+#: src/how-to/fluid-workspace.md:207
 msgid ""
 "Press `Enter` to place it. On a valve terminal **Next position** "
 "(`Ctrl+Enter`) places it and goes on to the next free position with the same "
 "choices."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:208
+#: src/how-to/fluid-workspace.md:210
 msgid "Sensors on a cylinder"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:210
+#: src/how-to/fluid-workspace.md:212
 msgid ""
 "Select a cylinder and choose **Add sensors…** (its menu or the Fluid tab). "
 "Tick the positions and choose the sensor part: each sensor stands as a mark "
 "beside the cylinder with a tag of its own."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:212
+#: src/how-to/fluid-workspace.md:214
 msgid "Connect each sensor to an input, in one of two ways:"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:213
+#: src/how-to/fluid-workspace.md:215
 msgid ""
 "**Draw on an electrical page…**, where the sensor is wired as any other "
 "device: its symbol hangs on the pointer on the page you choose;"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:215
+#: src/how-to/fluid-workspace.md:217
 msgid ""
 "**Plug into an input…**, where its lead goes straight into a valve terminal "
 "or another station with sockets: choose the input from the list. Nothing is "
@@ -7452,13 +7517,13 @@ msgid ""
 "sensor of the cylinders the terminal drives."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:218
+#: src/how-to/fluid-workspace.md:220
 msgid ""
 "Changed your mind? **Wire instead…** unplugs a sensor and gives you its "
 "symbol to draw; **Plug in instead…** takes its drawing away and plugs it."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:221
+#: src/how-to/fluid-workspace.md:223
 msgid ""
 "The cylinder's Properties list its sensors with their inputs, and the "
 "**Actuator table** does so for the whole machine. A sensor that reaches no "
@@ -7468,11 +7533,50 @@ msgid ""
 "(EW-FL-028): a magnetic sensor does not switch there."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:226
+#: src/how-to/fluid-workspace.md:228
+msgid "A flow control that screws into the cylinder"
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:230
+msgid ""
+"What a flow control brings depends on its ports, and its symbol does not "
+"show it: with an internal thread at both ports it is a part in the line, "
+"with a tube and a fitting at either side; with an external thread at one "
+"port it stands in the cylinder's port, and only its other port takes a tube."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:234
+msgid ""
+"Open the part in **Parts**. In the table **Ports** under **Pneumatics**, "
+"choose under **Connection** what each port is, as its data sheet gives it."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:236
+msgid ""
+"Everything drawn with the part follows at once: the page, the tube list, the "
+"parts list, the fittings to propose and the air consumption."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:238
+msgid ""
+"Drawn before the part said so, a flow control may stand the wrong way round. "
+"Messages names it (EW-FL-031) and **Turn it round**, there or in the menu of "
+"the symbol, turns it on its place: no line moves. A tube with a part or a "
+"length of its own stays a tube until **Screw it in**. Fittings you set "
+"before stay in the lists until you take them off: Messages names each one "
+"that does not go on its port any more, with **Take the fitting off**."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:243
+msgid ""
+"A gauge, a pressure switch or a part of any other kind says it the same way."
+msgstr ""
+
+#: src/how-to/fluid-workspace.md:245
 msgid "Tubes and the tube list"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:228
+#: src/how-to/fluid-workspace.md:247
 msgid ""
 "Choose **Fluid settings** on the Fluid tab. **Default tube** is the tube "
 "part every tube without one of its own takes, with its size and material; "
@@ -7482,14 +7586,14 @@ msgid ""
 "until one is typed on it."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:232
+#: src/how-to/fluid-workspace.md:251
 msgid ""
 "Choose **Tube table** on the Fluid tab: one row per tube, with the columns "
 "the [Tube table](../reference/window/panels.md#tube-table) opens with. A "
 "length from **Estimated lengths** reads \"≈ 3 m\" in grey."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:235
+#: src/how-to/fluid-workspace.md:254
 msgid ""
 "Type a length into **Length** (in mm, or with its unit: `2 m`, `35 cm`), and "
 "**Source** says it is typed; type a tube part into **Tube part** the same "
@@ -7499,42 +7603,47 @@ msgid ""
 "port\": it needs none."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:239
+#: src/how-to/fluid-workspace.md:258
 msgid ""
 "**Propose fittings…** in the table's tool line puts a fitting on every open "
 "end of the marked tubes, or of every tube when fewer than two are marked, "
 "and then also a plug in every closed port without one. Its preview says how "
 "many ends get which fitting; change a group's fitting there, and **Apply** "
-"sets them all in one step."
+"sets them all in one step. A gauge or a silencer on a tube gets a fitting "
+"with an internal thread, and a tee the T for its three tubes; the tee's "
+"Properties show it under **Fitting**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:242
+#: src/how-to/fluid-workspace.md:263
 msgid ""
-"A fitting screwed into a port, such as a silencer in the exhaust port of a "
-"valve terminal, is no tube: its line reads **Screwed in** in Properties. "
-"Type a tube part or a length on it to make it one."
+"What stands in a port itself is no tube: a silencer in the exhaust port of a "
+"valve terminal, or a flow control whose part says **External thread** at the "
+"port that goes into the cylinder. The page draws its line short and thick "
+"and Properties calls it **Screwed in**. Type a tube part or a length on it "
+"to make it a tube; **Screw it in** in the menu of such a tube makes it no "
+"tube again."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:244
+#: src/how-to/fluid-workspace.md:267
 msgid ""
 "To print the tube list, choose **Output ▸ Report block…** and the report "
 "**Tube list**. It says the pressure in every tube and ends with what is no "
-"tube: the closed ports with their plugs and the fittings screwed into a "
-"port. The Tube table shows the same notes under its rows."
+"tube: the closed ports with their plugs and what is screwed into a port. The "
+"Tube table shows the same notes under its rows."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:248
+#: src/how-to/fluid-workspace.md:271
 msgid "Air and force"
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:250
+#: src/how-to/fluid-workspace.md:273
 msgid ""
 "A cylinder's force and air come from its part's sizes (piston diameter, rod "
 "diameter, stroke) and the pressure of the medium that reaches its ports, so "
 "give the air supply its medium first (see [The medium](#the-medium))."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:253
+#: src/how-to/fluid-workspace.md:276
 msgid ""
 "Choose **Actuators** on the Fluid tab (the Actuator table). Each cylinder "
 "reads its force advancing; **Columns** adds its pressure and the air of one "
@@ -7543,7 +7652,7 @@ msgid ""
 "Edit part…**, which opens Parts at the size it lacks."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:257
+#: src/how-to/fluid-workspace.md:280
 msgid ""
 "Type the **Cycles/min** and the **Load N** it moves, or type them in the "
 "cylinder's Properties, group **Duty**, with its **Speed**. **Air/min** "
@@ -7552,7 +7661,7 @@ msgid ""
 "icon in the column **Valve flow** (under **Columns**)."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:261
+#: src/how-to/fluid-workspace.md:284
 msgid ""
 "Choose **Fluid ▸ Lists ▸ Air consumption and force** (or the arrow of "
 "**Actuators** on the Fluid tab): per supply its cylinders with their force, "
@@ -7561,19 +7670,19 @@ msgid ""
 "the same in Messages."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:264
+#: src/how-to/fluid-workspace.md:287
 msgid ""
 "**Fluid ▸ Fluid settings…** sets the **Leakage allowance** (10 % while "
 "empty) and **Warn above load share** (70 %)."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:265
+#: src/how-to/fluid-workspace.md:288
 msgid ""
 "To print it, choose **Output ▸ Report block…** and the report **Air "
 "consumption and force**."
 msgstr ""
 
-#: src/how-to/fluid-workspace.md:267
+#: src/how-to/fluid-workspace.md:290
 msgid ""
 "The panels are described in the [panel "
 "reference](../reference/window/panels.md): Fluid, Tube table, Medium table, "
@@ -10476,8 +10585,7 @@ msgid ""
 "the marked tubes, after a preview; with fewer than two tubes marked it takes "
 "them all, and puts a plug in every closed port without one too. Under the "
 "grid stands the first of the notes, all of them in its tooltip: the closed "
-"ports with their plugs, and the fittings screwed into a port, which are no "
-"tubes."
+"ports with their plugs, and what is screwed into a port, which are no tubes."
 msgstr ""
 
 #: src/reference/window/panels.md:185
@@ -10865,6 +10973,17 @@ msgstr ""
 
 #: src/reference/window/things.md:102
 msgid ""
+"One conductor may come in at more than one place: the PE of a second supply "
+"joins the PE that you have, each mark with its own origin, and **Fed from** "
+"in the potential's Properties names them all. The form shows such a "
+"terminal's own name and says where it comes in already. Another conductor, "
+"type or voltage on that terminal is refused, with what stands there. A line "
+"under the rows says which names other potentials bear that nothing joins to "
+"this place."
+msgstr ""
+
+#: src/reference/window/things.md:107
+msgid ""
 "Or choose **Supply** on the Draw tab, beside Interruption, with nothing "
 "selected: the same form, and the marks follow the pointer as one group until "
 "you click. Point at a free side of a terminal and each mark goes to its own "
@@ -10874,7 +10993,7 @@ msgid ""
 "the form."
 msgstr ""
 
-#: src/reference/window/things.md:107
+#: src/reference/window/things.md:112
 msgid ""
 "The same marks bring in signals from another cabinet: choose **Own names**, "
 "name each mark for its signal, and leave a field empty where it is not "
@@ -10883,7 +11002,7 @@ msgid ""
 "nothing when the far end is not known yet."
 msgstr ""
 
-#: src/reference/window/things.md:111
+#: src/reference/window/things.md:116
 msgid ""
 "While a project has no supply, a line above the tools under the page names "
 "the breakers and fuses that none reaches; its button **Supply…** opens the "
@@ -10891,7 +11010,7 @@ msgid ""
 "the program closes."
 msgstr ""
 
-#: src/reference/window/things.md:115
+#: src/reference/window/things.md:120
 msgid ""
 "To change them: select them and choose **Supply comes in here…** again, "
 "which shows what they say; the place and the device are also rows in "
@@ -10901,11 +11020,11 @@ msgid ""
 "[Function](../properties.md#function)."
 msgstr ""
 
-#: src/reference/window/things.md:119
+#: src/reference/window/things.md:124
 msgid "PLC cards and stations"
 msgstr ""
 
-#: src/reference/window/things.md:121
+#: src/reference/window/things.md:126
 msgid ""
 "A PLC station is a CPU, a head station or another device with a rack; its "
 "cards (modules) sit in the rack's slots, each with its channels. On a page a "
@@ -10913,7 +11032,7 @@ msgid ""
 "its head."
 msgstr ""
 
-#: src/reference/window/things.md:125
+#: src/reference/window/things.md:130
 msgid ""
 "To make one: **New station…** on the PLC tab, then put cards into its rack "
 "in the station's view ([Make a "
@@ -10921,74 +11040,74 @@ msgid ""
 "the view draws a card on a page."
 msgstr ""
 
-#: src/reference/window/things.md:128
+#: src/reference/window/things.md:133
 msgid ""
 "To change one: open the station's view from the PLC navigator, or select the "
 "card and change its rows in Properties ([Read and change a "
 "rack](../../how-to/plc-workspace.md#read-and-change-a-rack))."
 msgstr ""
 
-#: src/reference/window/things.md:131
+#: src/reference/window/things.md:136
 msgid "Valves and cylinders"
 msgstr ""
 
-#: src/reference/window/things.md:133
+#: src/reference/window/things.md:138
 msgid ""
 "A valve, a cylinder and the other parts of a pneumatic or hydraulic circuit "
 "stand on a fluid page with their ports. A valve worked by a solenoid has the "
 "solenoid's coil on an electrical page too."
 msgstr ""
 
-#: src/reference/window/things.md:136
+#: src/reference/window/things.md:141
 msgid ""
 "To make one: open the Fluid tab on a fluid page and choose the valve or the "
 "cylinder ([Draw a circuit](../../how-to/fluid-workspace.md#draw-a-circuit))."
 msgstr ""
 
-#: src/reference/window/things.md:139
+#: src/reference/window/things.md:144
 msgid ""
 "To change one: select it; its medium and its solenoid are rows in Properties "
 "([The solenoid of a "
 "valve](../../how-to/fluid-workspace.md#the-solenoid-of-a-valve))."
 msgstr ""
 
-#: src/reference/window/things.md:142
+#: src/reference/window/things.md:147
 msgid "Tubes"
 msgstr ""
 
-#: src/reference/window/things.md:144
+#: src/reference/window/things.md:149
 msgid ""
 "A tube joins the ports of fluid parts, the way a wire joins connection "
 "points. A pilot or drain tube is dashed, a hose is drawn as an arc."
 msgstr ""
 
-#: src/reference/window/things.md:147
+#: src/reference/window/things.md:152
 msgid "To make one: **Tube** on the Fluid tab ([Tube](tools.md#tube))."
 msgstr ""
 
-#: src/reference/window/things.md:149
+#: src/reference/window/things.md:154
 msgid ""
 "To change one: right-click it for its line kind; its tube and length are its "
 "rows in Properties ([Tubes and the tube "
 "list](../../how-to/fluid-workspace.md#tubes-and-the-tube-list))."
 msgstr ""
 
-#: src/reference/window/things.md:152
+#: src/reference/window/things.md:157
 msgid "Texts"
 msgstr ""
 
-#: src/reference/window/things.md:154
+#: src/reference/window/things.md:159
 msgid ""
 "A free text is a text of its own on the page, such as a note; it can show a "
 "value of the project, such as its title. The texts of a device, its tag and "
 "its function text, belong to its symbol."
 msgstr ""
 
-#: src/reference/window/things.md:157
+#: src/reference/window/things.md:162
 msgid "To make one: **Draw ▸ Annotate ▸ Text** ([Text](tools.md#text))."
 msgstr ""
 
-#: src/reference/window/things.md:159
+#: src/reference/window/things.md:164
 msgid ""
 "To change one: select it and change its rows in Properties (a double click "
 "opens them). Drag a device's tag to move it beside its symbol. How big texts "
@@ -10996,31 +11115,31 @@ msgid ""
 "styles](../../how-to/start-a-project.md#text-styles))."
 msgstr ""
 
-#: src/reference/window/things.md:163
+#: src/reference/window/things.md:168
 msgid "Graphics and images"
 msgstr ""
 
-#: src/reference/window/things.md:165
+#: src/reference/window/things.md:170
 msgid ""
 "A graphic is a line, a rectangle, a circle or another shape without "
 "electrical meaning; an image is a picture file on the page."
 msgstr ""
 
-#: src/reference/window/things.md:168
+#: src/reference/window/things.md:173
 msgid ""
 "To make one: **Draw ▸ Annotate ▸ Graphic** or **Draw ▸ Annotate ▸ Image…** "
 "([Graphic](tools.md#graphic))."
 msgstr ""
 
-#: src/reference/window/things.md:170
+#: src/reference/window/things.md:175
 msgid "To change one: select it and drag it, or change its rows in Properties."
 msgstr ""
 
-#: src/reference/window/things.md:172
+#: src/reference/window/things.md:177
 msgid "Boxes"
 msgstr ""
 
-#: src/reference/window/things.md:174
+#: src/reference/window/things.md:179
 msgid ""
 "A structure box is the dashed frame round devices that belong to one "
 "function or one location of the project, such as one machine part. A black "
@@ -11028,61 +11147,61 @@ msgid ""
 "device the library has no symbol for."
 msgstr ""
 
-#: src/reference/window/things.md:178
+#: src/reference/window/things.md:183
 msgid ""
 "To make one: **Draw ▸ Annotate ▸ Structure box** ([Structure "
 "box](tools.md#structure-box)) or **Draw ▸ Place ▸ Black box…** ([Black "
 "box](tools.md#black-box))."
 msgstr ""
 
-#: src/reference/window/things.md:181
+#: src/reference/window/things.md:186
 msgid ""
 "To change one: select it; a selected black box shows grips on its corners "
 "and connection points."
 msgstr ""
 
-#: src/reference/window/things.md:183
+#: src/reference/window/things.md:188
 msgid "The frame and title block"
 msgstr ""
 
-#: src/reference/window/things.md:185
+#: src/reference/window/things.md:190
 msgid ""
 "The frame round the page, with its column numbers and row letters (the cells "
 "such as 101-B6 that cross-references name) and the title block at the "
 "bottom. The frame comes from the project's company standard."
 msgstr ""
 
-#: src/reference/window/things.md:188
+#: src/reference/window/things.md:193
 msgid ""
 "To change it: right-click the title block and choose **Title block fields…** "
 "for the texts it prints, such as the drawing's title and who drew it; a "
 "page's own texts are its **Page properties**."
 msgstr ""
 
-#: src/reference/window/things.md:191
+#: src/reference/window/things.md:196
 msgid "Lists on a page"
 msgstr ""
 
-#: src/reference/window/things.md:193
+#: src/reference/window/things.md:198
 msgid ""
 "A list is a page the program writes: the parts list, the wire list, the "
 "terminal diagram, the cable list, the list of PLC cards or of tubes. It is "
 "filled from the drawing every time, so you do not type into it."
 msgstr ""
 
-#: src/reference/window/things.md:196
+#: src/reference/window/things.md:201
 msgid ""
 "To make one: **Report** on the Output tab (**Output ▸ Reports ▸ Report "
 "block…**) ([Reports and PDF](../../tutorials/reports-and-pdf.md))."
 msgstr ""
 
-#: src/reference/window/things.md:198
+#: src/reference/window/things.md:203
 msgid ""
 "To change one: change the drawing; the Report blocks navigator lists the "
 "lists ([Report blocks](panels.md#report-blocks))."
 msgstr ""
 
-#: src/reference/window/things.md:200
+#: src/reference/window/things.md:205
 msgid ""
 "What a list prints, on one of its pages: **Output ▸ List columns…** ticks "
 "the columns to print and gives each its order, a heading of its own and its "
