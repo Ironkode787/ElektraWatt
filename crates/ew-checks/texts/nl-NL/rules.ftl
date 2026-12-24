@@ -1321,7 +1321,7 @@ rule-ew-pot-011 = { $potential }: het is niet duidelijk welke draad { $place ->
        *[other] een aftakking of een groep onderbrekingspunten voedt
     }; teken één draad ernaartoe vanaf de voedingszijde
     .title = Voeding van aftakking onduidelijk
-    .hint = Teken de aftakking zo dat één draad haar voedt, of stel de bedradingsvolgorde in.
+    .hint = Teken de aftakking zo dat één draad haar voedt, of klik er met rechts op en stel de bedradingsvolgorde in met Volgorde van aftakking….
 
 rule-ew-pot-012 = { $form ->
         [ring] De draad { $wire } sluit een ring: zijn draden lopen terug naar waar ze begonnen, dus hij staat niet in de draadlijst. Haal één draad van de ring weg, of bevestig dat de ring bedoeld is.

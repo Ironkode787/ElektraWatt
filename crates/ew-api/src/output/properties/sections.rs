@@ -585,6 +585,18 @@ fn sets_edited_elsewhere(built: &mut Vec<Built>) {
     }
 }
 
+/// A junction's Wiring and Sequence rows open the dialog that edits them, Junction sequence… (doc 08 §3.2).
+fn junction_links(built: &mut [Built]) {
+    for b in built.iter_mut() {
+        if matches!(b.row.path.as_str(), "wiring" | "sequence") {
+            b.row.link = Some(super::RowLink {
+                label: text!("action-junction-link"),
+                actions: vec![("junction.open", Value::Null)],
+            });
+        }
+    }
+}
+
 /// The rows of the workshop settings that are not set (doc 13 §2.3: Ferrules, Two wires in one clamp, Marker text, Mark
 /// cable cores, Mark jumpers; doc 12 §12.5: Reserve per end, Duct fill limit, Door loop; doc 07 §2.5: Cut to): the value
 /// that applies, its default, with the chip "project default".
@@ -1156,6 +1168,9 @@ impl Session {
         }
         if kind == Kind::Page {
             super::page_rows::page_number_as_printed(&mut built);
+        }
+        if kind == Kind::Junction {
+            junction_links(&mut built);
         }
         // A workshop setting that is not set shows the value that applies, as the project's default.
         if kind == Kind::Project {

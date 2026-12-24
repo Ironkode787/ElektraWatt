@@ -365,6 +365,9 @@ type Place = Option<fn() -> crate::Text>;
 /// The canvas.
 const CANVAS: Place = Some(|| text!("where-edited-canvas"));
 
+/// Junction sequence…, on a junction.
+const JUNCTION: Place = Some(|| text!("where-edited-junction"));
+
 /// Renumber pages…, in the Page menu.
 const RENUMBER: Place = Some(|| text!("where-edited-renumber-pages"));
 
@@ -416,6 +419,9 @@ const OTHER_COMMANDS: &[(&str, &str, &str, Place)] = &[
         ApplyLayout::NAME,
         Some(|| text!("where-edited-route")),
     ),
+    ("junction", "style", EditJunction::NAME, JUNCTION),
+    ("junction", "wiring", EditJunction::NAME, JUNCTION),
+    ("junction", "sequence", EditJunction::NAME, JUNCTION),
     ("junction", "*", EditJunction::NAME, CANVAS),
     ("page", "folio", RenumberPages::NAME, RENUMBER),
     ("device", "parent", AttachChildren::NAME, RACK),

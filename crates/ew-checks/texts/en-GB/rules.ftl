@@ -1339,7 +1339,7 @@ rule-ew-pot-011 = { $potential }: it is unclear which wire feeds { $place ->
        *[other] a junction or a group of interruption points
     }; draw one wire into it from the supply side
     .title = Junction feed ambiguous
-    .hint = Draw the junction so that one end feeds it, or set its wiring order.
+    .hint = Draw the junction so that one end feeds it, or right-click it and set its wiring order in Junction sequence….
 
 rule-ew-pot-012 = { $form ->
         [ring] The wire { $wire } closes a ring: its wires lead back to where they started, so it is left out of the wire list. Take one wire of the ring away, or confirm that the ring is meant.

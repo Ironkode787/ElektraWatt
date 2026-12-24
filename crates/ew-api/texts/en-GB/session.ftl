@@ -1636,9 +1636,12 @@ props-strip-others = { $count ->
 props-strip-no-accessories = no accessories
 # The text styles' row of Project properties: the link to the dialog that edits them.
 action-text-styles-link = Text styles…
+# The link in a junction's Wiring and Sequence rows: the dialog that edits them.
+action-junction-link = Junction sequence…
 refusal-cp-missing = That connection point no longer exists.
 # Where a person changes a row another command owns, as Properties names it ("This row is changed with …").
 where-edited-canvas = the canvas
+where-edited-junction = Junction sequence… (Draw ▸ Connect)
 where-edited-company-standard = New company standard… (Project)
 where-edited-check-level = Check level… (Project ▸ Setup)
 where-edited-text-styles = Text styles… (Project ▸ Setup)

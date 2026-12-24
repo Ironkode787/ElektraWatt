@@ -1314,14 +1314,17 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.act_route_handle_move(p),
         ))),
     ),
-    keeps_banner(in_canvas(act(
-        "junction.open",
-        View,
-        Menu::Draw,
-        &[],
-        one_junction,
-        grp(Group::Connect),
-        |s, _| s.act_junction_open(),
+    keeps_banner(in_canvas(with_icon(
+        "arrows-sort",
+        act(
+            "junction.open",
+            View,
+            Menu::Draw,
+            &[],
+            one_junction,
+            grp(Group::Connect),
+            |s, _| s.act_junction_open(),
+        ),
     ))),
     keeps_banner(with_params(
         "from:uint, to:uint",

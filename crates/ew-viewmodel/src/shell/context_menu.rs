@@ -182,7 +182,10 @@ impl Whole {
             return out;
         };
         match kind {
-            EntityKind::Junction => out.extend(self.menu_item("potential.show")),
+            EntityKind::Junction => {
+                out.extend(self.menu_item("junction.open"));
+                out.extend(self.menu_item("potential.show"));
+            }
             EntityKind::Rep => {
                 if let Some(rep) = tables.reps.iter().find(|r| r.id == e.0) {
                     if rep.ip.is_some() {
