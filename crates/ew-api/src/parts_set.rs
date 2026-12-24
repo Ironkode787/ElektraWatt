@@ -871,7 +871,7 @@ impl Session {
             })
         };
         let of = |c: LibCopy<Part>, held: bool| {
-            let lives = self.lives_in(c.library_id.as_uuid());
+            let lives = self.lives_in(c.library_id.as_uuid(), c.item_id.as_uuid());
             (c, lives, held)
         };
         let held: Vec<LibCopy<Part>> = (self.query().parts().iter())

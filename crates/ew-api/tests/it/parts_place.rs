@@ -132,7 +132,11 @@ fn a_part_only_in_this_project_is_kept_in_my_parts() {
     let mut s = project(&tmp.0);
     terminal(&mut s, "DL-2.5", false);
     let here = copy_of(&s, "DL-2.5");
-    let keep = s.keep_in_my_parts(&[here]).expect("kept").command;
+    let keep = s
+        .keep_in_my_parts(&[here])
+        .expect("kept")
+        .command
+        .expect("a step");
     assert_eq!(keep.name, "part.keep");
     run(&mut s, &keep);
     let kept: Vec<Uuid> = s
@@ -152,7 +156,11 @@ fn a_part_only_in_this_project_is_kept_in_my_parts() {
         "{lives:?}"
     );
     // Kept again (as after an Undo of the project's step): not refused, the project takes My parts' copy.
-    let again = s.keep_in_my_parts(&[here]).expect("kept again").command;
+    let again = s
+        .keep_in_my_parts(&[here])
+        .expect("kept again")
+        .command
+        .expect("a step");
     run(&mut s, &again);
 }
 
@@ -355,7 +363,11 @@ fn a_kept_part_keeps_its_devices_and_their_variants_and_undo_brings_them_back() 
             .expect("a part use")
     };
     assert_eq!(use_of(&s), (here, Some("B".to_owned())));
-    let keep = s.keep_in_my_parts(&[here]).expect("kept").command;
+    let keep = s
+        .keep_in_my_parts(&[here])
+        .expect("kept")
+        .command
+        .expect("a step");
     assert_eq!(keep.name, "part.keep");
     run(&mut s, &keep);
     let kept = keep.params["to"]
@@ -679,7 +691,7 @@ fn keep_moves_every_use_the_link_table_holds() {
     };
     let mut s = Session::from_records(project, records, lib, options).expect("the records form a model");
     assert_eq!(naming(&s, old), links, "every link names the copy");
-    let keep = s.keep_in_my_parts(&[old]).expect("kept").command;
+    let keep = s.keep_in_my_parts(&[old]).expect("kept").command.expect("a step");
     run(&mut s, &keep);
     let kept: Uuid = keep.params["to"]
         .as_str()

@@ -9,6 +9,7 @@ use crate::common::{Tmp, cursor, done, grid_point, refused, toast};
 
 use ew_viewmodel::dialogs::{DialogAnswer, spec};
 use ew_viewmodel::ew_api::library::LibraryTiers;
+use ew_viewmodel::ew_api::parts::Lives;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::{Value, json};
 
@@ -43,6 +44,20 @@ fn offered(s: &mut ShellModel) -> Vec<String> {
         .collect();
     done(s, "ui.dismiss", json!({}));
     numbers
+}
+
+/// Where the open part lives, by its heading and by its row of the list.
+#[track_caller]
+fn lives(s: &ShellModel) -> Lives {
+    let place = s.parts_place().expect("Parts");
+    let open = place.sheet.as_ref().expect("a part is open");
+    let row = place.found.iter().find(|f| f.copy == open.sheet.copy);
+    assert_eq!(
+        row.map(|f| &f.lives),
+        Some(&open.lives),
+        "its row and its heading"
+    );
+    open.lives.clone()
 }
 
 /// A starter part the project took in and no device uses is taken out of the project by Remove; the starter still offers
@@ -153,9 +168,13 @@ fn a_part_removed_from_my_parts_stays_in_the_project_that_uses_it() {
         lines.iter().any(|v| v["parts"].to_string().contains(&copy)),
         "the device keeps its part"
     );
-    // Removing it again is refused in words: the project's copy is no part of My parts now.
+    // It is only in this project now, and says so; the project's copy is not removed while a device uses it.
     done(&mut s, "parts.open", json!({"part": "DI-4"}));
-    assert_eq!(refused(&mut s, "parts.remove", json!({})), "reason-part-not-own");
+    assert_eq!(lives(&s), Lives::OnlyHere);
+    assert_eq!(
+        refused(&mut s, "parts.remove", json!({})),
+        "reason-part-remove-used"
+    );
     s.shutdown();
     drop(s);
     // The next project, in the same person's folders, no longer finds it.
@@ -163,4 +182,114 @@ fn a_part_removed_from_my_parts_stays_in_the_project_that_uses_it() {
     let numbers = offered(&mut next);
     assert!(!numbers.iter().any(|n| n == "DI-4"), "{numbers:?}");
     next.shutdown();
+}
+
+fn field(s: &mut ShellModel, field: &str, value: &str) {
+    done(s, "parts.field", json!({"field": field, "value": value}));
+}
+
+/// A terminal FT-9 and the end plate EP-9 it comes with, made in Parts and both taken out of My parts again.
+#[track_caller]
+fn taken_out(s: &mut ShellModel) {
+    for (start, number) in [("accessory", "EP-9"), ("terminal", "FT-9")] {
+        done(s, "parts.new", json!({ "start": start }));
+        field(s, "manufacturer", "Example");
+        field(s, "part_number", number);
+        if start == "terminal" {
+            done(s, "parts.row", json!({"table": "accessories"}));
+            field(s, "accessories[0].part", "EP-9");
+            field(s, "accessories[0].qty", "1");
+            field(s, "accessories[0].per", "strip");
+        }
+        done(s, "parts.save", json!({}));
+    }
+    for number in ["FT-9", "EP-9"] {
+        done(s, "parts.open", json!({"part": number}));
+        assert_eq!(lives(s), Lives::Mine);
+        done(s, "parts.remove", json!({"confirm": true}));
+        done(s, "parts.open", json!({"part": number}));
+        assert_eq!(lives(s), Lives::OnlyHere, "{number}");
+    }
+}
+
+/// A terminal and the end plate it comes with, both taken out of My parts: they read only in this project, are corrected
+/// there, and Keep in my parts on the terminal brings both back as the project has them. The next project finds them;
+/// what is kept is a part of My parts again, which a Save changes there.
+#[test]
+fn a_part_taken_out_of_my_parts_is_kept_again() {
+    let tmp = Tmp::new("my-parts-remove-keep");
+    let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let mut s = project(&tmp, mine.clone(), "p.ew");
+    taken_out(&mut s);
+    // Corrected in this project alone.
+    field(&mut s, "order_number", "O-1");
+    done(&mut s, "parts.save", json!({}));
+    assert_eq!(lives(&s), Lives::OnlyHere);
+    done(&mut s, "parts.open", json!({"part": "FT-9"}));
+    done(&mut s, "parts.keep", json!({}));
+    assert_eq!(toast(&s), "FT-9 is kept in My parts with Example EP-9.");
+    assert_eq!(lives(&s), Lives::Mine);
+    done(&mut s, "parts.open", json!({"part": "EP-9"}));
+    assert_eq!(lives(&s), Lives::Mine);
+    field(&mut s, "order_number", "O-2");
+    done(&mut s, "parts.save", json!({}));
+    assert!(toast(&s).contains("is saved in My parts"), "{}", toast(&s));
+    s.shutdown();
+    let mut next = project(&tmp, mine, "q.ew");
+    for (number, order) in [("FT-9", ""), ("EP-9", "O-2")] {
+        done(&mut next, "parts.open", json!({"part": number}));
+        let place = next.parts_place().expect("Parts");
+        let open = place.sheet.as_ref().expect("the part");
+        assert_eq!(open.lives, Lives::Mine, "{number}");
+        assert_eq!(open.sheet.text("order_number"), order, "{number}");
+    }
+    next.shutdown();
+}
+
+/// The same two selected together and given a value: Save brings both back to My parts with it, in either order, and
+/// the project has it too.
+#[test]
+fn parts_taken_out_of_my_parts_come_back_with_a_save_of_several() {
+    for order in [["FT-9", "EP-9"], ["EP-9", "FT-9"]] {
+        let tmp = Tmp::new("my-parts-remove-several");
+        let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+        let mut s = project(&tmp, mine.clone(), "p.ew");
+        taken_out(&mut s);
+        done(&mut s, "parts.find", json!({"text": "-9", "scope": "all"}));
+        let row = |s: &ShellModel, number: &str| {
+            let found = &s.parts_place().expect("Parts").found;
+            let row = found.iter().find(|f| f.offer.part_number == number);
+            row.expect("its row").param()
+        };
+        let rows = order.map(|number| row(&s, number));
+        done(&mut s, "parts.open", json!({"part": rows[0]}));
+        done(&mut s, "parts.open", json!({"part": rows[1], "add": true}));
+        field(&mut s, "description", "From the field");
+        done(&mut s, "parts.save", json!({}));
+        for number in order {
+            done(&mut s, "parts.open", json!({"part": number}));
+            assert_eq!(lives(&s), Lives::Mine, "{number}");
+        }
+        let world = s.world_for_tests().expect("a project");
+        let lines = ew_commands::rows::model_lines(&world.model).expect("every record has a JSON form");
+        for number in order {
+            let part = format!("\"part_number\":\"{number}\"");
+            let held = (lines.iter()).find(|(_, l)| l.contains(&part));
+            assert!(
+                held.is_some_and(|(_, l)| l.contains("From the field")),
+                "{number}"
+            );
+        }
+        s.shutdown();
+        let mut next = project(&tmp, mine, "q.ew");
+        for number in order {
+            done(&mut next, "parts.open", json!({"part": number}));
+            let open = next
+                .parts_place()
+                .and_then(|p| p.sheet.as_ref())
+                .expect("the part");
+            assert_eq!(open.sheet.text("description"), "From the field", "{number}");
+        }
+        next.shutdown();
+    }
 }

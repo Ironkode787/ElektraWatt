@@ -327,10 +327,12 @@ impl Session {
 
     /// Where an offered part comes from.
     pub(crate) fn fitting_from(&self, o: &crate::output::LayoutPartOffer) -> FittingFrom {
-        match self.lives_in(o.library) {
-            _ if o.copies.is_empty() => FittingFrom::Project,
-            crate::parts::Lives::Mine => FittingFrom::Mine,
-            _ => FittingFrom::Library,
+        if o.copies.is_empty() {
+            FittingFrom::Project
+        } else if crate::eplan::find_user_parts_library(self.libraries()) == Some(o.library) {
+            FittingFrom::Mine
+        } else {
+            FittingFrom::Library
         }
     }
 

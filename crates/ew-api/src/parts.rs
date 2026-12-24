@@ -146,16 +146,22 @@ impl PartFound {
 }
 
 impl Session {
-    /// Where a part of library `library` lives: My parts, the project, or a library he cannot write (the starter's
-    /// one of them). A copy of a library that is not installed (a colleague's parts, a library removed) is only in this
-    /// project: the project carries it, and it is his to change and to keep (doc 07 §5.8).
-    pub(crate) fn lives_in(&self, library: Uuid) -> Lives {
+    /// Where item `item` of library `library` lives: My parts, the project, or a library he cannot write (the starter's
+    /// one of them). A copy of a library that is not installed (a colleague's parts, a library removed), or of an item
+    /// My parts has no more (taken out of it), is only in this project: the project carries it, and it is his to change
+    /// and to keep (doc 07 §5.8).
+    pub(crate) fn lives_in(&self, library: Uuid, item: Uuid) -> Lives {
         if library == self.query().project().id.as_uuid() {
             return Lives::OnlyHere;
         }
         let registry = self.libraries();
         match registry.libraries().into_iter().find(|l| l.id == library) {
-            Some(l) if l.key == crate::eplan::USER_PARTS_KEY && l.writable => Lives::Mine,
+            Some(l) if l.key == crate::eplan::USER_PARTS_KEY && l.writable => {
+                match registry.resolve(&lib_ref(library, item)) {
+                    Ok(_) => Lives::Mine,
+                    Err(_) => Lives::OnlyHere,
+                }
+            }
             Some(l) => Lives::NotMine {
                 starter: l.key == ew_library::STARTER_PARTS_KEY || l.tier == Tier::System,
                 library: l.name,
@@ -189,11 +195,6 @@ impl Session {
         }
     }
 
-    /// Whether library `library` is installed.
-    pub(crate) fn installed(&self, library: Uuid) -> bool {
-        self.libraries().libraries().iter().any(|l| l.id == library)
-    }
-
     /// The name a person reads for the installed library `library` ([`library_words`]); `None` for one not installed.
     pub fn library_words(&self, library: Uuid) -> Option<crate::Text> {
         self.libraries()
@@ -206,7 +207,7 @@ impl Session {
     /// Where the open sheet's part lives.
     pub fn sheet_lives(&self, sheet: &PartSheet) -> Lives {
         match (sheet.new, sheet.source) {
-            (false, Some((library, _))) => self.lives_in(library),
+            (false, Some((library, item))) => self.lives_in(library, item),
             _ => Lives::New,
         }
     }
@@ -430,7 +431,7 @@ impl Session {
                     (library, c.item, copy.as_uuid(), item)
                 }
             };
-            let lives = self.lives_in(library);
+            let lives = self.lives_in(library, item);
             let mine_too = lives == Lives::OnlyHere && self.in_my_parts(item);
             if scope == PartScope::Mine && lives != Lives::Mine {
                 continue;
@@ -515,17 +516,17 @@ impl Session {
             .is_some_and(|l| self.own_part_number(l, item).is_some())
     }
 
-    /// Whether a copy of library `library` is only in this project: the library is the project's own, or one this
-    /// window does not have (doc 07 §3.1).
-    pub(crate) fn only_here(&self, library: Uuid) -> bool {
-        library == self.query().project().id.as_uuid() || !self.installed(library)
+    /// Whether the copy of item `item` of library `library` is only in this project ([`Session::lives_in`]).
+    pub(crate) fn only_here(&self, library: Uuid, item: Uuid) -> bool {
+        self.lives_in(library, item) == Lives::OnlyHere
     }
 
     /// Keep in my parts (doc 07 §5.8), one part or several: the parts of the project's copies `copies` (each only in this
     /// project) written into My parts as items of their own, with the parts only in this project that they name (their
     /// plate, what they come with, a piece's symbol, their bus symbol), all in one write; and the `part.keep` that
     /// embeds them and moves every use of each project's copy to its kept one with what it chose, in one undo step.
-    /// The project's own copies stay, unused, until purged.
+    /// The project's own copies stay, unused, until purged. A part taken out of My parts goes back as the item it was: the
+    /// project's copy is that item's, and no use of it moves.
     ///
     /// # Errors
     ///
@@ -540,7 +541,7 @@ impl Session {
                 .map(|c| {
                     q.parts()
                         .get(Id::from_uuid(*c))
-                        .filter(|c| self.only_here(c.library_id.as_uuid()))
+                        .filter(|c| self.only_here(c.library_id.as_uuid(), c.item_id.as_uuid()))
                         .map(|c| (**c).clone())
                 })
                 .collect::<Option<_>>()
@@ -561,15 +562,16 @@ impl Session {
         let copies = self.write_kept(lib, &kept)?;
         let mut moves = kept.moves.clone();
         // The first part asked for is the step's own.
-        let first = moves
-            .iter()
-            .position(|(from, _)| *from == held[0].id.as_uuid())
-            .map_or_else(|| (held[0].id.as_uuid(), tos[0]), |i| moves.remove(i));
-        let command = AnyCommand::of(&keep_command(first, &moves, copies)).map_err(|_| {
-            PartDraftError::Field(crate::part_editor::said("part", text!("error-part-internal")))
-        })?;
+        moves.sort_by_key(|(from, _)| *from != held[0].id.as_uuid());
+        let command = (moves.split_first())
+            .map(|(first, also)| AnyCommand::of(&keep_command(*first, also, copies)))
+            .transpose()
+            .map_err(|_| {
+                PartDraftError::Field(crate::part_editor::said("part", text!("error-part-internal")))
+            })?;
         Ok(KeptParts {
             command,
+            copies: tos,
             with: kept.with.into_iter().map(|(_, w)| w).collect(),
             as_there: kept.as_there,
         })
@@ -586,11 +588,12 @@ impl Session {
         kept: &mut Kept,
     ) -> Result<(), PartDraftError> {
         ew_commands::commands::each_lib_ref(value, &mut |library, item| {
-            if !self.only_here(library) || self.held_doc(library, item).is_none() {
+            if !self.only_here(library, item) || self.held_doc(library, item).is_none() {
                 return Ok(None);
             }
             let (item, version) = self.keep_item(library, item, lib, kept)?;
-            Ok(Some((lib, item, version)))
+            // What goes back to My parts is the item the reference names.
+            Ok((library != lib).then_some((lib, item, version)))
         })
     }
 
@@ -690,7 +693,9 @@ impl Session {
 
     /// Keeps the project's part copy `c` (only in this project; its item as `c` holds it, which may be its sheet's
     /// texts) in My parts `lib` as the same item with what it names, into `kept`: its maker made there, its uses moving
-    /// to the kept copy. A part of its maker and number that My parts holds as another item refuses it.
+    /// to the kept copy. One taken out of My parts goes back at the version the project has, or the next where it is
+    /// not what the project's copy says (a part it names is kept with it); nothing moves then. A part of its maker and
+    /// number that My parts holds as another item refuses it.
     pub(crate) fn keep_part(
         &self,
         c: &LibCopy<Part>,
@@ -716,12 +721,27 @@ impl Session {
                 &[&number, &maker],
             )));
         }
+        let back = c.library_id.as_uuid() == lib;
         let mut new = self.rehome(c, lib, kept)?;
-        new.item.meta.extra.remove("source");
-        new.item.manufacturer = self.my_maker(lib, &maker, &new.item.meta, &mut kept.written)?;
+        // Kept already as a part another of them names: it is what `c` says.
+        kept.written
+            .retain(|d| d.copy_meta().is_none_or(|m| m.item_id.as_uuid() != item));
+        kept.with.retain(|(i, _)| *i != item);
+        if c.item.manufacturer.library.as_uuid() != lib
+            || self.libraries().resolve(&c.item.manufacturer).is_err()
+        {
+            new.item.manufacturer = self.my_maker(lib, &maker, &new.item.meta, &mut kept.written)?;
+        }
+        if !back {
+            new.item.meta.extra.remove("source");
+            kept.moves.push((c.id.as_uuid(), new.id.as_uuid()));
+            kept.items.push(item);
+        } else if new.item != c.item
+            && let Some(next) = ew_schema::next_patch(&c.version)
+        {
+            new.version = next;
+        }
         let new = crate::part_new::finish(new, LibDocument::Part);
-        kept.moves.push((c.id.as_uuid(), new.id.as_uuid()));
-        kept.items.push(item);
         kept.with
             .push((item, format!("{maker} {number}").trim().to_owned()));
         kept.written.push(LibDocument::Part(new));
@@ -917,8 +937,11 @@ impl NotOffered {
 /// and the parts only in this project kept with them, each by its maker and number ("Example EX-EP-1").
 #[derive(Clone, Debug)]
 pub struct KeptParts {
-    /// The `part.keep` of the kept parts.
-    pub command: AnyCommand,
+    /// The `part.keep` of the kept parts; `None` where every one of them went back to My parts as the item it was, so
+    /// that the project has it already.
+    pub command: Option<AnyCommand>,
+    /// The project's copies of the parts asked for, as they are kept.
+    pub copies: Vec<Uuid>,
     /// The parts kept with them, by maker and number, in the order they were kept.
     pub with: Vec<String>,
     /// The parts My parts held already, otherwise than the project did: nothing was written over them.

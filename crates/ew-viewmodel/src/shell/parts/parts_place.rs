@@ -14,7 +14,6 @@
 
 use super::State;
 use crate::shell::parts::dialogs::PartsDialog;
-use ew_api::commands::KeepPart;
 use ew_api::output::{Id, NavKind, NavRole, Uuid};
 use ew_api::part_fields::{Group, PartLack};
 use ew_api::parts::{Lives, PartScope, start_named};
@@ -1468,15 +1467,11 @@ impl Area<State> {
             Ok(k) => k,
             Err(e) => return self.save_refused(e),
         };
-        let out = self.run_commit(&kept.command);
+        let out = (kept.command.as_ref()).map_or(Outcome::Done, |command| self.run_commit(command));
         if out == Outcome::Done {
             self.libraries_changed();
-            let to = match kept.command.parse::<KeepPart>() {
-                Ok(Some(keep)) => Some(keep.to.as_uuid()),
-                _ => None,
-            };
-            if let (Some(session), Some(to)) = (self.parts_session(), to)
-                && let Ok(sheet) = session.part_draft(to)
+            if let (Some(session), Some(to)) = (self.parts_session(), kept.copies.first())
+                && let Ok(sheet) = session.part_draft(*to)
             {
                 self.open_sheet(sheet, None);
             }
@@ -1506,7 +1501,7 @@ impl Area<State> {
                     toast = format!("{toast} {line}");
                 }
             }
-            self.notify(toast, true);
+            self.notify(toast, kept.command.is_some());
         }
         out
     }
@@ -1699,24 +1694,22 @@ impl Area<State> {
     }
 
     /// `parts.remove {confirm?}` (Remove…): takes the open part out of My parts (the project keeps its copy, the toast
-    /// names its devices), or the project's copy out of the project when no device uses it: a part that is only there,
-    /// one of a library, which still offers it, or one taken out of My parts before. Undo does not bring a part
+    /// names its devices), or the project's copy out of the project when no device uses it: a part that is only there
+    /// (one taken out of My parts before is), or one of a library, which still offers it. Undo does not bring a part
     /// of My parts back, so without `confirm` the window asks first and a script is refused in words. A part that is
     /// not his and not in the project is refused in words.
     pub(crate) fn act_parts_remove(&mut self, p: &Map<String, Value>) -> Outcome {
         let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
-        let (copy, number, lives, unused) = (
+        let (copy, number, lives) = (
             open.sheet.copy,
             open.sheet.text("part_number").to_owned(),
             open.lives.clone(),
-            open.sheet.users == 0,
         );
         let from_project = match lives {
             Lives::OnlyHere | Lives::NotMine { .. } => true,
-            Lives::Mine => unused && self.mine_item(copy).is_none(),
-            Lives::New => false,
+            Lives::Mine | Lives::New => false,
         };
         match lives {
             _ if from_project => {

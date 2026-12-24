@@ -158,8 +158,10 @@ impl Session {
             let item = self.sectioned_item(draft).map_err(|e| (i, e))?;
             let target = || (i, PartDraftError::Refused(key!("reason-part-edit-target")));
             let held = (self.query().parts().get(Id::from_uuid(draft.copy))).map(|c| (**c).clone());
+            let only_here =
+                (held.as_ref()).filter(|h| self.only_here(h.library_id.as_uuid(), h.item_id.as_uuid()));
             // A part only in this project is kept in My parts as its sheet gives it.
-            if let Some(h) = held.as_ref().filter(|h| self.only_here(h.library_id.as_uuid())) {
+            if let Some(h) = only_here {
                 let lib = match mine {
                     Some(l) => l,
                     None => *mine.insert(
@@ -167,8 +169,18 @@ impl Session {
                             .map_err(|m| (i, PartDraftError::Field(m)))?,
                     ),
                 };
-                let typed = LibCopy { item, ..h.clone() };
+                // One taken out of My parts is the item the project holds: its next version, there and in the project.
+                let back = h.library_id.as_uuid() == lib;
+                let version = (ew_schema::next_patch(&h.version))
+                    .filter(|_| back && item != h.item)
+                    .unwrap_or_else(|| h.version.clone());
+                let typed = LibCopy {
+                    item,
+                    version,
+                    ..h.clone()
+                };
                 self.keep_part(&typed, lib, &mut kept).map_err(|e| (i, e))?;
+                held_new.extend(kept.written.last().filter(|_| back).cloned());
                 asked.push(h.item_id.as_uuid());
                 count += 1;
                 continue;
@@ -205,6 +217,14 @@ impl Session {
                         PartDraftError::Field(said("part", crate::serde_error_text(&e))),
                     )
                 };
+                if item.manufacturer.library.as_uuid() != lib
+                    && item.manufacturer != draft.original.manufacturer
+                {
+                    let maker = self.library_manufacturer(&item.manufacturer);
+                    item.manufacturer = self
+                        .my_maker(lib, &maker, &item.meta, &mut kept.written)
+                        .map_err(|e| (i, e))?;
+                }
                 let mut value = serde_json::to_value(&item).map_err(bad)?;
                 self.keep_named(&mut value, lib, &mut kept).map_err(|e| (i, e))?;
                 item = serde_json::from_value(value).map_err(bad)?;
@@ -217,14 +237,6 @@ impl Session {
                     item,
                     ..held
                 },
-                if item.manufacturer.library.as_uuid() != lib
-                    && item.manufacturer != draft.original.manufacturer
-                {
-                    let maker = self.library_manufacturer(&item.manufacturer);
-                    item.manufacturer = self
-                        .my_maker(lib, &maker, &item.meta, &mut kept.written)
-                        .map_err(|e| (i, e))?;
-                }
                 LibDocument::Part,
             );
             let doc = LibDocument::Part(copy);
@@ -258,7 +270,7 @@ impl Session {
             .filter_map(|d| d.copy_meta().map(|c| c.item_id.as_uuid()))
             .collect();
         let mut docs = held_new.clone();
-        docs.extend(kept.written.iter().cloned());
+        docs.extend(kept.written.iter().filter(|d| !held_new.contains(d)).cloned());
         let refs: Vec<ew_schema::LibRef> = {
             let q = self.query();
             let lib = mine.unwrap_or_default();

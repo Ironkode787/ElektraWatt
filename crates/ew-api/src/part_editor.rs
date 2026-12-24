@@ -1122,15 +1122,11 @@ impl Session {
         let project = q.project().id.as_uuid();
         let lib = c.library_id.as_uuid();
         let p = &c.item;
-        // The person's own part: project-local, a copy of a library that is not installed (the project carries it), or
-        // a copy of the writable library My parts.
-        let own = lib == project
-            || !self.installed(lib)
-            || self
-                .libraries()
-                .libraries()
-                .iter()
-                .any(|l| l.id == lib && l.key == crate::eplan::USER_PARTS_KEY && l.writable);
+        // The person's own part: of My parts, or only in this project.
+        let own = !matches!(
+            self.lives_in(lib, c.item_id.as_uuid()),
+            crate::parts::Lives::NotMine { .. }
+        );
         let library = (lib != project).then(|| {
             self.library_words(lib)
                 .unwrap_or_else(|| crate::Text::bare(lib.to_string()))

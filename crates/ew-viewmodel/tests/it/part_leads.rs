@@ -235,8 +235,10 @@ fn a_keep_writes_the_projects_copy_where_that_is_the_newer_one() {
     s.shutdown();
 }
 
+/// A part taken out of My parts is only in this project: a Save corrects it there, and Keep in my parts brings it back
+/// with that correction.
 #[test]
-fn a_part_taken_out_of_my_parts_comes_back_with_a_save() {
+fn a_part_taken_out_of_my_parts_comes_back_with_a_keep() {
     let tmp = Tmp::new("leads-taken-out");
     let mut s = relay(&tmp, Mode::Gui);
     typed(&mut s, "order_number", "O-1");
@@ -245,6 +247,9 @@ fn a_part_taken_out_of_my_parts_comes_back_with_a_save() {
     assert_eq!(mine(&tmp.0), None);
     typed(&mut s, "description", "A word of mine");
     saved(&mut s);
+    assert_eq!(mine(&tmp.0), None);
+    assert_eq!(used(&mut s, &tmp), both("O-1", "A word of mine"));
+    done(&mut s, "parts.keep", json!({}));
     assert_eq!(mine(&tmp.0), Some(both("O-1", "A word of mine")));
     assert_eq!(used(&mut s, &tmp), both("O-1", "A word of mine"));
     s.shutdown();

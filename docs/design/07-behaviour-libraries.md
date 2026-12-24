@@ -58,8 +58,8 @@ window says no more (§5.8). The same holds for a symbol.
 2. **A project carries the parts it uses.** A project takes a part when a device uses it (the embed above), and a
    part he makes in Parts while it is open at that part's Save (rule 1), so it opens, prints and checks on a PC that
    has none of his parts. A part the project holds that no library the reader
-   can read has is **only in this project** (the project's own, or a copy from a library that is not on this
-   computer): it is changed in place by `part.edit_copy`, any member, its library and item kept and its version one
+   can read has is **only in this project** (the project's own, a copy from a library that is not on this
+   computer, or a copy of a part taken out of My parts, which Keep brings back as the item it was): it is changed in place by `part.edit_copy`, any member, its library and item kept and its version one
    patch higher, so that all that names it has the change, and **Keep in my parts** writes it into My parts, with the
    parts only in this project that it names (rule 1), and moves every use of the project's copies to the kept ones,
    and every name the project's other parts and choices have for them (`part.keep`, one step), so that
