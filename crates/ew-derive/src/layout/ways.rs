@@ -187,6 +187,23 @@ impl DuctLine {
             .chain(std::iter::once(b))
             .collect()
     }
+
+    /// The points that hold what lies in the duct from position `from` to `to` (doc 13-rework-cabinet §3.5.9, rule 1):
+    /// the two ends of each straight piece of the stretch ([`DuctLine::stretch`]), each with whether the piece runs along
+    /// X; of a stretch of no length its one point, the way the duct runs there.
+    pub(crate) fn held(&self, from: i128, to: i128) -> Vec<((i128, i128), bool)> {
+        let along_x = |a: (i128, i128), b: (i128, i128)| a.1 == b.1;
+        let stretch = self.stretch(from, to);
+        if from == to {
+            return (stretch.first().zip(self.at(from)))
+                .map(|(p, (seg, _))| (*p, along_x(self.path[seg], self.path[seg + 1])))
+                .into_iter()
+                .collect();
+        }
+        (stretch.windows(2))
+            .flat_map(|w| [w[0], w[1]].map(|p| (p, along_x(w[0], w[1]))))
+            .collect()
+    }
 }
 
 /// The points of a stored or planned way in the frame of the surface it is drawn on ([`way_surface`]), for the
@@ -343,6 +360,19 @@ impl DuctGraphV {
     /// The index of a duct.
     pub fn index(&self, carrier: Id<Carrier>) -> Option<usize> {
         self.ducts.iter().position(|d| d.carrier == carrier)
+    }
+
+    /// How far the point `p` lies from the nearest straight piece of a duct that runs along X (`along_x`), else along Y;
+    /// `None` where none runs that way.
+    pub(crate) fn off(&self, p: (i128, i128), along_x: bool) -> Option<(i128, i128)> {
+        (self.ducts.iter())
+            .flat_map(|d| d.path.windows(2))
+            .filter(|w| (w[0].1 == w[1].1) == along_x)
+            .map(|w| {
+                let off = |p: i128, a: i128, b: i128| p - p.clamp(a.min(b), a.max(b));
+                (off(p.0, w[0].0, w[1].0), off(p.1, w[0].1, w[1].1))
+            })
+            .min_by_key(|(x, y)| x * x + y * y)
     }
 }
 

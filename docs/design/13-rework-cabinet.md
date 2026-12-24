@@ -277,12 +277,14 @@ counted for an end but not for a duct.
    Once both lengths are known they are the sum, and they decide the kind of row (rule 8). What stands out of the face
    (a duct's height, a pin's) is not measured.
 3. **Where an end lies.** An end lies where the piece it is on stands on its face: the place of its device that carries
-   the end's function (a main switch and its door handle are two places), a terminal's place along its strip added to
-   how far its strip went, and for a device without a place of its own the place of what it sits on or belongs to. It
-   is asked by how far that place went (`displaced`), however it got there: slid, past a neighbour, across its face, to
-   another rail of the face, along with its rail. No distance can be taken of a piece on another face, turned, in
-   another location, on another seat or strip, or placed in one of the two states only (on a face the release has a
-   layout of, 3.5.2 rule 6): its ends have moved.
+   the end's function (a main switch and its door handle are two places), a terminal's place along its strip counted
+   from where its strip starts on the face, the way the strip is turned (`with_strip`: a strip that grew at its start
+   while the terminal stayed moved nothing), and for a device without a place of its own the place of what it sits on or
+   belongs to. It is asked by how far that place went (`displaced`), however it got there: slid, past a neighbour, across
+   its face, to another rail of the face, along with its rail. A part of another size on its place went nowhere: its
+   edges went apart. No distance can be taken of a piece on another face, turned, in another location, on another seat or
+   strip, or placed in one of the two states only (on a face the release has a layout of, 3.5.2 rule 6): its ends have
+   moved.
 4. **What goes along.** A thing whose ends all stand on one piece is asked on that piece, not on the face: a jumper on a
    device goes wherever the device goes, and one between two terminals of a strip is asked by how far the two went
    apart along the strip. A stored way of it is asked like any other.
@@ -310,7 +312,10 @@ counted for an end but not for a duct.
    end); else **Check length**, with `the new way's length is not known: check that the wire reaches` (`the cable`,
    `the tube`) where the new length is not known (no way, a way that no longer holds, an estimate) or was typed and is
    the same. A thing without such a point has no row by this rule. A cable has one row for all its cores, and a wire's
-   new markers stand in the same row (the first action that applies).
+   new markers stand in the same row (the first action that applies). Two lengths that Route laid are asked by the same
+   measure: on a wire whose ends stay and of which no point moved, a laid length that differs from the release's by no
+   more than the reserve is no change, so it gives no Check length and stands in no other row; one that differs by more
+   is §3.5's own Check length (`laid_alike` in `rework.rs`).
 9. **Because names what moved**, each thing once, before the row's other reasons, by what became of it:
    - the piece of an end by its tag: `-104E3 is moved`; `-104E3 is verplaatst`;
    - a duct with its face, as a list of the whole project names it (`text::carrier_on_page`: the next cabinet, or the
@@ -318,8 +323,8 @@ counted for an end but not for a duct.
      verplaatst` where a duct of now is the release's (3.5.2 rule 3); `… is replaced`; `… is vervangen` where that
      duct's own row is Replace; `… is removed`; `… is verwijderd`, in the release's words, where none is;
    - a crossing: `the hinge of -UC1 door is moved`; `het scharnier van -UC1 deur is verplaatst`; `-U1 is replaced`;
-     `-U1 is vervangen` where the door's metal is new; `Door, page 904 is removed`; `Deur, pagina 904 is verwijderd`
-     where the door is gone.
+     `-U1 is vervangen` where the metal of the door or of the plate it was crossed from is new; `Door, page 904 is
+     removed`; `Deur, pagina 904 is verwijderd` where the door is gone.
 10. **A way nobody stored.** Of a cable, a bus cable, a tube, a lead and a wire that Route has not laid the project
     knows the ends alone: they are asked by rules 3 and 4, nothing is said of the ducts they lie in, and the closing
     line names that limit (3.5.5).
@@ -357,9 +362,9 @@ says.
 
 | | Before Route | After Route |
 |---|---|---|
-| A row of a wire with a stored way | Check length · `…; the new way's length is not known: check that the wire reaches` | Replace · `…; it is 200 mm too short to reach -103F1:1: a new wire is cut` where the length Route laid is longer than the release's by more than the reserve; else Check length · what moved, and `length 520 → 480 mm` under Change where the number differs |
+| A row of a wire with a stored way | Check length · `…; the new way's length is not known: check that the wire reaches`; what moved alone where its way still holds over the ducts of now (its run measures the same, so its length is known) | Replace · `…; it is 200 mm too short to reach -103F1:1: a new wire is cut` where the length Route laid is longer than the release's by more than the reserve; else Check length · what moved, and `length 520 → 480 mm` under Change where the number differs |
 | A row of a cable, a bus cable, a tube, a lead, a wire Route does not lay | Check length · `…; the new way's length is not known: check that the cable reaches`; Replace where a person typed a new length that is longer by more than the reserve | the same: Route lays none of them |
-| None | none | none by this rule; where the length Route laid differs from the release's, §3.5's own Check length (`length 520 → 530 mm`, `Route laid its way again`; open question 2) |
+| None | none | none where the length Route laid differs from the release's by no more than the reserve; else §3.5's own Check length (`length 520 → 630 mm`, `Route laid its way again`) |
 
 **The cases it was written against**, each as the built program must show it:
 
@@ -367,7 +372,7 @@ says.
 |---|---|
 | A rail cut from 470 to 460 mm, its devices where they stood | no length row (rule 7); the tubes and cables at it none either |
 | A duct 20 mm longer, 10 mm shorter, or 60 instead of 40 mm wide | none (rule 5) |
-| A duct moved by one arrow key (5 mm), by 1 mm, by 0.4 mm | none (rule 2) |
+| A duct moved by one arrow key (5 mm), by 1 mm, by 0.4 mm | none (rule 2), after Route neither (rule 8) |
 | One of three ducts 5 mm sideways, the two that meet it cut 5 mm longer | none |
 | A duct 100 mm down | every wire with a stretch in it: Check length before Route, `Duct 1 · … is moved`; after Route Replace for each that is too short now, with both its markers, Check length for the others |
 | The same, for a wire that only crosses that duct between two ducts that stayed | a row: the two ducts it meets do not run its way (rule 5) |
@@ -377,7 +382,7 @@ says.
 | A rail moved 10 mm with everything on it | none |
 | A rail 80 mm up, the reserve 50 mm | every thing with an end on it: a row that names its device, Replace after Route where too short; a jumper on one device none (rule 4) |
 | A device moved 370 mm; a rail moved 150 mm with a valve terminal and a PLC on it | each tube, bus cable and lead at them: Check length, `check that the tube reaches` |
-| A lamp moved 20 mm across its door | its Move device row and its holes, no length row (rule 3; it had one until now, open question 1) |
+| A lamp moved 20 mm across its door | its Move device row and its holes, no length row (rule 3; decision 1) |
 | Every stored way taken out of the project, a duct 100 mm down | the duct's own rows, no length row, and the closing line's clause (rule 10) |
 | Moved and moved back; saved without a change | none |
 
@@ -406,18 +411,22 @@ says.
 - The sentences of the second form in the guide (`how-to/workshop-lists.md`, with its Dutch) and its line in the
   release notes.
 
-`reach`, `Run`, `Reach`, `stretched`, `shifted`, `stands_on`, `goes_along`, `along_strip`, `displaced`,
-`ReworkReason::Carrier` and `CarrierFate` stay as they are.
+- In `Cabinet::shifted` the sum "at most both together" of how far a terminal and its strip went, whatever their
+  directions: `with_strip` takes the place on the face. In `displaced` the distance between two outlines of another
+  size on one place.
+
+`reach`, `Run`, `Reach`, `stretched`, `stands_on`, `goes_along`, `along_strip`, `ReworkReason::Carrier` and
+`CarrierFate` stay as they are.
 
 **The build.**
 
 | Where | What changes | Read, not changed |
 |---|---|---|
-| `ew-derive`, `rework/cabinet.rs` | `shift` and `Cabinet::of` (rule 3); `carried`, `carrier_fate`, `door_fate` (rules 5, 6, 9); `rail_under` goes (rule 7) | `stretched`, `shifted`, `stands_on`, `goes_along` |
+| `ew-derive`, `rework/cabinet.rs` | `far`, the one measure (rule 2); `shift`, `shifted` with `with_strip`, `displaced` and `Cabinet::of` (rule 3); `carried`, `leaves`, `carrier_fate`, `door_fate` (rules 5, 6, 9); `rail_under` goes (rule 7) | `stands_on`, `along_strip` |
 | `ew-derive`, `rework/reach.rs` | `reach` takes what `carried` gives without an end's index; the module's text | `Run::way`, the comparison of the two lengths |
-| `ew-derive`, `layout/ways.rs` | beside `hop`, one reader: how far a point of a face lies from the pieces of the centre lines of that face's ducts that run one way (`DuctGraph` of now gives the ducts) | `DuctLine::stretch`, `door_crossing`, `stored_way`, `reserve` |
-| `ew-derive`, `rework.rs` | nothing: `rework` passes the release's `stored_way` of a wire that is no core; `part_work`, `tube_work`, `moved::plug_work` and `moved::bus_work` pass none | |
-| `ew-derive`, `rework/scope.rs` | `NotListed` gains the exception of rule 10 ("see the drawings"), named by `Kind::Carrier` in `rework_scope`; `Kind::CommittedRoute` names Replace beside Check length | |
+| `ew-derive`, `layout/ways.rs` | two readers: `DuctLine::held`, the points of a stretch, each with the way its piece runs (rule 1); `off`, how far a point of a face lies from the pieces of the centre lines of that face's ducts that run one way (`DuctGraph` of now gives the ducts; rule 5) | `DuctLine::stretch`, `door_crossing`, `stored_way`, `reserve` |
+| `ew-derive`, `rework.rs` | `laid_alike` (rule 8). `rework` passes the release's `stored_way` of a wire that is no core; `part_work`, `tube_work`, `moved::plug_work` and `moved::bus_work` pass none | |
+| `ew-derive`, `rework/scope.rs` | `NotListed` gains the exception of rule 10 ("see the drawings"), named by `Kind::Carrier` in `rework_scope`, whose rows gain Check length and Replace; `Kind::CommittedRoute` names Replace beside Check length | |
 | `ew-derive`, both `words.ftl` | one key for the closing line's clause; then `cargo xtask gen` | `rework_reason`, `rework_not_listed`, `carrier_on_page`, `surface_on_page` and the reasons' keys |
 | `ew-api`, `ew-reports`, the window | nothing: `ew-api` `rework.rs` and `ew-reports` `kinds/rework.rs` print the rows and the closing line as they come; `ew-api`'s expected `rework.csv` changes in its closing line alone and is blessed again for that | |
 | Documents | the guide's sentence on Check length with its Dutch; the release notes: the second form's line replaced, one line for the closing line, `NotListed` in the api line | |
@@ -444,26 +453,18 @@ says.
 **Existing projects.** The rule is derived from records the format has: no stored value changes, no member is added and
 no format version opens. An archive without stored ways gives ends alone (rule 10).
 
-**Open questions**, each written into the rules above as recommended unless it says otherwise:
+**Decided**, where the rule could have gone another way:
 
-1. **A device with a row of its own that went less than the reserve** (a lamp 20 mm across its door, a breaker past its
-   neighbour, a terminal past a neighbour): until now everything at it had a length row whatever the distance; rule 3
-   gives none. Recommended: as written, since one measure allows no other answer. It costs the change of `shift` and
-   `elsewhere`, and a fitter is no longer sent to wires that reach by their reserve. The other answer keeps two
-   measures for an end, as an exception in rule 3.
-2. **After Route, a laid length that differs by no more than the reserve, on a wire of which no point moved** (a duct
-   moved 5 mm, then Route): §3.5's own Check length still lists it (`length 520 → 530 mm`, `Route laid its way
-   again`), and this section does not change that rule: **not written**. Recommended: the same measure there, two
-   lengths that Route laid and that differ by no more than the reserve are no change. It costs one comparison in
-   `changes` (`rework.rs`), one sentence in [the rework list](13-rework-list.md) (Check length, `committed_route`), and
-   the list no longer shows every changed number of the wire list. Without it the false rows of the 5 mm case come back
-   as soon as Route runs (by reading; not run).
+1. **A device with a row of its own that went no further than the reserve** (a lamp 20 mm across its door, a breaker or
+   a terminal past its neighbour) gives no length row: one measure allows no exception, and a fitter is not sent to
+   wires that reach by their reserve.
+2. **After Route** the same measure asks two laid lengths (rule 8), or the false rows of a duct moved 5 mm would come
+   back as soon as Route runs. The list does not show every changed number of the wire list.
 3. **Things that moved alike** (a wire laid directly between two neighbours of a rail that moved 80 mm; everything on a
-   plate shifted as a whole): each end moved, so each has a row, though nothing changed between its points.
-   Recommended: leave it, as it was accepted for a moved rail. Asking each point against its neighbour needs the
-   direction every point went, and cannot be said for a way nobody stored.
-4. **The face in Because**: always, or only where two faces have a Duct 1. Recommended: always, as written: one
-   function, one form to test, and a row that reads alone in an export. It costs a longer cell on each such row.
+   plate shifted as a whole) each have a row, though nothing changed between their points: asking each point against
+   its neighbour needs the direction every point went, and cannot be said for a way nobody stored.
+4. **The face always stands in Because**, not only where two faces have a Duct 1: one form, and a row that reads alone
+   in an export.
 5. **Several points that each stayed within the reserve** can add up to more than the piece has to spare (a duct moved
-   40 mm lengthens the hop at both ends). Recommended: leave it. Before Route nothing is said; after Route §3.5's Check
-   length shows the two lengths, so with question 2 that row stays for a difference above the reserve.
+   40 mm lengthens the hop at both ends): before Route nothing is said, after it the Check length of a difference above
+   the reserve shows the two lengths.

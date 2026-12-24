@@ -4,6 +4,7 @@
 //! The rework list (doc 13-rework-cabinet) through the session: the labels of a moved device, the settings that a
 //! fitter checks on a regulator and on a bus port, and a marker text that its marker prints over two lines.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use ew_api::{LabelScope, LabelWhy, Recovery, ReworkBase, Session, SessionOptions};
@@ -186,6 +187,191 @@ fn a_changed_size_is_written_with_a_comma_in_dutch() {
     assert!(!words.contains("0.75 →") && !words.contains("→ 1.5"), "{words}");
 }
 
+/// The layout page of the sample's mounting plate.
+const CABINET_PAGE: &str = "902";
+
+/// The numbers of the wires of `s` whose stored way has a step in the duct or over the hinge of the door `id`.
+fn held_by(s: &Session, records: &[Record], id: &str) -> BTreeSet<String> {
+    let lies = |step: &WayStep| match step {
+        WayStep::Duct(d) => d.carrier.to_string() == id,
+        WayStep::Door(d) => d.to_string() == id,
+        WayStep::Unknown(_) => false,
+    };
+    let wires: Vec<_> = (records.iter())
+        .filter_map(|r| match r {
+            Record::CommittedRoute(w) if w.way.iter().any(lies) => Some(w.wire),
+            _ => None,
+        })
+        .collect();
+    (s.query().get::<ew_derive::WireRecordSet>(()).iter())
+        .filter(|r| wires.contains(&r.wire.id))
+        .filter_map(|r| r.number.clone())
+        .collect()
+}
+
+/// What changes in the cabinet's one duct, its rail and its door, each by itself: a change that leaves every point of a
+/// wire within the reserve gives no length row at all, before Route and after it; one that does not gives a row to every
+/// wire that lay there and to no other, which says what became of it.
+#[test]
+fn only_a_wire_with_a_point_that_moved_is_asked_its_length() {
+    let dir = ew_testdir::Tmp::new("ew-rework-points");
+    let (released, base) = archived(&dir, |_| ());
+    let (_, records, _) = sample_records();
+    let json = |r: &Record| serde_json::to_value(r).expect("a record");
+    let one = |is: &dyn Fn(&Value) -> bool| -> Value { records.iter().map(json).find(is).expect("a record") };
+    let duct = one(&|r| r["$k"] == "carrier" && r["kind"] == "duct");
+    let rail = one(&|r| r["$k"] == "carrier" && r["kind"] == "rail");
+    let door = one(&|r| r["$k"] == "mounting_surface" && r["kind"] == "door");
+    let held = |r: &Value| held_by(&released, &records, r["id"].as_str().expect("an ID"));
+    let none = BTreeSet::new;
+    let add = |v: &mut Value, by: i64| *v = json!(v.as_i64().expect("a number") + by);
+    let up = |r: &mut Value, by: i64| (0..2).for_each(|i| add(&mut r["path"][i][1], by));
+    let long = |r: &mut Value, by: i64| add(&mut r["path"][1][0], by);
+    type Edit<'e> = &'e dyn Fn(&mut Value) -> bool;
+    let plate = format!("Mounting plate, page {CABINET_PAGE}");
+    // What changes, the record it changes and how (`false`: it goes), the wires with a row, what their rows say.
+    let cases: [(&str, &Value, Edit<'_>, BTreeSet<String>, String); 11] = [
+        ("saved as it was", &duct, &|_| true, none(), String::new()),
+        (
+            "the duct 1 mm up",
+            &duct,
+            &|r| {
+                up(r, 1_000_000);
+                true
+            },
+            none(),
+            String::new(),
+        ),
+        (
+            "the duct 5 mm down",
+            &duct,
+            &|r| {
+                up(r, -5_000_000);
+                true
+            },
+            none(),
+            String::new(),
+        ),
+        (
+            "the duct longer",
+            &duct,
+            &|r| {
+                long(r, 20_000_000);
+                true
+            },
+            none(),
+            String::new(),
+        ),
+        (
+            "the duct shorter",
+            &duct,
+            &|r| {
+                long(r, -10_000_000);
+                true
+            },
+            none(),
+            String::new(),
+        ),
+        (
+            "the duct wider",
+            &duct,
+            &|r| {
+                r["params"]["duct"]["width"] = json!(60_000_000);
+                true
+            },
+            none(),
+            String::new(),
+        ),
+        (
+            "the rail cut shorter",
+            &rail,
+            &|r| {
+                long(r, -10_000_000);
+                true
+            },
+            none(),
+            String::new(),
+        ),
+        (
+            "the rail 10 mm up",
+            &rail,
+            &|r| {
+                up(r, 10_000_000);
+                true
+            },
+            none(),
+            String::new(),
+        ),
+        (
+            "the duct 100 mm down",
+            &duct,
+            &|r| {
+                up(r, -100_000_000);
+                true
+            },
+            held(&duct),
+            format!("Duct 1 · {plate} is moved"),
+        ),
+        (
+            "the duct out",
+            &duct,
+            &|_| false,
+            held(&duct),
+            format!("Duct 1 · {plate} is removed"),
+        ),
+        (
+            "the door hinged on its other side",
+            &door,
+            &|r| {
+                r["hinge"] = json!("right");
+                true
+            },
+            held(&door),
+            "the hinge of ".to_owned(),
+        ),
+    ];
+    for (what, at, change, wires, says) in cases {
+        assert_eq!(wires.is_empty(), says.is_empty(), "{what}");
+        let (project, records, lib) = sample_records();
+        let changed: Vec<Record> = (records.into_iter())
+            .filter_map(|r| {
+                let mut v = json(&r);
+                if v["id"] != at["id"] {
+                    return Some(r);
+                }
+                change(&mut v).then(|| serde_json::from_value(v).expect("a record"))
+            })
+            .collect();
+        let mut now = session_of(project, changed, lib);
+        for routed in [false, true] {
+            if routed {
+                let space = now.cabinet_of_folio(CABINET_PAGE).expect("the cabinet's page");
+                run_cmd(&mut now, "layout.route", json!({"space": space}));
+            }
+            let asked: Vec<String> = (rows(&now, &base, "data,").into_iter())
+                .filter(|l| l.starts_with("data,Check length,") || l.starts_with("data,Replace,"))
+                .filter(|l| {
+                    !["Duct 1", "Rail 1", "Rail 2"].contains(&l.split(',').nth(2).unwrap_or_default())
+                })
+                .collect();
+            let of: BTreeSet<String> = (asked.iter().filter_map(|l| l.split(',').nth(2)))
+                .map(str::to_owned)
+                .collect();
+            if says.is_empty() {
+                assert_eq!(asked, Vec::<String>::new(), "{what}, routed {routed}");
+                continue;
+            }
+            assert!(wires.is_subset(&of), "{what}, routed {routed}: {asked:?}");
+            for l in &asked {
+                let said = l.contains(&says);
+                let holds = l.split(',').nth(2).is_some_and(|w| wires.contains(w));
+                // Another way than the release's is a length of its own once Route has run.
+                assert!(said == holds && (holds || routed), "{what}, routed {routed}: {l}");
+            }
+        }
+    }
+}
+
 /// The review's own case: the cabinet's duct goes 100 mm down. Every wire whose way ran in it has a row that says so,
 /// before Route lays the wires again; after it those that are too short now are cut anew and get both their markers.
 #[test]
@@ -193,27 +379,13 @@ fn a_wire_in_a_duct_that_moved_is_checked_or_cut_anew() {
     let dir = ew_testdir::Tmp::new("ew-rework-duct");
     let (released, base) = archived(&dir, |_| ());
     let (project, mut records, lib) = sample_records();
-    let ran_in = |records: &[Record], duct| -> Vec<String> {
-        let wires: Vec<_> = (records.iter())
-            .filter_map(|r| match r {
-                Record::CommittedRoute(w) => Some(w),
-                _ => None,
-            })
-            .filter(|w| (w.way.iter()).any(|s| matches!(s, WayStep::Duct(d) if d.carrier == duct)))
-            .map(|w| w.wire)
-            .collect();
-        (released.query().get::<ew_derive::WireRecordSet>(()).iter())
-            .filter(|r| wires.contains(&r.wire.id))
-            .filter_map(|r| r.number.clone())
-            .collect()
-    };
     let duct = (records.iter())
         .find_map(|r| match r {
-            Record::Carrier(c) if !ran_in(&records, c.id).is_empty() => Some(c.id),
+            Record::Carrier(c) if !held_by(&released, &records, &c.id.to_string()).is_empty() => Some(c.id),
             _ => None,
         })
         .expect("a duct with wires");
-    let wires = ran_in(&records, duct);
+    let wires = held_by(&released, &records, &duct.to_string());
     for r in &mut records {
         if let Record::Carrier(c) = r
             && c.id == duct
@@ -222,9 +394,10 @@ fn a_wire_in_a_duct_that_moved_is_checked_or_cut_anew() {
         }
     }
     let mut now = session_of(project, records, lib);
+    let moved = format!("Duct 1 · Mounting plate, page {CABINET_PAGE} is moved");
     let row_of = |list: &[String], wire: &str| -> String {
         let of: Vec<_> = (list.iter())
-            .filter(|l| l.split(',').nth(2) == Some(wire) && l.contains("Duct 1 is moved"))
+            .filter(|l| l.split(',').nth(2) == Some(wire) && l.contains(&moved))
             .collect();
         assert_eq!(of.len(), 1, "{wire}: {list:?}");
         of[0].clone()
@@ -244,7 +417,7 @@ fn a_wire_in_a_duct_that_moved_is_checked_or_cut_anew() {
     };
     assert_eq!(labels(&now), 0);
 
-    let space = now.cabinet_of_folio("902").expect("the cabinet's page");
+    let space = now.cabinet_of_folio(CABINET_PAGE).expect("the cabinet's page");
     run_cmd(&mut now, "layout.route", json!({"space": space}));
     let list = rows(&now, &base, "data,");
     let anew = (wires.iter())

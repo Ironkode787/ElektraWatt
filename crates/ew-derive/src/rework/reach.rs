@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Whether a thing with a length still reaches (doc 13-rework-cabinet §3.5.3, rule 5): one rule for a wire, a cable, a
-//! bus cable, a tube and the lead of a plugged device. A thing an end of which stands on something that stands
-//! elsewhere or on a rail that is another one, or whose way of the release ran through a duct or over a door's hinge
-//! that moved, went or was replaced, has a row, whatever Route has done since: it is cut anew where its new length is
-//! known and exceeds the old one by more than the workshop's Reserve per end, else the fitter checks it. Only a thing
-//! whose ends all stand on one device, and whose way ran through nothing that changed, goes along with it and has none.
+//! Whether a thing with a length still reaches (doc 13-rework-cabinet §3.5.9): one rule for a wire, a cable, a bus cable,
+//! a tube and the lead of a plugged device. It lies along points: its ends, and of a way the release stored what held it
+//! in a duct and over a door's hinge. Where one of them lies further from its place in the release than the workshop's
+//! Reserve per end, or has none any more, the thing has a row, whatever Route has done since: it is cut anew where its
+//! new length is known and exceeds the old one by more than that reserve, else the fitter checks it. A rail holds no
+//! point, and a duct's record is never asked. Ends that all stand on one device go along with it.
 
 use ew_ids::Id;
 use ew_l10n::Text;
@@ -101,7 +101,7 @@ pub(super) struct Run<'r> {
 /// What the rule says of a thing.
 #[derive(Default)]
 pub(super) struct Reach {
-    /// What moved under its ends, and what became of the rails, ducts and doors that carried it.
+    /// What moved under its ends, and what became of the ducts and doors that held a point that moved.
     pub moved: Vec<ReworkReason>,
     /// That it is too short, or that its new length is not known.
     pub why: Option<ReworkReason>,
@@ -139,9 +139,9 @@ pub(super) fn reach(cabinet: &Cabinet<'_>, run: &Run<'_>) -> Reach {
             out.moved.push(moved);
         }
     }
-    for (end, changed) in cabinet.carried(run.ends, run.way) {
+    for changed in cabinet.carried(run.way) {
         // A way that is another one ends where the wire's ends are: it is cut to reach the last.
-        to = to.or(end.map_or(run.ends.last(), |i| run.ends.get(i)).map(|e| &e.name));
+        to = to.or(run.ends.last().map(|e| &e.name));
         if !out.moved.contains(&changed) {
             out.moved.push(changed);
         }
@@ -150,14 +150,15 @@ pub(super) fn reach(cabinet: &Cabinet<'_>, run: &Run<'_>) -> Reach {
     // A length a person typed, and did not type again when the device went elsewhere, says nothing of the new way.
     let typed_before =
         run.landed.is_empty() && matches!((run.was, run.is), (Length::Typed(x), Length::Typed(y)) if x == y);
-    let reserve = crate::layout::reserve(cabinet.now());
     out.why = match (run.was.known(), run.is.known().filter(|_| !typed_before)) {
         (_, None) => Some(ReworkReason::LengthUnknown(run.of)),
-        (Some(was), Some(is)) if is.0.saturating_sub(was.0) > reserve.0 => Some(ReworkReason::TooShort {
-            of: run.of,
-            by: Nm(is.0.saturating_sub(was.0)),
-            to: to.clone(),
-        }),
+        (Some(was), Some(is)) if i128::from(is.0) - i128::from(was.0) > cabinet.spare() => {
+            Some(ReworkReason::TooShort {
+                of: run.of,
+                by: Nm(is.0.saturating_sub(was.0)),
+                to: to.clone(),
+            })
+        }
         _ => None,
     };
     out

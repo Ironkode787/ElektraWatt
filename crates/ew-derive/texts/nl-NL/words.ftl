@@ -311,6 +311,7 @@ rework-not-listed = Niet op deze lijst, kijk dus op de tekeningen: { $p0 }. Geen
 rework-not-listed-strip-parts = waar een eindplaat of een scheidingsplaat in zijn strook staat
 rework-not-listed-hinge = de kant waar een deur scharniert
 rework-not-listed-earth-bond = de PE-potentiaalverbinding van een rail of een montageplaat
+rework-not-listed-no-way = een kabel, een slang of een draad die Routeren niet heeft gelegd, in een kabelgoot die is verplaatst of verwijderd
 rework-not-listed-plc-address = een PLC-adres, dat het PLC-programma overneemt
 rework-not-listed-part-named = een draad of slang waarvan het artikel nu een naam heeft en die er geen had, met dezelfde maat en kleur
 # A face or a cabinet the release has no layout of

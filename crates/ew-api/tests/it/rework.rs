@@ -1185,7 +1185,7 @@ fn a_wire_drawn_anew_at_a_twin_clamp_leaves_its_partner_alone() {
 }
 
 /// What only a workshop setting changed says that setting by its name (doc 13 §3.5): a routed length made with another
-/// Reserve per end says so, not that Route laid its way again, and a wire part the workshop's stock now gives first to a
+/// Reserve per end, longer by more than that reserve, says so and not that Route laid its way again, and a wire part the workshop's stock now gives first to a
 /// wire of its size and colour says that.
 #[test]
 fn a_change_a_workshop_setting_made_names_it() {
@@ -1225,7 +1225,7 @@ fn a_change_a_workshop_setting_made_names_it() {
     common::run_cmd(
         &mut now,
         "project.settings.set",
-        serde_json::json!({"member": "workshop.reserve", "value": 60_000_000}),
+        serde_json::json!({"member": "workshop.reserve", "value": 150_000_000}),
     );
     let rework = now
         .rework(&ReworkBase::File(archive_of(&dir)))

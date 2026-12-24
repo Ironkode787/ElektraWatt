@@ -316,6 +316,7 @@ rework-not-listed = Not on this list, so see the drawings: { $p0 }. No work in t
 rework-not-listed-strip-parts = where an end plate or a partition stands in its strip
 rework-not-listed-hinge = the side a door hinges on
 rework-not-listed-earth-bond = the earth bond of a rail or a plate
+rework-not-listed-no-way = a cable, a tube or a wire that Route has not laid, in a duct that moved or went
 rework-not-listed-plc-address = a PLC address, which the PLC program takes
 rework-not-listed-part-named = a wire or a tube whose part has a name now and had none, in the size and colour it had
 # A face or a cabinet the release has no layout of

@@ -11,16 +11,18 @@
 //! already is called new or moved, no hole is drilled for it, and the list names the face ([`left_out`]).
 //!
 //! [`Cabinet::of`] pairs the two states once; [`Cabinet::moves`] says where a kept device or terminal goes, placement by
-//! placement, [`Cabinet::stretched`] and [`Cabinet::carried`] whether what ends at a device, or ran through a duct, must
-//! be shown to reach, [`Cabinet::work`] gives the rows of the holes, the rails and the ducts, and [`Cabinet::wait`] names what must come off first.
+//! placement, [`Cabinet::stretched`] and [`Cabinet::carried`] which points of a thing with a length lie elsewhere than in
+//! the release (its ends, and what held its way), [`Cabinet::work`] gives the rows of the holes, the rails and the ducts,
+//! and [`Cabinet::wait`] names what must come off first.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
 use ew_l10n::Text;
 use ew_schema::{
-    Carrier, CarrierKind, CarrierParams, CarrierRef, CommittedRoute, Device, DeviceState, Enclosure,
-    Function, HoleChoice, LayoutSpace, MountingSurface, Placement, SurfaceFeature, SurfaceKind, WayStep,
+    Carrier, CarrierKind, CarrierParams, CarrierRef, CommittedRoute, Device, DeviceState, DuctStretch,
+    Enclosure, Function, HoleChoice, LayoutSpace, MountingSurface, Placement, SurfaceFeature, SurfaceKind,
+    WayStep,
 };
 use ew_units::{Pt2, Rect};
 
@@ -32,11 +34,11 @@ use super::{
 };
 use crate::Q;
 use crate::layout::{
-    CarrierGeometry, DevicePlace, Feature, MEET, Made, Mounted, Owner, PlacementGeometry, StripItemKind,
-    StripLayout, SurfaceFeatures, Unplaced, UnplacedUse, carrier_label, carrier_labels, carrier_length,
-    carriers_in_order, choice_for, device_placement, device_places, door_crossing, face_of, fitted_elsewhere,
-    meets, mounted_from, part_holes, place_of, placement_holes, placement_of_function, rail_assembly,
-    strip_terminals, surface_page,
+    CarrierGeometry, DevicePlace, DuctGraph, DuctLine, Feature, MEET, Made, Mounted, Owner,
+    PlacementGeometry, StripItemKind, StripLayout, SurfaceFeatures, Unplaced, UnplacedUse, carrier_label,
+    carrier_labels, carrier_length, carriers_in_order, choice_for, device_placement, device_places,
+    door_crossing, face_of, fitted_elsewhere, meets, mounted_from, part_holes, place_of, placement_holes,
+    placement_of_function, rail_assembly, strip_terminals, surface_page,
 };
 
 /// The metal of a face of now, as the release knows it.
@@ -74,7 +76,7 @@ struct Spot {
 pub(super) enum Shift {
     /// Along its face by this vector, in nanometres.
     By(i128, i128),
-    /// To another place on its rail or face, or turned: the row of the device names it.
+    /// Where no distance can be taken: to another location, seat, strip or face, turned, or placed in one state only.
     Moved,
 }
 
@@ -95,7 +97,7 @@ pub(super) struct Cabinet<'a> {
     slides: Vec<Slide>,
     /// The devices in both states; a strip only where it holds terminals in both, or in neither.
     kept: BTreeSet<Id<Device>>,
-    /// Those that went to another location, seat, strip or place in it.
+    /// Those that went to another location, seat or strip.
     elsewhere: BTreeSet<Id<Device>>,
 }
 
@@ -393,13 +395,7 @@ impl<'a> Cabinet<'a> {
         }
         out.pair_rails();
         out.pair_strips();
-        let went = |d: &Id<Device>| {
-            let terminal = now
-                .devices()
-                .get(*d)
-                .is_some_and(|x| x.aspects.terminal.is_some());
-            moved::moves(base, now, *d).next().is_some() || (terminal && !out.moves(*d).is_empty())
-        };
+        let went = |d: &Id<Device>| moved::moves(base, now, *d).next().is_some();
         out.elsewhere = out.kept.iter().copied().filter(went).collect();
         out
     }
@@ -738,8 +734,8 @@ impl<'a> Cabinet<'a> {
     }
 
     /// How far the end of a thing on the device `d` went with it, at the place of its function `f` where the device has
-    /// several (a main switch and its door handle): with the device to another location or seat, or with that place.
-    /// `None` where it stands as it did.
+    /// several (a main switch and its door handle): as far as that place went on its face, however it got there. `None`
+    /// where it stands as it did.
     fn shift(&self, d: Id<Device>, f: Option<Id<Function>>) -> Option<Shift> {
         if self.elsewhere.contains(&d) {
             return Some(Shift::Moved);
@@ -747,20 +743,16 @@ impl<'a> Cabinet<'a> {
         if !self.kept.contains(&d) || !fitted(self.base, d) || !fitted(self.now, d) {
             return None;
         }
-        let (b, a) = match (self.place(self.base, d, f), self.place(self.now, d, f)) {
-            (Some(b), Some(a)) => (b, a),
-            (Some(_), None) => return Some(Shift::Moved),
-            (None, Some(a)) => {
-                return (self.placements.get(&a) == Some(&Stand::Anew)).then_some(Shift::Moved);
+        let at = |q: &Q| self.place(q, d, f).and_then(|p| Some((p, spot(q, self.now, p)?)));
+        match (at(self.base), at(self.now)) {
+            (Some((_, b)), Some((_, a))) if b.surface == a.surface && b.turn == a.turn => {
+                let (x, y) = displaced(b.footprint, a.footprint);
+                (!meets((x, y), (0, 0))).then_some(Shift::By(x, y))
             }
-            (None, None) => return None,
-        };
-        if self.went(b, a).is_some() {
-            return Some(Shift::Moved);
+            (Some(_), _) => Some(Shift::Moved),
+            (None, Some((a, _))) => (self.placements.get(&a) == Some(&Stand::Anew)).then_some(Shift::Moved),
+            (None, None) => None,
         }
-        let (b, a) = (spot(self.base, self.now, b)?, spot(self.now, self.now, a)?);
-        let (x, y) = displaced(b.footprint, a.footprint);
-        (!meets((x, y), (0, 0))).then_some(Shift::By(x, y))
     }
 
     /// The placement of the device `d` in the state `q` that carries its function `f`, else the device's own.
@@ -782,11 +774,21 @@ impl<'a> Cabinet<'a> {
             .or_else(|| self.now.devices().get(d)?.parent)
     }
 
-    /// Those of `ends` that stand elsewhere than in the release, each with the device that
-    /// moved: one that moved, or that slid or went along with its rail further than the workshop's Reserve per end. None
-    /// where every end stands on one device, at one place of it, which takes them all along: the only case without one.
+    /// What a cut piece has to spare at one place: the workshop's Reserve per end, and no less than a move that counts
+    /// ([`MEET`]).
+    pub(super) fn spare(&self) -> i128 {
+        i128::from(crate::layout::reserve(self.now).0).max(MEET)
+    }
+
+    /// Whether a point of a thing with a length that went by this vector has moved: further than the piece has to spare.
+    /// The one measure of every point (doc 13-rework-cabinet §3.5.9, rule 2).
+    fn far(&self, (x, y): (i128, i128)) -> bool {
+        x * x + y * y > self.spare() * self.spare()
+    }
+
+    /// Those of `ends` that have moved, each with the device that did. None where every end stands on one device, at one
+    /// place of it, which takes them all along.
     pub(super) fn stretched(&self, ends: &[End]) -> Vec<(usize, Id<Device>)> {
-        let reserve = i128::from(crate::layout::reserve(self.now).0);
         if self.goes_along(ends) {
             return Vec::new();
         }
@@ -795,7 +797,7 @@ impl<'a> Cabinet<'a> {
                 let (at, shift) = self.shifted(e)?;
                 let far = match shift {
                     Shift::Moved => true,
-                    Shift::By(x, y) => x * x + y * y > reserve * reserve,
+                    Shift::By(x, y) => self.far((x, y)),
                 };
                 far.then_some((i, at))
             })
@@ -804,80 +806,58 @@ impl<'a> Cabinet<'a> {
 
     /// Whether every one of `ends` stands on one device, at one place of it, which takes them all along.
     fn goes_along(&self, ends: &[End]) -> bool {
-        let reserve = i128::from(crate::layout::reserve(self.now).0);
         let stands: Option<Vec<_>> = ends.iter().map(|e| self.stands_on(e)).collect();
         stands.is_some_and(|stands| {
             let along = || stands.iter().map(|(_, s)| *s);
             stands.windows(2).all(|w| w[0].0 == w[1].0)
-                && along().max().unwrap_or(0) - along().min().unwrap_or(0) <= reserve
+                && along().max().unwrap_or(0) - along().min().unwrap_or(0) <= self.spare()
         })
     }
 
-    /// What carried a thing with the ends `ends` and the way `way` in the release and is not there as it was: the rail
-    /// that one of the ends (by its index) stands on, where another one took its place (one that moved took the end's
-    /// device along, [`Cabinet::stretched`]), and every duct and door of the way.
-    pub(super) fn carried(
-        &self,
-        ends: &[End],
-        way: Option<&CommittedRoute>,
-    ) -> Vec<(Option<usize>, ReworkReason)> {
-        let mut out = Vec::new();
-        if !self.goes_along(ends) {
-            let moved: BTreeSet<usize> = self.stretched(ends).into_iter().map(|(i, _)| i).collect();
-            for (i, e) in ends.iter().enumerate().filter(|(i, _)| !moved.contains(i)) {
-                let changed = self.rail_under(e).and_then(|b| self.carrier_fate(b));
-                out.extend(
-                    changed
-                        .filter(|(_, fate)| *fate == CarrierFate::Replaced)
-                        .map(|(name, fate)| (Some(i), ReworkReason::Carrier(name, fate))),
-                );
-            }
-        }
-        let Some(way) = way else { return out };
+    /// What held a point of the way `way` of the release that has moved, a duct or the hinge of a door: the points of
+    /// every step are asked, never whether the duct or the door is the record it was. Without a way nothing is known.
+    pub(super) fn carried(&self, way: Option<&CommittedRoute>) -> Vec<ReworkReason> {
+        let Some(way) = way else { return Vec::new() };
         let plate = crate::layout::way_surface(self.base, &way.ends, &way.way);
-        out.extend(way.way.iter().filter_map(|step| {
-            let (name, fate) = match step {
-                WayStep::Duct(d) => self.carrier_fate(d.carrier),
+        (way.way.iter())
+            .filter_map(|step| match step {
+                WayStep::Duct(d) => self.leaves(d).then(|| self.carrier_fate(d.carrier)),
                 WayStep::Door(door) => self.door_fate(plate?, *door),
                 WayStep::Unknown(_) => None,
-            }?;
-            Some((None, ReworkReason::Carrier(name, fate)))
-        }));
-        out
+            })
+            .map(|(name, fate)| ReworkReason::Carrier(name, fate))
+            .collect()
     }
 
-    /// The rail of the release that the end `e` stands on in both states.
-    fn rail_under(&self, e: &End) -> Option<Id<Carrier>> {
-        let mut at = e.device?;
-        let mut function = e.function;
-        let mut seen = BTreeSet::new();
-        while let Some(on) = self.carried_by(at).filter(|_| seen.insert(at)) {
-            (at, function) = (on, None);
-        }
-        let was = self.placed.get(&self.place(self.now, at, function)?)?;
-        match self.base.table::<Placement>().get(*was)?.carrier {
-            CarrierRef::Carrier(c) => Some(c),
-            _ => None,
-        }
-    }
-
-    /// What became of the rail or duct `b` of the release, with its name; `None` where it lies as it did.
-    fn carrier_fate(&self, b: Id<Carrier>) -> Option<(Text, CarrierFate)> {
-        let kept = self.carriers.iter().find(|(_, was)| **was == b).map(|(a, _)| *a);
-        let (label, fate) = match kept {
-            Some(a) => {
-                let fate = match self.carrier_changes(b, a)?.0 {
-                    ReworkAction::ReplaceCarrier => CarrierFate::Replaced,
-                    _ => CarrierFate::Moved,
-                };
-                (carrier_label(self.now, a), fate)
-            }
-            None => (carrier_label(self.base, b), CarrierFate::Removed),
+    /// Whether a point of the stretch `d` of the release has moved: no duct of now on its face runs by it the way the
+    /// stretch ran there, whichever duct it is.
+    fn leaves(&self, d: &DuctStretch) -> bool {
+        let face = self.base.table::<Carrier>().get(d.carrier).map(|c| c.surface);
+        let Some((line, face)) = DuctLine::of(self.base, d.carrier).zip(face) else {
+            return false;
         };
-        Some((crate::text::carrier_label(label?), fate))
+        let ducts = self.now.get::<DuctGraph>(face);
+        let held = line.held(i128::from(d.from.0), i128::from(d.to.0));
+        (held.into_iter()).any(|(p, along_x)| ducts.off(p, along_x).is_none_or(|by| self.far(by)))
     }
 
-    /// What became of the door `door` of the release, or of its hinge, over which a way came from `plate`.
+    /// The name of the duct `b` of the release that a point of a way has left, and what became of it: the word is that of
+    /// the duct's own row.
+    fn carrier_fate(&self, b: Id<Carrier>) -> (Text, CarrierFate) {
+        let kept = self.carriers.iter().find(|(_, was)| **was == b).map(|(a, _)| *a);
+        let fate = match kept.map(|a| self.carrier_changes(b, a)) {
+            None => CarrierFate::Removed,
+            Some(Some((ReworkAction::ReplaceCarrier, _))) => CarrierFate::Replaced,
+            Some(_) => CarrierFate::Moved,
+        };
+        let name = kept
+            .and_then(|a| crate::text::carrier_on_page(self.now, a))
+            .or_else(|| crate::text::carrier_on_page(self.base, b));
+        (name.unwrap_or_else(|| Text::bare("\u{2014}")), fate)
+    }
+
+    /// What became of the door `door` of the release, or of its hinge, where a way crossed it from `plate` and the
+    /// crossing has moved: the plate's edge, or the door's edge and height.
     fn door_fate(
         &self,
         plate: Id<MountingSurface>,
@@ -889,18 +869,22 @@ impl<'a> Cabinet<'a> {
                 CarrierFate::Removed,
             ));
         }
-        if metal(self.base, self.now, door) == Metal::New {
-            let tag = crate::short_tag(self.now, bearer(self.now, door)?);
-            return Some((Text::bare(tag), CarrierFate::Replaced));
+        let [edge, hinge, height] = door_crossing(self.base, plate, door)?;
+        let holds = door_crossing(self.now, plate, door)
+            .is_some_and(|[e, h, y]| !self.far((e - edge, 0)) && !self.far((h - hinge, y - height)));
+        if holds {
+            return None;
         }
-        let (was, is) = (
-            door_crossing(self.base, plate, door)?,
-            door_crossing(self.now, plate, door)?,
-        );
-        let same = was.iter().zip(is).all(|(b, a)| (b - a).abs() <= MEET);
-        (!same).then(|| {
-            let hinge = text!("rework-reason-hinge", crate::text::surface_words(self.now, door));
-            (hinge, CarrierFate::Moved)
+        // Another enclosure or plate in its place is what the fitter knows it by.
+        let new = [door, plate]
+            .into_iter()
+            .find(|s| metal(self.base, self.now, *s) == Metal::New);
+        Some(match new.and_then(|s| bearer(self.now, s)) {
+            Some(d) => (Text::bare(crate::short_tag(self.now, d)), CarrierFate::Replaced),
+            None => {
+                let hinge = text!("rework-reason-hinge", crate::text::surface_words(self.now, door));
+                (hinge, CarrierFate::Moved)
+            }
         })
     }
 
@@ -936,18 +920,38 @@ impl<'a> Cabinet<'a> {
             let on = self.carried_by(at)?;
             // The terminals of a strip go aside for others that went in or came out before them.
             if self.now.devices().get(at)?.aspects.terminal.is_some()
-                && let Some(by) = self.along_strip(at, on).map(i128::abs).filter(|by| *by > MEET)
+                && let Some(along) = self.along_strip(at, on)
+                && self.shift(on, None) != Some(Shift::Moved)
             {
-                // The strip may run either way: at most both together.
-                match self.shift(on, None) {
-                    Some(Shift::Moved) => {}
-                    Some(Shift::By(x, y)) => return Some((at, Shift::By(x.abs() + by, y.abs() + by))),
-                    None => return Some((at, Shift::By(by, 0))),
+                let named = if along.abs() > MEET { at } else { on };
+                match self.with_strip(on, along) {
+                    Some((x, y)) => {
+                        return (!meets((x, y), (0, 0))).then_some((named, Shift::By(x, y)));
+                    }
+                    None if named == at => return Some((at, Shift::By(along, 0))),
+                    None => {}
                 }
             }
             at = on;
         }
         None
+    }
+
+    /// How far a terminal that went `along` its strip lies from where it lay on the face: the strip runs from its start,
+    /// the way it is turned. `None` for a strip without a place in both states.
+    fn with_strip(&self, strip: Id<Device>, along: i128) -> Option<(i128, i128)> {
+        let at = |q: &Q| spot(q, self.now, self.place(q, strip, None)?);
+        let (was, is) = (at(self.base)?, at(self.now)?);
+        let (x, y) = displaced(was.footprint, is.footprint);
+        let went = |edge: fn(Rect) -> ew_units::Nm| {
+            i128::from(edge(is.footprint).0) - i128::from(edge(was.footprint).0)
+        };
+        Some(match is.turn {
+            0 => (went(|r| r.min().x) + along, y),
+            1 => (x, went(|r| r.min().y) + along),
+            2 => (went(|r| r.max().x) - along, y),
+            _ => (x, went(|r| r.max().y) - along),
+        })
     }
 
     /// How far a kept terminal went along its strip.
@@ -1477,9 +1481,13 @@ fn same_cut_place(b: &[Pt2], a: &[Pt2], length_b: Option<i128>, length_a: Option
 }
 
 /// How far a footprint went: the smaller of what its two far corners went, so that a strip that grew at one end did not
-/// move.
+/// move, and nothing where they went apart or together: a part of another size on its place.
 fn displaced(b: Rect, a: Rect) -> (i128, i128) {
-    let less = |lo: i128, hi: i128| if lo.abs() <= hi.abs() { lo } else { hi };
+    let less = |lo: i128, hi: i128| match lo.signum() * hi.signum() {
+        1 if lo.abs() <= hi.abs() => lo,
+        1 => hi,
+        _ => 0,
+    };
     let d = |a: ew_units::Nm, b: ew_units::Nm| i128::from(a.0) - i128::from(b.0);
     (
         less(d(a.min().x, b.min().x), d(a.max().x, b.max().x)),

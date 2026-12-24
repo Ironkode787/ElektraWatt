@@ -15,9 +15,7 @@ use crate::rework_parts::{
 };
 
 use common::{Fx, uid};
-use ew_derive::{
-    CarrierFate, NotListed, ReworkAction, ReworkItem, ReworkReason, ReworkSubject, rework_scope,
-};
+use ew_derive::{NotListed, ReworkAction, ReworkItem, ReworkReason, ReworkSubject, rework_scope};
 use ew_schema::{ConnectionKind, Kind};
 use serde_json::{Value, json};
 
@@ -302,7 +300,8 @@ fn by_id<'a>(fx: &'a mut Fx, id: &Value) -> &'a mut Value {
 }
 
 /// Everything with a length, walked by the connections of the project: one end of it stands on something that moved, so
-/// it has a row, its cable's for one that has a cable, and says what moved and that its new length is not known.
+/// it has a row, its cable's for one that has a cable, and says what moved and that its new length is not known. On a
+/// rail it has one where its device went further than the reserve, and none where the rail alone is another one.
 #[test]
 fn everything_with_a_length_at_a_moved_device_is_checked() {
     let mut base = full();
@@ -352,20 +351,19 @@ fn everything_with_a_length_at_a_moved_device_is_checked() {
                     json!(id) == *cable.as_ref().unwrap_or(&c["id"])
                 })
                 .collect();
-            assert_eq!(of.len(), 1, "{c}: {rows:?}");
-            of[0].reasons.clone()
+            assert!(of.len() < 2, "{c}: {rows:?}");
+            of.first().map(|i| i.reasons.clone())
         };
-        let moved = its_row(work_on(&base, |fx| {
+        let says_moved = |row: Option<Vec<ReworkReason>>| {
+            let row = row.unwrap_or_default();
+            assert!(
+                matches!(row[..], [ReworkReason::Moved(_), ReworkReason::LengthUnknown(_)]),
+                "{c}: {row:?}"
+            );
+        };
+        says_moved(its_row(work_on(&base, |fx| {
             by_id(fx, &device)["structure"] = json!({"location": uid(FLD)});
-        }));
-        assert!(
-            matches!(
-                moved[..],
-                [ReworkReason::Moved(_), ReworkReason::LengthUnknown(_)]
-            ),
-            "{c}: {moved:?}"
-        );
-        // The device on a rail that is exchanged for another one, where it stood.
+        })));
         let mut on_rail = base.clone();
         let stands = by_id(&mut on_rail, &device)["terminal"].get("strip").cloned();
         on_rail.records.retain(|r| r["id"] != json!(uid(ON_RAIL)));
@@ -373,19 +371,17 @@ fn everything_with_a_length_at_a_moved_device_is_checked() {
             json!({"$k": "placement", "id": uid(ON_RAIL), "device": stands.unwrap_or(device.clone()),
             "carrier": {"carrier": uid(RAIL)}, "pose": pose(300_000_000, 0, 0)}),
         );
+        let goes = |by: i64| {
+            its_row(work_on(&on_rail, |fx| {
+                fx.record(ON_RAIL)["pose"] = pose(300_000_000 + by, 0, 0);
+            }))
+        };
+        says_moved(goes(60_000_000));
+        assert_eq!(goes(40_000_000), None, "{c}");
         let exchanged = its_row(work_on(&on_rail, |fx| {
             fx.record(RAIL)["path"][1][0] = json!(580_000_000);
         }));
-        assert!(
-            matches!(
-                exchanged[..],
-                [
-                    ReworkReason::Carrier(_, CarrierFate::Replaced),
-                    ReworkReason::LengthUnknown(_)
-                ]
-            ),
-            "{c}: {exchanged:?}"
-        );
+        assert_eq!(exchanged, None, "{c}");
     }
     assert!(!walked.is_empty());
     // And the lead of a device plugged into an input, which is no connection.

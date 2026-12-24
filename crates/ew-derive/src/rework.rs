@@ -571,8 +571,8 @@ pub enum ReworkReason {
     WayStale(crate::layout::StaleWhy),
     /// The device an end of the thing lands on, its strip or the device that carries it stands elsewhere, by its tag.
     Moved(String),
-    /// What carried the thing in the release, a duct or a door of its way or the rail an end stands on, by its name, and
-    /// what became of it.
+    /// What held a point of the thing's way in the release that has moved, a duct with its face or the hinge of a door, by
+    /// its name, and what became of it.
     Carrier(Text, CarrierFate),
     /// A thing goes, or a hole is made, where this one of the release stands, which comes out in a later step.
     Waits(Text),
@@ -582,7 +582,7 @@ pub enum ReworkReason {
     LargerHole(bool),
 }
 
-/// What became of a rail, a duct or a door since the release ([`ReworkReason::Carrier`]).
+/// What became of a duct or a door since the release ([`ReworkReason::Carrier`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CarrierFate {
     /// It lies elsewhere.
@@ -700,6 +700,14 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
                         is: a.length.into(),
                     },
                 );
+                // Two lengths that Route laid, on a wire of which no point moved, and that differ by no more than the
+                // piece has to spare are no change: it reaches as it was cut.
+                if landed.is_empty()
+                    && reach.moved.is_empty()
+                    && laid_alike(cabinet.spare(), b.length, a.length)
+                {
+                    changes.retain(|c| !matches!(c, ReworkChange::Length(..)));
+                }
                 let own = changes.iter().map(action_of).min();
                 let action = reach.action(ReworkAction::Replace, own)?;
                 let mut reasons = reach.moved;
@@ -803,6 +811,15 @@ fn same_wire<'a>(base: &Q, now: &Q, pairs: Vec<WirePair<'a>>) -> Vec<WirePair<'a
         after: None,
     }));
     out
+}
+
+/// Whether two lengths of a wire that Route laid differ by no more than `spare`; not where a person typed one.
+fn laid_alike(spare: i128, was: WireLength, is: WireLength) -> bool {
+    let laid = |l: WireLength| match l {
+        WireLength::Routed { length, .. } | WireLength::Stale { length, .. } => Some(i128::from(length.0)),
+        WireLength::Typed(_) | WireLength::WithCable(_) | WireLength::Missing => None,
+    };
+    (laid(was).zip(laid(is))).is_some_and(|(was, is)| (is - was).abs() <= spare)
 }
 
 /// The two ends of the wire `r` of the state `q`, each with the device it lands on.
@@ -1700,7 +1717,7 @@ struct Pair<'a> {
 ///   or freed because its own partner of the release was pulled, moved off or resized; else the workshop's Ferrules or Two wires
 ///   in one clamp, or the clamp's part, where they changed; a part alone re-made, the workshop's Stock.
 /// - Move end: the device the end landed on is gone. (A moved end the wire no longer reaches is [`reach`](self::reach::reach)'s.)
-/// - Check length (a length no person typed, of a wire whose ends stay): the way gone stale and why, the way laid for the release's wiring gone,
+/// - Check length (a length no person typed that differs by more than the wire has to spare, of a wire whose ends stay): the way gone stale and why, the way laid for the release's wiring gone,
 ///   the way laid where there was none, laid again (another run or door crossing), and each of Reserve per end, Door
 ///   loop (a way into a door) and Cut to that changed.
 fn reasons(s: &Pair, b: &WireRecord, a: &WireRecord, changes: &[ReworkChange]) -> Vec<ReworkReason> {

@@ -20,6 +20,9 @@ pub enum NotListed {
     Hinge,
     /// The earth bond of a rail or a plate.
     EarthBond,
+    /// What has a length and no stored way (a cable, a tube, a wire that Route has not laid), in a duct that moved or went:
+    /// no record says that it lies there (doc 13-rework-cabinet §3.5.9, rule 10).
+    NoWay,
     /// A PLC address: no work in the cabinet.
     PlcAddress,
     /// The part of a wire or a tube that has one now and had none, in the size and colour it had: the thing in the
@@ -29,10 +32,11 @@ pub enum NotListed {
 
 impl NotListed {
     /// Every exception, in the line's order.
-    pub const ALL: [NotListed; 5] = [
+    pub const ALL: [NotListed; 6] = [
         NotListed::StripParts,
         NotListed::Hinge,
         NotListed::EarthBond,
+        NotListed::NoWay,
         NotListed::PlcAddress,
         NotListed::PartNamed,
     ];
@@ -48,6 +52,7 @@ impl NotListed {
             NotListed::StripParts => text!("rework-not-listed-strip-parts"),
             NotListed::Hinge => text!("rework-not-listed-hinge"),
             NotListed::EarthBond => text!("rework-not-listed-earth-bond"),
+            NotListed::NoWay => text!("rework-not-listed-no-way"),
             NotListed::PlcAddress => text!("rework-not-listed-plc-address"),
             NotListed::PartNamed => text!("rework-not-listed-part-named"),
         }
@@ -141,7 +146,7 @@ pub fn rework_scope(kind: Kind) -> Option<ReworkScope> {
         ),
         Kind::PotentialDef => (&[A::Replace], &[]),
         Kind::Medium | Kind::MediumDef => (&[A::ReplaceTube], &[]),
-        Kind::CommittedRoute => (&[A::CheckLength], &[]),
+        Kind::CommittedRoute => (&[A::CheckLength, A::Replace], &[]),
         // Where a device belongs, and the numbers its page gives.
         Kind::StructureNode | Kind::Section | Kind::StructureBox | Kind::Representation => {
             (&[A::MoveDevice, A::Relabel], &[])
@@ -164,8 +169,10 @@ pub fn rework_scope(kind: Kind) -> Option<ReworkScope> {
                 A::TakeOut,
                 A::ReplaceCarrier,
                 A::CloseHole,
+                A::CheckLength,
+                A::Replace,
             ],
-            &[N::EarthBond],
+            &[N::EarthBond, N::NoWay],
         ),
         Kind::SurfaceFeature => (&[A::MakeHoles, A::CloseHole], &[]),
         Kind::Placement => (
