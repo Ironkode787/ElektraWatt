@@ -1238,6 +1238,39 @@ fn same_page_partial_cable_move_gives_moved_core_a_further_mark() {
     assert_eq!(draft(&c.s, "1"), before);
 }
 
+/// A core that a person's annotation lists beside plain wires has a mark of its cable as well: it gets one where the
+/// wire becomes a core, and takes one along to another page. The annotation counted as its mark, and the page then named
+/// the cable nowhere.
+#[test]
+fn a_core_beside_plain_wires_in_an_annotation_has_a_mark_of_its_cable() {
+    let (mut c, marker_id) = annotated_three_wires(6430);
+    let listed = |s: &Session| {
+        let q = s.query();
+        let item = q.page_items().get(Id::from_uuid(marker_id)).expect("the annotation");
+        let m = item.kind.wire_marker().expect("a wire marker");
+        (ew_derive::folio_label(q.pages().get(item.page).expect("its page")), m.connections.clone())
+    };
+    let wires = listed(&c.s).1;
+    let made = run_cmd(
+        &mut c.s,
+        "cable.create",
+        json!({"conductors": [{"core": "1", "wires": [wires[1].to_string()]}]}),
+    );
+    let cable = Id::from_uuid(common::made(&made));
+    assert_eq!(marked(&c.s, cable), BTreeSet::from(["1".into()]));
+    assert_eq!(listed(&c.s), ("1".into(), wires.clone()), "the annotation as it was");
+    let before = ["1", "2"].map(|f| draft(&c.s, f));
+    let all = [c.buttons.clone(), c.terminals.clone()].concat();
+    let r = c.moved(&all, false);
+    assert_eq!(marked(&c.s, cable), BTreeSet::from(["2".into()]));
+    assert_eq!(listed(&c.s), ("2".into(), wires));
+    assert_eq!(crossed(&c.s, "2").len(), 4, "three wires in the annotation, one in the cable's mark");
+    let lost = |t: &ew_api::Text| t.key().starts_with("notice-move-mark");
+    assert!(!r.outcome.notices.iter().any(lost), "{:?}", r.outcome.notices);
+    c.s.undo(&Origin::Gui).expect("one Undo");
+    assert_eq!(["1", "2"].map(|f| draft(&c.s, f)), before);
+}
+
 /// Rule 2 (doc 06 §3.6 rows 25–27): `ew_derive::group_marker` prints sizes and colours in current crossing order
 /// (left to right on a level line, bottom to top on an upright line), including:
 /// 1. a mixed annotation of a cable's core beside plain wires,
@@ -1300,11 +1333,12 @@ fn wire_annotation_order_handles_mixed_cable_core_double_crossing_and_older_list
     c.s.save_as_basic(&dir, false, false, store_opts).expect("save");
     let (reopened, _) = Session::open_read_only(&dir, "ElektraWatt test").expect("reopen");
     let q = reopened.query();
+    // The annotation of all three wires, beside the core's cable mark.
     let item = q
         .page_items()
         .iter()
         .map(|(_, i)| i)
-        .find(|i| i.kind.wire_marker().is_some())
+        .find(|i| i.kind.wire_marker().is_some_and(|m| m.connections.len() == 3))
         .expect("reloaded marker");
     let stored = match &item.kind {
         ew_schema::PageItemKind::WireMarker(m) => m.connections.clone(),

@@ -7,8 +7,9 @@
 //! carries (`bus.cable.set`) gets the mark the same way, listed as a core is, placed across the middle of the
 //! line's longest run ([`bus_placement`]).
 //!
-//! - **A page with a mark of the cable** already (a marker listing one of its cores) takes the new cores that mark's line
-//!   crosses into its list, and those without a route; a core some marker lists already stays where it is.
+//! - **A page with a mark of the cable** already (a marker listing its cores and no other wire) takes the new cores that
+//!   mark's line crosses into its list, and those without a route; a core that a mark of the cable lists already stays
+//!   where it is. A person's annotation that lists a core beside other wires is no mark of the cable, so its core gets one.
 //! - **Each other core** is crossed by a mark of its own cable placed for it, and a core that does not run beside those a
 //!   mark crosses by a further one, until each core with a straight run on the page is crossed once (doc 08 §7.2).
 //! - **The place** of a mark ([`placements`]): from the stored routes of the cores on the page (a connection without a route
@@ -50,24 +51,17 @@ pub(crate) fn mark_cores(
     let mut by_page: BTreeMap<Id<Page>, Vec<Id<Connection>>> = BTreeMap::new();
     for w in wires {
         if let Some(page) = tx.get::<Connection>(*w).and_then(|c| c.page)
-            && tx.markers_of_connection(*w).is_empty()
+            && !(tx.markers_of_connection(*w).into_iter())
+                .filter_map(|i| Some(tx.get::<PageItem>(i)?.kind.wire_marker()?.clone()))
+                .any(|m| marks_cable(tx, &m, cable))
         {
             by_page.entry(page).or_default().push(*w);
         }
     }
-    let own: BTreeSet<Id<Conductor>> = tx.conductors_of_cable(cable).into_iter().collect();
     for (page, cores) in by_page {
         let marks: Vec<(Id<PageItem>, WireMarker)> = (tx.page_items_on_page(page).into_iter())
             .filter_map(|i| Some((i, tx.get::<PageItem>(i)?.kind.wire_marker()?.clone())))
-            .filter(|(_, m)| {
-                m.connections.iter().any(|c| {
-                    tx.get::<Connection>(*c).is_some_and(|c| match &c.kind {
-                        ConnectionKind::Core(k) => own.contains(k),
-                        ConnectionKind::Bus(line) => line.cable == Some(cable),
-                        _ => false,
-                    })
-                })
-            })
+            .filter(|(_, m)| marks_cable(tx, m, cable))
             .collect();
         let mut routes: Vec<(Id<Connection>, Vec<Pt2>)> = cores
             .iter()
@@ -150,6 +144,13 @@ pub(crate) fn cable_of(tx: &TxBuilder<'_>, kind: &ConnectionKind) -> Option<Id<D
         ConnectionKind::Bus(line) => line.cable,
         _ => None,
     }
+}
+
+/// Whether `m` is a mark of `cable`: every wire of the project it lists is a core or a bus line of that cable.
+fn marks_cable(tx: &TxBuilder<'_>, m: &WireMarker, cable: Id<Device>) -> bool {
+    let mut listed = (m.connections.iter()).filter_map(|c| tx.get::<Connection>(*c));
+    let of = |c: &Connection| cable_of(tx, &c.kind) == Some(cable);
+    listed.next().is_some_and(|c| of(&c)) && listed.all(|c| of(&c))
 }
 
 /// Whether `m` is a cable's mark: every connection it lists is a core or a bus line of one cable
@@ -499,53 +500,51 @@ pub(crate) fn follow_moves(
     Ok((made, moved.into_keys().collect()))
 }
 
+/// The cable that carries the connection `wire` of `model`.
+fn cable_in(model: &ew_model::Model, wire: Id<Connection>) -> Option<Id<Device>> {
+    match &model.table::<Connection>().get(&wire)?.kind {
+        ConnectionKind::Core(k) => Some(model.table::<Conductor>().get(k)?.cable),
+        ConnectionKind::Bus(line) => line.cable,
+        _ => None,
+    }
+}
+
+/// Whether a mark on the page of the connection `wire` of `model` lists it: any mark, or its cable's alone (`of_cable`:
+/// a person's annotation that lists a core beside other wires is none), and with `crossed` one whose line it crosses.
+fn has_mark(model: &ew_model::Model, wire: Id<Connection>, of_cable: bool, crossed: bool) -> bool {
+    let Some(c) = model.table::<Connection>().get(&wire) else {
+        return false;
+    };
+    let Some(page) = c.page else {
+        return false;
+    };
+    (model.indexes().page_items_by_page().get(&page))
+        .filter_map(|id| model.table::<PageItem>().get(id)?.kind.wire_marker())
+        .any(|m| {
+            m.connections.contains(&wire)
+                && (!crossed || crosses(c, m))
+                && (!of_cable || is_cable_mark_by(m, |x| cable_in(model, x)))
+        })
+}
+
 /// Counts, by page, the reported wires (`moved`) that crossed a mark in `base` and cross none in `candidate`, and the
-/// newly introduced cores or cabled bus lines for which rule 4 found no mark (doc 06 §3.6 "What goes with what moves").
+/// cores and cabled bus lines that are new or crossed a mark of their cable, for which rule 4 found none (doc 06 §3.6
+/// "What goes with what moves").
 pub(crate) fn unmarked(
     base: &ew_model::Model,
     candidate: &ew_model::Model,
     moved: &BTreeSet<Id<Connection>>,
 ) -> BTreeMap<Id<Page>, usize> {
-    let crossed_in = |model: &ew_model::Model, cid: Id<Connection>| -> bool {
-        let Some(c) = model.table::<Connection>().get(&cid) else {
-            return false;
-        };
-        let Some(page) = c.page else {
-            return false;
-        };
-        if c.route.len() < 2 {
-            return false;
-        }
-        model
-            .indexes()
-            .page_items_by_page()
-            .get(&page)
-            .filter_map(|id| model.table::<PageItem>().get(id))
-            .any(|item| {
-                item.kind
-                    .wire_marker()
-                    .is_some_and(|m| m.connections.contains(&cid) && crosses(c, m))
-            })
-    };
     let mut counts: BTreeMap<Id<Page>, usize> = BTreeMap::new();
     for &cid in moved {
-        let Some(c_now) = candidate.table::<Connection>().get(&cid) else {
+        let Some(page) = (candidate.table::<Connection>().get(&cid)).and_then(|c| c.page) else {
             continue;
         };
-        let Some(page) = c_now.page else {
-            continue;
-        };
-        if crossed_in(candidate, cid) {
-            continue;
-        }
-        let was_crossed = crossed_in(base, cid);
-        let new_cabled = base.table::<Connection>().get(&cid).is_none()
-            && match &c_now.kind {
-                ConnectionKind::Core(_) => true,
-                ConnectionKind::Bus(line) => line.cable.is_some(),
-                _ => false,
-            };
-        if was_crossed || new_cabled {
+        let lost = has_mark(base, cid, false, true) && !has_mark(candidate, cid, false, true);
+        let bare = cable_in(candidate, cid).is_some()
+            && !has_mark(candidate, cid, true, true)
+            && (base.table::<Connection>().get(&cid).is_none() || has_mark(base, cid, true, true));
+        if lost || bare {
             *counts.entry(page).or_default() += 1;
         }
     }

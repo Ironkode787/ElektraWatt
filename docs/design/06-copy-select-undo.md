@@ -70,7 +70,8 @@ each mark that names a reported wire:
 3. **To another page** a wire annotation goes when all its wires go. Any other mark stays and lets go of the wires that
    left; the cores among them get a mark of their cable on the page reached.
 4. A core or a cable's bus line that its cable's mark no longer crosses leaves that mark and gets a further one, by the
-   rule of [08](08-numbering-terminals-cables.md) §7.2 (`mark_cores`).
+   rule of [08](08-numbering-terminals-cables.md) §7.2 (`mark_cores`). An annotation that lists a core beside other
+   wires is no mark of its cable, there and in the count below.
 
 Once the places are settled the engine counts, by page, the wires that crossed a mark before and cross none now, and the
 cores rule 4 found no place for, and says the sentence below. A wire without a route is not asked. A command decides
