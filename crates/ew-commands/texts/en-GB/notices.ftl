@@ -228,6 +228,7 @@ notice-assign-bus-socket-gone = the new part has no socket for the bus line at {
 notice-part-wires = With the new part, { $p1 } becomes { $p2 } on wires { $p0 }: the part's rating and pins decide them
 notice-rating-wires = With the new value, { $p1 } becomes { $p2 } on wires { $p0 }: the device's rating decides them
 notice-part-wires-more = { $p0 } more
+notice-carriers-part-size = Rails and ducts that took the size of the new part: { $p0 }
 notice-library-update-pins-by-position = { $p0 }: { $p1 } (matched by their place among the pins)
 notice-library-update-pins-kept = What is connected to a renamed pin stays connected.
 notice-library-update-pin-renamed = { $p0 } is now { $p1 }

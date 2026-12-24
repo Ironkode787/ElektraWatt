@@ -856,6 +856,7 @@ impl Command for UpdateLibraryCopies {
         // An updated part's rating sizes the wires its devices protect: the wires it resizes are named.
         let mut notices = renamed;
         notices.extend(crate::commands::assign::restyled_wires(tx, true)?);
+        notices.extend(crate::commands::layout::sizes_follow_parts(tx));
         Ok(Outcome {
             primary,
             notices,

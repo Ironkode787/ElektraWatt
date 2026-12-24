@@ -253,6 +253,65 @@ fn own_and_use(s: &mut ShellModel, starter: &str, number: &str) -> (String, Stri
     (label, toast)
 }
 
+/// A duct and a rail take the size and the profile of the part they get, in the same step, and the message counts them:
+/// by Save and use for on one's own part, by another part in the Part row of Properties, and where the part they have
+/// is given another size. A part of the same size leaves a width set by hand.
+#[test]
+fn a_duct_and_a_rail_take_the_size_of_their_new_part() {
+    let tmp = Tmp::new("own-duct-size");
+    let mut s = tmp.sample_in(Mode::Gui, true, "902");
+    // The carriers of the page's plate, the rails first, each with the size it is drawn and printed in.
+    let sizes = |s: &ShellModel| -> Vec<String> {
+        let t = s.panel_tables().expect("the plate of 902");
+        let mm = |v: Option<i128>| v.map_or(0, |v| v / 1_000_000);
+        (t.carriers.iter())
+            .map(|c| match &c.profile {
+                Some(p) => format!("{p:?}"),
+                None => format!("{} × {}", mm(c.width), mm(c.height)),
+            })
+            .collect()
+    };
+    let before = sizes(&s);
+    assert_eq!(before, ["Ts35x7_5", "Ts35x7_5", "40 × 60"]);
+    let own = |s: &mut ShellModel, starter: &str, fields: &[(&str, &str)]| {
+        done(s, "parts.open", json!({"part": starter}));
+        done(s, "parts.own", json!({}));
+        for (f, v) in [("manufacturer", "Example")].iter().chain(fields) {
+            done(s, "parts.field", json!({"field": f, "value": v}));
+        }
+        done(s, "parts.save", json!({"use": true}));
+        s.toast().map(|t| t.text.clone()).unwrap_or_default()
+    };
+    let size = [("part_number", "OWN-DUCT"), ("mech.width", "60"), ("mech.height", "80")];
+    let toast = own(&mut s, "EW-GEN-DUCT-1", &size);
+    assert_eq!(sizes(&s), ["Ts35x7_5", "Ts35x7_5", "60 × 80"]);
+    assert!(toast.ends_with("took the size of the new part: 1."), "{toast}");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(sizes(&s), before, "one step");
+    done(&mut s, "edit.redo", json!({}));
+    let deep = [("part_number", "OWN-RAIL"), ("sections.rail.profile", "ts35x15")];
+    let toast = own(&mut s, "EW-GEN-RAIL-1", &deep);
+    assert_eq!(sizes(&s), ["Ts35x15", "Ts35x15", "60 × 80"]);
+    assert!(toast.ends_with("took the size of the new part: 2."), "{toast}");
+    // The Part row gives the duct the starter part again.
+    let duct = s.panel_tables().expect("the plate").carriers[2].id.to_string();
+    done(&mut s, "select.set", json!({"ids": [duct]}));
+    done(&mut s, "props.set", json!({"row": "carrier/derived.part", "value": "EW-GEN-DUCT-1"}));
+    assert_eq!(sizes(&s)[2], "40 × 60");
+    let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(toast.ends_with("took the size of the new part: 1."), "{toast}");
+    // A width set by hand stays on another part of the same size.
+    done(&mut s, "props.set", json!({"row": "carrier/derived.width", "value": "45"}));
+    own(&mut s, "EW-GEN-DUCT-1", &[("part_number", "OWN-DUCT-2")]);
+    assert_eq!(sizes(&s)[2], "45 × 60");
+    // The part it has, made wider.
+    done(&mut s, "parts.open", json!({"part": "OWN-DUCT-2"}));
+    done(&mut s, "parts.field", json!({"field": "mech.width", "value": "80"}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    assert_eq!(sizes(&s)[2], "80 × 60");
+}
+
 /// The project as saved, read on its own.
 fn saved(tmp: &Tmp, s: &mut ShellModel) -> ew_viewmodel::ew_api::Session {
     done(s, "file.save", json!({}));

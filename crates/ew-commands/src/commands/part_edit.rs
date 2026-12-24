@@ -422,6 +422,7 @@ impl Command for EditPartCopy {
         }
         let mut notices = out.take_notices();
         notices.extend(crate::commands::assign::restyled_wires(tx, true)?);
+        notices.extend(crate::commands::layout::sizes_follow_parts(tx));
         Ok(Outcome {
             notices,
             ..Outcome::primary((Kind::Part, primary.cast()))

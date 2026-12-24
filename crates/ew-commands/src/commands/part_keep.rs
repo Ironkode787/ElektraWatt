@@ -90,6 +90,11 @@ impl Command for KeepPart {
         for (_, from, to) in pairs {
             crate::commands::part_edit::repoint_part_copy(tx, from, to)?;
         }
-        Ok(Outcome::primary((Kind::Part, self.to.cast())))
+        Ok(Outcome {
+            notices: crate::commands::layout::sizes_follow_parts(tx)
+                .into_iter()
+                .collect(),
+            ..Outcome::primary((Kind::Part, self.to.cast()))
+        })
     }
 }

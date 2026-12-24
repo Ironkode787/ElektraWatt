@@ -485,6 +485,57 @@ fn checked_params(
     }
 }
 
+/// Gives each rail and each duct whose part the transaction changed, for another copy or in the copy itself, the size
+/// or the profile of its part, where the part gives another one than its part gave before: a size set by hand stays on
+/// a part of the same size. The notice says how many changed; the layout checks say what no longer fits.
+pub(crate) fn sizes_follow_parts(tx: &mut TxBuilder<'_>) -> Option<Text> {
+    let duct_size = |p: &LibCopy<Part>| -> Option<(Nm, Nm)> {
+        let mech = p.item.mech.as_ref()?;
+        mech.width
+            .zip(mech.height)
+            .filter(|(w, h)| *w > Nm::ZERO && *h > Nm::ZERO)
+    };
+    let profile = |p: &LibCopy<Part>| {
+        let section = p.item.sections.rail.as_ref()?;
+        Profile::of(&section.profile).map(|_| section.profile.clone())
+    };
+    let mut resized = 0_usize;
+    for carrier in tx.iter::<Carrier>() {
+        let base = |key: AnyKey| tx.base_row(&key);
+        let Some(before) = base((Kind::Carrier, carrier.id.cast())).and_then(|r| r.get::<Carrier>().cloned())
+        else {
+            continue;
+        };
+        let Some(now) = carrier.part.as_ref().and_then(|p| part_copy(tx, p.copy)) else {
+            continue;
+        };
+        let was = before
+            .part
+            .as_ref()
+            .and_then(|p| base((Kind::Part, p.copy.cast())));
+        let was = was.as_ref().and_then(|r| r.get::<LibCopy<Part>>());
+        let mut next = (*carrier).clone();
+        match &mut next.params {
+            CarrierParams::Duct(d) => {
+                if let Some(size) = duct_size(&now).filter(|s| was.and_then(|w| duct_size(w)) != Some(*s)) {
+                    (d.width, d.height) = size;
+                }
+            }
+            CarrierParams::Rail(r) => {
+                if let Some(p) = profile(&now).filter(|p| was.and_then(|w| profile(w)).as_ref() != Some(p)) {
+                    r.profile = p;
+                }
+            }
+            CarrierParams::Unknown(_) => {}
+        }
+        if next != *carrier {
+            tx.put(next);
+            resized += 1;
+        }
+    }
+    (resized > 0).then(|| text!("notice-carriers-part-size", resized.to_string()))
+}
+
 /// Checks a carrier path (`/path`).
 fn checked_path(name: &'static str, kind: &CarrierKind, path: &[Pt2]) -> Result<(), CmdError> {
     check_path(kind, path).map_err(|e: PathError| {
@@ -901,7 +952,8 @@ impl Command for AddCarrier {
 ///
 /// Moving it to another surface moves its placements with it (their poses are relative to it), into the other space's
 /// layout file when the surface belongs to another space. `part: null` removes the part. The path and parameters are
-/// checked as `layout.carrier.add` checks them, against the carrier's kind (which never changes). A placement that a
+/// checked as `layout.carrier.add` checks them, against the carrier's kind (which never changes). Another part without
+/// parameters gives the carrier its size or profile, with a notice. A placement that a
 /// shorter rail or another profile leaves off its rail or unfit is kept and reported by EW-LAY-010. Rejected: a carrier,
 /// surface or part copy that does not exist (`/carrier`, `/surface`, `/part`); no member given (at the root); the
 /// path or parameters of `layout.carrier.add`. Interactive. Outcome: the carrier.
@@ -1005,7 +1057,12 @@ impl Command for EditCarrier {
         if next != *current {
             tx.put(next);
         }
-        Ok(Outcome::primary((Kind::Carrier, self.carrier.cast())))
+        // Parameters given with the part are the caller's own.
+        let resized = (self.params.is_none()).then(|| sizes_follow_parts(tx)).flatten();
+        Ok(Outcome {
+            notices: resized.into_iter().collect(),
+            ..Outcome::primary((Kind::Carrier, self.carrier.cast()))
+        })
     }
 }
 

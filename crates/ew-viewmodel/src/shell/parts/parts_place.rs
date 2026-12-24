@@ -2053,8 +2053,9 @@ impl Area<State> {
             first = false;
         }
         if several {
-            let said = strings::format(key!("toast-part-used-for"), &[number, words]);
-            self.notify(said, true);
+            let mut said = vec![strings::format(key!("toast-part-used-for"), &[number, words])];
+            said.extend(self.notice_sentences());
+            self.notify(said.join(" "), true);
         }
         Outcome::Done
     }
