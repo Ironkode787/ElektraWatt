@@ -79,15 +79,10 @@ impl ReportKindDef for PotentialOverview {
         for (i, bond) in bonds.into_iter().enumerate() {
             let name = |p: Option<PotentialId>| p.map_or("?", |p| wires.potential_name(p)).to_owned();
             let label = format!("B{} ({} \u{21C4} {})", i + 1, name(bond.a), name(bond.b));
-            let pages: Vec<PageRef> = bond
-                .via
-                .and_then(|v| {
-                    wires
-                        .wires
-                        .iter()
-                        .find(|w| w.wire.id == v)
-                        .map(|w| w.wire.pages.iter().map(|p| PageRef::Drawn(*p)).collect())
-                })
+            // The wire its `via` is a piece of, which need not be the wire's carrier.
+            let pages: Vec<PageRef> = (wires.wires.iter())
+                .find(|w| w.wire.bond == Some(bond.bond))
+                .map(|w| w.wire.pages.iter().map(|p| PageRef::Drawn(*p)).collect())
                 .unwrap_or_default();
             let mut cells = vec![Cell::Empty; set.columns.len()];
             put(&set.columns, &mut cells, "potential", Cell::Ident(label));

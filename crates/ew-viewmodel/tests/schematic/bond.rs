@@ -418,6 +418,19 @@ fn the_bonds_terminal_moved_to_another_page_leaves_one_bond() {
     assert_eq!(rows.len(), 1, "{rows:?}");
     assert_ne!(rows[0].1, bond, "the wire to earth, a drawn bond");
     assert_eq!(findings(&mut shell, "EW-POT-002"), 0);
+    // The Potential Overview prints the pages of the bond's wire, though the bond is on a piece of it only.
+    done(&mut shell, "file.save", json!({}));
+    let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").unwrap();
+    let list = ew_api::output::RowExport::Kind("potential_overview".into());
+    let csv = ew_api::output::row_export(&session.query(), &list, None)
+        .expect("the overview")
+        .csv;
+    let row = csv
+        .lines()
+        .find(|l| l.contains(",Bond,"))
+        .expect("the bond's row");
+    let pages = row.split_once(",,,,,,,").expect("no other cell").1;
+    assert!(pages.contains("101"), "{row}");
     done(&mut shell, "edit.undo", json!({}));
     assert_eq!(bonds(&mut shell)[0].1, bond);
     shell.shutdown();

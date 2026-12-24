@@ -1054,7 +1054,7 @@ pub(crate) fn bonds(s: &Source<'_>) -> Vec<Row> {
         .enumerate()
         .map(|(i, b)| {
             let name = |p: Option<PotentialId>| p.map(|p| wires.potential_name(p).to_owned());
-            let wire = b.via.and_then(|v| wires.wires.iter().find(|w| w.wire.id == v));
+            let wire = wires.wires.iter().find(|w| w.wire.bond == Some(b.bond));
             let mut r = Row::new(&BOND);
             r.set("id", uuid(b.bond))
                 .set("label", format!("B{}", i + 1))
