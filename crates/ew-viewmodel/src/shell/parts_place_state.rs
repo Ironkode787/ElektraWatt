@@ -82,6 +82,9 @@ pub struct OpenSheet {
     /// A new part made from one the project uses (Make my own from it): that part's copy and what uses it in words (its
     /// devices, its strips, its other uses: `Session::part_uses`), which Save and use for gives the new one.
     pub instead: Option<(Uuid, String)>,
+    /// Whether Save and use for is then the main button: he came to Parts for the part it was made from. Else he looked
+    /// that part up as a template, Save is the main button and Save and use for stands beside it.
+    pub use_first: bool,
     /// The makers the Maker field offers.
     pub manufacturers: Vec<String>,
     /// The symbols each piece can be drawn with, by its address and its name, the starter's first
@@ -123,6 +126,12 @@ pub struct OpenSheet {
 }
 
 impl OpenSheet {
+    /// The label of Save and use for: of a new part made from one the project uses.
+    pub fn use_label(&self) -> Option<String> {
+        let (_, users) = self.instead.as_ref()?;
+        Some(strings::format(key!("parts-save-use"), &[users]))
+    }
+
     /// Where the part is listed by its main function, as a person reads it: the browser's group and the function in words
     /// ("Cylinders · Cylinder, double-acting"), in the window's language. `None` for a part listed elsewhere, whose
     /// Listed under is the person's own words, and for one without a function.
@@ -509,6 +518,8 @@ pub struct PartsPlace {
     /// doc 07 §5.14 rule 1), with the number of that asking among the place's: the window brings it into view once for
     /// each.
     pub asked_at: (Option<ew_api::parts::StartGroup>, u64),
+    /// The part he came to Parts for (Edit part…, a finding), by its copy; `None` where he came to look one up.
+    pub came_for: Option<Uuid>,
     /// The sheets waiting under a part made in passing (doc 07 §5.5: a cabinet's mounting plate made from its field),
     /// each with the field that takes the new part: Save returns to it with the part chosen, Back without it.
     pub under: Vec<(OpenSheet, String)>,
@@ -843,7 +854,7 @@ impl PartsPlace {
 
     /// The label of Save: Save n to My parts for an import's set, Keep in my parts and save for several parts some of
     /// which are only in this project, Save and use for the chooser's target from a chooser and for the devices of the
-    /// part the open one was made from, else Save.
+    /// part the open one was made from where he came for that part, else Save.
     pub fn save_label(&self) -> String {
         if self.set_shown() {
             let n = self.set.as_deref().map_or(0, ImportSet::to_save);
@@ -852,8 +863,8 @@ impl PartsPlace {
         if (self.many.as_deref()).is_some_and(|m| m.sheets.iter().any(|(_, l)| *l == Lives::OnlyHere)) {
             return strings::text(key!("parts-save-keep")).to_owned();
         }
-        if let Some((_, devices)) = self.sheet.as_ref().and_then(|o| o.instead.as_ref()) {
-            return strings::format(key!("parts-save-use"), &[devices]);
+        if let Some(label) = (self.sheet.as_ref().filter(|o| o.use_first)).and_then(OpenSheet::use_label) {
+            return label;
         }
         match &self.origin {
             Origin::Chooser(c) if c.adds() => strings::format(key!("parts-save-add"), &[&c.target_text]),

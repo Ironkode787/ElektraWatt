@@ -229,12 +229,34 @@ fn his_own_of_a_starter_part_goes_to_the_devices_that_use_it() {
     // A part no device uses, and one of several.
     assert_eq!(own(&mut s, "EW-GEN-CBL-17", "OWN-CBL-C"), "Save");
     done(&mut s, "parts.discard", json!({}));
+    done(&mut s, "parts.back", json!({}));
     let several = users_of(&mut s, "EW-GEN-CYS-1").len();
     assert!(several > 1);
     assert_eq!(
         own(&mut s, "EW-GEN-CYS-1", "OWN-CYS"),
         format!("Save and use for {several} devices")
     );
+    s.shutdown();
+}
+
+/// A starter part looked up in Parts and taken as the example of a part of his own: Save is the main button, Save and
+/// use for the devices of the starter part stands beside it and still gives his to them.
+#[test]
+fn his_own_of_a_part_he_looked_up_as_an_example_is_saved_first() {
+    let tmp = Tmp::new("own-from-example");
+    let mut s = tmp.sample_in(Mode::Gui, true, "904");
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-CBL-17"}));
+    done(&mut s, "parts.own", json!({}));
+    for (f, v) in [("manufacturer", "Example"), ("part_number", "OWN-CBL-X")] {
+        done(&mut s, "parts.field", json!({"field": f, "value": v}));
+    }
+    let place = s.parts_place().expect("Parts");
+    assert_eq!(place.save_label(), "Save");
+    let beside = place.sheet.as_ref().and_then(|o| o.use_label());
+    assert_eq!(beside.as_deref(), Some("Save and use for -101W1"));
+    done(&mut s, "parts.save", json!({"use": true}));
+    assert_eq!(users_of(&mut s, "OWN-CBL-X"), ["-101W1"]);
     s.shutdown();
 }
 

@@ -422,6 +422,7 @@ impl Area<State> {
             counts: ListCounts::default(),
             makers: Vec::new(),
             recent: Vec::new(),
+            came_for: None,
             under: Vec::new(),
             sheet: None,
             asking: None,
@@ -565,6 +566,7 @@ impl Area<State> {
                 ready,
                 used_by,
                 instead: None,
+                use_first: false,
                 manufacturers,
                 piece_symbols,
                 error: None,
@@ -667,7 +669,11 @@ impl Area<State> {
         if sheet.is_some() {
             self.leave_for_parts();
         }
+        let came = self.parts_place.is_none();
         self.enter_place();
+        if came && let Some(place) = self.parts_place.as_deref_mut() {
+            place.came_for = sheet.as_ref().map(|s| s.copy);
+        }
         let like = self.parts_place.as_deref().and_then(|p| p.asking) == Some(Asking::LikeWhich);
         if let Some(sheet) = sheet {
             if like && let Some(session) = self.parts_session() {
@@ -1427,6 +1433,7 @@ impl Area<State> {
             .then(|| used_words(&session.part_uses(open.sheet.copy)))
             .flatten()
             .map(|words| (open.sheet.copy, words));
+        let use_first = instead.is_some() && place.came_for == Some(open.sheet.copy);
         let mut sheet = match session.new_part_draft_copying(&open.sheet) {
             Ok(s) => s,
             Err(e) => return draft_refusal(e),
@@ -1438,6 +1445,7 @@ impl Area<State> {
         self.open_sheet(sheet, None);
         if let Some(open) = self.open_mut() {
             open.instead = instead;
+            open.use_first = use_first;
         }
         Outcome::Done
     }

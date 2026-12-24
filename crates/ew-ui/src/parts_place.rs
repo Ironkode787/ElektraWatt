@@ -235,19 +235,24 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
             {
                 events.push(save_event(open));
             }
-            // His own of a part devices use, kept for later: those devices stay on the part they have.
-            if open.is_some_and(|o| o.instead.is_some()) {
+            // His own of a part devices use: the other of Save, which leaves those devices on the part they have, and
+            // Save and use for.
+            if let Some((o, label)) = open.and_then(|o| Some((o, o.use_label()?))) {
                 ui.add_space(t.space_2);
                 if components::button(
                     ui,
                     components::Kind::Secondary,
-                    strings::text(key!("parts-save")),
+                    if o.use_first {
+                        strings::text(key!("parts-save"))
+                    } else {
+                        &label
+                    },
                     refusal(shell, "parts.save").as_deref(),
                     0.0,
                 )
                 .clicked()
                 {
-                    push(events, "parts.save");
+                    events.push(Event::Action("parts.save", json!({ "use": !o.use_first })));
                 }
             }
             // A new cable type's next size of the series beside Save: everything kept but the number and the
@@ -282,9 +287,10 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
     });
 }
 
-/// The sheet's next step, as its button says it: Save, or Save and use for the devices of the part it was made from.
+/// The sheet's next step, as its main button says it: Save, or Save and use for the devices of the part it was made
+/// from.
 fn save_event(open: Option<&OpenSheet>) -> Event {
-    match open.is_some_and(|o| o.instead.is_some()) {
+    match open.is_some_and(|o| o.use_first) {
         true => Event::Action("parts.save", json!({ "use": true })),
         false => Event::Action("parts.save", json!({})),
     }

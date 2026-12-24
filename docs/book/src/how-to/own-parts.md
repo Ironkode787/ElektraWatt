@@ -108,7 +108,8 @@ switch, 8 ports) and EW-GEN-PND-1 (a PROFINET device, 2 ports).
    library is not yours to change: its fields show what it is, and **Make my own** starts a part of your own with its
    data, which you save under a part number of your own. Where the project uses the other part (a device, a cable, the
    end brackets of a strip, a rail, the workshop stock), **Save and use for** gives yours to all of them and takes you
-   back to the page; **Save** only saves it.
+   back to the page; **Save** only saves it. The main button is the first where you came to Parts for that part
+   (**Edit part…**), and **Save** where you looked it up in the list.
 3. Change what you need and **Save**. One press: a part of My parts is saved there as its next version and the
    project's copy changes with it, in one step that one **Undo** takes back; a part only in this project changes in
    place. The message says what was saved and which devices use it ("CON-18-24 is saved in My parts. This project has
