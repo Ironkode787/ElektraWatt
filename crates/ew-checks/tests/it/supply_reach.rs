@@ -401,7 +401,7 @@ fn r18_an_output_carries_what_its_part_says() {
 }
 
 /// R19: the voltage of an output is what its pin gives, else what its name states, else its device's Output voltage; a
-/// return has its device's, else the highest its other outputs of its current give.
+/// return has its device's, else the highest its other pins of its current say.
 #[test]
 fn r19_the_voltage_of_an_output_is_the_first_that_is_said() {
     let zero = || json!({"voltage": "0"});
@@ -433,6 +433,14 @@ fn r19_the_voltage_of_an_output_is_the_first_that_is_said() {
         ("0V", "m", zero()),
     ];
     assert_eq!(all(&both, None)[2], dc("24"));
+    // Pins that carry L+ and say their voltage by their names alone; the 230 V beside them is AC.
+    let named = [
+        ("230V", "l", none()),
+        ("+24V", "l_plus", none()),
+        ("+12V", "l_plus", none()),
+        ("0V", "m", zero()),
+    ];
+    assert_eq!(all(&named, None)[3], dc("24"));
     // AC or DC: what it carries, else what it gives; neither says it, neither has it.
     let ac = [
         ("2U1", "l", json!({"voltage": "24"})),

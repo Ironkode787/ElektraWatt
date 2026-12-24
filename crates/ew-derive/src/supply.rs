@@ -172,17 +172,13 @@ pub struct OutputVoltage {
 
 /// What the source output `cp` gives (doc 08 §14.6 rule 1), the one answer for every reader: what its part's pin gives,
 /// else the voltage its name states, else its device's Output voltage. A return (a 0 V) has the voltage of its circuit:
-/// the device's Output voltage, else the highest its other outputs give. DC at a pin that carries L+, L− or M, AC at one
-/// that carries L, a phase or N, else as what it gives or its name says. `None` where nothing states a voltage.
+/// the device's Output voltage, else the highest its other pins give or their names state. DC at a pin that carries L+,
+/// L− or M, AC at one that carries L, a phase or N, else as what it gives or its name says. `None` where nothing states a
+/// voltage.
 pub fn output_at(q: &Q, cp: CpRef) -> Option<OutputVoltage> {
-    use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N};
     let cps = q.get::<FunctionCps>(cp.function);
     let point = cps.iter().find(|c| c.idx == cp.idx)?;
-    let of_role = match &point.potential_role {
-        Some(LPlus | LMinus | M) => Some(AcDc::Dc),
-        Some(L | L1 | L2 | L3 | N) => Some(AcDc::Ac),
-        _ => None,
-    };
+    let of_role = role_current(point);
     let of_pin = point.output.as_ref().and_then(|o| o.ac_dc.clone());
     let device = q.functions().get(cp.function)?.device;
     let (voltage, said, source) = if let Some((v, said)) = own_voltage(point) {
@@ -202,21 +198,33 @@ pub fn output_at(q: &Q, cp: CpRef) -> Option<OutputVoltage> {
     })
 }
 
-/// The highest voltage the outputs of `device` but its returns say, with the first of them that says it; one of the other
-/// current than `current` is of another circuit. `None` where none says one. The return of several circuits is one
-/// conductor, so what its voltage bounds has to do for the highest.
+/// AC or DC by what the pin `c` carries.
+fn role_current(c: &Cp) -> Option<AcDc> {
+    use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N};
+    match &c.potential_role {
+        Some(LPlus | LMinus | M) => Some(AcDc::Dc),
+        Some(L | L1 | L2 | L3 | N) => Some(AcDc::Ac),
+        _ => None,
+    }
+}
+
+/// The highest voltage the pins of `device` say that are its outputs or carry a conductor, but no return, with the first
+/// of them that says it; one of the other current than `current` is of another circuit. `None` where none says one. The
+/// return of several circuits is one conductor, so what its voltage bounds has to do for the highest.
 fn circuit_voltage(q: &Q, device: Id<Device>, current: Option<&AcDc>) -> Option<(Stated, CpRef)> {
     let mut functions: Vec<Id<Function>> = q.idx().functions_of_device(device).collect();
     functions.sort_unstable();
     let mut highest: Option<(Stated, CpRef)> = None;
     for f in functions {
         for c in q.get::<FunctionCps>(f).iter() {
-            let Some(said) = own_voltage(c).filter(|_| c.source_output && !output_returns(c)) else {
+            let judged = (c.source_output || c.potential_role.is_some()) && !output_returns(c);
+            let Some((volts, said)) = own_voltage(c).filter(|_| judged) else {
                 continue;
             };
-            let higher = highest.as_ref().is_none_or(|((v, _), _)| said.0 > *v);
-            if higher && !currents_differ(said.1.as_ref(), current) {
-                highest = Some((said, CpRef::new(f, c.idx)));
+            let said = role_current(c).or(said);
+            let higher = highest.as_ref().is_none_or(|((v, _), _)| volts > *v);
+            if higher && !currents_differ(said.as_ref(), current) {
+                highest = Some(((volts, said), CpRef::new(f, c.idx)));
             }
         }
     }
