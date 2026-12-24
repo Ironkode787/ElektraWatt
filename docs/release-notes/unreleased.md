@@ -27,3 +27,4 @@ change here.
 - text-change: EW-CORE-075 and EW-CORE-076 say that a wire's number and a cable's texts cannot be dragged, and what moves them.
 - behaviour-change: Delete with the keyboard in Pages offers a page only when you chose its row there (Ctrl+click or the arrow keys); else it deletes what the drawing shows as selected. The card of a page's Delete closes when you choose something else.
 - behaviour-change: A new order in Junction sequence… turns the junction's bevel with it.
+- behaviour-change: A click with the Wire or Tube tool one grid step beside a pin always says so; at some places it was refused as a click in free space.

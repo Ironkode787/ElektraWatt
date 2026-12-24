@@ -475,9 +475,10 @@ fn full_junction(tables: &ew_api::output::PageTables, id: Uuid) -> bool {
 fn cp_beside(cx: &ToolCx<'_>, p: (i64, i64), but: Option<(Uuid, u16)>) -> Option<(Uuid, u16)> {
     let tables = &cx.page.tables;
     let grid = PageGridMap::new(tables.grid);
+    // Two grid points one step apart lie up to 1 nm further than the rounded step on a grid of a broken number of nm.
     let step = super::dist2(
         cx.snapper.page_to_sheet((0, 0)),
-        cx.snapper.page_to_sheet((grid.step(), 0)),
+        cx.snapper.page_to_sheet((grid.step() + 1, 0)),
     );
     let reach = cx.reach_nm(CP_SNAP_PT);
     let at = cx.snapper.page_to_sheet(p);
