@@ -49,7 +49,7 @@ You need the cabinet's panel layout page with its devices placed and its ducts d
    and for a wire into the door, such as 104.3, "to -104E1 in the door".
 6. The wire's Properties show **Length** with the words of where it comes from, such as "Routed: … of way, 50 mm
    reserve at each end and a 300 mm door loop, rounded up to …", and **Way**: the ducts it runs along, "door" where it
-   crosses into the door, or "direct" from terminal to terminal, with **Show on 902**. A wire goes over the front of a
+   crosses into the door, or "direct" from pin to pin, with **Show on 902**. A wire goes over the front of a
    device only where the ducts give it no other way; its Length then says so.
 
 ## The duct fill

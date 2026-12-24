@@ -52,4 +52,4 @@ change here.
 - behaviour-change: Create enclosure's list of parts ends in New enclosure…, which makes one in Parts and returns with it chosen.
 - behaviour-change: Make my own from a part looked up in Parts has Save as its main button and Save and use for beside it; opened from Edit part… or a finding it stays the other way round.
 - behaviour-change: A length typed in Properties for several selected wires is set on each of them; it was set on the first only while the message counted all.
-- behaviour-change: Lengths of wires that left a device over its front become longer: a wire goes through the ducts wherever they reach its terminals straight out. Stored lengths stay until Route lays the cabinet's wires again; a wire that still runs over a front says so under its Length.
+- behaviour-change: Lengths of wires that left a device over its front become longer: a wire goes through the ducts wherever they reach its pins straight out. Stored lengths stay until Route lays the cabinet's wires again; a wire that still runs over a front says so under its Length.

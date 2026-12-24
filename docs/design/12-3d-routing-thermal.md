@@ -416,7 +416,7 @@ a wire of the cabinet has a length when Route has laid it or when one is typed.
 
 **What a person is told.** Properties of a wire explain its length as one text with its numbers: "Routed: 772.5 mm of
 way, 50 mm reserve at each end and a 300 mm door loop, rounded up to 1,175 mm", and of a way over a front (§8.1) "It
-runs over a device's front. With ducts that reach both its terminals straight out, Route lays it through them";
+runs over a device's front. With ducts that reach both its pins straight out, Route lays it through them";
 "Stale: -X1031 moved. Route gives it a new way"; "No way yet: Route on page 902 gives it one, or type its length
 here"; "No way: -102S1 is not placed".
 

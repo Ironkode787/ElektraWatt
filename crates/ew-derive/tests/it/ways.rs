@@ -447,8 +447,12 @@ fn route_lays_each_wire_its_shortest_way() {
 /// The cabinet with ducts all round rail 2: duct 1 above it, one below it and one that joins the two at u = 450, and
 /// on the rail K6, its pin 1 at the top and its pin 2 at the bottom.
 fn ringed(mut fx: Fx) -> Fx {
-    fx.push(duct(D_LOW, &[(0, 150), (450, 150)], 40, 60))
-        .push(duct(D_RISE, &[(450, 150), (450, 440)], 40, 60));
+    fx.push(duct(D_LOW, &[(0, 150), (450, 150)], 40, 60)).push(duct(
+        D_RISE,
+        &[(450, 150), (450, 440)],
+        40,
+        60,
+    ));
     if !fx.records.iter().any(|r| r["id"] == uid(K6)) {
         device(&mut fx, K6, 8, Some(PART_K), SYM_DOWN);
         fx.push(
