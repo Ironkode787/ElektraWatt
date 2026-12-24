@@ -39,3 +39,4 @@ change here.
 - behaviour-change: In a project with more than one enclosure the headings of the assembly lists name the enclosure ("Rail 1 · -UC2 mounting plate, page 920"), and so do the page references and the rework list; two cabinets both had a "Rail 1 · Mounting plate".
 - text-change: A report block's and a section's form say First page and Last page, as the window says page elsewhere; they said First folio and Last folio.
 - behaviour-change: The Page column of the PLC overview and the I/O list is the place of a channel's target. A spare channel leaves it empty, unless its card is drawn over several pages; it gave its card's own place.
+- behaviour-change: The tube list prints 13 columns, so that its texts have one size: Role at From, Role at To, Line and Source are ticked in List columns…, and its file has them all.

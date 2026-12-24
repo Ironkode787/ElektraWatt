@@ -80,17 +80,25 @@ impl ReportKindDef for TubeList {
         vec![
             ColumnDef::new("tag", CellType::Ident, text!("column-tag")).weighted(8),
             ColumnDef::new("from", CellType::Ident, text!("column-from")).weighted(12),
-            ColumnDef::new("from_role", CellType::Text, text!("column-from-role")).weighted(8),
+            ColumnDef::new("from_role", CellType::Text, text!("column-from-role"))
+                .weighted(8)
+                .offered(),
             ColumnDef::new("to", CellType::Ident, text!("column-to")).weighted(12),
-            ColumnDef::new("to_role", CellType::Text, text!("column-to-role")).weighted(8),
+            ColumnDef::new("to_role", CellType::Text, text!("column-to-role"))
+                .weighted(8)
+                .offered(),
             ColumnDef::new("medium", CellType::Text, text!("column-medium")).weighted(12),
-            ColumnDef::new("line_kind", CellType::Text, text!("column-line")).weighted(8),
+            ColumnDef::new("line_kind", CellType::Text, text!("column-line"))
+                .weighted(8)
+                .offered(),
             ColumnDef::new("size", CellType::Ident, text!("column-od-id")).weighted(7),
             ColumnDef::new("material", CellType::Ident, text!("column-material")).weighted(9),
             ColumnDef::new("colour", CellType::Colour, text!("column-colour")).weighted(7),
             ColumnDef::new("part", CellType::Ident, text!("column-tube-part")).weighted(10),
             ColumnDef::new("length", CellType::Qty, text!("column-length")).weighted(6),
-            ColumnDef::new("length_source", CellType::Text, text!("column-source")).weighted(8),
+            ColumnDef::new("length_source", CellType::Text, text!("column-source"))
+                .weighted(8)
+                .offered(),
             ColumnDef::new("fitting_a", CellType::Ident, text!("column-fitting-a")).weighted(9),
             ColumnDef::new("fitting_b", CellType::Ident, text!("column-fitting-b")).weighted(9),
             ColumnDef::new("location", CellType::Ident, text!("column-location-change")).weighted(16),

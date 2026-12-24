@@ -612,7 +612,7 @@ alike (ADR-0018, FR-EXP-002).
 
 | Row source | Columns |
 |---|---|
-| Tube list (FR-FLU-012, 1.0) | tag, from DT:port (role), to DT:port (role), medium with the pressure in the tube, line kind, od×id, material, colour, tube part, length + source (typed, estimate, missing), fittings A/B, location change, page/cell; then its notes ([11](11-printed.md) §8.4 rule 22) |
+| Tube list (FR-FLU-012, 1.0) | tag, from DT:port (role), to DT:port (role), medium with the pressure in the tube, line kind, od×id, material, colour, tube part, length + source (typed, estimate, missing), fittings A/B, location change, page/cell; then its notes ([11](11-printed.md) §8.4 rule 22). The roles, the line kind and the length's source are offered in List columns and not printed by default, as the Tube table hides them; the file has them |
 | Tube cut list (FR-FLU-013, 1.0) | the Tubes group of the cut list ([13](13-workshop-lists.md) §9.3): one row per tube, by its name, the tubes of one tube part (else material, od×id and colour) and piece length together: the cut length (length and the allowance at both ends) rounded up to the cut increment, total, an estimate after "≈"; after each part's pieces its order row: pieces, total, order length |
 | Tube labels (FR-FLU-013, 1.0) | per tube end: text by marking scheme (tag, or destination "-203Q1:A" / "-201U3-Q1:2"), marker part (the stock's first marker that marks tubes) |
 | Valve-terminal configuration (FR-FLU-015, 1.0) | position, module DT, module part, order code, valve DT, valve part, solenoids, channel and address, function text / process tag, occupancy and state (what is on the position, with a state other than the default: "valve", "valve, spare"; never that a valve is used), drawn at |

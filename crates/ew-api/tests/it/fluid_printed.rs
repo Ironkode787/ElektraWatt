@@ -283,6 +283,34 @@ fn a_spare_valve_says_so_until_it_is_used() {
     assert!(!word(&s, "Reserve"));
 }
 
+/// The printed tube list has the room for its texts at one size: the roles, the line kind and the length's source are
+/// columns a person ticks in List columns…, and its file keeps them.
+#[test]
+fn the_tube_list_prints_its_rows_at_one_size() {
+    let s = sample();
+    let q = s.query();
+    let page = (q.get::<ew_derive::PageOrder>(()).entries.iter())
+        .find(|e| e.folio == "930")
+        .map(|e| e.page)
+        .expect("the tube list's page");
+    let layer = ew_api::output::page_layer(&q, page, ew_dl::Layer::Tables);
+    let sizes: std::collections::BTreeMap<i64, Vec<String>> =
+        (layer.list.items.iter()).fold(Default::default(), |mut by, i| {
+            if let ew_dl::ItemKind::Glyphs(run) = &i.kind {
+                by.entry(run.size.0)
+                    .or_insert_with(Vec::new)
+                    .push(run.text.clone());
+            }
+            by
+        });
+    assert_eq!(sizes.len(), 1, "{sizes:#?}");
+    let list = csv(&s, "tube_list");
+    let header = list.lines().next().unwrap_or_default();
+    for word in ["Role at From", "Role at To", "Line", "Source"] {
+        assert!(header.split(',').any(|h| h == word), "{word} in {header}");
+    }
+}
+
 /// Rules 21 and 22: the tube list's Medium cell is the medium and the pressure in the tube, and the list ends with the
 /// closed ports, by what closes them.
 #[test]
