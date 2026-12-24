@@ -249,7 +249,8 @@ installed library's symbol by its key as well as by its address, before its firs
   `rep.transform` only stores. A text the person placed by hand keeps its place on the
   page beside the symbol and its own alignment, level as every text; a turn and its reverse give its position back.
 - **Cross-page move** (Move to page… for the selected symbols, on the Page tab beside Copy pages… and in the
-  right-click menu of selected symbols, which asks for the page: the other schematic pages and To a new page; a PLC
+  right-click menu of selected symbols, which asks for the page: the other pages of the kind it stands on (multi-line and
+  single-line diagrams are one) and To a new page; a PLC
   card's Move to page; `rep.move` with a target page) keeps
   identities and, because it is a move, connectivity (FR-CON-004): each wire whose other end stays behind is
   kept as a **pair of interruption points**, and the window lists the pairs in a preview before anything changes

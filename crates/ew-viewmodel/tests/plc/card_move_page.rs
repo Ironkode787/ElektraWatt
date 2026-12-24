@@ -197,6 +197,41 @@ fn a_card_whose_wire_runs_through_two_junctions_moves_with_a_pair_for_it() {
     s.shutdown();
 }
 
+/// Move to page… offers the pages of the kind of the page shown: from a fluid page the other fluid pages, from a bus
+/// page the other bus pages, never a schematic, and the symbols go there. It offered the schematics from every page.
+#[test]
+fn move_to_page_offers_the_pages_of_the_same_kind() {
+    let tmp = Tmp::new("selection-move-page-kind");
+    let mut s = tmp.sample_in(Mode::Gui, true, "102");
+    for (from, kind, to) in [("201", "fluid", "202"), ("105", "bus_topology", "106")] {
+        done(
+            &mut s,
+            "page.new",
+            json!({"folio": to, "type": kind, "title": "Extra"}),
+        );
+        done(&mut s, "page.goto", json!({"folio": from}));
+        let symbols = |s: &ShellModel| -> Vec<String> {
+            let reps = &s.canvas().expect("a page").page().tables.reps;
+            reps.iter().map(|r| r.id.to_string()).collect()
+        };
+        let moving = symbols(&s);
+        done(&mut s, "select.set", json!({ "ids": moving }));
+        done(&mut s, "edit.move_to_page", json!({}));
+        let form = s.palette().and_then(|p| p.form.clone()).expect("the question");
+        let page = &form.fields[0];
+        let words: Vec<String> = page.choices().iter().map(|c| page.choice_words(c)).collect();
+        assert_eq!(words, [format!("To page {to} Extra"), "To a new page".to_owned()]);
+        s.set_palette_field(0, to);
+        assert_eq!(s.run_palette_selection(), Outcome::Done);
+        done(&mut s, "preview.apply", json!({}));
+        done(&mut s, "page.goto", json!({"folio": to}));
+        let there = symbols(&s);
+        assert!(moving.iter().all(|m| there.contains(m)), "{from} to {to}");
+        done(&mut s, "edit.undo", json!({}));
+    }
+    s.shutdown();
+}
+
 /// Move to page… started without its page (its button, the right-click menu, the command search) asks for it: the
 /// palette's form offers the other schematic pages, not the page shown, and a new page. It moves the selected symbols:
 /// the first symbol of the sample's page 102 with a wire to what stays behind shows the preview of its pairs first,

@@ -150,7 +150,7 @@ before the pages of that title. Then it lists the devices, terminal strips and c
   sentence the form would show, the row named by its label.
   An action asks only for a parameter it cannot run without, a required one of its signature; one that asks for a
   parameter itself (a dialog) has it optional. A `page` parameter offers the pages the action takes (Move to page…:
-  the other schematic pages, then a new page). The same form asks when the action is started without the parameter
+  the other pages of the kind of the page shown, then a new page). The same form asks when the action is started without the parameter
   anywhere in the window (its button, a right-click entry, a key): no start answers "Missing parameter". A parameter
   no form can ask for (a file, a selection) is refused in words that point to its menu; a script that leaves out a
   required parameter is answered with the parameter's name.

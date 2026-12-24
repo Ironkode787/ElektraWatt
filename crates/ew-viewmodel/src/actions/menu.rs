@@ -876,7 +876,8 @@ fn page_param(meta: &ActionMeta) -> String {
 }
 
 /// The pages a module is drawn on or can be moved to (Draw on a page…, Move to page…): the schematic pages by folio
-/// and title, then a new page; a move leaves out the page it moves from.
+/// and title, then a new page; a move leaves out the page it moves from. The selection's Move to page… lists the pages
+/// of the kind of the page shown ([`Whole::pages_to_move_to`]).
 fn module_page_items(meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
     let moving = matches!(meta.id, "plc.module_move" | "edit.move_to_page");
     let (to, to_new) = if moving {
@@ -890,12 +891,6 @@ fn module_page_items(meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
         model.lens::<plc::State>().station_device(),
         model.project_session(),
     ) {
-        // The selection's own page.
-        ("edit.move_to_page", ..) => model
-            .canvas()
-            .map(|c| c.page().folio.clone())
-            .into_iter()
-            .collect(),
         ("plc.module_move", Some(device), Some(session)) => {
             let pages: Vec<_> = session
                 .electrical_drawings(device)
@@ -911,12 +906,16 @@ fn module_page_items(meta: &ActionMeta, model: &Whole) -> Vec<ActionItem> {
         }
         _ => Vec::new(),
     };
+    let pages = match meta.id {
+        "edit.move_to_page" => (model.pages_to_move_to().into_iter())
+            .map(|r| (r.folio.clone(), r.title.clone()))
+            .collect(),
+        _ => model.lens::<plc::State>().schematic_pages(),
+    };
     target_items(
         meta,
         model,
-        model
-            .lens::<plc::State>()
-            .schematic_pages()
+        pages
             .into_iter()
             .filter(|(folio, _)| !on.contains(folio))
             .map(|(folio, title)| {

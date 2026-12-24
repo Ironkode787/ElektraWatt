@@ -441,3 +441,4 @@ change here.
 - behaviour-change: A core that a wire annotation lists beside plain wires has its cable's mark as well: one is drawn where the wire becomes a core, and goes along to another page. The page named the cable nowhere, and nothing said so.
 - behaviour-change: A cable's mark that was deleted stays away when one of its cores is moved on that page; it came back.
 - behaviour-change: Annotate takes the wires its line crosses and no tube, and says so where it crosses tubes alone; over a tube it stored an annotation that no page prints.
+- behaviour-change: Move to page… offers the pages of the kind the symbols stand on, so a fluid page's go to another fluid page and a bus page's to another bus page; it offered the schematics from every page.

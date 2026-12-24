@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Move to page… (doc 06 §3.4): the selected symbols onto another schematic page, and the preview card a move opens
+//! Move to page… (doc 06 §3.4): the selected symbols onto another page of its kind, and the preview card a move opens
 //! first, which a PLC card's Move to page shares when it keeps a wire to what stays behind as a pair of interruption
 //! points or leaves selected texts and boxes on the page.
 
 use ew_api::DynCommand;
 use ew_api::commands::{Command as _, CreateSection, KeepAsIps, MoveReps, MoveRepsToNewPage, MoveShares};
-use ew_api::output::{Id, Uuid};
+use ew_api::output::{Id, PageRow, Uuid};
 use ew_api::symbols::MlText;
 use ew_units::Pt2;
 use serde_json::{Map, Value};
@@ -187,13 +187,27 @@ impl Frame {
 }
 
 impl Whole {
+    /// The pages the selected symbols can move to (Move to page…): the other pages of the kind of the page shown, in page
+    /// order; multi-line and single-line diagrams are one kind.
+    pub(crate) fn pages_to_move_to(&self) -> Vec<&PageRow> {
+        let rows = self.page_rows();
+        let here = self.canvas().map(|c| c.page().tables.page);
+        let Some(from) = rows.iter().find(|r| Some(r.id) == here) else {
+            return Vec::new();
+        };
+        let same = |r: &&PageRow| {
+            r.id != from.id && (r.kind == from.kind || r.kind.is_schematic() && from.kind.is_schematic())
+        };
+        rows.iter().filter(same).collect()
+    }
+
     /// `edit.move_to_page {page}` (Page ▸ Move to page…, which asks for the page when it is left out): the selected
-    /// symbols of the page shown onto the schematic page of folio `page`, clear of what stands there ([`Frame::stand_clear`])
-    /// (`new`: a new page where a made
-    /// page of this one's kind goes, its folio as New page proposes it, [`Frame::new_page_folio`]), one undo step.
-    /// Its preview card comes first ([`Frame::move_card`]): what moves where, the pairs of interruption points
-    /// that keep a wire to what stays behind, the selected texts and boxes that stay on the page; Apply moves and shows
-    /// the page ([`Frame::moved_to`]).
+    /// symbols of the page shown onto the page of folio `page` ([`Self::pages_to_move_to`]), clear of what stands
+    /// there ([`Frame::stand_clear`]) (`new`: a new page where a made page of this one's kind goes, its folio as New
+    /// page proposes it, [`Frame::new_page_folio`]), one undo step. Its preview card comes first
+    /// ([`Frame::move_card`]): what moves where, the pairs of interruption points that keep a wire to what stays
+    /// behind, the selected texts and boxes that stay on the page; Apply moves and shows the page
+    /// ([`Frame::moved_to`]).
     pub(crate) fn act_move_to_page(&mut self, p: &Map<String, Value>) -> Outcome {
         let folio = match string_param(p, "page") {
             Ok(Some(f)) => f.to_owned(),
@@ -238,12 +252,8 @@ impl Whole {
             };
             PageMove::ToNewPage(&to_new)
         } else {
-            let Some(to) = self
-                .page_rows()
-                .iter()
-                .find(|r| r.folio == folio && r.kind.is_schematic() && r.id != here)
-                .map(|r| r.id)
-            else {
+            let to = (self.pages_to_move_to().into_iter()).find(|r| r.folio == folio);
+            let Some(to) = to.map(|r| r.id) else {
                 return failed(key!("error-bad-param"), &["page"]);
             };
             to_page = MoveReps {
