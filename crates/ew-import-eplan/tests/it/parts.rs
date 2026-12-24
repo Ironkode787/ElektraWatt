@@ -337,8 +337,12 @@ fn each_function_of_a_file_is_a_piece_and_joins_only_free_points() {
             })
             .collect()
     };
-    let piece =
-        |key: &str, pins: &[&str]| (key.to_owned(), pins.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>());
+    let piece = |key: &str, pins: &[&str]| {
+        (
+            key.to_owned(),
+            pins.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>(),
+        )
+    };
     assert_eq!(
         pieces(&[
             ("A1&#10;A2", "4.1.1"),
@@ -352,12 +356,7 @@ fn each_function_of_a_file_is_a_piece_and_joins_only_free_points() {
         ]
     );
     assert_eq!(
-        pieces(&[
-            ("13", "4.2.1"),
-            ("14", "4.2.1"),
-            ("23", "4.2.1"),
-            ("24", "4.2.1")
-        ]),
+        pieces(&[("13", "4.2.1"), ("14", "4.2.1"), ("23", "4.2.1"), ("24", "4.2.1")]),
         [
             piece("ew.fn.contact-no", &["13", "14"]),
             piece("ew.fn.contact-no", &["23", "24"]),

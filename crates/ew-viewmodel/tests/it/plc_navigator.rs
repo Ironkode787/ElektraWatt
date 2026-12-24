@@ -614,7 +614,10 @@ fn a_valve_is_attached_to_a_valve_terminal_and_bound() {
     let before = (s.revision(), mine(&tmp));
     for params in [json!({}), json!({"confirm": true})] {
         let words = common::failed(&mut s, "parts.save", params);
-        assert!(words.contains("OWN-VLV has a coil with pins of its own"), "{words}");
+        assert!(
+            words.contains("OWN-VLV has a coil with pins of its own"),
+            "{words}"
+        );
     }
     assert_eq!((s.revision(), mine(&tmp)), before, "nothing is written");
 }

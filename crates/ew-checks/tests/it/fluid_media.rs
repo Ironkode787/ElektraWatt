@@ -428,7 +428,9 @@ fn ew_fl_006_reads_a_terminal_s_row_without_position_at_any_other_position() {
 fn ew_fl_029_names_a_port_two_parts_give_and_ew_fl_030_a_thread_without_a_fitting() {
     let port = |more: Value| {
         let mut port = json!({"designation": "2"});
-        port.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        port.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
         json!({"ports": [port]})
     };
     let module = port(json!({"push_in_od": 6_000_000}));
@@ -444,15 +446,30 @@ fn ew_fl_029_names_a_port_two_parts_give_and_ew_fl_030_a_thread_without_a_fittin
         let open = messages(fx, "EW-FL-030").into_iter();
         open.filter(|m| m.starts_with("-1Q1: ")).collect()
     };
-    assert_eq!(at_valve(&fx), Vec::<String>::new(), "the terminal's push-in takes the tube");
+    assert_eq!(
+        at_valve(&fx),
+        Vec::<String>::new(),
+        "the terminal's push-in takes the tube"
+    );
     let external = port(json!({"thread": "G1/8", "connection": "external_thread"}));
     let said = messages(&valve_on_module(&external, &threaded, 1), "EW-FL-029");
     assert_eq!(said.len(), 1, "one size, another kind: {said:?}");
-    assert!(said[0].contains("says external thread G1/8 for port 2"), "{said:?}");
+    assert!(
+        said[0].contains("says external thread G1/8 for port 2"),
+        "{said:?}"
+    );
     let alone = |own: &Value| at_valve(&valve_on_module(own, &json!({}), 1));
     assert_eq!(alone(&threaded).len(), 1);
-    assert!(alone(&threaded)[0].starts_with("-1Q1: the tube at port 2 "), "{:?}", alone(&threaded));
-    assert_eq!(alone(&external), Vec::<String>::new(), "an end that goes in is EW-FL-031's");
+    assert!(
+        alone(&threaded)[0].starts_with("-1Q1: the tube at port 2 "),
+        "{:?}",
+        alone(&threaded)
+    );
+    assert_eq!(
+        alone(&external),
+        Vec::<String>::new(),
+        "an end that goes in is EW-FL-031's"
+    );
     for (valve, module) in [(&module, &module), (&json!({}), &module), (&threaded, &json!({}))] {
         let fx = valve_on_module(valve, module, 1);
         assert_eq!(

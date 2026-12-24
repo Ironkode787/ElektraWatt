@@ -184,7 +184,8 @@ fn a_pin_a_card_part_loses_leaves_its_share_only() {
     assert_eq!(out, Outcome::Done);
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(
-        toast.contains("(1, 2, 3 \u{2026} 32) stays as it is in this project") && toast.contains("channel 24"),
+        toast.contains("(1, 2, 3 \u{2026} 32) stays as it is in this project")
+            && toast.contains("channel 24"),
         "{toast}"
     );
     done(&mut s, "parts.back", json!({"discard": true}));

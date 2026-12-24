@@ -395,7 +395,7 @@ in these words, never a key.
 | a pin taken out by a person | The file's pin {pin} stays out: it was taken out of this part in Parts; add it there to have it again | Aansluiting {pin} uit het bestand blijft weg: ze is in Artikelen uit dit artikel gehaald; voeg haar daar toe om haar terug te krijgen |
 | in use (rule 8) | Piece {piece} stays as it is in this project: {device} has {what} at pin {pin}; take that off first to take the change | Deel {piece} blijft in dit project zoals het is: {device} heeft {what} aan aansluiting {pin}; maak dat eerst los om de wijziging over te nemen |
 | a pin in use that no piece has | Pin {pin} stays in this project: {device} has {what} at it; take that off first to take the change | Aansluiting {pin} blijft in dit project: {device} heeft er {what} aan; maak dat eerst los om de wijziging over te nemen |
-| the sheet, pins that wait on a part with an electrical piece; an × beside it removes them | Pins {pins} are of no piece: give them to one… | Aansluitingen {pins} horen bij geen deel: aan een deel geven… |
+| the sheet, pins that wait on a part with an electrical piece; an × beside it removes them | Of no piece: {pins}. Give to one… | Bij geen deel: {pins}. Aan een deel geven… |
 | EW-CORE-087 (info) | {device}: part {part} names pins, but none for its {piece}, which stands with the standard {names}; name them in Parts | {device}: artikel {part} benoemt aansluitingen, maar geen voor zijn {piece}, dat met de standaard {names} staat; benoem ze in Artikelen |
 | EW-CORE-088 (error) | {device}: {what} is at pin {pin}, which its {piece} does not have; put it on a pin of the piece | {device}: {what} zit aan aansluiting {pin}, die zijn {piece} niet heeft; zet het op een aansluiting van het deel |
 

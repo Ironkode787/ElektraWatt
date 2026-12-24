@@ -333,7 +333,8 @@ fn rule_7_what_the_part_lacks_comes_in() {
     // Taken once and taken out.
     let mut held = from_file(&["coil A1 A2", "no 13 14"], "");
     let mut pins = held.cp_pattern.clone().into_vec();
-    (held.function_template.remove(1), pins.truncate(2));
+    held.function_template.remove(1);
+    pins.truncate(2);
     held.cp_pattern = pattern(pins);
     let laid = becomes(&held, &two, &["coil A1 A2", "no 23 24"]);
     assert!(

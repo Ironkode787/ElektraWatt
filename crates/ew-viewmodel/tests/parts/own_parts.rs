@@ -199,8 +199,9 @@ fn a_save_that_takes_a_wired_pin_keeps_the_project_s_piece_and_says_so() {
     let dialog = s.dialog().expect("Save asks first");
     let spec = ew_viewmodel::dialogs::spec(dialog, &s);
     assert!(spec.primary.disabled.is_none(), "{:?}", spec.primary);
-    let Some(ew_viewmodel::shell::Dialog::Parts(ew_viewmodel::shell::parts::dialogs::PartsDialog::SavePart(card))) =
-        s.dialog()
+    let Some(ew_viewmodel::shell::Dialog::Parts(ew_viewmodel::shell::parts::dialogs::PartsDialog::SavePart(
+        card,
+    ))) = s.dialog()
     else {
         panic!("Save's question");
     };

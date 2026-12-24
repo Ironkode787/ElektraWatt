@@ -955,12 +955,26 @@ fn a_wire_the_chosen_piece_has_no_point_for_waits_on() {
     // The file read again asks no more for the piece it has (EW-IMP-210), and what is left waits or is taken away.
     let mut reg = Registry::open(&tiers).unwrap();
     let read = |reg: &mut Registry| {
-        let import = eplan::import_into_library(reg, lib, &input, &fndefs, (None, true, false), false).unwrap();
+        let import =
+            eplan::import_into_library(reg, lib, &input, &fndefs, (None, true, false), false).unwrap();
         import.import.report
     };
-    assert!(done.import.report.entries.iter().any(|e| e.code == ew_api::import::Code::imp(210)));
+    assert!(
+        done.import
+            .report
+            .entries
+            .iter()
+            .any(|e| e.code == ew_api::import::Code::imp(210))
+    );
     let report = read(&mut reg);
-    assert!(!report.entries.iter().any(|e| e.code == ew_api::import::Code::imp(210)), "{:?}", report.entries);
+    assert!(
+        !report
+            .entries
+            .iter()
+            .any(|e| e.code == ew_api::import::Code::imp(210)),
+        "{:?}",
+        report.entries
+    );
     let idx = again.pins.iter().find(|p| p.name == "WH").expect("WH").idx;
     assert!(again.remove_pin(idx));
     assert!(again.waiting_pins().is_empty());
@@ -971,7 +985,10 @@ fn a_wire_the_chosen_piece_has_no_point_for_waits_on() {
     let said: Vec<String> = (read(&mut reg).entries.iter())
         .map(|e| ew_api::import::said(&e.say, "en-GB"))
         .collect();
-    assert!(said.iter().any(|l| l.contains("The file's pin WH stays out")), "{said:?}");
+    assert!(
+        said.iter().any(|l| l.contains("The file's pin WH stays out")),
+        "{said:?}"
+    );
 }
 
 /// An imported cylinder whose pins are the maker's 1 and 2 (doc 07 §5.14.1 rule 1): its table Ports has one row per
@@ -1379,10 +1396,17 @@ fn no_change_of_a_seated_valve_s_part_leaves_a_coil_to_wire_on_a_terminal() {
     assert!(e.contains("V1 has a coil with pins of its own"), "{e}");
     // The file's data laid over it.
     let import = s.eplan_parts(&input, &fndefs, None).unwrap();
-    let plan = (s.update_parts_from_import(&import).expect("laid over").plan).expect("its order number comes in");
-    let stays: Vec<String> = plan.stays.iter().map(|l| ew_api::catalogue().text_for(l, None)).collect();
+    let plan =
+        (s.update_parts_from_import(&import).expect("laid over").plan).expect("its order number comes in");
+    let stays: Vec<String> = plan
+        .stays
+        .iter()
+        .map(|l| ew_api::catalogue().text_for(l, None))
+        .collect();
     assert!(
-        stays.iter().any(|l| l.contains("internal coil") && l.contains("(A1, A2)")),
+        stays
+            .iter()
+            .any(|l| l.contains("internal coil") && l.contains("(A1, A2)")),
         "{stays:?}"
     );
     let done = s.preview(&plan.command).and_then(|p| s.commit(p));
@@ -1481,7 +1505,9 @@ fn an_import_keeps_what_a_person_made_a_part_and_names_what_the_file_reads() {
             "{key}: {lines:?}"
         );
         assert!(
-            plan.stays.iter().any(|l| ew_api::catalogue().text_for(l, None).contains("5/2 valve")),
+            plan.stays
+                .iter()
+                .any(|l| ew_api::catalogue().text_for(l, None).contains("5/2 valve")),
             "{key}: {:?}",
             plan.stays
         );
@@ -1541,13 +1567,7 @@ fn a_piece_a_person_made_stays_and_the_file_adds_what_the_part_lacks() {
             "A1 A2 13 14 23 24",
             "",
         ),
-        (
-            &[("*coil", "")],
-            "4.1.1:1,2",
-            &[("*coil", "1 2")],
-            "1 2",
-            "",
-        ),
+        (&[("*coil", "")], "4.1.1:1,2", &[("*coil", "1 2")], "1 2", ""),
         (
             &[("*coil", "X1 X2")],
             "4.1.1:A1,A2",
@@ -1572,7 +1592,13 @@ fn a_piece_a_person_made_stays_and_the_file_adds_what_the_part_lacks() {
         ),
         // A cylinder of one port that the file gives two stays one; one of two takes the file's names.
         (&[("single", "A")], "5500.2.1:1,2", &[("single", "A")], "A", ""),
-        (&[("double", "")], "5500.2.1:1,2", &[("double", "1 2")], "1 2", "1 2"),
+        (
+            &[("double", "")],
+            "5500.2.1:1,2",
+            &[("double", "1 2")],
+            "1 2",
+            "1 2",
+        ),
     ];
     let key = |short: &str| match short.trim_start_matches('*') {
         "mark" => mark,

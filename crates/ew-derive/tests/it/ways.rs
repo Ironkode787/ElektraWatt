@@ -111,7 +111,12 @@ fn symbol(fx: &mut Fx, n: u128, dirs: [&str; 2]) {
 }
 
 fn part(fx: &mut Fx, n: u128, mech: Value, pattern: Value) {
-    let pins: Vec<Value> = pattern.as_array().unwrap().iter().map(|c| c["idx"].clone()).collect();
+    let pins: Vec<Value> = pattern
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["idx"].clone())
+        .collect();
     fx.lib_item(
         "part",
         n,

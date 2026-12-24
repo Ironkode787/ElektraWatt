@@ -424,7 +424,11 @@ fn walked(
     }
     let fluid = ew_api::part_fields::Has::Fluid.holds(d.read(), &d.fndefs);
     let pieces = d.drawn_as_pieces();
-    let added = if fluid { "ew.fn.check-valve" } else { "ew.fn.contact-no" };
+    let added = if fluid {
+        "ew.fn.check-valve"
+    } else {
+        "ew.fn.contact-no"
+    };
     let add = |d: &mut ew_api::PartSheet, pins: &str| {
         d.add_piece();
         let i = d.pieces.len() - 1;
@@ -433,7 +437,12 @@ fn walked(
     };
     // A card has the pins of its channels and its supply.
     if d.pins_from() == Some(ew_api::part_box::PinsFrom::Channels) {
-        for (field, value) in [("plc.l_plus", "L+"), ("plc.m", "M"), ("plc.kind", "di"), ("plc.count", "4")] {
+        for (field, value) in [
+            ("plc.l_plus", "L+"),
+            ("plc.m", "M"),
+            ("plc.kind", "di"),
+            ("plc.count", "4"),
+        ] {
             if !(d.plc.role == "station" && (field == "plc.kind" || field == "plc.count")) {
                 set(&mut d, field, value);
             }
@@ -466,7 +475,13 @@ fn walked(
             continue;
         }
         let names: Vec<String> = (0..names.len())
-            .map(|k| if renamed { format!("P{i}{k}") } else { names[k].clone() })
+            .map(|k| {
+                if renamed {
+                    format!("P{i}{k}")
+                } else {
+                    names[k].clone()
+                }
+            })
             .collect();
         set(&mut d, &format!("pieces[{i}].pins"), &names.join(", "));
     }
@@ -479,7 +494,11 @@ fn walked(
     }
     let of = |i: usize| -> Vec<String> {
         let named: Vec<String> = d.pieces[i].named().map(str::to_owned).collect();
-        if named.is_empty() { d.piece_standards(i) } else { named }
+        if named.is_empty() {
+            d.piece_standards(i)
+        } else {
+            named
+        }
     };
     let walked = Walked {
         number: number.to_owned(),
@@ -499,15 +518,19 @@ fn walked(
 /// functions as `functions` lists them.
 fn shaped(shape: &str, w: &Walked, functions: &[String]) -> String {
     let code = |key: &str| {
-        let n = functions.iter().position(|f| f == key).expect("a row of the table");
+        let n = functions
+            .iter()
+            .position(|f| f == key)
+            .expect("a row of the table");
         format!("7000.1.{}", n + 1)
     };
     let template = |pins: &[String], code: &str| {
         let named = pins.join("&#10;");
         format!(r#"<functiontemplate connectionDesignation="{named}" functiondefinition="{code}"/>"#)
     };
-    let mut pieces: Vec<(String, Vec<String>)> =
-        (w.pieces.iter()).map(|(key, pins)| (code(key), pins.clone())).collect();
+    let mut pieces: Vec<(String, Vec<String>)> = (w.pieces.iter())
+        .map(|(key, pins)| (code(key), pins.clone()))
+        .collect();
     // A part that is a box: a function no table knows, with every pin.
     if pieces.is_empty() && !w.pins.is_empty() {
         pieces.push(("9999.9.9".to_owned(), w.pins.clone()));
@@ -561,7 +584,11 @@ fn in_project(dir: &std::path::Path) -> (Parts, Attached) {
     let q = session.query();
     let mut parts = Parts::new();
     let mut used = std::collections::BTreeMap::new();
-    for (_, c) in q.parts().iter().filter(|(_, c)| c.item.part_number.as_str().starts_with("WALK-")) {
+    for (_, c) in q
+        .parts()
+        .iter()
+        .filter(|(_, c)| c.item.part_number.as_str().starts_with("WALK-"))
+    {
         let number = c.item.part_number.to_string();
         for u in ew_api::part_store::used_pins(&q, c) {
             let piece = u.piece.unwrap_or(usize::MAX);
@@ -588,10 +615,17 @@ fn in_my_parts(tmp: &std::path::Path) -> Parts {
         libraries: Some(tiers),
         ..Default::default()
     };
-    (ew_api::Session::libraries_only(options, None).library_parts().iter())
-        .filter(|c| c.item.part_number.as_str().starts_with("WALK-"))
-        .map(|c| (c.item.part_number.to_string(), serde_json::to_value(&c.item).unwrap()))
-        .collect()
+    (ew_api::Session::libraries_only(options, None)
+        .library_parts()
+        .iter())
+    .filter(|c| c.item.part_number.as_str().starts_with("WALK-"))
+    .map(|c| {
+        (
+            c.item.part_number.to_string(),
+            serde_json::to_value(&c.item).unwrap(),
+        )
+    })
+    .collect()
 }
 
 fn list<'a>(part: &'a Value, member: &str) -> &'a [Value] {
@@ -640,7 +674,10 @@ fn unsaid(was: &Value, is: &Value, lines: &[String]) -> Vec<String> {
     let count = |words: &str| lines.iter().filter(|l| l.contains(words)).count();
     let (a, b) = (list(was, "function_template"), list(is, "function_template"));
     if count(" comes in") - count(" comes in and waits") != b.len().saturating_sub(a.len()) {
-        out.push(format!("{} pieces came in: {lines:?}", b.len().saturating_sub(a.len())));
+        out.push(format!(
+            "{} pieces came in: {lines:?}",
+            b.len().saturating_sub(a.len())
+        ));
     }
     let names = |p: &Value| -> Vec<String> {
         (list(p, "cp_pattern").iter())
@@ -653,8 +690,11 @@ fn unsaid(was: &Value, is: &Value, lines: &[String]) -> Vec<String> {
         }
     }
     // A box that lists no pin has every pin of the part.
-    let every = |p: &Value| list(p, "cps").is_empty() && was["cp_pattern"] != is["cp_pattern"] && b.len() == 1;
-    let named = (a.iter().zip(b)).filter(|(a, b)| list(a, "cps") != list(b, "cps") || every(a)).count();
+    let every =
+        |p: &Value| list(p, "cps").is_empty() && was["cp_pattern"] != is["cp_pattern"] && b.len() == 1;
+    let named = (a.iter().zip(b))
+        .filter(|(a, b)| list(a, "cps") != list(b, "cps") || every(a))
+        .count();
     let said = count("take their names from the file") + count("now has the pins");
     if named != said {
         out.push(format!("{named} pieces have other pins, {said} said: {lines:?}"));
@@ -687,7 +727,9 @@ fn moved(was: &Attached, is: &Attached, (held, laid): (&Parts, &Parts), function
         };
         let of = |parts: &Parts, k: usize| parts[number]["function_template"][k]["fndef"].clone();
         if n != number || !same || functions && *piece != usize::MAX && of(held, *piece) != of(laid, *p) {
-            out.push(format!("{number}: piece {piece} pin {pin:?} ({end}) is piece {p} pin {now:?}"));
+            out.push(format!(
+                "{number}: piece {piece} pin {pin:?} ({end}) is piece {p} pin {now:?}"
+            ));
         }
     }
     out
@@ -736,7 +778,10 @@ fn walk_project(tmp: &Tmp) -> (Vec<Walked>, Vec<String>) {
     functions.dedup();
     let rows: Vec<String> = (functions.iter().enumerate())
         .map(|(n, f)| {
-            format!("[[map]]\ncategory = \"7000\"\ngroup = \"1\"\nid = \"{}\"\nfndef = \"{f}\"\n", n + 1)
+            format!(
+                "[[map]]\ncategory = \"7000\"\ngroup = \"1\"\nid = \"{}\"\nfndef = \"{f}\"\n",
+                n + 1
+            )
         })
         .collect();
     let imports = tmp.0.join("config").join("imports");
@@ -750,7 +795,12 @@ fn walk_project(tmp: &Tmp) -> (Vec<Walked>, Vec<String>) {
         if w.pieces.is_empty() || w.levels {
             on[usize::from(w.fluid)].push((w, None));
         }
-        for (i, (key, _)) in w.pieces.iter().enumerate().filter(|(_, (_, pins))| !pins.is_empty()) {
+        for (i, (key, _)) in w
+            .pieces
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, pins))| !pins.is_empty())
+        {
             on[usize::from(w.fluid && !electrical(key))].push((w, Some(i)));
         }
     }
@@ -766,7 +816,11 @@ fn walk_project(tmp: &Tmp) -> (Vec<Walked>, Vec<String>) {
                 if w.levels {
                     done(&mut s, "strip.new", json!({"letter": "X"}));
                 }
-                let way = if piece.is_some() { "the Place tool" } else { "the Device browser" };
+                let way = if piece.is_some() {
+                    "the Place tool"
+                } else {
+                    "the Device browser"
+                };
                 place(&mut s, way, &w.number, *piece, (x, 12), w.levels)
                     .unwrap_or_else(|why| panic!("{} ({}) {piece:?}: {why}", w.number, w.start));
             }
@@ -776,8 +830,12 @@ fn walk_project(tmp: &Tmp) -> (Vec<Walked>, Vec<String>) {
                 .collect();
             let page = crate::common::page_id(&s, &folio.to_string());
             let end = |(f, idx): &(String, u16)| json!({"cp": {"function": f, "idx": idx}});
-            let kind = if fluid { json!({"fluid": {}}) } else { json!("wire") };
-            for pair in cps.chunks_exact(2) {
+            let kind = if fluid {
+                json!({"fluid": {}})
+            } else {
+                json!("wire")
+            };
+            for pair in cps.as_chunks::<2>().0 {
                 let draw = json!({"cmd": "connection.draw", "params": {
                     "a": end(&pair[0]), "b": end(&pair[1]), "page": page, "kind": kind}});
                 let _ = s.dispatch("command.run", &draw);
@@ -799,13 +857,20 @@ fn a_part_of_every_card_stays_what_a_person_made_it_under_every_file() {
     let base = Tmp::new("parts-walk");
     let (parts, functions) = walk_project(&base);
     let (held, attached) = in_project(&base.0.join("p.ew"));
-    assert!(attached.len() > parts.len(), "the parts stand wired: {}", attached.len());
+    assert!(
+        attached.len() > parts.len(),
+        "the parts stand wired: {}",
+        attached.len()
+    );
     let mine = in_my_parts(&base.0);
     assert_eq!(mine.len(), parts.len());
     let mut found: Vec<String> = Vec::new();
     for shape in SHAPES {
         let mut said = |path: &str, number: &str, what: Vec<String>| {
-            found.extend(what.into_iter().map(|w| format!("{shape}, {path}, {number}: {w}")));
+            found.extend(
+                what.into_iter()
+                    .map(|w| format!("{shape}, {path}, {number}: {w}")),
+            );
         };
         let (tmp, mut s, dir) = copy_of(&base, "parts-walk-shape");
         let file: String = parts.iter().map(|w| shaped(shape, w, &functions)).collect();
@@ -835,16 +900,30 @@ fn a_part_of_every_card_stays_what_a_person_made_it_under_every_file() {
             // A card without a piece (a tube, a fitting) has none under its file.
             let pieces = |p: &Value| list(p, "function_template").len();
             if shape == "the same pieces" && pieces(was) != pieces(&now[number]) {
-                said("the project's copy", number, vec!["another number of pieces".to_owned()]);
+                said(
+                    "the project's copy",
+                    number,
+                    vec!["another number of pieces".to_owned()],
+                );
             }
-            said("the project's copy", number, unsaid(was, &now[number], &lines(number, false)));
+            said(
+                "the project's copy",
+                number,
+                unsaid(was, &now[number], &lines(number, false)),
+            );
         }
-        said("the project's copy", "wires", moved(&attached, &ends, (&held, &now), true));
+        said(
+            "the project's copy",
+            "wires",
+            moved(&attached, &ends, (&held, &now), true),
+        );
         done(&mut s, "edit.undo", json!({}));
         done(&mut s, "file.save", json!({}));
         // The manifest counts the saves.
         let undone: Vec<String> = (before.iter())
-            .filter(|(name, bytes)| *name != "manifest.json" && crate::common::files(&dir).get(*name) != Some(*bytes))
+            .filter(|(name, bytes)| {
+                *name != "manifest.json" && crate::common::files(&dir).get(*name) != Some(*bytes)
+            })
             .map(|(name, _)| format!("{name} is not as before"))
             .collect();
         said("one Undo", "the project", undone);
@@ -859,7 +938,11 @@ fn a_part_of_every_card_stays_what_a_person_made_it_under_every_file() {
         let laid = in_my_parts(&tmp.0);
         for (number, was) in &mine {
             said("My parts", number, kept(was, &laid[number]));
-            said("My parts", number, unsaid(was, &laid[number], &lines(number, false)));
+            said(
+                "My parts",
+                number,
+                unsaid(was, &laid[number], &lines(number, false)),
+            );
         }
         done(&mut s, "parts.back", json!({}));
         done(&mut s, "libraries.update", json!({}));
@@ -869,17 +952,35 @@ fn a_part_of_every_card_stays_what_a_person_made_it_under_every_file() {
         for number in held.keys() {
             let same = |m: &str| now[number][m] == laid[number][m];
             let same = same("function_template") && same("cp_pattern");
-            said("updated from My parts", number, if same { vec![] } else { vec!["not as in My parts".into()] });
+            said(
+                "updated from My parts",
+                number,
+                if same {
+                    vec![]
+                } else {
+                    vec!["not as in My parts".into()]
+                },
+            );
         }
-        said("updated from My parts", "wires", moved(&attached, &ends, (&held, &now), true));
+        said(
+            "updated from My parts",
+            "wires",
+            moved(&attached, &ends, (&held, &now), true),
+        );
         // The same file again.
         let again = read(&mut s);
         for row in &again.rows {
             let first = lines(&row.number, true);
             if row.laid_said("en-GB") != first || row.status != ew_api::parts_set::SetStatus::Same {
-                said("read again", &row.number, vec![format!(
-                    "{:?} says {:?}, first {first:?}", row.status, row.laid_said("en-GB")
-                )]);
+                said(
+                    "read again",
+                    &row.number,
+                    vec![format!(
+                        "{:?} says {:?}, first {first:?}",
+                        row.status,
+                        row.laid_said("en-GB")
+                    )],
+                );
             }
         }
         s.shutdown();
@@ -889,7 +990,10 @@ fn a_part_of_every_card_stays_what_a_person_made_it_under_every_file() {
     let mut seen = std::collections::BTreeSet::new();
     found.retain(|l| {
         let (at, what) = l.rsplit_once(": ").unwrap_or((l, ""));
-        seen.insert((at.split(',').take(2).collect::<String>(), what.chars().take(24).collect::<String>()))
+        seen.insert((
+            at.split(',').take(2).collect::<String>(),
+            what.chars().take(24).collect::<String>(),
+        ))
     });
     found.truncate(60);
     assert!(found.is_empty(), "{total} findings:\n{}", found.join("\n"));
@@ -965,7 +1069,8 @@ fn a_part_of_every_card_keeps_its_pieces_under_a_table_and_its_wires_under_a_sav
         }
         s.shutdown();
         if way == "the command line" {
-            let tiers = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+            let tiers =
+                LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
             let mut reg = ew_api::library::Registry::open(&tiers).unwrap();
             let lib = ew_api::eplan::find_user_parts_library(&reg).expect("My parts");
             let columns = [
@@ -986,20 +1091,31 @@ fn a_part_of_every_card_keeps_its_pieces_under_a_table_and_its_wires_under_a_sav
             }
             let sources = |p: &Value| p["meta"]["sources"].clone();
             let told = sources(was);
-            let lost = told.as_array().into_iter().flatten().any(|x| {
-                !(sources(is).as_array().into_iter().flatten()).any(|y| y == x)
-            });
+            let lost = told
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|x| !(sources(is).as_array().into_iter().flatten()).any(|y| y == x));
             let same = |m: &str| was[m] == is[m];
             if !(same("function_template") && same("cp_pattern") && same("as_read") && same("kind")) || lost {
                 found.push(format!("{way}, {number}: not as it was: {is}"));
             }
         }
     }
-    for change in ["a pin renamed", "the first piece taken out", "a piece added", "another function"] {
+    for change in [
+        "a pin renamed",
+        "the first piece taken out",
+        "a piece added",
+        "another function",
+    ] {
         let (tmp, mut s, dir) = copy_of(&base, "parts-walk-save");
         let mut steps = 0;
         for w in parts.iter().filter(|w| held.contains_key(&w.number)) {
-            let other = if w.fluid { "ew.fn.check-valve" } else { "ew.fn.lamp" };
+            let other = if w.fluid {
+                "ew.fn.check-valve"
+            } else {
+                "ew.fn.lamp"
+            };
             let n = w.pieces.len();
             done(&mut s, "parts.open", json!({"part": w.number}));
             let took = match change {
@@ -1008,7 +1124,8 @@ fn a_part_of_every_card_keeps_its_pieces_under_a_table_and_its_wires_under_a_sav
                     let at = w.pieces.iter().position(|(_, p)| !p.is_empty());
                     match (at, pins.first()) {
                         (Some(i), _) => {
-                            let names: Vec<String> = (0..w.pieces[i].1.len()).map(|k| format!("Q{k}")).collect();
+                            let names: Vec<String> =
+                                (0..w.pieces[i].1.len()).map(|k| format!("Q{k}")).collect();
                             field(&mut s, &format!("pieces[{i}].pins"), &names.join(", "));
                             true
                         }
@@ -1047,18 +1164,29 @@ fn a_part_of_every_card_keeps_its_pieces_under_a_table_and_its_wires_under_a_sav
         }
         done(&mut s, "file.save", json!({}));
         let (now, ends) = in_project(&dir);
-        found.extend(moved(&attached, &ends, (&held, &now), change != "another function").into_iter().map(|w| format!("{change}: {w}")));
+        found.extend(
+            moved(&attached, &ends, (&held, &now), change != "another function")
+                .into_iter()
+                .map(|w| format!("{change}: {w}")),
+        );
         for _ in 0..steps {
             done(&mut s, "edit.undo", json!({}));
         }
         done(&mut s, "file.save", json!({}));
         if in_project(&dir) != (held.clone(), attached.clone()) {
-            found.push(format!("{change}: {steps} steps undone are not the project as it was"));
+            found.push(format!(
+                "{change}: {steps} steps undone are not the project as it was"
+            ));
         }
         assert_ne!(in_my_parts(&tmp.0), mine, "{change}: My parts has it");
         s.shutdown();
     }
-    assert!(found.is_empty(), "{} findings:\n{}", found.len(), found.join("\n"));
+    assert!(
+        found.is_empty(),
+        "{} findings:\n{}",
+        found.len(),
+        found.join("\n")
+    );
 }
 
 /// A relay made in Parts with two named contacts and an unnamed coil, placed and wired, as a build before doc 14 §5.2.3
@@ -1073,7 +1201,11 @@ fn a_project_of_the_old_reading_opens_and_two_checks_name_it() {
     done(&mut s, "parts.new", json!({"start": "device"}));
     field(&mut s, "manufacturer", "Walk");
     field(&mut s, "part_number", "OLD-1");
-    let pieces = [("ew.fn.coil", ""), ("ew.fn.contact-no", "13, 14"), ("ew.fn.contact-no", "23, 24")];
+    let pieces = [
+        ("ew.fn.coil", ""),
+        ("ew.fn.contact-no", "13, 14"),
+        ("ew.fn.contact-no", "23, 24"),
+    ];
     for (i, (what, pins)) in pieces.into_iter().enumerate() {
         if sheet(&s).pieces.len() == i {
             done(&mut s, "parts.row", json!({"table": "pieces"}));
@@ -1092,7 +1224,10 @@ fn a_project_of_the_old_reading_opens_and_two_checks_name_it() {
         .map(|c| (c.function.to_string(), c.idx, c.label.clone()))
         .collect();
     let at = |pin: &str| {
-        let c = cps.iter().find(|c| c.2.ends_with(pin)).unwrap_or_else(|| panic!("{pin}: {cps:?}"));
+        let c = cps
+            .iter()
+            .find(|c| c.2.ends_with(pin))
+            .unwrap_or_else(|| panic!("{pin}: {cps:?}"));
         json!({"cp": {"function": c.0, "idx": c.1}})
     };
     let page = crate::common::page_id(&s, "1");
@@ -1106,10 +1241,17 @@ fn a_project_of_the_old_reading_opens_and_two_checks_name_it() {
     s.shutdown();
     // The build before: the coil's points by the part's pins 23 and 24, the third and the fourth of its list.
     let dir = tmp.0.join("p.ew");
-    let coil = cps.iter().find(|c| c.2.ends_with("A1")).expect("the coil").0.clone();
+    let coil = cps
+        .iter()
+        .find(|c| c.2.ends_with("A1"))
+        .expect("the coil")
+        .0
+        .clone();
     let mut moved = 0;
     for (name, bytes) in crate::common::files(&dir) {
-        let Ok(text) = String::from_utf8(bytes) else { continue };
+        let Ok(text) = String::from_utf8(bytes) else {
+            continue;
+        };
         if !name.ends_with(".jsonl") && !name.ends_with(".json") || name == "manifest.json" {
             continue;
         }
@@ -1163,10 +1305,12 @@ fn a_project_of_the_old_reading_opens_and_two_checks_name_it() {
         .find(|f| f.rule == "EW-CORE-088" && f.message().contains("the wire to"))
         .expect("the wire's finding");
     assert_eq!(wire.targets.len(), 1, "{:?}", wire.targets);
-    let bytes = (session.package_job(&ew_api::PackageAsk::default()).expect("a package"))
-        .run(None)
-        .expect("the package is written")
-        .bytes;
+    let bytes = (session
+        .package_job(&ew_api::PackageAsk::default())
+        .expect("a package"))
+    .run(None)
+    .expect("the package is written")
+    .bytes;
     assert!(bytes.starts_with(b"PK"));
     for kind in ew_api::output::NavKind::ALL.into_iter().filter(|k| k.has_table()) {
         let _ = session.navigator_table(kind);
@@ -1183,8 +1327,15 @@ fn a_project_of_the_old_reading_opens_and_two_checks_name_it() {
     done(&mut s, "parts.save", json!({"confirm": true}));
     done(&mut s, "parts.back", json!({}));
     done(&mut s, "file.save", json!({}));
-    assert!(findings(&dir, "EW-CORE-087", CheckMode::Online).is_empty(), "the coil is named");
-    assert_eq!(findings(&dir, "EW-CORE-088", CheckMode::Online).len(), 2, "its ends are where they were");
+    assert!(
+        findings(&dir, "EW-CORE-087", CheckMode::Online).is_empty(),
+        "the coil is named"
+    );
+    assert_eq!(
+        findings(&dir, "EW-CORE-088", CheckMode::Online).len(),
+        2,
+        "its ends are where they were"
+    );
     // What the finding asks: each taken off by its quick fix, and the wire drawn again on the coil's pin.
     let (session, _) = ew_api::Session::open_read_only(&dir, "test").expect("the project");
     let fixes: Vec<Value> = (session.check(&FULL, CheckMode::Online).findings.iter())
@@ -1200,7 +1351,9 @@ fn a_project_of_the_old_reading_opens_and_two_checks_name_it() {
     done(&mut s, "page.goto", json!({"folio": "1"}));
     let end = |pin: &str| {
         let page = tables(&s);
-        let c = (page.cps.iter()).find(|c| c.label == format!("-1K1:{pin}")).expect(pin);
+        let c = (page.cps.iter())
+            .find(|c| c.label == format!("-1K1:{pin}"))
+            .expect(pin);
         json!({"cp": {"function": c.function.to_string(), "idx": c.idx}})
     };
     let draw = json!({"cmd": "connection.draw", "params": {

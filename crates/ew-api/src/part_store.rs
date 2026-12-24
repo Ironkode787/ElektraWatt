@@ -330,9 +330,11 @@ fn typed_fields(c: &CpData) -> Text {
     joined(fields, ", ")
 }
 
-/// Line `line` as a message of the program: `at` words the pin of a project's copy that something is attached to, as its
-/// device and what is attached.
-fn say(line: &LayLine, functions: &Functions, at: Option<&dyn Fn(&UsedPin) -> (Text, Text)>) -> Say {
+/// The words of a pin of a project's copy that something is attached to: its device and what is attached.
+type PinWords<'a> = &'a dyn Fn(&UsedPin) -> (Text, Text);
+
+/// Line `line` as a message of the program, `at` for a pin of a project's copy.
+fn say(line: &LayLine, functions: &Functions, at: Option<PinWords<'_>>) -> Say {
     let piece = |p: &LaidPiece| named(&functions.piece(p));
     let pieces = |p: &[LaidPiece]| named(&joined(p.iter().map(|p| functions.piece(p)).collect(), "; "));
     let list = |pins: &[String]| Datum::from_file(pins.join(", "));
