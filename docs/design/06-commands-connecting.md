@@ -352,7 +352,8 @@ installed library's symbol by its key as well as by its address, before its firs
   shop will cut, not a graphic. A junction whose feed cannot be determined is reported by EW-POT-011
   ([15](15-checks-revisions-collaboration.md) §4.4).
 - **Interruption points.** An IP is a `Function{kind: Ip}` with one CP. It is placed on its own and wired afterwards,
-  or created at the free end of a wire being routed (`P`, §4.4). The name field proposes the potential's name,
+  or created at the free end of a wire being routed (`P`, §4.4). Placed level with a free pin it joins that pin by the
+  rule that joins a placed symbol, and the bar names the pin first; Alt places it free. The name field proposes the potential's name,
   then the next name in a numbered series ("24VDC-2" after "24VDC-1"). **The direction is one state of the tool**:
   the tool options card's Source and Target show it, and the next click places it wherever it lands. It starts as
   Source, as a new pair begins with its source, unless the name typed for the point has its source already: then

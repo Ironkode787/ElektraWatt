@@ -211,7 +211,8 @@ impl Area<State> {
             self.revision(),
         )
         .with_target(target)
-        .with_copies(copies);
+        .with_copies(copies)
+        .with_autoconnect(self.page_autoconnects());
         self.activate_tool(Box::new(tool));
         // The ghost's name is computed at once, so the HUD leads with it before the pointer is over the
         // canvas (a cursor already there has refreshed it; the overlay stays the one that move drew).

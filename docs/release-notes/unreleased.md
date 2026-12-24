@@ -21,3 +21,4 @@ change here.
 - behaviour-change: A wire that taps a line is wired before the rest of that line, so the wire list follows the order in which the taps stand on it, not the order in which they were drawn; Junction sequence… still changes it, and a junction drawn before keeps its order.
 - behaviour-change: Junction sequence… stands in a junction's right-click menu and opens from its Wiring and Sequence rows in Properties.
 - behaviour-change: Terminal… asks for Tag of a new strip only for a new strip.
+- behaviour-change: An interruption point placed level with a free pin close by joins it with a wire, as a symbol does; Alt places it free.
