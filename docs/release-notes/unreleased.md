@@ -46,3 +46,4 @@ change here.
 - behaviour-change: Package… says how many of its findings Check project does not show, and how many it shows as less serious, and marks which; the two gave different numbers without a word.
 - text-change: A report block's and a section's form say First page and Last page, and New page says Page number, as the window says page elsewhere; they said First folio, Last folio and Folio.
 - behaviour-change: On a door's page the cable glands that wait are no longer counted as waiting for the door: it says how many are to place and offers the bottom.
+- behaviour-change: Route's card no longer draws the wires between two devices of one door on the plate's page, where their lines ended in nothing; their lengths stay on the card and in the lists.

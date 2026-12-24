@@ -119,7 +119,7 @@ impl CardWire {
     }
 }
 
-/// One way the canvas draws while the card is open: its points in its surface's frame.
+/// One way the canvas draws while the card is open, a way on the plate the page shows: its points in the plate's frame.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct CardWay {
     /// The wire.
@@ -160,7 +160,7 @@ pub struct CabinetRoute {
     pub site: Vec<CardWire>,
     /// The wires without a way, each with why.
     pub without: Vec<CardWire>,
-    /// The ways the plan lays.
+    /// The ways the plan lays on the plate.
     pub ways: Vec<CardWay>,
     /// The stored ways of wires the cabinet no longer lays (doc 12-3d §8.5), which the plan removes whatever else it
     /// does.
@@ -610,20 +610,23 @@ fn card(
         };
         match &w.planned {
             Planned::Way(way) => {
-                let page = page_points(now, projection, way, |c| lane_of(r.wire.id, c));
-                // The end in the door is drawn at the plate's edge on the hinge side.
-                let door_at = match (way.steps.first(), way.steps.last()) {
-                    (Some(ew_schema::WayStep::Door(_)), _) => page.first().copied(),
-                    (_, Some(ew_schema::WayStep::Door(_))) => page.last().copied(),
-                    _ => None,
-                };
-                out.ways.push(CardWay {
-                    wire: r.wire.id.as_uuid(),
-                    points: way_points(now, &way.ends, &way.steps),
-                    page,
-                    door: way.door(),
-                    door_at,
-                });
+                // A way between two devices of one door runs on the door, not on the plate the page shows.
+                if ew_derive::layout::way_surface(now, &way.ends, &way.steps) == surface {
+                    let page = page_points(now, projection, way, |c| lane_of(r.wire.id, c));
+                    // The end in the door is drawn at the plate's edge on the hinge side.
+                    let door_at = match (way.steps.first(), way.steps.last()) {
+                        (Some(ew_schema::WayStep::Door(_)), _) => page.first().copied(),
+                        (_, Some(ew_schema::WayStep::Door(_))) => page.last().copied(),
+                        _ => None,
+                    };
+                    out.ways.push(CardWay {
+                        wire: r.wire.id.as_uuid(),
+                        points: way_points(now, &way.ends, &way.steps),
+                        page,
+                        door: way.door(),
+                        door_at,
+                    });
+                }
                 if let WireLength::Typed(n) = r.length {
                     out.typed.push(CardWire {
                         typed: Some(n),

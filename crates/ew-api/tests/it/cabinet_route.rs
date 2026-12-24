@@ -109,6 +109,25 @@ fn routes_card_on_902_and_its_apply() {
     );
 }
 
+/// A wire between two devices of one door has its length on the card and no line on the plate's page: its way runs on
+/// the door, where the plate shows nothing at its ends.
+#[test]
+fn a_wire_within_the_door_is_a_length_and_no_line_on_the_plate() {
+    let mut s = common::sample_without_ways();
+    let number = common::wire_between(&s, "-102S2 (door),12", "-102S1 (door),13");
+    let (card, _) = s.cabinet_route("902", false).unwrap().unwrap();
+    let within = (card.lengths.iter().find(|w| w.number == number)).expect("the door's wire has its length");
+    assert!(within.length.is_some());
+    assert!(
+        !card.ways.iter().any(|w| w.wire == within.wire),
+        "drawn on the plate"
+    );
+    assert!(
+        card.ways.iter().any(|w| w.door),
+        "a wire from the plate into the door is drawn"
+    );
+}
+
 /// A wire to a device that mounts on no surface of its own (the stud -103W2 given a copy of its part mounted `none`, as
 /// a part of one's own may come, and taken off the plate) gets no way: the card keeps its typed length and says why in
 /// words.
