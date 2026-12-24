@@ -560,12 +560,14 @@ pub struct ImportSet {
     /// The row shown as it will be, by its index among the rows.
     pub row: Option<usize>,
     /// The copies the open project holds of an EPLAN set's parts: how many, and how many of them would change.
-    pub project: Option<(usize, usize)>,
+    pub copies: Option<(usize, usize)>,
     /// The project's copies among them that stay as they are where the file says otherwise, by part number, each with
     /// what stays, in words.
     pub stays: Vec<(String, Vec<ew_api::Text>)>,
     /// An EPLAN file read for the open project's copies, which their update lays over them.
     pub held: Option<ew_api::catalog::PartsImport>,
+    /// The opening of the project and its revision that `copies` and `stays` were counted at.
+    pub counted: Option<(u64, u64)>,
     /// The shown row's part as its sheet reads it: each field with a value, by its path, and its text.
     pub texts: Vec<(&'static str, String)>,
     /// Ready for of the shown row's part.

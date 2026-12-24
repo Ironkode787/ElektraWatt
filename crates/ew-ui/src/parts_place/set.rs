@@ -164,7 +164,7 @@ pub(super) fn middle(
 ) {
     let t = theme::current(ui.ctx());
     super::strip::note_strip(ui, strings::text(key!("parts-set-strip")));
-    if let Some((held, changed)) = shown.project {
+    if let Some((held, changed)) = shown.copies {
         ui.add_space(t.space_2);
         let sentence = strings::format(
             key!("parts-set-project"),

@@ -383,7 +383,7 @@ impl Area<State> {
         set: Option<PartsSet>,
         map: Option<PartsMap>,
         input: Option<catalog::ImportInput>,
-        project: Option<(usize, usize)>,
+        held: Option<catalog::PartsImport>,
     ) {
         let Some(place) = self.parts_place.as_deref_mut() else {
             return;
@@ -406,14 +406,43 @@ impl Area<State> {
             set,
             map,
             input,
-            project,
+            copies: None,
             stays: Vec::new(),
-            held: None,
+            held,
+            counted: None,
             texts: Vec::new(),
             ready: Vec::new(),
         }));
+        self.count_set();
         self.parts_refresh();
         self.set_row_shown();
+    }
+
+    /// The copies the open project holds of an EPLAN set's parts, how many of them would change and what stays of
+    /// them, counted as the set is read and again at each revision of the project (its own update applied, an Undo); none
+    /// where no project is open.
+    pub(in crate::shell) fn count_set(&mut self) {
+        let Some(project) = &self.project else {
+            // Close project leaves the set in Parts, on the libraries alone.
+            if let Some(shown) = self.parts_place.as_deref_mut().and_then(|p| p.set.as_deref_mut()) {
+                (shown.copies, shown.stays, shown.counted) = (None, Vec::new(), None);
+            }
+            return;
+        };
+        let at = Some((project.epoch, project.session.world().rev.0));
+        let Some(held) = (self.import_set().filter(|s| s.counted != at)).and_then(|s| s.held.as_ref()) else {
+            return;
+        };
+        let updates = project.session.update_parts_from_import(held).ok();
+        let Some(shown) = self.parts_place.as_deref_mut().and_then(|p| p.set.as_deref_mut()) else {
+            return;
+        };
+        shown.copies = updates.as_ref().and_then(|u| {
+            let changed = u.plan.as_ref().map_or(0, |plan| plan.copies.len());
+            (!u.matched.is_empty()).then_some((u.matched.len(), changed))
+        });
+        shown.stays = updates.map(|u| u.stays).unwrap_or_default();
+        shown.counted = at;
     }
 
     /// The shown row of the set as its sheet reads it, and its Ready for.
@@ -523,17 +552,7 @@ impl Area<State> {
             return Outcome::Done;
         };
         let set = session.eplan_set(&input, &fndefs, set);
-        let updates = (self.project.as_ref().zip(held.as_ref()))
-            .and_then(|(p, held)| p.session.update_parts_from_import(held).ok());
-        let project = updates.as_ref().and_then(|u| {
-            let changed = u.plan.as_ref().map_or(0, |plan| plan.copies.len());
-            (!u.matched.is_empty()).then_some((u.matched.len(), changed))
-        });
-        self.show_set(Some(set), None, Some(input), project);
-        if let Some(shown) = self.parts_place.as_deref_mut().and_then(|p| p.set.as_deref_mut()) {
-            shown.held = held;
-            shown.stays = updates.map(|u| u.stays).unwrap_or_default();
-        }
+        self.show_set(Some(set), None, Some(input), held);
         Outcome::Done
     }
 

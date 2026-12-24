@@ -79,7 +79,7 @@ fn an_edz_asks_the_terms_once_then_its_set_updates_the_part_copy_and_fills_my_pa
     assert!(h.state().shell().dialog().is_none());
     assert_eq!(h.state().shell().screen(), Screen::Parts);
     assert_eq!(
-        h.state().shell().import_set().and_then(|s| s.project),
+        h.state().shell().import_set().and_then(|s| s.copies),
         Some((1, 1))
     );
     h.get_by_label_contains("This project holds copies of 1 of these parts");

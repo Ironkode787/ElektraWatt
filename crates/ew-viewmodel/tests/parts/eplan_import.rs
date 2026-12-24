@@ -96,7 +96,7 @@ fn the_project_s_copy_of_an_edz_s_part_is_updated_from_its_set() {
     crate::common::import_parts(&mut s, &tmp, &format!("{row}\n"));
     done(&mut s, "parts.import", json!({"path": EDZ, "terms": true}));
     s.wait_jobs();
-    assert_eq!(s.import_set().and_then(|i| i.project), Some((1, 1)));
+    assert_eq!(s.import_set().and_then(|i| i.copies), Some((1, 1)));
     done(&mut s, "parts.import", json!({"update": true}));
     assert!(s.property_grid().card().is_some(), "the update's card");
     // The card counts the one copy it updates wherever it counts (its summary, its Changes list, the status bar), as
@@ -113,6 +113,23 @@ fn the_project_s_copy_of_an_edz_s_part_is_updated_from_its_set() {
         Some("1 library item updated."),
         "the set's update"
     );
+    // The set's line follows the project: nothing left to update, and Undo gives it back.
+    let counts = |s: &ShellModel| s.import_set().and_then(|i| i.copies);
+    assert_eq!(counts(&s), Some((1, 0)), "updated");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(counts(&s), Some((1, 1)), "taken back");
+    // Parts stays with its set when the project closes, and counts the copies of the project that is open, if one is.
+    let (project, other) = (tmp.sample_copy(), tmp.0.join("other"));
+    copy_dir(Path::new(SAMPLE), &other);
+    done(&mut s, "file.save", json!({}));
+    done(&mut s, "file.close", json!({}));
+    assert_eq!(s.project_name(), None);
+    assert!(s.import_set().is_some(), "the set stays");
+    assert_eq!(counts(&s), None, "no project");
+    done(&mut s, "file.open", json!({"dir": project.to_string_lossy()}));
+    assert_eq!(counts(&s), Some((1, 1)), "opened again");
+    done(&mut s, "file.open", json!({"dir": other.to_string_lossy()}));
+    assert_eq!(counts(&s), None, "another, at the same revision, which holds no such part");
     s.shutdown();
 }
 
@@ -346,7 +363,7 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     let laid = row.laid_said("en-GB");
     assert!(says(&laid), "{laid:?}");
     // The project took it when it was saved: the set says that its copy would change, with the maker held in both.
-    assert_eq!(s.import_set().and_then(|i| i.project), Some((1, 1)));
+    assert_eq!(s.import_set().and_then(|i| i.copies), Some((1, 1)));
     done(&mut s, "parts.import", json!({"update": true}));
     let CardOrigin::Bulk { rows: lines, .. } = &s.property_grid().card().expect("the card").origin else {
         panic!("the update's card");
@@ -492,7 +509,7 @@ fn an_update_keeps_wired_sensors_and_the_port_a_tube_is_on() {
     std::fs::write(&file, format!("<partsmanagement>{xml}</partsmanagement>")).unwrap();
     done(&mut s, "parts.import", json!({"path": file.to_string_lossy()}));
     s.wait_jobs();
-    assert_eq!(s.import_set().and_then(|i| i.project), Some((3, 3)));
+    assert_eq!(s.import_set().and_then(|i| i.copies), Some((3, 3)));
     done(&mut s, "parts.import", json!({"update": true}));
     let CardOrigin::Bulk { rows, .. } = &s.property_grid().card().expect("the update's card").origin else {
         panic!("the update's card");

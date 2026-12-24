@@ -1040,7 +1040,7 @@ fn a_copy_that_stays_whole_for_a_pin_in_use_says_so_in_what_was_read() {
     );
     read(&mut s, &["13&#10;14"]);
     let shown = s.import_set().expect("the set");
-    assert_eq!(shown.project, Some((1, 0)), "nothing is left to update");
+    assert_eq!(shown.copies, Some((1, 0)), "nothing is left to update");
     let said = ew_viewmodel::shell::parts::project_stays(shown);
     assert_eq!(said.len(), 1, "{said:?}");
     for word in ["RL-2", "(23, 24)", "stays as it is in this project", "at pin 23"] {

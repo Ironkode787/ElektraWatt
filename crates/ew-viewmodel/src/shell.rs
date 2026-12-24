@@ -1454,6 +1454,8 @@ impl ShellModel {
         self.track_editing_page(before);
         self.sync_tool_context();
         self.lens_mut::<schematic::State>().after_commit();
+        // The import's set counts the project's copies as the action left them.
+        self.lens_mut::<parts::State>().count_set();
         // Draw sensor…'s next sensor on the pointer once the one before it is placed.
         self.lens_mut::<fluid::State>().next_sensor();
         self.say_aside();
