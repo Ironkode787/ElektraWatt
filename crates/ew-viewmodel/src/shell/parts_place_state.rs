@@ -11,10 +11,10 @@ use super::parts_map::PartsMap;
 use crate::key;
 use crate::strings;
 use crate::strings::Key;
-use ew_api::PartSheet;
 use ew_api::output::Uuid;
 use ew_api::part_fields::{Group, Lack};
 use ew_api::parts::{Lives, PartFound, PartScope};
+use ew_api::{DraftMessage, PartSheet};
 
 /// Where a part lives, in words: Mine · in My parts, Starter part, the library's name, Only in this project, New.
 pub fn lives_word(lives: &Lives) -> String {
@@ -89,6 +89,8 @@ pub struct OpenSheet {
     pub piece_symbols: Vec<Vec<(String, String)>>,
     /// The refusal of the last Save.
     pub error: Option<SheetRefusal>,
+    /// What a refused Save or Keep put among the sheet's messages, which the next one takes off first.
+    pub step_message: Option<DraftMessage>,
     /// How many Saves of this opening were refused, and the field of the last refusal that names one, which the window
     /// brings into view once for each: a cell far down a table is not left out of sight.
     pub refused: (u64, Option<String>),

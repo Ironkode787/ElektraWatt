@@ -570,6 +570,7 @@ impl Area<State> {
                 manufacturers,
                 piece_symbols,
                 error: None,
+                step_message: None,
                 refused: (0, None),
                 piece_filter: None,
                 bus_part,
@@ -1450,6 +1451,7 @@ impl Area<State> {
         if let Some(out) = self.parts_ask("parts.keep", &Map::new(), false) {
             return out;
         }
+        self.forget_refusal();
         let Some((copy, title)) = self
             .parts_place
             .as_deref()
@@ -1819,6 +1821,7 @@ impl Area<State> {
         if self.many_sheet().is_some() {
             return self.save_many(confirm);
         }
+        self.forget_refusal();
         let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
@@ -1881,14 +1884,27 @@ impl Area<State> {
         self.notify(text, false);
     }
 
+    /// Takes what the last refused Save or Keep said off the sheet, before the next one: where it still holds, that one
+    /// finds it again. What the sheet itself says of a typed value stays.
+    fn forget_refusal(&mut self) {
+        if let Some(open) = self.open_mut()
+            && let Some(said) = open.step_message.take()
+        {
+            open.sheet.messages.retain(|m| *m != said);
+        }
+    }
+
     /// Puts a refusal of Save under the open sheet, at its field when it names one, and returns it.
     fn save_refused(&mut self, e: PartDraftError) -> Outcome {
         let Some(open) = self.open_mut() else {
             return draft_refusal(e);
         };
-        if let PartDraftError::Field(m) = &e {
+        if let PartDraftError::Field(m) = &e
+            && !open.sheet.messages.contains(m)
+        {
             open.sheet.messages.retain(|x| x.field != m.field);
             open.sheet.messages.push(m.clone());
+            open.step_message = Some(m.clone());
         }
         // A row's cell left empty is named by its column's word ("Name: Row 1 needs a value here…").
         let column = match &e {

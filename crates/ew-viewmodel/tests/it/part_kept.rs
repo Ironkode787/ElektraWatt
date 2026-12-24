@@ -422,9 +422,9 @@ fn a_part_pasted_back_is_a_row_until_it_is_kept() {
 }
 
 /// A part whose maker and number My parts holds as another part is not kept beside it, also where the project has
-/// another record of the maker than My parts.
+/// another record of the maker than My parts; the refusal is about My parts, so a correction in the project is saved.
 #[test]
-fn a_part_my_parts_has_as_another_is_not_kept() {
+fn a_part_my_parts_has_as_another_is_not_kept_and_still_corrected() {
     let mut p = Second::new("kept-other");
     p.elsewhere(|s| made(s, "accessory", "WALK-EP", &[("order_number", "OWN")]));
     let own = in_my_parts(&p.here.0);
@@ -433,5 +433,8 @@ fn a_part_my_parts_has_as_another_is_not_kept() {
     let refused = p.s.dispatch("parts.keep", &json!({}));
     assert!(matches!(refused, Outcome::Failed { .. }), "{refused:?}");
     assert_eq!(in_my_parts(&p.here.0), own, "My parts as it was");
+    field(&mut p.s, "order_number", "O-1");
+    assert_eq!(p.s.dispatch("parts.save", &json!({})), Outcome::Done);
+    assert!(p.listed("WALK-EP").contains("O-1"));
     p.s.shutdown();
 }
