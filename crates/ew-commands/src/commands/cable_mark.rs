@@ -19,9 +19,11 @@
 //!   stretch no other wire of the page runs along, then one of at least [`CABLE_MARK_ROOM`], then the horizontal line
 //!   (across vertical wires, as panel builders mostly draw it), then the longer stretch. The mark stands in that
 //!   stretch's middle, its cores listed in the order the line crosses them. No stretch any core runs through: no mark.
-//! - **After a move to another page** ([`follow_moves`]) the marks follow the cores: each page that carries a core the
-//!   move took there or cut marks it, by the same rule, and the drawn page chooses among the mark's places (doc 06a
-//!   §6.1).
+//! - **After a move** ([`follow_moves`], doc 06 §3.6) wire annotations and cable marks follow their wires on the same
+//!   page and across pages: when all listed wires move together the mark follows by the same displacement, otherwise it
+//!   stays across the wires it still crosses or moves to the nearest crossing place; a core or bus line no longer
+//!   crossed by a mark of its cable gets one by the same rule, and the drawn page chooses among the mark's places (doc
+//!   06a §6.1).
 
 use std::collections::{BTreeMap, BTreeSet};
 
