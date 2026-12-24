@@ -830,8 +830,10 @@ The marker mode is a **project setting**,
 ([17](17-extensibility.md) §2.1); **absent means** a connection shows a marker when its
 `WireOverrides.show_marker` is set, and the four modes are values a project opts into. The group marker text follows
 FR-CON-039: the distinct effective cross-sections of the
-listed connections in list order joined by `/`, then one colour code per connection in list order, each as the
-per-connection marker prints it, separated by spaces (`2.5 BK BU`, `1.5 DBU DBU WH WH`); a connection listed by a
+listed connections joined by `/`, then one colour code per connection, each as the
+per-connection marker prints it, separated by spaces (`2.5 BK BU`, `1.5 DBU DBU WH WH`), ordered as the wires stand
+under the mark's line (left to right along a level line, bottom to top along an upright line; uncrossed or unrouted
+wires follow after in list order; [06](06-copy-select-undo.md) §3.6); a connection listed by a
 wire annotation item draws no marker of its own. The per-page mode of FR-CON-024 is not decided.
 
 ### 4.6 Units

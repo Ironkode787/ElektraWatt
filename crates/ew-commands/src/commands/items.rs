@@ -637,8 +637,9 @@ pub(crate) fn company_codes(tx: &TxBuilder<'_>) -> BTreeSet<String> {
 /// `marker.place` (`PlaceMarker`, FR-CON-023, FR-CON-039): places the group wire marker of several
 /// connections of one page. One transaction: on each connection `overrides.show_marker` becomes true,
 /// `overrides.csa` becomes `csa` when given and `overrides.colour` becomes `colours[i]` when given; then a page item
-/// `{"wire_marker": {connections, at, angle, fields: ["csa", "colour"]}}` lists the connections in the given (printed)
-/// order. The marker displays the connections' effective values; it stores none of its own (doc 08 §4.5). Nothing
+/// `{"wire_marker": {connections, at, angle, fields: ["csa", "colour"]}}` lists the connections in the order their
+/// colours are given (the printed order follows where the wires stand under the mark's line, doc 06 §3.6). The marker
+/// displays the connections' effective values; it stores none of its own (doc 08 §4.5). Nothing
 /// derived is read. Rejected: no connection, or one listed twice (at `/connections`); a connection that does not
 /// exist (not found) or is not drawn on `page` (at `/connections/<i>`); an angle other than 0 or 90000 (at
 /// `/angle`); `colours` neither empty nor one per connection (at `/colours`); a colour that is neither an IEC 60757
@@ -650,7 +651,7 @@ pub struct PlaceMarker {
     /// The page.
     #[schemars(with = "UuidS")]
     pub page: Id<Page>,
-    /// The connections in printed order: at least one, distinct, all drawn on `page`.
+    /// The connections in the order their colours are given: at least one, distinct, all drawn on `page`.
     #[schemars(with = "Vec<UuidS>")]
     pub connections: Vec<Id<Connection>>,
     /// The anchor point of the group.

@@ -88,4 +88,4 @@ page "101" "Supply 400 V AC" reps 20 connections 26 junctions 4 items 1 boxes 0
   junction 2 cell "101-C9" at 161.143 67.200 mm style bevel wiring star sequence "-101W2:PE" "PE" "-101G1:PE"
   junction 3 cell "101-H8" at 150.705 171.581 mm style bevel wiring chain sequence "-101G1:+1" "24V" "-101G1:+2"
   junction 4 cell "101-H9" at 161.143 161.143 mm style bevel wiring chain sequence "-101G1:-1" "0V" "-101G1:-2"
-  item marker cell "101-B1" at 37.326 56.734 mm "2.5 BN BK GY BU GNYE"
+  item marker cell "101-B1" at 37.326 56.734 mm "2.5 GNYE BU GY BK BN"

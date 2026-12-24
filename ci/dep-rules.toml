@@ -54,16 +54,16 @@ name = "importers"    # permissive workspace crates only ([importers])
 crates = ["ew-import-catalog", "ew-import-dxf", "ew-import-eplan", "ew-import-qet", "ew-import-tables"]
 
 [[tier]]
-name = "project"      # the project as a value, and everything computed from it
-crates = ["ew-model", "ew-derive", "ew-plc"]
+name = "project"      # the project as a value, its page geometry in ticks/nm, and everything computed from it
+crates = ["ew-model", "ew-drafting", "ew-derive", "ew-plc"]
 
 [[tier]]
 name = "files"        # projects and libraries on disk
 crates = ["ew-store", "ew-library"]
 
 [[tier]]
-name = "drawing"      # a page in ticks, shaped text, a page as display lists, the renderers and the writers
-crates = ["ew-drafting", "ew-text", "ew-scene", "ew-render-cpu", "ew-render2d", "ew-export", "ew-print"]
+name = "drawing"      # shaped text, a page as display lists, the renderers and the writers
+crates = ["ew-text", "ew-scene", "ew-render-cpu", "ew-render2d", "ew-export", "ew-print"]
 
 [[tier]]
 name = "operations"   # a project is judged, edited, listed, projected

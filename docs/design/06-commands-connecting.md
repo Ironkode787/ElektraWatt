@@ -427,8 +427,9 @@ installed library's symbol by its key as well as by its address, before its firs
   a new project's) it prints the cross-section and colour the wire states itself, and what the wire is where it
   states neither; in a rule mode the tick adds the wire to those the rule selects. In modes that show markers for connections
   without a `WireMarker` item, the scene places them at a derived position. A group marker over several connections
-  is one `PageItem::WireMarker{connections}`, whose list order is the printed order ([03](03-domain-model.md) §6,
-  FR-CON-039). Colour fields accept only IEC 60757 codes and profile-declared company codes such as DBU
+  is one `PageItem::WireMarker{connections}`; the stored list names its wires, and the printed order is the order the
+  wires stand under its line (left to right along a level line, bottom to top along an upright line;
+  [06](06-copy-select-undo.md) §3.6, [03](03-domain-model.md) §6, FR-CON-039). Colour fields accept only IEC 60757 codes and profile-declared company codes such as DBU
   (FR-CON-019); typing "BR" offers "BN" (D-17).
 - **Wire numbers on the canvas** are texts placed by the page view's rule: each wire's number once on its page
   ([03](03-domain-model.md) §5.1). The wire stores its counter and the page gives its own number, so a page renumber

@@ -69,7 +69,7 @@ pub struct TableItem {
     /// the points of its path, its stroke's width not counted), a text or a marker group that draws nothing by its
     /// anchor point; an unknown variant or shape `[0, 0, 0, 0]`.
     pub bounds: [i64; 4],
-    /// A wire marker's live connections (existing, on this page) in printed order; empty for the other kinds.
+    /// A wire marker's live connections (existing, on this page) in stored list order; empty for the other kinds.
     pub connections: Vec<Uuid>,
     /// The printed text of a free text (its bound value, `ew_derive::free_text`) or of a wire marker (its group
     /// text, `ew_derive::group_marker`); `None` for a graphic or an unknown variant.

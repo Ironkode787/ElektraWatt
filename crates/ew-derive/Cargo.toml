@@ -28,6 +28,8 @@ ew-units = { path = "../ew-units" }
 ew-mltext = { path = "../ew-mltext" }
 # The page's exact numbers (an arc's points, an angle's direction), by which a symbol's texts are placed as they print.
 ew-dl = { path = "../ew-dl" }
+# Crossing geometry along a wire annotation's line (`ew_drafting::marks::crossing`, doc 06 §3.6).
+ew-drafting = { path = "../ew-drafting" }
 # Reference designations and identifier sets (ADR-0026).
 ew-rds = { path = "../ew-rds" }
 # Persistent maps for the incremental connectivity values (the partition and its index families): O(1)

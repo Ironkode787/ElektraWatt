@@ -1237,3 +1237,173 @@ fn same_page_partial_cable_move_gives_moved_core_a_further_mark() {
     c.s.undo(&Origin::Gui).expect("one Undo");
     assert_eq!(draft(&c.s, "1"), before);
 }
+
+/// Rule 2 (doc 06 §3.6 rows 25–27): `ew_derive::group_marker` prints sizes and colours in current crossing order
+/// (left to right on a level line, bottom to top on an upright line), including:
+/// 1. a mixed annotation of a cable's core beside plain wires,
+/// 2. a wire crossing the mark's line twice (ordered by the crossing nearest `m.at`),
+/// 3. an uncrossed wire following after crossed wires in stored list order,
+/// 4. an older project's annotation whose stored `connections` runs right to left (opens and saves with its stored
+///    list unchanged, prints left to right).
+#[test]
+fn wire_annotation_order_handles_mixed_cable_core_double_crossing_and_older_list() {
+    let (mut c, marker_id) = annotated_three_wires(6421);
+    let mid = Id::from_uuid(marker_id);
+    let marker_conns: Vec<Id<Connection>> = match &c.s.query().page_items().get(mid).unwrap().kind {
+        ew_schema::PageItemKind::WireMarker(m) => m.connections.clone(),
+        _ => panic!("wire marker"),
+    };
+    assert_eq!(marker_conns.len(), 3);
+    // marker_conns[0] is leftmost (BK), [1] middle (BU), [2] rightmost (WH).
+
+    // 1. Make the middle wire a cable core (mixed annotation: 2 plain wires + 1 core), then place a second marker
+    // listing them in reverse order [right, mid_core, left] -> prints in spatial order "2.5 BK BU WH".
+    run_cmd(
+        &mut c.s,
+        "cable.create",
+        json!({"conductors": [{"core": "1", "wires": [marker_conns[1].to_string()]}]}),
+    );
+    let mark_at = match &c.s.query().page_items().get(mid).unwrap().kind {
+        ew_schema::PageItemKind::WireMarker(m) => m.at,
+        _ => panic!("wire marker"),
+    };
+    let p1 = c.s.query().page_items().get(mid).unwrap().page;
+    run_cmd(
+        &mut c.s,
+        "edit.delete",
+        json!({"targets": [{"kind": "page_item", "id": marker_id.to_string()}]}),
+    );
+    let reversed = [marker_conns[2], marker_conns[1], marker_conns[0]];
+    let rev_marker = common::made(&run_cmd(
+        &mut c.s,
+        "marker.place",
+        json!({
+            "page": p1.to_string(),
+            "connections": reversed.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            "at": [mark_at.x.0, mark_at.y.0],
+        }),
+    ));
+    let rev_mid = Id::from_uuid(rev_marker);
+    let text = ew_derive::group_marker(&c.s.query(), c.s.query().page_items().get(rev_mid).unwrap())
+        .expect("group marker")
+        .text;
+    assert_eq!(
+        text, "2.5 BK BU WH",
+        "mixed cable core + plain wires with reversed stored list still prints left-to-right"
+    );
+
+    // 4. Save and reload: stored `connections` stays in its older right-to-left order, while printing left-to-right.
+    let tmp = ew_testdir::Tmp::new("marker-older-list");
+    let dir = tmp.join("project.ew");
+    let mut store_opts = ew_api::StoreOptions::new("ElektraWatt test");
+    store_opts.state_dir = Some(tmp.join("state"));
+    c.s.save_as_basic(&dir, false, false, store_opts).expect("save");
+    let (reopened, _) = Session::open_read_only(&dir, "ElektraWatt test").expect("reopen");
+    let q = reopened.query();
+    let item = q
+        .page_items()
+        .iter()
+        .map(|(_, i)| i)
+        .find(|i| i.kind.wire_marker().is_some())
+        .expect("reloaded marker");
+    let stored = match &item.kind {
+        ew_schema::PageItemKind::WireMarker(m) => m.connections.clone(),
+        _ => panic!("wire marker"),
+    };
+    let stored_xs: Vec<i64> = stored
+        .iter()
+        .map(|cid| q.connections().get(*cid).unwrap().route[0].x.0)
+        .collect();
+    assert!(
+        stored_xs.len() == 3 && stored_xs[0] > stored_xs[1] && stored_xs[1] > stored_xs[2],
+        "stored connections list kept its right-to-left order across save and reopen: {stored_xs:?}"
+    );
+    assert_eq!(
+        ew_derive::group_marker(&q, item).expect("group marker").text,
+        "2.5 BK BU WH",
+        "older reversed list prints left-to-right on reopen"
+    );
+
+    // 2. Double crossing: route leftmost wire (BK) so it crosses y = mark_at.y twice: once at x0 (far left),
+    // and once at x_far_right (right of rightmost wire WH), using grid-aligned bends; move mark_at.x to x_far_right
+    // so the right crossing is nearest to mark_at -> BK now stands AFTER WH: "2.5 BU WH BK".
+    let r0 =
+        c.s.query()
+            .connections()
+            .get(marker_conns[0])
+            .unwrap()
+            .route
+            .clone();
+    let r2 =
+        c.s.query()
+            .connections()
+            .get(marker_conns[2])
+            .unwrap()
+            .route
+            .clone();
+    let x0 = r0[0].x.0;
+    let x2 = r2[0].x.0;
+    let x_far_right = x2 + 4 * STEP;
+    let y_mid = mark_at.y.0;
+    let y_top = r0[0].y.0.min(r0[1].y.0);
+    let y_bot = r0[0].y.0.max(r0[1].y.0);
+    let y_above = y_top + STEP;
+    let y_below = y_bot - STEP;
+    assert!(y_above < y_mid && y_mid < y_below, "bends straddle mark_at.y");
+    let snake = if r0[0].y.0 == y_top {
+        vec![
+            [x0, y_top],
+            [x0, y_below],
+            [x_far_right, y_below],
+            [x_far_right, y_above],
+            [x0 + STEP, y_above],
+            [x0 + STEP, y_bot],
+            [x0, y_bot],
+        ]
+    } else {
+        vec![
+            [x0, y_bot],
+            [x0, y_above],
+            [x_far_right, y_above],
+            [x_far_right, y_below],
+            [x0 + STEP, y_below],
+            [x0 + STEP, y_top],
+            [x0, y_top],
+        ]
+    };
+    // Move mark_at to x_far_right so the crossing at x_far_right (distance 0) is nearer than x0.
+    run_cmd(
+        &mut c.s,
+        "connection.route",
+        json!({"connection": marker_conns[0].to_string(), "route": snake}),
+    );
+    run_cmd(
+        &mut c.s,
+        "fields.set",
+        json!({"kind": "page_item", "targets": [rev_marker.to_string()], "path": "kind.wire_marker.at", "value": [x_far_right, y_mid]}),
+    );
+    let q = c.s.query();
+    assert_eq!(
+        ew_derive::group_marker(&q, q.page_items().get(rev_mid).unwrap())
+            .expect("group marker")
+            .text,
+        "2.5 BU WH BK",
+        "wire crossing twice stands at crossing nearest m.at"
+    );
+    drop(q);
+
+    // 3. Uncrossed wire: clear the route of middle wire (BU) so it does not cross the line -> follows crossed wires.
+    run_cmd(
+        &mut c.s,
+        "connection.route",
+        json!({"connection": marker_conns[1].to_string(), "route": []}),
+    );
+    let q = c.s.query();
+    assert_eq!(
+        ew_derive::group_marker(&q, q.page_items().get(rev_mid).unwrap())
+            .expect("group marker")
+            .text,
+        "2.5 WH BK BU",
+        "uncrossed wire follows crossed wires in stored list order"
+    );
+}

@@ -653,13 +653,17 @@ impl Insertion<'_> {
         Ok(out)
     }
 
-    /// The devices of the fragment that a cut left unplaced, with their functions, by (kind, source ID) (doc 06 §3.6):
-    /// a device the project holds with every function the fragment gives it, some of them drawn by the fragment's
-    /// symbols and none of those drawn by a symbol of the project now. The strip of such a terminal comes along with
-    /// its functions, so that a terminal comes back to its own strip, and so do the channels of such a module, the
-    /// device links between such devices and the potential and medium definitions at such a device that the project
-    /// holds.
-    fn unplaced_devices(&self, tx: &TxBuilder<'_>, keys: &[RecordAt]) -> BTreeSet<(Kind, Uuid)> {
+    /// The devices of the fragment that a cut left unplaced, with their functions, by (kind, source ID) (doc 06 §3.6),
+    /// and the functions those cut symbols drew (`cut_functions`): a device the project holds with every function the
+    /// fragment gives it, some of them drawn by the fragment's symbols and none of those drawn by a symbol of the
+    /// project now. The strip of such a terminal comes along with its functions, so that a terminal comes back to its
+    /// own strip, and so do the channels of such a module, the device links between such devices and the potential and
+    /// medium definitions at such a device that the project holds.
+    fn unplaced_devices(
+        &self,
+        tx: &TxBuilder<'_>,
+        keys: &[RecordAt],
+    ) -> (BTreeSet<(Kind, Uuid)>, BTreeSet<Id<ew_schema::Function>>) {
         let typed = |kind: Kind| {
             keys.iter()
                 .filter(move |k| k.1 == kind)
@@ -683,6 +687,7 @@ impl Insertion<'_> {
         }
         let held = |d: Uuid| tx.get::<Device>(Id::from_uuid(d)).is_some();
         let mut kept = BTreeSet::new();
+        let mut cut_functions = BTreeSet::new();
         for (d, fs) in &functions {
             let own = fs.iter().all(|f| {
                 tx.get::<ew_schema::Function>(Id::from_uuid(*f))
@@ -698,6 +703,7 @@ impl Insertion<'_> {
             {
                 kept.insert((Kind::Device, *d));
                 kept.extend(fs.iter().map(|f| (Kind::Function, *f)));
+                cut_functions.extend(shown.iter().map(|f| Id::from_uuid(*f)));
             }
         }
         let strips: Vec<Uuid> = kept
@@ -748,7 +754,7 @@ impl Insertion<'_> {
             }
         }
         kept.extend(records);
-        kept
+        (kept, cut_functions)
     }
 
     /// The media of the fragment that the project has, each by the project's own: the same record in its own project, else
@@ -877,11 +883,11 @@ impl Insertion<'_> {
         let mut notices: Vec<Said> = Vec::new();
         let same_project = self.fragment.project.as_uuid() == tx.project().id.as_uuid();
         // Effect 8: a device a cut left unplaced comes back itself, keeping its ID, its functions and its tag; it is
-        // not inserted again.
-        let kept = if self.keep_unplaced && same_project {
+        // not inserted again. `cut_functions` holds only the functions the cut symbols drew (doc 06 §3.6).
+        let (kept, cut_functions) = if self.keep_unplaced && same_project {
             self.unplaced_devices(tx, &keys)
         } else {
-            BTreeSet::new()
+            (BTreeSet::new(), BTreeSet::new())
         };
         // What a paste still answers itself before its wires are written (doc 06 §3.6 "What goes with what moves"):
         // 1. Cut wire or copy: in its own project (once effect 8 drops what the cut left open), a wire the project no
@@ -1277,13 +1283,10 @@ impl Insertion<'_> {
                     gone.insert((kind, Id::from_uuid(id)));
                 }
             }
-            // The wires left open on another page, by page; the notice counts them.
+            // The wires left open on another page at functions the cut symbols drew, by page; the notice counts them.
             let mut open: BTreeMap<Id<Page>, BTreeSet<Id<Connection>>> = BTreeMap::new();
-            for &(kind, f) in &kept {
-                if kind != Kind::Function {
-                    continue;
-                }
-                for c in tx.connections_of_function(Id::from_uuid(f)) {
+            for &f in &cut_functions {
+                for c in tx.connections_of_function(f) {
                     if gone.contains(&(Kind::Connection, c.cast())) {
                         continue;
                     }
@@ -1375,11 +1378,11 @@ impl Insertion<'_> {
                 _ => {}
             }
         }
-        // Effect 8 on the target page: a wire there that ends at a device that came back (to a device the cut did not
-        // take) follows its new place as a drag's wires do (`rep.move`, `geometry::follow_end`): its end moves from
-        // where the route ended, the point the cut symbol drew, to the pin the pasted symbol draws.
-        if !kept.is_empty() {
-            self.follow_kept_ends(tx, &kept, target, grid)?;
+        // Effect 8 on the target page: a wire there that ends at a function the cut symbols drew (to a device the cut
+        // did not take) follows its new place as a drag's wires do (`rep.move`, `geometry::follow_end`): its end moves
+        // from where the route ended, the point the cut symbol drew, to the pin the pasted symbol draws.
+        if !cut_functions.is_empty() {
+            self.follow_kept_ends(tx, &cut_functions, target, grid)?;
         }
         if page_judged {
             tx.moved_between(target, target);
@@ -1390,19 +1393,19 @@ impl Insertion<'_> {
         Ok(out)
     }
 
-    /// The wires on `page` that end at a function of `kept` (the devices a paste brought back), each end moved by
-    /// [`crate::geometry::follow_end`] from its route's end point to the point the function's new symbol on `page`
-    /// draws that pin at. A wire with no route, or whose end has no symbol on the page, keeps its route.
+    /// The wires on `page` that end at a function of `cut_functions` (the functions the cut symbols drew), each end
+    /// moved by [`crate::geometry::follow_end`] from its route's end point to the point the function's new symbol on
+    /// `page` draws that pin at. A wire with no route, or whose end has no symbol on the page, keeps its route.
     fn follow_kept_ends(
         &self,
         tx: &mut TxBuilder<'_>,
-        kept: &BTreeSet<(Kind, Uuid)>,
+        cut_functions: &BTreeSet<Id<ew_schema::Function>>,
         page: Id<Page>,
         grid: Grid,
     ) -> Result<(), CmdError> {
         let pin_at = |tx: &TxBuilder<'_>, e: &Endpoint| -> Option<Pt2> {
             let Endpoint::Cp(f, idx) = e else { return None };
-            if !kept.contains(&(Kind::Function, f.as_uuid())) {
+            if !cut_functions.contains(f) {
                 return None;
             }
             tx.reps_of_function(*f).into_iter().find_map(|r| {
@@ -1414,10 +1417,8 @@ impl Insertion<'_> {
             })
         };
         let mut wires: BTreeSet<Id<Connection>> = BTreeSet::new();
-        for &(kind, f) in kept {
-            if kind == Kind::Function {
-                wires.extend(tx.connections_of_function(Id::from_uuid(f)));
-            }
+        for &f in cut_functions {
+            wires.extend(tx.connections_of_function(f));
         }
         for cid in wires {
             let Some(c) = tx.get::<Connection>(cid).filter(|c| c.page == Some(page)) else {

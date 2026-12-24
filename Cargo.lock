@@ -1458,6 +1458,7 @@ version = "0.5.0"
 dependencies = [
  "automod",
  "ew-dl",
+ "ew-drafting",
  "ew-hack",
  "ew-ids",
  "ew-l10n",

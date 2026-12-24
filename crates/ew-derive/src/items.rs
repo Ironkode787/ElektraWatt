@@ -25,8 +25,10 @@
 //!   prints none (its cable and core name it). A fluid line prints its tube's number (FR-FLU-011)
 //!   whenever it has one, under the project's line-tag scheme or frozen, as the Fluid settings promise (the tubes of a
 //!   project tagged by page and counter showed no tag on the page).
-//! - **Group text** (FR-CON-039): the distinct effective cross-sections in list order joined by `/`, then one colour
-//!   code per connection in list order: `2.5 BK BU`, `1.5 DBU DBU WH WH`.
+//! - **Group text** (FR-CON-039; doc 06 §3.6): the distinct effective cross-sections joined by `/`, then one colour
+//!   code per connection, ordered as the wires stand under the mark's line (`ew_drafting::marks::crossing`: left to
+//!   right on a level line, bottom to top on an upright line; uncrossed or unrouted wires after in stored list order):
+//!   `2.5 BK BU`, `1.5 DBU DBU WH WH`.
 //! - **Captions**: a structure box prints its caption and, with `external`, ` (<external>)` as the external
 //!   cross-reference texts print it: `External Connection (+J-E-206 / JE-N1000-03)` ([`box_caption`]).
 //! - **Stale entries**: a wire marker that lists a deleted connection or one of another page (a file of a build before
@@ -43,7 +45,7 @@ use ew_schema::{
     Connection, ConnectionKind, Device, FreeText, Function, FunctionKind, Page, PageItem, PageItemKind,
     Representation, Slot, StructureBox,
 };
-use ew_units::Pt2;
+use ew_units::{Angle2, Pt2};
 
 use crate::pages::{PageOrder, PageRef, PageRefStructure};
 use crate::query::{Policy, Query};
@@ -748,8 +750,9 @@ pub fn grouped_connections(q: &Q, page: Id<Page>) -> BTreeSet<Id<Connection>> {
 /// A wire-marker item as drawn: its group text and whether it is shown.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct GroupMarker {
-    /// The group text (FR-CON-039): the distinct effective cross-sections in list order joined by `/`, then one
-    /// colour code per connection in list order, separated by spaces.
+    /// The group text (FR-CON-039; doc 06 §3.6): the distinct effective cross-sections joined by `/`, then one colour
+    /// code per connection, ordered by current crossing along the mark's line (left to right on a level line, bottom
+    /// to top on an upright line; uncrossed or unrouted wires after in stored list order), separated by spaces.
     pub text: String,
     /// Whether at least one of its connections would show a marker in the project's mode.
     pub shown: bool,
@@ -757,13 +760,28 @@ pub struct GroupMarker {
 
 /// The group marker of a wire-marker item; `None` for another item.
 pub fn group_marker(q: &Q, item: &PageItem) -> Option<GroupMarker> {
-    item.kind.wire_marker()?;
-    let live = live_connections(q, item);
+    let m = item.kind.wire_marker()?;
+    let horizontal = m.angle != Angle2(90_000);
+    let mut live: Vec<(usize, Arc<Connection>)> = live_connections(q, item).into_iter().enumerate().collect();
+    live.sort_by_key(
+        |(idx, c)| match ew_drafting::marks::crossing(&c.route, m.at, horizontal) {
+            Some(pos) => (
+                0u8,
+                if horizontal {
+                    i128::from(pos.0)
+                } else {
+                    -i128::from(pos.0)
+                },
+                *idx,
+            ),
+            None => (1u8, 0, *idx),
+        },
+    );
     let mode = marker_mode(q);
-    let shown = live.iter().any(|c| shows_marker(q, c, mode));
+    let shown = live.iter().any(|(_, c)| shows_marker(q, c, mode));
     let mut csas: Vec<String> = Vec::new();
     let mut colours: Vec<String> = Vec::new();
-    for c in &live {
+    for (_, c) in &live {
         let e = effective(q, c.id);
         if let Some(t) = e
             .as_ref()

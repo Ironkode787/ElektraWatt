@@ -226,9 +226,9 @@ fn the_paste_names_the_wires_it_removes_on_the_old_page() {
         .iter()
         .map(ew_api::Text::english)
         .collect();
-    // Each wire by its number, the first three and how many more.
+    // Each wire by its number, the first three and how many more, page first (doc 06 §3.6).
     let said = format!(
-        "wire 102.1, wire 102.2, wire 102.6 and {} more on page 102, which ended at the moved devices, are removed",
+        "page 102 loses wire 102.1, wire 102.2, wire 102.6 and {} more, which ended at the moved symbols",
         left - 3
     );
     assert!(notices.contains(&said), "{notices:?}");
@@ -992,4 +992,123 @@ fn cut_paste_with_empty_kept_and_taken_core_and_two_cable_annotation() {
             .any(|i| i.kind == "wire_marker" && i.text.as_deref() == Some("2.5 BK BU WH")),
         "2-cable wire annotation survived cross-project paste"
     );
+}
+
+/// Row 23 (doc 06 §3.6): a script cut of ONLY one symbol of a multi-symbol device (-102Q1's coil on 102, leaving its
+/// wires on 102 open) pasted on a new page removes ONLY the wires at the cut coil on 102, keeps every wire at the
+/// device's other symbols (6 power wires on 103, auxiliary contact wires on 102), and emits the page-first notice in
+/// English and Dutch; Undo restores everything.
+#[test]
+fn script_cut_of_coil_removes_only_coil_wires_with_page_first_notice() {
+    let mut s = common::sample();
+    let q1 = Id::from_uuid(s.resolve_reference("tag:-102Q1").expect("-102Q1"));
+    let p102 = page(&s, "102");
+    let p103 = page(&s, "103");
+    // Find -102Q1's coil rep on 102 (pins A1/A2; distinct from its auxiliary contact on 102).
+    let t102 = s.page_tables("102").unwrap();
+    let coil_rep = t102
+        .reps
+        .iter()
+        .find(|r| {
+            r.device == Some(q1.as_uuid())
+                && t102
+                    .cps
+                    .iter()
+                    .any(|cp| r.functions.contains(&cp.function) && cp.label.ends_with("A1"))
+        })
+        .expect("-102Q1 coil on 102")
+        .clone();
+    let coil_fns: BTreeSet<Id<ew_schema::Function>> =
+        coil_rep.functions.iter().map(|f| Id::from_uuid(*f)).collect();
+    let q1_wires = |s: &Session| -> [BTreeSet<Id<Connection>>; 3] {
+        let q = s.query();
+        let all_fns: BTreeSet<_> = q.idx().functions_of_device(q1).collect();
+        let mut coil_102 = BTreeSet::new();
+        let mut other_102 = BTreeSet::new();
+        let mut on_103 = BTreeSet::new();
+        for (cid, c) in q.connections().iter() {
+            let ends = [&c.a, &c.b];
+            if ends
+                .iter()
+                .any(|e| e.function().is_some_and(|f| coil_fns.contains(&f)))
+                && c.page == Some(p102)
+            {
+                coil_102.insert(cid);
+            } else if ends
+                .iter()
+                .any(|e| e.function().is_some_and(|f| all_fns.contains(&f)))
+            {
+                if c.page == Some(p102) {
+                    other_102.insert(cid);
+                } else if c.page == Some(p103) {
+                    on_103.insert(cid);
+                }
+            }
+        }
+        [coil_102, other_102, on_103]
+    };
+    let [coil_before, aux_before, power_before] = q1_wires(&s);
+    assert!(!coil_before.is_empty(), "coil has wires on 102");
+    assert!(!aux_before.is_empty(), "aux contact has wires on 102");
+    assert_eq!(power_before.len(), 6, "six power wires at -102Q1 on 103");
+
+    let new_page: Uuid = common::run_cmd(
+        &mut s,
+        "page.create",
+        json!({"kind": "multi_line", "after": p103.to_string()}),
+    )
+    .outcome
+    .primary
+    .map(|(_, id)| id.as_uuid())
+    .expect("new page");
+
+    let fragment = cut(&mut s, &[coil_rep.id]);
+    let at = fragment["anchor"].clone();
+    let receipt = common::run_cmd(
+        &mut s,
+        "edit.paste",
+        json!({"page": new_page.to_string(), "at": at, "fragment": fragment}),
+    );
+
+    let [coil_after, aux_after, power_after] = q1_wires(&s);
+    assert!(coil_after.is_empty(), "coil's open wires on 102 were removed");
+    assert_eq!(
+        aux_after.len(),
+        aux_before.len(),
+        "aux contact wires on 102 stay connected (T-junction to removed coil branch collapses cleanly): {aux_after:?}"
+    );
+    assert_eq!(power_after, power_before, "all 6 power wires on 103 stay intact");
+
+    let en: Vec<String> = receipt
+        .outcome
+        .notices
+        .iter()
+        .map(ew_api::Text::english)
+        .collect();
+    let nl: Vec<String> = receipt
+        .outcome
+        .notices
+        .iter()
+        .map(|t| ew_api::catalogue().text_or_english(t, "nl-NL"))
+        .collect();
+    assert!(
+        en.iter()
+            .any(|m| m.starts_with("page 102 loses ") && m.ends_with(", which ended at the moved symbols")),
+        "page-first English notice: {en:?}"
+    );
+    assert!(
+        !en.iter().any(|m| m.contains("page 103")),
+        "nothing about page 103: {en:?}"
+    );
+    assert!(
+        nl.iter().any(|m| m.starts_with("pagina 102 verliest ")
+            && (m.ends_with(", die op de verplaatste symbolen eindigde")
+                || m.ends_with(", die op de verplaatste symbolen eindigden"))),
+        "page-first Dutch notice: {nl:?}"
+    );
+
+    // Undo paste, then undo cut -> all coil, aux and power wires are back.
+    s.undo(&ew_api::Origin::Gui).expect("undo paste");
+    s.undo(&ew_api::Origin::Gui).expect("undo cut");
+    assert_eq!(q1_wires(&s), [coil_before, aux_before, power_before]);
 }

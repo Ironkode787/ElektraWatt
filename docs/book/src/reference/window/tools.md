@@ -401,7 +401,8 @@ prints what the fields show. A colour is a code in any case (`BK`, `bk`), two co
 wire (`GN+YE` or `GNYE`), a company code of the project's colour profile, or a colour's name from that profile; one
 colour is every marked wire's, and a list (`BK, BU`) gives each wire its own in the order the line crosses them. A
 colour the project does not know is refused with the codes it knows. The marker prints a short line across the wires
-and its text beyond the line's end, clear of the wires.
+and its text beyond the line's end, clear of the wires, naming the sizes and colours in the order the wires stand
+(from left to right, or from bottom to top beside level wires).
 
 A wire gets its number the moment it is made, the next free one of its page, and keeps it through every later edit;
 **Draw ▸ Connect ▸ Wire numbers ▸ Renumber wires…** puts a page's numbers back in drawing order. A number typed into
