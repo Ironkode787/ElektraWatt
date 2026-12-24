@@ -533,15 +533,19 @@ fn crosses(r: Rect, a: (i128, i128), b: (i128, i128)) -> bool {
 // ---------------------------------------------------------------------------------------------------------
 // The run of a way
 
-/// Where the pin `at` stands straight across from the segment of `duct` that holds `pos` (either one at a bend): the
-/// position there and the distance to it; `None` where it does not any more.
-fn hop(duct: &DuctLine, pos: i128, at: Pt2) -> Option<(i128, i128)> {
-    let (x, y) = (i128::from(at.x.0), i128::from(at.y.0));
+/// Where the pin of the end `e` stands straight across from the segment of `duct` that holds `pos` (either one at a bend),
+/// along the line a wire leaves it: the position there and the distance to it; `None` where it does not any more.
+fn hop(q: &Q, duct: &DuctLine, pos: i128, e: &RouteEnd) -> Option<(i128, i128)> {
+    let (x, y) = (i128::from(e.at.x.0), i128::from(e.at.y.0));
+    let spots = q.get::<PinSpots>(placement_of_function(q, e.cp.0)?);
+    let out = spots.as_ref().as_ref()?.spot(e.cp)?.out;
     duct.path.windows(2).enumerate().find_map(|(seg, w)| {
         let (a, b) = (w[0], w[1]);
         let start = duct.start_of(seg);
         let foot = if a.1 == b.1 { (x, a.1) } else { (a.0, y) };
-        let holds = (start..=start + l1(a, b)).contains(&pos) && l1(a, foot) + l1(foot, b) == l1(a, b);
+        let holds = (a.1 == b.1) == (out.0 == 0)
+            && (start..=start + l1(a, b)).contains(&pos)
+            && l1(a, foot) + l1(foot, b) == l1(a, b);
         holds.then(|| (duct.pos_on(seg, foot), l1(foot, (x, y))))
     })
 }
@@ -588,7 +592,7 @@ pub fn measure(q: &Q, ends: &[RouteEnd; 2], way: &[WayStep]) -> Result<Nm, Stale
                 line.at(pos)
                     .and_then(|(_, p)| Some((pos, door_rest(q, plate?, p, e)?)))
             } else {
-                hop(line, pos, e.at).map(|(pos, h)| (pos, h + climb(e, line)))
+                hop(q, line, pos, e).map(|(pos, h)| (pos, h + climb(e, line)))
             };
             rest.ok_or(changed(s.carrier))
         };

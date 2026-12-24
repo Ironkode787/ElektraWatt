@@ -568,6 +568,27 @@ fn a_way_past_a_bend_that_went_further_is_stale() {
     assert_eq!(run(&short), None);
 }
 
+/// A duct bent up beside a pin that points down at where it lay: the pin stands across from the upright leg, but no wire
+/// leaves it sideways, so Route lays none and the stored way holds no more.
+#[test]
+fn a_way_does_not_hold_beside_its_pin() {
+    let mut fx = routed(cabinet(false));
+    fx.record(D1)["path"] = json!([[0, mm(440)], [mm(300), mm(440)], [mm(300), mm(700)]]);
+    let m = fx.build();
+    let q = Q::new(&m);
+    assert!(!matches!(
+        planned(&plan(&q, &RouteScope::All), W4),
+        Planned::Way(_)
+    ));
+    assert!(matches!(
+        status(&q, W4),
+        RouteStatus::Stale {
+            why: StaleWhy::DuctChanged(_),
+            ..
+        }
+    ));
+}
+
 /// A typed length wins and is not rounded; a routed one is the run with the reserve at both ends rounded up once to
 /// the cut increment; a stale way keeps its length; a change of the reserve changes it at once.
 #[test]

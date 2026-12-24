@@ -296,7 +296,7 @@ loop and the fill are never stored.
 
 **When a way no longer holds.** A way holds while what it was laid from is as it was: its ends are the pins as they
 are now, and its run, measured again along its stored steps over the ducts as they are now, from where each pin stands
-across from its duct, is the run it stored.
+across from its duct on the line a wire leaves it, is the run it stored.
 These are the inputs it read, kept as they were and compared as they are, in place of an input hash (ADR-0003,
 amendment 4). It no longer holds (it is **stale**) when:
 
