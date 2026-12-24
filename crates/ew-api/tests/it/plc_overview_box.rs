@@ -158,14 +158,14 @@ const EXPECTED_ROWS: [[&str; 6]; 16] = [
     ["5", "Q0.5", "", "", "deactivated", ""],
     ["6", "Q0.6", "", "Spare", "spare", "201-E9"],
     ["7", "Q0.7", "", "", "deactivated", ""],
-    ["0", "I0.0", "", "Eject retracted", "used", "105.1-H0"],
-    ["1", "I0.1", "", "Eject extended", "used", "105.1-H0"],
-    ["2", "I0.2", "", "", "spare", "105.1-H0"],
-    ["3", "I0.3", "", "", "spare", "105.1-H0"],
-    ["4", "I0.4", "", "", "spare", "105.1-H0"],
-    ["5", "I0.5", "", "", "spare", "105.1-H0"],
-    ["6", "I0.6", "", "", "spare", "105.1-H0"],
-    ["7", "I0.7", "", "", "spare", "105.1-H0"],
+    ["0", "I0.0", "", "Eject retracted", "used", "201-B6"],
+    ["1", "I0.1", "", "Eject extended", "used", "201-B6"],
+    ["2", "I0.2", "", "", "spare", ""],
+    ["3", "I0.3", "", "", "spare", ""],
+    ["4", "I0.4", "", "", "spare", ""],
+    ["5", "I0.5", "", "", "spare", ""],
+    ["6", "I0.6", "", "", "spare", ""],
+    ["7", "I0.7", "", "", "spare", ""],
 ];
 
 /// A selection naming a module lists that module's rows only; one naming the CPU's station lists the rows of

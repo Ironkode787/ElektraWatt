@@ -10,7 +10,7 @@ use ew_derive::{
 };
 use ew_ids::Id;
 use ew_mltext::{MlText, NaturalKey, natural_key};
-use ew_schema::{Channel, ChannelKind, Device, Endpoint, ReportBlock, ReportKind};
+use ew_schema::{Channel, ChannelKind, Device, Endpoint, ReportBlock, ReportKind, Representation};
 
 use super::conn::{put, words_cell};
 use crate::kind::{EmbeddedLayout, ReportKindDef};
@@ -261,11 +261,16 @@ pub(super) fn address_cell(address: &ChannelAddr) -> Cell {
 
 /// Sets the `page` cell of a channel row, the frame cell of the bound coil's representation (or of the target), and
 /// returns the row's link to the bound CP, the coil's position (doc 10 §5): shared by the PLC overview and the I/O
-/// list.
+/// list. A channel without a target is drawn on its card alone: nothing, or the page of its share of a card that is
+/// drawn over several.
 pub(super) fn page_cell(q: &Q, columns: &[ColumnDef], cells: &mut [Cell], r: &PlcRow) -> Vec<LinkRef> {
     let page_col = columns.iter().position(|c| c.key == "page");
     let mut links = Vec::new();
-    if let Some(rep) = r.rep {
+    let shared = |rep: &Id<Representation>| {
+        let idx = q.idx();
+        (idx.functions_of_device(r.module)).any(|f| idx.reps_of_function(f).any(|other| other != *rep))
+    };
+    if let Some(rep) = r.rep.filter(|rep| r.target.is_some() || shared(rep)) {
         let cell = q.get::<RepAnchorCell>(rep).as_ref().clone();
         if let (Some(cell), Some(page)) = (cell, q.reps().get(rep).map(|x| x.page)) {
             put(columns, cells, "page", Cell::CellRef(PageRef::Drawn(page), cell));

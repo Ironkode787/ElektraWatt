@@ -1052,7 +1052,11 @@ fn a_pin_bound_channel_traces_to_the_field_device() {
     fx.record(ch)["target"] = json!(uid(SENSOR_FN));
     let m = fx.build();
     let q = Q::new(&m);
-    assert_eq!(q.get::<PlcRows>(id(CARD))[0].target_device, Some(id(SENSOR)));
+    let row = &q.get::<PlcRows>(id(CARD))[0];
+    assert_eq!(row.target_device, Some(id(SENSOR)));
+    // Its place is the sensor's symbol, not the card's.
+    let drawn = q.idx().reps_of_function(id(SENSOR_FN)).next();
+    assert!(drawn.is_some() && row.rep == drawn, "{:?}", row.rep);
 }
 
 /// Doc 10 §3.5: the passed terminals are those on the path to the chosen target. A second terminal `-X2` on a branch
