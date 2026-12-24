@@ -530,8 +530,7 @@ impl Area<State> {
         };
         session.reread(&mut sheet);
         let lives = session.sheet_lives(&sheet);
-        let mine_too =
-            lives == Lives::OnlyHere && sheet.source.is_some_and(|(_, item)| session.in_my_parts(item));
+        let mine_too = is_mine_too(session, &sheet, &lives);
         let missing = missing_words(&session.names_missing(sheet.read()));
         let lacks = session.sheet_lacks(&sheet);
         let ready = session.sheet_ready(&sheet);
@@ -1557,6 +1556,11 @@ fn set_unsaved(place: &crate::shell::parts_place_state::PartsPlace) -> Option<St
     (set.set.is_none() || set.to_save() > 0).then(|| set.file.clone())
 }
 
+/// Whether My parts holds the item of `sheet` too, a part that `lives` only in this project.
+fn is_mine_too(session: &ew_api::Session, sheet: &PartSheet, lives: &Lives) -> bool {
+    *lives == Lives::OnlyHere && sheet.source.is_some_and(|(_, item)| session.in_my_parts(item))
+}
+
 /// The open sheet, or the sheets of several, with nothing typed on them, read again where the part they show is
 /// otherwise now (after a Save, an Undo, an update; doc 07 §5.8), where they are scrolled to.
 fn read_again(session: &ew_api::Session, place: &mut PartsPlace) {
@@ -1567,6 +1571,9 @@ fn read_again(session: &ew_api::Session, place: &mut PartsPlace) {
         open.piece_symbols = piece_symbols_of(session, &sheet);
         open.named = named_offers(session, &sheet);
         open.proposed_category = session.proposed_category(&sheet);
+        open.lives = session.sheet_lives(&sheet);
+        open.mine_too = is_mine_too(session, &sheet, &open.lives);
+        open.used_by = session.part_users(sheet.copy);
         open.saved = false;
         open.sheet = sheet;
     }

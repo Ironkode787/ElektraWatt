@@ -635,7 +635,9 @@ where nothing drawn or connected changes it is headed "Save BX1?":
 | a script, where nothing drawn or connected changes | Save replaces values that the sheet does not show. {lines} Save with confirm to replace them. | Opslaan vervangt waarden die het blad niet toont. {lines} Sla op met confirm om ze te vervangen. |
 
 **An open sheet with nothing typed on it is read again** by the same function whenever the list is (`parts_refresh`:
-after a Save, an Undo, an update), where it is scrolled to. The next Save then compares with what the last one wrote.
+after a Save, an Undo, an update), where it is scrolled to. Where the project uses another copy of the item alone since
+then (a Keep taken back by Undo, or done again), it shows that one. The next Save then compares with what the last one
+wrote.
 
 | The part is | The sheet holds | Save writes | Keep in my parts writes | The devices then have | He is told | What stays as it is |
 |---|---|---|---|---|---|---|

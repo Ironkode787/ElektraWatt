@@ -1091,11 +1091,20 @@ impl Session {
     }
 
     /// The sheet `draft`, with nothing typed on it, read again from the copy that leads now
-    /// ([`Session::library_part_draft`]); `None` where it reads as it did.
+    /// ([`Session::library_part_draft`]), or from the item's other copy where the project uses that one alone (a Keep in
+    /// my parts taken back by Undo, or done again); `None` where it reads as it did.
     pub fn draft_read_again(&self, draft: &PartSheet) -> Option<PartSheet> {
         let (library, item) = draft.source?;
+        let used = |id| ew_commands::commands::part_copy_named(self.engine.model(), id);
+        let q = self.query();
+        let other = if used(ew_ids::Id::from_uuid(draft.copy)) {
+            None
+        } else {
+            (q.parts().iter()).find(|(id, c)| c.item_id.as_uuid() == item && used(*id))
+        };
+        let library = other.map_or(library, |(_, c)| c.library_id.as_uuid());
         let mut now = self.library_part_draft(library, item).ok()?;
-        if now.original == draft.original && now.version == draft.version {
+        if now.copy == draft.copy && now.original == draft.original && now.version == draft.version {
             return None;
         }
         self.reread(&mut now);

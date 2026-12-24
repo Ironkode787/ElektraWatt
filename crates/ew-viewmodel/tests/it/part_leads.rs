@@ -8,6 +8,7 @@
 use crate::common::{Tmp, copy_dir, done, toast};
 use crate::parts_placed_as_made::{field, in_my_parts, place, project_in, sheet};
 use ew_viewmodel::ew_api::output::{RowExport, row_export};
+use ew_viewmodel::ew_api::parts::Lives;
 use ew_viewmodel::ew_api::{self, library::LibraryTiers};
 use ew_viewmodel::shell::parts::dialogs::{PartsDialog, save_part_lines};
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
@@ -208,6 +209,33 @@ fn a_keep_of_a_part_my_parts_has_already_says_what_differs() {
         both("", "Second"),
         "Undo brings the project's back"
     );
+    s.shutdown();
+}
+
+/// The sheet left open over a Keep taken back by Undo shows the copy the devices use, and a Save corrects that one; done
+/// again by Redo, it shows My parts' item.
+#[test]
+fn an_open_sheet_follows_a_keep_taken_back() {
+    let tmp = Tmp::new("leads-keep-undone");
+    closed(relay(&tmp, Mode::Gui));
+    let here = Tmp::new("leads-keep-undone-mine");
+    let mut s = opened(&tmp, &here.0, Mode::Gui);
+    let lives = |s: &ShellModel| {
+        let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("a sheet");
+        (open.lives.clone(), open.mine_too, open.used_by.len())
+    };
+    done(&mut s, "parts.open", json!({"part": RL}));
+    done(&mut s, "parts.keep", json!({}));
+    assert_eq!(lives(&s), (Lives::Mine, false, 1));
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(lives(&s), (Lives::OnlyHere, true, 1));
+    done(&mut s, "edit.redo", json!({}));
+    assert_eq!(lives(&s), (Lives::Mine, false, 1));
+    done(&mut s, "edit.undo", json!({}));
+    field(&mut s, "order_number", "O-1");
+    saved(&mut s);
+    assert_eq!(used(&mut s, &tmp), both("O-1", ""), "the parts list has it");
+    assert_eq!(mine(&here.0), Some(both("", "")), "My parts as the Keep left it");
     s.shutdown();
 }
 
