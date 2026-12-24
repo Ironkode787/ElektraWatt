@@ -81,9 +81,9 @@ the Output tab.
     and where it goes, and Slide how far the devices on a rail move along it; a part with a place of its own, such as a
     door handle, is named with its place. A new terminal strip is one row, Mount device, with its place, its terminals
     and its end brackets; Move terminal and Add terminal name the terminal it comes after. Check length asks whether a
-    wire, a cable or a tube at something that moved still reaches; where its new length is known and too long, the row is
-    a Replace. Check setting names a value to set on a device, such as a set pressure or a bus address, before and after.
-    A hole that only got another number is no work and has no row.
+    wire, a cable or a tube at something that moved, or a wire in a duct that moved, went or was replaced, still
+    reaches; where its new length is known and too long, the row is a Replace. Check setting names a value to set on a
+    device, such as a set pressure or a bus address, before and after. A hole that only got another number is no work and has no row.
 
     Work the list from top to bottom. Where something still stands on the spot, **Because** says what to take off first,
     such as "-104E2 is still there: take it off first".

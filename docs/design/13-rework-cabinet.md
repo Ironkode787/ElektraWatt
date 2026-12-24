@@ -102,14 +102,22 @@ Rules of the rows:
 5. **Everything with a length at a thing that moved.** One function (`rework/reach.rs`) reads a wire, a cable, a bus
    cable, a tube and the lead of a plugged device. An end stands elsewhere where its device moved, or slid or went along
    with its rail, its strip or what it sits on further than the workshop's Reserve per end; of a device with several
-   places the one that carries the end's function counts, so a door handle that moves leaves the switch's wires alone. A
-   thing with such an end always has a row, whether or not Route was run since: its new length is known and longer than
-   the old one by more than the reserve → **Replace** (a cable, a tube: Replace cable, Replace tube), with "it is 150 mm
+   places the one that carries the end's function counts, so a door handle that moves leaves the switch's wires alone.
+   **What carried it counts as an end does**: a wire whose way in the release (`committed_route`) ran through a duct that
+   moved, however far, went or was replaced, or over a door's hinge that did, and anything with an end on a rail that was
+   replaced, where its device stood (a rail that moved took the device along). A duct is replaced too where it is cut to
+   another length or has another size. A wire without a way in the release, a cable and a tube have none in the project,
+   so nothing can be said of the ducts they lie in. A thing with such an end or such a way always has a row, whether or
+   not Route was run since: its new length is known and longer than the old one by more than the reserve → **Replace** (a cable, a tube: Replace cable, Replace tube), with "it is 150 mm
    too short to reach -104E3:X1: a new wire is cut"; else **Check length**, and where the new length is not known, or was
    typed and is the same, "the new way's length is not known: check that the wire reaches" ("the cable", "the tube").
-   **The only one without a row** is a thing whose ends all stand on one device, at one place of it: it goes along (a jumper
-   between two terminals of a strip too). A cable has one row, for all its cores. Each has `-104E3 is moved`; `-104E3 is
-   verplaatst` before it in Because. A wire's new markers stand in the same row (the first action that applies).
+   **The only one without a row** is a thing whose ends all stand on one device, at one place of it, and whose way ran
+   through nothing that changed: it goes along (a jumper between two terminals of a strip too). A cable has one row, for all
+   its cores. Each has before it in Because what moved: `-104E3 is moved`; `-104E3 is verplaatst`, `Duct 1 is moved`, `Rail
+   1 is replaced`; `Rail 1 is vervangen`, `Duct 1 is removed`; `Kabelgoot 1 is verwijderd`, `the hinge of -UC1 door is
+   moved`; `het scharnier van -UC1 deur is verplaatst`, `-U1 is replaced` (the cabinet of the door). A test walks
+   every rail and every duct of a cabinet, moved, gone and replaced, before Route and after it. A wire's new markers
+   stand in the same row (the first action that applies).
 6. **Bent ducts** (more than one stretch) have no centre line in words: `see its line on page 902`; `zie zijn lijn op
    pagina 902`, with its cut length; without a page `see its line on the layout`; `zie zijn lijn op de layout`.
 7. **Counts**, in the dialog one line per step of the order of work, `nothing`; `niets` for a step without work (one
