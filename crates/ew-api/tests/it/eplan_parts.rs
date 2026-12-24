@@ -728,7 +728,8 @@ fn a_re_import_repairs_the_black_boxes_an_earlier_import_left() {
             .all(|t| key(t) == starter::FN_BLACKBOX)),
         "the earlier import's black boxes"
     );
-    // A person typed a clamp on a sensor's wire and on the tube's pin, and replaced SNS-2's black box by a function.
+    // A person typed a clamp on a sensor's wire, what the tube's pin gives, and replaced SNS-2's black box by a
+    // function.
     let clamp = |p: &mut ew_schema::LibCopy<ew_schema::Part>, pin: &str| {
         let mut c = p
             .item
@@ -744,7 +745,13 @@ fn a_re_import_repairs_the_black_boxes_an_earlier_import_left() {
     let mut sensor = held(&reg, "SNS-1");
     clamp(&mut sensor, "BK");
     let mut tube = held(&reg, "TUB-1");
-    clamp(&mut tube, "BU");
+    let mut gives = (tube.item.cp_pattern.iter())
+        .find(|c| c.designation.as_str() == "BU")
+        .expect("BU")
+        .clone();
+    gives.output = serde_json::from_value(serde_json::json!({"voltage": "24"})).expect("an output");
+    tube.item.cp_pattern.insert(gives);
+    tube.version = "1.0.5".into();
     let mut chosen = held(&reg, "SNS-2");
     chosen.item.function_template[0].fndef.item =
         Id::from_uuid(Uuid::new_v5(&starter::LIBRARY, b"ew.fn.proximity-sensor-pnp"));
@@ -774,8 +781,8 @@ fn a_re_import_repairs_the_black_boxes_an_earlier_import_left() {
         .expect("its row");
     let said: Vec<String> = row.laid.iter().map(ew_api::import::said_by_default).collect();
     assert!(
-        said.iter().any(|l| l.contains("Pin BU goes")),
-        "the pin that went with its clamp: {said:?}"
+        (said.iter()).any(|l| l.contains("Pin BU goes, with what was typed on it (gives)")),
+        "the pin that went with what it gives: {said:?}"
     );
     // The function a person chose stays on the wires.
     let chosen = held(&reg, "SNS-2").item;

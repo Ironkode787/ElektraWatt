@@ -324,7 +324,7 @@ fn typed_fields(c: &CpData) -> Text {
     let fields = (ew_derive::part_fields::PART_FIELDS.iter())
         .filter_map(|f| Some((f.path.strip_prefix("cp_pattern[].")?, f)))
         .filter(|(member, _)| !matches!(*member, "idx" | "designation"))
-        .filter(|(member, _)| item.get(member).is_some_and(|v| !v.is_null()))
+        .filter(|(member, _)| crate::library_ops::at(&item, member).is_some())
         .map(|(_, f)| ew_derive::part_fields::word_in(f.word))
         .collect();
     joined(fields, ", ")

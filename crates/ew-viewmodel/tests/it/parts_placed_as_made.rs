@@ -487,7 +487,8 @@ fn walked(
     }
     if renamed && d.pieces.is_empty() && !d.pins.is_empty() && d.pins_from().is_none() {
         for idx in d.pins.iter().map(|p| p.idx).collect::<Vec<_>>() {
-            d.set_pin(idx, Some(&format!("R{idx}")), None).expect("a name");
+            d.set_pin(idx, Some(&format!("R{idx}")), None, None)
+                .expect("a name");
         }
     } else if renamed && d.pieces.is_empty() {
         return None;

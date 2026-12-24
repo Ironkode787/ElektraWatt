@@ -896,6 +896,7 @@ fn pin(idx: u16, designation: Ident) -> CpData {
         idx,
         designation,
         potential_role: None,
+        output: None,
         level: None,
         side: None,
         clamp: None,

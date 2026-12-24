@@ -1449,7 +1449,7 @@ fn item_json(doc: &LibDocument) -> serde_json::Value {
 }
 
 /// The value at `path` (members joined by `.`) of `v`; `None` where a member is absent or null.
-fn at<'a>(v: &'a serde_json::Value, path: &str) -> Option<&'a serde_json::Value> {
+pub(crate) fn at<'a>(v: &'a serde_json::Value, path: &str) -> Option<&'a serde_json::Value> {
     path.split('.')
         .try_fold(v, |v, m| v.get(m))
         .filter(|v| !v.is_null())

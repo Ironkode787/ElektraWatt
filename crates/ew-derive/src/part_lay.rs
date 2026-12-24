@@ -544,6 +544,7 @@ fn follow_names(p: &mut Part, to: &dyn Fn(&Ident) -> Option<Ident>) {
 /// Whether a person typed something on a pin beside its name.
 pub fn typed(c: &CpData) -> bool {
     c.potential_role.is_some()
+        || c.output.is_some()
         || c.clamp_type.is_some()
         || c.csa_min.is_some()
         || c.csa_max.is_some()
