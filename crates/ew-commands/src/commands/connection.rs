@@ -938,6 +938,10 @@ impl Command for EditJunction {
             next.sequence = seq.clone();
         }
         tx.put(next);
+        // A bevel says which wires share a terminal: a new order turns it, unless the edit says how it stands.
+        if self.sequence.is_some() && self.style.is_none() {
+            point_bevels(tx, &[self.junction])?;
+        }
         Ok(Outcome::primary((Kind::Junction, self.junction.cast())))
     }
 }

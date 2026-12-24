@@ -649,6 +649,47 @@ fn edit_junction_sets_wiring_style_and_sequence() {
     assert_eq!(lines(e.model()), before);
 }
 
+/// A new order turns the bevel to the wires that then share a terminal (doc 06a §7.6), as drawing it does; an edit that
+/// says how the bevel stands is taken at its word.
+#[test]
+fn a_reordered_junctions_bevel_follows_its_order() {
+    let mut e = engine(model_with_wire());
+    let mut tap = draw(on_w(2), cp_param(FN_T2, 1), Some(PAGE_102));
+    tap.route = vec![pt(2 * G, 0), pt(2 * G, 2 * G)];
+    let r = e.execute(&tap).unwrap();
+    let id: Id<Junction> = typed(
+        *r.created
+            .iter()
+            .find(|k| k.0 == Kind::Junction)
+            .expect("a junction"),
+    );
+    let drawn = row(&e, id);
+    let orient = |j: &Junction| match &j.style {
+        JunctionStyle::Bevel(b) => b.orient,
+        other => panic!("a bevel: {other:?}"),
+    };
+    let [feed, branch, rest] = drawn.sequence[..] else {
+        panic!("three wires: {:?}", drawn.sequence)
+    };
+    let mut other = edit(id);
+    other.sequence = Some(vec![rest, branch, feed]);
+    e.execute(&other).unwrap();
+    let turned = orient(&row(&e, id));
+    assert_ne!(
+        turned,
+        orient(&drawn),
+        "the branch now shares its terminal with the other half"
+    );
+    let mut back = edit(id);
+    back.sequence = Some(vec![feed, branch, rest]);
+    back.style = Some(JunctionStyle::Bevel(ew_schema::BevelSpec {
+        orient: turned,
+        ..Default::default()
+    }));
+    e.execute(&back).unwrap();
+    assert_eq!(orient(&row(&e, id)), turned, "as the edit says");
+}
+
 #[test]
 fn edit_junction_wiring_choices() {
     let mut e = engine(mini_model());

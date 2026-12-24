@@ -597,7 +597,8 @@ the potential arrives, so that one terminal carries them all. A bevel is a chain
 to terminal in the junction's sequence, two on each terminal between the first and the last, and the bevel shows
 which terminal carries two (the one it leads into). So a tap drawn in a new drawing gives as many wires as
 before with other ends: a potential looped from device to device, where the star gave several wires on the
-feeding terminal. The junction's Properties show the wires it produces, and the sequence can be
+feeding terminal. A new sequence turns the bevel with it, unless the same
+edit says how it stands. The junction's Properties show the wires it produces, and the sequence can be
 reordered there.
 
 **Drawings made before keep their junctions as stored.** The default is written into a junction when it is
