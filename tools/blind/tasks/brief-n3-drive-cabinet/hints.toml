@@ -1,0 +1,10 @@
+# The hints, from where to look to what to do, in the user's words; `hint` gives them one at a time.
+
+[[hint]]
+text = "The filter, the drive and the transmitter are made in Parts, from the card for a device drawn as a box: its connections are a list, each with its name and the side of the box it stands on. The measures, the free space and the screw holes are further down on the same sheet."
+
+[[hint]]
+text = "Select all the wires of one cable, the wire between the shield clamps too, and choose Cable… to make a cable of them; in its form every wire has the core it gets, and the shield is one of the choices. What stands at the fan has another location than the cabinet."
+
+[[hint]]
+text = "A page of the type Panel layout shows an enclosure's plate to scale; the first thing on it is the enclosure of its location. The door and the bottom have pages of their own, reached from the plate's page. When everything has its place, route the wires: that gives them their lengths. The lists, the labels and the package are in the Output menu."
