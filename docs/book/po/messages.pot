@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-24T02:01:46+01:00\n"
+"POT-Creation-Date: 2026-12-24T09:37:02+01:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -5219,30 +5219,35 @@ msgid ""
 "its own, such as a door handle, is named with its place. A new terminal "
 "strip is one row, Mount device, with its place, its terminals and its end "
 "brackets; Move terminal and Add terminal name the terminal it comes after. "
-"Check length asks whether a wire, a cable or a tube at something that moved, "
-"or a wire in a duct that moved, went or was replaced, still reaches; where "
-"its new length is known and too long, the row is a Replace. Check setting "
-"names a value to set on a device, such as a set pressure or a bus address, "
-"before and after. A hole that only got another number is no work and has no "
-"row."
+"Check length asks whether a wire, a cable or a tube still reaches where a "
+"device it ends at moved further than your shop's **Reserve per end**, or, "
+"for a wire that Route laid, where the duct it lay in no longer runs within "
+"that distance or the hinge it crossed moved further; where its new length is "
+"known and too long, the row is a Replace. A rail or a duct that got longer, "
+"shorter or wider gives no such row while the wires still lie where they lay. "
+"Check setting names a value to set on a device, such as a set pressure or a "
+"bus address, before and after. A hole that only got another number is no "
+"work and has no row."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:88
+#: src/how-to/workshop-lists.md:91
 msgid ""
 "Work the list from top to bottom. Where something still stands on the spot, "
 "**Because** says what to take off first, such as \"-104E2 is still there: "
 "take it off first\"."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:91
+#: src/how-to/workshop-lists.md:94
 msgid ""
 "The line under the rows, which the exports have too, says what the list does "
-"not compare: \"Not on this list, so see the drawings: …\". It also names a "
+"not compare: \"Not on this list, so see the drawings: …\". That includes a "
+"cable, a tube or a wire that Route has not laid, where a duct moved or went: "
+"the project does not know which duct it lies in. The line also names a "
 "cabinet or a door that the release has no layout of: look at its page "
 "yourself."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:93
+#: src/how-to/workshop-lists.md:98
 msgid ""
 "**Export…** writes the rework list as an Excel file or a CSV; the Excel file "
 "prints landscape, one page wide. **Labels for these changes…** opens Labels… "
@@ -5254,11 +5259,11 @@ msgid ""
 "Check tab, or choose an archive file.\""
 msgstr ""
 
-#: src/how-to/workshop-lists.md:99
+#: src/how-to/workshop-lists.md:104
 msgid "Order what a job takes"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:101
+#: src/how-to/workshop-lists.md:106
 msgid ""
 "Choose **Output ▸ Lists ▸ Open order list** (on the Output tab **Order "
 "list**, beside **Parts list**). A project without one opens **Report "
@@ -5272,14 +5277,14 @@ msgid ""
 "under, so that the rows sort and filter by it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:108
+#: src/how-to/workshop-lists.md:113
 msgid ""
 "**Counted from** says why a quantity is what it is, such as \"with "
 "EW-GEN-TRM-1, per rail group: 4 strips + 4 groups\" for the end brackets or "
 "\"2 rails, lengths summed\", so you need not open a part to trust a number."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:110
+#: src/how-to/workshop-lists.md:115
 msgid ""
 "A part's **Order number** is typed in Parts, under Identity. The generic "
 "starter parts have none: their cell stays empty and they are ordered by "
@@ -5289,7 +5294,7 @@ msgid ""
 "it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:114
+#: src/how-to/workshop-lists.md:119
 msgid ""
 "The parts list and the consumables offer the same columns: open the list's "
 "page, choose **Output ▸ List columns…** and tick Order number, Type, GTIN or "
@@ -5298,11 +5303,11 @@ msgid ""
 "and the lists of a company standard give every new project theirs."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:119
+#: src/how-to/workshop-lists.md:124
 msgid "Print the lists, or hand them over as files"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:121
+#: src/how-to/workshop-lists.md:126
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
@@ -5311,7 +5316,7 @@ msgid ""
 "sections or the pages you type; **Export…** then asks for the file."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:125
+#: src/how-to/workshop-lists.md:130
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -5325,7 +5330,7 @@ msgid ""
 "sample project](headless-workflow.md))."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:134
+#: src/how-to/workshop-lists.md:139
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."

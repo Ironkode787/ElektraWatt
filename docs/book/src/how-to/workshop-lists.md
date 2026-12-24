@@ -81,15 +81,20 @@ the Output tab.
     and where it goes, and Slide how far the devices on a rail move along it; a part with a place of its own, such as a
     door handle, is named with its place. A new terminal strip is one row, Mount device, with its place, its terminals
     and its end brackets; Move terminal and Add terminal name the terminal it comes after. Check length asks whether a
-    wire, a cable or a tube at something that moved, or a wire in a duct that moved, went or was replaced, still
-    reaches; where its new length is known and too long, the row is a Replace. Check setting names a value to set on a
-    device, such as a set pressure or a bus address, before and after. A hole that only got another number is no work and has no row.
+    wire, a cable or a tube still reaches where a device it ends at moved further than your shop's **Reserve per end**,
+    or, for a wire that Route laid, where the duct it lay in no longer runs within that distance or the hinge it crossed
+    moved further; where its new length is known and too long, the row is a Replace. A rail or a duct that got longer,
+    shorter or wider gives no such row while the wires still lie where they lay. Check setting names a value to set on a
+    device, such as a set pressure or a bus address, before and after. A hole that only got another number is no work
+    and has no row.
 
     Work the list from top to bottom. Where something still stands on the spot, **Because** says what to take off first,
     such as "-104E2 is still there: take it off first".
 
     The line under the rows, which the exports have too, says what the list does not compare: "Not on this list, so see
-    the drawings: …". It also names a cabinet or a door that the release has no layout of: look at its page yourself.
+    the drawings: …". That includes a cable, a tube or a wire that Route has not laid, where a duct moved or went: the
+    project does not know which duct it lies in. The line also names a cabinet or a door that the release has no layout
+    of: look at its page yourself.
 11. **Export…** writes the rework list as an Excel file or a CSV; the Excel file prints landscape, one page wide.
     **Labels for these changes…** opens Labels… on the labels of the change: those of what goes in new or is replaced,
     every label whose text changed, and, where your shop sets a label beside each device, the one for its new place. An end
