@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use ew_ids::{Id, v5};
+use ew_ids::{Id, Uuid, v5};
 use ew_model::LINKS;
 #[cfg(test)]
 use ew_model::LinkDecl;
@@ -202,11 +202,107 @@ pub fn part_copy_uses(
     uses
 }
 
+/// Whether anything of the project names the part copy `copy`: a use of it ([`part_copy_uses`]), a device's choice about
+/// it, or another part that comes with it.
+pub fn part_copy_named(model: &ew_model::Model, copy: Id<Part>) -> bool {
+    !model.referrers(&(Kind::Part, copy.cast())).is_empty()
+}
+
+/// What a library reference names, as [`each_lib_ref`] writes it: the library, the item and its version.
+pub type LibRefTo = (Uuid, Uuid, String);
+
+/// Every library reference of `value` (a part's, a symbol's or a function definition's `lib/` JSON form, its maker and
+/// its `meta` aside), found by its shape: `to` is asked with the library and the item each names, and where it answers,
+/// the reference names that item instead, any version compatible with the one given.
+///
+/// # Errors
+///
+/// What `to` answers; the walk ends there.
+pub fn each_lib_ref<E>(
+    value: &mut Value,
+    to: &mut impl FnMut(Uuid, Uuid) -> Result<Option<LibRefTo>, E>,
+) -> Result<(), E> {
+    match value {
+        Value::Object(m) => {
+            let uuid = |k: &str| {
+                m.get(k)
+                    .and_then(Value::as_str)
+                    .and_then(|s| s.parse::<Uuid>().ok())
+            };
+            if let (Some(library), Some(item), Some(_)) =
+                (uuid("library"), uuid("item"), m.get("version_req"))
+            {
+                if let Some((library, item, version)) = to(library, item)? {
+                    let minor = version.split('.').take(2).collect::<Vec<_>>().join(".");
+                    m.insert("library".into(), Value::String(library.to_string()));
+                    m.insert("item".into(), Value::String(item.to_string()));
+                    m.insert("version_req".into(), Value::String(format!("^{minor}")));
+                }
+                return Ok(());
+            }
+            for (k, v) in m.iter_mut() {
+                if k != "manufacturer" && k != "meta" {
+                    each_lib_ref(v, to)?;
+                }
+            }
+        }
+        Value::Array(items) => {
+            for v in items {
+                each_lib_ref(v, to)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Moves every name the project has for the part copy `from` to `to`, the same item under another library: a device's
+/// choice about an accessory (one it has already about `to` stays, as `device.join` keeps one per accessory), and each
+/// reference to it in a part copy the project holds, whose hash follows; its version stays.
+fn rename_part_copy(
+    tx: &mut TxBuilder<'_>,
+    from: &LibCopy<Part>,
+    to: &LibCopy<Part>,
+) -> Result<(), CmdError> {
+    let both = |d: &Device| {
+        [from.id, to.id]
+            .iter()
+            .all(|c| d.accessory_choices.iter().any(|x| x.of == *c))
+    };
+    for id in (tx.iter::<Device>().iter())
+        .filter(|d| both(d))
+        .map(|d| d.id)
+        .collect::<Vec<_>>()
+    {
+        tx.update::<Device>(id, |d| d.accessory_choices.retain(|c| c.of != from.id))?;
+    }
+    repoint_kind::<Device>(tx, "accessory_choices[].of", from.id, to.id)?;
+    let old = (from.library_id.as_uuid(), from.item_id.as_uuid());
+    let new = (to.library_id.as_uuid(), to.item_id.as_uuid(), to.version.clone());
+    for held in tx.iter::<LibCopy<Part>>() {
+        let mut item = serde_json::to_value(&held.item).map_err(|e| CmdError::internal(e.to_string()))?;
+        let mut named = false;
+        each_lib_ref(&mut item, &mut |library, item| {
+            let it = (library, item) == old;
+            named |= it;
+            Ok::<_, CmdError>(it.then(|| new.clone()))
+        })?;
+        if named {
+            let mut copy = (*held).clone();
+            copy.item = serde_json::from_value(item).map_err(|e| CmdError::internal(e.to_string()))?;
+            copy.sha256 = hash(&copy)?;
+            tx.put(copy);
+        }
+    }
+    Ok(())
+}
+
 /// Re-points every reference to the part copy `from` to the copy `to`: each part-copy link of the link table
 /// (`ew_model::LINKS`: the part uses with their variants, a strip accessory's part, an assembly configuration's part, a
 /// connection's `overrides.wire_part`, a potential definition's `props.wire_part`, a carrier's part) and a placement's
-/// `part` (the part use it realises). Only the copy changes: what each use chose stays. Keep in my parts
-/// (`part.keep`) moves every use with it.
+/// `part` (the part use it realises). Only the copy changes: what each use chose stays. Where both are one item under two
+/// libraries (Keep in my parts), all that names the part moves as well ([`rename_part_copy`]); another item takes the
+/// uses alone.
 pub(crate) fn repoint_part_copy(
     tx: &mut TxBuilder<'_>,
     from: Id<Part>,
@@ -241,9 +337,17 @@ pub(crate) fn repoint_part_copy(
     // A placement names the part use it realises by its copy (not a link); it follows the use, as a replaced part
     // follows in `part.assign`.
     repoint_kind::<ew_schema::Placement>(tx, "part.copy", from, to)?;
-    // A use at a link's path that does not match its record's form would stay on the old copy: refused in words,
+    let held =
+        |id| (tx.get::<LibCopy<Part>>(id)).ok_or_else(|| CmdError::internal("a part copy that is held"));
+    let (old, new) = (held(from)?, held(to)?);
+    let same = old.item_id == new.item_id;
+    if same {
+        rename_part_copy(tx, &old, &new)?;
+    }
+    // A use or a name at a path that does not match its record's form would stay on the old copy: refused in words,
     // never left behind.
-    if !part_copy_uses(tx.planning_model()?, from).is_empty() {
+    let model = tx.planning_model()?;
+    if (same && part_copy_named(model, from)) || !part_copy_uses(model, from).is_empty() {
         return tx.reject(text!("refusal-part-use-unmoved"));
     }
     Ok(())

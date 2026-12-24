@@ -581,11 +581,11 @@ impl Session {
             })?;
         let q = self.query();
         let held: Id<Part> = v5::lib_copy_id(library, item);
-        let mut devices: Vec<String> = q
-            .devices()
-            .iter()
-            .filter(|(_, d)| d.parts.iter().any(|u| u.part.copy == held))
-            .map(|(id, _)| ew_derive::short_tag(&q, id))
+        let mut devices: Vec<String> = (q.parts().get(held))
+            .map(|c| crate::library_ops::where_used(&q, &LibDocument::Part((**c).clone())).0)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|id| ew_derive::short_tag(&q, id))
             .collect();
         devices.sort();
         Ok(RemovedPart { number, devices })

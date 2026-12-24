@@ -481,6 +481,7 @@ impl Session {
         NotOffered {
             copies: (here.iter())
                 .filter(|(_, c)| kept.contains(&c.item_id.as_uuid()))
+                .filter(|(id, _)| !ew_commands::commands::part_copy_named(self.engine.model(), *id))
                 .map(|(id, _)| id.as_uuid())
                 .collect(),
             items: here.iter().map(|(_, c)| c.item_id.as_uuid()).collect(),
@@ -584,39 +585,13 @@ impl Session {
         lib: Uuid,
         kept: &mut Kept,
     ) -> Result<(), PartDraftError> {
-        match value {
-            Value::Object(m) => {
-                let uuid = |k: &str| {
-                    m.get(k)
-                        .and_then(Value::as_str)
-                        .and_then(|s| s.parse::<Uuid>().ok())
-                };
-                if let (Some(library), Some(item), Some(_)) =
-                    (uuid("library"), uuid("item"), m.get("version_req"))
-                {
-                    if self.only_here(library) && self.held_doc(library, item).is_some() {
-                        let (item, version) = self.keep_item(library, item, lib, kept)?;
-                        let minor = version.split('.').take(2).collect::<Vec<_>>().join(".");
-                        m.insert("library".into(), Value::String(lib.to_string()));
-                        m.insert("item".into(), Value::String(item.to_string()));
-                        m.insert("version_req".into(), Value::String(format!("^{minor}")));
-                    }
-                    return Ok(());
-                }
-                for (k, v) in m.iter_mut() {
-                    if k != "manufacturer" && k != "meta" {
-                        self.keep_named(v, lib, kept)?;
-                    }
-                }
+        ew_commands::commands::each_lib_ref(value, &mut |library, item| {
+            if !self.only_here(library) || self.held_doc(library, item).is_none() {
+                return Ok(None);
             }
-            Value::Array(items) => {
-                for v in items {
-                    self.keep_named(v, lib, kept)?;
-                }
-            }
-            _ => {}
-        }
-        Ok(())
+            let (item, version) = self.keep_item(library, item, lib, kept)?;
+            Ok(Some((lib, item, version)))
+        })
     }
 
     /// The copy the project holds of item `item` of library `library`: a part, a symbol or a function definition.
@@ -918,7 +893,8 @@ pub(crate) fn newer(a: &str, b: &str) -> bool {
 #[derive(Clone, Debug, Default)]
 pub struct NotOffered {
     /// The project's copies a part was kept from: only in this project, beside a copy of an installed library of the
-    /// same item, which is the one offered.
+    /// same item, which is the one offered, and named by nothing. One used again (a terminal copied before the Keep and
+    /// pasted after it) is offered until it is kept too.
     pub copies: BTreeSet<Uuid>,
     /// The items the project holds on a copy only in this project: a library's part of the same item (My parts', after
     /// a Keep taken back) is that part, offered as the project's copy.

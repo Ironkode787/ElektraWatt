@@ -12,7 +12,7 @@ use crate::common;
 
 use common::*;
 use ew_commands::commands::{
-    AssignModeParam, AssignPart, JoinDevice, KindName, OnRail, PlaceSymbol, PlaceTarget, TakeOff,
+    AssignModeParam, AssignPart, JoinDevice, KeepPart, KindName, OnRail, PlaceSymbol, PlaceTarget, TakeOff,
 };
 use ew_commands::{CmdError, Engine, Origin};
 use ew_ids::{Id, Uuid};
@@ -20,7 +20,7 @@ use ew_model::Model;
 use ew_model::fixture::*;
 use ew_schema::{
     AccessoryChoice, BoxCp, BoxSpec, ContactKind, CpData, CpOverride, Device, Dir4, Extra, FnDef, FnRole,
-    Function, FunctionKind, KeyedList, LibDocument, Part, PartRef, PartUse, Record, Representation,
+    Function, FunctionKind, KeyedList, LibCopy, LibDocument, Part, PartRef, PartUse, Record, Representation,
     SymbolDef, TemplateFn,
 };
 use serde_json::json;
@@ -1034,6 +1034,71 @@ fn an_accessory_choice_the_join_drops_is_named() {
     );
     let said = notices(&r);
     assert!(said.contains("choice for the accessory MY-ACC went"), "{said}");
+}
+
+/// A kept accessory is one part with My parts' own copy of it: a device that chose about both keeps its choice about My
+/// parts', and the part that named the project's names My parts', at the version it had.
+#[test]
+fn a_device_with_a_choice_about_both_copies_keeps_the_one_about_the_kept_part() {
+    let elsewhere = Uuid::from_u128(0x9300);
+    let old: Id<Part> = ew_ids::v5::lib_copy_id(elsewhere, ITEM_ACC);
+    let choice = |of: Id<Part>, part: Option<Id<Part>>| AccessoryChoice {
+        of,
+        part: part.map(PartRef::new),
+        extra: Extra::new(),
+    };
+    let model = model_from(
+        |records| {
+            for r in records.iter_mut() {
+                if let Record::Device(d) = r
+                    && d.id == DEV_K1
+                {
+                    d.parts.push(PartUse {
+                        added: Some(1),
+                        ..one_use(PART_AUX).remove(0)
+                    });
+                    d.accessory_choices = vec![choice(old, None), choice(acc(), Some(acc()))];
+                }
+            }
+        },
+        |lib| {
+            for doc in lib.iter_mut() {
+                if let LibDocument::Part(p) = doc {
+                    if p.id == acc() {
+                        (p.library_id, p.item_id) = (Id::from_uuid(LIBRARY_X), Id::from_uuid(ITEM_ACC));
+                    } else if p.id == PART_K {
+                        p.item.accessories[0].part = lib_ref_to(elsewhere, ITEM_ACC);
+                    }
+                }
+            }
+            let mut p = part(old, "MY-ACC");
+            (p.library_id, p.item_id) = (Id::from_uuid(elsewhere), Id::from_uuid(ITEM_ACC));
+            lib.push(LibDocument::Part(p));
+        },
+    );
+    let mut e = engine(model);
+    let part_k = |e: &Engine| (**e.model().table::<LibCopy<Part>>().get(&PART_K).expect("MY-K")).clone();
+    let was = part_k(&e);
+    e.execute(&KeepPart {
+        from: old,
+        to: acc(),
+        copies: Vec::new(),
+        also: Vec::new(),
+    })
+    .expect("part.keep");
+    assert_eq!(
+        get::<Device>(&e, DEV_K1).map(|d| d.accessory_choices),
+        Some(vec![choice(acc(), Some(acc()))])
+    );
+    let now = part_k(&e);
+    let named = &now.item.accessories[0].part;
+    assert_eq!(
+        (named.library.as_uuid(), named.item.as_uuid()),
+        (LIBRARY_X, ITEM_ACC)
+    );
+    assert_eq!(now.version, was.version);
+    let hash = ew_format::library_copy_hash(&LibDocument::Part(now.clone()));
+    assert_eq!(Some(now.sha256.0), hash, "its hash is its item's");
 }
 
 /// A device as 0.4.0 stored it, two part uses without numbers and functions on both, read from its stored text: every

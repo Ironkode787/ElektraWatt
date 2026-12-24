@@ -531,8 +531,8 @@ end brackets' width) all count through that one resolver (`ew_derive::accessory_
 Two hands write it, the second above the first: the part (its sheet's Goes with it, §5.4); and, for one device,
 that device's choice, `Device.accessory_choices: Vec<AccessoryChoice{of: Id<Part>, part?: PartRef}>` (a cable's gland is no accessory: it follows from the cable's diameter and the stock, and a cable's own choice of gland is `Device.gland`, [12](12-placement-pages.md) §3.9). A choice names the accessory
 copy a declaration names (`of`), as the declaring part names it (`v5(NS_LIBCOPY, library ‖ item)` of its `LibRef`), and
-a declaration and its choices are matched by that one key: `of` is a `LibRef` link, kept alive but never re-pointed,
-so a part made from the accessory's part, a paste and an update leave the choice answering its declaration. Without `part` the device does not take it, with `part` it takes it as that part
+a declaration and its choices are matched by that one key: `of` is a `LibRef` link, kept alive, so a part made from the accessory's part, a paste and an update leave the choice answering its declaration; Keep in my
+parts moves the declaration and its choices together. Without `part` the device does not take it, with `part` it takes it as that part
 (`of` itself takes an optional one, another part swaps it). A choice lives on the device the accessory is counted
 for: a `unit` accessory on the device that uses the part, a `strip` and a `rail_group` accessory on the strip.
 Replacing a part drops the choices of accessories the new parts do not name, whichever command replaced it

@@ -448,8 +448,8 @@ pub struct UpdateLibraryCopies {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub redraw: Vec<crate::commands::ReshapeBox>,
     /// The project's copies of parts only in this project that the update keeps in My parts with the parts it names
-    /// (doc 07 §3.1), each with the kept copy (embedded through `embed`) that takes its uses, as `part.keep` moves
-    /// them, in the same step.
+    /// (doc 07 §3.1), each with the kept copy (embedded through `embed`) that takes its uses and all that names it,
+    /// as `part.keep` moves them, in the same step.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keep: Vec<crate::commands::part_keep::KeptCopy>,
 }

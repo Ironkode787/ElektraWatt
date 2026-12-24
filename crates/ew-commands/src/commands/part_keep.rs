@@ -19,8 +19,9 @@ use crate::tx::TxBuilder;
 /// with the parts only in this project that it names (`also`); the project embeds those copies and their closure
 /// (`copies`, as `library.embed` takes them) and every use of each old copy moves to its kept copy with everything it
 /// chose (a device's variant, a carrier's part, a strip accessory, a wire's part:
-/// [`crate::commands::part_edit::repoint_part_copy`]), in one undo step. Keeping a part changes whose it is, never what
-/// uses it or how. The old copies stay, unused, until purged.
+/// [`crate::commands::part_edit::repoint_part_copy`]), in one undo step. Where the kept copy is the same item, all that
+/// names the part moves with it: a terminal's end plate, a cabinet's mounting plate, a choice on a strip. Keeping a part
+/// changes whose it is, never what uses it or how. The old copies stay, named by nothing, until purged.
 ///
 /// Rejected: `copies` as `library.embed` rejects them; a kept copy (`/to`, `/also/<i>/to`) not among them, as a part
 /// copy; a copy that is kept (`/from`, `/also/<i>/from`) not a part copy the project holds. Outcome: the kept copy `to`.
@@ -40,7 +41,7 @@ pub struct KeepPart {
     pub also: Vec<KeptCopy>,
 }
 
-/// A copy of the project's that is kept in My parts and the kept copy that takes its uses.
+/// A copy of the project's that is kept in My parts and the kept copy that takes its uses and its names.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct KeptCopy {

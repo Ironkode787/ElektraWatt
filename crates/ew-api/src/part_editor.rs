@@ -1803,12 +1803,7 @@ impl Session {
         };
         edited.item = serde_json::from_value(edit.part).expect("the draft's part");
         let diff = classify_update(&LibDocument::Part(held.clone()), &LibDocument::Part(edited));
-        let devices: BTreeSet<Id<Device>> = q
-            .devices()
-            .iter()
-            .filter(|(_, d)| d.parts.iter().any(|u| u.part.copy == held.id))
-            .map(|(id, _)| id)
-            .collect();
+        let (devices, _) = crate::library_ops::where_used(&q, &LibDocument::Part(held.clone()));
         let model = self.world().model.clone();
         let mut engine = ew_commands::Engine::new(
             model,

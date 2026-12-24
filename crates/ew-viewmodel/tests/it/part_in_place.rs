@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 /// The part `number` of start `start` with `fields`, made in Parts: `+<table>` adds a row of that table.
-fn made(s: &mut ShellModel, start: &str, number: &str, fields: &[(&str, &str)]) {
+pub(crate) fn made(s: &mut ShellModel, start: &str, number: &str, fields: &[(&str, &str)]) {
     done(s, "parts.new", json!({"start": start}));
     field(s, "manufacturer", "Walk");
     field(s, "part_number", number);
@@ -34,7 +34,7 @@ fn typed(s: &mut ShellModel, fields: &[(&str, &str)]) {
 }
 
 /// What goes with a part: one of `number`, `per` what, of the accessory kind `kind`.
-fn goes_with<'a>(number: &'a str, per: &'a str, kind: &'a str) -> [(&'a str, &'a str); 5] {
+pub(crate) fn goes_with<'a>(number: &'a str, per: &'a str, kind: &'a str) -> [(&'a str, &'a str); 5] {
     [
         ("+accessories", ""),
         ("accessories[0].part", number),
@@ -63,8 +63,9 @@ fn closed(mut s: ShellModel) {
 }
 
 /// A project made on another computer, saved: a relay that comes with a holder, a terminal that comes with an end plate,
-/// both placed, and a cabinet with its mounting plate that no device uses; an enclosure on a layout page.
-fn project(tmp: &Tmp) {
+/// both placed, and a cabinet with its mounting plate that no device uses; an enclosure on a layout page; and what `more`
+/// does there.
+fn project(tmp: &Tmp, more: impl Fn(&mut ShellModel)) {
     let mut s = project_in(tmp, Mode::Gui);
     made(&mut s, "accessory", "WALK-EP", &[]);
     made(&mut s, "accessory", "WALK-EP2", &[]);
@@ -105,6 +106,7 @@ fn project(tmp: &Tmp) {
         .expect("a starter cabinet");
     s.set_form_field("part", &starter);
     assert_eq!(s.submit_form(), Outcome::Done, "{}", toast(&s));
+    more(&mut s);
     closed(s);
 }
 
@@ -120,32 +122,37 @@ const CABINET: [(&str, &str); 4] = [
 ];
 
 /// A project of another computer in the window of one that has none of its libraries.
-struct Second {
-    tmp: Tmp,
-    here: Tmp,
-    s: ShellModel,
+pub(crate) struct Second {
+    pub(crate) tmp: Tmp,
+    pub(crate) here: Tmp,
+    pub(crate) s: ShellModel,
 }
 
 /// The project's copies of one part: each its ID, its version and its item.
-type Copies = Vec<(String, String, Value)>;
+pub(crate) type Copies = Vec<(String, String, Value)>;
 
 impl Second {
-    fn new(tag: &str) -> Second {
+    pub(crate) fn new(tag: &str) -> Second {
+        Second::with(tag, |_| {})
+    }
+
+    /// [`Second::new`] of the project with what `more` made in it on the other computer.
+    pub(crate) fn with(tag: &str, more: impl Fn(&mut ShellModel)) -> Second {
         let (tmp, here) = (Tmp::new(tag), Tmp::new(&format!("{tag}-here")));
-        project(&tmp);
+        project(&tmp, more);
         let s = opened(&tmp, tiers(&here.0, &[]));
         Second { tmp, here, s }
     }
 
     /// The project as its file has it now.
-    fn saved(&mut self) -> ew_api::Session {
+    pub(crate) fn saved(&mut self) -> ew_api::Session {
         done(&mut self.s, "file.save", json!({}));
         let (session, _) =
             ew_api::Session::open_read_only(&self.tmp.0.join("p.ew"), "test").expect("the project");
         session
     }
 
-    fn copies(&mut self, number: &str) -> Copies {
+    pub(crate) fn copies(&mut self, number: &str) -> Copies {
         (self.saved().query().parts().iter())
             .filter(|(_, c)| c.item.part_number.as_str() == number)
             .map(|(id, c)| {
@@ -156,7 +163,7 @@ impl Second {
     }
 
     /// The line of the parts list that names `number`.
-    fn listed(&mut self, number: &str) -> String {
+    pub(crate) fn listed(&mut self, number: &str) -> String {
         let kind = RowExport::Kind("parts_summary".to_owned());
         let list = row_export(&self.saved().query(), &kind, None).expect("the parts list");
         let lines: Vec<&str> = (list.csv.lines())
@@ -167,7 +174,7 @@ impl Second {
     }
 
     /// The order number `order` typed in the sheet of part `number`, and Save, which asks nothing.
-    fn correct(&mut self, number: &str, order: &str) {
+    pub(crate) fn correct(&mut self, number: &str, order: &str) {
         done(&mut self.s, "parts.open", json!({ "part": number }));
         field(&mut self.s, "order_number", order);
         assert_eq!(self.s.dispatch("parts.save", &json!({})), Outcome::Done);
@@ -218,6 +225,23 @@ impl Second {
         }
     }
 
+    /// The enclosure of folio 301 gets the cabinet WALK-CAB: Change its cabinet… and Replace.
+    pub(crate) fn cabinet_replaced(&mut self) {
+        done(&mut self.s, "page.goto", json!({"folio": "301"}));
+        done(&mut self.s, "layout.enclosure_new", json!({}));
+        let dialog = ew_viewmodel::dialogs::spec(self.s.dialog().expect("the form"), &self.s);
+        let change = (dialog.secondary.iter())
+            .find(|b| b.label == "Change its cabinet\u{2026}")
+            .expect("Change its cabinet…");
+        let ew_viewmodel::dialogs::DialogAnswer::Action(action, params) = change.answer.clone() else {
+            panic!("an action")
+        };
+        done(&mut self.s, action, params);
+        done(&mut self.s, "part.pick", json!({"part": "WALK-CAB"}));
+        assert!(self.s.property_grid().card().is_some(), "{}", toast(&self.s));
+        done(&mut self.s, "preview.apply", json!({}));
+    }
+
     /// Keep in my parts on part `number`: My parts afterwards, and the parts lists as they were.
     fn kept(&mut self, number: &str, lists: &[&str]) -> Parts {
         let before: Vec<String> = lists.iter().map(|n| self.listed(n)).collect();
@@ -241,7 +265,7 @@ fn raised(v: &str) -> String {
     format!("{head}.{}", patch.parse::<u64>().expect("a patch") + 1)
 }
 
-fn has(line: &str, value: &str) {
+pub(crate) fn has(line: &str, value: &str) {
     assert!(line.split(',').any(|c| c == value), "{value}: {line}");
 }
 
@@ -335,19 +359,7 @@ fn a_cabinets_mounting_plate_is_corrected_in_place() {
         );
         done(&mut p.s, "parts.back", json!({}));
     });
-    done(&mut p.s, "page.goto", json!({"folio": "301"}));
-    done(&mut p.s, "layout.enclosure_new", json!({}));
-    let dialog = ew_viewmodel::dialogs::spec(p.s.dialog().expect("the form"), &p.s);
-    let change = (dialog.secondary.iter())
-        .find(|b| b.label == "Change its cabinet\u{2026}")
-        .expect("Change its cabinet…");
-    let ew_viewmodel::dialogs::DialogAnswer::Action(action, params) = change.answer.clone() else {
-        panic!("an action")
-    };
-    done(&mut p.s, action, params);
-    done(&mut p.s, "part.pick", json!({"part": "WALK-CAB"}));
-    assert!(p.s.property_grid().card().is_some(), "{}", toast(&p.s));
-    done(&mut p.s, "preview.apply", json!({}));
+    p.cabinet_replaced();
     has(&p.listed("WALK-MP"), "O-2");
     p.s.shutdown();
 }

@@ -532,7 +532,7 @@ fn to_value(doc: &LibDocument) -> serde_json::Value {
 
 /// The devices that use a copy: a part's devices, a FnDef's functions' devices, a symbol's representations' devices,
 /// a manufacturer's parts' devices, a macro's devices that its placed instances created; in ID order.
-fn where_used(q: &Q, doc: &LibDocument) -> (Vec<Id<Device>>, Vec<Id<Representation>>) {
+pub(crate) fn where_used(q: &Q, doc: &LibDocument) -> (Vec<Id<Device>>, Vec<Id<Representation>>) {
     let mut devices = BTreeSet::new();
     let mut reps = BTreeSet::new();
     match doc {

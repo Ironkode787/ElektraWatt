@@ -409,12 +409,14 @@ fn his_own_of_a_shielded_cable_takes_the_wire_on_the_shield() {
 
 /// Save and use for reaches every kind of use a part has, not a device's alone: the end brackets of the strips, a rail
 /// of the cabinet, a marker of the workshop stock; nothing uses the starter part any more, and one Undo gives it back.
+/// It gives him the uses alone: a starter terminal goes on naming the starter's end plate.
 #[test]
 fn his_own_goes_to_the_strips_the_rails_and_the_stock_as_well() {
     let tmp = Tmp::new("own-every-use");
     let mut s = tmp.sample_in(Mode::Gui, true, "902");
     for (starter, number, for_what) in [
         ("EW-GEN-EB-1", "OWN-EB", "strips"),
+        ("EW-GEN-EP-1", "OWN-EP", "strips"),
         ("EW-GEN-RAIL-1", "OWN-RAIL", "rails and ducts"),
         ("EW-GEN-MRK-2", "OWN-MRK", "the workshop stock"),
     ] {
@@ -423,6 +425,12 @@ fn his_own_goes_to_the_strips_the_rails_and_the_stock_as_well() {
             let found = q.parts().iter().find(|(_, c)| c.item.part_number.as_str() == n);
             found.map(|(id, _)| id.as_uuid())
         };
+        let held = |p: &ew_viewmodel::ew_api::Session| -> Vec<String> {
+            (p.query().parts().iter())
+                .map(|(_, c)| format!("{c:?}"))
+                .collect()
+        };
+        let parts = held(&saved(&tmp, &mut s));
         let (label, toast) = own_and_use(&mut s, starter, number);
         assert!(
             label.starts_with("Save and use for ") && label.ends_with(for_what),
@@ -432,6 +440,11 @@ fn his_own_goes_to_the_strips_the_rails_and_the_stock_as_well() {
         let p = saved(&tmp, &mut s);
         let uses = |n: &str| copy_of(&p, n).map(|c| p.part_uses(c)).unwrap_or_default();
         assert_eq!(uses(starter), Default::default(), "{starter} is used no more");
+        let now = held(&p);
+        assert!(
+            parts.iter().all(|c| now.contains(c)),
+            "{starter}: a part it had changed"
+        );
         let his = uses(number);
         assert!(
             !his.strips.is_empty() || !his.others.is_empty(),

@@ -43,7 +43,8 @@ window says no more (§5.8). The same holds for a symbol.
    of his own that it names** (its mounting plate, what it comes with, a piece's symbol, its bus symbol): where such a
    part is only in this project, Save and Keep in my parts write it into My parts beside the part, in one write, its
    reference made My parts', and the toast names it by maker and number ("kept with Example EX-EP-1"); the project's
-   uses of the copy move to the kept one in the same step (`part.keep`'s `also`, `library.update`'s `keep`). A part of
+   uses of the copy move to the kept one, and every name the project's other parts and choices have for it, in the same
+   step (`part.keep`'s `also`, `library.update`'s `keep`). A part of
    a library he cannot write that it names (a starter part) is named by reference and never copied. **One order for
    every Save, of one part or of several:** first the plan, nothing written; where the plan changes what is drawn
    or connected in the project, the one question, which names what is kept with the part (§5.4); then, on his Save
@@ -60,10 +61,12 @@ window says no more (§5.8). The same holds for a symbol.
    can read has is **only in this project** (the project's own, or a copy from a library that is not on this
    computer): it is changed in place by `part.edit_copy`, any member, its library and item kept and its version one
    patch higher, so that all that names it has the change, and **Keep in my parts** writes it into My parts, with the
-   parts only in this project that it names (rule 1), and moves every use of the project's copies to the kept ones
-   (`part.keep`, one step), so that it is his here and in the next project. That is how parts travel to a second PC
+   parts only in this project that it names (rule 1), and moves every use of the project's copies to the kept ones,
+   and every name the project's other parts and choices have for them (`part.keep`, one step), so that
+   it is his here and in the next project. That is how parts travel to a second PC
    or a colleague: with the project, kept there with one click, one part or all of the project's. The project's own
-   copy a part was kept from keeps its item and stays, unused, until purged; it is no second part: Parts' list and
+   copy a part was kept from keeps its item and stays, named by nothing, until purged; it is no second part: while
+   nothing uses it, Parts' list and
    every picker show the kept part once (`Session::not_offered`, the one rule of every list that offers parts). An
    Undo of the project's step cannot take a write of My parts back: the part is then one row, on the project's own
    copy and also in My parts, and Keep in my parts brings the project onto My parts' copy, naming what moves with it.

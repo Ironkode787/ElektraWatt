@@ -21,8 +21,9 @@
 //! reference resolves to the embedded copy of `(library, item)` (doc 07 §3.1), whose ID is
 //! `v5(NS_LIBCOPY, library ‖ item)` (doc 05 §13.2); `device.accessory_choices[].of` stores that ID of the accessory a
 //! part declares, the key its choices are matched by. The target ID is therefore a pure function of the
-//! referring row (or of the declaration it names), and the field is a link exactly while that copy is embedded;
-//! nothing re-points it, since the declaration it answers keeps naming the same item. A reference to an item the
+//! referring row (or of the declaration it names), and the field is a link exactly while that copy is embedded.
+//! Keep in my parts alone re-points one (`part.keep`, doc 07 §5.8): the part it names is the same item in another
+//! library then, and the declaration and its choices move together. A reference to an item the
 //! project does not carry (an external library item, a provisional built-in item) names nothing and is not
 //! dangling, so a project still opens without its libraries (NFR-REL-11). The keep-alive of an embedded
 //! copy ([`Policy::Forbid`]) is therefore a **delete-time** rule, not a structural one (EW-INV-021,
@@ -310,7 +311,7 @@ macro_rules! link {
 }
 
 /// A `LibRef` link to a library copy: forbid at delete time (EW-INV-021), served by the generic referrer
-/// index, conditional on the copy being embedded, and never re-pointed ([`LinkDecl::lib_ref`]).
+/// index, conditional on the copy being embedded ([`LinkDecl::lib_ref`]).
 macro_rules! lib_ref_link {
     ($from:ident . $field:literal -> $to:ident, |$v:ident, $out:ident| $body:expr) => {
         LinkDecl {
@@ -543,7 +544,8 @@ pub static LINKS: &[LinkDecl] = &[
     }),
     // A device's accessory choices (doc 07 §2.5): the accessory copy a declaration names, as the declaring part names
     // it (`v5(NS_LIBCOPY, library ‖ item)` of its `LibRef`), and the part it is taken as. The first is the key a
-    // declaration and its choices are matched by, so it is a `LibRef` link: kept alive, never re-pointed.
+    // declaration and its choices are matched by, so it is a `LibRef` link: kept alive, and moved with the declaration
+    // alone.
     lib_ref_link!(Device."accessory_choices[].of" -> Part, |v, out| {
         for c in &v.accessory_choices {
             id(c.of, out);
@@ -1090,6 +1092,12 @@ pub static LINKS: &[LinkDecl] = &[
             lib_ref(&a.part, out);
         }
     }),
+    // The mounting plate a cabinet comes with (doc 12 §2.8): the cabinet that names it keeps it in the project.
+    lib_ref_link!(Part."sections.enclosure.plate.item" -> Part, |v, out| {
+        if let Some(plate) = v.item.sections.enclosure.as_ref().and_then(|e| e.plate.as_ref()) {
+            lib_ref(plate, out);
+        }
+    }),
 ];
 
 /// Every ID-valued schema member that is **not** a link, as `(kind name, field path, reason)`: the members of a
@@ -1239,11 +1247,6 @@ const OWN_NOT_LINKS: &[(&str, &str, &str)] = &[
     (
         "part",
         "sections.enclosure.plate.library",
-        "LibRef to an enclosure's mounting plate part, resolved by the library, not in the project",
-    ),
-    (
-        "part",
-        "sections.enclosure.plate.item",
         "LibRef to an enclosure's mounting plate part, resolved by the library, not in the project",
     ),
     (
