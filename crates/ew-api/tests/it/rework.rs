@@ -198,6 +198,72 @@ fn another_part_and_another_tube_number_are_on_the_list() {
     );
 }
 
+/// A device and a cable that go in say what the workshop needs: the device its place and its part, the cable its type
+/// and, in the column of the wires' lengths, its own. A cable without a length leaves that empty.
+#[test]
+fn a_new_device_and_a_new_cable_name_their_part_their_place_and_their_length() {
+    let base = ew_testdir::Tmp::new("ew-rework-new");
+    let (dir, file) = (base.join("sample.ew"), base.join("before.ewz"));
+    common::copy_dir(Path::new(ew_testdir::SAMPLE), &dir);
+    let (mut before, _) = Session::open(
+        &dir,
+        store_options(&base.join("state")),
+        SessionOptions::default(),
+        Recovery::Keep,
+    )
+    .expect("the copy opens");
+    let (contactor, cable) = (device(&before, "-102Q1"), device(&before, "-103W1"));
+    before
+        .execute_with(
+            &AnyCommand {
+                name: "fields.set".into(),
+                params: json!({
+                    "kind": "device", "targets": [contactor.to_string(), cable.to_string()], "path": "state",
+                    "value": "not_fitted",
+                }),
+            },
+            Submit::from(Origin::Gui),
+        )
+        .expect("both are taken out of the state before");
+    before.save().expect("saved");
+    std::fs::write(&file, before.export_ewz().expect("exported").bytes).expect("written");
+    let now = |length: Option<i64>| {
+        let (project, mut records, lib) = common::sample_records();
+        for r in &mut records {
+            if let Record::Device(d) = r
+                && d.id == cable
+                && let Some(c) = &mut d.aspects.cable
+            {
+                c.length = length.map_or(ew_schema::LengthSource::Missing, |mm| {
+                    ew_schema::LengthSource::Manual(Nm(mm * 1_000_000))
+                });
+            }
+        }
+        common::session_of(project, records, lib)
+    };
+    let row = |now: &Session, start: &str| {
+        let list = now.rework_csv(
+            &now.rework(&ReworkBase::File(file.clone()))
+                .expect("the archive opens"),
+        );
+        (list.lines().find(|l| l.starts_with(start)).map(str::to_owned))
+            .unwrap_or_else(|| panic!("no {start}: {list}"))
+    };
+    let typed = now(Some(8_000));
+    let mounted = row(&typed, "data,Mount device,-102Q1,");
+    assert!(
+        mounted.contains("Mounting plate, page 902") && mounted.contains("; EW-GEN-CON-1"),
+        "{mounted}"
+    );
+    let added = row(&typed, "data,Add cable,-103W1,");
+    assert!(
+        added.contains(",8000,") && added.contains("EW-GEN-CBL-"),
+        "{added}"
+    );
+    let added = row(&now(None), "data,Add cable,-103W1,");
+    assert!(added.contains(",,") && !added.contains("8000"), "{added}");
+}
+
 /// A bridge that is gone comes off its strip: the row names the strip and the terminals the bridge joined.
 #[test]
 fn a_bridge_that_is_gone_comes_off_its_strip() {

@@ -32,7 +32,7 @@ pub(super) struct HoleGroup {
 }
 
 /// Texts joined by `between`.
-fn joined(items: impl IntoIterator<Item = Text>, between: &str) -> Text {
+pub(super) fn joined(items: impl IntoIterator<Item = Text>, between: &str) -> Text {
     let between = || Text::bare(between);
     let items = items.into_iter().map(TextArg::from).collect();
     Text::bare(List::new(items, between(), between()))

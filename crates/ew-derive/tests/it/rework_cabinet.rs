@@ -433,7 +433,7 @@ fn a_strip_is_read_by_its_order() {
         terminal(fx, T + 5);
         fx.record(T + 5)["terminal"]["seq"] = json!(25);
     });
-    assert_eq!(put_in, [row(A::AddTerminal, "after -X1:2")]);
+    assert_eq!(put_in, [row(A::AddTerminal, "after -X1:2; TRM-5")]);
     let passed = work(|fx| fx.record(T + 4)["terminal"]["seq"] = json!(5));
     assert_eq!(passed, [row(A::MoveTerminal, "first on -X1")]);
     let gone = work(|fx| take_out(fx, T + 2));
@@ -1202,7 +1202,7 @@ fn a_new_device_names_its_part_without_a_place() {
     gone(&mut now, HANDLE);
     let (_, rows) = work_on(&release(), |fx| *fx = now);
     let mount = of(&rows, A::MountDevice);
-    assert_eq!(mount, ["LMP-22: place missing"], "{rows:?}");
+    assert_eq!(mount, ["LMP-22: place missing; BRK-18, LMP-22"], "{rows:?}");
 }
 
 /// A wire whose part the release did not name is the wire it was; one part for another is another wire.

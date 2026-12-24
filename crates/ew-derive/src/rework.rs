@@ -936,20 +936,15 @@ fn label_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkItem> {
     // A device that goes in or comes out says where, in the state it stands in.
     let item = |action, l: &LabelRecord, changes| {
         let mut item = ReworkItem::new(action, ReworkSubject::Label(l.set, l.target.clone()), changes);
-        if let LabelTarget::Device(d) = l.target {
-            match action {
-                ReworkAction::MountDevice => cabinet.mount(d, &mut item),
-                ReworkAction::RemoveDevice => {
-                    item.places = crate::layout::device_places(base, d);
-                    if let Some(seat) = moved::seat_words(base, d).filter(|_| item.places.is_empty()) {
-                        item.changes.push(ReworkChange::Seat(Some(seat), None));
-                    }
+        match (action, l.target.device()) {
+            (ReworkAction::RemoveDevice, Some(d)) => {
+                item.places = crate::layout::device_places(base, d);
+                if let Some(seat) = moved::seat_words(base, d).filter(|_| item.places.is_empty()) {
+                    item.changes.push(ReworkChange::Seat(Some(seat), None));
                 }
-                _ => {}
             }
-        }
-        if let (ReworkAction::AddTerminal, Some(d)) = (action, l.target.device()) {
-            item.changes.push(ReworkChange::Layout(action, cabinet.after(d)));
+            (_, Some(d)) => cabinet.goes_in(action, d, &mut item),
+            _ => {}
         }
         item
     };
@@ -1026,7 +1021,7 @@ fn label_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkItem> {
         .filter(|d| base.devices().get(*d).is_none())
     {
         let mut item = ReworkItem::new(ReworkAction::MountDevice, ReworkSubject::Device(d), Vec::new());
-        cabinet.mount(d, &mut item);
+        cabinet.goes_in(ReworkAction::MountDevice, d, &mut item);
         out.push(item);
     }
     let by_tag = |q: &Q, mut strips: Vec<Id<Device>>| {
@@ -1217,6 +1212,28 @@ impl Fitted {
     }
 }
 
+/// What goes in with the new device `d`: its own part, a cable's type after it where the number does not say it, then
+/// each other piece, each with its count where that is not one. `None` for a device without a part.
+fn parts_of_new(q: &Q, d: Id<Device>) -> Option<Text> {
+    let Fitted { own, pieces, .. } = Fitted::of(q, q, d);
+    let mut out: Vec<Text> = Vec::new();
+    let number = |(key, n): (&PartKey, &Dec3)| {
+        if *n == Dec3::ONE {
+            Text::bare(key.0.clone())
+        } else {
+            text!("rework-parts-of", TextArg::Measured(n.to_string()), key.0.clone())
+        }
+    };
+    out.extend(own.as_ref().and_then(|k| pieces.get_key_value(k)).map(number));
+    if q.devices().get(d).is_some_and(|x| x.aspects.cable.is_some()) {
+        let kind = crate::cable_type(q, d);
+        let said = own.as_ref().is_some_and(|k| k.0 == kind);
+        out.extend((!said && !kind.is_empty()).then(|| Text::bare(kind)));
+    }
+    out.extend(pieces.iter().filter(|(k, _)| own.as_ref() != Some(k)).map(number));
+    (!out.is_empty()).then(|| words::joined(out, ", "))
+}
+
 /// The parts of the devices that stand in both states (doc 13 §3.5): another part of the device's own (Replace device,
 /// Replace terminal, Replace cable, with what its label says now), another place (Move device, [`Cabinet::moves`]), a part
 /// of its own it got or lost, other parts beside it or a port closed another way (Change parts), a device now not fitted
@@ -1262,11 +1279,7 @@ fn part_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec<ReworkIte
             }
             if not_fitted(&was) && fitted(now, &is) {
                 let mut item = row(mount, Vec::new(), Vec::new());
-                match mount {
-                    A::MountDevice => cabinet.mount(d, &mut item),
-                    A::AddTerminal => item.changes.push(ReworkChange::Layout(mount, cabinet.after(d))),
-                    _ => {}
-                }
+                cabinet.goes_in(mount, d, &mut item);
                 items.push(item);
                 continue;
             }

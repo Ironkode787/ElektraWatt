@@ -42,3 +42,4 @@ change here.
 - behaviour-change: The tube list prints 13 columns, so that its texts have one size: Role at From, Role at To, Line and Source are ticked in List columns…, and its file has them all.
 - behaviour-change: Export PDF names the file of a part of the pages by those pages ("SAMPLE-E V1.0 pages 101-103.pdf"); it proposed the name of the whole set.
 - behaviour-change: The message after an export that replaced an earlier file begins with that; it stood at the end, where a long folder cut it off.
+- behaviour-change: The rework list says the parts of a new device, terminal or cable, the page of a new device where no cabinet is drawn, and the typed length of a new cable; the rows Mount device and Add cable could be empty.

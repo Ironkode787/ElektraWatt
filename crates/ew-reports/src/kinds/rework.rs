@@ -10,7 +10,7 @@ use ew_derive::layout::Owner;
 use ew_derive::{BusCable, Q, ReworkAction, ReworkItem, ReworkSubject, TubeEnd, TubeRow};
 use ew_ids::Id;
 use ew_l10n::Text;
-use ew_schema::{AnyId, Enclosure, MountingSurface, SurfaceFeature};
+use ew_schema::{AnyId, Device, Enclosure, LengthSource, MountingSurface, SurfaceFeature};
 use ew_units::Dec3;
 
 use super::conn::Wires;
@@ -92,18 +92,22 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
                 cells.extend(ends.iter().map(|i| cell(*i)));
                 Row::data(id, cells)
             };
-            // A row of a thing names it in the No. column alone.
+            // A row of a thing names it in the No. column alone; a new cable's says its length too, as a tube's does.
             let named = |no: Cell, source: Option<AnyId>| {
                 let id = RowId(vec![
                     RowKey::Name("label".to_owned()),
                     RowKey::Index(u32::try_from(n).unwrap_or(0)),
                 ]);
-                let mut row = row(id, &|i| {
-                    if list[i].key == "no" {
-                        no.clone()
-                    } else {
-                        Cell::Empty
+                let length = match source {
+                    Some(d) if item.action == ReworkAction::AddCable => {
+                        cable_length(q, Id::from_uuid(d.as_uuid()))
                     }
+                    _ => Cell::Empty,
+                };
+                let mut row = row(id, &|i| match list[i].key.as_str() {
+                    "no" => no.clone(),
+                    "length" => length.clone(),
+                    _ => Cell::Empty,
                 });
                 row.sources = source.into_iter().collect();
                 row
@@ -225,6 +229,14 @@ fn tube_cell(q: &Q, t: &TubeRow, key: &str) -> Cell {
         "to_part" => part(&t.to),
         "from_marker" => marker(0),
         "to_marker" => marker(1),
+        _ => Cell::Empty,
+    }
+}
+
+/// The length of the cable `cable` in millimetres as a person typed it; empty for one without.
+fn cable_length(q: &Q, cable: Id<Device>) -> Cell {
+    match (q.devices().get(cable)).and_then(|d| Some(&d.aspects.cable.as_ref()?.length)) {
+        Some(LengthSource::Manual(n)) => Cell::Qty(Dec3(n.0 / 1_000), QtyUnit::None),
         _ => Cell::Empty,
     }
 }

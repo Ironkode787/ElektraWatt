@@ -579,5 +579,8 @@ fn what_a_port_holds_asks_for_no_place_and_the_rework_list_says_where_it_goes() 
         .filter(|l| l.starts_with("data,Mount device,") && l.contains("in port -"))
         .collect();
     assert_eq!(new.len(), 2, "{list}");
-    assert!(new[0].contains(":A,") && new[1].contains(":B,"), "{new:?}");
+    assert!(
+        new[0].contains(":A; OWN-FCV-7,") && new[1].contains(":B; OWN-FCV-7,"),
+        "{new:?}"
+    );
 }

@@ -692,8 +692,21 @@ impl<'a> Cabinet<'a> {
         }
     }
 
+    /// Fills the row `action` of `d`, which goes in (Mount device, Add terminal, Add cable): where, then its parts.
+    pub(super) fn goes_in(&self, action: ReworkAction, d: Id<Device>, item: &mut ReworkItem) {
+        match action {
+            ReworkAction::MountDevice => self.mount(d, item),
+            ReworkAction::AddTerminal => (item.changes).push(ReworkChange::Layout(action, self.after(d))),
+            ReworkAction::AddCable => {}
+            _ => return,
+        }
+        let parts = super::parts_of_new(self.now, d).map(|t| ReworkChange::Layout(action, t));
+        item.changes.extend(parts);
+    }
+
     /// Fills the row of the device `d` that goes in: its places in the layout, else what it sits on or in, where it is
-    /// fitted outside the cabinet, or that its place is missing; and what its part does not say.
+    /// fitted outside the cabinet, that its place is missing, or, where no cabinet is drawn, its location and the page
+    /// that shows it; and what its part does not say.
     pub(super) fn mount(&self, d: Id<Device>, item: &mut ReworkItem) {
         let q = self.now;
         let mut say = |t: Text| {
@@ -708,6 +721,13 @@ impl<'a> Cabinet<'a> {
                 say(t);
             } else if q.get::<crate::layout::Mountable>(d).is_mountable() {
                 say(text!("rework-place-missing"));
+            } else if let Some(page) = crate::valve_cells::main_place(q, d) {
+                let location = crate::fluid_rows::location_text(q, d);
+                say(if location.is_empty() {
+                    text!("rework-see-page", page)
+                } else {
+                    text!("rework-in-see-page", location, page)
+                });
             }
         } else {
             let unknown = q
