@@ -142,7 +142,7 @@ pub(crate) fn mark_cores(
 }
 
 /// The cable that carries a connection of kind `kind`.
-fn cable_of(tx: &TxBuilder<'_>, kind: &ConnectionKind) -> Option<Id<Device>> {
+pub(crate) fn cable_of(tx: &TxBuilder<'_>, kind: &ConnectionKind) -> Option<Id<Device>> {
     match kind {
         ConnectionKind::Core(k) => tx.get::<Conductor>(*k).map(|c| c.cable),
         ConnectionKind::Bus(line) => line.cable,
@@ -150,10 +150,139 @@ fn cable_of(tx: &TxBuilder<'_>, kind: &ConnectionKind) -> Option<Id<Device>> {
     }
 }
 
-/// The marks follow the cores the moves of the transaction took to another page or cut
-/// ([`TxBuilder::wire_moved`]): on the page where it is now each is named by a mark of its cable ([`mark_cores`]). (One
-/// taken along has left the marks of the page it was on, and the end of a cut one stays on the line of its mark.) The
-/// marks made, each with the places it may take.
+/// Whether `m` is a cable's mark: every connection it lists is a core or a bus line of one cable
+/// (`ew_derive::cable_mark`).
+pub(crate) fn is_cable_mark(tx: &TxBuilder<'_>, m: &WireMarker) -> bool {
+    let mut cable = None;
+    for c in &m.connections {
+        let Some(of) = tx.get::<Connection>(*c).and_then(|c| cable_of(tx, &c.kind)) else {
+            return false;
+        };
+        if *cable.get_or_insert(of) != of {
+            return false;
+        }
+    }
+    cable.is_some()
+}
+
+/// Whether a wire marker `m` (which is no cable's mark, `cable_mark == false`) is a person's wire annotation that goes
+/// with moved devices: it lists at least one wire and every wire it lists moves (`moves`).
+pub fn annotation_follows(
+    m: &WireMarker,
+    cable_mark: bool,
+    mut moves: impl FnMut(Id<Connection>) -> bool,
+) -> bool {
+    !cable_mark && !m.connections.is_empty() && m.connections.iter().all(|c| moves(*c))
+}
+
+/// Updates wire markers for the connections `wires` that moved whole to page `to` by `delta`:
+/// - a person's wire annotation all of whose wires now lie on `to` ([`annotation_follows`]) moves to `to` by `delta`
+///   and joins [`TxBuilder::annotation_moved`] to choose its place on the drawn page;
+/// - every other marker on an old page (a cable's mark, or a partial annotation) lets go of `wires`
+///   ([`TxBuilder::unlink_markers`]), and each moved wire joins [`TxBuilder::wire_moved`] so its cable's mark follows
+///   it ([`follow_moves`]).
+pub(crate) fn follow_moved_wires(
+    tx: &mut TxBuilder<'_>,
+    wires: &[Id<Connection>],
+    to: Id<Page>,
+    delta: Pt2,
+) -> Result<(), CmdError> {
+    let mut markers: BTreeSet<Id<PageItem>> = BTreeSet::new();
+    for &cid in wires {
+        markers.extend(tx.markers_of_connection(cid));
+    }
+    for id in markers {
+        let Some(item) = tx.get::<PageItem>(id).filter(|i| i.page != to) else {
+            continue;
+        };
+        let PageItemKind::WireMarker(m) = &item.kind else {
+            continue;
+        };
+        if annotation_follows(m, is_cable_mark(tx, m), |c| {
+            tx.get::<Connection>(c).is_some_and(|c| c.page == Some(to))
+        }) {
+            tx.update::<PageItem>(id, |item| {
+                item.page = to;
+                if let Some(moved) = crate::commands::items::translate_item(item, delta) {
+                    *item = moved;
+                }
+            })?;
+            tx.annotation_moved(id);
+        }
+    }
+    for &cid in wires {
+        tx.wire_moved(cid);
+        tx.unlink_markers(cid, None, Some(to));
+    }
+    Ok(())
+}
+
+/// The places a moved wire annotation `id` may take on its page (keeping its listed connections in the person's own
+/// order): where it stands first when its line crosses all of its routed wires there, then the places of [`placements`]
+/// that cross all of them, at most [`PLACES`]. When where it stands misses a wire, it moves to the first place that
+/// crosses them all.
+fn annotation_places(tx: &mut TxBuilder<'_>, id: Id<PageItem>) -> Result<Option<MarkPlaces>, CmdError> {
+    let Some(item) = tx.get::<PageItem>(id) else {
+        return Ok(None);
+    };
+    let page = item.page;
+    let PageItemKind::WireMarker(m) = &item.kind else {
+        return Ok(None);
+    };
+    let routes: Vec<(Id<Connection>, Vec<Pt2>)> = m
+        .connections
+        .iter()
+        .filter_map(|c| {
+            let conn = tx.get::<Connection>(*c).filter(|c| c.page == Some(page))?;
+            Some((*c, conn.route.clone()))
+        })
+        .collect();
+    let routed: Vec<&(Id<Connection>, Vec<Pt2>)> = routes.iter().filter(|(_, pts)| pts.len() >= 2).collect();
+    if routed.is_empty() {
+        return Ok(None);
+    }
+    let page_wires: Vec<(Id<Connection>, Vec<Pt2>)> = (tx.connections_on_page(page).into_iter())
+        .filter_map(|c| Some((c, tx.get::<Connection>(c)?.route.clone())))
+        .collect();
+    let horizontal = m.angle != Angle2(90_000);
+    let stands = routed
+        .iter()
+        .all(|(_, pts)| ew_drafting::marks::crossing(pts, m.at, horizontal).is_some());
+    let mut places: Vec<MarkPlace> = Vec::new();
+    if stands {
+        places.push((m.at, m.angle, m.connections.clone()));
+    }
+    for (at, angle, crossed) in placements(&routes, &page_wires) {
+        if crossed.len() != routed.len() {
+            continue;
+        }
+        if places.iter().any(|(a, g, _)| *a == at && *g == angle) {
+            continue;
+        }
+        places.push((at, angle, m.connections.clone()));
+        if places.len() >= PLACES {
+            break;
+        }
+    }
+    if !stands && let Some((at, angle, _)) = places.first() {
+        let (at, angle) = (*at, *angle);
+        tx.update::<PageItem>(id, |item| {
+            if let PageItemKind::WireMarker(m) = &mut item.kind {
+                (m.at, m.angle) = (at, angle);
+            }
+        })?;
+    }
+    Ok((!places.is_empty()).then_some(MarkPlaces {
+        page,
+        mark: id,
+        places,
+    }))
+}
+
+/// The marks follow the cores and annotations the moves of the transaction took to another page or cut
+/// ([`TxBuilder::wire_moved`], [`TxBuilder::annotation_moved`]): on the page where it is now each core is named by a
+/// mark of its cable ([`mark_cores`]), and each moved wire annotation gets its places ([`annotation_places`]). The
+/// marks made or moved, each with the places it may take.
 pub(crate) fn follow_moves(tx: &mut TxBuilder<'_>) -> Result<Vec<MarkPlaces>, CmdError> {
     let mut moved: BTreeMap<Id<Device>, Vec<Id<Connection>>> = BTreeMap::new();
     for id in tx.take_moved_wires() {
@@ -168,6 +297,11 @@ pub(crate) fn follow_moves(tx: &mut TxBuilder<'_>) -> Result<Vec<MarkPlaces>, Cm
     let mut made = Vec::new();
     for (cable, wires) in moved {
         made.extend(mark_cores(tx, cable, &wires)?);
+    }
+    for id in tx.take_moved_annotations() {
+        if let Some(places) = annotation_places(tx, id)? {
+            made.push(places);
+        }
     }
     Ok(made)
 }

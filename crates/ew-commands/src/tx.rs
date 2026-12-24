@@ -268,6 +268,8 @@ pub struct TxBuilder<'a> {
     points: Vec<PointPlaces>,
     /// The connections the moves to another page took there or cut ([`TxBuilder::wire_moved`]).
     moved_wires: BTreeSet<Id<Connection>>,
+    /// The wire annotations a move took to another page ([`TxBuilder::annotation_moved`]).
+    moved_annotations: BTreeSet<Id<ew_schema::PageItem>>,
 }
 
 impl std::fmt::Debug for TxBuilder<'_> {
@@ -299,6 +301,7 @@ impl<'a> TxBuilder<'a> {
             moved_pages: BTreeSet::new(),
             points: Vec::new(),
             moved_wires: BTreeSet::new(),
+            moved_annotations: BTreeSet::new(),
         }
     }
 
@@ -331,6 +334,17 @@ impl<'a> TxBuilder<'a> {
     /// Takes the connections of [`Self::wire_moved`].
     pub(crate) fn take_moved_wires(&mut self) -> BTreeSet<Id<Connection>> {
         std::mem::take(&mut self.moved_wires)
+    }
+
+    /// Says that a move took the wire annotation `item` to another page, so it chooses its place on the drawn page
+    /// (doc 06a §6.1).
+    pub(crate) fn annotation_moved(&mut self, item: Id<ew_schema::PageItem>) {
+        self.moved_annotations.insert(item);
+    }
+
+    /// Takes the wire annotations of [`Self::annotation_moved`].
+    pub(crate) fn take_moved_annotations(&mut self) -> BTreeSet<Id<ew_schema::PageItem>> {
+        std::mem::take(&mut self.moved_annotations)
     }
 
     /// Records that the transaction read the whole project: what a page prints follows from records of every kind.

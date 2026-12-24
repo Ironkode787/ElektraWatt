@@ -984,10 +984,10 @@ fn rep_move_refuses_an_unknown_variant() {
     );
 }
 
-/// A cross-page `rep.move` takes the connections that leave the page out of the old page's wire markers; a marker
-/// left empty goes, and undo restores it.
+/// A cross-page `rep.move` carries a wire annotation whose connections all move to the new page, and undo restores it
+/// to the old page.
 #[test]
-fn a_cross_page_move_unlinks_the_old_pages_markers() {
+fn a_cross_page_move_carries_a_wire_annotation_whose_wires_all_move() {
     let mut e = engine(mini_model());
     let mut m = marker(vec![CON_W11A]);
     m.page = PAGE_101;
@@ -1005,12 +1005,16 @@ fn a_cross_page_move_unlinks_the_old_pages_markers() {
     })
     .expect("moved across pages");
     assert_eq!(conn(&e, CON_W11A).page, Some(PAGE_102));
-    assert!(
-        e.model().table::<PageItem>().get(&marker_id).is_none(),
-        "the marker left empty goes"
-    );
+    let moved = item(&e, marker_id);
+    assert_eq!(moved.page, PAGE_102, "the annotation moves with its wire");
+    let PageItemKind::WireMarker(w) = &moved.kind else {
+        panic!("a marker");
+    };
+    assert_eq!(w.connections, vec![CON_W11A]);
     e.undo(&Origin::Gui).expect("undo");
-    let PageItemKind::WireMarker(w) = &item(&e, marker_id).kind else {
+    let restored = item(&e, marker_id);
+    assert_eq!(restored.page, PAGE_101);
+    let PageItemKind::WireMarker(w) = &restored.kind else {
         panic!("a marker");
     };
     assert_eq!(w.connections, vec![CON_W11A]);

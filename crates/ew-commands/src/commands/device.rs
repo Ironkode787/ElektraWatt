@@ -1618,11 +1618,11 @@ impl MoveReps {
         for c in changed {
             tx.put(c);
         }
-        // A wire marker stays on its page (a cross-page move takes no `items`): one on the old page lets go of the
-        // connections that leave it, as the marker list's unlink policy does on a delete (EW-INV-023).
-        for cid in off_page {
-            tx.wire_moved(cid);
-            tx.unlink_markers(cid, None, self.page);
+        // Wire markers whose connections leave the old page: a person's wire annotation all of whose wires move goes
+        // with them; any other marker on the old page lets go of the connections that left it (EW-INV-023), and cable
+        // marks follow their moved cores in `cable_mark::follow_moves`.
+        if let Some(new_page) = self.page {
+            super::cable_mark::follow_moved_wires(tx, &off_page, new_page, self.delta)?;
         }
         let moved_ends: Vec<Endpoint> = (moved.iter())
             .flat_map(|r| crate::geometry::rep_cps(tx, r))

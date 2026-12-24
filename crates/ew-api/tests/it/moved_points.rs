@@ -706,3 +706,160 @@ fn a_terminal_on_a_wire_is_counted_as_check_project_names_it() {
     assert!(run.findings.iter().any(|f| f.rule == "EW-TERM-006"));
     assert_eq!(says_its_new_faults(&s, &found, &r).len(), 1);
 }
+
+/// Three plain wires between three terminals and three own buttons on page 1, annotated with one `marker.place`
+/// ("2.5 BK BU WH"), and an empty page 2.
+fn annotated_three_wires(seed: u64) -> (Cable, Uuid) {
+    let mut s = common::new_project(seed);
+    let page = common::first_page(&s).to_string();
+    let folio = s.schematic_folios().remove(0);
+    let strip = common::made(&run_cmd(
+        &mut s,
+        "device.create",
+        json!({"letter": "X", "strip": {}}),
+    ));
+    let (mut buttons, mut terminals, mut wires) = (Vec::new(), Vec::new(), Vec::new());
+    let mut mid_y = 0i64;
+    let mut mid_x = 0i64;
+    for n in 1..=3i64 {
+        let across = 6 * STEP + (2 * n * STEP + 1) / 3;
+        let terminal = place(
+            &mut s,
+            "EW-GEN-TRM-1",
+            "ew.iec.terminal@qet10",
+            json!({"new_terminal": {"strip": strip.to_string(), "designation": n.to_string()}}),
+            across,
+        );
+        let button = own_button(&mut s, &page, across);
+        let drawn =
+            |s: &Session, d: Uuid| (*s.query().get::<ew_derive::MainRep>(Id::from_uuid(d))).expect("drawn");
+        terminals.push(drawn(&s, terminal));
+        buttons.push(drawn(&s, button));
+        for (rep, up) in [
+            (terminals[terminals.len() - 1], 24),
+            (buttons[buttons.len() - 1], 20),
+        ] {
+            run_cmd(
+                &mut s,
+                "rep.move",
+                json!({"reps": [rep.to_string()], "delta": [0, -up * STEP]}),
+            );
+        }
+        let (a, b) = (function_of(&s, terminal), function_of(&s, button));
+        let tables = s.page_tables(&folio).expect("the page");
+        let at = |f: Uuid, idx: u16| {
+            let c = tables.cps.iter().find(|c| c.function == f && c.idx == idx);
+            let (x, y) = c.expect("a pin").at;
+            [x, y]
+        };
+        let (p0, p1) = (at(a, 1), at(b, 0));
+        if n == 2 {
+            mid_x = p0[0];
+            mid_y = (p0[1] + p1[1]) / 2;
+        }
+        let wire = common::made(&run_cmd(
+            &mut s,
+            "connection.draw",
+            json!({"a": cp(a, 1), "b": cp(b, 0), "page": page, "route": [p0, p1]}),
+        ));
+        wires.push(wire.to_string());
+    }
+    let marker = common::made(&run_cmd(
+        &mut s,
+        "marker.place",
+        json!({
+            "page": page,
+            "connections": wires,
+            "at": [mid_x, mid_y],
+            "csa": "2.5",
+            "colours": [["BK"], ["BU"], ["WH"]],
+        }),
+    ));
+    let page2 = common::made(&run_cmd(&mut s, "page.create", json!({"number": 2}))).to_string();
+    (
+        Cable {
+            s,
+            buttons,
+            terminals,
+            folio,
+            page: page2,
+        },
+        marker,
+    )
+}
+
+/// Major A: a person's wire annotation across three wires goes along when all three wires move and chooses its place on
+/// the drawn page; when only two of the three move, the annotation stays with the third and rule 7's sentence says the
+/// two wires on the target page no longer cross a mark that names them. Both undo in one step.
+#[test]
+fn a_wire_annotation_follows_its_wires_and_says_when_some_leave() {
+    // All three wires moved: annotation moves to page 2 and crosses all three wires, printing "2.5 BK BU WH".
+    let (mut c, marker_id) = annotated_three_wires(6401);
+    let before = ["1", "2"].map(|f| draft(&c.s, f));
+    let all = [c.buttons.clone(), c.terminals.clone()].concat();
+    let r = c.moved(&all, false);
+    assert!(draft(&c.s, "1").marks.is_empty(), "gone from page 1");
+    assert_eq!(
+        crossed(&c.s, "2").len(),
+        3,
+        "all three wires cross the moved annotation"
+    );
+    let q = c.s.query();
+    let item = q
+        .page_items()
+        .get(Id::from_uuid(marker_id))
+        .expect("the annotation survived");
+    assert_eq!(
+        ew_derive::group_marker(&q, item).expect("group marker").text,
+        "2.5 BK BU WH"
+    );
+    drop(q);
+    assert!(
+        !r.outcome
+            .notices
+            .iter()
+            .any(|t| t.key().starts_with("notice-move-mark")),
+        "{:?}",
+        r.outcome.notices
+    );
+    assert_eq!(faults(&c.s)["2"], 0);
+    c.s.undo(&Origin::Gui).expect("one Undo");
+    assert_eq!(["1", "2"].map(|f| draft(&c.s, f)), before);
+
+    // Only two of the three wires moved: annotation stays on page 1 with the third, and page 2 says 2 wires lost it.
+    let (mut c, marker_id) = annotated_three_wires(6402);
+    let before = ["1", "2"].map(|f| draft(&c.s, f));
+    let two = vec![c.buttons[0], c.buttons[1], c.terminals[0], c.terminals[1]];
+    let r = c.moved(&two, false);
+    assert_eq!(
+        crossed(&c.s, "1").len(),
+        1,
+        "one wire still crosses the annotation on 1"
+    );
+    let q = c.s.query();
+    let item = q
+        .page_items()
+        .get(Id::from_uuid(marker_id))
+        .expect("the annotation stays on page 1");
+    let ew_schema::PageItemKind::WireMarker(m) = &item.kind else {
+        panic!("a wire marker");
+    };
+    assert_eq!(m.connections.len(), 1);
+    drop(q);
+    let said: Vec<String> = r
+        .outcome
+        .notices
+        .iter()
+        .filter(|t| t.key().starts_with("notice-move-mark"))
+        .flat_map(|t| [t.english(), ew_api::catalogue().text_or_english(t, "nl-NL")])
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "2 wires on page 2 no longer cross a mark that names them: lead them across their mark, or draw a mark across them",
+            "2 draden op pagina 2 kruisen geen markering meer die ze noemt: leid ze over hun markering, of teken er een markering overheen",
+        ]
+    );
+    c.s.undo(&Origin::Gui).expect("one Undo");
+    assert_eq!(["1", "2"].map(|f| draft(&c.s, f)), before);
+}

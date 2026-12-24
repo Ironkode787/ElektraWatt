@@ -91,14 +91,15 @@ impl Whole {
 impl Frame {
     /// A cross-page move (`rep.move` or `rep.move_to_new_page` as `page_move`, with its `keep` of
     /// [`Whole::move_keep`]): when the move keeps a wire to what stays behind as a pair of interruption points, or
-    /// leaves selected texts and boxes on the page (`stays`, the line that says so), or finds no room on the page it
-    /// goes to (`crowded`, [`Self::stand_clear`]'s line), or gives a device another location, or `always`, the preview card that
-    /// lists the pairs and those lines under its lead, which says how many symbols move to which page (Apply moves);
-    /// `None` otherwise, the caller then commits the move as it is, `keep` in it.
+    /// leaves selected texts and boxes on the page (`leaving`: the page left, its folio and the selected items/boxes,
+    /// judged against the move's own preview), or finds no room on the page it goes to (`crowded`,
+    /// [`Self::stand_clear`]'s line), or gives a device another location, or `always`, the preview card that lists the
+    /// pairs and those lines under its lead, which says how many symbols move to which page (Apply moves); `None`
+    /// otherwise, the caller then commits the move as it is, `keep` in it.
     pub(super) fn move_card(
         &mut self,
         page_move: PageMove<'_>,
-        stays: Option<ew_api::Text>,
+        leaving: Option<(Uuid, &str, Vec<Uuid>)>,
         crowded: Option<ew_api::Text>,
         always: bool,
     ) -> Option<Outcome> {
@@ -130,12 +131,29 @@ impl Frame {
             }
             PageMove::Shares(shares, lead) => (shares, Some(lead)),
         };
-        let (notices, relocated) = (self.project.as_mut())
+        let (notices, relocated, left) = (self.project.as_mut())
             .and_then(|p| {
                 let preview = p.session.preview(cmd).ok()?;
-                Some((preview.outcome().notices.clone(), p.session.relocated(&preview)))
+                let left = leaving
+                    .as_ref()
+                    .map_or(0, |(page, _, ids)| p.session.items_staying(&preview, *page, ids));
+                Some((
+                    preview.outcome().notices.clone(),
+                    p.session.relocated(&preview),
+                    left,
+                ))
             })
             .unwrap_or_default();
+        let stays = (left > 0)
+            .then(|| {
+                let (_, folio, _) = leaving.as_ref()?;
+                Some(strings::counted(
+                    crate::count_key!("preview-move-stays"),
+                    left,
+                    vec![(*folio).into()],
+                ))
+            })
+            .flatten();
         let relocated = relocated.into_iter().map(|r| {
             let place = |l: String| if l.is_empty() { "none".to_owned() } else { l };
             strings::keyed(
@@ -193,18 +211,14 @@ impl Whole {
         if reps.is_empty() {
             return Outcome::refused(key!("reason-move-select-symbols"));
         }
-        // The selected texts and boxes stay where they are: the card says so before anything moves.
-        let left = selection_kinds(&self.tools.selection, &page.tables)
+        // The selected texts and boxes that actually stay on `here` are read from the move's own preview.
+        let selected_items: Vec<Uuid> = selection_kinds(&self.tools.selection, &page.tables)
             .iter()
             .filter(|(_, k)| matches!(k, EntityKind::Item | EntityKind::StructureBox))
-            .count();
-        let stays = (left > 0).then(|| {
-            strings::counted(
-                crate::count_key!("preview-move-stays"),
-                left,
-                vec![page.folio.as_str().into()],
-            )
-        });
+            .map(|(e, _)| e.0)
+            .collect();
+        let from_folio = page.folio.clone();
+        let leaving = (!selected_items.is_empty()).then_some((here, from_folio.as_str(), selected_items));
         let (number, new_section) = if folio == "new" {
             self.new_page_folio(here)
         } else {
@@ -250,7 +264,7 @@ impl Whole {
             PageMove::ToPage(&to_page)
         };
         // With `always` the card opens (or the preview refuses), so `None` does not come back.
-        self.move_card(page_move, stays, crowded, true)
+        self.move_card(page_move, leaving, crowded, true)
             .unwrap_or(Outcome::Done)
     }
 }

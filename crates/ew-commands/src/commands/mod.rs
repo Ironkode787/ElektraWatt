@@ -86,6 +86,7 @@ pub(crate) mod valve_terminal;
 mod workshop;
 
 pub use added_part::{HeldBy, Hold, holding};
+pub use cable_mark::annotation_follows;
 pub use connection::next_in_series;
 pub use device::allowed_rep_types;
 pub use drive::{drive_blocker, throttles_blocker};

@@ -141,32 +141,38 @@ fn marked(ticks: Ticks, m: &MarkPlaces, ways: [Option<Mark>; 2]) -> Vec<Mark> {
         .collect()
 }
 
-/// Each mark of `page` with each wire that crosses it.
+/// Each mark of `page` (a cable's mark or a person's wire annotation, not a wire's own marker) with each wire that
+/// crosses it.
 fn crossed(page: &DraftPage) -> BTreeSet<(MarkId, WireId)> {
     (page.marks.iter())
+        .filter(|m| matches!(m.follow.as_ref().map(|f| f.at), Some(MarkAt::Point(_))))
         .filter_map(|m| Some((m.id, ew_drafting::marks::anchors(page, m)?)))
         .flat_map(|(m, a)| a.crossings.into_keys().map(move |w| (m, w)))
         .collect()
 }
 
 /// How many wires of the page `now` no longer cross a mark that names them: those that a mark still lists and that
-/// crossed it on the page before (`was`), and the cores no mark names, where one did before the move (`named`) or the
-/// move made them.
+/// crossed it on the page before (`was`), those that crossed a mark before the move (`named`) and now cross none, and
+/// the new cores or bus lines on a cable that no mark names.
 fn unmarked(before: &Q, after: &Q, named: &BTreeSet<WireId>, was: &DraftPage, now: &DraftPage) -> usize {
     let (then, still) = (crossed(was), crossed(now));
     let left = (now.marks.iter())
+        .filter(|m| matches!(m.follow.as_ref().map(|f| f.at), Some(MarkAt::Point(_))))
         .flat_map(|m| m.wires.iter().map(|w| (m.id, *w)))
         .filter(|x| then.contains(x) && !still.contains(x))
         .map(|(_, w)| w);
     let names: BTreeSet<WireId> = still.iter().map(|(_, w)| *w).collect();
     let bare = (now.wires.iter().map(|w| w.id)).filter(|w| {
+        if names.contains(w) {
+            return false;
+        }
         let id = Id::<Connection>::from_uuid(w.0);
         let core = (after.connections().get(id)).is_some_and(|c| match &c.kind {
             ConnectionKind::Core(_) => true,
             ConnectionKind::Bus(line) => line.cable.is_some(),
             _ => false,
         });
-        core && !names.contains(w) && (named.contains(w) || before.connections().get(id).is_none())
+        named.contains(w) || (core && before.connections().get(id).is_none())
     });
     left.chain(bare).collect::<BTreeSet<WireId>>().len()
 }
