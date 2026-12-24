@@ -265,11 +265,12 @@ none of these is so, the piece as it was cut reaches along the way it lay and ha
    none.
 2. **One measure.** A point has moved where it lies further from its place in the release than the Reserve per end the
    release was cut with (`layout::reserve` of the release), measured on its face in the face's frame (3.5.2 rule 5) and
-   never below 0.5 mm, and where no distance can be taken at all. Where no point went that far, the thing is also counted
-   when the differences between the moves of neighbouring points along it, taken along X and along Y, add up to more than
-   both its reserves together: what went the same way adds nothing. A duct holds a point across its line only, and beyond
-   its end along it too; the end in a door goes as its hinge and its door do; of a cable each core is asked. What stands
-   out of the face (a duct's height, a pin's) is not measured.
+   never below 0.5 mm, and where no distance can be taken at all. Where no point went that far, the thing is also
+   counted when the differences between the moves of neighbouring points along it, taken along X and along Y, add up to
+   more than both its reserves together, until its new length is known and within the reserve: what went the same way
+   adds nothing. A duct holds a point across its line only, and beyond its end along it too; the end in a door goes as
+   its hinge and its door do; of a cable each core is asked. What stands out of the face (a duct's height, a pin's) is
+   not measured.
 3. **Where an end lies.** An end lies where the piece it is on stands on its face: the place of its device that carries
    the end's function (a main switch and its door handle are two places), a terminal's place along its strip counted
    from where its strip starts on the face, the way the strip is turned (`with_strip`: a strip that grew at its start
@@ -302,11 +303,12 @@ none of these is so, the piece as it was cut reaches along the way it lay and ha
    part, another length), cut or drawn again counts for nothing while its devices stand where they stood.
 8. **The row.** A kept thing with a point that moved has one row, whether or not Route has run since: **Replace**
    (Replace cable, Replace tube) where its new length is known and longer than the release's by more than the reserve,
-   with `it is 200 mm too short to reach -103F1:1: a new wire is cut` (the first end that moved, else the wire's last
-   end); else **Check length**, with `the new way's length is not known: check that the wire reaches` (`the cable`,
-   `the tube`) where the new length is not known (no way, a way that no longer holds, an estimate) or was typed and is
-   the same. A thing without such a point has no row by this rule. A cable has one row for all its cores, and a wire's
-   new markers stand in the same row (the first action that applies). Two lengths that Route laid are asked by the same
+   both laid lengths made with the release's settings (a reserve the shop raised since makes no wire too short), with
+   `it is 200 mm too short to reach -103F1:1: a new wire is cut` (the first end that moved, else the wire's last end);
+   else **Check length**, with `the new way's length is not known: check that the wire reaches` (`the cable`, `the
+   tube`) where the new length is not known (no way, a way that no longer holds, an estimate) or was typed and is the
+   same. A thing without such a point has no row by this rule. A cable has one row for all its cores, and a wire's new
+   markers stand in the same row (the first action that applies). Two lengths that Route laid are asked by the same
    measure: on a wire whose ends stay and of which no point moved, a laid length that differs from the release's by no
    more than the reserve is no change, so it gives no Check length and stands in no other row; one that differs by more
    is §3.5's own Check length (`laid_alike` in `rework.rs`).
@@ -377,7 +379,7 @@ says.
 | A door hinged on the other side | every wire that crosses there: a row, `the hinge of … is moved`; Replace after Route where too short |
 | A rail moved 10 mm with everything on it | none |
 | A rail 80 mm up, the reserve 50 mm | every thing with an end on it: a row that names its device, Replace after Route where too short; a jumper on one device none (rule 4) |
-| A rail 40 mm up and a duct below it 40 mm down, the reserve 50 mm | every wire that goes from that rail through that duct: a row that names both, Check length before Route, Replace after it where too short (rule 2) |
+| A rail 40 mm up and a duct below it 40 mm down, the reserve 50 mm | every wire that goes from that rail through that duct: a row that names both, Check length before Route; after it Replace where too short, else none (rule 2) |
 | A device moved 370 mm; a rail moved 150 mm with a valve terminal and a PLC on it | each tube, bus cable and lead at them: Check length, `check that the tube reaches` |
 | A lamp moved 20 mm across its door | its Move device row and its holes, no length row (rule 3; decision 1) |
 | Every stored way taken out of the project, a duct 100 mm down | the duct's own rows, no length row, and the closing line's clause (rule 10) |

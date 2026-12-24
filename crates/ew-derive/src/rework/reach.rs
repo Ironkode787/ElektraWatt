@@ -17,8 +17,9 @@ use ew_units::Nm;
 
 use super::cabinet::Cabinet;
 use super::{LengthOf, ReworkAction, ReworkReason};
+use crate::Q;
 use crate::fluid_rows::TubeLength;
-use crate::layout::MEET;
+use crate::layout::{MEET, routed_length};
 use crate::wire_record::WireLength;
 
 /// A length as the rule reads it.
@@ -41,11 +42,13 @@ impl Length {
     }
 }
 
-impl From<WireLength> for Length {
-    fn from(l: WireLength) -> Length {
+impl Length {
+    /// The length `l` of a wire, one that Route laid made with the settings of the release `base`: a setting that the
+    /// shop changed since makes no wire too short.
+    pub fn of_wire(base: &Q, l: WireLength) -> Length {
         match l {
             WireLength::Typed(n) => Length::Typed(n),
-            WireLength::Routed { length, .. } => Length::Laid(length),
+            WireLength::Routed { run, door, .. } => Length::Laid(routed_length(base, run, door)),
             WireLength::Stale { .. } | WireLength::WithCable(_) | WireLength::Missing => Length::Unknown,
         }
     }
@@ -130,8 +133,15 @@ impl Reach {
 pub(super) fn reach(cabinet: &Cabinet<'_>, run: &Run<'_>) -> Reach {
     let mut out = Reach::default();
     let mut to = run.landed.first();
-    // Points that each moved less than the piece has to spare count together: each that went at all is named.
-    let least = if to.is_none() && cabinet.adds_up(run.ends, run.way) {
+    // A length a person typed, and did not type again when the device went elsewhere, says nothing of the new way.
+    let typed_before =
+        run.landed.is_empty() && matches!((run.was, run.is), (Length::Typed(x), Length::Typed(y)) if x == y);
+    let (was, is) = (run.was.known(), run.is.known().filter(|_| !typed_before));
+    let longer = (was.zip(is)).map(|(was, is)| i128::from(is.0) - i128::from(was.0));
+    // Points that each moved less than the piece has to spare count together, unless its new length says that it reaches:
+    // each that went at all is named.
+    let reaches = longer.is_some_and(|by| by <= cabinet.spare());
+    let least = if to.is_none() && !reaches && cabinet.adds_up(run.ends, run.way) {
         MEET
     } else {
         cabinet.spare()
@@ -155,18 +165,13 @@ pub(super) fn reach(cabinet: &Cabinet<'_>, run: &Run<'_>) -> Reach {
         }
     }
     let Some(to) = to else { return out };
-    // A length a person typed, and did not type again when the device went elsewhere, says nothing of the new way.
-    let typed_before =
-        run.landed.is_empty() && matches!((run.was, run.is), (Length::Typed(x), Length::Typed(y)) if x == y);
-    out.why = match (run.was.known(), run.is.known().filter(|_| !typed_before)) {
-        (_, None) => Some(ReworkReason::LengthUnknown(run.of)),
-        (Some(was), Some(is)) if i128::from(is.0) - i128::from(was.0) > cabinet.spare() => {
-            Some(ReworkReason::TooShort {
-                of: run.of,
-                by: Nm(is.0.saturating_sub(was.0)),
-                to: to.clone(),
-            })
-        }
+    out.why = match longer {
+        _ if is.is_none() => Some(ReworkReason::LengthUnknown(run.of)),
+        Some(by) if by > cabinet.spare() => Some(ReworkReason::TooShort {
+            of: run.of,
+            by: Nm(i64::try_from(by).unwrap_or(i64::MAX)),
+            to: to.clone(),
+        }),
         _ => None,
     };
     out

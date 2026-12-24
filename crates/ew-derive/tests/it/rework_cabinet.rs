@@ -1870,25 +1870,31 @@ fn moves_within_the_reserve_add_up() {
         }
     };
     let hung = |fx: &mut Fx, by: i64| fx.record(DOOR)["frame"]["t"][1] = json!(by * MM);
-    let row = |n: u128, said: &[&str]| (uid(n), said.iter().map(|s| (*s).to_owned()).collect());
     // Down over the upright duct it is cut shorter, so it is another one.
     let duct = "Duct 2 · Mounting plate of +CAB1 is replaced";
     let mut apart = base.clone();
     up(&mut apart, RAIL, 40);
     up(&mut apart, DUCT, -40);
-    let rows = Says::from([
-        row(LAID + 1, &["-F1 is moved", "-F3 is moved", duct]),
-        row(LAID + 2, &["-F2 is moved", duct]),
-        row(LAID + 4, &["-F3 is moved", duct]),
-    ]);
-    judge(
-        &base,
-        "the rail 40 mm up, the duct 40 mm down",
-        apart.clone(),
-        &rows,
-    );
-    let cut = &wire_rows(&base, &laid(apart))[&uid(LAID + 1)];
-    assert_eq!(cut[0].action, A::Replace, "{:?}", cut[0].reasons);
+    for (n, moved) in [
+        (LAID + 1, &["-F1 is moved", "-F3 is moved"][..]),
+        (LAID + 2, &["-F2 is moved"]),
+        (LAID + 4, &["-F3 is moved"]),
+    ] {
+        let said = says(&base, n, |fx| *fx = apart.clone()).expect("a row");
+        assert!(moved.iter().chain([&duct]).all(|m| said.contains(m)), "{said}");
+    }
+    assert_eq!(wire_rows(&base, &apart).len(), 3);
+    // Route gives the lengths: what still reaches has no row any more, what does not is cut anew.
+    let apart = laid(apart);
+    let (was, is) = (lengths(&base), lengths(&apart));
+    let short: BTreeSet<&String> = (is.iter())
+        .filter(|(w, l)| **l - was[*w] > RESERVE)
+        .map(|(w, _)| w)
+        .collect();
+    assert!(short.contains(&uid(LAID + 1)) && !short.contains(&uid(LAID + 4)));
+    let rows = wire_rows(&base, &apart);
+    assert_eq!(rows.keys().collect::<BTreeSet<_>>(), short);
+    assert!(rows.values().all(|r| r[0].action == A::Replace));
 
     let mut alike = base.clone();
     for n in [RAIL, RAIL_2, DUCT, DUCT_2, DUCT_3] {
@@ -1934,6 +1940,25 @@ fn moves_within_the_reserve_add_up() {
         fx.record(DUCT_3)["path"] = through(&[(420, 40), (420, 350)]);
     });
     assert_eq!(turned, None);
+}
+
+/// A reserve that the shop raised after the release is no lack: a wire whose way is as long as it was is not cut anew, and
+/// one that is short is so by what its way grew.
+#[test]
+fn a_raised_reserve_makes_no_wire_too_short() {
+    let base = laid_release();
+    let mut now = base.clone();
+    now.project_set("settings", json!({"workshop": {"reserve": 80 * MM}}));
+    now.record(DUCT)["path"] = through(&[(50, 290), (550, 290)]);
+    let rows = wire_rows(&base, &laid(now));
+    assert_eq!(rows[&uid(LAID + 4)][0].action, A::CheckLength);
+    let short = &rows[&uid(LAID + 1)][0];
+    assert_eq!(short.action, A::Replace);
+    let by = short.reasons.iter().find_map(|r| match r {
+        ReworkReason::TooShort { by, .. } => Some(by.0),
+        _ => None,
+    });
+    assert_eq!(by, Some(120 * MM));
 }
 
 /// A way over three ducts: one that only crosses the middle one at its joint lies in it all the same, and neither duct

@@ -696,8 +696,8 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
                         ends: &ends,
                         landed: &landed,
                         way: way.as_deref(),
-                        was: b.length.into(),
-                        is: a.length.into(),
+                        was: reach::Length::of_wire(base, b.length),
+                        is: reach::Length::of_wire(base, a.length),
                     },
                 );
                 // Two lengths that Route laid, on a wire of which no point moved, and that differ by no more than the
