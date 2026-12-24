@@ -180,11 +180,11 @@ fn strip_run(tables: &PageTables, from: &TableCp, n: usize) -> Vec<TableCp> {
     run.into_iter().take(n).cloned().collect()
 }
 
-/// Why the marks `joins`, each with the pin it joins, cannot stand there: two of them on one potential, which would make
-/// their conductors one. `None` where each has a potential of its own.
-pub fn one_potential_words(joins: &[(&str, &TableCp)]) -> Option<String> {
+/// Why the marks `joins`, each with the pin it joins and the node of its place, cannot stand there: two of them on one
+/// potential, which would make their conductors one. `None` where each has a potential of its own.
+pub fn one_potential_words(joins: &[(&str, &TableCp, Uuid)]) -> Option<String> {
     let (a, b) = joins.iter().enumerate().find_map(|(i, a)| {
-        let b = joins[i + 1..].iter().find(|b| b.1.node == a.1.node)?;
+        let b = joins[i + 1..].iter().find(|b| b.2 == a.2)?;
         Some((a, b))
     })?;
     let terminal = |c: &TableCp| c.label.split('/').next().unwrap_or_default().to_owned();
@@ -343,14 +343,6 @@ impl SupplyTool {
                 )),
                 DropOn::Free | DropOn::Pin(_) => None,
             }
-        });
-        // Two marks on one potential would join their conductors.
-        let refused = refused.or_else(|| {
-            let pins = self.joins(&positions, &cx.page.tables);
-            let joins: Vec<(&str, &TableCp)> = (self.names.iter().zip(&pins))
-                .filter_map(|(name, pin)| Some((name.as_str(), pin.as_ref()?)))
-                .collect();
-            one_potential_words(&joins)
         });
         // The marks stand inside the page's drawing area, as everything placed by one click.
         let text = match refused {

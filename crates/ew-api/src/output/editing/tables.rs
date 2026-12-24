@@ -218,15 +218,16 @@ fn box_rows(q: &Q, page: Id<Page>) -> Vec<TableStructureBox> {
 /// The wires and cores on the function `function`, on any page, each with the CP index it ends at. A bridge is none: it
 /// lies in a channel and takes no clamp.
 pub(crate) fn wires_of(q: &Q, function: Id<Function>) -> Vec<(u16, Id<Connection>)> {
-    let wire = |c: &Id<Connection>| {
-        (q.connections().get(*c))
-            .is_some_and(|c| matches!(c.kind, ConnectionKind::Wire | ConnectionKind::Core(_)))
-    };
     let connected = q.idx().connected_cps_of_function(function).into_iter();
     connected
         .flat_map(|(idx, on)| on.into_iter().map(move |c| (idx, c)))
-        .filter(|(_, c)| wire(c))
+        .filter(|(_, c)| is_wire(q, *c))
         .collect()
+}
+
+/// Whether the connection `c` is a wire or a core.
+pub(crate) fn is_wire(q: &Q, c: Id<Connection>) -> bool {
+    (q.connections().get(c)).is_some_and(|c| matches!(c.kind, ConnectionKind::Wire | ConnectionKind::Core(_)))
 }
 
 /// The side of a terminal CP in the model's words: `field` when the CP's side is its strip's `field_side` (side 2
@@ -427,7 +428,7 @@ pub struct TableCp {
     pub node: Uuid,
     /// Whether a wire or a core ends at it, on this page or another.
     pub taken: bool,
-    /// Whether an infeed stands at its place: a supply mark joins it, or another clamp of its terminal's level.
+    /// For a terminal CP: whether an infeed stands at its place ([`super::InfeedPlace::here`]).
     pub infeed: bool,
     /// A terminal CP's side in the model's words (doc 08 §2.1): `field` when its side is the strip's
     /// `field_side`, `internal` for the other side; `None` for a CP without a side.
@@ -802,7 +803,9 @@ impl PageTables {
                 potential,
                 node: crate::output::potential_edit::node_of(q, CpRef::new(function, idx)),
                 taken: wires_of(q, function).iter().any(|(i, _)| *i == idx),
-                infeed: super::supply::infeed_at(q, CpRef::new(function, idx)).is_some(),
+                infeed: side.is_some()
+                    && super::supply::infeed_place(q, CpRef::new(function, idx), false)
+                        .is_some_and(|place| place.here.is_some()),
                 side,
                 wired: side.is_some() && !wires_of(q, function).is_empty(),
                 level: q

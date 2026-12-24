@@ -469,6 +469,83 @@ fn r9_r10_the_form_shows_the_potential_and_keeps_its_origin() {
     s.shutdown();
 }
 
+/// The value of the form's field `name`, and what stands in it in grey.
+fn origin_field(s: &ShellModel, name: &str) -> (String, Option<String>) {
+    let shown = form(s);
+    let field = shown.fields.iter().find(|f| f.name == name);
+    (field.expect("the field").value.clone(), shown.placeholder(name))
+}
+
+/// A mark whose wire ends in a T on a terminal's wire is the infeed of that terminal: the form finds it and the tool
+/// passes that terminal over (R2).
+#[test]
+fn r2_an_infeed_that_joins_by_a_t_is_one() {
+    let tmp = Tmp::new("infeeds-t");
+    let mut s = project(&tmp);
+    strip(&mut s, &["1", "2"], (30, 30), (12, 0), 0);
+    let all = row(&s, 30);
+    let ends: Vec<TableCp> = all.iter().map(|r| clamps(&s, r)[0].clone()).collect();
+    wire(&mut s, &[&ends[0].label, &ends[1].label]);
+    let t = tables(&s);
+    let run = t.connections.iter().find(|c| ends[0].connections.contains(&c.id));
+    let path = run.map_or_else(|| t.connections[0].polyline.clone(), |c| c.polyline.clone());
+    let (a, b) = path
+        .windows(2)
+        .map(|w| (w[0], w[1]))
+        .find(|(a, b)| a.1 == b.1 && a.0 != b.0)
+        .expect("a level part");
+    let on = grid_point(&s, (34, 0)).0;
+    assert!(a.0.min(b.0) < on && on < a.0.max(b.0), "{path:?}");
+    done(&mut s, "tool.ip", json!({}));
+    done(&mut s, "ip.name", json!({"text": "L1"}));
+    done(&mut s, "tool.ip_direction", json!({"direction": "target"}));
+    let above = grid_point(&s, (34, 8));
+    cursor(&mut s, above);
+    done(&mut s, "canvas.activate", json!({"alt": true}));
+    done(&mut s, "tool.select", json!({}));
+    let mark = marks_of(&s, "L1");
+    let pin = tables(&s)
+        .cps
+        .iter()
+        .find(|c| c.rep == mark.id)
+        .expect("its pin")
+        .at;
+    done(&mut s, "tool.wire", json!({}));
+    for p in [pin, (on, a.1)] {
+        cursor(&mut s, p);
+        done(&mut s, "canvas.activate", json!({}));
+    }
+    done(&mut s, "tool.select", json!({}));
+    assert!(!tables(&s).junctions.is_empty(), "a T");
+    select(&mut s, &[mark]);
+    done(
+        &mut s,
+        "ip.supply_in",
+        json!({"system": "supply_own", "conductors": [{"name": "L1", "conductor": "l1", "voltage": "230 V AC"}]}),
+    );
+    select(&mut s, &all[..1]);
+    done(&mut s, "ip.supply_in", json!({}));
+    assert_eq!(
+        form(&s).ok_key.as_str(),
+        "dialog-apply",
+        "it changes the infeed there"
+    );
+    done(&mut s, "ui.dismiss", json!({}));
+    let free = clamps(&s, &all[0])[1].at;
+    let same = json!({"system": "supply_own", "names": "L1", "voltage": "230 V AC"});
+    assert_eq!(float(&mut s, same, free), Outcome::Done, "{}", toast(&s));
+    let wired = |i: usize| !clamps(&s, &all[i])[1].connections.is_empty();
+    assert_eq!((wired(0), wired(1)), (false, true), "the run passes it over");
+    s.shutdown();
+}
+
+/// The interruption point of the page named `named`.
+fn marks_of(s: &ShellModel, named: &str) -> TableRep {
+    let t = tables(s);
+    let is = |r: &&TableRep| r.ip.as_ref().is_some_and(|ip| ip.name == named);
+    t.reps.iter().find(is).expect("the point").clone()
+}
+
 /// The free pin of a breaker behind L2 is of L2, though no wire reaches it: L1 is refused there before it is placed (R6).
 #[test]
 fn r6_another_conductor_is_refused_at_a_free_pin_behind_a_breaker() {
@@ -593,20 +670,32 @@ fn r22_a_name_borne_elsewhere_is_placed_and_said() {
     s.shutdown();
 }
 
-/// The link at Fed from of a fed potential opens the form on its infeed (§14.4 rule 7).
+/// The link at Fed from of a fed potential opens the form on its infeed, the one at the place the potential was picked at
+/// where that has one (§14.4 rule 7).
 #[test]
 fn the_link_of_fed_from_opens_the_infeed() {
     let tmp = Tmp::new("infeeds-link");
     let mut s = two_pages(&tmp);
-    let pe = clamps(&s, &row(&s, 20)[2])[1].clone();
-    done(&mut s, "potential.show", json!({ "at": pe.label }));
-    let sheet = s.property_grid().sheet().expect("the potential");
-    let (_, fed) = find_row(sheet, "potential_def/derived.fed_from").expect("Fed from");
-    let link = fed.link.clone().expect("its link");
-    for (action, params) in link.actions {
-        done(&mut s, action, params);
-    }
-    assert_eq!(rows(&s)[0][1..], ["PE", "pe", ""]);
+    let all = row(&s, 20);
+    let pe = clamps(&s, &all[2])[1].clone();
+    let follow = |s: &mut ShellModel| {
+        done(s, "potential.show", json!({ "at": pe.label }));
+        let sheet = s.property_grid().sheet().expect("the potential");
+        let (_, fed) = find_row(sheet, "potential_def/derived.fed_from").expect("Fed from");
+        for (action, params) in fed.link.clone().expect("its link").actions {
+            done(s, action, params);
+        }
+        assert_eq!(rows(s)[0][1..], ["PE", "pe", ""]);
+    };
+    follow(&mut s);
+    assert_eq!(origin_field(&s, "device").0, "-X0");
     assert_eq!(form(&s).ok_key.as_str(), "dialog-apply");
+    done(&mut s, "ui.dismiss", json!({}));
+    // Picked where a second infeed of it stands, the link leads to that one.
+    goto(&mut s, "102");
+    let first = clamps(&s, &all[0])[0].at;
+    assert_eq!(float(&mut s, ups(), first), Outcome::Done, "{}", toast(&s));
+    follow(&mut s);
+    assert_eq!(origin_field(&s, "device").0, "-G9");
     s.shutdown();
 }

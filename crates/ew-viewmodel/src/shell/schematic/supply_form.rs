@@ -112,10 +112,8 @@ impl Area<State> {
                 } else {
                     EndAt::Point(function, place.here.take())
                 };
-                let cps = tables.cps.iter();
-                let node = (cps.clone().find(|c| c.function == function)).map_or(function, |c| c.node);
                 let label = place.place.clone().unwrap_or_else(|| ip.name.clone());
-                ends.push((rep.pos, node, SupplyEnd { label, place, at }));
+                ends.push((rep.pos, place.node, SupplyEnd { label, place, at }));
                 continue;
             }
             // Each level the symbol draws is an end of its own: a block's other level is another symbol's.
@@ -140,7 +138,7 @@ impl Area<State> {
                         ));
                     }
                 };
-                ends.push((clamp.at, clamp.node, SupplyEnd { label, place, at }));
+                ends.push((clamp.at, place.node, SupplyEnd { label, place, at }));
             }
         }
         let spread = |of: fn((i64, i64)) -> i64| {
@@ -592,16 +590,23 @@ impl Area<State> {
     /// Why they cannot stand there, in words: two of them on one potential, one where an infeed stands already, or one on
     /// a potential that is another conductor.
     fn supply_judged(&self, marks: &[NewMark]) -> Result<Vec<How>, String> {
-        let joins = marks
-            .iter()
-            .filter_map(|m| Some((m.conductor.name.as_str(), &m.place.join.as_ref()?.0)));
+        let session = self.project_session();
+        let place = |m: &NewMark| {
+            let (pin, _) = m.place.join.as_ref()?;
+            session?.infeed_place(pin.function, pin.idx)
+        };
+        let places: Vec<Option<InfeedPlace>> = marks.iter().map(place).collect();
+        let joins = (marks.iter().zip(&places)).filter_map(|(m, p)| {
+            Some((
+                m.conductor.name.as_str(),
+                &m.place.join.as_ref()?.0,
+                p.as_ref()?.node,
+            ))
+        });
         if let Some(why) = one_potential_words(&joins.collect::<Vec<_>>()) {
             return Err(why);
         }
-        let session = self.project_session();
-        let of = |m: &NewMark| {
-            let pin = m.place.join.as_ref().map(|(pin, _)| pin);
-            let place = pin.and_then(|pin| session?.infeed_place(pin.function, pin.idx));
+        let of = |(m, place): (&NewMark, Option<InfeedPlace>)| {
             let Some(place) = place else {
                 return Ok(How::Comes(None, None));
             };
@@ -612,7 +617,7 @@ impl Area<State> {
             let how = comes_in(&place, &m.conductor, &at)?;
             Ok(How::Comes(None, Some((place, how))))
         };
-        marks.iter().map(of).collect()
+        marks.iter().zip(places).map(of).collect()
     }
 
     fn supply_steps(

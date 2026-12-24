@@ -7,7 +7,7 @@
 //!
 //! Not here: the place catalogue (`catalogue.rs`); the page tables' interruption points (`tables.rs`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use ew_derive::{
     CpRef, DrawnPageOrder, FunctionCps, NameSource, PageRef, PotentialId, PotentialNameOf,
@@ -20,7 +20,7 @@ use ew_schema::{AcDc, Device, Function, PotentialType};
 use ew_units::Dec3;
 use serde_json::Value;
 
-use super::wires_of;
+use super::is_wire;
 use crate::Session;
 use crate::commands::MarkSupplyIn;
 use crate::geometry::Dir;
@@ -107,6 +107,9 @@ pub struct Infeed {
 pub struct InfeedPlace {
     /// The potential there, by the ID it is picked by.
     pub potential: Uuid,
+    /// What the place is on, the same for every place that is one with it ([`TableCp::node`]): two places with one node
+    /// hold one conductor.
+    pub node: Uuid,
     /// The place as the page prints it (`-X1:L1`); `None` for an interruption point that joins nothing.
     pub place: Option<String>,
     /// The infeed that stands at this very place.
@@ -206,12 +209,16 @@ impl InfeedPlace {
     }
 }
 
+/// Whether the function `f` is a terminal's.
+fn is_terminal(q: &Q, f: Id<Function>) -> bool {
+    let device = q.functions().get(f).and_then(|f| f.device);
+    (device.and_then(|d| q.devices().get(d))).is_some_and(|d| d.aspects.terminal.is_some())
+}
+
 /// The points that are one place with `cp`: the clamps of a terminal's level, else the points its function makes one with
 /// it.
 fn place_points(q: &Q, cp: CpRef) -> Vec<CpRef> {
-    let device = q.functions().get(cp.function).and_then(|f| f.device);
-    let terminal = (device.and_then(|d| q.devices().get(d))).is_some_and(|d| d.aspects.terminal.is_some());
-    if !terminal {
+    if !is_terminal(q, cp.function) {
         return ew_derive::joined_points(q, cp);
     }
     let cps = q.get::<FunctionCps>(cp.function);
@@ -222,43 +229,50 @@ fn place_points(q: &Q, cp: CpRef) -> Vec<CpRef> {
         .collect()
 }
 
-/// The other ends of the wires on the point `cp`.
-fn wired_to(q: &Q, cp: CpRef) -> Vec<EndpointKey> {
-    let mut wires: Vec<_> = wires_of(q, cp.function)
-        .into_iter()
-        .filter(|(idx, _)| *idx == cp.idx)
-        .map(|(_, wire)| wire)
-        .collect();
-    wires.sort_unstable();
-    let connections = q.connections();
-    let ends = wires.into_iter().filter_map(|w| connections.get(w));
-    ends.flat_map(|c| [EndpointKey::of(&c.a), EndpointKey::of(&c.b)])
-        .flatten()
-        .filter(|end| *end != cp.key())
-        .collect()
+/// The connection points the wires on `cp` lead to, through the Ts between them.
+fn wired_to(q: &Q, cp: CpRef) -> Vec<CpRef> {
+    let mut seen = BTreeSet::from([cp.key()]);
+    let mut next = VecDeque::from([cp.key()]);
+    let mut out = Vec::new();
+    while let Some(at) = next.pop_front() {
+        let mut wires: Vec<_> = q.idx().connections_at(at).filter(|c| is_wire(q, *c)).collect();
+        wires.sort_unstable();
+        let ends = wires.into_iter().filter_map(|w| q.connections().get(w));
+        for end in ends
+            .flat_map(|c| [EndpointKey::of(&c.a), EndpointKey::of(&c.b)])
+            .flatten()
+        {
+            match end {
+                _ if !seen.insert(end) => {}
+                EndpointKey::Cp(function, idx) => out.push(CpRef::new(function, idx)),
+                EndpointKey::Junction(_) => next.push_back(end),
+            }
+        }
+    }
+    out
 }
 
-/// The point the wire of the interruption point `f` ends at; `None` where it joins none.
+/// The point the wire of the interruption point `f` stands at: the terminal it leads to, else the pin, by Ts to several
+/// the first in the order of the drawing; `None` where it joins none.
 fn joined_at(q: &Q, f: Id<Function>) -> Option<CpRef> {
-    let ends = wired_to(q, CpRef::new(f, 0));
-    ends.into_iter().find_map(|end| match end {
-        EndpointKey::Cp(function, idx) => Some(CpRef::new(function, idx)),
-        EndpointKey::Junction(_) => None,
+    let ends = wired_to(q, CpRef::new(f, 0)).into_iter();
+    ends.min_by_key(|end| {
+        let drawn = first_drawn_at(q, end.function);
+        (!is_terminal(q, end.function), drawn, end.function, end.idx)
     })
 }
 
 /// The mark of the infeed that stands at the place of `cp`, whichever of its points the mark joins; of several the first
 /// in the order of the drawing.
-pub(crate) fn infeed_at(q: &Q, cp: CpRef) -> Option<Id<Function>> {
+fn infeed_at(q: &Q, cp: CpRef) -> Option<Id<Function>> {
     if is_supply_mark(q, cp.function) {
         return Some(cp.function);
     }
-    let ends = place_points(q, cp).into_iter().flat_map(|p| wired_to(q, p));
-    let marks = ends.filter_map(|end| match end {
-        EndpointKey::Cp(f, _) => Some(f).filter(|f| is_supply_mark(q, *f)),
-        EndpointKey::Junction(_) => None,
-    });
-    marks.min_by_key(|f| (first_drawn_at(q, *f), *f))
+    let place = place_points(q, cp);
+    let stands =
+        |f: &Id<Function>| is_supply_mark(q, *f) && joined_at(q, *f).is_some_and(|at| place.contains(&at));
+    let ends = place.iter().flat_map(|p| wired_to(q, *p)).map(|end| end.function);
+    ends.filter(stands).min_by_key(|f| (first_drawn_at(q, *f), *f))
 }
 
 /// A connection point as a sentence names a place: a terminal by its number, on a block by its level's own, without the
@@ -291,7 +305,7 @@ fn infeed(q: &Q, f: Id<Function>) -> Infeed {
 
 /// What stands at the point `cp`: see [`Session::infeed_place`]. `point`: it is a plain point that `q` holds as a mark
 /// already.
-fn infeed_place(q: &Q, cp: CpRef, point: bool) -> Option<InfeedPlace> {
+pub(super) fn infeed_place(q: &Q, cp: CpRef, point: bool) -> Option<InfeedPlace> {
     let potential = potential_at(q, cp.key())?;
     let id = potential_of_id(q, potential)?;
     let is_point =
@@ -326,6 +340,7 @@ fn infeed_place(q: &Q, cp: CpRef, point: bool) -> Option<InfeedPlace> {
     };
     Some(InfeedPlace {
         potential,
+        node: node_of(q, cp),
         place: at.map(|cp| place_label(q, cp)),
         here: here.map(|f| infeed(q, f)),
         elsewhere: (marks.into_iter().filter(|f| Some(*f) != here))
@@ -425,6 +440,7 @@ impl Session {
         let stands = joined_at(&q, cp.function).and_then(|at| infeed_at(&q, at));
         Some(InfeedPlace {
             here: stands.map(|f| infeed(&q, f)),
+            node: node_of(&q, cp),
             ..infeed_place(&marked, cp, true)?
         })
     }
@@ -505,9 +521,7 @@ impl Session {
     /// yet and one of them protects its wires (doc 08 §14.5 rule 2: what the window says unasked); `None` otherwise.
     pub fn supply_missing(&self) -> Option<(String, usize)> {
         let q = self.query();
-        let marked =
-            |f: &Function| matches!(&f.kind, ew_schema::FunctionKind::Ip(ip) if ip.external.is_some());
-        if q.functions().iter().any(|(_, f)| marked(f)) {
+        if q.functions().iter().any(|(f, _)| is_supply_mark(&q, f)) {
             return None;
         }
         let unfed = q.get::<UnfedDevices>(());
@@ -668,6 +682,7 @@ mod tests {
     fn place(there: Conductor, given: bool) -> InfeedPlace {
         InfeedPlace {
             potential: Uuid::nil(),
+            node: Uuid::nil(),
             place: Some("-X1:1".to_owned()),
             here: None,
             elsewhere: Vec::new(),

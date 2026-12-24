@@ -223,6 +223,13 @@ impl Area<State> {
         let Some(potential) = picked else {
             return Outcome::refused(key!("reason-potential-point"));
         };
+        match end {
+            Some(TableEnd::Cp { function, idx }) => {
+                self.state_mut().picked_at = Some((potential, function, idx));
+            }
+            Some(TableEnd::Junction { .. }) => self.state_mut().picked_at = None,
+            None => {}
+        }
         let change = crate::tools::SelectionChange::Replace(vec![EntityRef(potential)]);
         if self.tools.selection.apply(&change) {
             self.announce_selection();

@@ -21,7 +21,6 @@ use super::sections::{Built, derived, merge};
 use super::{DerivedRow, Provenance, RowAction, RowValue, SourceLink, device_tag_text};
 use crate::commands::DefinePotential;
 use crate::output::fields::{Category, EditRoute, FieldReadOnly, FieldType, field_catalogue, spec_of};
-use crate::output::infeed_at;
 use crate::output::potential_edit::{id_of_potential, lone_point, point_name, potential_of_id, volts_text};
 
 /// The members of a definition these rows stand for.
@@ -113,16 +112,6 @@ fn output_words(q: &Q, cp: CpRef) -> crate::Text {
         Some(o) => text!("fed-from-output", tag, volts_text(o.voltage, o.ac_dc.as_ref())),
         None => text!("fed-from-output-unknown", tag),
     }
-}
-
-/// The infeed the link of Fed from opens the form on: the one at the place the potential was picked at, else the first in
-/// the order of the drawing.
-fn linked_infeed(q: &Q, p: PotentialId, picked: Option<&Uuid>) -> Option<Id<Function>> {
-    let marks = ew_derive::supply_marks(q, p);
-    let at = picked
-        .and_then(|id| lone_point(q, *id))
-        .and_then(|cp| infeed_at(q, cp));
-    at.filter(|f| marks.contains(f)).or(marks.first().copied())
 }
 
 /// What feeds a potential, in words, and the record that says it.
@@ -285,7 +274,7 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
             voltages,
         ),
     ];
-    out.push(fed_row(q, cx, &potentials, targets));
+    out.push(fed_row(q, cx, &potentials));
     let protected = potentials
         .iter()
         .map(|p| {
@@ -313,9 +302,8 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
     out
 }
 
-/// Fed from (doc 08 §14.4 rule 7): what the flow comes from, or "nothing"; the potential was picked by the first of
-/// `targets`.
-fn fed_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId], targets: &[Uuid]) -> Built {
+/// Fed from (doc 08 §14.4 rule 7): what the flow comes from, or "nothing".
+fn fed_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId]) -> Built {
     let fed: Vec<(crate::Text, Option<SourceLink>)> = potentials.iter().map(|p| fed_words(q, *p)).collect();
     let per = fed
         .iter()
@@ -345,12 +333,19 @@ fn fed_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId], targets: &[Uuid]
     }
     // Where nothing feeds it, the way to say what does.
     if let ([p], [(words, _)]) = (potentials, fed.as_slice()) {
-        built.row.link = match linked_infeed(q, *p, targets.first()) {
+        built.row.link = match ew_derive::supply_marks(q, *p).first() {
             _ if words.key() == "fed-from-nothing" => Some(supply_link(q, *p)),
-            // Where it comes in, the way to change that infeed.
+            // Where it comes in, the way to change an infeed: the one at the place it was picked at, which the window
+            // knows, else the first.
             Some(f) => Some(super::RowLink {
                 label: text!("note-action-supply-in"),
-                actions: vec![("supply.unfed", serde_json::json!({ "infeed": f.to_string() }))],
+                actions: vec![(
+                    "supply.unfed",
+                    serde_json::json!({
+                        "potential": id_of_potential(*p).to_string(),
+                        "infeed": f.to_string(),
+                    }),
+                )],
             }),
             None => None,
         };

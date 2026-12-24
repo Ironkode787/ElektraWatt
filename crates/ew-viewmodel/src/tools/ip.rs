@@ -62,11 +62,10 @@ use std::sync::Arc;
 use ew_api::checks::rules::pot::MARK_BESIDE_PIN_NM;
 use ew_api::commands::{Command as _, DrawToIp, PlaceIp};
 use ew_api::geometry::{Dir, orient_point, orient_then};
-use ew_api::output::{PageTables, SymbolShape, TableCp, TableEnd, TablePotential, Uuid};
+use ew_api::output::{PageTables, SymbolShape, TableCp, TablePotential, Uuid};
 use ew_api::{AnyCommand, next_in_series};
 use serde_json::{Value, json};
 
-use super::wire::WireTarget;
 use super::{
     Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, Tool, ToolCx, ToolKey, ToolOutput,
     orient2,
@@ -420,40 +419,6 @@ pub fn proposal_base(potential: Option<TablePotential>, last_name: Option<&str>)
             .map(str::to_owned)
             .or_else(|| fallback.map(|p| p.name))
             .unwrap_or_else(|| "IP".to_owned()),
-    }
-}
-
-/// The derived potential at a Wire tool's start: a CP's own; for a junction or a point on a wire, the first
-/// potential of a CP at an end of the connections there (connections in ID order).
-pub fn potential_of_end(tables: &PageTables, end: &WireTarget) -> Option<TablePotential> {
-    let of_end = |e: &TableEnd| match e {
-        TableEnd::Cp { function, idx } => tables
-            .cps
-            .iter()
-            .find(|c| c.function == *function && c.idx == *idx)
-            .and_then(|c| c.potential.clone()),
-        TableEnd::Junction { .. } => None,
-    };
-    match end {
-        WireTarget::Cp { function, idx, .. } => of_end(&TableEnd::Cp {
-            function: function.0,
-            idx: *idx,
-        }),
-        WireTarget::Junction { id, .. } => tables
-            .connections
-            .iter()
-            .filter(|c| {
-                [&c.a, &c.b]
-                    .into_iter()
-                    .any(|e| matches!(e, TableEnd::Junction { id: j } if *j == id.0))
-            })
-            .find_map(|c| of_end(&c.a).or_else(|| of_end(&c.b))),
-        WireTarget::Segment { connection, .. } => tables
-            .connections
-            .iter()
-            .find(|c| c.id == connection.0)
-            .and_then(|c| of_end(&c.a).or_else(|| of_end(&c.b))),
-        WireTarget::Grid { .. } => None,
     }
 }
 

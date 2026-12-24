@@ -220,7 +220,8 @@ impl Area<State> {
 
     /// `supply.unfed {potential?, infeed?}` (Supply… of the notice, the finding's fix, the link under a wire's size and on
     /// Fed from): selects the terminals the missing supply would come in at, on their page, and opens the form on them;
-    /// with no such terminal the marks float. With `infeed`, a supply mark's function, the form opens on that mark.
+    /// with no such terminal the marks float. With `infeed`, a supply mark's function, the form opens on that mark; with
+    /// `potential` beside it on the infeed at the place that potential was picked at, where one stands there.
     pub(crate) fn act_supply_unfed(&mut self, p: &Map<String, Value>) -> Outcome {
         let id = |name: &str| match string_param(p, name).map(|t| t.map(str::parse::<Uuid>)) {
             Ok(None) => Ok(None),
@@ -232,8 +233,13 @@ impl Area<State> {
             Ok(ids) => ids,
             Err(out) => return out,
         };
+        let picked = self.state().picked_at.filter(|(of, ..)| Some(*of) == potential);
         let places = self.project_session().and_then(|s| match infeed {
-            Some(mark) => s.mark_drawn_at(mark).map(|(page, rep)| (page, vec![rep])),
+            Some(mark) => {
+                let here = picked.and_then(|(_, f, idx)| s.infeed_place(f, idx)?.here);
+                let (page, rep) = s.mark_drawn_at(here.map_or(mark, |infeed| infeed.mark))?;
+                Some((page, vec![rep]))
+            }
             None => s.unfed_terminals(potential),
         });
         let Some((page, places)) = places else {

@@ -32,9 +32,10 @@ use crate::shell::whole::Area;
 use crate::shell::{Outcome, failed, flag, string_param};
 use crate::strings;
 use crate::strings::Key;
+use crate::tools::WireTarget;
 use crate::tools::area::drawing_area;
 use crate::tools::black_box::{reshape_by_grip, reshape_command, selected_black_box};
-use crate::tools::ip::{potential_of_end, proposal_base, propose, quarter_direction};
+use crate::tools::ip::{proposal_base, propose, quarter_direction};
 use crate::tools::pt2;
 use crate::tools::wire::PageGridMap;
 use crate::tools::{
@@ -243,7 +244,18 @@ impl Area<State> {
                         return (name, direction.word());
                     }
                     // A given potential name, else the last name placed, else the fallback, as the IP tool's.
-                    let base = proposal_base(potential_of_end(tables, start), memory.last_name.as_deref());
+                    let at_junction = |w: &Uuid, j| {
+                        let at = ew_api::output::TableEnd::Junction { id: j };
+                        (tables.connections.iter()).any(|c| c.id == *w && (c.a == at || c.b == at))
+                    };
+                    let mut there = tables.cps.iter().filter(|c| match start {
+                        WireTarget::Cp { function, idx, .. } => c.function == function.0 && c.idx == *idx,
+                        WireTarget::Segment { connection, .. } => c.connections.contains(&connection.0),
+                        WireTarget::Junction { id, .. } => c.connections.iter().any(|w| at_junction(w, id.0)),
+                        WireTarget::Grid { .. } => false,
+                    });
+                    let potential = there.find_map(|c| c.potential.clone());
+                    let base = proposal_base(potential, memory.last_name.as_deref());
                     // The first name of the series that no point of the project has, as the IP tool's.
                     let (name, direction) = propose(&base, false, direction, &project, tables);
                     (name, direction.word())

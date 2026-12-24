@@ -137,6 +137,7 @@ use sha2::{Digest, Sha256};
 /// The trade the place browser files a function category or part group under, from the category table (doc 07 §5).
 pub use ew_rds::category_trade;
 
+pub(crate) use editing::wires_of;
 pub use editing::{
     CatalogueSymbol, CatalogueTemplateFn, ComesIn, Conductor, Differs, DriveGhost, DriveKind, DriveMade,
     DriveOffer, DrivePosition, GhostSymbol, Infeed, InfeedPlace, JunctionWire, PageTables, PlaceCatalogue,
@@ -144,7 +145,6 @@ pub use editing::{
     TableJunction, TablePotential, TableRep, TableStructureBox, TerminalLevel, address_copy,
     crossed_outlines, exchange_map, ip_direction_word, page_type_takes, pneumatic_piece_shape,
 };
-pub(crate) use editing::{infeed_at, wires_of};
 /// What a name says of a conductor (doc 08 §14.6 rule 7), which the form What comes in here fills its rows by.
 pub use ew_derive::conductor_of_name;
 /// The style a text without one prints with (`text.normal`): a free text's Style row names it.

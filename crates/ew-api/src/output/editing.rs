@@ -44,13 +44,12 @@ pub(crate) use catalogue::{
 pub use drive::{DriveGhost, DriveKind, DriveMade, DriveOffer, DrivePosition, GhostSymbol, crossed_outlines};
 pub(crate) use shape::dir_of;
 pub use shape::{ShapeCp, SymbolShape, exchange_map, pneumatic_piece_shape};
-pub(crate) use supply::infeed_at;
 pub use supply::{ComesIn, Conductor, Differs, Infeed, InfeedPlace, TerminalLevel};
-pub(crate) use tables::wires_of;
 pub use tables::{
     PageTables, SlotCell, TableBox, TableConnection, TableCp, TableEnd, TableItem, TableJunction,
     TablePotential, TableRep, TableStructureBox,
 };
+pub(crate) use tables::{is_wire, wires_of};
 
 /// The flattening tolerance of a symbol outline, nm.
 pub const OUTLINE_TOLERANCE_NM: f64 = 50_000.0;
