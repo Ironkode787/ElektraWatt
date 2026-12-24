@@ -66,3 +66,7 @@ CLOSED for each major, with what you ran and saw.
 At most 600 words. Findings ranked, each with its severity (major or minor), its `path:line`, the evidence (the
 code, a test you ran, or the text it contradicts), the expected fix, and whether it touches data, the format or what
 users see. Then the verdict: accepted, or not accepted while a major remains.
+
+A major is what a person meets in ordinary work, with parts of their own too, and that gives a wrong document,
+loses work or stops them. A document that is wrong without a word is a major however rare. What needs a made-up
+file, a value edited by hand or two rare conditions together is a minor.

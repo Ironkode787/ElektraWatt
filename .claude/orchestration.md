@@ -7,6 +7,8 @@ work that needs judgment across the code, it does itself.
 
 - The main session decides product questions, changes of expected outputs, design taste and Dutch wording, and
   writes each decision into the document it changes.
+- The main session guards proportion: it answers a finding with the cheapest change at the source (a clamp, or a
+  refusal where the value enters) before a guard per command, a check rule or a test over all commands.
 - The owner decides legal matters, GitHub settings, funding, the pilot and the go for a release.
 - The owner's hands-on test decides whether the program works. Checks and persona runs inform it.
 
@@ -31,8 +33,9 @@ work that needs judgment across the code, it does itself.
    - A major goes back to the author. Its mend goes back to the same reviewer, pass after pass, until no major
      is left.
    - The reviewer fixes its own minor findings. The fix of a minor is not reviewed again.
-   - After three failed passes the item is designed anew by a Fable agent, built anew by an Opus lane, and
-     reviewed again from the start.
+   - Where the code answers a major's question in more than one place, and always after a second failed pass,
+     a designer first writes one page: the question, the one function that answers it, and a table of cases with
+     the neighbouring shapes. The author builds that, and the same reviewer judges it.
 6. **Merge** onto the working branch by fast-forward, only when the reviewer has no major left. A mend comes with
    a test for each other kind of the same thing (every kind of part, every form or path that makes it), not for
    the reported case alone. A built design is compared with the pictures that were chosen. Then the worktree
