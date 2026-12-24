@@ -689,10 +689,7 @@ impl Whole {
             return;
         }
         // An unchoosable cable row explains why it is left out; clicking it does not choose it.
-        if name == "part"
-            && value.starts_with(SKIPPED_CABLE_PREFIX)
-            && self.in_form_of(CABLE_FROM_WIRES)
-        {
+        if name == "part" && value.starts_with(SKIPPED_CABLE_PREFIX) && self.in_form_of(CABLE_FROM_WIRES) {
             return;
         }
         // A bus line's Cable form: New bus cable… and New plug… open Parts on a new cable or plug for the

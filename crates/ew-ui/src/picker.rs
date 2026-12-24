@@ -463,17 +463,12 @@ fn row_texts(picker: &Picker, row: PickerRow) -> RowTexts {
             } else {
                 part.library_name.clone()
             };
-            // A part that opens says what its arrow holds, and a valve terminal its positions and inputs, after its
-            // ratings.
-            let rating = [
-                part.rating.clone(),
-                picker.terminal_words(p).unwrap_or_default(),
-                picker.holds_words(p).unwrap_or_default(),
-            ]
-            .into_iter()
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join(" · ");
+            // A part that opens says what its arrow holds, after its ratings.
+            let rating = [part.rating.clone(), picker.holds_words(p).unwrap_or_default()]
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join(" · ");
             RowTexts {
                 name,
                 number: part.part_number.clone(),
@@ -570,7 +565,7 @@ fn table(ui: &mut Ui, t: &Tokens, picker: &Picker, pane: Pane, events: &mut Vec<
         }
     };
     let number_w = widest(|r| &r.number, headers[1], 0.3);
-    let rating_w = widest(|r| &r.rating, headers[2], 0.3);
+    let rating_w = widest(|r| &r.rating, headers[2], 0.18);
     let library_w = widest(|r| &r.library, headers[3], 0.22);
     let columns = [number_w, rating_w, library_w];
     table_header(ui, t, &headers, &columns);
@@ -827,7 +822,11 @@ fn detail(ui: &mut Ui, t: &Tokens, picker: &Picker, events: &mut Vec<Event>) {
         }
         _ => (texts.number.clone(), texts.rating.clone(), texts.library.clone()),
     };
-    let facts: Vec<&str> = [number.as_str(), rating.as_str()]
+    let terminal = match row {
+        PickerRow::Part(p) | PickerRow::PartFn(p, _) => picker.terminal_words(p).unwrap_or_default(),
+        _ => String::new(),
+    };
+    let facts: Vec<&str> = [number.as_str(), rating.as_str(), terminal.as_str()]
         .into_iter()
         .filter(|s| !s.is_empty())
         .collect();

@@ -1338,7 +1338,11 @@ fn a_wires_part_chooser_offers_only_wire_parts() {
         "select.set",
         json!({"refs": ["wire:-102F1:2 -> -X1021:1/a"]}),
     );
-    done(&mut s, "props.edit", json!({"row": "connection/derived.wire_part"}));
+    done(
+        &mut s,
+        "props.edit",
+        json!({"row": "connection/derived.wire_part"}),
+    );
     let choices = s
         .property_grid()
         .choices()
@@ -1365,7 +1369,11 @@ fn a_wires_part_chooser_offers_only_wire_parts() {
         "props.set",
         &json!({"row": "connection/derived.wire_part", "value": "EW-GEN-ENC-1"}),
     );
-    assert_ne!(bad, Outcome::Done, "enclosure must not be accepted as a wire part");
+    assert_ne!(
+        bad,
+        Outcome::Done,
+        "enclosure must not be accepted as a wire part"
+    );
     let good = s.dispatch(
         "props.set",
         &json!({"row": "connection/derived.wire_part", "value": "EW-GEN-WIRE-1.5-BK"}),

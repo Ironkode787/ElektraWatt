@@ -391,7 +391,10 @@ fn an_unused_medium_is_left_off_air_and_can_be_deleted_from_media_and_fluid() {
     // Medium table: context menu offers Delete medium, and Delete on its key column previews deleting it.
     done(&mut s, "navigator.show", json!({"kind": "media", "on": true}));
     let unused_media_node = {
-        let table = s.nav(NavKind::Media).and_then(|n| n.table()).expect("media table");
+        let table = s
+            .nav(NavKind::Media)
+            .and_then(|n| n.table())
+            .expect("media table");
         table
             .nodes
             .iter()

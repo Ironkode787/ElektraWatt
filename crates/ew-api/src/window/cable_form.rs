@@ -589,7 +589,12 @@ impl Session {
                 used.push(own.part.copy.as_uuid());
             }
         }
-        let mut fit: Vec<((usize, bool, usize, bool), FittingCable, bool)> = Vec::new();
+        struct RankedFit {
+            key: (usize, bool, usize, bool),
+            cable: FittingCable,
+            shielded: bool,
+        }
+        let mut fit: Vec<RankedFit> = Vec::new();
         let mut skipped: Vec<((u8, String), CableTypeOffer)> = Vec::new();
         // One read of the offers; each makes its command from itself (each offer read every library again).
         for offer in self.layout_part_offers("cable") {
@@ -650,23 +655,24 @@ impl Session {
             };
             let off = want.is_none() || want != csa;
             let colours = cores.iter().map(|c| c.colour.clone()).collect();
-            fit.push((
-                (cores.len() - wires.len(), off, since, shielded),
-                FittingCable {
+            fit.push(RankedFit {
+                key: (cores.len() - wires.len(), off, since, shielded),
+                cable: FittingCable {
                     number,
                     words,
                     colours,
                 },
                 shielded,
-            ));
+            });
         }
-        fit.sort_by(|(a, x, _), (b, y, _)| {
-            a.cmp(b)
-                .then_with(|| (&x.number, &x.words).cmp(&(&y.number, &y.words)))
+        fit.sort_by(|a, b| {
+            a.key
+                .cmp(&b.key)
+                .then_with(|| (&a.cable.number, &a.cable.words).cmp(&(&b.cable.number, &b.cable.words)))
         });
         skipped.sort_by(|(a, _), (b, _)| a.cmp(b));
         (
-            fit.into_iter().map(|(_, c, s)| (c, s)).collect(),
+            fit.into_iter().map(|r| (r.cable, r.shielded)).collect(),
             skipped.into_iter().map(|(_, o)| o).collect(),
         )
     }

@@ -24,6 +24,7 @@ use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
 use crate::app::Event;
+use crate::components::Tip as _;
 use crate::fields::kept_field;
 
 /// The time of epoch milliseconds `ms` as `2026-10-28 14:03` (UTC, the recovery dialog's hover text: the standard library has no local time zone and the
@@ -647,7 +648,12 @@ fn form_fields(
                                 .add_enabled_ui(!disabled, |ui| {
                                     crate::components::choice_row(ui, f.value == *value, words)
                                 })
-                                .inner;
+                                .inner
+                                .disabled_tip(disabled.then(|| {
+                                    words
+                                        .split_once(" \u{2014} ")
+                                        .map_or(words.as_str(), |(_, why)| why)
+                                }));
                             if let Some(tip) = shell.form_choice_tip(form, &f.name, value) {
                                 item = item.on_hover_text(tip);
                             }

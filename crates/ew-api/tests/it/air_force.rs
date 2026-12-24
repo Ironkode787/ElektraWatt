@@ -654,5 +654,8 @@ fn air_consumption_offers_the_typed_load_as_a_column() {
         .iter()
         .find(|c| c.key == "load")
         .expect("Load column offered");
-    assert!(load.offered, "Load starts unticked because the page width is full");
+    assert!(
+        load.offered,
+        "Load starts unticked because the page width is full"
+    );
 }

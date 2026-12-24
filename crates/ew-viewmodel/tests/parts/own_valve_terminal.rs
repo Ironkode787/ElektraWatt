@@ -292,7 +292,10 @@ fn the_picker_names_a_valve_terminals_positions_and_inputs_without_arrange() {
     );
     assert_eq!(
         row_of(&s, "EW-GEN-VTM-2"),
-        (Some("4–24 positions · 0 inputs (up to 2 modules)".to_owned()), false)
+        (
+            Some("4–24 positions · 0 inputs (up to 2 modules)".to_owned()),
+            false
+        )
     );
     assert_eq!(
         row_of(&s, "EW-GEN-VTP-1"),
@@ -309,7 +312,10 @@ fn the_picker_names_a_valve_terminals_positions_and_inputs_without_arrange() {
     done(&mut s, "view.language", json!({ "value": "nl" }));
     assert_eq!(
         row_of(&s, "EW-GEN-VTM-2"),
-        (Some("4–24 posities · 0 ingangen (tot 2 modules)".to_owned()), false)
+        (
+            Some("4–24 posities · 0 ingangen (tot 2 modules)".to_owned()),
+            false
+        )
     );
     s.shutdown();
 }

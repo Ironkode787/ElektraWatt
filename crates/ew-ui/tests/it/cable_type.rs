@@ -332,16 +332,16 @@ fn cable_type_list_shows_shielded_omitted_reasons_new_in_sight_and_typed_number(
         }
         other => panic!("not the Cable form: {other:?}"),
     };
-    assert_eq!(options[1].1, "New cable type…", "New cable type… at the top in sight");
+    assert_eq!(
+        options[1].1, "New cable type…",
+        "New cable type… at the top in sight"
+    );
     let (_, w8) = cbl8.expect("EW-GEN-CBL-8 in list");
     let (_, w23) = cbl23.expect("EW-GEN-CBL-23 in list");
     assert!(w23.contains("shielded"), "shielded cable says shielded: {w23}");
     assert!(!w8.contains("shielded"), "unshielded cable does not: {w8}");
     let (_, w29) = cbl29.expect("EW-GEN-CBL-29 shown with its reason rather than omitted");
-    assert!(
-        w29.contains("cores have no cross-section"),
-        "reason shown: {w29}"
-    );
+    assert!(w29.contains("cores have no cross-section"), "reason shown: {w29}");
     // Typing an existing cable part number selects that part rather than falling back to "No part".
     d.shell_mut().set_form_field("type", "ew-gen-cbl-23");
     match d.shell_mut().dialog() {
@@ -363,8 +363,10 @@ fn empty_cables_panel_and_greyed_cable_button_say_how_a_cable_is_made() {
     let _ = two_wires(&mut d);
     // Open the Cables panel while no cables exist.
     assert_eq!(
-        d.shell_mut()
-            .dispatch("navigator.show", &serde_json::json!({"kind": "cables", "on": true})),
+        d.shell_mut().dispatch(
+            "navigator.show",
+            &serde_json::json!({"kind": "cables", "on": true})
+        ),
         Outcome::Done
     );
     shown(&mut d);
@@ -393,7 +395,9 @@ fn empty_cables_panel_and_greyed_cable_button_say_how_a_cable_is_made() {
         Some("Select the wires that become the cable's cores")
     );
     assert!(
-        cable.label.contains("Select the wires on a page, then choose Cable."),
+        cable
+            .label
+            .contains("Select the wires on a page, then choose Cable."),
         "Cable tooltip explains how: {:?}",
         cable.label
     );

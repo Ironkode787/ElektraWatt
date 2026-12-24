@@ -541,10 +541,14 @@ impl Picker {
         )
     }
 
-    /// What choosing part row `p` does, in words, where its row would not say it otherwise: "Drawn as a device box"
-    /// for a part the Black box tool draws, "Places the coil 14" for a part that places another function than its
-    /// main one; `None` for a part that places its main function by its symbol.
+    /// What choosing part row `p` does, in words, where its row would not say it otherwise: a valve terminal's
+    /// positions and inputs, "Drawn as a device box" for a part the Black box tool draws, "Places the coil 14" for a
+    /// part that places another function than its main one; `None` for a part that places its main function by its
+    /// symbol.
     pub fn choosing_words(&self, p: usize) -> Option<String> {
+        if let Some(words) = self.terminal_summary(p) {
+            return Some(words);
+        }
         let k = self.part_main(p)?;
         let part = self.catalogue.parts.get(p)?;
         if self.mode != PickerMode::BlackBox && self.catalogue.drawn_as_box(p, k) {
@@ -565,6 +569,29 @@ impl Picker {
         })
     }
 
+    /// Short row words for a valve terminal part: its valve positions and own inputs (`4–24 positions · 0 inputs`),
+    /// fitting the picker's last column without widening the ratings column; `None` for any other part.
+    pub fn terminal_summary(&self, p: usize) -> Option<String> {
+        let t = self.catalogue.parts.get(p)?.terminal.as_ref()?;
+        let mut parts = Vec::new();
+        if let Some((min, max)) = t.positions {
+            let pos = if min != max {
+                crate::strings::format(
+                    key!("picker-terminal-positions-range"),
+                    &[&min.to_string(), &max.to_string()],
+                )
+            } else {
+                crate::strings::format_count(crate::count_key!("picker-terminal-positions"), usize::from(min))
+            };
+            parts.push(pos);
+        }
+        parts.push(crate::strings::format_count(
+            crate::count_key!("picker-terminal-inputs"),
+            usize::from(t.inputs),
+        ));
+        (!parts.is_empty()).then(|| parts.join(" \u{b7} "))
+    }
+
     /// What a valve terminal part offers in the picker: its valve positions, its own inputs and how many modules it
     /// takes (`4–24 positions · 0 inputs (up to 2 modules)`), read from `CataloguePart::terminal`; `None` for any
     /// other part.
@@ -578,17 +605,12 @@ impl Picker {
                     &[&min.to_string(), &max.to_string()],
                 )
             } else {
-                crate::strings::format_count(
-                    crate::count_key!("picker-terminal-positions"),
-                    usize::from(min),
-                )
+                crate::strings::format_count(crate::count_key!("picker-terminal-positions"), usize::from(min))
             };
             parts.push(pos);
         }
-        let inputs = crate::strings::format_count(
-            crate::count_key!("picker-terminal-inputs"),
-            usize::from(t.inputs),
-        );
+        let inputs =
+            crate::strings::format_count(crate::count_key!("picker-terminal-inputs"), usize::from(t.inputs));
         match t.max_modules.filter(|m| *m > 0) {
             Some(m) => {
                 let mods = crate::strings::format_count(
