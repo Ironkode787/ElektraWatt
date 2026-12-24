@@ -17,7 +17,7 @@ use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::json;
 
 /// A source: how it is drawn, what goes in, and what each output is named, carries and gives.
-struct Source {
+pub(crate) struct Source {
     number: &'static str,
     /// The starter part it is a copy of, its pins renamed in their order; `None` for a box of his own.
     of: Option<&'static str>,
@@ -25,7 +25,7 @@ struct Source {
     outputs: &'static [Out],
 }
 
-struct Out {
+pub(crate) struct Out {
     pin: &'static str,
     carries: &'static str,
     gives: &'static str,
@@ -43,7 +43,7 @@ const fn out(pin: &'static str, carries: &'static str, gives: &'static str, offe
 }
 
 /// The last output of each is the return of the others.
-const SOURCES: &[Source] = &[
+pub(crate) const SOURCES: &[Source] = &[
     Source {
         number: "ONE",
         of: None,
@@ -104,7 +104,7 @@ const QUIET: &Source = &Source {
 };
 
 /// A project with My parts of its own under `tmp`.
-fn project(tmp: &Tmp) -> ShellModel {
+pub(crate) fn project(tmp: &Tmp) -> ShellModel {
     let mut s = shell(tmp);
     let pages = [("101", "multi_line", "Source")];
     make_project(&mut s, &tmp.0.join("new.ew"), &pages);
@@ -125,24 +125,24 @@ fn shell(tmp: &Tmp) -> ShellModel {
     ShellModel::new(Mode::Headless, tmp.config().with_libraries(Some(mine)))
 }
 
-fn field(s: &mut ShellModel, field: &str, value: &str) {
+pub(crate) fn field(s: &mut ShellModel, field: &str, value: &str) {
     done(s, "parts.field", json!({"field": field, "value": value}));
 }
 
-fn part(s: &mut ShellModel, start: &str, number: &str) {
+pub(crate) fn part(s: &mut ShellModel, start: &str, number: &str) {
     done(s, "parts.new", json!({"start": start}));
     field(s, "manufacturer", "Example");
     field(s, "part_number", number);
 }
 
-fn save(s: &mut ShellModel) {
+pub(crate) fn save(s: &mut ShellModel) {
     done(s, "parts.save", json!({}));
     assert!(s.dialog().is_none(), "saved: {:?}", s.dialog());
     done(s, "parts.back", json!({}));
 }
 
 /// The part of `source`, made in Parts.
-fn make(s: &mut ShellModel, source: &Source) {
+pub(crate) fn make(s: &mut ShellModel, source: &Source) {
     let pins: Vec<&str> = source
         .inputs
         .iter()
@@ -193,7 +193,7 @@ fn relay(s: &mut ShellModel, volts: &str) {
 }
 
 /// Places the part `number` at the grid point `k`; the tag of its device.
-fn place(s: &mut ShellModel, number: &str, k: (i64, i64)) -> String {
+pub(crate) fn place(s: &mut ShellModel, number: &str, k: (i64, i64)) -> String {
     let had: Vec<_> = common::tables(s).reps.iter().map(|r| r.id).collect();
     done(s, "tool.place", json!({}));
     done(s, "place.pick", json!({"part": number}));
@@ -221,7 +221,7 @@ fn offered(tmp: &Tmp, s: &mut ShellModel, pin: &str) -> (String, bool) {
 }
 
 /// The open findings of `rule` in the project, by their message.
-fn found(tmp: &Tmp, s: &mut ShellModel, rule: &str) -> Vec<String> {
+pub(crate) fn found(tmp: &Tmp, s: &mut ShellModel, rule: &str) -> Vec<String> {
     let session = saved(tmp, s);
     let report = session.check(session.online_scheme(), CheckMode::Online);
     let of = report.findings.iter().filter(|f| f.is_open() && f.rule == rule);

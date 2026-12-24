@@ -1,7 +1,8 @@
 ## What it checks
 
 A wire whose cross-section was set by hand below the size the rating of its protecting device needs: the device that
-protects the wire's potential (for a PE wire, the highest rating at its two ends), its rated current, and the current
+protects the wire's potential (for a PE wire, the highest rating at its two ends; for the return of a circuit, an N or
+a 0 V wire, the device that protects the circuit), its rated current, and the current
 table's least cross-section that carries it, the size the program proposes for a wire set by nothing. A size below the
 table's first row (0.5 mm²) is reported where the rating is above what that row carries. A cable core takes its
 cable's size, which [EW-POT-024](ew-pot-024.md) checks, and a bond wire no rating, so neither is checked here. One

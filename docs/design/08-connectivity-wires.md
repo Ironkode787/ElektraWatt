@@ -704,11 +704,18 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
     function and of its device or strip, `end_rating`), so it is never proposed below the line conductors it goes with
     (EW-POT-006 sizes a PE wire equal to them up to 16 mm²; above, this proposal is larger than EW-POT-006 asks). A bond
     wire keeps its rule.
+  - *The return* (N, M, L−) has no protective device upstream, and carries the current of the circuit it closes. Where one
+    device protects what feeds every load of the return, all its wires take that device's rating (`ReturnRating`); a
+    load's potential of the other current is left out (the 24 V DC control pins of a 400 V drive). A return that
+    collects the circuits of several devices, or of a load whose feeder has no known device (a lamp on a PLC output),
+    keeps the size of its class: it is not sized as their sum, and not wire by wire, since a chain would then bring two
+    sizes to a clamp for one conductor (EW-POT-010).
   - *What wins.* The rating only raises the size the size profile's row or the built-in default gives (a wire whose
     class's size carries the rating keeps it); a potential definition's cross-section, a cable core's and the wire's
     own override win over it. So it is a proposal the person changes in Properties, whose chip
     names its source: "potential 24V/102F1:2 · protected by -102F1, rated 16 A · IEC 60204-1:2016 Table 6, method B2,
-    PVC-insulated copper, 40 °C"; its link goes to the protecting device's Parts row.
+    PVC-insulated copper, 40 °C"; of a return "potential 0V · returns the circuit of -102F1, rated 16 A · …". Its link
+    goes to the protecting device's Parts row.
   - *What a draughtsman is told.* The protecting device is found by the flow from a supply, so where no rating sizes
     a wire whose size comes from below level 3, its Cross-section row says why at the size (`unrated`): chip "no
     supply" with the sentence and the link of [§14.5](08-supply-potentials.md#145-while-no-supply-reaches-the-wires)

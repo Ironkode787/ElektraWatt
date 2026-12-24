@@ -542,7 +542,7 @@ fn the_missing_supply_is_reached_from_a_layout_page() {
 }
 
 /// What the row `path` of the one wire at the pin `pin` shows, and whether it was set by hand.
-fn wire_row(s: &mut ShellModel, pin: &str, path: &str) -> (String, bool) {
+pub(crate) fn wire_row(s: &mut ShellModel, pin: &str, path: &str) -> (String, bool) {
     let wires: Vec<String> = (tables(s).cps.iter())
         .filter(|c| c.label == pin)
         .flat_map(|c| c.connections.iter().map(ToString::to_string))

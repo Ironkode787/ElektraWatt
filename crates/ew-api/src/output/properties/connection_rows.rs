@@ -1012,15 +1012,22 @@ pub(super) fn prop_via(
             profile_name(q, "colour_profile", profile, src.as_deref())
         ),
         PropSource::SizeRow {
-            rule: ew_derive::SizeRule::Rating { device, current },
+            rule:
+                ew_derive::SizeRule::Rating {
+                    device,
+                    current,
+                    returns,
+                },
             ..
-        } => ew_derive::text!(
-            "prop-via-rating",
-            potential,
-            device_tag_text(q, *device),
-            current.to_string(),
-            ew_derive::current_table_basis()
-        ),
+        } => {
+            let (tag, amps) = (device_tag_text(q, *device), current.to_string());
+            let basis = ew_derive::current_table_basis();
+            if *returns {
+                ew_derive::text!("prop-via-rating-return", potential, tag, amps, basis)
+            } else {
+                ew_derive::text!("prop-via-rating", potential, tag, amps, basis)
+            }
+        }
         PropSource::SizeRow {
             profile,
             class: row_class,

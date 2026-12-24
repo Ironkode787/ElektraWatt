@@ -445,14 +445,26 @@ fn source_words(q: &Q, s: &PropSource) -> String {
         }
         // A size from the rating of the protecting device: the device and its rating, and the table (as Properties).
         PropSource::SizeRow {
-            rule: SizeRule::Rating { device, current },
+            rule:
+                SizeRule::Rating {
+                    device,
+                    current,
+                    returns,
+                },
             ..
-        } => ew_derive::text!(
-            "prop-source-rating",
-            tag(*device),
-            current.to_string(),
-            ew_derive::current_table_basis()
-        ),
+        } => {
+            let basis = ew_derive::current_table_basis();
+            if *returns {
+                ew_derive::text!(
+                    "prop-source-rating-return",
+                    tag(*device),
+                    current.to_string(),
+                    basis
+                )
+            } else {
+                ew_derive::text!("prop-source-rating", tag(*device), current.to_string(), basis)
+            }
+        }
         PropSource::SizeRow { profile, .. } => ew_derive::text!("prop-source-size-profile", profile.as_str()),
         PropSource::BuiltIn { profile } => ew_derive::text!("prop-source-built-in", profile.as_str()),
     }

@@ -228,19 +228,19 @@ pub fn output_at(q: &Q, cp: CpRef) -> Option<OutputVoltage> {
     })
 }
 
-/// AC or DC by what the pin `c` carries.
-fn role_current(c: &Cp) -> Option<AcDc> {
+/// AC or DC by the type `t` of a conductor.
+pub(crate) fn current_of(t: &PotentialType) -> Option<AcDc> {
     use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N};
-    match &c.potential_role {
-        Some(LPlus | LMinus | M) => Some(AcDc::Dc),
-        Some(L | L1 | L2 | L3 | N) => Some(AcDc::Ac),
+    match t {
+        LPlus | LMinus | M => Some(AcDc::Dc),
+        L | L1 | L2 | L3 | N => Some(AcDc::Ac),
         _ => None,
     }
 }
 
 /// AC or DC by what the pin `c` carries, else by what its part's pin gives.
 fn said_current(c: &Cp) -> Option<AcDc> {
-    role_current(c).or_else(|| c.output.as_ref()?.ac_dc.clone())
+    (c.potential_role.as_ref().and_then(current_of)).or_else(|| c.output.as_ref()?.ac_dc.clone())
 }
 
 /// The connection points of `device`, by function and index.
