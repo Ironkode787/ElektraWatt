@@ -232,7 +232,7 @@ pub use fluid_rows::{
 };
 pub use names::{
     AttrConflict, DefAttr, PotentialAttrsOf, PotentialAttrsV, PotentialNameOf, PotentialNames, cp_text,
-    potential_named, ranked_defs,
+    potential_named, ranked_defs, role_compatible,
 };
 pub use nets::{CpRef, NetId, PageIpNets, PageLocalNets, ZeroVoltIps};
 pub use note::{DeriveNote, NoteFact, SchemeIssue};
@@ -313,8 +313,8 @@ pub use structure::{
     structure_order, structure_parent, structure_without_mount, would_print_location,
 };
 pub use supply::{
-    FedFrom, UnfedDevice, UnfedDevices, fed_from, is_return, output_at, source_output, stated_voltage,
-    supply_marks, supply_origin,
+    FedFrom, Feed, OutputVoltage, UnfedDevice, UnfedDevices, conductor_of_name, currents_differ, fed_from,
+    first_drawn_at, is_return, is_supply_mark, name_of_conductor, output_at, supply_marks, supply_origin,
 };
 pub use tag::{
     DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource,

@@ -160,7 +160,7 @@ pub use library::{
     LibCopy, LibItem, Library, LinePrim, MacroDef, MacroInstance, MacroKind, MacroLink, MacroVariant,
     Manufacturer, MechData, MountKind, NamedPoint, OrderUnit, Overflow, PLACEHOLDER_PART_NUMBER, Part,
     PartAccessory, PartBox, PartBoxPin, PartHole, PartKind, PartVariant, PassThroughSpec, Pen, PinFace,
-    PlaceholderGroup, PlcAllocation, PlcAllocationStart, PlcAreaMnemonics, PlcMnemonics, PlcParse,
+    PinOutput, PlaceholderGroup, PlcAllocation, PlcAllocationStart, PlcAreaMnemonics, PlcMnemonics, PlcParse,
     PlcProfileDef, PlcProfilePin, PlcRender, PlcSizeMnemonics, PolygonPrim, PolylinePrim, Primitive,
     RectPrim, RepType, Rgb, RowTemplate, RowTemplates, SheetSpec, SheetTransform, ShrinkSpec, Side,
     SlotFallback, SlotKind, Stroke, SwitchPos, SymbolCp, SymbolDef, TableStyle, TemplateFn, TextPrim,

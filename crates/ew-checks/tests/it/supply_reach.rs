@@ -9,10 +9,10 @@ use crate::common;
 
 use common::{Ep, FNDEF_IP, Fx, P1, dev_key, dutch, findings_of, targets, us};
 use ew_checks::Severity;
-use ew_derive::{FedFrom, PotentialAttrsOf, Q, UnfedDevices, fed_from, potential_id_at};
+use ew_derive::{CpRef, FedFrom, Feed, PotentialAttrsOf, Q, UnfedDevices, fed_from, potential_id_at};
 use ew_ids::{Id, Uuid};
 use ew_model::{EndpointKey, Model};
-use ew_schema::AcDc;
+use ew_schema::{AcDc, PotentialType};
 use serde_json::{Value, json};
 
 const MCB: (u128, u128) = (0x560, 0x561);
@@ -22,6 +22,7 @@ const COIL: (u128, u128) = (0x566, 0x567);
 const TWO_VOLTS: (u128, u128) = (0x568, 0x569);
 const OWN_PSU: u128 = 0x670;
 const RELAY: u128 = 0x671;
+const OWN_BOX: u128 = 0x672;
 
 /// A breaker of one pole, a power supply (L, N, PE in; +, − out), a PLC output card (Q, M) and a coil (A1, A2); a power
 /// supply part of a person's own with the output voltage 24 V, and a relay part with a coil for `coil` V.
@@ -186,7 +187,10 @@ fn a_power_supply_is_fed_by_its_input_not_by_its_earth_or_its_output() {
     let q = Q::new(&m);
     let from = |f: u128, idx: u16| fed_from(&q, potential(&q, f, idx));
     let id = |n: u128| Id::from_uuid(Uuid::from_u128(n));
-    assert_eq!(from(0x1102, 0), Some(FedFrom::Marks(vec![id(0x1102)])));
+    assert_eq!(
+        from(0x1102, 0),
+        Some(FedFrom::Feeds(vec![Feed::Mark(id(0x1102))]))
+    );
     assert_eq!(
         from(0x1003, 1),
         Some(FedFrom::Through {
@@ -194,7 +198,10 @@ fn a_power_supply_is_fed_by_its_input_not_by_its_earth_or_its_output() {
             via: id(0x1003),
         })
     );
-    assert!(matches!(from(0x1001, 3), Some(FedFrom::Output(cp)) if cp.function == id(0x1001)));
+    assert_eq!(
+        from(0x1001, 3),
+        Some(FedFrom::Feeds(vec![Feed::Output(CpRef::new(id(0x1001), 3))]))
+    );
     fx.func(0x1004, P1);
     fx.func(0x1005, P1);
     wire(&mut fx, 0x2005, Ep::Cp(0x1004, 0), Ep::Cp(0x1005, 0));
@@ -257,6 +264,277 @@ fn an_output_named_by_its_voltage_has_that_voltage() {
         on("24", 1).2,
         ["-1K4098: the coil is for 24 V, but -1K4098:A1 (12 V DC) feeds it."]
     );
+}
+
+/// A device `0x2_1001` drawn as a box (function 0x1001, of a definition without outputs), its pins those of a part of a
+/// person's own: each pin with what it carries and what it gives, empty for a pin that says neither. A load is wired to
+/// each pin.
+fn own_box(pins: &[(&str, &str, Value)], output_voltage: Option<&str>) -> Fx {
+    let mut fx = base("24");
+    let pattern: Vec<Value> = (pins.iter().enumerate())
+        .map(|(i, (name, carries, gives))| {
+            let mut pin = json!({"idx": i, "designation": name});
+            if !carries.is_empty() {
+                pin["potential_role"] = json!(carries);
+            }
+            if !gives.is_null() {
+                pin["output"] = gives.clone();
+            }
+            pin
+        })
+        .collect();
+    let mut part = json!({ "cp_pattern": pattern });
+    if let Some(v) = output_voltage {
+        part["tech_data"] = json!([{"key": "output_voltage", "value": {"value": v, "unit": "V"}}]);
+    }
+    fx.part(OWN_BOX, "MY-SUPPLY", &part);
+    fx.func_of(0x1001, CARD.0, CARD.1, P1);
+    fx.rec_mut(&us(0x1001))["kind"] = json!("black_box");
+    fx.with_parts(0x2_1001, &[OWN_BOX]);
+    for i in 0..pins.len() {
+        let n = i as u128;
+        fx.func(0x1201 + n, P1);
+        let idx = u16::try_from(i).expect("few pins");
+        wire(&mut fx, 0x2201 + n, Ep::Cp(0x1001, idx), Ep::Cp(0x1201 + n, 0));
+    }
+    fx
+}
+
+fn gives(volts: &str, current: &str) -> Value {
+    json!({"voltage": volts, "ac_dc": current})
+}
+
+fn stated(volts: &str, current: AcDc) -> (Option<String>, Option<AcDc>) {
+    (Some(volts.to_owned()), Some(current))
+}
+
+/// R17: a UPS of one's own drawn as a box is a source where its pins say what they give: the breaker behind it is fed. The
+/// same box whose pins say nothing feeds nothing.
+#[test]
+fn r17_a_box_whose_pin_gives_a_voltage_feeds_its_wires() {
+    let ups = |out: Value, back: Value| {
+        let pins = [
+            ("L", "l", Value::Null),
+            ("N", "n", Value::Null),
+            ("L'", "l", out),
+            ("N'", "n", back),
+        ];
+        let mut fx = own_box(&pins, None);
+        fx.func_of(0x1003, MCB.0, MCB.1, P1);
+        fx.func(0x1004, P1);
+        wire(&mut fx, 0x2003, Ep::Cp(0x1001, 2), Ep::Cp(0x1003, 0));
+        wire(&mut fx, 0x2004, Ep::Cp(0x1003, 1), Ep::Cp(0x1004, 0));
+        mark(&mut fx, 0x1101, "L1");
+        wire(&mut fx, 0x2101, Ep::Cp(0x1101, 0), Ep::Cp(0x1001, 0));
+        fx.build()
+    };
+    let m = ups(gives("230", "ac"), json!({"voltage": "0"}));
+    assert_eq!(findings_of(&m, "EW-POT-023"), []);
+    assert_eq!(voltage(&m, 0x1001, 2), stated("230", AcDc::Ac));
+    let q = Q::new(&m);
+    let output = |idx| Feed::Output(CpRef::new(Id::from_uuid(Uuid::from_u128(0x1001)), idx));
+    let fed = |idx| fed_from(&q, potential(&q, 0x1001, idx));
+    assert_eq!(fed(2), Some(FedFrom::Feeds(vec![output(2)])));
+    assert_eq!(fed(3), Some(FedFrom::Feeds(vec![output(3)])));
+    let silent = ups(Value::Null, Value::Null);
+    assert_eq!(findings_of(&silent, "EW-POT-023").len(), 1);
+}
+
+/// A copy of the definition `n` as a part's template names it: its copy's ID, and the reference.
+fn library_copy(fx: &mut Fx, n: u128) -> (u128, Value) {
+    let mut doc = (fx.lib.iter())
+        .find(|d| d["id"] == json!(us(n)))
+        .cloned()
+        .expect("the definition");
+    let library: Uuid = doc["library_id"]
+        .as_str()
+        .expect("a library")
+        .parse()
+        .expect("a UUID");
+    let item = Uuid::from_u128(0x9000 + n);
+    let copy = ew_ids::v5::lib_copy_id::<()>(library, item).as_uuid();
+    doc["item_id"] = json!(item.to_string());
+    doc["id"] = json!(copy.to_string());
+    fx.lib.push(doc);
+    let reference = json!({"library": library.to_string(), "item": item.to_string(), "version_req": "^1"});
+    (copy.as_u128(), reference)
+}
+
+/// R18: an output carries what its part's pin says, else what the definition's pin at its place carries: a third output at
+/// the place of a minus, set to carry L+, is a plus of its own voltage and a coil on it is judged.
+#[test]
+fn r18_an_output_carries_what_its_part_says() {
+    let on = |carries: Option<&str>, coil: &str| {
+        let mut fx = base(coil);
+        let pin = |idx: u16, name: &str| json!({"idx": idx, "designation": name});
+        let mut third = pin(4, "+5V");
+        if let Some(c) = carries {
+            third["potential_role"] = json!(c);
+        }
+        let (def, template) = library_copy(&mut fx, PSU.0);
+        fx.part(
+            OWN_BOX,
+            "MY-THREE",
+            &json!({
+                "cp_pattern": [pin(0, "L"), pin(1, "N"), pin(2, "PE"), pin(3, "+24V"), third],
+                "function_template": [{"fndef": template, "cps": [0, 1, 2, 3, 4]}],
+            }),
+        );
+        fx.func_of(0x1001, def, PSU.1, P1);
+        fx.with_parts(0x2_1001, &[OWN_BOX]);
+        fx.func_of(0x1002, COIL.0, COIL.1, P1);
+        fx.with_parts(0x2_1002, &[RELAY]);
+        fx.func(0x1003, P1);
+        wire(&mut fx, 0x2001, Ep::Cp(0x1001, 4), Ep::Cp(0x1002, 0));
+        wire(&mut fx, 0x2002, Ep::Cp(0x1003, 0), Ep::Cp(0x1002, 1));
+        let m = fx.build();
+        let q = Q::new(&m);
+        let a = q.get::<PotentialAttrsOf>(potential(&q, 0x1001, 4));
+        let ptype = a.ptype.as_ref().map(|t| t.value.clone());
+        (ptype, voltage(&m, 0x1001, 4), findings_of(&m, "EW-FL-009").len())
+    };
+    let plus = Some(PotentialType::LPlus);
+    assert_eq!(on(Some("l_plus"), "24"), (plus.clone(), stated("5", AcDc::Dc), 1));
+    assert_eq!(on(Some("l_plus"), "5"), (plus, stated("5", AcDc::Dc), 0));
+    // Silent, it is the return its place says.
+    assert_eq!(on(None, "24").0, Some(PotentialType::M));
+}
+
+/// R19: the voltage of an output is what its pin gives, else what its name states, else its device's Output voltage; a
+/// return has its device's, else the one all its other outputs give.
+#[test]
+fn r19_the_voltage_of_an_output_is_the_first_that_is_said() {
+    let zero = || json!({"voltage": "0"});
+    let none = || Value::Null;
+    let all = |pins: &[(&str, &str, Value)], device: Option<&str>| {
+        let m = own_box(pins, device).build();
+        (0..pins.len())
+            .map(|i| voltage(&m, 0x1001, u16::try_from(i).expect("few")))
+            .collect::<Vec<_>>()
+    };
+    let dc = |v: &str| stated(v, AcDc::Dc);
+    // Its pin, whatever its name; the 0 V of two voltages has none.
+    let two = [
+        ("+V1", "l_plus", gives("24", "dc")),
+        ("+V2", "l_plus", gives("12", "dc")),
+        ("COM", "m", zero()),
+    ];
+    assert_eq!(all(&two, None), [dc("24"), dc("12"), (None, None)]);
+    assert_eq!(all(&two, Some("24")), [dc("24"), dc("12"), dc("24")]);
+    let against = [("+12V", "", gives("5", "dc")), ("0V", "m", zero())];
+    assert_eq!(all(&against, Some("24")), [dc("5"), dc("24")]);
+    // One other output that gives a voltage: the return's circuit.
+    let one = [("OUT", "l_plus", gives("24", "dc")), ("0V", "m", zero())];
+    assert_eq!(all(&one, None), [dc("24"), dc("24")]);
+    // AC or DC: what it carries, else what it gives; neither says it, neither has it.
+    let ac = [
+        ("2U1", "l", json!({"voltage": "24"})),
+        ("2V1", "", gives("24", "ac")),
+        ("X", "", json!({"voltage": "24"})),
+    ];
+    let read = all(&ac, None);
+    assert_eq!(read[..2], [stated("24", AcDc::Ac), stated("24", AcDc::Ac)]);
+    assert_eq!(read[2], (Some("24".to_owned()), None));
+    // A pin that says nothing is no output of a box.
+    let silent = [("+24V", "l_plus", none())];
+    assert_eq!(all(&silent, Some("24")), [(None, None)]);
+}
+
+/// R19 of a part that says nothing, whose outputs are its definition's: the voltage its name states, else its device's,
+/// which reaches every output that states none.
+#[test]
+fn r19_a_silent_part_reads_by_its_names_and_its_device() {
+    let read = |device: Option<&str>| {
+        let mut fx = base("24");
+        fx.func_of(0x1001, TWO_VOLTS.0, TWO_VOLTS.1, P1);
+        for i in 0..4_u16 {
+            let n = u128::from(i);
+            fx.func(0x1201 + n, P1);
+            wire(&mut fx, 0x2201 + n, Ep::Cp(0x1001, i), Ep::Cp(0x1201 + n, 0));
+        }
+        if let Some(v) = device {
+            fx.rec_mut(&us(0x2_1001))["tech_data"] =
+                json!([{"key": "output_voltage", "value": {"value": v, "unit": "V"}}]);
+        }
+        let m = fx.build();
+        (0..4).map(|i| voltage(&m, 0x1001, i).0).collect::<Vec<_>>()
+    };
+    let v = |v: &str| Some(v.to_owned());
+    assert_eq!(read(Some("48")), [v("24"), v("12"), v("48"), v("48")]);
+    assert_eq!(read(None), [v("24"), v("12"), None, None]);
+}
+
+/// R21: two outputs of different voltages, or one AC and one DC, joined by a wire are one finding that names both pins with
+/// what they give, a definition or none; the potential has the first's. Returns are never held against each other, nor
+/// are two sources of one voltage.
+#[test]
+fn r21_two_voltages_on_one_potential_are_a_conflict() {
+    let joined = |pins: &[(&str, &str, Value)], defined: bool| {
+        let mut fx = own_box(pins, None);
+        wire(&mut fx, 0x2003, Ep::Cp(0x1201, 0), Ep::Cp(0x1202, 0));
+        if defined {
+            fx.def(
+                0x3001,
+                Ep::Cp(0x1201, 0),
+                &json!({"voltage": "24", "env": {"ac_dc": "dc"}}),
+            );
+        }
+        let m = fx.build();
+        let said: Vec<String> = findings_of(&m, "EW-POT-001")
+            .iter()
+            .map(|f| f.message())
+            .collect();
+        (voltage(&m, 0x1001, 0), said)
+    };
+    let two = [
+        ("+24V", "l_plus", gives("24", "dc")),
+        ("+12V", "l_plus", gives("12", "dc")),
+    ];
+    for defined in [false, true] {
+        let (has, said) = joined(&two, defined);
+        assert_eq!(said.len(), 1, "{said:?}");
+        for part in ["+12V", "12 V DC", "+24V", "24 V DC"] {
+            assert!(said[0].contains(part), "{part}: {}", said[0]);
+        }
+        assert_eq!(has, stated(if defined { "24" } else { "12" }, AcDc::Dc));
+    }
+    let mixed = [("A", "", gives("24", "dc")), ("B", "", gives("24", "ac"))];
+    assert_eq!(joined(&mixed, false).1.len(), 1);
+    let returns = [
+        ("0V1", "m", json!({"voltage": "0"})),
+        ("0V2", "m", json!({"voltage": "0"})),
+    ];
+    assert_eq!(joined(&returns, false).1, Vec::<String>::new());
+    let parallel = [("A", "", gives("24", "dc")), ("B", "", gives("24", "dc"))];
+    assert_eq!(joined(&parallel, false).1, Vec::<String>::new());
+}
+
+/// R13: Fed from names every infeed and every output on a potential, in the order of the drawing.
+#[test]
+fn r13_fed_from_names_every_infeed_and_every_output() {
+    let mut fx = own_box(&[("0V", "m", json!({"voltage": "0"}))], None);
+    mark(&mut fx, 0x1101, "0V");
+    mark(&mut fx, 0x1102, "0V");
+    wire(&mut fx, 0x2101, Ep::Cp(0x1101, 0), Ep::Cp(0x1201, 0));
+    wire(&mut fx, 0x2102, Ep::Cp(0x1102, 0), Ep::Cp(0x1201, 0));
+    let m = fx.build();
+    let q = Q::new(&m);
+    let id = |n: u128| Id::from_uuid(Uuid::from_u128(n));
+    let Some(FedFrom::Feeds(feeds)) = fed_from(&q, potential(&q, 0x1001, 0)) else {
+        panic!("it is fed at its own points");
+    };
+    let all = [
+        Feed::Mark(id(0x1101)),
+        Feed::Mark(id(0x1102)),
+        Feed::Output(CpRef::new(id(0x1001), 0)),
+    ];
+    assert_eq!(feeds.len(), all.len());
+    assert!(all.iter().all(|f| feeds.contains(f)), "{feeds:?}");
+    let drawn = |f: &Feed| match f {
+        Feed::Mark(f) => ew_derive::first_drawn_at(&q, *f),
+        Feed::Output(cp) => ew_derive::first_drawn_at(&q, cp.function),
+    };
+    assert!(feeds.is_sorted_by_key(drawn), "{feeds:?}");
 }
 
 /// EW-FL-009 of a relay for `coil` V, its A1 on a potential of `feed` through a contact and its A2 on one of `back`.

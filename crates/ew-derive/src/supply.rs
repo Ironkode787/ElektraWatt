@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What feeds a potential, and the devices no supply reaches (doc 08 §14.4, §14.5): the facts the window, the check and
-//! a wire's Properties say in words. The flow itself is `flow.rs`; the terminals a missing supply comes in at are the
-//! session's.
+//! What feeds a potential, what an output gives, the name of a conductor, and the devices no supply reaches (doc 08
+//! §14.4 to §14.6): the facts the window, the check and a wire's Properties say in words. The flow itself is `flow.rs`;
+//! what stands at a place and the terminals a missing supply comes in at are the session's.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -14,10 +14,12 @@ use ew_model::EndpointKey;
 use ew_schema::{AcDc, ConnectionKind, Device, Function, FunctionKind, PotentialType, TechVal, Unit};
 use ew_units::Dec3;
 
+use crate::cps::Cp;
 use crate::flow::{FlowBfs, PotentialFlow};
 use crate::links::FunctionLinksOf;
+use crate::names::cp_text;
 use crate::nets::CpRef;
-use crate::potentials::{PotentialId, PotentialPartition, potential_part};
+use crate::potentials::{AttrSource, Potential, PotentialId, PotentialPartition, potential_part};
 use crate::query::{Policy, Query};
 use crate::{DeviceTag, DrawnPageOrder, FunctionCps, PageRef, Q, RepAnchorCell};
 
@@ -32,6 +34,14 @@ pub fn is_return(t: &PotentialType) -> bool {
     is_earth(t) || matches!(t, PotentialType::N | PotentialType::M | PotentialType::LMinus)
 }
 
+/// Whether one of the two is AC and the other DC; a side that states neither is not compared.
+pub fn currents_differ(a: Option<&AcDc>, b: Option<&AcDc>) -> bool {
+    matches!(
+        (a, b),
+        (Some(AcDc::Ac), Some(AcDc::Dc)) | (Some(AcDc::Dc), Some(AcDc::Ac))
+    )
+}
+
 /// The output voltage of `device` in V (`output_voltage`: the device's own value, else its main part's).
 pub(crate) fn output_voltage(q: &Q, device: Id<Device>) -> Option<Dec3> {
     match crate::part_text::tech_value(q, device, "output_voltage")? {
@@ -40,18 +50,82 @@ pub(crate) fn output_voltage(q: &Q, device: Id<Device>) -> Option<Dec3> {
     }
 }
 
+/// The number `word` begins with and what follows it: the one reader of a voltage in a name. `None` where it begins with
+/// none.
+fn number_in(word: &str) -> Option<(Dec3, &str)> {
+    let end = word
+        .find(|c: char| !c.is_ascii_digit() && c != '.' && c != ',')
+        .unwrap_or(word.len());
+    let (digits, rest) = word.split_at(end);
+    Some((digits.replace(',', ".").parse().ok()?, rest))
+}
+
+/// The conductor `name` says (doc 08 §14.6 rule 7), capitals aside, by its part before a dash (`L1-EXT` is `L1`, `24V-2`
+/// is `24V`): its type, and the voltage the word itself states with its current. `None` for any other name.
+pub fn conductor_of_name(name: &str) -> Option<(PotentialType, Option<(Dec3, AcDc)>)> {
+    use PotentialType::{Fe, L, L1, L2, L3, LMinus, LPlus, M, N, Pe, Pen};
+    let upper = name.trim().to_uppercase().replace('\u{2212}', "-");
+    let head = match upper.find('-') {
+        // The minus is a dash itself: `L-`, and `L--2` with a tail.
+        Some(1) if upper == "L-" || upper.starts_with("L--") => "L-",
+        Some(i) if i > 0 && i + 1 < upper.len() => &upper[..i],
+        _ => upper.as_str(),
+    };
+    let ptype = match head {
+        "L1" => L1,
+        "L2" => L2,
+        "L3" => L3,
+        "L" => L,
+        "N" => N,
+        "PE" => Pe,
+        "PEN" => Pen,
+        "FE" => Fe,
+        "L+" => LPlus,
+        "L-" => LMinus,
+        "M" | "0V" | "0VDC" => M,
+        other => {
+            let (value, unit) = number_in(other).filter(|(v, _)| *v > Dec3::ZERO)?;
+            return match unit {
+                "V" | "VDC" => Some((LPlus, Some((value, AcDc::Dc)))),
+                "VAC" => Some((L, Some((value, AcDc::Ac)))),
+                _ => None,
+            };
+        }
+    };
+    Some((ptype, None))
+}
+
+/// The name the program makes for a conductor of the type `ptype` on `voltage` V (doc 08 §14.6 rule 7); `None` for a type
+/// without a word. [`conductor_of_name`] reads every one of them as the type it was made of.
+pub fn name_of_conductor(ptype: &PotentialType, voltage: Option<Dec3>) -> Option<String> {
+    use PotentialType::{Fe, L, L1, L2, L3, LMinus, LPlus, M, N, Pe, Pen};
+    let voltage = voltage.filter(|v| *v > Dec3::ZERO);
+    let word = match (ptype, voltage) {
+        (LPlus, Some(v)) => return Some(format!("{v}V")),
+        (L, Some(v)) => return Some(format!("{v}VAC")),
+        (LPlus, None) => "L+",
+        (L, None) => "L",
+        (M, _) => "0V",
+        (LMinus, _) => "L-",
+        (L1, _) => "L1",
+        (L2, _) => "L2",
+        (L3, _) => "L3",
+        (N, _) => "N",
+        (Pe, _) => "PE",
+        (Pen, _) => "PEN",
+        (Fe, _) => "FE",
+        _ => return None,
+    };
+    Some(word.to_owned())
+}
+
 /// The voltage the name of an output states, in V, and its current where the name says it: `+12V`, `24 V`, `5VDC`,
 /// `-12 V DC`, `24V'`. A sign says DC. `None` for a name without a voltage and for a 0 V, which is the return of its
 /// circuit.
-pub fn stated_voltage(name: &str) -> Option<(Dec3, Option<AcDc>)> {
+fn stated_voltage(name: &str) -> Option<(Dec3, Option<AcDc>)> {
     let name = name.trim();
     let bare = name.strip_prefix(['+', '-', '\u{2212}']);
-    let digits_of = bare.unwrap_or(name).trim_start();
-    let end = digits_of
-        .find(|c: char| !c.is_ascii_digit() && c != '.' && c != ',')
-        .unwrap_or(digits_of.len());
-    let (digits, unit) = digits_of.split_at(end);
-    let value: Dec3 = digits.replace(',', ".").parse().ok()?;
+    let (value, unit) = number_in(bare.unwrap_or(name).trim_start())?;
     let after = unit.trim_start().strip_prefix(['V', 'v'])?.trim_start();
     let word: String = after.chars().take_while(|c| c.is_alphabetic()).collect();
     let current = match word.to_uppercase().as_str() {
@@ -64,33 +138,97 @@ pub fn stated_voltage(name: &str) -> Option<(Dec3, Option<AcDc>)> {
     (value > Dec3::ZERO).then_some((value, current))
 }
 
-/// The voltage in V at the source output `cp`, and whether it is AC or DC (doc 08 §14.6 rule 1): the voltage its own
-/// name states ([`stated_voltage`]), since a supply with several outputs has one output voltage only, else its device's
-/// output voltage. DC at a pin of role L+, L− or M, AC at one of L, a phase or N, else as the name says. `None` where
-/// neither states a voltage.
-pub fn output_at(q: &Q, cp: CpRef) -> Option<(Dec3, Option<AcDc>)> {
+/// Whether the output `c` is a return: it gives 0 V, or its part says nothing of what it gives and it carries one.
+pub(crate) fn output_returns(c: &Cp) -> bool {
+    match &c.output {
+        Some(gives) => gives.voltage == Dec3::ZERO,
+        None => c.potential_role.as_ref().is_some_and(is_return),
+    }
+}
+
+/// The voltage the output `c` itself says: what its part's pin gives, else what its name states.
+fn own_voltage(c: &Cp) -> Option<(Dec3, Option<AcDc>)> {
+    let named = stated_voltage(&c.designation);
+    let Some(gives) = &c.output else {
+        return named;
+    };
+    let current = gives.ac_dc.clone().or(named.and_then(|(_, current)| current));
+    (gives.voltage > Dec3::ZERO).then(|| (gives.voltage, current))
+}
+
+/// What a source's output gives: see [`output_at`].
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct OutputVoltage {
+    /// The voltage in V.
+    pub voltage: Dec3,
+    /// AC or DC, where something says it.
+    pub ac_dc: Option<AcDc>,
+    /// What it is read from: a pin ([`AttrSource::OutputPin`]) or the device's Output voltage ([`AttrSource::Output`]).
+    pub source: AttrSource,
+}
+
+/// What the source output `cp` gives (doc 08 §14.6 rule 1), the one answer for every reader: what its part's pin gives,
+/// else the voltage its name states, else its device's Output voltage. A return (a 0 V) has the voltage of its circuit:
+/// the device's Output voltage, else the one its other outputs all give. DC at a pin that carries L+, L− or M, AC at one
+/// that carries L, a phase or N, else as what it gives or its name says. `None` where nothing states a voltage.
+pub fn output_at(q: &Q, cp: CpRef) -> Option<OutputVoltage> {
     use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N};
     let cps = q.get::<FunctionCps>(cp.function);
-    let point = cps.iter().find(|c| c.idx == cp.idx);
-    let (value, said) = match point.and_then(|c| stated_voltage(&c.designation)) {
-        Some(stated) => stated,
-        None => (output_voltage(q, q.functions().get(cp.function)?.device?)?, None),
-    };
-    let ac_dc = match point.and_then(|c| c.potential_role.as_ref()) {
+    let point = cps.iter().find(|c| c.idx == cp.idx)?;
+    let of_role = match &point.potential_role {
         Some(LPlus | LMinus | M) => Some(AcDc::Dc),
         Some(L | L1 | L2 | L3 | N) => Some(AcDc::Ac),
-        _ => said,
+        _ => None,
     };
-    Some((value, ac_dc))
+    let of_pin = point.output.as_ref().and_then(|o| o.ac_dc.clone());
+    let device = q.functions().get(cp.function)?.device;
+    let (voltage, said, source) = if let Some((v, said)) = own_voltage(point) {
+        (v, said, AttrSource::OutputPin(cp))
+    } else if let Some(v) = device.and_then(|d| output_voltage(q, d)) {
+        (v, None, AttrSource::Output(cp))
+    } else if output_returns(point) {
+        let ((v, said), other) = circuit_voltage(q, device?)?;
+        (v, said, AttrSource::OutputPin(other))
+    } else {
+        return None;
+    };
+    Some(OutputVoltage {
+        voltage,
+        ac_dc: of_role.or(of_pin).or(said),
+        source,
+    })
+}
+
+/// The voltage all outputs of `device` but its returns say, with the first of them; `None` where one says none or
+/// another.
+fn circuit_voltage(q: &Q, device: Id<Device>) -> Option<((Dec3, Option<AcDc>), CpRef)> {
+    let mut functions: Vec<Id<Function>> = q.idx().functions_of_device(device).collect();
+    functions.sort_unstable();
+    let mut said: Vec<(Option<(Dec3, Option<AcDc>)>, CpRef)> = Vec::new();
+    for f in functions {
+        let cps = q.get::<FunctionCps>(f);
+        let outputs = cps.iter().filter(|c| c.source_output && !output_returns(c));
+        said.extend(outputs.map(|c| (own_voltage(c), CpRef::new(f, c.idx))));
+    }
+    let (first, cp) = said.first()?.clone();
+    let one = said.iter().all(|(v, _)| *v == first);
+    first.filter(|_| one).map(|v| (v, cp))
+}
+
+/// One thing that feeds a potential at its own point.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Feed {
+    /// An infeed: a supply mark, an interruption point with an origin.
+    Mark(Id<Function>),
+    /// The output pin of a source (a power supply, a transformer).
+    Output(CpRef),
 }
 
 /// What feeds a potential (doc 08 §14.4 rule 7).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum FedFrom {
-    /// The supply marks on it (interruption points with an origin), in ID order.
-    Marks(Vec<Id<Function>>),
-    /// The output pin of a source on it (a power supply, a transformer), the first in CP order.
-    Output(CpRef),
+    /// Every infeed and every output on it, in the order of the drawing; at least one.
+    Feeds(Vec<Feed>),
     /// Another potential, through a function's pass-through pair.
     Through {
         /// The potential upstream.
@@ -111,25 +249,32 @@ pub fn fed_from(q: &Q, p: PotentialId) -> Option<FedFrom> {
             via: up.function,
         });
     }
-    let marks = supply_marks(q, p);
-    if !marks.is_empty() {
-        return Some(FedFrom::Marks(marks));
-    }
-    source_output(q, p).map(FedFrom::Output)
+    let part = potential_part(q, p);
+    let marks = supply_marks(q, p).into_iter().map(Feed::Mark);
+    let outputs = part.get(p).map(|p| source_outputs(q, p)).unwrap_or_default();
+    let mut feeds: Vec<Feed> = marks.chain(outputs.into_iter().map(Feed::Output)).collect();
+    feeds.sort_by_cached_key(|feed| match feed {
+        Feed::Mark(f) => (first_drawn_at(q, *f), String::new(), CpRef::new(*f, 0)),
+        Feed::Output(cp) => (first_drawn_at(q, cp.function), cp_text(q, *cp), *cp),
+    });
+    (!feeds.is_empty()).then_some(FedFrom::Feeds(feeds))
 }
 
-/// The supply marks on the potential `p`: its interruption points with an origin, in ID order.
+/// The infeeds of the potential `p`: its interruption points with an origin, in the order of the drawing.
 pub fn supply_marks(q: &Q, p: PotentialId) -> Vec<Id<Function>> {
     let part = potential_part(q, p);
     let ips = part.get(p).map(|p| p.ips.as_slice()).unwrap_or_default();
-    ips.iter()
-        .copied()
-        .filter(|f| {
-            q.functions()
-                .get(*f)
-                .is_some_and(|f| matches!(&f.kind, FunctionKind::Ip(ip) if ip.external.is_some()))
-        })
-        .collect()
+    let mut marks: Vec<Id<Function>> = ips.iter().copied().filter(|f| is_supply_mark(q, *f)).collect();
+    if marks.len() > 1 {
+        marks.sort_by_cached_key(|f| (first_drawn_at(q, *f), *f));
+    }
+    marks
+}
+
+/// Whether `f` is an infeed: an interruption point with an origin.
+pub fn is_supply_mark(q: &Q, f: Id<Function>) -> bool {
+    let f = q.functions().get(f);
+    f.is_some_and(|f| matches!(&f.kind, FunctionKind::Ip(ip) if ip.external.is_some()))
 }
 
 /// Where the supply mark `f` says it comes from, as it prints ("+Supply / -X0"); empty where it names nothing.
@@ -141,18 +286,29 @@ pub fn supply_origin(q: &Q, f: Id<Function>) -> String {
     external.map_or_else(String::new, |x| crate::xref::external_text(q, x))
 }
 
-/// The first output pin of a source on the potential `p`, in CP order.
-pub fn source_output(q: &Q, p: PotentialId) -> Option<CpRef> {
-    potential_part(q, p)
-        .get(p)?
-        .cps
-        .iter()
-        .find(|cp| {
-            q.get::<FunctionLinksOf>(cp.function)
-                .source_outputs
-                .contains(&cp.idx)
-        })
-        .copied()
+/// The output pins of sources on the potential `p`, in CP order.
+pub(crate) fn source_outputs(q: &Q, p: &Potential) -> Vec<CpRef> {
+    let is_output = |cp: &&CpRef| {
+        let links = q.get::<FunctionLinksOf>(cp.function);
+        links.source_outputs.contains(&cp.idx)
+    };
+    p.cps.iter().filter(is_output).copied().collect()
+}
+
+/// Where a function is drawn first, in the order of the drawing: the page's position, the row and the column, then the
+/// point on the page; the greatest numbers where it is not drawn.
+pub fn first_drawn_at(q: &Q, f: Id<Function>) -> (usize, u32, u32, i64, i64) {
+    let order = q.get::<DrawnPageOrder>(());
+    let places = q.idx().reps_of_function(f).filter_map(|r| {
+        let rep = q.reps().get(r)?;
+        let page = order.position(PageRef::Drawn(rep.page)).unwrap_or(usize::MAX);
+        let cell = q.get::<RepAnchorCell>(r);
+        let (row, column) = (cell.as_ref().as_ref()).map_or((u32::MAX, u32::MAX), |c| (c.row, c.column));
+        Some((page, row, column, rep.pos.y.0, rep.pos.x.0))
+    });
+    places
+        .min()
+        .unwrap_or((usize::MAX, u32::MAX, u32::MAX, i64::MAX, i64::MAX))
 }
 
 /// A device no supply reaches (doc 08 §14.5 rule 1).
@@ -272,25 +428,13 @@ fn has_wire(q: &Q, f: Id<Function>, idx: u16) -> bool {
 type Place = (usize, u32, u32, String);
 
 fn place(q: &Q, device: Id<Device>, functions: &BTreeSet<Id<Function>>) -> Place {
-    let order = q.get::<DrawnPageOrder>(());
-    let idx = q.idx();
-    let (page, row, column) = functions
-        .iter()
-        .flat_map(|f| idx.reps_of_function(*f))
-        .map(|r| {
-            let page = q
-                .reps()
-                .get(r)
-                .and_then(|x| order.position(PageRef::Drawn(x.page)));
-            let (row, column) = q
-                .get::<RepAnchorCell>(r)
-                .as_ref()
-                .as_ref()
-                .map_or((u32::MAX, u32::MAX), |c| (c.row, c.column));
-            (page.unwrap_or(usize::MAX), row, column)
-        })
-        .min()
-        .unwrap_or((usize::MAX, u32::MAX, u32::MAX));
+    let (page, row, column, ..) = (functions.iter().map(|f| first_drawn_at(q, *f)).min()).unwrap_or((
+        usize::MAX,
+        u32::MAX,
+        u32::MAX,
+        0,
+        0,
+    ));
     let tag = q
         .get::<DeviceTag>(device)
         .as_ref()
@@ -326,6 +470,53 @@ mod tests {
             ("", None),
         ] {
             assert_eq!(stated_voltage(name), stated, "{name}");
+        }
+    }
+
+    /// Doc 08 §14.6 rule 7, the table read both ways (R15): each name the program makes is read as the type and the
+    /// voltage it was made of, with a tail too; and what else is read as a conductor, and what is not.
+    #[test]
+    fn a_conductor_s_name_is_made_and_read_by_one_table() {
+        use PotentialType::{Fe, L, L1, L2, L3, LMinus, LPlus, M, N, Pe, Pen, Signal, Undefined};
+        let v = |n: i64| Dec3(n * 1000);
+        let dc = |n: i64| Some((v(n), AcDc::Dc));
+        for (ptype, voltage, made, states) in [
+            (LPlus, Some(v(24)), "24V", dc(24)),
+            (LPlus, Some(Dec3(3300)), "3.3V", Some((Dec3(3300), AcDc::Dc))),
+            (LPlus, None, "L+", None),
+            (L, Some(v(230)), "230VAC", Some((v(230), AcDc::Ac))),
+            (L, None, "L", None),
+            (M, Some(v(24)), "0V", None),
+            (M, None, "0V", None),
+            (LMinus, Some(v(24)), "L-", None),
+            (L1, Some(v(400)), "L1", None),
+            (L2, None, "L2", None),
+            (L3, None, "L3", None),
+            (N, Some(v(230)), "N", None),
+            (Pe, None, "PE", None),
+            (Pen, None, "PEN", None),
+            (Fe, None, "FE", None),
+        ] {
+            assert_eq!(name_of_conductor(&ptype, voltage).as_deref(), Some(made));
+            for tail in ["", "-2"] {
+                let read = conductor_of_name(&format!("{made}{tail}"));
+                assert_eq!(read, Some((ptype.clone(), states.clone())), "{made}{tail}");
+            }
+        }
+        assert_eq!(name_of_conductor(&Signal, Some(v(24))), None);
+        assert_eq!(name_of_conductor(&Undefined, None), None);
+        for (name, ptype, states) in [
+            ("l1-ext", L1, None),
+            ("L-EXT", L, None),
+            ("M", M, None),
+            ("0VDC-6", M, None),
+            ("24VDC", LPlus, dc(24)),
+            ("L\u{2212}", LMinus, None),
+        ] {
+            assert_eq!(conductor_of_name(name), Some((ptype, states)), "{name}");
+        }
+        for name in ["Feed", "1", "", "V", "24X", "L1.2", "+12V", "0VAC", "-"] {
+            assert_eq!(conductor_of_name(name), None, "{name}");
         }
     }
 }

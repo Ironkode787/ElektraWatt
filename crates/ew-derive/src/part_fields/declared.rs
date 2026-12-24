@@ -389,6 +389,23 @@ pub static PART_FIELDS: &[PartField] = &[
         )],
     ),
     f(
+        "cp_pattern[].output.voltage",
+        key!("part-field-cp-pattern-output-voltage"),
+        G::Schematic,
+        Has::Pinned,
+        F(Form::PinGrid),
+        &[r_on(Ft::Potentials, Printed, key!("part-says-gives"), Has::Drawn)],
+    )
+    .unit("V"),
+    f(
+        "cp_pattern[].output.ac_dc",
+        key!("part-field-cp-pattern-output-ac-dc"),
+        G::Schematic,
+        Has::Pinned,
+        F(Form::PinGrid),
+        &[r_on(Ft::Potentials, Printed, key!("part-says-gives"), Has::Drawn)],
+    ),
+    f(
         "cp_pattern[].level",
         key!("part-field-cp-pattern-level"),
         G::Schematic,

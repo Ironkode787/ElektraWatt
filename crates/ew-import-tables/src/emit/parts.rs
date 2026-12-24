@@ -356,6 +356,7 @@ pub(crate) fn emit(
                 idx,
                 designation,
                 potential_role,
+                output: None,
                 level,
                 side,
                 clamp,

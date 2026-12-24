@@ -24,8 +24,8 @@
 //!   in printed order, never by ID; the type else from the member CPs' `potential_role`; roles that disagree are
 //!   ranked by the fixed role order of `role_rank` (PE, PEN, FE, N, L1, L2, L3, L, L+, L−, M, signal,
 //!   undefined), never by the CP order, which follows the random IDs of a new project.
-//!   The voltage else from the output voltage of a device whose source output is on the potential, with DC at a pin of
-//!   role L+, L− or M and AC at one of L, a phase or N (doc 08 §14.6).
+//!   The voltage and the AC or DC else from what the first source output on the potential gives (doc 08 §14.6); two that
+//!   give different voltages are a conflict.
 //!   Nothing merges silently (doc 08 §3.6): every later definition whose value differs, and every member role
 //!   that contradicts a defined type (FE on PE or PEN, PE or N on PEN are compatible, doc 08 §3.7), is a
 //!   conflict, which EW-POT-001 reports with the potential's name. A rename does not reach the readers of the
@@ -37,7 +37,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ew_ids::Id;
-use ew_mltext::natural_cmp;
+use ew_mltext::{natural_cmp, natural_key};
 use ew_schema::{
     Channel, ChannelKind, Endpoint, Function, IpDirection, PlcConfigProject, PotentialDef, PotentialEnv,
     PotentialType,
@@ -53,6 +53,7 @@ use crate::potentials::{
     Attr, AttrSource, NameSource, Potential, PotentialAttrs, PotentialId, PotentialName, PotentialPartition,
 };
 use crate::query::{Policy, Query};
+use crate::supply::OutputVoltage;
 use crate::{
     ChannelAddr, ChannelAddresses, ChannelsByCp, DeviceTag, DrawnPageOrder, FunctionCps, PageRef, Q,
     RepAnchorCell,
@@ -460,6 +461,14 @@ pub enum AttrConflict {
         /// The other role.
         role: PotentialType,
     },
+    /// Two outputs of sources that give different voltages, or one AC and one DC, neither a return (doc 08 §14.6):
+    /// `cp` against `first`, whose voltage the potential has.
+    Outputs {
+        /// The first output in printed order, with what it gives.
+        first: (CpRef, OutputVoltage),
+        /// The first output in printed order that gives another voltage, with what it gives.
+        cp: (CpRef, OutputVoltage),
+    },
 }
 
 impl AttrConflict {
@@ -497,6 +506,13 @@ impl AttrConflict {
             AttrConflict::Roles { applied, role, .. } => {
                 format!("member roles {role:?} meet {applied:?}; the first in role order applies")
             }
+            AttrConflict::Outputs { first, cp } => format!(
+                "output {} gives {} V; {} V of {} applies",
+                cp_text(q, cp.0),
+                cp.1.voltage,
+                first.1.voltage,
+                cp_text(q, first.0)
+            ),
         }
     }
 }
@@ -507,7 +523,8 @@ pub struct PotentialAttrsV {
     /// The attributes.
     pub attrs: PotentialAttrs,
     /// The EW-POT-001 conflicts, in the order found: the definitions' type, the member CPs' roles in printed order,
-    /// then the definitions' voltage, environment and class, each in rank order.
+    /// then the definitions' voltage and environment in rank order, the outputs in printed order, and the definitions'
+    /// class in rank order.
     pub conflicts: Vec<AttrConflict>,
 }
 
@@ -590,10 +607,7 @@ fn attrs_of(q: &Q, p: &Potential) -> PotentialAttrsV {
     let env = def_attr(&def_rows, DefAttr::Environment, &mut conflicts, |r| {
         (!r.env.is_empty()).then(|| r.env.clone())
     });
-    let (out_voltage, out_env) = match (&voltage, &env) {
-        (Some(_), Some(_)) => (None, None),
-        _ => output_attrs(q, p),
-    };
+    let (out_voltage, out_env) = output_attrs(q, p, &mut conflicts);
     let (voltage, env) = (voltage.or(out_voltage), env.or(out_env));
     let circuit_class = def_attr(&def_rows, DefAttr::Class, &mut conflicts, |r| {
         r.circuit_class.clone()
@@ -609,43 +623,50 @@ fn attrs_of(q: &Q, p: &Potential) -> PotentialAttrsV {
     }
 }
 
-/// The voltage and the AC or DC the source outputs on the potential give it (doc 08 §14.6): those of the first such pin,
-/// in printed order, that states one or whose device does ([`crate::supply::output_at`]).
-fn output_attrs(q: &Q, p: &Potential) -> (Option<Attr<Dec3>>, Option<Attr<PotentialEnv>>) {
-    let outputs = p.cps.iter().filter(|cp| {
-        q.get::<FunctionLinksOf>(cp.function)
-            .source_outputs
-            .contains(&cp.idx)
-    });
-    let rated: Vec<_> = outputs
-        .filter_map(|cp| {
-            let device = q.functions().get(cp.function)?.device?;
-            Some((*cp, device, crate::supply::output_at(q, *cp)?))
-        })
-        .collect();
-    // Two sources in parallel only are told apart by their tags, so the pins of one do not read it.
-    let several = rated.windows(2).any(|w| w[0].1 != w[1].1);
-    let first = if several {
-        rated.into_iter().min_by(|(a, _, _), (b, _, _)| {
-            let (ta, tb) = (cp_text(q, *a), cp_text(q, *b));
-            natural_cmp(&ta, &tb)
-                .then_with(|| ta.cmp(&tb))
-                .then_with(|| a.cmp(b))
-        })
-    } else {
-        rated.into_iter().next()
+/// The voltage and the AC or DC the source outputs on the potential give it (doc 08 §14.6): those of the first in
+/// printed order that is no return, else of the first return ([`crate::supply::output_at`]). Every output that is no
+/// return and gives another voltage, or the other of AC and DC, is a conflict with that one; returns are never held
+/// against each other.
+fn output_attrs(
+    q: &Q,
+    p: &Potential,
+    conflicts: &mut Vec<AttrConflict>,
+) -> (Option<Attr<Dec3>>, Option<Attr<PotentialEnv>>) {
+    let returns = |cp: CpRef| {
+        let cps = q.get::<FunctionCps>(cp.function);
+        let at = cps.iter().find(|c| c.idx == cp.idx);
+        at.is_some_and(crate::supply::output_returns)
     };
-    let Some((cp, _, (value, ac_dc))) = first else {
+    let mut rated: Vec<(bool, CpRef, OutputVoltage)> = crate::supply::source_outputs(q, p)
+        .into_iter()
+        .filter_map(|cp| Some((returns(cp), cp, crate::supply::output_at(q, cp)?)))
+        .collect();
+    // The pin's text reads its device's tag: only where there is more than one is it asked for.
+    if rated.len() > 1 {
+        rated.sort_by_cached_key(|(returns, cp, _)| (*returns, natural_key(&cp_text(q, *cp)), *cp));
+    }
+    let Some((returns, cp, given)) = rated.first() else {
         return (None, None);
     };
-    let source = AttrSource::Output(cp);
-    let env = ac_dc.map(|ac_dc| Attr {
+    if !returns {
+        let other = |o: &&(bool, CpRef, OutputVoltage)| {
+            let current = crate::supply::currents_differ(o.2.ac_dc.as_ref(), given.ac_dc.as_ref());
+            !o.0 && (o.2.voltage != given.voltage || current)
+        };
+        conflicts.extend(rated.iter().find(other).map(|(_, c, v)| AttrConflict::Outputs {
+            first: (*cp, given.clone()),
+            cp: (*c, v.clone()),
+        }));
+    }
+    let source = given.source;
+    let env = given.ac_dc.clone().map(|ac_dc| Attr {
         value: PotentialEnv {
             ac_dc: Some(ac_dc),
             ..PotentialEnv::default()
         },
         source,
     });
+    let value = given.voltage;
     (Some(Attr { value, source }), env)
 }
 
@@ -677,7 +698,7 @@ pub(crate) fn member_roles(q: &Q, p: &Potential) -> Vec<(CpRef, PotentialType)> 
 /// - **A bond:** 0 V (M or L−) on PE. A wire drawn straight from a 0 V point to a protective-earth point is the
 ///   bond itself and never joins the two (`EarthWire`, the drawn bond); 0 V and PE that still meet here are joined
 ///   some other way, and the bond is declared on the wire that joins them (Draw ▸ Connect ▸ Bond).
-pub(crate) fn role_compatible(defined: &PotentialType, role: &PotentialType) -> bool {
+pub fn role_compatible(defined: &PotentialType, role: &PotentialType) -> bool {
     use PotentialType::{Fe, L, L1, L2, L3, LMinus, M, N, Pe, Pen, Signal, Undefined, Unknown};
     let pair = |a: &PotentialType, b: &PotentialType| {
         matches!(

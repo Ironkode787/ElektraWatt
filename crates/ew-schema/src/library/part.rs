@@ -422,6 +422,9 @@ pub struct CpData {
     /// Potential role.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub potential_role: Option<PotentialType>,
+    /// What the pin gives (doc 08 §14.6): it is an output of a source. Absent: the part does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<PinOutput>,
     /// Terminal level.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level: Option<u8>,
@@ -452,6 +455,20 @@ pub struct CpData {
     /// the drawing shows it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub face: Option<PinFace>,
+    /// Unknown members.
+    #[serde(flatten, deserialize_with = "de_extra")]
+    pub extra: Extra,
+}
+
+/// What an output pin of a source gives ([`CpData::output`], doc 08 §14.6).
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct PinOutput {
+    /// The voltage in V; 0 at the return.
+    #[schemars(with = "Dec3S")]
+    pub voltage: Dec3,
+    /// AC or DC; absent at a return, and where nobody said it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ac_dc: Option<AcDc>,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

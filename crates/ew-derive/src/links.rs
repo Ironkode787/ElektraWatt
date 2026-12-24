@@ -87,8 +87,8 @@ impl FunctionLinks {
     }
 }
 
-/// `function_links(f)`: see the module documentation. Empty for an interruption point, a missing function or
-/// a missing function definition. Policy Memo.
+/// `function_links(f)`: see the module documentation. Empty for an interruption point or a missing function;
+/// without a function definition only the source outputs a part's pins say. Policy Memo.
 #[derive(Debug)]
 pub struct FunctionLinksOf;
 
@@ -112,14 +112,15 @@ fn function_links(q: &Q, fid: Id<Function>) -> FunctionLinks {
     if matches!(f.kind, FunctionKind::Ip(_)) {
         return out;
     }
+    let cps = q.get::<FunctionCps>(fid);
+    // The part's pins say it too, so a box without a definition has outputs.
+    out.source_outputs = cps.iter().filter(|c| c.source_output).map(|c| c.idx).collect();
     let Some(def) = q.fndefs().get(f.def) else {
         return out;
     };
-    let cps = q.get::<FunctionCps>(fid);
     out.protection = ew_rds::category_flags(def.item.category.0.as_str()).protection;
     out.switches_n = def.item.flags.switches_n_with_l;
     out.terminal_contact = def.item.contact_kind == ContactKind::Terminal;
-    out.source_outputs = cps.iter().filter(|c| c.source_output).map(|c| c.idx).collect();
     let exists = |i: u16| cps.iter().any(|c| c.idx == i);
     let terminal = def.item.contact_kind == ContactKind::Terminal
         || f.device
@@ -143,9 +144,15 @@ fn function_links(q: &Q, fid: Id<Function>) -> FunctionLinks {
         let own = cps.iter().find(|c| c.idx == i).map(|c| c.designation.as_str());
         own.is_some_and(|own| own == name || (1..=outputs(name)).any(|n| own == format!("{name}{n}")))
     };
+    // Two outputs whose pins say that they give different voltages are two points, whatever their names.
+    let gives = |i: u16| cps.iter().find(|c| c.idx == i).and_then(|c| c.output.as_ref());
+    let apart = |a: u16, b: u16| matches!((gives(a), gives(b)), (Some(a), Some(b)) if a != b);
     let mut has_pass_through = false;
     for link in &def.item.internal {
-        if from_part && link.kind == InternalKind::Short && !(meant(link.a) && meant(link.b)) {
+        if from_part
+            && link.kind == InternalKind::Short
+            && (!(meant(link.a) && meant(link.b)) || apart(link.a, link.b))
+        {
             continue;
         }
         let declared = match &link.kind {
@@ -166,10 +173,11 @@ fn function_links(q: &Q, fid: Id<Function>) -> FunctionLinks {
         }
     }
     if from_part {
-        let mut by_designation: BTreeMap<(&str, Option<u8>), Vec<u16>> = BTreeMap::new();
+        let mut by_designation: BTreeMap<_, Vec<u16>> = BTreeMap::new();
         for c in cps.iter() {
+            let gives = c.output.as_ref().map(|o| (o.voltage, format!("{:?}", o.ac_dc)));
             by_designation
-                .entry((c.designation.as_str(), c.level))
+                .entry((c.designation.as_str(), c.level, gives))
                 .or_default()
                 .push(c.idx);
         }

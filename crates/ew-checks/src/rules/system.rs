@@ -135,8 +135,10 @@ fn without_voltage(q: &Q) -> Option<Finding> {
                 return None;
             }
             let from = match ew_derive::fed_from(q, p.id)? {
-                ew_derive::FedFrom::Marks(marks) => *marks.first()?,
-                ew_derive::FedFrom::Output(cp) => cp.function,
+                ew_derive::FedFrom::Feeds(feeds) => match feeds.first()? {
+                    ew_derive::Feed::Mark(mark) => *mark,
+                    ew_derive::Feed::Output(cp) => cp.function,
+                },
                 ew_derive::FedFrom::Through { .. } => return None,
             };
             // A tube's or a bus line's point has no voltage to judge: a wire or a core stands on the potential.

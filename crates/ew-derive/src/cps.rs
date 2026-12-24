@@ -16,7 +16,7 @@ use ew_ids::{Id, v5};
 use ew_mltext::MlText;
 use ew_schema::{
     ClampKey, ClampType, CpData, CpDef, Device, Discipline, FluidPortRole, FnDef, Function, FunctionKind,
-    PinFace, PotentialType, Representation, Side, TemplateFn, template_entry_of_function,
+    PinFace, PinOutput, PotentialType, Representation, Side, TemplateFn, template_entry_of_function,
 };
 use ew_units::Dec3;
 
@@ -40,8 +40,10 @@ pub struct Cp {
     pub discipline: Discipline,
     /// Potential role.
     pub potential_role: Option<PotentialType>,
-    /// Output of a source function.
+    /// An output of a source: its part's pin says what it gives, or its FnDef CP is one.
     pub source_output: bool,
+    /// What its part's pin says it gives (`CpData.output`).
+    pub output: Option<PinOutput>,
     /// May stay free by design.
     pub optional: bool,
     /// Terminal level.
@@ -109,8 +111,9 @@ impl ClampData {
 ///   many pattern entries as the FnDef has CPs, they pair with the FnDef's CPs by position and each function CP
 ///   keeps the FnDef CP's `idx`; otherwise they are taken in `idx` order with their own `idx` and pair with the
 ///   FnDef CP of the same `idx`. Each takes its designation from the pattern, level, side, clamp and the potential
-///   role from the pattern else from its FnDef CP, and discipline, alias, source output, optional, physical and
-///   port role from its FnDef CP if there is one, else the defaults of a black-box pattern CP. A template naming no
+///   role from the pattern else from its FnDef CP, and discipline, alias, optional, physical and port role from its
+///   FnDef CP if there is one, else the defaults of a black-box pattern CP. It is a source's output where the pattern
+///   says what it gives, or its FnDef CP is one. A template naming no
 ///   pattern CP gives the CPs of the function definition.
 /// - Any other normal function or interruption point instantiates the CPs of its function-definition copy;
 ///   a missing copy gives none.
@@ -357,6 +360,7 @@ fn fndef_cps(q: &Q, function: &Function) -> Vec<Cp> {
                     discipline: c.discipline.clone(),
                     potential_role: c.potential_role.clone(),
                     source_output: c.source_output,
+                    output: None,
                     optional: c.optional,
                     level: c.level,
                     side: c.side.clone(),
@@ -432,7 +436,8 @@ fn template_cps(q: &Q, function: &Function) -> Option<Vec<Cp>> {
                 .potential_role
                 .clone()
                 .or_else(|| def_cp.and_then(|f| f.potential_role.clone())),
-            source_output: def_cp.is_some_and(|f| f.source_output),
+            source_output: c.output.is_some() || def_cp.is_some_and(|f| f.source_output),
+            output: c.output.clone(),
             optional: def_cp.is_some_and(|f| f.optional),
             // A pattern that names only designations (a generic terminal part) keeps its FnDef's level, side
             // and clamp, so the terminal diagram can still tell clamp a from clamp b.
@@ -472,6 +477,7 @@ fn box_pin_cps(q: &Q, f: Id<Function>, cps: &mut Vec<Cp>) {
                 discipline: Discipline::default(),
                 potential_role: None,
                 source_output: false,
+                output: None,
                 optional: false,
                 level: None,
                 side: None,
@@ -506,7 +512,8 @@ fn pattern_cps(q: &Q, function: &Function) -> Option<Vec<Cp>> {
                     unused: false,
                     discipline: Discipline::default(),
                     potential_role: c.potential_role.clone(),
-                    source_output: false,
+                    source_output: c.output.is_some(),
+                    output: c.output.clone(),
                     optional: false,
                     level: c.level,
                     side: c.side.clone(),

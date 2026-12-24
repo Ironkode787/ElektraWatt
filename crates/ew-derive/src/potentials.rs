@@ -103,6 +103,8 @@ pub enum AttrSource {
     Role(CpRef),
     /// The output voltage of the device whose source output this member CP is (doc 08 §14.6).
     Output(CpRef),
+    /// What the source output this CP is gives, by its part's pin or by its name (doc 08 §14.6).
+    OutputPin(CpRef),
     /// Propagated over a pass-through pair of `function` from the upstream potential (flow).
     Propagated(Id<Function>),
 }

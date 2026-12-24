@@ -628,7 +628,7 @@ meta!(
 );
 
 /// A voltage as the messages print it: "24 V", "24 V DC".
-fn volts(v: Dec3, env: Option<&AcDc>) -> String {
+pub(crate) fn volts(v: Dec3, env: Option<&AcDc>) -> String {
     match env {
         Some(AcDc::Ac) => format!("{v} V AC"),
         Some(AcDc::Dc) => format!("{v} V DC"),
