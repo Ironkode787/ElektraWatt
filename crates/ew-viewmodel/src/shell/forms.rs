@@ -202,8 +202,12 @@ impl FormDialog {
     /// What the empty text field `field` shows in grey: the value the program takes while it is empty (Fluid settings…'
     /// Leakage allowance "10", doc 11 §7), or that the infeeds the supply form stands at differ in it.
     pub fn placeholder(&self, field: &str) -> Option<String> {
-        if let Some(count) = origin_varies(self, field) {
-            return Some(strings::format(key!("props-varies"), &[&count.to_string()]));
+        if let Some((count, new)) = origin_varies(self, field) {
+            let varies = strings::format(key!("props-varies"), &[&count.to_string()]);
+            return Some(match new.as_str() {
+                "" => varies,
+                new => strings::format(key!("supply-varies-new"), &[&varies, new]),
+            });
         }
         let absent = match (self.action, field) {
             ("fluid.settings", "leakage") => ew_api::AIR_LEAKAGE,

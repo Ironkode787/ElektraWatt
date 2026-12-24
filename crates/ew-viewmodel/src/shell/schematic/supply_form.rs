@@ -297,7 +297,13 @@ impl Area<State> {
         }
         remember_places(&mut form, ends.iter().map(|end| end.place.clone()).collect());
         if let Some(table) = &mut form.table {
-            table.supply.origins = [("location", places), ("device", devices)].into();
+            let of_new = if marks.len() < ends.len() {
+                self.supply_in_proposal(&[]).map(|(text, _)| text)
+            } else {
+                Default::default()
+            };
+            let [at, from] = of_new;
+            table.supply.origins = [("location", (places, at)), ("device", (devices, from))].into();
         }
         own_names_field(&mut form);
         if ends.is_empty() {

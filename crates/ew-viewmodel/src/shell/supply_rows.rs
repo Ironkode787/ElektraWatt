@@ -53,8 +53,9 @@ pub struct SupplyRows {
     /// What stands at each place the form opened on, in the order of its rows: the rows after them have no place for a
     /// mark.
     places: Vec<InfeedPlace>,
-    /// In how many values the infeeds of its rows differ, by the field of the origin (`location`, `device`).
-    pub(super) origins: std::collections::BTreeMap<&'static str, usize>,
+    /// In how many values the infeeds of its rows differ, by the field of the origin (`location`, `device`), and what an
+    /// infeed that Place makes beside them gets; empty where every row has its infeed.
+    pub(super) origins: std::collections::BTreeMap<&'static str, (usize, String)>,
     /// Whether a person typed the form's Voltage: only then a voltage that no row takes is said.
     typed: bool,
     /// The lines under the rows ([`tell_lines`]).
@@ -464,10 +465,10 @@ pub(super) fn conductors(form: &FormDialog) -> Vec<Conductor> {
 }
 
 /// In how many values the infeeds the form stands at differ in the field `name` of their origin, while it is left empty:
-/// each keeps its own (doc 08 §14.1, R10). `None` for one value, or a text typed.
-pub(super) fn origin_varies(form: &FormDialog, name: &str) -> Option<usize> {
-    let count = form.table.as_ref()?.supply.origins.get(name)?;
-    (*count > 1 && field(form, name).trim().is_empty()).then_some(*count)
+/// each keeps its own (doc 08 §14.1, R10); with it what a new one gets. `None` for one value, or a text typed.
+pub(super) fn origin_varies<'a>(form: &'a FormDialog, name: &str) -> Option<&'a (usize, String)> {
+    let origin = form.table.as_ref()?.supply.origins.get(name)?;
+    (origin.0 > 1 && field(form, name).trim().is_empty()).then_some(origin)
 }
 
 /// Whether `form` is What comes in here.

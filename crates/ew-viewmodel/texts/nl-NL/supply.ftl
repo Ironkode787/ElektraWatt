@@ -8,6 +8,7 @@
 supply-in-remove = Voedingsmarkering verwijderen
 supply-in-location = Komt van (locatie)
 supply-in-device = Apparaat daar
+supply-varies-new = { $p0 }; nieuw: { $p1 }
 supply-in-location-proposal = Voeding
 supply-place-ok = Plaatsen
 supply-place-system = Wat binnenkomt

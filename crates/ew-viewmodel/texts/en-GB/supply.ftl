@@ -7,6 +7,7 @@
 supply-in-remove = Remove the supply mark
 supply-in-location = Comes from (location)
 supply-in-device = Device there
+supply-varies-new = { $p0 }; new: { $p1 }
 supply-in-location-proposal = Supply
 supply-place-ok = Place
 supply-place-system = What comes in
