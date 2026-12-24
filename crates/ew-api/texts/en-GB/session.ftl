@@ -635,6 +635,8 @@ refusal-input-date = “{ $p0 }” is not a date: type it as { $p1 }
 # The Libraries pane's states and its Update button in words.
 library-state-current = Current
 library-state-update = Update available ({ $p0 })
+error-part-pin-gives-return = { $p0 } carries { $p1 }, a return, so it gives 0 V. Type 0 V, or set Carries to the conductor it is
+error-part-pin-gives-current = { $p0 } carries { $p1 }, which is { $p2 }, but { $p3 } was typed. Type the voltage as { $p2 }, or set Carries to the conductor it is
 error-part-pin-unknown = The part has no pin { $p0 }
 error-part-pin-name = Give the pin a name as the device prints it, such as 13 or L+
 error-part-pin-role = { $p0 } is no potential a pin can carry
@@ -1038,6 +1040,7 @@ via-pin-role = the role of pin { $p0 }
 via-pin-name = named by its pin { $p0 }
 via-plc-channel = the address of its PLC channel
 via-source-output = the output voltage of { $p0 }
+via-output-pin = what output { $p0 } of { $p1 } gives
 via-fed-through = fed through { $p0 }
 via-interruption-point = interruption point
 via-unfed = no supply reaches this potential

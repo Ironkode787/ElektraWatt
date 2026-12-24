@@ -347,7 +347,8 @@ pub struct CatalogueTemplateFn {
     /// By position with the FnDef's CP indices when the entry names as many pattern entries as the FnDef has
     /// CPs, else the pattern entries with their own indices; the whole pattern when the entry names none).
     pub cps: Vec<(u16, String)>,
-    /// The function CP indices whose FnDef point is a source's output (`source_output`: the power supply's + and −),
+    /// The function CP indices that are a source's output (what the part's pin gives, else its FnDef point's: the power
+    /// supply's + and −),
     /// which a black box placed from the entry lays along its bottom edge; empty when it has none.
     pub outputs: Vec<u16>,
     /// The part's device box when the entry is its main function (doc 07 §2.5): a click then places the box as the
@@ -685,16 +686,6 @@ fn catalogue_part(
                 || read
                     .as_ref()
                     .is_some_and(|d| d.item.contact_kind == ContactKind::BlackBox);
-            let outputs = read
-                .map(|d| {
-                    d.item
-                        .cps
-                        .iter()
-                        .filter(|c| c.source_output)
-                        .map(|c| c.idx)
-                        .collect()
-                })
-                .unwrap_or_default();
             // The piece's own symbol where the page has it, else the first of its function (doc 07 §5.6); a box its
             // maker arranged draws the part as that box, whatever symbol its FnDef has (his own copy of the supply).
             let arranged = is_black_box && t.main && part.box_.is_some();
@@ -711,8 +702,17 @@ fn catalogue_part(
                 .map(|r| r.key.clone());
             // The CPs a function placed from the entry gets: the rule `function_cps` derives.
             let pattern: Vec<u16> = part.cp_pattern.iter().map(|c| c.idx).collect();
-            let cps = t
-                .function_cps(&pattern, def.as_ref().map(|d| &d.item))
+            let made = t.function_cps(&pattern, def.as_ref().map(|d| &d.item));
+            // An output is what the part's pin gives, else what the definition's pin is (doc 08 §14.1, R17).
+            let gives = |c: &ew_schema::TemplateCp| {
+                let own = part.cp_pattern.iter().find(|p| p.idx == c.pattern);
+                own.is_some_and(|p| p.output.is_some())
+                    || read
+                        .as_ref()
+                        .is_some_and(|d| d.item.cps.iter().any(|x| x.idx == c.idx && x.source_output))
+            };
+            let outputs = made.iter().filter(|c| gives(c)).map(|c| c.idx).collect();
+            let cps = made
                 .into_iter()
                 .map(|c| {
                     let d = part

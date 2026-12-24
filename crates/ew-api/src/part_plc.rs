@@ -573,6 +573,7 @@ pub(crate) fn plc_section(rows: &PlcRows) -> Option<(PlcSection, Vec<CpData>)> {
             idx,
             designation: Ident::from_input(designation).expect("checked"),
             potential_role: role,
+            output: None,
             level: None,
             side: None,
             clamp: None,

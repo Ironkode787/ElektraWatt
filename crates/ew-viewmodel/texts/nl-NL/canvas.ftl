@@ -739,6 +739,7 @@ box-test-save-first = Sla eerst het artikel op; Apparaat invoegen plaatst het da
 box-outline = Apparaatkast
 box-pins = Aansluitingen
 box-pin-carries = Voert
+box-pin-gives = Levert
 box-pin-from-corner = Vanaf de hoek
 box-the-box = De kast
 box-size = Maat

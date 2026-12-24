@@ -67,21 +67,25 @@ fn multi_level_terminal_apply_pieces_assigns_sides_and_clamps_across_all_levels(
             idx: 0,
             name: "1".into(),
             role: String::new(),
+            gives: String::new(),
         },
         PinRow {
             idx: 1,
             name: "2".into(),
             role: String::new(),
+            gives: String::new(),
         },
         PinRow {
             idx: 2,
             name: "3".into(),
             role: String::new(),
+            gives: String::new(),
         },
         PinRow {
             idx: 3,
             name: "4".into(),
             role: String::new(),
+            gives: String::new(),
         },
     ];
     d.levels = vec![

@@ -213,6 +213,7 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
             super::ask_added_row(ui.ctx(), "pieces", d.pieces.len());
         }
     }
+    super::kinds::pins_say_section(ui, d, editable, events);
 }
 
 /// The memory key of the piece Its electrical piece: choose… added, whose What it is list opens as it is drawn.

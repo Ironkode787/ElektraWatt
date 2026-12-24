@@ -294,7 +294,7 @@ fn fill(t: &mut Typing<'_>, group: Group, n: usize, number: &str, found: &mut Fi
             fill_declared(t, Group::Plc, found, label);
             // A pin of his own beside the channels', which the role never drops.
             let pe = t.d.add_pin(Some("PE"));
-            if let Err(e) = t.d.set_pin(pe, None, Some("pe")) {
+            if let Err(e) = t.d.set_pin(pe, None, Some("pe"), None) {
                 found.say(format!("{label}: the walk cannot give PE its potential: {e:?}"));
             }
             t.s.reread(&mut t.d);
@@ -354,7 +354,7 @@ fn schematic(t: &mut Typing<'_>, found: &mut Findings, label: &str) {
         for (k, name) in ["W1", "W2", "W3"].into_iter().enumerate() {
             let idx = t.d.add_pin(Some(name));
             let role = roles.get(k).cloned().unwrap_or_default();
-            if let Err(e) = t.d.set_pin(idx, None, Some(&role)) {
+            if let Err(e) = t.d.set_pin(idx, None, Some(&role), None) {
                 found.say(format!(
                     "{label}: the walk cannot give {name} the potential {role}: {e:?}"
                 ));

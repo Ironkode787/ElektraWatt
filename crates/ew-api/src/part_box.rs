@@ -19,12 +19,12 @@
 use ew_commands::commands::ReshapeBox;
 use ew_ids::{Id, Uuid};
 use ew_mltext::Ident;
-use ew_schema::{BoxCp, CpData, Part, PotentialType, Representation, TemplateFn};
+use ew_schema::{AcDc, BoxCp, CpData, Part, PinOutput, PotentialType, Representation, TemplateFn};
 pub use ew_schema::{Dir4, PartBox, PartBoxPin};
-use ew_units::{Grid, Nm, Pt2};
+use ew_units::{Dec3, Grid, Nm, Pt2};
 
 use crate::Session;
-use crate::part_editor::{PartDraftError, PartSheet, enum_words, message};
+use crate::part_editor::{DraftMessage, PartDraftError, PartSheet, enum_words, message};
 
 /// The connection grid's step the device box is edited on, in nanometres: the native 4 mm.
 pub const EDIT_STEP: i64 = 4_000_000;
@@ -41,6 +41,37 @@ pub struct PinRow {
     pub name: String,
     /// The potential it carries, as the file spells it (`l_plus`, `pe`), else empty.
     pub role: String,
+    /// The voltage it gives, which makes it an output, as a person types it (`24 V DC`; `0 V` at the return), else
+    /// empty.
+    pub gives: String,
+}
+
+/// What `text`, typed at Gives, says a pin gives; `None` for an empty text.
+///
+/// # Errors
+///
+/// That it is no voltage, in words.
+fn read_gives(text: &str) -> Result<Option<PinOutput>, crate::Text> {
+    if text.trim().is_empty() {
+        return Ok(None);
+    }
+    let (number, current) = crate::output::table_edit::potential_input("potential_def", "voltage", text);
+    let voltage: Dec3 = (number.replace(',', ".").parse().ok())
+        .filter(|v| *v >= Dec3::ZERO)
+        .ok_or_else(|| text!("refusal-potential-voltage", text.trim()))?;
+    let ac_dc = current.and_then(|(_, word)| serde_json::from_value(word).ok());
+    Ok(Some(PinOutput {
+        voltage,
+        ac_dc,
+        extra: Default::default(),
+    }))
+}
+
+/// What a pin gives as Gives shows it; empty for a pin that is no output.
+fn gives_text(output: Option<&PinOutput>) -> String {
+    output.map_or_else(String::new, |o| {
+        crate::output::volts_text(o.voltage, o.ac_dc.as_ref())
+    })
 }
 
 /// Where a part's pins come from when they are not the person's to change here.
@@ -438,7 +469,12 @@ impl PartSheet {
         {
             return card.one_box();
         }
-        steps(&self.pin_indices(), &self.outputs, self.box_.as_ref(), EDIT_STEP)
+        steps(
+            &self.pin_indices(),
+            &self.outputs(),
+            self.box_.as_ref(),
+            EDIT_STEP,
+        )
     }
 
     /// The pins by kind of a PLC card's draft: by its form's PLC section (a part of one's own), else the held one's;
@@ -530,7 +566,7 @@ impl PartSheet {
         let mut b = self.box_steps();
         change(&mut b);
         let layout = b.layout(EDIT_STEP);
-        let checked = steps(&self.pin_indices(), &self.outputs, Some(&layout), EDIT_STEP);
+        let checked = steps(&self.pin_indices(), &self.outputs(), Some(&layout), EDIT_STEP);
         self.box_ = Some(checked.layout(EDIT_STEP));
     }
 
@@ -549,6 +585,7 @@ impl PartSheet {
             idx,
             name,
             role: String::new(),
+            gives: String::new(),
         });
         if self.box_.is_some() {
             self.relayout(|_| {});
@@ -568,36 +605,139 @@ impl PartSheet {
         self.pins.len() != before
     }
 
+    /// The definition's pin that pin `pin` stands for: of a piece the one at its place in the piece, else the main
+    /// function's.
+    fn defined(&self, pin: &PinRow) -> Option<&ew_schema::CpDef> {
+        let of_piece = self.pieces.iter().find_map(|p| {
+            let at = p.pins.iter().position(|n| n.trim() == pin.name)?;
+            crate::output::starter_fndef_by_key(&p.what)?
+                .item
+                .cps
+                .as_slice()
+                .get(at)
+        });
+        of_piece.or_else(|| {
+            self.defined
+                .iter()
+                .find(|(idx, _)| *idx == pin.idx)
+                .map(|(_, c)| c)
+        })
+    }
+
+    /// What the definition's pin at the place of `pin` carries, as the file spells it, where the part itself says nothing.
+    pub fn carries_unsaid(&self, pin: &PinRow) -> Option<String> {
+        let carries = pin.role.is_empty().then(|| self.carries(pin)).flatten();
+        carries.as_ref().map(crate::part_editor::stored_word)
+    }
+
+    /// The potential pin `pin` carries (doc 08 §14.1, R18): what the part says, else what the definition's pin at its
+    /// place does.
+    fn carries(&self, pin: &PinRow) -> Option<PotentialType> {
+        let own = (!pin.role.is_empty())
+            .then(|| serde_json::from_value(serde_json::Value::String(pin.role.clone())).ok())
+            .flatten();
+        own.or_else(|| self.defined(pin)?.potential_role.clone())
+    }
+
+    /// The pins that are a source's outputs, by what the part or its definition says (R17): a box without a layout lays
+    /// them along its lower edge.
+    fn outputs(&self) -> Vec<u16> {
+        let output = |p: &&PinRow| !p.gives.is_empty() || self.defined(p).is_some_and(|c| c.source_output);
+        self.pins.iter().filter(output).map(|p| p.idx).collect()
+    }
+
+    /// The electrical pins of a part drawn with symbols, which say what they carry and give in a table of their own; a
+    /// port says neither.
+    pub fn electrical_pins(&self) -> Vec<&PinRow> {
+        let port = |p: &PinRow| {
+            self.defined(p)
+                .is_some_and(|c| ew_derive::part_fields::is_fluid(&c.discipline))
+        };
+        self.pins.iter().filter(|p| !port(p)).collect()
+    }
+
+    /// Whether a pin says what it carries or gives, or one is an output by its definition: the table of a part drawn
+    /// with symbols then stands open.
+    pub fn pins_say(&self) -> bool {
+        !self.outputs().is_empty() || self.pins.iter().any(|p| !p.role.is_empty())
+    }
+
+    /// Whether what pin `pin` gives and what it carries are of one conductor (doc 08 §14.1, R20).
+    ///
+    /// # Errors
+    ///
+    /// That a return gives a voltage, or that a DC conductor gives AC or an AC one DC, in words.
+    fn check_gives(&self, pin: &PinRow) -> Result<(), DraftMessage> {
+        use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N};
+        let refuse = |text| Err(crate::part_editor::said("pins", text));
+        let gives = read_gives(&pin.gives).map_err(|why| crate::part_editor::said("pins", why))?;
+        let (Some(gives), Some(carries)) = (gives, self.carries(pin)) else {
+            return Ok(());
+        };
+        let kind = ew_derive::text::potential_type(&carries);
+        if gives.voltage > Dec3::ZERO && ew_derive::is_return(&carries) {
+            return refuse(text!("error-part-pin-gives-return", pin.name.clone(), kind));
+        }
+        let current = match carries {
+            LPlus | LMinus | M => (AcDc::Dc, "DC"),
+            L | L1 | L2 | L3 | N => (AcDc::Ac, "AC"),
+            _ => return Ok(()),
+        };
+        if gives.ac_dc.as_ref().is_some_and(|said| *said != current.0) {
+            return refuse(text!(
+                "error-part-pin-gives-current",
+                pin.name.clone(),
+                kind,
+                current.1,
+                pin.gives.clone()
+            ));
+        }
+        Ok(())
+    }
+
     /// Names pin `idx` `name` (a designation as a part prints it) and, with `role`, gives it the potential it
-    /// carries (one of [`pin_roles`], or empty for none).
+    /// carries (one of [`pin_roles`], or empty for none), with `gives` the voltage it gives (empty for none).
     ///
     /// # Errors
     ///
     /// [`PartDraftError::Field`] on `pins` for a pin the part does not have, a name that is empty or no designation,
-    /// and a role that is none of the list.
+    /// a role that is none of the list, a text at Gives that is no voltage, and one the pin's conductor cannot give
+    /// ([`PartSheet::check_gives`]).
     pub fn set_pin(
         &mut self,
         idx: u16,
         name: Option<&str>,
         role: Option<&str>,
+        gives: Option<&str>,
     ) -> Result<(), PartDraftError> {
         let refuse = |key, arg: &str| PartDraftError::Field(message("pins", key, &[arg]));
-        let Some(pin) = self.pins.iter_mut().find(|p| p.idx == idx) else {
+        let Some(at) = self.pins.iter().position(|p| p.idx == idx) else {
             return Err(refuse(key!("error-part-pin-unknown"), &idx.to_string()));
         };
+        if role.is_some_and(|role| !role.is_empty() && !pin_roles().iter().any(|r| r == role)) {
+            return Err(refuse(key!("error-part-pin-role"), role.unwrap_or_default()));
+        }
+        if let Some(name) = name.filter(|n| Ident::from_input(n.trim()).is_err() || n.trim().is_empty()) {
+            return Err(refuse(key!("error-part-pin-name"), name.trim()));
+        }
+        // What the pin would say is judged before anything of it is changed.
+        if role.is_some() || gives.is_some() {
+            let mut said = self.pins[at].clone();
+            if let Some(role) = role {
+                role.clone_into(&mut said.role);
+            }
+            if let Some(gives) = gives {
+                let read = read_gives(gives)
+                    .map_err(|why| PartDraftError::Field(crate::part_editor::said("pins", why)))?;
+                said.gives = gives_text(read.as_ref());
+            }
+            self.check_gives(&said).map_err(PartDraftError::Field)?;
+            self.pins[at] = said;
+        }
+        let pin = &mut self.pins[at];
         let mut renamed = None;
         if let Some(name) = name {
-            let name = name.trim();
-            if name.is_empty() || Ident::from_input(name).is_err() {
-                return Err(refuse(key!("error-part-pin-name"), name));
-            }
-            renamed = Some(std::mem::replace(&mut pin.name, name.to_owned()));
-        }
-        if let Some(role) = role {
-            if !role.is_empty() && !pin_roles().iter().any(|r| r == role) {
-                return Err(refuse(key!("error-part-pin-role"), role));
-            }
-            role.clone_into(&mut pin.role);
+            renamed = Some(std::mem::replace(&mut pin.name, name.trim().to_owned()));
         }
         // The pin's row of Connections goes with its new name.
         if let Some(old) = renamed
@@ -732,6 +872,7 @@ pub(crate) fn merged_pins(held: &[PinRow], formed: &[CpData]) -> Vec<PinRow> {
                 idx: next,
                 name: cp.designation.as_str().to_owned(),
                 role: carries(cp),
+                gives: String::new(),
             });
             next += 1;
         }
@@ -751,6 +892,7 @@ pub(crate) fn pin_rows(part: &Part) -> Vec<PinRow> {
                 .as_ref()
                 .map(crate::part_editor::stored_word)
                 .unwrap_or_default(),
+            gives: gives_text(cp.output.as_ref()),
         })
         .collect()
 }
@@ -760,17 +902,48 @@ impl Session {
     /// pin keeps its other members), the main template entry drawing every pin (a part without a template gets the
     /// black box as its main function), and the layout; where it is listed stays the person's. A PLC card's or
     /// station's pins are the sheet's with those its form gives ([`PartSheet::drawn_pins`]): a pin a person gave
-    /// stays, with its clamp; one drawn with a symbol is left as it is.
+    /// stays, with its clamp; of one drawn with symbols, whose pins the table of Connection points writes, only what each
+    /// carries and gives.
     ///
     /// # Errors
     ///
     /// [`PartDraftError::Field`] on `pins` for a name that is no designation.
     pub(crate) fn apply_pins(&self, draft: &PartSheet, p: &mut Part) -> Result<(), PartDraftError> {
-        if draft.pins_from() == Some(PinsFrom::Symbol) {
-            return Ok(());
-        }
         let bad = |why: crate::Text| PartDraftError::Field(crate::part_editor::said("pins", why));
         let rows = draft.drawn_pins();
+        let role_of = |row: &PinRow| {
+            (!row.role.is_empty())
+                .then(|| serde_json::from_value(serde_json::Value::String(row.role.clone())))
+                .transpose()
+                .map_err(|_| bad(text!("error-part-pin-role", row.role.clone())))
+        };
+        // What a pin gives, the stored one where the text still says it.
+        let output_of = |row: &PinRow, held: Option<&CpData>| {
+            let held = held.and_then(|c| c.output.clone());
+            if gives_text(held.as_ref()) == row.gives {
+                return Ok(held);
+            }
+            read_gives(&row.gives).map_err(&bad)
+        };
+        for row in rows.iter().filter(|r| !r.gives.is_empty()) {
+            draft.check_gives(row).map_err(PartDraftError::Field)?;
+        }
+        if draft.pins_from() == Some(PinsFrom::Symbol) {
+            let before = pin_rows(&draft.original);
+            for row in &rows {
+                let same = |b: &&PinRow| b.idx == row.idx && b.role == row.role && b.gives == row.gives;
+                let Some(mut cp) = (p.cp_pattern.iter())
+                    .find(|c| c.designation.as_str() == row.name && !before.iter().any(|b| same(&b)))
+                    .cloned()
+                else {
+                    continue;
+                };
+                cp.potential_role = role_of(row)?;
+                cp.output = output_of(row, Some(&cp))?;
+                p.cp_pattern.insert(cp);
+            }
+            return Ok(());
+        }
         if rows != pin_rows(&draft.original) {
             // A kept pin keeps what the draft gave it besides its name and role (its clamp, from the Pins table).
             let current = p.cp_pattern.clone();
@@ -778,14 +951,14 @@ impl Session {
             for row in &rows {
                 let designation =
                     Ident::from_input(row.name.trim()).map_err(|e| bad(crate::ident_error_text(&e)))?;
-                let role = (!row.role.is_empty())
-                    .then(|| serde_json::from_value(serde_json::Value::String(row.role.clone())))
-                    .transpose()
-                    .map_err(|_| bad(text!("error-part-pin-role", row.role.clone())))?;
-                let cp = match current.iter().find(|c| c.idx == row.idx) {
+                let role = role_of(row)?;
+                let held = current.iter().find(|c| c.idx == row.idx);
+                let output = output_of(row, held)?;
+                let cp = match held {
                     Some(held) => CpData {
                         designation,
                         potential_role: role,
+                        output,
                         ..held.clone()
                     },
                     None => {
@@ -795,6 +968,7 @@ impl Session {
                         }))
                         .map_err(|_| bad(text!("error-part-internal")))?;
                         cp.potential_role = role;
+                        cp.output = output;
                         cp
                     }
                 };

@@ -7,7 +7,7 @@
 
 use super::{SymbolEditor, Why, as_it_reads, damaged, edit_error, nm, text, why};
 use crate::{key, strings};
-use ew_api::part_box::Dir4;
+use ew_api::part_box::{Dir4, PinRow};
 use ew_api::symbols::SymbolDraft;
 use serde_json::{Map, Value, json};
 
@@ -278,11 +278,11 @@ fn move_grip(v: &mut Value, grip: usize, to: [i64; 2]) -> bool {
 }
 
 /// What Copy and Cut hold: each item's value with its kind, and for a connection point the function pin it draws;
-/// or, in a device box, the pins (name, potential, edge).
+/// or, in a device box, the pins with the edge of each.
 #[derive(Clone, Debug, Default)]
 pub struct Clipboard(
     Vec<(Item, Value, Option<Value>)>,
-    pub(in crate::shell) Vec<(String, String, Dir4)>,
+    pub(in crate::shell) Vec<(PinRow, Dir4)>,
 );
 
 impl Clipboard {
@@ -292,7 +292,7 @@ impl Clipboard {
     }
 
     /// The pins of a device box copied.
-    pub(in crate::shell) fn of_pins(pins: Vec<(String, String, Dir4)>) -> Clipboard {
+    pub(in crate::shell) fn of_pins(pins: Vec<(PinRow, Dir4)>) -> Clipboard {
         Clipboard(Vec::new(), pins)
     }
 
@@ -300,7 +300,7 @@ impl Clipboard {
     /// one a line.
     pub(in crate::shell) fn text(&self) -> String {
         if self.0.is_empty() {
-            return self.1.iter().map(|p| format!("{}\n", p.0)).collect();
+            return self.1.iter().map(|p| format!("{}\n", p.0.name)).collect();
         }
         let things: Vec<&Value> = self.0.iter().map(|(_, v, _)| v).collect();
         serde_json::to_string_pretty(&things).unwrap_or_default()

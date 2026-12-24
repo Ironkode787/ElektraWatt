@@ -152,7 +152,7 @@ impl Session {
             functions: Vec::new(),
             pins: Vec::new(),
             box_: None,
-            outputs: Vec::new(),
+            defined: Vec::new(),
             box_part: false,
             added: Vec::new(),
             new: true,

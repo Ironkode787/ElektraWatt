@@ -11,8 +11,7 @@ use ew_viewmodel::shell::parts_place_state::Says;
 /// opens its box as the drawing of the place to say where they stand (doc 07 §5.6). A part whose pins come from its
 /// channels, its ports or its symbol lists them, with the sentence that says where they come from.
 pub(super) fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, events: &mut Vec<Event>) {
-    use ew_viewmodel::ew_api::part_box::{PinsFrom, pin_roles};
-    use ew_viewmodel::shell::symbol_document::role_words;
+    use ew_viewmodel::ew_api::part_box::PinsFrom;
     let t = theme::current(ui.ctx());
     ui.horizontal(|ui| {
         ui.label(RichText::new(strings::text(key!("part-pins"))).font(theme::font(&t.type_body_strong)));
@@ -57,53 +56,8 @@ pub(super) fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, eve
             return;
         }
     }
-    let mut roles = vec![String::new()];
-    roles.extend(pin_roles());
-    for pin in d.pins.iter().filter(|p| !channels || !d.given_by_form(&p.name)) {
-        ui.push_id(("part-pin", pin.idx), |ui| {
-            ui.horizontal(|ui| {
-                let mut name = pin.name.clone();
-                let label = strings::format(key!("part-pin-name"), &[&pin.name]);
-                if crate::components::committed_text(
-                    ui,
-                    "name",
-                    &label,
-                    None,
-                    &mut name,
-                    t.size_dialog_label - t.space_3,
-                    false,
-                ) {
-                    events.push(Event::left("part.pin", json!({ "pin": pin.idx, "name": name })));
-                }
-                ui.add_space(t.space_3);
-                let mut picked = None;
-                let combo = crate::components::choice(
-                    ui,
-                    egui::ComboBox::from_id_salt("role")
-                        .selected_text(role_words(&pin.role))
-                        .width(t.size_control * 5.0),
-                    |ui| {
-                        for r in &roles {
-                            if crate::components::choice_row(ui, *r == pin.role, role_words(r)).clicked() {
-                                picked = Some(r.clone());
-                            }
-                        }
-                    },
-                )
-                .response;
-                let label = strings::format(key!("part-pin-role"), &[&pin.name]);
-                combo.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &label));
-                if let Some(role) = picked.filter(|r| *r != pin.role) {
-                    let role = if role.is_empty() { "none".to_owned() } else { role };
-                    events.push(Event::Action("part.pin", json!({ "pin": pin.idx, "role": role })));
-                }
-                let remove = strings::format(key!("part-pin-remove"), &[&pin.name]);
-                if crate::components::icon_button(ui, crate::icons::IconId::x, &remove).clicked() {
-                    events.push(Event::Action("part.pin", json!({ "remove": pin.idx })));
-                }
-            });
-        });
-    }
+    let own = (d.pins.iter()).filter(|p| !channels || !d.given_by_form(&p.name));
+    pins_table(ui, d, &own.collect::<Vec<_>>(), (true, true), events);
     ui.horizontal(|ui| {
         if crate::components::button(
             ui,
@@ -117,6 +71,144 @@ pub(super) fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, eve
             events.push(Event::Action("part.pin", json!({ "add": true })));
         }
     });
+}
+
+/// The table of the pins `pins`: Name, Carries and Gives (doc 08 §14.6 rule 1), a row each. The names are typed and the
+/// pins removed here where they are `named` here; a sheet that is not `editable` shows texts. Where the part says nothing
+/// of what a pin carries, what its definition says stands muted.
+pub(super) fn pins_table(
+    ui: &mut Ui,
+    d: &ew_viewmodel::ew_api::PartSheet,
+    pins: &[&ew_viewmodel::ew_api::part_box::PinRow],
+    (named, editable): (bool, bool),
+    events: &mut Vec<Event>,
+) {
+    use ew_viewmodel::shell::symbol_document::role_words;
+    if pins.is_empty() {
+        return;
+    }
+    let t = theme::current(ui.ctx());
+    let mut roles = vec![String::new()];
+    roles.extend(ew_viewmodel::ew_api::part_box::pin_roles());
+    egui::Grid::new(("part-pins", named))
+        .num_columns(4)
+        .spacing(vec2(t.space_3, t.space_2))
+        .show(ui, |ui| {
+            for head in [
+                key!("box-pin-name"),
+                key!("box-pin-carries"),
+                key!("box-pin-gives"),
+            ] {
+                super::table_header(ui, strings::text(head));
+            }
+            ui.end_row();
+            for pin in pins {
+                let mut send = |what: &str, value: &str| {
+                    let mut params = json!({ "pin": pin.idx });
+                    params[what] = json!(value);
+                    events.push(Event::left("part.pin", params));
+                };
+                let of_definition = d.carries_unsaid(pin);
+                let carries = match &of_definition {
+                    Some(word) => RichText::new(role_words(word)).color(t.text_secondary.color32()),
+                    None => RichText::new(role_words(&pin.role)),
+                };
+                if named && editable {
+                    let mut name = pin.name.clone();
+                    let label = strings::format(key!("part-pin-name"), &[&pin.name]);
+                    let width = t.size_dialog_label - t.space_3;
+                    if crate::components::committed_text(
+                        ui,
+                        ("name", pin.idx),
+                        &label,
+                        None,
+                        &mut name,
+                        width,
+                        false,
+                    ) {
+                        send("name", &name);
+                    }
+                } else {
+                    ui.label(&pin.name);
+                }
+                if !editable {
+                    ui.label(carries);
+                    ui.label(&pin.gives);
+                    ui.end_row();
+                    continue;
+                }
+                let mut picked = None;
+                let combo = crate::components::choice(
+                    ui,
+                    egui::ComboBox::from_id_salt(("role", pin.idx))
+                        .selected_text(carries)
+                        .width(t.size_control * 5.0),
+                    |ui| {
+                        for r in &roles {
+                            if crate::components::choice_row(ui, *r == pin.role, role_words(r)).clicked() {
+                                picked = Some(r.clone());
+                            }
+                        }
+                    },
+                )
+                .response;
+                let label = strings::format(key!("part-pin-role"), &[&pin.name]);
+                combo.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &label));
+                if let Some(role) = picked.filter(|r| *r != pin.role) {
+                    send("role", if role.is_empty() { "none" } else { &role });
+                }
+                let mut gives = pin.gives.clone();
+                let label = strings::format(key!("part-pin-gives"), &[&pin.name]);
+                let width = t.size_control * 4.0;
+                if crate::components::committed_text(
+                    ui,
+                    ("gives", pin.idx),
+                    &label,
+                    None,
+                    &mut gives,
+                    width,
+                    true,
+                ) {
+                    send("gives", &gives);
+                }
+                if named {
+                    let remove = strings::format(key!("part-pin-remove"), &[&pin.name]);
+                    if crate::components::icon_button(ui, crate::icons::IconId::x, &remove).clicked() {
+                        events.push(Event::Action("part.pin", json!({ "remove": pin.idx })));
+                    }
+                }
+                ui.end_row();
+            }
+        });
+    ui.add(
+        egui::Label::new(crate::components::small_secondary(
+            &t,
+            strings::text(key!("part-pins-gives-help")),
+        ))
+        .wrap(),
+    );
+}
+
+/// What the pins of a part drawn with symbols carry and give, under its pieces: open where a pin says one of them or is
+/// an output, else behind its title.
+pub(super) fn pins_say_section(
+    ui: &mut Ui,
+    d: &ew_viewmodel::ew_api::PartSheet,
+    editable: bool,
+    events: &mut Vec<Event>,
+) {
+    let pins = d.electrical_pins();
+    if pins.is_empty() {
+        return;
+    }
+    let t = theme::current(ui.ctx());
+    ui.add_space(t.space_3);
+    egui::CollapsingHeader::new(
+        RichText::new(strings::text(key!("part-pins-say"))).font(theme::font(&t.type_body_strong)),
+    )
+    .id_salt("part-pins-say")
+    .default_open(d.pins_say())
+    .show(ui, |ui| pins_table(ui, d, &pins, (false, editable), events));
 }
 
 /// A labelled choice of the sheet's forms: `choices` by their words (`word`), the picked value sent as `parts.field`.

@@ -137,14 +137,16 @@ use sha2::{Digest, Sha256};
 /// The trade the place browser files a function category or part group under, from the category table (doc 07 §5).
 pub use ew_rds::category_trade;
 
-pub(crate) use editing::wires_of;
 pub use editing::{
-    CatalogueSymbol, CatalogueTemplateFn, DriveGhost, DriveKind, DriveMade, DriveOffer, DrivePosition,
-    GhostSymbol, JunctionWire, PageTables, PlaceCatalogue, PlacedBy, ShapeCp, SlotCell, SupplyPoint,
-    SymbolShape, TableBox, TableConnection, TableCp, TableEnd, TableItem, TableJunction, TablePotential,
-    TableRep, TableStructureBox, TerminalLevel, address_copy, conductor_of_name, crossed_outlines,
-    exchange_map, ip_direction_word, page_type_takes, pneumatic_piece_shape,
+    CatalogueSymbol, CatalogueTemplateFn, ComesIn, Conductor, Differs, DriveGhost, DriveKind, DriveMade,
+    DriveOffer, DrivePosition, GhostSymbol, Infeed, InfeedPlace, JunctionWire, PageTables, PlaceCatalogue,
+    PlacedBy, ShapeCp, SlotCell, SymbolShape, TableBox, TableConnection, TableCp, TableEnd, TableItem,
+    TableJunction, TablePotential, TableRep, TableStructureBox, TerminalLevel, address_copy,
+    crossed_outlines, exchange_map, ip_direction_word, page_type_takes, pneumatic_piece_shape,
 };
+pub(crate) use editing::{infeed_at, wires_of};
+/// What a name says of a conductor (doc 08 §14.6 rule 7), which the form What comes in here fills its rows by.
+pub use ew_derive::conductor_of_name;
 /// The style a text without one prints with (`text.normal`): a free text's Style row names it.
 pub use ew_text::DEFAULT_STYLE_KEY;
 // A valve port's side of EW-FL-012, which the page tables and symbol shapes carry for autoconnect.
@@ -227,6 +229,7 @@ pub use panel::{
     LEGEND_COLUMNS, LegendOffer, PanelAxis, PanelBlock, PanelCarrier, PanelFeature, PanelPlacement,
     PanelTables, UnplacedDevice, surface_of_page, thing_uuid,
 };
+pub(crate) use potential_edit::volts_text;
 pub use potential_edit::{DefineAt, WireLook};
 pub use potential_offer::PotentialOffer;
 pub(crate) use potential_offer::said_type;

@@ -48,6 +48,8 @@ pub struct PinLine {
     pub name: String,
     /// What it carries, in words; empty for none.
     pub role: String,
+    /// The voltage it gives, as a person types it; empty for none.
+    pub gives: String,
     /// The edge it stands on.
     pub side: Dir4,
     /// Its distance along the edge, in grid steps.
@@ -186,6 +188,7 @@ impl DeviceBox {
                     } else {
                         role_words(&pin.role)
                     },
+                    gives: pin.gives.clone(),
                     side,
                     at,
                 })
@@ -340,6 +343,12 @@ impl DeviceBox {
                 help: Some(words(key!("symbol-potential-role-help"))),
                 locked: locked.clone(),
                 ..text("role", key!("box-pin-carries"), String::new())
+            },
+            SheetRow {
+                value: RowValue::Text(same(&|p| p.gives.clone())),
+                help: Some(words(key!("part-pins-gives-help"))),
+                locked: locked.clone(),
+                ..text("gives", key!("box-pin-gives"), String::new())
             },
             SheetRow {
                 value: RowValue::Choice {

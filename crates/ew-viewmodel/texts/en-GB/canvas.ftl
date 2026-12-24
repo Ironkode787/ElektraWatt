@@ -791,6 +791,7 @@ box-test-save-first = Save the part first; the device browser then places it.
 box-outline = Device box
 box-pins = Pins
 box-pin-carries = Carries
+box-pin-gives = Gives
 box-pin-from-corner = From the corner
 box-the-box = The box
 box-size = Size

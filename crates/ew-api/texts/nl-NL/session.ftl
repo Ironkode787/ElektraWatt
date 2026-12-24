@@ -616,6 +616,8 @@ refusal-input-date = “{ $p0 }” is geen datum: typ hem als { $p1 }
 # The Libraries pane's states and its Update button in words.
 library-state-current = Actueel
 library-state-update = Update beschikbaar ({ $p0 })
+error-part-pin-gives-return = { $p0 } voert { $p1 }, een retour, en levert dus 0 V. Typ 0 V, of zet Voert op de geleider die het is
+error-part-pin-gives-current = { $p0 } voert { $p1 }, en dat is { $p2 }, maar er is { $p3 } getypt. Typ de spanning als { $p2 }, of zet Voert op de geleider die het is
 error-part-pin-unknown = Het artikel heeft geen pen { $p0 }
 error-part-pin-name = Geef de pen een naam zoals op het apparaat staat, bijvoorbeeld 13 of L+
 error-part-pin-role = { $p0 } is geen potentiaal die een pen kan voeren
@@ -1012,6 +1014,7 @@ via-pin-role = de rol van aansluiting { $p0 }
 via-pin-name = genoemd naar aansluiting { $p0 }
 via-plc-channel = het adres van zijn PLC-kanaal
 via-source-output = de uitgangsspanning van { $p0 }
+via-output-pin = wat uitgang { $p0 } van { $p1 } levert
 via-fed-through = gevoed via { $p0 }
 via-interruption-point = onderbrekingspunt
 via-unfed = geen voeding bereikt deze potentiaal

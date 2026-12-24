@@ -246,7 +246,7 @@ fn a_station_with_pins_of_its_own_keeps_them_and_their_clamps_on_save() {
     let mut d = sheet(&s, "box", "RIO-16");
     for (name, role) in [("L+", "l_plus"), ("M", "m"), ("PE", "pe")] {
         let idx = d.add_pin(Some(name));
-        d.set_pin(idx, None, Some(role)).expect(name);
+        d.set_pin(idx, None, Some(role), None).expect(name);
     }
     d.add_bus_row();
     for (f, v) in [
@@ -635,4 +635,123 @@ fn a_refused_value_on_the_sheet_says_why() {
     );
     let why = words(s.set_draft_field(&mut d, "pieces[0].pins[0]", "A\u{7}1"));
     assert!(!why.is_empty() && !why.contains("A\u{7}1"), "{why}");
+}
+
+/// A supply of one's own drawn as a box, with what each pin carries and gives set in Parts.
+fn own_supply(s: &Session, number: &str, pins: &[(&str, &str, &str)]) -> PartSheet {
+    let mut d = sheet(s, "box", number);
+    for (name, role, gives) in pins {
+        let idx = d.add_pin(Some(name));
+        d.set_pin(idx, None, Some(role), Some(gives)).expect(name);
+    }
+    d
+}
+
+/// The refusal of `set_pin`, in English.
+fn refusal(r: Result<(), PartDraftError>) -> String {
+    match r {
+        Err(PartDraftError::Field(m)) => m.text.english(),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// What a pin gives is typed beside what it carries, saved with the part and read again; a pin that contradicts itself is
+/// refused in words and stays as it was (doc 08 §14.1, R17 and R20).
+#[test]
+fn r20_a_pin_gives_what_its_conductor_can() {
+    let tmp = ew_testdir::Tmp::new("part-pins-gives");
+    let mut s = project(&tmp.0);
+    let pins = [
+        ("L", "l", ""),
+        ("24V", "l_plus", "24 V DC"),
+        ("12V", "l_plus", "12VDC"),
+        ("0V", "m", "0 V"),
+    ];
+    let mut d = own_supply(&s, "PSU-2", &pins);
+    let gives = |d: &PartSheet| -> Vec<String> { d.pins.iter().map(|p| p.gives.clone()).collect() };
+    assert_eq!(
+        gives(&d),
+        ["", "24 V DC", "12 V DC", "0 V"],
+        "as every place shows a voltage"
+    );
+    let before = d.clone();
+    for (pin, role, text, words) in [
+        (3, None, "5 V DC", "0V carries M, a return, so it gives 0 V."),
+        (
+            1,
+            None,
+            "24 V AC",
+            "24V carries L+, which is DC, but 24 V AC was typed.",
+        ),
+        (
+            1,
+            Some("l1"),
+            "24 V DC",
+            "24V carries L1, which is AC, but 24 V DC was typed.",
+        ),
+        (1, None, "lots", "\u{201c}lots\u{201d} is not a voltage."),
+        (1, None, "-5 V", "\u{201c}-5 V\u{201d} is not a voltage."),
+    ] {
+        let why = refusal(d.set_pin(pin, None, role, Some(text)));
+        assert!(why.starts_with(words), "{why}");
+        assert_eq!(d, before, "nothing is changed");
+    }
+    // The conductor alone is judged against what the pin gives.
+    let why = refusal(d.set_pin(1, None, Some("m"), None));
+    assert!(why.starts_with("24V carries M, a return"), "{why}");
+    let made = s.new_part_command(&d).expect("the supply saves");
+    run(&mut s, &made.command);
+    let opened = s.part_draft(copy_of(&s, "PSU-2")).expect("its sheet");
+    assert_eq!(gives(&opened), gives(&d));
+    let own = opened.pins.iter().find(|p| p.name == "12V").expect("the pin");
+    assert_eq!(own.role, "l_plus");
+    assert!(
+        matches!(s.part_edit_command(&opened), Err(PartDraftError::Refused(_))),
+        "saved unchanged it writes nothing"
+    );
+}
+
+/// A part drawn with symbols says what its pins carry and give as one drawn as a box does, whatever its symbols say; the
+/// rest of the pins stays (R17, R18).
+#[test]
+fn r17_a_part_drawn_with_symbols_says_what_its_pins_give() {
+    let tmp = ew_testdir::Tmp::new("part-pins-gives-pieces");
+    let mut s = project(&tmp.0);
+    let mut d = contactor(&s, "SRC-1", true);
+    let idx = |d: &PartSheet, n: &str| d.pins.iter().find(|p| p.name == n).expect("the pin").idx;
+    let out = idx(&d, "2/T1");
+    d.set_pin(out, None, Some("l_plus"), Some("5 V DC"))
+        .expect("it gives");
+    let made = s.new_part_command(&d).expect("the part saves");
+    run(&mut s, &made.command);
+    let read = |s: &Session| {
+        let q = s.query();
+        let part = q
+            .parts()
+            .get(ew_ids::Id::from_uuid(copy_of(s, "SRC-1")))
+            .expect("the part");
+        let pins = part.item.cp_pattern.iter();
+        pins.map(|c| {
+            (
+                c.designation.to_string(),
+                c.output.as_ref().map(|o| o.voltage.to_string()),
+            )
+        })
+        .collect::<Vec<_>>()
+    };
+    let five = |v: Option<&str>| {
+        [("A1", None), ("A2", None), ("1/L1", None), ("2/T1", v)]
+            .map(|(n, v)| (n.to_owned(), v.map(str::to_owned)))
+            .to_vec()
+    };
+    assert_eq!(read(&s), five(Some("5")));
+    // Changed on the part that stands, whose names its pieces hold.
+    let mut d = s.part_draft(copy_of(&s, "SRC-1")).expect("its sheet");
+    let out = idx(&d, "2/T1");
+    d.set_pin(out, None, None, Some("12 V DC")).expect("it gives");
+    let save = s.own_parts_save(&[&d]).expect("planned");
+    s.write_own_save(&save).expect("written");
+    let plan = save.plan.expect("the project's copy follows");
+    run(&mut s, &plan.command);
+    assert_eq!(read(&s), five(Some("12")));
 }

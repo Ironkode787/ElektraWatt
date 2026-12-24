@@ -14,7 +14,7 @@ use crate::shell::symbol_document::{
 use crate::shell::whole::Area;
 use crate::{key, strings};
 use ew_api::PartSheet;
-use ew_api::part_box::{Dir4, EDIT_STEP, PinsFrom};
+use ew_api::part_box::{Dir4, EDIT_STEP, PinRow, PinsFrom};
 use serde_json::{Map, Value, json};
 
 fn side_of(word: &str) -> Option<Dir4> {
@@ -152,7 +152,7 @@ impl Area<State> {
             .map(|o| &mut o.sheet)
     }
 
-    /// `part.pin {add?, name?, remove?, pin?, role?, side?, at?, before?}`: the pins of the part being edited. `add`
+    /// `part.pin {add?, name?, remove?, pin?, role?, gives?, side?, at?, before?}`: the pins of the part being edited. `add`
     /// adds a pin (named `name`, else the next free number); `remove` removes pin `remove`; with `pin`: `name` and
     /// `role` name it and say what it carries, `side` with `at` (millimetres along the edge) puts it there, and
     /// `side` alone moves it in the pin table's order onto that edge, before pin `before` or last. Refused in words
@@ -193,8 +193,11 @@ impl Area<State> {
         if let Some(from) = names_locked(draft) {
             let names = p.get("add") == Some(&Value::Bool(true))
                 || p.contains_key("remove")
-                || text("name").is_some()
-                || text("role").is_some();
+                || text("name").is_some();
+            // What a pin carries and gives is the part's, whatever symbol draws it; a card's form says it of its pins.
+            let says = text("role").is_some() || text("gives").is_some();
+            let of_symbol = says && !names && from == PinsFrom::Symbol;
+            let names = names || says;
             // A card's or a station's own pins (PE beside its channels) are the person's: added, named and removed here.
             let pin = index("pin").or_else(|| index("remove"));
             let own = from == PinsFrom::Channels
@@ -205,7 +208,7 @@ impl Area<State> {
                             .iter()
                             .any(|x| x.idx == i && !draft.given_by_form(&x.name))
                     }));
-            if (names && !own) || !draft.places_pins() {
+            if !of_symbol && ((names && !own) || !draft.places_pins()) {
                 return Outcome::Failed {
                     message: from_words(from),
                 };
@@ -242,9 +245,9 @@ impl Area<State> {
                 };
             }
             let idx = index("pin").ok_or_else(|| why(key!("box-pin-unknown"), &[]))?;
-            if text("name").is_some() || text("role").is_some() {
+            if text("name").is_some() || text("role").is_some() || text("gives").is_some() {
                 let role = text("role").map(|r| if r == "none" { "" } else { r });
-                d.set_pin(idx, text("name"), role)
+                d.set_pin(idx, text("name"), role, text("gives"))
                     .map_err(|e| crate::shell::parts::part_dialog::draft_why(&e))?;
             }
             if let Some(word) = text("side") {
@@ -471,18 +474,11 @@ impl Area<State> {
                 Err(b.pins_refusal().unwrap_or_else(|| as_it_reads("")))
             }
             "copy" | "cut" | "duplicate" | "paste" => {
-                let pins: Vec<(String, String, Dir4)> = b
-                    .pin_table()
-                    .into_iter()
+                let pins: Vec<(PinRow, Dir4)> = (b.pin_table().into_iter())
                     .filter(|l| b.selection.contains(&l.idx))
-                    .map(|l| {
-                        let role = b
-                            .draft
-                            .pins
-                            .iter()
-                            .find(|p| p.idx == l.idx)
-                            .map(|p| p.role.clone());
-                        (l.name, role.unwrap_or_default(), l.side)
+                    .filter_map(|l| {
+                        let pin = b.draft.pins.iter().find(|p| p.idx == l.idx)?;
+                        Some((pin.clone(), l.side))
                     })
                     .collect();
                 let paste = match action {
@@ -511,9 +507,9 @@ impl Area<State> {
                         }
                         paste
                             .iter()
-                            .map(|(name, role, side)| {
-                                let idx = d.add_pin(Some(name));
-                                let _ = d.set_pin(idx, None, Some(role));
+                            .map(|(pin, side)| {
+                                let idx = d.add_pin(Some(&pin.name));
+                                let _ = d.set_pin(idx, None, Some(&pin.role), Some(&pin.gives));
                                 d.move_pin(idx, side.clone(), None);
                                 idx
                             })
@@ -559,7 +555,7 @@ impl Area<State> {
         }
         let mut params = Map::new();
         match key {
-            "name" | "role" | "side" => {
+            "name" | "role" | "gives" | "side" => {
                 params.insert(key.to_owned(), json!(value.as_str().ok_or_else(invalid)?));
             }
             "at" => {

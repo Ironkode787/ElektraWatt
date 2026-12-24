@@ -97,7 +97,7 @@ impl EditorView {
         });
     }
 
-    /// The left panel (doc 07 §5.6, picture v5): the part's head, its Pins table (Name, Carries, Edge, From the
+    /// The left panel (doc 07 §5.6, picture v5): the part's head, its Pins table (Name, Carries, Gives, Edge, From the
     /// corner: one list of pins, the sheet's; a pin dragged changes its row, a row typed moves the pin), Add a pin,
     /// where a bus device's network ports are drawn, The box with its size, and what is left to do.
     pub(super) fn box_outline(&mut self, ui: &mut Ui, b: &DeviceBox, events: &mut Vec<Event>) {
@@ -142,12 +142,13 @@ impl EditorView {
             let width = ui.available_width();
             let sides: Vec<(&str, String)> = SIDES.iter().map(|(w, d, _)| (*w, side_words(d))).collect();
             egui::Grid::new("box-pin-table")
-                .num_columns(4)
+                .num_columns(5)
                 .striped(true)
                 .show(ui, |ui| {
                     for head in [
                         key!("box-pin-name"),
                         key!("box-pin-carries"),
+                        key!("box-pin-gives"),
                         key!("box-pin-side"),
                         key!("box-pin-from-corner"),
                     ] {
@@ -169,14 +170,12 @@ impl EditorView {
                             // A card's pin names are the part's: a click on the row's name marks the pin.
                             mark(line.idx, events);
                         }
-                        let carries = if line.role.is_empty() {
-                            "\u{2014}"
-                        } else {
-                            line.role.as_str()
-                        };
-                        // What it carries: a click marks the pin, whose Properties choose it.
-                        if ui.add(egui::Button::new(carries).frame(false)).clicked() {
-                            mark(line.idx, events);
+                        // What it carries and gives: a click marks the pin, whose Properties set it.
+                        for says in [&line.role, &line.gives] {
+                            let says = if says.is_empty() { "\u{2014}" } else { says };
+                            if ui.add(egui::Button::new(says).frame(false)).clicked() {
+                                mark(line.idx, events);
+                            }
                         }
                         let mut side = side_word(&line.side);
                         let shown = side_words(&line.side);

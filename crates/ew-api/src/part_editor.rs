@@ -110,8 +110,8 @@ pub struct PartSheet {
     pub pins: Vec<crate::part_box::PinRow>,
     /// The device box: its size and where each pin stands on it; `None` for a box drawn by two clicks.
     pub box_: Option<ew_schema::PartBox>,
-    /// The pins that are a source's outputs, which a box without a layout lays along its bottom edge.
-    pub outputs: Vec<u16>,
+    /// The pins of the main function's definition, each with the index of the part's pin at its place.
+    pub(crate) defined: Vec<(u16, ew_schema::CpDef)>,
     /// Whether a device of the part is drawn as a box: its main function is a black box.
     pub box_part: bool,
     /// The groups the person added from the contents list (doc 07 §5.4), which the sheet shows while they are still
@@ -1144,24 +1144,20 @@ impl Session {
             .map(|t| (t.key.as_str().to_owned(), tech_text(&t.value)))
             .collect();
         // The function definition of the part's main function: a copy the project holds, else the library's.
-        let main_def = p
-            .function_template
-            .iter()
-            .find(|t| t.main)
-            .or(p.function_template.first())
-            .and_then(|t| {
-                q.fndefs()
-                    .iter()
-                    .find(|(_, c)| {
-                        c.library_id.as_uuid() == t.fndef.library.as_uuid()
-                            && c.item_id.as_uuid() == t.fndef.item.as_uuid()
-                    })
-                    .map(|(_, c)| c.item.clone())
-                    .or_else(|| match self.libraries().resolve(&t.fndef) {
-                        Ok(LibDocument::Fndef(d)) => Some(d.item),
-                        _ => None,
-                    })
-            });
+        let main_entry = (p.function_template.iter().find(|t| t.main)).or(p.function_template.first());
+        let main_def = main_entry.and_then(|t| {
+            q.fndefs()
+                .iter()
+                .find(|(_, c)| {
+                    c.library_id.as_uuid() == t.fndef.library.as_uuid()
+                        && c.item_id.as_uuid() == t.fndef.item.as_uuid()
+                })
+                .map(|(_, c)| c.item.clone())
+                .or_else(|| match self.libraries().resolve(&t.fndef) {
+                    Ok(LibDocument::Fndef(d)) => Some(d.item),
+                    _ => None,
+                })
+        });
         let (rows, tables) = self.part_rows(q, p);
         let mut sheet = PartSheet {
             source: Some((lib, c.item_id.as_uuid())),
@@ -1188,9 +1184,14 @@ impl Session {
             functions: Vec::new(),
             pins: crate::part_box::pin_rows(p),
             box_: p.box_.clone(),
-            outputs: main_def
-                .as_ref()
-                .map(|d| d.cps.iter().filter(|c| c.source_output).map(|c| c.idx).collect())
+            defined: main_entry
+                .zip(main_def.as_ref())
+                .map(|(t, d)| {
+                    let pattern: Vec<u16> = p.cp_pattern.iter().map(|c| c.idx).collect();
+                    let pins = t.function_cps(&pattern, Some(d)).into_iter();
+                    pins.filter_map(|c| Some((c.pattern, d.cps.iter().find(|x| x.idx == c.idx)?.clone())))
+                        .collect()
+                })
                 .unwrap_or_default(),
             added: Vec::new(),
             box_part: main_def

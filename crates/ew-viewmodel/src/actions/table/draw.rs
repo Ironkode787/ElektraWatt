@@ -2036,7 +2036,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // The terminals a missing supply would come in at, with the form (the notice's Supply…, the finding's fix and the
     // links in Properties), and the notice's cross.
     keeps_banner(with_params(
-        "potential?:text",
+        "potential?:text, infeed?:text",
         hidden(with_icon(
             "ew-supply",
             act(

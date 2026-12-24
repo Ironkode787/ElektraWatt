@@ -477,6 +477,7 @@ fn merged(held: &Part, new: &Part) -> (Part, Vec<ReportEntry>) {
 /// Whether a person typed clamp data on pin `c`: what the import never writes on a pin.
 fn typed(c: &ew_schema::CpData) -> bool {
     c.potential_role.is_some()
+        || c.output.is_some()
         || c.level.is_some()
         || c.side.is_some()
         || c.clamp.is_some()

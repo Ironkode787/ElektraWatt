@@ -506,7 +506,7 @@ impl PartSheet {
         self.pieces.get(i).is_some_and(|p| p.what.is_empty()) && !self.waiting_pins().is_empty()
     }
 
-    /// The pins follow the pieces or the levels: a pin a row names is kept with its index and what it carries, a new
+    /// The pins follow the pieces or the levels: a pin a row names is kept with its index and what it says, a new
     /// name is a new pin, a pin no row names any more goes, a pin that waits for a piece stays
     /// ([`PartSheet::waiting_pins`]); the Connections table follows the pins, a new level's clamps with the values the
     /// other levels' agree on ([`PartSheet::take_from_like`]).
@@ -538,6 +538,7 @@ impl PartSheet {
                             idx: next - 1,
                             name,
                             role: String::new(),
+                            gives: String::new(),
                         }
                     }
                 },
