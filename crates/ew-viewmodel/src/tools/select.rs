@@ -1932,6 +1932,12 @@ impl Tool for SelectTool {
             | State::BoxCp { .. } => {
                 super::Hint::new(key!("hint-select-move"), &[super::ENTER, super::ESCAPE])
             }
+            // Which way the band is drawn says what it takes (doc 16 §4.6).
+            State::Band { from, to, .. } if from != to => super::Hint::plain(if to.0 >= from.0 {
+                key!("hint-select-band-encloses")
+            } else {
+                key!("hint-select-band-touches")
+            }),
             State::Idle if self.cp_hover.is_some() => {
                 super::Hint::new(key!("hint-select-cp"), &["tool.wire"])
             }

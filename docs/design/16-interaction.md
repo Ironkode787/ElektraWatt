@@ -296,7 +296,7 @@ Text/Text edit input updates the ghost while typing and the 80 ms dwell preview 
 ### 4.6 Selection
 
 - Click selects; Shift+click adds; Ctrl+click (⌘) toggles. A rubber band dragged left to right selects enclosed
-  objects, right to left touched objects (06 §4.3). Ctrl+A selects everything on the page or every row of the
+  objects, right to left touched objects (06 §4.3); the hint line says which while it is drawn. Ctrl+A selects everything on the page or every row of the
   filtered table.
 - Selection filters and "show all representations" are those of 06 §3.7 and FR-DEV-019.
 - The selection is announced as a live region: "-102G1, power supply 24 V DC, 7 connection points, 9 wires"
