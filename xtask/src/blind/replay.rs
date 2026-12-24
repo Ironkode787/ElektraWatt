@@ -103,6 +103,8 @@ pub struct Inputs {
     pub geometry: super::visual::Geometry,
     /// The run's start project (`sample`): the replay makes it as `work/project` first.
     pub start: Option<String>,
+    /// The run's task: the replay puts its files into the work folder.
+    pub task: String,
 }
 
 impl Inputs {
@@ -185,6 +187,7 @@ pub fn load_inputs(dir: &Path) -> Result<Inputs> {
         paint_into: None,
         geometry,
         start: rj.start,
+        task: rj.task,
     })
 }
 
@@ -321,6 +324,10 @@ pub fn replay_in(root: &Path, exe: &Path, inputs: &Inputs, dir: &Path) -> Result
     std::fs::create_dir_all(dir.join("config"))?;
     std::fs::create_dir_all(dir.join("empty-sample"))?;
     std::fs::create_dir_all(dir.join("book"))?;
+    super::start::copy_task_files(
+        &super::score::task_dir(root, &inputs.task).join("files"),
+        &dir.join("work"),
+    )?;
     // The start project, from a copy of the sample.
     if let Some(start) = &inputs.start {
         super::start::make_start_project(root, start, &dir.join("work/project"))?;
@@ -945,6 +952,7 @@ mod tests {
             paint_into: None,
             geometry: crate::blind::visual::Geometry::DEFAULT,
             start: None,
+            task: String::new(),
         };
         inputs.until(1);
         assert_eq!(inputs.steps, vec![step(3)]);
@@ -973,6 +981,7 @@ mod tests {
             paint_into: None,
             geometry: g,
             start: None,
+            task: String::new(),
         };
         let argv = |i: &Inputs| -> Vec<String> {
             replay_command(Path::new("elektrawatt"), i, Path::new("d"))

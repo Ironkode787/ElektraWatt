@@ -152,15 +152,30 @@ pub fn make_start_project(root: &Path, start: &str, dest: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Puts the files a task gives its tester (its folder `files/`: another program's project, a table of parts) into the
+/// run's work folder, where a file dialog finds them; a task without the folder gives none.
+///
+/// # Errors
+///
+/// A file that cannot be copied.
+pub fn copy_task_files(files: &Path, work: &Path) -> Result<()> {
+    if files.is_dir() {
+        copy_dir(files, work)?;
+    }
+    Ok(())
+}
+
 /// Puts a check run's copy of the drafter's project back after `work/` was deleted (`resume`, a stateless call): the
 /// check prelude opens `project`. A brief run with a start project gets the copy kept in `.harness/start-project`
-/// (the run's copy of the harness never reaches the repository). A run of another kind needs nothing.
+/// (the run's copy of the harness never reaches the repository), and any run the task's files. A run of another kind
+/// needs nothing more.
 ///
 /// # Errors
 ///
 /// The drafter run or its project is gone, or the start project's copy.
 pub fn reseed_check_project(run: &Run) -> Result<()> {
     let rj = run.load()?;
+    copy_task_files(&run.path(".harness/files"), &run.path("work"))?;
     if rj.start.is_some() {
         return copy_dir(&run.path(".harness/start-project"), &run.path("work/project"));
     }
@@ -336,6 +351,12 @@ fn populate(
     if let Some(start) = start {
         make_start_project(root, start, &run.path(".harness/start-project"))?;
         copy_dir(&run.path(".harness/start-project"), &run.path("work/project"))?;
+    }
+    // The task's files, kept in `.harness/` as the start project is.
+    let given = super::score::task_dir(root, &a.task).join("files");
+    if a.kind != Kind::Check && given.is_dir() {
+        copy_dir(&given, &run.path(".harness/files"))?;
+        copy_task_files(&given, &run.path("work"))?;
     }
     // The task's hints, which `hint` gives one at a time; a check run has none.
     let hints = root.join(format!("tools/blind/tasks/{}/hints.toml", a.task));
@@ -1026,11 +1047,40 @@ mod tests {
             paint_into: None,
             geometry: Geometry::DEFAULT,
             start: Some("sample".to_owned()),
+            task: "brief-ut".to_owned(),
         };
         let dir = tmp.0.join("replay");
         let exe = tmp.0.join(exe_name("no-such-elektrawatt"));
         assert!(crate::blind::replay::replay_in(&root, &exe, &inputs, &dir).is_err());
         assert!(dir.join("work/project/project.json").is_file());
+    }
+
+    /// The files of a brief's folder `files/` lie in the run's work folder, come back after `work/` was deleted, and
+    /// reach a replay's.
+    #[test]
+    fn a_tasks_files_lie_in_the_work_folder() {
+        let tmp = Tmp::new("start-files");
+        let root = fake_repo(&tmp);
+        fake_brief(&root, "");
+        let given = root.join("tools/blind/tasks/brief-ut/files");
+        std::fs::create_dir_all(&given).unwrap();
+        std::fs::write(given.join("parts.csv"), "a;b\n").unwrap();
+        let mut a = args(&tmp, "f1");
+        a.kind = Kind::Brief;
+        a.task = "brief-ut".to_owned();
+        let run = prepare(&root, &a, &|_| Ok("0".to_owned())).unwrap();
+        let read = |p: PathBuf| std::fs::read_to_string(p).unwrap();
+        assert_eq!(read(run.path("work/parts.csv")), "a;b\n");
+        std::fs::write(run.path("work/parts.csv"), "changed").unwrap();
+        std::fs::remove_dir_all(run.path("work")).unwrap();
+        reseed_check_project(&run).unwrap();
+        assert_eq!(read(run.path("work/parts.csv")), "a;b\n");
+        std::fs::write(run.path("transcript.jsonl"), "{}\n").unwrap();
+        let inputs = crate::blind::replay::load_inputs(&run.dir).unwrap();
+        let dir = tmp.0.join("replay");
+        let exe = tmp.0.join(exe_name("no-such-elektrawatt"));
+        assert!(crate::blind::replay::replay_in(&root, &exe, &inputs, &dir).is_err());
+        assert_eq!(read(dir.join("work/parts.csv")), "a;b\n");
     }
 
     /// A start project that cannot be made refuses the start whole and leaves no run folder; the copy is never

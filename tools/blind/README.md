@@ -13,7 +13,7 @@ live here. The method is doc 18 §3.17.
 | `PLAYTESTER.md`, `HELP-VISUAL.md` | A visual run's (`--senses visual`) play-tester prompt and its harness help (front matter `prompt`, `version`): `compose` uses them in place of `BLIND_DRAFTER.md` and `HELP.md`, and `{blind} help` prints `HELP-VISUAL.md` alone |
 | `personas/first-timer.md` | The play-tester persona of part 4: an electrician new to ECAD, who reads every label and opens the guide when lost |
 | `personas/fitter.md` | A panel builder and machine fitter who reads the drawings and lists and never draws: M5's reading job (`brief-fl2-reading-the-tubes`) |
-| `tasks/<task>/` | A task: `task.md`, `prelude.uiscript`, and for the self-test `agent.jsonl`; a brief also `prelude.toml` (the class of each prelude step) |
+| `tasks/<task>/` | A task: `task.md`, `prelude.uiscript`, and for the self-test `agent.jsonl`; a brief also `prelude.toml` (the class of each prelude step) and, where the job starts from a file (another program's project, a table of parts), the folder `files/`, whose files lie in the run's work folder |
 | `tasks/free/` | The free task: no oracle, no score |
 | `recordings/<name>/` | A blessed run: the replay inputs and the evidence, never the full transcript |
 | `ROUND.md` | The usability rounds' prompt (front matter `prompt`, `version`): the hint command and the proxy questionnaire; `compose` adds it after the task sheet of a brief whose `task.toml` names `rounds` |

@@ -576,6 +576,7 @@ pub fn check_brief_in(root: &Path, task: &str, bin: &Path, parent: &Path) -> Res
         prelude: &prelude,
         solution: &solution,
         start: start.as_deref(),
+        files: &dir.join("files"),
     };
     let result = prove(root, &mut c, &acceptance, &script, &scratch, &exe);
     let _ = std::fs::remove_dir_all(&scratch);
@@ -583,11 +584,13 @@ pub fn check_brief_in(root: &Path, task: &str, bin: &Path, parent: &Path) -> Res
     Ok(c)
 }
 
-/// What [`prove`] replays: the prelude and the reference solution, from the start project if the task names one.
+/// What [`prove`] replays: the prelude and the reference solution, from the start project if the task names one, beside
+/// the files the task gives.
 struct Script<'a> {
     prelude: &'a [(String, Value)],
     solution: &'a [(String, Value)],
     start: Option<&'a str>,
+    files: &'a Path,
 }
 
 /// The replay and the decisions of [`check_brief`], in `scratch`.
@@ -603,10 +606,12 @@ fn prove(
         prelude,
         solution,
         start,
+        files,
     } = *script;
     for sub in ["work", "config", "empty-sample", "book", "out"] {
         std::fs::create_dir_all(scratch.join(sub))?;
     }
+    super::start::copy_task_files(files, &scratch.join("work"))?;
     // The start project: a copy of the sample in `work/project`, which the prelude opens.
     if let Some(start) = start
         && let Err(e) = super::start::make_start_project(root, start, &scratch.join("work/project"))
