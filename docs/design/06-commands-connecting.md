@@ -274,8 +274,8 @@ installed library's symbol by its key as well as by its address, before its firs
     stands, at the least cost: a wire with too short a stretch for its number, an arrow, its name or its
     cross-reference on a body, a text, a wire or another arrow, and a point on another wire, weigh most, a wire that
     crosses another one least, and of equals the nearest is taken. The wire left behind still crosses every cable mark
-    and wire annotation it crossed, so that no core loses its mark, and the cores on the new page get their cable's mark
-    there ([06a](06a-by-hand.md) §6.1 rule 9). A cross-reference keeps the room of the text it
+    and wire annotation it crossed ([06a](06a-by-hand.md) §6.1 rule 1); what marks do in every move is §3.6, "What goes
+    with what moves". A cross-reference keeps the room of the text it
     prints, by the form the project gives it and the name of the other page. The texts are a symbol's own and the
     page's free ones; those the text placer sets once the points stand (a cable mark's, a strip's tag that passes to its
     next terminal, a wire's number) are judged on the drawn page, which then chooses among each point's places
@@ -291,9 +291,8 @@ installed library's symbol by its key as well as by its address, before its firs
     past the moved symbols stays whole on its page.
   - **Refused**, in words and with nothing written: a wire whose old path has no free grid point left.
   A wire with no line on the page left, one end being a connection point that no symbol of the page draws, is cut
-  nowhere: it goes with its drawn end. Page-less connections (bridges) stay as they are. **Cut and paste** is a move of the devices and follows §3.6: the
-  devices the cut left unplaced come back as themselves, and the wires the cut took to outside the selection are not
-  pasted.
+  nowhere: it goes with its drawn end. Page-less connections (bridges) stay as they are. **Cut and paste** is a move too and follows
+  §3.6; the wires the cut took to outside the selection are not pasted.
 - **Structure follows the page** unless the device has an explicit slot; moving the only representation of a device
   to a page of another location asks whether to keep the old location as an explicit slot (FR-PRJ-019).
 - **Deleting a representation** leaves its function unplaced; deleting a device follows the delete policies and
@@ -307,8 +306,8 @@ installed library's symbol by its key as well as by its address, before its firs
   tree's menu of a device or a strip has Delete (`navigator.delete`). Cut's toast says what it took instead ("Cut 12
   terminals. 14 wires that ended at them are removed with them; a paste keeps the wires between the cut items only."),
   with Undo and no Remove (its paste brings the terminals back).
-- **Delete removes an orphaned device.** Deleting a device's last representation (Delete, and Cut through the same
-  path) deletes the device in the same `edit.delete` step, so one undo restores the device, its part use and the
+- **Delete removes an orphaned device.** Deleting a device's last representation with Delete (a Cut leaves
+  the device unplaced, §3.6) deletes the device in the same `edit.delete` step, so one undo restores the device, its part use and the
   representation. "Last" means every representation of every function of the device is among the deleted ones,
   panel-front and contact-image representations included (a function no representation draws, such as a part's other
   contacts, keeps nothing), so a device that keeps a panel-front representation is kept and EW-CORE-047 reports it.

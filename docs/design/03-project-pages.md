@@ -505,7 +505,7 @@ arrive with a marker that lists a deleted connection or one on another page. On 
 a load finding names the marker and the connection, the derivation and the drawing ignore the stale entry, and the next
 edit of the marker writes a clean list ([05](05-project-format-and-persistence.md) §2.2).
 
-A cross-page `rep.move` takes each moved connection out of the old page's wire annotations in the same transaction (a marker left empty is deleted), so EW-INV-023 holds after a move; when the junction clean-up dissolves a junction, the kept member takes the removed one's place in every marker list. `item.place` and `box.structure` also refuse collinear polygons and box outlines of zero area. A page file whose items an older build wrote (reserved kinds, members in byte-wise order) loads typed and is rewritten canonically with a `NonCanonical` finding ([05](05-project-format-and-persistence.md) §10.3).
+A move keeps EW-INV-023: a wire annotation goes to the other page with its wires, or lets go of those that leave its page ([06](06-copy-select-undo.md) §3.6, "What goes with what moves"); when the junction clean-up dissolves a junction, the kept member takes the removed one's place in every marker list. `item.place` and `box.structure` also refuse collinear polygons and box outlines of zero area. A page file whose items an older build wrote (reserved kinds, members in byte-wise order) loads typed and is rewritten canonically with a `NonCanonical` finding ([05](05-project-format-and-persistence.md) §10.3).
 
 *Derivation.* `rep_structure_box(rep)` is the innermost structure box on the representation's page
 whose outline contains the point that `rep_anchor_cell` uses (an exact even-odd test in `i128`, the boundary inside;

@@ -125,9 +125,8 @@ the same whatever page the symbol goes to). In a session that holds its texts (�
 
    Each is a finding of the page's own rules, by its text, its symbol and its place (EW-CORE-070, -075, -076, -077 and
    the rules of wires). A wire that no longer crosses a mark that names it (rule 1), and a core for whose mark no place
-   is found (rule 9), are said by a line of their own: "1 wire on page 102 no longer crosses a mark that names it: lead it
-   across its mark, or draw a mark across it" / "1 draad op pagina 102 kruist geen markering meer die hem noemt: leid hem
-   over zijn markering, of teken er een markering overheen". Nothing is refused for it. Such a core has no route, and
+   is found (rule 9), are said by a line of their own, the first sentence of [06](06-copy-select-undo.md) §3.6, "What goes
+   with what moves". Nothing is refused for it. Such a core has no route, and
    Check project names it as a wire without one (EW-CORE-073). The line "Page 104 has no free place for them with their
    texts" stays the preview's first where the symbols themselves found no room. After Apply the lines of this rule lead
    the toast they share with the texts that stepped aside. `ew apply` prints them, and so does its `--preview`.
@@ -137,11 +136,10 @@ the same whatever page the symbol goes to). In a session that holds its texts (�
    and a script ask the same judge; where only the window holds texts, a point may stand elsewhere than `ew` sets it,
    as a text may (§5.5 rule 8). While the symbols still look for their own place (`KeepAsIps.alone`), nothing is read
    or tried.
-9. **A cable's mark follows its cores.** After a move every page that carries a core the move took there or cut has a mark
-   of its cable that names it: the marks are made in the move's own transaction by the one rule that makes a mark
-   ([08](08-numbering-terminals-cables.md) §7.2, `mark_cores`), and a page that carries none of the cable's cores any more
-   loses its mark. A mark keeps up to 40 places, the best stretch's middle first and then those beside it, across the
-   same cores, and chooses among them by rule 5. The symbols look for a place with room for these marks as well; where the
+9. **A mark follows its wires**, a cable's mark and a wire annotation alike, by the function of
+   [06](06-copy-select-undo.md) §3.6, "What goes with what moves". On another page a mark that came along or was made
+   there keeps up to 40 places, where it stands first when it crosses all its wires there, else the best stretch's middle,
+   then those beside it, across the same wires, and chooses among them by rule 5. The symbols look for a place with room for these marks as well; where the
    page has none, a place clear for the symbols is enough.
 
 **Proof before the build.** Rules 1 to 5 were tried in a prototype on the same moves, and on four projects drawn by

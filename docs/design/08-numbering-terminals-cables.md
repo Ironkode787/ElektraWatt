@@ -278,9 +278,9 @@ page is crossed once. The mark that crosses the most cores (of equal ones the on
 part's type designation with the type its cores make (`3G1.5`, or what stands for it, above) unless it holds that
 already, or that type alone. A
 further one prints the tag and its cores alone. A core added later joins a mark of the cable whose line crosses it, else
-it gets a further one. Marks drawn before stay as they are. A wire that a move to another page cuts keeps its crossing
-with its cable's mark, and on the page reached a core gets the mark of its cable by this same rule: the mark follows its
-cores ([06a](06a-by-hand.md) §6.1 rule 9). Two cores that leave one pin along one line (the earth and the shield)
+it gets a further one. Marks drawn before stay as they are. When symbols are moved the mark follows its cores, and a core it
+no longer crosses gets a further mark by this same rule ([06](06-copy-select-undo.md) §3.6, "What goes with what
+moves"). Two cores that leave one pin along one line (the earth and the shield)
 would print their names over each other, so a mark crosses one of them there and the other gets its own where it runs
 alone; and where three or more cores run side by side only for less than a mark needs, a stretch with room for all but
 one goes first.
