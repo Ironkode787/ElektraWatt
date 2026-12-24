@@ -457,6 +457,20 @@ fn ducts_butt_joint_with_vertical_longest_and_horizontal_shortest() {
     assert_eq!(holes(DUCT_V), [at(100, 125), at(100, 310), at(100, 495)]);
     assert_eq!(holes(DUCT_U)[4..], [at(800, 395), at(800, 125)]);
 
+    // The surface's holes, which the hole table prints, are those: none of a duct stands under another duct.
+    let owners = [(DUCT_V, &v), (DUCT_H_CORNER, &hc), (DUCT_H_TEE, &ht), (DUCT_U, &u)];
+    for (n, geom) in owners {
+        for at in holes(n) {
+            assert!(
+                geom.outline.iter().any(|r| r.min().x < at.x
+                    && at.x < r.max().x
+                    && r.min().y < at.y
+                    && at.y < r.max().y),
+                "{at:?} of {n:x}"
+            );
+        }
+    }
+
     // A stretch from the path's start to its middle, and up to its end: the piece's own ends, a cut between them.
     let cut = |n: u128, from: i64, to: i64| {
         let line = ew_derive::layout::DuctLine::of(&q, id(n)).unwrap();
