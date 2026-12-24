@@ -526,3 +526,27 @@ fn every_piece_names_the_symbol_that_draws_it() {
         );
     }
 }
+
+/// Editing a port's Designation in the table Ports must not re-insert a bare row for the piece's original port name
+/// at index 0 and shift the row being edited down.
+#[test]
+fn editing_port_designation_does_not_reinsert_original_port() {
+    const PORTS: &str = "sections.fluid.ports";
+    let s = crate::common::new_project(16);
+    let mut d = s
+        .start_sheet(ew_api::parts::start_named("flow").expect("flow"))
+        .expect("its sheet");
+    let names = |d: &ew_api::PartSheet| -> Vec<String> {
+        let t = d.tables.iter().find(|t| t.path == PORTS).expect("Ports");
+        let c = t
+            .columns
+            .iter()
+            .position(|(m, _)| *m == "designation")
+            .expect("designation");
+        t.rows.iter().map(|r| r[c].clone()).collect()
+    };
+    assert_eq!(names(&d), ["1", "2"]);
+    s.set_draft_field(&mut d, &format!("{PORTS}[0].designation"), "P")
+        .expect("renamed");
+    assert_eq!(names(&d), ["P", "2"]);
+}

@@ -1327,8 +1327,11 @@ impl Session {
         text: &str,
     ) -> Result<(), PartDraftError> {
         let result = self.set_field(draft, field, text);
-        // The table Ports follows the pieces, whatever changed them (a piece, the PLC form that draws a box instead).
-        draft.ports_follow();
+        // The table Ports follows the pieces, whatever changed them (a piece, the PLC form that draws a box instead),
+        // never when editing a row of Ports itself.
+        if !field.starts_with(crate::part_pneumatic::PORTS) {
+            draft.ports_follow();
+        }
         if result.is_ok() {
             self.keep_tick_and_unit_apart(draft, field);
         }
