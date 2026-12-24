@@ -69,6 +69,11 @@ fn the_hud_counts_the_glands_that_wait_and_offers_their_page_or_their_placing() 
     assert_eq!(h.prompt, "2 glands to place");
     assert_eq!(h.buttons[0].label, "Bottom");
     assert_eq!(h.buttons[0].action, "layout.surface_page");
+    // No gland waits for a door, which takes none: its page points to the bottom too.
+    done(&mut s, "page.goto", json!({"folio": "904"}));
+    let h = hud(&s);
+    assert_eq!(h.prompt, "2 glands to place");
+    assert_eq!(h.buttons[0].label, "Bottom");
 
     // EW-LAY-018's Place on the bottom, a window action, goes to the bottom's page without a card.
     done(&mut s, "messages.show", json!({"on": true}));

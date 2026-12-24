@@ -45,3 +45,4 @@ change here.
 - behaviour-change: In a project with more than one enclosure the headings of the assembly lists name the enclosure ("Rail 1 · -UC2 mounting plate, page 920", "-X1041 · on rail 1 · -UC2 mounting plate · from 30 to 93.8 mm"), and so do the page references, the rework list and the form of Drilling…; two cabinets both had a "Rail 1 · Mounting plate".
 - behaviour-change: Package… says how many of its findings Check project does not show, and how many it shows as less serious, and marks which; the two gave different numbers without a word.
 - text-change: A report block's and a section's form say First page and Last page, and New page says Page number, as the window says page elsewhere; they said First folio, Last folio and Folio.
+- behaviour-change: On a door's page the cable glands that wait are no longer counted as waiting for the door: it says how many are to place and offers the bottom.
