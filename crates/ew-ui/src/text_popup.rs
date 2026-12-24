@@ -16,6 +16,7 @@ use ew_viewmodel::strings;
 use serde_json::json;
 
 use crate::app::Event;
+use crate::fields::kept_field;
 
 /// Paints the popup when the active tool has one (either the single-line text popup or the structured title-block
 /// cell editor of doc 09 §3.9).
@@ -55,11 +56,9 @@ pub fn show(ctx: &egui::Context, shell: &ShellModel, buffer: &mut Option<String>
             ui.label(strings::text(key!("action-text-input")));
             let field = id.with("field");
             let opening = take_keyboard(ui, field, first);
-            let edit = ui.add(
-                egui::TextEdit::singleline(text)
-                    .id(field)
-                    .desired_width(ui.available_width()),
-            );
+            let edit = kept_field(ui, text, |ui, e| {
+                ui.add(e.id(field).desired_width(ui.available_width()))
+            });
             // Named for assistive technology (and the tests), as the tool strip's fields are.
             let label = strings::text(key!("action-text-input")).to_owned();
             edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &label));
@@ -167,12 +166,13 @@ fn show_frame_cell(
                 )));
                 egui::TextEdit::store_state(ui.ctx(), field, state);
             }
-            let edit = ui.add(
-                egui::TextEdit::singleline(caption)
-                    .id(field)
-                    .desired_width(ui.available_width())
-                    .min_size(egui::vec2(0.0, t.size_control)),
-            );
+            let edit = kept_field(ui, caption, |ui, e| {
+                ui.add(
+                    e.id(field)
+                        .desired_width(ui.available_width())
+                        .min_size(egui::vec2(0.0, t.size_control)),
+                )
+            });
             edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, caption_label));
             if opening {
                 edit.request_focus();

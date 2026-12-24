@@ -5,16 +5,20 @@
 //! written file, a second window, the log folder, a print).
 
 use super::*;
+use crate::fields::{Did, Typing};
 
 impl App {
     /// Applies one event of the frame (the visual runner's event line too). With a session record, the event's line
     /// is written before it and its outcome after it (doc 16 §3.11); an action and Go to's Go are written by
     /// [`App::dispatch`], and the command search's run as the lines of what it ran.
     pub(crate) fn apply(&mut self, event: Event) {
-        let event = match event {
-            Event::Left(event) => *event,
-            event => event,
-        };
+        // A left field's text goes by the field's own action, whose line a record writes.
+        if let Event::Typing(typing) = &event
+            && let Did::Left { field, text, by } = typing.seen()
+        {
+            let (action, params) = field.take(text, Some(*by));
+            return self.dispatch(action, &params);
+        }
         if self.record.is_none() || matches!(event, Event::Action(..) | Event::GotoGo(_)) {
             return self.apply_event(event);
         }
@@ -37,6 +41,14 @@ impl App {
             self.recording(|r, shell| r.ran(shell, closed));
         } else {
             self.recording(|r, shell| r.end(shell, None));
+        }
+    }
+
+    /// Gives what is typed in a field that no click left (it is not on screen), before a press that no action of the
+    /// shell's is.
+    pub(super) fn give_typed(&mut self) {
+        if self.shell.typed().is_some_and(|t| t.refused.is_none()) {
+            self.apply(Event::Typing(Typing::given()));
         }
     }
 
@@ -68,7 +80,15 @@ impl App {
             }
             Event::DismissBanner => self.shell.dismiss_banner(),
             Event::DismissToast(serial) => self.shell.dismiss_toast(serial),
-            Event::Left(event) => self.apply_event(*event),
+            Event::Typing(typing) => match typing.did() {
+                Did::Typed { field, text, name } => self.shell.type_text(field, &text, &name),
+                Did::Left { field, text, by } => {
+                    let (action, params) = field.take(&text, Some(by));
+                    self.dispatch(action, &params);
+                }
+                Did::Dropped { field } => self.run(None, |shell| shell.drop_typed(&field)),
+                Did::Given => self.shell.give_typed(),
+            },
             Event::DisabledClick(action, params) => self.shell.explain_disabled(action, &params),
             Event::JunctionRow(row) => self.shell.set_junction_row(row),
             // The bundled copy when there is one, else the repository's.

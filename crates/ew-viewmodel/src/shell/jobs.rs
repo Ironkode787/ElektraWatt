@@ -21,6 +21,7 @@ use ew_api::output::{ExportOptions, Id};
 use ew_api::{AnyCommand, Recovery, Session};
 use serde_json::{Map, Value};
 
+use super::leave::Leave;
 use super::said::Banner;
 use super::whole::Whole;
 use super::{
@@ -1237,7 +1238,7 @@ impl Whole {
     /// session closes again (the leftover stays), the project re-opens read-only and the dialog shows the reason with
     /// Open read-only and Discard… only. Otherwise the project is open for editing and dirty, with a notification
     /// and a history marker.
-    pub(crate) fn act_journal_recover(&mut self) -> Outcome {
+    pub(crate) fn act_journal_recover(&mut self, p: &Map<String, Value>) -> Outcome {
         let Some(Dialog::Recovery {
             name,
             transactions,
@@ -1251,9 +1252,10 @@ impl Whole {
         let Some(dir) = self.project.as_ref().map(|p| p.dir.clone()) else {
             return Outcome::refused(key!("reason-no-project"));
         };
+        let leave = or_return!(self.leave_project("journal.recover", p));
         self.dialog = None;
         // The read-only session holds no lock and owns no journal.
-        self.close_project();
+        self.close_project(&leave);
         let opened = self.open_for_editing_with(&dir, Recovery::Apply);
         let (session, report) = match opened {
             Ok(o) => o,
@@ -1284,6 +1286,7 @@ impl Whole {
                 }
             };
             self.install_project(
+                &leave,
                 &dir,
                 again,
                 AccessMode::ReadOnly {
@@ -1301,7 +1304,7 @@ impl Whole {
             });
             return Outcome::Done;
         }
-        self.install_project(&dir, session, AccessMode::Edit);
+        self.install_project(&leave, &dir, session, AccessMode::Edit);
         self.banner = None;
         let count = transactions;
         self.notify_with(
@@ -1319,10 +1322,10 @@ impl Whole {
     }
 }
 
-impl Frame {
+impl Whole {
     /// Holds `session` as the open project of `dir` with `access` (the recovery's re-opens): a new project session, the
     /// record of `dir` kept.
-    fn install_project(&mut self, dir: &Path, session: Session, access: AccessMode) {
+    fn install_project(&mut self, leave: &Leave, dir: &Path, session: Session, access: AccessMode) {
         let labels = session.page_labels();
         if self.record.dir.as_deref() != Some(dir) {
             self.record = Record {
@@ -1331,16 +1334,20 @@ impl Frame {
             };
         }
         self.epochs += 1;
-        self.project = Some(Project {
-            session,
-            epoch: self.epochs,
-            dir: dir.to_path_buf(),
-            name: dir_name(dir),
-            access,
-            labels,
-            rows: Vec::new(),
-            sections: Vec::new(),
-        });
+        let epoch = self.epochs;
+        self.put_project(
+            leave,
+            Project {
+                session,
+                epoch,
+                dir: dir.to_path_buf(),
+                name: dir_name(dir),
+                access,
+                labels,
+                rows: Vec::new(),
+                sections: Vec::new(),
+            },
+        );
         self.install_view();
     }
 }

@@ -409,7 +409,8 @@ fn the_recovery_dialog_refuses_with_the_reason_the_gate_gives() {
     let dir = crashed(&tmp);
     let mut s = shell(&tmp, Mode::Headless);
     crate::common::new_drawing(&mut s, "Recovered contact");
-    open(&mut s, &dir);
+    // The drawing has changes: the way to another project asks about it, and `discard` passes.
+    done(&mut s, "file.open", json!({ "dir": dir, "discard": true }));
     assert!(matches!(s.dialog(), Some(Dialog::Recovery { .. })));
     assert!(s.symbol_editor().is_some(), "the drawing stays under the dialog");
     assert_eq!(refused(&mut s, "tool.wire", json!({})), "symbol-editor-active");

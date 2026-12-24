@@ -6,6 +6,7 @@
 
 use crate::app::Event;
 use crate::components;
+use crate::fields::kept_field;
 use crate::theme;
 use egui::{Response, RichText, Ui};
 use ew_viewmodel::key;
@@ -50,10 +51,9 @@ pub(crate) fn what_selector(
         |ui| {
             let choices = choices();
             let mut typed = spec.filter_text.to_owned();
-            let edit = ui.add(
-                egui::TextEdit::singleline(&mut typed)
-                    .hint_text(strings::text(key!("parts-piece-what-type"))),
-            );
+            let edit = kept_field(ui, &mut typed, |ui, e| {
+                ui.add(e.hint_text(strings::text(key!("parts-piece-what-type"))))
+            });
             if !edit.has_focus() && typed.is_empty() {
                 edit.request_focus();
             }

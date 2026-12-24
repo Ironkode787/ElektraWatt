@@ -5,15 +5,17 @@
 //! each row a click to the thing, and what is left to do), on the right Properties (the rows of the selection, or of
 //! the thing itself with nothing selected). Both paint what the view-model gives; a row's edit is one action.
 
-use super::fields::{enter_pressed, new_line_key, number};
 use super::label;
 use crate::app::Event;
-use crate::components::{self, Kind, Tip as _, cancelled, committed_text};
+use crate::components::{self, Kind, Tip as _};
+use crate::fields::{NumberLook, TypedField, number_field};
 use crate::icons::IconId;
 use crate::theme;
 use egui::{Align, Layout, Rect, Sense, Ui, Vec2};
 use ew_viewmodel::key;
+use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::symbol_document::{RowValue, SheetRow};
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
@@ -207,18 +209,48 @@ pub(super) struct SymbolWhatField<'a> {
     pub choices: &'a dyn Fn() -> Vec<ew_viewmodel::shell::what_picker::WhatChoice>,
 }
 
-/// One row of Properties: its label in the label column and its value's editor; returns the value an edit gave.
-/// `owner` names what the rows belong to, for the editor's accessible name ("x (mm) of Line 1").
+/// What the rows of a sheet belong to.
+#[derive(Clone, Copy)]
+pub(super) struct Owner<'a> {
+    /// Its name, for a field's accessible name ("x (mm) of Line 1").
+    pub name: &'a str,
+    /// What is selected on the drawing: another selection's fields are others.
+    pub of: &'a str,
+    /// Whether the rows are the symbol's own (`parts.field symbol.<key>`), not a selected thing's (`symbol.prop`).
+    pub own: bool,
+}
+
+impl Owner<'_> {
+    /// Sets the row `key` to `value`.
+    fn set(&self, key: &str, value: Value) -> Event {
+        if !self.own {
+            return Event::Action("symbol.prop", json!({ "key": key, "value": value }));
+        }
+        let value = match value {
+            Value::String(s) => s,
+            other => other.to_string(),
+        };
+        Event::Action(
+            "parts.field",
+            json!({ "field": format!("symbol.{key}"), "value": value }),
+        )
+    }
+}
+
+/// One row of Properties: its label in the label column and its value's editor; returns the value a choice gave (a text
+/// and a number are typed fields).
 fn sheet_row(
     ui: &mut Ui,
+    shell: &ShellModel,
     r: &SheetRow,
     label_w: f32,
-    owner: &str,
+    owner: Owner<'_>,
     what: Option<&SymbolWhatField<'_>>,
     events: &mut Vec<Event>,
 ) -> Option<Value> {
     let t = theme::current(ui.ctx());
-    let name = strings::format(key!("symbol-owned"), &[&r.label, owner]);
+    let name = strings::format(key!("symbol-owned"), &[&r.label, owner.name]);
+    let (row, of, own) = (r.key.to_owned(), owner.of.to_owned(), owner.own);
     let mut out = None;
     ui.horizontal(|ui| {
         ui.set_min_height(t.size_row);
@@ -247,62 +279,35 @@ fn sheet_row(
         let width = ui.available_width() - t.space_3;
         let editor = |ui: &mut Ui| match &r.value {
             RowValue::Text(v) => {
-                let mut text = v.clone().unwrap_or_default();
-                let before = text.clone();
-                if committed_text(ui, ("sheet", r.key), &name, None, &mut text, width, true) && text != before
-                {
-                    out = Some(json!(text));
-                }
+                let field = Field::DrawingText { row, of, own };
+                TypedField::new(field, &name, v.as_deref().unwrap_or_default()).show(
+                    ui,
+                    shell,
+                    events,
+                    |ui, e| ui.add(e.desired_width(width)),
+                );
             }
             RowValue::Lines(v) => {
-                let mut text = v.clone().unwrap_or_default();
-                if lines(ui, ("sheet", r.key), &name, &mut text, width) {
-                    out = Some(json!(text));
-                }
+                let field = Field::DrawingLines { row, of, own };
+                TypedField::new(field, &name, v.as_deref().unwrap_or_default()).show(
+                    ui,
+                    shell,
+                    events,
+                    |ui, e| ui.add(e.desired_width(width)),
+                );
             }
             RowValue::Mm(v) | RowValue::Degrees(v) => {
-                let degrees = matches!(r.value, RowValue::Degrees(_));
-                match v {
-                    Some(v) => {
-                        let mut n = *v;
-                        let (speed, range) = if degrees {
-                            (1.0, -360.0..=360.0)
-                        } else {
-                            (0.5, -1_000_000.0..=1_000_000.0)
-                        };
-                        if number(ui, &mut n, speed, range, &name) {
-                            out = Some(json!(n));
-                        }
-                    }
-                    // A value that differs is typed over for all.
-                    None => {
-                        let id = ui.make_persistent_id(("sheet-varies", r.key));
-                        let mut text = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_default();
-                        let field = ui.add(
-                            egui::TextEdit::singleline(&mut text)
-                                .desired_width(4.0 * t.size_row)
-                                .hint_text(varies()),
-                        );
-                        field.widget_info(|| {
-                            egui::WidgetInfo::labeled(egui::Role::TextInput, ui.is_enabled(), &name)
-                        });
-                        if field.lost_focus() {
-                            // A length is read as every typed length is (`parse_mm`), an angle as a number.
-                            let typed = if degrees {
-                                text.trim().replace(',', ".").parse::<f64>().ok()
-                            } else {
-                                ew_viewmodel::ew_api::output::parse_mm(&text).map(|nm| nm as f64 / 1e6)
-                            };
-                            if !cancelled(ui)
-                                && let Some(n) = typed
-                            {
-                                out = Some(json!(n));
-                            }
-                            text.clear();
-                        }
-                        ui.data_mut(|d| d.insert_temp(id, text));
-                    }
-                }
+                let (speed, most) = match r.value {
+                    RowValue::Degrees(_) => (1.0, 360.0),
+                    _ => (0.5, 1_000_000.0),
+                };
+                let look = NumberLook {
+                    speed,
+                    range: -most..=most,
+                    varies: varies(),
+                };
+                let field = Field::DrawingNumber { row, of, own };
+                number_field(ui, shell, events, (field, &name), *v, look);
             }
             RowValue::Choice { value, options } => {
                 let shown = match value {
@@ -382,68 +387,15 @@ fn sheet_row(
     out
 }
 
-/// A text that may hold line breaks, committed on Enter or on losing the focus; Shift+Enter starts a new line and
-/// Escape cancels. Returns whether `value` changed.
-pub(super) fn lines(
-    ui: &mut Ui,
-    salt: impl std::hash::Hash + std::fmt::Debug,
-    name: &str,
-    value: &mut String,
-    width: f32,
-) -> bool {
-    let id = ui.make_persistent_id(salt);
-    let (source, mut buffer) = ui
-        .data_mut(|d| d.get_temp::<(String, String)>(id))
-        .filter(|(source, _)| source == value)
-        .unwrap_or_else(|| (value.clone(), value.clone()));
-    let input = id.with("input");
-    let enter = enter_pressed(ui, input);
-    let response = ui.add(
-        egui::TextEdit::multiline(&mut buffer)
-            .id(input)
-            .desired_rows(1)
-            .return_key(new_line_key())
-            .desired_width(width),
-    );
-    if enter {
-        response.surrender_focus();
-    }
-    ui.ctx()
-        .accesskit_node_builder(response.id, |n| n.set_label(name));
-    let escape = response.lost_focus() && cancelled(ui);
-    let commit = (response.lost_focus() || enter) && !escape && buffer != *value && !buffer.is_empty();
-    if escape || (response.lost_focus() && !commit) {
-        buffer.clone_from(value);
-    }
-    ui.data_mut(|d| d.insert_temp(id, (source, buffer.clone())));
-    if commit {
-        *value = buffer;
-    }
-    commit
-}
-
-/// The rows of a sheet: the main ones, then the rare ones under More (closed until opened). An edit dispatches
-/// `set` with the row's key and its new value.
+/// The rows of a sheet: the main ones, then the rare ones under More (closed until opened); `what`: the searchable
+/// "What it is" selector's state.
 pub(super) fn sheet_rows(
     ui: &mut Ui,
+    shell: &ShellModel,
     rows: &[SheetRow],
-    owner: &str,
-    set: &'static str,
-    events: &mut Vec<Event>,
-    after_main: impl FnOnce(&mut Ui, &mut Vec<Event>),
-) {
-    sheet_rows_with(ui, rows, owner, set, None, events, after_main);
-}
-
-/// [`sheet_rows`] with optional searchable "What it is" selector state.
-pub(super) fn sheet_rows_with(
-    ui: &mut Ui,
-    rows: &[SheetRow],
-    owner: &str,
-    set: &'static str,
+    owner: Owner<'_>,
     what: Option<SymbolWhatField<'_>>,
     events: &mut Vec<Event>,
-    after_main: impl FnOnce(&mut Ui, &mut Vec<Event>),
 ) {
     let t = theme::current(ui.ctx());
     let width = ui.available_width();
@@ -451,14 +403,13 @@ pub(super) fn sheet_rows_with(
         let label_w = label_width(ui, &rows, width);
         for r in rows {
             ui.push_id(r.key, |ui| {
-                if let Some(value) = sheet_row(ui, r, label_w, owner, what.as_ref(), events) {
-                    events.push(Event::left(set, json!({ "key": r.key, "value": value })));
+                if let Some(value) = sheet_row(ui, shell, r, label_w, owner, what.as_ref(), events) {
+                    events.push(owner.set(r.key, value));
                 }
             });
         }
     };
     show(ui, rows.iter().filter(|r| !r.more).collect(), events);
-    after_main(ui, events);
     let more: Vec<&SheetRow> = rows.iter().filter(|r| r.more).collect();
     if !more.is_empty() {
         ui.add_space(t.space_2);

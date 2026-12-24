@@ -72,6 +72,27 @@ pub struct Sheet {
     pub rows: Vec<SheetRow>,
 }
 
+impl Sheet {
+    /// `value` for the row `key`: a number a person typed (`12,5`, `1.2 cm`, `90`) as the number the row holds, any
+    /// other value as it is. `None` is a text that is no number the row can hold.
+    pub(in crate::shell) fn typed(&self, key: &str, value: Value) -> Option<Value> {
+        let row = self.rows.iter().find(|r| r.key == key).map(|r| &r.value);
+        let number = match (row, value.as_str()) {
+            (Some(RowValue::Mm(_)), Some(text)) => ew_api::output::parse_mm(text)? as f64 / 1e6,
+            (Some(RowValue::Degrees(_)), Some(text)) => {
+                text.trim().trim_end_matches('°').replace(',', ".").parse().ok()?
+            }
+            _ => return Some(value),
+        };
+        let most = match row {
+            Some(RowValue::Degrees(_)) => 360.0,
+            _ => 1_000_000.0,
+        };
+        // Not a comparison that a not-a-number passes.
+        (number.abs() <= most).then(|| json!(number))
+    }
+}
+
 /// One thing of the outline.
 #[derive(Clone, PartialEq, Debug)]
 pub struct OutlineRow {

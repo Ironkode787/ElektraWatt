@@ -15,7 +15,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use egui::{Align, Layout, Sense, TextEdit, TextureHandle, TextureOptions, Ui, Vec2};
+use egui::{Align, Layout, Sense, TextureHandle, TextureOptions, Ui, Vec2};
 use ew_render_cpu::{PagePlacement, RenderOptions, RgbaImage, monochrome, render_placed};
 use ew_viewmodel::ew_api::output::DrawingFonts;
 use ew_viewmodel::ew_api::output::print::{Paper, PrintSet};
@@ -27,6 +27,7 @@ use serde_json::{Value, json};
 
 use crate::app::Event;
 use crate::components::{self, Kind, Tip as _};
+use crate::fields::kept_field;
 use crate::icons::IconId;
 use crate::theme;
 
@@ -292,12 +293,13 @@ fn pages_field(ui: &mut Ui, d: &PageChoice, action: &'static str, events: &mut V
     let enabled = d.pages_reason().is_none();
     ui.indent("print-pages", |ui| {
         let mut text = d.pages.clone();
-        let edit = ui.add_enabled(
-            enabled,
-            TextEdit::singleline(&mut text)
-                .desired_width(ui.available_width())
-                .min_size(Vec2::new(0.0, t.size_control)),
-        );
+        let edit = kept_field(ui, &mut text, |ui, e| {
+            ui.add_enabled(
+                enabled,
+                e.desired_width(ui.available_width())
+                    .min_size(Vec2::new(0.0, t.size_control)),
+            )
+        });
         let edit = edit.disabled_tip(d.pages_reason().map(strings::text));
         let name = strings::text(key!("print-range-pages")).to_owned();
         edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, enabled, &name));

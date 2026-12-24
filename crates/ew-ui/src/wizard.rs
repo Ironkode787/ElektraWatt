@@ -12,9 +12,10 @@
 //! click elsewhere), so the example page, which is rebuilt from its project, follows each committed value; the
 //! Result follows each key. A text the field refuses stays in it, with why under it.
 
-use egui::{Align, Layout, Panel, RichText, TextEdit, Ui, Vec2};
+use egui::{Align, Layout, Panel, RichText, Ui, Vec2};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use ew_viewmodel::wizard::{
     CHECK_SCHEME_FIELD, FieldKind, FieldMeta, LOGO_FIELD, NAME_FIELD, Step, USE_FOR_NEW_FIELD, Wizard,
@@ -24,6 +25,7 @@ use serde_json::{Value, json};
 
 use crate::app::Event;
 use crate::components::{self, Kind, Tip};
+use crate::fields::{TypedField, kept_field};
 use crate::icons::IconId;
 use crate::page_view::PageView;
 use crate::theme::shares::{WIZARD_STEP, WIZARD_STEPS};
@@ -36,75 +38,48 @@ fn set(events: &mut Vec<Event>, field: &str, value: &str) {
     ));
 }
 
-/// A text field that commits on losing the focus, its label in `type.small` over it; the text being typed is kept in
-/// egui's temporary data and returned while the field has the focus. Its placeholder is an example value
+/// A typed field with its label in `type.small` over it. Its placeholder is an example value
 /// (`wizard-placeholder-<field>`), when the field has one. The logo's field has Browse… beside it (`wizard.logo`).
-fn text_field(ui: &mut Ui, events: &mut Vec<Event>, meta: &FieldMeta, value: &str) -> Option<String> {
+fn text_field(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>, meta: &FieldMeta, value: &str) {
     let t = components::tokens(ui);
-    let id = ui.make_persistent_id(("wizard-field", meta.key));
-    let shown: String = ui
-        .data_mut(|d| d.get_temp::<String>(id))
-        .unwrap_or_else(|| value.to_owned());
-    let mut buffer = shown;
-    let caption = ui.label(components::small_secondary(&t, strings::text(meta.label_key)));
+    let label = strings::text(meta.label_key);
+    let caption = ui.label(components::small_secondary(&t, label));
     let browse = (meta.key == LOGO_FIELD).then(|| strings::text(key!("new-project-browse")));
     let width = browse.map_or(f32::INFINITY, |b| {
         let button =
             components::text_width(ui, b, theme::font(&t.type_body)) + 2.0 * ui.spacing().button_padding.x;
         (ui.available_width() - button - t.space_3).max(0.0)
     });
-    let mut edit = if meta.kind == FieldKind::Multiline {
-        TextEdit::multiline(&mut buffer)
-            .desired_rows(4)
-            .desired_width(width)
-    } else {
-        TextEdit::singleline(&mut buffer)
-            .desired_width(width)
-            .min_size(Vec2::new(0.0, t.size_control))
+    let field = Field::WizardText {
+        name: meta.key.to_owned(),
     };
-    if let Some(example) = strings::lookup(&format!("wizard-placeholder-{}", meta.key)) {
-        edit = edit.hint_text(example);
-    }
-    let response = ui
-        .horizontal(|ui| {
-            let response = ui.add(edit).labelled_by(caption.id);
-            if let Some(b) = browse {
-                ui.add_space(t.space_3);
-                if components::button(ui, Kind::Secondary, b, None, 0.0).clicked() {
-                    events.push(Event::Action("wizard.logo", Value::Null));
-                }
+    let typed = TypedField::new(field, label, value).said(true);
+    ui.horizontal(|ui| {
+        let response = typed.show(ui, shell, events, |ui, mut e| {
+            e = match meta.kind {
+                FieldKind::Multiline => e.desired_rows(4),
+                _ => e.min_size(Vec2::new(0.0, t.size_control)),
+            };
+            if let Some(example) = strings::lookup(&format!("wizard-placeholder-{}", meta.key)) {
+                e = e.hint_text(example);
             }
-            response
-        })
-        .inner;
-    if response.changed()
-        && meta.key == "first_revision"
-        && buffer != value
-        && validate_field(meta.key, &buffer).is_ok()
-    {
-        ui.data_mut(|d| d.insert_temp(id, buffer.clone()));
-        set(events, meta.key, &buffer);
-        return Some(buffer);
-    }
-    if response.lost_focus() {
-        ui.data_mut(|d| d.remove::<String>(id));
-        if buffer != value {
-            // The logo's file goes as Browse…'s does, by the action whose parameter says that it is a path.
-            if meta.key == LOGO_FIELD {
-                events.push(Event::left("wizard.logo", json!({ "path": buffer })));
-            } else {
-                let params = json!({ "field": meta.key, "value": buffer });
-                events.push(Event::left("wizard.set", params));
+            ui.add(e.desired_width(width)).labelled_by(caption.id)
+        });
+        // The first revision's result shows on the steps beside it: it follows each key that makes one.
+        if response.changed()
+            && meta.key == "first_revision"
+            && let Some(text) = crate::fields::just_typed(events)
+            && validate_field(meta.key, &text).is_ok()
+        {
+            set(events, meta.key, &text);
+        }
+        if let Some(b) = browse {
+            ui.add_space(t.space_3);
+            if components::button(ui, Kind::Secondary, b, None, 0.0).clicked() {
+                events.push(Event::Action("wizard.logo", Value::Null));
             }
         }
-        None
-    } else if response.has_focus() {
-        ui.data_mut(|d| d.insert_temp(id, buffer.clone()));
-        Some(buffer)
-    } else {
-        ui.data_mut(|d| d.remove::<String>(id));
-        None
-    }
+    });
 }
 
 /// A choice field: a radio group, one choice per line. The check level says what it is for and, under each level, what
@@ -146,36 +121,34 @@ fn secondary(ui: &mut Ui, t: &theme::Tokens, text: &str) {
     ui.add(egui::Label::new(crate::components::small_secondary(t, text)).wrap());
 }
 
-/// A text field of the review step that commits on losing the focus: the template's Name (`wizard.set {field:
-/// "name"}`) or its Folder (`wizard.folder {folder}`), in a form row of `label`.
-fn review_field(ui: &mut Ui, label: &str, value: &str, width: f32, commit: impl FnOnce(String)) {
-    components::form_row(ui, label, |ui, caption| {
-        let id = ui.make_persistent_id(("wizard-review-field", label));
-        let mut buffer: String = ui
-            .data_mut(|d| d.get_temp::<String>(id))
-            .unwrap_or_else(|| value.to_owned());
-        let t = components::tokens(ui);
-        let response = ui
-            .add(
-                TextEdit::singleline(&mut buffer)
-                    .desired_width(width)
-                    .min_size(Vec2::new(0.0, t.size_control)),
-            )
-            .labelled_by(caption);
-        if response.changed() && buffer != value {
-            ui.data_mut(|d| d.insert_temp(id, buffer.clone()));
-            commit(buffer);
-        } else if response.lost_focus() {
-            ui.data_mut(|d| d.remove::<String>(id));
-            if buffer != value {
-                commit(buffer);
-            }
-        } else if response.has_focus() {
-            ui.data_mut(|d| d.insert_temp(id, buffer));
-        } else {
-            ui.data_mut(|d| d.remove::<String>(id));
-        }
+/// A text field of the review step, of which the wizard takes every keystroke (`take`): the template's Name
+/// (`wizard.set {field: "name"}`) or its Folder (`wizard.folder {folder}`). While it has the keyboard it shows the text
+/// as typed, which the wizard may word otherwise (a name left empty is the standard's).
+fn review_field(
+    ui: &mut Ui,
+    id: &str,
+    value: &str,
+    width: f32,
+    caption: egui::Id,
+    take: impl FnOnce(String),
+) {
+    let t = components::tokens(ui);
+    let id = egui::Id::unique(("wizard-review-field", id));
+    let mut text: String = ui
+        .data(|d| d.get_temp::<String>(id))
+        .unwrap_or_else(|| value.to_owned());
+    let response = kept_field(ui, &mut text, |ui, e| {
+        ui.add(e.desired_width(width).min_size(Vec2::new(0.0, t.size_control)))
+            .labelled_by(caption)
     });
+    if response.changed() {
+        take(text.clone());
+    }
+    if response.has_focus() {
+        ui.data_mut(|d| d.insert_temp(id, text));
+    } else {
+        ui.data_mut(|d| d.remove::<String>(id));
+    }
 }
 
 /// The review step (doc 16 §9.2): the template's Name and Folder as form rows (Browse… beside the folder, the line
@@ -189,8 +162,10 @@ fn review(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<Eve
     let name = shell.wizard_name().unwrap_or_default();
     // Once the template is made, its name and folder are no longer asked for.
     if !finished {
-        review_field(ui, strings::text(key!("form-name")), &name, field_width, |text| {
-            set(events, NAME_FIELD, &text);
+        components::form_row(ui, strings::text(key!("form-name")), |ui, caption| {
+            review_field(ui, "name", &name, field_width, caption, |text| {
+                set(events, NAME_FIELD, &text);
+            });
         });
         if let Some(folder) = shell.wizard_folder() {
             let browse = strings::text(key!("new-project-browse"));
@@ -198,30 +173,10 @@ fn review(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<Eve
                 + 2.0 * ui.spacing().button_padding.x;
             let folder = folder.to_string_lossy().into_owned();
             components::form_row(ui, strings::text(key!("new-project-folder")), |ui, caption| {
-                let id = ui.make_persistent_id("wizard-review-folder");
-                let mut buffer: String = ui
-                    .data_mut(|d| d.get_temp::<String>(id))
-                    .unwrap_or_else(|| folder.clone());
-                let response = ui
-                    .add(
-                        TextEdit::singleline(&mut buffer)
-                            .desired_width((field_width - button - t.space_3).max(0.0))
-                            .min_size(Vec2::new(0.0, t.size_control)),
-                    )
-                    .labelled_by(caption);
-                if response.changed() && buffer != folder {
-                    ui.data_mut(|d| d.insert_temp(id, buffer.clone()));
-                    events.push(Event::Action("wizard.folder", json!({ "folder": buffer })));
-                } else if response.lost_focus() {
-                    ui.data_mut(|d| d.remove::<String>(id));
-                    if buffer != folder {
-                        events.push(Event::Action("wizard.folder", json!({ "folder": buffer })));
-                    }
-                } else if response.has_focus() {
-                    ui.data_mut(|d| d.insert_temp(id, buffer));
-                } else {
-                    ui.data_mut(|d| d.remove::<String>(id));
-                }
+                let width = (field_width - button - t.space_3).max(0.0);
+                review_field(ui, "folder", &folder, width, caption, |text| {
+                    events.push(Event::Action("wizard.folder", json!({ "folder": text })));
+                });
                 ui.add_space(t.space_3);
                 if components::button(ui, Kind::Secondary, browse, None, 0.0).clicked() {
                     events.push(Event::Action("wizard.folder", Value::Null));
@@ -339,7 +294,6 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
         review(ui, shell, wizard, events);
         return;
     }
-    let mut typed: Option<(&str, String)> = None;
     for meta in fields_of(step) {
         // A refused text stays in its field, with why under it.
         let refused = wizard.refused().filter(|(f, _)| *f == meta.key);
@@ -347,14 +301,12 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
         match meta.kind {
             FieldKind::Choice(choices) => choice_field(ui, events, meta, choices, &value),
             FieldKind::Text | FieldKind::Multiline => {
-                if let Some(text) = text_field(ui, events, meta, &value) {
-                    typed = Some((meta.key, text));
-                }
+                text_field(ui, shell, events, meta, &value);
             }
         }
         if meta.key == "colour" && value == "custom" {
             ui.add_space(t.space_3);
-            custom_colour_editor(ui, wizard, events);
+            custom_colour_editor(ui, shell, wizard, events);
         }
         if meta.key == "xref" {
             ui.add_space(t.space_3);
@@ -386,7 +338,11 @@ fn step_form(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<
         strings::text(key!("wizard-example-heading")),
     ));
     ui.add_space(t.space_2);
-    for line in wizard.example(typed.as_ref().map(|(f, text)| (*f, text.as_str()))) {
+    let typed = shell.typed().and_then(|t| match &t.field {
+        Field::WizardText { name } => Some((name.as_str(), t.text.as_str())),
+        _ => None,
+    });
+    for line in wizard.example(typed) {
         ui.add(egui::Label::new(line).wrap());
     }
     ui.add_space(t.space_4);
@@ -637,7 +593,7 @@ fn example(
 }
 
 /// The editable colour profile table shown when `"custom"` is selected in the Colour step.
-fn custom_colour_editor(ui: &mut Ui, wizard: &Wizard, events: &mut Vec<Event>) {
+fn custom_colour_editor(ui: &mut Ui, shell: &ShellModel, wizard: &Wizard, events: &mut Vec<Event>) {
     let t = components::tokens(ui);
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.y = t.space_2;
@@ -689,30 +645,20 @@ fn custom_colour_editor(ui: &mut Ui, wizard: &Wizard, events: &mut Vec<Event>) {
                 ui.label(RichText::new(&row.potential_type).font(theme::font(&t.type_small)));
                 let (swatch_rect, _) = ui.allocate_exact_size(Vec2::splat(12.0), egui::Sense::hover());
                 paint_swatch(ui.painter(), swatch_rect, &row.swatches, &t);
-                let cell_id = ui.make_persistent_id(("wizard-colour-row", idx));
-                let mut buf = ui
-                    .data(|d| d.get_temp::<String>(cell_id))
-                    .unwrap_or_else(|| row.code.clone());
-                let resp = ui.add(
-                    TextEdit::singleline(&mut buf)
-                        .id(cell_id.with("edit"))
-                        .desired_width(68.0)
-                        .min_size(Vec2::new(0.0, t.size_control_inline)),
+                let of = [&row.group, &row.function, &row.potential_type].map(String::as_str);
+                let code = strings::text(key!("wizard-colour-col-code"));
+                let name = format!("{code}: {}", of.join(" "));
+                TypedField::new(Field::WizardColour { row: idx }, name.trim(), &row.code).show(
+                    ui,
+                    shell,
+                    events,
+                    |ui, e| {
+                        ui.add(
+                            e.desired_width(68.0)
+                                .min_size(Vec2::new(0.0, t.size_control_inline)),
+                        )
+                    },
                 );
-                let enter = resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                if enter || resp.lost_focus() {
-                    ui.data_mut(|d| d.remove::<String>(cell_id));
-                    if buf.trim() != row.code {
-                        events.push(Event::left(
-                            "wizard.set_colour_row",
-                            json!({ "row": idx, "colour": buf }),
-                        ));
-                    }
-                } else if resp.has_focus() {
-                    ui.data_mut(|d| d.insert_temp(cell_id, buf));
-                } else {
-                    ui.data_mut(|d| d.remove::<String>(cell_id));
-                }
                 ui.end_row();
             }
         });

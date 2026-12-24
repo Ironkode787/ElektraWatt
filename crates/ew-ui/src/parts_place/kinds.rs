@@ -5,13 +5,20 @@
 //! carries, a PLC part's role and channels, a cable's cores, a plug, and the bus interfaces.
 
 use super::*;
+use crate::fields::TypedField;
 use ew_viewmodel::ew_api::part_box::gives_field;
 use ew_viewmodel::shell::parts_place_state::Says;
+use ew_viewmodel::shell::typed::Field;
 
 /// The part's pins: each with its name and the potential it carries, added and removed here, and Arrange…, which
 /// opens its box as the drawing of the place to say where they stand (doc 07 §5.6). A part whose pins come from its
 /// channels, its ports or its symbol lists them, with the sentence that says where they come from.
-pub(super) fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, events: &mut Vec<Event>) {
+pub(super) fn pins_section(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    d: &ew_viewmodel::ew_api::PartSheet,
+    events: &mut Vec<Event>,
+) {
     use ew_viewmodel::ew_api::part_box::PinsFrom;
     let t = theme::current(ui.ctx());
     ui.horizontal(|ui| {
@@ -58,7 +65,7 @@ pub(super) fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, eve
         }
     }
     let own = (d.pins.iter()).filter(|p| !channels || !d.given_by_form(&p.name));
-    pins_table(ui, d, &own.collect::<Vec<_>>(), (true, true), events);
+    pins_table(ui, shell, d, &own.collect::<Vec<_>>(), (true, true), events);
     ui.horizontal(|ui| {
         if crate::components::button(
             ui,
@@ -79,6 +86,7 @@ pub(super) fn pins_section(ui: &mut Ui, d: &ew_viewmodel::ew_api::PartSheet, eve
 /// of what a pin carries, what its definition says stands muted.
 pub(super) fn pins_table(
     ui: &mut Ui,
+    shell: &ShellModel,
     d: &ew_viewmodel::ew_api::PartSheet,
     pins: &[&ew_viewmodel::ew_api::part_box::PinRow],
     (named, editable): (bool, bool),
@@ -111,30 +119,19 @@ pub(super) fn pins_table(
             }
             ui.end_row();
             for pin in pins {
-                let mut send = |what: &str, value: &str| {
-                    let mut params = json!({ "pin": pin.idx });
-                    params[what] = json!(value);
-                    events.push(Event::left("part.pin", params));
-                };
                 let of_definition = d.carries_unsaid(pin);
                 let carries = match &of_definition {
                     Some(word) => RichText::new(role_words(word)).color(t.text_secondary.color32()),
                     None => RichText::new(role_words(&pin.role)),
                 };
                 if named && editable {
-                    let mut name = pin.name.clone();
                     let label = strings::format(key!("part-pin-name"), &[&pin.name]);
-                    if crate::components::committed_text(
+                    TypedField::new(Field::PinName { pin: pin.idx.into() }, &label, &pin.name).show(
                         ui,
-                        ("name", pin.idx),
-                        &label,
-                        None,
-                        &mut name,
-                        name_width,
-                        false,
-                    ) {
-                        send("name", &name);
-                    }
+                        shell,
+                        events,
+                        |ui, e| ui.add(e.desired_width(name_width)),
+                    );
                 } else {
                     ui.label(&pin.name);
                 }
@@ -162,26 +159,14 @@ pub(super) fn pins_table(
                 let label = strings::format(key!("part-pin-role"), &[&pin.name]);
                 combo.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &label));
                 if let Some(role) = picked.filter(|r| *r != pin.role) {
-                    send("role", if role.is_empty() { "none" } else { &role });
+                    let role = if role.is_empty() { "none".to_owned() } else { role };
+                    events.push(Event::Action("part.pin", json!({ "pin": pin.idx, "role": role })));
                 }
-                let mut typed = pin.gives.clone();
                 let label = strings::format(key!("part-pin-gives"), &[&pin.name]);
-                let field = ui.scope(|ui| {
-                    crate::components::committed_text(
-                        ui,
-                        ("gives", pin.idx),
-                        &label,
-                        None,
-                        &mut typed,
-                        gives_width,
-                        true,
-                    )
-                });
+                let field = TypedField::new(Field::PinGives { pin: pin.idx.into() }, &label, &pin.gives)
+                    .show(ui, shell, events, |ui, e| ui.add(e.desired_width(gives_width)));
                 // A voltage the pin cannot give carries the mark of a refused cell.
-                crate::parts_sheet::cell(ui, &gives_field(pin.idx), &field.response);
-                if field.inner {
-                    send("gives", &typed);
-                }
+                crate::parts_sheet::cell(ui, &gives_field(pin.idx), &field);
                 if named {
                     let remove = strings::format(key!("part-pin-remove"), &[&pin.name]);
                     if crate::components::icon_button(ui, crate::icons::IconId::x, &remove).clicked() {
@@ -204,6 +189,7 @@ pub(super) fn pins_table(
 /// an output, else behind its title.
 pub(super) fn pins_say_section(
     ui: &mut Ui,
+    shell: &ShellModel,
     d: &ew_viewmodel::ew_api::PartSheet,
     editable: bool,
     events: &mut Vec<Event>,
@@ -219,7 +205,9 @@ pub(super) fn pins_say_section(
     )
     .id_salt("part-pins-say")
     .default_open(d.pins_say())
-    .show(ui, |ui| pins_table(ui, d, &pins, (false, editable), events));
+    .show(ui, |ui| {
+        pins_table(ui, shell, d, &pins, (false, editable), events)
+    });
 }
 
 /// A labelled choice of the sheet's forms: `choices` by their words (`word`), the picked value sent as `parts.field`.
@@ -526,11 +514,9 @@ pub(super) fn cable_section(
                         let name =
                             strings::format(key!("part-cable-row"), &[&label(m), &(i + 1).to_string()]);
                         let mut text = value.clone();
-                        let edit = ui.add(
-                            TextEdit::singleline(&mut text)
-                                .desired_width(width)
-                                .hint_text(label(m)),
-                        );
+                        let edit = kept_field(ui, &mut text, |ui, e| {
+                            ui.add(e.desired_width(width).hint_text(label(m)))
+                        });
                         edit.widget_info(|| named_edit(value, &text, &name));
                         crate::parts_sheet::cell(ui, &field, &edit);
                         save |= edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
@@ -753,10 +739,9 @@ pub(super) fn bus_section(
                                 "ports" => "1",
                                 _ => "",
                             };
-                            let edit = ui.add_sized(
-                                vec2(cell, t.size_control),
-                                TextEdit::singleline(&mut text).hint_text(hint),
-                            );
+                            let edit = kept_field(ui, &mut text, |ui, e| {
+                                ui.add_sized(vec2(cell, t.size_control), e.hint_text(hint))
+                            });
                             edit.widget_info(|| named_edit(value, &text, &name));
                             if c == 0 {
                                 focus_added_row(&edit, "bus", i);

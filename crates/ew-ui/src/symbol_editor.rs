@@ -8,13 +8,13 @@
 
 mod canvas;
 mod device_box;
-pub(crate) mod fields;
 mod paint;
 mod panels;
 
 use crate::{
     app::Event,
     components::{self, Kind, Tip as _},
+    fields::view_field,
     icons::IconId,
     parts_place::refusal,
     theme,
@@ -63,9 +63,8 @@ pub(crate) struct EditorView {
     start: Option<[f64; 2]>,
     /// The corners of a path so far.
     vertices: Vec<[f64; 2]>,
-    /// Where the text being typed goes, and the text.
-    text_at: Option<[f64; 2]>,
-    text: String,
+    /// Where the text being typed goes, and whether something was typed there.
+    text_at: Option<([f64; 2], bool)>,
     /// The Connection point tool's designation and direction, the Text field tool's kind and the Link point tool's
     /// name.
     designation: String,
@@ -549,7 +548,9 @@ impl EditorView {
             ui.scope_builder(UiBuilder::new().max_rect(right), |ui| {
                 ui.set_clip_rect(right.intersect(ui.clip_rect()));
                 stop(ui, Stop::EditorProperties, right, key!("pane-editor-properties"));
-                ui.push_id(("box", b.draft.copy), |ui| self.box_properties(ui, b, events));
+                ui.push_id(("box", b.draft.copy), |ui| {
+                    self.box_properties(ui, shell, b, events)
+                });
             });
             if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
                 && !b.selection.is_empty()
@@ -842,7 +843,7 @@ impl EditorView {
                     ui.horizontal(|ui| {
                         let field = |ui: &mut Ui, key: strings::Key<'_>, value: &mut String, width: f32| {
                             let caption = ui.label(label(key));
-                            ui.add(egui::TextEdit::singleline(value).desired_width(width))
+                            view_field(ui, value, |ui, e| ui.add(e.desired_width(width)))
                                 .labelled_by(caption.id);
                         };
                         match editor.tool {
@@ -1004,7 +1005,7 @@ impl EditorView {
                 ui.add_space(t.space_2);
                 let id = ui.make_persistent_id("symbol-outline-terms");
                 if components::section_header(ui, id, label(key!("symbol-terms")), None, false) {
-                    own_rows(ui, editor, &editor.terms_rows(), events);
+                    own_rows(ui, shell, editor, &editor.terms_rows(), events);
                 }
             }
             if !outline.import_notes.is_empty() {
@@ -1068,9 +1069,15 @@ impl EditorView {
         panels::body(ui, "symbol-properties", |ui| {
             panels::title_lines(ui, &sheet.title, &sheet.line);
             // The rows belong to the selection: another selection shows its own, never a field's leftover typing.
-            let salt: Vec<String> = editor.selection.iter().map(|i| i.word()).collect();
-            ui.push_id(salt, |ui| {
-                panels::sheet_rows(ui, &sheet.rows, &sheet.title, "symbol.prop", events, |_, _| {});
+            let of: Vec<String> = editor.selection.iter().map(|i| i.word()).collect();
+            let of = of.join(" ");
+            ui.push_id(&of, |ui| {
+                let owner = panels::Owner {
+                    name: &sheet.title,
+                    of: &of,
+                    own: false,
+                };
+                panels::sheet_rows(ui, shell, &sheet.rows, owner, None, events);
             });
             ui.add_space(t.space_3);
             if editor.selection.is_empty() {
@@ -1133,7 +1140,7 @@ fn short_sheet(ui: &mut Ui, shell: &ShellModel, editor: &SymbolEditor, events: &
             });
         ui.add_space(t.space_2);
     }
-    own_rows(ui, editor, &editor.symbol_rows(), events);
+    own_rows(ui, shell, editor, &editor.symbol_rows(), events);
     // What it is taken from the symbol he drew last says so, under it.
     if editor.kept_what {
         ui.label(crate::components::small_tertiary(
@@ -1156,42 +1163,21 @@ fn short_sheet(ui: &mut Ui, shell: &ShellModel, editor: &SymbolEditor, events: &
 /// Rows of the symbol's short sheet: a field is the symbol's own (`parts.field symbol.<key>`), not a selected thing's.
 fn own_rows(
     ui: &mut Ui,
+    shell: &ShellModel,
     editor: &SymbolEditor,
     rows: &[ew_viewmodel::shell::symbol_document::SheetRow],
     events: &mut Vec<Event>,
 ) {
-    let mut own = Vec::new();
-    let name = ew_viewmodel::shell::symbol_document::display_name(&editor.draft);
-    let choices = || editor.what_choices();
-    panels::sheet_rows_with(
-        ui,
-        rows,
-        &name,
-        "symbol.prop",
-        Some(panels::SymbolWhatField {
-            filter: &editor.what_filter,
-            choices: &choices,
-        }),
-        &mut own,
-        |_, _| {},
-    );
-    for e in own {
-        let Event::Left(set) = e else {
-            events.push(e);
-            continue;
-        };
-        if let Event::Action(_, params) = *set {
-            let key = params["key"].as_str().unwrap_or_default().to_owned();
-            let value = match &params["value"] {
-                Value::String(s) => s.clone(),
-                other => other.to_string(),
-            };
-            events.push(Event::left(
-                "parts.field",
-                json!({ "field": format!("symbol.{key}"), "value": value }),
-            ));
-        }
-    }
+    let owner = panels::Owner {
+        name: &ew_viewmodel::shell::symbol_document::display_name(&editor.draft),
+        of: "",
+        own: true,
+    };
+    let what = panels::SymbolWhatField {
+        filter: &editor.what_filter,
+        choices: &|| editor.what_choices(),
+    };
+    panels::sheet_rows(ui, shell, rows, owner, Some(what), events);
 }
 
 /// The short sheet's lines under its fields: where the symbol is listed, the grid its pins are on, New part drawn with
@@ -1591,108 +1577,5 @@ mod tests {
                 "variant {variant}: {shown:?} in {area:?}"
             );
         }
-    }
-
-    /// A slow drag of one point per frame moves a number (egui keeps the precise value between frames), and the number
-    /// commits once, at the drag's end.
-    #[test]
-    fn a_slow_drag_of_a_number_moves_it_and_commits_once_at_its_end() {
-        let ctx = egui::Context::default();
-        let mut value = 0.0_f64;
-        let mut commits = 0;
-        let start = Pos2::new(20.0, 16.0);
-        let frame = |n: usize, events: Vec<egui::Event>, value: &mut f64, commits: &mut usize| {
-            let input = egui::RawInput {
-                events,
-                time: Some(n as f64 / 60.0),
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(400.0, 200.0))),
-                ..Default::default()
-            };
-            let mut output = ctx.run_ui(input, |ui| {
-                if fields::number(ui, value, 0.5, -100.0..=100.0, "x") {
-                    *commits += 1;
-                }
-            });
-            output.textures_delta.clear();
-        };
-        let button = |pos, pressed| egui::Event::PointerButton {
-            pos,
-            button: egui::PointerButton::Primary,
-            pressed,
-            modifiers: egui::Modifiers::NONE,
-        };
-        frame(
-            0,
-            vec![egui::Event::PointerMoved(start)],
-            &mut value,
-            &mut commits,
-        );
-        frame(1, vec![button(start, true)], &mut value, &mut commits);
-        for i in 1..=40 {
-            let at = start + Vec2::new(i as f32, 0.0);
-            frame(
-                1 + i,
-                vec![egui::Event::PointerMoved(at)],
-                &mut value,
-                &mut commits,
-            );
-        }
-        assert_eq!((value, commits), (0.0, 0), "nothing commits while the drag lasts");
-        frame(
-            42,
-            vec![button(start + Vec2::new(40.0, 0.0), false)],
-            &mut value,
-            &mut commits,
-        );
-        assert_eq!(commits, 1);
-        assert!(value >= 10.0, "a slow drag stalls: {value}");
-    }
-
-    /// In a text's field Shift+Enter starts a new line and Enter alone commits the text with it.
-    #[test]
-    fn shift_enter_breaks_a_texts_line_and_enter_commits_it() {
-        let ctx = egui::Context::default();
-        let mut value = "A".to_owned();
-        let mut commits = 0;
-        let key = |key, shift| egui::Event::Key {
-            key,
-            physical_key: None,
-            pressed: true,
-            repeat: false,
-            modifiers: if shift {
-                egui::Modifiers::SHIFT
-            } else {
-                egui::Modifiers::NONE
-            },
-        };
-        let frame = |n: usize, events: Vec<egui::Event>, value: &mut String, commits: &mut usize| {
-            let input = egui::RawInput {
-                events,
-                time: Some(n as f64 / 60.0),
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(400.0, 200.0))),
-                ..Default::default()
-            };
-            let mut output = ctx.run_ui(input, |ui| {
-                if n == 0 {
-                    let input = ui.make_persistent_id("text").with("input");
-                    ui.memory_mut(|m| m.request_focus(input));
-                }
-                if panels::lines(ui, "text", "Text", value, 200.0) {
-                    *commits += 1;
-                }
-            });
-            output.textures_delta.clear();
-        };
-        frame(0, Vec::new(), &mut value, &mut commits);
-        frame(1, vec![key(egui::Key::End, false)], &mut value, &mut commits);
-        frame(2, vec![key(egui::Key::Enter, true)], &mut value, &mut commits);
-        frame(3, vec![egui::Event::Text("B".into())], &mut value, &mut commits);
-        assert_eq!(
-            (value.as_str(), commits),
-            ("A", 0),
-            "nothing commits while typing"
-        );
-        frame(4, vec![key(egui::Key::Enter, false)], &mut value, &mut commits);
-        assert_eq!((value.as_str(), commits), ("A\nB", 1));
     }
 }

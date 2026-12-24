@@ -192,7 +192,7 @@ impl Area<State> {
             match ew_api::output::parse_mm(&text).filter(|n| *n > 0 && *n <= 10_000_000_000) {
                 Some(nm) if first => size.0 = nm,
                 Some(nm) => size.1 = nm,
-                None => return failed(key!("error-bad-param"), &[name]),
+                None => return failed(key!("reason-draw-size"), &[text.trim()]),
             }
         }
         self.tools.layout_options.duct_size = size;

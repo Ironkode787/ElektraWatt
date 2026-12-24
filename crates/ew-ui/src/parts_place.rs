@@ -7,7 +7,7 @@
 //! beside it (the schematic, the front in the cabinet) with Ready for, or the card of what Save changes. A field sends
 //! `parts.field`, a table's row `parts.row`, Enter in a field Save (`parts.save`).
 
-use egui::{Key, RichText, ScrollArea, Sense, TextEdit, Ui, UiBuilder, pos2, vec2};
+use egui::{Key, RichText, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
 use ew_viewmodel::command_bar::{ButtonKind, CommandButton, CommandSize};
 use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::ew_api::part_fields::Group;
@@ -21,6 +21,7 @@ use serde_json::json;
 use crate::app::Event;
 use crate::components;
 use crate::components::Tip as _;
+use crate::fields::kept_field;
 use crate::icons::IconId;
 use crate::part_dialog::elide_to;
 use crate::theme;
@@ -374,7 +375,7 @@ impl PlaceView {
             let width = ui
                 .available_width()
                 .min(SHEET_WIDTH[usize::from(two)] + CONTENTS_WIDTH);
-            set::middle(ui, shown, width, events);
+            set::middle(ui, shell, shown, width, events);
             return;
         }
         // Several parts selected: the fields they share (doc 07 §5.9).
@@ -516,7 +517,7 @@ impl PlaceView {
                                                 let r = ui
                                                     .vertical(|ui| {
                                                         ui.set_max_width(width);
-                                                        group_body(ui, open, *g, anew, events);
+                                                        group_body(ui, shell, open, *g, anew, events);
                                                     })
                                                     .response;
                                                 if self.anchored_group == Some(*g) {
@@ -885,7 +886,14 @@ fn link_chip(ui: &mut Ui, text: &str) -> egui::Response {
 
 /// One group of the sheet (doc 16a §6.27): its heading with its one line, its fields (each with the mark of what it
 /// says), and where the group holds a form, the form's one message line at its foot (doc 07 §5.4).
-fn group_body(ui: &mut Ui, open: &OpenSheet, group: Group, anew: bool, events: &mut Vec<Event>) {
+fn group_body(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    open: &OpenSheet,
+    group: Group,
+    anew: bool,
+    events: &mut Vec<Event>,
+) {
     let t = theme::current(ui.ctx());
     let (line, tip) = (group_line(group), group_hint(group));
     crate::parts_sheet::group_heading(ui, strings::text(strings::Key::run_time(group.word())), line, tip);
@@ -893,7 +901,7 @@ fn group_body(ui: &mut Ui, open: &OpenSheet, group: Group, anew: bool, events: &
         ui.add(egui::Label::new(components::small_secondary(&t, note)).wrap());
     }
     let editable = open.editable() && open.sheet.section_editable(group);
-    let save = group_fields(ui, open, group, editable, anew, events);
+    let save = group_fields(ui, shell, open, group, editable, anew, events);
     if save {
         events.push(save_event(Some(open)));
     }
@@ -927,6 +935,7 @@ fn form<R>(ui: &mut Ui, open: &OpenSheet, body: impl FnOnce(&mut Ui) -> R) -> R 
 /// shows where the part came from and what is stored that nothing asks for. `true` when Enter was pressed in a field.
 fn group_fields(
     ui: &mut Ui,
+    shell: &ShellModel,
     open: &OpenSheet,
     group: Group,
     editable: bool,
@@ -940,9 +949,9 @@ fn group_fields(
         Group::Identity => save |= identity_rows(ui, open, anew && open.editable(), events),
         Group::Technical => save |= tech_rows(ui, open, events),
         Group::Schematic if d.drawn_as_levels() => pins::levels_section(ui, d, editable, events),
-        Group::Schematic if d.drawn_as_pieces() => pieces_section(ui, open, editable, events),
+        Group::Schematic if d.drawn_as_pieces() => pieces_section(ui, shell, open, editable, events),
         Group::Schematic => {
-            form(ui, open, |ui| pins_section(ui, d, events));
+            form(ui, open, |ui| pins_section(ui, shell, d, events));
         }
         Group::Cabinet => save |= cabinet_rows(ui, open, editable, events),
         Group::Ports => {
@@ -1232,11 +1241,12 @@ fn list_column(ui: &mut Ui, shell: &ShellModel, place: &PartsPlace, events: &mut
             let stock = place.scope == PartScope::Stock && !place.shelf_symbols;
             if !stock {
                 let mut query = place.query.clone();
-                let r = ui.add(
-                    TextEdit::singleline(&mut query)
-                        .hint_text(strings::text(key!("parts-search-hint")))
-                        .desired_width(f32::INFINITY),
-                );
+                let r = kept_field(ui, &mut query, |ui, e| {
+                    ui.add(
+                        e.hint_text(strings::text(key!("parts-search-hint")))
+                            .desired_width(f32::INFINITY),
+                    )
+                });
                 let search_name = strings::text(key!("parts-search-name"));
                 r.widget_info(|| named_edit(&place.query, &query, search_name));
                 if r.changed() {
@@ -2614,14 +2624,15 @@ pub(crate) fn pin_cell(
 ) -> Option<String> {
     let t = theme::current(ui.ctx());
     let mut text = value.to_owned();
-    let edit = ui.add(
-        TextEdit::singleline(&mut text)
-            .hint_text(RichText::new(standard).color(t.text_disabled.color32()))
-            .align(egui::Align2::CENTER_CENTER)
-            .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(2, 3)))
-            .desired_width(PIN_CELL - 4.0)
-            .min_size(vec2(PIN_CELL, t.size_control)),
-    );
+    let edit = kept_field(ui, &mut text, |ui, e| {
+        ui.add(
+            e.hint_text(RichText::new(standard).color(t.text_disabled.color32()))
+                .align(egui::Align2::CENTER_CENTER)
+                .frame(egui::Frame::NONE.inner_margin(egui::Margin::symmetric(2, 3)))
+                .desired_width(PIN_CELL - 4.0)
+                .min_size(vec2(PIN_CELL, t.size_control)),
+        )
+    });
     edit.widget_info(|| named_edit(value, &text, name));
     if focus {
         edit.request_focus();
@@ -2666,11 +2677,9 @@ pub(crate) fn pin_cell(
 pub(crate) fn table_text(ui: &mut Ui, value: &str, name: &str, width: f32) -> Option<String> {
     let t = theme::current(ui.ctx());
     let mut text = value.to_owned();
-    let edit = ui.add(
-        TextEdit::singleline(&mut text)
-            .frame(egui::Frame::NONE)
-            .desired_width(width),
-    );
+    let edit = kept_field(ui, &mut text, |ui, e| {
+        ui.add(e.frame(egui::Frame::NONE).desired_width(width))
+    });
     edit.widget_info(|| named_edit(value, &text, name));
     // A text longer than the cell shows (a piece's pins "L+, M, PE") is whole in its tooltip.
     let edit = if components::text_width(ui, value, theme::font(&t.type_body)) > width {

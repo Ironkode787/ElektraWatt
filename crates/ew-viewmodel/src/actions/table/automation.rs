@@ -1019,7 +1019,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         )),
     ),
     with_params(
-        "column?:text, text?:text, state?:text, down?:bool, cancel?:bool",
+        "module?:ref, position?:uint, column?:text, text?:text, state?:text, down?:bool, cancel?:bool",
         hidden(act(
             "plc.rack_cell",
             Command,

@@ -8,15 +8,17 @@
 //! the chosen start has pages. Templates: the choice of what new projects start from, as entry rows with their
 //! actions, and the line after an action. Every control dispatches the action the shell's dialog names.
 
-use egui::{RichText, TextEdit, Ui};
+use egui::{RichText, Ui};
 use ew_viewmodel::dialogs::DialogAnswer;
 use ew_viewmodel::key;
-use ew_viewmodel::shell::{NewProjectDialog, TemplatesDialog};
+use ew_viewmodel::shell::typed::Field;
+use ew_viewmodel::shell::{NewProjectDialog, ShellModel, TemplatesDialog};
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
 use crate::app::Event;
 use crate::components::{self, Kind};
+use crate::fields::{TypedField, kept_field};
 use crate::icons::IconId;
 use crate::theme;
 
@@ -54,16 +56,16 @@ fn text_field(
 ) -> bool {
     let t = components::tokens(ui);
     let mut text = value.to_owned();
-    let mut field = TextEdit::singleline(&mut text)
-        .desired_width(width)
-        .min_size(egui::vec2(0.0, t.size_control));
-    // Whose value it is stands in the field after the grey copy, which is cut short before it.
-    if let Some((followed, whose)) = follows {
-        field = field
-            .hint_text(components::styled(followed, &t.type_body, t.text_tertiary))
-            .suffix(components::styled(whose, &t.type_small, t.text_tertiary));
-    }
-    let edit = ui.add(field).labelled_by(label);
+    let edit = kept_field(ui, &mut text, |ui, mut e| {
+        // Whose value it is stands in the field after the grey copy, which is cut short before it.
+        if let Some((followed, whose)) = follows {
+            e = e
+                .hint_text(components::styled(followed, &t.type_body, t.text_tertiary))
+                .suffix(components::styled(whose, &t.type_small, t.text_tertiary));
+        }
+        ui.add(e.desired_width(width).min_size(egui::vec2(0.0, t.size_control)))
+            .labelled_by(label)
+    });
     if focus {
         edit.request_focus();
     }
@@ -261,7 +263,7 @@ pub(crate) fn new_project(
 /// radio group, a row per template (its name and what it holds; Edit and a More menu of Rename, Show in folder and
 /// Remove from the list) and a last row No template; the line after an action under it. Without a template the empty
 /// state. New template…, Add from a folder… and Close are the footer's.
-pub(crate) fn templates(ui: &mut Ui, d: &TemplatesDialog, events: &mut Vec<Event>) {
+pub(crate) fn templates(ui: &mut Ui, shell: &ShellModel, d: &TemplatesDialog, events: &mut Vec<Event>) {
     let t = components::tokens(ui);
     if d.rows.is_empty() {
         components::empty_state(
@@ -290,7 +292,7 @@ pub(crate) fn templates(ui: &mut Ui, d: &TemplatesDialog, events: &mut Vec<Event
                         ui.horizontal(|ui| {
                             ui.set_min_height(t.size_row_entry);
                             ui.add_space(t.space_5);
-                            rename_field(ui, &t, i, &row.name, events);
+                            rename_field(ui, shell, &t, i, &row.name, events);
                         });
                         continue;
                     }
@@ -378,39 +380,29 @@ pub(crate) fn templates(ui: &mut Ui, d: &TemplatesDialog, events: &mut Vec<Event
     }
 }
 
-/// The selected template's name as a field: Enter, Save name or leaving the field renames it (`templates.rename`),
-/// Escape leaves it.
-fn rename_field(ui: &mut Ui, t: &theme::Tokens, i: usize, name: &str, events: &mut Vec<Event>) {
-    let id = egui::Id::unique(("template-rename", i));
-    let mut text = ui
-        .data_mut(|d| d.get_temp::<String>(id))
-        .unwrap_or_else(|| name.to_owned());
-    let edit = ui.add(
-        TextEdit::singleline(&mut text)
-            .desired_width(t.size_text_measure.min(ui.available_width() * 0.5))
-            .min_size(egui::vec2(0.0, t.size_control)),
-    );
-    let label = strings::text(key!("form-name"));
-    ui.ctx().accesskit_node_builder(edit.id, |n| n.set_label(label));
-    if !edit.has_focus() && !edit.lost_focus() && ui.data(|d| d.get_temp::<String>(id)).is_none() {
-        edit.request_focus();
-    }
-    ui.data_mut(|d| d.insert_temp(id, text.clone()));
-    // Enter, Tab or a click elsewhere: the name typed is kept; Escape leaves it as it was.
-    let left = edit.lost_focus() && !components::cancelled(ui);
-    let save = components::button(
-        ui,
-        Kind::Primary,
-        strings::text(key!("templates-rename-ok")),
-        None,
-        0.0,
-    )
-    .clicked();
-    if left || save {
-        ui.data_mut(|d| d.remove::<String>(id));
-        events.push(Event::left(
-            "templates.rename",
-            json!({ "index": i + 1, "name": text }),
-        ));
+/// The selected template's name as its typed field; Save name renames it as Enter does (`templates.rename`).
+fn rename_field(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    t: &theme::Tokens,
+    i: usize,
+    name: &str,
+    events: &mut Vec<Event>,
+) {
+    let field = Field::TemplateName { index: i + 1 };
+    let typed = TypedField::new(field.clone(), strings::text(key!("form-name")), name).said(true);
+    let text = typed.text(shell).to_owned();
+    let edit = typed.show(ui, shell, events, |ui, e| {
+        ui.add(
+            e.desired_width(t.size_text_measure.min(ui.available_width() * 0.5))
+                .min_size(egui::vec2(0.0, t.size_control)),
+        )
+    });
+    let ok = strings::text(key!("templates-rename-ok"));
+    let save = components::button(ui, Kind::Primary, ok, None, 0.0).clicked();
+    // A click on it has left the field, which gave its name.
+    if save && !edit.lost_focus() {
+        let (action, params) = field.take(&text, None);
+        events.push(Event::Action(action, params));
     }
 }

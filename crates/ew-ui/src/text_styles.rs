@@ -7,18 +7,20 @@
 //! note of a height under the readable minimum under the row's name. Every control dispatches a `text_styles.*`
 //! action: one undo step each, shown on the open page at once.
 
-use egui::{RichText, TextEdit, Ui};
+use egui::{RichText, Ui};
 use ew_viewmodel::ew_api::Typeface;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::pages::text_styles::{
     GROUPS, STANDARD_HEIGHTS, TextStyleRow, TextStylesDialog, TypefaceLine, faces, group_words,
 };
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use serde_json::json;
 
 use crate::app::Event;
 use crate::components::{self, Kind, Tip as _};
+use crate::fields::TypedField;
 use crate::theme;
 
 /// Points per millimetre of em height of a sample: twice the size on paper on a 96-dpi screen, so that the smallest
@@ -101,7 +103,7 @@ pub(crate) fn text_styles(
                             theme::margin_px(t.space_1),
                         ));
                     let shown = frame.show(ui, |ui| {
-                        style_row(ui, &t, row, (writable, typeface.as_ref(), mark), events)
+                        style_row(ui, shell, &t, row, (writable, typeface.as_ref(), mark), events)
                     });
                     if focused && just_opened {
                         shown.response.scroll_to_me(Some(egui::Align::Center));
@@ -170,6 +172,7 @@ fn typeface_line(
 /// One style: its name and where it prints, its typeface, height, bold, sample and Reset; `typeface` is the egui family of the project's typeface, which the samples of the Standard styles are drawn in.
 fn style_row(
     ui: &mut Ui,
+    shell: &ShellModel,
     t: &theme::Tokens,
     row: &TextStyleRow,
     (writable, typeface, mark): (bool, Option<&egui::FontFamily>, strings::LengthOf),
@@ -195,7 +198,7 @@ fn style_row(
         // A read-only project greys the row's controls and says why.
         let controls = ui.add_enabled_ui(writable, |ui| {
             face_combo(ui, t, row, events);
-            height_field(ui, t, row, mark, events);
+            height_field(ui, shell, t, row, mark, events);
             bold_toggle(ui, row, events);
         });
         controls
@@ -293,38 +296,30 @@ fn face_combo(ui: &mut Ui, t: &theme::Tokens, row: &TextStyleRow, events: &mut V
     combo.response.tip(strings::text(key!("text-styles-typeface")));
 }
 
-/// The height of a row: a field a person types in (Enter or leaving it sets it), and the standard heights beside it,
+/// The height of a row: a typed field, and the standard heights beside it,
 /// in the project's mark `mark` as the row's height.
 fn height_field(
     ui: &mut Ui,
+    shell: &ShellModel,
     t: &theme::Tokens,
     row: &TextStyleRow,
     mark: strings::LengthOf,
     events: &mut Vec<Event>,
 ) {
-    let id = egui::Id::unique(("text-style-height", &row.key));
-    let mut text = ui
-        .data_mut(|d| d.get_temp::<String>(id))
-        .unwrap_or_else(|| row.height.clone());
-    let edit = ui
-        .add(
-            TextEdit::singleline(&mut text)
-                .desired_width(t.size_control * 2.2)
-                .min_size(egui::vec2(0.0, t.size_control)),
-        )
-        .tip(strings::text(key!("text-styles-height")));
-    if edit.has_focus() {
-        ui.data_mut(|d| d.insert_temp(id, text.clone()));
-    }
-    if edit.lost_focus() {
-        ui.data_mut(|d| d.remove::<String>(id));
-        if !crate::components::cancelled(ui) && text.trim() != row.height {
-            events.push(Event::left(
-                "text_styles.set",
-                json!({ "style": row.key, "height": text.trim() }),
-            ));
-        }
-    }
+    let field = Field::StyleHeight {
+        style: row.key.clone(),
+    };
+    let label = strings::text(key!("text-styles-height"));
+    let name = format!("{label}: {}", row.name);
+    TypedField::new(field, &name, &row.height)
+        .said(true)
+        .show(ui, shell, events, |ui, e| {
+            ui.add(
+                e.desired_width(t.size_control * 2.2)
+                    .min_size(egui::vec2(0.0, t.size_control)),
+            )
+        })
+        .tip(label);
     ui.label(RichText::new(strings::text(key!("choice-mm"))).color(t.text_secondary.color32()));
     let menu = crate::components::choice(
         ui,

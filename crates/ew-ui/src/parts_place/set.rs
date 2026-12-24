@@ -7,13 +7,16 @@
 
 use egui::{RichText, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
 use ew_viewmodel::ew_api::parts_set::{SetRow, SetStatus};
+use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::parts::{row_chip, row_reason, row_sentence};
 use ew_viewmodel::shell::parts_place_state::{ImportSet, PartsPlace};
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::{count_key, key, strings};
 use serde_json::json;
 
 use crate::app::Event;
 use crate::components;
+use crate::fields::TypedField;
 use crate::part_dialog::elide_to;
 use crate::theme;
 
@@ -152,7 +155,13 @@ fn list_row(ui: &mut Ui, row: &SetRow, open: bool) -> egui::Response {
 /// The middle while the set shows (picture v9): the strip that says what a door into Parts is, the project's copies of
 /// an EPLAN set's parts with their update, and the sheet of the read: its file, its counts, which column is what (a
 /// table) and what was read.
-pub(super) fn middle(ui: &mut Ui, shown: &ImportSet, width: f32, events: &mut Vec<Event>) {
+pub(super) fn middle(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    shown: &ImportSet,
+    width: f32,
+    events: &mut Vec<Event>,
+) {
     let t = theme::current(ui.ctx());
     super::strip::note_strip(ui, strings::text(key!("parts-set-strip")));
     if let Some((held, changed)) = shown.project {
@@ -211,7 +220,7 @@ pub(super) fn middle(ui: &mut Ui, shown: &ImportSet, width: f32, events: &mut Ve
                     ui.vertical(|ui| {
                         heading(ui, shown);
                         if let Some(map) = &shown.map {
-                            columns(ui, map, events);
+                            columns(ui, shell, map, events);
                         }
                         what_was_read(ui, shown);
                     });
@@ -256,7 +265,12 @@ fn heading(ui: &mut Ui, shown: &ImportSet) {
 
 /// Which column is what (a table): the source key the map is saved as, the columns with their first value and the field
 /// each goes to, what the shared sizes do, and the map's refusal.
-fn columns(ui: &mut Ui, map: &ew_viewmodel::shell::parts_map::PartsMap, events: &mut Vec<Event>) {
+fn columns(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    map: &ew_viewmodel::shell::parts_map::PartsMap,
+    events: &mut Vec<Event>,
+) {
     let t = theme::current(ui.ctx());
     crate::parts_sheet::group_heading(
         ui,
@@ -269,14 +283,16 @@ fn columns(ui: &mut Ui, map: &ew_viewmodel::shell::parts_map::PartsMap, events: 
             &t,
             strings::text(key!("parts-set-saved-as-label")),
         ));
-        let id = egui::Id::unique("parts-set-source");
-        let (r, left) = components::text_when_left(ui, id.with("edit"), &map.source, |e| {
-            e.desired_width(t.size_dialog_label * 1.5)
+        TypedField::new(
+            Field::SetSource,
+            strings::text(key!("parts-set-saved-as-label")),
+            &map.source,
+        )
+        .said(map.error_text().is_some())
+        .show(ui, shell, events, |ui, e| {
+            ui.add(e.desired_width(t.size_dialog_label * 1.5))
+                .labelled_by(label.id)
         });
-        r.labelled_by(label.id);
-        if let Some(source) = left {
-            events.push(Event::left("parts.map", json!({ "source": source })));
-        }
         if map.saved {
             components::caption_badge(ui, strings::text(key!("parts-map-saved")));
         }

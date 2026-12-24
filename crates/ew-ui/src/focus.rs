@@ -128,17 +128,15 @@ pub(crate) fn keep(ui: &Ui, shell: &ShellModel, focus: Focus, node: &Response) {
 /// The one rule by which a pane's own node takes egui's focus, for every pane with a node but the canvas (which keeps
 /// Tab itself, `Canvas::focus_node`): on the frame after the shell's focus came to the pane (by F6; not when egui's own
 /// focus landed in the pane first, by Tab or a click, [`landed_in`]: the control that has it keeps it), or while none
-/// holds it, never over a popup, a field being typed in or a dialog, nor in the frame such a field gives its text
-/// ([`note_giving`]: the field would never see that it lost the keyboard), nor while the pane leaves its controls the
-/// keyboard (`free` false: Properties' open editor, a heading it walks). Tab is egui's: it walks the pane's controls and
-/// goes on past the last into the next pane, never back to the node (doc 16 §4).
+/// holds it, never over a popup, a field being typed in or a dialog, nor while the pane leaves its controls the keyboard
+/// (`free` false: Properties' open editor, a heading it walks). Tab is egui's: it walks the pane's controls and goes on
+/// past the last into the next pane, never back to the node (doc 16 §4).
 pub(crate) fn claim(ui: &Ui, shell: &ShellModel, focus: Focus, node: &Response, free: bool) {
     let ours = shell.focus() == Some(focus);
     let want = ours
         && free
         && !egui::Popup::is_any_open(ui.ctx())
         && !ui.ctx().text_edit_focused()
-        && !ui.data(|d| d.get_temp(giving_key())).unwrap_or(false)
         && shell.dialog().is_none();
     let was_id = node.id.with("was-want-focus");
     let was = ui.data(|d| d.get_temp::<bool>(was_id).unwrap_or(false));
@@ -173,17 +171,6 @@ pub(crate) fn escape_pressed(ctx: &Context) -> bool {
     ctx.data(|d| d.get_temp(escape_key())).unwrap_or(false)
 }
 
-/// Notes that in this frame a text field was made to give its text and lose the keyboard: no pane takes it until the
-/// field has seen it.
-pub(crate) fn note_giving(ctx: &Context) {
-    ctx.data_mut(|d| d.insert_temp(giving_key(), true));
-}
-
-/// The key of [`note_giving`] in the context's memory.
-fn giving_key() -> Id {
-    Id::unique("field-gives-text")
-}
-
 /// The key of [`escape_pressed`] in the context's memory.
 fn escape_key() -> Id {
     Id::unique("escape-pressed")
@@ -193,10 +180,7 @@ fn escape_key() -> Id {
 /// of a pane, as a pointer's press says where the person is; and whether Escape was pressed ([`escape_pressed`]).
 pub(crate) fn track_input(ctx: &Context) {
     let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
-    ctx.data_mut(|d| {
-        d.insert_temp(escape_key(), escape);
-        d.insert_temp(giving_key(), false);
-    });
+    ctx.data_mut(|d| d.insert_temp(escape_key(), escape));
     let seen = ctx.input(|i| {
         i.events.iter().rev().find_map(|e| match e {
             egui::Event::Key {

@@ -31,11 +31,13 @@ use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::cabinet::dialogs::CabinetOrigin;
 use ew_viewmodel::shell::parts::dialogs::PartsCardOrigin;
 use ew_viewmodel::shell::parts::var_type_word;
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
 use crate::app::Event;
 use crate::components::{self, CardStatus};
+use crate::fields::TypedField;
 use crate::icons::IconId;
 use crate::theme::{self, Rgba, Tokens};
 
@@ -668,7 +670,12 @@ fn arrange_block(ui: &mut Ui, a: &ew_viewmodel::properties::ArrangeCard, events:
     small(ui, strings::text(key!("arrange-hold-b")), t.text_tertiary);
 }
 
-fn macro_block(ui: &mut Ui, m: &ew_viewmodel::properties::MacroInsert, events: &mut Vec<Event>) {
+fn macro_block(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    m: &ew_viewmodel::properties::MacroInsert,
+    events: &mut Vec<Event>,
+) {
     let t = components::tokens(ui);
     if !m.value_sets.is_empty() {
         ui.horizontal(|ui| {
@@ -698,7 +705,7 @@ fn macro_block(ui: &mut Ui, m: &ew_viewmodel::properties::MacroInsert, events: &
             combo.response.labelled_by(label.id);
         });
     }
-    macro_values(ui, m, events);
+    macro_values(ui, shell, m, events);
     let conflicts = m.conflict_lines();
     if conflicts.is_empty() {
         components::live_line(ui, strings::text(key!("macro-no-conflicts")), false);
@@ -728,7 +735,12 @@ fn macro_block(ui: &mut Ui, m: &ew_viewmodel::properties::MacroInsert, events: &
 /// field's width in `color.error`. The field keeps what is typed while it has the focus and sends `macros.value` when
 /// it loses it with another text (the card is previewed again; a blank field sends none, so the placeholder's value
 /// applies).
-fn macro_values(ui: &mut Ui, m: &ew_viewmodel::properties::MacroInsert, events: &mut Vec<Event>) {
+fn macro_values(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    m: &ew_viewmodel::properties::MacroInsert,
+    events: &mut Vec<Event>,
+) {
     if m.fields.is_empty() {
         return;
     }
@@ -777,19 +789,18 @@ fn macro_values(ui: &mut Ui, m: &ew_viewmodel::properties::MacroInsert, events: 
                     },
                 )
                 .inner;
-            let id = ui.scope_id().with(("macro-value", m.instance, &f.name));
-            let (edit, left) = crate::components::text_when_left(ui, id, &f.value, |e| {
-                e.hint_text(RichText::new(strings::render(&f.placeholder)).color(t.text_tertiary.color32()))
-                    .desired_width(field_width)
-                    .min_size(egui::vec2(0.0, t.size_control))
-            });
-            edit.labelled_by(label.id);
-            if let Some(value) = left {
-                events.push(Event::left(
-                    "macros.value",
-                    serde_json::json!({ "name": f.name, "value": value }),
-                ));
-            }
+            let field = Field::MacroValue { name: f.name.clone() };
+            TypedField::new(field, label_text, &f.value)
+                .said(f.reason().is_some())
+                .show(ui, shell, events, |ui, e| {
+                    let hint = strings::render(&f.placeholder);
+                    ui.add(
+                        e.hint_text(RichText::new(hint).color(t.text_tertiary.color32()))
+                            .desired_width(field_width)
+                            .min_size(egui::vec2(0.0, t.size_control)),
+                    )
+                    .labelled_by(label.id)
+                });
         });
         if let Some(error) = f.reason() {
             ui.horizontal_top(|ui| {
@@ -1057,7 +1068,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                 });
             }
             if let CardOrigin::Parts(PartsCardOrigin::Macro(m)) = &card.origin {
-                inset(ui, &mut |ui| macro_block(ui, m, events));
+                inset(ui, &mut |ui| macro_block(ui, shell, m, events));
             }
             if let CardOrigin::PasteVersions(c) = &card.origin {
                 inset(ui, &mut |ui| paste_block(ui, c, events));
@@ -1065,7 +1076,7 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
             // A Drive card that cannot draw its column keeps its fields, to choose otherwise.
             if let Some(d) = crate::drive_card::card(shell) {
                 ui.add_space(t.space_2);
-                inset(ui, &mut |ui| crate::drive_card::block(ui, d, events));
+                inset(ui, &mut |ui| crate::drive_card::block(ui, shell, d, events));
             }
             return;
         }
@@ -1074,14 +1085,14 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
         // An import's counts are the toast's sentence; the tab shows the summary and the lists only.
         inset(ui, &mut |ui| components::live_line(ui, &summary, false));
         if let CardOrigin::Parts(PartsCardOrigin::Macro(m)) = &card.origin {
-            inset(ui, &mut |ui| macro_block(ui, m, events));
+            inset(ui, &mut |ui| macro_block(ui, shell, m, events));
         }
         if let CardOrigin::Cabinet(CabinetOrigin::Part(p)) = &card.origin {
             inset(ui, &mut |ui| part_block(ui, p));
         }
         if let Some(d) = crate::drive_card::card(shell) {
             ui.add_space(t.space_2);
-            inset(ui, &mut |ui| crate::drive_card::block(ui, d, events));
+            inset(ui, &mut |ui| crate::drive_card::block(ui, shell, d, events));
         }
         ui.add_space(t.space_2);
         let [entities, tags, xrefs, wires, tubes, pages] = rows(&t, shell);

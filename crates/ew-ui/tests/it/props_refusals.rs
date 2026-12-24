@@ -199,9 +199,11 @@ fn escape_in_an_editor_holding_an_error_cancels_the_edit() {
     assert_eq!(shell.revision(), rev, "the value is unchanged");
     let after = support::sent_ids(&mut h);
     let has = |action: &str| after.iter().any(|a| a == action);
-    assert!(has("props.cancel"), "{after:?}");
     assert!(!has("props.commit"), "no commit after Escape: {after:?}");
-    assert!(!has("ui.dismiss"), "Escape is the editor's: {after:?}");
+    assert!(
+        !h.state().shell().sheet_records().is_empty(),
+        "Escape is the editor's, the selection stays"
+    );
     h.state_mut().shell_mut().shutdown();
 }
 

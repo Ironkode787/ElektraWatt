@@ -17,12 +17,14 @@ use ew_viewmodel::ew_api::output::{DriveOffer, Uuid};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::fluid::dialogs::FluidCardOrigin;
 use ew_viewmodel::shell::fluid::{DriveCard, SENSOR_CHOICES};
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::shell::{CardOrigin, Focus, ShellModel, Stop};
 use ew_viewmodel::strings;
 use serde_json::{Map, Value, json};
 
 use crate::app::Event;
 use crate::components::{self, Kind, Tip};
+use crate::fields::{TypedField, field_id};
 use crate::theme::{self, Rgba, Tokens};
 
 /// The widest a column of the card's rows is, in points (doc 16a-layout).
@@ -42,9 +44,11 @@ pub(crate) fn card(shell: &ShellModel) -> Option<&DriveCard> {
     }
 }
 
-/// The ID of the text field that sets `name`.
-fn field_id(name: &str) -> egui::Id {
-    egui::Id::unique(("drive-field", name))
+/// The text field that sets `name`.
+fn text_of(name: &str) -> Field {
+    Field::DriveText {
+        name: name.to_owned(),
+    }
 }
 
 /// `fluid.drive_set` with `name` set to `value`.
@@ -56,13 +60,14 @@ fn set(name: &str, value: Value) -> Event {
 
 /// The Drive card's keys (rule 15), taken before the keymap, whose Ctrl+Enter is `preview.apply` and the canvas's
 /// `canvas.activate_alt`: Ctrl+Enter is Next position from any focus; Enter is Apply from one of the card's fields, the
-/// page, the Preview tab or no focus, while no choice list is open. The field with the keyboard gives its text first
-/// (`App::field_gives_text`).
+/// page, the Preview tab or no focus, while no choice list is open.
 pub(crate) fn keys(ctx: &egui::Context, shell: &ShellModel, events: &mut Vec<Event>) {
     if card(shell).is_none() {
         return;
     }
-    let field = FIELDS.iter().any(|n| ctx.memory(|m| m.has_focus(field_id(n))));
+    let field = FIELDS
+        .iter()
+        .any(|n| ctx.memory(|m| m.has_focus(field_id(&text_of(n)))));
     let next = ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter));
     let here = matches!(
         shell.key_focus(),
@@ -112,7 +117,7 @@ pub(crate) fn header_buttons(ui: &mut Ui, d: &DriveCard, blocked: Option<&str>, 
 }
 
 /// The card's fields under its lead (see the module documentation).
-pub(crate) fn block(ui: &mut Ui, d: &DriveCard, events: &mut Vec<Event>) {
+pub(crate) fn block(ui: &mut Ui, shell: &ShellModel, d: &DriveCard, events: &mut Vec<Event>) {
     let t = components::tokens(ui);
     let labels = [
         key!("drive-position"),
@@ -190,7 +195,7 @@ pub(crate) fn block(ui: &mut Ui, d: &DriveCard, events: &mut Vec<Event>) {
             ui.spacing_mut().item_spacing.x = 0.0;
             ui.vertical(|ui| {
                 ui.set_width(column);
-                left(ui, &rows, d, events);
+                left(ui, shell, &rows, d, events);
             });
             ui.add_space(t.space_6);
             ui.vertical(|ui| {
@@ -201,7 +206,7 @@ pub(crate) fn block(ui: &mut Ui, d: &DriveCard, events: &mut Vec<Event>) {
     } else {
         ui.vertical(|ui| {
             ui.set_width(first);
-            left(ui, &rows, d, events);
+            left(ui, shell, &rows, d, events);
             right(ui, &rows, d, events);
         });
     }
@@ -309,7 +314,7 @@ fn new_part(ui: &mut Ui, field: &str, events: &mut Vec<Event>) {
 }
 
 /// The left column: Actuator, Extends with, Function, Location (in a project with one), Cycles per minute and Load.
-fn left(ui: &mut Ui, rows: &Rows<'_>, d: &DriveCard, events: &mut Vec<Event>) {
+fn left(ui: &mut Ui, shell: &ShellModel, rows: &Rows<'_>, d: &DriveCard, events: &mut Vec<Event>) {
     let t = rows.t;
     rows.row(ui, strings::text(key!("drive-actuator")), |ui, name| {
         let now = d.cmd.actuator.map(|a| a.as_uuid());
@@ -346,15 +351,10 @@ fn left(ui: &mut Ui, rows: &Rows<'_>, d: &DriveCard, events: &mut Vec<Event>) {
         });
     }
     rows.row(ui, strings::text(key!("drive-function")), |ui, name| {
-        text_field(
-            ui,
-            t,
-            "function",
-            d.cmd.function.as_deref().unwrap_or(""),
-            ui.available_width(),
-            name,
-            events,
-        );
+        let value = d.cmd.function.as_deref().unwrap_or("");
+        let label = (name, strings::text(key!("drive-function")));
+        let width = ui.available_width();
+        text_field(ui, shell, ("function", value), width, label, events);
     });
     if !d.locations.is_empty() {
         rows.row(ui, strings::text(key!("drive-location")), |ui, name| {
@@ -378,29 +378,18 @@ fn left(ui: &mut Ui, rows: &Rows<'_>, d: &DriveCard, events: &mut Vec<Event>) {
     };
     rows.row(ui, strings::text(key!("drive-cycles")), |ui, name| {
         let width = (ui.available_width() - t.space_3) / 2.0 - t.space_6;
-        text_field(
-            ui,
-            t,
-            "cycles",
-            &duty(&d.cmd.cycles),
-            width.max(t.size_control * 2.0),
-            name,
-            events,
-        );
+        let label = (name, strings::text(key!("drive-cycles")));
+        let cycles = duty(&d.cmd.cycles);
+        let width = width.max(t.size_control * 2.0);
+        text_field(ui, shell, ("cycles", &cycles), width, label, events);
         let load = ui.label(components::styled(
             strings::text(key!("drive-load")),
             &t.type_small,
             t.text_secondary,
         ));
-        text_field(
-            ui,
-            t,
-            "load",
-            &duty(&d.cmd.load),
-            ui.available_width() - t.space_6,
-            load.id,
-            events,
-        );
+        let label = (load.id, strings::text(key!("drive-load")));
+        let width = ui.available_width() - t.space_6;
+        text_field(ui, shell, ("load", &duty(&d.cmd.load)), width, label, events);
         ui.label(components::small_tertiary(
             t,
             strings::text(key!("drive-load-unit")),
@@ -495,25 +484,20 @@ fn right(ui: &mut Ui, rows: &Rows<'_>, d: &DriveCard, events: &mut Vec<Event>) {
     }
 }
 
-/// A text field of the card setting `name`, `width` wide, named by `label`: it keeps what is typed and sends it
-/// when it is left ([`crate::components::text_when_left`]; [`keys`] sends it on Enter and Ctrl+Enter).
+/// The typed field of the card setting `name`, on `value`, `width` wide, with its label's ID and text.
 fn text_field(
     ui: &mut Ui,
-    t: &Tokens,
-    name: &str,
-    value: &str,
+    shell: &ShellModel,
+    (name, value): (&str, &str),
     width: f32,
-    label: egui::Id,
+    (label, words): (egui::Id, &str),
     events: &mut Vec<Event>,
-) -> egui::Response {
-    let (edit, left) = crate::components::text_when_left(ui, field_id(name), value, |e| {
-        e.desired_width(width.max(0.0))
-            .min_size(Vec2::new(0.0, t.size_control))
+) {
+    let height = components::tokens(ui).size_control;
+    TypedField::new(text_of(name), words, value).show(ui, shell, events, |ui, e| {
+        ui.add(e.desired_width(width.max(0.0)).min_size(Vec2::new(0.0, height)))
+            .labelled_by(label)
     });
-    if let Some(text) = left {
-        events.push(Event::Left(Box::new(set(name, Value::String(text)))));
-    }
-    edit.labelled_by(label)
 }
 
 /// A picture tile of Speed, [`TILE`] with `word` under it: the chosen one with a 2-px `color.accent` border, one with a

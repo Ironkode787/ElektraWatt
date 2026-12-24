@@ -12,12 +12,14 @@
 use super::paint::{Bounds, PaintOptions, paint};
 use super::{EditorView, action, label};
 use crate::app::Event;
+use crate::fields::TypedField;
 use crate::theme;
 use egui::{Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use ew_viewmodel::ew_api::symbols;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::symbol_document::{Item, SymbolEditor, grips};
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use serde_json::json;
 
@@ -145,7 +147,6 @@ impl EditorView {
     pub(super) fn drop_gesture(&mut self) {
         self.start = None;
         self.text_at = None;
-        self.text.clear();
         self.vertices.clear();
         self.gesture = Gesture::None;
     }
@@ -564,7 +565,7 @@ impl EditorView {
                     selection_outline(&painter, &t, r, false);
                 }
             }
-            self.draw(ui, &painter, &response, view, editor, events);
+            self.draw(ui, &painter, &response, view, (shell, editor), events);
         }
         self.context_menu(&response, shell, editor, (menu_over, menu_key_at), events);
     }
@@ -576,7 +577,7 @@ impl EditorView {
         painter: &egui::Painter,
         response: &egui::Response,
         view: View,
-        editor: &SymbolEditor,
+        (shell, editor): (&ShellModel, &SymbolEditor),
         events: &mut Vec<Event>,
     ) {
         let t = theme::current(ui.ctx());
@@ -699,8 +700,7 @@ impl EditorView {
                 // A click while a text is typed leaves its field, which makes it.
                 "text" => {
                     if self.text_at.is_none() {
-                        self.text_at = Some(p);
-                        self.text.clear();
+                        self.text_at = Some((p, false));
                     }
                 }
                 "polyline" | "polygon" => {
@@ -724,46 +724,64 @@ impl EditorView {
                 },
             }
         }
-        // The text being typed, at its place on the drawing.
-        if let Some(at) = self.text_at {
-            let pos = screen(at);
-            painter.circle_stroke(pos, t.space_2, Stroke::new(t.focus_width, stroke.color));
-            let id = egui::Id::unique("symbol-text-entry");
-            let mut done = false;
-            egui::Area::new(id)
-                .fixed_pos(pos + Vec2::new(t.space_3, -t.size_control / 2.0))
-                .order(egui::Order::Foreground)
-                .show(ui.ctx(), |ui| {
-                    egui::Frame::popup(ui.style()).show(ui, |ui| {
-                        let input = id.with("input");
-                        let enter = super::fields::enter_pressed(ui, input);
-                        let field = ui.add(
-                            egui::TextEdit::multiline(&mut self.text)
-                                .id(input)
-                                .desired_rows(1)
-                                .desired_width(12.0 * t.size_row)
-                                .return_key(super::fields::new_line_key())
-                                .hint_text(label(key!("symbol-text-entry-hint"))),
-                        );
-                        let name = label(key!("symbol-text"));
-                        ui.ctx().accesskit_node_builder(field.id, |n| n.set_label(name));
-                        if !field.has_focus() && !field.lost_focus() {
-                            field.request_focus();
-                        }
-                        done = enter || field.lost_focus();
-                        let cancelled = !enter && done && crate::components::cancelled(ui);
-                        if done && !cancelled && !self.text.trim().is_empty() {
-                            events.push(Event::left(
-                                "symbol.draw",
-                                json!({"tool": "text", "x": at[0], "y": at[1], "text": self.text}),
-                            ));
-                        }
-                    });
-                });
-            if done {
+        self.text_entry(ui, painter, stroke.color, &screen, shell, events);
+    }
+
+    /// The field of a text for the drawing, where it was clicked, or where the text the shell holds was typed. It goes
+    /// with its text: made, or left empty.
+    fn text_entry(
+        &mut self,
+        ui: &Ui,
+        painter: &egui::Painter,
+        colour: egui::Color32,
+        screen: &dyn Fn([f64; 2]) -> Pos2,
+        shell: &ShellModel,
+        events: &mut Vec<Event>,
+    ) {
+        let t = theme::current(ui.ctx());
+        let nm = |mm: f64| (mm * 1e6).round() as i64;
+        let held = shell.typed().map(|t| &t.field);
+        let field = match (held, self.text_at) {
+            (Some(Field::DrawnText { x_nm, y_nm }), _) => Field::DrawnText {
+                x_nm: *x_nm,
+                y_nm: *y_nm,
+            },
+            (_, Some((at, false))) => Field::DrawnText {
+                x_nm: nm(at[0]),
+                y_nm: nm(at[1]),
+            },
+            // Its text was given or dropped.
+            _ => {
                 self.text_at = None;
-                self.text.clear();
+                return;
             }
-        }
+        };
+        let Field::DrawnText { x_nm, y_nm } = field else {
+            return;
+        };
+        let at = [x_nm as f64 / 1e6, y_nm as f64 / 1e6];
+        self.text_at = Some((at, shell.typed_in(&field).is_some()));
+        let pos = screen(at);
+        painter.circle_stroke(pos, t.space_2, Stroke::new(t.focus_width, colour));
+        egui::Area::new(egui::Id::unique("symbol-text-entry"))
+            .fixed_pos(pos + Vec2::new(t.space_3, -t.size_control / 2.0))
+            .order(egui::Order::Foreground)
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    let keyless = !ui.ctx().text_edit_focused();
+                    let name = label(key!("symbol-text"));
+                    let entry = TypedField::new(field, name, "").show(ui, shell, events, |ui, e| {
+                        ui.add(
+                            e.desired_width(12.0 * t.size_row)
+                                .hint_text(label(key!("symbol-text-entry-hint"))),
+                        )
+                    });
+                    if entry.lost_focus() {
+                        self.text_at = self.text_at.filter(|(_, typed)| *typed);
+                    } else if keyless {
+                        entry.request_focus();
+                    }
+                });
+            });
     }
 }

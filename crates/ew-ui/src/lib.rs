@@ -36,6 +36,11 @@ mod dialog;
 mod drive_card;
 pub use dialog::FooterPlatform;
 pub mod dock;
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the one module that makes the window's text and number fields"
+)]
+mod fields;
 pub mod find;
 pub mod first_run;
 pub mod focus;

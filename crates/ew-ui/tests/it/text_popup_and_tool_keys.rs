@@ -305,7 +305,7 @@ fn rearming_marker_and_structure_box_resets_visible_fields_to_tool_defaults() {
     activate(&mut h, "tool.structure_box");
     for switch_away in [true, false] {
         type_field(&mut h, key!("action-structure-box-caption"), "Spare", true);
-        type_field(&mut h, key!("action-structure-box-location"), "+J-E-206", true);
+        type_field(&mut h, key!("action-structure-box-location"), "+CAB", true);
         if switch_away {
             activate(&mut h, "tool.text");
         }
@@ -372,7 +372,7 @@ fn page_and_project_changes_do_not_keep_stale_drawing_fields() {
     assert_field(&h, key!("action-marker-csa"), "");
     activate(&mut h, "tool.structure_box");
     type_field(&mut h, key!("action-structure-box-caption"), "Spare", true);
-    type_field(&mut h, key!("action-structure-box-location"), "+J-E-206", true);
+    type_field(&mut h, key!("action-structure-box-location"), "+CAB", true);
     // Closing and reopening the project replaces the whole host; its epoch must still advance.
     dispatch(&mut h, "file.close", json!({}));
     settle(&mut h);

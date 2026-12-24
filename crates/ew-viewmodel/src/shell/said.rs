@@ -137,6 +137,9 @@ pub(super) struct Reported {
     by: Option<String>,
     /// Where the step running now said its failure or refusal itself ([`Frame::said_at`]).
     pub(super) placed: Option<Said>,
+    /// The newest notification once the step's action had given the held text, so that what the give said (a renamed
+    /// tag's toast) does not pass for the action's own words.
+    pub(super) before: Option<u64>,
 }
 
 /// A place on screen where a step says its failure or refusal itself, so that it is not said again (doc 16a P3).
@@ -261,7 +264,7 @@ impl Whole {
         said: bool,
         drew_row: impl Fn(&str) -> bool,
     ) {
-        if self.nav_rename_error().is_some() {
+        if self.nav_rename_error().is_some() || self.says_typed(action) {
             return;
         }
         let ours = self.reported.message.is_some() && self.banner() == self.reported.message.as_deref();

@@ -6,12 +6,13 @@
 //! form, a group's heading with its one line. The sheet in
 //! [`crate::parts_place`] is made of them.
 
-use egui::{Align, Layout, RichText, Sense, TextEdit, Ui, vec2};
+use egui::{Align, Layout, RichText, Sense, Ui, vec2};
 use ew_viewmodel::shell::parts_place_state::{Says, SaysKind};
 use serde_json::json;
 
 use crate::app::Event;
 use crate::components::Tip as _;
+use crate::fields::kept_field;
 use crate::theme;
 
 /// The label's width of a sheet field (doc 16a §6.27).
@@ -198,23 +199,24 @@ pub(crate) fn field_edit(
     } else {
         6
     };
-    let edit = ui.add(
-        TextEdit::singleline(text)
-            .hint_text(hint)
-            .frame(
-                egui::Frame::NONE
-                    .fill(t.surface_sunken.color32())
-                    .corner_radius(theme::radius(t.radius_sm))
-                    .inner_margin(egui::Margin {
-                        left: 6,
-                        right,
-                        top: 3,
-                        bottom: 3,
-                    }),
-            )
-            .desired_width(width)
-            .min_size(vec2(0.0, t.size_control)),
-    );
+    let edit = kept_field(ui, text, |ui, e| {
+        ui.add(
+            e.hint_text(hint)
+                .frame(
+                    egui::Frame::NONE
+                        .fill(t.surface_sunken.color32())
+                        .corner_radius(theme::radius(t.radius_sm))
+                        .inner_margin(egui::Margin {
+                            left: 6,
+                            right,
+                            top: 3,
+                            bottom: 3,
+                        }),
+                )
+                .desired_width(width)
+                .min_size(vec2(0.0, t.size_control)),
+        )
+    });
     let error = says.is_some_and(|s| s.kind == SaysKind::Error);
     let (line, colour) = if edit.has_focus() {
         (t.focus_width, if error { t.error } else { t.focus })

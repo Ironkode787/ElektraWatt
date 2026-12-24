@@ -468,9 +468,9 @@ fn f2_renames_a_potential_and_delete_opens_the_card() {
     settle(&mut h);
     let r = h.state().shell().nav_rename().expect("the editor").clone();
     assert_eq!(r.text, "24V");
-    let field = h.get_by_role_and_label(egui::Role::TextInput, "Rename 24V, potential");
+    let field = h.get_by_role_and_label(egui::Role::TextInput, "Rename 24V");
     assert!(field.accesskit_node().is_focused(), "the editor has the focus");
-    h.get_by_role_and_label(egui::Role::TextInput, "Rename 24V, potential")
+    h.get_by_role_and_label(egui::Role::TextInput, "Rename 24V")
         .type_text("9");
     h.run_ok();
     h.key_press(egui::Key::Enter);

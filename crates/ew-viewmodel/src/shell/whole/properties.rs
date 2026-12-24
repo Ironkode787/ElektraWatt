@@ -162,4 +162,16 @@ impl Whole {
     pub(in crate::shell) fn tag_rename_sheet(&mut self, device: ew_api::output::Uuid) -> Option<String> {
         self.lens_mut::<properties::State>().tag_rename_sheet(device)
     }
+    /// properties' `property_typed`.
+    pub(in crate::shell) fn property_typed(&mut self, row: &str, text: &str) {
+        self.lens_mut::<properties::State>().property_typed(row, text)
+    }
+    /// properties' `sheet_records`.
+    pub fn sheet_records(&self) -> Vec<ew_api::output::Uuid> {
+        self.lens::<properties::State>().sheet_records()
+    }
+    /// properties' `shows_row_of`.
+    pub(in crate::shell) fn shows_row_of(&self, of: &[ew_api::output::Uuid], row: &str) -> bool {
+        self.lens::<properties::State>().shows_row_of(of, row)
+    }
 }

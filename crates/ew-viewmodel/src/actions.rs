@@ -342,6 +342,13 @@ pub struct ActionMeta {
     /// Dispatching the action leaves the banner standing (popups, dialogs, help, the describe text, the canvas's view
     /// and tool input, the panes' own moves); every other action clears it.
     pub keeps_banner: bool,
+    /// Dispatching the action leaves a text held that a person is typing (doc 16 §4.9.1, T2): what the window sends
+    /// without a press or a key, the field's own keystroke, choice and cancel actions, Escape, the command search
+    /// (its action gives) and what only reads. Every other action gives the text to its field first.
+    pub keeps_typed: bool,
+    /// The action closes or replaces the open project, or ends the program: it goes on only with the `Leave` that
+    /// `leave_project` returns (doc 16 §4.9.2).
+    pub leaves_project: bool,
     /// The action goes while the recovery dialog is open: its answers, Escape, what only observes (the
     /// describe text, F1) or ends the run (Quit closes the read-only project; the journal stays), and the window's own
     /// canvas geometry (`view.canvas_resize`, which the frame sends until the shell has the pane's size: refused, it
@@ -557,6 +564,8 @@ const fn act(
         also: None,
         icon: None,
         keeps_banner: false,
+        keeps_typed: false,
+        leaves_project: false,
         answers_recovery: false,
         keeps_link_preview: false,
         reads_clipboard: false,
@@ -614,6 +623,18 @@ const fn in_drawing(mut a: ActionMeta) -> ActionMeta {
 /// Marks an action whose dispatch leaves the banner standing.
 const fn keeps_banner(mut a: ActionMeta) -> ActionMeta {
     a.keeps_banner = true;
+    a
+}
+
+/// Marks an action that leaves a text being typed held ([`ActionMeta::keeps_typed`]).
+const fn keeps_typed(mut a: ActionMeta) -> ActionMeta {
+    a.keeps_typed = true;
+    a
+}
+
+/// Marks a way out of the project ([`ActionMeta::leaves_project`]).
+const fn leaves_project(mut a: ActionMeta) -> ActionMeta {
+    a.leaves_project = true;
     a
 }
 

@@ -20,6 +20,7 @@ use ew_viewmodel::tools::PreviewStatus;
 use serde_json::{Value, json};
 
 use crate::app::Event;
+use crate::fields::view_field;
 use crate::icons::{self, IconId};
 use crate::theme::{self, Rgba, Tokens};
 
@@ -544,19 +545,20 @@ pub(crate) fn filter_field(ui: &mut Ui, text: &mut String, hint: &str) -> Respon
     } else {
         t.size_control_inline + t.space_1
     };
-    let mut field = ui.add(
-        egui::TextEdit::singleline(text)
-            .hint_text(hint)
-            .margin(egui::Margin {
-                left: crate::theme::margin_px(lead),
-                right: crate::theme::margin_px(trail),
-                top: crate::theme::margin_px(t.space_1),
-                bottom: crate::theme::margin_px(t.space_1),
-            })
-            .align(egui::Align2::LEFT_CENTER)
-            .min_size(Vec2::new(0.0, t.size_control))
-            .desired_width(f32::INFINITY),
-    );
+    let mut field = view_field(ui, text, |ui, e| {
+        ui.add(
+            e.hint_text(hint)
+                .margin(egui::Margin {
+                    left: crate::theme::margin_px(lead),
+                    right: crate::theme::margin_px(trail),
+                    top: crate::theme::margin_px(t.space_1),
+                    bottom: crate::theme::margin_px(t.space_1),
+                })
+                .align(egui::Align2::LEFT_CENTER)
+                .min_size(Vec2::new(0.0, t.size_control))
+                .desired_width(f32::INFINITY),
+        )
+    });
     let rect = field.rect;
     let icon = egui::Rect::from_center_size(
         egui::pos2(rect.left() + t.space_2 + t.icon_sm / 2.0, rect.center().y),
@@ -2258,166 +2260,6 @@ pub(crate) fn close_button(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Eve
     if icon_toggle_tip(ui, IconId::x, name, &tip, None, None).clicked() {
         events.push(Event::Action("ui.dismiss", json!({})));
     }
-}
-
-/// A text of the document that commits on Enter or focus loss, never per keystroke (M25-p3#4): the typing stays in
-/// the field until then. `allow_empty` false keeps the previous text when the field is left empty, so a designation
-/// can be cleared and retyped.
-pub(crate) fn committed_text(
-    ui: &mut Ui,
-    salt: impl std::hash::Hash + std::fmt::Debug,
-    name: &str,
-    caption: Option<&str>,
-    value: &mut String,
-    width: f32,
-    allow_empty: bool,
-) -> bool {
-    let id = ui.make_persistent_id(salt);
-    let (source, mut buffer) = ui
-        .data_mut(|d| d.get_temp::<(String, String)>(id))
-        .filter(|(source, _)| source == value)
-        .unwrap_or_else(|| (value.clone(), value.clone()));
-    let caption = caption.map(|c| ui.label(c));
-    let mut response = ui.add(
-        egui::TextEdit::singleline(&mut buffer)
-            .id(id.with("input"))
-            .desired_width(width),
-    );
-    if let Some(caption) = caption {
-        response = response.labelled_by(caption.id);
-    }
-    response.widget_info(|| {
-        let mut info = egui::WidgetInfo::labeled(egui::Role::TextInput, ui.is_enabled(), name);
-        info.current_text_value = Some(buffer.clone());
-        info
-    });
-    // M25-p5#2 (doc 16a §6.8): Escape cancels the entry; it is the field's, so the tool stays.
-    let escape = response.lost_focus() && cancelled(ui);
-    let commit =
-        response.lost_focus() && !escape && buffer != *value && (allow_empty || !buffer.trim().is_empty());
-    if response.lost_focus() && !commit {
-        buffer.clone_from(value);
-    }
-    ui.data_mut(|d| d.insert_temp(id, (source, buffer.clone())));
-    if commit {
-        *value = buffer;
-    }
-    commit
-}
-
-/// How the person left a field opened in place ([`field_in_place`]).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum LeftBy {
-    /// Enter.
-    Enter,
-    /// Tab.
-    Tab,
-    /// A click elsewhere.
-    Click,
-}
-
-/// What a field opened in place gives when it closes.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub(crate) enum InPlace {
-    /// What was typed, to be taken.
-    Take(String, LeftBy),
-    /// Nothing: left with Escape, or by a click with the value as it was.
-    Cancel,
-}
-
-/// A field opened in place on `value` (a name in a list, a cell of the rack): it takes the focus as it opens, keeps what
-/// is typed, and gives it when it is left, by Enter, Tab or a click elsewhere; Escape cancels. `field` draws the text
-/// field with the ID it is given, named `name`. While a refusal of `value` shows (`refused`), a click elsewhere with
-/// the text as it was refused leaves the field open: the click may be on what the refusal proposes.
-pub(crate) fn field_in_place(
-    ui: &mut Ui,
-    id: egui::Id,
-    name: &str,
-    value: &str,
-    refused: bool,
-    field: impl FnOnce(&mut Ui, &mut String, egui::Id) -> Response,
-) -> Option<InPlace> {
-    let (typed, started) = (id.with("typed"), id.with("started"));
-    let mut text = ui
-        .data(|d| d.get_temp::<String>(typed))
-        .unwrap_or_else(|| value.to_owned());
-    let response = field(ui, &mut text, id.with("edit"));
-    // Every focusable node has a name (ADR-0014 amendment 2).
-    ui.ctx()
-        .accesskit_node_builder(response.id, |n| n.set_label(name));
-    if !ui.data(|d| d.get_temp::<bool>(started)).unwrap_or(false) {
-        response.request_focus();
-        ui.data_mut(|d| d.insert_temp(started, true));
-    }
-    let key = |key| ui.input(|i| i.key_pressed(key));
-    // Open without the focus (a refusal, then a click elsewhere) it still takes Escape.
-    let left = if key(egui::Key::Escape) || (response.lost_focus() && cancelled(ui)) {
-        Some(InPlace::Cancel)
-    } else if !response.lost_focus() {
-        None
-    } else if key(egui::Key::Enter) {
-        Some(InPlace::Take(text.clone(), LeftBy::Enter))
-    } else if key(egui::Key::Tab) {
-        Some(InPlace::Take(text.clone(), LeftBy::Tab))
-    } else if text != value {
-        Some(InPlace::Take(text.clone(), LeftBy::Click))
-    } else {
-        (!refused).then_some(InPlace::Cancel)
-    };
-    ui.data_mut(|d| {
-        if left.is_some() {
-            d.remove::<String>(typed);
-            d.remove::<bool>(started);
-        } else {
-            d.insert_temp(typed, text);
-        }
-    });
-    left
-}
-
-/// A text field that keeps what is typed and gives it once, trimmed, when the field is left with another text than
-/// `value`: by Enter, Tab or a click anywhere. `edit` gives the field its width and its look. A click elsewhere has taken
-/// the focus before the field is drawn, so what was typed is read whether the field still has the focus or not. Left with
-/// Escape it gives nothing.
-pub(crate) fn text_when_left(
-    ui: &mut Ui,
-    id: egui::Id,
-    value: &str,
-    edit: impl FnOnce(egui::TextEdit<'_>) -> egui::TextEdit<'_>,
-) -> (Response, Option<String>) {
-    let mut text = ui
-        .data(|d| d.get_temp::<String>(id))
-        .unwrap_or_else(|| value.to_owned());
-    let response = ui.add(edit(egui::TextEdit::singleline(&mut text).id(id)));
-    if response.changed() {
-        ui.data_mut(|d| d.insert_temp(id, text.clone()));
-    }
-    // The press of a click elsewhere leaves it: egui gives the keys up at the release, after a press on the page has
-    // placed what floats there.
-    let pressed_off = response.has_focus()
-        && ui.input(|i| {
-            i.pointer.any_pressed()
-                && i.pointer
-                    .interact_pos()
-                    .is_some_and(|p| !response.rect.contains(p))
-        });
-    if pressed_off {
-        response.surrender_focus();
-    } else if response.has_focus() {
-        return (response, None);
-    }
-    ui.data_mut(|d| d.remove::<String>(id));
-    let left = pressed_off || (response.lost_focus() && !cancelled(ui));
-    let text = text.trim();
-    let sent = (left && text != value).then(|| text.to_owned());
-    (response, sent)
-}
-
-/// Whether the field that lost the focus this frame lost it to Escape, which then is the field's and goes no further
-/// (doc 16a §6.8: Escape cancels).
-pub(crate) fn cancelled(ui: &Ui) -> bool {
-    ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
-        || crate::focus::escape_pressed(ui.ctx())
 }
 
 /// A grid's cursor cell (doc 16a §6.21): a `focus_width` `color.table.cursor` ring inside `cell` while the grid has the

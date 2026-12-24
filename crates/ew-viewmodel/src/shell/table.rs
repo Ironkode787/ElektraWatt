@@ -26,6 +26,7 @@ use serde_json::{Map, Value};
 use super::navigation::bump;
 use super::said::Said;
 use super::tools::Kept;
+use super::typed::Field;
 use super::{Outcome, failed, flag, string_param};
 use crate::key;
 use crate::navigators::Navigator;
@@ -1327,36 +1328,84 @@ impl Whole {
             return Outcome::Done;
         }
         if let Some(e) = &mut m.edit {
-            e.buffer = text;
+            e.buffer.clone_from(&text);
             m.error = None;
-            return Outcome::Done;
+        } else {
+            let started = self.begin_cell_edit(kind, Some(text.clone()));
+            if started != Outcome::Done {
+                return started;
+            }
         }
-        self.begin_cell_edit(kind, Some(text))
+        // From here the shell holds it, as a text typed in the window (doc 16 §4.9.1, T1).
+        if let Some((e, name)) = self.edited_cell(kind) {
+            let field = Field::TableCell {
+                kind,
+                row: e.row,
+                column: e.column,
+            };
+            self.hold_typed(field, &text, &name);
+        }
+        Outcome::Done
+    }
+
+    /// The cell of navigator `kind` being edited, and the name it is announced by without its place in the list: its
+    /// column's heading and its text.
+    fn edited_cell(&self, kind: NavKind) -> Option<(CellEdit, String)> {
+        let nav = self.generic(kind)?;
+        let edit = nav.table_mode.as_ref()?.edit.clone()?;
+        let column = nav.table()?.columns.iter().find(|c| c.key == edit.column)?;
+        let text = self.table_cell_text(kind, &edit.row, &edit.column);
+        let name = if text.is_empty() {
+            column.label.clone()
+        } else {
+            strings::format(key!("table-cell-name"), &[&column.label, &text])
+        };
+        Some((edit, name))
+    }
+
+    /// The text of the cell (`row`, `column`) of navigator `kind` as a person types it in its field; its edit opens where
+    /// it was closed over a refused text.
+    pub(super) fn cell_typed(&mut self, kind: NavKind, row: &str, column: &str, text: &str) {
+        if let Some(m) = self.mode_mut(kind) {
+            m.edit = Some(CellEdit {
+                row: row.to_owned(),
+                column: column.to_owned(),
+                buffer: text.to_owned(),
+            });
+            m.error = None;
+        }
     }
 }
 
 impl Whole {
-    /// `table.commit {text?, all?, down?}` (Enter, Ctrl+Enter while editing): the buffer, or `text`, which the cell's
-    /// field held as it was left, for the cursor row, or (`all`) for every marked row; with the pattern dialog open, the
-    /// pattern fill. With `down` (Enter) the cursor then stands in the same column of the next row shown, the one that
+    /// `table.commit {row?, column?, text?, all?, down?, cancel?}` (Enter, Ctrl+Enter while editing): the buffer, or
+    /// `text`, for the edited cell, or the one of `row` and `column`, which the text was typed for, whatever the cursor
+    /// did since; or (`all`) for every marked row; with the pattern dialog open, the pattern fill; `cancel` closes the
+    /// cell without it. With `down` (Enter) the cursor then stands in the same column of the next row shown, the one that
     /// followed before the commit; a refused text keeps the cell.
     pub(crate) fn act_table_commit(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.table_kind(p));
         let Some(mode) = self.generic(kind).and_then(|n| n.table_mode.clone()) else {
             return Outcome::Done;
         };
-        if let Some(pattern) = mode.pattern {
-            return self.pattern_fill(kind, &pattern);
+        if flag(p, "cancel") {
+            self.close_edit(kind);
+            return Outcome::Done;
         }
-        let Some(mut edit) = mode.edit else {
+        let text = or_return!(string_param(p, "text"));
+        if let (Some(row), Some(column)) = (
+            or_return!(string_param(p, "row")),
+            or_return!(string_param(p, "column")),
+        ) {
+            self.cell_typed(kind, row, column, text.unwrap_or_default());
+        } else if let Some(pattern) = mode.pattern {
+            return self.pattern_fill(kind, &pattern);
+        } else if let (Some(text), Some(e)) = (text, &mode.edit) {
+            self.cell_typed(kind, &e.row, &e.column, text);
+        }
+        let Some(edit) = self.mode_mut(kind).and_then(|m| m.edit.clone()) else {
             return Outcome::refused(key!("reason-table-not-editing"));
         };
-        if let Some(text) = p.get("text").and_then(Value::as_str)
-            && edit.buffer != text
-        {
-            let _ = self.act_table_input(p);
-            text.clone_into(&mut edit.buffer);
-        }
         let Some(view) = self.table_view(kind) else {
             return Outcome::Done;
         };
@@ -1365,7 +1414,7 @@ impl Whole {
         };
         let Some(row) = view.table.nodes.iter().position(|n| n.key == edit.row) else {
             self.close_edit(kind);
-            return failed(key!("error-nav-key"), &[&edit.row, kind.word()]);
+            return failed(key!("props-gone"), &[]);
         };
         let row = u32::try_from(row).unwrap_or(u32::MAX);
         let all = flag(p, "all");

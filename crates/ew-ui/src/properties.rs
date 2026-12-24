@@ -23,19 +23,21 @@
 //! the error in its description; the editor is a text input labelled by the field; the card is a polite live region.
 //! The pane announces nothing on a selection change.
 
-use egui::{Key, Modifiers, RichText, Sense, TextEdit, Ui, Vec2};
+use egui::{Key, Modifiers, RichText, Sense, Ui, Vec2};
 use ew_viewmodel::key;
 use ew_viewmodel::properties::{
     Block, ChoiceKind, FieldType, LabelPath as _, Popup, PropRow, PropertySheet, Provenance, ProvenanceTone,
     RowAction, RowValue, SheetSection, TopicLine, ValueChooser, advanced_count, chip_text, chip_word,
     is_header, provenance_tone, read_only_reason, row_label, rows_on_show, value_text,
 };
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::shell::{Focus, ShellModel};
 use ew_viewmodel::strings;
 use serde_json::json;
 
 use crate::app::Event;
 use crate::components::Tip as _;
+use crate::fields::TypedField;
 
 mod header;
 
@@ -48,13 +50,8 @@ const PART_ROW: &str = "device/parts";
 /// The grid pane's state between frames.
 #[derive(Default)]
 pub struct PropertiesPane {
-    /// The editor's text (the shell's buffer is set from it).
-    buffer: String,
-    /// The edit session the editor was opened for: the targets of the row's section and the row's key (the
-    /// same row of another selection is another session, whose buffer the editor takes afresh).
-    editing: Option<(Vec<ew_viewmodel::ew_api::output::Uuid>, String)>,
-    /// The multi-language popup's texts by language (`None`: neutral).
-    mltext: Vec<(Option<String>, String)>,
+    /// The field of the edit last brought into view: an edit that opens brings its row into view once.
+    editing: Option<Field>,
     /// The options list box of the row being edited and where it was drawn in the last frame: a pointer press on it
     /// takes the field's focus, and that focus loss must not commit the buffer before the click chooses.
     choices_rect: Option<(String, egui::Rect)>,
@@ -91,13 +88,6 @@ pub struct PropertiesPane {
     /// The keys of the rows drawn in this frame (a refusal shown under a drawn row raises no
     /// banner; the filter, a collapsed group and the advanced toggle hide rows).
     drawn: Vec<String>,
-    /// Whether an editor field (no popup, no choices but its options) was drawn in this frame, and in the last one:
-    /// Escape is then the field's (egui drops a field's focus on Escape before the frame starts).
-    field_now: bool,
-    field_last: bool,
-    /// A Tab (`false`) or Shift+Tab (`true`) pressed in the open editor: its focus loss, in that frame or the
-    /// next, commits and opens the next (the previous) row's field.
-    tabbed: Option<bool>,
     /// The row error last brought into view, (row key, message): a new error scrolls its line into view once.
     error_shown: Option<(String, String)>,
     /// The topics' lines drawn in the last frame: while one of them has the keyboard focus the pane leaves it there,
@@ -186,7 +176,6 @@ impl PropertiesPane {
 
     /// Starts a frame (before the keys are routed): the last frame's drawn rows and editor are forgotten.
     pub(crate) fn begin_frame(&mut self) {
-        self.field_last = std::mem::take(&mut self.field_now);
         self.filter_last = std::mem::take(&mut self.filter_now);
         self.drawn.clear();
     }
@@ -194,11 +183,6 @@ impl PropertiesPane {
     /// Whether the last frame's filter field had the keyboard focus, whose Escape clears and closes it.
     pub(crate) fn filter_typing(&self) -> bool {
         self.filter_last
-    }
-
-    /// Whether the last frame drew an open editor field, whose Escape cancels the edit (`props.cancel`).
-    pub(crate) fn field_open(&self) -> bool {
-        self.field_last
     }
 
     /// Whether this frame drew the row `key` (with its error line, when it has one).
@@ -209,8 +193,6 @@ impl PropertiesPane {
     /// Paints the grid of `shell` into `ui`.
     pub(crate) fn show(&mut self, ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
         let props = shell.property_grid();
-        // An ended edit (committed, cancelled, or dropped by a selection change) ends the editor's session: the next
-        // editor takes the shell's buffer afresh.
         if props.edit().is_none() {
             self.editing = None;
         }
@@ -684,7 +666,12 @@ impl PropertiesPane {
         let galley = Self::label_galley(ui, &t, &label, natural, label_width, depth);
         // Doc 16a §6.8: a prose value too wide for its cell wraps at its words onto up to three
         // lines and the row grows with it; only a longer one is cut, its whole text in the tooltip.
-        let editing = props.edit().is_some_and(|e| e.row == row.key);
+        // The row being edited, or the one whose text was refused after its edit was closed.
+        let editing = props.edit().is_some_and(|e| e.row == row.key)
+            || shell.typed().is_some_and(|t| match &t.field {
+                Field::Property { of, row: r } => *r == row.key && *of == shell.sheet_records(),
+                _ => false,
+            });
         // A row with an entry in its actions menu (a row action, Go to source, Mark not used) has the "…" button and the
         // right-click menu.
         let menu = !row.actions.is_empty() || !shell.row_menu(&row.key).is_empty();
@@ -839,11 +826,9 @@ impl PropertiesPane {
         match props.popup() {
             // The actions menu is a popup anchored on the row's "…" button (`actions_menu`), not drawn here.
             Some(Popup::MlText { row: r }) if *r == row.key => {
-                self.mltext_popup(ui, sheet, row, events);
+                Self::mltext_popup(ui, shell, sheet, row, events);
             }
-            _ => {
-                self.mltext.clear();
-            }
+            _ => {}
         }
         if selected && !props.notes().is_empty() {
             for n in props.notes() {
@@ -1674,8 +1659,7 @@ impl PropertiesPane {
         }
     }
 
-    /// The row's editor: a text input labelled by the field. Enter, Tab and leaving it commit; Escape cancels the edit
-    /// (`props.cancel`); Shift+Enter opens the multi-language popup.
+    /// The row's editor: its typed field; Shift+Enter opens the multi-language popup.
     fn editor(
         &mut self,
         ui: &mut Ui,
@@ -1684,206 +1668,114 @@ impl PropertiesPane {
         label: &str,
         events: &mut Vec<Event>,
     ) {
-        let Some(edit) = shell.property_grid().edit() else {
-            return;
+        let of = Field::Property {
+            of: shell.sheet_records(),
+            row: row.key.clone(),
         };
-        let targets = shell
-            .property_grid()
-            .sheet()
-            .and_then(|sheet| ew_viewmodel::properties::find_row(sheet, &row.key))
-            .map(|(section, _)| section.targets.clone())
-            .unwrap_or_default();
-        let session = (targets, row.key.clone());
-        let fresh = self.editing.as_ref() != Some(&session);
-        if fresh || (!ui.ctx().text_edit_focused() && self.buffer != edit.buffer) {
-            self.buffer.clone_from(&edit.buffer);
-            self.editing = Some(session);
+        let grid = shell.property_grid();
+        // Closed over a refused text, the edit still shows that text.
+        let edit = grid.edit().filter(|e| e.row == row.key);
+        let fresh = edit.is_some() && self.editing.as_ref() != Some(&of);
+        if fresh {
+            self.editing = Some(of.clone());
         }
-        let shift_enter = ui.input(|i| i.modifiers.shift && i.key_pressed(Key::Enter));
-        let enter = ui.input(|i| !i.modifiers.shift && i.key_pressed(Key::Enter));
-        let escape = ui.input(|i| i.key_pressed(Key::Escape));
+        let pressed = |shift| ui.input(|i| i.modifiers.shift == shift && i.key_pressed(Key::Enter));
+        let (enter, shift_enter) = (pressed(false), pressed(true));
         // A choice editor's options: Up and Down move the highlight; Enter then chooses it.
-        let choices = shell.property_grid().choices().filter(|c| c.row == row.key);
+        let choices = grid.choices().filter(|c| c.row == row.key);
         let highlighted = choices.is_some_and(|c| c.index.is_some());
         if choices.is_some() {
-            if ui
-                .ctx()
-                .input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowDown))
-            {
-                events.push(Event::Action("props.choose", json!({"step": 1})));
-            } else if ui
-                .ctx()
-                .input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowUp))
-            {
-                events.push(Event::Action("props.choose", json!({"step": -1})));
+            for (key, step) in [(Key::ArrowDown, 1), (Key::ArrowUp, -1)] {
+                if ui.ctx().input_mut(|i| i.consume_key(Modifiers::NONE, key)) {
+                    events.push(Event::Action("props.choose", json!({ "step": step })));
+                }
             }
         }
+        // Enter under open choices takes the highlighted one; the shell says when there is none to take.
+        let chooses = highlighted || (enter && choices.is_some());
         let t = crate::theme::current(ui.ctx());
-        // An editor opened on the stored value (Enter, F2, Edit) starts with the whole text
-        // selected, so typing replaces it ("-101K2" then "-101K1" gave "-101K2-101K1"); one opened by typing keeps
-        // its caret after the typed text.
-        // The selection is set once the field holds the focus (egui collapses a selection of an unfocused field).
-        let field_id = ui.make_persistent_id(("props-editor", row.key.as_str()));
         // A date's hint is an example in the project's date format.
         let hint = match row.ty.inner() {
             FieldType::Date => shell.date_hint(),
             _ => label.to_owned(),
         };
-        // A fresh field holds the focus before it reads this frame's keys: a character typed in the frame the field
-        // opens (the one after the character that opened it) goes into it, not lost ("24 V DC" must not become
-        // "2 V DC").
-        if fresh {
-            ui.memory_mut(|m| m.request_focus(field_id));
-            self.tabbed = None;
-        }
         // The value cell in its editing look, the one cell editor of every grid of the window (doc 16a §6.8, §6.21).
         let cell = egui::Rect::from_min_max(
             egui::pos2(ui.cursor().min.x, ui.max_rect().top()),
             ui.max_rect().right_bottom(),
         );
         // The text where the value's stands at rest, `space.icon` into its cell (`value_cell`).
-        let field = crate::components::paint_cell_editor(ui.painter(), &t, cell, cell.left() + t.space_icon);
-        // The field is exactly `field` high, so that its centred text keeps the cell's middle.
-        ui.spacing_mut().interact_size.y = field.height();
-        let response = ui.put(
-            field,
-            TextEdit::singleline(&mut self.buffer)
-                .id(field_id)
-                .frame(egui::Frame::NONE)
-                .margin(egui::Margin::ZERO)
-                .desired_width(f32::INFINITY)
-                // The text centred in its field, as the value's is in its cell.
-                .align(egui::Align2::LEFT_CENTER)
-                .hint_text(hint),
-        );
-        let name = label.to_owned();
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &name));
-        // A bus port's address or termination says its form under the editor.
-        if let Some(hint) = shell.property_edit_hint() {
-            crate::components::show_tip(ui.ctx(), egui::containers::Tooltip::for_widget(&response), &hint);
-        }
-        // Escape in an open field cancels the edit, whether or not the field still holds the focus (egui drops
-        // it on Escape before the frame, and a refused Enter leaves the field without it until it is focused again);
-        // the window's keys leave Escape to the field (`App::route_keys`). A popup's or an ambiguity's Escape is the
-        // shell's `ui.dismiss`, which closes them first.
-        let open_field = shell.property_grid().popup().is_none()
-            && shell
-                .property_grid()
-                .choices()
-                .is_none_or(|c| c.kind == ChoiceKind::Options);
-        if open_field {
-            self.field_now = true;
-            if escape {
-                self.editing = None;
-                response.surrender_focus();
-                events.push(Event::Action("props.cancel", json!({})));
-                return;
-            }
-        }
-        if fresh {
-            response.request_focus();
-            // An editor opened on a row out of view (F2, `props.edit`) brings its row into view first, so the field
-            // and its choice list show by the row.
-            response.scroll_to_me(None);
-        }
-        if response.gained_focus() && edit.initial.as_deref() == Some(self.buffer.as_str()) {
-            let mut state = egui::text_edit::TextEditState::load(ui.ctx(), field_id).unwrap_or_default();
-            state
-                .cursor
-                .set_char_range(Some(egui::text::CCursorRange::select_all_str(&self.buffer)));
-            state.store(ui.ctx(), field_id);
-            ui.ctx().request_repaint();
-        }
-        let sent = events.len();
-        if response.changed() {
-            events.push(Event::Action("props.input", json!({ "text": self.buffer })));
-        }
+        let rect = crate::components::paint_cell_editor(ui.painter(), &t, cell, cell.left() + t.space_icon);
+        // The field is exactly `rect` high, so that its centred text keeps the cell's middle.
+        ui.spacing_mut().interact_size.y = rect.height();
         // A pointer press on the options takes the field's focus: the click chooses, the focus loss commits nothing.
         let on_options = ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| {
             self.choices_rect
                 .as_ref()
                 .is_some_and(|(r, rect)| *r == row.key && rect.contains(p))
         });
-        if response.lost_focus() && on_options && !escape {
+        let error = grid.error().is_some_and(|(at, _)| at == row.key);
+        let response = TypedField::new(of, label, edit.map_or("", |e| &e.buffer))
+            .stays(on_options || shift_enter || chooses)
+            .said(error)
+            .show(ui, shell, events, |ui, e| {
+                ui.put(
+                    rect,
+                    e.frame(egui::Frame::NONE)
+                        .margin(egui::Margin::ZERO)
+                        .desired_width(f32::INFINITY)
+                        // The text centred in its field, as the value's is in its cell.
+                        .align(egui::Align2::LEFT_CENTER)
+                        .hint_text(hint),
+                )
+            });
+        // A bus port's address or termination says its form under the editor.
+        if let Some(hint) = shell.property_edit_hint() {
+            crate::components::show_tip(ui.ctx(), egui::containers::Tooltip::for_widget(&response), &hint);
+        }
+        if fresh {
+            // An editor opened on a row out of view (F2, `props.edit`) brings its row into view first, so the field
+            // and its choice list show by the row.
+            response.scroll_to_me(None);
+        }
+        if !response.lost_focus() || on_options || crate::focus::escape_pressed(ui.ctx()) {
             return;
         }
-        let tab = ui.input(|i| {
-            i.events.iter().find_map(|e| match e {
-                egui::Event::Key {
-                    key: Key::Tab,
-                    pressed: true,
-                    modifiers,
-                    ..
-                } => Some(modifiers.shift),
-                _ => None,
-            })
-        });
-        if tab.is_some() && (response.has_focus() || response.lost_focus()) {
-            self.tabbed = tab;
-        }
-        if response.lost_focus() {
-            self.editing = None;
-            if escape {
-                events.push(Event::Action("props.cancel", json!({})));
-            } else if shift_enter {
-                events.push(Event::Action("props.mltext", json!({"row": row.key})));
-            } else if highlighted || (enter && choices.is_some()) {
-                // Enter under open choices takes the highlighted one; the shell says when there is none to take.
-                events.push(Event::Action("props.choose", json!({})));
-            } else {
-                // Tab takes the value and opens the next row's field, Shift+Tab the one before.
-                let mut params = match self.tabbed.take() {
-                    Some(false) => json!({"step": 1}),
-                    Some(true) => json!({"step": -1}),
-                    // Enter says the value is meant, also one on show that nobody typed.
-                    None if enter => json!({"confirm": true}),
-                    None => json!({}),
-                };
-                // The commit runs first in its frame, so it carries the text, and nothing of the field runs after it.
-                events.truncate(sent);
-                params["text"] = json!(self.buffer);
-                events.push(Event::left("props.commit", params));
-            }
+        if shift_enter {
+            events.push(Event::Action("props.mltext", json!({"row": row.key})));
+        } else if chooses {
+            events.push(Event::Action("props.choose", json!({})));
         }
     }
 
-    /// The multi-language popup: a "Neutral" row and one row per project language, source first; leaving a
-    /// row with another text sets it, Escape cancels.
-    fn mltext_popup(&mut self, ui: &mut Ui, sheet: &PropertySheet, row: &PropRow, events: &mut Vec<Event>) {
+    /// The multi-language popup: a "Neutral" row and one row per project language, source first, each a typed field.
+    fn mltext_popup(
+        ui: &mut Ui,
+        shell: &ShellModel,
+        sheet: &PropertySheet,
+        row: &PropRow,
+        events: &mut Vec<Event>,
+    ) {
         let current = match &row.value {
             RowValue::One { json, .. } => json.clone(),
             _ => serde_json::Value::Null,
         };
-        let stored = |lang: Option<&String>| match lang {
-            Some(lang) => current.get(lang).and_then(|v| v.as_str()),
-            None => current.as_str(),
-        };
-        let stored = |lang: Option<&String>| stored(lang).unwrap_or_default().to_owned();
-        if self.mltext.is_empty() {
-            self.mltext.push((None, stored(None)));
-            for lang in &sheet.languages {
-                self.mltext.push((Some(lang.clone()), stored(Some(lang))));
-            }
-        }
-        for (lang, text) in &mut self.mltext {
+        let languages = sheet.languages.iter().map(|l| Some(l.as_str()));
+        for language in std::iter::once(None).chain(languages) {
+            let stored = match language {
+                Some(language) => current.get(language).and_then(|v| v.as_str()),
+                None => current.as_str(),
+            };
+            let name = language.unwrap_or_else(|| strings::text(key!("props-neutral")));
+            let field = Field::PropertyLanguage {
+                of: shell.sheet_records(),
+                row: row.key.clone(),
+                language: language.map(str::to_owned),
+            };
             ui.horizontal(|ui| {
-                let name = lang
-                    .clone()
-                    .unwrap_or_else(|| strings::text(key!("props-neutral")).to_owned());
-                ui.label(&name);
-                let response = ui.add(TextEdit::singleline(text).hint_text(name.clone()));
-                response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &name));
-                let enter = ui.input(|i| i.key_pressed(Key::Enter));
-                if response.lost_focus()
-                    && (enter || *text != stored(lang.as_ref()))
-                    && !crate::components::cancelled(ui)
-                {
-                    let mut params = json!({"row": row.key, "text": text});
-                    if let Some(l) = lang {
-                        params["lang"] = json!(l);
-                    }
-                    events.push(Event::left("props.mltext", params));
-                }
+                ui.label(name);
+                TypedField::new(field, name, stored.unwrap_or_default())
+                    .show(ui, shell, events, |ui, e| ui.add(e.hint_text(name)));
             });
         }
     }

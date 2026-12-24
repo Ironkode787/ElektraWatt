@@ -33,11 +33,12 @@ use crate::key;
 use crate::notifications::NoteTone;
 use crate::shell::Frame;
 use crate::shell::imports::{ImportJob, PendingImport, ReimportFound, ReimportJob};
+use crate::shell::leave::Leave;
 use crate::shell::said::Banner;
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{
-    AccessMode, Dialog, HistoryMarker, Mode, Opened, Outcome, Pending, Project, Prompt, Record,
-    damaged_banner, dir_name, failed, flag, left_out_copies, open_error_text, string_param, tools,
+    AccessMode, Dialog, HistoryMarker, Mode, Opened, Outcome, Project, Prompt, Record, damaged_banner,
+    dir_name, failed, flag, left_out_copies, open_error_text, string_param, tools,
 };
 use crate::strings;
 use crate::strings::Key;
@@ -150,23 +151,27 @@ impl Area<State> {
 
     /// Makes `session` the open project: it was just written to `dir` (`Session::create`), so it holds the lock and
     /// is editable.
-    fn install_new(&mut self, session: Session, dir: &Path, banner: Option<Banner>) {
+    fn install_new(&mut self, leave: &Leave, session: Session, dir: &Path, banner: Option<Banner>) {
         let labels = session.page_labels();
         self.record = Record {
             dir: Some(dir.to_path_buf()),
             ..Record::default()
         };
         self.epochs += 1;
-        self.project = Some(Project {
-            session,
-            epoch: self.epochs,
-            dir: dir.to_path_buf(),
-            name: dir_name(dir),
-            access: AccessMode::Edit,
-            labels,
-            rows: Vec::new(),
-            sections: Vec::new(),
-        });
+        let epoch = self.epochs;
+        self.put_project(
+            leave,
+            Project {
+                session,
+                epoch,
+                dir: dir.to_path_buf(),
+                name: dir_name(dir),
+                access: AccessMode::Edit,
+                labels,
+                rows: Vec::new(),
+                sections: Vec::new(),
+            },
+        );
         self.install_view();
         let opened = self.today_ms();
         self.settings.push_recent(&dir.to_string_lossy(), opened);
@@ -182,6 +187,7 @@ impl Area<State> {
     /// a path.
     pub(in crate::shell) fn create_and_install(
         &mut self,
+        leave: &Leave,
         mut session: Session,
         dir: &Path,
         failure_key: Key<'_>,
@@ -190,7 +196,7 @@ impl Area<State> {
         match session.create(dir, self.store_options()) {
             Ok(()) => {
                 let unstable = session.store().is_some_and(|s| s.writes_unstable());
-                self.install_new(session, dir, banner);
+                self.install_new(leave, session, dir, banner);
                 self.warn_unreleased(unstable);
                 Outcome::Done
             }
@@ -205,21 +211,24 @@ impl Area<State> {
     /// value, and a number the frame cannot print (a line break) is refused. Without `dir` the window opens the New
     /// project dialog, whose Create gives them all.
     pub(crate) fn act_new(&mut self, p: &Map<String, Value>) -> Outcome {
-        if self.has_project()
-            && let Some(outcome) = self.guard_unsaved("file.new", p)
-        {
-            return outcome;
-        }
+        let leave = or_return!(self.leave_project("file.new", p));
         let template = or_return!(self.template_dir(p));
         let job = or_return!(job_param(p));
         let dir = match string_param(p, "dir") {
             Err(e) => return e,
             Ok(Some(dir)) => PathBuf::from(dir),
-            Ok(None) if self.mode == Mode::Gui => return self.open_new_project(flag(p, "discard")),
+            Ok(None) if self.mode == Mode::Gui => return self.open_new_project(),
             Ok(None) => return self.need_path("file.new", Prompt::NewFolder, "dir", p),
         };
         let wire_numbers = p.get("wire_numbers").map(|_| flag(p, "wire_numbers"));
-        let out = self.new_project_in(&dir, template.as_deref(), flag(p, "pages"), wire_numbers, job);
+        let out = self.new_project_in(
+            &leave,
+            &dir,
+            template.as_deref(),
+            flag(p, "pages"),
+            wire_numbers,
+            job,
+        );
         // The dialog says why Create failed; it closes once the project is made.
         match (&out, &mut self.dialog) {
             (Outcome::Failed { message }, Some(Dialog::Start(StartDialog::NewProject(d)))) => {
@@ -235,6 +244,7 @@ impl Area<State> {
     /// Makes the project of [`Area::act_new`] in `dir` and opens it.
     fn new_project_in(
         &mut self,
+        leave: &Leave,
         dir: &Path,
         template: Option<&Path>,
         pages: bool,
@@ -244,7 +254,7 @@ impl Area<State> {
         if let Some(outcome) = self.require_free_dir(dir) {
             return outcome;
         }
-        self.close_project();
+        self.close_project(leave);
         let from = match template {
             Some(d) if pages => ProjectTemplate::Directory(d),
             Some(d) => ProjectTemplate::DirectoryWithoutPages(d),
@@ -264,7 +274,7 @@ impl Area<State> {
         };
         match Session::new_project(from, NewProjectKind::Schematic, options) {
             Ok(session) => {
-                let out = self.create_and_install(session, dir, key!("error-new"), None);
+                let out = self.create_and_install(leave, session, dir, key!("error-new"), None);
                 if out != Outcome::Done {
                     for made in &missing {
                         let _ = std::fs::remove_dir(made);
@@ -280,12 +290,8 @@ impl Area<State> {
         let Some(sample) = self.config.resources.sample_dir.clone().filter(|d| d.is_dir()) else {
             return failed(key!("error-no-sample"), &[]);
         };
-        if self.has_project()
-            && let Some(outcome) = self.guard_unsaved("file.open_sample", p)
-        {
-            return outcome;
-        }
-        let outcome = self.open_dir(&sample, true);
+        let leave = or_return!(self.leave_project("file.open_sample", p));
+        let outcome = self.open_dir(&leave, &sample, true);
         if outcome == Outcome::Done {
             // The sample lives in the installation: it is not a recent project, and a copy is made with Save as.
             self.settings.remove_recent(&sample.to_string_lossy());
@@ -300,7 +306,7 @@ impl Area<State> {
         outcome
     }
 
-    /// `help.tutorials {tutorial?, dir?}` (Help ▸ Tutorials): each tutorial's page opens at once. `first-page` works in
+    /// `help.tutorials {tutorial?, dir?, discard?}` (Help ▸ Tutorials): each tutorial's page opens at once. `first-page` works in
     /// a new project from the basic project, `reports-and-pdf` (and no `tutorial`, the tutorials page) in a copy of the
     /// sample project; the others are their page alone (they start from the first tutorial's project, or a
     /// QElectroTech file). A practice project is made without a question, in a new numbered folder under `Tutorials`
@@ -350,17 +356,20 @@ impl Area<State> {
             stock: Vec::new(),
             ..self.session_options()
         };
+        // Made in this window it takes the place of what is open here with no project (Parts).
+        let leave = match self.has_project() {
+            true => None,
+            false => Some(or_return!(self.leave_project("help.tutorials", p))),
+        };
         let session = match Session::new_project(from, NewProjectKind::Schematic, options) {
             Ok(s) => s,
             Err(e) => {
                 return self.fail_banner(Banner::of(key!("error-new"), &[&open_error_text(&e)]));
             }
         };
-        let outcome = if self.has_project() {
-            self.write_for_second_window(session, &dir)
-        } else {
+        let outcome = if let Some(leave) = &leave {
             let banner = template.map(|_| Banner::of(key!("banner-tutorial-copy"), &[]));
-            let outcome = self.create_and_install(session, &dir, key!("error-new"), banner);
+            let outcome = self.create_and_install(leave, session, &dir, key!("error-new"), banner);
             if outcome == Outcome::Done {
                 self.notify_folder(
                     strings::text(key!("toast-tutorial-here")).to_owned(),
@@ -369,6 +378,8 @@ impl Area<State> {
                 );
             }
             outcome
+        } else {
+            self.write_for_second_window(session, &dir)
         };
         if outcome == Outcome::Done {
             match tutorial.as_deref() {
@@ -448,33 +459,35 @@ impl Area<State> {
             .map(|e| e.to_string_lossy().to_ascii_lowercase());
         let mut params = p.clone();
         match extension.as_deref() {
-            Some("qet") => self.act_import_qet(&params),
+            Some("qet") => self.import_qet("file.import", &params),
             Some("ewz") => {
                 params.remove("file");
                 params.insert("path".to_owned(), Value::String(file));
                 self.act_open_ewz(&params)
             }
             Some(e) if crate::shell::DrawingKind::of(e).is_some() => self.act_import_drawing(&params),
-            Some(e) if crate::shell::EplanKind::of(e).is_some() => self.act_import_eplan(&params),
+            Some(e) if crate::shell::EplanKind::of(e).is_some() => self.import_eplan("file.import", &params),
             _ => Outcome::refused(key!("reason-import-kind")),
         }
     }
 
     pub(crate) fn act_import_qet(&mut self, p: &Map<String, Value>) -> Outcome {
-        if self.has_project()
-            && let Some(outcome) = self.guard_unsaved("file.import_qet", p)
-        {
-            return outcome;
-        }
+        self.import_qet("file.import_qet", p)
+    }
+
+    /// The import of a QElectroTech project, asked for by the way out `action`, which every step of it runs again.
+    fn import_qet(&mut self, action: &'static str, p: &Map<String, Value>) -> Outcome {
+        // The open project closes when the card's Create project is pressed, which asks again.
+        let _ = or_return!(self.leave_project(action, p));
         let file = match string_param(p, "file") {
             Err(e) => return e,
             Ok(Some(file)) => PathBuf::from(file),
-            Ok(None) => return self.need_path("file.import_qet", Prompt::OpenQet, "file", p),
+            Ok(None) => return self.need_path(action, Prompt::OpenQet, "file", p),
         };
         let dir = match string_param(p, "dir") {
             Err(e) => return e,
             Ok(Some(dir)) => PathBuf::from(dir),
-            Ok(None) => return self.need_path("file.import_qet", Prompt::NewFolder, "dir", p),
+            Ok(None) => return self.need_path(action, Prompt::NewFolder, "dir", p),
         };
         if let Some(outcome) = self.require_free_dir(&dir) {
             return outcome;
@@ -700,21 +713,14 @@ impl Area<State> {
         }
         // The project open now (it stayed editable while the importer ran) asks again before it closes; the
         // question replaces the card, and Cancel returns to it.
-        if self.has_project() {
-            let card = self.dialog.clone();
-            if let Some(outcome) = self.guard_unsaved("file.import_qet_apply", p) {
-                if matches!(self.dialog, Some(Dialog::ConfirmDiscard { .. })) {
-                    self.recovery_stash = card;
-                }
-                return outcome;
-            }
-        }
+        let leave = or_return!(self.leave_project("file.import_qet_apply", p));
         self.dialog = None;
         let Some(pending) = self.import.pending.take() else {
             return Outcome::refused(key!("reason-no-import"));
         };
-        self.close_project();
+        self.close_project(&leave);
         let outcome = self.create_and_install(
+            &leave,
             pending.session,
             &pending.dir,
             key!("error-import-write"),
@@ -728,6 +734,32 @@ impl Area<State> {
             let _ = self.act_messages_migration(&on);
         }
         outcome
+    }
+
+    /// Keeps the import card, where it is the open dialog, for the question that takes its place.
+    pub(in crate::shell) fn stash_import_card(&mut self) {
+        self.recovery_stash = self
+            .dialog
+            .take_if(|d| matches!(d, Dialog::Start(StartDialog::ImportQet { .. })));
+    }
+
+    /// The import card `card` that a question took the place of, open again; it waits where a Save asks something first.
+    pub(in crate::shell) fn return_import_card(&mut self, card: Option<Dialog>) {
+        let Some(card) = card else {
+            return;
+        };
+        if self.dialog.is_none() {
+            let _ = self.open_dialog(card);
+        } else if let Some(pending) = &mut self.import.pending {
+            pending.waiting = Some(card);
+        }
+    }
+
+    /// The question of a way out open now says `note` in a toast when it is cancelled.
+    pub(super) fn say_when_cancelled(&mut self, note: Key<'static>) {
+        if let Some(Dialog::ConfirmDiscard { pending, .. }) = &mut self.dialog {
+            pending.cancelled = Some(note);
+        }
     }
 
     /// The starter library an import resolves its built-in keys in, and the banner's note when there is none.
@@ -1032,6 +1064,7 @@ impl Area<State> {
                 }
             };
         }
+        let leave = or_return!(self.leave_project("file.discard_journal", p));
         // The confirmed discard answers the recovery dialog too.
         if matches!(self.dialog, Some(Dialog::Recovery { .. })) {
             self.dialog = None;
@@ -1042,7 +1075,7 @@ impl Area<State> {
         };
         // The read-only session goes (it holds no lock and owns no journal), then the project opens for editing and
         // deletes the leftover journal on the way (doc 05 section 8.3: "Open without recovering" is the other path).
-        self.close_project();
+        self.close_project(&leave);
         let name = dir_name(&dir);
         let opened = self
             .open_for_editing_with(&dir, Recovery::Discard)
@@ -1064,16 +1097,20 @@ impl Area<State> {
                     ..Record::default()
                 };
                 self.epochs += 1;
-                self.project = Some(Project {
-                    session,
-                    epoch: self.epochs,
-                    dir,
-                    name,
-                    access,
-                    labels,
-                    rows: Vec::new(),
-                    sections: Vec::new(),
-                });
+                let epoch = self.epochs;
+                self.put_project(
+                    &leave,
+                    Project {
+                        session,
+                        epoch,
+                        dir,
+                        name,
+                        access,
+                        labels,
+                        rows: Vec::new(),
+                        sections: Vec::new(),
+                    },
+                );
                 self.install_view();
                 match banner {
                     Some(b) => self.banner = Some(b),
@@ -1107,43 +1144,14 @@ fn save_error_key(e: &SaveError) -> Key<'static> {
 }
 
 impl Area<State> {
-    /// The unsaved-changes guard of Open, Close and Quit: `Some` when the action must not go on now.
-    pub(in crate::shell) fn guard_unsaved(
-        &mut self,
-        action: &'static str,
-        p: &Map<String, Value>,
-    ) -> Option<Outcome> {
-        if !self.is_dirty() || flag(p, "discard") {
-            return None;
-        }
-        match self.mode {
-            Mode::Headless => Some(failed(key!("error-unsaved"), &[])),
-            Mode::Gui => {
-                self.open_dialog(Dialog::ConfirmDiscard {
-                    pending: Pending {
-                        action,
-                        params: Value::Object(p.clone()),
-                        cancelled: None,
-                    },
-                    symbol: false,
-                });
-                Some(Outcome::Done)
-            }
-        }
-    }
-
     pub(crate) fn act_open(&mut self, p: &Map<String, Value>) -> Outcome {
-        if self.has_project()
-            && let Some(outcome) = self.guard_unsaved("file.open", p)
-        {
-            return outcome;
-        }
+        let leave = or_return!(self.leave_project("file.open", p));
         let dir = match string_param(p, "dir") {
             Err(e) => return e,
             Ok(Some(dir)) => PathBuf::from(dir),
             Ok(None) => return self.need_path("file.open", Prompt::OpenFolder, "dir", p),
         };
-        self.open_dir(&dir, flag(p, "read_only"))
+        self.open_dir(&leave, &dir, flag(p, "read_only"))
     }
 
     pub(crate) fn act_open_recent(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -1157,17 +1165,13 @@ impl Area<State> {
         else {
             return failed(key!("error-bad-param"), &["index"]);
         };
-        if self.has_project()
-            && let Some(outcome) = self.guard_unsaved("file.open_recent", p)
-        {
-            return outcome;
-        }
-        self.open_dir(Path::new(&path), false)
+        let leave = or_return!(self.leave_project("file.open_recent", p));
+        self.open_dir(&leave, Path::new(&path), false)
     }
 
     /// Closes the open project (if any) and opens `dir`: a failure leaves the start page with a banner.
-    pub(in crate::shell) fn open_dir(&mut self, dir: &Path, read_only: bool) -> Outcome {
-        self.close_project();
+    pub(in crate::shell) fn open_dir(&mut self, leave: &Leave, dir: &Path, read_only: bool) -> Outcome {
+        self.close_project(leave);
         let name = dir_name(dir);
         let path_text = dir.to_string_lossy().into_owned();
         let version = self.config.app_version.clone();
@@ -1213,6 +1217,7 @@ impl Area<State> {
             };
         }
         self.epochs += 1;
+        let epoch = self.epochs;
         // The read-only project of a leftover journal comes with the recovery dialog.
         if let Some((transactions, base_matches, last_change_ms)) = recovery {
             self.palette = None;
@@ -1225,16 +1230,19 @@ impl Area<State> {
                 failed: None,
             });
         }
-        self.project = Some(Project {
-            session,
-            epoch: self.epochs,
-            dir: dir.to_path_buf(),
-            name,
-            access,
-            labels,
-            rows: Vec::new(),
-            sections: Vec::new(),
-        });
+        self.put_project(
+            leave,
+            Project {
+                session,
+                epoch,
+                dir: dir.to_path_buf(),
+                name,
+                access,
+                labels,
+                rows: Vec::new(),
+                sections: Vec::new(),
+            },
+        );
         // A project the start-up offer lists is no longer offered once it is open.
         self.opened_offered_project(dir);
         // The cloud-synced folder and the older format say so; the merge driver's status is read.
@@ -1416,8 +1424,8 @@ impl Area<State> {
 
     /// The clean close of the open project: its journal goes and the lock is released. Callers reach it only for
     /// a clean project or after the user chose Discard. What a discard loses leaves the record too.
-    pub(in crate::shell) fn close_project(&mut self) {
-        if let Some(p) = self.project.take() {
+    pub(in crate::shell) fn close_project(&mut self, leave: &Leave) {
+        if let Some(p) = self.take_project(leave) {
             self.record.steps = self.record.saved_steps.clone();
             self.record.undone.clear();
             p.session.close();
@@ -1568,7 +1576,8 @@ impl Area<State> {
     /// copy an installed library holds is written from it, and the project opens again, writable when the integrity
     /// check passes, else read-only with its banner; a toast says what was updated and names the copies that were not.
     /// A refusal (another session holding the project among them) is a banner in words, nothing written.
-    pub(crate) fn act_update_damaged(&mut self) -> Outcome {
+    pub(crate) fn act_update_damaged(&mut self, p: &Map<String, Value>) -> Outcome {
+        let leave = or_return!(self.leave_project("library.update_damaged", p));
         let project = or_return!(crate::shell::gated_mut(&mut self.project));
         let dir = project.dir.clone();
         let done = match project.session.update_damaged_copies() {
@@ -1580,7 +1589,7 @@ impl Area<State> {
                 ));
             }
         };
-        let outcome = self.open_dir(&dir, false);
+        let outcome = self.open_dir(&leave, &dir, false);
         if outcome != Outcome::Done {
             return outcome;
         }
@@ -1610,10 +1619,9 @@ impl Area<State> {
     }
 
     pub(crate) fn act_close(&mut self, p: &Map<String, Value>) -> Outcome {
-        if let Some(outcome) = self.guard_unsaved("file.close", p) {
-            return outcome;
-        }
-        self.close_project();
+        let leave = or_return!(self.leave_project("file.close", p));
+        self.close_project(&leave);
+        self.parts_follow_project();
         Outcome::Done
     }
 
@@ -1628,34 +1636,12 @@ impl Area<State> {
     }
 
     pub(crate) fn act_quit(&mut self, p: &Map<String, Value>) -> Outcome {
-        // An unsaved symbol draft asks Save symbol, Discard or Cancel; `discard` discards it.
-        if self.symbol_editor.as_ref().is_some_and(|e| e.dirty()) {
-            if flag(p, "discard") {
-                self.symbol_editor = None;
-            } else {
-                return match self.mode {
-                    Mode::Headless => failed(key!("symbol-unsaved"), &[]),
-                    Mode::Gui => self.open_dialog(Dialog::ConfirmDiscard {
-                        pending: Pending {
-                            action: "app.quit",
-                            params: Value::Object(p.clone()),
-                            cancelled: None,
-                        },
-                        symbol: true,
-                    }),
-                };
-            }
+        let leave = or_return!(self.leave_project("app.quit", p));
+        self.close_project(&leave);
+        // What `discard` passed goes with the program.
+        if self.drawing_unsaved() {
+            self.drop_drawing_in_hand();
         }
-        // So does what is typed in Parts' sheet, which holds it until its Save.
-        if !flag(p, "discard")
-            && let Some(outcome) = self.settle_sheet_at_quit(p)
-        {
-            return outcome;
-        }
-        if let Some(outcome) = self.guard_unsaved("app.quit", p) {
-            return outcome;
-        }
-        self.close_project();
         self.state_mut().quit = true;
         Outcome::Done
     }

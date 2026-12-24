@@ -4,7 +4,7 @@
 //! A declared table of the sheet of Parts (doc 07 §5.4): Comes with, Also sold as, the doors, the holes; its rows as
 //! cells by their value types, a row made in passing where the table names parts (New part… of Comes with).
 
-use egui::{RichText, TextEdit, Ui, vec2};
+use egui::{RichText, Ui, vec2};
 use ew_viewmodel::shell::parts::parts_place::table_add_word;
 use ew_viewmodel::{key, strings};
 use serde_json::json;
@@ -12,6 +12,7 @@ use serde_json::json;
 use super::{named_edit, says_yes};
 use crate::app::Event;
 use crate::components::Tip as _;
+use crate::fields::kept_field;
 use crate::theme;
 
 /// The table Ports, whose cells depend on what each port is (doc 11 §2.8 rule 25).
@@ -138,10 +139,9 @@ pub(super) fn table_cell_scaled(
             let hint = RichText::new(mixed.unwrap_or_default())
                 .italics()
                 .color(t.text_disabled.color32());
-            let r = ui.add_sized(
-                vec2(width, t.size_row),
-                TextEdit::singleline(&mut value).hint_text(hint),
-            );
+            let r = kept_field(ui, &mut value, |ui, e| {
+                ui.add_sized(vec2(width, t.size_row), e.hint_text(hint))
+            });
             r.widget_info(|| named_edit(text, &value, name));
             if r.changed() {
                 events.push(Event::Action(

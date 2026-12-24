@@ -730,6 +730,60 @@ impl Area<State> {
         })
     }
 
+    /// Whether the drawing in hand has changes not saved: a symbol's, or a part's box.
+    pub(in crate::shell) fn drawing_unsaved(&self) -> bool {
+        self.symbol_editor.as_ref().is_some_and(SymbolEditor::dirty)
+    }
+
+    /// The drawing in hand on screen, behind a way out's question about it.
+    pub(in crate::shell) fn show_drawing_in_hand(&mut self) {
+        self.enter_place();
+        if let Some(editor) = &mut self.symbol_editor {
+            editor.shown = true;
+        }
+    }
+
+    /// Save of a way out's question about the drawing: the Save that Ctrl+S runs for it, but that a symbol drawn for a page
+    /// is not placed there, on a page about to close. `Some` where the way out ends: the refusal stands on the drawing.
+    pub(in crate::shell) fn save_drawing_in_hand(&mut self) -> Option<Outcome> {
+        let editor = self.symbol_editor.as_ref();
+        if editor.is_some_and(|e| e.device_box.is_none() && matches!(e.purpose, Drawing::Page(_))) {
+            return self.keep_drawing_in_hand();
+        }
+        let out = self.save_drawing();
+        (out != Outcome::Done).then_some(out)
+    }
+
+    /// Save of a question of the drawing's own, before another drawing replaces it: the symbol saved with his parts, its
+    /// errand not finished; a box taken by its part. `Some` where it is refused, on the drawing.
+    pub(in crate::shell) fn keep_drawing_in_hand(&mut self) -> Option<Outcome> {
+        if (self.symbol_editor.as_ref()).is_some_and(|e| e.device_box.is_some()) {
+            return self.save_drawing_in_hand();
+        }
+        let why = self.symbol_save_checked().err()?;
+        if let Some(editor) = &mut self.symbol_editor {
+            editor.shown = true;
+        }
+        Some(Outcome::Failed {
+            message: strings::render(&why),
+        })
+    }
+
+    /// Discard of a way out's question about the drawing: a box's changes go and its part shows again, a symbol's drawing
+    /// goes.
+    pub(in crate::shell) fn drop_drawing_in_hand(&mut self) {
+        let boxed = self.symbol_editor.as_mut().and_then(|e| e.device_box.take());
+        if boxed.is_some_and(|b| b.dirty()) {
+            if let Some(editor) = &mut self.symbol_editor {
+                editor.shown = false;
+            }
+            self.symbol_editor.take_if(|e| !e.in_hand());
+        } else {
+            self.leave_drawing();
+            self.symbol_editor = None;
+        }
+    }
+
     /// `parts.save` on the drawing: the symbol saved with his parts, then its errand finished: placed on the page it
     /// was drawn for with the Place tool armed (`Save and place on 102`), exchanged for the symbol it was drawn like
     /// (`Save and use for -102S1`), given to the piece it was drawn for (`Done`); a symbol of his own stays open.

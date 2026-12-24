@@ -12,7 +12,7 @@
 //! first and greyed, a line under a row that cannot stand there or lacks a value. AccessKit: the list is a `ListBox`
 //! named "Parts" whose rows are `ListBoxOption`s with position and set size.
 
-use egui::{Key, RichText, ScrollArea, Sense, TextEdit, Ui, vec2};
+use egui::{Key, RichText, ScrollArea, Sense, Ui, vec2};
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::part_chooser::{PART_ROWS, PartChooser};
 use ew_viewmodel::shell::parts::offer_view_words;
@@ -23,6 +23,7 @@ use serde_json::json;
 
 use crate::app::Event;
 use crate::components::Tip as _;
+use crate::fields::{kept_field, view_field};
 use crate::icons::IconId;
 use crate::theme;
 use crate::theme::shares::PART_LIST_SHARE;
@@ -57,12 +58,13 @@ pub(crate) fn chooser(
         set_active(&ctx, None);
     }
     let mut text = c.query.text.clone();
-    let search = ui.add(
-        TextEdit::singleline(&mut text)
-            .hint_text(strings::text(key!("part-choose-search")))
-            .desired_width(ui.available_width())
-            .min_size(vec2(0.0, t.size_control)),
-    );
+    let search = kept_field(ui, &mut text, |ui, e| {
+        ui.add(
+            e.hint_text(strings::text(key!("part-choose-search")))
+                .desired_width(ui.available_width())
+                .min_size(vec2(0.0, t.size_control)),
+        )
+    });
     search.widget_info(|| {
         egui::WidgetInfo::text_edit(
             true,
@@ -332,11 +334,12 @@ fn placeholder(ui: &mut Ui, text: &mut String, opened: bool, enter: bool, events
     let label = strings::text(key!("part-placeholder-description"));
     ui.label(label);
     let before = text.clone();
-    let field = ui.add(
-        TextEdit::singleline(text)
-            .desired_width(ui.available_width())
-            .min_size(vec2(0.0, t.size_control)),
-    );
+    let field = view_field(ui, text, |ui, e| {
+        ui.add(
+            e.desired_width(ui.available_width())
+                .min_size(vec2(0.0, t.size_control)),
+        )
+    });
     field.widget_info(|| egui::WidgetInfo::text_edit(true, before.as_str(), text.as_str(), label));
     if opened {
         field.request_focus();

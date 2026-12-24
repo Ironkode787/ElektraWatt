@@ -23,7 +23,7 @@
 //! its header's name or its tick. A column with a list ([`FormTable::lists`], Fluid settings…' locations) is a choice
 //! list per row, its value shown by its words.
 
-use egui::{RichText, TextEdit, Ui};
+use egui::{RichText, Ui};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::parts::var_type_word;
 use ew_viewmodel::shell::{FormTable, TICK, TICKED};
@@ -31,6 +31,7 @@ use ew_viewmodel::strings;
 
 use crate::app::Event;
 use crate::components;
+use crate::fields::kept_field;
 use crate::icons::IconId;
 use crate::theme::{self, Tokens, TypeToken};
 
@@ -61,17 +62,18 @@ fn cell(ui: &mut Ui, t: &Tokens, width: f32, text: &mut String, name: &str, hint
     // grow it to `interact_size.y` downwards), as the navigator grid's editor (doc 16a §6.21).
     let field = cell.shrink2(egui::vec2(t.space_4, 0.0));
     ui.spacing_mut().interact_size.y = field.height();
-    let edit = ui.place(
-        field,
-        TextEdit::singleline(text)
-            .frame(egui::Frame::NONE)
-            .margin(egui::Margin::ZERO)
-            .font(theme::font(&t.type_small))
-            .text_color(t.text_primary.color32())
-            .align(egui::Align2::LEFT_CENTER)
-            .desired_width(f32::INFINITY)
-            .hint_text(RichText::new(hint).color(t.text_tertiary.color32())),
-    );
+    let edit = kept_field(ui, text, |ui, e| {
+        ui.place(
+            field,
+            e.frame(egui::Frame::NONE)
+                .margin(egui::Margin::ZERO)
+                .font(theme::font(&t.type_small))
+                .text_color(t.text_primary.color32())
+                .align(egui::Align2::LEFT_CENTER)
+                .desired_width(f32::INFINITY)
+                .hint_text(RichText::new(hint).color(t.text_tertiary.color32())),
+        )
+    });
     if edit.has_focus() {
         let rect = cell.shrink(2.0);
         ui.painter().set(

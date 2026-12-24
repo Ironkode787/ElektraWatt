@@ -16,7 +16,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     with_params(
         "dir?:path, template?:path, pages?:bool, wire_numbers?:bool, object?:text, reference?:text, \
          drawing_id?:text, customer?:text, end_user?:text, discard?:bool",
-        act(
+        leaves_project(act(
             "file.new",
             Command,
             Menu::File,
@@ -24,11 +24,11 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             always,
             slot(Menu::File),
             |s, p| s.lens_mut::<start::State>().act_new(p),
-        ),
+        )),
     ),
     with_params(
         "dir?:path, read_only?:bool, discard?:bool",
-        act(
+        leaves_project(act(
             "file.open",
             Command,
             Menu::File,
@@ -36,15 +36,15 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             always,
             slot(Menu::File),
             |s, p| s.lens_mut::<start::State>().act_open(p),
-        ),
+        )),
     ),
     // File ▸ Import…, beside Open: a QElectroTech project starts the import, an `.ewz` its Open .ewz dialog.
     // It takes every file the program imports and goes on by what the file is: a QElectroTech project, a
     // drawing, EPLAN data, a parts table. The separate entries (Parts table…, Import QElectroTech project…, Import
     // drawing…, Import EPLAN data…) are out of the menus and the bar; the command search finds each by its name.
     with_params(
-        "file?:path, discard?:bool",
-        act(
+        "file?:path, dir?:path, discard?:bool",
+        leaves_project(act(
             "file.import",
             Command,
             Menu::File,
@@ -52,7 +52,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             always,
             slot(Menu::File),
             |s, p| s.lens_mut::<start::State>().act_import(p),
-        ),
+        )),
     ),
     // A DXF, DWG or PDF drawing as a new page or an underlay of the shown page; File ▸ Import… reaches it.
     with_params(
@@ -70,7 +70,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // An EDZ, a parts XML or a report spreadsheet of EPLAN; File ▸ Import… reaches it.
     with_params(
         "file?:path, how?:enum(report|map|parts), preset?:text, terms?:bool, dir?:path, discard?:bool",
-        act(
+        leaves_project(act(
             "file.import_eplan",
             Command,
             Menu::File,
@@ -78,18 +78,24 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             always,
             None,
             |s, p| s.lens_mut::<start::State>().act_import_eplan(p),
-        ),
+        )),
     ),
     // An `.ewz`, asking Extract and open or Open read-only; File ▸ Import… reaches it.
     with_params(
         "path?:path, how?:enum(extract|read_only), discard?:bool",
-        act("file.open_ewz", Command, Menu::File, &[], always, None, |s, p| {
-            s.lens_mut::<start::State>().act_open_ewz(p)
-        }),
+        leaves_project(act(
+            "file.open_ewz",
+            Command,
+            Menu::File,
+            &[],
+            always,
+            None,
+            |s, p| s.lens_mut::<start::State>().act_open_ewz(p),
+        )),
     ),
     with_params(
         "index:uint, discard?:bool",
-        act(
+        leaves_project(act(
             "file.open_recent",
             Command,
             Menu::File,
@@ -97,11 +103,11 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             has_recent,
             sub(Menu::File, Submenu::OpenRecent, false),
             |s, p| s.lens_mut::<start::State>().act_open_recent(p),
-        ),
+        )),
     ),
     with_params(
         "discard?:bool",
-        act(
+        leaves_project(act(
             "file.open_sample",
             Command,
             Menu::File,
@@ -109,13 +115,13 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             sample_present,
             slot(Menu::File),
             |s, p| s.lens_mut::<start::State>().act_open_sample(p),
-        ),
+        )),
     ),
     with_params(
         "file?:path, dir?:path, discard?:bool",
         with_icon(
             "file-import",
-            act(
+            leaves_project(act(
                 "file.import_qet",
                 Command,
                 Menu::Project,
@@ -124,13 +130,13 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 // File ▸ Import… reaches it; the command search finds it by its name.
                 None,
                 |s, p| s.lens_mut::<start::State>().act_import_qet(p),
-            ),
+            )),
         ),
     ),
     // The import card's Apply and the checkpoint confirmation's Create project.
     with_params(
-        "confirm?:bool",
-        hidden(act(
+        "confirm?:bool, discard?:bool",
+        hidden(leaves_project(act(
             "file.import_qet_apply",
             Command,
             Menu::Project,
@@ -138,7 +144,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             always,
             None,
             |s, p| s.lens_mut::<start::State>().act_import_qet_apply(p),
-        )),
+        ))),
     ),
     // Project, Import, Re-import QElectroTech project (the open project's earlier import), its
     // proposal's Re-import (`accept`) and the re-import card's Apply. A command-bar button beside
@@ -227,7 +233,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "dir?:path, discard?:bool",
-        hidden(act(
+        hidden(leaves_project(act(
             "parts.map_import",
             Command,
             Menu::Project,
@@ -235,7 +241,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             parts_map_open,
             None,
             |s, p| s.lens_mut::<parts::State>().act_parts_map_import(p),
-        )),
+        ))),
     ),
     with_icon(
         "device-floppy",
@@ -272,8 +278,8 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ),
     answers_recovery(keeps_banner(with_params(
-        "confirm?:bool",
-        act(
+        "confirm?:bool, discard?:bool",
+        leaves_project(act(
             "file.discard_journal",
             Command,
             Menu::File,
@@ -281,7 +287,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             can_discard_journal,
             slot(Menu::File),
             |s, p| s.lens_mut::<start::State>().act_discard_journal(p),
-        ),
+        )),
     ))),
     // The export runs as a job of the pages its range chooses (Print…'s, the whole project by default); `replace`
     // confirms an existing file, `wait` (headless) returns at once. The window asks which pages first.
@@ -348,7 +354,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // An external change now, as the window's poll finds it; the upgrade dialog's Upgrade
     // and save; the collision dialog's buttons and choices; Set up merge driver.
-    keeps_banner(act(
+    keeps_banner(keeps_typed(act(
         "project.check_disk",
         Command,
         Menu::File,
@@ -356,7 +362,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         project_open,
         slot(Menu::File),
         |s, _| s.lens_mut::<start::State>().act_check_disk(),
-    )),
+    ))),
     hidden(act(
         "file.upgrade",
         Command,
@@ -388,15 +394,18 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         |s, _| s.lens_mut::<start::State>().act_external_review(),
     ))),
     // The damaged-copy banner's Update from library.
-    hidden(act(
-        "library.update_damaged",
-        Command,
-        Menu::File,
-        &[],
-        damaged_update_offered,
-        None,
-        |s, _| s.lens_mut::<start::State>().act_update_damaged(),
-    )),
+    with_params(
+        "discard?:bool",
+        hidden(leaves_project(act(
+            "library.update_damaged",
+            Command,
+            Menu::File,
+            &[],
+            damaged_update_offered,
+            None,
+            |s, p| s.lens_mut::<start::State>().act_update_damaged(p),
+        ))),
+    ),
     keeps_banner(with_params(
         "row:uint, take:enum(mine|theirs)",
         hidden(act(
@@ -479,7 +488,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "discard?:bool",
-        act(
+        leaves_project(act(
             "file.close",
             Command,
             Menu::File,
@@ -487,11 +496,11 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             project_open,
             slot_sep(Menu::File),
             |s, p| s.lens_mut::<start::State>().act_close(p),
-        ),
+        )),
     ),
     answers_recovery(in_symbol_editor(with_params(
-        "discard?:bool, card?:text",
-        act(
+        "discard?:bool",
+        leaves_project(act(
             "app.quit",
             Command,
             Menu::File,
@@ -499,6 +508,6 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             always,
             slot(Menu::File),
             |s, p| s.lens_mut::<start::State>().act_quit(p),
-        ),
+        )),
     ))),
 ];

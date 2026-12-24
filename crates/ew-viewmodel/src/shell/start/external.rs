@@ -710,11 +710,6 @@ impl Area<State> {
     /// `file.open_ewz {path?, how?}` (File ▸ Open .ewz…): without `how` the dialog that asks; `extract` unpacks it into
     /// a new folder beside it (`<name>.ew`, refused when that exists) and opens that; `read_only` opens it from memory.
     pub(crate) fn act_open_ewz(&mut self, p: &Map<String, Value>) -> Outcome {
-        if self.has_project()
-            && let Some(outcome) = self.guard_unsaved("file.open_ewz", p)
-        {
-            return outcome;
-        }
         let path = match string_param(p, "path") {
             Err(e) => return e,
             Ok(Some(path)) => PathBuf::from(path),
@@ -736,10 +731,12 @@ impl Area<State> {
                 Outcome::Done
             }
             Ok(Some("read_only")) => {
+                let leave = or_return!(self.leave_project("file.open_ewz", p));
                 self.dialog = None;
-                self.open_dir(&path, true)
+                self.open_dir(&leave, &path, true)
             }
             Ok(Some("extract")) => {
+                let leave = or_return!(self.leave_project("file.open_ewz", p));
                 self.dialog = None;
                 let target = path.with_extension("ew");
                 // A folder of that name refuses the extract before anything is written; the reason the archive or the
@@ -765,7 +762,7 @@ impl Area<State> {
                     }
                 };
                 match refused {
-                    None => self.open_dir(&target, false),
+                    None => self.open_dir(&leave, &target, false),
                     Some((frame, why)) => {
                         let args = vec![name.as_str().into(), ew_api::TextArg::Text(why)];
                         self.fail_banner(Banner::refusal(&strings::keyed(frame, args)))

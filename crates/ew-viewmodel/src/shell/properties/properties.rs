@@ -431,6 +431,18 @@ impl Area<State> {
         }
     }
 
+    /// Whether the sheet on show is that of the records `of` and has the row `row`: a text typed for another selection's
+    /// row is not given to this one's.
+    pub(in crate::shell) fn shows_row_of(&self, of: &[ew_api::output::Uuid], row: &str) -> bool {
+        self.sheet_records() == of && self.props_find(row).is_some()
+    }
+
+    /// The records the sheet on show is of.
+    pub fn sheet_records(&self) -> Vec<ew_api::output::Uuid> {
+        let key = self.property_grid.key.as_ref();
+        key.map_or_else(Vec::new, |k| k.ids.iter().map(|id| id.0).collect())
+    }
+
     /// Fetches the sheet when the pane is shown and its key changed (the end of every dispatch, a layout change).
     pub(in crate::shell) fn sync_properties(&mut self) {
         // The page a selection was made on: a page change with nothing selected there shows the page's own sheet

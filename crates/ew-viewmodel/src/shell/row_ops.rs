@@ -432,8 +432,8 @@ impl Frame {
 }
 
 impl Whole {
-    /// `navigator.rename {kind?, text?, cancel?}`: opens the cursor row's label editor, commits `text` to the
-    /// row's route, or (`cancel`) closes the editor.
+    /// `navigator.rename {kind?, row?, text?, cancel?}`: opens the label editor of `row` (else the cursor row), commits
+    /// `text` to the row's route, or (`cancel`) closes the editor.
     pub(crate) fn act_navigator_rename(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.open_kind(p));
         if flag(p, "cancel") {
@@ -448,8 +448,17 @@ impl Whole {
             return Outcome::refused(key!("reason-read-only"));
         }
         let legacy_pages = kind == NavKind::Pages && self.generic(NavKind::Pages).is_none();
-        // The row: the open editor's, else the cursor row; its route, targets and current label.
+        // The row: the one named, which a text was typed for, else the open editor's, else the cursor row; its route,
+        // targets and current label.
+        let named = or_return!(string_param(p, "row")).map(str::to_owned);
+        let gone = named
+            .as_ref()
+            .is_some_and(|key| !legacy_pages && self.generic(kind).is_some_and(|n| n.node_of(key).is_none()));
+        if gone {
+            return failed(key!("props-gone"), &[]);
+        }
         let key = match self.rename.as_ref().filter(|r| r.kind == kind) {
+            _ if named.is_some() => named,
             Some(r) => Some(r.key.clone()),
             None if legacy_pages => self.navigator_row_key(),
             None => self

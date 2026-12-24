@@ -23,6 +23,7 @@ use egui::{Id, Pos2, Rect, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
 use ew_viewmodel::command_bar::{CommandButton, action_button, hud};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use serde_json::Value;
 
@@ -69,7 +70,7 @@ pub(crate) fn show(
     let mut h = hud(shell);
     // While a field of the tool's card holds the keys (`card_typing`, the IP tool's name field among them) the prompt
     // says what the keys do there: D is a letter of the name, Tab goes to the next measure.
-    if (card_typing || ctx.memory(|m| m.has_focus(crate::tool_view::ip_name_field_id())))
+    if (card_typing || ctx.memory(|m| m.has_focus(crate::fields::field_id(&Field::LinkName))))
         && let Some(prompt) = h.field_prompt.take()
     {
         h.prompt = prompt;

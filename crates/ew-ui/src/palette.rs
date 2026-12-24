@@ -17,7 +17,7 @@
 //! **Accessibility.** Each row is a button named by its label (and its reason when disabled), carrying its shortcut.
 
 use egui::text::LayoutJob;
-use egui::{Align, Align2, Id, Key, Layout, Modifiers, Rect, ScrollArea, Sense, TextEdit, Vec2};
+use egui::{Align, Align2, Id, Key, Layout, Modifiers, Rect, ScrollArea, Sense, Vec2};
 use ew_viewmodel::actions::{PaletteEntry, PaletteRun};
 use ew_viewmodel::key;
 use ew_viewmodel::palette::{self, PaletteForm};
@@ -26,6 +26,7 @@ use ew_viewmodel::strings;
 
 use crate::app::Event;
 use crate::components::Tip as _;
+use crate::fields::kept_field;
 use crate::icons::{self, IconId};
 use crate::theme::shares::PALETTE_SHARE;
 use crate::theme::{self, Tokens};
@@ -225,13 +226,14 @@ pub fn show(
                 let mut query = state.query.clone();
                 // The close button at the row's right end.
                 let field_w = ui.available_width() - t.size_control_inline - ui.spacing().item_spacing.x;
-                let edit = ui.add(
-                    TextEdit::singleline(&mut query)
-                        .hint_text(strings::text(key!("palette-hint")))
-                        .frame(egui::Frame::NONE)
-                        .font(theme::font(&t.type_body))
-                        .desired_width(field_w),
-                );
+                let edit = kept_field(ui, &mut query, |ui, e| {
+                    ui.add(
+                        e.hint_text(strings::text(key!("palette-hint")))
+                            .frame(egui::Frame::NONE)
+                            .font(theme::font(&t.type_body))
+                            .desired_width(field_w),
+                    )
+                });
                 crate::components::close_button(ui, shell, events);
                 if just_opened && form.is_none() {
                     edit.request_focus();
@@ -314,13 +316,13 @@ fn form_rows(ui: &mut egui::Ui, t: &Tokens, form: &PaletteForm, opened: bool, ev
                 r
             } else if choices.is_empty() {
                 let mut text = f.value.clone();
-                let r = ui
-                    .add(
-                        TextEdit::singleline(&mut text)
-                            .desired_width(ui.available_width() - t.space_3)
+                let r = kept_field(ui, &mut text, |ui, e| {
+                    ui.add(
+                        e.desired_width(ui.available_width() - t.space_3)
                             .min_size(Vec2::new(0.0, t.size_control)),
                     )
-                    .labelled_by(label.id);
+                })
+                .labelled_by(label.id);
                 if text != f.value {
                     events.push(Event::PaletteField(i, text));
                 }

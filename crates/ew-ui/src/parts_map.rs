@@ -19,11 +19,13 @@ use ew_viewmodel::ew_api::eplan::ReportTarget;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::parts_map::{MapKind, PartsMap};
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use serde_json::json;
 
 use crate::app::Event;
 use crate::components::{Kind, button};
+use crate::fields::TypedField;
 
 /// Paints the mapping card when the step is open.
 pub fn show(ctx: &egui::Context, shell: &ShellModel, events: &mut Vec<Event>) {
@@ -47,12 +49,12 @@ pub fn show(ctx: &egui::Context, shell: &ShellModel, events: &mut Vec<Event>) {
             let grown = crate::dialog::form_width(&t, ctx.content_rect().width());
             ui.set_width(need.max(t.size_dialog_form.min(grown)).min(grown));
             crate::components::lifted(&t).show(ui, |ui| {
-                crate::components::card_frame(&t).show(ui, |ui| body(ui, map, events));
+                crate::components::card_frame(&t).show(ui, |ui| body(ui, shell, map, events));
             });
         });
 }
 
-fn body(ui: &mut egui::Ui, map: &PartsMap, events: &mut Vec<Event>) {
+fn body(ui: &mut egui::Ui, shell: &ShellModel, map: &PartsMap, events: &mut Vec<Event>) {
     let t = crate::components::tokens(ui);
     ui.spacing_mut().item_spacing.y = t.space_3;
     ui.label(crate::components::title(
@@ -66,7 +68,7 @@ fn body(ui: &mut egui::Ui, map: &PartsMap, events: &mut Vec<Event>) {
     if let MapKind::Report(target) = map.kind {
         report_row(ui, target, events);
     }
-    source_row(ui, map, events);
+    source_row(ui, shell, map, events);
     columns(ui, map, 9.0, events);
     // The refusal in words ("Map a column to Manufacturer").
     if let Some(e) = map.error_text() {
@@ -123,9 +125,8 @@ fn report_row(ui: &mut egui::Ui, target: ReportTarget, events: &mut Vec<Event>) 
 }
 
 /// The Source field and the "Saved map" caption.
-fn source_row(ui: &mut egui::Ui, map: &PartsMap, events: &mut Vec<Event>) {
+fn source_row(ui: &mut egui::Ui, shell: &ShellModel, map: &PartsMap, events: &mut Vec<Event>) {
     let t = crate::components::tokens(ui);
-    let id = Id::unique("parts-map-source");
     ui.horizontal(|ui| {
         let label = ui
             .allocate_ui_with_layout(
@@ -141,13 +142,16 @@ fn source_row(ui: &mut egui::Ui, map: &PartsMap, events: &mut Vec<Event>) {
                 },
             )
             .inner;
-        let (r, left) = crate::components::text_when_left(ui, id.with("edit"), &map.source, |e| {
-            e.desired_width(t.size_dialog_label * 1.5)
+        TypedField::new(
+            Field::MapSource,
+            strings::text(key!("parts-map-source")),
+            &map.source,
+        )
+        .said(map.error_text().is_some())
+        .show(ui, shell, events, |ui, e| {
+            ui.add(e.desired_width(t.size_dialog_label * 1.5))
+                .labelled_by(label.id)
         });
-        r.labelled_by(label.id);
-        if let Some(source) = left {
-            events.push(Event::left("parts.map", json!({ "source": source })));
-        }
         if map.saved {
             crate::components::caption_badge(ui, strings::text(key!("parts-map-saved")));
         }

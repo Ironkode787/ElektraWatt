@@ -5,11 +5,14 @@
 //! overlay's marks in the renderer's form and the tool strip. The overlay's text labels, the kept preview's semantic
 //! ghost and the link preview's frame are canvas chips ([`crate::canvas_chips`]).
 
+use crate::app::Event;
 use crate::components::Tip as _;
+use crate::fields::{TypedField, field_id, kept_field};
 use egui::Ui;
 use ew_render2d::overlay::{Dash, MarkerKind, ToolMark, ToolToken};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use ew_viewmodel::tools::{self, BINDABLE, Overlay, OverlayItem};
 
@@ -197,24 +200,18 @@ fn cabinet_marks(
 }
 
 /// The Text tool's binding in the tool options (the tool strip): one choice per [`BINDABLE`] name and "-" for none.
-pub(crate) fn text_fields(ui: &mut Ui, current_bind: Option<&str>, events: &mut Vec<crate::app::Event>) {
+pub(crate) fn text_fields(ui: &mut Ui, current_bind: Option<&str>, events: &mut Vec<Event>) {
     crate::components::choice(
         ui,
         egui::ComboBox::from_label(strings::text(key!("action-text-bind")))
             .selected_text(current_bind.unwrap_or("-")),
         |ui| {
             if crate::components::choice_row(ui, current_bind.is_none(), "-").clicked() {
-                events.push(crate::app::Event::Action(
-                    "text.bind",
-                    serde_json::json!({ "bind": "" }),
-                ));
+                events.push(Event::Action("text.bind", serde_json::json!({ "bind": "" })));
             }
             for name in BINDABLE {
                 if crate::components::choice_row(ui, current_bind == Some(name), name).clicked() {
-                    events.push(crate::app::Event::Action(
-                        "text.bind",
-                        serde_json::json!({ "bind": name }),
-                    ));
+                    events.push(Event::Action("text.bind", serde_json::json!({ "bind": name })));
                 }
             }
         },
@@ -226,13 +223,9 @@ pub(crate) fn text_fields(ui: &mut Ui, current_bind: Option<&str>, events: &mut 
 /// In this project, then those of the Libraries with the library's name at the right, then New tube part…. In a
 /// project that names no default tube the list opens by itself under its line, with Make this the project's default
 /// (ticked); closed without a pick the field reads No size, and the list stays shut from then on.
-pub(crate) fn tube_fields(
-    ui: &mut Ui,
-    card: &ew_viewmodel::shell::fluid::TubeCard,
-    events: &mut Vec<crate::app::Event>,
-) {
+pub(crate) fn tube_fields(ui: &mut Ui, card: &ew_viewmodel::shell::fluid::TubeCard, events: &mut Vec<Event>) {
     let t = crate::theme::current(ui.ctx());
-    let fluid_line = |params: serde_json::Value| crate::app::Event::Action("tool.fluid_line", params);
+    let fluid_line = |params: serde_json::Value| Event::Action("tool.fluid_line", params);
     let shown = card
         .line_kinds
         .iter()
@@ -317,10 +310,7 @@ pub(crate) fn tube_fields(
             if new.clicked() {
                 picked = true;
                 ui.close();
-                events.push(crate::app::Event::Action(
-                    "parts.new",
-                    serde_json::json!({ "start": "tube" }),
-                ));
+                events.push(Event::Action("parts.new", serde_json::json!({ "start": "tube" })));
             }
             // Make this the project's default, ticked: the pick sets the project's default tube too.
             if card.first {
@@ -350,42 +340,49 @@ pub(crate) fn tube_fields(
     }
 }
 
-/// The Wire marker tool's fields in the tool strip: the cross-section and the colours, each sent as `marker.fields`
-/// with its member (`""` clears it) when it is left changed, by Enter, Tab, a click on another field or the pointer
-/// going back to the sheet, as every field of the tool options card commits; Escape leaves it unchanged: what the
-/// fields show is what the marker prints.
-pub(crate) fn marker_fields(
-    ui: &mut Ui,
-    csa: &mut String,
-    colours: &mut String,
-    events: &mut Vec<crate::app::Event>,
-) {
-    for (label_key, value, member) in [
+/// The Wire marker tool's fields in the tool strip: the cross-section and the colours, typed
+/// fields (`marker.fields` with the member, `""` clears it): what the fields show is what the marker prints.
+pub(crate) fn marker_fields(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
+    let Some((csa, colours)) = shell.marker_fields() else {
+        return;
+    };
+    for (label, value, member) in [
         (key!("action-marker-csa"), csa, "csa"),
         (key!("action-marker-colours"), colours, "colours"),
     ] {
-        let label = strings::text(label_key);
-        if crate::components::committed_text(ui, ("marker", member), label, Some(label), value, 120.0, true) {
-            let mut params = serde_json::Map::new();
-            params.insert(member.to_owned(), serde_json::json!(value.trim()));
-            events.push(crate::app::Event::left(
-                "marker.fields",
-                serde_json::Value::Object(params),
-            ));
-        }
+        let field = Field::MarkerField {
+            name: member.to_owned(),
+        };
+        card_field(ui, shell, events, (field, strings::text(label)), &value, 120.0);
     }
 }
 
+/// A typed field of the tool options card with its label before it.
+fn card_field(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    events: &mut Vec<Event>,
+    (field, label): (Field, &str),
+    value: &str,
+    width: f32,
+) {
+    let caption = ui.label(label);
+    TypedField::new(field, label, value).show(ui, shell, events, |ui, e| {
+        ui.add(e.desired_width(width)).labelled_by(caption.id)
+    });
+}
+
 /// The Structure box tool's fields in the tool strip: the style (`structure_box.fields` at once), the
-/// caption and location (each sends its member when it is left changed, as the Wire marker's fields do; `""` clears
-/// it) and the external reference by printed text (a choice sends its ID, "none" clears it).
+/// caption and location (typed fields, as the Wire marker's) and the external reference by printed text (a choice sends its ID, "none" clears it).
 pub(crate) fn structure_box_fields(
     ui: &mut Ui,
+    shell: &ShellModel,
     externals: &[(String, String)],
-    caption: &mut String,
-    location: &mut String,
-    events: &mut Vec<crate::app::Event>,
+    events: &mut Vec<Event>,
 ) {
+    let Some((caption, location)) = shell.structure_box_texts() else {
+        return;
+    };
     crate::components::choice(
         ui,
         egui::ComboBox::from_label(strings::text(key!("action-structure-box-style"))).selected_text("…"),
@@ -395,7 +392,7 @@ pub(crate) fn structure_box_fields(
                 ("dash_dot", key!("box-style-dash_dot")),
             ] {
                 if crate::components::choice_row(ui, false, strings::text(words)).clicked() {
-                    events.push(crate::app::Event::Action(
+                    events.push(Event::Action(
                         "structure_box.fields",
                         serde_json::json!({ "style": style }),
                     ));
@@ -403,37 +400,14 @@ pub(crate) fn structure_box_fields(
             }
         },
     );
-    for (label_key, value, member, width) in [
-        (
-            key!("action-structure-box-caption"),
-            caption,
-            "caption",
-            120.0_f32,
-        ),
-        (
-            key!("action-structure-box-location"),
-            location,
-            "location",
-            140.0_f32,
-        ),
+    for (label, value, member, width) in [
+        (key!("action-structure-box-caption"), caption, "caption", 120.0),
+        (key!("action-structure-box-location"), location, "location", 140.0),
     ] {
-        let label = strings::text(label_key);
-        if crate::components::committed_text(
-            ui,
-            ("structure-box", member),
-            label,
-            Some(label),
-            value,
-            width,
-            true,
-        ) {
-            let mut params = serde_json::Map::new();
-            params.insert(member.to_owned(), serde_json::json!(value.trim()));
-            events.push(crate::app::Event::left(
-                "structure_box.fields",
-                serde_json::Value::Object(params),
-            ));
-        }
+        let field = Field::BoxField {
+            name: member.to_owned(),
+        };
+        card_field(ui, shell, events, (field, strings::text(label)), &value, width);
     }
     if !externals.is_empty() {
         // The label before its field, as every other field of the card reads.
@@ -444,14 +418,14 @@ pub(crate) fn structure_box_fields(
             egui::ComboBox::from_id_salt("structure-box-external").selected_text("…"),
             |ui| {
                 if crate::components::choice_row(ui, false, "-").clicked() {
-                    events.push(crate::app::Event::Action(
+                    events.push(Event::Action(
                         "structure_box.fields",
                         serde_json::json!({ "external": "" }),
                     ));
                 }
                 for (id, label) in externals {
                     if crate::components::choice_row(ui, false, label).clicked() {
-                        events.push(crate::app::Event::Action(
+                        events.push(Event::Action(
                             "structure_box.fields",
                             serde_json::json!({ "external": id }),
                         ));
@@ -479,11 +453,6 @@ pub(crate) struct IpFields<'a> {
     pub direction: Option<&'a str>,
 }
 
-/// The ID of the IP tool's name field: the HUD reads whether it holds the keys.
-pub(crate) fn ip_name_field_id() -> egui::Id {
-    egui::Id::unique("ip-name-field")
-}
-
 /// The ID of a place card's measure field `field` (`x`, `y`, `position`).
 pub(crate) fn place_field_id(field: &str) -> egui::Id {
     egui::Id::unique(("place-measure", field))
@@ -505,22 +474,13 @@ pub(crate) fn focus_selected(ctx: &egui::Context, id: egui::Id, text: &str) {
     state.store(ctx, id);
 }
 
-/// The IP tool's fields in the tool strip: the name (sent as `ip.name` when it is left changed, as every field of the
-/// tool options card commits; Escape leaves it without the name) and the external reference, offered by printed text
+/// The IP tool's fields in the tool strip: the name (a typed field, `ip.name`) and the external reference, offered by printed text
 /// (a choice sends `ip.external` with its ID, "none" with `null`).
 ///
-/// While it does not have the focus the field shows `typed`, the name typed that is still to be used
-/// (`Whole::ip_typed_name`), so it keeps the name after the
-/// focus leaves it and after a point placed without its partner (the partner takes it too), and empties once it is
-/// taken. Empty,
-/// it shows `proposal` (the HUD's name of the ghost) as its hint; with no proposal, no hint. With `focus` the field
+/// The field shows `typed`, the name typed that is still to be used (`Whole::ip_typed_name`), so it keeps the name after
+/// a point placed without its partner (the partner takes it too), and empties once it is taken. Empty, it shows `proposal` (the HUD's name of the ghost) as its hint; with no proposal, no hint. With `focus` the field
 /// takes the keyboard focus in this frame.
-pub(crate) fn ip_fields(
-    ui: &mut Ui,
-    name: &mut String,
-    shown: &IpFields<'_>,
-    events: &mut Vec<crate::app::Event>,
-) {
+pub(crate) fn ip_fields(ui: &mut Ui, shell: &ShellModel, shown: &IpFields<'_>, events: &mut Vec<Event>) {
     let IpFields {
         typed,
         proposal,
@@ -529,47 +489,27 @@ pub(crate) fn ip_fields(
         focus,
         direction,
     } = *shown;
-    ui.label(strings::text(key!("action-ip-name")));
-    let id = ip_name_field_id();
-    // `lock_focus(true)` keeps Tab from moving the focus to the next widget in the strip (a single-line field inserts no
-    // tab): Tab, like Enter, ends the name and gives the keys back to the tool.
-    let mut field = egui::TextEdit::singleline(name)
-        .id(id)
-        .desired_width(120.0)
-        .lock_focus(true);
-    if let Some(proposal) = proposal {
-        field = field.hint_text(proposal);
-    }
-    let edit = ui.add(field).tip(strings::text(key!("action-ip-name-hint")));
-    // Named for assistive technology (and the tests); while it has the focus the canvas keys (P, D, B …) stay with it
-    // (`app.rs`, the `text_edit_focused` gate of the key routing).
-    let label = strings::text(key!("action-ip-name")).to_owned();
-    edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &label));
-    // The tool was just chosen from the bar: the name takes the keys (`focus`, see the caller).
-    if focus {
-        focus_selected(ui.ctx(), id, name);
-    }
-    // Tab ends the name (Enter does so by itself, a single-line field's own key): the field gives up the focus and
-    // takes the key, so that it does not also reach the canvas (Tab there is the next proposal).
-    if edit.has_focus() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Tab)) {
-        edit.surrender_focus();
-    }
-    // The name reaches the tool when the field is left: by Enter, by Tab, or by the pointer going back to the sheet,
-    // which takes the focus from the field (the tool options card) before a click there places the point. Erasing the
-    // field sends the empty text, which cancels the typed name; Escape leaves the field without the name. Out of the
-    // focus the field follows the tool's typed name.
+    let label = strings::text(key!("action-ip-name"));
+    ui.label(label);
     let typed = typed.unwrap_or_default();
-    if edit.lost_focus() {
-        if crate::components::cancelled(ui) {
-            typed.clone_into(name);
-        } else if name.trim() != typed {
-            events.push(crate::app::Event::left(
-                "ip.name",
-                serde_json::json!({ "text": name.trim() }),
-            ));
+    TypedField::new(Field::LinkName, label, typed).show(ui, shell, events, |ui, mut e| {
+        if let Some(proposal) = proposal {
+            e = e.hint_text(proposal);
         }
-    } else if !edit.has_focus() {
-        typed.clone_into(name);
+        // Tab, like Enter, ends the name and gives the keys back to the tool: `lock_focus` keeps it from moving the
+        // keyboard to the next control, and taken here it does not reach the canvas (Tab there is the next proposal).
+        let edit = ui
+            .add(e.desired_width(120.0).lock_focus(true))
+            .tip(strings::text(key!("action-ip-name-hint")));
+        if edit.has_focus() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Tab)) {
+            edit.surrender_focus();
+        }
+        edit
+    });
+    // The tool was just chosen from the bar: the name takes the keys (`focus`, see the caller), asked for after the
+    // field, as its card's first frame only measures it and egui takes the keys from a field that is not shown.
+    if focus {
+        focus_selected(ui.ctx(), field_id(&Field::LinkName), typed);
     }
     // Source | Target as two choices (D alone was learnt from a toast); D still toggles.
     if let Some(direction) = direction {
@@ -582,7 +522,7 @@ pub(crate) fn ip_fields(
             .map(|(word, key)| (strings::text(*key), *word == direction))
             .collect();
         if let Some(i) = segmented(ui, strings::text(key!("action-tool-ip-direction")), &labels) {
-            events.push(crate::app::Event::Action(
+            events.push(Event::Action(
                 "tool.ip_direction",
                 serde_json::json!({ "direction": choices[i].0 }),
             ));
@@ -597,14 +537,14 @@ pub(crate) fn ip_fields(
             egui::ComboBox::from_id_salt("ip-external").selected_text(external.unwrap_or("-")),
             |ui| {
                 if crate::components::choice_row(ui, false, "-").clicked() {
-                    events.push(crate::app::Event::Action(
+                    events.push(Event::Action(
                         "ip.external",
                         serde_json::json!({ "external": null }),
                     ));
                 }
                 for (id, label) in externals {
                     if crate::components::choice_row(ui, false, label).clicked() {
-                        events.push(crate::app::Event::Action(
+                        events.push(Event::Action(
                             "ip.external",
                             serde_json::json!({ "external": id }),
                         ));
@@ -627,11 +567,11 @@ pub(crate) fn place_fields(
     ui: &mut Ui,
     card: &ew_viewmodel::shell::PlaceCard,
     start: Option<String>,
-    events: &mut Vec<crate::app::Event>,
+    events: &mut Vec<Event>,
 ) {
     ui.label(strings::format(key!("layout-card-place"), &[&card.label]));
     let measure = |field: &str, text: &str| {
-        crate::app::Event::Action(
+        Event::Action(
             "layout.measure",
             serde_json::json!({ "field": field, "text": text }),
         )
@@ -644,11 +584,9 @@ pub(crate) fn place_fields(
         if let Some(s) = started {
             text.clone_from(s);
         }
-        let edit = ui.add(
-            egui::TextEdit::singleline(&mut text)
-                .id(place_field_id(field))
-                .desired_width(56.0),
-        );
+        let edit = kept_field(ui, &mut text, |ui, e| {
+            ui.add(e.id(place_field_id(field)).desired_width(56.0))
+        });
         edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));
         if started.is_some() {
             edit.request_focus();
@@ -658,10 +596,7 @@ pub(crate) fn place_fields(
         }
         if edit.lost_focus() && ui.input(|inp| inp.key_pressed(egui::Key::Enter)) {
             events.push(measure(field, &text));
-            events.push(crate::app::Event::Action(
-                "canvas.activate",
-                serde_json::json!({}),
-            ));
+            events.push(Event::Action("canvas.activate", serde_json::json!({})));
         }
     }
     ui.label(&card.from);
@@ -671,73 +606,27 @@ pub(crate) fn place_fields(
 }
 
 /// The Positions field of a valve terminal's part made in a range while it hangs on the pointer (doc 11 §3.2 rule 2):
-/// "Positions [4] 4 to 24", and under it the sentence of a count it refused. It commits when it is left changed (Enter,
-/// Tab, the press of a click on the page, which it goes before: `fluid.positions`), never per keystroke, however it lost
-/// the keys (the pointer moved onto the sheet takes them); Escape leaves it with the count. A text it refused stays in
-/// it with the keys, which the pointer on the sheet does not take (`App::tool_options`). `start`: what a digit typed on
-/// the page began, which the field takes in place of its value.
+/// "Positions [4] 4 to 24", and under it the sentence of a count it refused. A text it refused stays in it with the
+/// keys, which the pointer on the sheet does not take (`App::tool_options`). `start`: what a digit typed on the page
+/// began, which the field takes in place of its value.
 pub(crate) fn positions_fields(
     ui: &mut Ui,
+    shell: &ShellModel,
     card: &tools::PositionsCard,
     start: Option<String>,
-    events: &mut Vec<crate::app::Event>,
+    events: &mut Vec<Event>,
 ) {
-    let id = egui::Id::unique("tool-positions");
     ui.vertical(|ui| {
         ui.horizontal(|ui| {
             ui.label(strings::text(key!("tool-positions")));
-            let shown = card
-                .refused
-                .as_ref()
-                .map_or_else(|| card.count.to_string(), |(typed, _)| typed.clone());
-            let typing = ui.data(|d| d.get_temp::<String>(id.with("text")));
-            // Left other than by Escape: a text refused then takes the keys back.
-            let left = ui.data(|d| d.get_temp::<bool>(id.with("left"))).unwrap_or(false);
-            let mut text = typing.clone().unwrap_or_else(|| shown.clone());
-            if let Some(s) = &start {
-                text.clone_from(s);
+            if card.refused.is_some() && !ui.ctx().text_edit_focused() {
+                ui.memory_mut(|m| m.request_focus(field_id(&Field::Positions)));
             }
-            let edit = ui.add(egui::TextEdit::singleline(&mut text).id(id).desired_width(40.0));
             let name = strings::text(key!("tool-positions-field"));
-            edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, name));
-            let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
-            // The press of a click elsewhere leaves it (egui gives the keys up at the release, after the press placed).
-            let pressed_off = ui.input(|i| {
-                i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !edit.rect.contains(p))
-            });
-            if pressed_off && edit.has_focus() {
-                edit.surrender_focus();
-            }
-            if edit.has_focus() || start.is_some() {
-                ui.data_mut(|d| {
-                    d.insert_temp(id.with("text"), text);
-                    d.remove::<bool>(id.with("left"));
-                });
-            } else if typing.is_some() {
-                ui.data_mut(|d| {
-                    d.remove::<String>(id.with("text"));
-                    if !escape {
-                        d.insert_temp(id.with("left"), true);
-                    }
-                });
-                let commit = match (escape, &card.refused) {
-                    (false, _) => (text != shown).then_some(text),
-                    (true, Some(_)) => Some(card.count.to_string()),
-                    (true, None) => None,
-                };
-                if let Some(text) = commit {
-                    let commit = serde_json::json!({ "text": text });
-                    events.push(crate::app::Event::left("fluid.positions", commit));
-                }
-            } else if left && card.refused.is_some() && !ui.ctx().text_edit_focused() {
-                // Until it has them: the release of the click that left it gives them up again.
-                edit.request_focus();
-            } else if left {
-                ui.data_mut(|d| d.remove::<bool>(id.with("left")));
-            }
-            if start.is_some() {
-                edit.request_focus();
-            }
+            TypedField::new(Field::Positions, name, &card.count.to_string())
+                .started(start)
+                .said(true)
+                .show(ui, shell, events, |ui, e| ui.add(e.desired_width(40.0)));
             let (min, max) = card.range;
             ui.label(strings::format(
                 key!("rack-fact-range"),
@@ -752,7 +641,7 @@ pub(crate) fn positions_fields(
 
 /// The layout place options on the tool options card (doc 16a §5.2, §6.20): the sticky mode Free | Push | Swap and the
 /// grid step 5 mm | 1 mm, each a segmented control that sends `layout.options` with its member.
-pub(crate) fn layout_fields(ui: &mut Ui, options: tools::LayoutOptions, events: &mut Vec<crate::app::Event>) {
+pub(crate) fn layout_fields(ui: &mut Ui, options: tools::LayoutOptions, events: &mut Vec<Event>) {
     use ew_viewmodel::ew_api::output::SnapMode;
     let modes = [
         (SnapMode::Free, key!("layout-mode-free"), "free"),
@@ -764,7 +653,7 @@ pub(crate) fn layout_fields(ui: &mut Ui, options: tools::LayoutOptions, events: 
         .map(|(m, key, _)| (strings::text(*key), *m == options.mode))
         .collect();
     if let Some(i) = segmented(ui, strings::text(key!("layout-options-mode")), &labels) {
-        events.push(crate::app::Event::Action(
+        events.push(Event::Action(
             "layout.options",
             serde_json::json!({ "mode": modes[i].2 }),
         ));
@@ -775,7 +664,7 @@ pub(crate) fn layout_fields(ui: &mut Ui, options: tools::LayoutOptions, events: 
         .map(|(g, key)| (strings::text(*key), *g == options.grid_mm))
         .collect();
     if let Some(i) = segmented(ui, strings::text(key!("layout-options-grid")), &labels) {
-        events.push(crate::app::Event::Action(
+        events.push(Event::Action(
             "layout.options",
             serde_json::json!({ "grid": grids[i].0 }),
         ));
@@ -787,10 +676,11 @@ pub(crate) fn layout_fields(ui: &mut Ui, options: tools::LayoutOptions, events: 
 /// none, and datum-relative Start X/Y, Length, Direction / End X/Y precision fields.
 pub(crate) fn draw_fields(
     ui: &mut Ui,
+    shell: &ShellModel,
     card: &tools::DrawCard,
     grid_mm: u8,
     start: Option<String>,
-    events: &mut Vec<crate::app::Event>,
+    events: &mut Vec<Event>,
 ) {
     let none = strings::text(key!("draw-options-no-part"));
     let label = ui.label(strings::text(key!("draw-options-part")));
@@ -802,7 +692,7 @@ pub(crate) fn draw_fields(
             for number in &card.parts {
                 let chosen = card.part.as_deref() == Some(number.as_str());
                 if crate::components::choice_row(ui, chosen, number).clicked() && !chosen {
-                    events.push(crate::app::Event::Action(
+                    events.push(Event::Action(
                         "layout.draw_options",
                         serde_json::json!({ "part": number }),
                     ));
@@ -817,7 +707,7 @@ pub(crate) fn draw_fields(
         .map(|(g, key)| (strings::text(*key), *g == grid_mm))
         .collect();
     if let Some(i) = segmented(ui, strings::text(key!("layout-options-grid")), &labels) {
-        events.push(crate::app::Event::Action(
+        events.push(Event::Action(
             "layout.options",
             serde_json::json!({ "grid": grids[i].0 }),
         ));
@@ -827,23 +717,10 @@ pub(crate) fn draw_fields(
             ("width", key!("draw-options-width"), width),
             ("height", key!("draw-options-height"), height),
         ] {
-            let label = strings::text(label);
-            let mut typed = value.clone();
-            if crate::components::committed_text(
-                ui,
-                ("draw-size", name),
-                label,
-                Some(label),
-                &mut typed,
-                48.0,
-                true,
-            ) && typed.trim() != value.as_str()
-            {
-                events.push(crate::app::Event::left(
-                    "layout.draw_options",
-                    serde_json::json!({ name: typed.trim() }),
-                ));
-            }
+            let field = Field::DrawSize {
+                name: name.to_owned(),
+            };
+            card_field(ui, shell, events, (field, strings::text(label)), value, 48.0);
         }
     }
 
@@ -937,8 +814,8 @@ pub(crate) fn draw_fields(
     }
 }
 
-fn draw_measure_event(field: &str, text: &str, commit: bool) -> crate::app::Event {
-    crate::app::Event::Action(
+fn draw_measure_event(field: &str, text: &str, commit: bool) -> Event {
+    Event::Action(
         "layout.draw_measure",
         serde_json::json!({ "field": field, "text": text, "commit": commit }),
     )
@@ -950,7 +827,7 @@ fn draw_coord_field(
     label_key: ew_viewmodel::strings::Key<'static>,
     value: &str,
     started: Option<&str>,
-    events: &mut Vec<crate::app::Event>,
+    events: &mut Vec<Event>,
 ) -> (egui::Response, String) {
     let label = strings::text(label_key);
     ui.label(label);
@@ -958,11 +835,9 @@ fn draw_coord_field(
     if let Some(s) = started {
         s.clone_into(&mut text);
     }
-    let edit = ui.add(
-        egui::TextEdit::singleline(&mut text)
-            .id(draw_field_id(field))
-            .desired_width(52.0),
-    );
+    let edit = kept_field(ui, &mut text, |ui, e| {
+        ui.add(e.id(draw_field_id(field)).desired_width(52.0))
+    });
     edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));
     if started.is_some() {
         edit.request_focus();

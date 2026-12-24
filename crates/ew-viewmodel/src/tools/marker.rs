@@ -238,6 +238,12 @@ impl MarkerTool {
         }
     }
 
+    /// The two fields as they are typed: the cross-section, and the colours of each wire.
+    pub fn fields(&self) -> (String, String) {
+        let colours: Vec<String> = self.colours.iter().map(|c| c.join("+")).collect();
+        (self.csa.clone().unwrap_or_default(), colours.join(", "))
+    }
+
     /// The fields' text (`2.5 BK BU`); `None` when both fields are empty.
     fn field_text(&self) -> Option<String> {
         let mut parts: Vec<String> = Vec::new();
@@ -562,6 +568,10 @@ impl Tool for MarkerTool {
             connections: self.connection_count(),
             text: self.field_text(),
         })
+    }
+
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
     }
 
     fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {

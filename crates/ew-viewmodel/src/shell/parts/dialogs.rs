@@ -5,7 +5,7 @@
 //! `Dialog::Parts`, and the card it alone opens, held by `CardOrigin::Parts`, with what the whole's matches read of each:
 //! the specification of a dialog (`dialogs::spec`), its describe lines and its help topic, and a card's transcript word.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use super::State;
 use crate::describe::{on_off, user};
@@ -14,6 +14,7 @@ use crate::key;
 use crate::properties::MacroInsert;
 use crate::shell::part_chooser::PartChooser;
 use crate::shell::whole::Area;
+use crate::shell::{ConfirmAnswer, Pending};
 use crate::strings;
 
 /// A dialog that parts alone opens.
@@ -27,13 +28,13 @@ pub enum PartsDialog {
     },
     /// Back of Parts with changes not saved: Save (`parts.back` with `save`), Discard (`parts.back` with `discard`)
     /// or Stay (Escape), which returns to the sheet. With `next`, another part opened (`parts.open`, `parts.new`) while
-    /// values typed into several parts are not saved, or Quit: Save saves the values and Discard drops them, the
-    /// action's `card`, each then running the action.
+    /// values typed into several parts are not saved, or a way out of the project: Save saves the values and Discard
+    /// drops them, each then running the action.
     ConfirmLeavePart {
         /// The open part's heading: its number, or New part.
         number: String,
-        /// The action that asked and its parameters, when it was another part's opening or Quit.
-        next: Option<(&'static str, Map<String, Value>)>,
+        /// The action that asked, when it was another part's opening or a way out of the project.
+        next: Option<Pending>,
     },
     /// The question of a Save that changes what is drawn or connected in the project (doc 07 §5.4): what changes, in
     /// three sections; its yes saves and changes in one step (`parts.save` with `confirm`), Cancel writes nothing.
@@ -143,28 +144,31 @@ fn remove_part_spec(number: &str) -> DialogSpec {
 }
 
 /// Back of Parts with the open part `number`'s changes not saved: Save the Primary, Stay, and Discard apart.
-fn leave_part_spec(
-    number: &str,
-    next: Option<&(&'static str, serde_json::Map<String, Value>)>,
-) -> DialogSpec {
-    // Another part opened while values typed into several parts are not saved, or Quit: the action again, the values
-    // saved or dropped first.
-    let answer = |back: Value, card: &str| match next {
+fn leave_part_spec(number: &str, next: Option<&Pending>) -> DialogSpec {
+    let answer = |back: Value, card: &str, of_way_out: ConfirmAnswer| match next {
         None => DialogAnswer::Action("parts.back", back),
-        Some((action, params)) => {
-            let mut params = params.clone();
-            params.insert("card".to_owned(), Value::String(card.to_owned()));
-            DialogAnswer::Action(action, Value::Object(params))
+        Some(next) if crate::actions::find(next.action).is_some_and(|a| a.leaves_project) => {
+            DialogAnswer::Confirm(of_way_out)
+        }
+        // Another part opened while values typed into several parts are not saved: the action again, the values saved
+        // or dropped first.
+        Some(next) => {
+            let mut params = next.params.clone();
+            params["card"] = json!(card);
+            DialogAnswer::Action(next.action, params)
         }
     };
     DialogSpec {
         title: strings::format(key!("confirm-part-leave-title"), &[number]),
         body: vec![strings::text(key!("confirm-part-leave-text")).to_owned()],
-        primary: DialogButton::new(key!("dialog-save"), answer(json!({ "save": true }), "apply")),
+        primary: DialogButton::new(
+            key!("dialog-save"),
+            answer(json!({ "save": true }), "apply", ConfirmAnswer::Save),
+        ),
         secondary: vec![DialogButton::new(key!("dialog-stay"), DialogAnswer::Dismiss)],
         danger: Some(DialogButton::new(
             key!("dialog-discard"),
-            answer(json!({ "discard": true }), "cancel"),
+            answer(json!({ "discard": true }), "cancel", ConfirmAnswer::Discard),
         )),
         start: Vec::new(),
         asks: true,

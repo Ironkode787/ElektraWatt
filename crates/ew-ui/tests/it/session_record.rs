@@ -1278,3 +1278,83 @@ fn a_path_typed_key_by_key_is_written_once_by_its_last_part() {
     );
     assert_eq!(made_in(&tmp.path("replay")), made, "{transcript}");
 }
+
+/// A title typed key by key and given by a column made wider, its row scrolled away, and a style's height typed as it was:
+/// the record holds each text as it stood, once, and how it went, and the replay's project has the title (doc 16 §4.9.4).
+#[test]
+fn a_text_typed_in_a_field_replays_as_it_was_held_dropped_and_given() {
+    use crate::support::settle;
+    use crate::typed_text_walk::{click, focused, retype, wheel};
+    use egui_kittest::kittest::NodeT as _;
+    let tmp = Tmp::new();
+    let state = record(&tmp, |h, _| {
+        h.set_size(egui::Vec2::new(1920.0, 640.0));
+        settle(h);
+        send(h, "navigator.show", json!({"kind": "pages"}));
+        send(h, "navigator.table", json!({"kind": "pages", "on": true}));
+        settle(h);
+        let row = crate::field_gives_text::page_101(h).0;
+        send(
+            h,
+            "table.edit",
+            json!({"kind": "pages", "row": row, "column": "title"}),
+        );
+        settle(h);
+        retype(h, "Hall 2");
+        let at = focused(h).expect("the field").1.center();
+        wheel(h, at, -4000.0);
+        // The edge between the left column and the page, right of the table.
+        let table = |n: &egui_kittest::Node<'_>| n.accesskit_node().label().as_deref() == Some("Pages table");
+        let edge = h
+            .root()
+            .children_recursive()
+            .find(table)
+            .expect("the table")
+            .rect()
+            .right() as i32;
+        let layout = h.state().shell().layout().clone();
+        for x in edge..edge + 12 {
+            if *h.state().shell().layout() == layout {
+                let from = egui::pos2(x as f32, 400.0);
+                crate::navigators::drag(h, from, from + egui::vec2(60.0, 0.0));
+                settle(h);
+            }
+        }
+        assert_ne!(*h.state().shell().layout(), layout, "the column is wider");
+        settle(h);
+        send(h, "text_styles.open", json!({"style": "marker"}));
+        settle(h);
+        let height = |n: &egui_kittest::Node<'_>| {
+            let n = n.accesskit_node();
+            let label = "The height of a capital letter";
+            n.role() == egui::Role::TextInput && n.label().is_some_and(|l| l.starts_with(label))
+        };
+        h.root()
+            .children_recursive()
+            .find(height)
+            .expect("the height")
+            .focus();
+        settle(h);
+        let before = focused(h).expect("the height").0;
+        retype(h, &before);
+        click(h, egui::Pos2::new(960.0, 8.0));
+        settle(h);
+        send(h, "ui.dismiss", json!({}));
+        crate::field_gives_text::save(h);
+    });
+    let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
+    for (what, times) in [
+        (r#"{"event":"typed_dropped""#, 1),
+        (r#"{"event":"typed_given"}"#, 1),
+        (r#""text":"Hall 2""#, 1),
+    ] {
+        assert_eq!(text.matches(what).count(), times, "{what}: {text}");
+    }
+    let (code, transcript, replayed) = replay(&tmp, "replay", &text);
+    assert_eq!(code, 0, "{transcript}\nthe record:\n{text}");
+    assert_eq!(without_view(&replayed), without_view(&state), "the same state");
+    let title = "Hall 2".as_bytes();
+    let made = files(&tmp.path("replay/s.ew"));
+    let holds = |bytes: &Vec<u8>| bytes.windows(title.len()).any(|w| w == title);
+    assert!(made.values().any(holds), "the title is in the replay's project");
+}

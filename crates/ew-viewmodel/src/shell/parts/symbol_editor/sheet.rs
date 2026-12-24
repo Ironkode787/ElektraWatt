@@ -50,6 +50,10 @@ impl Area<State> {
         let key = super::text(p, "key");
         let value = p.get("value").cloned().unwrap_or(Value::Null);
         let refused = || why(key!("symbol-prop-invalid"), &[]);
+        let value = match self.symbol_sheet() {
+            Some(sheet) => sheet.typed(key, value).ok_or_else(refused)?,
+            None => value,
+        };
         let editor = self
             .symbol_editor
             .as_ref()

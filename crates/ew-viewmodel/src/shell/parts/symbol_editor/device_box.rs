@@ -550,6 +550,13 @@ impl Area<State> {
         let key = super::text(p, "key");
         let value = p.get("value").cloned().unwrap_or(Value::Null);
         let invalid = || why(key!("symbol-prop-invalid"), &[]);
+        let sheet = (self.symbol_editor.as_ref())
+            .and_then(|e| e.device_box.as_ref())
+            .map(|b| b.sheet());
+        let value = match sheet {
+            Some(sheet) => sheet.typed(key, value).ok_or_else(invalid)?,
+            None => value,
+        };
         let selection = self
             .symbol_editor
             .as_ref()

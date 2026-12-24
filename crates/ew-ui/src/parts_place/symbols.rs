@@ -79,7 +79,13 @@ pub(super) fn symbol_row(
 /// On the schematic of a part drawn with symbols (doc 07 §5.4, picture A): its pieces as a table that reads, What it is,
 /// Pins and the Symbol that draws it (the starter's for that function), and Add a piece. The pieces make the part's
 /// pins and, on Save, its template.
-pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, events: &mut Vec<Event>) {
+pub(super) fn pieces_section(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    open: &OpenSheet,
+    editable: bool,
+    events: &mut Vec<Event>,
+) {
     use ew_viewmodel::ew_api::part_pieces::piece_kinds_ref;
     let d = &open.sheet;
     let t = theme::current(ui.ctx());
@@ -213,7 +219,7 @@ pub(super) fn pieces_section(ui: &mut Ui, open: &OpenSheet, editable: bool, even
             super::ask_added_row(ui.ctx(), "pieces", d.pieces.len());
         }
     }
-    super::kinds::pins_say_section(ui, d, editable, events);
+    super::kinds::pins_say_section(ui, shell, d, editable, events);
 }
 
 /// The memory key of the piece Its electrical piece: choose… added, whose What it is list opens as it is drawn.

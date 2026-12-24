@@ -15,10 +15,11 @@ use serde_json::{Map, Value};
 use super::Whole;
 use crate::first_run::FirstRun;
 use crate::shell::imports::ReimportFound;
+use crate::shell::leave::Leave;
 use crate::shell::start;
 use crate::shell::start::recent::StartPage;
 use crate::shell::start::startup::StartupOffer;
-use crate::shell::{DocRequest, Outcome};
+use crate::shell::{Dialog, DocRequest, Outcome};
 use crate::wizard::Wizard;
 
 impl Whole {
@@ -65,8 +66,8 @@ impl Whole {
             .finish_reimport(end, name, path, epoch)
     }
     /// start's `close_project`.
-    pub(in crate::shell) fn close_project(&mut self) {
-        self.lens_mut::<start::State>().close_project()
+    pub(in crate::shell) fn close_project(&mut self, leave: &Leave) {
+        self.lens_mut::<start::State>().close_project(leave)
     }
     /// start's `open_for_editing_with`.
     pub(in crate::shell) fn open_for_editing_with(
@@ -255,5 +256,13 @@ impl Whole {
     /// start's `should_quit`.
     pub fn should_quit(&self) -> bool {
         self.lens::<start::State>().should_quit()
+    }
+    /// start's `stash_import_card`.
+    pub(in crate::shell) fn stash_import_card(&mut self) {
+        self.lens_mut::<start::State>().stash_import_card()
+    }
+    /// start's `return_import_card`.
+    pub(in crate::shell) fn return_import_card(&mut self, card: Option<Dialog>) {
+        self.lens_mut::<start::State>().return_import_card(card)
     }
 }

@@ -26,7 +26,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     keeps_link_preview(keeps_banner(with_params(
         "path:path, dpi?:uint",
-        headless(act(
+        headless(keeps_typed(act(
             "view.snapshot",
             View,
             Menu::View,
@@ -34,11 +34,11 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             page_shown,
             None,
             |s, p| s.act_snapshot(p),
-        )),
+        ))),
     ))),
     keeps_link_preview(keeps_banner(with_params(
         "path:path, group?:uint",
-        headless(act(
+        headless(keeps_typed(act(
             "canvas.snapshot",
             View,
             Menu::View,
@@ -46,11 +46,11 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             has_pages,
             None,
             |s, p| s.act_snapshot(p),
-        )),
+        ))),
     ))),
     keeps_banner(with_params(
         "percent:json, x_mm?:mm, y_mm?:mm, group?:uint, wheel?:bool",
-        hidden(act(
+        hidden(keeps_typed(act(
             "view.zoom_to",
             View,
             Menu::View,
@@ -58,17 +58,23 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             has_pages,
             None,
             |s, p| s.act_zoom_to(p),
-        )),
+        ))),
     )),
     keeps_banner(with_params(
         "dx:json, dy:json, group?:uint",
-        hidden(act("view.pan", View, Menu::View, &[], has_pages, None, |s, p| {
-            s.act_pan(p)
-        })),
+        hidden(keeps_typed(act(
+            "view.pan",
+            View,
+            Menu::View,
+            &[],
+            has_pages,
+            None,
+            |s, p| s.act_pan(p),
+        ))),
     )),
     answers_recovery(keeps_banner(with_params(
         "width:json, height:json, ppp?:json, group?:uint, origin_x?:json, origin_y?:json",
-        hidden(act(
+        hidden(keeps_typed(act(
             "view.canvas_resize",
             View,
             Menu::View,
@@ -76,11 +82,11 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             always,
             None,
             |s, p| s.act_canvas_resize(p),
-        )),
+        ))),
     ))),
     keeps_banner(with_params(
         "x_mm?:mm, y_mm?:mm, group?:uint, shift?:bool, ctrl?:bool, alt?:bool",
-        hidden(act(
+        hidden(keeps_typed(act(
             "canvas.pointer",
             View,
             Menu::View,
@@ -88,11 +94,11 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             has_pages,
             None,
             |s, p| s.act_pointer(p),
-        )),
+        ))),
     )),
     keeps_link_preview(keeps_banner(with_params(
         "path:path",
-        headless(act(
+        headless(keeps_typed(act(
             "canvas.preview_snapshot",
             View,
             Menu::View,
@@ -100,7 +106,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             has_link_preview,
             None,
             |s, p| s.act_snapshot(p),
-        )),
+        ))),
     ))),
     keeps_banner(with_params(
         "x_mm:mm, y_mm:mm, button?:enum(primary|middle), shift?:bool, ctrl?:bool, alt?:bool, group?:uint",
@@ -128,7 +134,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     keeps_link_preview(keeps_banner(with_params(
         "ms:uint",
-        hidden(in_canvas(act(
+        hidden(in_canvas(keeps_typed(act(
             "canvas.dwell",
             View,
             Menu::View,
@@ -136,12 +142,12 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             has_pages,
             None,
             |s, p| s.act_dwell(p),
-        ))),
+        )))),
     ))),
     // A script step that expects its inner step to be refused, so a refusal's window state can be framed.
     with_params(
         "action:text, params?:json",
-        headless(act(
+        headless(keeps_typed(act(
             "script.expect_refused",
             View,
             Menu::View,
@@ -149,13 +155,13 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             always,
             None,
             |s, p| s.act_script_expect_refused(p),
-        )),
+        ))),
     ),
     // A script step that expects its inner step to fail, so a failure's window state (a form's error) can be
     // framed.
     with_params(
         "action:text, params?:json",
-        headless(act(
+        headless(keeps_typed(act(
             "script.expect_failed",
             View,
             Menu::View,
@@ -163,9 +169,9 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             always,
             None,
             |s, p| s.act_script_expect_failed(p),
-        )),
+        ))),
     ),
-    keeps_link_preview(answers_recovery(keeps_banner(headless(act(
+    keeps_link_preview(answers_recovery(keeps_banner(headless(keeps_typed(act(
         "ui.describe",
         View,
         Menu::View,
@@ -173,8 +179,8 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         always,
         None,
         |s, p| s.act_ui_describe(p),
-    ))))),
-    keeps_link_preview(answers_recovery(keeps_banner(headless(act(
+    )))))),
+    keeps_link_preview(answers_recovery(keeps_banner(headless(keeps_typed(act(
         "ui.actions",
         View,
         Menu::View,
@@ -182,7 +188,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         always,
         None,
         |s, p| s.act_ui_describe(p),
-    ))))),
+    )))))),
     with_params(
         "folio:text",
         hidden(act(
@@ -798,7 +804,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     )),
     keeps_banner(with_params(
         "kind?:text, text:text",
-        hidden(in_navigator(act(
+        hidden(in_navigator(keeps_typed(act(
             "table.input",
             View,
             Menu::Edit,
@@ -806,10 +812,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             pages_writable,
             None,
             |s, p| s.act_table_input(p),
-        ))),
+        )))),
     )),
     with_params(
-        "kind?:text, text?:text, all?:bool, down?:bool",
+        "kind?:text, row?:text, column?:text, text?:text, all?:bool, down?:bool, cancel?:bool",
         hidden(in_navigator(act(
             "table.commit",
             Command,
@@ -918,9 +924,15 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     keeps_banner(with_params(
         "area:enum(navigator|canvas|properties|find|commandbar|history|rail|statusbar|stop), group?:uint, kind?:text, stop?:text",
-        hidden(act("ui.focus", View, Menu::Window, &[], always, None, |s, p| {
-            s.act_focus(p)
-        })),
+        hidden(keeps_typed(act(
+            "ui.focus",
+            View,
+            Menu::Window,
+            &[],
+            always,
+            None,
+            |s, p| s.act_focus(p),
+        ))),
     )),
     keeps_banner(hidden(act(
         "ui.focus_next",
@@ -960,7 +972,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         None,
         |s, _| s.act_window_only(),
     )))),
-    keeps_link_preview(answers_recovery(keeps_banner(hidden(act(
+    keeps_link_preview(answers_recovery(keeps_banner(hidden(keeps_typed(act(
         "ui.dismiss",
         View,
         Menu::View,
@@ -968,7 +980,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         always,
         None,
         |s, _| s.act_dismiss(),
-    ))))),
+    )))))),
     with_params(
         "key:text, value:json",
         hidden(act(

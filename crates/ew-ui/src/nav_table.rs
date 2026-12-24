@@ -34,38 +34,33 @@ use std::collections::BTreeSet;
 
 use std::sync::Arc;
 
-use egui::{FontId, Key, Modifiers, Rect, RichText, Sense, StrokeKind, TextEdit, Ui, pos2, vec2};
+use egui::{FontId, Key, Modifiers, Rect, RichText, Sense, StrokeKind, Ui, pos2, vec2};
 use egui_table::{CellInfo, Column, HeaderCellInfo, HeaderRow, Table, TableDelegate};
 use ew_viewmodel::ew_api::output::NavTable;
 use ew_viewmodel::key;
 use ew_viewmodel::navigators::table::cell_reason;
 use ew_viewmodel::navigators::{NavKind, NavRole, Navigator, SortBy, VisRow};
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
 use crate::app::Event;
 use crate::components::Tip as _;
+use crate::fields::{TypedField, field_id, kept_field};
 use crate::icons::{self, IconId};
 use crate::theme::{self, Rgba, Tokens, TypeToken};
-
-/// Where the frame of the last typed character that opened a cell editor is kept, for the editor that opens next.
-fn typed_open_id() -> egui::Id {
-    egui::Id::unique("nav-table-typed-open")
-}
 
 /// A navigator's table between frames.
 #[derive(Default)]
 pub(crate) struct TableUi {
-    /// The cell editor's text.
-    buffer: String,
-    /// The cell the editor was opened for (row key, column key).
-    editing: Option<(String, String)>,
     /// The pattern fill dialog's text.
     pattern: String,
     /// Whether the pattern dialog was on show last frame.
     pattern_open: bool,
     /// The cursor cell last scrolled to (row key, column on show) and the row's position among the rows on show.
     scrolled_to: Option<((String, usize), Option<usize>)>,
+    /// The cell whose edit was open last frame.
+    edited: Option<(usize, usize)>,
     /// How many cells the last frame painted (tests: the virtualisation).
     pub(crate) painted: usize,
     /// The row the chooser list was opened at, while it is open.
@@ -152,33 +147,26 @@ impl TableUi {
             self.scrolled_to = None;
             return false;
         }
-        // The cell editor's buffer follows the shell's while the editor does not have the keyboard.
-        let edit = mode
-            .edit()
-            .map(|e| (e.row.clone(), e.column.clone(), e.buffer.clone()));
-        let fresh = match &edit {
-            Some((r, c, b)) => {
-                let fresh = self.editing.as_ref() != Some(&(r.clone(), c.clone()));
-                if fresh || (!ui.ctx().text_edit_focused() && self.buffer != *b) {
-                    self.buffer.clone_from(b);
-                }
-                self.editing = Some((r.clone(), c.clone()));
-                fresh
-            }
-            None => {
-                self.editing = None;
-                false
-            }
-        };
-        let edit_cell = edit.as_ref().and_then(|(r, c, _)| {
-            let row = rows.iter().position(|x| table.nodes[x.node as usize].key == *r)?;
-            let col = shown.iter().position(|s| table.columns[*s].key == *c)?;
+        // The cell being edited, and one whose text was refused after its edit was closed.
+        let place = |row: &str, column: &str| {
+            let row = rows
+                .iter()
+                .position(|x| table.nodes[x.node as usize].key == row)?;
+            let col = shown.iter().position(|s| table.columns[*s].key == column)?;
             Some((row, col))
+        };
+        let edit = mode.edit();
+        let edit_cell = edit.and_then(|e| place(&e.row, &e.column));
+        let held_cell = shell.typed().and_then(|t| match &t.field {
+            Field::TableCell { kind: k, row, column } if *k == kind => place(row, column),
+            _ => None,
         });
-        // The cursor cell is scrolled into view when it moved, also when its row moved under it: an edit that re-sorts
-        // the rows keeps the edited row in view.
+        // The cursor cell is scrolled into view when it moved, also when its row moved under it (an edit that re-sorts
+        // the rows keeps the edited row in view), and when its edit opens: what is typed goes to a field on screen.
         let cursor_cell = cursor_key.clone().zip(cursor_col).map(|c| (c, cursor_row));
-        let scroll = (cursor_cell != self.scrolled_to)
+        let opens = edit_cell.is_some() && self.edited.is_none();
+        self.edited = edit_cell;
+        let scroll = (opens || cursor_cell != self.scrolled_to)
             .then(|| cursor_row.zip(cursor_col))
             .flatten();
         self.scrolled_to = cursor_cell;
@@ -250,12 +238,12 @@ impl TableUi {
             marked: nav.marked(),
             sort,
             edit: edit_cell,
-            fresh,
+            held: held_cell,
+            edited: edit.map_or("", |e| &e.buffer),
+            error: mode.error().is_some(),
             commit_hint: shell.table_edit_hint(kind),
             shell,
             writable,
-            buffer: &mut self.buffer,
-            edit_id: table_id.with("edit"),
             events,
             painted: 0,
             cursor_rect: None,
@@ -583,11 +571,9 @@ impl TableUi {
             let escape = ui.input(|i| i.key_pressed(Key::Escape));
             let enter = ui.input(|i| i.key_pressed(Key::Enter));
             let label = strings::text(key!("table-pattern-hint"));
-            let response = ui.add(
-                TextEdit::singleline(&mut self.pattern)
-                    .hint_text(label)
-                    .desired_width(f32::INFINITY),
-            );
+            let response = kept_field(ui, &mut self.pattern, |ui, e| {
+                ui.add(e.hint_text(label).desired_width(f32::INFINITY))
+            });
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));
             if fresh {
                 response.request_focus();
@@ -727,9 +713,6 @@ pub(crate) fn keys(ui: &Ui, nav: &Navigator, card: bool, events: &mut Vec<Event>
             typed
         });
         if !typed.is_empty() {
-            // The editor that this opens holds what was typed: it must not select it (see `editor`).
-            let frame = ui.ctx().cumulative_frame_nr();
-            ui.ctx().data_mut(|d| d.insert_temp(typed_open_id(), frame));
             events.push(Event::Action("table.input", json!({"kind": kind, "text": typed})));
         }
     }
@@ -853,16 +836,18 @@ struct Delegate<'a> {
     sort: Option<(usize, bool)>,
     /// The edited cell: (row position, column position).
     edit: Option<(usize, usize)>,
-    /// Whether the editor opened this frame.
-    fresh: bool,
+    /// The cell of the text the shell holds, which is the edited one until its text was refused and the cursor moved on.
+    held: Option<(usize, usize)>,
+    /// The edited cell's text as it opened.
+    edited: &'a str,
+    /// Whether the table says over its rows why the edited cell's text was refused.
+    error: bool,
     /// What the editor says while more than one row is marked ("Ctrl+Enter sets all 12 marked rows.").
     commit_hint: Option<String>,
     /// The shell, for a row's context menu.
     shell: &'a ew_viewmodel::shell::ShellModel,
     /// Whether the project is writable (a double click edits).
     writable: bool,
-    buffer: &'a mut String,
-    edit_id: egui::Id,
     events: &'a mut Vec<Event>,
     painted: usize,
     /// The cursor row's key cell as painted this frame (the chooser list opens under it).
@@ -957,102 +942,64 @@ impl Delegate<'_> {
 
     /// The cell editor in its cell (doc 16a §6.21 "Editing", the value cell of §6.8): inset `space.1`, the panel fill,
     /// a 1-px accent border and a 1-px accent ring outside it, `radius.sm`, the text where the cell's text was.
-    fn editor(&mut self, ui: &mut Ui, name: &str) {
+    fn editor(&mut self, ui: &mut Ui, name: &str, at: (usize, usize)) {
         let t = self.tokens.clone();
-        let word = self.kind.word();
-        // The editor takes the focus before it reads this frame's input, so a key pressed in the frame it
-        // first shows reaches it: when it opens, and while the grid still holds the keys (an editor that opened on a
-        // row scrolled out of view takes them once it shows).
-        let took = self.fresh || self.focused;
-        if took {
-            ui.memory_mut(|m| m.request_focus(self.edit_id));
-        }
-        // An editor opened on the cell's own text (a double-click, F2) selects it, as the Properties editor does, so
-        // that what is typed replaces it: "2" typed over "TBD" would give "TBD2". One opened by
-        // typing holds the typed character and keeps the caret behind it.
-        if self.fresh && !self.buffer.is_empty() {
-            let now = ui.ctx().cumulative_frame_nr();
-            let typed = ui
-                .ctx()
-                .data_mut(|d| d.remove_temp::<u64>(typed_open_id()))
-                .is_some_and(|at| now.saturating_sub(at) <= 3);
-            if !typed {
-                let mut state =
-                    egui::text_edit::TextEditState::load(ui.ctx(), self.edit_id).unwrap_or_default();
-                state
-                    .cursor
-                    .set_char_range(Some(egui::text::CCursorRange::select_all_str(self.buffer)));
-                state.store(ui.ctx(), self.edit_id);
-            }
-        }
-        let focused = ui.memory(|m| m.has_focus(self.edit_id));
+        let field = Field::TableCell {
+            kind: self.kind,
+            row: self.table.nodes[self.rows[at.0].node as usize].key.clone(),
+            column: self.table.columns[self.shown[at.1]].key.clone(),
+        };
+        let edited = self.edit == Some(at);
+        let id = field_id(&field);
+        let refused = self.shell.typed_in(&field).is_some_and(|t| t.refused.is_some());
         // Ctrl+Enter commits every marked row (egui's single-line field ends on a plain Enter only).
-        let all = focused && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter));
-        let escape = ui.input(|i| i.key_pressed(Key::Escape));
-        let enter = ui.input(|i| i.key_pressed(Key::Enter));
+        let all =
+            ui.memory(|m| m.has_focus(id)) && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Enter));
         // The text where the cell's stands at rest, `space.4` in (the cell's content).
         let cell = ui.max_rect();
-        let field = crate::components::paint_cell_editor(ui.painter(), &t, cell, cell.left() + t.space_4);
-        // The field is exactly `field` high, so that its centred text sits on the cell text's baseline: egui would
+        let rect = crate::components::paint_cell_editor(ui.painter(), &t, cell, cell.left() + t.space_4);
+        // The field is exactly `rect` high, so that its centred text sits on the cell text's baseline: egui would
         // grow it to `interact_size.y` (the row's height) downwards and the text would drop by the difference.
-        ui.spacing_mut().interact_size.y = field.height();
-        let response = ui.put(
-            field,
-            TextEdit::singleline(self.buffer)
-                .id(self.edit_id)
-                .frame(egui::Frame::NONE)
-                .margin(egui::Margin::ZERO)
-                .font(theme::font(&t.type_small))
-                .text_color(t.text_primary.color32())
-                .align(egui::Align2::LEFT_CENTER)
-                .desired_width(f32::INFINITY),
-        );
-        let name = name.to_owned();
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &name));
-        let sent = self.events.len();
-        if response.changed() {
-            self.events.push(Event::Action(
-                "table.input",
-                json!({"kind": word, "text": *self.buffer}),
-            ));
-        }
+        ui.spacing_mut().interact_size.y = rect.height();
         // A tube end's Fitting cell lists the fittings that fit under it, then None (doc 11 §7); a press on one takes
         // it, before the field's lost focus could set what was typed.
-        let picked = self.fitting_list(ui, field, word);
+        let picked = edited && self.fitting_list(ui, &field, rect);
+        let response = TypedField::new(field, name, if edited { self.edited } else { "" })
+            // An editor that opened on a row scrolled out of view takes the keys from the grid once it shows.
+            .takes(edited && self.focused && !refused)
+            .stays(picked || all)
+            .said(edited && self.error)
+            .show(ui, self.shell, self.events, |ui, e| {
+                ui.put(
+                    rect,
+                    e.frame(egui::Frame::NONE)
+                        .margin(egui::Margin::ZERO)
+                        .font(theme::font(&t.type_small))
+                        .text_color(t.text_primary.color32())
+                        .align(egui::Align2::LEFT_CENTER)
+                        .desired_width(f32::INFINITY),
+                )
+            });
         // The editor says, in a tooltip under it (doc 16a §6.18's style), the form of a bus port's address or
         // termination and, with more than one row marked, that Ctrl+Enter sets them all; Enter sets the cursor row.
-        if picked {
-            return;
-        }
-        if let Some(hint) = &self.commit_hint {
+        if let Some(hint) = &self.commit_hint
+            && !picked
+        {
             crate::components::show_tip(ui.ctx(), egui::containers::Tooltip::for_widget(&response), hint);
         }
         if all {
-            response.surrender_focus();
-            self.events
-                .push(Event::Action("table.commit", json!({"kind": word, "all": true})));
-        } else if response.lost_focus() || (took && (enter || escape) && !response.has_focus()) {
-            // An Enter or Escape in the frame the editor took the focus in ends it too (egui counts no lost
-            // focus for a field that had none at the frame's start).
-            if escape {
-                self.events.push(Event::Action("ui.dismiss", Value::Null));
-            } else {
-                // Enter goes on to the row below (a click elsewhere or Tab only commits). The commit runs first in its
-                // frame, so it carries the text, and nothing of the field runs after it.
-                self.events.truncate(sent);
-                let mut params = json!({ "kind": word, "text": *self.buffer });
-                if enter {
-                    params["down"] = json!(true);
-                }
-                self.events.push(Event::left("table.commit", params));
-            }
+            let kind = self.kind.word();
+            self.events.push(Event::Action(
+                "table.commit",
+                json!({ "kind": kind, "all": true }),
+            ));
         }
     }
 
     /// The list under a tube table's Fitting cell being edited (`ShellModel::fitting_cell_offers`): its rows in a popup
-    /// under the editor's `field`; a press on a row sets the cell to it (`table.input`, `table.commit`). `true` when a
-    /// row was taken; nothing for every other cell.
-    fn fitting_list(&mut self, ui: &mut Ui, field: Rect, word: &str) -> bool {
+    /// under the editor's `rect`; a press on a row sets the cell `field` to it. `true` when a row was taken; nothing for
+    /// every other cell.
+    fn fitting_list(&mut self, ui: &mut Ui, field: &Field, rect: Rect) -> bool {
         if self.kind != NavKind::Tubes {
             return false;
         }
@@ -1061,14 +1008,15 @@ impl Delegate<'_> {
             return false;
         }
         let t = self.tokens.clone();
+        let now = self.shell.typed_in(field).map_or(self.edited, |t| &t.text);
         let mut picked = None;
-        egui::Area::new(self.edit_id.with("fits"))
+        egui::Area::new(egui::Id::unique("nav-table-fits"))
             .order(egui::Order::Foreground)
-            .fixed_pos(field.left_bottom() + vec2(0.0, t.space_1))
+            .fixed_pos(rect.left_bottom() + vec2(0.0, t.space_1))
             .show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
                     for (number, words) in &offers {
-                        let row = ui.selectable_label(*number == *self.buffer, words);
+                        let row = ui.selectable_label(*number == *now, words);
                         if row.hovered() && ui.input(|i| i.pointer.primary_pressed()) {
                             picked = Some(number.clone());
                         }
@@ -1078,12 +1026,8 @@ impl Delegate<'_> {
         let Some(number) = picked else {
             return false;
         };
-        self.events.push(Event::Action(
-            "table.input",
-            json!({"kind": word, "text": number}),
-        ));
-        self.events
-            .push(Event::Action("table.commit", json!({ "kind": word })));
+        let (action, params) = field.take(&number, None);
+        self.events.push(Event::Action(action, params));
         true
     }
 
@@ -1273,8 +1217,8 @@ impl TableDelegate for Delegate<'_> {
         } else if self.edit.or(self.cursor) == Some((at, cell.col_nr)) {
             self.cursor_cell = Some(rect);
         }
-        if self.edit == Some((at, cell.col_nr)) {
-            self.editor(ui, &name);
+        if [self.edit, self.held].contains(&Some((at, cell.col_nr))) {
+            self.editor(ui, &name, (at, cell.col_nr));
             return;
         }
         let is_cursor = self.cursor == Some((at, cell.col_nr));

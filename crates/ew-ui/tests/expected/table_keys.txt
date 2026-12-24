@@ -34,13 +34,12 @@ Right
 type Q
   table.input {"kind":"strips","text":"Q"}
 editor: type x
-  table.input {"kind":"strips","text":"Qx"}
 editor: Escape
   ui.dismiss null
 type Z
   table.input {"kind":"strips","text":"Z"}
 editor: Enter
-  table.commit {"down":true,"kind":"strips","text":"Z"}
+  table.commit {"column":"label","down":true,"kind":"strips","row":"strip:<1>/terminal:<4>","text":"Z"}
 Shift+Down
   navigator.row {"extend":true,"kind":"strips","step":1}
 type W
@@ -49,24 +48,24 @@ editor: Ctrl+Enter
   table.commit {"all":true,"kind":"strips"}
 click
   ui.focus {"area":"navigator","kind":"strips"}
-  navigator.select {"keys":["strip:<1>/terminal:<4>"],"kind":"strips"}
-  table.cell {"column":"terminal","kind":"strips","row":"strip:<1>/terminal:<4>"}
+  navigator.select {"keys":["strip:<1>/terminal:<5>"],"kind":"strips"}
+  table.cell {"column":"terminal","kind":"strips","row":"strip:<1>/terminal:<5>"}
 Ctrl+click
   ui.focus {"area":"navigator","kind":"strips"}
-  navigator.mark {"key":"strip:<1>/terminal:<5>","kind":"strips"}
-  table.cell {"column":"terminal","kind":"strips","row":"strip:<1>/terminal:<5>"}
+  navigator.mark {"key":"strip:<1>/terminal:<6>","kind":"strips"}
+  table.cell {"column":"terminal","kind":"strips","row":"strip:<1>/terminal:<6>"}
 Shift+click
   ui.focus {"area":"navigator","kind":"strips"}
-  navigator.row {"extend":true,"key":"strip:<1>/terminal:<6>","kind":"strips"}
-  table.cell {"column":"terminal","kind":"strips","row":"strip:<1>/terminal:<6>"}
+  navigator.row {"extend":true,"key":"strip:<1>/terminal:<7>","kind":"strips"}
+  table.cell {"column":"terminal","kind":"strips","row":"strip:<1>/terminal:<7>"}
 double click
-  table.edit {"column":"label","kind":"strips","row":"strip:<1>/terminal:<7>"}
+  table.edit {"column":"label","kind":"strips","row":"strip:<1>/terminal:<4>"}
 editor: Escape
-  ui.dismiss null
+  table.commit {"cancel":true,"kind":"strips"}
 header click
   navigator.sort {"by":"terminal","descending":true,"kind":"strips"}
 header click again
   navigator.sort {"by":"terminal","descending":false,"kind":"strips"}
 refocus
 Enter
-  navigator.open {"key":"strip:<1>/terminal:<7>","kind":"strips"}
+  navigator.open {"key":"strip:<1>/terminal:<4>","kind":"strips"}

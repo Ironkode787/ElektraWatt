@@ -189,6 +189,11 @@ pub struct Frame {
     pub(in crate::shell) wire_colours: wire_colours::WireColourState,
     /// The cloud environment, the `ew` executable, the merge driver's status, a held change's banner.
     pub(in crate::shell) collab: collab::CollabState,
+    /// The text a person types, until its field's action takes it (doc 16 §4.9.1).
+    pub(in crate::shell) typed: Option<super::typed::Typed>,
+    /// The way out that stopped, and the last thing not saved that it stopped at: chosen again, with nothing done
+    /// between, it goes on without that and what comes before it (doc 16 §4.9.2, W4).
+    pub(in crate::shell) stopped_at: Option<(&'static str, super::leave::Holder)>,
     /// The settings directory of [`ShellModel::for_tests`], removed when the shell goes. The last field: the shell's
     /// files are closed before it.
     #[cfg(test)]

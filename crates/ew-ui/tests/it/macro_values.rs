@@ -91,6 +91,49 @@ fn field(h: &Harness<'_, App>, name: &str, value: &str) -> bool {
     })
 }
 
+/// Save as macro…'s form saved, and the macro inserted on a new folio 106: its card waits.
+fn save_and_insert(shell: &mut ShellModel) {
+    shell.set_form_field("name", "PSU sizes");
+    shell.set_form_field("library", "Mine");
+    assert_eq!(shell.submit_form(), Outcome::Done);
+    done(
+        shell,
+        "page.new",
+        json!({"folio": "106", "type": "multi_line", "title": "Control 2"}),
+    );
+    done(shell, "page.goto", json!({"folio": "106"}));
+    done(shell, "navigator.show", json!({"kind": "macros"}));
+    let key = {
+        let t = shell.nav(NavKind::Macros).and_then(|n| n.table()).unwrap();
+        t.nodes
+            .iter()
+            .find(|n| n.role == NavRole::Macro && n.label == "PSU sizes")
+            .map(|n| n.key.clone())
+            .unwrap()
+    };
+    done(
+        shell,
+        "macros.place",
+        json!({"key": key, "x_mm": 100.0, "y_mm": 100.0}),
+    );
+}
+
+/// The window with a macro's card open: its variables `pt` (a process tag) and `n` (a tag counter).
+pub(crate) fn with_a_card(tmp: &Tmp) -> Harness<'static, App> {
+    let t = tiers(&tmp.0);
+    Registry::open(&t)
+        .unwrap()
+        .create(&t.user.join("mine.ewlib"), "mine", "Mine", "CC0-1.0")
+        .unwrap();
+    let mut shell = shell_on(tmp, "s.ew", &t);
+    variables_and_selection(&mut shell);
+    done(&mut shell, "macros.save", json!({ "value_sets": three_sets() }));
+    save_and_insert(&mut shell);
+    let mut h = harness_with(shell, Scripted::default(), None);
+    settle(&mut h);
+    h
+}
+
 /// In the window: the Save as macro… dialog shows the value-set table (the header, one field per cell named
 /// by column and row, a remove button per row) and Add value set adds a row; the saved macro's card shows a
 /// field per variable labelled "<name> (<type>)", and a refused typed value shows the reason under it.
@@ -129,29 +172,7 @@ fn the_card_and_the_table_render_their_fields() {
 
     // Save it, then insert it on folio 106.
     let shell = h.state_mut().shell_mut();
-    shell.set_form_field("name", "PSU sizes");
-    shell.set_form_field("library", "Mine");
-    assert_eq!(shell.submit_form(), Outcome::Done);
-    done(
-        shell,
-        "page.new",
-        json!({"folio": "106", "type": "multi_line", "title": "Control 2"}),
-    );
-    done(shell, "page.goto", json!({"folio": "106"}));
-    done(shell, "navigator.show", json!({"kind": "macros"}));
-    let key = {
-        let t = shell.nav(NavKind::Macros).and_then(|n| n.table()).unwrap();
-        t.nodes
-            .iter()
-            .find(|n| n.role == NavRole::Macro && n.label == "PSU sizes")
-            .map(|n| n.key.clone())
-            .unwrap()
-    };
-    done(
-        shell,
-        "macros.place",
-        json!({"key": key, "x_mm": 100.0, "y_mm": 100.0}),
-    );
+    save_and_insert(shell);
     done(shell, "macros.value_set", json!({"name": "Medium"}));
     settle(&mut h);
     assert!(has_text_part(&h, "pt (process tag)"), "the pt field's label");

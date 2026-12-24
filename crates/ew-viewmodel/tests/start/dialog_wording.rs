@@ -76,7 +76,11 @@ fn every_dialog(tmp: &Tmp) -> (ShellModel, Vec<Dialog>) {
         // Opening another part while the card of the open part's Save waits.
         Dialog::Parts(PartsDialog::ConfirmLeavePart {
             number: "SW-6".into(),
-            next: Some(("parts.open", serde_json::Map::new())),
+            next: Some(ew_viewmodel::shell::Pending {
+                action: "parts.open",
+                params: serde_json::json!({}),
+                cancelled: None,
+            }),
         }),
         // Replacing an earlier DXF set.
         Dialog::ConfirmReplaceDxf {

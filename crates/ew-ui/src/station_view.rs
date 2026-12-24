@@ -35,11 +35,13 @@ use ew_viewmodel::ew_api::output::{PlcGroup, RackView, Uuid};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::plc::station::{StationPart, StationShown, TodoFix};
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
 use crate::app::Event;
-use crate::components::{self, InPlace, Kind, LeftBy, Tip, field_in_place};
+use crate::components::{self, Kind, Tip};
+use crate::fields::TypedField;
 use crate::icons::{self, IconId};
 use crate::theme::shares::{CATALOGUE_MAX, CATALOGUE_MIN, CATALOGUE_MOST_SHARE, CATALOGUE_SHARE};
 use crate::theme::{self, Tokens, TypeToken};
@@ -384,7 +386,7 @@ pub(crate) fn show(
     let left = if with_catalogue { lists_rect(full) } else { full };
     ui.scope_builder(UiBuilder::new().max_rect(left.shrink(t.space_5)), |ui| {
         ui.set_clip_rect(left);
-        header(ui, &t, tab, shown, &mut out);
+        header(ui, &t, shell, tab, shown, &mut out);
         ui.add_space(t.space_2);
         // The focused view's commands on the module under its cursor, which is the window's selection.
         if focused {
@@ -403,7 +405,7 @@ pub(crate) fn show(
                 table(ui, &t, (shell, tab, positions), &all, &mut out);
                 // A multipin terminal has no channels: its plug's pins are its outputs.
                 if !shown.rack.multipin {
-                    channels(ui, &t, shown, &all, (tab, focused), &mut out);
+                    channels(ui, &t, shown, &all, (shell, tab, focused), &mut out);
                 }
                 ui.add_space(t.space_5);
             });
@@ -431,7 +433,14 @@ pub(crate) fn show(
 
 /// The header: a made station's tag and part with the PLC it belongs to and what its part says of its modules; for a
 /// station not made yet what it is, the PLC it belongs to, the devices that can be it, and Create.
-fn header(ui: &mut Ui, t: &Tokens, tab: &StationTab, shown: &StationShown, events: &mut Vec<Event>) {
+fn header(
+    ui: &mut Ui,
+    t: &Tokens,
+    shell: &ShellModel,
+    tab: &StationTab,
+    shown: &StationShown,
+    events: &mut Vec<Event>,
+) {
     let view = &shown.rack;
     let Some(draft) = &tab.draft else {
         ui.horizontal(|ui| {
@@ -449,7 +458,7 @@ fn header(ui: &mut Ui, t: &Tokens, tab: &StationTab, shown: &StationShown, event
                 (Some(station), Some((device, text))) if *device == station => {
                     let name = strings::format(key!("rack-rename-field"), &[&view.tag]);
                     let font = if undrawn { &t.type_body } else { &t.type_title };
-                    tag_field(ui, t, tab, (station, &name), text, font, events);
+                    tag_field(ui, t, shell, (station, &name), text, font, events);
                 }
                 (station, _) => {
                     let name = strings::format(key!("rack-rename-station"), &[&view.tag]);
@@ -517,7 +526,7 @@ fn header(ui: &mut Ui, t: &Tokens, tab: &StationTab, shown: &StationShown, event
                 match (view.plc_project, &tab.rename) {
                     (Some(id), Some((renamed, text))) if *renamed == id => {
                         let name = strings::format(key!("rack-rename-plc-field"), &[&view.plc]);
-                        tag_field(ui, t, tab, (id, &name), text, &t.type_small, events);
+                        tag_field(ui, t, shell, (id, &name), text, &t.type_small, events);
                         let label = strings::format(key!("rack-belongs-to"), &[""]);
                         ui.add(
                             egui::Label::new(small(t, label.trim_end(), t.text_secondary)).selectable(false),
@@ -552,7 +561,7 @@ fn header(ui: &mut Ui, t: &Tokens, tab: &StationTab, shown: &StationShown, event
         if !facts.is_empty() || terminal {
             ui.horizontal_wrapped(|ui| {
                 if terminal {
-                    terminal_facts(ui, t, tab, view, events);
+                    terminal_facts(ui, t, shell, tab, view, events);
                 }
                 for fact in facts {
                     ui.add(egui::Label::new(small(t, fact, t.text_tertiary)).selectable(false));
@@ -620,7 +629,7 @@ fn header(ui: &mut Ui, t: &Tokens, tab: &StationTab, shown: &StationShown, event
         let name = strings::text(key!("rack-draft-tag-field"));
         match &tab.rename {
             Some((device, text)) if device.is_nil() => {
-                tag_field(ui, t, tab, (*device, name), text, &t.type_small, events);
+                tag_field(ui, t, shell, (*device, name), text, &t.type_small, events);
             }
             _ => {
                 let (shown, colour) = match &draft.tag {
@@ -640,7 +649,7 @@ fn header(ui: &mut Ui, t: &Tokens, tab: &StationTab, shown: &StationShown, event
     });
     // A head made in a range takes its count of positions before Create.
     if view.count.as_ref().is_some_and(|c| c.range.is_some()) {
-        ui.horizontal_wrapped(|ui| positions_fact(ui, t, tab, view, events));
+        ui.horizontal_wrapped(|ui| positions_fact(ui, t, shell, tab, view, events));
     }
     // A device in the project that can be this station is offered as it: Use -3K1, which is on the bus.
     if !shown.candidates.is_empty() {
@@ -670,8 +679,15 @@ fn fact_word(fact: RackFact) -> &'static str {
 
 /// A valve terminal's line of facts (doc 10 "the station's view", the header): Positions, then Order code 1 and Order
 /// code 2, each changed in place as the tag is; an empty code reads "none" in the tertiary colour.
-fn terminal_facts(ui: &mut Ui, t: &Tokens, tab: &StationTab, view: &RackView, events: &mut Vec<Event>) {
-    positions_fact(ui, t, tab, view, events);
+fn terminal_facts(
+    ui: &mut Ui,
+    t: &Tokens,
+    shell: &ShellModel,
+    tab: &StationTab,
+    view: &RackView,
+    events: &mut Vec<Event>,
+) {
+    positions_fact(ui, t, shell, tab, view, events);
     if tab.station.is_none() {
         return;
     }
@@ -687,6 +703,7 @@ fn terminal_facts(ui: &mut Ui, t: &Tokens, tab: &StationTab, view: &RackView, ev
         fact_value(
             ui,
             t,
+            shell,
             tab,
             (RackFact::OrderCode(n), &label, &owner(tab, view)),
             code,
@@ -725,7 +742,14 @@ fn parts_line(ui: &mut Ui, t: &Tokens, view: &RackView, events: &mut Vec<Event>)
 
 /// The Positions field of a valve terminal's header: its count typed in place with the range its part is made in
 /// ("Positions [8] 4 to 24"), else the count in words ("4 positions").
-fn positions_fact(ui: &mut Ui, t: &Tokens, tab: &StationTab, view: &RackView, events: &mut Vec<Event>) {
+fn positions_fact(
+    ui: &mut Ui,
+    t: &Tokens,
+    shell: &ShellModel,
+    tab: &StationTab,
+    view: &RackView,
+    events: &mut Vec<Event>,
+) {
     let Some(count) = &view.count else {
         return;
     };
@@ -740,6 +764,7 @@ fn positions_fact(ui: &mut Ui, t: &Tokens, tab: &StationTab, view: &RackView, ev
     fact_value(
         ui,
         t,
+        shell,
         tab,
         (RackFact::Positions, label, &owner(tab, view)),
         Some(&n),
@@ -750,11 +775,11 @@ fn positions_fact(ui: &mut Ui, t: &Tokens, tab: &StationTab, view: &RackView, ev
 }
 
 /// The value of header field `fact` (named `label` of `owner`): the field while it is open, else the value (`None` reads "none"),
-/// which a click opens (`plc.rack_fact {fact}`). Leaving it takes it (`text`), Escape cancels ([`field_in_place`]); a count
-/// refused stays in it as typed, with the keys.
+/// which a click opens (`plc.rack_fact {fact}`).
 fn fact_value(
     ui: &mut Ui,
     t: &Tokens,
+    shell: &ShellModel,
     tab: &StationTab,
     (fact, label, owner): (RackFact, &str, &str),
     value: Option<&str>,
@@ -764,35 +789,27 @@ fn fact_value(
     let name = strings::format(key!("rack-fact-field"), &[label, owner]);
     match &tab.fact {
         Some((open, typed)) if *open == fact => {
-            let id = egui::Id::unique(("station-fact", word));
-            let left = field_in_place(ui, id, &name, typed, tab.error.is_some(), |ui, text, id| {
-                let width = line(ui, text, &t.type_small, t.text_primary, f32::INFINITY)
-                    .size()
-                    .x;
+            let field = Field::RackFact {
+                fact: word.to_owned(),
+            };
+            let field = TypedField::new(field, &name, typed).said(true);
+            let width = line(
+                ui,
+                field.text(shell),
+                &t.type_small,
+                t.text_primary,
+                f32::INFINITY,
+            )
+            .size()
+            .x;
+            field.show(ui, shell, events, |ui, e| {
+                // It grows with what is typed (an order code is long), never scrolling its start out of sight.
                 ui.add(
-                    egui::TextEdit::singleline(text)
-                        .id(id)
-                        .font(theme::font(&t.type_small))
-                        // It grows with what is typed (an order code is long), never scrolling its start out of sight.
+                    e.font(theme::font(&t.type_small))
                         .clip_text(false)
                         .desired_width(width.max(t.size_table_column * 0.5) + t.space_5),
                 )
             });
-            match left {
-                Some(InPlace::Take(text, _)) => {
-                    events.push(Event::left(
-                        "plc.rack_fact",
-                        json!({ "fact": word, "text": text }),
-                    ));
-                }
-                Some(InPlace::Cancel) => {
-                    events.push(Event::Action(
-                        "plc.rack_fact",
-                        json!({ "fact": word, "cancel": true }),
-                    ));
-                }
-                None => {}
-            }
         }
         _ => {
             let (shown, colour) = match value.filter(|v| !v.is_empty()) {
@@ -861,66 +878,51 @@ fn editable(
     response.tip(tip)
 }
 
-/// The field a tag (or the PLC's name, whose ID `device` then is) is changed in, in its place, named `name`:
-/// opened on `text` with the focus, in `font`; Enter takes it (`plc.rack_rename {device, text}`), Escape or a click elsewhere leaves it (`cancel`). While a refusal
-/// stands under the rack, a click elsewhere keeps the field, without the focus, on the text as typed.
+/// The field a tag (or the PLC's name, whose ID `device` then is) is changed in (`plc.rack_rename`), in its place, named
+/// `name`, opened on `text`, in `font`.
 fn tag_field(
     ui: &mut Ui,
     t: &Tokens,
-    tab: &StationTab,
+    shell: &ShellModel,
     (device, name): (Uuid, &str),
     text: &str,
     font: &TypeToken,
     events: &mut Vec<Event>,
 ) {
-    let id = egui::Id::unique(("station-rename", device));
-    let left = field_in_place(ui, id, name, text, tab.error.is_some(), |ui, typed, id| {
-        let width = line(ui, typed, font, t.text_primary, f32::INFINITY).size().x;
+    let field = TypedField::new(Field::RackName { device }, name, text).said(true);
+    let width = line(ui, field.text(shell), font, t.text_primary, f32::INFINITY)
+        .size()
+        .x;
+    field.show(ui, shell, events, |ui, e| {
         ui.add(
-            egui::TextEdit::singleline(typed)
-                .id(id)
-                .font(theme::font(font))
+            e.font(theme::font(font))
                 .desired_width(width.max(t.size_table_column) + t.space_5),
         )
     });
-    match left {
-        Some(InPlace::Take(text, _)) => {
-            let params = json!({ "device": device.to_string(), "text": text });
-            events.push(Event::left("plc.rack_rename", params));
-        }
-        Some(InPlace::Cancel) => events.push(Event::Action("plc.rack_rename", json!({ "cancel": true }))),
-        None => {}
-    }
 }
 
-/// The field a channel's cell (`column` `symbol` or `function_text`) is typed in, named `name`: opened on
-/// `text` with the focus; Enter takes it, Tab takes it and opens the next channel's cell (`plc.rack_channel {text,
-/// next}`), a click elsewhere takes it, Escape cancels ([`field_in_place`]).
+/// The field a channel's cell (`column` `symbol` or `function_text`) is typed in (`plc.rack_channel`; Tab opens the
+/// next channel's cell), named `name`, opened on `text`.
 fn channel_field(
     ui: &mut Ui,
     t: &Tokens,
-    tab: &StationTab,
+    shell: &ShellModel,
     (channel, column, name): (Uuid, &str, &str),
     text: &str,
     events: &mut Vec<Event>,
 ) {
-    let id = egui::Id::unique(("station-channel", channel, column));
+    let field = Field::RackChannel {
+        channel,
+        column: column.to_owned(),
+    };
     // In a grid's editor look, which the cursor's ring is not (a field taken for one left open after Enter).
     // The text where the cell's stands at rest: `space.4` in from the whole cell (`whole`).
-    let left = field_in_place(ui, id, name, text, tab.error.is_some(), |ui, typed, id| {
-        let cell = ui.max_rect();
-        cell_field(ui, t, cell, cell.left() + t.space_4, typed, id)
-    });
-    match left {
-        Some(InPlace::Take(text, by)) => {
-            let next = by == LeftBy::Tab;
-            let params =
-                json!({ "channel": channel.to_string(), "column": column, "text": text, "next": next });
-            events.push(Event::left("plc.rack_channel", params));
-        }
-        Some(InPlace::Cancel) => events.push(Event::Action("plc.rack_channel", json!({ "cancel": true }))),
-        None => {}
-    }
+    TypedField::new(field, name, text)
+        .said(true)
+        .show(ui, shell, events, |ui, e| {
+            let cell = ui.max_rect();
+            cell_field(ui, t, cell, cell.left() + t.space_4, e)
+        });
 }
 
 /// What a card or a row does with the pointer: a click puts the cursor there, a right click gives the module's menu,
@@ -1398,7 +1400,7 @@ fn table(
         }
         if position {
             // A position's Part cell is typed into where the cursor stands; Drives and State say what its valve does.
-            part_cell(ui, t, tab, p, part, events);
+            part_cell(ui, t, shell, tab, (p, part), events);
             if let Some((actuator, tag)) = &p.drives {
                 in_cell(ui, all_cells[5], |ui| {
                     let link = crate::components::link(ui, egui::Link::new(small(t, tag, t.accent)));
@@ -1440,7 +1442,7 @@ fn table(
                 {
                     in_cell(ui, module, |ui| {
                         let name = strings::format(key!("rack-rename-field"), &[&p.tag]);
-                        tag_field(ui, t, tab, (device, &name), typed, &t.type_small, events);
+                        tag_field(ui, t, shell, (device, &name), typed, &t.type_small, events);
                     });
                 }
                 (Some(device), _) if selected => in_cell(ui, module, |ui| {
@@ -1516,22 +1518,13 @@ fn table(
     }
 }
 
-/// A text field over `cell` in a grid's editor look, its text from `left` on.
-fn cell_field(
-    ui: &mut Ui,
-    t: &Tokens,
-    cell: Rect,
-    left: f32,
-    text: &mut String,
-    id: egui::Id,
-) -> egui::Response {
+/// The text field `e` over `cell` in a grid's editor look, its text from `left` on.
+fn cell_field(ui: &mut Ui, t: &Tokens, cell: Rect, left: f32, e: egui::TextEdit<'_>) -> egui::Response {
     let field = crate::components::paint_cell_editor(ui.painter(), t, cell, left);
     ui.spacing_mut().interact_size.y = field.height();
     ui.put(
         field,
-        egui::TextEdit::singleline(text)
-            .id(id)
-            .frame(egui::Frame::NONE)
+        e.frame(egui::Frame::NONE)
             .margin(egui::Margin::ZERO)
             .font(theme::font(&t.type_small))
             .text_color(t.text_primary.color32())
@@ -1541,33 +1534,28 @@ fn cell_field(
 }
 
 /// The Part cell of a valve position in `cell`: its part (a plate's words), and on the cursor's position a click opens
-/// it (`plc.rack_cell`, as F2 does), which then is a field: Enter takes it and goes down, Tab or a click elsewhere takes
-/// it, Escape cancels ([`field_in_place`]). A number it does not know stays in the field with the sentence under the rack.
-fn part_cell(ui: &mut Ui, t: &Tokens, tab: &StationTab, p: &Place, cell: Rect, events: &mut Vec<Event>) {
+/// it (`plc.rack_cell`, as F2 does), which then is a field: Enter takes it and goes down. A number it does not know stays
+/// in the field with the sentence under the rack.
+fn part_cell(
+    ui: &mut Ui,
+    t: &Tokens,
+    shell: &ShellModel,
+    tab: &StationTab,
+    (p, cell): (&Place, Rect),
+    events: &mut Vec<Event>,
+) {
     let on_cursor = tab.cursor == Some(p.cursor);
-    if let (true, Some(typed)) = (on_cursor, &tab.part_cell) {
+    if let (true, Some(typed), StationCursor::Position { module, position }) =
+        (on_cursor, &tab.part_cell, p.cursor)
+    {
         let name = strings::format(
             key!("rack-fact-field"),
             &[strings::text(key!("rack-part")), &p.slot],
         );
         in_cell(ui, cell, |ui| {
-            let id = egui::Id::unique(("station-part-cell", p.number.as_str()));
-            let left = field_in_place(ui, id, &name, typed, tab.error.is_some(), |ui, text, id| {
-                cell_field(ui, t, cell, cell.left(), text, id)
-            });
-            match left {
-                Some(InPlace::Take(text, by)) => {
-                    let down = by == LeftBy::Enter;
-                    events.push(Event::left(
-                        "plc.rack_cell",
-                        json!({ "text": text, "down": down }),
-                    ));
-                }
-                Some(InPlace::Cancel) => {
-                    events.push(Event::Action("plc.rack_cell", json!({ "cancel": true })));
-                }
-                None => {}
-            }
+            TypedField::new(Field::RackPart { module, position }, &name, typed)
+                .said(true)
+                .show(ui, shell, events, |ui, e| cell_field(ui, t, cell, cell.left(), e));
         });
         return;
     }
@@ -1711,7 +1699,7 @@ fn channels(
     t: &Tokens,
     shown: &StationShown,
     all: &[Place],
-    (tab, focused): (&StationTab, bool),
+    (shell, tab, focused): (&ShellModel, &StationTab, bool),
     events: &mut Vec<Event>,
 ) {
     if tab.draft.is_some() {
@@ -1823,7 +1811,7 @@ fn channels(
             match &tab.channel {
                 Some((channel, open, typed)) if *channel == c.channel && *open == column => {
                     in_cell(ui, whole, |ui| {
-                        channel_field(ui, t, tab, (c.channel, column, &name), typed, events)
+                        channel_field(ui, t, shell, (c.channel, column, &name), typed, events)
                     });
                 }
                 _ => {

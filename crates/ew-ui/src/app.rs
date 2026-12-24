@@ -89,16 +89,9 @@ pub(crate) enum Event {
     /// A click on the disabled command (an action and the parameters its control sends): the shell says why, as a
     /// toast.
     DisabledClick(&'static str, serde_json::Value),
-    /// What a field the person left sends of what was typed in it: it runs before every other event of its frame,
-    /// so that the button whose click left the field acts on what was typed.
-    Left(Box<Event>),
-}
-
-impl Event {
-    /// The action `id` a field sends as the person leaves it ([`Event::Left`]).
-    pub(crate) fn left(id: &'static str, params: Value) -> Event {
-        Event::Left(Box::new(Event::Action(id, params)))
-    }
+    /// What was done in a text field that takes its text when it is left. It runs before every other event of its
+    /// frame, so that the button whose click left the field acts on what was typed.
+    Typing(crate::fields::Typing),
 }
 
 /// Why the system did not open a written file or folder ([`Platform::open_file`]).
@@ -303,16 +296,6 @@ pub struct App {
     /// platform's paste event in the next frame runs it with its text where the focus is in its context (Paste in
     /// place on the canvas instead of `edit.paste_clip`).
     pasting: Option<&'static str>,
-    /// The IP tool's name field in the tool strip: `ip.name` on Enter.
-    ip_name: String,
-    /// The Wire marker tool's cross-section and colours fields: `marker.fields` on Enter.
-    marker_csa: String,
-    marker_colours: String,
-    /// The Structure box tool's caption and location fields: `structure_box.fields` on Enter.
-    structure_caption: String,
-    structure_location: String,
-    /// The tool generation whose drawing-field drafts are displayed.
-    drawing_fields_epoch: Option<u64>,
     /// The text popup's field: `None` while the popup is closed.
     text_buffer: Option<String>,
     /// The command bar's window state (the collapsed bar's popover, the search field's place).
@@ -332,9 +315,6 @@ pub struct App {
     /// The text field that held the keyboard at the end of the last frame and was typed in since it took it: egui
     /// drops a field's focus on Escape before the frame, so this says that Escape is the field's ([`App::route_keys`]).
     typed_in: Option<egui::Id>,
-    /// What waits a frame for the text field with the keyboard to give its text ([`App::field_gives_text`]); empty
-    /// where only the text is asked for.
-    waiting: Option<Vec<Event>>,
     /// Whether the window had the operating system's focus in the last frame.
     window_focused: Option<bool>,
     /// How many times the window regained the focus and asked for the frames that repaint it (tests).
@@ -411,12 +391,6 @@ impl App {
             applied_theme: None,
             request_paste: false,
             pasting: None,
-            ip_name: String::new(),
-            drawing_fields_epoch: None,
-            marker_csa: String::new(),
-            marker_colours: String::new(),
-            structure_caption: String::new(),
-            structure_location: String::new(),
             text_buffer: None,
             command_bar: CommandBarHost::new(),
             page_pane: None,
@@ -425,7 +399,6 @@ impl App {
             options_rect: None,
             options_typing: false,
             typed_in: None,
-            waiting: None,
             window_focused: None,
             focus_repaints: 0,
             new_project_checked: 0.0,

@@ -247,7 +247,8 @@ fn the_marker_tool_marks_two_wires_with_a_typed_colour() {
     let to = mark_across(&mut d, &pixel);
     fill(&mut d, "Cross-section", "1.5");
     fill(&mut d, "Colours", "black-ish");
-    let said = banner(&mut d);
+    let typed = d.shell_mut().typed().cloned().expect("the field keeps it");
+    let said = typed.refused.expect("refused, under the field");
     assert!(
         said.contains("“black-ish” is not a colour") && said.contains("BK, BN") && !said.contains('/'),
         "{said:?}"

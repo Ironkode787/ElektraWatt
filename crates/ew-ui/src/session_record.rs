@@ -14,6 +14,7 @@
 //! dialog, an action line the job or the notification of a parameter, [`Counted`]), and a replay acts only where it
 //! has the same ([`There`], [`lacks`]).
 
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use ew_viewmodel::shell::start::dialogs::StartDialog;
 use std::fs::File;
 use std::io::{self, Write};
@@ -25,9 +26,10 @@ use ew_viewmodel::ew_api::output::Uuid;
 use ew_viewmodel::script;
 use ew_viewmodel::shell::outputs::print::PrintBuild;
 use ew_viewmodel::shell::{ConfirmAnswer, Dialog, DispatchEntry, ShellModel};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::app::{Event, Pick};
+use crate::fields::{Did, Typing};
 
 /// The record of a session at the window: the script file, and the command log beside it.
 #[derive(Debug)]
@@ -417,6 +419,10 @@ impl There {
                 symbol: true,
             }) => Some(format!("{}, symbol draft", pending.action)),
             Some(Dialog::ConfirmDiscard { pending, .. }) => Some(pending.action.to_owned()),
+            // The part's question stands between the two.
+            Some(Dialog::Parts(PartsDialog::ConfirmLeavePart {
+                next: Some(pending), ..
+            })) => Some(format!("{}, part", pending.action)),
             // The question about an earlier session's journal, by the action its Discard runs.
             Some(Dialog::Start(StartDialog::ConfirmJournalDiscard)) => {
                 Some("file.discard_journal".to_owned())
@@ -743,6 +749,16 @@ fn event_paths(event: &Event, form: Option<&str>, path: &dyn Fn(&str) -> String)
         }
         Event::SymbolAsk(action, params) => Event::SymbolAsk(action, paths_of(action, params, path)),
         Event::DisabledClick(action, params) => Event::DisabledClick(action, paths_of(action, params, path)),
+        Event::Typing(typing) => match typing.seen() {
+            Did::Typed { field, text, name } if field.holds_path() => {
+                Event::Typing(Typing::replayed(Did::Typed {
+                    field: field.clone(),
+                    text: path(text),
+                    name: name.clone(),
+                }))
+            }
+            _ => event.clone(),
+        },
         other => other.clone(),
     }
 }
@@ -763,12 +779,17 @@ pub(crate) fn typed_path(action: &str, params: &Value) -> Option<String> {
         .then(|| format!("{action} {name}"))
 }
 
-/// [`typed_path`] for an event: a form's field the open `form` takes as a path (Save as template's Folder).
+/// [`typed_path`] for an event: a form's field the open `form` takes as a path (Save as template's Folder), and every
+/// text field that takes its text when it is left, each key of which sets the text again.
 pub(crate) fn typed_field(event: &Event, form: Option<&str>) -> Option<String> {
     match event {
         Event::FormField(field, _) if form.is_some_and(|f| takes_path(f, field)) => {
             Some(format!("form_field {field}"))
         }
+        Event::Typing(typing) => match typing.seen() {
+            Did::Typed { field, .. } => Some(format!("typed {}", json!(field))),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -908,9 +929,19 @@ fn setter_line(event: &Event, form: Option<&str>) -> Option<String> {
             ("action", Value::from(*action)),
             ("params", params.clone()),
         ]),
-        // `App::apply` takes a left field's event out before it is written.
-        Event::Left(_)
-        | Event::Action(..)
+        Event::Typing(typing) => match typing.seen() {
+            Did::Typed { field, text, name } => ordered(&[
+                kind("typed"),
+                ("in", json!(field)),
+                ("text", Value::from(text.as_str())),
+                ("name", Value::from(name.as_str())),
+            ]),
+            Did::Dropped { field } => ordered(&[kind("typed_dropped"), ("in", json!(field))]),
+            Did::Given => ordered(&[kind("typed_given")]),
+            // `App::apply` sends a left field's text by its action, which has its own line.
+            Did::Left { .. } => return None,
+        },
+        Event::Action(..)
         | Event::GotoGo(_)
         | Event::PaletteRun
         | Event::PaletteClick(_)
@@ -934,7 +965,9 @@ pub(crate) fn event_of_line(o: &Map<String, Value>) -> Result<Event, String> {
     let members: &[&str] = match kind {
         "form_field" => &["field", "text"],
         "form_table_cell" => &["row", "column", "text"],
-        "form_table_add" | "form_submit" | "banner_dismiss" | "toast_dismiss" => &[],
+        "form_table_add" | "form_submit" | "banner_dismiss" | "toast_dismiss" | "typed_given" => &[],
+        "typed" => &["in", "text", "name"],
+        "typed_dropped" => &["in"],
         "form_table_remove" => &["row"],
         "confirm" => &["answer"],
         "symbol_ask" | "disabled_click" => &["action", "params"],
@@ -964,7 +997,19 @@ pub(crate) fn event_of_line(o: &Map<String, Value>) -> Result<Event, String> {
         Some(p @ Value::Object(_)) => Ok(p.clone()),
         Some(_) => Err("`params` is an object".to_owned()),
     };
+    let typed_in = || {
+        let field = o.get("in").cloned().unwrap_or(Value::Null);
+        serde_json::from_value(field).map_err(|e| format!("`in` names a text field: {e}"))
+    };
+    let typing = |did| Event::Typing(Typing::replayed(did));
     let event = match kind {
+        "typed" => typing(Did::Typed {
+            field: typed_in()?,
+            text: text("text")?,
+            name: text("name")?,
+        }),
+        "typed_dropped" => typing(Did::Dropped { field: typed_in()? }),
+        "typed_given" => typing(Did::Given),
         "form_field" => Event::FormField(text("field")?, text("text")?),
         "form_table_cell" => {
             let column = match o.get("column") {

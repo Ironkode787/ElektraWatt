@@ -37,12 +37,14 @@ use ew_viewmodel::key;
 use ew_viewmodel::navigators::table::GestureCellText;
 use ew_viewmodel::navigators::{NavKind, NavStamp};
 use ew_viewmodel::shell::CardOrigin;
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::shell::{DragSource, Focus, ShellModel, ShownRow};
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
 use crate::app::Event;
-use crate::components::{InPlace, Tip as _, field_in_place};
+use crate::components::Tip as _;
+use crate::fields::TypedField;
 
 mod structure;
 
@@ -124,6 +126,8 @@ pub struct NavigatorPane {
     filter: String,
     /// The row cursor last scrolled to.
     scrolled_to: Option<String>,
+    /// The row whose name was a field last frame.
+    renamed: Option<String>,
     /// The rows on show and what they were built for.
     cache: Option<(Stamped, Rc<Vec<ShownRow>>)>,
     /// How many times the rows were built (tests: a frame without a change builds none).
@@ -159,6 +163,7 @@ impl NavigatorPane {
             kind,
             filter: String::new(),
             scrolled_to: None,
+            renamed: None,
             cache: None,
             rebuilds: 0,
             typed: (String::new(), f64::NEG_INFINITY),
@@ -580,10 +585,16 @@ impl NavigatorPane {
         let moved = self.scrolled_to.as_deref() != cursor;
         self.scrolled_to = cursor.map(str::to_owned);
         let pressed = moved.then(|| self.pressed.take()).flatten();
-        // The cursor is scrolled into view by the least way when it moved, with the row below it where the list has room
-        // for both, never where the pointer moved it (the row pressed last in view would go up under it).
+        // The row whose label F2 is renaming.
+        let kind = self.kind;
+        let renaming = shell.nav_rename().filter(|r| r.kind == kind).cloned();
+        let renamed = renaming.as_ref().map(|r| r.key.clone());
+        let opens = renamed.is_some() && renamed != self.renamed;
+        self.renamed = renamed;
+        // The cursor is scrolled into view by the least way when it moved or its name becomes a field, with the row below
+        // it where the list has room for both, never where the pointer moved it (the row pressed last in view would go up under it).
         let scroll_to = cursor
-            .filter(|c| shrunk || (moved && pressed.as_deref() != Some(*c)))
+            .filter(|c| shrunk || opens || (moved && pressed.as_deref() != Some(*c)))
             .and_then(|c| visible.iter().position(|r| r.key == c));
         let row = row_height(ui.ctx());
         let room_below = if list_rect.height() >= 3.0 * row { 2.0 } else { 1.0 };
@@ -602,9 +613,6 @@ impl NavigatorPane {
         if scroll_to.is_some() {
             area = area.animated(false);
         }
-        let kind = self.kind;
-        // The row whose label F2 is renaming.
-        let renaming = shell.nav_rename().filter(|r| r.kind == kind).cloned();
         let mut painted = 0;
         let press = ui.input(|i| {
             let at = i.pointer.interact_pos()?;
@@ -636,9 +644,16 @@ impl NavigatorPane {
                     if press.is_some_and(|y| (top..top + ui.spacing().interact_size.y).contains(&y)) {
                         under_press = Some(row.key.clone());
                     }
-                    if let Some(r) = renaming.as_ref().filter(|r| r.key == row.key) {
-                        let error = shell.nav_rename_error();
-                        rename_ui(ui, kind, row, &r.text, error.is_some(), events);
+                    let field = Field::RowName {
+                        kind,
+                        row: row.key.clone(),
+                    };
+                    let renamed = renaming.as_ref().filter(|r| r.key == row.key);
+                    // A name refused after its field was left is shown in it too, though the list closed it.
+                    if renamed.is_some() || shell.typed_in(&field).is_some() {
+                        let error = renamed.and_then(|_| shell.nav_rename_error());
+                        let value = renamed.map_or(row.label.as_str(), |r| &r.text);
+                        rename_ui(ui, shell, (row, field), (value, error.is_some()), events);
                         // A refused device tag shows the Properties grid's refusal and proposal under it.
                         if let Some((message, proposal)) = error {
                             rename_error_ui(ui, row, &message, proposal, events);
@@ -944,43 +959,26 @@ pub(crate) fn empty_texts(kind: NavKind) -> (crate::icons::IconId, &'static str,
     (icon, strings::text(line), strings::text(text))
 }
 
-/// The inline editor of a row whose label is being renamed: a one-line text field at the row's indent, opened on the
-/// current label with the focus; leaving it commits (`navigator.rename {text}`), Escape cancels (`navigator.rename
-/// {cancel}`). While a refusal shows under the field (`refused`), a click elsewhere (the proposal's button) leaves the
-/// field open ([`crate::components::field_in_place`]).
+/// The inline editor of a row whose label is being renamed: the typed field `field` at the row's indent, on `value`;
+/// `said`: its refusal stands under it ([`rename_error_ui`]).
 fn rename_ui(
     ui: &mut Ui,
-    kind: NavKind,
-    row: &ShownRow,
-    initial: &str,
-    refused: bool,
+    shell: &ShellModel,
+    (row, field): (&ShownRow, Field),
+    (value, said): (&str, bool),
     events: &mut Vec<Event>,
 ) {
     let t = crate::theme::current(ui.ctx());
-    let id = egui::Id::unique(("navigator-rename", kind.word(), row.key.as_str()));
-    let name = strings::format(key!("navigator-rename-row"), &[&row.name]);
-    let left = field_in_place(ui, id, &name, initial, refused, |ui, text, id| {
-        ui.horizontal(|ui| {
-            ui.add_space(t.space_4 + t.size_tree_indent * (row.level.saturating_sub(1)) as f32);
-            ui.add(
-                egui::TextEdit::singleline(text)
-                    .id(id)
-                    .desired_width(f32::INFINITY),
-            )
-        })
-        .inner
-    });
-    match left {
-        Some(InPlace::Take(text, _)) => {
-            let params = json!({"kind": kind.word(), "text": text});
-            events.push(Event::left("navigator.rename", params));
-        }
-        Some(InPlace::Cancel) => {
-            let params = json!({"kind": kind.word(), "cancel": true});
-            events.push(Event::Action("navigator.rename", params));
-        }
-        None => {}
-    }
+    let name = strings::format(key!("navigator-rename-row"), &[&row.label]);
+    TypedField::new(field, &name, value)
+        .said(said)
+        .show(ui, shell, events, |ui, e| {
+            ui.horizontal(|ui| {
+                ui.add_space(t.space_4 + t.size_tree_indent * (row.level.saturating_sub(1)) as f32);
+                ui.add(e.desired_width(f32::INFINITY))
+            })
+            .inner
+        });
 }
 
 /// Under a device row's F2 field, the refusal of the typed tag as the Properties grid words it (the icon and

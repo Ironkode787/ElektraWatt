@@ -427,7 +427,8 @@ impl Area<State> {
         self.range_refused(cursor, out)
     }
 
-    /// `plc.rack_cell {column?, text?, state?, down?, cancel?}`: the Part cell of the position under the cursor (F2 or a
+    /// `plc.rack_cell {module?, position?, column?, text?, state?, down?, cancel?}`: the Part cell of the position named, else
+    /// under the cursor (F2 or a
     /// click opens it with `text` absent; `text` commits it, and with `down` (Enter) the cursor goes to the next
     /// position; `cancel` closes it) and its State list (`column` `state` with `state`). Each is a one-row
     /// `valve.set_positions` committed at once, as a table cell is; a number the Part cell does not know is refused
@@ -437,7 +438,15 @@ impl Area<State> {
         let Some(view) = self.shown_rack() else {
             return Outcome::refused(key!("reason-rack-closed"));
         };
-        let cursor = self.station_tab().and_then(|t| t.cursor);
+        // The position named, which a text was typed for, else the one under the cursor.
+        let position = p.get("position").and_then(Value::as_u64);
+        let cursor = match position.and_then(|n| u32::try_from(n).ok()) {
+            Some(position) => Some(StationCursor::Position {
+                module: or_return!(self.record_param(p, "module")),
+                position,
+            }),
+            None => self.station_tab().and_then(|t| t.cursor),
+        };
         let Some(StationCursor::Position { module, position }) = cursor else {
             return self.rack_refuse(cursor, strings::text(key!("rack-choose-position")).to_owned());
         };

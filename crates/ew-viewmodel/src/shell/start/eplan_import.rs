@@ -30,6 +30,11 @@ impl Area<State> {
     /// (`parts.import`, with `terms`); a report without `how` opens the dialog of the file, with it the report's import
     /// (`report`), its column mapper (`map`) or Parts for the table as a parts table (`parts`).
     pub(crate) fn act_import_eplan(&mut self, p: &Map<String, Value>) -> Outcome {
+        self.import_eplan("file.import_eplan", p)
+    }
+
+    /// The import of EPLAN data, asked for by `action`, which every step of it runs again.
+    pub(super) fn import_eplan(&mut self, action: &'static str, p: &Map<String, Value>) -> Outcome {
         // The parts file's steps of before (`update`, `library`) are Parts' now: an older script is told the way there.
         if matches!(string_param(p, "how"), Ok(Some("update" | "library"))) {
             return Outcome::refused(key!("reason-eplan-how-parts"));
@@ -37,7 +42,7 @@ impl Area<State> {
         let file = match string_param(p, "file") {
             Err(e) => return e,
             Ok(Some(file)) => PathBuf::from(file),
-            Ok(None) => return self.need_path("file.import_eplan", Prompt::OpenImport, "file", p),
+            Ok(None) => return self.need_path(action, Prompt::OpenImport, "file", p),
         };
         let name = file
             .file_name()
@@ -150,11 +155,8 @@ impl Area<State> {
         } else {
             "file.import_eplan"
         };
-        if self.has_project()
-            && let Some(outcome) = self.guard_unsaved(action, p)
-        {
-            return outcome;
-        }
+        // The open project closes when the report is read, which asks about what changed meanwhile.
+        let _ = or_return!(self.leave_project(action, p));
         let dir = match string_param(p, "dir") {
             Err(e) => return e,
             Ok(Some(dir)) => PathBuf::from(dir),
@@ -191,18 +193,21 @@ impl Area<State> {
         batch: Result<ew_api::import::ImportBatch, String>,
         asked: &ReportAsked,
     ) -> Outcome {
-        if self.has_project()
-            && (self.revision() != asked.rev || (self.is_dirty() && !flag(&asked.params, "discard")))
+        // A person went on working while the file was read: what he typed or changed meanwhile is asked about, whatever
+        // he answered at the start.
+        let mut again = asked.params.clone();
+        if self.is_person()
+            && (self.revision() != asked.rev || self.drawing_unsaved() || self.part_unsaved().is_some())
         {
-            let mut again = asked.params.clone();
             again.remove("discard");
-            if let Some(outcome) = self.guard_unsaved(asked.action, &again) {
-                if let Some(Dialog::ConfirmDiscard { pending, .. }) = &mut self.dialog {
-                    pending.cancelled = Some(key!("toast-report-read-dropped"));
-                }
+        }
+        let leave = match self.leave_project(asked.action, &again) {
+            Ok(leave) => leave,
+            Err(outcome) => {
+                self.say_when_cancelled(key!("toast-report-read-dropped"));
                 return outcome;
             }
-        }
+        };
         let batch = match batch {
             Ok(b) => b,
             Err(why) => return self.import_failed(name, &why),
@@ -216,8 +221,8 @@ impl Area<State> {
             Err(why) => return self.import_failed(name, &why),
         };
         self.dialog = None;
-        self.close_project();
-        let outcome = self.create_and_install(session, dir, key!("error-import-write"), None);
+        self.close_project(&leave);
+        let outcome = self.create_and_install(&leave, session, dir, key!("error-import-write"), None);
         if outcome == Outcome::Done {
             self.notify(
                 strings::format(

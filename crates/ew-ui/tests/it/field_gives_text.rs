@@ -22,7 +22,7 @@ use serde_json::json;
 type Window = Harness<'static, App>;
 
 /// Replaces the text of the field with the keyboard by `text`, a frame per character.
-fn retype(h: &mut Window, text: &str) {
+fn retype(h: &mut Harness<'_, App>, text: &str) {
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
     h.run_ok();
     for c in text.chars() {
@@ -31,13 +31,13 @@ fn retype(h: &mut Window, text: &str) {
     }
 }
 
-fn save(h: &mut Window) {
+pub(crate) fn save(h: &mut Harness<'_, App>) {
     h.key_press_modifiers(Modifiers::COMMAND, Key::S);
     settle(h);
 }
 
 /// The window's close button.
-fn close(h: &mut Window) {
+pub(crate) fn close(h: &mut Window) {
     let events = |h: &mut Window, events: Vec<egui::ViewportEvent>| {
         let window = h.input_mut().viewports.entry(egui::ViewportId::ROOT);
         window.or_default().events = events;
@@ -49,7 +49,7 @@ fn close(h: &mut Window) {
 }
 
 /// The row of page 101 in the page list, and the page's title in its table.
-fn page_101(h: &Window) -> (String, String) {
+pub(crate) fn page_101(h: &Harness<'_, App>) -> (String, String) {
     let shell = h.state().shell();
     let rows = shell.shown_rows(NavKind::Pages);
     let row = rows.iter().find(|r| r.name.starts_with("101"));
@@ -64,7 +64,7 @@ fn page_101(h: &Window) -> (String, String) {
 }
 
 /// Opens page 101's Title in the page table and types `text` in it.
-fn in_page_table(h: &mut Window, text: &str) {
+pub(crate) fn in_page_table(h: &mut Harness<'_, App>, text: &str) {
     dispatch(h, "navigator.show", json!({"kind": "pages"}));
     dispatch(h, "navigator.table", json!({"kind": "pages", "on": true}));
     settle(h);

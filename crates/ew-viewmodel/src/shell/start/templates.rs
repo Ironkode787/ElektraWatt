@@ -33,7 +33,7 @@ use crate::notifications::NoteTone;
 use crate::settings::TemplateEntry;
 use crate::shell::forms::{FormDialog, FormField};
 use crate::shell::whole::Area;
-use crate::shell::{Dialog, Mode, Outcome, Prompt, dir_name, failed, open_error_text, string_param};
+use crate::shell::{Dialog, Mode, Outcome, Prompt, dir_name, failed, flag, open_error_text, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::wizard::CHECK_LEVELS;
@@ -137,8 +137,6 @@ pub struct NewProjectDialog {
     /// Wire numbers under On the pages, as ticked or cleared; `None` while untouched: unticked, or as the copied
     /// project has it ([`NewProjectDialog::wire_numbers`])
     wire_numbers_set: Option<bool>,
-    /// The unsaved changes of the open project were answered with Don't save.
-    discard: bool,
     /// The user's projects folder: a folder typed without its whole path is read from it, and it need not be there
     /// yet (Create makes it).
     projects: Option<PathBuf>,
@@ -368,7 +366,7 @@ impl NewProjectDialog {
             "template": template,
             "pages": self.copies_pages(),
             "wire_numbers": self.wire_numbers(),
-            "discard": self.discard,
+            "discard": true,
         });
         for (member, value) in [
             ("object", self.name.as_str()),
@@ -548,7 +546,7 @@ impl Area<State> {
     /// Opens the New project dialog: the template for new projects chosen (else the empty project), the person's
     /// projects folder whatever was open last (a tutorial's practice project lies under `Tutorials`, where a new
     /// project was proposed after one), else the folder of the last project, and a name no folder there has.
-    pub(in crate::shell) fn open_new_project(&mut self, discard: bool) -> Outcome {
+    pub(in crate::shell) fn open_new_project(&mut self) -> Outcome {
         let starts = self.start_lines();
         let chosen = starts.iter().position(|l| l.star && l.ok).unwrap_or(0);
         let folder = self
@@ -585,7 +583,6 @@ impl Area<State> {
                 chosen,
                 pages: false,
                 wire_numbers_set: None,
-                discard,
                 projects,
                 error: None,
                 checked: Checked::default(),
@@ -794,19 +791,22 @@ impl Area<State> {
     /// `templates.edit {index}`: opens the template to change it; the band across the window says it is a template.
     pub(crate) fn act_templates_edit(&mut self, p: &Map<String, Value>) -> Outcome {
         let (_, t) = or_return!(self.template_param(p));
-        if self.has_project()
-            && let Some(outcome) = self.guard_unsaved("templates.edit", p)
-        {
-            return outcome;
-        }
+        let leave = or_return!(self.leave_project("templates.edit", p));
         self.dialog = None;
-        self.open_dir(Path::new(&t.dir), false)
+        self.open_dir(&leave, Path::new(&t.dir), false)
     }
 
-    /// `templates.rename {index, name?}`: without `name` the row's name becomes a field; with it, the list shows the
-    /// template by that name (its folder keeps its own).
+    /// `templates.rename {index, name?, cancel?}`: without `name` the row's name becomes a field; with it, the list shows
+    /// the template by that name (its folder keeps its own); `cancel` closes the field.
     pub(crate) fn act_templates_rename(&mut self, p: &Map<String, Value>) -> Outcome {
         let (i, t) = or_return!(self.template_param(p));
+        if flag(p, "cancel") {
+            if let Some(Dialog::Start(StartDialog::Templates(d))) = &mut self.dialog {
+                d.renaming = None;
+                d.note = None;
+            }
+            return Outcome::Done;
+        }
         let Some(name) = or_return!(string_param(p, "name")).map(str::trim) else {
             if let Some(Dialog::Start(StartDialog::Templates(d))) = &mut self.dialog {
                 d.renaming = Some(i);

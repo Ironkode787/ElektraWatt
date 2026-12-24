@@ -411,12 +411,7 @@ impl Area<State> {
         };
         self.tools.picker = None;
         // With no project the place works on the libraries alone, read anew at each opening, in the window's language.
-        self.parts_alone = (!self.has_project()).then(|| {
-            Box::new(ew_api::Session::libraries_only(
-                self.session_options(),
-                strings::rule_language().parse().ok(),
-            ))
-        });
+        self.parts_alone = (!self.has_project()).then(|| self.libraries_alone());
         self.parts_place = Some(Box::new(PartsPlace {
             origin,
             query: String::new(),
@@ -444,7 +439,7 @@ impl Area<State> {
 
     /// The place steps aside for the page (a test placement of the drawing): the page shows, the place and its drawing
     /// wait.
-    pub(super) fn step_aside(&mut self) {
+    pub(in crate::shell) fn step_aside(&mut self) {
         if let Some(place) = self.parts_place.as_deref_mut() {
             place.aside = true;
         }
@@ -774,7 +769,11 @@ impl Area<State> {
                 crate::shell::Mode::Headless => Outcome::refused(key!("reason-parts-unsaved")),
                 crate::shell::Mode::Gui => self.open_dialog(Dialog::Parts(PartsDialog::ConfirmLeavePart {
                     number: numbers.join(", "),
-                    next: Some((action, p.clone())),
+                    next: Some(crate::shell::Pending {
+                        action,
+                        params: Value::Object(p.clone()),
+                        cancelled: None,
+                    }),
                 })),
             }),
         }
@@ -787,27 +786,78 @@ impl Area<State> {
                 .is_some_and(|o| o.changed && o.sheet.new)
     }
 
-    /// Values typed into the sheet of Parts and not saved, before Quit (`p`, its parameters): the question that Back asks,
-    /// Save, Discard or Stay, each answer Quit again with its `card` (`apply`, `cancel`). `None` where Quit goes on.
-    pub(in crate::shell) fn settle_sheet_at_quit(&mut self, p: &Map<String, Value>) -> Option<Outcome> {
-        let number = unsaved(self.parts_place.as_deref()?)?;
-        match string_param(p, "card") {
-            Err(e) => Some(e),
-            Ok(Some("apply")) => {
-                self.dialog = None;
-                let out = self.act_parts_save(&Map::new());
-                (out != Outcome::Done || self.save_waits()).then_some(out)
-            }
-            Ok(Some("cancel")) => None,
-            Ok(Some(_)) => Some(failed(key!("error-bad-param"), &["card"])),
-            Ok(None) => Some(match self.mode {
-                crate::shell::Mode::Headless => Outcome::refused(key!("reason-parts-unsaved")),
-                crate::shell::Mode::Gui => self.open_dialog(Dialog::Parts(PartsDialog::ConfirmLeavePart {
-                    number,
-                    next: Some(("app.quit", p.clone())),
-                })),
-            }),
+    /// The part or parts typed in Parts and not saved, as their question names them: the sheet's, else one that waits
+    /// under a part made in passing.
+    pub(in crate::shell) fn part_unsaved(&self) -> Option<String> {
+        let place = self.parts_place.as_deref()?;
+        unsaved(place).or_else(|| {
+            let waits = place.under.iter().rev().find(|(open, _)| open.changed)?;
+            Some(waits.0.title())
+        })
+    }
+
+    /// The question of a way out about the part `number` (doc 16 §4.9.2), the part on screen behind it: a sheet with
+    /// nothing to save over one that waits with changes gives way to it.
+    pub(in crate::shell) fn ask_leave_part(
+        &mut self,
+        number: String,
+        pending: crate::shell::Pending,
+    ) -> Outcome {
+        self.show_part_typed();
+        if let Some(editor) = &mut self.symbol_editor {
+            editor.shown = false;
         }
+        self.enter_place();
+        self.open_dialog(Dialog::Parts(PartsDialog::ConfirmLeavePart {
+            number,
+            next: Some(pending),
+        }))
+    }
+
+    /// Brings the sheet that waits with changes under one without to the front.
+    fn show_part_typed(&mut self) {
+        while self.parts_place.as_deref().is_some_and(|p| unsaved(p).is_none())
+            && let Some((waiting, field)) = self.parts_place.as_deref_mut().and_then(|p| p.under.pop())
+        {
+            let _ = self.back_to_waiting(waiting, &field, None);
+        }
+    }
+
+    /// Save of a way out's question about the part: the Save that Ctrl+S runs for it. `Some` where the way out ends: its
+    /// refusal stands on the sheet, or its own question is open.
+    pub(in crate::shell) fn save_part_typed(&mut self) -> Option<Outcome> {
+        let out = self.act_parts_save(&Map::new());
+        (out != Outcome::Done || self.save_waits()).then_some(out)
+    }
+
+    /// Discard of a way out's question about the part: its changes go, the sheet as it was opened.
+    pub(in crate::shell) fn drop_part_typed(&mut self) {
+        let _ = self.act_parts_discard();
+    }
+
+    /// Parts after the project it was opened over closed: it stays, on the libraries alone. What it showed of the project
+    /// (its copies' sheets, the dialog or form it was opened from) goes with the project; every way out has asked about
+    /// what was typed there.
+    pub(in crate::shell) fn parts_follow_project(&mut self) {
+        let Some(place) = self.parts_place.as_deref_mut() else {
+            return;
+        };
+        place.sheet.take_if(|open| open.sheet.source.is_none());
+        place.many = None;
+        place.under.clear();
+        place.origin = Origin::Project;
+        if self.parts_alone.is_none() {
+            self.parts_alone = Some(self.libraries_alone());
+        }
+        self.parts_refresh();
+    }
+
+    /// The libraries alone, read anew, in the window's language: the session of the place with no project.
+    fn libraries_alone(&self) -> Box<ew_api::Session> {
+        Box::new(ew_api::Session::libraries_only(
+            self.session_options(),
+            strings::rule_language().parse().ok(),
+        ))
     }
 
     /// `parts.find {text?, scope?, kind?, maker?, lacking?, shelf?}`: the list's search, scope (`all`, `project`,
@@ -1416,6 +1466,7 @@ impl Area<State> {
     ) {
         if *outcome == Outcome::Done
             && let Some(before) = behind
+            && self.has_project()
             && self.behind_parts().is_some_and(|now| now != before)
         {
             let _ = self.act_parts_back(&Map::new());

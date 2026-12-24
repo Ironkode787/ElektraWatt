@@ -87,11 +87,9 @@ impl App {
         self.properties.begin_frame();
         crate::focus::track_input(&ctx);
         let (form_key, held_for_picker) = self.input(&ctx, &mut events);
-        let left = self.field_gives_text(&ctx, &mut events);
         // The chrome paints `color.surface.chrome` itself (doc 16a §4.14); panels take `color.surface.panel`.
         let tokens = crate::theme::current(&ctx);
         let banner = self.chrome_panels(ui, &ctx, &tokens, hide_job, &mut events);
-        self.follow_tool_epoch();
         let (page_pane, hud_strip, canvas_shown, new_layout) =
             self.central(ui, &ctx, &tokens, now, &mut events);
         self.over_page(&ctx, (page_pane, hud_strip, canvas_shown), &mut events);
@@ -99,7 +97,11 @@ impl App {
         self.said_and_asked(&ctx, &tokens, form_key, banner, &mut events);
         self.keys_to_sheet_after_command(&ctx, &mut events);
         crate::focus::reconcile(&ctx, &self.shell, &mut events);
-        self.dispatch_events(&ctx, &tokens, canvas_shown, events, left);
+        // Every field is drawn: a refused text whose field is not on screen is said in a toast.
+        if self.shell.typed_drawn(crate::fields::on_screen(&ctx)) {
+            ctx.request_repaint();
+        }
+        self.dispatch_events(&ctx, &tokens, canvas_shown, events);
         self.platform_requests(&ctx);
         self.end_frame(&ctx, new_layout);
     }
@@ -320,47 +322,6 @@ impl App {
         (form_key, held_for_picker)
     }
 
-    /// The one place where the text field with the keyboard gives its text before a command acts on the project
-    /// (doc 16 §6.3): Save's key, Quit, the window's close button, a card's keys, a menu's or a screen reader's press.
-    /// Every text field either sends each keystroke or sends its text as it loses the keyboard ([`Event::Left`]), so
-    /// the field is made to lose it, as a click elsewhere makes it, and no field names itself here. The command waits
-    /// one frame: the field first reads what was typed in the frame of the command's key, and egui counts a focus as
-    /// lost only from one frame to the next.
-    ///
-    /// Of the frame that asks, what a key or the close button asked for goes from `events` to [`App::waiting`] (a
-    /// press on the screen, which a widget reports, goes there in [`App::dispatch_events`]); in the frame after, the
-    /// field loses the keyboard before the panes are drawn. Returns, in that frame, the field and what waited for it.
-    fn field_gives_text(&mut self, ctx: &egui::Context, events: &mut Vec<Event>) -> Option<Given> {
-        let field = typing_field(ctx);
-        if let Some(commands) = self.waiting.take() {
-            if let Some(id) = field {
-                ctx.memory_mut(|m| m.surrender_focus(id));
-                crate::focus::note_giving(ctx);
-            }
-            // A card's own keys leave its field for good.
-            let back = commands.is_empty() || commands.iter().any(|e| is_command(e, false));
-            return Some(Given {
-                back: field.filter(|_| back),
-                commands,
-            });
-        }
-        if field.is_some() && events.iter().any(|e| is_command(e, true)) {
-            self.waiting = Some(std::mem::take(events));
-            ctx.request_repaint();
-        }
-        None
-    }
-
-    /// Asks the text field with the keyboard for its text in the next frame, before `action`, which comes from outside
-    /// the frame (a script's line), where that is a command a person gives. Whether it was asked.
-    pub(crate) fn ask_field(&mut self, ctx: &egui::Context, action: &str) -> bool {
-        let ask = typing_field(ctx).is_some() && runs_command(action, false);
-        if ask {
-            self.waiting.get_or_insert_default();
-        }
-        ask
-    }
-
     /// The chrome around the screen: the command bar, the template band, the banner, the status bar. Returns the
     /// banner's rectangle while one shows.
     fn chrome_panels(
@@ -445,18 +406,6 @@ impl App {
             });
         crate::focus::note_pane(ctx, Focus::StatusBar, status.response.rect, None);
         banner
-    }
-
-    /// The drawing tools' option fields start empty with each new tool.
-    fn follow_tool_epoch(&mut self) {
-        let tool_epoch = self.shell.tool_epoch();
-        if self.drawing_fields_epoch != Some(tool_epoch) {
-            self.marker_csa.clear();
-            self.marker_colours.clear();
-            self.structure_caption.clear();
-            self.structure_location.clear();
-            self.drawing_fields_epoch = Some(tool_epoch);
-        }
     }
 
     /// The screen in the central panel (the first run, the wizard, the symbol editor, the docked project view with
@@ -802,22 +751,10 @@ impl App {
         tokens: &crate::theme::Tokens,
         canvas_shown: bool,
         mut events: Vec<Event>,
-        left: Option<Given>,
     ) {
         if canvas_shown {
             // The merged tile submission and the hidden-first eviction of every canvas.
             self.canvas.finish_frame(ctx, &self.shell);
-        }
-        let mut left_field = None;
-        if let Some(Given { back, commands }) = left {
-            left_field = back;
-            events.extend(commands);
-        } else if self.waiting.is_none()
-            && typing_field(ctx).is_some()
-            && let Some(at) = events.iter().position(|e| is_command(e, false))
-        {
-            self.waiting = Some(events.split_off(at));
-            ctx.request_repaint();
         }
         // A native dialog that is open off the window's thread need not be modal (on Linux the portal dialog has no
         // owner window), and its answer carries the shell's earlier choices with it (`discard` after a Discard): what
@@ -825,7 +762,6 @@ impl App {
         // paints and dispatches nothing of what the user did (keys, menus, panels, cards, canvas, dropped files).
         if self.pending_pick.is_some() {
             events.clear();
-            self.waiting = None;
         }
         if !events.is_empty() {
             ctx.request_repaint();
@@ -836,25 +772,21 @@ impl App {
         // (an undo, a key-driven commit, a gesture's release, which painted nothing new before): once at once, and once
         // shortly after, when the page's new tiles have had time to arrive.
         let marks_before = (self.shell.revision(), self.shell.tool_overlay().len());
-        let focus_before = self.shell.focus();
-        events.sort_by_key(|e| !matches!(e, Event::Left(_)));
+        events.sort_by_key(|e| !matches!(e, Event::Typing(_)));
+        let escape = crate::focus::escape_pressed(ctx);
         for event in events {
             // `ui.dismiss` while the app menu is open closes the menu and nothing else, as
             // Escape does; so does any menu, a context menu among them.
-            if matches!(event, Event::Action("ui.dismiss", _)) && menu_takes_dismiss(ctx) {
-                continue;
+            if matches!(event, Event::Action("ui.dismiss", _)) {
+                if menu_takes_dismiss(ctx) {
+                    continue;
+                }
+                // Escape discards a text that is being typed; a press on Close or Cancel gives it.
+                if !escape {
+                    self.give_typed();
+                }
             }
             self.apply(event);
-        }
-        // The field that gave its text to a command has the keyboard again where the command left it there, to type on
-        // (one that closed with its text is not drawn again, and egui drops it).
-        if let Some(field) = left_field
-            && self.shell.focus() == focus_before
-            && self.shell.dialog().is_none()
-            && typing_field(ctx).is_none()
-        {
-            ctx.memory_mut(|m| m.request_focus(field));
-            ctx.request_repaint();
         }
         // A menu a key of this frame asked for opens in the next frame.
         if !self.window_actions.is_empty() {
@@ -904,6 +836,8 @@ impl App {
         // The layout the user made is the shell's; it is written a second after the last change.
         let now = ctx.input(|i| i.time);
         if let Some(layout) = new_layout {
+            // A tab of the dock in front hides the pane of a field: its text is given, as at an action.
+            self.give_typed();
             self.shell.set_layout(layout, now);
         }
         self.shell.persist_layout_if_due(now);
@@ -925,30 +859,11 @@ impl App {
 /// A job younger than this shows no status-bar field.
 const JOB_FIELD_AFTER: Duration = Duration::from_millis(200);
 
-/// The commands that waited for a text field ([`App::field_gives_text`]), and the field where it has the keyboard
-/// again after them.
-struct Given {
-    back: Option<egui::Id>,
-    commands: Vec<Event>,
-}
-
 /// The text field that has the keyboard.
 pub(super) fn typing_field(ctx: &egui::Context) -> Option<egui::Id> {
     ctx.text_edit_focused()
         .then(|| ctx.memory(|m| m.focused()))
         .flatten()
-}
-
-/// Whether `action` is a command, which acts on the project, its files or the application; one of a screen's own
-/// controls (hidden, a field's own among them) only with `controls`.
-fn runs_command(action: &str, controls: bool) -> bool {
-    ew_viewmodel::actions::find(action)
-        .is_some_and(|a| a.kind == ew_viewmodel::actions::ActionKind::Command && (controls || !a.hidden))
-}
-
-/// [`runs_command`] of an event.
-fn is_command(e: &Event, controls: bool) -> bool {
-    matches!(e, Event::Action(id, _) if runs_command(id, controls))
 }
 
 /// Whether `e` is keyboard input (a key, typed text, an IME step, a clipboard key): what an open picker owns.

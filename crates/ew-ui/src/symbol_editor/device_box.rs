@@ -279,14 +279,26 @@ impl EditorView {
         });
     }
     /// The right panel: the rows of the selected pins, or of the part and its box.
-    pub(super) fn box_properties(&mut self, ui: &mut Ui, b: &DeviceBox, events: &mut Vec<Event>) {
+    pub(super) fn box_properties(
+        &mut self,
+        ui: &mut Ui,
+        shell: &ShellModel,
+        b: &DeviceBox,
+        events: &mut Vec<Event>,
+    ) {
         let t = theme::current(ui.ctx());
         let sheet = b.sheet();
         panels::panel_header(ui, label(key!("symbol-properties")));
         panels::body(ui, "box-properties", |ui| {
             panels::title_lines(ui, &sheet.title, &sheet.line);
             ui.push_id(b.selection.clone(), |ui| {
-                panels::sheet_rows(ui, &sheet.rows, &sheet.title, "symbol.prop", events, |_, _| {});
+                let of: Vec<String> = b.selection.iter().map(ToString::to_string).collect();
+                let owner = panels::Owner {
+                    name: &sheet.title,
+                    of: &of.join(" "),
+                    own: false,
+                };
+                panels::sheet_rows(ui, shell, &sheet.rows, owner, None, events);
             });
             ui.add_space(t.space_3);
             if !b.selection.is_empty() && b.pins_from().is_none() && panels::button(ui, key!("symbol-delete"))

@@ -1884,7 +1884,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ))),
     ),
     with_params(
-        "kind?:text, text?:text, cancel?:bool",
+        "kind?:text, row?:text, text?:text, cancel?:bool",
         hidden(in_navigator(with_icon(
             "pencil",
             act(

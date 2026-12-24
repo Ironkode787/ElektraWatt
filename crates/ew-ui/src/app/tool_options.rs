@@ -4,6 +4,8 @@
 //! The tool options card over the page view (doc 16a §5.5): the fields of the tools that have them.
 
 use super::*;
+use crate::fields::field_id;
+use ew_viewmodel::shell::typed::Field;
 
 impl App {
     /// The tool options card at the page view's top left: the fields of the IP tool,
@@ -128,14 +130,7 @@ impl App {
             pane.left() + t.space_4,
             pane.top() + t.size_dock_tab_bar + t.space_1,
         );
-        let App {
-            ip_name,
-            marker_csa,
-            marker_colours,
-            structure_caption,
-            structure_location,
-            ..
-        } = self;
+        let shell = &self.shell;
         // The whole card takes the pointer, as everything drawn over the sheet does (the canvas takes no press, hover
         // or wheel under it, doc 16a §5.5); the fields carry their own labels, so the card has no title. While the
         // tool's ghost is under the card (by the rect the last frame drew, so the card never flips: the grid cursor
@@ -160,7 +155,7 @@ impl App {
                         if ip {
                             crate::tool_view::ip_fields(
                                 ui,
-                                ip_name,
+                                shell,
                                 &crate::tool_view::IpFields {
                                     typed: ip_typed.as_deref(),
                                     proposal: ip_proposal.as_deref(),
@@ -178,16 +173,10 @@ impl App {
                         }
                         // The Wire marker's fields and the Structure box's style and fields.
                         if marker {
-                            crate::tool_view::marker_fields(ui, marker_csa, marker_colours, events);
+                            crate::tool_view::marker_fields(ui, shell, events);
                         }
                         if structure_box {
-                            crate::tool_view::structure_box_fields(
-                                ui,
-                                &externals,
-                                structure_caption,
-                                structure_location,
-                                events,
-                            );
+                            crate::tool_view::structure_box_fields(ui, shell, &externals, events);
                         }
                         if let Some(card) = &place {
                             crate::tool_view::place_fields(ui, card, place_start.clone(), events);
@@ -199,11 +188,18 @@ impl App {
                             crate::tool_view::tube_fields(ui, card, events);
                         }
                         if let Some(card) = &positions {
-                            crate::tool_view::positions_fields(ui, card, positions_start.clone(), events);
+                            crate::tool_view::positions_fields(
+                                ui,
+                                shell,
+                                card,
+                                positions_start.clone(),
+                                events,
+                            );
                         }
                         if let Some((draw_card, grid_mm)) = &draw {
                             crate::tool_view::draw_fields(
                                 ui,
+                                shell,
                                 draw_card,
                                 *grid_mm,
                                 draw_start.clone(),
@@ -238,7 +234,7 @@ impl App {
         // next is the name and Ctrl+A selects it (the keys stayed with the sheet, which selected all). Last, as a
         // response of the field read after it in this frame would give the keys up again for the click.
         if ip && card.response.clicked() {
-            crate::tool_view::focus_selected(ctx, crate::tool_view::ip_name_field_id(), ip_name);
+            crate::tool_view::focus_selected(ctx, field_id(&Field::LinkName), &self.link_name());
         }
         self.options_rect = Some(card.response.rect);
         Some((card.response.rect, faded))
@@ -260,7 +256,7 @@ impl App {
             return false;
         }
         let first = if self.shell.tool().name() == "ip" {
-            Some((crate::tool_view::ip_name_field_id(), self.ip_name.clone()))
+            Some((field_id(&Field::LinkName), self.link_name()))
         } else if let Some(card) = self.shell.layout_place_card() {
             card.fields
                 .first()
@@ -284,6 +280,14 @@ impl App {
         });
         crate::tool_view::focus_selected(ctx, id, &text);
         true
+    }
+
+    /// The text the IP tool's name field shows.
+    fn link_name(&self) -> String {
+        let held = self.shell.typed_in(&Field::LinkName).map(|t| t.text.as_str());
+        held.or_else(|| self.shell.ip_typed_name())
+            .unwrap_or_default()
+            .to_owned()
     }
 
     /// The screen point of the tool's ghost on the focused canvas as its last frame drew it: its insertion point, else

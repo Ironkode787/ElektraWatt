@@ -22,7 +22,7 @@ use crate::shell::parts::stock::StockPlace;
 use crate::shell::parts_map::PartsMap;
 use crate::shell::parts_place_state::{ImportSet, ManySheet, Origin, PartsPlace};
 use crate::shell::symbol_document::{Sheet, SymbolEditor};
-use crate::shell::{MacroVariable, Outcome};
+use crate::shell::{MacroVariable, Outcome, Pending};
 
 impl Whole {
     /// parts' `act_discipline_part_new`.
@@ -193,10 +193,6 @@ impl Whole {
     pub(in crate::shell) fn remove_part_use(&mut self, index: usize) -> Outcome {
         self.lens_mut::<parts::State>().remove_part_use(index)
     }
-    /// parts' `settle_sheet_at_quit`.
-    pub(in crate::shell) fn settle_sheet_at_quit(&mut self, p: &Map<String, Value>) -> Option<Outcome> {
-        self.lens_mut::<parts::State>().settle_sheet_at_quit(p)
-    }
     /// parts' `stock_offers`.
     pub fn stock_offers(&self, kind: &str) -> Vec<PartFound> {
         self.lens::<parts::State>().stock_offers(kind)
@@ -228,5 +224,45 @@ impl Whole {
     /// parts' `symbol_text_styles`.
     pub fn symbol_text_styles(&self) -> symbols::TextStyleTable {
         self.lens::<parts::State>().symbol_text_styles()
+    }
+    /// parts' `ask_leave_part`.
+    pub(in crate::shell) fn ask_leave_part(&mut self, number: String, pending: Pending) -> Outcome {
+        self.lens_mut::<parts::State>().ask_leave_part(number, pending)
+    }
+    /// parts' `drawing_unsaved`.
+    pub(in crate::shell) fn drawing_unsaved(&self) -> bool {
+        self.lens::<parts::State>().drawing_unsaved()
+    }
+    /// parts' `drop_drawing_in_hand`.
+    pub(in crate::shell) fn drop_drawing_in_hand(&mut self) {
+        self.lens_mut::<parts::State>().drop_drawing_in_hand()
+    }
+    /// parts' `drop_part_typed`.
+    pub(in crate::shell) fn drop_part_typed(&mut self) {
+        self.lens_mut::<parts::State>().drop_part_typed()
+    }
+    /// parts' `part_unsaved`.
+    pub(in crate::shell) fn part_unsaved(&self) -> Option<String> {
+        self.lens::<parts::State>().part_unsaved()
+    }
+    /// parts' `parts_follow_project`.
+    pub(in crate::shell) fn parts_follow_project(&mut self) {
+        self.lens_mut::<parts::State>().parts_follow_project()
+    }
+    /// parts' `save_drawing_in_hand`.
+    pub(in crate::shell) fn save_drawing_in_hand(&mut self) -> Option<Outcome> {
+        self.lens_mut::<parts::State>().save_drawing_in_hand()
+    }
+    /// parts' `save_part_typed`.
+    pub(in crate::shell) fn save_part_typed(&mut self) -> Option<Outcome> {
+        self.lens_mut::<parts::State>().save_part_typed()
+    }
+    /// parts' `show_drawing_in_hand`.
+    pub(in crate::shell) fn show_drawing_in_hand(&mut self) {
+        self.lens_mut::<parts::State>().show_drawing_in_hand()
+    }
+    /// parts' `step_aside`.
+    pub(in crate::shell) fn step_aside(&mut self) {
+        self.lens_mut::<parts::State>().step_aside()
     }
 }

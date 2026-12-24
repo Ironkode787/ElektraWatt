@@ -9,7 +9,7 @@
 //! and external references. Each answer is an [`Event`]; Escape closes the dialog through
 //! `ui.dismiss`.
 
-use egui::{ScrollArea, TextEdit, Ui};
+use egui::{ScrollArea, Ui};
 use ew_viewmodel::dialogs::DialogAnswer;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::fluid::dialogs::FluidDialog;
@@ -24,6 +24,7 @@ use ew_viewmodel::strings;
 use serde_json::{Value, json};
 
 use crate::app::Event;
+use crate::fields::kept_field;
 
 /// The time of epoch milliseconds `ms` as `2026-10-28 14:03` (UTC, the recovery dialog's hover text: the standard library has no local time zone and the
 /// application takes no new dependency for one); `None` for 0 (unknown).
@@ -88,12 +89,13 @@ fn name_field(
     let t = crate::theme::current(ui.ctx());
     let mut field = text.to_owned();
     // A dialog's only field fills the body's width, `size.control` high (doc 16a §6.5).
-    let edit = ui.add(
-        TextEdit::singleline(&mut field)
-            .hint_text(strings::text(hint_key))
-            .desired_width(f32::INFINITY)
-            .min_size(egui::vec2(0.0, t.size_control)),
-    );
+    let edit = kept_field(ui, &mut field, |ui, e| {
+        ui.add(
+            e.hint_text(strings::text(hint_key))
+                .desired_width(f32::INFINITY)
+                .min_size(egui::vec2(0.0, t.size_control)),
+        )
+    });
     if just_opened {
         edit.request_focus();
     }
@@ -397,7 +399,7 @@ pub fn show(
             Dialog::Start(StartDialog::NewProject(d)) => {
                 submit |= crate::templates::new_project(ui, d, just_opened, events)
             }
-            Dialog::Start(StartDialog::Templates(d)) => crate::templates::templates(ui, d, events),
+            Dialog::Start(StartDialog::Templates(d)) => crate::templates::templates(ui, shell, d, events),
             Dialog::Pages(PagesDialog::TextStyles(d)) => {
                 crate::text_styles::text_styles(ui, shell, d, just_opened, events)
             }
@@ -649,15 +651,17 @@ fn form_fields(
                 });
                 // Its ID is its own, not its place in the form: a line that comes or goes above it (the line under Part)
                 // must not take the keys from it.
-                let mut line = TextEdit::singleline(&mut text)
-                    .id(egui::Id::unique(("form-text", form.action, &f.name)))
-                    .desired_width(ui.available_width() - unit_width)
-                    .min_size(egui::vec2(0.0, t.size_control));
-                // An empty field's value in grey: what the program takes while it is empty (Leakage allowance's 10).
-                if let Some(absent) = form.placeholder(&f.name) {
-                    line = line.hint_text(absent);
-                }
-                let edit = ui.add(line).labelled_by(label.id);
+                let edit = kept_field(ui, &mut text, |ui, e| {
+                    let mut e = e
+                        .id(egui::Id::unique(("form-text", form.action, &f.name)))
+                        .desired_width(ui.available_width() - unit_width)
+                        .min_size(egui::vec2(0.0, t.size_control));
+                    // An empty field's value in grey: what the program takes while it is empty (Leakage allowance's 10).
+                    if let Some(absent) = form.placeholder(&f.name) {
+                        e = e.hint_text(absent);
+                    }
+                    ui.add(e).labelled_by(label.id)
+                });
                 if let Some(unit) = unit {
                     ui.add_space(t.space_2);
                     ui.label(unit);

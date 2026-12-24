@@ -17,7 +17,7 @@
 //! the pane's note are polite live regions.
 
 use egui::text::{LayoutJob, TextFormat};
-use egui::{Key, Modifiers, Sense, TextEdit, Ui};
+use egui::{Key, Modifiers, Sense, Ui};
 use ew_viewmodel::find::{FIELDS, FindHit, field_label_key, field_word, hit_label, marked};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::CardOrigin;
@@ -27,6 +27,7 @@ use serde_json::json;
 
 use crate::app::Event;
 use crate::components::Tip as _;
+use crate::fields::kept_field;
 
 /// The find pane's state between frames.
 #[derive(Default)]
@@ -258,11 +259,9 @@ impl FindPane {
                     } else {
                         ui.max_rect().width()
                     };
-                    let response = ui.add(
-                        TextEdit::singleline(&mut self.folios)
-                            .desired_width(width)
-                            .hint_text(&name),
-                    );
+                    let response = kept_field(ui, &mut self.folios, |ui, e| {
+                        ui.add(e.desired_width(width).hint_text(&name))
+                    });
                     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &name));
                     if response.changed() {
                         let folios: Vec<&str> = self
@@ -292,7 +291,7 @@ impl FindPane {
         action: &'static str,
         shell: &ShellModel,
     ) -> egui::Response {
-        let response = ui.add(TextEdit::singleline(text).desired_width(width).hint_text(name));
+        let response = kept_field(ui, text, |ui, e| ui.add(e.desired_width(width).hint_text(name)));
         let label = name.to_owned();
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, &label));
         if response.changed() {

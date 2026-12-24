@@ -1322,7 +1322,7 @@ impl Area<State> {
             .get("device")
             .and_then(Value::as_str)
             .and_then(|d| d.parse::<Uuid>().ok());
-        if flag(p, "plc") || (renaming_plc && named.is_none_or(|d| Some(d) == plc)) {
+        if flag(p, "plc") || (named.is_some() && named == plc) || (named.is_none() && renaming_plc) {
             return self.rename_station_plc(plc, p);
         }
         let device = match p.get("device") {

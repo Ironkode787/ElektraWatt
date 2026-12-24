@@ -11,6 +11,7 @@ use crate::properties::{
 use crate::properties::{GRID_ROW, STYLE_ROW};
 use crate::shell::navigation::{Focus, bump};
 use crate::shell::properties::State;
+use crate::shell::typed::Field;
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Outcome, failed, flag, string_param};
 use crate::strings;
@@ -477,17 +478,62 @@ impl Area<State> {
             Ok(Some(t)) => t.to_owned(),
             Ok(None) => return failed(key!("error-missing-param"), &["text"]),
         };
-        if self.property_grid.edit.is_none() {
-            let Some(key) = self.properties_row() else {
-                return Outcome::refused(key!("reason-no-row"));
-            };
-            let started = self.begin_edit(&key, RowAction::Edit, Some(String::new()));
-            if started != Outcome::Done {
-                return started;
+        let row = match &self.property_grid.edit {
+            Some(edit) => edit.row.clone(),
+            None => {
+                let Some(key) = self.properties_row() else {
+                    return Outcome::refused(key!("reason-no-row"));
+                };
+                let started = self.begin_edit(&key, RowAction::Edit, Some(String::new()));
+                if started != Outcome::Done {
+                    return started;
+                }
+                key
             }
+        };
+        self.edited(&text);
+        // From here the shell holds it, as a text typed in the window (doc 16 §4.9.1, T1).
+        if let Some((section, r)) = self.props_find(&row) {
+            let field = Field::Property {
+                of: self.sheet_records(),
+                row,
+            };
+            self.hold_typed(field, &text, &crate::properties::row_label(&section, &r));
         }
+        Outcome::Done
+    }
+
+    /// The text of the row `row` as a person types it in its field: the edit's buffer, whose list of choices follows it.
+    /// The edit opens where it was closed over a refused text.
+    pub(in crate::shell) fn property_typed(&mut self, row: &str, text: &str) {
+        if !self.edits(row) && self.open_for_text(row, String::new()) != Outcome::Done {
+            return;
+        }
+        self.edited(text);
+    }
+
+    /// Whether the edit open is `row`'s.
+    fn edits(&self, row: &str) -> bool {
+        (self.property_grid.edit.as_ref()).is_some_and(|e| e.row == row)
+    }
+
+    /// Opens the edit of `row` on `buffer`, a derived row's as its Override.
+    fn open_for_text(&mut self, row: &str, buffer: String) -> Outcome {
+        let overrides = self.props_find(row).is_some_and(|(_, r)| {
+            !r.actions.contains(&RowAction::Edit) && r.actions.contains(&RowAction::Override)
+        });
+        let action = if overrides {
+            RowAction::Override
+        } else {
+            RowAction::Edit
+        };
+        self.begin_edit(row, action, Some(buffer))
+    }
+
+    /// The open edit's buffer is `text`: its refusal goes, and a choice editor filters its options by it.
+    fn edited(&mut self, text: &str) {
         if let Some(e) = &mut self.property_grid.edit {
-            e.buffer.clone_from(&text);
+            text.clone_into(&mut e.buffer);
             e.typed = true;
         }
         self.property_grid.error = None;
@@ -503,9 +549,8 @@ impl Area<State> {
             && let Some(row_key) = self.property_grid.edit.as_ref().map(|e| e.row.clone())
             && let Some((section, row)) = self.props_find(&row_key)
         {
-            self.property_grid.choices = self.options(&section, &row, &text, &row_key);
+            self.property_grid.choices = self.options(&section, &row, text, &row_key);
         }
-        Outcome::Done
     }
 
     /// `props.cancel` (Escape in the field): the stored value comes back.
@@ -518,17 +563,26 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// `props.commit {text?, step?, confirm?}` (Enter, Tab, focus loss): the buffer, or `text`, which the field held as
-    /// it was left (`props.input` first where it differs), is parsed and committed. A value on show left as it was
+    /// `props.commit {row?, text?, step?, confirm?}` (Enter, Tab, focus loss): the buffer, or `text`, which was typed for
+    /// `row` and is taken there whatever the cursor did since, is parsed and committed. A value on show left as it was
     /// writes nothing; with `confirm` (Enter), or typed again, one that is only derived does
     /// ([`super::commit::confirms_potential`]). With `step` (Tab 1, Shift+Tab −1) the editor then opens on the next (the
     /// previous) row typed in, so that a sheet's fields are filled one after the other (a text typed after Tab replaced
     /// the one before in the same field).
     pub(crate) fn act_props_commit(&mut self, p: &Map<String, Value>) -> Outcome {
-        if let (Some(edit), Some(text)) = (&self.property_grid.edit, p.get("text").and_then(Value::as_str))
-            && edit.buffer != text
+        let text = p.get("text").and_then(Value::as_str);
+        if let Some(row) = or_return!(string_param(p, "row"))
+            && !self.edits(row)
         {
-            let _ = self.act_props_input(p);
+            let started = self.open_for_text(row, text.unwrap_or_default().to_owned());
+            if started != Outcome::Done {
+                return started;
+            }
+        }
+        if let Some(text) = text
+            && self.property_grid.edit.as_ref().is_some_and(|e| e.buffer != text)
+        {
+            self.edited(text);
         }
         let Some(edit) = self.property_grid.edit.clone() else {
             return Outcome::refused(key!("reason-not-editing"));

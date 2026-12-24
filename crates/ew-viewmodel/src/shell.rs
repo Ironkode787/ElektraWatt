@@ -120,6 +120,11 @@ mod wiring;
 mod workspaces;
 // The user's keymap and the keymap editor.
 mod keymaps;
+
+// The ways out of a project, and what they ask first.
+mod leave;
+// The text a person types, held until its field takes it.
+pub mod typed;
 // The one-time tips, the glossary pane and the wire-colour view.
 mod glossary;
 mod tips;
@@ -140,6 +145,7 @@ mod frame;
 mod whole;
 pub(crate) use frame::Frame;
 pub use glossary::GlossaryRow;
+use leave::Holder;
 pub use parts::macros::MacroVariable;
 pub use prompts::{PickKind, Prompt, PromptSpec};
 pub use tips::Tip;
@@ -1252,6 +1258,8 @@ impl ShellModel {
                 last_station: None,
                 wire_colours: wire_colours::WireColourState::default(),
                 collab: collab::CollabState::default(),
+                typed: None,
+                stopped_at: None,
                 #[cfg(test)]
                 test_dir: None,
             },
@@ -1297,6 +1305,12 @@ impl ShellModel {
         // The dispatch log keeps the calls in the order they started (an action that dispatches another comes first);
         // a call made while another runs is that one's handler's.
         let nested = self.dispatch_depth > 0;
+        // A text a person typed is given before what comes next (doc 16 §4.9.1, T2).
+        if !self.before_action(action, params) {
+            return Outcome::refused(key!("reason-dialog-open"));
+        }
+        let owns = self.owns_typed(action, params);
+        let held = self.typed.take_if(|_| owns);
         let slot = self.dispatch_log.as_mut().map(|log| {
             log.push(DispatchEntry {
                 action: action.to_owned(),
@@ -1326,6 +1340,9 @@ impl ShellModel {
             .then(|| self.lens::<parts::State>().behind_parts())
             .flatten();
         let outcome = self.dispatch_unlogged(action, params);
+        if let Some(held) = held {
+            self.settle_typed(held, params, &outcome);
+        }
         self.lens_mut::<parts::State>().give_way(&outcome, behind);
         // The first change after a release opens the next revision (doc 15 §5.3): said where the change is made, of
         // the same project (another project opened, or this one opened again, is a new epoch and says nothing).
@@ -1486,7 +1503,9 @@ impl ShellModel {
         let dialog = self.dialog().cloned();
         let generation = self.dialog_generation();
         self.reported.placed = None;
+        self.reported.before = None;
         let outcome = step(self);
+        let toast = self.reported.before.take().or(toast);
         let said_outcome = outcome.clone();
         let banner_changed = self.banner() != before.as_deref();
         if banner_changed {
@@ -1655,6 +1674,8 @@ impl Whole {
     /// one keeps its journal. The journal of unsaved work is deleted only by a clean close or an explicit Discard;
     /// any other exit leaves it for the next open to offer (crash-recovery semantics, doc 05 section 8).
     pub fn shutdown(&mut self) {
+        // A text still being typed goes into the project, and so into its journal.
+        self.give_typed();
         self.flush_layout();
         // A running export is cancelled and waited for (it stops at its next page), so no job outlives the
         // shell and no sibling file is left by a killed thread. Its real end is recorded like any other: its entry,
@@ -1665,11 +1686,7 @@ impl Whole {
         }
         // A print set still building is cancelled and waited for; it wrote no file.
         self.lens_mut::<outputs::State>().stop_print();
-        match self.project.take() {
-            Some(p) if p.session.is_dirty() => drop(p),
-            Some(p) => p.session.close(),
-            None => {}
-        }
+        self.end_project();
         self.area = None;
         self.focus = None;
         // The window's geometry, recorded only by a real window, is written once at its end, merged into the
@@ -1767,6 +1784,10 @@ impl Whole {
     /// a tool other than Select is replaced by Select and Select's selection is cleared. A banner has a button of its
     /// own, [`Whole::dismiss_banner`].
     pub(crate) fn act_dismiss(&mut self) -> Outcome {
+        // A text being typed goes first (doc 16 §4.9.1, T4).
+        if let Some(outcome) = self.dismiss_typed() {
+            return outcome;
+        }
         // Escape in Parts with nothing over it is its way back (doc 07 §5.2), which asks first while the part has
         // changes not saved; on the company-standard wizard it is its Close (doc 16 §9.2).
         if self.dialog.is_none() && self.palette().is_none() {
@@ -1896,8 +1917,8 @@ impl Whole {
 }
 
 impl Whole {
-    /// Answers the unsaved-changes dialog with Save (save, then the pending action), Discard (the pending action with
-    /// `discard`) or Cancel (nothing).
+    /// Answers a question about changes not saved with Save (save, then the pending action), Discard (the pending action
+    /// without them) or Cancel (nothing): a way out's ([`Whole::answer_leave`]), or one of the drawing in Parts.
     pub fn answer_confirm(&mut self, answer: ConfirmAnswer) -> Outcome {
         if matches!(
             self.dialog,
@@ -1916,63 +1937,36 @@ impl Whole {
                 }
             };
         }
-        let Some(Dialog::ConfirmDiscard { pending, symbol }) = self.dialog.clone() else {
-            return Outcome::Done;
+        let (holder, pending) = match self.dialog.clone() {
+            Some(Dialog::ConfirmDiscard { pending, symbol }) => {
+                (if symbol { Holder::Drawing } else { Holder::Project }, pending)
+            }
+            Some(Dialog::Parts(parts::dialogs::PartsDialog::ConfirmLeavePart {
+                next: Some(pending),
+                ..
+            })) => (Holder::Part, pending),
+            _ => return Outcome::Done,
         };
+        if actions::find(pending.action).is_some_and(|a| a.leaves_project) {
+            return self.answer_leave(holder, answer, pending);
+        }
+        // An action of the drawing's own, which replaces the one in hand: Discard is the action's `discard`.
         self.dialog = None;
-        // The symbol draft's question; the pending action then asks about the project as usual.
-        if symbol {
-            let params = pending.params.clone();
-            return match answer {
-                ConfirmAnswer::Cancel => Outcome::Done,
-                // Quitting drops the draft and then asks about the project; an editor action discards the draft itself.
-                ConfirmAnswer::Discard if pending.action == "app.quit" => {
-                    self.symbol_editor = None;
-                    self.dispatch(pending.action, &params)
-                }
-                ConfirmAnswer::Discard => {
-                    let mut params = params;
-                    if let Value::Object(p) = &mut params {
-                        p.insert("discard".into(), Value::Bool(true));
-                    }
-                    self.dispatch(pending.action, &params)
-                }
-                ConfirmAnswer::Save => match self.lens_mut::<parts::State>().symbol_save_checked() {
-                    Ok(_) => self.dispatch(pending.action, &params),
-                    // The refusal shows on the drawing.
-                    Err(why) => {
-                        let message = strings::render(&why);
-                        if let Some(editor) = &mut self.symbol_editor {
-                            editor.shown = true;
-                            editor.error = Some(why);
-                        }
-                        Outcome::Failed { message }
-                    }
-                },
-            };
-        }
-        // The import card that the question replaced comes back, for Cancel and for the Apply that follows.
-        if let Some(card) = self.recovery_stash.take() {
-            self.dialog_gen += 1;
-            self.dialog = Some(card);
-        }
-        let mut params = pending.params.as_object().cloned().unwrap_or_default();
+        let mut params = pending.params;
         match answer {
-            ConfirmAnswer::Cancel => {
-                if let Some(key) = pending.cancelled {
-                    self.notify(strings::text(key).to_owned(), false);
-                }
-                Outcome::Done
-            }
+            ConfirmAnswer::Cancel => return Outcome::Done,
             ConfirmAnswer::Discard => {
-                params.insert("discard".to_owned(), Value::Bool(true));
-                self.dispatch(pending.action, &Value::Object(params))
+                if let Value::Object(p) = &mut params {
+                    p.insert("discard".into(), Value::Bool(true));
+                }
             }
-            ConfirmAnswer::Save => match self.lens_mut::<start::State>().save_project() {
-                Outcome::Done => self.dispatch(pending.action, &Value::Object(params)),
-                other => other,
-            },
+            ConfirmAnswer::Save => {
+                if let Some(refused) = self.lens_mut::<parts::State>().keep_drawing_in_hand() {
+                    return refused;
+                }
+            }
         }
+        self.dispatch(pending.action, &params)
     }
 
     pub(crate) fn act_command_run(&mut self, p: &Map<String, Value>) -> Outcome {

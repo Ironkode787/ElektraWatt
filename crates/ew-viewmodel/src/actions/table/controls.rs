@@ -229,7 +229,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     with_params(
         "index:uint, discard?:bool",
-        hidden(act(
+        hidden(leaves_project(act(
             "templates.edit",
             Command,
             Menu::Project,
@@ -237,10 +237,10 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             always,
             None,
             |s, p| s.lens_mut::<start::State>().act_templates_edit(p),
-        )),
+        ))),
     ),
     with_params(
-        "index:uint, name?:text",
+        "index:uint, name?:text, cancel?:bool",
         hidden(act(
             "templates.rename",
             Command,
@@ -442,13 +442,19 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         "text:text",
         hidden(in_properties(with_aliases(
             &[("text", ParamForm::IdRef)],
-            act("props.input", View, Menu::Edit, &[], grid_shown, None, |s, p| {
-                s.lens_mut::<properties::State>().act_props_input(p)
-            }),
+            keeps_typed(act(
+                "props.input",
+                View,
+                Menu::Edit,
+                &[],
+                grid_shown,
+                None,
+                |s, p| s.lens_mut::<properties::State>().act_props_input(p),
+            )),
         ))),
     )),
     keeps_banner(with_params(
-        "text?:text, step?:int, confirm?:bool",
+        "row?:text, text?:text, step?:int, confirm?:bool",
         hidden(in_properties(act(
             "props.commit",
             Command,
@@ -459,7 +465,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, p| s.lens_mut::<properties::State>().act_props_commit(p),
         ))),
     )),
-    keeps_banner(hidden(in_properties(act(
+    keeps_banner(hidden(in_properties(keeps_typed(act(
         "props.cancel",
         View,
         Menu::Edit,
@@ -467,7 +473,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         grid_shown,
         None,
         |s, _| s.lens_mut::<properties::State>().act_props_cancel(),
-    )))),
+    ))))),
     keeps_banner(with_params(
         "row?:text, value?:text, choice?:uint",
         hidden(with_icon(
@@ -497,7 +503,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ))),
     keeps_banner(with_params(
         "index?:uint, step?:int",
-        hidden(in_properties(act(
+        hidden(in_properties(keeps_typed(act(
             "props.choose",
             Command,
             Menu::Edit,
@@ -505,7 +511,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             grid_shown,
             None,
             |s, p| s.lens_mut::<properties::State>().act_props_choose(p),
-        ))),
+        )))),
     )),
     keeps_banner(with_params(
         "step?:int",
@@ -713,7 +719,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         None,
         |s, _| s.act_toast_undo(),
     ))),
-    keeps_banner(hidden(act(
+    keeps_banner(hidden(keeps_typed(act(
         "toast.dismiss",
         View,
         Menu::Edit,
@@ -721,7 +727,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         project_open,
         None,
         |s, _| s.act_toast_dismiss(),
-    ))),
+    )))),
     // The jobs' and the notifications' own controls, and the recovery dialog's answers.
     keeps_banner(with_params(
         "job?:uint",
@@ -784,15 +790,18 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ))),
         ),
     )),
-    answers_recovery(hidden(act(
-        "journal.recover",
-        Command,
-        Menu::File,
-        &[],
-        recovery_open,
-        None,
-        |s, _| s.act_journal_recover(),
-    ))),
+    answers_recovery(with_params(
+        "discard?:bool",
+        hidden(leaves_project(act(
+            "journal.recover",
+            Command,
+            Menu::File,
+            &[],
+            recovery_open,
+            None,
+            |s, p| s.act_journal_recover(p),
+        ))),
+    )),
     answers_recovery(keeps_banner(hidden(act(
         "journal.keep",
         View,
@@ -945,7 +954,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // The page's content as text (FR-UI-046's headless v0).
     with_params(
         "folio?:text",
-        headless(act(
+        headless(keeps_typed(act(
             "page.describe",
             View,
             Menu::Page,
@@ -953,7 +962,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             page_describable,
             None,
             |s, p| s.act_page_describe(p),
-        )),
+        ))),
     ),
     // The part selection dialog and Parts.
     with_params(

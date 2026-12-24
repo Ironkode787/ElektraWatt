@@ -1205,17 +1205,6 @@ impl Driver {
         self.closed = true;
     }
 
-    /// Before the action line of `action`, the text field with the keyboard gives its text, as it does before a command
-    /// a person gives in the window ([`App::ask_field`]); a record's replay has the text on a line of its own.
-    fn field_first(&mut self, action: &str) {
-        if let Some(app) = self.app.as_mut().filter(|a| !a.by_lines())
-            && app.ask_field(&self.ctx, action)
-        {
-            self.frame(Vec::new());
-            self.settle();
-        }
-    }
-
     /// Runs frames until the window settles: no repaint wanted within a frame and no job running, at most 120.
     pub fn settle(&mut self) {
         for _ in 0..MAX_SETTLE_FRAMES {
@@ -2041,7 +2030,6 @@ fn drive(
                         &driver.script_dir,
                     );
                 }
-                driver.field_first(&step.action);
                 // A job or a notification the line names by what it is, is the one the replay has of that name; a
                 // line that names one the replay does not have does nothing, as an event line.
                 let shell = driver.shell_mut();

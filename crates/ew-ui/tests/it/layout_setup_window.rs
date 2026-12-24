@@ -18,7 +18,7 @@ use support::{Tmp, dispatch, on_sample, settle};
 
 /// The sample on 902 with a duct part that gives no size, first among the duct parts by its number: the sample's own
 /// duct part gives one (40 × 60 mm), and Draw duct takes the first part when none was chosen.
-fn with_a_duct_without_a_size(tmp: &Tmp) -> Harness<'static, App> {
+pub(crate) fn with_a_duct_without_a_size(tmp: &Tmp) -> Harness<'static, App> {
     let mut h = on_sample(tmp, "902");
     let duct = "D-1,Sample Maker,D-1,duct,,Wiring duct,m,,,,,,,,,,,".to_owned();
     support::import_parts(&mut h, tmp, &[duct]);

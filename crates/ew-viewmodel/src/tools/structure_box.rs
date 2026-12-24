@@ -82,6 +82,12 @@ impl StructureBoxTool {
         self.caption = caption.filter(|c| !c.is_empty());
     }
 
+    /// The two texts typed: the caption and the location.
+    pub fn texts(&self) -> (&str, &str) {
+        let location = self.location.as_ref().map_or("", |(_, text)| text);
+        (self.caption.as_deref().unwrap_or_default(), location)
+    }
+
     /// The location node and the text the user gave.
     pub fn set_location(&mut self, location: Option<(Uuid, String)>) {
         self.location = location;
@@ -364,6 +370,10 @@ impl Tool for StructureBoxTool {
         Some(Ghost::StructureBox {
             outline: self.fixed().len(),
         })
+    }
+
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
     }
 
     fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {

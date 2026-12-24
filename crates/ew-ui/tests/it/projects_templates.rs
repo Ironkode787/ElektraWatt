@@ -109,8 +109,8 @@ fn the_templates_list_chooses_renames_and_edits() {
         .map(|t| t.name.clone())
         .collect();
     assert_eq!(names, ["First job", "Spare starter"]);
-    // Edit of the first row: the dialog closes and the template opens with its band.
-    crate::support::dispatch(&mut h, "templates.open", json!({}));
+    // Edit of the first row, the refused name given up: the dialog closes and the template opens with its band.
+    h.key_press(Key::Escape);
     settle(&mut h);
     h.query_all_by_label("Edit")
         .next()

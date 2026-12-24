@@ -1076,7 +1076,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         "query?:text",
         with_icon(
             "search",
-            act(
+            keeps_typed(act(
                 "tools.palette",
                 View,
                 Menu::View,
@@ -1084,7 +1084,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 always,
                 grp(Group::Panels),
                 |s, p| s.act_palette(p),
-            ),
+            )),
         ),
     )),
 ];

@@ -311,33 +311,37 @@ fn shortcuts_spec() -> DialogSpec {
     }
 }
 
-/// The symbol draft's unsaved changes: Save symbol, Cancel, and Discard apart, in the words of quitting or of the
-/// editor action `pending`.
+/// The drawing's unsaved changes, a part's box or a symbol: Save, Cancel, and Discard apart, in the words of leaving the
+/// project or of the editor action `pending`.
 fn symbol_discard_spec(pending: &crate::shell::Pending, model: &Whole) -> DialogSpec {
-    DialogSpec {
-        title: strings::format(
-            key!("symbol-confirm-title"),
-            &[&model
-                .lens::<parts::State>()
-                .kept_symbol_editor()
-                .map(|e| match e.device_box().filter(|b| b.dirty()) {
-                    Some(b) => b.title(),
-                    None => crate::shell::symbol_document::name_words(&e.draft.symbol.name),
-                })
-                .unwrap_or_default()],
+    let editor = model.lens::<parts::State>().kept_symbol_editor();
+    let boxed = editor.and_then(|e| e.device_box()).filter(|b| b.dirty());
+    let leaves = crate::actions::find(pending.action).is_some_and(|a| a.leaves_project);
+    let (title, body, save) = match boxed {
+        Some(b) => (
+            strings::format(key!("box-confirm-title"), &[&b.title()]),
+            key!("box-confirm-text"),
+            key!("dialog-save"),
         ),
-        body: vec![
-            strings::text(if pending.action == "app.quit" {
+        None => (
+            strings::format(
+                key!("symbol-confirm-title"),
+                &[&editor
+                    .map(|e| crate::shell::symbol_document::name_words(&e.draft.symbol.name))
+                    .unwrap_or_default()],
+            ),
+            if leaves {
                 key!("symbol-confirm-text")
             } else {
                 key!("symbol-confirm-replace")
-            })
-            .to_owned(),
-        ],
-        primary: DialogButton::new(
+            },
             key!("symbol-save-symbol"),
-            DialogAnswer::Confirm(ConfirmAnswer::Save),
         ),
+    };
+    DialogSpec {
+        title,
+        body: vec![strings::text(body).to_owned()],
+        primary: DialogButton::new(save, DialogAnswer::Confirm(ConfirmAnswer::Save)),
         secondary: vec![DialogButton::new(
             key!("dialog-cancel"),
             DialogAnswer::Confirm(ConfirmAnswer::Cancel),

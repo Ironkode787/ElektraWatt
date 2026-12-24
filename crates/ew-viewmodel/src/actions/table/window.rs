@@ -179,8 +179,8 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         ),
     ))),
     with_params(
-        "dir?:path, tutorial?:text",
-        act(
+        "dir?:path, tutorial?:text, discard?:bool",
+        leaves_project(act(
             "help.tutorials",
             Command,
             Menu::Help,
@@ -188,7 +188,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             always,
             sub(Menu::Help, Submenu::Tutorials, false),
             |s, p| s.lens_mut::<start::State>().act_tutorials(p),
-        ),
+        )),
     ),
     // Help ▸ Guides: a how-to guide's page (F5).
     keeps_banner(with_params(

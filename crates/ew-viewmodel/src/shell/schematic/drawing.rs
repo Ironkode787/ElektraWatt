@@ -201,6 +201,19 @@ impl Area<State> {
         Outcome::Done
     }
 
+    /// The Wire marker tool's cross-section and colours as its fields show them; `None` while another tool runs.
+    pub fn marker_fields(&self) -> Option<(String, String)> {
+        let any = self.tools.tool.as_any()?;
+        Some(any.downcast_ref::<MarkerTool>()?.fields())
+    }
+
+    /// The Structure box tool's caption and location as its fields show them; `None` while another tool runs.
+    pub fn structure_box_texts(&self) -> Option<(String, String)> {
+        let any = self.tools.tool.as_any()?;
+        let (caption, location) = any.downcast_ref::<StructureBoxTool>()?.texts();
+        Some((caption.to_owned(), location.to_owned()))
+    }
+
     /// `marker.fields {csa?, colours?}`: the Wire marker tool's fields; `""` clears one. `colours` is what a person
     /// types (`Session::typed_colours`: `BK`, `bk`, `BK, BU`, `GN+YE`, a colour's name from the colour profile): one
     /// entry per wire, or one entry for every wire crossed. An entry the project does not know is refused in words

@@ -73,7 +73,11 @@ impl App {
             self.command_bar.close_popover();
             return true;
         }
-        if overlay && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+        // Escape while a text is being typed discards the text and does nothing more; what lies over the window has its
+        // own Escape first ([`ew_viewmodel::shell::Whole::act_dismiss`] decides).
+        if (overlay || self.shell.typed().is_some())
+            && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+        {
             events.push(Event::Action("ui.dismiss", Value::Null));
             return true;
         }
@@ -114,7 +118,7 @@ impl App {
             }
             return true;
         }
-        // Save from inside a text field, as its button does; the field gives its text first ([`App::field_gives_text`]).
+        // Save from inside a text field, as its button does; the shell gives what is typed in the field first.
         if !overlay
             && ctx.text_edit_focused()
             && let Some(save) = self.save_chord(ctx)
@@ -183,26 +187,14 @@ impl App {
             })
     }
 
-    /// The keys a pane keeps before the shortcuts: Escape with a Properties editor or a field open in place
-    /// (Enter too for the latter), Escape as `ui.dismiss`, the history panel's row keys, and Apply's keys for an open
+    /// The keys a pane keeps before the shortcuts: Escape with a field open in place, Escape as `ui.dismiss`, the history panel's row keys, and Apply's keys for an open
     /// parts import card. `true` when the routing ends here.
     fn pane_keys(&mut self, ctx: &egui::Context, palette_open: bool, events: &mut Vec<Event>) -> bool {
-        // Escape with a Properties editor open is the editor's (`props.cancel`), whether or not its field
-        // still holds the focus: egui drops the focus on Escape before the frame, so `ui.dismiss` took it and the field
-        // then committed on the lost focus (refused: nothing was being edited). Escape in the Properties filter is the
-        // filter's: it clears and closes it.
-        if (self.properties.field_open() || self.properties.filter_typing())
+        // Escape with a field opened in place (a cell, a value of Properties, a name in a list) in which nothing was
+        // typed is the field's, which closes, whether or not it still holds the focus: egui drops the focus on Escape
+        // before the frame. Escape in the Properties filter is the filter's: it clears and closes it.
+        if (crate::fields::in_place(ctx) || self.properties.filter_typing())
             && ctx.input(|i| i.key_pressed(Key::Escape))
-        {
-            return true;
-        }
-        // So are Enter and Escape with a field of the station view or a name in a list open: they take or leave the
-        // text, and the view stays (Escape left the view for the page as well).
-        let in_station = |t: &ew_viewmodel::area::StationTab| {
-            t.rename.is_some() || t.channel.is_some() || t.fact.is_some() || t.part_cell.is_some()
-        };
-        if (self.shell.station_tab().is_some_and(in_station) || self.shell.nav_rename().is_some())
-            && ctx.input(|i| i.key_pressed(Key::Escape) || i.key_pressed(Key::Enter))
         {
             return true;
         }

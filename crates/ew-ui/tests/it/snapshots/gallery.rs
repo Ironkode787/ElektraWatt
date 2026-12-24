@@ -62,6 +62,10 @@ fn buttons(ui: &mut Ui, t: &Tokens) {
     });
 }
 
+#[allow(
+    clippy::disallowed_methods,
+    reason = "egui's own field as the theme draws it, no field of the window"
+)]
 fn field(ui: &mut Ui) {
     let mut text = String::from("-3W1");
     ui.horizontal(|ui| {

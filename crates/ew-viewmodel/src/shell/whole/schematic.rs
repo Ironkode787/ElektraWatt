@@ -149,6 +149,10 @@ impl Whole {
     pub(in crate::shell) fn join_device_ref(&self, text: &str) -> Result<Uuid, String> {
         self.lens::<schematic::State>().join_device_ref(text)
     }
+    /// schematic's `marker_fields`.
+    pub fn marker_fields(&self) -> Option<(String, String)> {
+        self.lens::<schematic::State>().marker_fields()
+    }
     /// schematic's `picker`.
     pub fn picker(&self) -> Option<&Picker> {
         self.lens::<schematic::State>().picker()
@@ -257,5 +261,9 @@ impl Whole {
         f: impl FnOnce(&mut dyn Tool, &ToolCx<'_>) -> R,
     ) -> Option<R> {
         self.lens_mut::<schematic::State>().with_tool(f)
+    }
+    /// schematic's `structure_box_texts`.
+    pub fn structure_box_texts(&self) -> Option<(String, String)> {
+        self.lens::<schematic::State>().structure_box_texts()
     }
 }
