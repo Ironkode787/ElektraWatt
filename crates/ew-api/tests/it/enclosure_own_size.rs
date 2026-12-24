@@ -460,6 +460,56 @@ fn change_its_cabinet_frames_each_door_by_the_door_it_is() {
     assert_eq!(doors(&s), [(0, 600), (400, 400)], "the right door as it was");
 }
 
+/// Change its cabinet… says under What follows which sizes change, before the card does and in its words, never that
+/// nothing on the layout moves: for another cabinet, and for the part in use of a cabinet that stands apart from it. A
+/// cabinet of the same sizes still moves nothing. Before, the picker said "Nothing on the layout moves." over a cabinet
+/// 200 mm wider.
+#[test]
+fn what_follows_a_cabinet_names_the_sizes_that_change() {
+    let (mut s, two) = two_doors();
+    let twin = cabinet_with_doors(&mut s, "OWN-CAB-3", (600, 800, 250), (560, 760), 2);
+    let wide = cabinet_with_doors(&mut s, "OWN-CAB-4", (800, 800, 300), (760, 760), 2);
+    let target = ew_api::PartTarget::Devices {
+        devices: vec![uc1(&s)],
+        mode: ew_api::AssignMode::Replace {
+            from: two,
+            added: None,
+        },
+    };
+    let layout = |s: &Session, copy: Uuid| {
+        let plan = s
+            .replace_plan(&target, &PartPick::Held(copy), false, &Default::default())
+            .expect("a plan");
+        let lead: Vec<String> = (plan.lead.iter())
+            .map(|c| ew_api::catalogue().text_or_english(&c.words, "en-GB"))
+            .collect();
+        let lines: Vec<String> = plan.layout.iter().map(ew_api::Text::english).collect();
+        (lead, lines)
+    };
+    let same = "Nothing on the layout moves.".to_owned();
+    assert_eq!(layout(&s, twin).1, std::slice::from_ref(&same));
+
+    let sizes = "Cabinet: 600 \u{d7} 800 \u{d7} 250 mm \u{2192} 800 \u{d7} 800 \u{d7} 300 mm".to_owned();
+    let (lead, lines) = layout(&s, wide);
+    assert!(lines.contains(&sizes) && !lines.contains(&same), "{lines:?}");
+    let clause = format!("{} sizes of the cabinet change", lines.len());
+    assert!(lead.contains(&clause), "{lead:?} for {lines:?}");
+
+    // The part in use, saved with other sizes since.
+    let mut sheet = s.part_draft(two).expect("its sheet");
+    for (field, value) in [
+        ("sections.enclosure.width", "800"),
+        ("sections.enclosure.depth", "300"),
+    ] {
+        s.set_draft_field(&mut sheet, field, value)
+            .unwrap_or_else(|e| panic!("{field}: {e:?}"));
+    }
+    let plan = s.part_edit_plan(&sheet).expect("a plan");
+    common::run_cmd(&mut s, &plan.command.name, plan.command.params.clone());
+    let (_, lines) = layout(&s, two);
+    assert!(lines.contains(&sizes) && !lines.contains(&same), "{lines:?}");
+}
+
 /// A cabinet moved to another location (Move layout to another location…) or whose location is merged into another
 /// (Merge into…) keeps its own size: the cabinet of his own with two doors, saved since with other sizes, keeps the
 /// size it was set with.

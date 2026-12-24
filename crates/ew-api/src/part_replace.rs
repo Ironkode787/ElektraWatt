@@ -93,7 +93,8 @@ pub struct ReplacePlan {
     pub gone: Vec<(Id<Placement>, bool)>,
     /// What happens on the layout, one sentence each, worded from [`ReplacePlan::moves`] and
     /// [`ReplacePlan::leaving`]: what moves by how much, what leaves its rail, a face's placement that keeps its corner;
-    /// where none of those, whose pins stand elsewhere on them, else that nothing moves.
+    /// where none of those, whose pins stand elsewhere on them, else that nothing moves; for a cabinet each of its sizes
+    /// that changes ([`crate::output::EnclosurePartPlan::size_lines`]).
     pub layout: Vec<crate::Text>,
     /// Where the rail cannot make room, by how much the part is wider and why, one sentence per device: what the rail
     /// has free after it, or the locked item in the way (the command's own notice); then each overlap and each thing
@@ -145,6 +146,8 @@ pub enum LeadKind {
     Levels,
     /// The devices whose pins stand elsewhere on them.
     Pins,
+    /// The sizes of a cabinet that change, its own and its surfaces', a line each.
+    Sizes,
     /// The marked lines of where the rail cannot make room, an overlap, a thing past its rail's end.
     Faults,
     /// The wires that take another size or colour, as the lines name them.
@@ -407,10 +410,21 @@ impl Session {
         unplace: bool,
         chosen: &BTreeMap<AddedKey, bool>,
     ) -> Option<ReplacePlan> {
-        let PartTarget::Devices { devices, .. } = target else {
+        let PartTarget::Devices { devices, mode } = target else {
             return None;
         };
-        let mut command = self.part_pick_command(target, pick).ok()?;
+        // A cabinet for an enclosure's device: what Replace then does is `layout.enclosure.set_part`, whose own plan
+        // says which sizes change. A cabinet that is refused is planned as any part.
+        let cabinet = match devices.as_slice() {
+            [one] if !matches!(mode, crate::AssignMode::Append) => {
+                self.enclosure_part_plan(*one, pick).and_then(Result::ok)
+            }
+            _ => None,
+        };
+        let mut command = match &cabinet {
+            Some(c) => c.command.clone(),
+            None => self.part_pick_command(target, pick).ok()?,
+        };
         let q = self.query();
         // A command that cannot be written with `unplace` or with the added parts it takes off cannot be planned.
         let mut added = Vec::new();
@@ -474,7 +488,13 @@ impl Session {
             .cloned()
             .collect();
         // A terminal's levels that follow its part are said first among what follows.
-        let layout: Vec<crate::Text> = level_notices(notices).chain(layout).collect();
+        let mut layout: Vec<crate::Text> = level_notices(notices).chain(layout).collect();
+        // A cabinet's sizes that change, in the lines of its card, never beside "Nothing on the layout moves".
+        let sizes = cabinet.map(|c| c.size_lines()).unwrap_or_default();
+        if !sizes.is_empty() {
+            layout.retain(|t| t.key() != "replace-layout-same");
+            layout.extend(sizes);
+        }
         // The ways a move leaves stale, read from the same preview the command makes.
         let stale: Vec<Id<Connection>> = stale_ways(&after).difference(&stale_ways(&q)).copied().collect();
         if !stale.is_empty() {
@@ -924,6 +944,8 @@ fn lead_counts(plan: &ReplacePlan, devices: usize) -> Vec<(LeadKind, usize, bool
         })
         .sum();
     push(LeadKind::Pins, pins, false);
+    let sizes = layout.iter().filter(|t| t.key() == "replace-size").count();
+    push(LeadKind::Sizes, sizes, false);
     push(LeadKind::Faults, rail.len(), true);
     // Wires, every line of which the section marks: the wires its lines of another size or colour name, the ways that
     // no longer hold, and the command's other lines.
@@ -985,6 +1007,7 @@ fn lead_words(plan: &ReplacePlan, devices: usize, tag: Option<String>, part: Str
             LeadKind::Leaves => counted(key!("replace-lead-leaves")),
             LeadKind::Levels => counted(key!("replace-lead-levels")),
             LeadKind::Pins => counted(key!("replace-lead-pins")),
+            LeadKind::Sizes => counted(key!("replace-lead-sizes")),
             LeadKind::Faults => counted(key!("replace-lead-faults")),
             LeadKind::Restyled => counted(key!("replace-lead-wires")),
             LeadKind::Ways => counted(key!("replace-lead-ways")),

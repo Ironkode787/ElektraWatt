@@ -367,6 +367,7 @@ replace-block-leaves-face = { $p0 } van { $p1 } gaat met het artikel van { $p2 }
 replace-block-leaves-rail-too = { $p0 } van { $p1 } gaat samen met { $p1 } van zijn rail.
 replace-block-leaves-face-too = { $p0 } van { $p1 } gaat samen met { $p1 } van { $p2 }.
 replace-layout-same = Op de layout verschuift niets.
+replace-size = { $p0 }: { $p1 } → { $p2 }
 replace-pins-elsewhere = Op de rail verschuift niets; de aansluitingen van { $p0 } staan elders, zoals het artikel ze plaatst.
 replace-overlaps = { $p0 } overlapt { $p1 }.
 replace-bracket-overlaps = Een eindsteun van { $p0 } overlapt { $p1 }.
@@ -437,6 +438,10 @@ replace-lead-levels = { $count ->
 replace-lead-pins = { $count ->
         [one] 1 apparaat heeft zijn aansluitingen elders
        *[many] { $n } apparaten hebben hun aansluitingen elders
+    }
+replace-lead-sizes = { $count ->
+        [one] 1 maat van de kast verandert
+       *[many] { $n } maten van de kast veranderen
     }
 replace-lead-faults = { $count ->
         [one] 1 ding past niet op de layout

@@ -38,6 +38,23 @@ pub struct EnclosurePartPlan {
     pub datum: Option<crate::Text>,
 }
 
+impl EnclosurePartPlan {
+    /// Each size that changes, the cabinet's own first, a line each ("Cabinet: 300 × 200 × 120 mm → 400 × 200 × 120
+    /// mm"), as the part dialog says them before the card.
+    pub(crate) fn size_lines(&self) -> Vec<crate::Text> {
+        (self.cabinet.iter().cloned())
+            .chain((self.sizes.iter()).map(|(what, old, new)| {
+                (
+                    what.clone(),
+                    crate::Text::bare(old.as_str()),
+                    crate::Text::bare(new.as_str()),
+                )
+            }))
+            .map(|(what, old, new)| text!("replace-size", what, old, new))
+            .collect()
+    }
+}
+
 /// A cabinet's own size in words (doc 12 §2.8): width × height × depth in millimetres ("600 × 800 × 250 mm"), a length
 /// it does not know left out; "Not known" where it knows none. What its Cabinet row in Properties and Change its
 /// cabinet…'s card say.

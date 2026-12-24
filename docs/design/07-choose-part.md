@@ -57,7 +57,7 @@ parts there are that cannot and shows them on request, greyed under "Cannot stan
 2.5 mm²"). A search that finds nothing that fits says so and offers the same. The part in use now stands first,
 greyed, as the measure: on its row the lead says that it changes nothing ("-102F1 already has EW-GEN-MCB-1"), and
 Replace waits for another row; but for a cabinet that stands apart from its part (doc 12 §2.8) that row is Change its
-cabinet…'s way to the part's sizes, and stays. No row is chosen for the person: a click or Down chooses one, and Replace and Enter wait
+cabinet…'s way to the part's sizes, and stays, not greyed. No row is chosen for the person: a click or Down chooses one, and Replace and Enter wait
 for it.
 
 **A row shows what tells two candidates apart:** the part number, the maker, the description in the reader's
@@ -160,7 +160,8 @@ lists last:
    device under Unplaced devices. A part the rail does not take at all leaves it, and the line says so; where it
    does not fit its place the line is to say by how much and why ("It is 72 mm wider, and rail 1 has 61 mm free
    after -102F1"; "-103Q1 is locked"), with the warning mark the wires' line carries, as the layout check then
-   reports it. **An overlap or a thing past its rail's end that the change leaves is named, whether or not anything
+   reports it. **A cabinet** lists each of its sizes that changes, the lines of its card (doc 12 §3.1; "Cabinet: 600 × 800
+   × 250 mm → 800 × 800 × 300 mm"), in place of the line that nothing moves. **An overlap or a thing past its rail's end that the change leaves is named, whether or not anything
    moves,** under the same mark, and the line never says that nothing moves over a layout the check then faults: a
    device turned on its rail, or of a size not known before, is not pushed and grows over its neighbour ("-102F1
    overlaps -X1031"); a strip whose terminals get wider, or an item that is pushed, passes its rail's end ("-X1031

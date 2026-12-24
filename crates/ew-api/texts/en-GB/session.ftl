@@ -386,6 +386,7 @@ replace-block-leaves-face = { $p0 } of { $p1 } leaves { $p2 } with the added par
 replace-block-leaves-rail-too = { $p0 } of { $p1 } leaves its rail along with { $p1 }.
 replace-block-leaves-face-too = { $p0 } of { $p1 } leaves { $p2 } along with { $p1 }.
 replace-layout-same = Nothing on the layout moves.
+replace-size = { $p0 }: { $p1 } → { $p2 }
 replace-pins-elsewhere = Nothing moves along the rail; the pins of { $p0 } stand elsewhere, as the part places them.
 replace-overlaps = { $p0 } overlaps { $p1 }.
 replace-bracket-overlaps = An end bracket of { $p0 } overlaps { $p1 }.
@@ -456,6 +457,10 @@ replace-lead-levels = { $count ->
 replace-lead-pins = { $count ->
         [one] 1 device has its pins elsewhere
        *[many] { $n } devices have their pins elsewhere
+    }
+replace-lead-sizes = { $count ->
+        [one] 1 size of the cabinet changes
+       *[many] { $n } sizes of the cabinet change
     }
 replace-lead-faults = { $count ->
         [one] 1 thing does not fit on the layout

@@ -62,6 +62,46 @@ fn a_ticks_tip_says_what_it_is_for() {
     assert_eq!(tick(&h).accesskit_node().description().as_deref(), Some(says));
 }
 
+/// Change its cabinet… greys the part in use only where choosing it again changes nothing: a cabinet as its part gives
+/// it, not one that stands apart from its part, whose sizes that row gives it.
+#[test]
+fn the_cabinets_own_part_is_greyed_only_where_it_changes_nothing() {
+    for (width, grey) in [("600000000", true), ("700000000", false)] {
+        let tmp = Tmp::new();
+        let dir = tmp.sample("s.ew");
+        // The cabinet's own size on disk, its part's or 100 mm wider.
+        for file in std::fs::read_dir(dir.join("layout")).expect("the layout") {
+            let file = file.expect("a file").path();
+            let text = std::fs::read_to_string(&file).expect("its text");
+            let own = "\"section\":{\"width\":";
+            let text = text.replace(&format!("{own}600000000"), &format!("{own}{width}"));
+            std::fs::write(&file, text).expect("written");
+        }
+        let mut h = support::harness(&tmp, support::Scripted::default(), Some(dir));
+        settle(&mut h);
+        support::wait_for_page(&mut h);
+        dispatch(&mut h, "select.set", json!({"refs": ["tag:-UC1"]}));
+        dispatch(&mut h, "part.choose", json!({"use": 0}));
+        settle(&mut h);
+        let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = h.state().shell().dialog() else {
+            panic!("the part dialog")
+        };
+        assert_eq!(c.in_use_changes, !grey, "{width}");
+        let row = h
+            .get_all_by_role(egui::Role::ListBoxOption)
+            .next()
+            .expect("the part in use")
+            .rect();
+        let number = (support::texts(&h).into_iter())
+            .find(|t| row.contains(t.pos) && t.galley.text() == "EW-GEN-ENC-1")
+            .expect("its number");
+        let t = ew_ui::theme::current(&h.ctx);
+        let colour = if grey { t.text_tertiary } else { t.text_primary };
+        assert_eq!(number.fallback_color, colour.color32(), "{width}");
+        h.state_mut().shell_mut().shutdown();
+    }
+}
+
 fn field<'a, 'h>(h: &'h Harness<'a, App>, name: &str) -> egui_kittest::Node<'h> {
     h.get_all_by_role(egui::Role::TextInput)
         .find(|n| n.accesskit_node().label().as_deref() == Some(name))

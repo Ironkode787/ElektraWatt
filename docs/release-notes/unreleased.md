@@ -430,3 +430,4 @@ change here.
 - behaviour-change: A field of Parts whose data sheets use another common word says it under the pointer, below its own explanation ("On a data sheet also: Weight"), and a table's column with that word as its header goes to the field.
 - text-change: A tube's Smallest bend radius reads Minimum bend radius.
 - behaviour-change: EW-LAY-018 also names a gland chosen for a cable whose clamping range does not hold the cable's outer diameter, with both sizes, and a line under the cable's Gland row says the same; the papers printed the gland and nothing said that it does not fit.
+- behaviour-change: Change its cabinet… lists the sizes that change under What follows, before its card; it said "Nothing on the layout moves" for a wider cabinet. The cabinet's own part, saved with other sizes since, is not greyed there.

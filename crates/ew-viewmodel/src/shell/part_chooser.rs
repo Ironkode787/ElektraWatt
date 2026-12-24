@@ -47,7 +47,8 @@ pub struct PartChooser {
     /// How many offers can stand there (doc 07 §5.11): the first ones of `offers`, the part in use first; with
     /// [`PartOfferQuery::fits_only`] the list shows these alone, and says how many cannot.
     pub standing: usize,
-    /// The copy the devices use now, its row first and greyed ("in use now"); `None` where no part is replaced.
+    /// The copy the devices use now, its row first ("in use now"), greyed where it changes nothing
+    /// ([`Self::already_has`]); `None` where no part is replaced.
     pub in_use: Option<Uuid>,
     /// Whether that part chosen again changes something: a cabinet that stands apart from its part (doc 12 §2.8,
     /// `ew_api::Session::cabinet_apart`), which Change its cabinet… gives that part's sizes. Read anew after every

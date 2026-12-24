@@ -503,7 +503,8 @@ fn offer_row(
     if let Some(fill) = fill {
         ui.painter().rect_filled(rect, t.radius_sm, fill);
     }
-    let grey = in_use || c.misfits.get(i).is_some_and(Option::is_some);
+    // The part in use is greyed only where choosing it again changes nothing.
+    let grey = c.already_has(i).is_some() || c.misfits.get(i).is_some_and(Option::is_some);
     let (primary, secondary) = if grey {
         (t.text_tertiary, t.text_tertiary)
     } else {
