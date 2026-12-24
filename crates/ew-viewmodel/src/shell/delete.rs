@@ -212,6 +212,20 @@ impl Whole {
         // project (EW-CORE-047) is named, with where it stays; terminals left drawn nowhere are counted, with a way to
         // remove them from the project too.
         let note = if cut {
+            let annotations = self
+                .project_session()
+                .map(|s| {
+                    s.wire_annotations(page.tables.page)
+                        .into_iter()
+                        .map(|(id, conns)| {
+                            (
+                                EntityRef(id),
+                                conns.into_iter().map(EntityRef).collect::<Vec<_>>(),
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
             (!reps.is_empty()).then(|| ResultNote::Cut {
                 symbols: reps.len(),
                 terminals: page
@@ -221,6 +235,8 @@ impl Whole {
                     .filter(|r| reps.contains(&EntityRef(r.id)))
                     .all(|r| r.terminal),
                 wires,
+                folio: page.tables.folio.clone(),
+                annotations,
             })
         } else {
             let unplaced = self.devices_kept_unplaced(&reps, &unused);

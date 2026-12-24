@@ -364,8 +364,9 @@ pub enum ResultNote {
         /// them.
         undrawn: Vec<EntityRef>,
     },
-    /// A cut (Ctrl+X): how many symbols it took, whether all are terminals, and the wires drawn to their pins that it
-    /// removes with them (a paste brings back only the wires between the cut items).
+    /// A cut (Ctrl+X): how many symbols it took, whether all are terminals, the wires drawn to their pins that it
+    /// removes with them (a paste brings back only the wires between the cut items), the page folio and the page's
+    /// wire annotations before the cut (to report wires that leave a staying annotation, doc 06 §3.6).
     Cut {
         /// The symbols cut.
         symbols: usize,
@@ -373,6 +374,10 @@ pub enum ResultNote {
         terminals: bool,
         /// The wires the cut takes with the symbols.
         wires: Vec<EntityRef>,
+        /// The page folio.
+        folio: String,
+        /// Each person's wire annotation on the page before the cut and its listed wires.
+        annotations: Vec<(EntityRef, Vec<EntityRef>)>,
     },
 }
 

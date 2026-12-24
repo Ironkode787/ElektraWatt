@@ -380,7 +380,9 @@ impl Area<State> {
                 symbols,
                 terminals,
                 wires,
-            } => self.say_cut(now, symbols, terminals, wires),
+                folio,
+                annotations,
+            } => self.say_cut(now, symbols, terminals, wires, folio, annotations),
         }
     }
 
@@ -660,8 +662,16 @@ impl Area<State> {
         }
     }
 
-    /// A cut says what it took and the wires it removed with it.
-    fn say_cut(&mut self, now: &PageTables, symbols: usize, terminals: bool, wires: Vec<EntityRef>) {
+    /// A cut says what it took, the wires it removed with it, and any wires that left a staying wire annotation.
+    fn say_cut(
+        &mut self,
+        now: &PageTables,
+        symbols: usize,
+        terminals: bool,
+        wires: Vec<EntityRef>,
+        folio: String,
+        annotations: Vec<(EntityRef, Vec<EntityRef>)>,
+    ) {
         let what = if terminals {
             crate::count_key!("toast-cut-terminals")
         } else {
@@ -671,8 +681,26 @@ impl Area<State> {
             .iter()
             .filter(|w| !now.connections.iter().any(|c| c.id == w.0))
             .count();
+        let mut left_annotation: std::collections::BTreeSet<EntityRef> = std::collections::BTreeSet::new();
+        for (marker, before_conns) in annotations {
+            let Some(after) = now.items.iter().find(|i| i.id == marker.0) else {
+                continue;
+            };
+            for w in before_conns {
+                if !after.connections.contains(&w.0) {
+                    left_annotation.insert(w);
+                }
+            }
+        }
         let sentences = std::iter::once(strings::format_count(what, symbols))
             .chain((gone > 0).then(|| strings::format_count(crate::count_key!("toast-cut-wires"), gone)))
+            .chain((!left_annotation.is_empty()).then(|| {
+                strings::format_counted(
+                    crate::count_key!("toast-cut-annotation-left"),
+                    left_annotation.len(),
+                    &[&folio],
+                )
+            }))
             .collect();
         let undo = self.undo_offer();
         self.notes.push(Note::of("edit", sentences).offering([undo]));

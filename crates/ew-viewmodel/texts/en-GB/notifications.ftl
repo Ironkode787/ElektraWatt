@@ -238,6 +238,10 @@ toast-cut-wires = { $p0 ->
         [one] 1 wire that ended at them is removed with them; a paste keeps the wires between the cut items only
        *[other] { $p0 } wires that ended at them are removed with them; a paste keeps the wires between the cut items only
     }.
+toast-cut-annotation-left = { $p0 ->
+        [one] 1 wire leaves a wire annotation that stays on page { $p1 }
+       *[other] { $p0 } wires leave a wire annotation that stays on page { $p1 }
+    }.
 toast-terminals-undrawn = { $p0 ->
         [one] 1 terminal is no longer drawn; it stays in the project and its lists
        *[other] { $p0 } terminals are no longer drawn; they stay in the project and its lists

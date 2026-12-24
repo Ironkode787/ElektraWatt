@@ -1365,6 +1365,22 @@ impl Session {
         Some(anchor().map_or(stay(false), |delta| Landing { delta, clear }))
     }
 
+    /// The person's wire annotations on `page` (wire markers that are no cable's mark), each with the connections it
+    /// lists: used by Cut to report wires that leave a staying annotation (doc 06 §3.6).
+    pub fn wire_annotations(&self, page: Uuid) -> Vec<(Uuid, Vec<Uuid>)> {
+        let q = self.query();
+        q.idx()
+            .page_items_by_page(Id::from_uuid(page))
+            .filter_map(|id| {
+                let item = q.page_items().get(id)?;
+                let m = item.kind.wire_marker()?;
+                ew_derive::cable_mark(&q, item)
+                    .is_none()
+                    .then(|| (id.as_uuid(), m.connections.iter().map(|c| c.as_uuid()).collect()))
+            })
+            .collect()
+    }
+
     /// How many of the page items and structure boxes `ids` still stand on `page` after `preview`: what a cross-page
     /// move actually leaves behind (an annotation whose wires all move, a cable's mark and a symbol's bound text go
     /// with their symbols).

@@ -193,6 +193,10 @@ toast-cut-wires = { $p0 ->
         [one] 1 draad die erop eindigde, is mee verwijderd; plakken houdt alleen de draden tussen de geknipte delen
        *[other] { $p0 } draden die erop eindigden, zijn mee verwijderd; plakken houdt alleen de draden tussen de geknipte delen
     }.
+toast-cut-annotation-left = { $p0 ->
+        [one] 1 draad verlaat een draadaanduiding die op pagina { $p1 } blijft
+       *[other] { $p0 } draden verlaten een draadaanduiding die op pagina { $p1 } blijft
+    }.
 toast-terminals-undrawn = { $p0 ->
         [one] 1 klem is nergens meer getekend; hij blijft in het project en in de lijsten
        *[other] { $p0 } klemmen zijn nergens meer getekend; ze blijven in het project en in de lijsten

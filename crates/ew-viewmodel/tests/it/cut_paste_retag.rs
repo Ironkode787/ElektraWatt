@@ -214,5 +214,142 @@ fn cut_and_paste_in_window_keeps_cable_cores_and_mark() {
         !findings.iter().any(|l| l.contains("EW-CORE-034")),
         "no EW-CORE-034 after cut+paste: {findings:?}"
     );
+    // Undo restores the cut state; pasting on the same page with paste_clip + click also keeps cores and mark.
+    done(&mut shell, "edit.undo", json!({}));
+    assert!(
+        common::tables(&shell)
+            .connections
+            .iter()
+            .all(|c| c.kind != "core"),
+        "undo removes pasted cores from 102"
+    );
+    done(&mut shell, "pages.open", json!({"folio": "104"}));
+    done(&mut shell, "edit.paste_clip", json!({}));
+    done(
+        &mut shell,
+        "canvas.pointer",
+        json!({"x_mm": 195.0, "y_mm": 120.0}),
+    );
+    done(&mut shell, "canvas.dwell", json!({"ms": 100}));
+    done(&mut shell, "canvas.press", json!({"x_mm": 195.0, "y_mm": 120.0}));
+    let t104_after = common::tables(&shell);
+    let pasted_cores: Vec<_> = t104_after
+        .connections
+        .iter()
+        .filter(|c| c.kind == "core")
+        .collect();
+    assert!(pasted_cores.len() >= 2, "same-page paste_clip keeps cable cores");
+    shell.shutdown();
+}
+
+/// Row 6: cutting the symbols of two of three annotated wires (without selecting the annotation) keeps the annotation
+/// on the third wire and says in the cut toast that two wires leave a wire annotation staying on the page (in English
+/// and Dutch); with the annotation selected Cut is refused; Delete says what it says today.
+#[test]
+fn cut_of_some_annotated_wires_says_they_leave_the_annotation() {
+    let tmp = Tmp::new("cut-partial-annotation");
+    let mut shell = tmp.sample_in(Mode::Headless, true, "103");
+    let reps_of = |shell: &mut ew_viewmodel::shell::ShellModel, tag: &str| {
+        done(shell, "select.set", json!({"refs": [format!("tag:{tag}")]}));
+        let dev = shell.selection().items[0].0;
+        common::tables(shell)
+            .reps
+            .iter()
+            .filter(|r| r.device == Some(dev))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let q1 = reps_of(&mut shell, "-102Q1");
+    assert_eq!(q1.len(), 3, "three contacts of -102Q1 on 103");
+    let q1_fns: std::collections::BTreeSet<_> = q1.iter().flat_map(|r| r.functions.iter().copied()).collect();
+    let f1 = reps_of(&mut shell, "-103F1");
+    let f1_fns: std::collections::BTreeSet<_> = f1.iter().flat_map(|r| r.functions.iter().copied()).collect();
+    let tables = common::tables(&shell);
+    let wires: Vec<ew_api::output::Uuid> = tables
+        .connections
+        .iter()
+        .filter(|c| {
+            let of = |e: &ew_api::output::TableEnd, set: &std::collections::BTreeSet<_>| match e {
+                ew_api::output::TableEnd::Cp { function, .. } => set.contains(function),
+                _ => false,
+            };
+            (of(&c.a, &f1_fns) && of(&c.b, &q1_fns)) || (of(&c.a, &q1_fns) && of(&c.b, &f1_fns))
+        })
+        .map(|c| c.id)
+        .collect();
+    assert_eq!(wires.len(), 3);
+    let mid_wire = tables
+        .connections
+        .iter()
+        .find(|c| c.id == wires[1])
+        .expect("mid wire");
+    let (p0, p1) = (mid_wire.polyline[0], mid_wire.polyline[1]);
+    let at = [(p0.0 + p1.0) / 2, (p0.1 + p1.1) / 2];
+    done(
+        &mut shell,
+        "command.run",
+        json!({
+            "cmd": "marker.place",
+            "params": {
+                "page": tables.page.to_string(),
+                "connections": wires.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                "at": at,
+                "csa": "2.5",
+                "colours": [["BK"], ["BU"], ["WH"]],
+            }
+        }),
+    );
+    let marker = common::tables(&shell)
+        .items
+        .iter()
+        .find(|i| i.kind == "wire_marker" && i.text.as_deref() == Some("2.5 BK BU WH"))
+        .expect("annotation placed")
+        .id;
+    let two_contacts = vec![q1[0].id.to_string(), q1[1].id.to_string()];
+
+    // Cut 2 of 3 contacts without selecting the annotation -> toast names 2 wires leaving annotation on 103.
+    done(&mut shell, "select.set", json!({"ids": two_contacts}));
+    done(&mut shell, "edit.cut", json!({}));
+    let toast = shell.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(
+        toast.contains("2 wires leave a wire annotation that stays on page 103."),
+        "English cut toast must mention wires leaving annotation: {toast}"
+    );
+    assert!(
+        common::tables(&shell).items.iter().any(|i| i.id == marker),
+        "annotation stays on page 103 with the third wire"
+    );
+    done(&mut shell, "edit.undo", json!({}));
+
+    // Same cut in Dutch verifies the Dutch sentence verbatim.
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    done(&mut shell, "select.set", json!({"ids": two_contacts}));
+    done(&mut shell, "edit.cut", json!({}));
+    let nl_toast = shell.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(
+        nl_toast.contains("2 draden verlaten een draadaanduiding die op pagina 103 blijft."),
+        "Dutch cut toast must mention wires leaving annotation: {nl_toast}"
+    );
+    done(&mut shell, "edit.undo", json!({}));
+    done(&mut shell, "view.language", json!({"value": "en"}));
+
+    // With annotation selected too: Cut is refused cleanly.
+    let mut with_marker = two_contacts.clone();
+    with_marker.push(marker.to_string());
+    done(&mut shell, "select.set", json!({"ids": with_marker}));
+    let refused = shell.dispatch("edit.cut", &json!({}));
+    assert!(
+        matches!(refused, ew_viewmodel::shell::Outcome::Refused { .. }),
+        "partial cut with annotation selected is refused: {refused:?}"
+    );
+
+    // Delete (not Cut) does not emit the cut annotation sentence.
+    done(&mut shell, "select.set", json!({"ids": two_contacts}));
+    done(&mut shell, "edit.delete_selection", json!({}));
+    let del_toast = shell.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(
+        !del_toast.contains("leave a wire annotation"),
+        "Delete keeps its own toast: {del_toast}"
+    );
     shell.shutdown();
 }
