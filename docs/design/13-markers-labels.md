@@ -55,7 +55,8 @@ level of a block prints its own number; its clamp letter and side are never prin
 4. What still does not fit keeps its text whole: the label is marked "does not fit" and EW-MFG-004 names it. A
    character is never cut, because a cut marker names a wrong place.
 
-The wire list prints the lines a label carries, joined by ` / `.
+The wire list prints the lines a label carries, joined by ` / `. Properties and the Connections table show the text
+itself, which a person corrects there.
 
 ### 5.3 The label engine
 

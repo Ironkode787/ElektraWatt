@@ -331,7 +331,7 @@ pub use lead::{
     part_by_the_metre, pre_assembled, wired_as_lead_of,
 };
 pub use marking::{
-    MarkedBy, MarkerText, NotMarked, chars_needed, marker_end_text, shorten, wire_marker_part,
+    MarkedBy, MarkerText, NotMarked, chars_needed, marker_end_text, marker_to_edit, shorten, wire_marker_part,
 };
 pub use text::{
     awg_gauge, bus_address, channel_address, channel_address_words, colour_code_text, colour_text, csa_text,

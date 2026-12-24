@@ -415,8 +415,13 @@ fn each_end_is_marked_with_its_far_end() {
     assert_eq!(cells(&s, &jumper, &keys), ["", ""]);
     // The stock's wire marker holds two lines of 12: a field wire's marker that is longer is broken over the two (102.8,
     // its lamp moved to +FLD).
-    let long = cells(&s, "102.8", &keys);
-    assert!(long.iter().any(|m| m.contains(" / ")), "{long:?}");
+    let long = |r: &ew_derive::WireRecord| r.ends.iter().any(|e| lines(e).len() == 2);
+    let records = s.query().get::<ew_derive::WireRecordSet>(());
+    assert!(
+        records
+            .iter()
+            .any(|r| r.number.as_deref() == Some("102.8") && long(r))
+    );
     let fits = |s: &Session| {
         s.check(&PRE_DELIVERY, CheckMode::Online)
             .findings
@@ -461,6 +466,71 @@ fn each_end_is_marked_with_its_far_end() {
     )
     .expect("wire-number marking");
     assert_eq!(cells(&s, "101.2", &keys), ["101.2", "101.2"]);
+}
+
+/// The lines an end's marker carries.
+fn lines(end: &ew_derive::EndRecord) -> Vec<String> {
+    match &end.marker {
+        ew_derive::MarkerText::Lines(l) => l.clone(),
+        ew_derive::MarkerText::NotMarked(_) => Vec::new(),
+    }
+}
+
+/// A marker is corrected in the text a person wrote: Properties and the Connections table offer the text itself, never
+/// the lines it is broken over, so one corrected word leaves every label line a part of that text; with both ends
+/// marked they offer the two tags.
+#[test]
+fn a_broken_marker_is_corrected_in_its_text() {
+    let mut s = common::sample();
+    let (holder, member) = end_of(&s, "101.1", 0);
+    let holder: ew_ids::Uuid = holder.parse().expect("an ID");
+    let offered = |s: &Session| {
+        let sheet = s.property_sheet(&[holder]);
+        let row = (sheet.sections.iter().flat_map(|x| x.rows.iter()))
+            .find(|r| r.key.ends_with("derived.from_marker"))
+            .expect("the From marker row");
+        let ew_api::output::RowValue::One { text, .. } = &row.value else {
+            panic!("{:?}", row.value)
+        };
+        assert_eq!(
+            cells(s, "101.1", &["from_marker"]),
+            [text.as_str()],
+            "the table's cell"
+        );
+        text.clone()
+    };
+    let correct = |s: &mut Session, was: &str, is: &str| {
+        let text = offered(s).replace(was, is);
+        let cmd = s
+            .layout_edit(&ew_api::output::LayoutEdit {
+                kind: "connection".into(),
+                target: holder,
+                others: Vec::new(),
+                row: "derived.from_marker".into(),
+                text: text.clone(),
+            })
+            .expect("the marker's command");
+        run(s, &cmd.name, cmd.params).expect("the marker corrected");
+        assert_eq!(offered(s), text);
+        let records = s.query().get::<ew_derive::WireRecordSet>(());
+        let wire = (records.iter()).find(|r| r.number.as_deref() == Some("101.1"));
+        lines(&wire.expect("wire 101.1").ends[0])
+    };
+    let by_hand = |s: &mut Session, value: Value| {
+        let set = json!({"kind": "connection", "targets": [holder], "path": member, "value": value});
+        run(s, "fields.set", set).expect("the marker set");
+    };
+    by_hand(&mut s, json!({"marker": {"text": "Pump motor left"}}));
+    assert_eq!(correct(&mut s, "left", "right"), ["Pump motor", "right"]);
+    // As it was typed, also where the marker drops its product sign.
+    by_hand(&mut s, json!({"marker": {"text": "-X1011:L1 left"}}));
+    assert_eq!(correct(&mut s, "left", "right"), ["X1011:L1", "right"]);
+    assert_eq!(offered(&s), "-X1011:L1 right");
+    by_hand(&mut s, Value::Null);
+    let both = json!({"member": "workshop.marking", "value": "both_ends"});
+    run(&mut s, "project.settings.set", both).expect("both-ends marking");
+    assert_eq!(offered(&s), "-X1011:L1 -101Q1:1");
+    assert_eq!(correct(&mut s, ":L1", ":L2"), ["X1011:L2", "-101Q1:1"]);
 }
 
 /// The part of an end set by hand is a link: a fork of the part takes the end with it, and a part of the project's own

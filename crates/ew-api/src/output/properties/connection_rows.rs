@@ -704,10 +704,7 @@ fn end_rows(q: &Q, cx: &SheetCx<'_>, conns: &[Id<Connection>]) -> Vec<Built> {
             let end_marker = &record.ends[i];
             by_hand_marker |= end_marker.marked_by == ew_derive::MarkedBy::Hand;
             markers.push((
-                match &end_marker.marker {
-                    ew_derive::MarkerText::Lines(lines) => Some(Value::from(lines.join(" / "))),
-                    ew_derive::MarkerText::NotMarked(_) => None,
-                },
+                ew_derive::marker_to_edit(q, end_marker).map(Value::from),
                 match end_marker.marked_by {
                     ew_derive::MarkedBy::Hand => Provenance::Overridden {
                         note: text!("via-set-by-hand"),

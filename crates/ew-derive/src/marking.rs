@@ -6,13 +6,14 @@
 //! the rule that shortens a text to the wire markers' part of the workshop stock (`sections.marker.lines`, `chars`).
 //! [`mark`] fills the ends of the records of `wire_record_set()`.
 
-use ew_schema::{EndMarker, Marking};
+use ew_ids::Id;
+use ew_schema::{Connection, EndMarker, Marking};
 
 use crate::joins::{cp_pin, cp_tag_from};
 use crate::nets::CpRef;
 use crate::q::Q;
 use crate::tag::short_tag;
-use crate::wire_record::WireRecord;
+use crate::wire_record::{EndRecord, WireRecord};
 use crate::wires::EndKind;
 
 /// What an end's marker says.
@@ -173,6 +174,25 @@ fn without_sign(made: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The marker a person set by hand on the end that is set at `hand_at` ([`crate::EndRecord::hand_at`]).
+fn set_by_hand(q: &Q, hand_at: Option<(Id<Connection>, bool)>) -> Option<EndMarker> {
+    let (c, a) = hand_at?;
+    let o = &q.connections().get(c)?.overrides;
+    let end = if a { o.end_a.as_ref() } else { o.end_b.as_ref() }?;
+    end.marker.clone()
+}
+
+/// The text of an end's marker as a person reads it in a field and corrects it: the text set by hand as it was typed,
+/// else the texts the marker says, a space between two. `None` for an end not marked. Its lines are for reading alone:
+/// where a text is broken is no part of it.
+pub fn marker_to_edit(q: &Q, end: &EndRecord) -> Option<String> {
+    match (&end.marker, set_by_hand(q, end.hand_at)) {
+        (MarkerText::NotMarked(_), _) => None,
+        (_, Some(EndMarker::Text(t))) => Some(t.as_str().to_owned()),
+        _ => Some(end.marker_said.join(" ")),
+    }
+}
+
 /// Fills the marker of every end of `records` (doc 13 §5.1): set by hand, else none for an end made outside the
 /// project or by its cable's maker, a core or a jumper the shop does not mark, else the shop's marking, shortened to the wire markers' part.
 pub(crate) fn mark(q: &Q, records: &mut [WireRecord]) {
@@ -194,11 +214,7 @@ pub(crate) fn mark(q: &Q, records: &mut [WireRecord]) {
             .map(|p| q.get::<crate::PotentialNameOf>(*p).on_wire.text.clone());
         for i in 0..2 {
             let (here, there) = (r.wire.ends[i], r.wire.ends[1 - i]);
-            let by_hand = r.ends[i].hand_at.and_then(|(c, a)| {
-                let o = &q.connections().get(c)?.overrides;
-                let end = if a { o.end_a.as_ref() } else { o.end_b.as_ref() }?;
-                end.marker.clone()
-            });
+            let by_hand = set_by_hand(q, r.ends[i].hand_at);
             let text = |e: &crate::wires::WireEnd, from: CpRef| marker_end_text(q, e.cp, e.kind, from);
             let (made, by) = match by_hand {
                 Some(EndMarker::Text(t)) => (Ok(vec![t.as_str().to_owned()]), MarkedBy::Hand),

@@ -78,7 +78,7 @@ pub(super) fn wire_list_rows(q: &Q) -> Vec<WireListRow> {
             after_heading = true;
             continue;
         }
-        let texts = ew_reports::csv::row_texts(q, &set, i);
+        let mut texts = ew_reports::csv::row_texts(q, &set, i);
         let wire_rec = (!after_heading)
             .then(|| row_entity(&r.id, 0).and_then(|w| by_wire.get(&w).copied()))
             .flatten();
@@ -96,6 +96,12 @@ pub(super) fn wire_list_rows(q: &Q) -> Vec<WireListRow> {
         };
         cons.sort();
         cons.dedup();
+        // The marker cells hold the text a person corrects, not the lines the list prints.
+        for (end, key) in (wire_rec.iter().flat_map(|w| &w.ends)).zip(["from_marker", "to_marker"]) {
+            if let Some(cell) = set.column(key).and_then(|c| texts.get_mut(c)) {
+                *cell = ew_derive::marker_to_edit(q, end).unwrap_or_default();
+            }
+        }
         // A wire row's first record is the one its cells set (`table_edit::row_targets`): the first connection where
         // the wire keeps its own values.
         let own: &[Id<Connection>] = wire_rec.map_or(&[], |w| w.own());
