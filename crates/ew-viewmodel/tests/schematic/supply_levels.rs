@@ -406,3 +406,57 @@ fn potential_reads_the_clamp_that_is_wired() {
     assert_eq!(read(&tmp, &mut s, "EW-POT-017"), (vec!["L1".to_owned()], 0));
     s.shutdown();
 }
+
+/// Every clamp of a terminal reads the potential of its place (doc 08 §14.1, R14): clamps of one node read one
+/// potential, whichever of them has the wire, on a wired, a bridged and a bare level, of one, two and three levels; and
+/// the clamp's tooltip names it.
+#[test]
+fn r14_a_clamp_reads_the_potential_of_its_node() {
+    for levels in 1..=3 {
+        let tmp = Tmp::new(&format!("supply-levels-node-{levels}"));
+        let mut s = project(&tmp);
+        strip(&mut s, 4, levels, (20, 20));
+        // The first level of each terminal.
+        let all: Vec<_> = terminals(&s).into_iter().step_by(usize::from(levels)).collect();
+        // The first terminal is wired, the second and the third are bridged and the third is wired, the fourth is bare.
+        select(&mut s, &[&all[1], &all[2]]);
+        done(&mut s, "strip.bridge", json!({}));
+        for (i, name) in [(0, "L1"), (2, "24V")] {
+            let supply = json!({"system": "supply_own", "names": name});
+            let at = clamps(&s, &all[i])[0].at;
+            assert_eq!(float(&mut s, supply, at), Outcome::Done, "{}", toast(&s));
+        }
+        let read = |i: usize| -> Vec<Option<String>> {
+            let of = clamps(&s, &all[i]).into_iter();
+            of.map(|c| c.potential.map(|p| p.name)).collect()
+        };
+        let named = |i: usize, name: &str| {
+            let all = read(i);
+            assert!(
+                !all.is_empty() && all.iter().all(|n| n.as_deref() == Some(name)),
+                "{levels}: {i}: {all:?}"
+            );
+        };
+        named(0, "L1");
+        named(1, "24V");
+        named(2, "24V");
+        assert!(
+            read(3).iter().all(Option::is_none),
+            "{levels}: a bare level has none"
+        );
+        let t = tables(&s);
+        for (a, b) in t.cps.iter().flat_map(|a| t.cps.iter().map(move |b| (a, b))) {
+            let id = |c: &TableCp| c.potential.as_ref().map(|p| p.name.clone());
+            if a.node == b.node {
+                assert_eq!(id(a), id(b), "{levels}: {} and {}", a.label, b.label);
+            }
+        }
+        let page = s.canvas().expect("a page").page();
+        for c in clamps(&s, &all[1]) {
+            let on = page.cps.iter().find(|p| p.label == c.label).expect("drawn");
+            let tip = ew_viewmodel::canvas::cp_tip(page, on);
+            assert!(tip.contains("24V"), "{levels}: {tip}");
+        }
+        s.shutdown();
+    }
+}

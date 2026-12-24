@@ -643,3 +643,116 @@ impl Session {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use PotentialType::{L1, L2, LPlus, M, N, Pe};
+
+    fn conductor(name: &str, ptype: Option<PotentialType>, volts: Option<(i64, AcDc)>) -> Conductor {
+        Conductor {
+            name: name.to_owned(),
+            ptype,
+            voltage: volts.as_ref().map(|(v, _)| Dec3(v * 1000)),
+            ac_dc: volts.map(|(_, current)| current),
+        }
+    }
+
+    /// A place on the potential `there`, named by a person where `given`.
+    fn place(there: Conductor, given: bool) -> InfeedPlace {
+        InfeedPlace {
+            potential: Uuid::nil(),
+            place: Some("-X1:1".to_owned()),
+            here: None,
+            elsewhere: Vec::new(),
+            given: given.then(|| there.name.clone()),
+            aliases: vec!["Alias".to_owned()],
+            printed: there.name,
+            defined: false,
+            ptype: there.ptype,
+            voltage: there.voltage,
+            ac_dc: there.ac_dc,
+            point: None,
+        }
+    }
+
+    /// Doc 08 §14.1, R4: which conductor a potential takes, and in what another differs.
+    #[test]
+    fn r4_a_potential_takes_the_conductor_it_is() {
+        use AcDc::{Ac, Dc};
+        use ComesIn::{Again, New};
+        use Differs::{Name, Type, Voltage};
+        let dc = |v| Some((v, Dc));
+        let ac = |v| Some((v, Ac));
+        let c = conductor;
+        for (there, given, comes, want) in [
+            (c("PE", Some(Pe), None), true, c("PE", Some(Pe), None), Ok(Again)),
+            (c("PE", Some(Pe), None), true, c("pe", None, None), Ok(Again)),
+            (
+                c("PE", Some(Pe), None),
+                true,
+                c("ALIAS", Some(Pe), None),
+                Ok(Again),
+            ),
+            // The voltage of a return is never held against another.
+            (
+                c("0V", Some(M), dc(24)),
+                true,
+                c("0V", Some(M), dc(12)),
+                Ok(Again),
+            ),
+            (c("N", Some(N), ac(230)), true, c("N", Some(N), dc(24)), Ok(Again)),
+            // What either side leaves open is not compared.
+            (
+                c("24V", None, None),
+                true,
+                c("24V", Some(LPlus), dc(24)),
+                Ok(Again),
+            ),
+            (
+                c("24V", Some(LPlus), dc(24)),
+                true,
+                c("24V", None, None),
+                Ok(Again),
+            ),
+            (c("", None, None), false, c("24V", Some(LPlus), dc(24)), Ok(New)),
+            // Nobody named it, and what it is by a pin or by the flow still judges.
+            (
+                c("24V", Some(LPlus), dc(24)),
+                false,
+                c("Feed", Some(LPlus), dc(24)),
+                Ok(New),
+            ),
+            (c("", Some(L1), None), false, c("L2", Some(L2), None), Err(Type)),
+            (
+                c("+12V", Some(LPlus), dc(12)),
+                false,
+                c("24V", Some(LPlus), dc(24)),
+                Err(Voltage),
+            ),
+            (
+                c("PE", Some(Pe), None),
+                true,
+                c("24V", Some(LPlus), dc(24)),
+                Err(Name),
+            ),
+            (
+                c("L1", Some(L1), ac(230)),
+                true,
+                c("L1", Some(L2), ac(230)),
+                Err(Type),
+            ),
+            // The voltages are equal or they are not, and AC is not DC.
+            (
+                c("L1", Some(L1), ac(400)),
+                true,
+                c("L1", Some(L1), ac(230)),
+                Err(Voltage),
+            ),
+            (c("X", None, ac(24)), true, c("X", None, dc(24)), Err(Voltage)),
+        ] {
+            let words = format!("{comes:?} on {there:?}");
+            assert_eq!(place(there, given).takes(&comes), want, "{words}");
+        }
+    }
+}

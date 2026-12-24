@@ -705,10 +705,10 @@ fn r20_a_pin_gives_what_its_conductor_can() {
     assert_eq!(gives(&opened), gives(&d));
     let own = opened.pins.iter().find(|p| p.name == "12V").expect("the pin");
     assert_eq!(own.role, "l_plus");
-    assert!(
-        matches!(s.part_edit_command(&opened), Err(PartDraftError::Refused(_))),
-        "saved unchanged it writes nothing"
-    );
+    let Err((_, PartDraftError::Refused(why))) = s.own_parts_save(&[&opened]) else {
+        panic!("saved unchanged it writes nothing")
+    };
+    assert_eq!(why.key(), "reason-part-unchanged");
 }
 
 /// A part drawn with symbols says what its pins carry and give as one drawn as a box does, whatever its symbols say; the
